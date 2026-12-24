@@ -30,7 +30,8 @@ in the four parts above:
 - **Only if**: for a change or a check, a detail of the thing that changed, such as "Total is at
   least 500". A condition written in a routine file is kept as written.
 - **Do**: add, remove and reorder the steps. A task step takes fixed values, or, for a change,
-  the thing that changed.
+  the thing that changed. For [a task you made](tasks.md#making-your-own), you also choose which of its
+  optional steps run.
 - **Ask me first**: on unless you turn it off.
 
 A routine's page also runs it now, shows its recent runs and deletes it. A routine written in a
@@ -139,7 +140,7 @@ without a restart. A routine from a file can be turned on and off, but is change
 | `name` | What you call it. |
 | `when` | Exactly one of: `schedule` with `every` (`day`, `weekdays`, `week`, `month`, `quarter` or `hours`), `at` ("08:00"), `days` for a week (`mon` to `sun`), `day` for a month or a quarter (1 to 31; a shorter month uses its last day; a quarter starts in January, April, July and October) and `hours` for every few hours; `change` with `watch` (a topic, or `<connection>:<watch>`) or with `systems`, `kinds` and `changes`; `found` with `watches`, `every` (such as `1h`, at least `15m`) and `back` (`true` also tells you when what was found is over; watches for changes, such as changed DNS records, have no end to tell of). |
 | `if` | Optional. A CEL condition over `event`, `item`, `found`, `input` and `now`. `fact(item, "Total")` is one of a record's facts, `amount(...)` the number in a text, `first_name(item.title)` and `last_name(item.title)` the parts of a person's name, and `day(now, -1)` yesterday's date, such as `2026-12-17`. |
-| `do` | A list; each entry is one of `check` (`watches`: topics or `<connection>:<watch>`), `tell` (`here`, `summary`, `email`, and `to` for the email's addresses), `task` (`id`: `recipe:<key>`, `task:<connection>:<key>` or `action:<connection>:<action>`; `input`: each input as CEL; `systems`: the only connections it runs on), `list` (`name`, and `from`: `found` or `index` with `kinds`, `systems` and `text`) and `review` (`filter`: `left`, `admins`, `no_two_step`, `unused`, `off_elsewhere` or `not_in_main`, everyone without it; `systems`: the only ones it looks at). |
+| `do` | A list; each entry is one of `check` (`watches`: topics or `<connection>:<watch>`), `tell` (`here`, `summary`, `email`, and `to` for the email's addresses), `task` (`id`: `recipe:<key>`, `task:<connection>:<key>`, `action:<connection>:<action>`, or `own:<id>` for a task you made; `steps`: optional steps turned on or off, such as `{"@tell": false}`; `input`: each input as CEL; `systems`: the only connections it runs on), `list` (`name`, and `from`: `found` or `index` with `kinds`, `systems` and `text`) and `review` (`filter`: `left`, `admins`, `no_two_step`, `unused`, `off_elsewhere` or `not_in_main`, everyone without it; `systems`: the only ones it looks at). |
 | `ask_first` | Optional. `false` lets a change go ahead without your OK, unless a lock asks for one. |
 
 An email a routine sends goes through the email connection set for the morning summary.

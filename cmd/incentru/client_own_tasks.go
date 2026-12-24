@@ -1,0 +1,446 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"maps"
+	"net/http"
+	"slices"
+	"strings"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/copies"
+	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/preview"
+	"github.com/InCentru/incentru/internal/tasks"
+)
+
+func ownTaskProblem(ctx context.Context, err error) error {
+	if errors.Is(err, tasks.ErrFromFile) {
+		return client.Problemf(http.StatusConflict, "This task is written in a file on this computer: change the file.")
+	}
+	return taskProblem(ctx, err)
+}
+
+func (o *nodeOps) OwnTask(ctx context.Context, id string) (client.OwnTask, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return client.OwnTask{}, err
+	}
+	f, err := e.Own().Get(id)
+	if err != nil {
+		return client.OwnTask{}, ownTaskProblem(ctx, err)
+	}
+	d, err := e.Def(ctx, tasks.PrefixOwn+id)
+	if err != nil {
+		return client.OwnTask{}, ownTaskProblem(ctx, err)
+	}
+	conns, err := e.Conns()
+	if err != nil {
+		return client.OwnTask{}, err
+	}
+	// The editor knows systems by the names they have now.
+	for k, s := range f.Task.Systems {
+		if c, ok := tasks.OwnConn(s, conns); ok {
+			f.Task.Systems[k] = contract.OwnSystem{Integration: c.Connector, ID: c.ID, Name: c.Name}
+		}
+	}
+	v := client.OwnTask{ID: id, Task: f.Task, Forms: stageForms(d), File: f.Path != ""}
+	if d.Problem != nil {
+		v.Problem = d.Problem.In(i18n.From(ctx), nil)
+	}
+	return v, nil
+}
+
+// stageForms are the ids of what the task's steps run. A step that cannot run here has the id it
+// would have on the system named in the task, which leads nowhere.
+func stageForms(d tasks.Def) []string {
+	out := make([]string, len(d.Own.Steps))
+	for i, s := range d.Own.Steps {
+		conn := d.Own.Systems[s.System].Name
+		switch {
+		case i < len(d.Stages) && d.Stages[i].Def.ID != "":
+			out[i] = d.Stages[i].Def.ID
+		case s.Recipe != "":
+			out[i] = tasks.PrefixRecipe + s.Recipe
+		case s.Task != "":
+			out[i] = tasks.PrefixTask + conn + ":" + s.Task
+		default:
+			out[i] = tasks.PrefixAction + conn + ":" + s.Action
+		}
+	}
+	return out
+}
+
+func (o *nodeOps) SaveOwnTask(ctx context.Context, id string, t contract.OwnTask) (client.OwnTask, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return client.OwnTask{}, err
+	}
+	conns, err := e.Conns()
+	if err != nil {
+		return client.OwnTask{}, err
+	}
+	for k, s := range t.Systems {
+		for _, c := range conns {
+			if s.ID == "" && s.Name == c.Name {
+				t.Systems[k] = contract.OwnSystem{Integration: c.Connector, ID: c.ID, Name: c.Name}
+			}
+		}
+	}
+	d, err := e.OwnDef(t)
+	if err != nil {
+		return client.OwnTask{}, err
+	}
+	if d.Problem != nil {
+		return client.OwnTask{}, client.Problemf(http.StatusBadRequest, "%s", d.Problem.In(i18n.From(ctx), nil))
+	}
+	if id != "" {
+		if _, err := e.Own().Get(id); err != nil {
+			return client.OwnTask{}, ownTaskProblem(ctx, err)
+		}
+	}
+	t.ID = id
+	if t, err = e.Own().Save(t); err != nil {
+		return client.OwnTask{}, ownTaskProblem(ctx, err)
+	}
+	return client.OwnTask{ID: t.ID, Task: t, Forms: stageForms(d)}, nil
+}
+
+func (o *nodeOps) DeleteOwnTask(ctx context.Context, id string) error {
+	e, err := o.taskEngine()
+	if err != nil {
+		return err
+	}
+	re, err := o.routineEngine()
+	if err != nil {
+		return err
+	}
+	items, err := re.List()
+	if err != nil {
+		return err
+	}
+	for _, it := range items {
+		for _, d := range it.Do {
+			if d.Task != nil && d.Task.ID == tasks.PrefixOwn+id {
+				return client.Problemf(http.StatusConflict, "The routine %s runs this task: delete or change the routine first.", it.Name)
+			}
+		}
+	}
+	return ownTaskProblem(ctx, e.Own().Delete(id))
+}
+
+func (o *nodeOps) OwnTaskFromRuns(ctx context.Context, runs []string) (client.OwnTask, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return client.OwnTask{}, err
+	}
+	t, err := e.OwnFromRuns(runs)
+	if err != nil {
+		return client.OwnTask{}, ownTaskProblem(ctx, err)
+	}
+	d, err := e.OwnDef(t)
+	if err != nil {
+		return client.OwnTask{}, err
+	}
+	// Whatever is still wrong with it is said when it is saved: the person may change it first.
+	return client.OwnTask{Task: t, Forms: stageForms(d)}, nil
+}
+
+func (o *nodeOps) ShareOwnTask(ctx context.Context, id string) (client.OwnTaskFile, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return client.OwnTaskFile{}, err
+	}
+	d, err := e.Def(ctx, tasks.PrefixOwn+id)
+	if err != nil {
+		return client.OwnTaskFile{}, ownTaskProblem(ctx, err)
+	}
+	cs, err := o.copyState(true)
+	if err != nil {
+		return client.OwnTaskFile{}, err
+	}
+	scanner, table := copies.NewScanner(cs.words), masking.NewTable()
+	shared, err := d.Share(func(s string) string { return scanner.Scan(s, table) })
+	if err != nil {
+		return client.OwnTaskFile{}, ownTaskProblem(ctx, err)
+	}
+	raw, err := json.MarshalIndent(shared.Task, "", "  ")
+	if err != nil {
+		return client.OwnTaskFile{}, err
+	}
+	name := copies.Slug(shared.Task.Name)
+	if name == "" {
+		name = "task"
+	}
+	look, err := o.lookAt(ctx, e, shared.Task, nil)
+	if err != nil {
+		return client.OwnTaskFile{}, err
+	}
+	// The file names integrations, not the systems here, and so does what is shown of it.
+	names := map[string]string{}
+	for _, s := range look.Systems {
+		for _, c := range s.Choices {
+			names[c] = s.Name
+		}
+	}
+	for i, st := range look.Steps {
+		if shared.Task.Steps[i].Recipe != "" && len(shared.Task.Steps[i].Systems) == 0 {
+			look.Steps[i].Systems, look.Steps[i].Parts = []string{}, nil // every system that can
+			continue
+		}
+		for j, name := range st.Systems {
+			st.Systems[j] = names[name]
+		}
+		for j := range st.Parts {
+			st.Parts[j].System = names[st.Parts[j].System]
+		}
+	}
+	v := client.OwnTaskFile{Name: name + ".json", Text: string(raw) + "\n", Look: look, Asked: []string{}, Reworded: shared.Reworded}
+	for _, label := range shared.Asked {
+		if l := o.anyModule(d)(i18n.From(ctx), label); !slices.Contains(v.Asked, l) {
+			v.Asked = append(v.Asked, l)
+		}
+	}
+	return v, nil
+}
+
+// anyModule translates a text of any of the task's modules.
+func (o *nodeOps) anyModule(d tasks.Def) func(lang, s string) string {
+	return func(lang, s string) string {
+		for _, p := range d.Parts {
+			if m := p.Conn.Module(); m != nil {
+				if tr := m.T(lang, s); tr != s {
+					return tr
+				}
+			}
+		}
+		return i18n.T(lang, s)
+	}
+}
+
+func (o *nodeOps) OpenOwnTask(ctx context.Context, file string, systems map[string]string) (client.OwnTaskLook, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return client.OwnTaskLook{}, err
+	}
+	t, err := contract.ParseOwnTask([]byte(file))
+	if err != nil {
+		return client.OwnTaskLook{}, client.Problemf(http.StatusBadRequest, "This file is not a task incentru can open: %v", err)
+	}
+	return o.lookAt(ctx, e, t, systems)
+}
+
+// lookAt says all a task from a file does, with its steps on the connections chosen for its
+// systems, or on the only one there is. What the file itself says of the systems beyond their
+// integration is ignored: it is about another computer.
+func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTask, chosen map[string]string) (client.OwnTaskLook, error) {
+	lang := i18n.From(ctx)
+	conns, err := e.Conns()
+	if err != nil {
+		return client.OwnTaskLook{}, err
+	}
+	look := client.OwnTaskLook{Systems: []client.OwnTaskSystem{}, Questions: []client.OwnTaskQuestion{}, Steps: []client.OwnTaskStep{}}
+	systems := map[string]contract.OwnSystem{}
+	// shown are the systems the steps are described on: the chosen ones, else any of the
+	// integration, whose words are the same.
+	shown := map[string]contract.OwnSystem{}
+	missing := ""
+	for _, k := range slices.Sorted(maps.Keys(t.Systems)) {
+		s := client.OwnTaskSystem{Key: k, Integration: t.Systems[k].Integration, Name: t.Systems[k].Integration, Choices: []string{}}
+		if m := o.moduleOf(s.Integration); m != nil {
+			s.Name = m.Name
+		}
+		systems[k] = contract.OwnSystem{Integration: s.Integration}
+		shown[k] = systems[k]
+		for _, c := range conns {
+			if c.Connector != s.Integration {
+				continue
+			}
+			s.Choices = append(s.Choices, c.Name)
+			sys := contract.OwnSystem{Integration: s.Integration, ID: c.ID, Name: c.Name}
+			if len(s.Choices) == 1 {
+				shown[k] = sys
+			}
+			if chosen[k] == c.Name {
+				s.Chosen, systems[k], shown[k] = c.Name, sys, sys
+			}
+		}
+		if len(s.Choices) == 1 {
+			s.Chosen, systems[k] = s.Choices[0], shown[k]
+		}
+		switch {
+		case missing != "" || s.Chosen != "":
+		case len(s.Choices) == 0:
+			missing = i18n.T(lang, "This task needs %s: add it as a system first.", s.Name)
+		default:
+			missing = i18n.T(lang, "Choose which %s to use.", s.Name)
+		}
+		look.Systems = append(look.Systems, s)
+	}
+	t.Systems = shown
+	d, err := e.OwnDef(t)
+	if err != nil {
+		return look, err
+	}
+	names := map[string]string{} // the titles of the steps so far, by key
+	for i, st := range t.Steps {
+		var def tasks.Def
+		if i < len(d.Stages) {
+			def = d.Stages[i].Def
+		}
+		v := o.lookAtStep(ctx, t, st, def, names, d.Stages)
+		names[st.Key] = v.Title
+		look.Steps = append(look.Steps, v)
+	}
+	for _, in := range t.Inputs {
+		q := client.OwnTaskQuestion{Label: in.Label, Type: in.Type, Required: in.Required}
+		if in.Default != nil {
+			q.Preset = sayValue(lang, in.Default)
+		}
+		look.Questions = append(look.Questions, q)
+	}
+	t.Systems = systems
+	look.Task = t
+	if look.Problem = missing; missing == "" && d.Problem != nil {
+		look.Problem = d.Problem.In(lang, nil)
+	}
+	return look, nil
+}
+
+func (o *nodeOps) lookAtStep(ctx context.Context, t contract.OwnTask, st contract.OwnStep, d tasks.Def, names map[string]string, stages []tasks.Stage) client.OwnTaskStep {
+	lang := i18n.From(ctx)
+	key := st.Action + st.Task + st.Recipe
+	v := client.OwnTaskStep{Title: key, Systems: d.Systems(), Changes: true, Optional: st.Optional || st.Off, Off: st.Off, Details: []client.TaskDetail{}}
+	tx := texts{lang: lang, module: d.Module()}
+	form := map[string]contract.TaskInput{}
+	switch {
+	case len(d.Parts) > 0:
+		v.Title, v.Known, v.Changes = tx.of(d.Title), true, d.Changes()
+		if !d.Action {
+			v.Parts = formSteps(lang, d.Parts, "")
+		}
+	default:
+		// No connection of the integration is here. Its words may be, when it is installed.
+		if tx.module = o.moduleOf(t.Systems[st.System].Integration); tx.module != nil {
+			if a := tx.module.Actions[st.Action]; a != nil {
+				if v.Known = a.Title != ""; v.Known {
+					v.Title = tx.of(a.Title)
+				}
+				v.Changes = !a.ReadOnly
+			}
+			for _, mt := range tx.module.Tasks {
+				if mt.Key == st.Task && st.Task != "" {
+					v.Title, v.Known, v.Changes = tx.of(mt.Title), true, mt.Changes(tx.module)
+				}
+			}
+		}
+		if r := contract.Recipe(st.Recipe); r != nil {
+			v.Title, v.Known = i18n.T(lang, r.Title), true
+		}
+	}
+	if v.Systems == nil {
+		v.Systems = []string{}
+	}
+	for _, in := range d.Inputs {
+		form[in.Key] = in
+	}
+	// The form's order first, then what the form does not know, so that nothing goes unsaid.
+	keys := []string{}
+	for _, in := range d.Inputs {
+		if _, ok := st.Input[in.Key]; ok {
+			keys = append(keys, in.Key)
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(st.Input)) {
+		if !slices.Contains(keys, k) {
+			keys = append(keys, k)
+		}
+	}
+	for _, k := range keys {
+		v.Details = append(v.Details, o.lookAtDetail(lang, tx, t, k, st.Input[k], form[k], names, stages))
+	}
+	return v
+}
+
+func (o *nodeOps) lookAtDetail(lang string, tx texts, t contract.OwnTask, key string, from contract.OwnValue, in contract.TaskInput, names map[string]string, stages []tasks.Stage) client.TaskDetail {
+	v := client.TaskDetail{Label: tx.of(in.Label), Kind: "always"}
+	if in.Label == "" {
+		v.Label = preview.Humanize(key)
+	}
+	switch {
+	case from.Ask != "":
+		v.Kind = "ask"
+		for _, x := range t.Inputs {
+			if x.Key == from.Ask {
+				v.Says = x.Label
+			}
+		}
+	case from.From != nil:
+		v.Kind = "from"
+		what := from.From.Value
+		for _, s := range stages {
+			if s.Key != from.From.Step {
+				continue
+			}
+			for _, out := range tasks.Outputs(s.Def.ActionOf()) {
+				if out.Path == what {
+					what = outputLabel(texts{lang: lang, module: s.Def.Module()}, out)
+				}
+			}
+		}
+		if from.From.Take == contract.TakeAll {
+			v.Says = i18n.T(lang, "all of “%s” from “%s”", what, names[from.From.Step])
+		} else {
+			v.Says = i18n.T(lang, "“%s” from “%s”", what, names[from.From.Step])
+		}
+	default:
+		v.Says = sayValue(lang, from.Always)
+		for _, op := range in.Options {
+			if s, _ := from.Always.(string); s == op.Value && op.Label != "" {
+				v.Says = tx.of(op.Label)
+			}
+		}
+	}
+	return v
+}
+
+// outputLabel names a value an action gives, such as "Orders · Number".
+func outputLabel(t texts, out tasks.Output) string {
+	labels := make([]string, len(out.Labels))
+	for i, l := range out.Labels {
+		labels[i] = t.of(l)
+	}
+	return strings.Join(labels, " · ")
+}
+
+// sayValue is a value a file holds, whole, as a person reads it. What is not plain is shown as
+// it is written.
+func sayValue(lang string, v any) string {
+	switch x := v.(type) {
+	case bool:
+		if x {
+			return i18n.T(lang, "Yes")
+		}
+		return i18n.T(lang, "No")
+	case string:
+		if p := periodLabel(i18n.WithLang(context.Background(), lang), x); p != x {
+			return p
+		}
+		return x
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return ""
+	}
+	if list, ok := v.([]any); ok && !slices.ContainsFunc(list, func(y any) bool { _, text := y.(string); return !text }) {
+		return preview.Words(v)
+	}
+	return string(raw)
+}

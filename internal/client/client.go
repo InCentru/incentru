@@ -32,6 +32,7 @@ type Ops interface {
 	ReviewOps
 	CheckUpOps
 	TaskOps
+	OwnTaskOps
 	RoutineOps
 	JobOps
 	UsageOps
@@ -323,6 +324,10 @@ type ImportResult struct {
 	// and are added again from the marketplace by hand.
 	IntegrationsAdded   []string `json:"integrations_added"`
 	IntegrationsMissing []string `json:"integrations_missing"`
+	// TasksAdded are the names of the tasks the person made that were brought in; TasksKept
+	// those already here, left as they are.
+	TasksAdded []string `json:"tasks_added"`
+	TasksKept  []string `json:"tasks_kept"`
 }
 
 // IntegrationsView is the marketplace as this machine sees it.

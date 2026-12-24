@@ -62,7 +62,8 @@ export function keepable(a: Answers): Answers {
       key: c.key, name: c.name, logo: c.logo, description: c.description, sign_in: c.sign_in, sign_in_fields: c.sign_in_fields,
       tasks: (c.tasks || []).map((k) => ({ key: k.key, title: k.title, request: "" })),
     })),
-    tasks: a.tasks?.map((k) => ({
+    // The name of a task a person made may name somebody.
+    tasks: a.tasks?.filter((k) => !k.own).map((k) => ({
       id: k.id, title: k.title, family: k.family, systems: k.systems, changes: k.changes, report: k.report, steps: k.steps,
     })),
   };

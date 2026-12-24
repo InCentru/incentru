@@ -100,6 +100,7 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 			return err == nil && inForce.ReadOnly
 		},
 		Finished: finished,
+		Own:      ownTasks(directory, locksFile),
 		Made:     made,
 		Log:      log,
 	}

@@ -4,6 +4,15 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Make your own tasks.** Put together what your systems can do, step after step, in the app. Each detail
+  is always the same, asked for, or taken from what an earlier step found. Something you just did can become
+  a task with **Save as a task**. Your tasks run like the ready-made ones: a preview first, undo after, later or
+  as a routine, and from your AI tool under the same approvals. Save one to a file to give it to somebody
+  else: people and things you picked are left out, and whoever opens it sees all it does before adding it.
+  On a server, write them as files and check them with `incentru tasks check`. See
+  [Making your own](docs/tasks.md#making-your-own).
+- **A routine can turn a task's optional steps on or off**, and **Make it a routine** keeps the steps you chose.
+- **A setup file brings your own tasks too.**
 - **Connect WordPress and Nextcloud with one button.** Type the site's address, approve on the site's own
   page, and incentru gets a password made for it alone. There is nothing to copy. It works through a
   paired server too. Where a site can't do it, the form says why and asks for the password as before.

@@ -22,10 +22,15 @@ export function toBase64(bytes: Uint8Array): string {
 
 /** saveFile saves a file the Client made: the browser, or the app window, puts it in Downloads. */
 export function saveFile(f: CopyFile): void {
-  const url = URL.createObjectURL(new Blob([fromBase64(f.data)], { type: f.type }));
+  saveText(f.name, fromBase64(f.data), f.type);
+}
+
+/** saveText saves a file with the content. */
+export function saveText(name: string, content: BlobPart, type: string): void {
+  const url = URL.createObjectURL(new Blob([content], { type }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = f.name;
+  a.download = name;
   document.body.appendChild(a);
   a.click();
   a.remove();

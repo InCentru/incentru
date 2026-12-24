@@ -6,8 +6,10 @@
   import { onDestroy, onMount } from "svelte";
   import { api, get, post } from "../lib/api";
   import { t } from "../lib/i18n";
+  import { setMade } from "../lib/draft";
+  import { to } from "../lib/router";
   import { app, toast } from "../lib/store.svelte";
-  import type { TaskRun, TaskUndo } from "../lib/types";
+  import type { OwnTask, TaskRun, TaskUndo } from "../lib/types";
   import { when } from "../lib/when";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
@@ -18,7 +20,7 @@
   import RunSteps from "../parts/RunSteps.svelte";
   import Shown from "../parts/Shown.svelte";
   import Welcome from "../parts/Welcome.svelte";
-  import { dot, over, stateWords } from "./tasks";
+  import { dot, over, ownId, stateWords } from "./tasks";
 
   const id = app.route.arg || "";
   const path = `/api/runs/${encodeURIComponent(id)}`;
@@ -68,6 +70,17 @@
       busy = false;
     }
   }
+  async function keep() {
+    busy = true;
+    try {
+      setMade(await post<OwnTask>("/api/own-tasks/from-runs", { runs: [id] }));
+      location.hash = to("own-task", "new");
+    } catch (e) {
+      error = (e as Error).message;
+    } finally {
+      busy = false;
+    }
+  }
   async function cancel() {
     busy = true;
     try {
@@ -99,7 +112,8 @@
 
   {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
   <RunSteps systems={run.systems} onundo={run.can_undo ? (s) => askUndo([s]) : undefined} />
-  {#each run.results || [] as r, i (i)}<section class="panel"><Shown shown={r} /></section>{/each}
+  <!-- A person's own task shows what each step found with the step. -->
+  {#each (!ownId(run.task || "") && run.results) || [] as r, i (i)}<section class="panel"><Shown shown={r} /></section>{/each}
 
   {#if run.welcome}<Welcome welcome={run.welcome} id={run.id} />{/if}
 
@@ -122,6 +136,7 @@
     {#if run.can_undo && !undo}<Button disabled={busy} onclick={() => askUndo()}>{t("Undo all")}</Button>{/if}
     {#if run.state === "scheduled"}<Button disabled={busy} onclick={cancel}>{t("Don't run it")}</Button>{/if}
     {#if run.task}<Button href={"#task/" + encodeURIComponent(run.task)}>{t("Run it again")}</Button>{/if}
+    {#if run.task && over(run) && !ownId(run.task)}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
   </div>
 {:else if error}
   <PageHeader title={t("This run is not here")} line={t("Runs are kept for 30 days.")} />

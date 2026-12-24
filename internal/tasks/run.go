@@ -351,7 +351,12 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 	r.State = RunRunning
 	_ = e.save(r)
 	failed, waiting := false, false
+	stage, stopped := "", false
 	for i, s := range r.Plan.Systems {
+		if s.Stage != stage {
+			// In an own task, a step that failed ends the task: no later step starts.
+			stage, stopped = s.Stage, failed
+		}
 		if i > 0 && s.For != nil && s.For.N != r.Plan.Systems[i-1].For.N {
 			// What failed for one person does not stop the next.
 			if failed {
@@ -362,10 +367,24 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 		if s.LeftOut != nil || s.Off {
 			continue
 		}
+		if stopped {
+			for _, st := range s.Steps[min(s.Next, len(s.Steps)):] {
+				e.skip(st)
+			}
+			s.Next = len(s.Steps)
+			continue
+		}
 		if s.conn.C == nil {
 			if err := e.attach(s); err != nil {
 				e.stopSystem(s, i18n.F("%s is no longer set up on this computer.", i18n.V(s.Conn)))
 				failed = true
+				continue
+			}
+		}
+		if s.Later {
+			if ready, f := e.runLater(r, s); !ready {
+				failed = failed || f
+				_ = e.save(r)
 				continue
 			}
 		}
@@ -987,6 +1006,9 @@ func (p *Plan) redactValues(values []string) {
 	for _, s := range p.Systems {
 		for k, v := range s.Bound {
 			s.Bound[k] = redact(v, values)
+		}
+		for k, v := range s.Known {
+			s.Known[k] = redact(v, values)
 		}
 		for _, st := range s.Steps {
 			st.Title = redactString(st.Title, values)

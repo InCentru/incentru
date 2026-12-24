@@ -5,7 +5,7 @@
 
 import { literal } from "../lib/cel";
 import { N_, t, tn } from "../lib/i18n";
-import type { Routine, TaskForm, TaskPlan, TaskRun, TaskShown, TaskStepView, TaskSummary, TaskSystemView } from "../lib/types";
+import type { Routine, TaskForm, TaskFormSystem, TaskInput, TaskPlan, TaskRun, TaskShown, TaskStepView, TaskSummary, TaskSystemView } from "../lib/types";
 
 /** FAMILIES are the kinds of work, in the order Tasks shows them. */
 export const FAMILIES: [string, string][] = [
@@ -22,11 +22,12 @@ export const FAMILIES: [string, string][] = [
 export interface TaskGroup {
   key: string;
   title: string;
-  tasks: { id: string; title: string; line: string }[];
+  tasks: { id: string; title: string; line: string; problem?: boolean }[];
 }
 
 /** line is what stands under a task's name: where it runs, and that it asks first. */
 export function line(task: TaskSummary): string {
+  if (task.problem) return task.problem;
   const where = (task.systems || []).join(", ");
   return [where, task.changes ? t("Waits for your OK") : ""].filter(Boolean).join(" · ");
 }
@@ -39,9 +40,17 @@ export const overPeriod = (k: Kind): boolean => k.family === "reports" || /^reci
 /** nowFirst puts the tasks that give an answer at once before the reports over a period. */
 export const nowFirst = <T extends Kind>(tasks: T[]): T[] => [...tasks.filter((k) => !overPeriod(k)), ...tasks.filter(overPeriod)];
 
-/** groups puts the tasks under their kind of work. With system, only the tasks that run there. */
+/** ownId is the id of a task a person made, in the address of its editor, or "". */
+export const ownId = (task: string): string => (task.startsWith("own:") ? task.slice(4) : "");
+
+/**
+ * groups puts the tasks a person made first, and the others under their kind of work. With
+ * system, only the tasks that run there.
+ */
 export function groups(tasks: TaskSummary[], system?: string | null): TaskGroup[] {
-  const shown = nowFirst(system ? tasks.filter((k) => (k.systems || []).includes(system)) : tasks);
+  const here = system ? tasks.filter((k) => (k.systems || []).includes(system)) : tasks;
+  const own = { key: "own", title: t("Your tasks"), tasks: here.filter((k) => k.own).map((k) => ({ id: k.id, title: k.title, line: line(k), problem: !!k.problem })) };
+  const shown = nowFirst(here.filter((k) => !k.own));
   const known = new Set(FAMILIES.map(([f]) => f));
   const out: TaskGroup[] = [...FAMILIES, ["", N_("Other")] as [string, string]].map(([key, title]) => ({
     key: key || "other",
@@ -50,7 +59,7 @@ export function groups(tasks: TaskSummary[], system?: string | null): TaskGroup[
       .filter((k) => (key ? k.family === key : !known.has(k.family || "")))
       .map((k) => ({ id: k.id, title: k.title, line: line(k) })),
   }));
-  return out.filter((g) => g.tasks.length);
+  return [own, ...out].filter((g) => g.tasks.length);
 }
 
 export interface ChangeRow {
@@ -72,7 +81,7 @@ export function changes(systems: TaskSystemView[] | null): ChangeRow[] {
     for (const step of (sys.steps || []).filter(changing)) {
       if (step.later) {
         const what = step.wait_days ? `${step.title} · ${tn(step.wait_days, "After {n} day", "After {n} days")}` : step.title;
-        rows.push({ system: sys.system, what, now: "", after: step.names?.length ? step.names.join(", ") : t("Worked out when it runs") });
+        rows.push({ system: sys.system, what, now: "", after: step.names?.length ? step.names.join(", ") : sys.details?.length ? sys.details.join(" · ") : t("Worked out when it runs") });
         continue;
       }
       for (const item of step.items || []) {
@@ -139,9 +148,38 @@ export function count(plan: Pick<TaskPlan, "changes" | "systems">): string {
 export const permanent = (systems: TaskSystemView[] | null): boolean =>
   (systems || []).some((s) => !s.off && !s.left_out && (s.steps || []).some((k) => changing(k) && k.undo === "no"));
 
-/** choosing says a person can choose what a task does: which systems, or which optional steps. */
+/** A step of a person's own task, or the whole of any other task, with the systems it runs on. */
+export interface Stage {
+  key: string;
+  title: string;
+  /** It can be left out as a whole, by the id "@<key>". */
+  optional: boolean;
+  systems: TaskFormSystem[];
+}
+
+/** stages are the parts of a task to choose from. A task nobody made has one, without a key. */
+export function stages(form: Pick<TaskForm, "steps_by_system">): Stage[] {
+  const out: Stage[] = [];
+  for (const s of form.steps_by_system) {
+    const key = s.stage || "";
+    if (out.at(-1)?.key !== key || !out.length) out.push({ key, title: s.stage_title || "", optional: !!s.stage_optional, systems: [] });
+    out.at(-1)!.systems.push(s);
+  }
+  return out;
+}
+
+/** systemKey is what a request turns the system on or off by, in that step of an own task. */
+export const systemKey = (s: TaskFormSystem): string => (s.stage ? `${s.system}@${s.stage}` : s.system);
+
+/** needed says an input has to do with what the person's own task will run, with its steps on or off. */
+export const needed = (i: TaskInput, on: Record<string, boolean>): boolean => !i.stages?.length || i.stages.some((k) => on["@" + k] !== false);
+
+/**
+ * choosing says a person can choose what a task does inside its steps: which systems, or which
+ * optional steps. A whole step of an own task is chosen before, with what it asks for.
+ */
 export const choosing = (form: Pick<TaskForm, "steps_by_system">): boolean =>
-  form.steps_by_system.length > 1 || form.steps_by_system.some((s) => s.steps.some((k) => k.optional));
+  stages(form).some((g) => g.systems.length > 1 || g.systems.some((s) => s.steps.some((k) => k.optional)));
 
 /** csv is a report's results as a spreadsheet file reads them, each table with its name above it. */
 export function csv(results: TaskShown[]): string {
@@ -190,11 +228,24 @@ export const over = (run: TaskRun): boolean => !["scheduled", "running", "waitin
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const pad = (n: number) => String(n).padStart(2, "0");
 
+/** chosen are the steps turned on or off otherwise than the task's form has them. */
+export function chosen(form: Pick<TaskForm, "steps_by_system">, on: Record<string, boolean>): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  const add = (id: string, usual: boolean) => {
+    if (on[id] !== undefined && on[id] !== usual) out[id] = on[id];
+  };
+  for (const s of form.steps_by_system) {
+    if (s.stage_optional) add("@" + s.stage, !!s.stage_on);
+    for (const st of s.steps) if (st.optional) add(st.id, st.on);
+  }
+  return out;
+}
+
 /**
- * routineFrom is a new routine that runs the task again with the same inputs: every week, on
- * this day at this hour, asking first.
+ * routineFrom is a new routine that runs the task again with the same inputs and steps: every
+ * week, on this day at this hour, asking first.
  */
-export function routineFrom(form: Pick<TaskForm, "id" | "title" | "inputs">, inputs: Record<string, unknown>, now = new Date()): Routine {
+export function routineFrom(form: Pick<TaskForm, "id" | "title" | "inputs">, inputs: Record<string, unknown>, now = new Date(), steps: Record<string, boolean> = {}): Routine {
   const input: Record<string, string> = {};
   for (const i of form.inputs) {
     const v = inputs[i.key];
@@ -204,7 +255,7 @@ export function routineFrom(form: Pick<TaskForm, "id" | "title" | "inputs">, inp
   return {
     name: form.title,
     when: { schedule: { every: "week", days: [DAYS[now.getDay()]], at: `${pad(now.getHours())}:00` } },
-    do: [{ task: { id: form.id, input } }],
+    do: [{ task: { id: form.id, input, ...(Object.keys(steps).length ? { steps } : {}) } }],
     ask_first: true,
   };
 }

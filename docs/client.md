@@ -324,7 +324,8 @@ chart never do).
 work, each a short flow: who or what, what happens when there is something to choose, a check of
 every change with its value now and after, and done, with undo. Something that only looks shows its
 results under its form. **Check-up**, first on the page, tells what to fix on a website or in a system
-(see [Check-up](check-up.md)). **Runs by itself** holds your routines, each with a switch, and the
+(see [Check-up](check-up.md)). **Make a task** puts several steps together into a task of your own, which you
+can save to a file for somebody else ([Making your own](tasks.md#making-your-own)). **Runs by itself** holds your routines, each with a switch, and the
 ready-made ones. Home shows a few tasks under **Do something**. None of this needs an AI tool.
 See [Tasks](tasks.md) and [Routines](routines.md).
 

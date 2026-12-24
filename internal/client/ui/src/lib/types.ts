@@ -303,6 +303,12 @@ export interface TaskSummary {
   fits?: string[];
   /** The input several people can fill in at once; none when the task is for one at a time. */
   many?: string;
+  /** A person made it. file: it is written in a file. problem: why it cannot run here. */
+  own?: boolean;
+  file?: boolean;
+  problem?: string;
+  /** It cannot be a step of a task a person makes. */
+  alone?: boolean;
 }
 /** One of the several people a task runs for. */
 export interface TaskPerson {
@@ -331,6 +337,10 @@ export interface TaskInput {
   list?: string;
   /** Takes several picked things. */
   many?: boolean;
+  /** The one system to pick from; any will do when left out. */
+  system?: string;
+  /** The steps of a person's own task the answer goes to: with all of them left out, it is not needed. */
+  stages?: string[];
   /** Belongs under "More options". */
   more?: boolean;
 }
@@ -362,6 +372,8 @@ export interface TaskFormStep {
   optional: boolean;
   on: boolean;
   changes: boolean;
+  /** It gives administrator rights, which is chosen each time the task runs. */
+  admin?: boolean;
   undo?: string;
   wait_days?: number;
 }
@@ -369,6 +381,18 @@ export interface TaskFormStep {
 export interface TaskFormSystem {
   system: string;
   steps: TaskFormStep[];
+  /** The step of a person's own task these are part of, turned on or off as "@<stage>". */
+  stage?: string;
+  stage_title?: string;
+  stage_optional?: boolean;
+  stage_on?: boolean;
+}
+
+/** TaskOutput is a value an action gives, for a later step to use. many: there can be several. */
+export interface TaskOutput {
+  path: string;
+  label: string;
+  many?: boolean;
 }
 
 export interface TaskForm extends TaskSummary {
@@ -379,6 +403,8 @@ export interface TaskForm extends TaskSummary {
   suggests?: boolean;
   /** The key of the date input that says which day the task runs. */
   starts?: string;
+  /** What a single action gives. */
+  outputs?: TaskOutput[];
 }
 
 /** TaskSuggestion is a login and an address nobody has yet, and where the typed ones are in use. */
@@ -476,6 +502,80 @@ export interface TaskSystemView {
   left_out?: string;
   off?: boolean;
   steps: TaskStepView[] | null;
+  /** The step of a person's own task these are part of. */
+  stage?: string;
+  stage_title?: string;
+  stage_optional?: boolean;
+  /** What a step that is worked out when it runs is given, and where that comes from. */
+  details?: string[];
+}
+
+/** OwnTaskFile is a task a person made, as its file has it. */
+export interface OwnTaskFile {
+  name: string;
+  description?: string;
+  systems?: Record<string, { integration: string; id?: string; name?: string }>;
+  inputs?: { key: string; label: string; type: string; required?: boolean; default?: unknown }[];
+  steps: OwnTaskFileStep[];
+}
+
+export interface OwnTaskFileStep {
+  key: string;
+  system?: string;
+  systems?: string[];
+  action?: string;
+  task?: string;
+  recipe?: string;
+  optional?: boolean;
+  off?: boolean;
+  choices?: Record<string, boolean>;
+  input?: Record<string, OwnTaskValue>;
+}
+
+/** OwnTaskValue is where a detail comes from: one of the three. */
+export interface OwnTaskValue {
+  always?: unknown;
+  ask?: string;
+  from?: { step: string; value: string; take?: string };
+}
+
+/** OwnTask is a task a person made, with the id of the form of what each step runs. */
+export interface OwnTask {
+  id: string;
+  task: OwnTaskFile;
+  forms: string[];
+  file?: boolean;
+  problem?: string;
+}
+
+/** OwnTaskShared is a task ready to save as a file for somebody else. */
+export interface OwnTaskShared {
+  name: string;
+  text: string;
+  look: OwnTaskLook;
+  /** What is asked for instead of being in the file. */
+  asked: string[];
+  reworded?: boolean;
+}
+
+/** OwnTaskLook is all a task's file says, in words. */
+export interface OwnTaskLook {
+  task: OwnTaskFile;
+  systems: { key: string; integration: string; name: string; chosen: string; choices: string[] }[];
+  questions: { label: string; type: string; required?: boolean; preset?: string }[];
+  steps: OwnTaskLookStep[];
+  problem?: string;
+}
+
+export interface OwnTaskLookStep {
+  title: string;
+  known: boolean;
+  systems: string[];
+  changes: boolean;
+  optional?: boolean;
+  off?: boolean;
+  details: { label: string; kind: "always" | "ask" | "from"; says: string }[];
+  parts?: TaskFormSystem[];
 }
 
 /** TaskPlan is a checked task, ready to run until expires. */
@@ -611,7 +711,7 @@ export interface WhenFound {
 export interface Do {
   check?: { watches: string[] };
   tell?: { here?: boolean; summary?: boolean; email?: boolean; to?: string[] };
-  task?: { id: string; input?: Record<string, string>; systems?: string[] };
+  task?: { id: string; input?: Record<string, string>; systems?: string[]; steps?: Record<string, boolean> };
   list?: { name: string; from: string; kinds?: string[]; systems?: string[]; text?: string };
   review?: { filter?: string; systems?: string[] };
   check_up?: { systems?: string[] };

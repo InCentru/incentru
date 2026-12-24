@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -79,6 +80,8 @@ type Plan struct {
 	// req and prepare are what the plan was made with, so a report can plan the period before.
 	req     Request
 	prepare Prepare
+	// form is the task's inputs.
+	form []contract.TaskInput
 }
 
 // System is the task's steps on one connection, for one person when the plan is for several.
@@ -103,7 +106,25 @@ type System struct {
 	// Spec is the task as it was planned, and Action says it is one action's form.
 	Spec   contract.Task `json:"spec"`
 	Action bool          `json:"action,omitempty"`
-	conn   Conn
+
+	// The rest is set only in an own task: Stage is the key of its step, StageOf the id of the
+	// task or action that step runs and StageTitle its title, and StageOptional says the person
+	// may leave the step out.
+	Stage         string `json:"stage,omitempty"`
+	StageTitle    string `json:"stage_title,omitempty"`
+	StageOf       string `json:"stage_of,omitempty"`
+	StageOptional bool   `json:"stage_optional,omitempty"`
+	// Given is where each detail comes from.
+	Given []Given `json:"given,omitempty"`
+	// Later says a detail comes from a step that has not run yet: the steps are worked out when
+	// they run, with the details known before that in Known.
+	Later bool           `json:"later,omitempty"`
+	Known map[string]any `json:"known,omitempty"`
+
+	conn Conn
+	// after says an earlier step of the plan changes something on the same connection, so this
+	// one's reads wait for it.
+	after bool
 }
 
 // Step is one step of the task on one system.
@@ -282,12 +303,15 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 	if err != nil {
 		return nil, err
 	}
+	if d.Problem != nil {
+		return nil, &ProblemError{*d.Problem}
+	}
 	now := e.cfg.Now()
 	many, err := d.each(&req)
 	if err != nil {
 		return nil, err
 	}
-	checked, left, err := check(d.Inputs, req.Inputs, now)
+	checked, left, err := check(d.Needed(req.Steps), req.Inputs, now)
 	if err != nil {
 		return nil, err
 	}
@@ -298,7 +322,7 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 	}
 	searcher := e.searcher()
 	p := &Plan{ID: newID(), Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
-		req: req, prepare: prepare}
+		req: req, prepare: prepare, form: d.Inputs}
 	for _, in := range d.Inputs {
 		switch {
 		case in.Type == "password":
@@ -319,62 +343,19 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 		}
 	}
 	jobs := &previews{}
-	if len(req.Each) > 0 {
+	switch {
+	case len(req.Each) > 0:
 		e.planEach(ctx, p, d, many, checked, left, jobs)
-	}
-	for _, part := range d.Parts {
-		if len(req.Each) > 0 {
-			break
+	case d.Own != nil:
+		if err := e.planOwn(ctx, p, d, searcher, jobs); err != nil {
+			return nil, err
 		}
-		s := &System{Conn: part.Conn.Name, ConnID: part.Conn.ID, Connector: part.Conn.Connector, Action: d.Action, conn: part.Conn}
-		p.Systems = append(p.Systems, s)
-		if on, ok := req.Systems[s.Conn]; ok && !on {
-			s.Off = true
-		}
-		in := checked
-		if prepare != nil {
-			filled, err := prepare(s.Conn, checked)
-			if err != nil {
-				m := i18n.F("%s", i18n.V(err.Error()))
-				s.LeftOut = &m
-				in = nil
-			} else {
-				in = filled
+	default:
+		for _, part := range d.Parts {
+			if err := e.planPart(ctx, p, d, part, checked, left, searcher, jobs); err != nil {
+				return nil, err
 			}
 		}
-		if s.LeftOut == nil {
-			if d.Action {
-				s.Bound, s.LeftOut = bindAction(d.Inputs, in, part.Conn, actionOf(part), searcher)
-			} else {
-				s.Bound, s.LeftOut = bind(d.Inputs, in, part.Conn, searcher)
-			}
-			if d.joining() && s.LeftOut == nil {
-				if p.Person == nil {
-					conns, _ := e.conns()
-					if p.Person, err = newPerson(d.Inputs, searcher, conns, in); err != nil {
-						return nil, err
-					}
-				}
-				snap := snapOf(searcher, part.Conn)
-				joinSystem(s, p.Person, snap)
-				if c, _ := s.Bound["colleague"].(map[string]any); !empty(in["colleague"]) && c["found"] != true && snap != nil && !req.Systems[s.Conn] {
-					// The colleague does not use this system, so the new person starts without it.
-					s.Off = true
-				}
-				if part.Task.SignIn != "" {
-					v, _ := connector.EvalTask(part.Task.SignIn, map[string]any{"conn": settings(part.Conn)})
-					s.SignIn, _ = v.(string)
-				}
-			}
-		}
-		task := part.Task
-		if d.Action {
-			task = actionTask(task, d.Inputs, in)
-		} else {
-			task = leaveOut(task, left)
-		}
-		s.Spec = task
-		e.planSystem(ctx, p, s, task, req, jobs)
 	}
 	jobs.run(ctx, planTime(len(req.Each)))
 	// The person sees a password they typed as such, never its value.
@@ -406,6 +387,72 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 	e.plans[p.ID] = p
 	e.mu.Unlock()
 	return p, nil
+}
+
+// planPart works out the task's steps on one connection: it fills in and binds the inputs for it,
+// and adds the system to the plan.
+func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checked map[string]any, left []string, searcher *index.Searcher, jobs *previews) error {
+	s := &System{Conn: part.Conn.Name, ConnID: part.Conn.ID, Connector: part.Conn.Connector, Action: d.Action, conn: part.Conn}
+	p.Systems = append(p.Systems, s)
+	if on, ok := p.req.Systems[s.Conn]; ok && !on {
+		s.Off = true
+	}
+	in := checked
+	if p.prepare != nil {
+		filled, err := p.prepare(s.Conn, checked)
+		if err != nil {
+			m := i18n.F("%s", i18n.V(err.Error()))
+			s.LeftOut = &m
+			in = nil
+		} else {
+			in = filled
+		}
+	}
+	s.fill(d, part, in, left, searcher)
+	if s.LeftOut == nil {
+		if d.joining() {
+			if p.Person == nil {
+				var err error
+				conns, _ := e.conns()
+				if p.Person, err = newPerson(d.Inputs, searcher, conns, in); err != nil {
+					return err
+				}
+			}
+			snap := snapOf(searcher, part.Conn)
+			joinSystem(s, p.Person, snap)
+			if c, _ := s.Bound["colleague"].(map[string]any); !empty(in["colleague"]) && c["found"] != true && snap != nil && !p.req.Systems[s.Conn] {
+				// The colleague does not use this system, so the new person starts without it.
+				s.Off = true
+			}
+			if part.Task.SignIn != "" {
+				v, _ := connector.EvalTask(part.Task.SignIn, map[string]any{"conn": settings(part.Conn)})
+				s.SignIn, _ = v.(string)
+			}
+		}
+	}
+	e.planSystem(ctx, p, s, s.Spec, p.req, jobs)
+	return nil
+}
+
+// fill binds the inputs in for the system, unless it is left out, and sets the steps it runs.
+// left are the inputs left empty that are not sent.
+func (s *System) fill(d Def, part Part, in map[string]any, left []string, searcher *index.Searcher) {
+	if d.Action {
+		in = maps.Clone(in)
+		maps.DeleteFunc(in, func(k string, _ any) bool { return slices.Contains(left, k) })
+	}
+	if s.LeftOut == nil {
+		if d.Action {
+			s.Bound, s.LeftOut = bindAction(d.Inputs, in, part.Conn, actionOf(part), searcher)
+		} else {
+			s.Bound, s.LeftOut = bind(d.Inputs, in, part.Conn, searcher)
+		}
+	}
+	if d.Action {
+		s.Spec = actionTask(part.Task, d.Inputs, in)
+	} else {
+		s.Spec = leaveOut(part.Task, left)
+	}
 }
 
 // actionOf is what the module says about the action of an action's form.
@@ -440,23 +487,11 @@ func actionTask(t contract.Task, inputs []contract.TaskInput, given map[string]a
 // planSystem works out the steps on one system. Reads before the first change run now; a
 // change whose input depends on a step after it is worked out when it runs.
 func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contract.Task, req Request, jobs *previews) {
-	m := s.conn.Module()
 	unknown := map[string]bool{} // steps whose output is not known before the run
 	results := map[string]any{}
-	changed := false
+	changed := s.after
 	for _, cs := range task.Steps {
-		a := m.Actions[cs.Action]
-		st := &Step{ID: s.name() + "/" + cs.Key, Key: cs.Key, Title: cs.Title, Action: cs.Action,
-			Changes: a == nil || !a.ReadOnly, Optional: cs.Optional || cs.Off, On: !cs.Off, WaitDays: cs.WaitDays, Admin: cs.Admin}
-		if on, ok := req.Steps[s.Conn+"/"+cs.Key]; ok && st.Optional {
-			st.On = on
-		}
-		s.Steps = append(s.Steps, st)
-		st.Undo = undoState(m, cs)
-		if st.Changes && e.cfg.ReadOnly != nil && e.cfg.ReadOnly() {
-			b := i18n.F("incentru may only look at your systems on this computer.")
-			st.Blocked = &b
-		}
+		st := e.addStep(s, cs, req)
 		if !st.On || s.LeftOut != nil || s.Off {
 			if cs.Admin && s.LeftOut == nil && !s.Off {
 				if _, names, ok := e.each(s, cs, unknown, results); ok {
@@ -516,6 +551,37 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 		st.Later = true
 		st.Items = nil
 		unknown[cs.Key] = true
+	}
+}
+
+// addStep adds a step to the system, on or off as the person chose.
+func (e *Engine) addStep(s *System, cs contract.Step, req Request) *Step {
+	m := s.conn.Module()
+	a := m.Actions[cs.Action]
+	st := &Step{ID: s.name() + "/" + cs.Key, Key: cs.Key, Title: cs.Title, Action: cs.Action,
+		Changes: a == nil || !a.ReadOnly, Optional: cs.Optional || cs.Off, On: !cs.Off, WaitDays: cs.WaitDays, Admin: cs.Admin}
+	id := s.Conn + "/" + cs.Key
+	if s.Stage != "" {
+		id = st.ID
+	}
+	if on, ok := req.Steps[id]; ok && st.Optional {
+		st.On = on
+	}
+	s.Steps = append(s.Steps, st)
+	st.Undo = undoState(m, cs)
+	if st.Changes && e.cfg.ReadOnly != nil && e.cfg.ReadOnly() {
+		b := i18n.F("incentru may only look at your systems on this computer.")
+		st.Blocked = &b
+	}
+	return st
+}
+
+// listSteps adds the steps of s.Spec without working them out. later says they are worked out
+// when they run.
+func (e *Engine) listSteps(s *System, req Request, later bool) {
+	for _, cs := range s.Spec.Steps {
+		st := e.addStep(s, cs, req)
+		st.Later = later && st.On
 	}
 }
 
@@ -970,13 +1036,27 @@ func sortedKeys(m map[string]any) []string {
 }
 
 // Binding is what the plan changes, for binding an approval to it: each change step that is on,
-// with the input of each of its items, and whether it is worked out when it runs. Two plans with
-// the same binding make the same changes.
+// with the input of each of its items, and whether it is worked out when it runs. A step of an
+// own task that waits for an earlier one counts with where its details come from, also when it
+// only reads: a later change may use what it finds. Two plans with the same binding make the same
+// changes.
 func (p *Plan) Binding() []any {
 	var out []any
 	for _, sys := range p.Systems {
+		waits := sys.Stage != "" && !sys.Off && sys.LeftOut == nil &&
+			(sys.Later || slices.ContainsFunc(sys.Steps, func(st *Step) bool { return st.Later && st.On }))
+		if waits {
+			from, answers := map[string]any{}, map[string]any{}
+			for _, g := range sys.Given {
+				from[g.Key] = g.OwnValue
+				if g.Ask != "" {
+					answers[g.Key] = p.Inputs[g.Ask]
+				}
+			}
+			out = append(out, map[string]any{"stage": sys.name(), "of": sys.StageOf, "known": sys.Known, "from": from, "answers": answers})
+		}
 		for _, st := range sys.Steps {
-			if !st.Changes || !st.On || st.Skipped {
+			if !st.On || st.Skipped || !st.Changes && !(waits && st.Later) {
 				continue
 			}
 			var items []any

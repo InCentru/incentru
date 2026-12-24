@@ -105,16 +105,25 @@ func taskProblem(ctx context.Context, err error) error {
 	case errors.Is(err, tasks.ErrRunning):
 		return client.Problemf(http.StatusConflict, "This task is still running. Wait until it is done.")
 	}
+	var problem *tasks.ProblemError
+	if errors.As(err, &problem) {
+		return client.Problemf(http.StatusConflict, "%s", problem.Msg.In(i18n.From(ctx), nil))
+	}
 	return err
 }
 
 // texts translates a task's own words: a recipe's are incentru's, a module task's its module's.
+// Those of a task a person made are shown as they wrote them.
 type texts struct {
 	lang   string
 	module *contract.Module
+	own    bool
 }
 
 func (t texts) of(s string) string {
+	if t.own {
+		return s
+	}
 	if t.module != nil {
 		if tr := t.module.T(t.lang, s); tr != s {
 			return tr
@@ -140,12 +149,21 @@ func upperFirst(s string) string {
 }
 
 func taskSummary(ctx context.Context, d tasks.Def) client.TaskSummary {
-	t := texts{i18n.From(ctx), d.Module()}
+	t := texts{i18n.From(ctx), d.Module(), d.Own != nil}
 	s := client.TaskSummary{ID: d.ID, Title: t.of(d.Title), Description: t.of(d.Description), Family: d.Family,
 		Systems: d.Systems(), Joins: d.Joins, Changes: d.Changes(), Many: d.Many()}
-	s.Report = !s.Changes
+	s.Report, s.Alone = !s.Changes, d.Alone()
+	if s.Own = d.Own != nil; s.Own {
+		s.File = d.File != ""
+		if d.Problem != nil {
+			s.Problem = d.Problem.In(i18n.From(ctx), nil)
+		}
+	}
 	for _, p := range d.Parts {
 		s.Steps += len(p.Task.Steps)
+	}
+	if s.Problem != "" {
+		return s // it is offered for nobody and nothing
 	}
 	for _, in := range d.Inputs {
 		// The colleague whose access a new person gets does not make this a task about them.
@@ -218,7 +236,7 @@ func (o *nodeOps) Actions(ctx context.Context, system string) ([]client.ActionSu
 	}
 	out := make([]client.ActionSummary, 0, len(list))
 	for _, a := range list {
-		t := texts{i18n.From(ctx), a.Conn.Module()}
+		t := texts{lang: i18n.From(ctx), module: a.Conn.Module()}
 		v := client.ActionSummary{ID: a.ID, Key: a.Key, Title: t.of(a.Title), Description: t.of(a.Description),
 			System: a.Conn.Name, Connector: a.Conn.Connector, About: actionAbout(ctx, t, a.About), Changes: a.Changes,
 			Expert: a.Expert, AlwaysApprove: a.AlwaysApprove, Blocked: a.Blocked}
@@ -294,7 +312,7 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 		return client.TaskForm{}, taskProblem(ctx, err)
 	}
 	lang := i18n.From(ctx)
-	t := texts{lang, d.Module()}
+	t := texts{lang, d.Module(), d.Own != nil}
 	f := client.TaskForm{TaskSummary: taskSummary(ctx, d), Inputs: []client.TaskInput{}, StepsBySystem: []client.TaskFormSystem{}}
 	password := false
 	for _, in := range d.Inputs {
@@ -302,9 +320,9 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 			continue // incentru makes it: nobody fills it in
 		}
 		v := client.TaskInput{Key: in.Key, Label: t.of(in.Label), Help: upperFirst(t.of(in.Help)), Type: in.Type, Required: in.Required, Default: in.Default,
-			Kinds: in.Kinds, List: t.of(in.List), Many: in.Many, More: in.More}
+			Kinds: in.Kinds, List: t.of(in.List), Many: in.Many, More: in.More, Stages: d.AskedBy(in.Key)}
 		if contract.IsIndexKind(in.Type) {
-			v.Pick = in.Type
+			v.Pick, v.System = in.Type, d.PicksFrom(in.Key)
 		}
 		options := in.Options
 		if in.Type == "period" && len(options) == 0 {
@@ -322,14 +340,44 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 		password = password || in.Type == "password"
 		f.Inputs = append(f.Inputs, v)
 	}
-	for _, p := range d.Parts {
-		mt := texts{lang, p.Conn.Module()}
+	if d.Own != nil {
+		f.StepsBySystem = stageSteps(lang, d)
+	} else {
+		f.StepsBySystem = formSteps(lang, d.Parts, "")
+	}
+	for _, out := range tasks.Outputs(d.ActionOf()) {
+		f.Outputs = append(f.Outputs, client.TaskOutput{Path: out.Path, Label: outputLabel(t, out), Many: out.Many})
+	}
+	f.CanSchedule = !password && o.canKeepRuns()
+	f.Suggests, f.Starts = d.Suggests(), d.Starts()
+	return f, nil
+}
+
+// stageSteps are the steps of a task a person made, each with the systems it runs on.
+func stageSteps(lang string, d tasks.Def) []client.TaskFormSystem {
+	out := []client.TaskFormSystem{}
+	for _, st := range d.Stages {
+		title := texts{lang: lang, module: st.Def.Module()}.of(st.Def.Title)
+		for _, sys := range formSteps(lang, st.Def.Parts, "@"+st.Key) {
+			sys.Stage, sys.StageTitle, sys.StageOptional, sys.StageOn = st.Key, title, st.Optional, !st.Off
+			out = append(out, sys)
+		}
+	}
+	return out
+}
+
+// formSteps are the steps on each system. A step's id is the one a request turns it on or off
+// by; stage is "@" and the key of the own task's step they are part of, or "".
+func formSteps(lang string, parts []tasks.Part, stage string) []client.TaskFormSystem {
+	out := []client.TaskFormSystem{}
+	for _, p := range parts {
+		mt := texts{lang: lang, module: p.Conn.Module()}
 		sys := client.TaskFormSystem{System: p.Conn.Name, Steps: []client.TaskFormStep{}}
 		m := p.Conn.Module()
 		for _, s := range p.Task.Steps {
 			a := m.Actions[s.Action]
-			step := client.TaskFormStep{ID: p.Conn.Name + "/" + s.Key, Title: mt.of(s.Title), Optional: s.Optional || s.Off,
-				On: !s.Off, Changes: a == nil || !a.ReadOnly, WaitDays: s.WaitDays}
+			step := client.TaskFormStep{ID: p.Conn.Name + stage + "/" + s.Key, Title: mt.of(s.Title), Optional: s.Optional || s.Off,
+				On: !s.Off, Admin: s.Admin, Changes: a == nil || !a.ReadOnly, WaitDays: s.WaitDays}
 			if a != nil && !a.ReadOnly {
 				switch {
 				case s.Undo != nil || a.Undo.Action != "":
@@ -340,11 +388,9 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 			}
 			sys.Steps = append(sys.Steps, step)
 		}
-		f.StepsBySystem = append(f.StepsBySystem, sys)
+		out = append(out, sys)
 	}
-	f.CanSchedule = !password && o.canKeepRuns()
-	f.Suggests, f.Starts = d.Suggests(), d.Starts()
-	return f, nil
+	return out
 }
 
 // periodLabel names a period in words.
@@ -391,7 +437,7 @@ func (o *nodeOps) planView(ctx context.Context, p *tasks.Plan) client.TaskPlan {
 	v := client.TaskPlan{ID: p.ID, Task: p.Task, Title: o.taskTitle(ctx, p), Summary: changesSummary(ctx, changes, systems),
 		Changes: changes, Report: p.Report, Expires: p.Expires, Systems: o.systemViews(ctx, p), At: p.At}
 	for _, b := range p.Blocked() {
-		v.Blocked = append(v.Blocked, b.In(lang, nil))
+		v.Blocked = append(v.Blocked, b.In(lang, o.wordsOf(lang, p)))
 	}
 	v.Results = o.shownViews(ctx, p)
 	if e, err := o.taskEngine(); err == nil && p.Report {
@@ -402,8 +448,8 @@ func (o *nodeOps) planView(ctx context.Context, p *tasks.Plan) client.TaskPlan {
 
 // taskTitle is the plan's task's title in the person's language.
 func (o *nodeOps) taskTitle(ctx context.Context, p *tasks.Plan) string {
-	t := texts{lang: i18n.From(ctx)}
-	if !strings.HasPrefix(p.Task, tasks.PrefixRecipe) && len(p.Systems) > 0 {
+	t := texts{lang: i18n.From(ctx), own: strings.HasPrefix(p.Task, tasks.PrefixOwn)}
+	if !t.own && !strings.HasPrefix(p.Task, tasks.PrefixRecipe) && len(p.Systems) > 0 {
 		t.module = o.moduleOf(p.Systems[0].Connector)
 	}
 	return t.of(p.Title)
@@ -436,10 +482,19 @@ func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskS
 	lang := i18n.From(ctx)
 	out := []client.TaskSystemView{}
 	for _, s := range p.Systems {
-		t := texts{lang, o.moduleOf(s.Connector)}
+		t := texts{lang: lang, module: o.moduleOf(s.Connector)}
 		sv := client.TaskSystemView{For: taskPerson(s.For), System: s.Conn, Off: s.Off, Steps: []client.TaskStepView{}}
+		words := t.fn()
+		if s.Stage != "" {
+			// A step's note may name an earlier step, which is another module's.
+			words = o.wordsOf(lang, p)
+			sv.Stage, sv.StageTitle, sv.StageOptional = s.Stage, t.of(s.StageTitle), s.StageOptional
+			for _, m := range p.Details(s) {
+				sv.Details = append(sv.Details, m.In(lang, words))
+			}
+		}
 		if s.LeftOut != nil {
-			sv.LeftOut = s.LeftOut.In(lang, t.fn())
+			sv.LeftOut = s.LeftOut.In(lang, words)
 		}
 		for _, st := range s.Steps {
 			step := client.TaskStepView{ID: st.ID, Title: t.of(st.Title), State: st.State, Changes: st.Changes,
@@ -456,7 +511,7 @@ func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskS
 				iv := client.TaskItemView{ID: it.ID, State: it.State, Preview: translatePreview(it.Preview, lang, t.fn()),
 					Problems: it.Problems, Message: it.Message, Due: it.Due, CanUndo: it.CanUndo()}
 				if it.Note != nil {
-					iv.Message = it.Note.In(lang, t.fn())
+					iv.Message = it.Note.In(lang, words)
 				}
 				if it.Shown != nil {
 					sh := shownView(t, it.Shown)
@@ -470,6 +525,24 @@ func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskS
 		out = append(out, sv)
 	}
 	return out
+}
+
+// wordsOf translates a text of any module the plan runs on.
+func (o *nodeOps) wordsOf(lang string, p *tasks.Plan) func(string) string {
+	modules := []*contract.Module{}
+	for _, s := range p.Systems {
+		if m := o.moduleOf(s.Connector); m != nil && !slices.Contains(modules, m) {
+			modules = append(modules, m)
+		}
+	}
+	return func(s string) string {
+		for _, m := range modules {
+			if tr := m.T(lang, s); tr != s {
+				return tr
+			}
+		}
+		return i18n.T(lang, s)
+	}
 }
 
 func shownView(t texts, s *tasks.Shown) client.TaskShown {
@@ -487,7 +560,7 @@ func (o *nodeOps) shownViews(ctx context.Context, p *tasks.Plan) []client.TaskSh
 	var out []client.TaskShown
 	lang := i18n.From(ctx)
 	for _, s := range p.Systems {
-		t := texts{lang, o.moduleOf(s.Connector)}
+		t := texts{lang: lang, module: o.moduleOf(s.Connector)}
 		for _, st := range s.Steps {
 			for _, it := range st.Items {
 				if it.Shown != nil {
@@ -671,7 +744,7 @@ func (o *nodeOps) UndoTaskRun(ctx context.Context, id string, steps []string, pr
 				conn = s.Connector
 			}
 		}
-		t := texts{lang, o.moduleOf(conn)}
+		t := texts{lang: lang, module: o.moduleOf(conn)}
 		us := client.TaskUndoStep{ID: u.ID, For: taskPerson(u.For), System: u.Conn, Title: t.of(u.Title), Preview: translatePreview(u.Preview, lang, t.fn()),
 			OK: u.OK, Message: u.Message}
 		if u.Note != nil {

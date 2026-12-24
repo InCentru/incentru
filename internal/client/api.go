@@ -330,6 +330,7 @@ func (s *Server) routes() http.Handler {
 	s.reviewRoutes(mux)
 	s.checkUpRoutes(mux)
 	s.taskRoutes(mux)
+	s.ownTaskRoutes(mux)
 	s.routineRoutes(mux)
 	s.jobRoutes(mux)
 	s.usageRoutes(mux)

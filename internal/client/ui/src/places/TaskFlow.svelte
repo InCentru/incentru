@@ -6,12 +6,12 @@
   import { onDestroy, onMount, tick } from "svelte";
   import { get, post } from "../lib/api";
   import { saveFile } from "../lib/copies";
-  import { setDraft } from "../lib/draft";
+  import { setDraft, setMade } from "../lib/draft";
   import { type Chosen, filled, sent, sentEach, slotFor, takeFilled, takeGroup, takePicked } from "../lib/picked";
   import { t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
   import { app, toast } from "../lib/store.svelte";
-  import type { CopyFile, ReadyRoutine, TaskForm, TaskPlan, TaskInput, TaskRun, TaskSuggestion, TaskUndo } from "../lib/types";
+  import type { CopyFile, OwnTask, ReadyRoutine, TaskForm, TaskFormSystem, TaskPlan, TaskInput, TaskRun, TaskSuggestion, TaskUndo } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
@@ -24,8 +24,9 @@
   import Shown from "../parts/Shown.svelte";
   import Steps from "../parts/Steps.svelte";
   import Welcome from "../parts/Welcome.svelte";
-  import { byPerson, changes, choosing, count, csv, fillIn, leftOut, over, permanent, routineFrom, undoable } from "./tasks";
+  import { byPerson, changes, choosing, chosen, count, csv, fillIn, leftOut, needed, over, ownId, permanent, routineFrom, stages, systemKey, undoable } from "./tasks";
 
+  type Stage = ReturnType<typeof stages>[number];
   const id = app.route.arg || "";
   // The page the person came from, to go back to.
   const back = (() => {
@@ -75,7 +76,8 @@
       }
       if (form.many) group = several;
       for (const s of form.steps_by_system) {
-        systemsOn[s.system] = true;
+        systemsOn[systemKey(s)] = true;
+        if (s.stage_optional) stepsOn["@" + s.stage] = !!s.stage_on;
         for (const st of s.steps) stepsOn[st.id] = st.on;
       }
       // With nothing left to ask, the answer is there at once.
@@ -141,24 +143,28 @@
   const who = $derived(form?.inputs.some((i) => i.pick === "person"));
   const chooses = $derived(!!form && choosing(form));
   /** Something that only looks and leaves nothing to choose: its form and its results on one page. */
-  const onePage = $derived(!!form && !form.changes && !chooses);
+  const optional = $derived((form ? stages(form) : []).filter((g) => g.optional));
+  const onePage = $derived(!!form && !form.changes && !chooses && !optional.length);
   // The step at each place: 1, choosing what happens, is there only when something can be chosen.
   const stops = $derived(chooses ? [0, 1, 2, 3] : [0, 2, 3]);
   const names = $derived([who ? t("Who") : t("Details"), t("What happens"), t("Check"), t("Done")]);
   // Making the same new person's accounts again helps nobody: only the ready-made routine, which
   // takes each new person from another system, does.
   const repeats = $derived((!form?.suggests || !!ready) && !group.length);
-  const canGoOn = $derived(!!form && form.inputs.every((i) => !i.required || filled(values[i.key]) || (i.key === form!.many && group.length > 0)) && (!later || !!at));
-  const shownInputs = $derived((form?.inputs || []).filter((i) => !i.more && !(group.length && i.key === form?.many)));
-  const moreInputs = $derived((form?.inputs || []).filter((i) => i.more));
+  const canGoOn = $derived(!!form && form.inputs.every((i) => !i.required || !needed(i, stepsOn) || filled(values[i.key]) || (i.key === form!.many && group.length > 0)) && (!later || !!at));
+  const shownInputs = $derived((form?.inputs || []).filter((i) => !i.more && needed(i, stepsOn) && !(group.length && i.key === form?.many)));
+  const moreInputs = $derived((form?.inputs || []).filter((i) => i.more && needed(i, stepsOn)));
   // An action picks people and things from its own system only.
   const system = $derived(id.startsWith("action:") ? form?.steps_by_system[0]?.system : undefined);
-  const several = $derived((form?.steps_by_system.length || 0) > 1);
+  const own = ownId(id);
+  const groupsOf = $derived(form ? stages(form) : []);
+  /** offIn says a system's steps are left out. */
+  const offIn = (g: Stage, sys: TaskFormSystem) => g.systems.length > 1 && !systemsOn[systemKey(sys)];
   const rows = $derived(plan ? byPerson(plan.systems).map((g) => ({ ...g, rows: changes(g.systems) })).filter((g) => g.rows.length) : []);
   const left = $derived(plan ? leftOut(plan.systems) : []);
   const whenText = $derived(plan?.at ? new Date(plan.at).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }) : at ? new Date(at).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }) : "");
 
-  const inputs = () => Object.fromEntries((form?.inputs || []).filter((i) => filled(values[i.key])).map((i) => [i.key, sent(i, values[i.key])]));
+  const inputs = () => Object.fromEntries((form?.inputs || []).filter((i) => filled(values[i.key]) && needed(i, stepsOn)).map((i) => [i.key, sent(i, values[i.key])]));
 
   async function show(n: number) {
     step = n;
@@ -282,8 +288,23 @@
       location.hash = "#routines";
       return;
     }
-    setDraft(routineFrom(form, inputs()));
+    setDraft(routineFrom(form, inputs(), new Date(), chosen(form, stepsOn)));
     location.hash = to("routine", "new");
+  }
+
+  /** keep makes a task of the person's own of what just ran. */
+  async function keep() {
+    if (!run) return;
+    busy = true;
+    error = "";
+    try {
+      setMade(await post<OwnTask>("/api/own-tasks/from-runs", { runs: [run.id] }));
+      location.hash = to("own-task", "new");
+    } catch (e) {
+      error = (e as Error).message;
+    } finally {
+      busy = false;
+    }
   }
 
   /** saveReport saves the report's page as a file, with people's details replaced. */
@@ -346,6 +367,7 @@
   <div class="top" bind:this={top}>
     <a class="back" href={back.href}><Icon name="back" size={18} />{back.label}</a>
     <PageHeader title={form.title} line={form.description || (form.changes ? t("Nothing changes until you say yes.") : "")} />
+    {#if own && step === 0}<div class="buttons"><Button href={to("own-task", own)}>{t("Change this task")}</Button></div>{/if}
     {#if !onePage}<Steps steps={stops.map((s) => names[s])} now={stops.indexOf(step)} />{/if}
   </div>
 
@@ -367,15 +389,24 @@
           </ul>
         </div>
       {/if}
+      {#if optional.length}
+        <fieldset>
+          <legend>{t("What should happen?")}</legend>
+          {#each groupsOf as g, n (g.key)}
+            <label class="choice" class:off={!g.optional}><input type="checkbox" bind:checked={() => !g.optional || stepsOn["@" + g.key], (on) => (stepsOn["@" + g.key] = on)} disabled={!g.optional} />
+              <span class="what"><span>{n + 1}. {g.title}</span><span class="note">{g.systems.map((s) => s.system).join(", ")}</span></span></label>
+          {/each}
+        </fieldset>
+      {/if}
       {#each shownInputs as input (input.key)}
-        <Input {input} {system} note={noteFor(input)} id={"in-" + input.key} bind:value={values[input.key]} />
+        <Input {input} system={input.system || system} note={noteFor(input)} id={"in-" + input.key} bind:value={values[input.key]} />
       {/each}
       {#if moreInputs.length}
         <details class="more" bind:open={moreOpen}>
           <summary>{t("More options")}</summary>
           <div class="inner">
             {#each moreInputs as input (input.key)}
-              <Input {input} {system} id={"in-" + input.key} bind:value={values[input.key]} />
+              <Input {input} system={input.system || system} id={"in-" + input.key} bind:value={values[input.key]} />
             {/each}
           </div>
         </details>
@@ -410,17 +441,22 @@
   {:else if step === 1}
     <section class="panel">
       <h2>{t("What should happen?")}</h2>
-      {#each form.steps_by_system as sys (sys.system)}
+      {#each groupsOf as g, n (g.key)}
+      {#if !g.optional || stepsOn["@" + g.key]}
+      {@const several = g.systems.length > 1}
+      {#if g.key}<h3 class="stage">{n + 1}. {g.title}{#if !several}<span class="note">{g.systems[0].system}</span>{/if}</h3>{/if}
+      <!-- A step of a person's own task that leaves nothing to choose is said by its title alone. -->
+      {#each g.key && !several && !g.systems[0].steps.some((s) => s.optional) ? [] : g.systems as sys (sys.system)}
         <fieldset class="system">
           {#if several}
-            <label class="choice head"><input type="checkbox" bind:checked={systemsOn[sys.system]} />{sys.system}</label>
-          {:else}
+            <label class="choice head"><input type="checkbox" bind:checked={systemsOn[systemKey(sys)]} />{sys.system}</label>
+          {:else if !g.key}
             <legend class="head">{sys.system}</legend>
           {/if}
           {#if several && suggestion?.missing?.includes(sys.system)}<p class="quiet">{t("The colleague has no account here.")}</p>{/if}
           {#each sys.steps as st (st.id)}
-            <label class="choice" class:off={several && !systemsOn[sys.system]}>
-              <input type="checkbox" bind:checked={stepsOn[st.id]} disabled={!st.optional || (several && !systemsOn[sys.system])} />
+            <label class="choice" class:off={offIn(g, sys)}>
+              <input type="checkbox" bind:checked={stepsOn[st.id]} disabled={!st.optional || offIn(g, sys)} />
               <span class="what">
                 <span>{st.title}</span>
                 {#if st.wait_days}<span class="note">{tn(st.wait_days, "After {n} day", "After {n} days")}</span>{/if}
@@ -429,6 +465,8 @@
             </label>
           {/each}
         </fieldset>
+      {/each}
+      {/if}
       {/each}
       <div class="buttons">
         <Button onclick={() => show(0)}>{t("Back")}</Button>
@@ -499,7 +537,7 @@
       {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
       <RunSteps systems={run.systems} />
       {#if run.welcome}<Welcome welcome={run.welcome} id={run.id} />{/if}
-      {#each run.results || [] as r, i (i)}<Shown shown={r} />{/each}
+      {#each (!own && run.results) || [] as r, i (i)}<Shown shown={r} />{/each}
       {#if undo}
         <div class="confirm" role="group" aria-label={t("Undo")}>
           <h3>{t("Undo will do this:")}</h3>
@@ -519,6 +557,7 @@
       {/if}
       <div class="buttons">
         {#if repeats && over(run) && run.state !== "undone"}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
+        {#if !own && !group.length && !form.alone && over(run) && run.state !== "undone"}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
         {#if run.can_undo && !undo}<Button disabled={busy} onclick={askUndo}>{tn(plan?.changes || 0, "Undo the change", "Undo the {n} changes")}</Button>{/if}
         {#if run.state === "scheduled"}<Button href={to("run", run.id)}>{t("See or cancel it")}</Button>{/if}
         <Button kind="primary" size="large" href="#home">{t("Back to Home")}</Button>
@@ -537,6 +576,8 @@
   legend{margin-bottom:12px;font-size:16px;font-weight:500}
   .system{padding:18px 20px;border:1px solid var(--border);border-radius:14px}
   .head{font-weight:600}
+  .stage{display:flex;align-items:baseline;gap:14px}
+  .stage .note{font-weight:400}
   .more > summary{width:fit-content;min-height:44px;padding:10px 0;font-weight:500;cursor:pointer}
   .more .inner{display:flex;flex-direction:column;gap:18px;padding-top:8px}
   .results{scroll-margin-top:24px}

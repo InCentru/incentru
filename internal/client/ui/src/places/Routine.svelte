@@ -39,7 +39,7 @@
     refreshOverview().catch(() => {});
     ask("connections", "/api/connections").catch(() => {});
     get<WatchInfo[] | null>("/api/watches").then((w) => (watches = w || []), () => {});
-    ask("tasks", "/api/tasks").then((k) => (tasks = k), () => {});
+    ask("tasks", "/api/tasks").then((k) => (tasks = k.filter((x) => !x.problem)), () => {});
     try {
       if (id) {
         detail = await get<RoutineDetail>(`/api/routines/${encodeURIComponent(id)}`);

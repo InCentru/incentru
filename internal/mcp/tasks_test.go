@@ -5,6 +5,7 @@ package mcp
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/tasks"
@@ -176,5 +178,96 @@ func TestReportListsHideEveryNameOfTheRowInItsText(t *testing.T) {
 		if v, ok := row[col].(string); !ok || len(masking.Tokens(v)) != 1 {
 			t.Errorf("%s is not one placeholder: %s", col, text)
 		}
+	}
+}
+
+// ownConfig has the systems crm and desk, whose email addresses desk sends as they are, and an
+// own task that turns what crm finds into a change on desk.
+func ownConfig(t *testing.T, always bool) (Config, *approval.Store, *people, *int) {
+	t.Helper()
+	m, err := contract.Parse([]byte(`{"key":"people","language":9,"actions":{"find":{"title":"Find people","read_only":true},
+		"remove":{"title":"Remove them","always_approve":` + strconv.FormatBool(always) + `,
+		  "input_schema":{"type":"object","properties":{"email":{"type":"string"},"note":{"type":"string"},"why":{"type":"string"}}}}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &people{}
+	ran := 0
+	cfg, st, _ := holding(t, p, &ran)
+	cfg.Locks = locks.Locks{}
+	removed, counted := 0, cfg.Run
+	cfg.Run = func(ctx context.Context, task *agentv2.Task) (*agentv2.Result, string) {
+		if !task.GetDryRun() && task.GetInvoke().GetAction() == "remove" {
+			removed++
+		}
+		return counted(ctx, task)
+	}
+	tp := taskPeople{p, m}
+	cfg.Registry = connector.NewRegistry(tp)
+	conns := []local.Connection{{ID: "c1", Name: "crm", Connector: "people"}, {ID: "c2", Name: "desk", Connector: "people"}}
+	cfg.Load = func() (local.Data, error) { return local.Data{Connections: conns}, nil }
+	cfg.Masking.Exceptions = []masking.Exception{{Field: "email", Conn: "c2", Rule: masking.Real}}
+	own := tasks.NewOwnStore(t.TempDir(), nil)
+	task, err := contract.ParseOwnTask([]byte(`{"name":"Tidy up for bo@example.com","systems":{"a":{"integration":"people","name":"crm"},"b":{"integration":"people","name":"desk"}},
+		"inputs":[{"key":"why","label":"Why, for bo@example.com?","type":"text","default":"bo@example.com asked"}],"steps":[
+		{"key":"find","system":"a","action":"find"},
+		{"key":"remove","system":"b","action":"remove","input":{"email":{"from":{"step":"find","value":"email"}},"note":{"always":"bo@example.com said so"},"why":{"ask":"why"}}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	task.ID = "tidy"
+	if _, err := own.Save(task); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Tasks = tasks.New(tasks.Config{Run: cfg.Run, Own: own, Conns: func() ([]tasks.Conn, error) {
+		var out []tasks.Conn
+		for _, c := range conns {
+			out = append(out, tasks.Conn{Connection: c, C: tp})
+		}
+		return out, nil
+	}})
+	return cfg, st, p, &removed
+}
+
+func TestAnOwnTaskKeepsOneSystemsValuesFromAnothersMasking(t *testing.T) {
+	cfg, _, p, _ := ownConfig(t, false)
+	got := stepSession(t, cfg, initialize,
+		call(2, "tasks", `{"search":"tidy"}`),
+		call(3, "run_task", `{"task":"own:tidy","dry_run":true}`),
+		call(4, "run_task", `{"task":"own:tidy","inputs":{"why":"spring cleaning"}}`))
+	list, _ := resultText(t, got[2])
+	if !strings.Contains(list, `"id":"own:tidy"`) || !strings.Contains(list, "Tidy up for [hidden]") || strings.Contains(list, `"default"`) {
+		t.Fatalf("tasks: %s", list)
+	}
+	plan, _ := resultText(t, got[3])
+	for _, want := range []string{`"email":"from an earlier step"`, `"note":"set in the task"`, `"step":"@remove"`} {
+		if !strings.Contains(plan, want) {
+			t.Errorf("the plan has no %s: %s", want, plan)
+		}
+	}
+	run, isErr := resultText(t, got[4])
+	if isErr || p.last["email"] != "ann@example.com" || p.last["note"] != "bo@example.com said so" || !strings.Contains(run, "not shown") {
+		t.Fatalf("run: %s %v", run, p.last)
+	}
+	for name, text := range map[string]string{"tasks": list, "plan": plan, "run": run} {
+		if strings.Contains(text, "ann@") || strings.Contains(text, "bo@") {
+			t.Errorf("%s names a person: %s", name, text)
+		}
+	}
+}
+
+func TestAnOwnTaskWaitsWhenOneOfItsActionsAlwaysDoes(t *testing.T) {
+	cfg, st, _, removed := ownConfig(t, true)
+	run := `{"task":"own:tidy"}`
+	got := stepSession(t, cfg, initialize, call(2, "run_task", run), func() {
+		if *removed != 0 {
+			t.Error("it ran before the approval")
+		}
+	}, decide(t, st, true), call(3, "run_task", run))
+	if text, isErr := resultText(t, got[2]); !isErr || !strings.Contains(text, "Not run yet") {
+		t.Fatalf("held: %s", text)
+	}
+	if text, isErr := resultText(t, got[3]); isErr || *removed != 1 {
+		t.Fatalf("approved: %s", text)
 	}
 }

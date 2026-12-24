@@ -578,8 +578,8 @@ func Check(r contract.Routine) error {
 			return fmt.Errorf("%s: name the watches", where)
 		case d.Task != nil:
 			id := d.Task.ID
-			if !strings.HasPrefix(id, tasks.PrefixRecipe) && !strings.HasPrefix(id, tasks.PrefixTask) && !strings.HasPrefix(id, tasks.PrefixAction) {
-				return fmt.Errorf("%s: a task is recipe:<key>, task:<connection>:<key> or action:<connection>:<key>", where)
+			if !slices.ContainsFunc([]string{tasks.PrefixRecipe, tasks.PrefixTask, tasks.PrefixAction, tasks.PrefixOwn}, func(p string) bool { return strings.HasPrefix(id, p) }) {
+				return fmt.Errorf("%s: a task is recipe:<key>, task:<connection>:<key>, action:<connection>:<key> or own:<id>", where)
 			}
 			for _, k := range sortedKeys(d.Task.Input) {
 				if err := compiles(where+": input "+k, d.Task.Input[k]); err != nil {
