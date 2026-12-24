@@ -9,7 +9,7 @@
 import { lang } from "./i18n";
 import { elsewhere, phone } from "./session";
 import { onServer } from "./target.svelte";
-import type { Activity, Approvals, Connection, Connector, Fix, Health, HealthItem, IndexView, JobOffer, Overview, RoutineRun, TaskSummary } from "./types";
+import type { ActionSummary, Activity, Approvals, Connection, Connector, Fix, Health, HealthItem, IndexView, JobOffer, Overview, RoutineRun, TaskSummary } from "./types";
 
 /** Answers are the parts of Home, each from its own request and each missing until it arrives. */
 export interface Answers {
@@ -21,6 +21,8 @@ export interface Answers {
   connectors?: Connector[];
   /** The tasks the systems offer: their names and the systems they run on. */
   tasks?: TaskSummary[];
+  /** Everything the systems can do. Asked for each time the app opens: in memory only. */
+  actions?: ActionSummary[];
   /** Holds people's names: in memory only. */
   approvals?: Approvals;
   /** What routines found and told of here, not yet marked as seen. Says what is in a system: in memory only. */

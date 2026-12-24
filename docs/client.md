@@ -36,7 +36,8 @@ appears, it carries its mark: the logo, a neutral glyph or its initials (see [Lo
   ![Home with no system yet](images/guide-home-start.png)
 
   ![Home, with a change that waits and two systems](images/home-approval.png)
-- **Find** looks for people and things in all your systems at once, and shows them by kind. Each
+- **Find** looks for people and things in all your systems at once, and shows them by kind. It also
+  finds what you can do, such as "refund". Each
   person, group and thing has a page of its own (see [Find people and things](find.md)). A page or
   a list of results can be saved without names, to send to someone (see
   [Share without names](share-without-names.md)). **Copy safely**, from Home, does the same with
@@ -212,6 +213,13 @@ The other pages:
   - **How it's doing**: whether it answers and when it was checked, what the last check counted,
     its version, and where its list stands, with **Check now**.
   - **Things to do here**: the system's ready tasks.
+  - **Everything you can do here**: every action of the system, under what it is about, such as
+    orders or people, with what only looks beside what changes something. Each opens a form; a
+    change shows what it will do and waits for your OK. What asks for something only a specialist
+    knows, such as a query, is folded under **For experts**. While the read-only lock is on, the
+    changes are greyed out.
+
+    ![Everything you can do in a shop](images/app-system-actions.png)
   - **What's here**: how many of each kind of thing it holds (people, groups, tickets, pages…);
     each opens Find with that kind in that system.
   - **Watching for you**: switches for keeping a list of what's here (and up to how many), and for
@@ -301,8 +309,9 @@ chart never do).
 ## Tasks and routines
 
 **Tasks** has two parts. **Do it now** holds the jobs your systems offer, grouped by the kind of
-work, each a short flow: who or what, what happens, a check of every change with its value now and
-after, and done, with undo. **Runs by itself** holds your routines, each with a switch, and the
+work, each a short flow: who or what, what happens when there is something to choose, a check of
+every change with its value now and after, and done, with undo. Something that only looks shows its
+results under its form. **Runs by itself** holds your routines, each with a switch, and the
 ready-made ones. Home shows a few tasks under **Do something**. None of this needs an AI tool.
 See [Tasks](tasks.md) and [Routines](routines.md).
 

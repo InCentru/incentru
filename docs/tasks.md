@@ -33,18 +33,26 @@ In the app, open **Tasks**. "Do it now" lists the tasks your systems offer, grou
 work (website, shop, people and access, files, helpdesk, messages, devices, reports), and the
 tasks run lately. A system's own page lists the tasks that run there, and the page of a person or
 a thing offers the tasks that fit them, with them already filled in ([Find people and
-things](find.md)). A task opens in four steps:
+things](find.md)). Everything else a system can do is on its own page, under **Everything you can
+do here**, and in Find.
+
+Something that only looks, such as "Find orders", is one page: fill in the form, choose **Show**, and
+the results are under it. When it needs nothing from you, the results are there at once. Change the
+form and choose **Show** again as often as you like. A task that changes something, or lets you
+choose its steps, opens in up to four steps:
 
 1. **Fill in the form.** Where the task needs a person or a thing, such as an order, a page or a
    file, you pick it from the list incentru keeps of your systems ([Find people and
-   things](find.md)). Other inputs are text, numbers, dates, choices or a period. A password you
+   things](find.md)). When it isn't in the list, choose **Type it instead**. Less common inputs are
+   under **More options**. Other inputs are text, numbers, dates, choices or a period. A password you
    type for a task is used for that run and never written down. The form of a single action shows
    the action's own defaults. An input you leave empty is not sent, so the action's default
    applies; 0 and "No" are sent when you choose them.
 2. **Choose the steps and systems.** Some steps are optional, and you can turn them on or off. If
-   more than one of your systems can do a part, you choose which ones.
+   more than one of your systems can do a part, you choose which ones. When there is nothing to
+   choose, this step is left out.
 3. **Read the preview.** It lists every change, with the value before and after wherever the system
-   lets incentru read it, and any problems a dry run found. Steps that only read run while you
+   lets incentru read it, and any problems a dry run found. It says when a change can't be undone. Steps that only read run while you
    look, so the preview can use what they find. A change that depends on a later step says "worked
    out when it runs".
 4. **Say OK.** The task runs step by step and shows each step's result as it goes. A task that only

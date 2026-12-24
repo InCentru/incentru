@@ -14,6 +14,11 @@ Open **Find**, or press Ctrl K (⌘K on a Mac) anywhere in the app, and type a n
 address or a few words from a title. People come first, then every other kind of thing. The buttons
 under the search field show one kind only, such as tickets or orders.
 
+Type what you want to do, such as "refund" or "broken links", and Find lists it under **Things you
+can do**: the tasks and every single action of your systems, with the system's name and whether it
+only looks or changes something. Capitals, accents and small words make no difference. This works
+before any system has been looked through.
+
 - **A person's page** shows their account in each system: whether it is active, 2-step sign-in, the
   last sign-in, groups, roles and other facts the system gives. Below are the things that point at
   them and what happened lately.
@@ -24,7 +29,8 @@ under the search field show one kind only, such as tickets or orders.
 Above the facts are the tasks that fit: the tasks that ask for a person, or for this kind of thing,
 on a system they are in. Each opens with the person or thing already filled in. An account that is
 turned off, or signs in without a second step, also gets the task meant for that, when its system
-offers one. A system that offers no task for them shows no button. **What happened lately** lists
+offers one. A system that offers no task for them shows no button. **More you can do** lists the
+other actions of those systems that take this person or thing. **What happened lately** lists
 the changes noticed in the systems and the tasks run from the app for this person or thing.
 
 To send a page or a list of results to someone, **Save a copy without names** saves it as a

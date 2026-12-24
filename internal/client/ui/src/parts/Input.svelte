@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { t } from "../lib/i18n";
-  import type { FindItem, TaskInput } from "../lib/types";
+  import type { TaskInput } from "../lib/types";
   import Pick from "./Pick.svelte";
   import Switch from "./Switch.svelte";
 
@@ -13,7 +13,13 @@
    * An input nobody touched shows its default. A yes or no without a known default is a choice, so
    * leaving it alone never looks like a no.
    */
-  let { input, value = $bindable(), id }: { input: TaskInput; value?: unknown; id: string } = $props();
+  let { input, value = $bindable(), id, system }: {
+    input: TaskInput;
+    value?: unknown;
+    id: string;
+    /** The one system a person or thing is picked from; without it, all of them. */
+    system?: string;
+  } = $props();
 
   const shown = $derived(value === undefined && !input.pick ? input.default : value);
   const asks = $derived(input.type === "yes_no" && typeof input.default !== "boolean");
@@ -25,7 +31,7 @@
     <label for={id}>{input.label}{#if !input.required}<span class="tag">{"\u00a0· "}{t("optional")}</span>{/if}</label>
   {/if}
   {#if input.pick}
-    <Pick {id} kind={input.pick} label={input.label} bind:value={value as FindItem | null} />
+    <Pick {id} {input} {system} bind:value />
   {:else if asks}
     <select class="in" {id} value={str(shown)} onchange={(e) => (value = e.currentTarget.value === "" ? undefined : e.currentTarget.value === "true")}>
       <option value="">{t("Choose…")}</option>

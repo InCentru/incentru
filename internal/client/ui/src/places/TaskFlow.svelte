@@ -7,11 +7,11 @@
   import { get, post } from "../lib/api";
   import { saveFile } from "../lib/copies";
   import { setDraft } from "../lib/draft";
-  import { takePicked } from "../lib/picked";
+  import { filled, sent, slotFor, takePicked } from "../lib/picked";
   import { t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
   import { app, toast } from "../lib/store.svelte";
-  import type { CopyFile, FindItem, ReadyRoutine, TaskForm, TaskInput, TaskPlan, TaskRun, TaskUndo } from "../lib/types";
+  import type { CopyFile, ReadyRoutine, TaskForm, TaskPlan, TaskRun, TaskUndo } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
@@ -22,9 +22,17 @@
   import ReportPage from "../parts/ReportPage.svelte";
   import Shown from "../parts/Shown.svelte";
   import Steps from "../parts/Steps.svelte";
-  import { changes, count, over, routineFrom, undoable } from "./tasks";
+  import { changes, choosing, count, csv, over, permanent, routineFrom, undoable } from "./tasks";
 
   const id = app.route.arg || "";
+  // The page the person came from, to go back to.
+  const back = (() => {
+    const [screen, name] = app.from.slice(1).split("/");
+    if (screen === "find") return { href: app.from, label: t("Back to results") };
+    if (screen === "person" || screen === "thing" || screen === "home") return { href: app.from, label: t("Back") };
+    if (screen === "connections" && name) return { href: app.from, label: t("Back to {name}", { name: decodeURIComponent(name) }) };
+    return { href: "#tasks", label: t("All tasks") };
+  })();
   let form = $state.raw<TaskForm>();
   let missing = $state(false);
   let error = $state("");
@@ -43,6 +51,8 @@
   let undone = $state.raw<TaskUndo>();
   let ready = $state.raw<ReadyRoutine>();
   let top = $state<HTMLElement>();
+  let results = $state<HTMLElement>();
+  let moreOpen = $state(false);
 
   onMount(async () => {
     const picked = takePicked(id);
@@ -50,13 +60,18 @@
       form = await get<TaskForm>(`/api/tasks/${encodeURIComponent(id)}`);
       app.title = form.title;
       for (const i of form.inputs) if (i.default !== undefined && !i.pick) values[i.key] = i.default;
-      // Started from a person's or a thing's page: the first input of its kind is them.
-      const slot = picked && form.inputs.find((i) => i.pick === picked.kind);
-      if (picked && slot) values[slot.key] = picked;
+      // Started from a person's or a thing's page: the first input that takes them is them.
+      const slot = picked && slotFor(form.inputs, picked);
+      if (picked && slot) {
+        values[slot.key] = slot.many ? [picked] : picked;
+        if (slot.more) moreOpen = true;
+      }
       for (const s of form.steps_by_system) {
         systemsOn[s.system] = true;
         for (const st of s.steps) stepsOn[st.id] = st.on;
       }
+      // With nothing left to ask, the answer is there at once.
+      if (onePage && canGoOn && (!form.inputs.length || slot)) find(false);
     } catch (e) {
       missing = true;
       error = (e as Error).message;
@@ -68,24 +83,22 @@
   onDestroy(() => clearTimeout(timer));
 
   const who = $derived(form?.inputs.some((i) => i.pick === "person"));
-  const labels = $derived([who ? t("Who") : t("Details"), t("What happens"), t("Check"), t("Done")]);
-  const filled = (i: TaskInput) => {
-    const v = values[i.key];
-    return v !== undefined && v !== null && String(v).trim() !== "";
-  };
-  const canGoOn = $derived(!!form && form.inputs.every((i) => !i.required || filled(i)) && (!later || !!at));
+  const chooses = $derived(!!form && choosing(form));
+  /** Something that only looks and leaves nothing to choose: its form and its results on one page. */
+  const onePage = $derived(!!form && !form.changes && !chooses);
+  // The step at each place: 1, choosing what happens, is there only when something can be chosen.
+  const stops = $derived(chooses ? [0, 1, 2, 3] : [0, 2, 3]);
+  const names = $derived([who ? t("Who") : t("Details"), t("What happens"), t("Check"), t("Done")]);
+  const canGoOn = $derived(!!form && form.inputs.every((i) => !i.required || filled(values[i.key])) && (!later || !!at));
+  const shownInputs = $derived((form?.inputs || []).filter((i) => !i.more));
+  const moreInputs = $derived((form?.inputs || []).filter((i) => i.more));
+  // An action picks people and things from its own system only.
+  const system = $derived(id.startsWith("action:") ? form?.steps_by_system[0]?.system : undefined);
   const several = $derived((form?.steps_by_system.length || 0) > 1);
   const rows = $derived(plan ? changes(plan.systems) : []);
   const whenText = $derived(at ? new Date(at).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }) : "");
 
-  /** sent is what the Client is sent for an input: a picked person or thing as the task reads it. */
-  function sent(i: TaskInput): unknown {
-    const v = values[i.key];
-    if (!i.pick || !v || typeof v !== "object") return v;
-    const item = v as FindItem;
-    return i.pick === "person" ? { person: item.id, title: item.title } : { id: item.id, system: item.system, title: item.title };
-  }
-  const inputs = () => Object.fromEntries((form?.inputs || []).filter(filled).map((i) => [i.key, sent(i)]));
+  const inputs = () => Object.fromEntries((form?.inputs || []).filter((i) => filled(values[i.key])).map((i) => [i.key, sent(i, values[i.key])]));
 
   async function show(n: number) {
     step = n;
@@ -102,6 +115,8 @@
       return true;
     } catch (e) {
       error = (e as Error).message;
+      // A problem names its field: one under More options must be in sight.
+      if (moreInputs.some((i) => error.includes(i.label))) moreOpen = true;
       return false;
     } finally {
       busy = false;
@@ -109,6 +124,20 @@
   }
   async function toCheck() {
     if (await check()) show(2);
+  }
+  /** find shows the results under the form, and goes to them when the person asked for them. */
+  async function find(go = true) {
+    if (!(await check()) || !go) return;
+    await tick();
+    results?.focus({ preventScroll: true });
+    results?.scrollIntoView({ block: "nearest" });
+  }
+  function next(e: SubmitEvent) {
+    e.preventDefault();
+    if (busy || !canGoOn) return;
+    if (onePage) find();
+    else if (chooses) show(1);
+    else toCheck();
   }
 
   async function start() {
@@ -214,16 +243,39 @@
 
   /** save writes the report's tables to a file the person keeps. */
   function save() {
-    const csv = (cells: string[]) => cells.map((c) => `"${String(c ?? "").replaceAll('"', '""')}"`).join(",");
-    const parts = (plan?.results || []).map((r) =>
-      r.columns?.length ? [csv([r.label]), csv(r.columns), ...(r.rows || []).map(csv)].join("\n") : [csv([r.label]), csv([r.value || ""])].join("\n"));
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([parts.join("\n\n")], { type: "text/csv" }));
+    a.href = URL.createObjectURL(new Blob([csv(plan?.results || [])], { type: "text/csv" }));
     a.download = `${(form?.title || "report").replace(/[^\p{L}\p{N} _-]+/gu, "")}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
   }
 </script>
+
+{#snippet stopped(p: TaskPlan)}
+  {#each p.blocked || [] as b, i (i)}<p class="problem"><Dot state="bad" />{b}</p>{/each}
+  {#each (p.systems || []).filter((s) => s.left_out) as s (s.system)}<p class="quiet">{s.system}: {s.left_out}</p>{/each}
+{/snippet}
+{#snippet found(p: TaskPlan)}
+  {#if !onePage}<h2>{t("Here is what incentru found.")}</h2>{/if}
+  {#if p.page}
+    <ReportPage page={p.page} />
+  {:else}
+    {#each p.results || [] as r, i (i)}<Shown shown={r} named={!(p.results?.length === 1 && r.label === form?.title)} />{/each}
+  {/if}
+  {@render stopped(p)}
+{/snippet}
+{#snippet keepIt(p: TaskPlan)}
+  {#if p.page}
+    <Button disabled={busy} onclick={() => saveReport("pdf")}>{t("Save as PDF")}</Button>
+    <Button disabled={busy} onclick={() => saveReport("xlsx")}>{t("Save as a spreadsheet")}</Button>
+  {:else if p.results?.length}
+    <Button onclick={save}>{t("Save as a file")}</Button>
+  {/if}
+  <Button onclick={routine}>{t("Make it a routine")}</Button>
+{/snippet}
+{#snippet replaced(p: TaskPlan)}
+  {#if p.page}<p class="quiet">{t("Names and email addresses in the file are replaced. You can put them back on this computer from Copy safely.")}</p>{/if}
+{/snippet}
 
 {#if missing}
   <PageHeader title={t("This task is not here")} line={t("The system that offered it may be gone, or no longer offers it.")} />
@@ -231,23 +283,33 @@
   <div class="buttons"><Button href="#tasks">{t("All tasks")}</Button></div>
 {:else if form}
   <div class="top" bind:this={top}>
-    <a class="back" href="#tasks"><Icon name="back" size={18} />{t("All tasks")}</a>
+    <a class="back" href={back.href}><Icon name="back" size={18} />{back.label}</a>
     <PageHeader title={form.title} line={form.description || (form.changes ? t("Nothing changes until you say yes.") : "")} />
-    <Steps steps={labels} now={step} />
+    {#if !onePage}<Steps steps={stops.map((s) => names[s])} now={stops.indexOf(step)} />{/if}
   </div>
 
   {#if error}<ErrorBox text={error} />{/if}
 
   {#if step === 0}
-    <section class="panel">
-      {#if form.inputs.length}
-        {#each form.inputs as input (input.key)}
-          <Input {input} id={"in-" + input.key} bind:value={values[input.key]} />
-        {/each}
-      {:else}
+    {#if !onePage || form.inputs.length}
+    <form class="panel" onsubmit={next}>
+      {#each shownInputs as input (input.key)}
+        <Input {input} {system} id={"in-" + input.key} bind:value={values[input.key]} />
+      {/each}
+      {#if moreInputs.length}
+        <details class="more" bind:open={moreOpen}>
+          <summary>{t("More options")}</summary>
+          <div class="inner">
+            {#each moreInputs as input (input.key)}
+              <Input {input} {system} id={"in-" + input.key} bind:value={values[input.key]} />
+            {/each}
+          </div>
+        </details>
+      {/if}
+      {#if !form.inputs.length}
         <p class="quiet">{t("This task needs nothing from you. Go on to see what it will do.")}</p>
       {/if}
-      {#if form.can_schedule}
+      {#if form.can_schedule && !onePage}
         <fieldset>
           <legend>{t("When?")}</legend>
           <label class="choice"><input type="radio" name="when" checked={!later} onchange={() => (later = false)} />{t("Now")}</label>
@@ -255,8 +317,22 @@
           {#if later}<input class="in at" type="datetime-local" bind:value={at} aria-label={t("Date and time")} />{/if}
         </fieldset>
       {/if}
-      <div class="buttons"><Button kind="primary" size="large" disabled={!canGoOn} onclick={() => show(1)}>{t("Next")}</Button></div>
-    </section>
+      <div class="buttons">
+        <Button kind="primary" size="large" type="submit" disabled={!canGoOn || busy}>
+          {onePage ? (busy ? t("Looking…") : t("Show")) : chooses ? t("Next") : form.report ? t("Next: see the results") : t("Next: check the changes")}
+        </Button>
+      </div>
+    </form>
+    {/if}
+    {#if onePage && plan}
+      <section class="panel results" tabindex="-1" bind:this={results} aria-label={t("Results")} aria-busy={busy}>
+        {@render found(plan)}
+        <div class="buttons">{@render keepIt(plan)}</div>
+        {@render replaced(plan)}
+      </section>
+    {:else if onePage && !form.inputs.length}
+      <p class="quiet" role="status">{busy ? t("Looking…") : ""}</p>
+    {/if}
   {:else if step === 1}
     <section class="panel">
       <h2>{t("What should happen?")}</h2>
@@ -286,12 +362,10 @@
     </section>
   {:else if step === 2 && plan}
     <section class="panel">
-      <h2>{plan.report ? plan.summary || t("Here is what incentru found.") : plan.summary || count(plan)}</h2>
+      {#if !plan.report}<h2>{plan.summary || count(plan)}</h2>{/if}
       {#if checkedAgain}<p class="quiet">{t("The preview was older than 30 minutes, so incentru checked again.")}</p>{/if}
-      {#if plan.page}
-        <ReportPage page={plan.page} />
-      {:else if plan.report}
-        {#each plan.results || [] as r, i (i)}<Shown shown={r} />{/each}
+      {#if plan.report}
+        {@render found(plan)}
       {:else}
         <p class="quiet">{t("Nothing has changed yet. incentru checked each one with the system first.")}</p>
         {#if rows.length}
@@ -314,28 +388,22 @@
           <p>{t("Nothing needs to change.")}</p>
         {/if}
         {#each plan.results || [] as r, i (i)}<Shown shown={r} />{/each}
+        {@render stopped(plan)}
       {/if}
-      {#each plan.blocked || [] as b, i (i)}<p class="problem"><Dot state="bad" />{b}</p>{/each}
-      {#each (plan.systems || []).filter((s) => s.left_out) as s (s.system)}<p class="quiet">{s.system}: {s.left_out}</p>{/each}
+      {#if !plan.report && permanent(plan.systems)}<p class="problem"><Dot state="warn" />{t("Can't be undone")}</p>{/if}
       {#if !plan.report && undoable(plan.systems)}<p class="quiet">{t("You can undo each change from Activity for 30 days.")}</p>{/if}
       <div class="buttons">
-        <Button onclick={() => show(1)}>{t("Back")}</Button>
-        {#if plan.page}
-          <Button disabled={busy} onclick={() => saveReport("pdf")}>{t("Save as PDF")}</Button>
-          <Button disabled={busy} onclick={() => saveReport("xlsx")}>{t("Save as a spreadsheet")}</Button>
-        {:else if plan.report && plan.results?.length}
-          <Button onclick={save}>{t("Save as a file")}</Button>
-        {/if}
+        <Button onclick={() => show(chooses ? 1 : 0)}>{t("Back")}</Button>
         {#if plan.report}
-          <Button onclick={routine}>{t("Make it a routine")}</Button>
-          <Button kind="primary" size="large" href="#tasks">{t("Done")}</Button>
+          {@render keepIt(plan)}
+          <Button kind="primary" size="large" href={back.href}>{t("Done")}</Button>
         {:else}
           <Button kind="primary" size="large" disabled={busy || !!plan.blocked?.length || !plan.changes} onclick={start}>
             {later && at ? t("Schedule for {when}", { when: whenText }) : tn(plan.changes, "Make the change", "Make the {n} changes")}
           </Button>
         {/if}
       </div>
-      {#if plan.page}<p class="quiet">{t("Names and email addresses in the file are replaced. You can put them back on this computer from Copy safely.")}</p>{/if}
+      {@render replaced(plan)}
     </section>
   {:else if step === 3 && run}
     <section class="panel">
@@ -387,6 +455,10 @@
   legend{margin-bottom:12px;font-size:16px;font-weight:500}
   .system{padding:18px 20px;border:1px solid var(--border);border-radius:14px}
   .head{font-weight:600}
+  .more > summary{width:fit-content;min-height:44px;padding:10px 0;font-weight:500;cursor:pointer}
+  .more .inner{display:flex;flex-direction:column;gap:18px;padding-top:8px}
+  .results{scroll-margin-top:24px}
+  .results:focus{outline:none}
   .choice{display:flex;align-items:flex-start;gap:14px;font-size:16px;cursor:pointer}
   .choice.off{opacity:.55}
   .what{display:flex;flex-direction:column;gap:2px}

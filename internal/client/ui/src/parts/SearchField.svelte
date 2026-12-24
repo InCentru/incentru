@@ -21,7 +21,7 @@
     <span class="sr">{t("Find")}</span>
     <Icon name="find" size={22} />
     <input id="find-field" type="search" bind:value oninput={() => oninput?.(value.trim())}
-      placeholder={t("Find a person, order, page, file or ticket")} autocomplete="off" spellcheck="false" aria-keyshortcuts="Control+K Meta+K">
+      placeholder={t("Find a person, a thing or something to do")} autocomplete="off" spellcheck="false" aria-keyshortcuts="Control+K Meta+K">
     {#if count !== undefined}<span class="count" role="status">{count}</span>{/if}
     <kbd aria-hidden="true">{keys}</kbd>
   </label>

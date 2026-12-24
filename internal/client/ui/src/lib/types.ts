@@ -135,6 +135,8 @@ export interface FindItem {
   system?: string;
   systems?: string[];
   updated?: string;
+  /** The label of the system's list it is in, when known. */
+  label?: string;
 }
 
 export interface FindGroup {
@@ -261,6 +263,34 @@ export interface TaskInput {
   default?: unknown;
   options?: TaskOption[];
   pick?: string;
+  /** All the kinds an action's input picks from, and the label of the system's list to pick from. */
+  kinds?: string[];
+  list?: string;
+  /** Takes several picked things. */
+  many?: boolean;
+  /** Belongs under "More options". */
+  more?: boolean;
+}
+
+/** ActionSummary is one thing a system can do, as a person sees it. */
+export interface ActionSummary {
+  /** The id of the action's form, for #task/<id>. */
+  id: string;
+  key: string;
+  title: string;
+  description?: string;
+  system: string;
+  connector: string;
+  /** What it is about: a kind of thing the system lists, or empty when nothing says. */
+  about: { key: string; kind?: string; label: string };
+  changes: boolean;
+  /** Asks for something only a specialist knows, such as a query. */
+  expert?: boolean;
+  always_approve?: boolean;
+  /** It changes something, and this computer may only look. */
+  blocked?: boolean;
+  /** The inputs that take a person or a thing. */
+  picks?: { key: string; kinds: string[]; list?: string }[];
 }
 
 export interface TaskFormStep {
@@ -310,6 +340,10 @@ export interface TaskShown {
   more?: number;
   /** Rows are the first of a longer list that nobody counted. */
   cut?: boolean;
+  /** Each row's person or thing: "person/<id>", "thing/<ref>" or "". */
+  links?: string[];
+  /** The lists a thing holds, each a table of its own. */
+  parts?: TaskShown[];
 }
 
 export interface TaskItemView {

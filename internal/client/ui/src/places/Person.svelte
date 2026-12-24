@@ -22,12 +22,13 @@
   import Lately from "../parts/Lately.svelte";
   import Mark from "../parts/Mark.svelte";
   import OpenIn from "../parts/OpenIn.svelte";
+  import MoreActions from "../parts/MoreActions.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Points from "../parts/Points.svelte";
   import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
   import TaskButtons from "../parts/TaskButtons.svelte";
-  import { fitting, forAccount, runsAbout, states } from "./fits";
+  import { actionsFor, fitting, forAccount, runsAbout, states } from "./fits";
 
   let person = $state.raw<PersonView | null>(null);
   let error = $state("");
@@ -61,6 +62,7 @@
   onMount(() => {
     if (!answers().connections) ask("connections", "/api/connections").catch(() => {});
     ask("tasks", "/api/tasks").catch(() => {});
+    ask("actions", "/api/actions").catch(() => {});
     get<TaskRun[] | null>("/api/runs").then((r) => (runs = r || []), () => {});
   });
 
@@ -72,6 +74,7 @@
     const urgent = person.accounts.map((a) => forAccount(tasks, a)?.id).find((id) => id && all.some((f) => f.id === id));
     return urgent ? [...all.filter((f) => f.id === urgent), ...all.filter((f) => f.id !== urgent)] : all;
   });
+  const more = $derived(person ? actionsFor(answers().actions || [], answers().tasks || [], "person", "", person.accounts.map((a) => a.system)) : []);
   const done = $derived(person ? runsAbout(runs, (a) => a.kind === "person" && a.id === person?.id) : []);
 
   /** decide saves an answer about who is who. The person's id can change with it. */
@@ -142,6 +145,7 @@
   {#key who.id}
     {#if failed}<ErrorBox text={failed} />{/if}
     <TaskButtons {fits} item={me} />
+    <MoreActions actions={more} item={me} />
 
     <Section id="accounts" title={tn(systems, "Accounts in {n} system", "Accounts in {n} systems")}>
       <div class="accounts">

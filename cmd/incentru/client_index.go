@@ -314,6 +314,9 @@ func (o *nodeOps) Thing(ctx context.Context, ref string, limit int) (client.Thin
 		}
 	}
 	v.Label = kindLabel(ctx, registry, snap, v.Kind)
+	if r != nil && r.Entry != "" {
+		v.Label = moduleText(ctx, registry, snap, snap.EntryLabel(r.Kind, r.Entry))
+	}
 	for _, f := range facts {
 		if !linked[f.Label] {
 			v.Facts = append(v.Facts, client.Fact{Label: moduleText(ctx, registry, snap, f.Label), Value: f.Value})
