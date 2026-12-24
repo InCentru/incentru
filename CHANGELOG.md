@@ -45,6 +45,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   and who can do it. Save it as a PDF, check again to see what was fixed, or let the new routine
   **Check-up** do it every week. Your other systems have one too. `incentru checkup example.org` does the
   same in a terminal, with nothing set up. See [Check-up](docs/check-up.md).
+- **Two connections to one server never share a sign-in.** When a connector's sign-in sends the credential in a
+  header or as a client certificate, a second connection could work as the first one's account, and its
+  connection test could pass with a wrong credential. Each now signs in with its own.
 - **Fewer false broken links.** A link to another site that only refuses the short form of the question
   (HEAD) is asked for again in full, and addresses a page only names for the browser, such as
   `dns-prefetch`, are not counted. The pages people can click to are read before pictures and scripts.

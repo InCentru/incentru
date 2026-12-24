@@ -554,7 +554,9 @@ every `X-Amz-` header; for `s3` it also sets `X-Amz-Content-Sha256`.
   over `session` (`{token}`), to `'Bearer ' + session.token`.
 - `expires_s` is a CEL number over `resp`: how long the session lasts, in seconds (default 600).
 
-The session is reused until it expires.
+The session is reused until it expires, by connections whose login is the same request: the same
+address, headers (the module's `headers` included), body and client certificate. So don't put a value
+that changes every time, such as the time, in the login: each run would sign in again.
 
 After a 401, the OAuth 2.0 rules and `session` sign in again once and send the request again once.
 

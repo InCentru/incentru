@@ -313,6 +313,8 @@ type declRun struct {
 	call   map[string]any
 	client *http.Client
 	base   *url.URL
+	// cert and key are the client certificate and key the connection presents, or empty.
+	cert, key string
 	// auth authenticates a request; reauth, when the auth rule can, signs in again and replaces
 	// it. authGen counts the renewals, so that concurrent 401s sign in again once.
 	authMu  sync.Mutex
@@ -512,6 +514,7 @@ func (r *declRun) prepare(ctx context.Context) error {
 			return r.d.manifestError(err)
 		}
 		t.cert, t.key = cert, key
+		r.cert, r.key = cert, key
 	}
 	r.client, err = r.d.client(t, time.Duration(timeout*float64(time.Second)))
 	if err != nil {
@@ -702,7 +705,19 @@ type cachedToken struct {
 	expires time.Time
 }
 
-var tokenCache sync.Map // sha256 of the grant → cachedToken
+var tokenCache sync.Map // signInKey of the grant → cachedToken
+
+// signInKey is the key a sign-in's result is kept under: a hash of everything the sign-in sends that
+// says who signs in, the connection's client certificate included, so that a connection never gets
+// what another one's credentials were given. Each part is hashed with its length, so that text moved
+// from one part to the next gives another key.
+func (r *declRun) signInKey(parts ...string) string {
+	h := sha256.New()
+	for _, p := range append(parts, r.cert, r.key) {
+		fmt.Fprintf(h, "%d:%s", len(p), p)
+	}
+	return string(h.Sum(nil))
+}
 
 // tokenClaims reads a JWT's payload without checking its signature; nil when the token is not a
 // JWT.
@@ -862,8 +877,7 @@ func (r *declRun) token(ctx context.Context, a DeclAuth, fresh bool) (string, er
 	// The cache key holds the refresh token sent, the latest one, so that a connection that gives an
 	// earlier token shares the access token the latest one was traded for.
 	key := func() string {
-		sum := sha256.Sum256([]byte(tokenURL + "\x00" + form.Encode() + "\x00" + basicID + "\x00" + basicSecret))
-		return string(sum[:])
+		return r.signInKey(tokenURL, form.Encode(), basicID, basicSecret)
 	}
 	cacheKey := key()
 	if fresh {
