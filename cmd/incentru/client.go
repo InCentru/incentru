@@ -417,7 +417,7 @@ type nodeOps struct {
 	setup     *setupJob
 	modelApps []localmodel.App
 
-	now func() time.Time // the clock approvals are decided by; nil is the real time
+	now func() time.Time // the clock approvals are decided and AI sessions expire by; nil is the real time
 }
 
 func (o *nodeOps) open() (*local.Store, local.Data, error) {
@@ -1145,7 +1145,7 @@ func (o *nodeOps) Sessions(ctx context.Context) (client.SessionsView, error) {
 	if env == nil || keep <= 0 {
 		return v, nil
 	}
-	list, err := reveal.List(o.directory, env, keep, nil)
+	list, err := reveal.List(o.directory, env, keep, o.now)
 	if err != nil {
 		return client.SessionsView{}, err
 	}
@@ -1173,7 +1173,7 @@ func (o *nodeOps) openSession(id string) (reveal.Session, error) {
 	if env == nil || keep <= 0 {
 		return reveal.Session{}, client.Problemf(http.StatusNotFound, "There is no such AI session.")
 	}
-	s, err := reveal.Open(o.directory, id, env, keep, nil)
+	s, err := reveal.Open(o.directory, id, env, keep, o.now)
 	if errors.Is(err, reveal.ErrNoSession) {
 		return reveal.Session{}, client.Problemf(http.StatusNotFound, "There is no such AI session. It may have expired or been cleared.")
 	}
@@ -1291,7 +1291,7 @@ func (o *nodeOps) SetReveal(ctx context.Context, keepHours int) (client.Sessions
 	if err := store.Save(data); err != nil {
 		return client.SessionsView{}, err
 	}
-	if err := reveal.Sweep(o.directory, local.RevealKeep(data.Settings), nil); err != nil {
+	if err := reveal.Sweep(o.directory, local.RevealKeep(data.Settings), o.now); err != nil {
 		return client.SessionsView{}, err
 	}
 	return o.Sessions(ctx)
