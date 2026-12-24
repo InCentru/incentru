@@ -79,7 +79,9 @@ func (sh *Shown) object(m map[string]any, prefix string, order []string) {
 	}
 	sh.Columns = []string{"", ""}
 	for _, k := range arranged(flat, prefix, order) {
-		sh.Rows = append(sh.Rows, []string{preview.Humanize(k), preview.Words(flat[k])})
+		if v := cell(flat[k]); v != "" {
+			sh.Rows = append(sh.Rows, []string{preview.Humanize(k), v})
+		}
 	}
 	for _, p := range parts {
 		key := p.path[strings.LastIndex(p.path, ".")+1:]
@@ -209,9 +211,9 @@ func (sh *Shown) table(list []any, prefix string, order []string) {
 		for j, k := range keys {
 			switch {
 			case flat[i] != nil:
-				row[j] = preview.Words(flat[i][k])
+				row[j] = cell(flat[i][k])
 			case j == 0:
-				row[j] = preview.Words(r)
+				row[j] = cell(r)
 			}
 		}
 		sh.Rows = append(sh.Rows, row)
@@ -382,4 +384,13 @@ func tableOf(sh *Shown, out any, order []string, own bool) (*Shown, []any) {
 		}
 	}
 	return nil, nil
+}
+
+// cell is a value of a table in words. One that is missing or empty text leaves its cell empty;
+// an empty list says that there is nothing.
+func cell(v any) string {
+	if v == nil || v == "" {
+		return ""
+	}
+	return preview.Words(v)
 }

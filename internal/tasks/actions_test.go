@@ -210,6 +210,7 @@ func TestAutoShow(t *testing.T) {
 		"plain values":           {map[string]any{"count": 2.0, "models": []any{"m1", "m2"}}, "[Value] [[m1] [m2]]"},
 		"a value on its own":     {"done", "[] []"},
 		"values and plain lists": {map[string]any{"name": "Team", "tags": []any{"a", "b"}}, "[ ] [[Name Team] [Tags a, b]]"},
+		"missing values":         {map[string]any{"name": "Mei", "paid": nil, "note": "", "tags": []any{}}, "[ ] [[Name Mei] [Tags nothing]]"},
 		"nothing":                {nil, "[ ] []"},
 	} {
 		sh := autoShow("L", c.out, nil)
