@@ -11,8 +11,8 @@ import (
 
 // The busy Example Org has everything the normal one has, and enough more to look like a year of
 // work: 300 people, 600 tickets (60 of them open), 80 sign-ups on the website in the last 30 days
-// (60 of them spam) and about 40 orders a week. It is made by counting, not by chance, so it is the
-// same every time.
+// (60 of them spam), about 40 orders a week and 60 more products in the shop. It is made by counting,
+// not by chance, so it is the same every time.
 const (
 	busyPeople      = 300
 	busyTickets     = 600
@@ -21,6 +21,7 @@ const (
 	busySpam        = 60
 	busyOrdersDaily = 5
 	busyCustomers   = 40
+	busyProducts    = 60
 )
 
 var busyGiven = []string{"Adam", "Bianca", "Carlos", "Dora", "Emil", "Fatima", "Georg", "Helena", "Ivan", "Julia",
@@ -112,12 +113,27 @@ func (a *API) AddBusy() {
 	}
 }
 
-// AddBusy adds the busy size's sign-ups, customers and orders to the website and its shop.
+// AddBusy adds the busy size's sign-ups, customers, orders and products to the website and its shop.
 func (s *Site) AddBusy() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.addBusySignUps()
 	s.addBusyOrders()
+	s.addBusyProducts()
+}
+
+// addBusyProducts adds products nobody has ordered yet, each with plenty in stock.
+func (s *Site) addBusyProducts() {
+	things := []string{"Pencil", "Notebook", "Bottle", "Lamp", "Cushion", "Scarf", "Apron", "Bowl", "Candle", "Basket"}
+	colours := []string{"Blue", "Green", "Red", "Yellow", "Grey", "White"}
+	for i := range busyProducts {
+		name := colours[i/len(things)] + " " + things[i%len(things)]
+		created := s.now.Add(-days(120 + i))
+		s.shop.products = append(s.shop.products, &product{ID: 201 + i, Name: name, Slug: strings.ToLower(strings.ReplaceAll(name, " ", "-")),
+			Type: "simple", Status: "publish", Category: "Home",
+			stock:   stock{SKU: fmt.Sprintf("EO-H%03d", 1+i), Regular: cents(450 + 50*(i%23)), Manage: true, Quantity: 40 + i},
+			Created: created, Modified: created.Add(days(30))})
+	}
 }
 
 func (s *Site) addBusySignUps() {

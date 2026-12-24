@@ -66,6 +66,10 @@ The state directory (`/var/lib/incentru`, or `~/.config/incentru` for a user) ho
 - `tasks/written/`: the jobs AI tools wrote in the last 30 days, at most 100, with the real values their
   placeholders stand for. Each file is encrypted with `local.key`, and its name is random. Under the
   `no_reveal` lock a job cannot hold a placeholder, and those that do are deleted.
+- `tasks/lists/` and `tasks/list-columns`: for each [list](tasks.md#do-it-for-a-list) that ran in the last 30 days,
+  the task, and each row's number, name and what happened; and which column names were matched to which inputs.
+  Both are encrypted with `local.key`. The spreadsheet itself is never written there: it is held in memory for up to
+  a day. Passwords made for new accounts are only in the result the person saves.
 - `index/`: the list of the people, groups and other things in each connection's system, for
   Find, a person's page and noticed changes (see [Find people and things](find.md)). Each
   system's list, the changes noticed, the "same person" answers and the notes of changes made

@@ -18,7 +18,7 @@
   import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Section from "../parts/Section.svelte";
-  import { dot, groups, line, over, ownId, runState, stateWords } from "./tasks";
+  import { dot, groups, line, listLine, over, ownId, runHref, runState, stateWords } from "./tasks";
 
   const LATELY = 5;
   const TO_PICK = 30;
@@ -55,7 +55,7 @@
   let picked = $state<string[]>([]);
   let problem = $state("");
   let busy = $state(false);
-  const listed = $derived(picking ? runs.filter((r) => over(r) && r.task).slice(0, TO_PICK) : runs.slice(0, LATELY));
+  const listed = $derived(picking ? runs.filter((r) => over(r) && r.task && !r.list).slice(0, TO_PICK) : runs.slice(0, LATELY));
   async function make() {
     busy = true;
     problem = "";
@@ -73,7 +73,7 @@
   const shown = $derived(groups(answers().tasks || [], system));
   const none = $derived(answers().overview?.connections === 0);
   const runLine = (r: TaskRun) =>
-    r.state === "scheduled" && r.at ? t("Runs {when}", { when: new Date(r.at).toLocaleString() }) : [stateWords(runState(r)), when(r.finished || r.started)].filter(Boolean).join(" · ");
+    r.state === "scheduled" && r.at ? t("Runs {when}", { when: new Date(r.at).toLocaleString() }) : [stateWords(runState(r)), listLine(r), when(r.finished || r.started)].filter(Boolean).join(" · ");
 </script>
 
 <PageHeader title={t("Tasks")} line={t("Everyday jobs in a few clicks, no AI needed. Each one shows what will change and waits for your OK.")} />
@@ -154,7 +154,7 @@
             <input type="checkbox" value={r.id} bind:group={picked} />
             <span class="what"><span class="name">{r.title}</span><span class="line">{[r.summary, runLine(r)].filter(Boolean).join(" · ")}</span></span>
           </label>
-        {:else}<a href={to("run", r.id)}>
+        {:else}<a href={runHref(r)}>
           <span class="name">{r.title}</span>
           <span class="line"><Dot state={dot(runState(r))} />{runLine(r)}</span>
         </a>{/if}</li>
@@ -165,7 +165,7 @@
       {#if picking}
         <Button onclick={() => { picking = false; picked = []; problem = ""; }}>{t("Cancel")}</Button>
         <Button kind="primary" disabled={busy || !picked.length} onclick={make}>{t("Make a task")}</Button>
-      {:else if runs.some((r) => over(r) && r.task)}
+      {:else if runs.some((r) => over(r) && r.task && !r.list)}
         <Button onclick={() => (picking = true)}>{t("Save as a task")}</Button>
       {/if}
     </div>

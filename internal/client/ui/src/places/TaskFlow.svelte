@@ -432,6 +432,7 @@
         <Button kind="primary" size="large" type="submit" disabled={!canGoOn || busy}>
           {onePage ? (busy ? t("Looking…") : t("Show")) : chooses ? t("Next") : form.report ? t("Next: see the results") : t("Next: check the changes")}
         </Button>
+        {#if form.for_list && !group.length}<Button href={to("task-list", id)}>{t("Do it for a list")}</Button>{/if}
       </div>
     </form>
     {/if}

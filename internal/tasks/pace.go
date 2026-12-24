@@ -121,7 +121,7 @@ func sentOnce(a *contract.Action) bool {
 	}
 	for i, r := range a.Requests {
 		switch strings.ToUpper(r.Method) {
-		case "", http.MethodGet, http.MethodHead:
+		case http.MethodGet, http.MethodHead:
 		default:
 			return i == len(a.Requests)-1 && r.ForEach == "" && r.Paginate == nil
 		}

@@ -247,6 +247,9 @@ func takenAway(e *tasks.Engine, since time.Time) map[string]bool {
 	if err != nil {
 		return out
 	}
+	if rows, err := e.RunsOfRows(leavingTask, since); err == nil {
+		runs = append(runs, rows...)
+	}
 	for _, r := range runs {
 		if r.Plan.Task != leavingTask || r.Plan.Created.Before(since) {
 			continue

@@ -151,7 +151,7 @@ func upperFirst(s string) string {
 func taskSummary(ctx context.Context, d tasks.Def) client.TaskSummary {
 	t := texts{i18n.From(ctx), d.Module(), d.Own != nil}
 	s := client.TaskSummary{ID: d.ID, Title: t.of(d.Title), Description: t.of(d.Description), Family: d.Family,
-		Systems: d.Systems(), Joins: d.Joins, Changes: d.Changes(), Many: d.Many()}
+		Systems: d.Systems(), Joins: d.Joins, Changes: d.Changes(), Many: d.Many(), ForList: d.ListOffered()}
 	s.Report, s.Alone, s.Written = !s.Changes, d.Alone(), d.Written != nil
 	if s.Own = d.Own != nil; s.Own {
 		s.File = d.File != ""
@@ -713,10 +713,12 @@ func (o *nodeOps) TaskRuns(ctx context.Context) ([]client.TaskRun, error) {
 		return nil, err
 	}
 	out := []client.TaskRun{}
+	created := map[string]int64{}
 	for _, r := range runs {
 		out = append(out, o.runView(ctx, r))
+		created[r.ID] = r.Plan.Created.UnixNano()
 	}
-	return out, nil
+	return o.withLists(ctx, e, out, func(id string) int64 { return created[id] })
 }
 
 func (o *nodeOps) TaskRun(ctx context.Context, id string) (client.TaskRun, error) {

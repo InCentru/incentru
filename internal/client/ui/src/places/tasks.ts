@@ -5,6 +5,7 @@
 
 import { literal } from "../lib/cel";
 import { N_, t, tn } from "../lib/i18n";
+import { to } from "../lib/router";
 import type { Routine, TaskForm, TaskFormSystem, TaskInput, TaskPlan, TaskRun, TaskShown, TaskStepView, TaskSummary, TaskSystemView } from "../lib/types";
 
 /** FAMILIES are the kinds of work, in the order Tasks shows them. */
@@ -220,6 +221,16 @@ export function dot(state?: string): "ok" | "warn" | "bad" | "none" {
   if (state === "failed" || state === "stopped") return "bad";
   if (state === "waiting" || state === "running" || state === "pending" || state === "scheduled") return "warn";
   return "none";
+}
+
+/** runHref is the page of a run: a task run for every row of a spreadsheet has its own. */
+export const runHref = (run: Pick<TaskRun, "id" | "list">): string => to(run.list ? "list" : "run", run.id);
+
+/** listLine says how far a list came, or how many rows were undone; "" for any other run. */
+export function listLine(run: Pick<TaskRun, "list" | "state">): string {
+  if (!run.list) return "";
+  if (run.state === "undone") return tn(run.list.undone, "{n} row", "{n} rows");
+  return t("{done} of {n} done", { done: run.list.done + run.list.undone, n: run.list.total });
 }
 
 /** runState is the state to show for a run: one with a failed step shows as failed while it waits. */

@@ -182,5 +182,3 @@ func tryLock(path string, wait time.Duration) (func(), error) {
 		time.Sleep(50 * time.Millisecond)
 	}
 }
-
-func (s *Store) listDir(id string) string { return filepath.Join(s.State, Dir, "lists", id) }

@@ -300,7 +300,7 @@ func (e *Engine) Get(id string) (*Run, error) {
 	return e.cfg.Store.Load(id)
 }
 
-// Runs returns the runs, newest first.
+// Runs returns the runs, newest first, without those of the rows of lists.
 func (e *Engine) Runs() ([]*Run, error) {
 	byID := map[string]*Run{}
 	if e.cfg.Store != nil {
@@ -316,7 +316,7 @@ func (e *Engine) Runs() ([]*Run, error) {
 	ids := slices.Collect(maps.Keys(e.snaps))
 	e.mu.Unlock()
 	for _, id := range ids {
-		if r, err := e.Get(id); err == nil {
+		if r, err := e.Get(id); err == nil && r.List == "" {
 			byID[id] = r
 		}
 	}
@@ -877,8 +877,8 @@ func (e *Engine) undoRun(ctx context.Context, r *Run, ids []string, previewOnly 
 func (it *Item) CanUndo() bool { return it.State == StateDone && it.UndoAction != "" }
 
 // Due starts the scheduled runs whose time has come and the steps whose wait is over, marks as
-// stopped the runs a process stopped running, and removes runs older than UndoFor. Only one
-// process does it at a time.
+// stopped the runs and lists a process stopped running, and removes those older than UndoFor. Only
+// one process does it at a time.
 func (e *Engine) Due(ctx context.Context) error {
 	if e.cfg.Store == nil {
 		return nil
@@ -918,7 +918,7 @@ func (e *Engine) Due(ctx context.Context) error {
 		}
 		e.release(r.ID)
 	}
-	return nil
+	return e.dueLists(now)
 }
 
 // begin starts a run Due claimed. It is held and saved as running before Due lets go of its
