@@ -1,0 +1,731 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package tasks
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/index"
+)
+
+// PrefixOwn starts the id of a task a person made themselves.
+const PrefixOwn = "own:"
+
+// Stage is one step of an own task: an existing task or action, and where each of its details
+// comes from. A stage's steps finish before the next stage's start.
+type Stage struct {
+	Key string
+	// Def is the task or action, on the systems the stage runs on.
+	Def Def
+	// Optional says the person may leave the stage out; Off that it is out unless turned on.
+	Optional bool
+	Off      bool
+	Input    map[string]contract.OwnValue
+}
+
+// Given is where a detail of an own task's step comes from.
+type Given struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	contract.OwnValue
+	// Title and Conn are the action the value comes from and its system, for a value from an
+	// earlier step.
+	Title string `json:"title,omitempty"`
+	Conn  string `json:"conn,omitempty"`
+}
+
+// ProblemError is the error of an own task that cannot run on this machine.
+type ProblemError struct{ Msg i18n.Msg }
+
+func (e *ProblemError) Error() string { return e.Msg.English() }
+
+// Own is where the own tasks are kept, or nil.
+func (e *Engine) Own() *OwnStore { return e.cfg.Own }
+
+// OwnDef is the own task on this machine's systems, whether it is kept or not. Its Problem says
+// why it cannot run, when it cannot.
+func (e *Engine) OwnDef(t contract.OwnTask) (Def, error) {
+	cs, err := e.conns()
+	if err != nil {
+		return Def{}, err
+	}
+	d := Def{}
+	if err := contract.CheckOwnTask(t); err != nil {
+		d.Problem = note(i18n.V(err.Error()))
+	}
+	return e.ownDef(d, t, cs), nil
+}
+
+func (e *Engine) ownFileDef(f OwnFile, cs []Conn) Def {
+	d := Def{File: f.Path}
+	if f.Problem != "" {
+		d.Problem = note(i18n.V(f.Problem))
+	}
+	return e.ownDef(d, f.Task, cs)
+}
+
+// ownDef fills in d with the own task's stages.
+func (e *Engine) ownDef(d Def, t contract.OwnTask, cs []Conn) Def {
+	d.ID, d.Title, d.Description, d.Own = PrefixOwn+t.ID, t.Name, t.Description, &t
+	if d.Problem != nil {
+		return d
+	}
+	b := ownBuild{e: e, t: t, cs: cs, asks: map[string]contract.TaskInput{}, askConns: map[string][]string{}}
+	for i, s := range t.Steps {
+		st, problem := b.stage(s)
+		if problem != nil {
+			d.Problem = note(i18n.F("Step %s: %s", i18n.V(strconv.Itoa(i+1)), *problem))
+			break
+		}
+		b.stages = append(b.stages, st)
+		d.Parts = append(d.Parts, st.Def.Parts...)
+	}
+	d.Stages = b.stages
+	for _, in := range t.Inputs {
+		if x, ok := b.asks[in.Key]; ok {
+			d.Inputs = append(d.Inputs, x)
+		}
+	}
+	if d.Problem == nil {
+		if _, _, err := check(givenOnly(d.Inputs, nil), nil, e.cfg.Now()); err != nil {
+			d.Problem = problemOf(err)
+		}
+	}
+	return d
+}
+
+func problemOf(err error) *i18n.Msg {
+	if x, ok := err.(*InputError); ok {
+		return &x.Msg
+	}
+	return note(i18n.V(err.Error()))
+}
+
+// ownBuild works out an own task's stages one after the other.
+type ownBuild struct {
+	e      *Engine
+	t      contract.OwnTask
+	cs     []Conn
+	stages []Stage
+	// asks are the task's inputs, with the form of the first detail each fills in, and askConns
+	// the systems that detail is on.
+	asks     map[string]contract.TaskInput
+	askConns map[string][]string
+}
+
+func (b *ownBuild) stage(s contract.OwnStep) (Stage, *i18n.Msg) {
+	st := Stage{Key: s.Key, Optional: s.Optional || s.Off, Off: s.Off, Input: s.Input}
+	slots := s.Systems
+	if s.Recipe == "" {
+		slots = []string{s.System}
+	}
+	conns, bySlot := []Conn{}, map[string]string{}
+	for _, slot := range slots {
+		c, problem := ownConn(b.t.Systems[slot], b.cs)
+		if problem != nil {
+			return st, problem
+		}
+		conns, bySlot[slot] = append(conns, c), c.Name
+	}
+	id := ""
+	switch {
+	case s.Recipe != "":
+		id = PrefixRecipe + s.Recipe
+		if len(slots) == 0 {
+			conns = b.cs
+		}
+	case s.Task != "":
+		id = PrefixTask + conns[0].Name + ":" + s.Task
+	default:
+		id = PrefixAction + conns[0].Name + ":" + s.Action
+		if m := conns[0].Module(); m != nil && m.OnlyForWatch(s.Action) {
+			id = ""
+		}
+	}
+	d, err := b.e.find(id, conns)
+	switch {
+	case err != nil || len(d.Parts) == 0:
+		what := s.Action + s.Task + s.Recipe
+		if len(conns) == 1 {
+			return st, note(i18n.F("%s has no %s.", i18n.V(conns[0].Name), i18n.V(what)))
+		}
+		return st, note(i18n.F("No system here has %s.", i18n.V(what)))
+	case d.joining() || d.Starts() != "" || slices.ContainsFunc(d.Inputs, func(in contract.TaskInput) bool { return in.Type == contract.NewPassword }):
+		return st, note(i18n.F("%s cannot be a step: run it on its own.", i18n.M(d.Title)))
+	}
+	for _, slot := range slots {
+		if !slices.ContainsFunc(d.Parts, func(p Part) bool { return p.Conn.Name == bySlot[slot] }) {
+			return st, note(i18n.F("%s has no %s.", i18n.V(bySlot[slot]), i18n.V(s.Recipe)))
+		}
+	}
+	for k, on := range s.Choices {
+		slot, key, _ := strings.Cut(k, "/")
+		if !choose(d.Parts, bySlot[slot], key, on) {
+			return st, note(i18n.F("%s has no step %s to choose.", i18n.V(bySlot[slot]), i18n.V(key)))
+		}
+	}
+	st.Def = d
+	return st, b.details(s, d)
+}
+
+// choose turns an optional step of the task on or off before anyone is asked. A step that gives
+// administrator rights is only ever turned on by the person who runs the task.
+func choose(parts []Part, conn, key string, on bool) bool {
+	for i, p := range parts {
+		if p.Conn.Name != conn {
+			continue
+		}
+		for j, cs := range p.Task.Steps {
+			if cs.Key != key || !cs.Optional && !cs.Off || cs.Admin && on {
+				continue
+			}
+			parts[i].Task.Steps = slices.Clone(p.Task.Steps)
+			parts[i].Task.Steps[j].Optional, parts[i].Task.Steps[j].Off = true, !on
+			return true
+		}
+	}
+	return false
+}
+
+// details checks where the step's details come from, against the form of what it runs.
+func (b *ownBuild) details(s contract.OwnStep, d Def) *i18n.Msg {
+	form := map[string]contract.TaskInput{}
+	for _, in := range d.Inputs {
+		form[in.Key] = in
+		if v, ok := s.Input[in.Key]; !ok || v.Always != nil && empty(v.Always) {
+			if in.Required && empty(in.Default) {
+				return note(i18n.F("Fill in %s.", i18n.M(in.Label)))
+			}
+		}
+	}
+	always := map[string]any{}
+	for _, k := range sortedOwn(s.Input) {
+		in, ok := form[k]
+		if !ok {
+			return note(i18n.F("%s does not take %s.", i18n.M(d.Title), i18n.V(k)))
+		}
+		v := s.Input[k]
+		if in.Type == "password" && v.Ask == "" {
+			return note(i18n.F("%s is a password: the task has to ask for it.", i18n.M(in.Label)))
+		}
+		var problem *i18n.Msg
+		switch {
+		case v.Ask != "":
+			problem = b.ask(v.Ask, in, d.Systems())
+		case v.From != nil:
+			problem = b.from(*v.From, in, d.Systems())
+		default:
+			always[k] = v.Always
+		}
+		if problem != nil {
+			return problem
+		}
+	}
+	if _, _, err := check(givenOnly(d.Inputs, always), always, b.e.cfg.Now()); err != nil {
+		return problemOf(err)
+	}
+	return nil
+}
+
+// givenOnly is the form with nothing required but what is in given.
+func givenOnly(inputs []contract.TaskInput, given map[string]any) []contract.TaskInput {
+	out := slices.Clone(inputs)
+	for i, in := range out {
+		if _, ok := given[in.Key]; !ok {
+			out[i].Required = false
+		}
+	}
+	return out
+}
+
+// ask makes the task's input key have the form of the detail it fills in. An input that fills
+// in several has to suit them all.
+func (b *ownBuild) ask(key string, in contract.TaskInput, conns []string) *i18n.Msg {
+	i := slices.IndexFunc(b.t.Inputs, func(x contract.OwnInput) bool { return x.Key == key })
+	own := b.t.Inputs[i]
+	if own.Type != in.Type {
+		return note(i18n.F("%s does not ask for what %s takes.", i18n.V(own.Label), i18n.M(in.Label)))
+	}
+	first, again := b.asks[key]
+	if !again {
+		first = in
+		first.Key, first.Label, first.Required, first.More, first.AdminApart = key, own.Label, own.Required, false, false
+		if own.Default != nil {
+			first.Default = own.Default
+		}
+		b.askConns[key] = conns
+	} else if first.Many != in.Many || !slices.Equal(first.Kinds, in.Kinds) || !slices.Equal(optionValues(first.Options), optionValues(in.Options)) ||
+		in.Type != index.KindPerson && contract.IsIndexKind(in.Type) && !slices.Equal(b.askConns[key], conns) {
+		return note(i18n.F("%s does not ask for what %s takes.", i18n.V(own.Label), i18n.M(in.Label)))
+	}
+	first.Required = first.Required || in.Required
+	b.asks[key] = first
+	return nil
+}
+
+func optionValues(opts []contract.Option) []string {
+	var out []string
+	for _, o := range opts {
+		out = append(out, o.Value)
+	}
+	return out
+}
+
+// from checks that what an earlier step finds suits the detail. An id means something only in
+// its own system: account 5 there is someone else here. So only a person goes from one system
+// to another, and only by email address.
+func (b *ownBuild) from(f contract.OwnFrom, in contract.TaskInput, conns []string) *i18n.Msg {
+	src := b.stages[slices.IndexFunc(b.stages, func(s Stage) bool { return s.Key == f.Step })]
+	switch {
+	case in.Type == "period":
+		return note(i18n.F("%s cannot come from an earlier step.", i18n.M(in.Label)))
+	case f.Take == contract.TakeAll && !in.Many && in.Type != "list":
+		return note(i18n.F("%s takes one value, not all of them.", i18n.M(in.Label)))
+	}
+	here := src.Def.Systems()
+	if !contract.IsIndexKind(in.Type) || slices.Equal(here, conns) {
+		return nil
+	}
+	last := f.Value[strings.LastIndex(f.Value, ".")+1:]
+	if in.Type != index.KindPerson || !strings.Contains(strings.ToLower(last), "mail") {
+		return note(i18n.F("%s cannot come from %s: only a person's email address means the same in another system.",
+			i18n.M(in.Label), i18n.V(here[0])))
+	}
+	return nil
+}
+
+// ownConn is the connection a system of an own task means.
+func ownConn(s contract.OwnSystem, cs []Conn) (Conn, *i18n.Msg) {
+	var here []Conn
+	for _, c := range cs {
+		if c.Connector == s.Integration {
+			here = append(here, c)
+		}
+	}
+	for _, c := range here {
+		if s.ID != "" && c.ID == s.ID {
+			return c, nil
+		}
+	}
+	for _, c := range here {
+		if s.Name != "" && c.Name == s.Name {
+			return c, nil
+		}
+	}
+	switch {
+	case s.Name != "":
+		return Conn{}, note(i18n.F("%s is not set up on this computer.", i18n.V(s.Name)))
+	case len(here) == 0:
+		return Conn{}, note(i18n.F("No %s system is set up on this computer.", i18n.V(s.Integration)))
+	case s.ID != "":
+		return Conn{}, note(i18n.F("The %s system it was made for is no longer on this computer.", i18n.V(s.Integration)))
+	case len(here) > 1:
+		return Conn{}, note(i18n.F("There are several %s systems on this computer: choose one.", i18n.V(s.Integration)))
+	}
+	return here[0], nil
+}
+
+func sortedOwn(m map[string]contract.OwnValue) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// planOwn works out the stages of an own task, one after the other.
+func (e *Engine) planOwn(ctx context.Context, p *Plan, d Def, searcher *index.Searcher, jobs *previews) error {
+	done := map[string]*System{}
+	changed := map[string]bool{}
+	for _, st := range d.Stages {
+		off := st.Off
+		if on, ok := p.req.Steps["@"+st.Key]; ok && st.Optional {
+			off = !on
+		}
+		var here []*System
+		for _, part := range st.Def.Parts {
+			s := &System{Conn: part.Conn.Name, ConnID: part.Conn.ID, Connector: part.Conn.Connector, Action: st.Def.Action, conn: part.Conn,
+				Stage: st.Key, StageOf: st.Def.ID, StageOptional: st.Optional, Off: off, after: changed[part.Conn.ID]}
+			for _, k := range []string{s.Conn, s.name()} {
+				if on, ok := p.req.Systems[k]; ok && !on {
+					s.Off = true
+				}
+			}
+			s.Given = given(st, d, done)
+			p.Systems = append(p.Systems, s)
+			if err := e.planStage(ctx, p, s, st.Def, part, done, searcher, jobs); err != nil {
+				return err
+			}
+			here = append(here, s)
+		}
+		for _, s := range here {
+			if s.Off || s.LeftOut != nil {
+				continue
+			}
+			if slices.ContainsFunc(s.Steps, func(st *Step) bool { return st.Changes && st.On && !st.Skipped }) {
+				changed[s.ConnID] = true
+			}
+		}
+		if st.Def.Action {
+			done[st.Key] = here[0]
+		}
+	}
+	return nil
+}
+
+// given says where each detail of the stage comes from, in the order of its form.
+func given(st Stage, d Def, done map[string]*System) []Given {
+	var out []Given
+	for _, in := range st.Def.Inputs {
+		v, ok := st.Input[in.Key]
+		if !ok {
+			continue
+		}
+		g := Given{Key: in.Key, Label: in.Label, OwnValue: v}
+		if v.From != nil {
+			src := done[v.From.Step]
+			g.Title, g.Conn = src.Spec.Title, src.Conn
+		}
+		out = append(out, g)
+	}
+	return out
+}
+
+// planStage works out a stage's steps on one connection. When a detail comes from a step that
+// has not run yet, the steps are only listed: they are worked out when they run.
+func (e *Engine) planStage(ctx context.Context, p *Plan, s *System, d Def, part Part, done map[string]*System, searcher *index.Searcher, jobs *previews) error {
+	if s.Off {
+		s.Spec = part.Task
+		e.planSystem(ctx, p, s, part.Task, p.req, jobs)
+		return nil
+	}
+	known := map[string]any{}
+	asked := map[string]bool{}
+	for _, g := range s.Given {
+		switch {
+		case g.Always != nil:
+			known[g.Key] = g.Always
+		case g.Ask != "":
+			asked[g.Key] = true
+			if v, ok := p.req.Inputs[g.Ask]; ok && !empty(v) {
+				known[g.Key] = v
+			} else if v := p.askDefault(g.Ask); !empty(v) {
+				known[g.Key] = v
+			}
+		}
+	}
+	later := s.found(d.Inputs, known, part, func(step string) *System { return done[step] })
+	if later && s.LeftOut == nil && s.Blocked == nil {
+		// What is known already is checked now, so that a wrong answer is told of before the run.
+		checked, left, err := check(givenOnly(ownForm(d.Inputs, s.Given), known), known, e.cfg.Now())
+		if err != nil {
+			return err
+		}
+		for _, k := range left {
+			delete(checked, k)
+		}
+		s.Known = map[string]any{}
+		for k := range known {
+			if v, ok := checked[k]; ok {
+				s.Known[k] = v
+			}
+		}
+		if s.Known = e.prepared(p, s, s.Known, asked); s.LeftOut == nil {
+			s.Later, s.Spec = true, part.Task
+			e.listSteps(s, p.req, true)
+			return nil
+		}
+	}
+	if s.LeftOut != nil || s.Blocked != nil {
+		s.Spec = part.Task
+		e.listSteps(s, p.req, false)
+		return nil
+	}
+	checked, left, err := check(ownForm(d.Inputs, s.Given), known, e.cfg.Now())
+	if err != nil {
+		return err
+	}
+	s.fill(d, part, e.prepared(p, s, checked, asked), left, searcher)
+	e.planSystem(ctx, p, s, s.Spec, p.req, jobs)
+	return nil
+}
+
+func (p *Plan) askDefault(key string) any {
+	for _, in := range p.form {
+		if in.Key == key {
+			return in.Default
+		}
+	}
+	return nil
+}
+
+// ownForm is the form with the texts an earlier step found taken as they are, even when they
+// read as JSON.
+func ownForm(inputs []contract.TaskInput, given []Given) []contract.TaskInput {
+	out := slices.Clone(inputs)
+	for i, in := range out {
+		if slices.ContainsFunc(given, func(g Given) bool { return g.Key == in.Key && g.From != nil }) {
+			out[i].Plain = true
+		}
+	}
+	return out
+}
+
+// prepared fills in what the answers hold that only the system may see. What comes from an
+// earlier step or is always the same is data, and is left as it is.
+func (e *Engine) prepared(p *Plan, s *System, in map[string]any, asked map[string]bool) map[string]any {
+	if p.prepare == nil {
+		return in
+	}
+	answers := map[string]any{}
+	for k, v := range in {
+		if asked[k] {
+			answers[k] = v
+		}
+	}
+	filled, err := p.prepare(s.Conn, answers)
+	if err != nil {
+		s.LeftOut = note(i18n.F("%s", i18n.V(err.Error())))
+		return nil
+	}
+	out := make(map[string]any, len(in))
+	for k, v := range in {
+		out[k] = v
+		if asked[k] {
+			out[k] = filled[k]
+		}
+	}
+	return out
+}
+
+// found adds to known what earlier steps found for the stage's details. It reports whether one
+// of them has not run yet, and leaves the stage out when nothing was found for a detail it
+// needs.
+func (s *System) found(form []contract.TaskInput, known map[string]any, part Part, source func(step string) *System) (later bool) {
+	for _, g := range s.Given {
+		if g.From == nil {
+			continue
+		}
+		in := form[slices.IndexFunc(form, func(in contract.TaskInput) bool { return in.Key == g.Key })]
+		src := source(g.From.Step)
+		out, state := src.output()
+		switch state {
+		case StatePending:
+			later = true
+			continue
+		case StateFailed:
+			s.Blocked = note(i18n.F("%s could not be read in %s, and a later step needs it.", i18n.M(g.Title), i18n.V(g.Conn)))
+			return false
+		}
+		v, problem := pickFound(out, *g.From, in, part, src.Conn != s.Conn)
+		if problem != nil {
+			s.Blocked = problem
+			return false
+		}
+		if !empty(v) {
+			known[g.Key] = v
+		} else if in.Required {
+			s.LeftOut = note(i18n.F("Nothing came from %s.", i18n.M(g.Title)))
+			return false
+		}
+	}
+	return later
+}
+
+// output is what a stage of one action gave, and whether it is there: StateDone, with nothing
+// when the stage was left out, StatePending or StateFailed.
+func (s *System) output() (any, string) {
+	if s.Off || s.LeftOut != nil {
+		return nil, StateDone
+	}
+	st := s.Steps[0]
+	switch st.State {
+	case StateRead, StateDone:
+		if len(st.Items) > 0 {
+			return st.Items[0].Out, StateDone
+		}
+		return nil, StateDone
+	case StateFailed:
+		return nil, StateFailed
+	case StateSkipped, StateCancelled, StateStopped, StateUndone:
+		return nil, StateDone
+	}
+	return nil, StatePending
+}
+
+// pickFound is the value at the place f names in what a step gave, as the detail in takes it.
+func pickFound(out any, f contract.OwnFrom, in contract.TaskInput, part Part, elsewhere bool) (any, *i18n.Msg) {
+	var all []any
+	for _, v := range valuesAt(out, strings.Split(f.Value, ".")) {
+		if empty(v) {
+			continue
+		}
+		if elsewhere && in.Type == index.KindPerson && !strings.Contains(plainText(v), "@") {
+			return nil, note(i18n.F("%s is not an email address, and only an address names a person in another system.", i18n.V(plainText(v))))
+		}
+		if v = as(v, in, part); !slices.Contains(all, v) {
+			all = append(all, v)
+		}
+	}
+	if len(all) == 0 {
+		return nil, nil
+	}
+	if f.Take != contract.TakeAll {
+		if in.Many || in.Type == "list" {
+			return all[:1], nil
+		}
+		return all[0], nil
+	}
+	if len(all) > contract.MaxStepItems {
+		return nil, note(i18n.F("An earlier step found more than %s values for %s.", i18n.V(strconv.Itoa(contract.MaxStepItems)), i18n.M(in.Label)))
+	}
+	return all, nil
+}
+
+// valuesAt are the plain values at the path in v. Lists are gone through item by item.
+func valuesAt(v any, path []string) []any {
+	switch x := v.(type) {
+	case []any:
+		var out []any
+		for _, y := range x {
+			out = append(out, valuesAt(y, path)...)
+		}
+		return out
+	case map[string]any:
+		if len(path) == 0 {
+			return nil
+		}
+		return valuesAt(x[path[0]], path[1:])
+	}
+	if len(path) > 0 || v == nil {
+		return nil
+	}
+	return []any{v}
+}
+
+// as is a plain value the way the form of the detail gives it: text, unless the detail takes
+// numbers or yes and no.
+func as(v any, in contract.TaskInput, part Part) any {
+	switch {
+	case in.Type == "number" || in.Type == "yes_no":
+		return v
+	case in.Type == "list":
+		if len(part.Task.Steps) > 0 {
+			if of, _ := actionOf(part).InputProperty(in.Key)["items"].(map[string]any); hasType(of, "integer") || hasType(of, "number") {
+				return v
+			}
+		}
+	}
+	return plainText(v)
+}
+
+func plainText(v any) string {
+	if f, ok := v.(float64); ok {
+		return strconv.FormatFloat(f, 'f', -1, 64)
+	}
+	return fmt.Sprint(v)
+}
+
+// fillLater binds a stage whose details come from steps that have run by now. When it cannot,
+// the stage is left out, or fails.
+func (e *Engine) fillLater(r *Run, s *System) *i18n.Msg {
+	d, part, ok := e.stageAgain(r, s)
+	if !ok {
+		return note(i18n.F("The task changed since it was planned."))
+	}
+	known := make(map[string]any, len(s.Known))
+	for k, v := range s.Known {
+		known[k] = v
+	}
+	s.found(d.Inputs, known, part, func(step string) *System {
+		return r.Plan.Systems[slices.IndexFunc(r.Plan.Systems, func(x *System) bool { return x.Stage == step })]
+	})
+	switch {
+	case s.Blocked != nil:
+		why := s.Blocked
+		s.Blocked = nil
+		return why
+	case s.LeftOut != nil:
+		return nil
+	}
+	checked, left, err := check(ownForm(d.Inputs, s.Given), known, e.cfg.Now())
+	if err != nil {
+		return problemOf(err)
+	}
+	// The person's choices are in the planned steps, not in the task as it is now.
+	part.Task = s.Spec
+	s.fill(d, part, checked, left, e.searcher())
+	s.Later, s.Known = false, nil
+	return nil
+}
+
+// stageAgain finds the task or action of a planned stage, and reports whether its steps are
+// still those that were planned.
+func (e *Engine) stageAgain(r *Run, s *System) (Def, Part, bool) {
+	all, err := e.conns()
+	if err != nil {
+		return Def{}, Part{}, false
+	}
+	var conns []Conn
+	for _, c := range all {
+		if slices.ContainsFunc(r.Plan.Systems, func(x *System) bool { return x.Stage == s.Stage && x.Conn == c.Name }) {
+			conns = append(conns, c)
+		}
+	}
+	d, err := e.find(s.StageOf, conns)
+	if err != nil {
+		return d, Part{}, false
+	}
+	for _, p := range d.Parts {
+		if p.Conn.Name == s.Conn {
+			gone := slices.ContainsFunc(s.Given, func(g Given) bool {
+				return !slices.ContainsFunc(d.Inputs, func(in contract.TaskInput) bool { return in.Key == g.Key })
+			})
+			return d, p, !gone && sameSteps(p.Task.Steps, s.Spec.Steps)
+		}
+	}
+	return d, Part{}, false
+}
+
+// sameSteps says two lists of steps are the same but for which are on.
+func sameSteps(a, b []contract.Step) bool {
+	plain := func(steps []contract.Step) string {
+		steps = slices.Clone(steps)
+		for i := range steps {
+			steps[i].Optional, steps[i].Off = false, false
+		}
+		raw, _ := json.Marshal(steps)
+		return string(raw)
+	}
+	return plain(a) == plain(b)
+}
+
+// runLater gets a stage ready to run, and reports whether it can: when it cannot, its steps are
+// over, and failed says so.
+func (e *Engine) runLater(r *Run, s *System) (ready, failed bool) {
+	why := e.fillLater(r, s)
+	if why == nil && s.LeftOut == nil {
+		return true, false
+	}
+	for _, st := range s.Steps {
+		e.skip(st)
+	}
+	if why != nil {
+		if i := slices.IndexFunc(s.Steps, func(st *Step) bool { return st.On }); i >= 0 {
+			st, now := s.Steps[i], e.cfg.Now()
+			st.State = StateFailed
+			st.Items = []*Item{{ID: st.ID, State: StateFailed, Note: why, Started: now, Ended: now}}
+		}
+	}
+	s.Next, s.Later, s.Known = len(s.Steps), false, nil
+	return false, why != nil
+}

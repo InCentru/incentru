@@ -5,12 +5,15 @@
 // their systems, as a few steps: each step is an action of a connection, run on this machine
 // through the same path as an AI tool's call, under the owner's locks and with an activity entry.
 //
-// A task comes from one of three places:
+// A task comes from one of these places:
 //
 //   - a recipe incentru ships (contract.Recipes), whose steps are those of every module task
 //     that joins it, on each connection of that module;
 //   - a module task with steps, on one connection;
 //   - one action of a connection, with a form made from its input schema.
+//
+// People can also put these together into a task of their own (contract.OwnTask), which runs them
+// one after the other as one plan.
 //
 // The person fills in the task's inputs and chooses its steps. Plan works out every change and
 // shows it before anything changes; Start runs exactly what was shown, step by step, now or at a
@@ -34,6 +37,7 @@ import (
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
@@ -67,6 +71,8 @@ type Config struct {
 	Events func(from, to time.Time) []index.Event
 	// Store keeps runs. Nil keeps them in memory only, and a run cannot be scheduled.
 	Store *Store
+	// Own, when set, keeps the tasks people make themselves.
+	Own *OwnStore
 	// Made, when set, keeps the passwords this engine's runs make, for ShowPasswords. An engine
 	// without it leaves the runs that make passwords to one that can show them, for a while
 	// (leaveMade).
@@ -137,6 +143,13 @@ type Def struct {
 	Parts  []Part
 	// Action is set on a task made from one action.
 	Action bool
+	// Own is set on a task a person made. Stages are its steps, whose parts are in Parts too,
+	// File the file it is written in when it was not made in the app, and Problem why it cannot
+	// run here, when it cannot.
+	Own     *contract.OwnTask
+	Stages  []Stage
+	File    string
+	Problem *i18n.Msg
 }
 
 // Part is the steps a task runs on one connection.
@@ -167,9 +180,9 @@ func (d Def) Systems() []string {
 }
 
 // Module is the module whose texts the task's title, description and inputs are, or nil for a
-// recipe (incentru's own texts).
+// recipe (incentru's own texts) and a task a person made (theirs).
 func (d Def) Module() *contract.Module {
-	if d.Recipe || len(d.Parts) == 0 {
+	if d.Recipe || d.Own != nil || len(d.Parts) == 0 {
 		return nil
 	}
 	return d.Parts[0].Conn.Module()
@@ -188,7 +201,7 @@ func (e *Engine) conns() ([]Conn, error) {
 }
 
 // List returns each recipe that at least one connection joins, then each module task with
-// steps on each connection.
+// steps on each connection, then the tasks people made.
 func (e *Engine) List(ctx context.Context) ([]Def, error) {
 	cs, err := e.conns()
 	if err != nil {
@@ -211,6 +224,9 @@ func (e *Engine) List(ctx context.Context) ([]Def, error) {
 			}
 		}
 	}
+	for _, f := range e.cfg.Own.List() {
+		out = append(out, e.ownFileDef(f, cs))
+	}
 	return out, nil
 }
 
@@ -220,6 +236,18 @@ func (e *Engine) Def(ctx context.Context, id string) (Def, error) {
 	if err != nil {
 		return Def{}, err
 	}
+	if own, ok := strings.CutPrefix(id, PrefixOwn); ok && e.cfg.Own != nil {
+		f, err := e.cfg.Own.Get(own)
+		if err != nil {
+			return Def{}, err
+		}
+		return e.ownFileDef(f, cs), nil
+	}
+	return e.find(id, cs)
+}
+
+// find is the recipe, task or action with the id, on the connections cs.
+func (e *Engine) find(id string, cs []Conn) (Def, error) {
 	switch {
 	case strings.HasPrefix(id, PrefixRecipe):
 		if r := contract.Recipe(strings.TrimPrefix(id, PrefixRecipe)); r != nil {

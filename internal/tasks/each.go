@@ -47,7 +47,11 @@ type For struct {
 
 // name is what the ids of the system's steps start with.
 func (s *System) name() string {
-	if s.For == nil {
+	switch {
+	case s.Stage != "":
+		// A stage's key starts with a letter, so it is never taken for a person's number.
+		return s.Conn + "@" + s.Stage
+	case s.For == nil:
 		return s.Conn
 	}
 	return fmt.Sprintf("%s@%d", s.Conn, s.For.N)
@@ -55,9 +59,10 @@ func (s *System) name() string {
 
 // Many is the key of the task's person input when the task can be planned for several people at
 // once, or "". It has to change something, and ask for exactly one person who must be given. A
-// task that asks for a password, makes accounts, or is a single action is for one person.
+// task that asks for a password, makes accounts, is a single action, or was made by a person is
+// for one person.
 func (d Def) Many() string {
-	if d.Action || d.joining() || !d.Changes() {
+	if d.Action || d.Own != nil || d.joining() || !d.Changes() {
 		return ""
 	}
 	key := ""
