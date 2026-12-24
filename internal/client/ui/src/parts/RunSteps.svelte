@@ -20,9 +20,10 @@
 <div class="systems">
   {#each byPerson(shown) as who (who.n)}
   {#if who.name}<h2>{who.name}</h2>{/if}
-  {#each who.systems as sys (sys.system)}
-    <section class="panel" aria-label={who.name ? `${who.name} · ${sys.system}` : sys.system}>
-      <h3>{sys.system}</h3>
+  {#each who.systems as sys, n (n)}
+    <section class="panel" aria-label={[who.name, sys.stage_title, sys.system].filter(Boolean).join(" · ")}>
+      <h3>{[sys.stage_title, sys.system].filter(Boolean).join(" · ")}</h3>
+      {#if (sys.steps || []).some((s) => s.later)}{#each sys.details || [] as d, i (i)}<p class="note">{d}</p>{/each}{/if}
       <ul>
         {#each (sys.steps || []).filter((s) => s.on && !s.skipped) as step (step.id)}
           {@const items = step.items?.length ? step.items : [{ id: step.id, state: step.state, can_undo: false }]}
@@ -30,12 +31,12 @@
             {@const state = item.state || step.state}
             <li>
               <div class="what">
-                <span>{item.preview?.summary || step.title}</span>
+                {#if item.preview?.summary || step.title !== sys.stage_title || !item.shown}<span>{item.preview?.summary || step.title}</span>{/if}
                 {#if item.message}<span class="note">{item.message}</span>{/if}
                 {#each item.problems || [] as p, i (i)}<span class="note">{p}</span>{/each}
                 {#if state === "pending" && item.due}<span class="note">{t("Runs {when}", { when: when(item.due) })}</span>{/if}
                 {#if state === "pending" && !item.due && step.wait_days}<span class="note">{tn(step.wait_days, "After {n} day", "After {n} days")}</span>{/if}
-                {#if item.shown}<Shown shown={item.shown} />{/if}
+                {#if item.shown}<Shown shown={item.shown} named={item.shown.label !== sys.stage_title} />{/if}
               </div>
               {#if state && state !== "read"}<span class="state"><Dot state={dot(state)} />{stateWords(state)}</span>{/if}
             </li>

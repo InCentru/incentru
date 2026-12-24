@@ -4,11 +4,12 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { get } from "../lib/api";
+  import { get, post } from "../lib/api";
+  import { setMade } from "../lib/draft";
   import { t } from "../lib/i18n";
   import { to } from "../lib/router";
   import { answers, app, ask, refreshOverview } from "../lib/store.svelte";
-  import type { RoutineSummary, TaskRun } from "../lib/types";
+  import type { OwnTask, RoutineSummary, TaskRun } from "../lib/types";
   import { when } from "../lib/when";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
@@ -17,16 +18,17 @@
   import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Section from "../parts/Section.svelte";
-  import { dot, groups, stateWords } from "./tasks";
+  import { dot, groups, over, ownId, stateWords } from "./tasks";
 
   const LATELY = 5;
+  const TO_PICK = 30;
   let runs = $state.raw<TaskRun[]>([]);
   let error = $state("");
   let loaded = $state(false);
   onMount(async () => {
     refreshOverview().catch(() => {});
     get<RoutineSummary[] | null>("/api/routines").then((r) => (app.routinesOn = (r || []).filter((x) => x.on).length), () => {});
-    get<TaskRun[] | null>("/api/runs").then((r) => (runs = (r || []).slice(0, LATELY)), () => {});
+    get<TaskRun[] | null>("/api/runs").then((r) => (runs = r || []), () => {});
     try {
       await ask("tasks", "/api/tasks");
     } catch (e) {
@@ -34,6 +36,25 @@
     }
     loaded = true;
   });
+
+  // Several things done lately can become one task, in the order they were done.
+  let picking = $state(false);
+  let picked = $state<string[]>([]);
+  let problem = $state("");
+  let busy = $state(false);
+  const listed = $derived(picking ? runs.filter((r) => over(r) && r.task).slice(0, TO_PICK) : runs.slice(0, LATELY));
+  async function make() {
+    busy = true;
+    problem = "";
+    try {
+      setMade(await post<OwnTask>("/api/own-tasks/from-runs", { runs: picked }));
+      location.hash = to("own-task", "new");
+    } catch (e) {
+      problem = (e as Error).message;
+    } finally {
+      busy = false;
+    }
+  }
 
   const system = $derived(app.route.arg);
   const shown = $derived(groups(answers().tasks || [], system));
@@ -64,14 +85,20 @@
   {#if system}
     <p class="filter">{t("Tasks for {system}", { system })} · <a href="#tasks">{t("Show all")}</a></p>
   {/if}
+  {#if !system}
+    <div class="buttons">
+      <Button href={to("own-task", "new")}>{t("Make a task")}</Button>
+      <Button kind="quiet" href="#open-task">{t("Open a task from a file")}</Button>
+    </div>
+  {/if}
   {#each shown as group (group.key)}
     <section class="group" aria-labelledby={"g-" + group.key}>
       <h2 id={"g-" + group.key}>{group.title}</h2>
       <ul class="tiles">
         {#each group.tasks as task (task.id)}
-          <li><a class="tile" href={to("task", task.id)}>
+          <li><a class="tile" href={task.problem ? to("own-task", ownId(task.id)) : to("task", task.id)}>
             <span class="name">{task.title}</span>
-            {#if task.line}<span class="line">{task.line}</span>{/if}
+            {#if task.line}<span class="line">{#if task.problem}<Dot state="bad" />{/if}{task.line}</span>{/if}
             <Icon name="start" size={18} />
           </a></li>
         {/each}
@@ -86,14 +113,29 @@
 
 {#if runs.length}
   <Section id="lately" title={t("Done lately")}>
+    {#if picking}<p class="quiet">{t("Tick what the task should do. It runs them in the order you did them.")}</p>{/if}
     <ul class="runs">
-      {#each runs as r (r.id)}
-        <li><a href={to("run", r.id)}>
+      {#each listed as r (r.id)}
+        <li>{#if picking}
+          <label class="tick">
+            <input type="checkbox" value={r.id} bind:group={picked} />
+            <span class="what"><span class="name">{r.title}</span><span class="line">{[r.summary, runLine(r)].filter(Boolean).join(" · ")}</span></span>
+          </label>
+        {:else}<a href={to("run", r.id)}>
           <span class="name">{r.title}</span>
           <span class="line"><Dot state={dot(r.state)} />{runLine(r)}</span>
-        </a></li>
+        </a>{/if}</li>
       {/each}
     </ul>
+    {#if problem}<ErrorBox text={problem} />{/if}
+    <div class="buttons">
+      {#if picking}
+        <Button onclick={() => { picking = false; picked = []; problem = ""; }}>{t("Cancel")}</Button>
+        <Button kind="primary" disabled={busy || !picked.length} onclick={make}>{t("Make a task")}</Button>
+      {:else if runs.some((r) => over(r) && r.task)}
+        <Button onclick={() => (picking = true)}>{t("Save as a task")}</Button>
+      {/if}
+    </div>
   </Section>
 {/if}
 
@@ -110,5 +152,8 @@
   .runs{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
   .runs li + li{border-top:1px solid var(--border)}
   .runs a{display:flex;flex-direction:column;gap:2px;min-height:64px;justify-content:center;padding:12px 24px;color:var(--text);text-decoration:none}
+  .tick{display:flex;align-items:center;gap:16px;min-height:64px;padding:12px 24px;cursor:pointer}
+  .tick:hover{background:var(--tile-over)}
+  .what{display:flex;flex-direction:column;gap:2px;min-width:0}
   .runs a:hover{background:var(--tile-over)}
 </style>

@@ -7,6 +7,7 @@
   import { literal, readMap, unquote } from "../lib/cel";
   import { t } from "../lib/i18n";
   import { filled, sent } from "../lib/picked";
+  import { needed, stages } from "../places/tasks";
   import type { Do, FindItem, TaskForm, TaskInput, TaskSummary } from "../lib/types";
   import Button from "./Button.svelte";
   import Input from "./Input.svelte";
@@ -66,12 +67,22 @@
     return literal(v);
   }
 
+  // The steps of a person's own task that can be left out.
+  const optional = $derived(form ? stages(form).filter((g) => g.optional) : []);
+  const usual = (key: string) => !!form?.steps_by_system.find((s) => s.stage === key)?.stage_on;
+  const on = $derived(Object.fromEntries(optional.map((g) => ["@" + g.key, task.steps?.["@" + g.key] ?? usual(g.key)])));
+  function turn(key: string, v: boolean) {
+    const { ["@" + key]: _, ...rest } = task.steps || {};
+    const steps = v === usual(key) ? rest : { ...rest, ["@" + key]: v };
+    task.steps = Object.keys(steps).length ? steps : undefined;
+  }
+
   // The inputs are written back whenever a value changes.
   $effect(() => {
     if (!form) return;
     const input: Record<string, string> = {};
     for (const i of form.inputs) {
-      const c = slots[i.key] && cel(i, slots[i.key]);
+      const c = slots[i.key] && needed(i, on) && cel(i, slots[i.key]);
       if (c) input[i.key] = c;
     }
     if (JSON.stringify(input) !== JSON.stringify(task.input || {})) task.input = input;
@@ -81,7 +92,7 @@
 <div class="task">
   <div class="field">
     <label for={"task-" + n}>{t("Task")}</label>
-    <select class="in" id={"task-" + n} value={task.id} onchange={(e) => { task.id = e.currentTarget.value; task.input = {}; }}>
+    <select class="in" id={"task-" + n} value={task.id} onchange={(e) => { task.id = e.currentTarget.value; task.input = {}; task.steps = undefined; }}>
       {#if !task.id}<option value="">{t("Choose a task…")}</option>{/if}
       {#if task.id && !tasks.some((k) => k.id === task.id)}<option value={task.id}>{task.id}</option>{/if}
       {#each tasks as k (k.id)}<option value={k.id}>{k.title}</option>{/each}
@@ -89,7 +100,13 @@
   </div>
   {#if error}<p class="bad">{error}</p>{/if}
   {#if form}
-    {#each form.inputs.filter((i) => i.type !== "password") as i (i.key)}
+    {#if optional.length}
+      <fieldset class="mode">
+        <legend>{t("What should happen?")}</legend>
+        {#each optional as g (g.key)}<label><input type="checkbox" checked={on["@" + g.key]} onchange={(e) => turn(g.key, e.currentTarget.checked)} />{g.title}</label>{/each}
+      </fieldset>
+    {/if}
+    {#each form.inputs.filter((i) => i.type !== "password" && needed(i, on)) as i (i.key)}
       {#if slots[i.key]}
         {#if slots[i.key].mode === "raw"}
           <div class="field">

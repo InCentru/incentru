@@ -5,7 +5,7 @@
 // they just ran, or the settings of a system to add. In memory only: a routine may hold the names
 // the task was run with.
 
-import type { Routine } from "./types";
+import type { OwnTask, Routine } from "./types";
 
 let held: Routine | undefined;
 let settings: { connector: string; set: Record<string, unknown>; byHand: boolean } | undefined;
@@ -19,6 +19,20 @@ export function takeDraft(): Routine | undefined {
   const r = held;
   held = undefined;
   return r;
+}
+
+let made: OwnTask | undefined;
+
+/** setMade keeps a task made of what ran, or opened from a file, until its editor opens. */
+export function setMade(k: OwnTask): void {
+  made = k;
+}
+
+/** takeMade gives the waiting task once. */
+export function takeMade(): OwnTask | undefined {
+  const k = made;
+  made = undefined;
+  return k;
 }
 
 /** setSettings keeps what is already known of a system the person is about to add. byHand says its sign-in button can't work, so its form opens with the fields to type. */

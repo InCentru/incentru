@@ -1,0 +1,70 @@
+<!--
+  Copyright 2026 The InCentru owners
+  SPDX-License-Identifier: Apache-2.0
+-->
+<script lang="ts">
+  import { t } from "../lib/i18n";
+  import type { OwnTaskLook } from "../lib/types";
+  import Dot from "./Dot.svelte";
+
+  /** All a task's file says: its steps by the titles their integrations give them, each value it holds, and what it asks for. */
+  let { look }: { look: OwnTaskLook } = $props();
+</script>
+
+<div class="look">
+  <dl class="top">
+    <div><dt>{t("Name")}</dt><dd>{look.task.name}</dd></div>
+    {#if look.task.description}<div><dt>{t("Description")}</dt><dd>{look.task.description}</dd></div>{/if}
+    <div><dt>{t("Asks for")}</dt><dd>
+      {#if look.questions.length}
+        <ul>{#each look.questions as q, i (i)}<li>{q.label}{#if !q.required}<span class="note"> · {t("optional")}</span>{/if}{#if q.preset}<span class="note"> · {t("filled in beforehand with “{value}”", { value: q.preset })}</span>{/if}</li>{/each}</ul>
+      {:else}{t("Nothing")}{/if}
+    </dd></div>
+  </dl>
+  <ol>
+    {#each look.steps as s, n (n)}
+      <li>
+        <div class="head">
+          <strong>{n + 1}. {s.title}</strong>
+          <span class="note">{#if s.systems.length}{s.systems.join(", ")} · {/if}<Dot state={s.changes ? "warn" : "ok"} />{s.changes ? t("Makes a change") : t("Only looks")}</span>
+        </div>
+        {#if !s.known}<p class="note">{t("Its integration is not here, so this is the name the file gives.")}</p>{/if}
+        {#if s.optional}<p class="note">{s.off ? t("Left out, unless you turn it on") : t("Can be left out")}</p>{/if}
+        {#if s.parts?.length}
+          <ul class="parts">
+            {#each s.parts as p, i (i)}{#each p.steps as st (st.id)}<li>{#if s.parts.length > 1}{p.system} · {/if}{st.title}{#if !st.on}<span class="note"> · {t("left out, unless you turn it on")}</span>{/if}</li>{/each}{/each}
+          </ul>
+        {/if}
+        {#if s.details.length}
+          <dl>
+            {#each s.details as d, i (i)}
+              <div><dt>{d.label}</dt><dd>
+                {#if d.kind === "always"}<span class="value">{d.says}</span>
+                {:else if d.kind === "ask"}{t("Your answer to “{question}”", { question: d.says })}
+                {:else}{d.says}{/if}
+              </dd></div>
+            {/each}
+          </dl>
+        {/if}
+      </li>
+    {/each}
+  </ol>
+</div>
+
+<style>
+  .look{display:flex;flex-direction:column;gap:16px}
+  ol{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:14px}
+  ol > li{display:flex;flex-direction:column;gap:8px;padding:16px 18px}
+  ol > li + li{border-top:1px solid var(--border)}
+  .head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px}
+  .head strong{font-weight:600}
+  .head .note{display:inline-flex;align-items:center;gap:8px}
+  .note{color:var(--text-2);font-size:14px}
+  dl{display:flex;flex-direction:column;gap:6px;margin:0}
+  dl > div{display:grid;grid-template-columns:minmax(110px,200px) 1fr;gap:4px 16px}
+  dt{color:var(--text-2);font-size:15px;overflow-wrap:anywhere}
+  dd{margin:0;overflow-wrap:anywhere}
+  .value{white-space:pre-wrap}
+  .parts{padding-left:18px;list-style:disc}
+  @media (max-width:640px){dl > div{grid-template-columns:1fr}}
+</style>
