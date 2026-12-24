@@ -97,7 +97,7 @@ func TestCheckUpFindsWhatToFix(t *testing.T) {
 	if f := find(r, "no_title"); f != nil && f.Count != 1 {
 		t.Errorf("a hidden page or a drawing's title counts: %+v", f)
 	}
-	if steps < 3 || r.Pages != 4 || !r.Complete {
+	if steps < 3 || r.Pages != 3 || !r.Complete {
 		t.Errorf("%d steps, %d pages, complete %v", steps, r.Pages, r.Complete)
 	}
 	if mem := w.recall(ts.URL); mem.BrokenSeen || mem.DNSSeen {
@@ -112,7 +112,7 @@ func TestCheckUpFindsWhatToFix(t *testing.T) {
 	if err != nil || len(back.Findings) != len(r.Findings) || len(back.Checked) != len(r.Checked) {
 		t.Errorf("from the action = %+v, %v", back, err)
 	}
-	if !strings.Contains(says(out), "links lead nowhere") {
+	if !strings.Contains(says(out), "link leads nowhere") {
 		t.Errorf("says = %s", says(out))
 	}
 }
@@ -154,6 +154,47 @@ func TestCheckUpOfASiteThatIsDown(t *testing.T) {
 	r, err = testWebsite(t, no).CheckUp(context.Background(), map[string]any{"addresses": no.URL}, nil)
 	if err != nil || find(r, "down") != nil || find(r, "answers") != nil || skippedFor(r, "pages") != checkup.WhyRefused {
 		t.Errorf("result = %+v, %v", r, err)
+	}
+}
+
+func TestCheckUpReadsPagesBeforeTheirParts(t *testing.T) {
+	ts := httptest.NewTLSServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/robots.txt":
+			fmt.Fprint(rw, "User-agent: Googlebot-Image\nDisallow: /\n")
+		case "/fonts":
+			rw.WriteHeader(404)
+		default:
+			rw.Header().Set("Content-Type", "text/html")
+			fmt.Fprint(rw, `<title>Mugs</title><meta name="description" content="Mugs"><link rel="dns-prefetch" href="/fonts">`)
+			for i := range checkUpPages + 5 {
+				fmt.Fprintf(rw, `<img src="/%d.png">`, i)
+			}
+			fmt.Fprint(rw, `<img data-src="/lazy.png"><a href="/a">a</a> <a href="/b">b</a>`)
+		}
+	}))
+	defer ts.Close()
+	w := testWebsite(t, ts)
+	ss, err := sites(map[string]any{"addresses": ts.URL}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var read []string
+	links := w.crawl(context.Background(), ss[0], crawlLimits{pages: 3, deadline: time.Now().Add(time.Minute),
+		visit: func(r *http.Response, _ []byte) { read = append(read, r.Request.URL.Path) }})
+	if strings.Join(read, " ") != "/ /a /b" && strings.Join(read, " ") != " /a /b" || len(links.Broken) != 0 {
+		t.Errorf("read %q, broken %+v", read, links.Broken)
+	}
+	if !parseRobotsFor(links.robotsTxt, "googlebot").allowed(ss[0].URL) {
+		t.Error("a rule for Googlebot-Image hides the website")
+	}
+	if parseRobotsFor([]byte("User-agent: Googlebot/2.1\nDisallow: /"), "googlebot").allowed(ss[0].URL) {
+		t.Error("a rule for Googlebot is not read")
+	}
+	late := brokenLink{err: &url.Error{Op: "Get", Err: context.DeadlineExceeded}}
+	gone := brokenLink{err: &url.Error{Op: "Get", Err: &net.DNSError{Err: "no such host", IsNotFound: true}}}
+	if late.certain() || !gone.certain() || !(brokenLink{Status: 404}).certain() {
+		t.Error("only a link that surely leads nowhere is certain")
 	}
 }
 
@@ -201,6 +242,44 @@ func TestCheckUpMail(t *testing.T) {
 	if ownDomain("shop.example.org") != d || ownDomain("me.github.io") != "" || ownDomain("192.0.2.1") != "" {
 		t.Error("ownDomain is wrong")
 	}
+}
+
+func TestCheckUpOfANameThatDoesNotExist(t *testing.T) {
+	w := Website{Dir: t.TempDir(), Dial: func(_ context.Context, _, addr string) (net.Conn, error) {
+		if !strings.HasPrefix(addr, "exmple.org:") {
+			return nil, &EgressRefused{}
+		}
+		return nil, &net.DNSError{Err: "no such host", Name: "exmple.org", IsNotFound: true}
+	}, Resolver: noNames{}}
+	r := w.mail(context.Background(), "exmple.org")
+	if len(r.Findings) > 0 || skippedFor(r, "mail") != checkup.WhyNoAnswer {
+		t.Errorf("mail of a name nobody registered = %+v", r)
+	}
+	w.checkSite(context.Background(), site{Name: "exmple.org", URL: &url.URL{Scheme: "https", Host: "exmple.org"}}, "", false,
+		func(p checkup.Result) { r.Merge(p) })
+	if f := find(r, "down"); f == nil || f.Values["why"] != "name" {
+		t.Errorf("down = %+v", f)
+	}
+}
+
+func TestLinkThatOnlyRefusesHead(t *testing.T) {
+	ts := httptest.NewTLSServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			rw.WriteHeader(404)
+		}
+	}))
+	defer ts.Close()
+	w := testWebsite(t, ts)
+	if code, err := w.linkStatus(context.Background(), w.client(true), ts.URL); code != 200 || err != nil {
+		t.Errorf("status = %d, %v", code, err)
+	}
+}
+
+// noNames answers that no name exists.
+type noNames struct{ zone }
+
+func (noNames) LookupNS(_ context.Context, name string) ([]*net.NS, error) {
+	return nil, &net.DNSError{Err: "no such host", Name: name, IsNotFound: true}
 }
 
 func TestReadPageAndVersions(t *testing.T) {

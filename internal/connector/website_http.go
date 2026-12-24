@@ -182,6 +182,8 @@ type certInfo struct {
 	Says        []string  `json:"says"`
 	// words are Says in a form any language can be made from.
 	words []i18n.Msg
+	// err is why no certificate could be read.
+	err error
 }
 
 // say adds m to what the certificate details say.
@@ -203,6 +205,7 @@ func (w Website) certificate(ctx context.Context, s site) certInfo {
 	defer cancel()
 	raw, err := w.dialer()(dctx, "tcp", net.JoinHostPort(host, port))
 	if err != nil {
+		ci.err = err
 		ci.say(i18n.F("%s has no certificate: it does not answer on https", i18n.V(host)))
 		return ci
 	}
@@ -212,6 +215,7 @@ func (w Website) certificate(ctx context.Context, s site) certInfo {
 	}
 	tc := tls.Client(raw, &tls.Config{ServerName: host, InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}) //nolint:gosec // verified below, so an untrusted certificate can still be described
 	if err := tc.HandshakeContext(dctx); err != nil {
+		ci.err = err
 		ci.say(i18n.F("%s has no certificate that could be read", i18n.V(host)))
 		return ci
 	}

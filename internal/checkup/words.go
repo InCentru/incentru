@@ -139,6 +139,8 @@ func skipWhat(key string) i18n.Msg {
 		return i18n.F("Whether others can send mail in your name")
 	case "dkim":
 		return i18n.F("Whether your mail is signed (DKIM)")
+	case "certificate":
+		return i18n.F("Certificate")
 	case "pages":
 		return i18n.F("What is on the pages, and whether search engines may show them")
 	case "more_pages":
@@ -203,6 +205,11 @@ func Words(f Finding, made time.Time) (title, means, do i18n.Msg) {
 	v := func(k string) i18n.Msg { return i18n.V(f.Values[k]) }
 	switch f.Key {
 	case "down":
+		if f.Values["why"] == "name" {
+			return i18n.F("There is no website at this address"),
+				i18n.F("The address does not lead to any computer, so no browser can open it."),
+				i18n.F("Check that the address is typed right. If it is, ask whoever looks after the domain whether it is still registered and where it should lead.")
+		}
 		title = i18n.F("The website does not answer")
 		if f.Values["status"] != "" {
 			title = i18n.F("The website answers with an error (%s)", v("status"))

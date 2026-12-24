@@ -3232,7 +3232,7 @@
  "%d found": {
   "one": "%d găsit",
   "few": "%d găsite",
-  "other": "%d de găsite"
+  "other": "%d găsite"
  },
  "Search engines": "Motoare de căutare",
  "People who left and still have an account": "Persoane care au plecat și încă au cont",
@@ -3259,6 +3259,9 @@
   "other": "%d de modificări așteaptă de mult"
  },
  "Mail signature (DKIM)": "Semnătura de email (DKIM)",
+ "There is no website at this address": "Nu există niciun site la această adresă",
+ "The address does not lead to any computer, so no browser can open it.": "Adresa nu duce la niciun computer, așa că niciun browser nu o poate deschide.",
+ "Check that the address is typed right. If it is, ask whoever looks after the domain whether it is still registered and where it should lead.": "Verifică dacă adresa este scrisă corect. Dacă este, întreabă pe cine se ocupă de domeniu dacă mai este înregistrat și unde ar trebui să ducă.",
  "Visitors see an error instead of the website.": "Vizitatorii văd o eroare în loc de site.",
  "Certificate": "Certificat",
  "Nobody who left still has an account": "Nimeni dintre cei plecați nu mai are cont",
@@ -3386,7 +3389,7 @@
  "%d new": {
   "one": "%d nou",
   "few": "%d noi",
-  "other": "%d de noi"
+  "other": "%d noi"
  },
  "%d pages load unprotected content": {
   "one": "%d pagină încarcă conținut neprotejat",
@@ -3397,7 +3400,7 @@
  "%d fixed": {
   "one": "%d reparat",
   "few": "%d reparate",
-  "other": "%d de reparate"
+  "other": "%d reparate"
  },
  "Known security problems": "Probleme de securitate cunoscute",
  "Pages hidden from search engines": "Pagini ascunse de motoarele de căutare",

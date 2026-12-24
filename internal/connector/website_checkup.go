@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"slices"
 	"strconv"
@@ -144,6 +145,12 @@ func (w Website) checkUp(ctx context.Context, ss []site, count bool, progress fu
 		return checkup.Result{}, &Error{Code: agentv2.ErrorCode_ERROR_CODE_UNREACHABLE, NoSideEffects: true,
 			Message: "this computer seems to be offline, so nothing could be checked"}
 	}
+	for i := range parts {
+		if offline[i] {
+			parts[i].Complete = false
+			parts[i].Skipped = append(parts[i].Skipped, checkup.Skip{Key: "site", Site: ss[i].Name, Why: checkup.WhyNoAnswer})
+		}
+	}
 	return sum(), nil
 }
 
@@ -209,7 +216,12 @@ func (w Website) checkSite(ctx context.Context, s site, domain string, count boo
 		if st.Status > 0 {
 			values["status"] = strconv.Itoa(st.Status)
 		}
-		found("down", checkup.FixNow, checkup.Hosting, values)
+		who := checkup.Hosting
+		var dns *net.DNSError
+		if errors.As(st.err, &dns) && dns.IsNotFound {
+			who, values["why"] = checkup.DomainPerson, "name"
+		}
+		found("down", checkup.FixNow, who, values)
 		res.Done("answers", s.Name)
 		why = checkup.WhyDown
 	case st.Status == http.StatusNotFound:
@@ -272,11 +284,19 @@ func (w Website) registration(ctx context.Context, domain string) checkup.Result
 	return r
 }
 
+// timedOut says there was no answer in time.
+func timedOut(err error) bool {
+	var ne net.Error
+	return errors.As(err, &ne) && ne.Timeout()
+}
+
 // protection tells about the site's certificate, and whether visitors are led to https.
 func (w Website) protection(ctx context.Context, s site, st siteStatus) checkup.Result {
 	r := checkup.Result{Complete: true}
 	c := w.certificate(ctx, s)
-	if ctx.Err() != nil {
+	if ctx.Err() != nil || !c.Found && timedOut(c.err) {
+		// No answer in time may only be a slow network, so it does not say that https is missing.
+		r.Skipped = append(r.Skipped, checkup.Skip{Key: "certificate", Site: s.Name, Why: checkup.WhyNoAnswer})
 		return r
 	}
 	f := checkup.Finding{Site: s.Name, Group: checkup.FixNow, Who: checkup.Hosting,
@@ -348,7 +368,7 @@ func (w Website) pages(ctx context.Context, s site, st siteStatus) checkup.Resul
 	at.Fragment = ""
 	links := w.crawl(ctx, site{Name: s.Name, URL: &at}, crawlLimits{pages: checkUpPages, outside: checkUpOutside,
 		deadline: time.Now().Add(checkUpCrawl), visit: visit})
-	r.Pages, r.Complete = max(links.PagesChecked, 1), links.complete || links.Blocked
+	r.Pages, r.Complete = len(pages), links.complete || links.Blocked
 	add := func(key, group, who string, values map[string]string, items []checkup.Item) {
 		f := checkup.Finding{Key: key, Site: s.Name, Group: group, Who: who, Values: values}
 		f.Set(items)
@@ -372,7 +392,8 @@ func (w Website) pages(ctx context.Context, s site, st siteStatus) checkup.Resul
 	}
 	if v, ended, old := oldPHP(strings.Join(st.final.Header.Values("X-Powered-By"), " "), now); old {
 		group := checkup.WorthDoing
-		if ended.AddDate(1, 0, 0).Before(now) {
+		// A version such as 8.1.2-1ubuntu2.14 is repaired by the system it came with, for longer.
+		if ended.AddDate(1, 0, 0).Before(now) && !strings.Contains(v, "-") {
 			group = checkup.FixNow
 		}
 		add("php_old", group, checkup.Hosting, map[string]string{"version": v, "ended": ended.Format(time.RFC3339)}, nil)
@@ -416,7 +437,12 @@ func (w Website) pages(ctx context.Context, s site, st siteStatus) checkup.Resul
 		return r
 	}
 	var broken []checkup.Item
+	unsure := false
 	for _, b := range links.Broken {
+		if !b.certain() {
+			unsure = true
+			continue
+		}
 		// Another site that answers with an error may only be turning programs away.
 		if u, err := at.Parse(b.URL); err == nil && !sameSite(u, &at) && b.Status >= 500 {
 			continue
@@ -430,7 +456,9 @@ func (w Website) pages(ctx context.Context, s site, st siteStatus) checkup.Resul
 	}
 	if links.complete {
 		r.Done("pages", s.Name)
-		r.Done("broken_links", s.Name)
+		if !unsure {
+			r.Done("broken_links", s.Name)
+		}
 	} else {
 		r.Skipped = append(r.Skipped, checkup.Skip{Key: "more_pages", Site: s.Name, Why: checkup.WhyTime})
 	}

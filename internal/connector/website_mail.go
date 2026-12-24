@@ -48,6 +48,13 @@ func (w Website) mail(ctx context.Context, domain string) checkup.Result {
 		skip("mail", checkup.WhyNoAnswer)
 		return res
 	}
+	if len(mx)+len(txt)+len(policy) == 0 {
+		// A name nobody registered, such as a mistyped one, has no name servers either.
+		if ns, _ := r.LookupNS(ctx, domain); len(ns) == 0 {
+			skip("mail", checkup.WhyNoAnswer)
+			return res
+		}
+	}
 	spf, record, ok := w.spf(ctx, txt)
 	if !ok {
 		skip("mail", checkup.WhyNoAnswer)
