@@ -220,7 +220,7 @@
     <div class="bar" role="region" aria-label={t("Chosen people")}>
       <p>{tn(looking.ticked.length, "{n} person chosen", "{n} people chosen")}</p>
       {#if looking.ticked.length > MAX_PEOPLE}<p class="quiet">{t("Choose at most {n} people at once.", { n: MAX_PEOPLE })}</p>
-      {:else}{#each offered as f (f.id)}<Button onclick={() => (location.hash = startFor(f.id, looking.ticked))}>{f.label}</Button>{/each}{/if}
+      {:else}<div class="offers">{#each offered as f (f.id)}<Button onclick={() => (location.hash = startFor(f.id, looking.ticked))}>{f.label}</Button>{/each}</div>{/if}
       <Button kind="quiet" onclick={() => (looking.ticked = [])}>{t("Choose nobody")}</Button>
     </div>
   {/if}
@@ -261,6 +261,7 @@
   .tick{display:flex;align-items:center;gap:12px}
   .tick input{flex:none}
   .bar{position:sticky;bottom:16px;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 18px;border:1px solid var(--border-strong);border-radius:16px;background:var(--surface-2)}
+  .offers{display:flex;flex-wrap:wrap;gap:8px 16px}
   .bar p:first-child{margin-right:auto;font-weight:600}
   tbody th > a,.tick > a{display:block;font-weight:600;overflow-wrap:anywhere}
   tbody th > .quiet{display:block;overflow-wrap:anywhere}
@@ -277,6 +278,7 @@
   .fine .quiet{display:block}
   @media (max-width:640px){
     .bar{bottom:88px}
+    .offers{order:1;flex:1 0 100%;flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
     .chips{flex-wrap:nowrap;margin:0 -16px;padding:2px 16px;overflow-x:auto;scrollbar-width:none}
     .scroll{overflow:visible;border:0;background:none}
     thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
