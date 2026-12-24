@@ -317,10 +317,16 @@ func checkOwnValue(v OwnValue, inputs map[string]OwnInput, before map[string]Own
 		return fmt.Errorf("%q is not an earlier step", v.From.Step)
 	case src.Action == "":
 		return errors.New("only a step that runs a single action gives values to later steps")
-	case !ownPath.MatchString(v.From.Value):
-		return fmt.Errorf("%q is not a place in what a step found: write names with dots between them", v.From.Value)
 	case v.From.Take != "" && v.From.Take != TakeFirst && v.From.Take != TakeAll:
 		return errors.New("take is first or all")
+	}
+	return CheckOwnPath(v.From.Value)
+}
+
+// CheckOwnPath says what is wrong with a place in what a step gives (OwnFrom.Value).
+func CheckOwnPath(path string) error {
+	if !ownPath.MatchString(path) {
+		return fmt.Errorf("%q is not a place in what a step found: write names with dots between them", path)
 	}
 	return nil
 }

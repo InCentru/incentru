@@ -24,8 +24,10 @@ import (
 const ownModule = `{"contract":1,"key":"KEY","name":"Example KEY","kind":"builtin","version":"1","language":10,
 "index":{"kinds":[{"kind":"person","label":"People","action":"list","rows":"out.people","fields":{"id":"row.id","title":"row.name"}}]},
 "actions":{
-  "list":{"title":"List orders","read_only":true,"input_schema":{"type":"object","properties":{"status":{"type":"string"}}}},
-  "note":{"title":"Add a note","undo":"unnote","input_schema":{"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string","x-long":true}},"required":["id"]}},
+  "list":{"title":"List orders","read_only":true,"input_schema":{"type":"object","properties":{"status":{"type":"string"}}},
+     "output_schema":{"type":"object","properties":{"orders":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer","title":"Number"},"by":{"type":"object","properties":{"email":{"type":"string"}}}}}}}}},
+  "note":{"title":"Add a note","undo":"unnote","input_schema":{"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string","x-long":true}},"required":["id"]},
+     "output_schema":{"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string"}}}},
   "unnote":{"title":"Remove a note"},
   "send":{"title":"Send a message","undo":"unsend","input_schema":{"type":"object","properties":{
      "to":{"type":"array","items":{"type":"string"}},"text":{"type":"string"},"data":{"type":"object"}},"required":["text"]}},

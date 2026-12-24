@@ -125,13 +125,16 @@ type DoTell struct {
 	To []string `json:"to,omitempty"`
 }
 
-// DoTask runs a task: "recipe:<key>", "task:<connection>:<key>" or "action:<connection>:<key>".
+// DoTask runs a task: "recipe:<key>", "task:<connection>:<key>", "action:<connection>:<key>" or
+// "own:<id>" for one a person made.
 // Input maps each of the task's inputs to a CEL expression. Systems, when given, are the only
 // connections it runs on; "input.<key>" takes the connection from the routine's inputs.
 type DoTask struct {
 	ID      string            `json:"id"`
 	Input   map[string]string `json:"input,omitempty"`
 	Systems []string          `json:"systems,omitempty"`
+	// Steps turn the task's optional steps on or off, by the ids its form gives them.
+	Steps map[string]bool `json:"steps,omitempty"`
 }
 
 // DoList saves a list, with people's details replaced by stand-ins, to a file on this machine.

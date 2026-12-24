@@ -32,6 +32,7 @@ type Ops interface {
 	ReviewOps
 	CheckUpOps
 	TaskOps
+	OwnTaskOps
 	RoutineOps
 	JobOps
 	UsageOps

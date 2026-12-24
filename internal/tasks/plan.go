@@ -108,8 +108,10 @@ type System struct {
 	Action bool          `json:"action,omitempty"`
 
 	// The rest is set only in an own task: Stage is the key of its step, StageOf the id of the
-	// task or action that step runs, and StageOptional says the person may leave the step out.
+	// task or action that step runs and StageTitle its title, and StageOptional says the person
+	// may leave the step out.
 	Stage         string `json:"stage,omitempty"`
+	StageTitle    string `json:"stage_title,omitempty"`
 	StageOf       string `json:"stage_of,omitempty"`
 	StageOptional bool   `json:"stage_optional,omitempty"`
 	// Given is where each detail comes from.
@@ -309,7 +311,7 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 	if err != nil {
 		return nil, err
 	}
-	checked, left, err := check(d.Inputs, req.Inputs, now)
+	checked, left, err := check(d.Needed(req.Steps), req.Inputs, now)
 	if err != nil {
 		return nil, err
 	}

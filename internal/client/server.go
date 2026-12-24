@@ -22,6 +22,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/discovery"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/pairing"
@@ -608,6 +609,8 @@ func checkBody(w http.ResponseWriter, r *http.Request) bool {
 		limit = maxOpenAPIBody // an API's whole description
 	case "/api/data/import":
 		limit = maxImportBody // a whole setup file
+	case "/api/own-tasks", "/api/own-tasks/open":
+		limit = 4 * contract.MaxOwnTask // a task's file, as text in JSON
 	case "/api/copies/open":
 		limit = maxCopyFile // a file to open
 	case "/api/copies/text", "/api/copies/names-back":

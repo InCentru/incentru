@@ -111,7 +111,8 @@ func (e *Engine) ownFileDef(f OwnFile, cs []Conn) Def {
 	return e.ownDef(d, f.Task, cs)
 }
 
-// ownDef fills in d with the own task's stages.
+// ownDef fills in d with the own task's stages, and with the first problem it finds. A stage
+// whose task or action is not here has a Def without parts.
 func (e *Engine) ownDef(d Def, t contract.OwnTask, cs []Conn) Def {
 	d.ID, d.Title, d.Description, d.Own = PrefixOwn+t.ID, t.Name, t.Description, &t
 	if d.Problem != nil {
@@ -120,9 +121,8 @@ func (e *Engine) ownDef(d Def, t contract.OwnTask, cs []Conn) Def {
 	b := ownBuild{e: e, t: t, cs: cs, asks: map[string]contract.TaskInput{}, askConns: map[string][]string{}}
 	for i, s := range t.Steps {
 		st, problem := b.stage(s)
-		if problem != nil {
+		if problem != nil && d.Problem == nil {
 			d.Problem = note(i18n.F("Step %s: %s", i18n.V(strconv.Itoa(i+1)), *problem))
-			break
 		}
 		b.stages = append(b.stages, st)
 		d.Parts = append(d.Parts, st.Def.Parts...)
@@ -197,7 +197,7 @@ func (b *ownBuild) stage(s contract.OwnStep) (Stage, *i18n.Msg) {
 			return st, note(i18n.F("%s has no %s.", i18n.V(conns[0].Name), i18n.V(what)))
 		}
 		return st, note(i18n.F("No system here has %s.", i18n.V(what)))
-	case d.joining() || d.Starts() != "" || slices.ContainsFunc(d.Inputs, func(in contract.TaskInput) bool { return in.Type == contract.NewPassword }):
+	case d.Alone():
 		return st, note(i18n.F("%s cannot be a step: run it on its own.", i18n.M(d.Title)))
 	}
 	for _, slot := range slots {
@@ -213,6 +213,29 @@ func (b *ownBuild) stage(s contract.OwnStep) (Stage, *i18n.Msg) {
 	}
 	st.Def = d
 	return st, b.details(s, d)
+}
+
+// Alone says the task cannot be a step of an own task: it is one itself, it makes passwords, or
+// it starts on a day of its own.
+func (d Def) Alone() bool {
+	return d.Own != nil || d.joining() || d.Starts() != "" ||
+		slices.ContainsFunc(d.Inputs, func(in contract.TaskInput) bool { return in.Type == contract.NewPassword })
+}
+
+// PicksFrom is the one connection the own task's input picks a thing from, or "" when it can
+// be from any: a person is the same in all of them.
+func (d Def) PicksFrom(key string) string {
+	for _, st := range d.Stages {
+		for _, in := range st.Def.Inputs {
+			if st.Input[in.Key].Ask != key || in.Type == index.KindPerson || !contract.IsIndexKind(in.Type) {
+				continue
+			}
+			if conns := st.Def.Systems(); len(conns) == 1 {
+				return conns[0]
+			}
+		}
+	}
+	return ""
 }
 
 // choose turns an optional step of the task on or off before anyone is asked. A step that gives
@@ -330,6 +353,9 @@ func (b *ownBuild) from(f contract.OwnFrom, in contract.TaskInput, conns []strin
 		return note(i18n.F("%s takes one value, not all of them.", i18n.M(in.Label)))
 	}
 	here := src.Def.Systems()
+	if len(here) == 0 {
+		return nil // that step has a problem of its own
+	}
 	if !contract.IsIndexKind(in.Type) || slices.Equal(here, conns) {
 		return nil
 	}
@@ -372,6 +398,12 @@ func ownConn(s contract.OwnSystem, cs []Conn) (Conn, *i18n.Msg) {
 	return here[0], nil
 }
 
+// OwnConn is the connection a system of an own task means, when it is here.
+func OwnConn(s contract.OwnSystem, cs []Conn) (Conn, bool) {
+	c, problem := ownConn(s, cs)
+	return c, problem == nil
+}
+
 func sortedOwn(m map[string]contract.OwnValue) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {
@@ -381,19 +413,57 @@ func sortedOwn(m map[string]contract.OwnValue) []string {
 	return out
 }
 
+// leftOut says the stage is not run, with the person's choices of steps.
+func (st Stage) leftOut(steps map[string]bool) bool {
+	if on, ok := steps["@"+st.Key]; ok && st.Optional {
+		return !on
+	}
+	return st.Off
+}
+
+// AskedBy are the keys of the stages the own task's input fills in a detail of.
+func (d Def) AskedBy(key string) []string {
+	var out []string
+	for _, st := range d.Stages {
+		for _, v := range st.Input {
+			if v.Ask == key {
+				out = append(out, st.Key)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// Needed is the task's form with the choices of steps: what only a step left out asks for is
+// not required.
+func (d Def) Needed(steps map[string]bool) []contract.TaskInput {
+	if d.Own == nil {
+		return d.Inputs
+	}
+	off := map[string]bool{}
+	for _, st := range d.Stages {
+		off[st.Key] = st.leftOut(steps)
+	}
+	out := slices.Clone(d.Inputs)
+	for i, in := range out {
+		if !slices.ContainsFunc(d.AskedBy(in.Key), func(k string) bool { return !off[k] }) {
+			out[i].Required = false
+		}
+	}
+	return out
+}
+
 // planOwn works out the stages of an own task, one after the other.
 func (e *Engine) planOwn(ctx context.Context, p *Plan, d Def, searcher *index.Searcher, jobs *previews) error {
 	done := map[string]*System{}
 	changed := map[string]bool{}
 	for _, st := range d.Stages {
-		off := st.Off
-		if on, ok := p.req.Steps["@"+st.Key]; ok && st.Optional {
-			off = !on
-		}
+		off := st.leftOut(p.req.Steps)
 		var here []*System
 		for _, part := range st.Def.Parts {
 			s := &System{Conn: part.Conn.Name, ConnID: part.Conn.ID, Connector: part.Conn.Connector, Action: st.Def.Action, conn: part.Conn,
-				Stage: st.Key, StageOf: st.Def.ID, StageOptional: st.Optional, Off: off, after: changed[part.Conn.ID]}
+				Stage: st.Key, StageOf: st.Def.ID, StageTitle: st.Def.Title, StageOptional: st.Optional, Off: off, after: changed[part.Conn.ID]}
 			for _, k := range []string{s.Conn, s.name()} {
 				if on, ok := p.req.Systems[k]; ok && !on {
 					s.Off = true

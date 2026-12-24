@@ -15,8 +15,8 @@ import (
 
 // handOver gives the files a command run as root wrote in a state directory to the user who owns
 // the directory (the service's user), so that the running service can read them. It looks at the
-// directory's files and those of its folders of routines and tasks, and changes only what root owns. For any
-// other user, or a directory root owns, it does nothing.
+// directory's files and those of its folders of routines and tasks, and changes only what root
+// owns. For any other user, or a directory root owns, it does nothing.
 func handOver(dir string) {
 	if os.Geteuid() != 0 {
 		return

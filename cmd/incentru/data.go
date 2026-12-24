@@ -39,8 +39,8 @@ const setupVersion = 1
 
 // setupPayload is what a setup file holds once opened: the connections with their secrets, the
 // settings that belong to the person rather than to this computer, their own locks, the
-// integrations the connections use, and the tasks the person made. Run data (AI sessions, records, approvals, history) and an
-// organisation's membership stay on the computer they belong to.
+// integrations the connections use, and the tasks the person made. Run data (AI sessions, records,
+// approvals, history) and an organisation's membership stay on the computer they belong to.
 type setupPayload struct {
 	Version     int                `json:"version"`
 	Connections []local.Connection `json:"connections"`

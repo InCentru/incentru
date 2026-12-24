@@ -61,6 +61,13 @@ type TaskSummary struct {
 	// Many is the input that several people can fill in at once, or empty when the task is for
 	// one person at a time.
 	Many string `json:"many,omitempty"`
+	// Own says a person made the task, and File that it is written in a file. Problem says why
+	// it cannot run here.
+	Own     bool   `json:"own,omitempty"`
+	File    bool   `json:"file,omitempty"`
+	Problem string `json:"problem,omitempty"`
+	// Alone says the task cannot be a step of a task a person makes.
+	Alone bool `json:"alone,omitempty"`
 }
 
 // ActionSummary is one action of a system in the list of all it can do.
@@ -113,6 +120,15 @@ type TaskForm struct {
 	Suggests bool `json:"suggests,omitempty"`
 	// Starts is the key of the date input that says which day the task runs.
 	Starts string `json:"starts,omitempty"`
+	// Outputs are what a single action gives, for a later step of an own task to use.
+	Outputs []TaskOutput `json:"outputs,omitempty"`
+}
+
+// TaskOutput is a value an action gives. Many says there can be several.
+type TaskOutput struct {
+	Path  string `json:"path"`
+	Label string `json:"label"`
+	Many  bool   `json:"many,omitempty"`
 }
 
 // TaskSuggestion is a login and an address nobody has yet, "" when nothing can be suggested.
@@ -164,6 +180,11 @@ type TaskInput struct {
 	Kinds []string `json:"kinds,omitempty"`
 	List  string   `json:"list,omitempty"`
 	Many  bool     `json:"many,omitempty"`
+	// System is the one system to pick from, or "" when any will do.
+	System string `json:"system,omitempty"`
+	// Stages are the steps of an own task the answer goes to, each turned on or off as
+	// "@<stage>" when it is optional. With all of them left out, it is not needed.
+	Stages []string `json:"stages,omitempty"`
 	// More says the field belongs under "More options".
 	More bool `json:"more,omitempty"`
 }
@@ -178,6 +199,12 @@ type TaskOption struct {
 type TaskFormSystem struct {
 	System string         `json:"system"`
 	Steps  []TaskFormStep `json:"steps"`
+	// Stage is the step of an own task these are part of, turned on or off as "@<stage>" when
+	// it is optional.
+	Stage         string `json:"stage,omitempty"`
+	StageTitle    string `json:"stage_title,omitempty"`
+	StageOptional bool   `json:"stage_optional,omitempty"`
+	StageOn       bool   `json:"stage_on,omitempty"`
 }
 
 // TaskFormStep is one step a person may turn on or off when it is optional.
@@ -188,6 +215,8 @@ type TaskFormStep struct {
 	Optional bool   `json:"optional"`
 	On       bool   `json:"on"`
 	Changes  bool   `json:"changes"`
+	// Admin says it gives administrator rights, which is chosen each time the task runs.
+	Admin bool `json:"admin,omitempty"`
 	// Undo is "yes" when the step can be undone, "no" when it cannot, "" when not known.
 	Undo     string `json:"undo,omitempty"`
 	WaitDays int    `json:"wait_days,omitempty"`
@@ -240,6 +269,12 @@ type TaskSystemView struct {
 	LeftOut string         `json:"left_out,omitempty"`
 	Off     bool           `json:"off,omitempty"`
 	Steps   []TaskStepView `json:"steps"`
+	// Stage is the step of an own task these are part of. Details say what a step that is worked
+	// out when it runs is given, and where that comes from.
+	Stage         string   `json:"stage,omitempty"`
+	StageTitle    string   `json:"stage_title,omitempty"`
+	StageOptional bool     `json:"stage_optional,omitempty"`
+	Details       []string `json:"details,omitempty"`
 }
 
 // TaskStepView is one step of a plan or a run.

@@ -1,0 +1,148 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package client
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/InCentru/incentru/contract"
+)
+
+// OwnTaskOps are what the Client asks of the tasks people make themselves.
+type OwnTaskOps interface {
+	OwnTask(ctx context.Context, id string) (OwnTask, error)
+	// SaveOwnTask keeps a task, new when id is "". A system of the task may be given by its name
+	// alone.
+	SaveOwnTask(ctx context.Context, id string, t contract.OwnTask) (OwnTask, error)
+	DeleteOwnTask(ctx context.Context, id string) error
+	// OwnTaskFromRuns makes a task of what the runs did, for the editor: it is not kept yet.
+	OwnTaskFromRuns(ctx context.Context, runs []string) (OwnTask, error)
+	// ShareOwnTask is the task as a file for somebody else, and what the file says.
+	ShareOwnTask(ctx context.Context, id string) (OwnTaskFile, error)
+	// OpenOwnTask reads a task's file from anywhere and says what it does on the systems chosen,
+	// by the file's names for them. It keeps and runs nothing.
+	OpenOwnTask(ctx context.Context, file string, systems map[string]string) (OwnTaskLook, error)
+}
+
+// OwnTask is a task a person made.
+type OwnTask struct {
+	ID   string           `json:"id"`
+	Task contract.OwnTask `json:"task"`
+	// Forms are the ids of the forms of what each step runs, for GET /api/tasks/{id}, which
+	// is not found for a step that cannot run here.
+	Forms []string `json:"forms"`
+	// File says it is written in a file, which is where it is changed. Problem says why it
+	// cannot run here.
+	File    bool   `json:"file,omitempty"`
+	Problem string `json:"problem,omitempty"`
+}
+
+// OwnTaskFile is an own task to save as a file.
+type OwnTaskFile struct {
+	Name string `json:"name"`
+	Text string `json:"text"`
+	// Look is what the file says.
+	Look OwnTaskLook `json:"look"`
+	// Asked are the details that named somebody or something of the person's own and are asked
+	// for instead. Reworded says a text of the task did, and has stand-ins in their place.
+	Asked    []string `json:"asked"`
+	Reworded bool     `json:"reworded,omitempty"`
+}
+
+// OwnTaskLook is all a task's file says, in words.
+type OwnTaskLook struct {
+	// Task is the file's task with the chosen systems filled in, as it would be kept.
+	Task      contract.OwnTask  `json:"task"`
+	Systems   []OwnTaskSystem   `json:"systems"`
+	Questions []OwnTaskQuestion `json:"questions"`
+	Steps     []OwnTaskStep     `json:"steps"`
+	// Problem says why it cannot be added as it is.
+	Problem string `json:"problem,omitempty"`
+}
+
+// OwnTaskSystem is a system the task needs: one of the integration.
+type OwnTaskSystem struct {
+	Key         string `json:"key"`
+	Integration string `json:"integration"`
+	// Name is the integration's name, when it is installed here.
+	Name string `json:"name"`
+	// Chosen is the connection it runs on, and Choices those it could.
+	Chosen  string   `json:"chosen"`
+	Choices []string `json:"choices"`
+}
+
+// OwnTaskQuestion is something the task asks for.
+type OwnTaskQuestion struct {
+	Label    string `json:"label"`
+	Type     string `json:"type"`
+	Required bool   `json:"required,omitempty"`
+	// Preset is what the form is filled in with.
+	Preset string `json:"preset,omitempty"`
+}
+
+// OwnTaskStep is a step of the task, by the title its integration gives it.
+type OwnTaskStep struct {
+	Title string `json:"title"`
+	// Known says the title is the integration's own. Otherwise the integration is not here, and
+	// the title is the key the file gives.
+	Known    bool     `json:"known"`
+	Systems  []string `json:"systems"`
+	Changes  bool     `json:"changes"`
+	Optional bool     `json:"optional,omitempty"`
+	Off      bool     `json:"off,omitempty"`
+	// Details are what it is given, and Parts the steps of a task of several.
+	Details []TaskDetail     `json:"details"`
+	Parts   []TaskFormSystem `json:"parts,omitempty"`
+}
+
+// TaskDetail is where a detail of a step comes from.
+type TaskDetail struct {
+	Label string `json:"label"`
+	// Kind is "always", "ask" or "from"; Says is the value, the question, or the earlier step
+	// with what it gives.
+	Kind string `json:"kind"`
+	Says string `json:"says"`
+}
+
+func (s *Server) ownTaskRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/own-tasks/{id}", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (OwnTask, error) { return s.ops.OwnTask(r.Context(), r.PathValue("id")) }))
+	})
+	mux.HandleFunc("POST /api/own-tasks", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			ID   string           `json:"id"`
+			Task contract.OwnTask `json:"task"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (OwnTask, error) { return s.ops.SaveOwnTask(r.Context(), in.ID, in.Task) }))
+	})
+	mux.HandleFunc("DELETE /api/own-tasks/{id}", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (struct{}, error) { return struct{}{}, s.ops.DeleteOwnTask(r.Context(), r.PathValue("id")) }))
+	})
+	mux.HandleFunc("POST /api/own-tasks/from-runs", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Runs []string `json:"runs"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (OwnTask, error) { return s.ops.OwnTaskFromRuns(r.Context(), in.Runs) }))
+	})
+	mux.HandleFunc("POST /api/own-tasks/{id}/share", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (OwnTaskFile, error) { return s.ops.ShareOwnTask(r.Context(), r.PathValue("id")) }))
+	})
+	mux.HandleFunc("POST /api/own-tasks/open", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			File    string            `json:"file"`
+			Systems map[string]string `json:"systems"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (OwnTaskLook, error) { return s.ops.OpenOwnTask(r.Context(), in.File, in.Systems) }))
+	})
+}

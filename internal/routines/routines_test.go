@@ -585,7 +585,8 @@ func TestARoutineRunsATaskAPersonMadeAfterAsking(t *testing.T) {
 		{"key":"find","system":"shop","action":"orders"},
 		{"key":"ship","system":"shop","action":"ship"},
 		{"key":"again","system":"shop","action":"orders"},
-		{"key":"tell","system":"shop","action":"send","input":{"to":{"always":"team@example.org"},"body":{"from":{"step":"again","value":"orders.title"}}}}]}`))
+		{"key":"tell","system":"shop","action":"send","input":{"to":{"always":"team@example.org"},"body":{"from":{"step":"again","value":"orders.title"}}}},
+		{"key":"more","system":"shop","action":"send","optional":true,"input":{"to":{"always":"all@example.org"},"body":{"always":"Shipped"}}}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -596,7 +597,7 @@ func TestARoutineRunsATaskAPersonMadeAfterAsking(t *testing.T) {
 	w.tasks = tasks.New(tasks.Config{Conns: func() ([]tasks.Conn, error) { return conns, nil }, Run: w.run, Now: w.clock, Own: own})
 	w.e.cfg.Tasks = w.tasks
 	r, err := w.e.Save(contract.Routine{Name: "Every day", When: contract.When{Schedule: &contract.Schedule{Every: "day", At: "08:00"}},
-		Do: []contract.Do{{Task: &contract.DoTask{ID: tasks.PrefixOwn + task.ID}}}})
+		Do: []contract.Do{{Task: &contract.DoTask{ID: tasks.PrefixOwn + task.ID, Steps: map[string]bool{"@more": false}}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
