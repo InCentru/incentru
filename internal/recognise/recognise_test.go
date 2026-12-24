@@ -86,9 +86,9 @@ func rules(t *testing.T) []Rule {
 		r   contract.Recognise
 	}{
 		{"woocommerce", contract.Recognise{Is: "a WooCommerce shop", With: "a shop", On: "wordpress",
-			Home: "text.contains('/plugins/woocommerce/')", Path: "/wp-json/", If: "'wc/v3' in get(body, 'namespaces', [])"}},
+			Home: "text.contains('/plugins/woocommerce/')", Path: "/wp-json/?_fields=namespaces", If: "'wc/v3' in get(body, 'namespaces', [])"}},
 		{"wordpress", contract.Recognise{Is: "a WordPress site", Home: "text.contains('/wp-content/')",
-			Path: "/wp-json/", If: "'wp/v2' in get(body, 'namespaces', [])"}},
+			Path: "/wp-json/?_fields=namespaces", If: "'wp/v2' in get(body, 'namespaces', [])"}},
 		{"nextcloud", contract.Recognise{Is: "a Nextcloud", Path: "/status.php", If: "get(body, 'productname', '') == 'Nextcloud'"}},
 		{"helpdesk", contract.Recognise{Is: "a helpdesk", Home: "host.endsWith('.helpdesk.example')",
 			Set: map[string]string{"subdomain": "host.split('.')[0]", "seen": "headers['x-seen']", "gone": "headers['not-there']"}}},

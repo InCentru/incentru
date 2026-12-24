@@ -213,7 +213,7 @@ WordPress site with a shop.") and fill in its form. Any kind of module may have 
   "with": "a shop",
   "on": "wordpress",
   "home": "text.contains('/plugins/woocommerce/')",
-  "path": "/wp-json/",
+  "path": "/wp-json/?_fields=namespaces",
   "if": "'wc/v3' in get(body, 'namespaces', [])",
   "set": {"base_url": "address"}
 }
@@ -235,12 +235,14 @@ with the [helper functions](connector-language.md) and these variables, all abou
 | `status` | the answer's status, such as `200` |
 | `headers` | its headers, with names in lower case |
 | `text` | the page as text, at most its first 1 MiB |
-| `body` | the page as JSON, or `null` when it is not JSON |
+| `body` | the page as JSON, or `null` when it is not JSON or is longer than 1 MiB |
 | `host` | the host that answered, such as `acme.helpdesk.example` |
 | `address` | the address of the site or the folder the system is in, without a slash at the end |
 
 They see no connection. A rule that fails counts as "not this system". Look for something only this
-system shows: a rule that is true of other sites names the wrong system.
+system shows: a rule that is true of other sites names the wrong system. Ask for a short page: the whole
+`/wp-json/` of a site with many plugins is longer than 1 MiB, and `?_fields=namespaces` keeps the one
+list the rule above reads.
 
 incentru reads only the address the person typed, and where its first page sends: at most 16 pages,
 within 12 seconds, with no cookie and no sign-in. A site on the internet can't send it to an address
