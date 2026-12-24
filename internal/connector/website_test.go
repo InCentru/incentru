@@ -514,3 +514,40 @@ func TestWebsiteTasksShowWhatTheyFound(t *testing.T) {
 		t.Errorf("a check cut short shows %s after %s", got, time.Since(start))
 	}
 }
+
+// A link that never answers doesn't make the search for broken links outlast its limit, and is not
+// called broken when the limit cuts it short.
+func TestWebsiteBrokenLinksKeepToTheirTime(t *testing.T) {
+	stop := make(chan struct{})
+	ts := httptest.NewTLSServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		rw.Header().Set("Content-Type", "text/html")
+		switch r.URL.Path {
+		case "/":
+			fmt.Fprint(rw, `<a href="/slow">Slow</a>`)
+		case "/slow":
+			select {
+			case <-stop:
+			case <-r.Context().Done():
+			}
+		default:
+			http.NotFound(rw, r)
+		}
+	}))
+	defer ts.Close()
+	defer close(stop)
+	w := testWebsite(t, ts)
+	start := time.Now()
+	out, err := w.Invoke(context.Background(), Call{Action: "broken_links",
+		Connection: map[string]any{"addresses": ts.URL}, Input: map[string]any{"max_seconds": 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(start); took > 5*time.Second {
+		t.Errorf("took %s with a limit of 1 second", took)
+	}
+	got := plain(out).(map[string]any)
+	site := got["sites"].([]any)[0].(map[string]any)
+	if len(got["broken"].([]any)) != 0 || site["stopped"] != true || fmt.Sprint(site["pages_checked"]) != "1" {
+		t.Errorf("got %v", got)
+	}
+}

@@ -225,8 +225,11 @@ func brokenStatus(code int) bool {
 
 // crawl reads up to limit pages of the site, one at a time and at least Pause apart (or the
 // robots.txt Crawl-delay), never a page robots.txt keeps out, and checks the links they hold.
-// It stops at the deadline. Links to other sites are checked with HEAD, at most maxOutsideLinks of them.
+// It stops at the deadline, and a request that is cut short then says nothing about its link. Links to
+// other sites are checked with HEAD, at most maxOutsideLinks of them.
 func (w Website) crawl(ctx context.Context, s site, limit int, deadline time.Time) siteLinks {
+	ctx, cancel := context.WithDeadline(ctx, deadline)
+	defer cancel()
 	res := siteLinks{Address: s.Name, Broken: []brokenLink{}}
 	c := w.client(true)
 	pause := w.Pause
@@ -260,18 +263,18 @@ func (w Website) crawl(ctx context.Context, s site, limit int, deadline time.Tim
 	foundOn[s.URL.String()] = s.URL.String()
 	var outside []*url.URL
 	for len(queue) > 0 && res.PagesChecked < limit {
-		if time.Now().After(deadline) {
-			res.Stopped = true
-			break
-		}
 		u := queue[0]
 		queue = queue[1:]
 		if !wait() {
 			res.Stopped = true
 			break
 		}
-		res.PagesChecked++
 		resp, body, err := w.fetch(ctx, c, http.MethodGet, u.String())
+		if err != nil && ctx.Err() != nil {
+			res.Stopped = true
+			break
+		}
+		res.PagesChecked++
 		if err != nil || brokenStatus(resp.StatusCode) {
 			b := brokenLink{URL: u.String(), FoundOn: foundOn[u.String()]}
 			if err == nil {
@@ -308,12 +311,12 @@ func (w Website) crawl(ctx context.Context, s site, limit int, deadline time.Tim
 	}
 	head := w.client(true)
 	for _, l := range outside {
-		if ctx.Err() != nil || time.Now().After(deadline) {
+		code, err := w.linkStatus(ctx, head, l.String())
+		if err != nil && ctx.Err() != nil {
 			res.Stopped = true
 			break
 		}
 		res.LinksChecked++
-		code, err := w.linkStatus(ctx, head, l.String())
 		if err != nil || brokenStatus(code) {
 			res.Broken = append(res.Broken, brokenLink{URL: l.String(), Status: code, FoundOn: foundOn[l.String()]})
 		}

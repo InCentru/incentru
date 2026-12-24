@@ -260,8 +260,12 @@ func (w Website) domainAction(ctx context.Context, ss []site) map[string]any {
 	return map[string]any{"domains": plain(rows), "says": plain(says)}
 }
 
-// testDomainTime is the longest a connection test waits for a domain's registry.
-const testDomainTime = 5 * time.Second
+// testDomainTime is the longest a connection test waits for one domain's registry, and
+// testDomainsTime about the longest for all of them.
+const (
+	testDomainTime  = 5 * time.Second
+	testDomainsTime = 15 * time.Second
+)
 
 // Test checks that every address answers, and reads its certificate and until when its domain is
 // registered.
@@ -276,6 +280,7 @@ func (w Website) Test(ctx context.Context, conn map[string]any) (map[string]any,
 	}
 	var checks []any
 	domains := map[string]bool{}
+	var asking time.Duration
 	answered := 0
 	for _, s := range ss {
 		st := w.status(ctx, s)
@@ -293,11 +298,13 @@ func (w Website) Test(ctx context.Context, conn map[string]any) (map[string]any,
 		}
 		// The registry is only asked for a moment: a slow one, or one that gives no date, adds
 		// nothing to the test.
-		if name := registrable(s.host()); st.Answered && name != "" && !domains[name] {
+		if name := registrable(s.host()); st.Answered && name != "" && !domains[name] && asking < testDomainsTime {
 			domains[name] = true
+			start := time.Now()
 			dctx, cancel := context.WithTimeout(ctx, testDomainTime)
 			d := w.domain(dctx, s.host())
 			cancel()
+			asking += time.Since(start)
 			if !d.Expires.IsZero() {
 				good := d.DaysLeft >= 0
 				checks = append(checks, probeMsg("domain:"+name, &good, d.words, d.words, i18n.Msg{}, i18n.Msg{}))
