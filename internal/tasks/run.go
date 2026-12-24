@@ -84,6 +84,18 @@ type Run struct {
 	PasswordsShown bool     `json:"passwords_shown,omitempty"`
 	// Beat is when the process running it last saved it.
 	Beat time.Time `json:"beat,omitzero"`
+	// List is the id of the list the run is a row of, and Row the row's number in the
+	// spreadsheet.
+	List string `json:"list,omitempty"`
+	Row  int    `json:"row,omitempty"`
+}
+
+// info is who and what the call of a step is recorded for: a row counts as a step of its list.
+func (r *Run) info(step string, by By) callInfo {
+	if r.List != "" {
+		return callInfo{task: r.Plan.Task, run: r.List, step: fmt.Sprintf("row %d/%s", r.Row, step), by: by}
+	}
+	return callInfo{task: r.Plan.Task, run: r.ID, step: step, by: by}
 }
 
 // The states of a run.
@@ -408,7 +420,7 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 	if err := e.save(r); err != nil {
 		e.cfg.Log.Warn("a task run could not be saved", "run", r.ID, "err", err)
 	}
-	if e.cfg.Finished != nil && (scheduled || r.Failed()) {
+	if e.cfg.Finished != nil && r.List == "" && (scheduled || r.Failed()) {
 		e.cfg.Finished(r)
 	}
 }
@@ -558,7 +570,7 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 		it.State, it.Started = StateRunning, e.cfg.Now()
 		_ = e.save(r)
 		in, pw := e.sent(r, s, cs, it.Input)
-		out, msg := e.call(ctx, s, in, st.Action, false, callInfo{task: r.Plan.Task, run: r.ID, step: it.ID, by: r.By})
+		out, msg := e.call(ctx, s, in, st.Action, false, r.info(it.ID, r.By))
 		if pw != "" {
 			out, msg = unmade(out, pw), unmade(msg, pw).(string)
 		}
@@ -761,6 +773,11 @@ func (e *Engine) Undo(ctx context.Context, id string, ids []string, previewOnly 
 	if err != nil {
 		return nil, nil, err
 	}
+	return e.undoRun(ctx, r, ids, previewOnly)
+}
+
+// undoRun is Undo on a run nothing else works on.
+func (e *Engine) undoRun(ctx context.Context, r *Run, ids []string, previewOnly bool) ([]UndoStep, *Run, error) {
 	if !r.Finished.IsZero() && e.cfg.Now().Sub(r.Finished) > UndoFor {
 		return nil, nil, ErrTooLate
 	}
@@ -807,7 +824,7 @@ func (e *Engine) Undo(ctx context.Context, id string, ids []string, previewOnly 
 			var before map[string]any
 			failed := false
 			if plan.Read != "" {
-				before, failed = preview.ReadBefore(ctx, preview.RunFunc(e.cfg.Run), t.s.conn.C, &t.s.conn.Connection, plan.Read, plan.ReadInput, "task-preview-"+newID())
+				before, failed = preview.ReadBefore(ctx, preview.RunFunc(e.read), t.s.conn.C, &t.s.conn.Connection, plan.Read, plan.ReadInput, "task-preview-"+newID())
 			}
 			u.Preview, u.OK = plan.Make(before, failed, e.cfg.Now(), nil), true
 			out = append(out, u)
@@ -816,8 +833,9 @@ func (e *Engine) Undo(ctx context.Context, id string, ids []string, previewOnly 
 		by := r.By
 		who, _ := ctx.Value(undoKey{}).([2]string)
 		by.App, by.AppKey = who[0], who[1]
-		_, msg := e.call(ctx, t.s, in, t.it.UndoAction, false,
-			callInfo{task: r.Plan.Task, run: r.ID, step: t.it.ID, by: by, undo: true})
+		info := r.info(t.it.ID, by)
+		info.undo = true
+		_, msg := e.call(ctx, t.s, in, t.it.UndoAction, false, info)
 		u.OK, u.Message = msg == "", msg
 		if u.OK {
 			t.it.State = StateUndone
