@@ -165,7 +165,7 @@ func TestCreatePersonRefusals(t *testing.T) {
 
 func TestAdminName(t *testing.T) {
 	for name, want := range map[string]bool{"Domain Admins": true, "sysadmins": true, "administrators": true, "wheel": true, "Administratori": true,
-		"wp-admin": true, "Owners": true, "administrator": true, "Finance": false, "Administration": false, "Badminton": false, "Product owners": false, "Roots": false} {
+		"wp-admin": true, "IT-Admins2": true, "AdminGroup": true, "admin_staff": true, "Administrative staff": false, "Owners": true, "administrator": true, "Finance": false, "Administration": false, "Badminton": false, "Product owners": false, "Roots": false} {
 		if connector.AdminName(name) != want {
 			t.Errorf("%s: %v", name, !want)
 		}

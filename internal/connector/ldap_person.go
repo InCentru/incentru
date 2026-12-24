@@ -444,7 +444,7 @@ func groupAttr(c ldapReader, conn map[string]any, group, member string) (attr, a
 	}
 	classes := g.GetEqualFoldAttributeValues("objectClass")
 	switch {
-	case hasFold(classes, "groupOfNames"):
+	case hasFold(classes, "groupOfNames"), hasFold(classes, "groupOfMembers"):
 		return "member", member
 	case hasFold(classes, "groupOfUniqueNames"):
 		return "uniqueMember", member

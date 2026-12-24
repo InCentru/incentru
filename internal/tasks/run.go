@@ -528,7 +528,7 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 		}
 		it.State, it.Started = StateRunning, e.cfg.Now()
 		_ = e.save(r)
-		in, pw := e.sent(r, s, it.Input)
+		in, pw := e.sent(r, s, cs, it.Input)
 		out, msg := e.call(ctx, s, in, st.Action, false, callInfo{task: r.Plan.Task, run: r.ID, step: it.ID, by: r.By})
 		if pw != "" {
 			out, msg = unmade(out, pw), unmade(msg, pw).(string)

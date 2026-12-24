@@ -289,6 +289,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		fill := func(c *approval.Change) {
 			c.Task = d.Title
 			c.Preview = &approval.Preview{Summary: s.table.HideKnown(d.Title + ": " + plan.Summary())}
+			if m := plan.AtMsg(); m != nil {
+				c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
+			}
 			for _, sys := range plan.Systems {
 				for _, st := range sys.Steps {
 					if !st.Changes || !st.On || st.Skipped {

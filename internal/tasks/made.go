@@ -6,6 +6,7 @@ package tasks
 import (
 	"crypto/rand"
 	"errors"
+	"maps"
 	"math/big"
 	"slices"
 	"strings"
@@ -212,27 +213,25 @@ func newPassword() string {
 // hasMade says a made password stands somewhere in v.
 func hasMade(v any) bool { return holds(v, MadeMarker) }
 
-// withMade is v with password where the marker is.
-func withMade(v any, password string) any {
-	switch x := v.(type) {
-	case string:
-		if x == MadeMarker {
-			return password
+// withMade is a step's input with password in the fields the step passes a made password in, and
+// whether it has one. The marker anywhere else is text somebody gave, such as a name: it stays as
+// it is, so that a password never ends up where people can read it.
+func (p *Plan) withMade(cs contract.Step, in map[string]any, password func() string) (map[string]any, bool) {
+	var out map[string]any
+	for field, expr := range cs.Input {
+		key, ok := strings.CutPrefix(strings.TrimSpace(expr), "input.")
+		if !ok || !slices.Contains(p.Made, key) || in[field] != MadeMarker {
+			continue
 		}
-	case map[string]any:
-		out := make(map[string]any, len(x))
-		for k, y := range x {
-			out[k] = withMade(y, password)
+		if out == nil {
+			out = maps.Clone(in)
 		}
-		return out
-	case []any:
-		out := make([]any, len(x))
-		for i, y := range x {
-			out[i] = withMade(y, password)
-		}
-		return out
+		out[field] = password()
 	}
-	return v
+	if out == nil {
+		return in, false
+	}
+	return out, true
 }
 
 // unmade is v with the marker where the password is.
@@ -259,19 +258,19 @@ func unmade(v any, password string) any {
 // sent is an item's input as it goes to the system, with the password made for the run and the
 // system in place, and the password, or "" when the input has none. The steps of one system
 // share its password.
-func (e *Engine) sent(r *Run, s *System, in map[string]any) (map[string]any, string) {
-	if len(r.Plan.Made) == 0 || !hasMade(in) {
-		return in, ""
-	}
-	key := r.ID + "/" + s.ConnID
-	e.mu.Lock()
-	pw := e.making[key]
-	if pw == "" {
-		pw = newPassword()
-		e.making[key] = pw
-	}
-	e.mu.Unlock()
-	return withMade(in, pw).(map[string]any), pw
+func (e *Engine) sent(r *Run, s *System, cs contract.Step, in map[string]any) (map[string]any, string) {
+	pw := ""
+	out, _ := r.Plan.withMade(cs, in, func() string {
+		key := r.ID + "/" + s.ConnID
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		if e.making[key] == "" {
+			e.making[key] = newPassword()
+		}
+		pw = e.making[key]
+		return pw
+	})
+	return out, pw
 }
 
 // doneMaking forgets the passwords the run's steps shared.

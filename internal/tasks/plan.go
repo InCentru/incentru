@@ -220,6 +220,14 @@ func (p *Plan) Changes() (changes, systems int) {
 	return changes, systems
 }
 
+// AtMsg says when the plan runs, when its inputs name a day still to come, or nil.
+func (p *Plan) AtMsg() *i18n.Msg {
+	if p.At.IsZero() {
+		return nil
+	}
+	return note(i18n.F("Runs on %s", i18n.V(p.At.Format("2006-01-02 15:04"))))
+}
+
 // Blocked lists why steps of the plan cannot run, once per reason.
 func (p *Plan) Blocked() []i18n.Msg {
 	var out []i18n.Msg
@@ -483,7 +491,7 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 			changed = true
 			unknown[cs.Key] = true
 			for _, it := range items {
-				jobs.add(func(ctx context.Context) { e.previewItem(ctx, s, st, it) })
+				jobs.add(func(ctx context.Context) { e.previewItem(ctx, p, s, st, cs, it) })
 			}
 			continue
 		}
@@ -703,7 +711,7 @@ func stepResult(cs contract.Step, ok, ran bool, outs []any) map[string]any {
 
 // previewItem shows one change: what its preview read finds now and what it sets, and the
 // problems a dry run finds.
-func (e *Engine) previewItem(ctx context.Context, s *System, st *Step, it *Item) {
+func (e *Engine) previewItem(ctx context.Context, p *Plan, s *System, st *Step, cs contract.Step, it *Item) {
 	title := st.Title
 	plan := preview.For(preview.Change{Connector: s.conn.C, Connection: s.Conn, Action: st.Action, Title: title, Input: it.Input})
 	var before map[string]any
@@ -716,14 +724,11 @@ func (e *Engine) previewItem(ctx context.Context, s *System, st *Step, it *Item)
 	if st.Blocked != nil {
 		return
 	}
-	in, pw := it.Input, ""
-	if hasMade(in) {
-		// A password like the one it will send, thrown away after the dry run.
-		pw = newPassword()
-		in = withMade(in, pw).(map[string]any)
-	}
+	// A password like the one it will send, thrown away after the dry run.
+	pw := newPassword()
+	in, made := p.withMade(cs, it.Input, func() string { return pw })
 	out, msg := e.call(ctx, s, in, st.Action, true, callInfo{})
-	if pw != "" {
+	if made {
 		out, msg = unmade(out, pw), unmade(msg, pw).(string)
 	}
 	if msg != "" {

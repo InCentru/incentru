@@ -311,6 +311,38 @@ func TestAMadePasswordIsSeenOnceAndKeptNowhere(t *testing.T) {
 	}
 }
 
+func TestAMadePasswordNeverReplacesAnotherInput(t *testing.T) {
+	e, f := joiningEngine(t, nil, NewMadePasswords())
+	ctx := context.Background()
+	p, err := e.Plan(ctx, joiningID, newHire("login", MadeMarker[1:5], "email", MadeMarker[1:5]+"@example.org"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range p.Systems {
+		s.Steps[0].Items[0].Input["name"] = MadeMarker
+	}
+	r, err := e.Start(ctx, p.ID, By{}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r = wait(t, e, r.ID); r.State != RunDone {
+		t.Fatalf("run: %s", r.State)
+	}
+	created := 0
+	for _, c := range f.calls {
+		if _, ok := c.input["password"]; !ok || c.dry {
+			continue
+		}
+		created++
+		if c.input["name"] != MadeMarker || c.input["password"] == MadeMarker {
+			t.Error("a made password stands in another field, or not in its own")
+		}
+	}
+	if created == 0 {
+		t.Fatal("no account was made")
+	}
+}
+
 func TestAnUndoneAccountsPasswordIsForgotten(t *testing.T) {
 	store, _, _ := joiningStore(t)
 	e, _ := joiningEngine(t, store, NewMadePasswords())
@@ -388,6 +420,9 @@ func TestAFirstDayRunsTheTaskOnThatMorning(t *testing.T) {
 	want := time.Date(2026, 3, 9, startHour, 0, 0, 0, time.UTC)
 	if err != nil || r.State != RunScheduled || !r.At.Equal(want) || !p.At.Equal(want) {
 		t.Fatalf("start: %v %s %s", err, r.State, r.At)
+	}
+	if m := p.AtMsg(); m == nil || m.English() != "Runs on 2026-03-09 07:00" {
+		t.Fatalf("what an approval says about the day: %v", m)
 	}
 	if shown, err := e.ShowPasswords(r.ID); err != nil || len(shown) != 0 {
 		t.Fatalf("before it ran: %v %d", err, len(shown))
