@@ -80,8 +80,8 @@ func (r *taskRunner) run(ctx context.Context, t *agentv2.Task) (*agentv2.Result,
 
 // newTaskEngine is the engine that runs tasks on this machine for the Client, `incentru up` and
 // `incentru tasks`. Without a local key nothing is indexed and runs are not kept, so a run
-// cannot be scheduled.
-func newTaskEngine(directory, locksFile string, getenv func(string) string, log *slog.Logger, finished func(*tasks.Run)) (*tasks.Engine, error) {
+// cannot be scheduled. made, when set, keeps the passwords runs make, for the person to see once.
+func newTaskEngine(directory, locksFile string, getenv func(string) string, log *slog.Logger, finished func(*tasks.Run), made *tasks.MadePasswords) (*tasks.Engine, error) {
 	store, err := local.Open(directory)
 	if err != nil {
 		return nil, err
@@ -100,6 +100,7 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 			return err == nil && inForce.ReadOnly
 		},
 		Finished: finished,
+		Made:     made,
 		Log:      log,
 	}
 	if store.HasKey() {

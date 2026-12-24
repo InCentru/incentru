@@ -20,6 +20,20 @@ export function takePicked(task: string): FindItem | undefined {
   return h?.task === task ? h.item : undefined;
 }
 
+let filledIn: { task: string; values: Record<string, unknown> } | undefined;
+
+/** setFilled keeps values for a task's form until it opens, such as the text of an email. */
+export function setFilled(task: string, values: Record<string, unknown>): void {
+  filledIn = { task, values };
+}
+
+/** takeFilled gives the values once, to the task they were meant for. */
+export function takeFilled(task: string): Record<string, unknown> {
+  const f = filledIn;
+  filledIn = undefined;
+  return f?.task === task ? f.values : {};
+}
+
 /** kindsOf are the kinds an input picks from; none when it takes no person or thing. */
 export const kindsOf = (i: TaskInput): string[] => (i.kinds?.length ? i.kinds : i.pick ? [i.pick] : []);
 

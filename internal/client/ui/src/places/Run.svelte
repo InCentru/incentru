@@ -14,8 +14,10 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import MadePasswords from "../parts/MadePasswords.svelte";
   import RunSteps from "../parts/RunSteps.svelte";
   import Shown from "../parts/Shown.svelte";
+  import Welcome from "../parts/Welcome.svelte";
   import { dot, over, stateWords } from "./tasks";
 
   const id = app.route.arg || "";
@@ -95,8 +97,11 @@
   {#if run.state === "waiting"}<p><a href="#approvals">{t("See what waits for your OK")}</a></p>{/if}
   {#if error}<ErrorBox text={error} />{/if}
 
+  {#if run.passwords}<MadePasswords {run} />{/if}
   <RunSteps systems={run.systems} onundo={run.can_undo ? (s) => askUndo([s]) : undefined} />
   {#each run.results || [] as r, i (i)}<section class="panel"><Shown shown={r} /></section>{/each}
+
+  {#if run.welcome}<Welcome welcome={run.welcome} id={run.id} />{/if}
 
   {#if undo}
     <div class="confirm" role="group" aria-label={t("Undo")}>

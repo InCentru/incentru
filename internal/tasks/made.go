@@ -154,8 +154,8 @@ func (e *Engine) ShowPasswords(id string) ([]MadePassword, error) {
 	return out, nil
 }
 
-// makes says the plan has a step that sends a password incentru makes.
-func (p *Plan) makes() bool {
+// MakesPasswords says the plan has a step that sends a password incentru makes.
+func (p *Plan) MakesPasswords() bool {
 	if len(p.Made) == 0 {
 		return false
 	}

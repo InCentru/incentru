@@ -127,6 +127,9 @@ func (s *server) listTasks(ctx context.Context, search string) (any, error) {
 		props := map[string]any{}
 		var required []string
 		for _, in := range d.Inputs {
+			if in.Type == contract.NewPassword {
+				continue // made here, and never given to an AI tool
+			}
 			props[in.Key] = inputSchema(in)
 			if in.Required {
 				required = append(required, in.Key)
@@ -263,6 +266,13 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	if err != nil {
 		return nil, err
 	}
+	for _, sys := range plan.Systems {
+		if sys.Blocked != nil && !sys.Off && sys.LeftOut == nil {
+			// The reason names the login or address, which the AI tool may know by a placeholder only.
+			return refuse("Not run: on " + sys.Conn + " the new person's login or email address is already taken, or " +
+				"incentru could not check that it is free. Give another `login` or `email`. Nothing was changed."), nil
+		}
+	}
 	if blocked := plan.Blocked(); len(blocked) > 0 {
 		return refuse("Not run: " + blocked[0].English() + " Nothing was changed."), nil
 	}
@@ -285,7 +295,11 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 						continue
 					}
 					if len(st.Items) == 0 {
-						c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(st.Title + ": worked out when it runs")})
+						what := "worked out when it runs"
+						if len(st.Names) > 0 {
+							what = strings.Join(st.Names, ", ")
+						}
+						c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(st.Title + ": " + what)})
 					}
 					for _, it := range st.Items {
 						if it.Preview != nil {
@@ -594,8 +608,15 @@ func (s *server) runResult(r *tasks.Run) map[string]any {
 		}
 	}
 	out := map[string]any{"run": r.ID, "task": r.Plan.Task, "state": r.State, "steps": steps}
-	if r.State == tasks.RunRunning {
+	switch {
+	case r.State == tasks.RunRunning:
 		out["note"] = "still running: read it later with task_result"
+	case r.State == tasks.RunScheduled && r.Plan.MakesPasswords():
+		out["at"] = r.At
+		out["note"] = "the incentru app runs it at that time, and shows the user the first passwords there, once. " +
+			"You are never given them. If the app is closed, ask the user to open it."
+	case len(r.Made) > 0:
+		out["note"] = "the first passwords it made are for the user only: they see them in the incentru app, or set new ones"
 	}
 	return withTaint(out, taint)
 }

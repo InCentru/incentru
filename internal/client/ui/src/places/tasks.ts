@@ -72,7 +72,7 @@ export function changes(systems: TaskSystemView[] | null): ChangeRow[] {
     for (const step of (sys.steps || []).filter(changing)) {
       if (step.later) {
         const what = step.wait_days ? `${step.title} · ${tn(step.wait_days, "After {n} day", "After {n} days")}` : step.title;
-        rows.push({ system: sys.system, what, now: "", after: t("Worked out when it runs") });
+        rows.push({ system: sys.system, what, now: "", after: step.names?.length ? step.names.join(", ") : t("Worked out when it runs") });
         continue;
       }
       for (const item of step.items || []) {
@@ -91,6 +91,27 @@ export function changes(systems: TaskSystemView[] | null): ChangeRow[] {
     }
   }
   return rows;
+}
+
+/** leftOut are the administrator rights a plan does not give, system by system. */
+export const leftOut = (systems: TaskSystemView[] | null): { system: string; names: string }[] =>
+  (systems || [])
+    .filter((s) => !s.off && !s.left_out)
+    .map((s) => ({ system: s.system, names: (s.steps || []).flatMap((k) => k.left || []).join(", ") }))
+    .filter((s) => s.names);
+
+/**
+ * fillIn puts the suggested values in the fields the person has not written in: an empty one
+ * never touched, or one that still holds the last suggestion. It returns what it suggested.
+ */
+export function fillIn(values: Record<string, unknown>, before: Record<string, string>, now: Record<string, string>): Record<string, string> {
+  const out = { ...before };
+  for (const [key, v] of Object.entries(now)) {
+    if ((values[key] ?? "") !== (before[key] ?? "")) continue;
+    values[key] = v;
+    out[key] = v;
+  }
+  return out;
 }
 
 /** count says how many changes in how many systems, such as "5 changes in 3 systems". */

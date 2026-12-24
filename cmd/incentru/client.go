@@ -371,8 +371,11 @@ type nodeOps struct {
 	indexMu    sync.Mutex
 	indexCache *index.Cache
 
-	tasksMu  sync.Mutex
-	tasks    *tasks.Engine
+	tasksMu sync.Mutex
+	tasks   *tasks.Engine
+	// made keeps the first passwords runs make until the person has seen them, whichever engine
+	// made them.
+	made     *tasks.MadePasswords
 	routines *routines.Engine
 	// tasksKeyed says tasks was made with the local key, so it can find people and records.
 	tasksKeyed bool

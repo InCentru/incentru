@@ -80,7 +80,7 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 			return complain(stderr, 1, "%v", err)
 		}
 	}
-	te, err := newTaskEngine(directory, *l.locksFile, getenv, log, nil)
+	te, err := newTaskEngine(directory, *l.locksFile, getenv, log, nil, nil)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}

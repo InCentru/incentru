@@ -5,6 +5,7 @@
 <script lang="ts">
   import { t } from "../lib/i18n";
   import type { TaskInput } from "../lib/types";
+  import Dot from "./Dot.svelte";
   import Pick from "./Pick.svelte";
   import Switch from "./Switch.svelte";
 
@@ -13,12 +14,14 @@
    * An input nobody touched shows its default. A yes or no without a known default is a choice, so
    * leaving it alone never looks like a no.
    */
-  let { input, value = $bindable(), id, system }: {
+  let { input, value = $bindable(), id, system, note }: {
     input: TaskInput;
     value?: unknown;
     id: string;
     /** The one system a person or thing is picked from; without it, all of them. */
     system?: string;
+    /** Something to say about what is filled in, such as that it is already in use. */
+    note?: { text: string; state: "ok" | "warn" };
   } = $props();
 
   const shown = $derived(value === undefined && !input.pick ? input.default : value);
@@ -52,7 +55,8 @@
     <input class="in" {id} autocomplete="off" value={str(shown)} oninput={(e) => (value = e.currentTarget.value)}
       type={input.type === "number" ? "number" : input.type === "date" ? "date" : input.type === "datetime" ? "datetime-local" : input.type === "password" ? "password" : "text"} />
   {/if}
-  {#if input.help}<span class="help">{input.help}</span>{/if}
+  {#if note}<span class="note" role="status"><Dot state={note.state} />{note.text}</span>
+  {:else if input.help}<span class="help">{input.help}</span>{/if}
 </div>
 
 <style>
@@ -60,5 +64,6 @@
   label{font-size:16px;font-weight:500}
   .tag{color:var(--text-2);font-weight:400}
   .help{font-size:14px;color:var(--text-2)}
+  .note{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--text-2)}
   .switch{display:flex;align-items:center;gap:14px}
 </style>

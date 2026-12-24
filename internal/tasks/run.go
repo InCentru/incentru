@@ -192,7 +192,7 @@ func (e *Engine) Start(ctx context.Context, planID string, by By, at time.Time) 
 		at = p.At
 	}
 	later := at.After(now.Add(time.Minute))
-	if !later && e.cfg.Made == nil && e.cfg.Store != nil && p.makes() {
+	if !later && e.cfg.Made == nil && e.cfg.Store != nil && p.MakesPasswords() {
 		later, at = true, now
 	}
 	switch {
@@ -852,7 +852,7 @@ func (e *Engine) Due(ctx context.Context) error {
 			continue
 		}
 		switch {
-		case r.State == RunScheduled && !now.Before(r.At) && e.cfg.Made == nil && now.Sub(r.At) < leaveMade && r.Plan.makes():
+		case r.State == RunScheduled && !now.Before(r.At) && e.cfg.Made == nil && now.Sub(r.At) < leaveMade && r.Plan.MakesPasswords():
 			// An engine that can show its passwords may still start it.
 		case r.State == RunScheduled && !now.Before(r.At):
 			r.Late = now.Sub(r.At) > 5*time.Minute

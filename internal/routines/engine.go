@@ -588,6 +588,9 @@ func (e *Engine) ask(r contract.Routine, run *Run, id string, title i18n.Msg, p 
 			}
 			if len(st.Items) == 0 {
 				later := i18n.F("%s: worked out when it runs", i18n.M(st.Title))
+				if len(st.Names) > 0 {
+					later = i18n.F("%s: %s", i18n.M(st.Title), i18n.V(strings.Join(st.Names, ", ")))
+				}
 				c.Steps = append(c.Steps, approval.Preview{Summary: later.English(), SummaryMsg: &later})
 			}
 			for _, it := range st.Items {
