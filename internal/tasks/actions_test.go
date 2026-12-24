@@ -135,6 +135,28 @@ func TestAPickedOrTypedThingBecomesWhatTheActionTakes(t *testing.T) {
 	}
 }
 
+func TestATypedAccountIsLookedUpInItsOwnSystem(t *testing.T) {
+	shop := &index.Snapshot{Conn: "c1", ConnName: "shop", Accounts: []index.Account{
+		{ID: "9", Name: "Mei Chen", Email: "mei@example.org", Login: "mei"}, {ID: "7", Name: "Jo Park", Email: "jo@example.org", Login: "9"}}}
+	office := &index.Snapshot{Conn: "c2", ConnName: "office", Accounts: []index.Account{
+		{ID: "5", Name: "Mei Chen", Email: "mei@example.org", Emails: []string{"m.chen@example.org"}, Login: "jo"}}}
+	s := index.NewSearcher([]*index.Snapshot{shop, office}, nil)
+	c := Conn{Connection: local.Connection{ID: "c1", Name: "shop"}}
+	for typed, want := range map[string]string{
+		"5":                  "5", // Mei's id in the other system, and nobody's here
+		"jo":                 "jo",
+		"9":                  "9", // an id before a login
+		"MEI":                "9",
+		"jo@example.org":     "7",
+		"m.chen@example.org": "9",
+		"new@example.org":    "new@example.org",
+	} {
+		if got := typedPerson(typed, "id", c, s, shop); got != want {
+			t.Errorf("%s: %s, want %s", typed, got, want)
+		}
+	}
+}
+
 func TestActionsListsWhatAPersonCanDo(t *testing.T) {
 	e, _ := store(t, nil)
 	e.cfg.ReadOnly = func() bool { return true }
