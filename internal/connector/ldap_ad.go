@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/go-ldap/ldap/v3"
 )
 
 // Active Directory refuses some values with errors nobody can read ("00000057: LdapErr:
@@ -56,6 +58,13 @@ func adPrecheck(call Call) []string {
 	case "clone":
 		overrides, _ := in["overrides"].(map[string]any)
 		return adProblems(str(in["new_dn"]), nil, overrides)
+	case "create_person":
+		p, err := personInput(call.Connection, in)
+		if err != nil {
+			return nil // the action reports it itself
+		}
+		attrs := map[string]any{"givenName": p.first, "sn": p.last, "sAMAccountName": p.login, "mail": p.email}
+		return adProblems("CN="+ldap.EscapeDN(p.name), []string{"user"}, attrs)
 	}
 	return nil
 }

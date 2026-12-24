@@ -46,6 +46,7 @@ Each turns on with one switch, and is offered when your systems can do what it n
 | Tell me when the website is down | Every 15 minutes: does each website answer. It tells you once when one stops working and once when it is back, with about how long it was down. On from the start for a website you add in the app; its switch is on the website's page too. |
 | Big orders to Slack | When an order over an amount (500 unless you choose) is paid, posts it to the messaging connection you choose. Waits for your OK unless you turn that off. |
 | When someone leaves | When someone is marked as leaving in your HR system, prepares "Someone is leaving" for them and waits for your OK. |
+| When someone joins | When someone new is on their way in your HR system, prepares "Someone is joining" for their first day and waits for your OK. Choose a colleague whose groups every new person gets, or none. The app shows you the first passwords once. |
 | Monthly report | On the 1st at 09:00: last month's report, sent by email with a PDF attached and people's details replaced. Off until you turn it on and say where it goes. |
 | Weekly helpdesk report | On Mondays at 09:00: last week's tickets, compared with the week before, sent by email with people's details replaced. Off until you turn it on and say where it goes. |
 
@@ -134,7 +135,7 @@ without a restart. A routine from a file can be turned on and off, but is change
 |---|---|
 | `name` | What you call it. |
 | `when` | Exactly one of: `schedule` with `every` (`day`, `weekdays`, `week`, `month` or `hours`), `at` ("08:00"), `days` for a week (`mon` to `sun`), `day` for a month (1 to 31; a shorter month uses its last day) and `hours` for every few hours; `change` with `watch` (a topic, or `<connection>:<watch>`) or with `systems`, `kinds` and `changes`; `found` with `watches`, `every` (such as `1h`, at least `15m`) and `back` (`true` also tells you when what was found is over; watches for changes, such as changed DNS records, have no end to tell of). |
-| `if` | Optional. A CEL condition over `event`, `item`, `found`, `input` and `now`. `fact(item, "Total")` is one of a record's facts, `amount(...)` the number in a text and `day(now, -1)` yesterday's date, such as `2026-12-17`. |
+| `if` | Optional. A CEL condition over `event`, `item`, `found`, `input` and `now`. `fact(item, "Total")` is one of a record's facts, `amount(...)` the number in a text, `first_name(item.title)` and `last_name(item.title)` the parts of a person's name, and `day(now, -1)` yesterday's date, such as `2026-12-17`. |
 | `do` | A list; each entry is one of `check` (`watches`: topics or `<connection>:<watch>`), `tell` (`here`, `summary`, `email`, and `to` for the email's addresses), `task` (`id`: `recipe:<key>`, `task:<connection>:<key>` or `action:<connection>:<action>`; `input`: each input as CEL; `systems`: the only connections it runs on) and `list` (`name`, and `from`: `found` or `index` with `kinds`, `systems` and `text`). |
 | `ask_first` | Optional. `false` lets a change go ahead without your OK, unless a lock asks for one. |
 

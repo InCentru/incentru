@@ -28,6 +28,7 @@ var (
 		"new_admin":          i18n.F("When someone becomes an admin"),
 		"public_files":       i18n.F("When files are open to anyone"),
 		"person_leaving":     i18n.F("When someone is marked as leaving"),
+		"person_joining":     i18n.F("When someone new is about to join"),
 		"backup_old":         i18n.F("When the newest backup is missing or old"),
 		"no_two_step":        i18n.F("When accounts have no 2-step sign-in"),
 		"unused_accounts":    i18n.F("When accounts go unused for 90 days"),

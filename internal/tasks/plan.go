@@ -63,6 +63,12 @@ type Plan struct {
 	Report bool `json:"report,omitempty"`
 	// Passwords are the keys of the inputs that are passwords.
 	Passwords []string `json:"passwords,omitempty"`
+	// Made are the keys of the inputs whose password incentru makes when the plan runs.
+	Made []string `json:"made,omitempty"`
+	// Person is who the task makes accounts for, when it does.
+	Person *NewPerson `json:"person,omitempty"`
+	// At is when the plan runs, when its inputs name a day that is still to come.
+	At time.Time `json:"at,omitzero"`
 	// Kinds are the index kinds of the inputs that pick a person or a thing, by key.
 	Kinds map[string]string `json:"kinds,omitempty"`
 
@@ -80,9 +86,13 @@ type System struct {
 	// LeftOut says why the task does not run here, when it does not.
 	LeftOut *i18n.Msg `json:"left_out,omitempty"`
 	// Off says the person turned the system off.
-	Off   bool           `json:"off,omitempty"`
-	Bound map[string]any `json:"bound,omitempty"`
-	Steps []*Step        `json:"steps"`
+	Off bool `json:"off,omitempty"`
+	// Blocked says why the task cannot run here, when the new person's login or address is taken.
+	Blocked *i18n.Msg `json:"blocked,omitempty"`
+	// SignIn is the address where the new person signs in, when the module says.
+	SignIn string         `json:"sign_in,omitempty"`
+	Bound  map[string]any `json:"bound,omitempty"`
+	Steps  []*Step        `json:"steps"`
 	// Next is the index of the next step a run considers here.
 	Next int `json:"next,omitempty"`
 	// Spec is the task as it was planned, and Action says it is one action's form.
@@ -104,6 +114,13 @@ type Step struct {
 	WaitDays int    `json:"wait_days,omitempty"`
 	// Later says the step's input is worked out when it runs, from a step before it.
 	Later bool `json:"later,omitempty"`
+	// Names are what the step goes through, such as the groups it adds someone to, when that is
+	// known although the rest of its input is worked out when it runs.
+	Names []string `json:"names,omitempty"`
+	// Admin says the step gives administrator rights; Left names what it leaves out while it is
+	// off.
+	Admin bool     `json:"admin,omitempty"`
+	Left  []string `json:"left,omitempty"`
 	// Skipped says the step's when does not hold, so it does not run.
 	Skipped bool `json:"skipped,omitempty"`
 	// Blocked says why the step cannot run on this machine, when it cannot.
@@ -114,6 +131,9 @@ type Step struct {
 	Items []*Item `json:"items,omitempty"`
 	// State is the step's state in a run (Item states, for the whole step).
 	State string `json:"state,omitempty"`
+
+	// each are the items behind Names, for the plan's binding.
+	each []any
 }
 
 // Item is one run of a step: the step itself, or one item of its each.
@@ -187,7 +207,7 @@ func (p *Plan) Changes() (changes, systems int) {
 				continue
 			}
 			if st.Later {
-				n++
+				n += max(1, len(st.Names))
 			} else {
 				n += len(st.Items)
 			}
@@ -200,9 +220,22 @@ func (p *Plan) Changes() (changes, systems int) {
 	return changes, systems
 }
 
+// AtMsg says when the plan runs, when its inputs name a day still to come, or nil.
+func (p *Plan) AtMsg() *i18n.Msg {
+	if p.At.IsZero() {
+		return nil
+	}
+	return note(i18n.F("Runs on %s", i18n.V(p.At.Format("2006-01-02 15:04"))))
+}
+
 // Blocked lists why steps of the plan cannot run, once per reason.
 func (p *Plan) Blocked() []i18n.Msg {
 	var out []i18n.Msg
+	for _, s := range p.Systems {
+		if s.Blocked != nil && !s.Off && s.LeftOut == nil {
+			out = append(out, *s.Blocked)
+		}
+	}
 	for _, s := range p.Systems {
 		for _, st := range s.Steps {
 			if st.Blocked != nil && st.On && !slices.ContainsFunc(out, func(m i18n.Msg) bool { return m.English() == st.Blocked.English() }) {
@@ -252,21 +285,26 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 			delete(checked, k)
 		}
 	}
-	var searcher *index.Searcher
-	if e.cfg.Index != nil {
-		searcher, _ = e.cfg.Index()
-	}
+	searcher := e.searcher()
 	p := &Plan{ID: newID(), Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
 		req: req, prepare: prepare}
 	for _, in := range d.Inputs {
 		switch {
 		case in.Type == "password":
 			p.Passwords = append(p.Passwords, in.Key)
+		case in.Type == contract.NewPassword:
+			p.Made = append(p.Made, in.Key)
 		case contract.IsIndexKind(in.Type):
 			if p.Kinds == nil {
 				p.Kinds = map[string]string{}
 			}
 			p.Kinds[in.Key] = in.Type
+		}
+	}
+	if key := d.Starts(); key != "" {
+		var ok bool
+		if p.At, ok = startAt(inputText(checked, key), now); !ok {
+			return nil, badInput(d.Inputs, key)
 		}
 	}
 	jobs := &previews{}
@@ -292,6 +330,24 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 				s.Bound, s.LeftOut = bindAction(d.Inputs, in, part.Conn, actionOf(part), searcher)
 			} else {
 				s.Bound, s.LeftOut = bind(d.Inputs, in, part.Conn, searcher)
+			}
+			if d.joining() && s.LeftOut == nil {
+				if p.Person == nil {
+					conns, _ := e.conns()
+					if p.Person, err = newPerson(d.Inputs, searcher, conns, in); err != nil {
+						return nil, err
+					}
+				}
+				snap := snapOf(searcher, part.Conn)
+				joinSystem(s, p.Person, snap)
+				if c, _ := s.Bound["colleague"].(map[string]any); !empty(in["colleague"]) && c["found"] != true && snap != nil && !req.Systems[s.Conn] {
+					// The colleague does not use this system, so the new person starts without it.
+					s.Off = true
+				}
+				if part.Task.SignIn != "" {
+					v, _ := connector.EvalTask(part.Task.SignIn, map[string]any{"conn": settings(part.Conn)})
+					s.SignIn, _ = v.(string)
+				}
 			}
 		}
 		task := part.Task
@@ -374,7 +430,7 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 	for _, cs := range task.Steps {
 		a := m.Actions[cs.Action]
 		st := &Step{ID: s.Conn + "/" + cs.Key, Key: cs.Key, Title: cs.Title, Action: cs.Action,
-			Changes: a == nil || !a.ReadOnly, Optional: cs.Optional || cs.Off, On: !cs.Off, WaitDays: cs.WaitDays}
+			Changes: a == nil || !a.ReadOnly, Optional: cs.Optional || cs.Off, On: !cs.Off, WaitDays: cs.WaitDays, Admin: cs.Admin}
 		if on, ok := req.Steps[st.ID]; ok && st.Optional {
 			st.On = on
 		}
@@ -385,11 +441,24 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 			st.Blocked = &b
 		}
 		if !st.On || s.LeftOut != nil || s.Off {
+			if cs.Admin && s.LeftOut == nil && !s.Off {
+				if _, names, ok := e.each(s, cs, unknown, results); ok {
+					st.Left, st.Skipped = names, len(names) == 0
+				}
+			}
 			unknown[cs.Key] = true
 			continue
 		}
 		if dependsOn(cs, unknown) || cs.WaitDays > 0 {
 			st.Later = true
+			if cs.Each != "" && cs.WaitDays == 0 {
+				if items, names, ok := e.each(s, cs, unknown, results); ok {
+					st.each, st.Names = items, names
+					if len(names) == 0 {
+						st.Later, st.Skipped = false, true
+					}
+				}
+			}
 			unknown[cs.Key] = true
 			continue
 		}
@@ -422,7 +491,7 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 			changed = true
 			unknown[cs.Key] = true
 			for _, it := range items {
-				jobs.add(func(ctx context.Context) { e.previewItem(ctx, s, st, it) })
+				jobs.add(func(ctx context.Context) { e.previewItem(ctx, p, s, st, cs, it) })
 			}
 			continue
 		}
@@ -431,6 +500,60 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 		st.Items = nil
 		unknown[cs.Key] = true
 	}
+}
+
+// each are the items a step goes through and their names, when they do not depend on a step
+// that has not run. For a step that runs once, the one name is its title. ok is false when they
+// are not known; there are none when the step's when does not hold.
+func (e *Engine) each(s *System, cs contract.Step, unknown map[string]bool, results map[string]any) (items []any, names []string, ok bool) {
+	if dependsOn(contract.Step{When: cs.When, Each: cs.Each}, unknown) {
+		return nil, nil, false
+	}
+	vars := e.vars(s, results, nil)
+	if cs.When != "" {
+		v, err := connector.EvalTask(cs.When, vars)
+		if err != nil {
+			return nil, nil, false
+		}
+		if v != true {
+			return nil, nil, true
+		}
+	}
+	if cs.Each == "" {
+		return []any{nil}, []string{cs.Title}, true
+	}
+	v, err := connector.EvalTask(cs.Each, vars)
+	if err != nil {
+		return nil, nil, false
+	}
+	items, _ = v.([]any)
+	items = items[:min(len(items), contract.MaxStepItems)]
+	snap := snapOf(e.searcher(), s.conn)
+	for _, x := range items {
+		names = append(names, itemName(x, snap))
+	}
+	return items, names, true
+}
+
+// itemName is what a person calls an item of a step's each: a group by its name, a thing by its
+// title.
+func itemName(x any, snap *index.Snapshot) string {
+	if m, ok := x.(map[string]any); ok {
+		for _, k := range []string{"name", "title", "label", "id"} {
+			if s, _ := m[k].(string); s != "" {
+				return s
+			}
+		}
+	}
+	id := preview.Words(x)
+	if snap != nil {
+		for _, g := range snap.Groups {
+			if g.ID == id && g.Name != "" {
+				return g.Name
+			}
+		}
+	}
+	return id
 }
 
 // items are the step's runs: one, or one per item of its each, with the input worked out.
@@ -543,6 +666,9 @@ func (e *Engine) readNow(ctx context.Context, p *Plan, s *System, st *Step, cs c
 				it.State, ok = StateFailed, false
 			}
 		}
+		if cs.Taken != "" && s.Blocked == nil {
+			s.Blocked = e.takenHere(s, cs, it, results)
+		}
 		it.Shown = shown(cs, s, results, it, e)
 		outs = append(outs, out)
 	}
@@ -551,6 +677,23 @@ func (e *Engine) readNow(ctx context.Context, p *Plan, s *System, st *Step, cs c
 		st.State = StateFailed
 	}
 	results[cs.Key] = stepResult(cs, ok, true, outs)
+}
+
+// takenHere is why the task cannot run on the system, by what the step read about the new
+// person's login or address: it is in use there, or the step could not tell.
+func (e *Engine) takenHere(s *System, cs contract.Step, it *Item, results map[string]any) *i18n.Msg {
+	why := it.Message
+	if why == "" {
+		v, err := connector.EvalTask(cs.Taken, e.vars(s, results, map[string]any{"out": it.Out, "item": it.Item}))
+		if err == nil {
+			if t, _ := v.(string); t != "" {
+				return takenIn(t, s.Conn)
+			}
+			return nil
+		}
+		why = err.Error()
+	}
+	return note(i18n.F("Could not check in %s that the login and the address are free: %s", i18n.V(s.Conn), i18n.V(why)))
 }
 
 func stepResult(cs contract.Step, ok, ran bool, outs []any) map[string]any {
@@ -568,7 +711,7 @@ func stepResult(cs contract.Step, ok, ran bool, outs []any) map[string]any {
 
 // previewItem shows one change: what its preview read finds now and what it sets, and the
 // problems a dry run finds.
-func (e *Engine) previewItem(ctx context.Context, s *System, st *Step, it *Item) {
+func (e *Engine) previewItem(ctx context.Context, p *Plan, s *System, st *Step, cs contract.Step, it *Item) {
 	title := st.Title
 	plan := preview.For(preview.Change{Connector: s.conn.C, Connection: s.Conn, Action: st.Action, Title: title, Input: it.Input})
 	var before map[string]any
@@ -581,7 +724,13 @@ func (e *Engine) previewItem(ctx context.Context, s *System, st *Step, it *Item)
 	if st.Blocked != nil {
 		return
 	}
-	out, msg := e.call(ctx, s, it.Input, st.Action, true, callInfo{})
+	// A password like the one it will send, thrown away after the dry run.
+	pw := newPassword()
+	in, made := p.withMade(cs, it.Input, func() string { return pw })
+	out, msg := e.call(ctx, s, in, st.Action, true, callInfo{})
+	if made {
+		out, msg = unmade(out, pw), unmade(msg, pw).(string)
+	}
 	if msg != "" {
 		it.Problems = append(it.Problems, msg)
 	}
@@ -817,8 +966,15 @@ func (p *Plan) Binding() []any {
 			for _, it := range st.Items {
 				items = append(items, map[string]any{"id": it.ID, "input": it.Input})
 			}
-			out = append(out, map[string]any{"id": st.ID, "later": st.Later, "items": items})
+			b := map[string]any{"id": st.ID, "later": st.Later, "items": items}
+			if len(st.each) > 0 {
+				b["each"] = st.each
+			}
+			out = append(out, b)
 		}
+	}
+	if p.Person != nil && p.Person.Start != "" {
+		out = append(out, map[string]any{"start": p.Person.Start})
 	}
 	return out
 }

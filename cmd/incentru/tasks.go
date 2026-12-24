@@ -12,11 +12,15 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
 
+	"golang.org/x/term"
+
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/preview"
@@ -81,7 +85,13 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	}
 	directory := stateDir(*l.dir, getenv)
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
-	e, err := newTaskEngine(directory, *l.locksFile, getenv, log, nil)
+	// The first passwords a task makes are shown on a terminal only, never into a pipe or a file:
+	// without one, the app runs such a task and shows them.
+	var made *tasks.MadePasswords
+	if cmd == "run" && !*asJSON && stdinIsTerminal() && stdoutIsTerminal(stdout) {
+		made = tasks.NewMadePasswords()
+	}
+	e, err := newTaskEngine(directory, *l.locksFile, getenv, log, nil, made)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
@@ -283,6 +293,9 @@ func tasksShow(ctx context.Context, e *tasks.Engine, id string, stdout, stderr i
 			if in.Required {
 				req = ", required"
 			}
+			if in.Type == contract.NewPassword {
+				continue // incentru makes it
+			}
 			fmt.Fprintf(stdout, "  %s\t%s (%s%s)\n", in.Key, in.Label, cmp.Or(strings.Join(in.Kinds, " or "), in.Type), req)
 		}
 	}
@@ -345,28 +358,77 @@ func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request
 		return printJSON(stdout, stderr, r)
 	}
 	printRun(stdout, r)
+	if err := printPasswords(stdout, e, r); err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
 	if r.State == tasks.RunFailed || r.State == tasks.RunStopped {
 		return 1
 	}
 	return 0
 }
 
+// stdoutIsTerminal says whether w is a person's screen.
+var stdoutIsTerminal = func(w io.Writer) bool {
+	f, ok := w.(*os.File)
+	return ok && term.IsTerminal(int(f.Fd()))
+}
+
+// printPasswords shows the first passwords the run made, once, or says where they are.
+func printPasswords(w io.Writer, e *tasks.Engine, r *tasks.Run) error {
+	switch {
+	case r.State == tasks.RunScheduled && r.Plan.MakesPasswords():
+		fmt.Fprintln(w, "The first passwords are shown once in the app, after it ran.")
+		return nil
+	case r.State == tasks.RunScheduled || e.PasswordsState(r) == "":
+		return nil
+	}
+	made, err := e.ShowPasswords(r.ID)
+	if err != nil {
+		return err
+	}
+	if len(made) == 0 {
+		fmt.Fprintln(w, "\nThe first passwords could not be kept: set a new one for them.")
+		return nil
+	}
+	fmt.Fprintln(w, "\nFirst passwords, shown only now. Give them in person or by phone, never by email:")
+	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
+	for _, p := range made {
+		note := "ask them to choose their own"
+		if p.Change {
+			note = "the system asks them for a new one"
+		}
+		fmt.Fprintf(tw, "  %s\t%s\t%s\t(%s)\n", p.Conn, p.Login, p.Password, note)
+	}
+	return tw.Flush()
+}
+
 func printPlan(w io.Writer, p *tasks.Plan) {
 	fmt.Fprintf(w, "%s: %s\n", p.Title, p.Summary())
+	if !p.At.IsZero() {
+		fmt.Fprintf(w, "It runs at %s.\n", p.At.Local().Format("2006-01-02 15:04"))
+	}
 	for _, s := range p.Systems {
 		fmt.Fprintf(w, "\n%s\n", s.Conn)
 		if s.LeftOut != nil {
 			fmt.Fprintf(w, "  Left out: %s\n", s.LeftOut.English())
 			continue
 		}
+		if s.Off {
+			fmt.Fprintln(w, "  Left out")
+			continue
+		}
 		for _, st := range s.Steps {
 			switch {
+			case len(st.Left) > 0:
+				fmt.Fprintf(w, "  - Left out: administrator rights (%s)\n", strings.Join(st.Left, ", "))
 			case !st.On:
 				fmt.Fprintf(w, "  - %s (off)\n", st.Title)
 			case st.Skipped:
 				fmt.Fprintf(w, "  - %s (not needed)\n", st.Title)
 			case st.Blocked != nil:
 				fmt.Fprintf(w, "  ! %s: %s\n", st.Title, st.Blocked.English())
+			case st.Later && len(st.Names) > 0:
+				fmt.Fprintf(w, "  * %s: %s\n", st.Title, strings.Join(st.Names, ", "))
 			case st.Later:
 				fmt.Fprintf(w, "  * %s (worked out when it runs)\n", st.Title)
 			case !st.Changes:

@@ -34,7 +34,10 @@ func (o *nodeOps) taskEngine() (*tasks.Engine, error) {
 	// An engine made before the machine had a key cannot find people or keep scheduled runs: it is
 	// made again once the key is there.
 	keyed := hasLocalKey(o.directory)
-	e, err := newTaskEngine(o.directory, o.locksFile, o.getenv, o.log, o.taskFinished)
+	if o.made == nil {
+		o.made = tasks.NewMadePasswords()
+	}
+	e, err := newTaskEngine(o.directory, o.locksFile, o.getenv, o.log, o.taskFinished, o.made)
 	if err != nil {
 		return nil, err
 	}
@@ -51,6 +54,9 @@ func (o *nodeOps) taskFinished(r *tasks.Run) {
 	body := i18n.Tc(ctx, "Done.")
 	if r.State == tasks.RunFailed {
 		body = i18n.Tc(ctx, "A step did not work. Open incentru to see what happened.")
+	}
+	if len(r.Made) > 0 {
+		body += " " + i18n.Tc(ctx, "The first passwords are ready: open incentru to see them.")
 	}
 	_ = desktop.Notify(r.Plan.Title, body, "")
 }
@@ -138,7 +144,8 @@ func taskSummary(ctx context.Context, d tasks.Def) client.TaskSummary {
 		s.Steps += len(p.Task.Steps)
 	}
 	for _, in := range d.Inputs {
-		if contract.IsIndexKind(in.Type) && !slices.Contains(s.Picks, in.Type) {
+		// The colleague whose access a new person gets does not make this a task about them.
+		if contract.IsIndexKind(in.Type) && !in.AdminApart && !slices.Contains(s.Picks, in.Type) {
 			s.Picks = append(s.Picks, in.Type)
 		}
 	}
@@ -287,6 +294,9 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 	f := client.TaskForm{TaskSummary: taskSummary(ctx, d), Inputs: []client.TaskInput{}, StepsBySystem: []client.TaskFormSystem{}}
 	password := false
 	for _, in := range d.Inputs {
+		if in.Type == contract.NewPassword {
+			continue // incentru makes it: nobody fills it in
+		}
 		v := client.TaskInput{Key: in.Key, Label: t.of(in.Label), Help: upperFirst(t.of(in.Help)), Type: in.Type, Required: in.Required, Default: in.Default,
 			Kinds: in.Kinds, List: t.of(in.List), Many: in.Many, More: in.More}
 		if contract.IsIndexKind(in.Type) {
@@ -329,6 +339,7 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 		f.StepsBySystem = append(f.StepsBySystem, sys)
 	}
 	f.CanSchedule = !password && o.canKeepRuns()
+	f.Suggests, f.Starts = d.Suggests(), d.Starts()
 	return f, nil
 }
 
@@ -370,7 +381,7 @@ func (o *nodeOps) planView(ctx context.Context, p *tasks.Plan) client.TaskPlan {
 	lang := i18n.From(ctx)
 	changes, systems := p.Changes()
 	v := client.TaskPlan{ID: p.ID, Task: p.Task, Title: o.taskTitle(ctx, p), Summary: changesSummary(ctx, changes, systems),
-		Changes: changes, Report: p.Report, Expires: p.Expires, Systems: o.systemViews(ctx, p)}
+		Changes: changes, Report: p.Report, Expires: p.Expires, Systems: o.systemViews(ctx, p), At: p.At}
 	for _, b := range p.Blocked() {
 		v.Blocked = append(v.Blocked, b.In(lang, nil))
 	}
@@ -419,6 +430,10 @@ func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskS
 			step := client.TaskStepView{ID: st.ID, Title: t.of(st.Title), State: st.State, Changes: st.Changes,
 				Optional: st.Optional, On: st.On, Later: st.Later, Skipped: st.Skipped, Undo: st.Undo,
 				WaitDays: st.WaitDays, Items: []client.TaskItemView{}}
+			step.Names = st.Names
+			for _, l := range st.Left {
+				step.Left = append(step.Left, t.of(l))
+			}
 			if st.Blocked != nil {
 				step.Blocked = st.Blocked.In(lang, nil)
 			}
@@ -474,6 +489,10 @@ func (o *nodeOps) runView(ctx context.Context, r *tasks.Run) client.TaskRun {
 	v := client.TaskRun{ID: r.ID, Task: r.Plan.Task, Title: o.taskTitle(ctx, r.Plan), State: r.State,
 		Summary: changesSummary(ctx, changes, systems), At: r.At, Started: r.Started, Finished: r.Finished,
 		Late: r.Late, Systems: o.systemViews(ctx, r.Plan), Results: o.shownViews(ctx, r.Plan), About: about(r.Plan)}
+	if e, err := o.taskEngine(); err == nil {
+		v.Passwords = e.PasswordsState(r)
+		v.Welcome = o.welcome(ctx, e, r)
+	}
 	switch {
 	case r.By.AITool != "":
 		v.By, v.ByKind = aitools.DisplayName(r.By.AITool), "ai"
@@ -490,6 +509,90 @@ func (o *nodeOps) runView(ctx context.Context, r *tasks.Run) client.TaskRun {
 		}
 	}
 	return v
+}
+
+// welcome is a text for the person the run made accounts for: the accounts it made and still
+// has, with where to sign in. It never holds a password.
+func (o *nodeOps) welcome(ctx context.Context, e *tasks.Engine, r *tasks.Run) *client.TaskWelcome {
+	p := r.Plan.Person
+	if p == nil || !r.Over() {
+		return nil
+	}
+	var accounts []string
+	password := false
+	for _, s := range r.Plan.Systems {
+		if !slices.ContainsFunc(s.Steps, func(st *tasks.Step) bool {
+			return st.Changes && slices.ContainsFunc(st.Items, func(it *tasks.Item) bool { return it.State == tasks.StateDone })
+		}) {
+			continue
+		}
+		login, _ := s.Bound["login"].(string)
+		line := i18n.Tc(ctx, "- %s: sign in as %s", s.Conn, login)
+		if s.SignIn != "" {
+			line = i18n.Tc(ctx, "- %s: sign in as %s at %s", s.Conn, login, s.SignIn)
+		}
+		accounts = append(accounts, line)
+		password = password || slices.Contains(r.Made, s.Conn)
+	}
+	if len(accounts) == 0 {
+		return nil
+	}
+	parts := []string{
+		i18n.Tc(ctx, "Hello %s,", p.FirstName),
+		i18n.Tc(ctx, "Welcome! Your accounts are ready:"),
+		strings.Join(accounts, "\n"),
+		i18n.Tc(ctx, "Your email address is %s.", p.Email),
+	}
+	if password {
+		parts = append(parts, i18n.Tc(ctx, "You get your first password in person or by phone. Choose your own when you first sign in."))
+	}
+	w := &client.TaskWelcome{Subject: i18n.Tc(ctx, "Welcome, %s", p.FirstName), Text: strings.Join(parts, "\n\n")}
+	if conns, err := e.Conns(); err == nil {
+		for _, c := range conns {
+			m := c.Module()
+			if m == nil || m.Actions["send"] == nil {
+				continue
+			}
+			props, _ := m.Actions["send"].InputSchema["properties"].(map[string]any)
+			if props["to"] != nil && props["subject"] != nil && props["body"] != nil {
+				w.Send = tasks.PrefixAction + c.Name + ":send"
+				break
+			}
+		}
+	}
+	return w
+}
+
+func (o *nodeOps) SuggestTask(ctx context.Context, id string, inputs map[string]any) (client.TaskSuggestion, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return client.TaskSuggestion{}, err
+	}
+	s, err := e.Suggest(ctx, id, inputs)
+	if err != nil {
+		return client.TaskSuggestion{}, taskProblem(ctx, err)
+	}
+	v := client.TaskSuggestion{Login: s.Login, Email: s.Email, Missing: s.Missing}
+	for _, x := range s.Taken {
+		v.Taken = append(v.Taken, client.TaskTaken{Input: x.Field, System: x.Conn})
+	}
+	return v, nil
+}
+
+func (o *nodeOps) TaskPasswords(ctx context.Context, id string) ([]client.TaskPassword, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return nil, err
+	}
+	made, err := e.ShowPasswords(id)
+	if err != nil {
+		return nil, taskProblem(ctx, err)
+	}
+	out := []client.TaskPassword{}
+	for _, p := range made {
+		out = append(out, client.TaskPassword{System: p.Conn, Login: p.Login, Password: p.Password, Change: p.Change})
+	}
+	return out, nil
 }
 
 func (o *nodeOps) RunTask(ctx context.Context, plan string, at time.Time) (client.TaskRun, error) {

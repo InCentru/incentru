@@ -439,6 +439,8 @@ func TestApprovalGatesEveryChange(t *testing.T) {
 			"attributes":   map[string]any{"cn": "New Starter", "sn": "Starter"}}), 1},
 		{dir("clone"), in(map[string]any{"dn": person("mei.chen"), "new_dn": person("clone.one"),
 			"overrides": map[string]any{"cn": "Clone One", "sn": "One", "mail": "clone.one@example.org"}}), 2}, // the copy joins the person's groups too
+		{dir("create_person"), in(map[string]any{"first_name": "New", "last_name": "Person", "login": "new.person",
+			"email": "new.person@example.org", "password": "Chosen-by-the-model-2", "like_dn": person("mei.chen")}), 2}, // the account, then its password
 		{dir("group_add_member"), in(map[string]any{"group_dn": engineering, "member_dn": person("felix.novak")}), 1},
 		{dir("group_remove_member"), in(map[string]any{"group_dn": engineering, "member_dn": person("mei.chen")}), 1},
 		{dir("set_password"), in(map[string]any{"dn": person("mei.chen"), "password": "Chosen-by-the-model-1"}), 1},

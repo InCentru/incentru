@@ -67,6 +67,10 @@ type Config struct {
 	Events func(from, to time.Time) []index.Event
 	// Store keeps runs. Nil keeps them in memory only, and a run cannot be scheduled.
 	Store *Store
+	// Made, when set, keeps the passwords this engine's runs make, for ShowPasswords. An engine
+	// without it leaves the runs that make passwords to one that can show them, for a while
+	// (leaveMade).
+	Made *MadePasswords
 	// ReadOnly, when set, says whether the owner's read_only lock is on: steps that change
 	// something are blocked.
 	ReadOnly func() bool
@@ -92,6 +96,9 @@ type Engine struct {
 	// no store. A reader gets a copy, never the run a goroutine is changing.
 	snaps  map[string][]byte
 	active map[string]bool
+	// making are the passwords of the runs in hand here, by run and connection, so that every
+	// step of a system sends the same one.
+	making map[string]string
 	seq    int
 }
 
@@ -103,7 +110,8 @@ func New(cfg Config) *Engine {
 	if cfg.Log == nil {
 		cfg.Log = slog.New(slog.DiscardHandler)
 	}
-	return &Engine{cfg: cfg, plans: map[string]*Plan{}, reports: map[string]*Report{}, snaps: map[string][]byte{}, active: map[string]bool{}}
+	return &Engine{cfg: cfg, plans: map[string]*Plan{}, reports: map[string]*Report{}, snaps: map[string][]byte{}, active: map[string]bool{},
+		making: map[string]string{}}
 }
 
 // The prefixes of a task's id.
@@ -263,8 +271,28 @@ func recipeDef(r contract.Task, cs []Conn) Def {
 			}
 		}
 	}
-	d.Inputs = withActionDefaults(d.Inputs, d.Parts)
+	d.Inputs = withActionDefaults(usedInputs(d.Inputs, d.Parts), d.Parts)
 	return d
+}
+
+// usedInputs leaves out the optional people and things no step reads, so the form does not ask
+// for a laptop when no system hands one out.
+func usedInputs(inputs []contract.TaskInput, parts []Part) []contract.TaskInput {
+	return slices.DeleteFunc(slices.Clone(inputs), func(in contract.TaskInput) bool {
+		if in.Required || in.AdminApart || !contract.IsIndexKind(in.Type) || len(parts) == 0 {
+			return false
+		}
+		for _, p := range parts {
+			for _, st := range p.Task.Steps {
+				for _, expr := range st.Exprs() {
+					if contract.ReadsInput(expr, in.Key) {
+						return false
+					}
+				}
+			}
+		}
+		return true
+	})
 }
 
 func taskDef(c Conn, t contract.Task) Def {
@@ -275,6 +303,7 @@ func taskDef(c Conn, t contract.Task) Def {
 		if d.Family == "" {
 			d.Family = r.Family
 		}
+		d.Inputs = usedInputs(d.Inputs, d.Parts)
 	}
 	d.Inputs = withActionDefaults(d.Inputs, d.Parts)
 	return d

@@ -24,7 +24,7 @@ func TestBusySize(t *testing.T) {
 		if e.get("uid") != nil {
 			persons++
 		}
-		if m := e.get("member"); m != nil {
+		if m := e.get("member"); m != nil && !strings.HasPrefix(e.dn, "cn=administrators,") {
 			members += len(m.values)
 		}
 	}

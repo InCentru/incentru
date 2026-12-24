@@ -347,6 +347,10 @@ var asciiFoldMap = map[rune]string{
 	'‑': "-", '…': "...",
 }
 
+// ASCIIFold writes s in the closest ASCII letters, such as "Stefan" for "Ștefan". A character
+// with no close ASCII letter stays as it is.
+func ASCIIFold(s string) string { return asciiFold(s) }
+
 // asciiFold transliterates to the closest ASCII, replacing rather than deleting: the letters
 // decomposition cannot fold come from the map, the rest lose their combining marks under NFKD.
 // Characters with no reasonable ASCII equivalent are left as they are.

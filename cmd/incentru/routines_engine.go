@@ -42,7 +42,7 @@ func serveRoutines(ctx context.Context, directory, locksFile string, getenv func
 			case <-time.After(10 * time.Second):
 			}
 		}
-		if te, err = newTaskEngine(directory, locksFile, getenv, log, nil); err != nil {
+		if te, err = newTaskEngine(directory, locksFile, getenv, log, nil, nil); err != nil {
 			log.Warn("routines cannot run here", "error", err)
 			return
 		}

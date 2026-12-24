@@ -68,3 +68,25 @@ func TestCheckTasksRejectsItemInTableColumn(t *testing.T) {
 		t.Errorf("want only column 0 refused, got:\n%s", all)
 	}
 }
+
+func TestCheckTasksFindsABrokenSignInAddress(t *testing.T) {
+	for expr, want := range map[string]string{
+		"conn.site":        "",
+		"conn.site_url":    "it reads conn.site_url, which is not a field",
+		"conn.site + '/in": "does not compile",
+	} {
+		m := &Module{
+			Connection: contract.Connection{Fields: []contract.Field{{Key: "site", Label: "Address", Type: "url"}}},
+			Actions:    map[string]*contract.Action{"create": {}},
+			Tasks: []contract.Task{{Key: "joining", Recipe: contract.RecipeJoining, SignIn: expr,
+				Steps: []contract.Step{{Key: "create", Action: "create"}}}},
+		}
+		text := ""
+		for _, p := range CheckTasks(m) {
+			text += p.Where + ": " + p.Message + "\n"
+		}
+		if (want == "") != (text == "") || !strings.Contains(text, want) {
+			t.Errorf("%s: %q", expr, text)
+		}
+	}
+}

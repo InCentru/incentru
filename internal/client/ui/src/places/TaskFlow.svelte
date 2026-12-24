@@ -7,22 +7,24 @@
   import { get, post } from "../lib/api";
   import { saveFile } from "../lib/copies";
   import { setDraft } from "../lib/draft";
-  import { filled, sent, slotFor, takePicked } from "../lib/picked";
+  import { filled, sent, slotFor, takeFilled, takePicked } from "../lib/picked";
   import { t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
   import { app, toast } from "../lib/store.svelte";
-  import type { CopyFile, ReadyRoutine, TaskForm, TaskPlan, TaskRun, TaskUndo } from "../lib/types";
+  import type { CopyFile, ReadyRoutine, TaskForm, TaskPlan, TaskInput, TaskRun, TaskSuggestion, TaskUndo } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Icon from "../parts/Icon.svelte";
   import Input from "../parts/Input.svelte";
+  import MadePasswords from "../parts/MadePasswords.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import RunSteps from "../parts/RunSteps.svelte";
   import ReportPage from "../parts/ReportPage.svelte";
   import Shown from "../parts/Shown.svelte";
   import Steps from "../parts/Steps.svelte";
-  import { changes, choosing, count, csv, over, permanent, routineFrom, undoable } from "./tasks";
+  import Welcome from "../parts/Welcome.svelte";
+  import { changes, choosing, count, csv, fillIn, leftOut, over, permanent, routineFrom, undoable } from "./tasks";
 
   const id = app.route.arg || "";
   // The page the person came from, to go back to.
@@ -56,10 +58,12 @@
 
   onMount(async () => {
     const picked = takePicked(id);
+    const given = takeFilled(id);
     try {
       form = await get<TaskForm>(`/api/tasks/${encodeURIComponent(id)}`);
       app.title = form.title;
       for (const i of form.inputs) if (i.default !== undefined && !i.pick) values[i.key] = i.default;
+      for (const i of form.inputs) if (given[i.key] !== undefined) values[i.key] = given[i.key];
       // Started from a person's or a thing's page: the first input that takes them is them.
       const slot = picked && slotFor(form.inputs, picked);
       if (picked && slot) {
@@ -80,7 +84,55 @@
   });
 
   let timer: ReturnType<typeof setTimeout> | undefined;
-  onDestroy(() => clearTimeout(timer));
+  onDestroy(() => {
+    clearTimeout(timer);
+    clearTimeout(asking);
+  });
+
+  // A login and an address are suggested while the person types a name, and what they wrote
+  // themselves is checked. A suggestion never replaces what they wrote.
+  let suggestion = $state.raw<TaskSuggestion>();
+  let suggested = $state.raw<Record<string, string>>({});
+  let asked = "";
+  let asking: ReturnType<typeof setTimeout> | undefined;
+  /** typed are the inputs without the suggestions still standing in them. */
+  const typed = () => {
+    const all = inputs();
+    for (const [key, v] of Object.entries(suggested)) if (all[key] === v) delete all[key];
+    return all;
+  };
+  $effect(() => {
+    if (!form?.suggests) return;
+    const now = JSON.stringify(typed());
+    if (now === asked) return;
+    clearTimeout(asking);
+    asking = setTimeout(suggest, 350);
+  });
+  async function suggest() {
+    clearTimeout(asking);
+    if (!form?.suggests) return;
+    const body = typed();
+    const now = JSON.stringify(body);
+    if (now === asked) return;
+    asked = now;
+    try {
+      const s = await post<TaskSuggestion>(`/api/tasks/${encodeURIComponent(id)}/suggest`, { inputs: body });
+      if (now !== asked) return;
+      // A system where the colleague has no account is left out, until the person ticks it.
+      for (const name of suggestion?.missing || []) if (!s.missing?.includes(name)) systemsOn[name] = true;
+      for (const name of s.missing || []) if (!suggestion?.missing?.includes(name)) systemsOn[name] = false;
+      suggestion = s;
+      suggested = fillIn(values, suggested, { login: s.login, email: s.email });
+    } catch {
+      asked = ""; // the check before the run says what is wrong
+    }
+  }
+  function noteFor(i: TaskInput): { text: string; state: "ok" | "warn" } | undefined {
+    if (!suggestion || (i.key !== "login" && i.key !== "email") || !filled(values[i.key])) return;
+    const where = (suggestion.taken || []).filter((x) => x.input === i.key).map((x) => x.system);
+    if (where.length) return { state: "warn", text: t("Already in use in {systems}", { systems: where.join(", ") }) };
+    return { state: "ok", text: t("Free in all your systems") };
+  }
 
   const who = $derived(form?.inputs.some((i) => i.pick === "person"));
   const chooses = $derived(!!form && choosing(form));
@@ -89,6 +141,9 @@
   // The step at each place: 1, choosing what happens, is there only when something can be chosen.
   const stops = $derived(chooses ? [0, 1, 2, 3] : [0, 2, 3]);
   const names = $derived([who ? t("Who") : t("Details"), t("What happens"), t("Check"), t("Done")]);
+  // Making the same new person's accounts again helps nobody: only the ready-made routine, which
+  // takes each new person from another system, does.
+  const repeats = $derived(!form?.suggests || !!ready);
   const canGoOn = $derived(!!form && form.inputs.every((i) => !i.required || filled(values[i.key])) && (!later || !!at));
   const shownInputs = $derived((form?.inputs || []).filter((i) => !i.more));
   const moreInputs = $derived((form?.inputs || []).filter((i) => i.more));
@@ -96,7 +151,8 @@
   const system = $derived(id.startsWith("action:") ? form?.steps_by_system[0]?.system : undefined);
   const several = $derived((form?.steps_by_system.length || 0) > 1);
   const rows = $derived(plan ? changes(plan.systems) : []);
-  const whenText = $derived(at ? new Date(at).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }) : "");
+  const left = $derived(plan ? leftOut(plan.systems) : []);
+  const whenText = $derived(plan?.at ? new Date(plan.at).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }) : at ? new Date(at).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }) : "");
 
   const inputs = () => Object.fromEntries((form?.inputs || []).filter((i) => filled(values[i.key])).map((i) => [i.key, sent(i, values[i.key])]));
 
@@ -132,9 +188,10 @@
     results?.focus({ preventScroll: true });
     results?.scrollIntoView({ block: "nearest" });
   }
-  function next(e: SubmitEvent) {
+  async function next(e: SubmitEvent) {
     e.preventDefault();
     if (busy || !canGoOn) return;
+    await suggest();
     if (onePage) find();
     else if (chooses) show(1);
     else toCheck();
@@ -294,7 +351,7 @@
     {#if !onePage || form.inputs.length}
     <form class="panel" onsubmit={next}>
       {#each shownInputs as input (input.key)}
-        <Input {input} {system} id={"in-" + input.key} bind:value={values[input.key]} />
+        <Input {input} {system} note={noteFor(input)} id={"in-" + input.key} bind:value={values[input.key]} />
       {/each}
       {#if moreInputs.length}
         <details class="more" bind:open={moreOpen}>
@@ -309,7 +366,7 @@
       {#if !form.inputs.length}
         <p class="quiet">{t("This task needs nothing from you. Go on to see what it will do.")}</p>
       {/if}
-      {#if form.can_schedule && !onePage}
+      {#if form.can_schedule && !onePage && !form.starts}
         <fieldset>
           <legend>{t("When?")}</legend>
           <label class="choice"><input type="radio" name="when" checked={!later} onchange={() => (later = false)} />{t("Now")}</label>
@@ -343,6 +400,7 @@
           {:else}
             <legend class="head">{sys.system}</legend>
           {/if}
+          {#if several && suggestion?.missing?.includes(sys.system)}<p class="quiet">{t("The colleague has no account here.")}</p>{/if}
           {#each sys.steps as st (st.id)}
             <label class="choice" class:off={several && !systemsOn[sys.system]}>
               <input type="checkbox" bind:checked={stepsOn[st.id]} disabled={!st.optional || (several && !systemsOn[sys.system])} />
@@ -387,6 +445,8 @@
         {:else}
           <p>{t("Nothing needs to change.")}</p>
         {/if}
+        {#if plan.at}<p>{t("It runs on {when}, while incentru is open.", { when: whenText })}</p>{/if}
+        {#each left as l (l.system)}<p class="quiet">{t("Left out in {system}: administrator rights ({names})", { system: l.system, names: l.names })}</p>{/each}
         {#each plan.results || [] as r, i (i)}<Shown shown={r} />{/each}
         {@render stopped(plan)}
       {/if}
@@ -399,7 +459,7 @@
           <Button kind="primary" size="large" href={back.href}>{t("Done")}</Button>
         {:else}
           <Button kind="primary" size="large" disabled={busy || !!plan.blocked?.length || !plan.changes} onclick={start}>
-            {later && at ? t("Schedule for {when}", { when: whenText }) : tn(plan.changes, "Make the change", "Make the {n} changes")}
+            {plan.at || (later && at) ? t("Schedule for {when}", { when: whenText }) : tn(plan.changes, "Make the change", "Make the {n} changes")}
           </Button>
         {/if}
       </div>
@@ -416,7 +476,9 @@
         {:else}{t("Done.")} {run.summary}{/if}
       </h2>
       {#if run.state === "waiting"}<p><a href="#approvals">{t("See what waits for your OK")}</a></p>{/if}
+      {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
       <RunSteps systems={run.systems} />
+      {#if run.welcome}<Welcome welcome={run.welcome} id={run.id} />{/if}
       {#each run.results || [] as r, i (i)}<Shown shown={r} />{/each}
       {#if undo}
         <div class="confirm" role="group" aria-label={t("Undo")}>
@@ -432,11 +494,11 @@
   {#if undone?.steps?.some((s) => !s.ok)}
         <ul class="undone">{#each undone.steps.filter((s) => !s.ok) as s (s.id)}<li><Dot state="bad" />{s.system} · {s.title}: {s.message || t("Couldn't undo it")}</li>{/each}</ul>
       {/if}
-      {#if over(run) && run.state !== "undone"}
+      {#if repeats && over(run) && run.state !== "undone"}
         <p class="quiet">{ready && !ready.on ? t("Next time, should incentru prepare this by itself? It will still ask you first.") : t("Should incentru do this by itself next time? It will still ask you first.")}</p>
       {/if}
       <div class="buttons">
-        {#if over(run) && run.state !== "undone"}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
+        {#if repeats && over(run) && run.state !== "undone"}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
         {#if run.can_undo && !undo}<Button disabled={busy} onclick={askUndo}>{tn(plan?.changes || 0, "Undo the change", "Undo the {n} changes")}</Button>{/if}
         {#if run.state === "scheduled"}<Button href={to("run", run.id)}>{t("See or cancel it")}</Button>{/if}
         <Button kind="primary" size="large" href="#home">{t("Back to Home")}</Button>

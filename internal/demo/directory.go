@@ -74,25 +74,27 @@ func (e *entry) clone() *entry {
 }
 
 // normDN is a DN in the form two DNs are compared in: lower case, no spaces around separators.
-func normDN(dn string) string {
+func normDN(dn string) string { return strings.Join(normRDNs(dn), ",") }
+
+func normRDNs(dn string) []string {
 	parsed, err := ldap.ParseDN(dn)
 	if err != nil {
-		return strings.ToLower(strings.TrimSpace(dn))
+		return []string{strings.ToLower(strings.TrimSpace(dn))}
 	}
 	var rdns []string
 	for _, r := range parsed.RDNs {
 		var parts []string
 		for _, a := range r.Attributes {
-			parts = append(parts, strings.ToLower(a.Type)+"="+strings.ToLower(a.Value))
+			parts = append(parts, strings.ToLower(a.Type)+"="+strings.ToLower(ldap.EscapeDN(a.Value)))
 		}
 		rdns = append(rdns, strings.Join(parts, "+"))
 	}
-	return strings.Join(rdns, ",")
+	return rdns
 }
 
 func parentDN(dn string) string {
-	_, parent, _ := strings.Cut(normDN(dn), ",")
-	return parent
+	rdns := normRDNs(dn)
+	return strings.Join(rdns[min(1, len(rdns)):], ",")
 }
 
 // Add puts an entry in the directory, for seeding it. attrs alternates names and values; a name
@@ -462,6 +464,12 @@ func (d *Directory) modify(op *ber.Packet) (uint16, string) {
 		if strings.EqualFold(name, "userPassword") {
 			shownVals = "(a new password)"
 		}
+		if strings.EqualFold(name, "userPassword") && slices.ContainsFunc(vals, tooShort) {
+			return ldap.LDAPResultConstraintViolation, "Password fails quality checking policy"
+		}
+		if strings.EqualFold(name, "pwdReset") {
+			return ldap.LDAPResultUndefinedAttributeType, "pwdReset: attribute type undefined"
+		}
 		switch kind {
 		case 0: // add
 			for _, v := range vals {
@@ -545,6 +553,9 @@ func (d *Directory) rename(op *ber.Packet) (uint16, string) {
 	return ldap.LDAPResultSuccess, ""
 }
 
+// tooShort says the directory refuses the password: it takes no password under 8 characters.
+func tooShort(password string) bool { return len(password) < 8 }
+
 // extended handles the password modify operation (RFC 3062), which sets userPassword.
 func (d *Directory) extended(op *ber.Packet) (uint16, string) {
 	if text(child(op, 0)) != "1.3.6.1.4.1.4203.1.11.1" {
@@ -570,6 +581,9 @@ func (d *Directory) extended(op *ber.Packet) (uint16, string) {
 	i := d.find(user)
 	if i < 0 || password == "" {
 		return ldap.LDAPResultUnwillingToPerform, "give an existing user and a new password"
+	}
+	if tooShort(password) {
+		return ldap.LDAPResultConstraintViolation, "Password fails quality checking policy"
 	}
 	e := d.entries[i].clone()
 	e.set("userPassword", []string{password})

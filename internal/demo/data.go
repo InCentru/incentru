@@ -43,7 +43,8 @@ const DirectoryDescription = `Example Org's staff directory (LDAP), base ` + Bas
 People are inetOrgPerson entries under ` + PeopleDN + ` with the attributes uid, cn,
 givenName, sn, displayName, mail, title, departmentNumber (the department's name, such as
 Engineering), manager (the DN of the person's manager; absent when they have none),
-telephoneNumber and description. Departments are also groups under ou=groups,` + BaseDN + `.
+telephoneNumber and description. Departments are also groups under ou=groups,` + BaseDN + `;
+administrators is the group with administrator rights.
 People without a manager: (&(objectClass=inetOrgPerson)(!(manager=*))).
 People in a department: (&(objectClass=inetOrgPerson)(departmentNumber=Engineering)).`
 
@@ -87,5 +88,7 @@ func NewDirectory(password string) *Directory {
 		}
 		d.Add("cn="+strings.ToLower(dep)+",ou=groups,"+BaseDN, attrs...)
 	}
+	d.Add("cn=administrators,ou=groups,"+BaseDN, "objectClass", "top", "objectClass", "groupOfNames",
+		"cn", "administrators", "member", personDN("omar.haddad"))
 	return d
 }

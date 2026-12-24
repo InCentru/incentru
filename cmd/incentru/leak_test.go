@@ -683,6 +683,18 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 		"overrides": map[string]any{"cn": "Clone One", "sn": "One", "mail": "clone.one@example.org"}})
 	ai.action(ldap("clone"), map[string]any{"dn": aDN, "new_dn": aDN})
 	ai.action(ldap("clone"), map[string]any{"dn": person("no.such.person"), "new_dn": person("clone.two")})
+	ai.change(ldap("create_person"), map[string]any{"first_name": "New", "last_name": "Person", "login": "new.person",
+		"email": "new.person@example.org", "password": "Chosen-by-the-model-2", "like_dn": aDN})
+	ai.action(ldap("create_person"), map[string]any{"first_name": "New", "last_name": "Person", "login": aUID, "email": aMail,
+		"password": "Chosen-by-the-model-2", "like_dn": aDN})
+	joining := map[string]any{"first_name": "Ana", "last_name": "Person", "colleague": aMail}
+	text, _ = ai.tool("run_task", map[string]any{"task": "recipe:someone_joining", "inputs": joining, "dry_run": true})
+	if !strings.Contains(text, "create") {
+		t.Fatalf("the dry run of someone joining: %s", text)
+	}
+	ai.tool("run_task", map[string]any{"task": "recipe:someone_joining", "inputs": map[string]any{
+		"first_name": "Ana", "last_name": "Person", "login": aUID, "email": aMail, "colleague": aMail}, "dry_run": true})
+	ai.tool("run_task", map[string]any{"task": "recipe:someone_joining", "inputs": joining})
 	ai.change(ldap("group_add_member"), map[string]any{"group_dn": groupDN, "member_dn": person("clone.one")})
 	ai.change(ldap("group_remove_member"), map[string]any{"group_dn": groupDN, "member_dn": bDN})
 	ai.action(ldap("group_add_member"), map[string]any{"group_dn": "cn=no-such-group,ou=groups," + demo.BaseDN, "member_dn": aDN})

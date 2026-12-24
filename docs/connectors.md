@@ -817,6 +817,7 @@ Key `ldap`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 |---|---|---|
 | `add` (Add an entry) | changes | Creates a new entry with the given object classes and attributes. |
 | `clone` (Clone an entry) | changes | Creates a new entry from a copy of an existing one's attributes, with changes, and optionally adds it to the same groups. |
+| `create_person` (Make an account for a person) | changes | Creates a person's account with a first password. With a colleague, it goes in the same place and gets the same department, company, manager and address, never their groups. The person chooses a new password at the first sign-in where the directory asks for one (must_change). |
 | `delete` (Delete an entry) | changes | Deletes one entry. |
 | `disable` (Disable an account) | changes | Disables an Active Directory account. |
 | `enable` (Enable an account) | changes | Enables an Active Directory account. |
@@ -832,9 +833,9 @@ Key `ldap`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 **Privacy defaults** on this connector's connections
 
 - personal: `attributes`, `before`, `rows`, `value`
-- identifier: `attribute`, `dn`, `group_dn`, `member_dn`, `new_dn`
+- identifier: `attribute`, `dn`, `group_dn`, `login`, `member_dn`, `new_dn`
 - text: `comment`, `description`, `info`
-- organisational: `changed`, `deleted`, `departmentnumber`, `employeetype`, `modified`, `moved`, `o`, `ou`, `replayed_memberships`, `tries`
+- organisational: `changed`, `created`, `deleted`, `departmentnumber`, `employeetype`, `modified`, `moved`, `must_change`, `o`, `ou`, `replayed_memberships`, `tries`
 - `cn` hides behind a `name` placeholder
 - `uid` hides behind a `name` placeholder
 - recommended preset for new connections: `hide-people`

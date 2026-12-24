@@ -24,6 +24,20 @@ const FitsLanguage = 8
 // that says how its input is built.
 const UndoInputLanguage = 9
 
+// JoiningLanguage is the declarative language version a module needs for a task that joins the
+// recipe someone_joining, a task's sign_in, a step's admin and taken, an input of type
+// new_password, a group's admin and a watch about person_joining.
+const JoiningLanguage = 11
+
+// RecipeJoining is the recipe that makes a new colleague's accounts.
+const RecipeJoining = "someone_joining"
+
+// NewPassword is the type of an input nobody fills in: incentru makes the password itself, a
+// different one on each system, just before the step that sends it, and shows it to the person
+// once. A step's expressions never see it: input.<key> is a marker, and may only be passed on
+// as it is.
+const NewPassword = "new_password"
+
 // Task is something a person commonly wants done in the system. It is a request they paste
 // into their AI tool, steps incentru runs without one, or both.
 type Task struct {
@@ -54,6 +68,12 @@ type Task struct {
 	// Sections are the families of the systems a ready-made report covers, such as "helpdesk";
 	// empty covers every system. Only a recipe sets it.
 	Sections []string `json:"sections,omitempty"`
+	// Starts is the key of the date input that says which day the task runs. Only a recipe sets
+	// it.
+	Starts string `json:"starts,omitempty"`
+	// SignIn is a CEL text over conn: the address where the new person signs in to the system.
+	// Only a task that joins the recipe someone_joining has it.
+	SignIn string `json:"sign_in,omitempty"`
 }
 
 // TaskInput is one thing a person fills in before a task runs.
@@ -67,6 +87,10 @@ type TaskInput struct {
 	Required bool     `json:"required,omitempty"`
 	Default  any      `json:"default,omitempty"`
 	Options  []Option `json:"options,omitempty"`
+	// AdminApart, on a person, keeps administrator rights apart: the person's groups and roles
+	// come without the ones that give them, which are in admin_groups and admin. Only a recipe
+	// sets it.
+	AdminApart bool `json:"admin_apart,omitempty"`
 
 	// The rest is set only on the form of one action (Action.InputSchema).
 
@@ -98,6 +122,12 @@ type Step struct {
 	// unless the person turns it on.
 	Optional bool `json:"optional,omitempty"`
 	Off      bool `json:"off,omitempty"`
+	// Admin says the step gives administrator rights. It is off unless the person turns it on,
+	// and the preview says what is left out while it is off.
+	Admin bool `json:"admin,omitempty"`
+	// Taken is a CEL text over out, on a step that reads: the login or the address that is
+	// already in use in the system, or "" when it is free. The task does not start while one is.
+	Taken string `json:"taken,omitempty"`
 	// Expect is a CEL bool over out: the step is a check, and fails when it does not hold.
 	Expect string `json:"expect,omitempty"`
 	// AfterFailure says the step is still considered after an earlier step failed; its When
@@ -152,7 +182,7 @@ var (
 	// suspended, "two_step_off" signs in without a second step.
 	AccountStates = []string{"off", "two_step_off"}
 	// InputTypes are the types of a task input other than a kind from the index.
-	InputTypes = []string{"text", "long_text", "number", "yes_no", "date", "datetime", "list", "choice", "period", "password"}
+	InputTypes = []string{"text", "long_text", "number", "yes_no", "date", "datetime", "list", "choice", "period", "password", NewPassword}
 	// PeriodOptions are the periods a period input offers. Its value is {from, to}.
 	PeriodOptions = []string{"this_month", "last_month", "last_week", "last_7_days", "last_30_days"}
 )
@@ -200,6 +230,7 @@ func (s Step) Exprs() map[string]string {
 	add("when", s.When)
 	add("each", s.Each)
 	add("expect", s.Expect)
+	add("taken", s.Taken)
 	if s.Undo != nil {
 		for k, e := range s.Undo.Input {
 			add("undo.input."+k, e)
@@ -266,6 +297,27 @@ func SectionFamily(t Task, m *Module) string {
 	return ""
 }
 
+// joiningKey is the first key of the task that needs JoiningLanguage, or "".
+func (t Task) joiningKey() string {
+	switch {
+	case t.Recipe == RecipeJoining:
+		return "the recipe " + RecipeJoining
+	case t.SignIn != "":
+		return "sign_in"
+	case slices.ContainsFunc(t.Inputs, func(in TaskInput) bool { return in.Type == NewPassword }):
+		return "an input of type " + NewPassword
+	}
+	for _, s := range t.Steps {
+		switch {
+		case s.Admin:
+			return "a step's admin"
+		case s.Taken != "":
+			return "a step's taken"
+		}
+	}
+	return ""
+}
+
 func (t Task) needsTasksLanguage() bool {
 	return len(t.Inputs) > 0 || len(t.Steps) > 0 || t.Recipe != "" || t.Family != "" || t.Description != ""
 }
@@ -327,6 +379,14 @@ func checkTasks(m Module) error {
 		if len(t.Sections) > 0 {
 			return fmt.Errorf("task %q: only a ready-made report has sections", t.Key)
 		}
+		switch {
+		case t.Starts != "":
+			return fmt.Errorf("task %q: only a recipe has starts", t.Key)
+		case t.SignIn != "" && t.Recipe != RecipeJoining:
+			return fmt.Errorf("task %q: only a task that joins the recipe %s has sign_in", t.Key, RecipeJoining)
+		case slices.ContainsFunc(t.Inputs, func(in TaskInput) bool { return in.AdminApart }):
+			return fmt.Errorf("task %q: only a recipe's input has admin_apart", t.Key)
+		}
 		if err := checkInputs(fmt.Sprintf("task %q", t.Key), t.Inputs); err != nil {
 			return err
 		}
@@ -370,9 +430,25 @@ func checkInputs(where string, inputs []TaskInput) error {
 	return nil
 }
 
+var inputWord = regexp.MustCompile(`(?:^|[^A-Za-z0-9_.])input\b`)
+
+// ReadsInput says a step's expression reads the task's input with the key, as input.key,
+// input["key"] or get(input, 'key').
+func ReadsInput(expr, key string) bool {
+	if !inputWord.MatchString(expr) {
+		return false
+	}
+	k := regexp.QuoteMeta(key)
+	return regexp.MustCompile(`(?:^|[^A-Za-z0-9_.])input\s*\.\s*` + k + `(?:[^A-Za-z0-9_]|$)|["']` + k + `(?:["'.\[])`).MatchString(expr)
+}
+
 func checkSteps(m Module, t Task) error {
 	if len(t.Steps) > MaxTaskSteps {
 		return fmt.Errorf("task %q has %d steps, and at most %d are allowed", t.Key, len(t.Steps), MaxTaskSteps)
+	}
+	inputs := t.Inputs
+	if r := Recipe(t.Recipe); r != nil {
+		inputs = r.Inputs
 	}
 	earlier := map[string]bool{}
 	for i, s := range t.Steps {
@@ -392,12 +468,30 @@ func checkSteps(m Module, t Task) error {
 			return fmt.Errorf("%s: wait_days is 1 to %d", where, MaxWaitDays)
 		case s.Off && !s.Optional:
 			return fmt.Errorf("%s is off by default, so make it optional too", where)
+		case s.Admin && !s.Off:
+			return fmt.Errorf("%s gives administrator rights, so it starts off: add \"optional\": true and \"off\": true", where)
 		}
 		a := m.Actions[s.Action]
 		if a == nil {
 			return fmt.Errorf("%s: the module has no action %q", where, s.Action)
 		}
 		changes := !a.ReadOnly
+		switch {
+		case s.Taken != "" && changes:
+			return fmt.Errorf("%s changes something: only a step that reads has taken", where)
+		case s.Admin && !changes:
+			return fmt.Errorf("%s only reads, so it gives no administrator rights", where)
+		}
+		for at, e := range s.Exprs() {
+			for _, in := range inputs {
+				if in.Type != NewPassword || !ReadsInput(e, in.Key) {
+					continue
+				}
+				if !strings.HasPrefix(at, "input.") || strings.TrimSpace(e) != "input."+in.Key {
+					return fmt.Errorf("%s: %s: a password incentru makes may only be passed on as it is, as input.%s", where, at, in.Key)
+				}
+			}
+		}
 		for at, e := range s.Exprs() {
 			for _, ref := range stepRef.FindAllStringSubmatch(e, -1) {
 				if !earlier[ref[1]] {

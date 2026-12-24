@@ -63,7 +63,7 @@ func TestRecipesAreWellFormed(t *testing.T) {
 			t.Errorf("%s: %v", r.Key, err)
 		}
 	}
-	for _, k := range []string{"update_website", "refund_order", "someone_leaving", "announcement", "report", "helpdesk_report", "website_report"} {
+	for _, k := range []string{"update_website", "refund_order", "someone_leaving", "someone_joining", "announcement", "report", "helpdesk_report", "website_report"} {
 		if !keys[k] {
 			t.Errorf("no recipe %s", k)
 		}
@@ -92,5 +92,47 @@ func TestParseReadsWhichAccountStatesATaskFits(t *testing.T) {
 	}
 	if _, err := Parse([]byte(strings.Replace(raw, `["off"]`, `["locked"]`, 1))); err == nil || !strings.Contains(err.Error(), "fits names one of off, two_step_off") {
 		t.Fatalf("unknown state: %v", err)
+	}
+}
+
+func TestJoiningTasksNeedLanguage11(t *testing.T) {
+	const create = `{"key":"c","title":"C","action":"enable","input":{"password":"input.password"}}`
+	module := func(language, task string) string {
+		return `{"key":"x","language":` + language + `,` + taskActions + `,"tasks":[` + task + `]}`
+	}
+	good := map[string]string{
+		"the recipe":  `{"key":"a","title":"t","recipe":"someone_joining","sign_in":"'https://example.org'","steps":[` + create + `]}`,
+		"an input":    `{"key":"a","title":"t","inputs":[{"key":"password","label":"P","type":"new_password"}],"steps":[` + create + `]}`,
+		"admin":       `{"key":"a","title":"t","steps":[{"key":"s","title":"S","action":"enable","optional":true,"off":true,"admin":true}]}`,
+		"taken":       `{"key":"a","title":"t","steps":[{"key":"s","title":"S","action":"find","taken":"''"}]}`,
+		"other input": `{"key":"a","title":"t","recipe":"someone_joining","steps":[{"key":"c","title":"C","action":"enable","input":{"id":"input.password_hint"}}]}`,
+	}
+	for name, task := range good {
+		m, err := Parse([]byte(module("11", task)))
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if need, _ := m.LanguageNeeded(); need != JoiningLanguage {
+			t.Errorf("%s: language %d", name, need)
+		}
+		if _, err := Parse([]byte(module("10", task))); err == nil || !strings.Contains(err.Error(), `"language": 11`) {
+			t.Errorf("%s in language 10: %v", name, err)
+		}
+	}
+	for want, task := range map[string]string{
+		"so it starts off":            `{"key":"a","title":"t","steps":[{"key":"s","title":"S","action":"enable","admin":true}]}`,
+		"no administrator rights":     `{"key":"a","title":"t","steps":[{"key":"s","title":"S","action":"find","optional":true,"off":true,"admin":true}]}`,
+		"only a step that reads has":  `{"key":"a","title":"t","steps":[{"key":"s","title":"S","action":"enable","taken":"''"}]}`,
+		"only a recipe has starts":    `{"key":"a","title":"t","starts":"d","inputs":[{"key":"d","label":"D","type":"date"}],"steps":[{"key":"s","title":"S","action":"find"}]}`,
+		"input has admin_apart":       `{"key":"a","title":"t","inputs":[{"key":"p","label":"P","type":"person","admin_apart":true}],"steps":[{"key":"s","title":"S","action":"find"}]}`,
+		"someone_joining has sign_in": `{"key":"a","title":"t","sign_in":"'x'","steps":[{"key":"s","title":"S","action":"find"}]}`,
+		"passed on as it is":          `{"key":"a","title":"t","recipe":"someone_joining","steps":[{"key":"s","title":"S","action":"enable","input":{"note":"'pw: ' + input.password"}}]}`,
+		"input.when":                  `{"key":"a","title":"t","recipe":"someone_joining","steps":[{"key":"s","title":"S","action":"enable","input":{"when":"get(input, 'password')"}}]}`,
+		"passed on as it is, as":      `{"key":"a","title":"t","recipe":"someone_joining","steps":[{"key":"s","title":"S","action":"enable","when":"input.password != ''"}]}`,
+	} {
+		if _, err := Parse([]byte(module("11", task))); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", want, err)
+		}
 	}
 }

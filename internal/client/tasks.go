@@ -25,6 +25,11 @@ type TaskOps interface {
 	PreviewTask(ctx context.Context, id string, req TaskRequest) (TaskPlan, error)
 	// RunTask runs a previewed plan exactly as shown: now, or at at when it is later.
 	RunTask(ctx context.Context, plan string, at time.Time) (TaskRun, error)
+	// SuggestTask works out a login and an address for the new person in the inputs, for a form
+	// that suggests them, and says where those the person typed are taken.
+	SuggestTask(ctx context.Context, id string, inputs map[string]any) (TaskSuggestion, error)
+	// TaskPasswords gives the first passwords the run made, once: they are gone after it.
+	TaskPasswords(ctx context.Context, id string) ([]TaskPassword, error)
 	// TaskRuns are the recent and scheduled runs, newest first.
 	TaskRuns(ctx context.Context) ([]TaskRun, error)
 	TaskRun(ctx context.Context, id string) (TaskRun, error)
@@ -101,6 +106,43 @@ type TaskForm struct {
 	StepsBySystem []TaskFormSystem `json:"steps_by_system"`
 	// CanSchedule says the task can run at a later time.
 	CanSchedule bool `json:"can_schedule"`
+	// Suggests says SuggestTask answers for this task: a login and an address.
+	Suggests bool `json:"suggests,omitempty"`
+	// Starts is the key of the date input that says which day the task runs.
+	Starts string `json:"starts,omitempty"`
+}
+
+// TaskSuggestion is a login and an address nobody has yet, "" when nothing can be suggested.
+type TaskSuggestion struct {
+	Login string `json:"login"`
+	Email string `json:"email"`
+	// Taken says where the login or the address the person typed is in use.
+	Taken []TaskTaken `json:"taken,omitempty"`
+	// Missing are the systems where the colleague has no account.
+	Missing []string `json:"missing,omitempty"`
+}
+
+// TaskTaken is an input, login or email, whose value is in use in a system.
+type TaskTaken struct {
+	Input  string `json:"input"`
+	System string `json:"system"`
+}
+
+// TaskPassword is a first password a run made on a system, for the person to pass on.
+type TaskPassword struct {
+	System   string `json:"system"`
+	Login    string `json:"login"`
+	Password string `json:"password"`
+	// Change says the system asks for another at the first sign-in.
+	Change bool `json:"change"`
+}
+
+// TaskWelcome is a short text for the new person: their accounts, never a password.
+type TaskWelcome struct {
+	Subject string `json:"subject"`
+	Text    string `json:"text"`
+	// Send is the task that sends an email, with the inputs to, subject and body, or "".
+	Send string `json:"send,omitempty"`
 }
 
 // TaskInput is one field of a task's form.
@@ -173,6 +215,8 @@ type TaskPlan struct {
 	// Page is the report's page, for a report with a period: figures compared with the period
 	// before.
 	Page *ReportPage `json:"page,omitempty"`
+	// At is when the plan runs, when an input names a day still to come.
+	At time.Time `json:"at,omitzero"`
 }
 
 // TaskSystemView is a plan's or a run's steps on one system.
@@ -193,7 +237,11 @@ type TaskStepView struct {
 	Optional bool   `json:"optional"`
 	On       bool   `json:"on"`
 	// Later says the step's changes are worked out when it runs.
-	Later    bool           `json:"later,omitempty"`
+	Later bool `json:"later,omitempty"`
+	// Names are what a later step goes through, such as the groups it adds someone to.
+	Names []string `json:"names,omitempty"`
+	// Left names the administrator rights a step that is off leaves out.
+	Left     []string       `json:"left,omitempty"`
 	Skipped  bool           `json:"skipped,omitempty"`
 	Blocked  string         `json:"blocked,omitempty"`
 	Undo     string         `json:"undo,omitempty"`
@@ -249,6 +297,11 @@ type TaskRun struct {
 	CanUndo  bool             `json:"can_undo"`
 	// About are the people and things the run was given.
 	About []TaskAbout `json:"about,omitempty"`
+	// Passwords says what became of the first passwords the run made: "ready" to be shown once
+	// (POST /api/runs/{id}/passwords), "shown", or "gone"; "" when it made none.
+	Passwords string `json:"passwords,omitempty"`
+	// Welcome is a text for the person the run made accounts for.
+	Welcome *TaskWelcome `json:"welcome,omitempty"`
 }
 
 // TaskAbout is a person or a thing a run was given. A person is known by ID; a thing by ID and
@@ -296,6 +349,18 @@ func (s *Server) taskRoutes(mux *http.ServeMux) {
 			return
 		}
 		answer(w, s, call(func() (TaskPlan, error) { return s.ops.PreviewTask(r.Context(), r.PathValue("id"), in) }))
+	})
+	mux.HandleFunc("POST /api/tasks/{id}/suggest", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Inputs map[string]any `json:"inputs"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (TaskSuggestion, error) { return s.ops.SuggestTask(r.Context(), r.PathValue("id"), in.Inputs) }))
+	})
+	mux.HandleFunc("POST /api/runs/{id}/passwords", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() ([]TaskPassword, error) { return s.ops.TaskPasswords(r.Context(), r.PathValue("id")) }))
 	})
 	mux.HandleFunc("POST /api/tasks/run", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {

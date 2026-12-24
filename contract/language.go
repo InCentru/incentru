@@ -379,6 +379,23 @@ type NamedAction struct {
 // LanguageNeeded is the oldest language version the module's keys are in, and the first key
 // that needs it ("" when language 1 is enough).
 func (m *Module) LanguageNeeded() (int, string) {
+	for _, t := range m.Tasks {
+		if k := t.joiningKey(); k != "" {
+			return JoiningLanguage, k
+		}
+	}
+	if m.Index != nil {
+		for _, k := range m.Index.Kinds {
+			if k.Kind == "group" && k.Fields["admin"] != "" {
+				return JoiningLanguage, "a group's admin"
+			}
+		}
+	}
+	for _, w := range m.Watches {
+		if w.Topic == "person_joining" {
+			return JoiningLanguage, "a watch about person_joining"
+		}
+	}
 	for _, op := range m.Operations() {
 		switch {
 		case op.Action.About != "":

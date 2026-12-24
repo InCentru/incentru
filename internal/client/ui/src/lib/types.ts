@@ -312,6 +312,36 @@ export interface TaskForm extends TaskSummary {
   inputs: TaskInput[];
   steps_by_system: TaskFormSystem[];
   can_schedule: boolean;
+  /** A login and an address can be suggested, from /api/tasks/<id>/suggest. */
+  suggests?: boolean;
+  /** The key of the date input that says which day the task runs. */
+  starts?: string;
+}
+
+/** TaskSuggestion is a login and an address nobody has yet, and where the typed ones are in use. */
+export interface TaskSuggestion {
+  login: string;
+  email: string;
+  taken?: { input: string; system: string }[];
+  /** The systems where the colleague has no account. */
+  missing?: string[];
+}
+
+/** TaskPassword is a first password a run made, shown once. */
+export interface TaskPassword {
+  system: string;
+  login: string;
+  password: string;
+  /** The system asks for another at the first sign-in. */
+  change: boolean;
+}
+
+/** TaskWelcome is a text for a new person: their accounts, never a password. */
+export interface TaskWelcome {
+  subject: string;
+  text: string;
+  /** The task that sends an email, when a system here can. */
+  send?: string;
 }
 
 export interface PreviewRow {
@@ -365,6 +395,10 @@ export interface TaskStepView {
   optional: boolean;
   on: boolean;
   later?: boolean;
+  /** What a later step goes through, such as the groups it adds someone to. */
+  names?: string[];
+  /** The administrator rights this step would give, left out because it is off. */
+  left?: string[];
   skipped?: boolean;
   blocked?: string;
   undo?: string;
@@ -394,6 +428,8 @@ export interface TaskPlan {
   results?: TaskShown[];
   /** page is a report's page: figures compared with the period before. */
   page?: ReportPage;
+  /** When it runs, when an input names a day still to come. */
+  at?: string;
 }
 
 /** ReportPage is the page a report makes, per system: figures and short lists. */
@@ -458,6 +494,9 @@ export interface TaskRun {
   can_undo: boolean;
   /** The people and things the run was given. */
   about?: TaskAbout[];
+  /** What became of the first passwords the run made; missing when it made none. */
+  passwords?: "ready" | "shown" | "gone";
+  welcome?: TaskWelcome;
 }
 
 /** TaskAbout is a person (by id) or a thing (by id and system) a run was given. */

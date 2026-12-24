@@ -18,6 +18,8 @@ Before a task changes anything, its last step lists each change and waits for yo
   - Refund an order: give a customer their money back and tell them.
   - Someone is leaving: turn off their accounts, hand over their files and tickets, and remove them
     from groups.
+  - Someone is joining: make a new colleague's accounts in every system from one form, with the
+    same groups as someone who does the same work. See [Someone is joining](#someone-is-joining).
   - Send an announcement: post the same message on several channels at once.
   - Monthly report, Weekly helpdesk report and Website report: a page of numbers from your
     systems, compared with the period before. See [Reports](reports.md).
@@ -67,6 +69,38 @@ same inputs, which you can change before saving. Every run has its own page, wit
 result, **Undo** for each step that can be undone, and, for a run planned for later, a button to
 cancel it.
 
+## Someone is joining
+
+One form makes a new colleague's accounts. Fill in their first and last name, and incentru suggests a
+login and an email address, written the way your other people's are and used by nobody yet. You can
+change both, and the form says at once when one is already in use, and in which system. Only
+systems whose connector can make accounts take part, such as your directory (LDAP, Active Directory or
+SCIM).
+
+- **Same access as** takes a colleague with the same work. The new person joins the groups that
+  colleague is in, and the check lists them by name. A system where the colleague has no account is
+  left out until you tick it.
+- **Administrator rights are never copied by themselves.** When the colleague has some, the check
+  names what is left out. To give them too, tick "Give them administrator rights" for the system. A
+  group counts as giving administrator rights when the system says so, or when its name does.
+- **First day** makes the accounts at 7:00 that morning. Leave it empty to make them now.
+
+**First passwords.** incentru makes a different password for each new account. When the accounts are
+ready, choose **Show the passwords**: you see them once, and can copy each one to give to the person
+face to face or by phone. They are never written to disk or to the activity record, and no AI tool gets
+them. They wait for you for 7 days while the app stays open, and are gone when it closes. If one is lost,
+set a new password in that system. Where the system can, it asks the person to choose their own at the
+first sign-in.
+
+**Welcome message.** The finished task has a short text for the new person, with their accounts and where
+to sign in, and no password. Change it, copy it, or send it through an email connection.
+
+Undoing the task deletes the new accounts, with whatever is in them by then.
+
+Because only the app and a terminal can show the passwords, a task an AI tool, a routine or a script
+starts is handed to the app, which runs it and keeps the passwords for you. If the app doesn't start it
+within 10 minutes, `incentru up` makes the accounts and the passwords are lost: set new ones.
+
 ## Undoing
 
 Each step that can be undone can be undone for 30 days: one step, or all of them, newest first. In
@@ -89,7 +123,7 @@ was made.
 ## What is kept
 
 Runs are kept on this computer, encrypted with the same key that protects your systems' passwords,
-for 30 days. Passwords typed for a task are never written down.
+for 30 days. Passwords typed for a task, and the first passwords incentru makes, are never written down.
 
 ## Locks and the activity record
 
@@ -138,6 +172,8 @@ incentru tasks cancel <run>
 
 `run` shows the changes and asks before it runs; `--yes` skips the question, `--step <id>=off` turns
 an optional step off, and `--json` prints the run as JSON. A person is given by email or login.
+On a terminal, `incentru tasks run someone_joining` prints the first passwords once, when the accounts
+are ready. With `--json`, or when the output goes to a file or another program, it never prints them.
 See [Commands](commands.md).
 
 ## Routines

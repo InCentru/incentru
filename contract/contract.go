@@ -36,7 +36,7 @@ const Version = 1
 // LanguageVersion is the newest version of the declarative language this package reads, and
 // MinLanguage the oldest. Every version in between is read too.
 const (
-	LanguageVersion = 10
+	LanguageVersion = 11
 	MinLanguage     = 1
 )
 

@@ -266,6 +266,25 @@ func ldapPlan(action string, in map[string]any) (*connector.PreviewPlan, func(i1
 					return firstValue(dn), rows, nil
 				}}, i18n.F("Delete the new entry.")),
 			func(t i18n.Msg) i18n.Msg { return i18n.F("Create %s", t) }
+	case "create_person":
+		like, parent := str(in["like_dn"]), str(in["parent_dn"])
+		if parent == "" && like != "" {
+			parent = strings.TrimSpace(strings.TrimPrefix(like[len(rdnOfDN(like)):], ","))
+		}
+		return withUndo(&connector.PreviewPlan{Undo: connector.UndoYes,
+				Build: func(map[string]any) (string, []connector.PreviewRow, error) {
+					rows := []connector.PreviewRow{connector.Row(i18n.F("Login"), i18n.V(str(in["login"])))}
+					if email := str(in["email"]); email != "" {
+						rows = append(rows, connector.Row(i18n.F("Email address"), i18n.V(email)))
+					}
+					place := i18n.F("where most people are")
+					if parent != "" {
+						place = i18n.V(parent)
+					}
+					rows = append(rows, connector.Row(i18n.F("Place"), place), connector.Row(i18n.F("Password"), i18n.F("a new password")))
+					return strings.TrimSpace(str(in["first_name"]) + " " + str(in["last_name"])), rows, nil
+				}}, i18n.F("Delete the new account.")),
+			func(t i18n.Msg) i18n.Msg { return i18n.F("Make an account for %s", t) }
 	case "delete":
 		read, input := readEntry(dn, nil)
 		return withUndo(&connector.PreviewPlan{Read: read, ReadInput: input, Undo: connector.UndoNo,

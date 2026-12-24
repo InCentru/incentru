@@ -67,6 +67,22 @@
     }
   },
   {
+    "key": "someone_joining",
+    "name": "When someone joins",
+    "description": "When someone new is on their way, prepares their accounts for their first day and waits for your OK.",
+    "needs": ["person_joining"],
+    "inputs": [
+      {"key": "colleague", "label": "Same access as", "help": "The email address or login of someone whose groups every new person gets. Leave it empty for no groups.", "type": "text"}
+    ],
+    "routine": {
+      "name": "When someone joins",
+      "when": {"change": {"watch": "person_joining"}},
+      "do": [{"task": {"id": "recipe:someone_joining", "input": {
+        "first_name": "first_name(item.title)", "last_name": "last_name(item.title)",
+        "colleague": "get(input, 'colleague', '')", "start": "fact(item, 'First day')"}}}]
+    }
+  },
+  {
     "key": "monthly_report",
     "name": "Monthly report",
     "description": "On the 1st of the month: last month's report by email, with a PDF attached, and people's details replaced.",

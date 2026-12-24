@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
 )
@@ -36,6 +37,11 @@ func check(inputs []contract.TaskInput, raw map[string]any, now time.Time) (out 
 	out = map[string]any{}
 	for _, in := range inputs {
 		v, given := raw[in.Key]
+		if in.Type == contract.NewPassword {
+			// Whatever was given: the password is made when the step that sends it runs.
+			out[in.Key] = MadeMarker
+			continue
+		}
 		if !given || empty(v) {
 			v = in.Default
 		}
@@ -235,6 +241,9 @@ func bind(inputs []contract.TaskInput, checked map[string]any, c Conn, s *index.
 		var name string
 		if in.Type == index.KindPerson {
 			b, name = bindPerson(v, c, s, snap)
+			if in.AdminApart {
+				apart(b)
+			}
 		} else {
 			b, name = bindRecord(in.Type, v, c, snap)
 		}
@@ -270,7 +279,33 @@ func snapOf(s *index.Searcher, c Conn) *index.Snapshot {
 }
 
 func noPerson() map[string]any {
-	return map[string]any{"found": false, "name": "", "email": "", "login": "", "id": "", "groups": []any{}}
+	return map[string]any{"found": false, "name": "", "email": "", "login": "", "id": "", "groups": []any{},
+		"admin": false, "admin_groups": []any{}, "roles": []any{}}
+}
+
+// apart takes the groups and roles that give administrator rights out of a person's groups and
+// roles: the groups are then only in admin_groups.
+func apart(b map[string]any) {
+	groups, _ := b["groups"].([]any)
+	admin, _ := b["admin_groups"].([]any)
+	b["groups"] = slices.DeleteFunc(slices.Clone(groups), func(g any) bool { return slices.Contains(admin, g) })
+	roles, _ := b["roles"].([]any)
+	b["roles"] = slices.DeleteFunc(slices.Clone(roles), func(r any) bool { return connector.AdminName(fmt.Sprint(r)) })
+}
+
+// personOf is the person an input picks, by the index's id, or by an email, a login or an id.
+func personOf(v any, s *index.Searcher) *index.Person {
+	if s == nil {
+		return nil
+	}
+	switch x := v.(type) {
+	case map[string]any:
+		id, _ := x["person"].(string)
+		return s.People.ByID[id]
+	case string:
+		return personBy(s, strings.TrimSpace(x))
+	}
+	return nil
 }
 
 func bindPerson(v any, c Conn, s *index.Searcher, snap *index.Snapshot) (map[string]any, string) {
@@ -278,20 +313,13 @@ func bindPerson(v any, c Conn, s *index.Searcher, snap *index.Snapshot) (map[str
 	if empty(v) {
 		return b, ""
 	}
-	var p *index.Person
+	p := personOf(v, s)
 	given := ""
 	switch x := v.(type) {
 	case map[string]any:
-		id, _ := x["person"].(string)
-		if s != nil {
-			p = s.People.ByID[id]
-		}
-		given = id
+		given, _ = x["person"].(string)
 	case string:
 		given = strings.TrimSpace(x)
-		if s != nil {
-			p = personBy(s, given)
-		}
 	}
 	if p == nil {
 		if strings.Contains(given, "@") {
@@ -320,7 +348,12 @@ func bindPerson(v any, c Conn, s *index.Searcher, snap *index.Snapshot) (map[str
 		if name == "" {
 			name = p.Name
 		}
-		return map[string]any{"found": true, "name": name, "email": email, "login": a.Login, "id": a.ID, "groups": groups}, name
+		roles := []any{}
+		for _, r := range a.Roles {
+			roles = append(roles, r)
+		}
+		return map[string]any{"found": true, "name": name, "email": email, "login": a.Login, "id": a.ID, "groups": groups,
+			"admin": a.Admin, "admin_groups": adminGroups(r.Snap, groups), "roles": roles}, name
 	}
 	return b, p.Name
 }
@@ -387,6 +420,27 @@ func bindRecord(kind string, v any, c Conn, snap *index.Snapshot) (map[string]an
 		b["found"] = true
 	}
 	return b, id
+}
+
+// adminGroups are those of the groups, by id, that give administrator rights: the system says
+// so, or their name does.
+func adminGroups(snap *index.Snapshot, ids []any) []any {
+	out := []any{}
+	for _, id := range ids {
+		name, admin := fmt.Sprint(id), false
+		for _, g := range snap.Groups {
+			if g.ID == id {
+				admin = g.Admin
+				if g.Name != "" {
+					name = g.Name
+				}
+			}
+		}
+		if admin || connector.AdminName(name) {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 func foundGroup(b map[string]any, g index.Group) (map[string]any, string) {

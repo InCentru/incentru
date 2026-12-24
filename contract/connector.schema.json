@@ -37,7 +37,8 @@
         7,
         8,
         9,
-        10
+        10,
+        11
       ]
     },
     "host": {
@@ -512,6 +513,7 @@
             "update_website",
             "refund_order",
             "someone_leaving",
+            "someone_joining",
             "announcement",
             "report"
           ]
@@ -544,6 +546,15 @@
           "items": {
             "$ref": "#/$defs/Step"
           }
+        },
+        "sign_in": {
+          "type": "string",
+          "description": "Only for a task that joins the recipe someone_joining: a CEL text over conn, the address where the new person signs in. Needs language 11."
+        },
+        "starts": {
+          "type": "string",
+          "description": "Only a recipe incentru ships has starts; a module's task leaves it out.",
+          "maxLength": 0
         },
         "sections": {
           "type": "array",
@@ -601,7 +612,7 @@
         },
         "type": {
           "type": "string",
-          "description": "text, long_text, number, yes_no, date, datetime, list, choice (needs options), period (its value is {from, to}), password (used once, never kept or shown), or a kind from the index (person, order, page, file, device and the other index kinds), which the person picks from the index."
+          "description": "text, long_text, number, yes_no, date, datetime, list, choice (needs options), period (its value is {from, to}), password (used once, never kept or shown), new_password (never asked for: incentru makes a password for each system and shows it to the person once; a step may only pass it on as it is; needs language 11), or a kind from the index (person, order, page, file, device and the other index kinds), which the person picks from the index."
         },
         "required": {
           "type": "boolean"
@@ -615,6 +626,13 @@
           "items": {
             "$ref": "#/$defs/Option"
           }
+        },
+        "admin_apart": {
+          "type": "boolean",
+          "description": "Only an input of a recipe incentru ships has admin_apart; a module's input leaves it out.",
+          "enum": [
+            false
+          ]
         }
       },
       "required": [
@@ -665,6 +683,14 @@
         "off": {
           "type": "boolean",
           "description": "The step is optional and left out unless the person turns it on."
+        },
+        "admin": {
+          "type": "boolean",
+          "description": "The step gives administrator rights. It must start off, and the preview says what is left out while it is off. Needs language 11."
+        },
+        "taken": {
+          "type": "string",
+          "description": "On a step that reads, a CEL text over out: the login or the address already in use in the system, or an empty text when it is free. The task does not start while one is. Needs language 11."
         },
         "expect": {
           "type": "string",
@@ -1890,6 +1916,7 @@
             "new_admin",
             "public_files",
             "person_leaving",
+            "person_joining",
             "backup_old",
             "no_two_step",
             "unused_accounts",
