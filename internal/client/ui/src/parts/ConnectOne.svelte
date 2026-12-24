@@ -8,7 +8,7 @@
   import { untrack } from "svelte";
   import { fullAddress } from "../lib/address";
   import { post } from "../lib/api";
-  import { takeAddress } from "../lib/draft";
+  import { takeSettings } from "../lib/draft";
   import { t } from "../lib/i18n";
   import { canSignIn, openWindow } from "../lib/signin";
   import { refreshOverview } from "../lib/store.svelte";
@@ -30,13 +30,16 @@
   const key = $derived(connector.key);
   const website = $derived(key === WEBSITE);
 
+  // What an address the person typed already said of the system.
+  const given = untrack(() => takeSettings(connector.key));
+
   let form = $state<SystemForm>();
   // byHand is set once the person types the sign-in details instead of using the button.
-  let byHand = $state(false);
+  let byHand = $state(given.byHand);
   let signing = $state(false);
   let name = $state(untrack(() => (website ? "" : freeName(key, taken))));
   let naming = $state(false);
-  let address = $state(untrack(() => (website ? takeAddress() : "")));
+  let address = $state(String(given.set.addresses ?? ""));
   let result = $state<Result | null>(null);
   // anyway is set once a check before adding failed: the next press adds the system as it is.
   let anyway = $state(false);
@@ -144,7 +147,7 @@
       <input class="input" type="url" inputmode="url" bind:value={address} oninput={() => { result = null; anyway = false; }} placeholder={t("example.org")} autocomplete="off" spellcheck="false" />
     </label>
   {:else}
-    {#key connector}<SystemForm bind:this={form} bind:byHand bind:signing {connector} mode="new" name={shownName} onchange={() => { result = null; anyway = false; }} />{/key}
+    {#key connector}<SystemForm bind:this={form} bind:byHand bind:signing {connector} given={given.set} mode="new" name={shownName} onchange={() => { result = null; anyway = false; }} />{/key}
   {/if}
 
   <details class="more" open={naming} ontoggle={(e) => (naming = (e.currentTarget as HTMLDetailsElement).open || naming)}>

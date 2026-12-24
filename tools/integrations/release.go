@@ -434,6 +434,7 @@ func writeIndex(stdout io.Writer, a indexArgs) error {
 			}
 			if known {
 				e.Logo, e.Descriptions = info.Logo, info.Descriptions
+				e.Describe(info.Module)
 			}
 		}
 	}
@@ -465,6 +466,8 @@ type bundleInfo struct {
 	Logo string
 	// Descriptions are the module's description in other languages, by language code.
 	Descriptions map[string]string
+	// Module is the module itself, for how it is recognised and signed in to.
+	Module *contract.Module
 }
 
 // readBundleInfo reads the logo and the translated descriptions of release r from its bundle in
@@ -511,6 +514,7 @@ func readModuleInfo(fsys fs.FS, version string) (info bundleInfo, known bool, er
 	if m.Version != version {
 		return info, false, nil
 	}
+	info.Module = m
 	for lang, catalog := range m.Translations {
 		if s := catalog[m.Description]; s != "" && m.Description != "" {
 			if info.Descriptions == nil {
@@ -557,6 +561,7 @@ func addRelease(ix *marketplace.Index, r *marketplace.Release, doc []byte, sig m
 		e.Name, e.Category, e.Description, e.Publisher = r.Name, r.Category, r.Description, r.Publisher
 		if known {
 			e.Logo, e.Descriptions = info.Logo, info.Descriptions
+			e.Describe(info.Module)
 		}
 	}
 	link := strings.TrimSuffix(r.Source.Repository, "/") + "/releases/download/" + r.Source.Tag + "/" + r.Bundle.Name

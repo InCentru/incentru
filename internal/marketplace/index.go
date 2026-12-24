@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/update"
 )
 
@@ -40,9 +41,57 @@ type IndexEntry struct {
 	// Logo is the SVG logo of the newest release, as text, when it has one. A client shows it
 	// only as an image.
 	Logo string `json:"logo,omitempty"`
+	// Recognise is how the newest release says its system shows itself at an address, so a client
+	// recognises a system whose integration is not installed yet.
+	Recognise *IndexRecognise `json:"recognise,omitempty"`
+	// SignIn is the type of the newest release's sign-in button (contract.SignInTypes), or ""
+	// when it has none.
+	SignIn string `json:"sign_in,omitempty"`
 	// Latest is the newest release that is not withdrawn, or empty when every one is.
 	Latest   string         `json:"latest"`
 	Releases []IndexRelease `json:"releases"`
+}
+
+// IndexRecognise is a module's recognise with its words in other languages.
+type IndexRecognise struct {
+	contract.Recognise
+	// Words are the translations of is and with, by language code, then by the English text.
+	Words map[string]map[string]string `json:"words,omitempty"`
+}
+
+// T is a word of the rule in lang, or as it is when there is no translation.
+func (r IndexRecognise) T(lang, text string) string {
+	if s := r.Words[lang][text]; s != "" {
+		return s
+	}
+	return text
+}
+
+// Describe fills in what the entry takes from the module of its newest release, its logo and
+// descriptions aside.
+func (e *IndexEntry) Describe(m *contract.Module) {
+	e.SignIn, e.Recognise = "", nil
+	if s := m.Connection.SignIn; s != nil {
+		e.SignIn = s.TheType()
+	}
+	if m.Recognise == nil {
+		return
+	}
+	r := &IndexRecognise{Recognise: *m.Recognise}
+	for lang, catalog := range m.Translations {
+		for _, text := range []string{r.Is, r.With} {
+			if s := catalog[text]; s != "" && text != "" {
+				if r.Words == nil {
+					r.Words = map[string]map[string]string{}
+				}
+				if r.Words[lang] == nil {
+					r.Words[lang] = map[string]string{}
+				}
+				r.Words[lang][text] = s
+			}
+		}
+	}
+	e.Recognise = r
 }
 
 // IndexRelease is one release: its signed document, and where its bundle is.

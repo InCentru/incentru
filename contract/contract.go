@@ -41,7 +41,7 @@ const (
 )
 
 // ConnectLanguage is the declarative language version a module needs for a sign_in type other
-// than oauth, or a sign_in note.
+// than oauth, a sign_in note or recognise.
 const ConnectLanguage = 13
 
 // HostVersion is the version of the WebAssembly host API this package reads.
@@ -184,6 +184,8 @@ type Module struct {
 	// Watches are what is worth telling a person about that incentru can look for in the
 	// system. Routines run them.
 	Watches []Watch `json:"watches,omitempty"`
+	// Recognise says how the system shows itself at an address. Any kind of module may have it.
+	Recognise *Recognise `json:"recognise,omitempty"`
 
 	// The keys below are the declarative language's, for a declarative module only.
 

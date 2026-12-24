@@ -60,6 +60,8 @@ type Published struct {
 	Release          *marketplace.Release
 	// Logo is the module's logo, which the index lists for its newest release.
 	Logo string
+	// Module is the module the bundle holds.
+	Module *contract.Module
 }
 
 // Publish builds a release of the module in fsys, signed with the market's key.
@@ -107,7 +109,7 @@ func (m *Market) PublishWith(t *testing.T, fsys fstest.MapFS, edit func(*marketp
 	if p, ok := contract.LocalPath(mod.Logo); ok && fsys[p] != nil {
 		logo = string(fsys[p].Data)
 	}
-	return Published{bundle, doc, sig, r, logo}
+	return Published{bundle, doc, sig, r, logo, mod}
 }
 
 // Market is a marketplace served over HTTP, with its own signing key.
@@ -166,6 +168,7 @@ func (m *Market) PublishIndex(serial int, withdrawn map[string]string, rels ...P
 			ix.Integrations = append(ix.Integrations, marketplace.IndexEntry{Key: p.Release.Key, Name: p.Release.Name,
 				Category: p.Release.Category, Description: p.Release.Description, Publisher: p.Release.Publisher, Logo: p.Logo})
 			e = &ix.Integrations[len(ix.Integrations)-1]
+			e.Describe(p.Module)
 			byKey[p.Release.Key] = e
 		}
 		var sig marketplace.Signature

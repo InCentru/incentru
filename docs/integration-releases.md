@@ -127,6 +127,10 @@ list or whose hash differs.
 - `logo` is the SVG logo of the newest release, read from its bundle when the index is written.
   The app shows it, as an image only, for integrations that are not installed yet. It passes
   the same logo checks as a module's own logo.
+- `recognise` is how the newest release [recognises its system](connector-contract.md#recognising-a-system),
+  with `words`, the translations of `is` and `with` by language. `sign_in` is the type of its sign-in
+  button. Both are left out when the release has none. With them the app recognises a system whose
+  integration is not installed yet.
 - A release is never replaced: a fix is a new version.
 
 ## The marketplace site

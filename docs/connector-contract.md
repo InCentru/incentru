@@ -201,6 +201,52 @@ browser back to this computer, so that button needs the app opened on it. Nextcl
 button works anywhere. See [Signing in with one
 button](security-model.md#signing-in-with-one-button) for who sees the password.
 
+## Recognising a system
+
+`recognise` lets incentru say which system answers at an address a person typed ("This is a
+WordPress site with a shop.") and fill in its form. Any kind of module may have it. It needs
+`"language": 13`.
+
+```json
+"recognise": {
+  "is": "a WooCommerce shop",
+  "with": "a shop",
+  "on": "wordpress",
+  "home": "text.contains('/plugins/woocommerce/')",
+  "path": "/wp-json/",
+  "if": "'wc/v3' in get(body, 'namespaces', [])",
+  "set": {"base_url": "address"}
+}
+```
+
+| Key | What it is |
+|---|---|
+| `is` | the system in a sentence, with its article: "This is a WordPress site." Required, and translatable |
+| `home` | true when the page at the address shows the system |
+| `path`, `if` | one more page of the site, starting with `/`, and what is true of it when the system is there. It is read only when `home` does not say so, so give `home` when you can |
+| `on`, `with` | for a part of another system: the key of that system's connector, and how the part reads after it ("with a shop"). It is looked for only where that system was found |
+| `set` | the fields the address fills in, none of them secret. Left out, `base_url` takes `address` |
+
+A module needs `home`, or `path` and `if`, or all three. `home`, `if` and the values of `set` are CEL
+with the [helper functions](connector-language.md) and these variables, all about one page:
+
+| Variable | What it is |
+|---|---|
+| `status` | the answer's status, such as `200` |
+| `headers` | its headers, with names in lower case |
+| `text` | the page as text, at most its first 1 MiB |
+| `body` | the page as JSON, or `null` when it is not JSON |
+| `host` | the host that answered, such as `acme.helpdesk.example` |
+| `address` | the address of the site or the folder the system is in, without a slash at the end |
+
+They see no connection. A rule that fails counts as "not this system". Look for something only this
+system shows: a rule that is true of other sites names the wrong system.
+
+incentru reads only the address the person typed, and where its first page sends: at most 16 pages,
+within 12 seconds, with no cookie and no sign-in. A site on the internet can't send it to an address
+on the local network. The marketplace's index carries the rule, so incentru also recognises a system whose
+integration is not installed yet.
+
 ## Actions
 
 ```json
@@ -756,6 +802,8 @@ exits 1 on any error.
   are objects of type `object` whose required names are described; every output field has a class;
   classes and kinds are known names; a secret-shaped field is classed credential; the
   [form's keywords](#the-form-of-an-action) and `about` name kinds, lists and values that exist.
+- `recognise`: what it is, and `home`, or `path` with `if`; a path on the same site; expressions that
+  compile with the page's variables alone; `set` names fields of the form that are not secret.
 - Capabilities: known names, and exactly the ones the connector has.
 - Tasks: a request, steps or both; unique keys; known actions; a title, and a description and
   family that are within their limits; a known recipe, and a joining task with no inputs of its

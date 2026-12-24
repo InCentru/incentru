@@ -87,7 +87,8 @@ The first time you open the app, and while you have no system, it offers to set 
 Quick start (`#start/quick`) asks:
 
 1. **What do you look after?** Tiles for a website, an online shop, Google Workspace, Microsoft 365,
-   shared files, a helpdesk, laptops and devices, or something else. Pick any number.
+   shared files, a helpdesk, laptops and devices, or something else. Pick any number. Above them, type an address to see what is there and add it at once, as
+   in **Add a system**.
 
    ![What do you look after?](images/first-run-what.png)
 
@@ -212,6 +213,14 @@ The other pages:
   and **Add …**. A system from the marketplace is installed first. Under the list, **Connect by
   address** connects anything with a web address and an API. The system's name, which AI tools and
   tasks use, is filled in for you and can be changed under **More**.
+  Type an address in the search field, such as `example.org`, and press **See what is there**: incentru
+  reads a few pages of that site and says what it is, such as "This is a WordPress site with a
+  shop.". **Any website**, the systems it recognised and the parts of them are ticked, and one button adds
+  them all. One approval on the site's page serves the site and its shop. A system that needs more than
+  that has **Set up**, with its address filled in. One that is already added says so. incentru reads
+  the address only when you press the button, and asks no other service about it.
+
+  ![An address typed in Add a system, and the systems found there](images/app-add-by-address.png)
 - **A system's own page** is built from what its integration describes, so every system has one:
   - **How it's doing**: whether it answers and when it was checked, what the last check counted,
     its version, and where its list stands, with **Check now**.

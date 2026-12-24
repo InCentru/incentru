@@ -164,6 +164,14 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/guides", func(w http.ResponseWriter, r *http.Request) {
 		reply(w, guides(r.Context()))
 	})
+	mux.HandleFunc("POST /api/recognise", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Address string `json:"address"`
+		}
+		if decode(w, r, &body) {
+			answer(w, s, call(func() (Recognised, error) { return s.ops.Recognise(r.Context(), body.Address) }))
+		}
+	})
 	mux.HandleFunc("GET /api/connectors", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() ([]ConnectorInfo, error) { return s.ops.Connectors(r.Context()) }))
 	})

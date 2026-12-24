@@ -1026,256 +1026,7 @@ func env() (*cel.Env, error) {
 			// steps is a task's: each earlier step's {ok, ran, out}.
 			cel.Variable("steps", cel.MapType(cel.StringType, dyn)),
 			cel.Lib(routineLib{}),
-			cel.Function("asList", cel.Overload("aslist_dyn", []*cel.Type{dyn}, cel.ListType(dyn),
-				cel.UnaryBinding(func(v ref.Val) ref.Val {
-					switch x := native(v).(type) {
-					case nil:
-						return types.DefaultTypeAdapter.NativeToValue([]any{})
-					case []any:
-						return v
-					default:
-						return types.DefaultTypeAdapter.NativeToValue([]any{x})
-					}
-				}))),
-			cel.OptionalTypes(),
-			ext.Strings(), ext.Lists(), ext.Bindings(), ext.Encoders(), ext.Math(),
-			cel.Function("seg", cel.Overload("seg_dyn", []*cel.Type{dyn}, cel.StringType,
-				cel.UnaryBinding(func(v ref.Val) ref.Val {
-					return types.String(strings.ReplaceAll(url.PathEscape(textOf(v)), "%40", "@"))
-				}))),
-			cel.Function("get", cel.Overload("get_dyn_string", []*cel.Type{dyn, cel.StringType}, dyn,
-				cel.BinaryBinding(func(obj, path ref.Val) ref.Val { return lookup(obj, string(path.(types.String)), types.NullValue) })),
-				cel.Overload("get_dyn_string_dyn", []*cel.Type{dyn, cel.StringType, dyn}, dyn,
-					cel.FunctionBinding(func(args ...ref.Val) ref.Val {
-						return lookup(args[0], string(args[1].(types.String)), args[2])
-					}))),
-			cel.Function("text", cel.Overload("text_dyn", []*cel.Type{dyn}, cel.StringType,
-				cel.UnaryBinding(func(v ref.Val) ref.Val { return types.String(textOf(v)) }))),
-			cel.Function("present", cel.Overload("present_dyn", []*cel.Type{dyn}, cel.BoolType,
-				cel.UnaryBinding(func(v ref.Val) ref.Val {
-					switch x := v.(type) {
-					case types.Null:
-						return types.False
-					case types.String:
-						return types.Bool(strings.TrimSpace(string(x)) != "")
-					case traits.Sizer:
-						return types.Bool(x.Size().(types.Int) > 0)
-					}
-					return types.True
-				}))),
-			cel.Function("first", cel.Overload("first_list", []*cel.Type{cel.ListType(dyn)}, dyn,
-				cel.UnaryBinding(func(v ref.Val) ref.Val {
-					// The first value that is present: not null, not an empty string.
-					it := v.(traits.Lister).Iterator()
-					for it.HasNext() == types.True {
-						x := it.Next()
-						if s, ok := x.(types.String); ok && strings.TrimSpace(string(s)) == "" {
-							continue
-						}
-						if _, null := x.(types.Null); !null {
-							return x
-						}
-					}
-					return types.NullValue
-				}))),
-			cel.Function("linkNext", cel.Overload("linknext_dyn_string", []*cel.Type{dyn, cel.StringType}, dyn,
-				cel.BinaryBinding(func(resp, param ref.Val) ref.Val {
-					link := textOf(lookup(resp, "headers.link", types.String("")))
-					m := linkNextRe.FindStringSubmatch(link)
-					if m == nil {
-						return types.NullValue
-					}
-					u, err := url.Parse(m[1])
-					if err != nil || u.Query().Get(string(param.(types.String))) == "" {
-						return types.NullValue
-					}
-					return types.String(u.Query().Get(string(param.(types.String))))
-				}))),
-			cel.Function("merge", cel.Overload("merge_map_map", []*cel.Type{dyn, dyn}, dyn,
-				cel.BinaryBinding(func(a, b ref.Val) ref.Val {
-					out := map[string]any{}
-					for _, m := range []ref.Val{a, b} {
-						if n, ok := native(m).(map[string]any); ok {
-							for k, v := range n {
-								out[k] = v
-							}
-						}
-					}
-					return types.DefaultTypeAdapter.NativeToValue(out)
-				}))),
-			cel.Function("compact", cel.Overload("compact_dyn", []*cel.Type{dyn}, dyn,
-				cel.UnaryBinding(func(a ref.Val) ref.Val {
-					// The object without its null members.
-					out := map[string]any{}
-					if n, ok := native(a).(map[string]any); ok {
-						for k, v := range n {
-							if v != nil {
-								out[k] = v
-							}
-						}
-					}
-					return types.DefaultTypeAdapter.NativeToValue(out)
-				}))),
-			cel.Function("walk", cel.Overload("walk_dyn_string", []*cel.Type{dyn, cel.StringType}, dyn,
-				cel.BinaryBinding(func(list, key ref.Val) ref.Val {
-					// Every object in a tree, depth first, its children under key.
-					var out []any
-					var visit func(any, int)
-					visit = func(v any, depth int) {
-						items, _ := v.([]any)
-						for _, it := range items {
-							m, ok := it.(map[string]any)
-							if !ok || depth > 32 {
-								continue
-							}
-							out = append(out, m)
-							visit(m[string(key.(types.String))], depth+1)
-						}
-					}
-					visit(native(list), 0)
-					if out == nil {
-						out = []any{}
-					}
-					return types.DefaultTypeAdapter.NativeToValue(out)
-				}))),
-			cel.Function("objects", cel.Overload("objects_dyn", []*cel.Type{dyn}, cel.ListType(dyn),
-				cel.UnaryBinding(func(v ref.Val) ref.Val {
-					// The objects in a list; anything else gives an empty list.
-					out := []any{}
-					list, _ := native(v).([]any)
-					for _, x := range list {
-						if m, ok := x.(map[string]any); ok {
-							out = append(out, m)
-						}
-					}
-					return types.DefaultTypeAdapter.NativeToValue(out)
-				}))),
-			cel.Function("obj", cel.Overload("obj_dyn", []*cel.Type{dyn}, dyn,
-				cel.UnaryBinding(func(v ref.Val) ref.Val {
-					// The value if it is an object, else an empty object.
-					if m, ok := native(v).(map[string]any); ok {
-						return types.DefaultTypeAdapter.NativeToValue(m)
-					}
-					return types.DefaultTypeAdapter.NativeToValue(map[string]any{})
-				}))),
-			cel.Function("joinPresent", cel.Overload("joinpresent_list_string", []*cel.Type{cel.ListType(dyn), cel.StringType}, cel.StringType,
-				cel.BinaryBinding(func(list, sep ref.Val) ref.Val {
-					// The present values, as text, joined.
-					var parts []string
-					items, _ := native(list).([]any)
-					for _, x := range items {
-						if t := strings.TrimSpace(scalarText(x)); x != nil && t != "" {
-							parts = append(parts, scalarText(x))
-						}
-					}
-					return types.String(strings.Join(parts, string(sep.(types.String))))
-				}))),
-			cel.Function("trimRight", cel.Overload("trimright_string_string", []*cel.Type{cel.StringType, cel.StringType}, cel.StringType,
-				cel.BinaryBinding(func(s, cut ref.Val) ref.Val {
-					return types.String(strings.TrimRight(string(s.(types.String)), string(cut.(types.String))))
-				}))),
-			cel.Function("odataQuote", cel.Overload("odataquote_string", []*cel.Type{cel.StringType}, cel.StringType,
-				cel.UnaryBinding(func(v ref.Val) ref.Val {
-					return types.String(strings.ReplaceAll(string(v.(types.String)), "'", "''"))
-				}))),
-			cel.Function("toJSON", cel.Overload("tojson_dyn", []*cel.Type{dyn}, cel.StringType,
-				cel.UnaryBinding(func(v ref.Val) ref.Val {
-					raw, err := json.Marshal(native(v))
-					if err != nil {
-						return types.NewErr("toJSON: %v", err)
-					}
-					return types.String(raw)
-				}))),
-			cel.Function("uniqueBy", cel.Overload("uniqueby_list_string", []*cel.Type{cel.ListType(dyn), cel.StringType}, cel.ListType(dyn),
-				cel.BinaryBinding(func(list, key ref.Val) ref.Val {
-					// The objects with a present key, the first of each value kept.
-					seen := map[string]bool{}
-					out := []any{}
-					items, _ := native(list).([]any)
-					for _, x := range items {
-						m, ok := x.(map[string]any)
-						if !ok {
-							continue
-						}
-						k, ok := m[string(key.(types.String))]
-						if !ok || k == nil || k == "" || seen[scalarText(k)] {
-							continue
-						}
-						seen[scalarText(k)] = true
-						out = append(out, m)
-					}
-					return types.DefaultTypeAdapter.NativeToValue(out)
-				}))),
-			cel.Function("regexReplace", cel.Overload("regexreplace_string_string_string", []*cel.Type{cel.StringType, cel.StringType, cel.StringType}, cel.StringType,
-				cel.FunctionBinding(func(args ...ref.Val) ref.Val {
-					re, err := cachedRegexp(string(args[1].(types.String)))
-					if err != nil {
-						return types.NewErr("regexReplace: %v", err)
-					}
-					return types.String(re.ReplaceAllLiteralString(string(args[0].(types.String)), string(args[2].(types.String))))
-				}))),
-			cel.Function("htmlText", cel.Overload("htmltext_string", []*cel.Type{cel.StringType}, cel.StringType,
-				cel.UnaryBinding(func(v ref.Val) ref.Val {
-					return types.String(htmlText(string(v.(types.String))))
-				}))),
-			// textPart(text, part, size) is {'text', 'part', 'more'}: part number part of text
-			// cut into parts of at most size characters.
-			cel.Function("textPart", cel.Overload("textpart_string_int_int", []*cel.Type{cel.StringType, cel.IntType, cel.IntType}, dyn,
-				cel.FunctionBinding(func(args ...ref.Val) ref.Val {
-					part := int(args[1].(types.Int))
-					text, more, err := textPart(string(args[0].(types.String)), part, int(args[2].(types.Int)))
-					if err != nil {
-						return types.NewErr("%v", err)
-					}
-					return types.DefaultTypeAdapter.NativeToValue(map[string]any{"text": text, "part": int64(part), "more": more})
-				}))),
-			cel.Function("truthy", cel.Overload("truthy_dyn", []*cel.Type{dyn}, cel.BoolType,
-				cel.UnaryBinding(func(v ref.Val) ref.Val {
-					// Python's bool(): null, false, zero and empty values are false.
-					switch x := native(v).(type) {
-					case nil:
-						return types.False
-					case bool:
-						return types.Bool(x)
-					case float64:
-						return types.Bool(x != 0)
-					case string:
-						return types.Bool(x != "")
-					case []any:
-						return types.Bool(len(x) > 0)
-					case map[string]any:
-						return types.Bool(len(x) > 0)
-					}
-					return types.True
-				}))),
-			cel.Function("origin", cel.Overload("origin_string", []*cel.Type{cel.StringType}, cel.StringType,
-				cel.UnaryBinding(func(v ref.Val) ref.Val {
-					u, err := url.Parse(string(v.(types.String)))
-					if err != nil || u.Host == "" {
-						return v
-					}
-					return types.String(u.Scheme + "://" + u.Host)
-				}))),
-			cel.Function("host", cel.Overload("host_string", []*cel.Type{cel.StringType}, cel.StringType,
-				cel.UnaryBinding(func(v ref.Val) ref.Val {
-					u, err := url.Parse(string(v.(types.String)))
-					if err != nil || u.Host == "" {
-						return v
-					}
-					return types.String(u.Host)
-				}))),
-			// probe(key, ok, yes, no, fix, actions) is a connection-test permission check: the
-			// title is yes or no by ok, fix is kept only when ok is false.
-			cel.Function("probe", cel.Overload("probe_check",
-				[]*cel.Type{cel.StringType, cel.BoolType, cel.StringType, cel.StringType, cel.StringType, cel.ListType(cel.StringType)}, dyn,
-				cel.FunctionBinding(func(args ...ref.Val) ref.Val {
-					var actions []string
-					for _, a := range native(args[5]).([]any) {
-						actions = append(actions, a.(string))
-					}
-					return types.DefaultTypeAdapter.NativeToValue(probe(textOf(args[0]), boolp(bool(args[1].(types.Bool))),
-						textOf(args[2]), textOf(args[3]), "", textOf(args[4]), actions...))
-				}))),
+			cel.Lib(helperLib{}),
 		)
 	})
 	return celEnv, celErr
@@ -1402,4 +1153,266 @@ func RequiredInput(c Connector, action string) []string {
 		return op.Require
 	}
 	return nil
+}
+
+// helperLib holds the functions every expression of a module can call. They work on their
+// arguments alone.
+type helperLib struct{}
+
+func (helperLib) ProgramOptions() []cel.ProgramOption { return nil }
+
+func (helperLib) CompileOptions() []cel.EnvOption {
+	dyn := cel.DynType
+	return []cel.EnvOption{
+		cel.Function("asList", cel.Overload("aslist_dyn", []*cel.Type{dyn}, cel.ListType(dyn),
+			cel.UnaryBinding(func(v ref.Val) ref.Val {
+				switch x := native(v).(type) {
+				case nil:
+					return types.DefaultTypeAdapter.NativeToValue([]any{})
+				case []any:
+					return v
+				default:
+					return types.DefaultTypeAdapter.NativeToValue([]any{x})
+				}
+			}))),
+		cel.OptionalTypes(),
+		ext.Strings(), ext.Lists(), ext.Bindings(), ext.Encoders(), ext.Math(),
+		cel.Function("seg", cel.Overload("seg_dyn", []*cel.Type{dyn}, cel.StringType,
+			cel.UnaryBinding(func(v ref.Val) ref.Val {
+				return types.String(strings.ReplaceAll(url.PathEscape(textOf(v)), "%40", "@"))
+			}))),
+		cel.Function("get", cel.Overload("get_dyn_string", []*cel.Type{dyn, cel.StringType}, dyn,
+			cel.BinaryBinding(func(obj, path ref.Val) ref.Val { return lookup(obj, string(path.(types.String)), types.NullValue) })),
+			cel.Overload("get_dyn_string_dyn", []*cel.Type{dyn, cel.StringType, dyn}, dyn,
+				cel.FunctionBinding(func(args ...ref.Val) ref.Val {
+					return lookup(args[0], string(args[1].(types.String)), args[2])
+				}))),
+		cel.Function("text", cel.Overload("text_dyn", []*cel.Type{dyn}, cel.StringType,
+			cel.UnaryBinding(func(v ref.Val) ref.Val { return types.String(textOf(v)) }))),
+		cel.Function("present", cel.Overload("present_dyn", []*cel.Type{dyn}, cel.BoolType,
+			cel.UnaryBinding(func(v ref.Val) ref.Val {
+				switch x := v.(type) {
+				case types.Null:
+					return types.False
+				case types.String:
+					return types.Bool(strings.TrimSpace(string(x)) != "")
+				case traits.Sizer:
+					return types.Bool(x.Size().(types.Int) > 0)
+				}
+				return types.True
+			}))),
+		cel.Function("first", cel.Overload("first_list", []*cel.Type{cel.ListType(dyn)}, dyn,
+			cel.UnaryBinding(func(v ref.Val) ref.Val {
+				// The first value that is present: not null, not an empty string.
+				it := v.(traits.Lister).Iterator()
+				for it.HasNext() == types.True {
+					x := it.Next()
+					if s, ok := x.(types.String); ok && strings.TrimSpace(string(s)) == "" {
+						continue
+					}
+					if _, null := x.(types.Null); !null {
+						return x
+					}
+				}
+				return types.NullValue
+			}))),
+		cel.Function("linkNext", cel.Overload("linknext_dyn_string", []*cel.Type{dyn, cel.StringType}, dyn,
+			cel.BinaryBinding(func(resp, param ref.Val) ref.Val {
+				link := textOf(lookup(resp, "headers.link", types.String("")))
+				m := linkNextRe.FindStringSubmatch(link)
+				if m == nil {
+					return types.NullValue
+				}
+				u, err := url.Parse(m[1])
+				if err != nil || u.Query().Get(string(param.(types.String))) == "" {
+					return types.NullValue
+				}
+				return types.String(u.Query().Get(string(param.(types.String))))
+			}))),
+		cel.Function("merge", cel.Overload("merge_map_map", []*cel.Type{dyn, dyn}, dyn,
+			cel.BinaryBinding(func(a, b ref.Val) ref.Val {
+				out := map[string]any{}
+				for _, m := range []ref.Val{a, b} {
+					if n, ok := native(m).(map[string]any); ok {
+						for k, v := range n {
+							out[k] = v
+						}
+					}
+				}
+				return types.DefaultTypeAdapter.NativeToValue(out)
+			}))),
+		cel.Function("compact", cel.Overload("compact_dyn", []*cel.Type{dyn}, dyn,
+			cel.UnaryBinding(func(a ref.Val) ref.Val {
+				// The object without its null members.
+				out := map[string]any{}
+				if n, ok := native(a).(map[string]any); ok {
+					for k, v := range n {
+						if v != nil {
+							out[k] = v
+						}
+					}
+				}
+				return types.DefaultTypeAdapter.NativeToValue(out)
+			}))),
+		cel.Function("walk", cel.Overload("walk_dyn_string", []*cel.Type{dyn, cel.StringType}, dyn,
+			cel.BinaryBinding(func(list, key ref.Val) ref.Val {
+				// Every object in a tree, depth first, its children under key.
+				var out []any
+				var visit func(any, int)
+				visit = func(v any, depth int) {
+					items, _ := v.([]any)
+					for _, it := range items {
+						m, ok := it.(map[string]any)
+						if !ok || depth > 32 {
+							continue
+						}
+						out = append(out, m)
+						visit(m[string(key.(types.String))], depth+1)
+					}
+				}
+				visit(native(list), 0)
+				if out == nil {
+					out = []any{}
+				}
+				return types.DefaultTypeAdapter.NativeToValue(out)
+			}))),
+		cel.Function("objects", cel.Overload("objects_dyn", []*cel.Type{dyn}, cel.ListType(dyn),
+			cel.UnaryBinding(func(v ref.Val) ref.Val {
+				// The objects in a list; anything else gives an empty list.
+				out := []any{}
+				list, _ := native(v).([]any)
+				for _, x := range list {
+					if m, ok := x.(map[string]any); ok {
+						out = append(out, m)
+					}
+				}
+				return types.DefaultTypeAdapter.NativeToValue(out)
+			}))),
+		cel.Function("obj", cel.Overload("obj_dyn", []*cel.Type{dyn}, dyn,
+			cel.UnaryBinding(func(v ref.Val) ref.Val {
+				// The value if it is an object, else an empty object.
+				if m, ok := native(v).(map[string]any); ok {
+					return types.DefaultTypeAdapter.NativeToValue(m)
+				}
+				return types.DefaultTypeAdapter.NativeToValue(map[string]any{})
+			}))),
+		cel.Function("joinPresent", cel.Overload("joinpresent_list_string", []*cel.Type{cel.ListType(dyn), cel.StringType}, cel.StringType,
+			cel.BinaryBinding(func(list, sep ref.Val) ref.Val {
+				// The present values, as text, joined.
+				var parts []string
+				items, _ := native(list).([]any)
+				for _, x := range items {
+					if t := strings.TrimSpace(scalarText(x)); x != nil && t != "" {
+						parts = append(parts, scalarText(x))
+					}
+				}
+				return types.String(strings.Join(parts, string(sep.(types.String))))
+			}))),
+		cel.Function("trimRight", cel.Overload("trimright_string_string", []*cel.Type{cel.StringType, cel.StringType}, cel.StringType,
+			cel.BinaryBinding(func(s, cut ref.Val) ref.Val {
+				return types.String(strings.TrimRight(string(s.(types.String)), string(cut.(types.String))))
+			}))),
+		cel.Function("odataQuote", cel.Overload("odataquote_string", []*cel.Type{cel.StringType}, cel.StringType,
+			cel.UnaryBinding(func(v ref.Val) ref.Val {
+				return types.String(strings.ReplaceAll(string(v.(types.String)), "'", "''"))
+			}))),
+		cel.Function("toJSON", cel.Overload("tojson_dyn", []*cel.Type{dyn}, cel.StringType,
+			cel.UnaryBinding(func(v ref.Val) ref.Val {
+				raw, err := json.Marshal(native(v))
+				if err != nil {
+					return types.NewErr("toJSON: %v", err)
+				}
+				return types.String(raw)
+			}))),
+		cel.Function("uniqueBy", cel.Overload("uniqueby_list_string", []*cel.Type{cel.ListType(dyn), cel.StringType}, cel.ListType(dyn),
+			cel.BinaryBinding(func(list, key ref.Val) ref.Val {
+				// The objects with a present key, the first of each value kept.
+				seen := map[string]bool{}
+				out := []any{}
+				items, _ := native(list).([]any)
+				for _, x := range items {
+					m, ok := x.(map[string]any)
+					if !ok {
+						continue
+					}
+					k, ok := m[string(key.(types.String))]
+					if !ok || k == nil || k == "" || seen[scalarText(k)] {
+						continue
+					}
+					seen[scalarText(k)] = true
+					out = append(out, m)
+				}
+				return types.DefaultTypeAdapter.NativeToValue(out)
+			}))),
+		cel.Function("regexReplace", cel.Overload("regexreplace_string_string_string", []*cel.Type{cel.StringType, cel.StringType, cel.StringType}, cel.StringType,
+			cel.FunctionBinding(func(args ...ref.Val) ref.Val {
+				re, err := cachedRegexp(string(args[1].(types.String)))
+				if err != nil {
+					return types.NewErr("regexReplace: %v", err)
+				}
+				return types.String(re.ReplaceAllLiteralString(string(args[0].(types.String)), string(args[2].(types.String))))
+			}))),
+		cel.Function("htmlText", cel.Overload("htmltext_string", []*cel.Type{cel.StringType}, cel.StringType,
+			cel.UnaryBinding(func(v ref.Val) ref.Val {
+				return types.String(htmlText(string(v.(types.String))))
+			}))),
+		// textPart(text, part, size) is {'text', 'part', 'more'}: part number part of text
+		// cut into parts of at most size characters.
+		cel.Function("textPart", cel.Overload("textpart_string_int_int", []*cel.Type{cel.StringType, cel.IntType, cel.IntType}, dyn,
+			cel.FunctionBinding(func(args ...ref.Val) ref.Val {
+				part := int(args[1].(types.Int))
+				text, more, err := textPart(string(args[0].(types.String)), part, int(args[2].(types.Int)))
+				if err != nil {
+					return types.NewErr("%v", err)
+				}
+				return types.DefaultTypeAdapter.NativeToValue(map[string]any{"text": text, "part": int64(part), "more": more})
+			}))),
+		cel.Function("truthy", cel.Overload("truthy_dyn", []*cel.Type{dyn}, cel.BoolType,
+			cel.UnaryBinding(func(v ref.Val) ref.Val {
+				// Python's bool(): null, false, zero and empty values are false.
+				switch x := native(v).(type) {
+				case nil:
+					return types.False
+				case bool:
+					return types.Bool(x)
+				case float64:
+					return types.Bool(x != 0)
+				case string:
+					return types.Bool(x != "")
+				case []any:
+					return types.Bool(len(x) > 0)
+				case map[string]any:
+					return types.Bool(len(x) > 0)
+				}
+				return types.True
+			}))),
+		cel.Function("origin", cel.Overload("origin_string", []*cel.Type{cel.StringType}, cel.StringType,
+			cel.UnaryBinding(func(v ref.Val) ref.Val {
+				u, err := url.Parse(string(v.(types.String)))
+				if err != nil || u.Host == "" {
+					return v
+				}
+				return types.String(u.Scheme + "://" + u.Host)
+			}))),
+		cel.Function("host", cel.Overload("host_string", []*cel.Type{cel.StringType}, cel.StringType,
+			cel.UnaryBinding(func(v ref.Val) ref.Val {
+				u, err := url.Parse(string(v.(types.String)))
+				if err != nil || u.Host == "" {
+					return v
+				}
+				return types.String(u.Host)
+			}))),
+		// probe(key, ok, yes, no, fix, actions) is a connection-test permission check: the
+		// title is yes or no by ok, fix is kept only when ok is false.
+		cel.Function("probe", cel.Overload("probe_check",
+			[]*cel.Type{cel.StringType, cel.BoolType, cel.StringType, cel.StringType, cel.StringType, cel.ListType(cel.StringType)}, dyn,
+			cel.FunctionBinding(func(args ...ref.Val) ref.Val {
+				var actions []string
+				for _, a := range native(args[5]).([]any) {
+					actions = append(actions, a.(string))
+				}
+				return types.DefaultTypeAdapter.NativeToValue(probe(textOf(args[0]), boolp(bool(args[1].(types.Bool))),
+					textOf(args[2]), textOf(args[3]), "", textOf(args[4]), actions...))
+			}))),
+	}
 }

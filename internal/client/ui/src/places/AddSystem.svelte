@@ -14,8 +14,10 @@
   import Button from "../parts/Button.svelte";
   import Chip from "../parts/Chip.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
+  import Found from "../parts/Found.svelte";
   import Mark from "../parts/Mark.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import { looksLikeAddress } from "./recognise";
   import { families, freeName, pickable, picks, WEBSITE, type Pick } from "./systems";
 
   let connectors = $state<ConnectorInfo[]>([]);
@@ -50,6 +52,9 @@
   const all = $derived(picks(connectors, market?.entries || [], have, oneButton));
   let query = $state("");
   let family = $state("");
+  // The address being looked at: only once the person asks, never while they type.
+  let looked = $state("");
+  const isAddress = $derived(looksLikeAddress(query));
   const shown = $derived(pickable(all, query, family));
 
   let busy = $state("");
@@ -108,16 +113,25 @@
 {#if market?.problem}<p class="note">{t("The list of systems to add can't be reached right now. What is on this computer is shown.")}</p>{/if}
 
 <div class="filters">
-  <input class="search" type="search" bind:value={query} placeholder={t("Search systems")} aria-label={t("Search systems")} autocomplete="off" spellcheck="false" />
+  <form class="ask" onsubmit={(e) => { e.preventDefault(); if (isAddress) looked = query.trim(); }}>
+    <input class="search" type="search" bind:value={query} oninput={() => (looked = "")} placeholder={t("Search, or type an address such as example.org")} aria-label={t("Search systems, or type an address")} autocomplete="off" autocapitalize="off" spellcheck="false" />
+    {#if isAddress}<Button kind={looked ? "secondary" : "primary"} type="submit">{t("See what is there")}</Button>{/if}
+  </form>
+  {#if !looked}
   <div class="chips" role="group" aria-label={t("Kind of system")}>
     <Chip label={t("All")} on={family === ""} onclick={() => (family = "")} />
     {#each families(all) as f (f.key)}
       <Chip label={t(f.label)} on={family === f.key} onclick={() => (family = family === f.key ? "" : f.key)} />
     {/each}
   </div>
+  {/if}
 </div>
 
-{#if loaded}
+{#if looked && loaded}
+  <Found address={looked} taken={have.map((h) => h.name)} />
+{:else if isAddress && !shown.length}
+  <p class="note">{t("incentru reads a few pages at this address to see which systems are there. It asks nobody else.")}</p>
+{:else if loaded}
   <ul class="rows" aria-label={t("Systems you can add")}>
     {#each shown as p (p.key)}
       <li class="row">
@@ -156,7 +170,8 @@
 
 <style>
   .filters{display:flex;flex-direction:column;gap:14px}
-  .search{height:56px;padding:0 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2);color:var(--text);font:inherit;font-size:17px}
+  .ask{display:flex;flex-wrap:wrap;gap:12px}
+  .search{flex:1 1 300px;min-width:0;box-sizing:border-box;height:56px;padding:0 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2);color:var(--text);font:inherit;font-size:17px}
   .chips{display:flex;flex-wrap:wrap;gap:10px}
   .rows{list-style:none;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
   .row{display:flex;flex-wrap:wrap;align-items:center;gap:16px 20px;padding:18px 24px}
