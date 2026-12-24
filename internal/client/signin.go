@@ -272,10 +272,10 @@ type signInAway struct {
 }
 
 // noteSignInAway records a sign-in this app started on the paired server, so /signed-in keeps
-// what comes back for it.
+// what comes back for it. Nothing comes back for one the server asks for itself.
 func (s *Server) noteSignInAway(server string, started SignInStarted) {
 	state := started.State
-	if state == "" || len(state) > 256 {
+	if started.Ask || state == "" || len(state) > 256 {
 		return
 	}
 	// Only a WordPress site is asked to put a password in the address; its page is told so with

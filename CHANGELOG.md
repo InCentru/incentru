@@ -6,8 +6,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 - **Connect WordPress and Nextcloud with one button.** Type the site's address, approve on the site's own
   page, and incentru gets a password made for it alone. There is nothing to copy. It works through a
-  paired server too. Where a site can't do it, the form says why and asks for the password as before. The button shows with the next release of
-  those integrations. See [Signing in with one button](docs/security-model.md#signing-in-with-one-button).
+  paired server too. Where a site can't do it, the form says why and asks for the password as before.
+  The button shows for versions of those integrations that offer it. See
+  [Signing in with one button](docs/security-model.md#signing-in-with-one-button).
 - **Signing in with a button keeps to the owner's network locks**, and to the system's own certificate
   settings.
 - **For connector authors:** language 13 adds the `sign_in` types `wordpress` and `nextcloud`, and `sign_in`

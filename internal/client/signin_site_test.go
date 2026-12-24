@@ -418,8 +418,17 @@ func TestSiteSignInThroughAServer(t *testing.T) {
 	}
 
 	// Nextcloud: only the server asks, and nothing comes back to the app's computer.
+	app.s.mu.Lock()
+	before := len(app.s.signInsAway)
+	app.s.mu.Unlock()
 	if w := post("/api/sign-in/start", `{"connector":"nextcloud"}`, &st); w.Code != 200 || !st.Ask {
 		t.Fatalf("start: %d %s", w.Code, w.Body)
+	}
+	app.s.mu.Lock()
+	after := len(app.s.signInsAway)
+	app.s.mu.Unlock()
+	if after != before {
+		t.Fatal("the app waits for an answer that never comes to it")
 	}
 	done = SignedIn{}
 	if w := post("/api/sign-in/finish", `{"state":"`+st.State+`"}`, &done); w.Code != 200 || done.Handle == "" {
