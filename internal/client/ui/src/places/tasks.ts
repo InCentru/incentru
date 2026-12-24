@@ -94,6 +94,20 @@ export function changes(systems: TaskSystemView[] | null): ChangeRow[] {
 }
 
 /** leftOut are the administrator rights a plan does not give, system by system. */
+/**
+ * byPerson are the systems of a task in groups, one for each of the people it is for; a task for
+ * one person is one group without a name.
+ */
+export function byPerson(systems: TaskSystemView[] | null): { n: number; name: string; systems: TaskSystemView[] }[] {
+  const out: { n: number; name: string; systems: TaskSystemView[] }[] = [];
+  for (const s of systems || []) {
+    const n = s.for?.n || 0;
+    if (out.at(-1)?.n !== n) out.push({ n, name: s.for?.name || "", systems: [] });
+    out.at(-1)!.systems.push(s);
+  }
+  return out;
+}
+
 export const leftOut = (systems: TaskSystemView[] | null): { system: string; names: string }[] =>
   (systems || [])
     .filter((s) => !s.off && !s.left_out)

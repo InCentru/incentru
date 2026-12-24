@@ -23,6 +23,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/access"
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
@@ -76,6 +77,8 @@ type Finding struct {
 	// Items are the titles of a few of the items found, people's details replaced.
 	Items []string `json:"items,omitempty"`
 	Fix   string   `json:"fix,omitempty"`
+	// Review is the access review that is ready.
+	Review string `json:"review,omitempty"`
 	// Over says what was found is over; Minutes is about how long it lasted, as the checks saw it.
 	Over    bool `json:"over,omitempty"`
 	Minutes int  `json:"minutes,omitempty"`
@@ -554,14 +557,14 @@ func Check(r contract.Routine) error {
 	}
 	for i, d := range r.Do {
 		n := 0
-		for _, set := range []bool{d.Check != nil, d.Tell != nil, d.Task != nil, d.List != nil} {
+		for _, set := range []bool{d.Check != nil, d.Tell != nil, d.Task != nil, d.List != nil, d.Review != nil} {
 			if set {
 				n++
 			}
 		}
 		where := fmt.Sprintf("do %d", i+1)
 		if n != 1 {
-			return fmt.Errorf("%s: give exactly one of check, tell, task and list", where)
+			return fmt.Errorf("%s: give exactly one of check, tell, task, list and review", where)
 		}
 		switch {
 		case d.Check != nil && len(d.Check.Watches) == 0:
@@ -576,6 +579,8 @@ func Check(r contract.Routine) error {
 					return err
 				}
 			}
+		case d.Review != nil && d.Review.Filter != "" && !slices.Contains(access.Filters, d.Review.Filter):
+			return fmt.Errorf("%s: a review's filter is one of %s", where, strings.Join(access.Filters, ", "))
 		case d.List != nil && d.List.From != "found" && d.List.From != "index":
 			return fmt.Errorf("%s: a list is from found or from index", where)
 		case d.List != nil && !ValidID(d.List.Name):

@@ -29,6 +29,7 @@ import (
 type Ops interface {
 	IndexOps
 	PeopleAccessOps
+	ReviewOps
 	TaskOps
 	RoutineOps
 	JobOps

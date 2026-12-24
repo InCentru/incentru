@@ -58,6 +58,9 @@ type TaskSummary struct {
 	Picks []string `json:"picks,omitempty"`
 	// Fits are the states of an account the task is for, such as "off".
 	Fits []string `json:"fits,omitempty"`
+	// Many is the input that several people can fill in at once, or empty when the task is for
+	// one person at a time.
+	Many string `json:"many,omitempty"`
 }
 
 // ActionSummary is one action of a system in the list of all it can do.
@@ -196,6 +199,15 @@ type TaskRequest struct {
 	Inputs  map[string]any  `json:"inputs"`
 	Steps   map[string]bool `json:"steps,omitempty"`
 	Systems map[string]bool `json:"systems,omitempty"`
+	// Each are the people the task runs for, for a task that takes several at once.
+	Each []TaskFor `json:"each,omitempty"`
+}
+
+// TaskFor is one of several people a task runs for. Systems limits it to these systems; without
+// it the task runs in each system they have an account in.
+type TaskFor struct {
+	Person  any      `json:"person"`
+	Systems []string `json:"systems,omitempty"`
 }
 
 // TaskPlan is a task worked out before it runs.
@@ -221,7 +233,9 @@ type TaskPlan struct {
 
 // TaskSystemView is a plan's or a run's steps on one system.
 type TaskSystemView struct {
-	System string `json:"system"`
+	// For is who the steps are for, in a task for several people.
+	For    *TaskPerson `json:"for,omitempty"`
+	System string      `json:"system"`
 	// LeftOut says why the task does not run on this system.
 	LeftOut string         `json:"left_out,omitempty"`
 	Off     bool           `json:"off,omitempty"`
@@ -304,6 +318,13 @@ type TaskRun struct {
 	Welcome *TaskWelcome `json:"welcome,omitempty"`
 }
 
+// TaskPerson is one of the people a task runs for. N is their place in the task, from 1.
+type TaskPerson struct {
+	N    int    `json:"n"`
+	ID   string `json:"id,omitempty"`
+	Name string `json:"name"`
+}
+
 // TaskAbout is a person or a thing a run was given. A person is known by ID; a thing by ID and
 // System.
 type TaskAbout struct {
@@ -321,6 +342,7 @@ type TaskUndo struct {
 
 // TaskUndoStep is one step an undo takes back.
 type TaskUndoStep struct {
+	For     *TaskPerson       `json:"for,omitempty"`
 	ID      string            `json:"id"`
 	System  string            `json:"system"`
 	Title   string            `json:"title"`
@@ -347,6 +369,10 @@ func (s *Server) taskRoutes(mux *http.ServeMux) {
 		var in TaskRequest
 		if !decode(w, r, &in) {
 			return
+		}
+		if len(in.Each) > 0 {
+			// Working out the changes for many people takes longer than any other answer.
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(5 * time.Minute))
 		}
 		answer(w, s, call(func() (TaskPlan, error) { return s.ops.PreviewTask(r.Context(), r.PathValue("id"), in) }))
 	})

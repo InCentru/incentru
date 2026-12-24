@@ -49,7 +49,8 @@ type Schedule struct {
 	At string `json:"at,omitempty"`
 	// Days are the days of a "week" schedule: mon, tue, wed, thu, fri, sat, sun.
 	Days []string `json:"days,omitempty"`
-	// Day is the day of a "month" schedule, 1 to 31; a shorter month uses its last day.
+	// Day is the day of a "month" or a "quarter" schedule, 1 to 31; a shorter month uses its
+	// last day. A quarter starts in January, April, July and October.
 	Day int `json:"day,omitempty"`
 	// Hours is the gap of an "hours" schedule, 1 to 24.
 	Hours int `json:"hours,omitempty"`
@@ -84,6 +85,17 @@ type Do struct {
 	Tell  *DoTell  `json:"tell,omitempty"`
 	Task  *DoTask  `json:"task,omitempty"`
 	List  *DoList  `json:"list,omitempty"`
+	// Review makes an access review and tells the person it is there.
+	Review *DoReview `json:"review,omitempty"`
+}
+
+// DoReview makes an access review: who has access, for the person to say of every account
+// whether it stays.
+type DoReview struct {
+	// Filter is a filter of who has access, such as "admins"; everyone without it.
+	Filter string `json:"filter,omitempty"`
+	// Systems are the connections looked at, by id or name; all without them.
+	Systems []string `json:"systems,omitempty"`
 }
 
 // DoCheck runs watches; what they find is `found` for what comes after.
@@ -126,7 +138,7 @@ type DoList struct {
 
 var (
 	// ScheduleEvery are a schedule's kinds.
-	ScheduleEvery = []string{"day", "weekdays", "week", "month", "hours"}
+	ScheduleEvery = []string{"day", "weekdays", "week", "month", "quarter", "hours"}
 	// WeekDays are the days a weekly schedule names.
 	WeekDays = []string{"sun", "mon", "tue", "wed", "thu", "fri", "sat"}
 	// RoutineScope are the names a routine's expressions see.
@@ -152,7 +164,7 @@ type ReadyRoutine struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	// Needs are the topics and recipes the routine needs at least one of: without any on the
-	// person's systems it cannot be turned on.
+	// person's systems it cannot be turned on. "accounts" is a system whose people are listed.
 	Needs   []string       `json:"needs,omitempty"`
 	Inputs  []RoutineInput `json:"inputs,omitempty"`
 	Routine Routine        `json:"routine"`

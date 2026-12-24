@@ -8,7 +8,7 @@
   import { t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
   import { answers, app, ask, looking, toast } from "../lib/store.svelte";
-  import type { AccessCell, AccessRow, AccessView } from "../lib/types";
+  import type { AccessCell, AccessRow, AccessView, ReviewSummary } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import Card from "../parts/Card.svelte";
   import Chip from "../parts/Chip.svelte";
@@ -16,8 +16,9 @@
   import Empty from "../parts/Empty.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
-  import { askedOf, cellFacts, filterName, leaving, pickLeaver, stateWords } from "./access";
+  import { askedOf, cellFacts, filterName, forMany, leaving, MAX_PEOPLE, pickLeaver, startFor, stateWords } from "./access";
 
   let view = $state.raw<AccessView | null>(null);
   let error = $state("");
@@ -31,6 +32,16 @@
   // Without a main list, or with only a part of it, nobody found does not mean there is nobody.
   const canTell = $derived((filter !== "left" && filter !== "not_in_main") || !!main?.whole);
   const columns = $derived((view?.systems || []).filter((s) => looking.system ? s.system === looking.system : s.own > 0 || looking.outside));
+
+  const ticks = $derived(new Set(looking.ticked.map((r) => r.id)));
+  const canTick = $derived(tasks.some((k) => k.many));
+  const offered = $derived(forMany(tasks, looking.ticked));
+  const allShown = $derived(!!view?.rows.length && view.rows.every((r) => ticks.has(r.id)));
+  const tick = (row: AccessRow) => (looking.ticked = ticks.has(row.id) ? looking.ticked.filter((r) => r.id !== row.id) : [...looking.ticked, row]);
+  function tickShown() {
+    const shown = new Set((view?.rows || []).map((r) => r.id));
+    looking.ticked = allShown ? looking.ticked.filter((r) => !shown.has(r.id)) : [...looking.ticked, ...(view?.rows || []).filter((r) => !ticks.has(r.id))];
+  }
 
   let asked = 0;
   async function load(offset = 0) {
@@ -70,6 +81,12 @@
     }
     busy = false;
   }
+  const picked = $derived({ filter: filter || undefined, systems: looking.system ? [looking.system] : undefined, outside: looking.outside || undefined });
+  const source = $derived({ access: { ...picked, text: looking.text || undefined } });
+  const review = () =>
+    change(async () => {
+      location.hash = to("review", (await post<ReviewSummary>("/api/access/reviews", picked)).id);
+    });
   const choose = (system: string) =>
     change(async () => {
       await put("/api/access/main", { system });
@@ -144,14 +161,15 @@
     <div class="scroll">
       <table>
         <thead>
-          <tr><th scope="col">{t("Person")}</th>{#each columns as s (s.system)}<th scope="col">{s.system}</th>{/each}</tr>
+          <tr><th scope="col">{#if canTick}<label class="tick"><input type="checkbox" checked={allShown} onchange={tickShown} aria-label={t("Choose everyone shown")}>{t("Person")}</label>{:else}{t("Person")}{/if}</th>{#each columns as s (s.system)}<th scope="col">{s.system}</th>{/each}</tr>
         </thead>
         <tbody>
           {#each view.rows as row (row.id)}
             {@const still = stillIn(row)}
             <tr>
               <th scope="row">
-                <a href={to("person", row.id)}>{row.name}</a>
+                {#if canTick}<label class="tick"><input type="checkbox" checked={ticks.has(row.id)} onchange={() => tick(row)} aria-label={t("Choose {name}", { name: row.name })}><a href={to("person", row.id)}>{row.name}</a></label>
+                {:else}<a href={to("person", row.id)}>{row.name}</a>{/if}
                 {#if row.email && row.email !== row.name}<span class="quiet">{row.email}</span>{/if}
                 {#if still.length}<span class="why"><Dot state="warn" />{row.words}</span>{/if}
                 {#if filter === "left" && still.length}
@@ -190,6 +208,23 @@
     <p class="note">{looking.text ? t("Nobody matches “{text}” here.", { text: looking.text }) : !canTell ? t("incentru can't tell yet: it needs your main list of people, read to its end.") : filter === "left" ? t("Nobody who left still has access, as far as your systems say.") : t("Nobody here.")}</p>
   {/if}
 
+  {#if view.rows.length}
+    <div class="buttons">
+      <Button disabled={busy} onclick={review}>{t("Start an access review")}</Button>
+      <Button kind="quiet" href="#reviews">{t("Access reviews")}</Button>
+    </div>
+    {#key JSON.stringify(source)}<SaveCopy {source} label={t("Save this list")} names />{/key}
+  {/if}
+
+  {#if looking.ticked.length}
+    <div class="bar" role="region" aria-label={t("Chosen people")}>
+      <p>{tn(looking.ticked.length, "{n} person chosen", "{n} people chosen")}</p>
+      {#if looking.ticked.length > MAX_PEOPLE}<p class="quiet">{t("Choose at most {n} people at once.", { n: MAX_PEOPLE })}</p>
+      {:else}<div class="offers">{#each offered as f (f.id)}<Button onclick={() => (location.hash = startFor(f.id, looking.ticked))}>{f.label}</Button>{/each}</div>{/if}
+      <Button kind="quiet" onclick={() => (looking.ticked = [])}>{t("Choose nobody")}</Button>
+    </div>
+  {/if}
+
   {#if filter === "left" && view.fine.length}
     <Section id="fine" title={t("Accounts you said are fine")}>
       <ul class="fine">
@@ -210,6 +245,7 @@
   .plain{margin:0;padding:0;list-style:none}
   .main{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
   .tools{display:flex;flex-direction:column;gap:14px}
+  .buttons{display:flex;flex-wrap:wrap;gap:10px}
   .chips,.narrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
   .narrow{gap:12px}
   .narrow input[type=search]{flex:1 1 260px;max-width:420px}
@@ -222,7 +258,12 @@
   thead th{color:var(--text-2);font-size:14px;font-weight:500;white-space:nowrap}
   th:first-child{position:sticky;left:0;min-width:240px;background:var(--surface)}
   tbody th{font-weight:400}
-  tbody th > a{display:block;font-weight:600;overflow-wrap:anywhere}
+  .tick{display:flex;align-items:center;gap:12px}
+  .tick input{flex:none}
+  .bar{position:sticky;bottom:16px;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 18px;border:1px solid var(--border-strong);border-radius:16px;background:var(--surface-2)}
+  .offers{display:flex;flex-wrap:wrap;gap:8px 16px}
+  .bar p:first-child{margin-right:auto;font-weight:600}
+  tbody th > a,.tick > a{display:block;font-weight:600;overflow-wrap:anywhere}
   tbody th > .quiet{display:block;overflow-wrap:anywhere}
   a{color:var(--text);text-underline-offset:3px}
   td{min-width:190px}
@@ -236,6 +277,8 @@
   .fine li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;padding:12px 0;border-bottom:1px solid var(--border)}
   .fine .quiet{display:block}
   @media (max-width:640px){
+    .bar{bottom:88px}
+    .offers{order:1;flex:1 0 100%;flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
     .chips{flex-wrap:nowrap;margin:0 -16px;padding:2px 16px;overflow-x:auto;scrollbar-width:none}
     .scroll{overflow:visible;border:0;background:none}
     thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

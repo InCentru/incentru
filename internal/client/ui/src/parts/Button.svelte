@@ -5,12 +5,14 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   /** One primary button per card or step. With href it is a link that looks like a button. */
-  let { kind = "secondary", size = "medium", href, disabled = false, type = "button", onclick, children }: {
+  let { kind = "secondary", size = "medium", href, disabled = false, type = "button", label, onclick, children }: {
     kind?: "primary" | "secondary" | "quiet";
     size?: "large" | "medium";
     href?: string;
     disabled?: boolean;
     type?: "button" | "submit";
+    /** What it does in full, when its words alone don't say, such as in a list. */
+    label?: string;
     onclick?: (e: MouseEvent) => void;
     children: Snippet;
   } = $props();
@@ -19,7 +21,7 @@
 {#if href}
   <a class={["button", kind, size]} {href} {onclick}>{@render children()}</a>
 {:else}
-  <button class={["button", kind, size]} {type} {disabled} {onclick}>{@render children()}</button>
+  <button class={["button", kind, size]} {type} {disabled} aria-label={label} {onclick}>{@render children()}</button>
 {/if}
 
 <style>

@@ -40,6 +40,9 @@ type Request struct {
 	Inputs  map[string]any  `json:"inputs,omitempty"`
 	Steps   map[string]bool `json:"steps,omitempty"`
 	Systems map[string]bool `json:"systems,omitempty"`
+	// Each are the people the task runs for, one after the other, in place of its one person
+	// input. The other inputs, steps and systems are the same for everyone. See Def.Many.
+	Each []Each `json:"each,omitempty"`
 	// By is who the reads made while planning are recorded for; empty for the Client.
 	By By `json:"-"`
 }
@@ -78,9 +81,11 @@ type Plan struct {
 	prepare Prepare
 }
 
-// System is the task's steps on one connection.
+// System is the task's steps on one connection, for one person when the plan is for several.
 type System struct {
-	Conn      string `json:"conn"`
+	Conn string `json:"conn"`
+	// For is who the steps are for, when the plan is for several people.
+	For       *For   `json:"for,omitempty"`
 	ConnID    string `json:"conn_id"`
 	Connector string `json:"connector"`
 	// LeftOut says why the task does not run here, when it does not.
@@ -103,7 +108,8 @@ type System struct {
 
 // Step is one step of the task on one system.
 type Step struct {
-	// ID is "<connection>/<step key>".
+	// ID is "<connection>/<step key>", or "<connection>@<n>/<step key>" for the n-th person of a
+	// plan for several.
 	ID       string `json:"id"`
 	Key      string `json:"key"`
 	Title    string `json:"title"`
@@ -200,6 +206,7 @@ const (
 // Changes counts the changes the plan makes: the items of steps that change something and
 // run, and the steps worked out when they run.
 func (p *Plan) Changes() (changes, systems int) {
+	in := map[string]bool{}
 	for _, s := range p.Systems {
 		n := 0
 		for _, st := range s.Steps {
@@ -214,10 +221,10 @@ func (p *Plan) Changes() (changes, systems int) {
 		}
 		if n > 0 {
 			changes += n
-			systems++
+			in[s.Conn] = true
 		}
 	}
-	return changes, systems
+	return changes, len(in)
 }
 
 // AtMsg says when the plan runs, when its inputs name a day still to come, or nil.
@@ -276,6 +283,10 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 		return nil, err
 	}
 	now := e.cfg.Now()
+	many, err := d.each(&req)
+	if err != nil {
+		return nil, err
+	}
 	checked, left, err := check(d.Inputs, req.Inputs, now)
 	if err != nil {
 		return nil, err
@@ -308,7 +319,13 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 		}
 	}
 	jobs := &previews{}
+	if len(req.Each) > 0 {
+		e.planEach(ctx, p, d, many, checked, left, jobs)
+	}
 	for _, part := range d.Parts {
+		if len(req.Each) > 0 {
+			break
+		}
 		s := &System{Conn: part.Conn.Name, ConnID: part.Conn.ID, Connector: part.Conn.Connector, Action: d.Action, conn: part.Conn}
 		p.Systems = append(p.Systems, s)
 		if on, ok := req.Systems[s.Conn]; ok && !on {
@@ -359,7 +376,7 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 		s.Spec = task
 		e.planSystem(ctx, p, s, task, req, jobs)
 	}
-	jobs.run(ctx)
+	jobs.run(ctx, planTime(len(req.Each)))
 	// The person sees a password they typed as such, never its value.
 	values := p.passwordValues()
 	for _, s := range p.Systems {
@@ -429,9 +446,9 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 	changed := false
 	for _, cs := range task.Steps {
 		a := m.Actions[cs.Action]
-		st := &Step{ID: s.Conn + "/" + cs.Key, Key: cs.Key, Title: cs.Title, Action: cs.Action,
+		st := &Step{ID: s.name() + "/" + cs.Key, Key: cs.Key, Title: cs.Title, Action: cs.Action,
 			Changes: a == nil || !a.ReadOnly, Optional: cs.Optional || cs.Off, On: !cs.Off, WaitDays: cs.WaitDays, Admin: cs.Admin}
-		if on, ok := req.Steps[st.ID]; ok && st.Optional {
+		if on, ok := req.Steps[s.Conn+"/"+cs.Key]; ok && st.Optional {
 			st.On = on
 		}
 		s.Steps = append(s.Steps, st)
@@ -748,8 +765,8 @@ type previews struct{ jobs []func(context.Context) }
 
 func (p *previews) add(f func(context.Context)) { p.jobs = append(p.jobs, f) }
 
-func (p *previews) run(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(ctx, previewAll)
+func (p *previews) run(ctx context.Context, limit time.Duration) {
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	sem := make(chan struct{}, previewParallel)
 	var wg sync.WaitGroup

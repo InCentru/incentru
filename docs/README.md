@@ -19,6 +19,7 @@ Install the app, open it and answer three questions.
 Everything here works with no AI tool and no account.
 
 - [Find people and things](find.md): search every system at once.
+- [Who has access](access.md): everyone's accounts side by side, who left, and access reviews.
 - [Tasks](tasks.md): everyday jobs that show what will change and wait for your OK.
 - [Routines](routines.md): tasks and checks that run by themselves.
 - [Share without names](share-without-names.md): a copy of a page or some text, for anyone.

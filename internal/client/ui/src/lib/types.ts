@@ -137,6 +137,8 @@ export interface FindItem {
   updated?: string;
   /** The label of the system's list it is in, when known. */
   label?: string;
+  /** The accounts of a person that are meant, where they have several in one system. */
+  accounts?: string[];
 }
 
 export interface FindGroup {
@@ -294,6 +296,14 @@ export interface TaskSummary {
   picks?: string[];
   /** The states of an account the task is for, such as "off". */
   fits?: string[];
+  /** The input several people can fill in at once; none when the task is for one at a time. */
+  many?: string;
+}
+/** One of the several people a task runs for. */
+export interface TaskPerson {
+  n: number;
+  id?: string;
+  name: string;
 }
 
 export interface TaskOption {
@@ -456,6 +466,7 @@ export interface TaskStepView {
 }
 
 export interface TaskSystemView {
+  for?: TaskPerson;
   system: string;
   left_out?: string;
   off?: boolean;
@@ -556,6 +567,7 @@ export interface TaskAbout {
 }
 
 export interface TaskUndoStep {
+  for?: TaskPerson;
   id: string;
   system: string;
   title: string;
@@ -596,6 +608,7 @@ export interface Do {
   tell?: { here?: boolean; summary?: boolean; email?: boolean; to?: string[] };
   task?: { id: string; input?: Record<string, string>; systems?: string[] };
   list?: { name: string; from: string; kinds?: string[]; systems?: string[]; text?: string };
+  review?: { filter?: string; systems?: string[] };
 }
 
 /** Routine is a routine as it is saved: when it starts, only if what, what it does. */
@@ -635,6 +648,8 @@ export interface RoutineFinding {
   count: number;
   items?: string[];
   fix?: string;
+  /** The access review that is ready. */
+  review?: string;
 }
 
 export interface RoutineRun {
@@ -718,6 +733,51 @@ export interface CopySource {
   list?: string;
   /** report is the plan a report's page was made from. */
   report?: string;
+  /** review is an access review, and access the table of who has access. */
+  review?: string;
+  access?: { filter?: string; text?: string; systems?: string[]; outside?: boolean };
+}
+
+/** ReviewSummary is an access review in the list. */
+export interface ReviewSummary {
+  id: string;
+  made: string;
+  filter?: string;
+  systems: string[];
+  main?: string;
+  routine?: boolean;
+  people: number;
+  accounts: number;
+  keep: number;
+  remove: number;
+  finished?: string;
+  by?: string;
+}
+export type Mark = "keep" | "remove";
+export interface ReviewRow {
+  id: string;
+  name: string;
+  email?: string;
+  words?: string;
+  cells: (AccessCell & { mark?: Mark })[];
+}
+export interface ReviewPerson {
+  id: string;
+  name: string;
+  email?: string;
+  systems: string[];
+  /** The accounts to take away, one in each system. Someone with two in one system is there twice. */
+  accounts: string[];
+}
+/** ReviewView is a page of a review; rounds, by_hand and taken say what is left once it is finished. */
+export interface ReviewView extends ReviewSummary {
+  whole: boolean;
+  not_said: { system: string; count: number; of: number }[];
+  rows: ReviewRow[];
+  total: number;
+  rounds: ReviewPerson[][];
+  by_hand: { account: string; system: string; name: string; login?: string; done: boolean }[];
+  taken: number;
 }
 
 /** CopyCount is how many details of one kind a copy replaces, in words. */

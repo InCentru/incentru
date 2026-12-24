@@ -8,7 +8,7 @@
   import { takeDraft } from "../lib/draft";
   import { N_, t } from "../lib/i18n";
   import { blank, toModel, toRoutine, type Model } from "../lib/routine";
-  import { to } from "../lib/router";
+  import { ACCESS, to } from "../lib/router";
   import { answers, app, ask, refreshOverview, toast } from "../lib/store.svelte";
   import type { Do, RoutineDetail, RoutineRun, RoutineSummary, TaskSummary, WatchInfo } from "../lib/types";
   import { when as ago } from "../lib/when";
@@ -23,6 +23,7 @@
   import Section from "../parts/Section.svelte";
   import Switch from "../parts/Switch.svelte";
   import { dot } from "./tasks";
+  import { filterName } from "./access";
 
   const id = app.route.arg === "new" ? "" : app.route.arg || "";
   let model = $state<Model>();
@@ -67,7 +68,7 @@
   const systems = $derived((answers().connections || []).map((c) => c.name));
   const watchName = (w: WatchInfo) => (w.system ? `${w.title} · ${w.system}` : w.title);
 
-  const EVERY: [string, string][] = [["day", N_("Every day")], ["weekdays", N_("On weekdays")], ["week", N_("On these days")], ["month", N_("Every month")], ["hours", N_("Every few hours")]];
+  const EVERY: [string, string][] = [["day", N_("Every day")], ["weekdays", N_("On weekdays")], ["week", N_("On these days")], ["month", N_("Every month")], ["quarter", N_("Every quarter")], ["hours", N_("Every few hours")]];
   const DAYS: [string, string][] = [["mon", N_("Mon")], ["tue", N_("Tue")], ["wed", N_("Wed")], ["thu", N_("Thu")], ["fri", N_("Fri")], ["sat", N_("Sat")], ["sun", N_("Sun")]];
   const OFTEN: [string, string][] = [["15m", N_("Every 15 minutes")], ["1h", N_("Every hour")], ["4h", N_("Every 4 hours")], ["24h", N_("Once a day")]];
   const CHANGES: [string, string][] = [
@@ -83,14 +84,14 @@
     ["domain", N_("Domains")], ["dns_record", N_("DNS records")], ["message", N_("Messages")], ["event", N_("Events")], ["other", N_("Other things")],
   ];
   const OPS: [string, string][] = [["over", N_("is at least")], ["under", N_("is at most")], ["is", N_("is")], ["contains", N_("contains")]];
-  const KIND_OF_DO: Record<string, string> = { check: N_("Check"), tell: N_("Tell me"), task: N_("Run a task"), list: N_("Save a list") };
+  const KIND_OF_DO: Record<string, string> = { check: N_("Check"), tell: N_("Tell me"), task: N_("Run a task"), list: N_("Save a list"), review: N_("Make an access review") };
 
-  const kindOf = (d: Do) => (d.check ? "check" : d.tell ? "tell" : d.task ? "task" : "list");
+  const kindOf = (d: Do) => (d.check ? "check" : d.tell ? "tell" : d.task ? "task" : d.review ? "review" : "list");
   const toggle = (list: string[], v: string, on: boolean) => (on ? [...new Set([...list, v])] : list.filter((x) => x !== v));
 
   function add(kind: string) {
     if (!model) return;
-    const d: Do = kind === "check" ? { check: { watches: [] } } : kind === "tell" ? { tell: { here: true } } : kind === "task" ? { task: { id: "" } } : { list: { name: "", from: hasItem ? "found" : "index" } };
+    const d: Do = kind === "check" ? { check: { watches: [] } } : kind === "tell" ? { tell: { here: true } } : kind === "task" ? { task: { id: "" } } : kind === "review" ? { review: {} } : { list: { name: "", from: hasItem ? "found" : "index" } };
     model.do.push(d);
   }
   function move(i: number, by: number) {
@@ -202,7 +203,7 @@
           <select class="in" aria-label={t("How often")} bind:value={model.schedule.every}>
             {#each EVERY as [v, l] (v)}<option value={v}>{t(l)}</option>{/each}
           </select>
-          {#if model.schedule.every === "month"}
+          {#if model.schedule.every === "month" || model.schedule.every === "quarter"}
             <label class="inline">{t("on day")}
               <select class="in small" bind:value={model.schedule.day}>{#each Array.from({ length: 31 }, (_, i) => i + 1) as d (d)}<option value={d}>{d}</option>{/each}</select>
             </label>
@@ -333,6 +334,17 @@
               </div>
             {:else if d.task}
               <DoTask bind:task={d.task} {tasks} {hasItem} n={i} />
+            {:else if d.review}
+              <div class="row">
+                <select class="in" aria-label={t("Whose access")} value={d.review.filter || ""} onchange={(e) => (d.review!.filter = e.currentTarget.value || undefined)}>
+                  {#each ["", ...ACCESS] as f (f)}<option value={f}>{filterName(f)}</option>{/each}
+                </select>
+                <select class="in" aria-label={t("System")} value={d.review.systems?.[0] || ""} onchange={(e) => (d.review!.systems = e.currentTarget.value ? [e.currentTarget.value] : undefined)}>
+                  <option value="">{t("All systems")}</option>
+                  {#each systems as s (s)}<option value={s}>{s}</option>{/each}
+                </select>
+              </div>
+              <p class="quiet">{t("It tells you here when the review is ready. Nothing is taken away before you go through it.")}</p>
             {:else if d.list}
               <div class="row">
                 <input class="in" aria-label={t("List name")} placeholder={t("List name")} bind:value={d.list.name} />

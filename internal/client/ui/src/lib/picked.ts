@@ -20,6 +20,28 @@ export function takePicked(task: string): FindItem | undefined {
   return h?.task === task ? h.item : undefined;
 }
 
+/** One of the people a task was started for, and the systems it runs on for them; all when left out. */
+export interface Chosen {
+  item: FindItem;
+  systems?: string[];
+}
+let group: { task: string; people: Chosen[] } | undefined;
+
+/** setGroup keeps the people a task was started for until its form opens. */
+export function setGroup(task: string, people: Chosen[]): void {
+  group = { task, people };
+}
+
+/** takeGroup gives the people once, to the task they were meant for. */
+export function takeGroup(task: string): Chosen[] {
+  const g = group;
+  group = undefined;
+  return g?.task === task ? g.people : [];
+}
+
+/** sentEach is what the Client is sent for them. */
+export const sentEach = (people: Chosen[]) => people.map((p) => ({ person: one(p.item), systems: p.systems }));
+
 let filledIn: { task: string; values: Record<string, unknown> } | undefined;
 
 /** setFilled keeps values for a task's form until it opens, such as the text of an email. */
@@ -57,7 +79,7 @@ export function filled(v: unknown): boolean {
 const one = (v: unknown): unknown => {
   if (!v || typeof v !== "object") return v;
   const item = v as FindItem;
-  if (item.kind === "person") return { person: item.id, title: item.title };
+  if (item.kind === "person") return { person: item.id, title: item.title, accounts: item.accounts };
   return { id: item.id, system: item.system || "", kind: item.kind, title: item.title };
 };
 

@@ -95,6 +95,13 @@ function routineNeeds(a: Answers): Need[] {
     if (found.length > SHOWN_FINDINGS) lines.push(tn(found.length - SHOWN_FINDINGS, "and {n} more", "and {n} more"));
     const systems = new Set(found.map((f) => f.system));
     const [system] = systems;
+    const review = found.find((f) => f.review)?.review;
+    if (review) {
+      return {
+        key: `routine:${r.id}`, dot: "warn", title: t("An access review is ready"), lines,
+        button: { label: t("Go through it"), href: to("review", review) }, seen: r.id,
+      };
+    }
     const left = found.filter((f) => f.topic === "left_with_access");
     if (left.length && left.length === found.length) {
       return {

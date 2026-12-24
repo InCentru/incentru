@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/InCentru/incentru/internal/access"
@@ -97,9 +96,6 @@ func leftWords(ctx context.Context, r *access.Row, main string) string {
 func (o *nodeOps) PeopleAccess(ctx context.Context, q client.PeopleAccessQuery) (client.PeopleAccessView, error) {
 	v := client.PeopleAccessView{Systems: []client.PeopleSystem{}, Filters: []client.AccessFilter{}, Rows: []client.AccessRow{},
 		NotSaid: []client.AccessNotSaid{}, Fine: []client.AccessFine{}}
-	if q.Filter != "" && !slices.Contains(access.Filters, q.Filter) {
-		return v, client.Problemf(http.StatusBadRequest, "There is no filter %q.", q.Filter)
-	}
 	t, c, s, err := o.accessTable()
 	if err != nil || t == nil {
 		return v, err
@@ -107,23 +103,20 @@ func (o *nodeOps) PeopleAccess(ctx context.Context, q client.PeopleAccessQuery) 
 	for _, x := range c.Store.Statuses() {
 		v.Filling = v.Filling || x.State == index.StateRefreshing && x.Last.IsZero()
 	}
-	var only []string
+	aq, err := accessQuery(t, q)
+	if err != nil {
+		return v, err
+	}
+	aq.Offset, aq.Limit = max(q.Offset, 0), min(cmp.Or(max(q.Limit, 0), accessRows), maxAccessRows)
 	for _, x := range t.Systems {
 		v.Systems = append(v.Systems, client.PeopleSystem{System: x.Name, Connector: x.Connector, People: x.People, Own: x.Own})
-		if slices.Contains(q.Systems, x.Name) {
-			only = append(only, x.ID)
-		}
-	}
-	if len(q.Systems) > 0 && len(only) == 0 {
-		return v, client.Problemf(http.StatusNotFound, "There is no list of people from %s.", strings.Join(q.Systems, ", "))
 	}
 	main := ""
 	if t.Main != nil {
 		main = t.Main.Name
 		v.Main = &client.MainList{System: main, Chosen: t.Chosen, Whole: t.Whole}
 	}
-	p := t.Find(access.Query{Text: q.Text, Filter: q.Filter, Systems: only, Outside: q.Outside, Offset: max(q.Offset, 0),
-		Limit: min(cmp.Or(max(q.Limit, 0), accessRows), maxAccessRows), Now: time.Now()})
+	p := t.Find(aq)
 	v.Total, v.Everyone = p.Total, p.Counts[""]
 	for _, f := range access.Filters {
 		v.Filters = append(v.Filters, client.AccessFilter{Key: f, Count: p.Counts[f], Ready: t.Ready(f),

@@ -30,7 +30,7 @@ func at(s string) (hour, minute int, err error) {
 // checkSchedule says what is wrong with a schedule, if anything.
 func checkSchedule(s contract.Schedule) error {
 	if !slices.Contains(contract.ScheduleEvery, s.Every) {
-		return fmt.Errorf("every is one of day, weekdays, week, month and hours, not %q", s.Every)
+		return fmt.Errorf("every is one of day, weekdays, week, month, quarter and hours, not %q", s.Every)
 	}
 	if _, _, err := at(s.At); err != nil {
 		return err
@@ -45,9 +45,9 @@ func checkSchedule(s contract.Schedule) error {
 				return fmt.Errorf("%q is not a day: mon, tue, wed, thu, fri, sat or sun", d)
 			}
 		}
-	case "month":
+	case "month", "quarter":
 		if s.Day < 1 || s.Day > 31 {
-			return fmt.Errorf("a monthly schedule's day is 1 to 31")
+			return fmt.Errorf("the day of a month is 1 to 31")
 		}
 	case "hours":
 		if s.Hours < 1 || s.Hours > 24 {
@@ -79,7 +79,10 @@ func on(s contract.Schedule, t time.Time) bool {
 		return t.Weekday() != time.Saturday && t.Weekday() != time.Sunday
 	case "week":
 		return slices.Contains(s.Days, contract.WeekDays[t.Weekday()])
-	case "month":
+	case "month", "quarter":
+		if s.Every == "quarter" && t.Month()%3 != 1 {
+			return false
+		}
 		last := time.Date(t.Year(), t.Month()+1, 0, 0, 0, 0, 0, t.Location()).Day()
 		return t.Day() == min(s.Day, last)
 	}

@@ -72,13 +72,8 @@ func (t *Table) Find(q Query) Page {
 	unusedSince := q.Now.Add(-UnusedAfter)
 	for _, r := range t.Rows {
 		seen := false
-		offSomewhere := false
-		for i := range r.Cells {
-			if c := &r.Cells[i]; !c.Outside && !c.usable() {
-				offSomewhere = true
-			}
-		}
-		var admin, noTwoStep, unused, offElsewhere, notInMain, left bool
+		offSomewhere := r.offSomewhere()
+		hits := make([]bool, len(Filters))
 		for i := range r.Cells {
 			c := &r.Cells[i]
 			n := said[c.Snap.Conn]
@@ -89,14 +84,8 @@ func (t *Table) Find(q Query) Page {
 			if !c.usable() {
 				continue
 			}
-			a := c.Account
-			admin = admin || c.Admin != nil && *c.Admin
-			noTwoStep = noTwoStep || a.TwoStep != nil && !*a.TwoStep
-			unused = unused || !a.LastSignIn.IsZero() && a.LastSignIn.Before(unusedSince)
-			if !c.Outside {
-				offElsewhere = offElsewhere || offSomewhere
-				notInMain = notInMain || !r.InMain && t.Ready(NotInMain)
-				left = left || c.Left && !c.Fine
+			for j, f := range Filters {
+				hits[j] = hits[j] || t.hit(f, r, c, offSomewhere, unusedSince)
 			}
 			for _, f := range Filters {
 				if !p.Said[f] && c.says(f) {
@@ -113,7 +102,7 @@ func (t *Table) Find(q Query) Page {
 		}
 		p.Counts[""]++
 		wanted := q.Filter == ""
-		for i, hit := range [...]bool{left, admin, noTwoStep, unused, offElsewhere, notInMain} { // as Filters
+		for i, hit := range hits {
 			if hit {
 				p.Counts[Filters[i]]++
 				wanted = wanted || Filters[i] == q.Filter
@@ -133,6 +122,31 @@ func (t *Table) Find(q Query) Page {
 		}
 	}
 	return p
+}
+
+// offSomewhere says one of the person's accounts is turned off.
+func (r *Row) offSomewhere() bool {
+	return slices.ContainsFunc(r.Cells, func(c Cell) bool { return !c.Outside && !c.usable() })
+}
+
+// hit says the account, which works or may, is one the filter looks for.
+func (t *Table) hit(filter string, r *Row, c *Cell, offSomewhere bool, unusedSince time.Time) bool {
+	a := c.Account
+	switch filter {
+	case Admins:
+		return c.Admin != nil && *c.Admin
+	case NoTwoStep:
+		return a.TwoStep != nil && !*a.TwoStep
+	case Unused:
+		return !a.LastSignIn.IsZero() && a.LastSignIn.Before(unusedSince)
+	case OffElsewhere:
+		return !c.Outside && offSomewhere
+	case NotInMain:
+		return !c.Outside && !r.InMain && t.Ready(NotInMain)
+	case Left:
+		return c.Left && !c.Fine
+	}
+	return true
 }
 
 // says tells whether the system says of the account what the filter asks.

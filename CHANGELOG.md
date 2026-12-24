@@ -4,11 +4,19 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Review who has access.** Start an access review from **Who has access**, say of every account whether it
+  stays, and take away the rest with one task. Save the result as a spreadsheet, CSV or PDF, with or
+  without names. The new routine **Access review** makes one every quarter; it is off until you turn it on.
+  See [Access reviews](docs/access.md#access-reviews).
+- **One task for several people.** Tick people in **Who has access** and run a task such as **Someone is
+  leaving** for up to 100 of them. You see every change by person first. See [One task for several
+  people](docs/access.md#one-task-for-several-people).
+- **Routines can run every quarter.**
 - **See who has access to what.** **Find** has a new page, **Who has access**: a row for each person, a column for
   each system. One press shows every administrator, who signs in without a second step, who has not
   signed in for 90 days, who is turned off in one system but not in another, and who is not in your
   main list of people. What a system does not say is shown as "not known", never as "no". On a server,
-  `incentru access` prints it. See [Who has access](docs/find.md#who-has-access).
+  `incentru access` prints it. See [Who has access](docs/access.md).
 - **Find people who left and still have access.** incentru compares your main list of people, such as the
   staff directory, with your other systems. The morning check tells you when it finds someone, and
   one press opens **Someone is leaving** for them. A morning check that is already on keeps its own

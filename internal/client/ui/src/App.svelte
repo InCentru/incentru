@@ -36,6 +36,8 @@
   import System from "./places/System.svelte";
   import Systems from "./places/Systems.svelte";
   import RoutineEditor from "./places/Routine.svelte";
+  import Review from "./places/Review.svelte";
+  import Reviews from "./places/Reviews.svelte";
   import Routines from "./places/Routines.svelte";
   import Run from "./places/Run.svelte";
   import Session from "./places/Session.svelte";
@@ -89,12 +91,14 @@
       {#if overview()?.paused && !approvalsOnly()}<PausedBar />{/if}
       {#if parts}
         <nav class="parts" bind:this={chips} aria-label={t(SCREENS[screen.place].title)}>
-          {#each parts as part (part.name)}<Chip label={chip(part.name, part.label)} href={`#${part.name}`} on={part.name === app.route.name || (part.name === "tasks" && (app.route.name === "task" || app.route.name === "run")) || (part.name === "routines" && app.route.name === "routine") || (part.name === "find" && app.route.name === "thing")} />{/each}
+          {#each parts as part (part.name)}<Chip label={chip(part.name, part.label)} href={`#${part.name}`} on={part.name === app.route.name || (part.name === "tasks" && (app.route.name === "task" || app.route.name === "run")) || (part.name === "routines" && app.route.name === "routine") || (part.name === "find" && app.route.name === "thing") || (part.name === "people" && (app.route.name === "reviews" || app.route.name === "review"))} />{/each}
         </nav>
       {/if}
       {#if app.route.name === "home"}<Home />
       {:else if app.route.name === "find"}<Find />
       {:else if app.route.name === "people"}<Access />
+      {:else if app.route.name === "reviews"}<Reviews />
+      {:else if app.route.name === "review"}{#key app.route.arg}<Review />{/key}
       {:else if app.route.name === "person"}<Person />
       {:else if app.route.name === "thing"}<Thing />
       {:else if app.route.name === "copy"}<CopySafely />

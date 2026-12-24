@@ -18,6 +18,8 @@ export const SCREENS: Record<string, Screen> = {
   home: { place: "home", title: N_("Home") },
   find: { place: "find", title: N_("Find") },
   people: { place: "find", title: N_("Who has access") },
+  reviews: { place: "find", title: N_("Access reviews") },
+  review: { place: "find", title: N_("Access review") },
   // An address and a window's title stay in the browser's history, on the disk: these two never
   // name who or what the page shows.
   person: { place: "find", title: N_("Person") },

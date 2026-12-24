@@ -7,7 +7,7 @@
   import { get, post } from "../lib/api";
   import { saveFile } from "../lib/copies";
   import { setDraft } from "../lib/draft";
-  import { filled, sent, slotFor, takeFilled, takePicked } from "../lib/picked";
+  import { type Chosen, filled, sent, sentEach, slotFor, takeFilled, takeGroup, takePicked } from "../lib/picked";
   import { t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
   import { app, toast } from "../lib/store.svelte";
@@ -24,14 +24,14 @@
   import Shown from "../parts/Shown.svelte";
   import Steps from "../parts/Steps.svelte";
   import Welcome from "../parts/Welcome.svelte";
-  import { changes, choosing, count, csv, fillIn, leftOut, over, permanent, routineFrom, undoable } from "./tasks";
+  import { byPerson, changes, choosing, count, csv, fillIn, leftOut, over, permanent, routineFrom, undoable } from "./tasks";
 
   const id = app.route.arg || "";
   // The page the person came from, to go back to.
   const back = (() => {
     const [screen, name] = app.from.slice(1).split("/");
     if (screen === "find") return { href: app.from, label: t("Back to results") };
-    if (screen === "person" || screen === "thing" || screen === "home") return { href: app.from, label: t("Back") };
+    if (screen === "person" || screen === "thing" || screen === "home" || screen === "people" || screen === "review") return { href: app.from, label: t("Back") };
     if (screen === "connections" && name) return { href: app.from, label: t("Back to {name}", { name: decodeURIComponent(name) }) };
     return { href: "#tasks", label: t("All tasks") };
   })();
@@ -42,6 +42,8 @@
   let step = $state(0);
 
   let values = $state<Record<string, unknown>>({});
+  /** The people the task runs for, when it was started for several. */
+  let group = $state.raw<Chosen[]>([]);
   let later = $state(false);
   let at = $state("");
   let stepsOn = $state<Record<string, boolean>>({});
@@ -59,6 +61,7 @@
   onMount(async () => {
     const picked = takePicked(id);
     const given = takeFilled(id);
+    const several = takeGroup(id);
     try {
       form = await get<TaskForm>(`/api/tasks/${encodeURIComponent(id)}`);
       app.title = form.title;
@@ -70,6 +73,7 @@
         values[slot.key] = slot.many ? [picked] : picked;
         if (slot.more) moreOpen = true;
       }
+      if (form.many) group = several;
       for (const s of form.steps_by_system) {
         systemsOn[s.system] = true;
         for (const st of s.steps) stepsOn[st.id] = st.on;
@@ -143,14 +147,14 @@
   const names = $derived([who ? t("Who") : t("Details"), t("What happens"), t("Check"), t("Done")]);
   // Making the same new person's accounts again helps nobody: only the ready-made routine, which
   // takes each new person from another system, does.
-  const repeats = $derived(!form?.suggests || !!ready);
-  const canGoOn = $derived(!!form && form.inputs.every((i) => !i.required || filled(values[i.key])) && (!later || !!at));
-  const shownInputs = $derived((form?.inputs || []).filter((i) => !i.more));
+  const repeats = $derived((!form?.suggests || !!ready) && !group.length);
+  const canGoOn = $derived(!!form && form.inputs.every((i) => !i.required || filled(values[i.key]) || (i.key === form!.many && group.length > 0)) && (!later || !!at));
+  const shownInputs = $derived((form?.inputs || []).filter((i) => !i.more && !(group.length && i.key === form?.many)));
   const moreInputs = $derived((form?.inputs || []).filter((i) => i.more));
   // An action picks people and things from its own system only.
   const system = $derived(id.startsWith("action:") ? form?.steps_by_system[0]?.system : undefined);
   const several = $derived((form?.steps_by_system.length || 0) > 1);
-  const rows = $derived(plan ? changes(plan.systems) : []);
+  const rows = $derived(plan ? byPerson(plan.systems).map((g) => ({ ...g, rows: changes(g.systems) })).filter((g) => g.rows.length) : []);
   const left = $derived(plan ? leftOut(plan.systems) : []);
   const whenText = $derived(plan?.at ? new Date(plan.at).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }) : at ? new Date(at).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }) : "");
 
@@ -167,7 +171,7 @@
     busy = true;
     error = "";
     try {
-      plan = await post<TaskPlan>(`/api/tasks/${encodeURIComponent(id)}/preview`, { inputs: inputs(), steps: stepsOn, systems: systemsOn });
+      plan = await post<TaskPlan>(`/api/tasks/${encodeURIComponent(id)}/preview`, { inputs: inputs(), steps: stepsOn, systems: systemsOn, each: group.length ? sentEach(group) : undefined });
       return true;
     } catch (e) {
       error = (e as Error).message;
@@ -310,7 +314,7 @@
 
 {#snippet stopped(p: TaskPlan)}
   {#each p.blocked || [] as b, i (i)}<p class="problem"><Dot state="bad" />{b}</p>{/each}
-  {#each (p.systems || []).filter((s) => s.left_out) as s (s.system)}<p class="quiet">{s.system}: {s.left_out}</p>{/each}
+  {#each (p.systems || []).filter((s) => s.left_out) as s, i (i)}<p class="quiet">{s.for ? s.for.name + " · " : ""}{s.system}: {s.left_out}</p>{/each}
 {/snippet}
 {#snippet found(p: TaskPlan)}
   {#if !onePage}<h2>{t("Here is what incentru found.")}</h2>{/if}
@@ -350,6 +354,19 @@
   {#if step === 0}
     {#if !onePage || form.inputs.length}
     <form class="panel" onsubmit={next}>
+      {#if group.length}
+        <div class="group">
+          <h3>{tn(group.length, "For {n} person", "For {n} people")}</h3>
+          <ul>
+            {#each group as p (p)}
+              <li>
+                <span>{p.item.title}{#if p.systems}<span class="note">{p.systems.join(", ")}</span>{/if}</span>
+                {#if group.length > 1}<Button kind="quiet" label={t("Leave out {name}", { name: p.item.title })} onclick={() => (group = group.filter((x) => x !== p))}>{t("Leave out")}</Button>{/if}
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
       {#each shownInputs as input (input.key)}
         <Input {input} {system} note={noteFor(input)} id={"in-" + input.key} bind:value={values[input.key]} />
       {/each}
@@ -431,13 +448,16 @@
             <table>
               <thead><tr><th scope="col">{t("System")}</th><th scope="col">{t("What")}</th><th scope="col">{t("Now")}</th><th scope="col">{t("After")}</th></tr></thead>
               <tbody>
-                {#each rows as r, i (i)}
+                {#each rows as g (g.n)}
+                {#if g.name}<tr class="who"><th scope="rowgroup" colspan="4">{g.name}</th></tr>{/if}
+                {#each g.rows as r, i (i)}
                   <tr>
                     <td data-label={t("System")}>{r.system}</td>
                     <td data-label={t("What")}>{r.what}{#if r.problem}<span class="problem"><Dot state="warn" />{r.problem}</span>{/if}</td>
                     <td data-label={t("Now")}>{r.now}</td>
                     <td data-label={t("After")}>{r.after}</td>
                   </tr>
+                {/each}
                 {/each}
               </tbody>
             </table>
@@ -446,7 +466,7 @@
           <p>{t("Nothing needs to change.")}</p>
         {/if}
         {#if plan.at}<p>{t("It runs on {when}, while incentru is open.", { when: whenText })}</p>{/if}
-        {#each left as l (l.system)}<p class="quiet">{t("Left out in {system}: administrator rights ({names})", { system: l.system, names: l.names })}</p>{/each}
+        {#each left as l, i (i)}<p class="quiet">{t("Left out in {system}: administrator rights ({names})", { system: l.system, names: l.names })}</p>{/each}
         {#each plan.results || [] as r, i (i)}<Shown shown={r} />{/each}
         {@render stopped(plan)}
       {/if}
@@ -483,7 +503,7 @@
       {#if undo}
         <div class="confirm" role="group" aria-label={t("Undo")}>
           <h3>{t("Undo will do this:")}</h3>
-          <ul>{#each undo.steps || [] as s (s.id)}<li>{s.system} · {s.preview?.summary || s.title}{#if s.message} <span class="quiet">{s.message}</span>{/if}</li>{/each}</ul>
+          <ul>{#each undo.steps || [] as s (s.id)}<li>{s.for ? s.for.name + " · " : ""}{s.system} · {s.preview?.summary || s.title}{#if s.message} <span class="quiet">{s.message}</span>{/if}</li>{/each}</ul>
           <div class="buttons">
             <Button onclick={() => (undo = undefined)}>{t("Keep the changes")}</Button>
             <Button kind="primary" disabled={busy} onclick={() => doUndo()}>{t("Undo them")}</Button>
@@ -492,7 +512,7 @@
       {/if}
       <!-- The steps above already say which were undone: only what could not be undone is repeated here. -->
   {#if undone?.steps?.some((s) => !s.ok)}
-        <ul class="undone">{#each undone.steps.filter((s) => !s.ok) as s (s.id)}<li><Dot state="bad" />{s.system} · {s.title}: {s.message || t("Couldn't undo it")}</li>{/each}</ul>
+        <ul class="undone">{#each undone.steps.filter((s) => !s.ok) as s (s.id)}<li><Dot state="bad" />{s.for ? s.for.name + " · " : ""}{s.system} · {s.title}: {s.message || t("Couldn't undo it")}</li>{/each}</ul>
       {/if}
       {#if repeats && over(run) && run.state !== "undone"}
         <p class="quiet">{ready && !ready.on ? t("Next time, should incentru prepare this by itself? It will still ask you first.") : t("Should incentru do this by itself next time? It will still ask you first.")}</p>
@@ -538,6 +558,16 @@
     td{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:4px 16px;border-top:0}
     td::before{content:attr(data-label);color:var(--text-2)}
   }
+  .who th{border-top:1px solid var(--border);color:var(--text);font-weight:600}
+  @media (max-width:640px){
+    .who{padding:0}
+    .who th{display:block;border-top:0}
+  }
+  .group{display:flex;flex-direction:column;gap:8px}
+  .group ul{display:flex;flex-direction:column;max-height:320px;overflow-y:auto;border:1px solid var(--border);border-radius:14px}
+  .group li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:4px 16px}
+  .group li + li{border-top:1px solid var(--border)}
+  .group .note{display:block}
   .problem{display:flex;align-items:center;gap:8px;margin-top:4px;color:var(--text-2);font-size:14px}
   .confirm{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2)}
   .confirm ul{display:flex;flex-direction:column;gap:6px;padding-left:4px}

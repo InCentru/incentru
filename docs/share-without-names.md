@@ -25,6 +25,9 @@ This works without an AI tool and without an account.
 A list saved by a routine is a copy too: on the routine's page, **Save a copy without names**
 under a run saves the same list as a spreadsheet, CSV or PDF.
 
+[Who has access](access.md#save-the-result) and an access review are saved the same way. Only those two can
+also be saved with names.
+
 ## What gets replaced
 
 incentru replaces what it can recognise:

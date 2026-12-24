@@ -197,6 +197,17 @@ func TestNextKeepsTheClockAcrossMonthsAndDaylightSaving(t *testing.T) {
 	if got := Next(contract.Schedule{Every: "weekdays", At: "08:00"}, time.Date(2026, 12, 18, 9, 0, 0, 0, bucharest)); got.Weekday() != time.Monday {
 		t.Fatalf("weekdays: %v", got)
 	}
+	// A quarter starts in January, April, July and October; the 31st of April is its last day.
+	quarter := contract.Schedule{Every: "quarter", Day: 31, At: "09:00"}
+	at := time.Date(2026, 1, 31, 9, 0, 0, 0, bucharest)
+	for _, want := range []string{"2026-04-30", "2026-07-31", "2026-10-31", "2027-01-31"} {
+		if at = Next(quarter, at); at.Format("2006-01-02 15:04") != want+" 09:00" {
+			t.Fatalf("quarter: %v, want %s", at, want)
+		}
+	}
+	if err := checkSchedule(contract.Schedule{Every: "quarter", At: "09:00"}); err == nil {
+		t.Fatal("a quarter with no day")
+	}
 }
 
 func TestMorningCheckRunsOnceAndOnceLateAfterSleep(t *testing.T) {

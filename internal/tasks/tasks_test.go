@@ -72,6 +72,13 @@ const testModule = `{"contract":1,"key":"dir","name":"Example Directory","kind":
      {"key":"invite","title":"Invite","action":"invite","input":{"email":"input.who","password":"input.password"}},
      {"key":"staff","title":"Add to staff","action":"grant","input":{"group":"'staff'","member":"input.who"}},
      {"key":"admins","title":"Add to admins","action":"grant","input":{"group":"'admins'","member":"input.who"}}]},
+  {"key":"out","title":"Turn someone off","family":"people","inputs":[
+     {"key":"person","label":"Who","type":"person","required":true},{"key":"groups","label":"Groups","type":"list"}],
+   "steps":[
+     {"key":"off","title":"Turn off the account","action":"disable","input":{"id":"input.person.id"}},
+     {"key":"leave","title":"Remove from groups","action":"remove_member","each":"input.groups","optional":true,
+      "input":{"group":"item","member":"input.person.id"}},
+     {"key":"gone","title":"Delete the account","action":"delete","input":{"id":"input.person.id"},"wait_days":30}]},
   {"key":"count","title":"Count accounts","recipe":"report","steps":[
      {"key":"list","title":"List accounts","action":"list","show":{"label":"Accounts","rows":"out.items","columns":[{"label":"Name","value":"row.name"}]}}]}
 ]}`

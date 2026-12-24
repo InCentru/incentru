@@ -28,6 +28,9 @@ type CopySource struct {
 	List   string    `json:"list,omitempty"`
 	// Report is the plan a report's page was made from.
 	Report string `json:"report,omitempty"`
+	// Review is an access review, and Access the table of who has access as the query picks it.
+	Review string             `json:"review,omitempty"`
+	Access *PeopleAccessQuery `json:"access,omitempty"`
 }
 
 // CopyFind is a search as the Find page makes it.
@@ -74,6 +77,9 @@ type CopyFile struct {
 type CopySave struct {
 	Source CopySource `json:"source"`
 	Format string     `json:"format"`
+	// Names keeps people's names in the file. Only Review and Access can have them, and nothing
+	// of the file is kept.
+	Names bool `json:"names,omitempty"`
 }
 
 // CopySummary is a copy kept on this computer. Its title is real: it is shown only here.

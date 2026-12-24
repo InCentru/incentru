@@ -117,6 +117,8 @@ type RoutineFinding struct {
 	Count  int      `json:"count"`
 	Items  []string `json:"items,omitempty"`
 	Fix    string   `json:"fix,omitempty"`
+	// Review is the access review that is ready to go through.
+	Review string `json:"review,omitempty"`
 }
 
 // ReadyRoutine is a ready-made routine, turned on with one switch.
