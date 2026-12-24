@@ -621,7 +621,7 @@
       "Spreadsheets changed": "Tabele schimbate",
       "Spreadsheets changed on {system}: {count}": "Tabele schimbate pe {system}: {count}",
       "Lists the spreadsheets, each with its size, when it last changed, and its sheets with their columns and how many rows they hold. Reads no cells but the column names.": "Listează foile de calcul, fiecare cu mărimea, data ultimei modificări și foile ei, cu coloanele și numărul de rânduri. Nu citește alte celule în afară de numele coloanelor.",
-      "Its name, such as Prices.xlsx. Leave empty when there is only one.": "Numele ei, de exemplu Prices.xlsx. Lasă gol când e una singură.",
+      "Its name, such as Prices.xlsx. Leave empty when there is only one.": "Numele lui, de exemplu Prices.xlsx. Lasă gol când e unul singur.",
       "Leave empty for the first one.": "Lasă gol pentru prima.",
       "Text to look for": "Text de căutat",
       "Only rows with this text in one of their cells.": "Doar rândurile care au acest text într-una din celule.",

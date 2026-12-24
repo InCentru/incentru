@@ -4,6 +4,7 @@
 package tasks
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -102,7 +103,10 @@ func pickedValue(in contract.TaskInput, v any, field string, c Conn, s *index.Se
 	var b map[string]any
 	var name string
 	if in.Type == index.KindPerson {
-		if id, _ := picked["person"].(string); isPicked && (s == nil || s.People.ByID[id] == nil) {
+		if !isPicked {
+			return typedPerson(idText(v), field, c, s, snap), nil
+		}
+		if id, _ := picked["person"].(string); s == nil || s.People.ByID[id] == nil {
 			m := i18n.F("That person is no longer in what incentru found in your systems. Pick them again.")
 			return "", &m
 		}
@@ -147,6 +151,47 @@ func pickedValue(in contract.TaskInput, v any, field string, c Conn, s *index.Se
 		return value, nil
 	}
 	return "", &m
+}
+
+// typedPerson is the field of the person someone typed, for connection c: the account of its
+// system with that id, email or login, else the account of whoever has that email elsewhere, else
+// the text itself. An id or a login of another system is never looked up: account 5 there can be
+// someone else here.
+func typedPerson(text, field string, c Conn, s *index.Searcher, snap *index.Snapshot) string {
+	if snap == nil {
+		return text
+	}
+	value := func(a *index.Account) string {
+		switch field {
+		case "id":
+			return cmp.Or(a.ID, text)
+		case "login":
+			return cmp.Or(a.Login, text)
+		}
+		if all := a.AllEmails(); a.Email == "" && len(all) > 0 {
+			return all[0]
+		}
+		return cmp.Or(a.Email, text)
+	}
+	for _, is := range []func(a *index.Account) bool{
+		func(a *index.Account) bool { return a.ID == text },
+		func(a *index.Account) bool { return slices.Contains(a.AllEmails(), strings.ToLower(text)) },
+		func(a *index.Account) bool { return a.Login != "" && strings.EqualFold(a.Login, text) },
+	} {
+		for i := range snap.Accounts {
+			if is(&snap.Accounts[i]) {
+				return value(&snap.Accounts[i])
+			}
+		}
+	}
+	if strings.Contains(text, "@") {
+		if b, _ := bindPerson(text, c, s, snap); b["found"] == true {
+			if v, _ := b[field].(string); v != "" {
+				return v
+			}
+		}
+	}
+	return text
 }
 
 // idText is a typed value as text; a number is written in full.
