@@ -528,6 +528,9 @@ func truth(v any) bool {
 	return false
 }
 
+// Time reads a time as systems write it: see when. It is zero when v is not one.
+func Time(v any) time.Time { return when(v) }
+
 // when reads a time written as RFC 3339 (with or without a colon in the offset), a date, or seconds or milliseconds since 1970.
 func when(v any) time.Time {
 	switch x := v.(type) {

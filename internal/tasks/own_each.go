@@ -1,0 +1,531 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package tasks
+
+import (
+	"maps"
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/preview"
+)
+
+// EachOf is the list a step of an own task goes through.
+type EachOf struct {
+	contract.OwnEach
+	// Title and Conn are the action the list comes from and its system.
+	Title string `json:"title"`
+	Conn  string `json:"conn"`
+	// BySeen says the conditions are judged on the copy of the list Request.Seen gives.
+	BySeen bool `json:"by_seen,omitempty"`
+}
+
+// Seen gives the copy of what an action of connection conn gave that whoever asked for the plan
+// may see. It keeps the shape of out: a value it hides is another value in the same place, or none.
+type Seen func(conn string, out any) any
+
+// eachKey is the bound input of a step that goes through a list: what it sends for each thing.
+const eachKey = "each"
+
+// rows are the things the stage runs for. pending says the step that finds them has not run yet.
+// When there are none, or they cannot be used, the stage is left out or blocked.
+func (s *System) rows(seen Seen, now time.Time, source func(step string) *System) (rows []any, pending bool) {
+	src := source(s.Each.Step)
+	out, state := src.output()
+	switch state {
+	case StatePending:
+		return nil, true
+	case StateFailed:
+		s.Blocked = note(i18n.F("%s could not be read in %s, and a later step needs it.", i18n.M(s.Each.Title), i18n.V(s.Each.Conn)))
+		return nil, false
+	}
+	shownOut := out
+	if s.Each.BySeen {
+		if seen == nil {
+			// What the conditions may be judged on is no longer known.
+			s.Blocked = note(i18n.F("The task changed since it was planned."))
+			return nil, false
+		}
+		shownOut = seen(src.Conn, out)
+	}
+	all := listAt(out, shownOut, splitPath(s.Each.List))
+	for _, x := range all {
+		if !slices.ContainsFunc(s.Each.Where, func(w contract.OwnWhere) bool { return !meets(w, x, now) }) {
+			rows = append(rows, x.real)
+		}
+	}
+	switch {
+	case len(all) == 0:
+		s.LeftOut = note(i18n.F("Nothing came from %s.", i18n.M(s.Each.Title)))
+	case len(rows) == 0:
+		s.LeftOut = note(i18n.F("Nothing from %s meets the conditions.", i18n.M(s.Each.Title)))
+	}
+	return rows, false
+}
+
+func splitPath(path string) []string {
+	if path == "" {
+		return nil
+	}
+	return strings.Split(path, ".")
+}
+
+// both is a value and the copy of it that may be seen.
+type both struct{ real, seen any }
+
+// hidden stands for the copy of a value that has none of the same shape.
+type hidden struct{}
+
+// listAt are the things in the list at the path. A list on the way is gone through item by item.
+func listAt(real, seen any, path []string) []both {
+	switch x := real.(type) {
+	case []any:
+		var out []both
+		for i, y := range x {
+			if m, ok := y.(map[string]any); ok && len(path) == 0 {
+				out = append(out, both{m, itemOf(seen, i, len(x))})
+				continue
+			}
+			if len(path) > 0 {
+				out = append(out, listAt(y, itemOf(seen, i, len(x)), path)...)
+			}
+		}
+		return out
+	case map[string]any:
+		if len(path) > 0 {
+			return listAt(x[path[0]], fieldOf(seen, path[0]), path[1:])
+		}
+	}
+	return nil
+}
+
+func itemOf(seen any, i, n int) any {
+	if list, ok := seen.([]any); ok && len(list) == n {
+		return list[i]
+	}
+	return hidden{}
+}
+
+func fieldOf(seen any, key string) any {
+	if m, ok := seen.(map[string]any); ok {
+		if v, ok := m[key]; ok {
+			return v
+		}
+	}
+	return hidden{}
+}
+
+// bothAt are the values at the path, each with its copy. An object at the end of the path is one
+// value; a value that is not there gives none.
+func bothAt(x both, path []string) []both {
+	switch v := x.real.(type) {
+	case nil:
+		return nil
+	case []any:
+		var out []both
+		for i, y := range v {
+			out = append(out, bothAt(both{y, itemOf(x.seen, i, len(v))}, path)...)
+		}
+		return out
+	case map[string]any:
+		if len(path) > 0 {
+			return bothAt(both{v[path[0]], fieldOf(x.seen, path[0])}, path[1:])
+		}
+	default:
+		if len(path) > 0 {
+			return nil
+		}
+	}
+	return []both{x}
+}
+
+// meets says the thing meets the condition. A value whose copy is not the value itself meets no
+// condition, whichever it is, so that nothing can be learned of it by what is picked. The one
+// exception is what a value looks like, when its copy says so.
+func meets(w contract.OwnWhere, x both, now time.Time) bool {
+	values := slices.DeleteFunc(bothAt(x, strings.Split(w.Field, ".")), func(v both) bool {
+		return empty(v.real) && reflect.DeepEqual(v.real, v.seen)
+	})
+	if w.Is == contract.WhereLooks || w.Is == contract.WhereMailDomain {
+		return slices.ContainsFunc(values, func(v both) bool {
+			word, ok := lookOf(w.Is, v)
+			return ok && slices.Contains(w.Values(), any(word))
+		})
+	}
+	if slices.ContainsFunc(values, func(v both) bool { return !reflect.DeepEqual(v.real, v.seen) }) {
+		return false
+	}
+	some := func(is func(real any) bool) bool {
+		return slices.ContainsFunc(values, func(v both) bool { return is(v.real) })
+	}
+	compare := func(is func(text, with string) bool) func(any) bool {
+		return func(real any) bool {
+			if !scalar(real) {
+				return false
+			}
+			text := strings.ToLower(strings.TrimSpace(plainText(real)))
+			return slices.ContainsFunc(w.Values(), func(with any) bool {
+				return is(text, strings.ToLower(strings.TrimSpace(plainText(with))))
+			})
+		}
+	}
+	same := func(a, b string) bool { return a == b }
+	number := func(is func(n, with float64) bool) func(any) bool {
+		return func(real any) bool {
+			n, ok := numberOf(real)
+			with, _ := w.Value.(float64)
+			return ok && is(n, with)
+		}
+	}
+	day := func(is func(t, from time.Time) bool) func(any) bool {
+		return func(real any) bool {
+			t := index.Time(real)
+			days, _ := w.Value.(float64)
+			return !t.IsZero() && is(t, now.AddDate(0, 0, -int(days)))
+		}
+	}
+	switch w.Is {
+	case contract.WhereIs:
+		return some(compare(same))
+	case contract.WhereIsNot:
+		return !some(compare(same))
+	case contract.WhereContains:
+		return some(compare(strings.Contains))
+	case contract.WhereContainsNot:
+		return !some(compare(strings.Contains))
+	case contract.WhereStartsWith:
+		return some(compare(strings.HasPrefix))
+	case contract.WhereEndsWith:
+		return some(compare(strings.HasSuffix))
+	case contract.WhereEmpty:
+		return len(values) == 0
+	case contract.WhereNotEmpty:
+		return len(values) > 0
+	case contract.WhereMoreThan:
+		return some(number(func(n, with float64) bool { return n > with }))
+	case contract.WhereLessThan:
+		return some(number(func(n, with float64) bool { return n < with }))
+	case contract.WhereNewer:
+		return some(day(time.Time.After))
+	case contract.WhereOlder:
+		return some(day(time.Time.Before))
+	}
+	return false
+}
+
+// lookOf is what the value looks like, or whose mail domain it is at: from the facts in its copy,
+// or from the value when the copy is the value itself.
+func lookOf(is string, v both) (string, bool) {
+	if facts, ok := v.seen.(map[string]any); ok {
+		key := "looks"
+		if is == contract.WhereMailDomain {
+			key = "domain_type"
+		}
+		word, ok := facts[key].(string)
+		return word, ok
+	}
+	text, ok := v.real.(string)
+	if !ok || !reflect.DeepEqual(v.real, v.seen) {
+		return "", false
+	}
+	looks, domain := masking.Looks(text)
+	if is == contract.WhereMailDomain {
+		return domain, domain != ""
+	}
+	return looks, looks != ""
+}
+
+func numberOf(v any) (float64, bool) {
+	switch x := v.(type) {
+	case float64:
+		return x, true
+	case string:
+		n, err := strconv.ParseFloat(strings.TrimSpace(x), 64)
+		return n, err == nil
+	}
+	return 0, false
+}
+
+// itemForm is the form of the details the stage takes from each thing of its list, or of the
+// others.
+func (s *System) itemForm(form []contract.TaskInput, items bool) []contract.TaskInput {
+	return slices.DeleteFunc(slices.Clone(form), func(in contract.TaskInput) bool {
+		return items != slices.ContainsFunc(s.Given, func(g Given) bool { return g.Key == in.Key && g.Item != "" })
+	})
+}
+
+// fillEach binds the stage's details for every thing in rows. shared are the details that are the
+// same for all, checked, but for those in left.
+func (e *Engine) fillEach(s *System, d Def, part Part, shared map[string]any, left []string, rows []any, searcher *index.Searcher) error {
+	s.Spec = part.Task
+	if s.LeftOut != nil {
+		return nil
+	}
+	if len(rows) > contract.MaxStepItems {
+		s.Blocked = note(i18n.F("%s gives more than %s to go through: add a condition, or ask for fewer.",
+			i18n.M(s.Each.Title), i18n.V(strconv.Itoa(contract.MaxStepItems))))
+		return nil
+	}
+	form := s.itemForm(d.Inputs, true)
+	var bound []map[string]any
+	keys := map[string]bool{}
+	for _, row := range rows {
+		values := map[string]any{}
+		for _, g := range s.Given {
+			if g.Item == "" {
+				continue
+			}
+			in := form[slices.IndexFunc(form, func(in contract.TaskInput) bool { return in.Key == g.Key })]
+			v, problem := pickFound(row, contract.OwnFrom{Value: g.Item, Take: contract.TakeFirst}, in, part, s.Each.Conn != s.Conn)
+			if problem == nil && empty(v) && in.Required {
+				problem = note(i18n.F("Something from %s has nothing for %s: add a condition that leaves it out.", i18n.M(s.Each.Title), i18n.M(in.Label)))
+			}
+			if problem != nil {
+				s.Blocked = problem
+				return nil
+			}
+			values[g.Key] = v
+		}
+		checked, none, err := check(ownForm(form, s.Given), values, e.cfg.Now())
+		if err != nil {
+			return err
+		}
+		maps.Copy(checked, shared)
+		none = append(none, left...)
+		maps.DeleteFunc(checked, func(k string, v any) bool { return slices.Contains(none, k) || empty(v) })
+		sent, msg := bindAction(d.Inputs, checked, part.Conn, actionOf(part), searcher)
+		if msg != nil {
+			s.LeftOut = msg
+			return nil
+		}
+		for _, in := range d.Inputs {
+			if m, ok := sent[in.Key].(map[string]any); ok && contract.IsIndexKind(in.Type) {
+				sent[in.Key] = m[sendKey]
+			}
+		}
+		for k := range sent {
+			keys[k] = true
+		}
+		if !slices.ContainsFunc(bound, func(x map[string]any) bool { return reflect.DeepEqual(x, sent) }) {
+			bound = append(bound, sent)
+		}
+	}
+	step := part.Task.Steps[0]
+	step.Each, step.Input = "input."+eachKey, map[string]string{}
+	items := make([]any, len(bound))
+	for i, row := range bound {
+		for k := range keys {
+			step.Input[k] = "item[" + strconv.Quote(k) + "]"
+			if _, ok := row[k]; !ok {
+				row[k] = nil // it is not sent for this one
+			}
+		}
+		items[i] = row
+	}
+	s.Spec.Steps, s.Bound = []contract.Step{step}, map[string]any{eachKey: items}
+	return nil
+}
+
+// fillAll binds the details of the stage, for each thing of its list when it goes through one.
+func (e *Engine) fillAll(s *System, d Def, part Part, checked map[string]any, left []string, rows []any, searcher *index.Searcher) error {
+	if s.Each != nil {
+		return e.fillEach(s, d, part, checked, left, rows, searcher)
+	}
+	s.fill(d, part, checked, left, searcher)
+	return nil
+}
+
+// eachDetails checks the list the step goes through, and what it takes from each thing in it.
+func (b *ownBuild) eachDetails(s contract.OwnStep, d Def) *i18n.Msg {
+	src := b.stages[slices.IndexFunc(b.stages, func(x Stage) bool { return x.Key == s.Each.Step })]
+	a := src.Def.ActionOf()
+	if a == nil {
+		return nil // that step has a problem of its own
+	}
+	at := func(path string) string {
+		if s.Each.List == "" {
+			return path
+		}
+		return s.Each.List + "." + path
+	}
+	if !givesList(a, s.Each.List) {
+		return note(i18n.F("%s gives no list at %s.", i18n.M(src.Def.Title), i18n.V(s.Each.List)))
+	}
+	paths := []string{}
+	for _, w := range s.Each.Where {
+		paths = append(paths, at(w.Field))
+	}
+	for _, k := range sortedOwn(s.Input) {
+		if item := s.Input[k].Item; item != "" {
+			paths = append(paths, at(item))
+		}
+	}
+	for _, p := range paths {
+		if !gives(a, p) {
+			return note(i18n.F("%s gives no %s.", i18n.M(src.Def.Title), i18n.V(p)))
+		}
+	}
+	return nil
+}
+
+// schemaAt walks the action's output schema to the path, through lists. known is false where the
+// schema does not say what is there.
+func schemaAt(a *contract.Action, path string) (p map[string]any, there, known bool) {
+	p = a.OutputSchema
+	if p == nil {
+		return nil, true, false
+	}
+	for _, k := range splitPath(path) {
+		p = throughLists(p)
+		props, _ := p["properties"].(map[string]any)
+		if len(props) == 0 {
+			return nil, true, false
+		}
+		child, ok := props[k].(map[string]any)
+		if !ok {
+			more, said := p["additionalProperties"]
+			return nil, said && more != false, false
+		}
+		p = child
+	}
+	return p, true, true
+}
+
+func throughLists(p map[string]any) map[string]any {
+	for {
+		items, ok := p["items"].(map[string]any)
+		if !ok {
+			return p
+		}
+		p = items
+	}
+}
+
+// gives says the action's output has the path, as far as its schema tells.
+func gives(a *contract.Action, path string) bool {
+	_, there, _ := schemaAt(a, path)
+	return there
+}
+
+func givesList(a *contract.Action, path string) bool {
+	p, there, known := schemaAt(a, path)
+	if !known {
+		return there
+	}
+	// A list may also stand further out, on the way to an object in each of its things.
+	if hasType(p, "array") || p["items"] != nil {
+		return true
+	}
+	for i := strings.LastIndex(path, "."); i > 0; i = strings.LastIndex(path[:i], ".") {
+		if q, _, _ := schemaAt(a, path[:i]); q["items"] != nil {
+			return true
+		}
+	}
+	return a.OutputSchema["items"] != nil || p["type"] == nil
+}
+
+// daysAgo is the date n days before now as the detail takes it.
+func daysAgo(in contract.TaskInput, n int, now time.Time) (any, *i18n.Msg) {
+	day := time.Date(now.Year(), now.Month(), now.Day()-n, 0, 0, 0, 0, now.Location())
+	switch in.Type {
+	case "text", "date":
+		return day.Format(time.DateOnly), nil
+	case "datetime":
+		return day.Format(time.RFC3339), nil
+	}
+	return nil, note(i18n.F("%s does not take a date.", i18n.M(in.Label)))
+}
+
+// EachWords say in words what a step goes through and which things it picks. label names a field
+// of them; nil makes a name from the field's key.
+func EachWords(each contract.OwnEach, title i18n.Msg, conn string, label func(field string) i18n.Msg) []i18n.Msg {
+	out := []i18n.Msg{i18n.F("For each one from %s in %s", title, i18n.V(conn))}
+	for _, w := range each.Where {
+		out = append(out, WhereWords(w, label))
+	}
+	return out
+}
+
+// whereSaid is each condition in words: the field, then the value.
+var whereSaid = map[string]string{
+	contract.WhereIs:          "%s is %s",
+	contract.WhereIsNot:       "%s is not %s",
+	contract.WhereContains:    "%s contains %s",
+	contract.WhereContainsNot: "%s does not contain %s",
+	contract.WhereStartsWith:  "%s starts with %s",
+	contract.WhereEndsWith:    "%s ends with %s",
+	contract.WhereMoreThan:    "%s is more than %s",
+	contract.WhereLessThan:    "%s is less than %s",
+	contract.WhereLooks:       "%s looks like %s",
+	contract.WhereMailDomain:  "%s is an address at %s",
+}
+
+// lookSaid is each word of WhereLooks and WhereMailDomain in words.
+var lookSaid = map[string]string{
+	masking.ShapeNumber:        "a number",
+	masking.ShapeRandom:        "random letters",
+	masking.ShapeWordAndNumber: "a word and a number",
+	masking.ShapeWord:          "a word",
+	masking.DomainPublic:       "a public mail provider",
+	masking.DomainDisposable:   "a throwaway mail provider",
+	masking.DomainOwn:          "a domain of its own",
+}
+
+// WhereWords says the condition in words.
+func WhereWords(w contract.OwnWhere, label func(field string) i18n.Msg) i18n.Msg {
+	name := i18n.V(preview.Humanize(w.Field))
+	if label != nil {
+		name = label(w.Field)
+	}
+	switch w.Is {
+	case contract.WhereEmpty:
+		return i18n.F("Only when %s is empty", name)
+	case contract.WhereNotEmpty:
+		return i18n.F("Only when %s is not empty", name)
+	case contract.WhereNewer, contract.WhereOlder:
+		n, _ := w.Value.(float64)
+		if w.Is == contract.WhereNewer {
+			return i18n.F("Only when %s is in the last %s", name, i18n.P(int(n), "%d day", "%d days"))
+		}
+		return i18n.F("Only when %s is more than %s ago", name, i18n.P(int(n), "%d day", "%d days"))
+	}
+	var values i18n.Msg
+	for i, v := range w.Values() {
+		word := i18n.V("“" + preview.Words(v) + "”")
+		if s, ok := v.(string); ok && (w.Is == contract.WhereLooks || w.Is == contract.WhereMailDomain) {
+			word = i18n.F(lookSaid[s])
+		} else if _, ok := v.(string); !ok {
+			word = i18n.V(preview.Words(v))
+		}
+		if i == 0 {
+			values = word
+		} else {
+			values = i18n.F("%s or %s", values, word)
+		}
+	}
+	return i18n.F("Only when %s", i18n.F(whereSaid[w.Is], name, values))
+}
+
+// FieldLabel names a field of the things in the list at list, by the action's output schema.
+func FieldLabel(a *contract.Action, list, field string) i18n.Msg {
+	if a != nil {
+		path := field
+		if list != "" {
+			path = list + "." + field
+		}
+		if p, _, known := schemaAt(a, path); known {
+			if s, _ := p[contract.WordTitle].(string); s != "" {
+				return i18n.M(s)
+			}
+		}
+	}
+	return i18n.V(preview.Humanize(field))
+}

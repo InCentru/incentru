@@ -435,6 +435,18 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 		for _, k := range st.Systems {
 			s.Systems = append(s.Systems, slots[k])
 		}
+		if st.Each != nil {
+			// A condition is never left out: the task would change more than its owner chose.
+			for _, w := range st.Each.Where {
+				if own(w.Value) {
+					return out, &ProblemError{i18n.F("A condition in step %s names somebody, so the task cannot be saved to a file: change the condition first.",
+						i18n.V(strconv.Itoa(i+1)))}
+				}
+			}
+			each := *st.Each
+			each.Step = steps[each.Step]
+			s.Each = &each
+		}
 		s.Choices, s.Input = nil, nil
 		for k, on := range st.Choices {
 			slot, key, _ := strings.Cut(k, "/")
@@ -455,6 +467,7 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 				from := *v.From
 				from.Step = steps[from.Step]
 				v = contract.OwnValue{From: &from}
+			case v.Item != "", v.DaysAgo != nil:
 			case contract.IsIndexKind(in.Type) || own(v.Always):
 				v = contract.OwnValue{Ask: asks.ask(in, v.Always, nil, def.Systems(), def.Title)}
 				out.Asked = append(out.Asked, in.Label)
