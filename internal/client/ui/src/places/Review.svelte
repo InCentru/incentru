@@ -5,7 +5,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { post, put } from "../lib/api";
-  import { t, tn } from "../lib/i18n";
+  import { locale, t, tn } from "../lib/i18n";
   import { app, toast } from "../lib/store.svelte";
   import type { Mark, ReviewPerson, ReviewRow, ReviewView } from "../lib/types";
   import Button from "../parts/Button.svelte";
@@ -123,7 +123,7 @@
   }
   const go = (people: ReviewPerson[]) => (location.hash = takeAway(people));
   const count = (people: ReviewPerson[]) => new Set(people.map((p) => p.id)).size;
-  const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "long" });
+  const day = (iso: string) => new Date(iso).toLocaleDateString(locale(), { dateStyle: "long" });
 </script>
 
 <a class="back" href="#reviews"><Icon name="back" size={18} />{t("Access reviews")}</a>

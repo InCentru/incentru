@@ -5,7 +5,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, get, post } from "../lib/api";
-  import { t, tn } from "../lib/i18n";
+  import { locale, t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
   import { toast } from "../lib/store.svelte";
   import type { ReviewSummary } from "../lib/types";
@@ -45,7 +45,7 @@
     }
     busy = false;
   }
-  const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "long" });
+  const day = (iso: string) => new Date(iso).toLocaleDateString(locale(), { dateStyle: "long" });
 </script>
 
 <PageHeader title={t("Access reviews")} line={t("Go through who has access, and say of every account whether it stays. The list is kept as it was on the day.")} />
