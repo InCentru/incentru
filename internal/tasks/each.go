@@ -200,26 +200,6 @@ func whoIs(v any, s *index.Searcher) (id, name string) {
 	return id, name
 }
 
-// giveUp cancels what the run still waits to do for a person something failed for.
-func (r *Run) giveUp(who *For) {
-	r.Lost = true
-	for _, s := range r.Plan.Systems {
-		if s.For.N != who.N || !slices.ContainsFunc(s.Steps, func(st *Step) bool { return st.State == StateWaiting }) {
-			continue
-		}
-		for _, st := range s.Steps[min(s.Next, len(s.Steps)):] {
-			if st.State != "" && st.State != StateWaiting {
-				continue
-			}
-			st.State = StateCancelled
-			for _, it := range st.Items {
-				it.State = StateCancelled
-			}
-		}
-		s.Next = len(s.Steps)
-	}
-}
-
 // waits says a step of the run waits for its day.
 func (r *Run) waits() bool {
 	return slices.ContainsFunc(r.Plan.Systems, func(s *System) bool {

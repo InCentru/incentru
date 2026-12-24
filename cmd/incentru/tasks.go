@@ -532,7 +532,7 @@ func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request
 	if err := printPasswords(stdout, e, r); err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
-	if r.State == tasks.RunFailed || r.State == tasks.RunStopped {
+	if r.Failed() || r.State == tasks.RunStopped {
 		return 1
 	}
 	return 0

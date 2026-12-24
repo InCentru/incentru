@@ -672,6 +672,8 @@ export interface TaskRun {
   task: string;
   title: string;
   state: string;
+  /** A step failed, also while the state is still "waiting" for other steps. */
+  failed?: boolean;
   summary: string;
   by: string;
   /** Who started it in one word: you, an AI tool or a routine. */

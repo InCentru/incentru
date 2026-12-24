@@ -52,7 +52,7 @@ func (o *nodeOps) taskFinished(r *tasks.Run) {
 	}
 	ctx := context.Background()
 	body := i18n.Tc(ctx, "Done.")
-	if r.State == tasks.RunFailed {
+	if r.Failed() {
 		body = i18n.Tc(ctx, "A step did not work. Open incentru to see what happened.")
 	}
 	if len(r.Made) > 0 {
@@ -580,7 +580,7 @@ func (o *nodeOps) shownViews(ctx context.Context, p *tasks.Plan) []client.TaskSh
 
 func (o *nodeOps) runView(ctx context.Context, r *tasks.Run) client.TaskRun {
 	changes, systems := r.Plan.Changes()
-	v := client.TaskRun{ID: r.ID, Task: r.Plan.Task, Title: o.taskTitle(ctx, r.Plan), State: r.State,
+	v := client.TaskRun{ID: r.ID, Task: r.Plan.Task, Title: o.taskTitle(ctx, r.Plan), State: r.State, Failed: r.Failed(),
 		Summary: changesSummary(ctx, changes, systems), At: r.At, Started: r.Started, Finished: r.Finished,
 		Late: r.Late, Systems: o.systemViews(ctx, r.Plan), Results: o.shownViews(ctx, r.Plan), About: about(r.Plan)}
 	if e, err := o.taskEngine(); err == nil {

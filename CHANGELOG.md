@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A step that fails in one system no longer stops a task in the others.** When a file can't be handed over
+  in one system, **Someone is leaving** still turns off the person's accounts in the rest. **Someone is
+  joining** and every other task over several systems work the same way. The run still counts as failed and
+  shows which step failed. See [When a step fails](docs/tasks.md#when-a-step-fails).
 - **An AI tool can write a job once, and incentru runs it again without AI.** For a job no task does, your AI
   tool writes the steps, and incentru runs all of them in one call. A job that changes something always waits
   for your approval, which shows the whole job in words. Save it from the approval or from

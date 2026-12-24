@@ -18,7 +18,7 @@
   import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Section from "../parts/Section.svelte";
-  import { dot, groups, line, over, ownId, stateWords } from "./tasks";
+  import { dot, groups, line, over, ownId, runState, stateWords } from "./tasks";
 
   const LATELY = 5;
   const TO_PICK = 30;
@@ -73,7 +73,7 @@
   const shown = $derived(groups(answers().tasks || [], system));
   const none = $derived(answers().overview?.connections === 0);
   const runLine = (r: TaskRun) =>
-    r.state === "scheduled" && r.at ? t("Runs {when}", { when: new Date(r.at).toLocaleString() }) : [stateWords(r.state), when(r.finished || r.started)].filter(Boolean).join(" · ");
+    r.state === "scheduled" && r.at ? t("Runs {when}", { when: new Date(r.at).toLocaleString() }) : [stateWords(runState(r)), when(r.finished || r.started)].filter(Boolean).join(" · ");
 </script>
 
 <PageHeader title={t("Tasks")} line={t("Everyday jobs in a few clicks, no AI needed. Each one shows what will change and waits for your OK.")} />
@@ -156,7 +156,7 @@
           </label>
         {:else}<a href={to("run", r.id)}>
           <span class="name">{r.title}</span>
-          <span class="line"><Dot state={dot(r.state)} />{runLine(r)}</span>
+          <span class="line"><Dot state={dot(runState(r))} />{runLine(r)}</span>
         </a>{/if}</li>
       {/each}
     </ul>

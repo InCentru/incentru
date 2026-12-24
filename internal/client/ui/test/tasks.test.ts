@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 import type { TaskPlan, TaskSummary } from "../src/lib/types";
-import { changes, choosing, count, csv, groups, nowFirst, routineFrom } from "../src/places/tasks";
+import { changes, choosing, count, csv, groups, nowFirst, routineFrom, runState } from "../src/places/tasks";
 
 const task = (id: string, family: string, systems: string[], changes = false): TaskSummary =>
   ({ id, title: id, family, systems, changes, report: !changes, steps: 1 });
@@ -82,4 +82,10 @@ test("there is something to choose with several systems or an optional step", ()
   expect(choosing({ steps_by_system: [{ system: "Shop", steps: [step(false)] }] })).toBe(false);
   expect(choosing({ steps_by_system: [{ system: "Shop", steps: [step(true)] }] })).toBe(true);
   expect(choosing({ steps_by_system: [{ system: "Shop", steps: [step(false)] }, { system: "Staff", steps: [step(false)] }] })).toBe(true);
+});
+
+test("a run with a failed step shows as failed while other steps wait", () => {
+  const run = { id: "r", task: "t", title: "T", summary: "", by: "You", by_kind: "you" as const, systems: null, can_undo: false };
+  expect(runState({ ...run, state: "waiting", failed: true })).toBe("failed");
+  expect(runState({ ...run, state: "waiting" })).toBe("waiting");
 });
