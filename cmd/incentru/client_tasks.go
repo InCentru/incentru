@@ -212,7 +212,7 @@ func (o *nodeOps) Actions(ctx context.Context, system string) ([]client.ActionSu
 			System: a.Conn.Name, Connector: a.Conn.Connector, About: actionAbout(ctx, t, a.About), Changes: a.Changes,
 			Expert: a.Expert, AlwaysApprove: a.AlwaysApprove, Blocked: a.Blocked}
 		for _, p := range a.Picks {
-			v.Picks = append(v.Picks, client.ActionPick{Key: p.Key, Kinds: p.Kinds, List: p.List})
+			v.Picks = append(v.Picks, client.ActionPick{Key: p.Key, Kinds: p.Kinds, List: t.of(p.List)})
 		}
 		out = append(out, v)
 	}
@@ -225,11 +225,11 @@ func actionAbout(ctx context.Context, t texts, a tasks.About) client.ActionAbout
 	case a.Kind == "":
 		return client.ActionAbout{Label: i18n.Tc(ctx, "Other")}
 	case a.Kind == "person" || a.Kind == "group":
-		return client.ActionAbout{Key: a.Kind, Kind: a.Kind, Label: kindLabel(ctx, nil, nil, a.Kind), List: a.Label}
+		return client.ActionAbout{Key: a.Kind, Kind: a.Kind, Label: kindLabel(ctx, nil, nil, a.Kind)}
 	case a.Label == "":
 		return client.ActionAbout{Key: a.Kind, Kind: a.Kind, Label: kindWords(ctx, a.Kind)}
 	}
-	return client.ActionAbout{Key: a.Kind + "/" + a.Label, Kind: a.Kind, Label: t.of(a.Label), List: a.Label}
+	return client.ActionAbout{Key: a.Kind + "/" + a.Label, Kind: a.Kind, Label: t.of(a.Label)}
 }
 
 // kindWords names the things of a kind a system keeps no list of.
@@ -288,7 +288,7 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 	password := false
 	for _, in := range d.Inputs {
 		v := client.TaskInput{Key: in.Key, Label: t.of(in.Label), Help: upperFirst(t.of(in.Help)), Type: in.Type, Required: in.Required, Default: in.Default,
-			Kinds: in.Kinds, List: in.List, Many: in.Many, More: in.More}
+			Kinds: in.Kinds, List: t.of(in.List), Many: in.Many, More: in.More}
 		if contract.IsIndexKind(in.Type) {
 			v.Pick = in.Type
 		}

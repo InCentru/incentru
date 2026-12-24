@@ -78,17 +78,15 @@ type ActionSummary struct {
 	Picks []ActionPick `json:"picks,omitempty"`
 }
 
-// ActionAbout is a kind of thing: Key tells the kinds of a system apart, Label names one, and
-// List is the label, in English, of the system's own list of them.
+// ActionAbout is a kind of thing: Key tells the kinds of a system apart, and Label names one.
 type ActionAbout struct {
 	Key   string `json:"key"`
 	Kind  string `json:"kind,omitempty"`
 	Label string `json:"label"`
-	List  string `json:"list,omitempty"`
 }
 
 // ActionPick is an input of an action that takes a person or a thing of one of Kinds, from the
-// system's list List when it is set.
+// system's list with the label List when it is set.
 type ActionPick struct {
 	Key   string   `json:"key"`
 	Kinds []string `json:"kinds"`
@@ -117,7 +115,7 @@ type TaskInput struct {
 	// Pick is the kind the field picks from the index (GET /api/find?kinds=), or "".
 	Pick string `json:"pick,omitempty"`
 	// Kinds are all the kinds an action's field picks from, and List the label of the system's
-	// list to pick from. Many says it takes several.
+	// list to pick from, as Find shows it. Many says it takes several.
 	Kinds []string `json:"kinds,omitempty"`
 	List  string   `json:"list,omitempty"`
 	Many  bool     `json:"many,omitempty"`
