@@ -604,7 +604,8 @@ and written to `reveal/<session id>/` in the state directory (files 0600, direct
   Expired files are deleted when `incentru mcp` starts and by the app.
 - **Record.** Every reveal is written to `activity.log` as an entry for the tool "incentru Client",
   with `"reveal":"session"` (a session was opened), `"reveal":"chat"` (a session was shown as its
-  chat) or `"reveal":"text"` (a pasted text was filled in)
+  chat), `"reveal":"text"` (a pasted text was filled in), `"reveal":"approval"` (a change waiting for
+  approval was shown) or `"reveal":"job"` (a [job an AI tool wrote](tasks.md#jobs-an-ai-tool-writes) was shown)
   and `"revealed": N`, the number of distinct values shown, never the values. These entries do not
   count as AI requests in the app's figures for today.
 - **Lock.** The `no_reveal` lock (see [Locks](locks.md#locks)) switches reveals off for the machine's owner.

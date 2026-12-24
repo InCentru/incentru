@@ -370,11 +370,13 @@ func (o *nodeOps) Approval(ctx context.Context, id string) (client.ApprovalDetai
 	}
 	d := approvalDetail(o.previewIn(ctx, inForce)(c), inForce, i18n.From(ctx))
 	d.Session, d.N = o.approvalCall(id)
-	if !inForce.NoReveal {
-		d.Written = o.approvalWritten(ctx, c)
+	shown := d.Filled
+	if w := o.writtenOf(c); w != nil {
+		d.Written = o.approvalWritten(ctx, w)
+		shown += w.Filled
 	}
-	if d.Filled > 0 {
-		o.recordReveal(ctx, "approval", c.Connection, d.Filled)
+	if shown > 0 {
+		o.recordReveal(ctx, "approval", c.Connection, shown)
 	}
 	return d, nil
 }

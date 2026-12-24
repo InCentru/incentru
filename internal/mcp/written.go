@@ -33,6 +33,12 @@ const writtenWaits = "a job an AI tool writes always waits until the user approv
 // userSees is what the AI tool reads of a failure whose words could hold a value it is not given.
 const userSees = "the user can see what happened in the incentru app"
 
+// noValuesKept is the answer for a job with a placeholder where the owner's no_reveal lock keeps no
+// value behind one: the job would be kept with it.
+const noValuesKept = `Not run: this machine keeps no value behind a placeholder, so a job cannot hold one. Nothing was read or changed. ` +
+	`For a detail of a step, let the job ask for it: "inputs":[{"key":"who","label":"Who","type":"text"}] in the job, {"ask":"who"} in the step, ` +
+	`and the placeholder in ` + "`inputs`" + ` of run_task.`
+
 // writeFormat explains the format of a job. It is sent only when asked for.
 const writeFormat = `Send the job as ` + "`job`" + ` to run_task:
 {"name":"Remove spam sign-ups","steps":[
@@ -297,6 +303,14 @@ func (s *server) writeJob(args map[string]any) (run, answer map[string]any, err 
 	}
 	if answer, err = s.mayUse(d); answer != nil || err != nil {
 		return nil, answer, err
+	}
+	for _, tok := range masking.Tokens(compactJSON(job)) {
+		if s.table.Reveal(tok) != any(tok) {
+			w.Filled++
+		}
+	}
+	if w.Filled > 0 && s.cfg.Locks.NoReveal {
+		return nil, refuse(noValuesKept), nil
 	}
 	if t, w.OnlyUser, answer, err = s.fillJob(t, d); answer != nil || err != nil {
 		return nil, answer, err

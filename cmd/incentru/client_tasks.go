@@ -351,11 +351,10 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 	f.CanSchedule = !password && o.canKeepRuns()
 	f.Suggests, f.Starts = d.Suggests(), d.Starts()
 	if d.Written != nil {
-		if inForce, _, err := nodeLocks(o.directory, o.locksFile, o.getenv); err == nil && !inForce.NoReveal {
-			if look, err := o.lookAtWritten(ctx, e, d.Written.Task); err == nil {
-				f.Look = &look
-			}
+		if look, err := o.lookAtWritten(ctx, e, d.Written.Task); err == nil {
+			f.Look = &look
 		}
+		o.revealedJob(ctx, d.Written)
 	}
 	return f, nil
 }

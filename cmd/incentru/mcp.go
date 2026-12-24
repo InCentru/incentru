@@ -137,6 +137,8 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 	}
 	if key, err := store.Key(); err == nil {
 		taskCfg.Written = tasks.NewWrittenStore(directory, key)
+		taskCfg.Written.NoValues = func() bool { return inForce.NoReveal }
+		taskCfg.Written.Sweep()
 	} else {
 		log.Debug("a job an AI tool writes cannot be kept, so none runs", "error", err)
 	}

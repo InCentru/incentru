@@ -44,6 +44,8 @@ type Written struct {
 	Results map[string][]string `json:"results,omitempty"`
 	// OnlyUser says a condition compares with a value the AI tool knows only by a placeholder.
 	OnlyUser bool `json:"only_user,omitempty"`
+	// Filled is how many placeholders of the AI tool the task holds the real values of.
+	Filled int `json:"filled,omitempty"`
 	// SavedAs is the id of the own task it was saved as. Dismissed says the person does not want
 	// it in their list.
 	SavedAs   string `json:"saved_as,omitempty"`
@@ -59,6 +61,9 @@ type WrittenStore struct {
 	Env   *secrets.Envelope
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
+	// NoValues, when set and true, says no value behind a placeholder is kept here: a task that
+	// holds one is not found, and Sweep and Save delete it.
+	NoValues func() bool
 
 	mu sync.Mutex
 }
@@ -111,21 +116,35 @@ func (s *WrittenStore) save(w Written) (Written, error) {
 		return w, err
 	}
 	if added {
-		for i, x := range s.all() {
-			if x.ID != w.ID && (i >= MaxWritten || s.old(x)) {
-				_ = os.Remove(filepath.Join(s.dir(), x.ID))
-			}
-		}
+		s.sweep(w.ID)
 	}
 	return w, nil
 }
 
-func (s *WrittenStore) old(w Written) bool { return s.now().Sub(w.Time) > WrittenFor }
+// Sweep deletes the tasks that are no longer kept.
+func (s *WrittenStore) Sweep() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sweep("")
+}
+
+func (s *WrittenStore) sweep(but string) {
+	for i, x := range s.all() {
+		if x.ID != but && (i >= MaxWritten || s.gone(x)) {
+			_ = os.Remove(filepath.Join(s.dir(), x.ID))
+		}
+	}
+}
+
+// gone says the task is no longer kept: it is too old, or holds a value that may not be.
+func (s *WrittenStore) gone(w Written) bool {
+	return s.now().Sub(w.Time) > WrittenFor || w.Filled > 0 && s.NoValues != nil && s.NoValues()
+}
 
 // Get is the task with the id, without its prefix.
 func (s *WrittenStore) Get(id string) (Written, error) {
 	w, err := s.read(id)
-	if err == nil && s.old(w) {
+	if err == nil && s.gone(w) {
 		err = fmt.Errorf("task %q: %w", PrefixWritten+id, ErrNotFound)
 	}
 	return w, err
@@ -159,7 +178,7 @@ func (s *WrittenStore) List() []Written {
 	if s == nil {
 		return nil
 	}
-	return slices.DeleteFunc(s.all(), s.old)
+	return slices.DeleteFunc(s.all(), s.gone)
 }
 
 func (s *WrittenStore) all() []Written {

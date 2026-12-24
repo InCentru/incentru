@@ -679,7 +679,7 @@ func (s *System) found(p *Plan, form []contract.TaskInput, known map[string]any,
 			return false
 		}
 		v, problem := pickFound(out, *g.From, in, part, src.Conn != s.Conn)
-		if problem == nil {
+		if problem == nil && p.ByCarry {
 			if seen, ok := p.copyOf(src, out); !ok {
 				problem = note(i18n.F("The task changed since it was planned."))
 			} else {

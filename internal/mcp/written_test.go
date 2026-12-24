@@ -343,6 +343,33 @@ func TestAJobStaysInsideTheLocks(t *testing.T) {
 	}
 }
 
+// Under the owner's no_reveal lock no value behind a placeholder is kept, so no job holds one.
+func TestAJobKeepsNoValueUnderNoReveal(t *testing.T) {
+	cfg, st, j, _ := jobConfig(t)
+	cfg.Locks = locks.Locks{NoReveal: true}
+	post := func(input, more string) string {
+		return `{"job":{"steps":[{"key":"post","system":"site","action":"write_post","input":{"title":` + input + `}}]` + more
+	}
+	ask := post(`{"ask":"who"}`, `,"inputs":[{"key":"who","label":"Who","type":"text"}]},"inputs":{"who":"[name 1]"}}`)
+	got := stepSession(t, cfg, initialize, call(2, "read_site__list_users", `{"input":{}}`),
+		call(3, "run_task", post(`{"always":"[name 1]"}`, `}}`)), func() {
+			if kept := cfg.Tasks.Written().List(); len(kept) != 0 {
+				t.Errorf("kept: %+v", kept)
+			}
+		}, call(4, "run_task", ask), decide(t, st, true), call(5, "run_task", ask))
+	if text, _ := resultText(t, got[3]); !strings.Contains(text, "keeps no value behind a placeholder") {
+		t.Fatalf("a job with a placeholder: %s", text)
+	}
+	if text, isErr := resultText(t, got[5]); isErr || j.title != "janedoe" || strings.Contains(text, "janedoe") {
+		t.Fatalf("a job that asks for it: %v %s", j.title, text)
+	}
+	for _, w := range cfg.Tasks.Written().List() {
+		if strings.Contains(compactJSON(w), "janedoe") {
+			t.Errorf("the job holds the value: %+v", w)
+		}
+	}
+}
+
 func TestAJobGivesOnlyTheResultsItAskedFor(t *testing.T) {
 	cfg, _, _, _ := jobConfig(t)
 	two := `{"job":{"steps":[` + listUsers + `,{"key":"read","system":"site","action":"read_post"}]RESULTS}}`

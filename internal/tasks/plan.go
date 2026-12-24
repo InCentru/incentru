@@ -81,8 +81,10 @@ type Plan struct {
 	// Kinds are the index kinds of the inputs that pick a person or a thing, by key.
 	Kinds map[string]string `json:"kinds,omitempty"`
 
-	// BySeen says the plan was made with Request.Seen.
-	BySeen bool `json:"by_seen,omitempty"`
+	// BySeen and ByCarry say the plan was made with Request.Seen and Request.Carry. Without them a
+	// run that needs them stops: they are not kept with a run that starts later.
+	BySeen  bool `json:"by_seen,omitempty"`
+	ByCarry bool `json:"by_carry,omitempty"`
 
 	by By
 	// req and prepare are what the plan was made with, so a report can plan the period before.
@@ -334,7 +336,7 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 	}
 	searcher := e.searcher()
 	p := &Plan{ID: newID(), Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
-		req: req, prepare: prepare, seen: req.Seen, carry: req.Carry, BySeen: req.Seen != nil, form: d.Inputs}
+		req: req, prepare: prepare, seen: req.Seen, carry: req.Carry, BySeen: req.Seen != nil, ByCarry: req.Carry != nil, form: d.Inputs}
 	for _, in := range d.Inputs {
 		switch {
 		case in.Type == "password":

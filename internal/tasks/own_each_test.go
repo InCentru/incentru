@@ -225,6 +225,19 @@ func TestATaskAnAIToolWroteIsKeptAndSaved(t *testing.T) {
 	if got, _ := st.Get(w.ID); got.SavedAs != saved.ID {
 		t.Fatalf("saved as %q", got.SavedAs)
 	}
+	if w, err = st.Save(Written{Task: task, Time: time.Now(), Filled: 1}); err != nil {
+		t.Fatal(err)
+	}
+	st.NoValues = func() bool { return true }
+	if _, err := st.Get(w.ID); !errors.Is(err, ErrNotFound) || len(st.List()) != 1 {
+		t.Fatalf("a value is kept where none may be: %v", err)
+	}
+	st.Sweep()
+	st.NoValues = nil
+	if list := st.List(); len(list) != 1 || list[0].Filled != 0 {
+		t.Fatalf("after deleting those with values: %+v", list)
+	}
+	w = st.List()[0]
 	st.Now = func() time.Time { return time.Now().Add(WrittenFor + time.Hour) }
 	if _, err := st.Get(w.ID); !errors.Is(err, ErrNotFound) || len(st.List()) != 0 {
 		t.Fatalf("it is kept too long: %v", err)

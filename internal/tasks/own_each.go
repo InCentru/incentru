@@ -49,8 +49,11 @@ func (p *Plan) copyOf(src *System, out any) (seen any, ok bool) {
 // carried says why the values at the path in x may not be sent to the system s, or nil. Only the
 // first one counts when only that one is sent.
 func (p *Plan) carried(x both, path, take, from string, s *System) *i18n.Msg {
-	if !p.BySeen || p.carry == nil {
+	if !p.ByCarry {
 		return nil
+	}
+	if p.carry == nil {
+		return note(i18n.F("The task changed since it was planned."))
 	}
 	for _, v := range bothAt(x, strings.Split(path, ".")) {
 		if empty(v.real) || !scalar(v.real) {
@@ -81,7 +84,10 @@ func (s *System) rows(p *Plan, now time.Time, source func(step string) *System) 
 		s.Blocked = note(i18n.F("%s could not be read in %s, and a later step needs it.", i18n.M(s.Each.Title), i18n.V(s.Each.Conn)))
 		return nil, false
 	}
-	seen, ok := p.copyOf(src, out)
+	seen, ok := out, true
+	if len(s.Each.Where) > 0 || p.ByCarry {
+		seen, ok = p.copyOf(src, out)
+	}
 	if !ok {
 		s.Blocked = note(i18n.F("The task changed since it was planned."))
 		return nil, false

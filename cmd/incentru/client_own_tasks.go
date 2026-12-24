@@ -150,7 +150,15 @@ func (o *nodeOps) WrittenTask(ctx context.Context, id string) (client.OwnTask, e
 	if err != nil {
 		return client.OwnTask{}, ownTaskProblem(ctx, err)
 	}
+	o.revealedJob(ctx, d.Written)
 	return client.OwnTask{Task: d.Written.Task, Forms: stageForms(d)}, nil
+}
+
+// revealedJob records that the person was shown the values the job holds in place of placeholders.
+func (o *nodeOps) revealedJob(ctx context.Context, w *tasks.Written) {
+	if w.Filled > 0 {
+		o.recordReveal(ctx, "job", "", w.Filled)
+	}
 }
 
 func (o *nodeOps) DismissWrittenTask(ctx context.Context, id string) error {
@@ -164,8 +172,8 @@ func (o *nodeOps) DismissWrittenTask(ctx context.Context, id string) error {
 	return ownTaskProblem(ctx, e.Written().Change(id, func(w *tasks.Written) { w.Dismissed = true }))
 }
 
-// approvalWritten is the task an AI tool wrote that change c runs, or nil when it runs another.
-func (o *nodeOps) approvalWritten(ctx context.Context, c approval.Change) *client.ApprovalWritten {
+// writtenOf is the task an AI tool wrote that change c runs, or nil when it runs another.
+func (o *nodeOps) writtenOf(c approval.Change) *tasks.Written {
 	var in struct {
 		Task string `json:"task"`
 	}
@@ -184,11 +192,20 @@ func (o *nodeOps) approvalWritten(ctx context.Context, c approval.Change) *clien
 	if err != nil {
 		return nil
 	}
+	return &w
+}
+
+// approvalWritten is what an approval shows of the task an AI tool wrote.
+func (o *nodeOps) approvalWritten(ctx context.Context, w *tasks.Written) *client.ApprovalWritten {
+	e, err := o.taskEngine()
+	if err != nil {
+		return nil
+	}
 	look, err := o.lookAtWritten(ctx, e, w.Task)
 	if err != nil {
 		return nil
 	}
-	return &client.ApprovalWritten{ID: id, Look: look, Saved: w.SavedAs}
+	return &client.ApprovalWritten{ID: w.ID, Look: look, Saved: w.SavedAs}
 }
 
 // lookAtWritten says all a task an AI tool wrote does, on the systems it named.

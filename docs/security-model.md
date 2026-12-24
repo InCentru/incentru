@@ -64,7 +64,8 @@ The state directory (`/var/lib/incentru`, or `~/.config/incentru` for a user) ho
   `ai-job-offers.json` holds which offers the app showed and the answers. Both are kept also when AI
   sessions are not, and neither leaves the machine.
 - `tasks/written/`: the jobs AI tools wrote in the last 30 days, at most 100, with the real values their
-  placeholders stand for. Each file is encrypted with `local.key`, and its name is random.
+  placeholders stand for. Each file is encrypted with `local.key`, and its name is random. Under the
+  `no_reveal` lock a job cannot hold a placeholder, and those that do are deleted.
 - `index/`: the list of the people, groups and other things in each connection's system, for
   Find, a person's page and noticed changes (see [Find people and things](find.md)). Each
   system's list, the changes noticed, the "same person" answers and the notes of changes made

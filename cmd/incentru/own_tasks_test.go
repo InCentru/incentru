@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/tasks"
@@ -189,7 +190,7 @@ func TestAJobAnAIToolWroteIsSavedAndRunsWithoutIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	task.Systems["a"] = contract.OwnSystem{Integration: "example_helpdesk", ID: conns[0].ID, Name: "demo"}
-	w, err := e.Written().Save(tasks.Written{Task: task, AITool: "Example AI", Time: time.Now()})
+	w, err := e.Written().Save(tasks.Written{Task: task, AITool: "Example AI", Time: time.Now(), Filled: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +210,13 @@ func TestAJobAnAIToolWroteIsSavedAndRunsWithoutIt(t *testing.T) {
 		t.Fatalf("its form: %v %+v", err, f)
 	}
 	change := approval.Change{Input: `{"task":"` + id + `"}`}
-	v := ops.approvalWritten(ctx, change)
+	written := func(c approval.Change) *client.ApprovalWritten {
+		if w := ops.writtenOf(c); w != nil {
+			return ops.approvalWritten(ctx, w)
+		}
+		return nil
+	}
+	v := written(change)
 	if v == nil || v.ID != w.ID || v.Look.Problem != "" || len(v.Look.Steps) != 2 {
 		t.Fatalf("its approval: %+v", v)
 	}
@@ -217,13 +224,19 @@ func TestAJobAnAIToolWroteIsSavedAndRunsWithoutIt(t *testing.T) {
 	if s := v.Look.Steps[1]; !slices.Equal(s.Each, want) || s.Details[1].Says != "“Id” of each one" {
 		t.Fatalf("its steps in words: %q %+v", s.Each, s.Details)
 	}
-	if ops.approvalWritten(ctx, approval.Change{Input: `{"task":"own:x"}`}) != nil {
+	if written(approval.Change{Input: `{"task":"own:x"}`}) != nil {
 		t.Error("another task is taken for one an AI tool wrote")
 	}
 
 	draft, err := ops.WrittenTask(ctx, w.ID)
 	if err != nil || draft.ID != "" || len(draft.Forms) != 2 {
 		t.Fatalf("for the editor: %v %+v", err, draft)
+	}
+	// Its form and its draft show the values behind two placeholders, which is recorded.
+	entries, err := activity.Read(ops.directory, time.Time{})
+	entries = slices.DeleteFunc(entries, func(a activity.Entry) bool { return a.Reveal != "job" })
+	if err != nil || len(entries) != 2 || entries[0].Revealed != 2 {
+		t.Fatalf("activity: %+v %v", entries, err)
 	}
 	saved, err := ops.SaveOwnTask(ctx, "", w.ID, draft.Task)
 	if err != nil || saved.ID == "" {
@@ -232,7 +245,7 @@ func TestAJobAnAIToolWroteIsSavedAndRunsWithoutIt(t *testing.T) {
 	if list, _ := ops.WrittenTasks(ctx); len(list) != 0 {
 		t.Error("a saved one is still offered")
 	}
-	if v := ops.approvalWritten(ctx, change); v == nil || v.Saved != saved.ID {
+	if v := written(change); v == nil || v.Saved != saved.ID {
 		t.Errorf("the approval of a saved one: %+v", v)
 	}
 

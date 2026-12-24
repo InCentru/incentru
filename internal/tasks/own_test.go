@@ -220,7 +220,9 @@ func TestAScheduledOwnTaskBindsWhatIsFoundLater(t *testing.T) {
 	files := map[string]string{"clean": own(askText, listStep+","+noteStep+","+sendStep)}
 	e, f := ownEngine(t, st, files)
 	schedule := func() *Run {
-		p := planOwnTask(t, e, "clean", Request{Inputs: map[string]any{"text": "hello"}})
+		// An AI tool asked for it, and is gone when it runs.
+		seen := func(_ string, out any) any { return out }
+		p := planOwnTask(t, e, "clean", Request{Inputs: map[string]any{"text": "hello"}, Seen: seen})
 		r, err := e.Start(context.Background(), p.ID, By{}, f.now.Add(time.Hour))
 		if err != nil {
 			t.Fatal(err)

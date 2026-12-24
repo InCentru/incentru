@@ -51,7 +51,7 @@ type Entry struct {
 	Summaries int `json:"summaries,omitempty"`
 	// Reveal is set when the person was shown values for real: "session" for an AI session's
 	// calls, "chat" for an AI session shown as its chat, "text" for a pasted text filled in,
-	// "approval" for a change waiting for approval.
+	// "approval" for a change waiting for approval, "job" for a job an AI tool wrote.
 	Reveal string `json:"reveal,omitempty"`
 	// Revealed is how many distinct values were shown, never the values.
 	Revealed int `json:"revealed,omitempty"`

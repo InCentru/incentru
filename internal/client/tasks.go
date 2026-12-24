@@ -124,8 +124,7 @@ type TaskForm struct {
 	Starts string `json:"starts,omitempty"`
 	// Outputs are what a single action gives, for a later step of an own task to use.
 	Outputs []TaskOutput `json:"outputs,omitempty"`
-	// Look says all a task an AI tool wrote does. It holds real values, so it is not there when
-	// none are shown.
+	// Look says all a task an AI tool wrote does.
 	Look *OwnTaskLook `json:"look,omitempty"`
 }
 
