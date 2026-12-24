@@ -70,7 +70,7 @@
   });
   const save = () => act(async () => {
     const secret = !!list.passwords;
-    const f = withPasswords || (await post<CopyFile>(path() + "/result", { format: list.format || "xlsx" }));
+    const f = (list.state !== "undone" && withPasswords) || (await post<CopyFile>(path() + "/result", { format: list.format || "xlsx" }));
     saveFile(f);
     if (secret) {
       withPasswords = f;

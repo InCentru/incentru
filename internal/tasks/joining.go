@@ -272,6 +272,21 @@ func (n *namer) use(login, email string) {
 	n.logins[strings.ToLower(login)], n.emails[strings.ToLower(email)] = true, true
 }
 
+// used says whether a login and an address are in use.
+func (n *namer) used(login, email string) (bool, bool) {
+	return n.logins[strings.ToLower(login)], n.emails[strings.ToLower(email)]
+}
+
+// give marks the login and the address as free again, where told to.
+func (n *namer) give(login, email string, freeLogin, freeEmail bool) {
+	if freeLogin {
+		delete(n.logins, strings.ToLower(login))
+	}
+	if freeEmail {
+		delete(n.emails, strings.ToLower(email))
+	}
+}
+
 // suggest works out a login and an address that are not in use.
 func (n *namer) suggest(in map[string]any) Suggestion {
 	first, last := foldedName(inputText(in, "first_name"), inputText(in, "last_name"))

@@ -236,6 +236,9 @@ func tasksUndoList(ctx context.Context, e *tasks.Engine, id string, stdout, stde
 		if r.State != tasks.StateUndone && r.Undo != "" {
 			fmt.Fprintf(stdout, "row %d, %s: not undone: %s\n", r.N, r.Name, rowWhy(r))
 			code = 1
+		} else if r.State == tasks.StateUndone && r.Why != nil {
+			fmt.Fprintf(stdout, "row %d, %s: %s\n", r.N, r.Name, rowWhy(r))
+			code = 1
 		}
 	}
 	fmt.Fprintf(stdout, "%d rows undone.\n", l.Count(tasks.StateUndone))

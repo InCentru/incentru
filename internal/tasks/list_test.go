@@ -465,3 +465,54 @@ func TestAListThatCannotRunIsRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestAnAddressInTheFileDoesNotTakeTheRowsOwnLogin(t *testing.T) {
+	store, _, _ := joiningStore(t)
+	e, _ := joiningEngine(t, store, NewMadePasswords())
+	l := checked(t, e, joiningID, "First name,Last name,Email\nAna,Lee,ana.lee@example.org\nAna,Lee,\nIon,Lee,ana.lee@example.org\n", nil)
+	b, err := e.ListResult(l.ID, "csv", english)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logins []string
+	e.lists.mu.Lock()
+	for _, p := range e.lists.jobs[l.ID].plans {
+		if p != nil {
+			logins = append(logins, p.Person.Login+" "+p.Person.Email)
+		}
+	}
+	e.lists.mu.Unlock()
+	if want := []string{"ana.lee ana.lee@example.org", "ana.lee2 ana.lee2@example.org"}; !slices.Equal(logins, want) || l.Rows[2].State != RowWrong {
+		t.Fatalf("%q\n%s", logins, b)
+	}
+}
+
+func TestAnUndoWhoseProcessEndedIsSettledFromTheRuns(t *testing.T) {
+	store, _, _ := joiningStore(t)
+	e, _ := stockEngine(t, 3, store)
+	l := started(t, e, checked(t, e, stockTask, stockRows(3), nil).ID)
+	before, err := store.loadList(l.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.UndoList(context.Background(), l.ID, []int{2, 3}); err != nil {
+		t.Fatal(err)
+	}
+	waitList(t, e, l.ID)
+	// The process ended before it saved the list again.
+	before.State = ListUndoing
+	if err := store.saveList(before); err != nil {
+		t.Fatal(err)
+	}
+	e2, _ := stockEngine(t, 3, store)
+	if err := e2.Due(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	got, err := e2.GetList(l.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if can, _ := got.CanUndo(); got.State != ListDone || got.Count(StateUndone) != 2 || can != 1 || !got.Finished.Equal(before.Finished) {
+		t.Fatalf("%s: %+v", got.State, got.Rows)
+	}
+}

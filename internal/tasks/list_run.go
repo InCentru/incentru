@@ -112,6 +112,9 @@ func (e *Engine) check(ctx context.Context, j *listJob, rr *rowReader, s *index.
 func (e *Engine) nameAll(j *listJob, rr *rowReader, rows []rowInputs, people []*NewPerson, s *index.Searcher, conns []Conn) {
 	n := newNamer(s, conns)
 	checked := make([]map[string]any, len(rows))
+	// first says the row is the first one to use the login, or the address, written in it.
+	type first struct{ login, email bool }
+	own := make([]first, len(rows))
 	now := e.cfg.Now()
 	for i := range rows {
 		if rows[i].why != nil {
@@ -124,19 +127,26 @@ func (e *Engine) nameAll(j *listJob, rr *rowReader, rows []rowInputs, people []*
 		}
 		// What is written in the spreadsheet is not suggested to anyone else.
 		checked[i] = in
-		n.use(inputText(in, "login"), inputText(in, "email"))
+		login, email := inputText(in, "login"), inputText(in, "email")
+		usedLogin, usedEmail := n.used(login, email)
+		own[i] = first{!usedLogin, !usedEmail}
+		n.use(login, email)
 	}
 	logins, emails := map[string]int{}, map[string]int{}
 	for i := range rows {
 		if checked[i] == nil {
 			continue
 		}
+		// What is written in the row itself is not in the way of what is suggested for it.
+		login, email := inputText(checked[i], "login"), inputText(checked[i], "email")
+		n.give(login, email, own[i].login, own[i].email)
 		p, err := namedPerson(j.d.Inputs, s, func() *namer { return n }, checked[i])
+		n.use(login, email)
 		if err != nil {
 			rows[i].why = why(err)
 			continue
 		}
-		login, email := strings.ToLower(p.Login), strings.ToLower(p.Email)
+		login, email = strings.ToLower(p.Login), strings.ToLower(p.Email)
 		if at, ok := logins[login]; ok {
 			rows[i].why = bad("The login %s is also in row %s.", i18n.V(p.Login), i18n.V(fmt.Sprint(at)))
 			continue
@@ -171,7 +181,7 @@ func (e *Engine) planRow(ctx context.Context, c *clock, d Def, req Request, from
 		if !c.wait(ctx) {
 			return nil, errStopped
 		}
-		pc := &pace{clock: c, plans: true}
+		pc := &pace{clock: c, plans: true, before: try - 1}
 		p, err := e.plan(withPace(ctx, pc), d, req, nil, from)
 		if !pc.limited.Load() {
 			return p, err
@@ -269,8 +279,9 @@ func judge(p *Plan, err error, in rowInputs) ListRow {
 					r.Text = redactString(strings.Join(it.Problems, " "), values)
 					return r
 				}
-				if len(in.typed) > 0 && it.Before["found"] != true {
-					// Only the system could have said that there is such a thing.
+				if len(in.typed) > 1 || len(in.typed) == 1 && it.Before["found"] != true {
+					// Only the system could have said that there is such a thing, and what it said is
+					// about one thing only.
 					r.Why = bad("%s is not in %s.", i18n.V(strings.Join(in.typed, ", ")), i18n.V(s.Conn))
 					return r
 				}
@@ -636,6 +647,9 @@ func (e *Engine) undoRow(ctx context.Context, j *listJob, i int) {
 			r.Text = err.Error()
 		case ok:
 			r.State = StateUndone
+			if r.Undo != "" {
+				r.Why = bad("A part of what it changed can't be undone from here.")
+			}
 		}
 	})
 	_ = e.saveList(j, false)

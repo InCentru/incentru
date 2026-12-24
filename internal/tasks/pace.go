@@ -76,6 +76,8 @@ type pace struct {
 	// plan is, and limited says that it should be.
 	plans   bool
 	limited atomic.Bool
+	// before is how often the plan was worked out before.
+	before int
 }
 
 type paceKey struct{}
@@ -94,7 +96,7 @@ func (e *Engine) run(ctx context.Context, t *agentv2.Task, once bool) (*agentv2.
 		if p == nil || failed.GetError().GetCode() != agentv2.ErrorCode_ERROR_CODE_RATE_LIMITED {
 			return r, detail
 		}
-		p.hold(time.Duration(min(failed.GetError().GetRetryAfterMs(), uint64(paceMost.Milliseconds())))*time.Millisecond, try)
+		p.hold(time.Duration(min(failed.GetError().GetRetryAfterMs(), uint64(paceMost.Milliseconds())))*time.Millisecond, p.before+try)
 		if p.plans {
 			p.limited.Store(true)
 			return r, detail

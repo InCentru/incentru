@@ -307,7 +307,8 @@ was made.
 
 Runs are kept on this computer, encrypted with the same key that protects your systems' passwords,
 for 30 days. Passwords typed for a task, and the first passwords incentru makes, are never written down. Of a [list](#do-it-for-a-list)
-incentru keeps each row's number, name and what happened, not the spreadsheet. The spreadsheet stays in memory for a day, so
+incentru keeps each row's number, name and what happened, and for each row that ran the same as for any other run, not the
+spreadsheet. The spreadsheet stays in memory for a day, so
 that the result can be saved, or until incentru stops.
 
 ## Locks and the activity record
@@ -372,8 +373,8 @@ days, on this computer only. It never keeps what an action was given or what it 
 ```sh
 incentru tasks list                              # the tasks you can run here
 incentru tasks list --actions --system shop      # every single action of one system
-incentru tasks show someone_leaving              # its inputs and steps
-incentru tasks run someone_leaving --input person=mei.chen@example.org
+incentru tasks show recipe:someone_leaving       # its inputs and steps
+incentru tasks run recipe:someone_leaving --input person=mei.chen@example.org
 incentru tasks run report --at 2026-05-31T18:00:00+02:00
 incentru tasks run recipe:someone_joining --rows people.xlsx --save result.xlsx   # once for every row
 incentru tasks runs                              # recent and scheduled runs

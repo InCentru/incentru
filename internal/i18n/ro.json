@@ -140,6 +140,7 @@
  "A model is already being set up.": "Un model este deja în curs de configurare.",
  "A newer version is out.": "A apărut o versiune mai nouă.",
  "A newer version is out: {version}": "A apărut o versiune mai nouă: {version}",
+ "A part of what it changed can't be undone from here.": "O parte din ce a modificat nu poate fi anulată de aici.",
  "A placeholder is filled in only on the system its value came from. Allow a flow to let one kind of value go from one system to another.": "Un substituent este completat doar în sistemul din care provine valoarea. Permite un flux ca un tip de valoare să poată trece dintr-un sistem în altul.",
  "A record read from {system} just now. It stays in this page and is not stored.": "O înregistrare citită acum din {system}. Rămâne doar în această pagină și nu este stocată.",
  "A recovery kit is one line of letters, digits and dashes.": "Un kit de recuperare este o singură linie de litere, cifre și liniuțe.",

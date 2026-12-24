@@ -140,23 +140,45 @@ func (e *Engine) stopListIfGone(id string) {
 	if err != nil || l.Over() {
 		return
 	}
+	undoing := l.State == ListUndoing
 	for i := range l.Rows {
-		switch r := &l.Rows[i]; r.State {
-		case RowReady:
+		switch r := &l.Rows[i]; {
+		case r.State == RowReady:
 			r.State = RowNotRun
-		case StateRunning:
+		case r.State == StateRunning:
 			// What the row's run saved says how far it got.
 			r.State = StateStopped
 			r.Why = note(i18n.F("incentru stopped while it worked on this row: check it in the system itself."))
 			if run, err := e.cfg.Store.LoadRow(id, r.Run); err == nil {
-				if run.State == RunRunning {
+				switch {
+				case !run.Over():
 					e.stopped(run)
+				case run.Failed():
+					r.State = StateFailed
+					r.Why, r.Text = failure(run)
+				case run.State == RunDone:
+					r.State, r.Why = StateDone, nil
 				}
 				r.Undo = undoOf(run)
 			}
+		case undoing && (r.Undo == "yes" || r.Undo == "part"):
+			// The list is saved less often than the runs of its rows.
+			if run, err := e.cfg.Store.LoadRow(id, r.Run); err == nil {
+				if r.Undo = undoOf(run); run.State == RunUndone {
+					r.State, r.Why, r.Text = StateUndone, nil, ""
+				}
+			}
 		}
 	}
-	l.State, l.Finished = ListStopped, e.cfg.Now()
+	if l.State = ListStopped; undoing && l.Count(RowNotRun, StateStopped) == 0 {
+		l.State = ListDone
+		if can, _ := l.CanUndo(); can == 0 && l.Count(StateUndone) > 0 {
+			l.State = ListUndone
+		}
+	}
+	if l.Finished.IsZero() {
+		l.Finished = e.cfg.Now()
+	}
 	if err := e.cfg.Store.saveList(l); err != nil {
 		e.cfg.Log.Warn("a list could not be saved", "list", l.ID, "err", err)
 	}
