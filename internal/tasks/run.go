@@ -172,10 +172,10 @@ func (e *Engine) pending(id string) (r *Run, done func(), err error) {
 	return r, unlock, nil
 }
 
-// Start runs the plan exactly as it was shown: now, in the background, or at at when at is
-// later than now, or when the plan says when at is zero. An engine that cannot show the passwords
-// a plan makes saves the run as due now, for one that can. The plan can be started once. ctx is the context the run goes on in, not a
-// request's.
+// Start runs the plan exactly as it was shown: now, in the background, or at at when at is later
+// than now, or when the plan says when at is zero. An engine that cannot show the passwords a plan
+// makes saves the run as due now, for one that can. The plan can be started once. ctx is the
+// context the run goes on in, not a request's.
 func (e *Engine) Start(ctx context.Context, planID string, by By, at time.Time) (*Run, error) {
 	now := e.cfg.Now()
 	e.mu.Lock()

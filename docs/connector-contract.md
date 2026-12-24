@@ -412,6 +412,7 @@ A task needs a request, steps or both. Tasks with `inputs`, `steps`, `recipe`, `
 | `actions` | the keys of the actions the request uses. When one of them changes something, the app says the change waits for approval |
 | `inputs` | what the person fills in; at most 8 |
 | `steps` | what incentru runs; at most 16 |
+| `sign_in` | a CEL text over `conn`: the address where a new person signs in, for the welcome message. Only on a task that joins `someone_joining`. Needs `"language": 11` |
 | `fits` | the states of an account the task is for: `off` (turned off or suspended) or `two_step_off` (signs in without a second step). Needs `"language": 8` |
 
 A module has at most 24 tasks.
@@ -434,6 +435,7 @@ and `default`. `type` is one of:
 | `choice` | one of `options` (required for this type) |
 | `period` | `{from, to}`, with the options `this_month`, `last_month`, `last_7_days` and `last_30_days` |
 | `password` | a secret. It is never written down, so a task that asks for one runs at once and cannot be scheduled |
+| `new_password` | nothing: incentru makes a password, a different one for each system, just before the step that sends it, and shows it to the person once. A step may only pass it on as it is (`"password": "input.password"`). Needs `"language": 11` |
 | an index kind, such as `person`, `order`, `page`, `file`, `device` | a person or thing picked from the list incentru keeps ([Find people and things](find.md)) |
 
 A `number` or `yes_no` left empty, with no `default`, reads as `0` or `false` in the steps'
@@ -456,6 +458,8 @@ A step runs one action of the module. Its keys:
 | `expect` | a CEL expression over `out`; when false the step counts as failed, which makes it a check |
 | `after_failure` | the step runs even when an earlier step failed |
 | `wait_days` | wait 1 to 90 days after the step before it before running |
+| `admin` | the step gives administrator rights. It must be `optional` and `off`, so it runs only when the person ticks it, and the check names what is left out. Needs `"language": 11` |
+| `taken` | for a step that only reads: a CEL text over `input` and `out` that gives the login or address already in use in the system, or `""` when it is free. The task doesn't start while one is in use. Needs `"language": 11` |
 | `undo` | `{action, input}` that takes the step back; `input` can read `input` (as the step sent it), `out` and `before` |
 | `show` | for a step that only reads: `{label, value}`, or `{label, rows, columns: [{label, value}]}` for a table; `rows` is a CEL list over `out`, and each column's `value` reads its row as `row` (not `item`) |
 
@@ -489,7 +493,7 @@ it runs".
 
 A recipe is a ready-made task that incentru ships, with its own title, inputs and place in the
 app: `update_website` (Update the website safely), `refund_order` (Refund an order),
-`someone_leaving` (Someone is leaving), `announcement` (Send an announcement) and `report` (Monthly
+`someone_leaving` (Someone is leaving), `someone_joining` (Someone is joining), `announcement` (Send an announcement) and `report` (Monthly
 report). A module joins one with `recipe`, and contributes the steps that do that job in its system.
 Incentru puts the steps of every connection that joined into one task, and asks the recipe's inputs
 once. A joining task takes the recipe's inputs and declares none of its own.
@@ -505,6 +509,41 @@ once. A joining task takes the recipe's inputs and declares none of its own.
     "input": {"group": "item", "id": "input.person.id"}}
  ]}
 ```
+
+A task that joins `someone_joining` makes the account of a new person:
+
+```json
+{"key": "joining", "title": "Make their account", "recipe": "someone_joining",
+ "sign_in": "conn.base_url",
+ "steps": [
+   {"key": "login", "title": "Check that the login is free", "action": "find_user",
+    "input": {"login": "input.login"}, "taken": "out.found ? input.login : ''"},
+   {"key": "create", "title": "Make the account", "action": "create_user",
+    "input": {"name": "input.first_name + ' ' + input.last_name", "login": "input.login",
+              "email": "input.email", "password": "input.password"},
+    "undo": {"action": "delete_user", "input": {"id": "out.id"}}},
+   {"key": "groups", "title": "Add them to the same groups", "action": "add_to_group",
+    "optional": true, "each": "input.colleague.groups",
+    "input": {"group": "item", "id": "steps.create.out.id"}},
+   {"key": "admin", "title": "Give them administrator rights", "action": "add_to_group",
+    "optional": true, "off": true, "admin": true, "each": "input.colleague.admin_groups",
+    "input": {"group": "item", "id": "steps.create.out.id"}}
+ ]}
+```
+
+- Its inputs are `first_name`, `last_name`, `login`, `email`, `colleague`, `device`, `start` and
+  `password`. `login` and `email` are always filled in. Where people sign in with their address,
+  `login` is the address.
+- `colleague` is the person's account in this system, with `admin` (whether it has administrator
+  rights), `admin_groups` and `roles` besides the fields every `person` has. `groups` and `roles` leave
+  out the ones that give administrator rights: use `admin` and `admin_groups` for those, in a step with
+  `admin`.
+- incentru knows a group gives administrator rights from its name, or from `admin` in the group's
+  fields in the module's `index`, which also needs `"language": 11`.
+- incentru looks for the login and the address in its list of the system's people. Add a step with
+  `taken` when the system can say it itself.
+- The action that makes the account may return `login`, when the system signs people in with another
+  name than it was given, and `must_change: true` when it asks for a new password at the first sign-in.
 
 A task that joins `report` may only have steps that read: every step shows its result with `show`,
 and the results appear at once. The ready-made reports `helpdesk_report` (Weekly helpdesk report)
@@ -615,7 +654,8 @@ first number in a text, here `740.0`). `now` is the time the watch runs, as RFC 
 gives the calendar day of a time as text such as `2026-12-17`, for inputs that take a date:
 `day(now, -1)` is yesterday, `day(now, 30)` the day 30 days from now, and
 `day(timestamp(now) - duration("12h"))` the day 12 hours ago, in UTC. A time given as text keeps
-its own offset, and a date such as `2026-12-01` is that day.
+its own offset, and a date such as `2026-12-01` is that day. `first_name(item.title)` and
+`last_name(item.title)` split a person's name: the last word is the last name.
 
 ```json
 "read": {"action": "failing_runs", "input": {"since": "day(now, -1)"}}
@@ -635,6 +675,7 @@ The topics:
 | `new_admin` | When someone becomes an admin |
 | `public_files` | When files are open to anyone |
 | `person_leaving` | When someone is marked as leaving |
+| `person_joining` | When someone new is about to join. The item's title is the person's full name, and its fact `First day` is a date such as `2027-01-11`. Needs `"language": 11` |
 | `backup_old` | When the newest backup is missing or old |
 | `no_two_step` | When accounts have no 2-step sign-in |
 | `unused_accounts` | When accounts go unused for 90 days |

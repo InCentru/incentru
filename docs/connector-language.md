@@ -135,7 +135,8 @@ things of other kinds.
   rather than an error.
 - A `person` may also map `email`, `emails`, `login`, `off` (a bool: the account is turned off),
   `admin`, `groups`, `roles`, `two_step` and `last_sign_in`, and needs a `title`, `email` or
-  `login`. A `group` may map `email` and `members` (a list of the members' emails, logins or ids),
+  `login`. A `group` may map `email`, `admin` (a bool: it gives administrator rights; language 11) and
+  `members` (a list of the members' emails, logins or ids),
   or list its members with a `members` action whose input has `group` bound.
 - `facts` are a few key facts worth showing and comparing, each a label and a CEL value shown as
   text: a price, who can open a file, a plugin's version. When one changes between two refreshes,

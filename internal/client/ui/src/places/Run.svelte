@@ -97,7 +97,7 @@
   {#if run.state === "waiting"}<p><a href="#approvals">{t("See what waits for your OK")}</a></p>{/if}
   {#if error}<ErrorBox text={error} />{/if}
 
-  {#if run.passwords}<MadePasswords {run} />{/if}
+  {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
   <RunSteps systems={run.systems} onundo={run.can_undo ? (s) => askUndo([s]) : undefined} />
   {#each run.results || [] as r, i (i)}<section class="panel"><Shown shown={r} /></section>{/each}
 

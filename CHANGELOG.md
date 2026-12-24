@@ -4,6 +4,22 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Add a new colleague to every system from one form.** The new task **Someone is joining** suggests a
+  login and an email address nobody has yet, makes the accounts, and adds the person to the same groups
+  as a colleague you pick. Administrator rights are left out unless you tick them. It can run on their
+  first day, and can be undone. Your directory (LDAP, Active Directory or SCIM) takes part now, and
+  other systems when their connector has a part for it. See [Someone is
+  joining](docs/tasks.md#someone-is-joining).
+- **First passwords you see once.** incentru makes a different one for each new account and shows them
+  to you only: they are never saved, written to the activity record or given to an AI tool. A welcome
+  message, without passwords, is ready to copy or send.
+- **When someone joins**, a ready-made routine, prepares the task when your HR system lists someone new
+  and waits for your OK. It needs an HR integration that reports new people.
+- **LDAP and Active Directory can make a person's account** in one step (**Make an account for a person**),
+  like a colleague's. Adding to and removing from a group now also works with `groupOfUniqueNames` and
+  `posixGroup`.
+- **For connector authors:** language 11 adds what a part of "Someone is joining" needs. See
+  [Recipes](docs/connector-contract.md#recipes).
 - **Do everything your systems can do, without an AI tool.** Each system's page now lists every action
   it has under **Everything you can do here**, sorted by what it is about, with what only looks apart
   from what changes something. Actions that need a specialist, such as a query, are folded under "For

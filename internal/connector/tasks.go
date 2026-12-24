@@ -31,6 +31,11 @@ func CheckTasks(m *Module) []Problem {
 			if _, err := program(t.SignIn); err != nil {
 				c.errorf("tasks."+t.Key+".sign_in", "%q does not compile: %v", t.SignIn, err)
 			}
+			for _, g := range connRef.FindAllStringSubmatch(t.SignIn, -1) {
+				if _, ok := m.Field(g[1] + g[2]); !ok {
+					c.errorf("tasks."+t.Key+".sign_in", "it reads conn.%s, which is not a field of the module's form", g[1]+g[2])
+				}
+			}
 		}
 		for _, s := range t.Steps {
 			where := fmt.Sprintf("tasks.%s.steps.%s", t.Key, s.Key)

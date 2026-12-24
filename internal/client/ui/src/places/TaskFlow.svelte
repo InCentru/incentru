@@ -141,6 +141,9 @@
   // The step at each place: 1, choosing what happens, is there only when something can be chosen.
   const stops = $derived(chooses ? [0, 1, 2, 3] : [0, 2, 3]);
   const names = $derived([who ? t("Who") : t("Details"), t("What happens"), t("Check"), t("Done")]);
+  // Making the same new person's accounts again helps nobody: only the ready-made routine, which
+  // takes each new person from another system, does.
+  const repeats = $derived(!form?.suggests || !!ready);
   const canGoOn = $derived(!!form && form.inputs.every((i) => !i.required || filled(values[i.key])) && (!later || !!at));
   const shownInputs = $derived((form?.inputs || []).filter((i) => !i.more));
   const moreInputs = $derived((form?.inputs || []).filter((i) => i.more));
@@ -473,7 +476,7 @@
         {:else}{t("Done.")} {run.summary}{/if}
       </h2>
       {#if run.state === "waiting"}<p><a href="#approvals">{t("See what waits for your OK")}</a></p>{/if}
-      {#if run.passwords}<MadePasswords {run} />{/if}
+      {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
       <RunSteps systems={run.systems} />
       {#if run.welcome}<Welcome welcome={run.welcome} id={run.id} />{/if}
       {#each run.results || [] as r, i (i)}<Shown shown={r} />{/each}
@@ -491,11 +494,11 @@
   {#if undone?.steps?.some((s) => !s.ok)}
         <ul class="undone">{#each undone.steps.filter((s) => !s.ok) as s (s.id)}<li><Dot state="bad" />{s.system} · {s.title}: {s.message || t("Couldn't undo it")}</li>{/each}</ul>
       {/if}
-      {#if over(run) && run.state !== "undone"}
+      {#if repeats && over(run) && run.state !== "undone"}
         <p class="quiet">{ready && !ready.on ? t("Next time, should incentru prepare this by itself? It will still ask you first.") : t("Should incentru do this by itself next time? It will still ask you first.")}</p>
       {/if}
       <div class="buttons">
-        {#if over(run) && run.state !== "undone"}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
+        {#if repeats && over(run) && run.state !== "undone"}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
         {#if run.can_undo && !undo}<Button disabled={busy} onclick={askUndo}>{tn(plan?.changes || 0, "Undo the change", "Undo the {n} changes")}</Button>{/if}
         {#if run.state === "scheduled"}<Button href={to("run", run.id)}>{t("See or cancel it")}</Button>{/if}
         <Button kind="primary" size="large" href="#home">{t("Back to Home")}</Button>

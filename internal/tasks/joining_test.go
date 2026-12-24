@@ -214,7 +214,7 @@ func TestAColleagueWithoutAnAccountLeavesTheSystemOut(t *testing.T) {
 	}
 }
 
-// made are the passwords the systems got, by system order of the calls.
+// madeIn are the passwords the systems got, in the order of the calls.
 func madeIn(f *fake) []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()

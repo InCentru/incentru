@@ -123,7 +123,8 @@ A task is a job done in your systems in a few steps ([Tasks](tasks.md)). Three t
   to run it later. With `dry_run` it only previews. A task that changes something waits for the
   person's approval in the app under the same rules as any other change: one approval lists the
   change of every step, then the AI tool calls `run_task` again with the same input and the task
-  runs once. A task that only reads runs at once.
+  runs once. A task that only reads runs at once. A task that makes first passwords, such as "Someone is
+  joining", runs in the app, which shows them to the person: the AI tool never gets them.
 - `task_result` reads a run: its steps and their outputs, masked as every read is. It only reads.
 
 When AI tools did a job action by action at least three times and a task does all of it, `connections`
