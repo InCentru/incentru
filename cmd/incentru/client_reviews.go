@@ -199,7 +199,7 @@ func (o *nodeOps) removals(ctx context.Context, r *access.Review, m *access.Mark
 		}
 	}
 	var people []client.ReviewPerson
-	at := map[string]int{}
+	at := map[string][]int{} // the entries of each person: a second one for a second account in a system
 	for i := range r.Rows {
 		x := &r.Rows[i]
 		for _, a := range x.Accounts {
@@ -212,7 +212,7 @@ func (o *nodeOps) removals(ctx context.Context, r *access.Review, m *access.Mark
 				id, name, email = now.person.ID, now.person.Name, now.person.Email
 			}
 			gone := !there && listed[a.Conn] || there && now.on != nil && !*now.on
-			if gone || taken[a.Conn+"/"+id] || taken[a.Conn+"/"+x.Person] {
+			if gone || taken[a.Key] {
 				v.Taken++
 				continue
 			}
@@ -223,15 +223,14 @@ func (o *nodeOps) removals(ctx context.Context, r *access.Review, m *access.Mark
 				v.ByHand = append(v.ByHand, client.ReviewByHand{Account: a.Key, System: a.System, Name: name, Login: a.Login, Done: m.Hand[a.Key]})
 				continue
 			}
-			n, ok := at[id]
-			if !ok {
-				n = len(people)
-				at[id] = n
+			n := slices.IndexFunc(at[id], func(n int) bool { return !slices.Contains(people[n].Systems, a.System) })
+			if n < 0 {
+				n = len(at[id])
+				at[id] = append(at[id], len(people))
 				people = append(people, client.ReviewPerson{ID: id, Name: name, Email: email})
 			}
-			if !slices.Contains(people[n].Systems, a.System) {
-				people[n].Systems = append(people[n].Systems, a.System)
-			}
+			p := &people[at[id][n]]
+			p.Systems, p.Accounts = append(p.Systems, a.System), append(p.Accounts, a.Key)
 		}
 	}
 	for part := range slices.Chunk(people, tasks.MaxEach) {
@@ -240,8 +239,8 @@ func (o *nodeOps) removals(ctx context.Context, r *access.Review, m *access.Mark
 	return nil
 }
 
-// takenAway are the accounts a task took away since: "<connection id>/<person id>". A system
-// that does not say whether an account is on still counts, as the change went through.
+// takenAway are the keys of the accounts a task took away since. A system that does not say
+// whether an account is on still counts, as the change went through.
 func takenAway(e *tasks.Engine, since time.Time) map[string]bool {
 	out := map[string]bool{}
 	runs, err := e.Runs()
@@ -253,19 +252,15 @@ func takenAway(e *tasks.Engine, since time.Time) map[string]bool {
 			continue
 		}
 		for _, s := range r.Plan.Systems {
-			who := ""
-			if s.For != nil {
-				who = s.For.ID
-			} else if p, ok := r.Plan.Inputs["person"].(map[string]any); ok {
-				who, _ = p["person"].(string)
-			}
+			who, _ := s.Bound["person"].(map[string]any)
+			account, _ := who["id"].(string)
 			changed, failed := false, false
 			for _, st := range s.Steps {
 				changed = changed || st.Changes && st.State == tasks.StateDone && len(st.Items) > 0
 				failed = failed || st.State == tasks.StateFailed || st.State == tasks.StateUndone
 			}
-			if who != "" && changed && !failed {
-				out[s.ConnID+"/"+who] = true
+			if account != "" && changed && !failed {
+				out[index.AccountKey(s.ConnID, account)] = true
 			}
 		}
 	}

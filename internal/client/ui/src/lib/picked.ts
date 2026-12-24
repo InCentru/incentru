@@ -79,7 +79,7 @@ export function filled(v: unknown): boolean {
 const one = (v: unknown): unknown => {
   if (!v || typeof v !== "object") return v;
   const item = v as FindItem;
-  if (item.kind === "person") return { person: item.id, title: item.title };
+  if (item.kind === "person") return { person: item.id, title: item.title, accounts: item.accounts };
   return { id: item.id, system: item.system || "", kind: item.kind, title: item.title };
 };
 

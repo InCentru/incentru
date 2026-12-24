@@ -308,6 +308,21 @@ func personOf(v any, s *index.Searcher) *index.Person {
 	return nil
 }
 
+// accountsMeant are the keys of the accounts in c's system that a picked person was given with.
+// Someone can have several accounts in one system, and a task must not touch another one than
+// the one that was meant. There are none when it was left open.
+func accountsMeant(v any, c Conn) []string {
+	x, _ := v.(map[string]any)
+	list, _ := x["accounts"].([]any)
+	var out []string
+	for _, k := range list {
+		if key, ok := k.(string); ok && strings.HasPrefix(key, c.ID+"/") {
+			out = append(out, key)
+		}
+	}
+	return out
+}
+
 func bindPerson(v any, c Conn, s *index.Searcher, snap *index.Snapshot) (map[string]any, string) {
 	b := noPerson()
 	if empty(v) {
@@ -331,8 +346,9 @@ func bindPerson(v any, c Conn, s *index.Searcher, snap *index.Snapshot) (map[str
 		return b, given
 	}
 	b["name"], b["email"] = p.Name, p.Email
+	meant := accountsMeant(v, c)
 	for _, r := range p.Accounts {
-		if r.Snap.Conn != c.ID && r.Snap.ConnName != c.Name {
+		if r.Snap.Conn != c.ID && r.Snap.ConnName != c.Name || len(meant) > 0 && !slices.Contains(meant, r.Key()) {
 			continue
 		}
 		a := r.Account

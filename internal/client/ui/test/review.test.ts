@@ -67,13 +67,13 @@ test("a review ends only when every account has an answer", async () => {
 test("what is to be removed goes to one task, only in the systems marked", async () => {
   const page = await show(view({
     finished: "2026-10-02T09:00:00Z", keep: 1, remove: 2,
-    rounds: [[{ id: "ab12", name: "Viktor Olsen", systems: ["Website"] }]],
+    rounds: [[{ id: "ab12", name: "Viktor Olsen", systems: ["Website"], accounts: ["c2/9"] }]],
     by_hand: [{ account: "c3/4", system: "Shop", name: "Viktor Olsen", done: false }],
   }));
   expect(page.textContent).toContain("Do this by hand");
   button(page, "Take access away from 1 person").click();
   expect(location.hash).toBe("#task/recipe%3Asomeone_leaving");
-  expect(takeGroup(LEAVING)).toMatchObject([{ item: { id: "ab12", kind: "person" }, systems: ["Website"] }]);
+  expect(takeGroup(LEAVING)).toMatchObject([{ item: { id: "ab12", kind: "person", accounts: ["c2/9"] }, systems: ["Website"] }]);
 });
 
 test("the changes of a task for several people are shown by person", () => {

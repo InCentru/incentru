@@ -137,6 +137,8 @@ export interface FindItem {
   updated?: string;
   /** The label of the system's list it is in, when known. */
   label?: string;
+  /** The accounts of a person that are meant, where they have several in one system. */
+  accounts?: string[];
 }
 
 export interface FindGroup {
@@ -764,6 +766,8 @@ export interface ReviewPerson {
   name: string;
   email?: string;
   systems: string[];
+  /** The accounts to take away, one in each system. Someone with two in one system is there twice. */
+  accounts: string[];
 }
 /** ReviewView is a page of a review; rounds, by_hand and taken say what is left once it is finished. */
 export interface ReviewView extends ReviewSummary {

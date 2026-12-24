@@ -8,7 +8,7 @@ import { post } from "../lib/api";
 import { t } from "../lib/i18n";
 import { setGroup, setPicked } from "../lib/picked";
 import { to } from "../lib/router";
-import type { AccessCell, AccessRow, AccessView, ReviewPerson, TaskSummary } from "../lib/types";
+import type { AccessCell, AccessRow, AccessView, FindItem, ReviewPerson, TaskSummary } from "../lib/types";
 import { when } from "../lib/when";
 import { type Fit, fitting } from "./fits";
 
@@ -61,9 +61,15 @@ export const leaving = (tasks: TaskSummary[], row: AccessRow): boolean => {
   return tasks.some((k) => k.id === LEAVING && (k.systems || []).some((s) => still.includes(s)));
 };
 
+/** personOf is the person of a row, with the accounts that are still theirs when they left. */
+function personOf(row: AccessRow): FindItem {
+  const still = row.cells.filter((c) => c.left && !c.fine).map((c) => c.account);
+  return { kind: "person", id: row.id, title: row.name, detail: row.email, accounts: still.length ? still : undefined };
+}
+
 /** pickLeaver fills the task in for the person and gives its address. The name stays in memory. */
 export function pickLeaver(row: AccessRow): string {
-  setPicked(LEAVING, { kind: "person", id: row.id, title: row.name, detail: row.email });
+  setPicked(LEAVING, personOf(row));
   return to("task", LEAVING);
 }
 
@@ -78,13 +84,13 @@ export const forMany = (tasks: TaskSummary[], rows: AccessRow[]): Fit[] =>
 
 /** startFor fills a task in for the people and gives its address. */
 export function startFor(task: string, rows: AccessRow[]): string {
-  setGroup(task, rows.map((r) => ({ item: { kind: "person", id: r.id, title: r.name, detail: r.email } })));
+  setGroup(task, rows.map((r) => ({ item: personOf(r) })));
   return to("task", task);
 }
 
 /** takeAway fills the task that takes access away in for what a review removes, and gives its address. */
 export function takeAway(people: ReviewPerson[]): string {
-  setGroup(LEAVING, people.map((p) => ({ item: { kind: "person", id: p.id, title: p.name, detail: p.email }, systems: p.systems })));
+  setGroup(LEAVING, people.map((p) => ({ item: { kind: "person", id: p.id, title: p.name, detail: p.email, accounts: p.accounts }, systems: p.systems })));
   return to("task", LEAVING);
 }
 

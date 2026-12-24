@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -73,7 +74,7 @@ func TestAnAccessReviewEndsInOneTaskAndAFile(t *testing.T) {
 	// One task takes the access of both away, each only where the review says so.
 	req := client.TaskRequest{}
 	for _, p := range v.Rounds[0] {
-		req.Each = append(req.Each, client.TaskFor{Person: map[string]any{"person": p.ID, "title": p.Name}, Systems: p.Systems})
+		req.Each = append(req.Each, client.TaskFor{Person: map[string]any{"person": p.ID, "title": p.Name, "accounts": anys(p.Accounts)}, Systems: p.Systems})
 	}
 	plan, err := ops.PreviewTask(ctx, leavingTask, req)
 	if err != nil {
@@ -137,5 +138,100 @@ func TestAnAccessReviewEndsInOneTaskAndAFile(t *testing.T) {
 	}
 	if list, err := ops.Reviews(ctx); err != nil || len(list) != 0 {
 		t.Errorf("after the delete: %+v, %v", list, err)
+	}
+}
+
+func anys(list []string) []any {
+	out := make([]any, 0, len(list))
+	for _, x := range list {
+		out = append(out, x)
+	}
+	return out
+}
+
+// Someone with two accounts in one system can keep one of them.
+func TestAReviewTakesAwayOnlyTheAccountMarked(t *testing.T) {
+	env, directory := startIndexedDemoWith(t, func(context.Context, string) error { return nil })
+	ops := &nodeOps{directory: directory, getenv: func(name string) string { return env[name] }}
+	ctx := context.Background()
+	st, err := openIndex(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const second = "cn=priya.second,ou=people,dc=example,dc=org"
+	conn, first := "", ""
+	for id := range st.Stamps() {
+		s, err := st.Load(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.ConnName != "staff-directory" {
+			continue
+		}
+		for _, a := range s.Accounts {
+			if a.Name == "Priya Nair" {
+				conn, first = id, a.ID
+				a.ID, a.Login = second, "priya.second"
+				s.Accounts = append(s.Accounts, a)
+				break
+			}
+		}
+		if err := st.Save(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if first == "" {
+		t.Fatal("Priya is not in the directory")
+	}
+	for _, remove := range [][]string{{second}, {first, second}} {
+		made, err := ops.StartReview(ctx, client.PeopleAccessQuery{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, err := ops.Review(ctx, made.ID, client.ReviewQuery{Limit: 1000})
+		if err != nil {
+			t.Fatal(err)
+		}
+		marks := map[string]string{}
+		for _, r := range v.Rows {
+			for _, c := range r.Cells {
+				marks[c.Account] = "keep"
+			}
+		}
+		for _, id := range remove {
+			marks[conn+"/"+id] = "remove"
+		}
+		if err := ops.MarkReview(ctx, made.ID, marks); err != nil {
+			t.Fatal(err)
+		}
+		if err := ops.FinishReview(ctx, made.ID, ""); err != nil {
+			t.Fatal(err)
+		}
+		if v, err = ops.Review(ctx, made.ID, client.ReviewQuery{}); err != nil || len(v.Rounds) != 1 || len(v.Rounds[0]) != len(remove) {
+			t.Fatalf("rounds: %+v, %v", v.Rounds, err)
+		}
+		req := tasks.Request{}
+		for _, p := range v.Rounds[0] {
+			req.Each = append(req.Each, tasks.Each{Person: map[string]any{"person": p.ID, "accounts": anys(p.Accounts)}, Systems: p.Systems})
+		}
+		e, err := ops.taskEngine()
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := e.Plan(ctx, leavingTask, req, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, s := range p.Systems {
+			who, _ := s.Bound["person"].(map[string]any)
+			id, _ := who["id"].(string)
+			got = append(got, id)
+		}
+		slices.Sort(got)
+		want := slices.Sorted(slices.Values(remove))
+		if !slices.Equal(got, want) {
+			t.Errorf("the task is for %v, not %v", got, want)
+		}
 	}
 }

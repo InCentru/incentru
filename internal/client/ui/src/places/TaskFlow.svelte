@@ -358,7 +358,7 @@
         <div class="group">
           <h3>{tn(group.length, "For {n} person", "For {n} people")}</h3>
           <ul>
-            {#each group as p (p.item.id)}
+            {#each group as p (p)}
               <li>
                 <span>{p.item.title}{#if p.systems}<span class="note">{p.systems.join(", ")}</span>{/if}</span>
                 {#if group.length > 1}<Button kind="quiet" label={t("Leave out {name}", { name: p.item.title })} onclick={() => (group = group.filter((x) => x !== p))}>{t("Leave out")}</Button>{/if}

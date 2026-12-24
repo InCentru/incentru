@@ -91,6 +91,9 @@ type ReviewPerson struct {
 	Name    string   `json:"name"`
 	Email   string   `json:"email,omitempty"`
 	Systems []string `json:"systems"`
+	// Accounts are the accounts to take away, one in each of the systems. Someone with two in one
+	// system is there twice.
+	Accounts []string `json:"accounts"`
 }
 
 // ReviewByHand is an account to remove in the system itself.

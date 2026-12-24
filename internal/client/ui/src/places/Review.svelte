@@ -122,6 +122,7 @@
     }
   }
   const go = (people: ReviewPerson[]) => (location.hash = takeAway(people));
+  const count = (people: ReviewPerson[]) => new Set(people.map((p) => p.id)).size;
   const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "long" });
 </script>
 
@@ -142,7 +143,7 @@
           <div class="buttons">
             {#each view.rounds as r, i (i)}
               <Button kind={i ? "secondary" : "primary"} onclick={() => go(r)}>
-                {view.rounds.length > 1 ? t("Round {i}: {people}", { i: i + 1, people: tn(r.length, "{n} person", "{n} people") }) : tn(r.length, "Take access away from {n} person", "Take access away from {n} people")}
+                {view.rounds.length > 1 ? t("Round {i}: {people}", { i: i + 1, people: tn(count(r), "{n} person", "{n} people") }) : tn(count(r), "Take access away from {n} person", "Take access away from {n} people")}
               </Button>
             {/each}
           </div>

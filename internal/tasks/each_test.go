@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/local"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/secrets"
 )
@@ -115,5 +117,28 @@ func TestAPlanForOnePersonNamesNobody(t *testing.T) {
 	b, _ := json.Marshal(p)
 	if strings.Contains(string(b), "@") || strings.Contains(string(b), `"for"`) || p.Systems[0].Steps[0].ID != "directory/off" {
 		t.Fatalf("%s", b)
+	}
+}
+
+func TestATaskTouchesOnlyTheAccountThatWasMeant(t *testing.T) {
+	site := &index.Snapshot{Conn: "c1", ConnName: "site", Accounts: []index.Account{
+		{ID: "u1", Name: "Mei Chen", Login: "mei", Email: "mei@example.org"},
+		{ID: "u2", Name: "Mei Chen", Login: "mei-admin", Email: "mei@example.org"}}}
+	s := index.NewSearcher([]*index.Snapshot{site}, nil)
+	c := Conn{Connection: local.Connection{ID: "c1", Name: "site"}}
+	id := s.People.List[0].ID
+	for _, x := range []struct {
+		accounts []any
+		id       string
+	}{
+		{nil, "u1"},
+		{[]any{"c1/u2"}, "u2"},
+		{[]any{"c2/u9"}, "u1"}, // one in another system leaves this one open
+		{[]any{"c1/gone"}, ""}, // never another account than the one that was meant
+	} {
+		b, _ := bindPerson(map[string]any{"person": id, "accounts": x.accounts}, c, s, site)
+		if got, _ := b["id"].(string); got != x.id || (b["found"] == true) != (x.id != "") {
+			t.Errorf("%v: %v", x.accounts, b)
+		}
 	}
 }
