@@ -10,7 +10,9 @@ import (
 	"maps"
 	"net/http"
 	"regexp"
+	"time"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/local"
@@ -52,6 +54,9 @@ func (o *nodeOps) SignInSetup(ctx context.Context, start client.SignInStart) (cl
 	if mod == nil || mod.Connection.SignIn == nil {
 		return client.SignInSetup{}, client.Problemf(http.StatusBadRequest, "%s offers no sign-in. Paste a key or password instead.", key)
 	}
+	if len(start.With) > 0 && mod.Connection.SignIn.TheType() == contract.SignInOAuth {
+		return client.SignInSetup{}, client.Problemf(http.StatusBadRequest, "%s signs in for itself only.", key)
+	}
 	defaults := mod.ConnectionDefaults()
 	maps.Copy(defaults, values)
 	maps.Copy(defaults, start.Set)
@@ -77,15 +82,42 @@ func (o *nodeOps) SignInSetup(ctx context.Context, start client.SignInStart) (cl
 		})
 	}
 	s := mod.Connection.SignIn
-	out := client.SignInSetup{AuthorizeURL: fill(s.AuthorizeURL), TokenURL: fill(s.TokenURL), ClientID: fill(s.ClientID),
-		ClientSecret: s.ClientSecret, Scopes: s.Scopes, Params: s.Params, Store: s.Store, Secret: map[string]bool{}}
+	out := client.SignInSetup{Type: s.TheType(), Address: fill(s.Address),
+		AuthorizeURL: fill(s.AuthorizeURL), TokenURL: fill(s.TokenURL), ClientID: fill(s.ClientID),
+		ClientSecret: s.ClientSecret, Scopes: s.Scopes, Params: s.Params,
+		Fills: map[string]client.SignInFill{key: signInFill(mod)}}
 	if missing != "" {
 		return client.SignInSetup{}, client.Problemf(http.StatusBadRequest, "Fill in %s first.", missing)
 	}
+	for _, other := range start.With {
+		c, ok := registry.Get(other)
+		if !ok {
+			return client.SignInSetup{}, client.Problemf(http.StatusNotFound, "There is no integration called %q on this computer.", other)
+		}
+		m := connector.ModuleOf(c)
+		// It takes the address that answered, so it is the same site by itself.
+		if m == nil || m.Connection.SignIn == nil || m.Connection.SignIn.TheType() != out.Type || signInFill(m).AddressField == "" {
+			return client.SignInSetup{}, client.Problemf(http.StatusBadRequest, "%s signs in for itself only.", other)
+		}
+		out.Fills[other] = signInFill(m)
+	}
+	if out.HTTP, err = connector.SignInClient(mod, defaults, 15*time.Second); err != nil {
+		return client.SignInSetup{}, client.Problemf(http.StatusBadRequest, "The system's certificate settings are not right: %v", err)
+	}
+	return out, nil
+}
+
+// signInFill says how a module's fields keep what its sign-in gives.
+func signInFill(mod *connector.Module) client.SignInFill {
+	s := mod.Connection.SignIn
+	out := client.SignInFill{Store: s.Store, Secret: map[string]bool{}}
 	for _, field := range s.Store {
 		if f, ok := mod.Field(field); ok && f.Secret {
 			out.Secret[field] = true
 		}
 	}
-	return out, nil
+	if m := signInPlaceholder.FindStringSubmatch(s.Address); m != nil && m[0] == s.Address {
+		out.AddressField = m[1]
+	}
+	return out
 }

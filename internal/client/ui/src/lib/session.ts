@@ -16,7 +16,7 @@ declare global {
     /** "" for everything, "approvals" for a phone that may only approve changes. */
     incentruScope?: string;
     /** Set by the incentru app's own window. */
-    incentruApp?: { signIn(): void; open(url: string): void };
+    incentruApp?: { signIn(): void; open(url: string): void; front?(): void };
   }
 }
 

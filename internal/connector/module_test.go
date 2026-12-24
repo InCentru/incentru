@@ -237,6 +237,38 @@ func TestCheckFindsWhatBreaksTheContract(t *testing.T) {
 			get(m, "connection")["sign_in"] = map[string]any{"authorize_url": "{base_url}/oauth/authorize", "token_url": "https://example.org/t",
 				"client_id": "incentru", "store": map[string]any{"refresh_token": "base_url"}}
 		}, "", "secret field"},
+		{"sign-in of an unknown type", func(m map[string]any) {
+			m["language"] = 13
+			get(m, "connection")["sign_in"] = map[string]any{"type": "saml", "address": "{base_url}", "store": map[string]any{"username": "base_url", "password": "api_token"}}
+		}, "", "not a way to sign in"},
+		{"sign-in without its address", func(m map[string]any) {
+			m["language"] = 13
+			get(m, "connection")["sign_in"] = map[string]any{"type": "wordpress", "store": map[string]any{"username": "base_url", "password": "api_token"}}
+		}, "", "the URL is empty"},
+		{"one-button sign-in with OAuth keys", func(m map[string]any) {
+			m["language"] = 13
+			get(m, "connection")["sign_in"] = map[string]any{"type": "wordpress", "address": "{base_url}", "client_id": "x", "store": map[string]any{"username": "base_url", "password": "api_token"}}
+		}, "", "none of authorize_url"},
+		{"one-button sign-in that keeps no username", func(m map[string]any) {
+			m["language"] = 13
+			get(m, "connection")["sign_in"] = map[string]any{"type": "nextcloud", "address": "{base_url}", "store": map[string]any{"password": "api_token"}}
+		}, "", "which field keeps the username"},
+		{"one-button sign-in that keeps something else", func(m map[string]any) {
+			m["language"] = 13
+			get(m, "connection")["sign_in"] = map[string]any{"type": "nextcloud", "address": "{base_url}", "store": map[string]any{"username": "base_url", "password": "api_token", "server": "base_url"}}
+		}, "", "and no \"server\""},
+		{"password in a plain field", func(m map[string]any) {
+			m["language"] = 13
+			get(m, "connection")["sign_in"] = map[string]any{"type": "nextcloud", "address": "{base_url}", "store": map[string]any{"username": "api_token", "password": "base_url"}}
+		}, "", "secret field"},
+		{"OAuth sign-in with an address", func(m map[string]any) {
+			m["language"] = 13
+			get(m, "connection")["sign_in"] = map[string]any{"address": "{base_url}", "authorize_url": "https://example.org/a", "token_url": "https://example.org/t", "client_id": "x", "store": map[string]any{"refresh_token": "api_token"}}
+		}, "", "only a wordpress or nextcloud"},
+		{"one-button sign-in in an older language", func(m map[string]any) {
+			m["language"] = 12
+			get(m, "connection")["sign_in"] = map[string]any{"type": "wordpress", "address": "{base_url}", "store": map[string]any{"username": "base_url", "password": "api_token"}}
+		}, "", "13"},
 		{"no actions", func(m map[string]any) { m["actions"] = map[string]any{} }, "", "no actions"},
 		{"no title", func(m map[string]any) { delete(get(m, "actions", "list_tickets"), "title") }, "", "no title"},
 		{"no output schema", func(m map[string]any) { delete(get(m, "actions", "list_tickets"), "output_schema") }, "", "JSON Schema"},
@@ -281,6 +313,18 @@ func TestCheckFindsWhatBreaksTheContract(t *testing.T) {
 		problems := checkMap(t, m, logo)
 		if !Failed(problems) || !slices.ContainsFunc(problems, func(p Problem) bool { return strings.Contains(p.Message, c.want) }) {
 			t.Errorf("%s: want an error saying %q, got %v", c.name, c.want, problems)
+		}
+	}
+}
+
+func TestCheckTakesAOneButtonSignIn(t *testing.T) {
+	for _, typ := range []string{"wordpress", "nextcloud"} {
+		m, logo := exampleModule(t)
+		m["language"] = 13
+		m["connection"].(map[string]any)["sign_in"] = map[string]any{"type": typ, "address": "{base_url}",
+			"note": "It only reads.", "store": map[string]any{"username": "base_url", "password": "api_token"}}
+		if problems := checkMap(t, m, logo); Failed(problems) {
+			t.Errorf("%s: %v", typ, problems)
 		}
 	}
 }

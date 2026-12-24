@@ -35,6 +35,7 @@ var (
 	goProb   = regexp.MustCompile(`\bProblemf\([^",]+,\s*` + lit)
 	goFail   = regexp.MustCompile(`\bfail(?:Detail)?\(w,\s*[^",]+,\s*` + lit)
 	goMsg    = regexp.MustCompile(`\bi18n\.F\(\s*` + lit)
+	goSignIn = regexp.MustCompile(`\b(?:failf|byHandf)\(\s*` + lit)
 
 	jsHole = regexp.MustCompile(`\{\w+\}`)
 	goVerb = regexp.MustCompile(`%(?:\[\d+\])?[-+# 0]*\d*(?:\.\d+)?[a-zA-Z]`)
@@ -69,7 +70,7 @@ func textKeys(t *testing.T) map[string]string {
 			keys[unquote(t, m[2])] = name
 		}
 	}
-	for _, dir := range []string{"../../cmd/incentru", ".", "../health", "../advice", "../masking", "../aitools", "../agent", "../preview", "../connector", "../tasks", "../routines", "../checkup", "../when"} {
+	for _, dir := range []string{"../../cmd/incentru", ".", "../health", "../advice", "../masking", "../aitools", "../agent", "../preview", "../connector", "../tasks", "../routines", "../checkup", "../when", "../signin"} {
 		files, _ := filepath.Glob(filepath.Join(dir, "*.go"))
 		for _, f := range files {
 			if strings.HasSuffix(f, "_test.go") {
@@ -80,7 +81,7 @@ func textKeys(t *testing.T) map[string]string {
 				t.Fatal(err)
 			}
 			src := string(b)
-			for _, re := range []*regexp.Regexp{goOne, goProb, goFail, goMsg} {
+			for _, re := range []*regexp.Regexp{goOne, goProb, goFail, goMsg, goSignIn} {
 				for _, m := range re.FindAllStringSubmatch(src, -1) {
 					if k := unquote(t, m[1]); strings.TrimSpace(goVerb.ReplaceAllString(k, "")) != "" {
 						keys[k] = f

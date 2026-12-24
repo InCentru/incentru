@@ -55,7 +55,7 @@ func (m *Module) Texts() []string {
 		add(c.Problems[kind].Title, c.Problems[kind].Fix)
 	}
 	if c.SignIn != nil {
-		add(c.SignIn.Label)
+		add(c.SignIn.Label, c.SignIn.Note)
 	}
 	for _, ctl := range m.Privacy.Controls {
 		add(ctl.Title, ctl.Help)

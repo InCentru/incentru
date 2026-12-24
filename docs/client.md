@@ -204,7 +204,10 @@ The other pages:
   comes first and needs only an address: incentru then checks that it answers and that its
   security certificate is valid. A system that signs in through its own page has a **Sign in with
   …** button: one press opens its sign-in page (in the incentru app, in your browser), and once you
-  are signed in the system is added, checked and opened. The others have **Set up**, which asks for
+  are signed in the system is added, checked and opened. A WordPress site and a Nextcloud need
+  their address first; you then approve on their own page and copy nothing. WordPress leaves its
+  page open after that: close it and come back to incentru. Where the button can't work, such as on
+  a WordPress older than 7.0, the form says why and asks for the password. The others have **Set up**, which asks for
   the sign-in details, with "Where do I find this?", what to do in the system first, **Check it**
   and **Add …**. A system from the marketplace is installed first. Under the list, **Connect by
   address** connects anything with a web address and an API. The system's name, which AI tools and

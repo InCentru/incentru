@@ -31,6 +31,9 @@
   const website = $derived(key === WEBSITE);
 
   let form = $state<SystemForm>();
+  // byHand is set once the person types the sign-in details instead of using the button.
+  let byHand = $state(false);
+  let signing = $state(false);
   let name = $state(untrack(() => (website ? "" : freeName(key, taken))));
   let naming = $state(false);
   let address = $state(untrack(() => (website ? takeAddress() : "")));
@@ -41,7 +44,7 @@
   let problem = $state("");
 
   const title = $derived(website ? t("the website") : connector?.name || key);
-  const oneButton = $derived(!!connector?.sign_in && !!connector?.sign_in_fields?.length && canSignIn());
+  const oneButton = $derived(!!connector?.sign_in && !!connector?.sign_in_fields?.length && canSignIn(connector) && !byHand);
 
   const hostName = (v: string) => {
     try {
@@ -141,7 +144,7 @@
       <input class="input" type="url" inputmode="url" bind:value={address} oninput={() => { result = null; anyway = false; }} placeholder={t("example.org")} autocomplete="off" spellcheck="false" />
     </label>
   {:else}
-    {#key connector}<SystemForm bind:this={form} {connector} mode="new" name={shownName} onchange={() => { result = null; anyway = false; }} />{/key}
+    {#key connector}<SystemForm bind:this={form} bind:byHand bind:signing {connector} mode="new" name={shownName} onchange={() => { result = null; anyway = false; }} />{/key}
   {/if}
 
   <details class="more" open={naming} ontoggle={(e) => (naming = (e.currentTarget as HTMLDetailsElement).open || naming)}>
@@ -157,10 +160,10 @@
   {#if problem}<ErrorBox text={problem} />{/if}
 
   <div class="buttons">
-    <Button kind={anyway ? "secondary" : "primary"} size="large" disabled={!!busy} onclick={add}>
+    <Button kind={anyway ? "secondary" : "primary"} size="large" disabled={!!busy || signing} onclick={add}>
       {busy === "add" ? t("Working…") : anyway ? t("Add it anyway") : oneButton && !website ? connector.sign_in || t("Add {system}", { system: title }) : t("Add {system}", { system: title })}
     </Button>
-    <Button disabled={!!busy} onclick={check}>{busy === "check" ? t("Checking…") : t("Check it")}</Button>
+    <Button disabled={!!busy || signing} onclick={check}>{busy === "check" ? t("Checking…") : t("Check it")}</Button>
   </div>
 </section>
 

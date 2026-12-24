@@ -87,6 +87,8 @@ The server records which app approved or rejected each change: Activity says "ap
 
 Signing in to a system with one button works from a paired app too. The system's page opens in the browser on the app's computer, and the server finishes the sign-in and keeps the keys. Only a one-time code passes through the app's computer, and it is useless without a secret that never leaves the server. The app must be opened on its own computer (`127.0.0.1`), and the system's sign-in page must be reachable from there; otherwise paste a key instead.
 
+A WordPress site sends a password instead of a code, so that password passes through the app's computer on its way to the server. The app hands it on once, only to the server that started the sign-in, and keeps nothing. A Nextcloud gives its password to the server directly, and the app may be open on any computer. See [Signing in with one button](security-model.md#signing-in-with-one-button).
+
 ## Describe systems and routines in a file
 
 To set up a server from a file, for example with a configuration tool, write the systems and routines down and apply them:

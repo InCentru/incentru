@@ -46,7 +46,7 @@
     untrack(load);
   });
 
-  const oneButton = (c: ConnectorInfo) => !!c.sign_in && canSignIn();
+  const oneButton = (c: ConnectorInfo) => !!c.sign_in && canSignIn(c);
   const all = $derived(picks(connectors, market?.entries || [], have, oneButton));
   let query = $state("");
   let family = $state("");

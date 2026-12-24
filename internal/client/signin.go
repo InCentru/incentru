@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -20,7 +21,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/pairing"
+	"github.com/InCentru/incentru/internal/signin"
 )
 
 // Signing in to a system through its own page, instead of pasting a token: OAuth 2.0
@@ -46,6 +49,18 @@ import (
 // Only the code passes through the app's computer: it works once, and only with the verifier,
 // which stays on the server. The tokens never reach the app. Only the paired app that started
 // a sign-in can finish it and use its handle.
+//
+// Two kinds of system need no registered app, and make a password for incentru instead of a
+// token (package signin). Steps 1, 3 and 4 are the same:
+//
+//   - A WordPress site puts the password in the address it sends the browser back to. /signed-in
+//     answers that with no content, so the browser keeps the address nowhere, and the Client
+//     holds the password itself: the page only learns that an answer came. With a paired server
+//     the app's computer adds the password to the finish it passes on, only to the server that
+//     started the sign-in, and forgets it.
+//   - A Nextcloud keeps the password until incentru asks for it, with a token that only the
+//     Client that started the sign-in has. Nothing comes back through the browser, so the page
+//     repeats the finish until the person approved.
 
 const (
 	// signInWait is how long a started sign-in may take to finish.
@@ -69,16 +84,31 @@ const (
 // SignInSetup is a connector's sign-in, with its placeholders filled from the connection's
 // settings.
 type SignInSetup struct {
+	// Type is one of contract.SignInTypes; empty means oauth.
+	Type string
+	// Address is the site's address, for the types other than oauth.
+	Address      string
 	AuthorizeURL string
 	TokenURL     string
 	ClientID     string
 	ClientSecret string
 	Scopes       []string
 	Params       map[string]string
-	// Store maps keys of the token response to the fields that keep them, and Secret says
-	// which of those fields are secrets.
+	// Fills says, for each connector the sign-in serves, which fields keep what it gives.
+	Fills map[string]SignInFill
+	// HTTP asks the system, within the owner's egress locks and with the connection's
+	// certificate settings.
+	HTTP *http.Client
+}
+
+// SignInFill is how a connector's fields keep what a sign-in gives.
+type SignInFill struct {
+	// Store maps what the sign-in gives to the fields that keep it, and Secret says which of
+	// those fields are secrets.
 	Store  map[string]string
 	Secret map[string]bool
+	// AddressField takes the address the site answers at, when it is set.
+	AddressField string
 }
 
 // SignInStart asks for a connector's sign-in page. Set holds the form's settings so far, which
@@ -87,23 +117,41 @@ type SignInStart struct {
 	Connector  string         `json:"connector"`
 	Connection string         `json:"connection,omitempty"`
 	Set        map[string]any `json:"set,omitempty"`
+	// With names more connectors the same approval serves, such as the shop of a WordPress
+	// site.
+	With []string `json:"with,omitempty"`
 }
 
 // SignInStarted is the sign-in page to open, and the state that comes back from it.
 type SignInStarted struct {
 	URL   string `json:"url"`
 	State string `json:"state"`
+	// Ask says nothing comes back through the browser: the page repeats the finish until it
+	// gives a handle.
+	Ask bool `json:"ask,omitempty"`
 }
 
 // SignInFinish is what the sign-in page sent back.
 type SignInFinish struct {
 	State string `json:"state"`
-	Code  string `json:"code"`
+	Code  string `json:"code,omitempty"`
+	SiteAnswer
 }
 
-// SignedIn is a finished sign-in: a reference to tokens the Client keeps.
+// SiteAnswer is what a WordPress site puts in the address it sends the browser back to. The
+// Client reads it there and, for a sign-in on a paired server, passes it on; the page never
+// sees it.
+type SiteAnswer struct {
+	SiteURL   string `json:"site_url,omitempty"`
+	UserLogin string `json:"user_login,omitempty"`
+	Password  string `json:"password,omitempty"`
+}
+
+// SignedIn is a finished sign-in: a reference to tokens the Client keeps. Waiting says the
+// person has not approved yet, and there is no handle.
 type SignedIn struct {
-	Handle string `json:"handle"`
+	Handle  string `json:"handle,omitempty"`
+	Waiting bool   `json:"waiting,omitempty"`
 }
 
 // SignInBack is what the system's sign-in sent back to /signed-in: the code, or why there is
@@ -113,14 +161,24 @@ type SignInBack struct {
 	Code        string `json:"code"`
 	Error       string `json:"error"`
 	Description string `json:"description"`
+	// Site is what a WordPress site sent, which never goes to a page.
+	Site SiteAnswer `json:"-"`
 }
 
 // noteSignInBack keeps what the system's sign-in sent back for a sign-in this Client started,
-// so the page that started it can ask for it when it cannot hear the sign-in tab.
+// so the page that started it can ask for it when it cannot hear the sign-in tab. A password is
+// kept only as the first answer to a WordPress sign-in that waits for one.
 func (s *Server) noteSignInBack(q url.Values) {
 	b := SignInBack{State: q.Get("state"), Code: q.Get("code"), Error: q.Get("error"), Description: q.Get("error_description")}
 	if b.State == "" || len(b.State) > 256 || len(b.Code) > 4096 || len(b.Error) > 256 || len(b.Description) > 1024 {
 		return
+	}
+	password := q.Has("password")
+	if password {
+		b.Site = SiteAnswer{SiteURL: q.Get("site_url"), UserLogin: q.Get("user_login"), Password: q.Get("password")}
+		if b.Site.Password == "" || len(b.Site.Password) > 256 || b.Site.UserLogin == "" || len(b.Site.UserLogin) > 256 || len(b.Site.SiteURL) > 2048 {
+			return
+		}
 	}
 	now := s.now()
 	s.mu.Lock()
@@ -128,10 +186,56 @@ func (s *Server) noteSignInBack(q url.Values) {
 	if !s.knownSignIn(b.State, now) {
 		return
 	}
+	if _, answered := s.signInBack[b.State]; answered && (password || s.signInBack[b.State].Site.Password != "") {
+		return
+	}
+	if password && !s.wantsPassword(b.State) {
+		return
+	}
 	if s.signInBack == nil {
 		s.signInBack = map[string]SignInBack{}
 	}
 	s.signInBack[b.State] = b
+	if password {
+		// A password nobody asks for does not stay in memory.
+		time.AfterFunc(signInWait, func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			delete(s.signInBack, b.State)
+		})
+	}
+}
+
+// wantsPassword says whether the sign-in state is one of a WordPress site. s.mu must be held.
+func (s *Server) wantsPassword(state string) bool {
+	if p, ok := s.signIns[state]; ok {
+		return p.setup.Type == contract.SignInWordPress
+	}
+	return s.signInsAway[state].password
+}
+
+// takeSiteAnswer is what a WordPress site sent back for the sign-in state, which was started
+// here, or on the paired server on when it is not "". It is given once.
+func (s *Server) takeSiteAnswer(state, on string) SiteAnswer {
+	now := s.now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	b, ok := s.signInBack[state]
+	if !ok || b.Site.Password == "" || !s.knownSignIn(state, now) {
+		return SiteAnswer{}
+	}
+	if on == "" {
+		if _, here := s.signIns[state]; !here {
+			return SiteAnswer{}
+		}
+	} else {
+		if s.signInsAway[state].server != on {
+			return SiteAnswer{}
+		}
+		delete(s.signInsAway, state)
+	}
+	delete(s.signInBack, state)
+	return b.Site
 }
 
 // signInBackFor is what the system's sign-in sent back for state, once it has.
@@ -154,25 +258,37 @@ func (s *Server) knownSignIn(state string, now time.Time) bool {
 	if p, ok := s.signIns[state]; ok && !now.After(p.expires) {
 		return true
 	}
-	if until, ok := s.signInsAway[state]; ok && !now.After(until) {
+	if a, ok := s.signInsAway[state]; ok && !now.After(a.until) {
 		return true
 	}
 	return false
 }
 
-// noteSignInAway records a sign-in this app started on a paired server, so /signed-in keeps
+// signInAway is a sign-in this app started on a paired server.
+type signInAway struct {
+	server   string // the paired server's id
+	password bool   // whether a password may come back for it
+	until    time.Time
+}
+
+// noteSignInAway records a sign-in this app started on the paired server, so /signed-in keeps
 // what comes back for it.
-func (s *Server) noteSignInAway(state string) {
+func (s *Server) noteSignInAway(server string, started SignInStarted) {
+	state := started.State
 	if state == "" || len(state) > 256 {
 		return
 	}
+	// Only a WordPress site is asked to put a password in the address; its page is told so with
+	// success_url.
+	u, err := url.Parse(started.URL)
+	password := err == nil && u.Query().Has("success_url")
 	now := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.signInsAway == nil {
-		s.signInsAway = map[string]time.Time{}
+		s.signInsAway = map[string]signInAway{}
 	}
-	s.signInsAway[state] = now.Add(signInWait)
+	s.signInsAway[state] = signInAway{server: server, password: password, until: now.Add(signInWait)}
 }
 
 // signInsAwayFull drops the sign-ins started on paired servers that ran out of time, and says
@@ -181,8 +297,8 @@ func (s *Server) signInsAwayFull() bool {
 	now := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for k, until := range s.signInsAway {
-		if now.After(until) {
+	for k, a := range s.signInsAway {
+		if now.After(a.until) {
 			delete(s.signInsAway, k)
 		}
 	}
@@ -205,15 +321,66 @@ type pendingSignIn struct {
 	setup    SignInSetup
 	verifier string
 	redirect string
+	started  signin.Started // for the types other than oauth
+	handle   string         // what a Nextcloud's sign-in gave, once it did
 	by       string
 	expires  time.Time
 }
 
+// signedInTokens is what a finished sign-in gave, for each connector it serves.
 type signedInTokens struct {
-	set     map[string]any
-	secrets map[string]string
+	fills   map[string]signInFields
 	by      string
 	expires time.Time
+}
+
+// signInFields are the values a sign-in puts in a connection's fields.
+type signInFields struct {
+	set     map[string]any
+	secrets map[string]string
+}
+
+// fieldsFrom is what each connector's fields keep of values, which a sign-in gave at address.
+// ok is false when a connector would keep no secret.
+func fieldsFrom(fills map[string]SignInFill, values map[string]string, address string) (out map[string]signInFields, ok bool) {
+	out = map[string]signInFields{}
+	for connector, f := range fills {
+		x := signInFields{set: map[string]any{}, secrets: map[string]string{}}
+		for from, field := range f.Store {
+			v := values[from]
+			switch {
+			case v == "":
+			case f.Secret[field]:
+				x.secrets[field] = v
+			default:
+				x.set[field] = v
+			}
+		}
+		if f.AddressField != "" && address != "" {
+			x.set[f.AddressField] = address
+		}
+		if len(x.secrets) == 0 {
+			return nil, false
+		}
+		out[connector] = x
+	}
+	return out, len(out) > 0
+}
+
+// keepSignIn keeps what a finished sign-in gave and returns its handle. s.mu must be held.
+func (s *Server) keepSignIn(t signedInTokens) string {
+	now := s.now()
+	for k, x := range s.signedIn {
+		if now.After(x.expires) {
+			delete(s.signedIn, k)
+		}
+	}
+	if s.signedIn == nil {
+		s.signedIn = map[string]signedInTokens{}
+	}
+	handle := randomToken(32)
+	s.signedIn[handle] = t
+	return handle
 }
 
 // randomToken is n random bytes, base64url without padding.
@@ -241,24 +408,16 @@ func loopback(host string) bool {
 
 // startSignIn makes the sign-in page's address for setup, with the browser coming back to
 // host. by names who starts it, as signInBy does.
-func (s *Server) startSignIn(setup SignInSetup, host, by string) (SignInStarted, error) {
-	if !loopback(host) {
+func (s *Server) startSignIn(ctx context.Context, setup SignInSetup, host, by string) (SignInStarted, error) {
+	if setup.Type != contract.SignInNextcloud && !loopback(host) {
 		return SignInStarted{}, Problemf(http.StatusBadRequest, "Signing in works when the Client is opened on this computer. Paste a key or password instead.")
+	}
+	if setup.Type != "" && setup.Type != contract.SignInOAuth {
+		return s.startSiteSignIn(ctx, setup, host, by)
 	}
 	u, err := url.Parse(setup.AuthorizeURL)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 		return SignInStarted{}, Problemf(http.StatusBadRequest, "The sign-in page's address is not complete. Check the system's address.")
-	}
-	now := s.now()
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for k, p := range s.signIns {
-		if now.After(p.expires) {
-			delete(s.signIns, k)
-		}
-	}
-	if len(s.signIns) >= maxSignIns {
-		return SignInStarted{}, Problemf(http.StatusTooManyRequests, "Too many sign-ins are open. Finish one or wait a few minutes.")
 	}
 	state, verifier := randomToken(32), randomToken(32)
 	redirect := "http://" + host + signedInPath
@@ -277,11 +436,70 @@ func (s *Server) startSignIn(setup SignInSetup, host, by string) (SignInStarted,
 	q.Set("code_challenge", base64.RawURLEncoding.EncodeToString(sum[:]))
 	q.Set("code_challenge_method", "S256")
 	u.RawQuery = q.Encode()
+	if err := s.noteSignIn(state, pendingSignIn{setup: setup, verifier: verifier, redirect: redirect, by: by}); err != nil {
+		return SignInStarted{}, err
+	}
+	return SignInStarted{URL: u.String(), State: state}, nil
+}
+
+// noteSignIn keeps a started sign-in until it is finished or runs out of time.
+func (s *Server) noteSignIn(state string, p pendingSignIn) error {
+	now := s.now()
+	p.expires = now.Add(signInWait)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	open := 0
+	for k, p := range s.signIns {
+		switch {
+		case now.After(p.expires):
+			delete(s.signIns, k)
+		case p.handle == "":
+			open++
+		}
+	}
+	if open >= maxSignIns {
+		return Problemf(http.StatusTooManyRequests, "Too many sign-ins are open. Finish one or wait a few minutes.")
+	}
 	if s.signIns == nil {
 		s.signIns = map[string]pendingSignIn{}
 	}
-	s.signIns[state] = pendingSignIn{setup: setup, verifier: verifier, redirect: redirect, by: by, expires: now.Add(signInWait)}
-	return SignInStarted{URL: u.String(), State: state}, nil
+	s.signIns[state] = p
+	return nil
+}
+
+// startSiteSignIn starts a sign-in in which the site itself makes a password for incentru.
+func (s *Server) startSiteSignIn(ctx context.Context, setup SignInSetup, host, by string) (SignInStarted, error) {
+	back := ""
+	if h, port, err := net.SplitHostPort(host); err == nil {
+		// WordPress sends a password without encryption to this computer's number, and not to
+		// its name.
+		if strings.EqualFold(h, "localhost") {
+			h = "127.0.0.1"
+		}
+		back = "http://" + net.JoinHostPort(h, port) + signedInPath
+	}
+	state := randomToken(32)
+	started, err := signin.Start(ctx, s.signInHTTP(setup), setup.Type, setup.Address, back, state)
+	if err != nil {
+		return SignInStarted{}, signInProblem(err)
+	}
+	if err := s.noteSignIn(state, pendingSignIn{setup: setup, started: started, by: by}); err != nil {
+		return SignInStarted{}, err
+	}
+	return SignInStarted{URL: started.URL, State: state, Ask: setup.Type == contract.SignInNextcloud}, nil
+}
+
+// signInProblem is why a site's sign-in failed, as the person sees it.
+func signInProblem(err error) error {
+	var e *signin.Error
+	if !errors.As(err, &e) {
+		return err
+	}
+	p := Problemf(http.StatusBadGateway, e.Format, e.Args...)
+	if e.ByHand {
+		p.Status, p.ByHand = http.StatusBadRequest, true
+	}
+	return p
 }
 
 // finishSignIn exchanges the code of the sign-in with state f.State, which by started, and
@@ -290,12 +508,19 @@ func (s *Server) finishSignIn(ctx context.Context, f SignInFinish, by string) (S
 	now := s.now()
 	s.mu.Lock()
 	p, ok := s.signIns[f.State]
-	if ok && p.by == by {
+	asks := p.setup.Type == contract.SignInNextcloud
+	if ok && p.by == by && (!asks || now.After(p.expires)) {
 		delete(s.signIns, f.State)
 	}
 	s.mu.Unlock()
 	if !ok || f.State == "" || p.by != by || now.After(p.expires) {
 		return SignedIn{}, Problemf(http.StatusBadRequest, "This sign-in is not known or took too long. Sign in again.")
+	}
+	switch p.setup.Type {
+	case contract.SignInWordPress:
+		return s.finishWordPress(p, f.SiteAnswer)
+	case contract.SignInNextcloud:
+		return s.askNextcloud(ctx, f.State, p)
 	}
 	if f.Code == "" {
 		return SignedIn{}, Problemf(http.StatusBadRequest, "The sign-in page sent no code. Sign in again.")
@@ -318,7 +543,7 @@ func (s *Server) finishSignIn(ctx context.Context, f SignInFinish, by string) (S
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
-	res, err := s.signInHTTP().Do(req)
+	res, err := s.signInHTTP(p.setup).Do(req)
 	if err != nil {
 		return SignedIn{}, Problemf(http.StatusBadGateway, "The sign-in did not finish: %v", err)
 	}
@@ -341,34 +566,76 @@ func (s *Server) finishSignIn(ctx context.Context, f SignInFinish, by string) (S
 	if values["access_token"] == "" && values["refresh_token"] == "" {
 		return SignedIn{}, Problemf(http.StatusBadGateway, "The sign-in did not finish: the system gave no key.")
 	}
-	t := signedInTokens{set: map[string]any{}, secrets: map[string]string{}, by: by, expires: now.Add(signInKeep)}
-	for from, field := range p.setup.Store {
-		v := values[from]
-		if v == "" {
-			continue
-		}
-		if p.setup.Secret[field] {
-			t.secrets[field] = v
-		} else {
-			t.set[field] = v
-		}
-	}
-	if len(t.secrets) == 0 {
+	fills, ok := fieldsFrom(p.setup.Fills, values, "")
+	if !ok {
 		return SignedIn{}, Problemf(http.StatusBadGateway, "The sign-in did not finish: the system gave no key that this system keeps.")
 	}
-	handle := randomToken(32)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for k, x := range s.signedIn {
-		if now.After(x.expires) {
-			delete(s.signedIn, k)
-		}
+	return SignedIn{Handle: s.keepSignIn(signedInTokens{fills: fills, by: by, expires: now.Add(signInKeep)})}, nil
+}
+
+// finishWordPress keeps the password a WordPress site sent back for the sign-in p.
+func (s *Server) finishWordPress(p pendingSignIn, a SiteAnswer) (SignedIn, error) {
+	if a.Password == "" || a.UserLogin == "" {
+		return SignedIn{}, Problemf(http.StatusBadRequest, "The site sent no password. Sign in again.")
 	}
-	if s.signedIn == nil {
-		s.signedIn = map[string]signedInTokens{}
+	if err := signin.CheckSite(p.started.Site, a.SiteURL); err != nil {
+		return SignedIn{}, signInProblem(err)
 	}
-	s.signedIn[handle] = t
-	return SignedIn{Handle: handle}, nil
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.keepAnswer(p, signin.Answer{Username: a.UserLogin, Password: a.Password})
+}
+
+// askNextcloud asks once whether the person approved the sign-in p, started with state. The
+// Nextcloud gives the password once, so its handle is given again when the page asks again.
+func (s *Server) askNextcloud(ctx context.Context, state string, p pendingSignIn) (SignedIn, error) {
+	kept := func() (SignedIn, bool) {
+		h := s.signIns[state].handle
+		_, ok := s.signedIn[h]
+		return SignedIn{Handle: h}, h != "" && ok
+	}
+	s.mu.Lock()
+	in, ok := kept()
+	s.mu.Unlock()
+	if ok {
+		return in, nil
+	}
+	if p.handle != "" {
+		return SignedIn{}, Problemf(http.StatusBadRequest, "This sign-in is not known or took too long. Sign in again.")
+	}
+	// A page that goes away while the Nextcloud answers must not lose the password.
+	a, waiting, err := signin.Ask(context.WithoutCancel(ctx), s.signInHTTP(p.setup), p.started.Poll)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if in, ok := kept(); ok {
+		return in, nil
+	}
+	if err != nil {
+		delete(s.signIns, state)
+		return SignedIn{}, signInProblem(err)
+	}
+	if waiting {
+		return SignedIn{Waiting: true}, nil
+	}
+	in, err = s.keepAnswer(p, a)
+	if err != nil {
+		delete(s.signIns, state)
+		return SignedIn{}, err
+	}
+	p.handle = in.Handle
+	s.signIns[state] = p
+	return in, nil
+}
+
+// keepAnswer keeps the password a site made for incentru. s.mu must be held.
+func (s *Server) keepAnswer(p pendingSignIn, a signin.Answer) (SignedIn, error) {
+	fills, ok := fieldsFrom(p.setup.Fills, map[string]string{"username": a.Username, "password": a.Password}, p.started.Address)
+	if !ok {
+		return SignedIn{}, Problemf(http.StatusBadGateway, "The sign-in did not finish: the system gave no key that this system keeps.")
+	}
+	return SignedIn{Handle: s.keepSignIn(signedInTokens{fills: fills, by: p.by, expires: s.now().Add(signInKeep)})}, nil
 }
 
 // tokenResponse reads a token response, JSON or form-encoded, as strings.
@@ -407,38 +674,62 @@ func (s *Server) applySignIn(edit *ConnectionEdit, by string) error {
 	}
 	s.mu.Lock()
 	t, ok := s.signedIn[edit.SignIn]
+	x, fits := t.fill(edit.Connector)
 	s.mu.Unlock()
 	edit.SignIn = ""
-	if !ok || t.by != by || s.now().After(t.expires) {
+	if !ok || !fits || t.by != by || s.now().After(t.expires) {
 		return Problemf(http.StatusBadRequest, "The sign-in is no longer valid. Sign in again.")
 	}
 	if edit.Secrets == nil {
 		edit.Secrets = map[string]string{}
 	}
-	maps.Copy(edit.Secrets, t.secrets)
-	if len(t.set) > 0 {
+	maps.Copy(edit.Secrets, x.secrets)
+	if len(x.set) > 0 {
 		if edit.Set == nil {
 			edit.Set = map[string]any{}
 		}
-		maps.Copy(edit.Set, t.set)
+		maps.Copy(edit.Set, x.set)
 	}
 	return nil
 }
 
-// forgetSignIn drops the tokens of a finished sign-in once a connection keeps them.
-func (s *Server) forgetSignIn(handle string) {
+// fill is what the sign-in gave for connector, or for the only one it serves when connector is
+// "", as when an added system signs in again.
+func (t signedInTokens) fill(connector string) (signInFields, bool) {
+	if connector == "" && len(t.fills) == 1 {
+		for _, x := range t.fills {
+			return x, true
+		}
+	}
+	x, ok := t.fills[connector]
+	return x, ok
+}
+
+// forgetSignIn drops what a finished sign-in gave for connector once a connection keeps it, and
+// the handle with the last one.
+func (s *Server) forgetSignIn(handle, connector string) {
 	if handle == "" {
 		return
 	}
 	s.mu.Lock()
-	delete(s.signedIn, handle)
-	s.mu.Unlock()
+	defer s.mu.Unlock()
+	t, ok := s.signedIn[handle]
+	if !ok {
+		return
+	}
+	delete(t.fills, connector)
+	if connector == "" || len(t.fills) == 0 {
+		delete(s.signedIn, handle)
+	}
 }
 
-// signInHTTP is the client that exchanges sign-in codes.
-func (s *Server) signInHTTP() *http.Client {
+// signInHTTP is the client that asks the system a person signs in to.
+func (s *Server) signInHTTP(setup SignInSetup) *http.Client {
 	if s.tokenClient != nil {
 		return s.tokenClient
+	}
+	if setup.HTTP != nil {
+		return setup.HTTP
 	}
 	return &http.Client{Timeout: tokenTimeout}
 }

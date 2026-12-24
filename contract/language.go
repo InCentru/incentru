@@ -379,6 +379,14 @@ type NamedAction struct {
 // LanguageNeeded is the oldest language version the module's keys are in, and the first key
 // that needs it ("" when language 1 is enough).
 func (m *Module) LanguageNeeded() (int, string) {
+	if s := m.Connection.SignIn; s != nil {
+		switch {
+		case s.TheType() != SignInOAuth:
+			return ConnectLanguage, "sign_in type " + strconv.Quote(s.Type)
+		case s.Note != "":
+			return ConnectLanguage, "a sign_in note"
+		}
+	}
 	if m.Index != nil {
 		for _, k := range m.Index.Kinds {
 			if k.Fields["outside"] != "" {

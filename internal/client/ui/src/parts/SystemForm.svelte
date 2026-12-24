@@ -11,18 +11,23 @@
   import { tick, untrack } from "svelte";
   import { ApiError } from "../lib/api";
   import { t, tx } from "../lib/i18n";
-  import { canSignIn, openWindow, signIn } from "../lib/signin";
+  import { canSignIn, makesPassword, openWindow, signIn, Stopped } from "../lib/signin";
   import type { ConnectionDetail, ConnectorInfo, Field } from "../lib/systemtypes";
   import Button from "./Button.svelte";
+  import SignInWait from "./SignInWait.svelte";
   import Switch from "./Switch.svelte";
 
   /** The settings of one system, built from what its integration declares: simple fields first, advanced ones folded away, secrets only ever written, and sign-in through the system's own page where it offers one. Adding and editing use the same form. */
-  let { connector, mode, detail, disabled = false, name = "", onchange }: {
+  let { connector, mode, detail, disabled = false, name = "", byHand = $bindable(false), signing = $bindable(false), onchange }: {
     connector: ConnectorInfo;
     mode: "new" | "edit";
     detail?: ConnectionDetail;
     disabled?: boolean;
     name?: string;
+    /** Whether the person types the sign-in details of a system that also has a sign-in button. */
+    byHand?: boolean;
+    /** Whether the form waits for the person to sign in on the system's page. */
+    signing?: boolean;
     onchange?: () => void;
   } = $props();
 
@@ -119,10 +124,11 @@
   let busy = $state(false);
   let problem = $state("");
   let problemDetail = $state("");
-  let waiting = $state("");
+  let waiting = $state.raw<AbortController | null>(null);
 
   const panel = $derived(!!connector.sign_in && signInFields.size > 0 && !disabled);
-  const local = canSignIn();
+  const local = untrack(() => canSignIn(connector));
+  const password = untrack(() => makesPassword(connector));
   const firstSignIn = rows.find((f) => signInFields.has(f.name))?.name;
   const hidden = (f: Row) => panel && local && signInFields.has(f.name) && (!!signedIn || !showKey);
 
@@ -155,9 +161,9 @@
   /** whatIsWrong says what is wrong with a field's value, or "" when it is fine. */
   function whatIsWrong(f: Row): string {
     const type = f.type || "";
+    if (signedIn && signInFields.has(f.name)) return "";
     if (f.secret) {
-      const covered = !!signedIn && signInFields.has(f.name);
-      return f.required && !isSet.get(f.name) && !covered && secretVals[f.name] === "" ? t("Required.") : "";
+      return f.required && !isSet.get(f.name) && secretVals[f.name] === "" ? t("Required.") : "";
     }
     if (type === "boolean") return "";
     const v = String(vals[f.name]).trim();
@@ -205,8 +211,15 @@
     onchange?.();
   }
 
+  /** instead shows the fields the button would fill. */
+  function instead() {
+    showKey = byHand = true;
+  }
+
   function typed(f: Row, v: string | boolean) {
     vals[f.name] = v;
+    // A password a site made for incentru is of no use at another address.
+    if (password && f.type === "url") signedIn = "";
     if (touched[f.name] || errs[f.name]) show(f);
     changed();
   }
@@ -249,6 +262,7 @@
     const out: Draft = { set: {}, secrets: {}, unset: [] };
     if (signedIn) out.sign_in = signedIn;
     for (const f of rows) {
+      if (signedIn && signInFields.has(f.name)) continue;
       let v: unknown;
       try {
         v = value(f);
@@ -256,7 +270,7 @@
         continue;
       }
       if (f.secret) {
-        if (v !== undefined && !(signedIn && signInFields.has(f.name))) out.secrets[f.name] = v as string;
+        if (v !== undefined) out.secrets[f.name] = v as string;
         continue;
       }
       if (edit && !isDirty(f)) continue;
@@ -290,7 +304,7 @@
       if (p && first < 0) {
         first = i;
         if (f.group === "advanced") advOpen = true;
-        if (signInFields.has(f.name)) showKey = true;
+        if (signInFields.has(f.name)) instead();
       }
     });
     if (first >= 0) {
@@ -302,23 +316,24 @@
 
   /** signInNow signs in through the system's own page with the settings filled in so far. Pass what openWindow returned, called inside the click. It returns false when the sign-in was cancelled or failed. */
   export async function signInNow(win: Window | null): Promise<boolean> {
-    busy = true;
+    busy = signing = true;
     problem = "";
     problemDetail = "";
-    const desktop = !!(window as unknown as { incentruApp?: { open?: unknown } }).incentruApp?.open;
-    waiting = desktop ? t("Finish signing in in your browser…") : t("Finish signing in on the page that opened…");
+    const stop = (waiting = new AbortController());
     try {
-      signedIn = await signIn(connector.key, edit ? detail?.name || name : "", current().set, win);
-      waiting = "";
+      signedIn = await signIn(connector.key, edit ? detail?.name || name : "", current().set, win, { signal: stop.signal });
+      byHand = false;
       changed();
       return true;
     } catch (e) {
-      waiting = "";
+      if (e instanceof Stopped) return false;
+      if (e instanceof ApiError && e.byHand) instead();
       problem = e instanceof ApiError ? e.message : String(e);
       problemDetail = e instanceof ApiError ? (e.detail ?? "") : "";
       return false;
     } finally {
-      busy = false;
+      waiting = null;
+      busy = signing = false;
     }
   }
 
@@ -334,18 +349,22 @@
   {#if panel && f.name === firstSignIn}
     <div class="signin">
       {#if !local}
-        <p class="note">{t("Sign-in with a button only works on this computer. Paste an access key instead.")}</p>
+        <p class="note">{password ? t("Sign-in with a button only works on this computer. Type the sign-in details instead.") : t("Sign-in with a button only works on this computer. Paste an access key instead.")}</p>
       {:else if signedIn}
         <p class="kept" role="status">{t("Signed in · stored encrypted on this computer")}</p>
         <div><Button kind="quiet" disabled={busy} onclick={() => signInNow(openWindow())}>{t("Sign in again")}</Button></div>
       {:else}
         <div class="actions">
           <Button kind="primary" disabled={busy} onclick={() => signInNow(openWindow())}>{connector.sign_in}</Button>
-          {#if !showKey}
-            <Button kind="quiet" onclick={() => (showKey = true)}>{t("or paste an access key instead")}</Button>
+          {#if !showKey && !waiting}
+            <Button kind="quiet" disabled={busy} onclick={instead}>{password ? t("or make the password yourself") : t("or paste an access key instead")}</Button>
           {/if}
         </div>
-        {#if waiting}<p class="note" role="status">{waiting}</p>{/if}
+        {#if connector.sign_in_note}<p class="note">{connector.sign_in_note}</p>{/if}
+        {#if waiting}
+          <SignInWait system={connector} onstop={() => { instead(); waiting?.abort(); }}
+            byHand={connector.sign_in_type === "wordpress" ? t("WordPress shows an error? Make the password yourself") : t("Make the password yourself")} />
+        {/if}
         {#if problem}
           <p class="err" role="alert">{problem}</p>
           {#if problemDetail}

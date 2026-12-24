@@ -11,6 +11,8 @@ import { routed } from "./target.svelte";
 /** ApiError is a problem in words a person can read; detail is the technical part, if any. */
 export class ApiError extends Error {
   detail?: string;
+  /** byHand says the one-button sign-in can't work with this system, so the person types the sign-in details. */
+  byHand?: boolean;
 }
 
 let signedOut = () => {};
@@ -50,6 +52,7 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
   if (!res.ok) {
     const err = new ApiError(data?.error || t("Something went wrong. Try again."));
     if (data?.detail) err.detail = data.detail;
+    if (data?.by_hand) err.byHand = true;
     throw err;
   }
   return data as T;

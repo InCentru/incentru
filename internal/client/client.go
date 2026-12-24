@@ -956,10 +956,16 @@ type ConnectorInfo struct {
 	Setup        []string `json:"setup,omitempty"`
 	// SignIn, when set, is the text of the button that signs in through the system's own page
 	// instead of pasting a token, and SignInFields the fields the sign-in fills.
-	SignIn       string            `json:"sign_in,omitempty"`
-	SignInFields []string          `json:"sign_in_fields,omitempty"`
-	Fields       []Field           `json:"fields"`
-	Actions      []ConnectorAction `json:"actions"`
+	SignIn       string   `json:"sign_in,omitempty"`
+	SignInFields []string `json:"sign_in_fields,omitempty"`
+	// SignInType is how the button signs in: one of contract.SignInTypes. SignInNote is one
+	// sentence to show by it, and SignInAnywhere says it also works where the browser cannot
+	// come back to this computer.
+	SignInType     string            `json:"sign_in_type,omitempty"`
+	SignInNote     string            `json:"sign_in_note,omitempty"`
+	SignInAnywhere bool              `json:"sign_in_anywhere,omitempty"`
+	Fields         []Field           `json:"fields"`
+	Actions        []ConnectorAction `json:"actions"`
 	// Tasks are the ready requests the connector offers, for the person to paste into their AI
 	// tool.
 	Tasks []Task `json:"tasks,omitempty"`
@@ -1432,6 +1438,9 @@ type Problem struct {
 	Message string
 	// Detail is the technical cause behind Message, for a "Show details" view, or "".
 	Detail string
+	// ByHand says one-button sign-in cannot work with this system, so the form asks for the
+	// sign-in details instead.
+	ByHand bool
 	// format and args make Message, kept to write it in another language.
 	format string
 	args   []any

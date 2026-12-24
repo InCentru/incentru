@@ -89,7 +89,10 @@ func TestSchemaObjectsAreClosed(t *testing.T) {
 	walk = func(path string, v any) {
 		switch v := v.(type) {
 		case map[string]any:
-			if _, ok := v["properties"]; ok && v["additionalProperties"] != false {
+			// A condition says something more about the object around it, which is the closed one.
+			last := path[strings.LastIndex(path, "/")+1:]
+			condition := (last == "if" || last == "then" || last == "else") && !strings.HasSuffix(path, "/properties/"+last)
+			if _, ok := v["properties"]; ok && v["additionalProperties"] != false && !condition {
 				t.Errorf("%s: an object with properties must set additionalProperties to false", path)
 			}
 			for k, c := range v {
@@ -127,8 +130,31 @@ func TestBundledModulesMatchSchema(t *testing.T) {
 	}
 }
 
+func TestSchemaKnowsTheWaysToSignIn(t *testing.T) {
+	s := loadSchema(t)
+	def := s["$defs"].(map[string]any)["SignIn"].(map[string]any)
+	for raw, good := range map[string]bool{
+		`{"type":"wordpress","address":"{base_url}","store":{"username":"username","password":"app_password"}}`:                                     true,
+		`{"type":"nextcloud","address":"{base_url}","note":"It only reads.","store":{"username":"username","password":"password"}}`:                 true,
+		`{"authorize_url":"https://example.org/a","token_url":"https://example.org/t","client_id":"x","store":{"refresh_token":"t"}}`:               true,
+		`{"type":"oauth","authorize_url":"https://example.org/a","token_url":"https://example.org/t","client_id":"x","store":{"access_token":"t"}}`: true,
+		`{"type":"wordpress","store":{"username":"username","password":"app_password"}}`:                                                            false,
+		`{"type":"wordpress","address":"{base_url}","client_id":"x","store":{"username":"username","password":"app_password"}}`:                     false,
+		`{"address":"{base_url}","store":{"refresh_token":"t"}}`:                                                                                    false,
+		`{"type":"saml","address":"{base_url}","store":{"username":"username","password":"app_password"}}`:                                          false,
+	} {
+		var doc any
+		if err := json.Unmarshal([]byte(raw), &doc); err != nil {
+			t.Fatal(err)
+		}
+		if errs := validate(s, def, doc, "$"); (len(errs) == 0) != good {
+			t.Errorf("%s: %v", raw, errs)
+		}
+	}
+}
+
 // validate is a small structural check of v against schema: type, properties,
-// additionalProperties, required, enum, items, $ref, minimum and maximum.
+// additionalProperties, required, enum, items, $ref, minimum, maximum and if, then, else.
 func validate(root, schema map[string]any, v any, path string) []string {
 	if r, ok := schema["$ref"].(string); ok {
 		def, _ := root["$defs"].(map[string]any)[strings.TrimPrefix(r, "#/$defs/")].(map[string]any)
@@ -168,6 +194,8 @@ func validate(root, schema map[string]any, v any, path string) []string {
 		sort.Strings(keys)
 		for _, k := range keys {
 			switch p, ok := props[k].(map[string]any); {
+			case props[k] == false:
+				errs = append(errs, fmt.Sprintf("%s: key %q is not allowed here", path, k))
 			case ok:
 				errs = append(errs, validate(root, p, v[k], path+"."+k)...)
 			case hasExtra:
@@ -180,6 +208,15 @@ func validate(root, schema map[string]any, v any, path string) []string {
 		for _, k := range req {
 			if _, ok := v[k.(string)]; !ok {
 				errs = append(errs, fmt.Sprintf("%s: missing required key %q", path, k))
+			}
+		}
+		if cond, ok := schema["if"].(map[string]any); ok {
+			branch := "else"
+			if len(validate(root, cond, v, path)) == 0 {
+				branch = "then"
+			}
+			if b, ok := schema[branch].(map[string]any); ok {
+				errs = append(errs, validate(root, b, v, path)...)
 			}
 		}
 	}

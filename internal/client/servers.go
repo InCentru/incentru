@@ -4,6 +4,7 @@
 package client
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -563,12 +564,6 @@ func (s *Server) proxy(w http.ResponseWriter, r *http.Request) {
 	}
 	signIn := r.Method == http.MethodPost && inner == "/api/sign-in/start"
 	if signIn {
-		// The system's sign-in sends the browser back to this app, which must be opened on
-		// this computer for that.
-		if !loopback(r.Host) {
-			fail(w, http.StatusBadRequest, "Signing in works when the Client is opened on this computer. Paste a key or password instead.")
-			return
-		}
 		if s.signInsAwayFull() {
 			fail(w, http.StatusTooManyRequests, "Too many sign-ins are open. Finish one or wait a few minutes.")
 			return
@@ -578,6 +573,13 @@ func (s *Server) proxy(w http.ResponseWriter, r *http.Request) {
 	var body io.Reader
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		body = r.Body
+	}
+	if r.Method == http.MethodPost && inner == "/api/sign-in/finish" {
+		b, ok := s.finishAway(w, r, p.ID)
+		if !ok {
+			return
+		}
+		body = bytes.NewReader(b)
 	}
 	out, err := http.NewRequestWithContext(r.Context(), r.Method, target.String(), body)
 	if err != nil {
@@ -589,7 +591,9 @@ func (s *Server) proxy(w http.ResponseWriter, r *http.Request) {
 			out.Header.Set(h, v)
 		}
 	}
-	if signIn {
+	if signIn && loopback(r.Host) {
+		// Where the system's sign-in sends the browser back to. Without it, the server refuses
+		// the sign-ins that need to come back.
 		out.Header.Set(signInHostHeader, r.Host)
 	}
 	resp, err := s.serverClient(p).Do(out)
@@ -618,7 +622,7 @@ func (s *Server) proxy(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusBadGateway, unreachable(r.Context(), p))
 			return
 		}
-		s.noteSignInAway(started.State)
+		s.noteSignInAway(p.ID, started)
 		w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 		w.WriteHeader(resp.StatusCode)
 		_, _ = w.Write(b)
@@ -626,6 +630,24 @@ func (s *Server) proxy(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
+}
+
+// finishAway is the finish of a sign-in started on the paired server, as it is passed on: the
+// state and code the page sent, and what a WordPress site sent back to this computer for that
+// server's sign-in, which the page never sees. ok is false when the request was answered.
+func (s *Server) finishAway(w http.ResponseWriter, r *http.Request, server string) (body []byte, ok bool) {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<16)
+	var f SignInFinish
+	if !decode(w, r, &f) {
+		return nil, false
+	}
+	f.SiteAnswer = s.takeSiteAnswer(f.State, server)
+	b, err := json.Marshal(f)
+	if err != nil {
+		fail(w, http.StatusBadRequest, "The request could not be read.")
+		return nil, false
+	}
+	return b, true
 }
 
 // WatchServers asks each paired server every minute for the changes that wait for approval

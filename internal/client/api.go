@@ -229,7 +229,7 @@ func (s *Server) routes() http.Handler {
 			}
 			v, err := s.ops.SaveConnection(r.Context(), edit)
 			if err == nil {
-				s.forgetSignIn(handle)
+				s.forgetSignIn(handle, edit.Connector)
 			}
 			return v, err
 		}))
@@ -249,7 +249,7 @@ func (s *Server) routes() http.Handler {
 			}
 			v, err := s.ops.SaveConnection(r.Context(), edit)
 			if err == nil {
-				s.forgetSignIn(handle)
+				s.forgetSignIn(handle, edit.Connector)
 			}
 			return v, err
 		}))
@@ -269,7 +269,7 @@ func (s *Server) routes() http.Handler {
 				// A paired app's own address, which the browser comes back to.
 				back = r.Header.Get(signInHostHeader)
 			}
-			return s.startSignIn(setup, back, signInBy(r))
+			return s.startSignIn(r.Context(), setup, back, signInBy(r))
 		}))
 	})
 	mux.HandleFunc("POST /api/sign-in/finish", func(w http.ResponseWriter, r *http.Request) {
@@ -277,10 +277,24 @@ func (s *Server) routes() http.Handler {
 		if !decode(w, r, &f) {
 			return
 		}
+		if !fromApp(r) {
+			// What a site sent back to this computer never comes from the page. A paired app
+			// adds it itself (proxy).
+			f.SiteAnswer = s.takeSiteAnswer(f.State, "")
+		}
 		answer(w, s, call(func() (SignedIn, error) { return s.finishSignIn(r.Context(), f, signInBy(r)) }))
 	})
 	mux.HandleFunc("GET "+signedInPath, func(w http.ResponseWriter, r *http.Request) {
-		s.noteSignInBack(r.URL.Query())
+		q := r.URL.Query()
+		s.noteSignInBack(q)
+		if q.Has("password") {
+			// A WordPress site puts the password in this address. With no content to show, the
+			// browser stays on the site's page and writes the address nowhere: neither to its
+			// history nor to its cache.
+			w.Header().Set("Cache-Control", "no-store")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		http.ServeFileFS(w, r, web, "web/signed-in.html")
 	})
 	// What the system's sign-in sent back, for a page that cannot hear the sign-in tab: the
@@ -1145,7 +1159,7 @@ func answer(w http.ResponseWriter, s *Server, r result) {
 	}
 	var p *Problem
 	if errors.As(r.err, &p) {
-		failDetail(w, p.Status, p.In(writerLang(w)), p.Detail)
+		failWith(w, p.Status, p.In(writerLang(w)), p.Detail, p.ByHand)
 		return
 	}
 	s.log.Warn("a Client request failed", "error", r.err)
@@ -1213,9 +1227,17 @@ func fail(w http.ResponseWriter, status int, message string) {
 
 // failDetail is fail with the technical cause, when there is one, in "detail".
 func failDetail(w http.ResponseWriter, status int, message, detail string) {
-	body := map[string]string{"error": i18n.T(writerLang(w), message)}
+	failWith(w, status, message, detail, false)
+}
+
+// failWith is failDetail that also says whether the person has to sign in by hand.
+func failWith(w http.ResponseWriter, status int, message, detail string, byHand bool) {
+	body := map[string]any{"error": i18n.T(writerLang(w), message)}
 	if detail != "" {
 		body["detail"] = detail
+	}
+	if byHand {
+		body["by_hand"] = true
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

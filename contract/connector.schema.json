@@ -39,7 +39,8 @@
         9,
         10,
         11,
-        12
+        12,
+        13
       ]
     },
     "host": {
@@ -261,17 +262,67 @@
     },
     "SignIn": {
       "type": "object",
-      "description": "Sign-in through the system's own page (OAuth 2.0 authorization code with PKCE) instead of pasting a token. URLs and client_id may hold {key} placeholders of other fields that are not secret.",
+      "description": "Sign-in through the system's own page instead of pasting a token or password. Addresses and client_id may hold {key} placeholders of other fields that are not secret.",
       "required": [
-        "authorize_url",
-        "token_url",
-        "client_id",
         "store"
       ],
+      "if": {
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "wordpress",
+              "nextcloud"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "address"
+        ],
+        "properties": {
+          "authorize_url": false,
+          "token_url": false,
+          "client_id": false,
+          "client_secret": false,
+          "scopes": false,
+          "params": false
+        }
+      },
+      "else": {
+        "required": [
+          "authorize_url",
+          "token_url",
+          "client_id"
+        ],
+        "properties": {
+          "address": false
+        }
+      },
       "properties": {
+        "type": {
+          "type": "string",
+          "description": "How the system signs people in: oauth (OAuth 2.0 authorization code with PKCE, the default), wordpress (an application password made on the site's own page) or nextcloud (login flow v2). wordpress and nextcloud need language 13.",
+          "enum": [
+            "oauth",
+            "wordpress",
+            "nextcloud"
+          ]
+        },
         "label": {
           "type": "string",
           "description": "The button's text. Empty means \"Sign in with\" and the module's name."
+        },
+        "note": {
+          "type": "string",
+          "description": "One sentence shown by the button, such as what the sign-in it gives cannot do."
+        },
+        "address": {
+          "type": "string",
+          "description": "wordpress and nextcloud: the site's address, usually {base_url}. When it is exactly one {key}, that field takes the address the site really answers at."
         },
         "authorize_url": {
           "type": "string"
@@ -301,7 +352,7 @@
         },
         "store": {
           "type": "object",
-          "description": "Keys of the token response mapped to the connection fields that keep them. Tokens go in secret fields.",
+          "description": "What the sign-in gives mapped to the connection fields that keep it: keys of the token response for oauth, username and password for wordpress and nextcloud. Tokens and passwords go in secret fields.",
           "additionalProperties": {
             "type": "string"
           }

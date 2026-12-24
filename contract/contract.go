@@ -36,9 +36,13 @@ const Version = 1
 // LanguageVersion is the newest version of the declarative language this package reads, and
 // MinLanguage the oldest. Every version in between is read too.
 const (
-	LanguageVersion = 12
+	LanguageVersion = 13
 	MinLanguage     = 1
 )
+
+// ConnectLanguage is the declarative language version a module needs for a sign_in type other
+// than oauth, or a sign_in note.
+const ConnectLanguage = 13
 
 // HostVersion is the version of the WebAssembly host API this package reads.
 const HostVersion = 1
@@ -236,8 +240,8 @@ type Connection struct {
 	// fix it, by problem kind: one of ProblemKinds. incentru has a plain explanation for every
 	// kind; a module's text replaces it field by field.
 	Problems map[string]ProblemText `json:"problems,omitempty"`
-	// SignIn lets a person connect by signing in to the system in their browser (OAuth 2.0
-	// authorization code with PKCE) instead of pasting a token.
+	// SignIn lets a person connect by signing in to the system in their browser instead of
+	// pasting a token or password.
 	SignIn *SignIn `json:"sign_in,omitempty"`
 }
 
@@ -250,25 +254,55 @@ type ProblemText struct {
 	Fix string `json:"fix,omitempty"`
 }
 
-// SignIn is how a connection signs in through the system's own sign-in page. AuthorizeURL,
-// TokenURL and ClientID may hold "{key}" placeholders that take the value of another (not
-// secret) field, for systems that each customer runs at their own address.
+// The ways a sign_in can work (SignIn.Type).
+const (
+	// SignInOAuth is OAuth 2.0 authorization code with PKCE, and the default.
+	SignInOAuth = "oauth"
+	// SignInWordPress asks for an application password on the WordPress site's own page.
+	SignInWordPress = "wordpress"
+	// SignInNextcloud asks for an app password with Nextcloud's login flow v2.
+	SignInNextcloud = "nextcloud"
+)
+
+// SignInTypes are the values of SignIn.Type.
+var SignInTypes = []string{SignInOAuth, SignInWordPress, SignInNextcloud}
+
+// SignIn is how a connection signs in through the system's own sign-in page. Its addresses and
+// ClientID may hold "{key}" placeholders that take the value of another (not secret) field, for
+// systems that each customer runs at their own address.
 type SignIn struct {
+	// Type is one of SignInTypes; empty means oauth. wordpress and nextcloud need no
+	// registered app: they take Address and Store, and none of the OAuth keys.
+	Type string `json:"type,omitempty"`
 	// Label is the button's text, such as "Sign in with Example". Empty means "Sign in with"
 	// and the module's name.
-	Label        string `json:"label,omitempty"`
-	AuthorizeURL string `json:"authorize_url"`
-	TokenURL     string `json:"token_url"`
-	ClientID     string `json:"client_id"`
+	Label string `json:"label,omitempty"`
+	// Note is one sentence shown by the button, such as what the sign-in it gives cannot do.
+	Note string `json:"note,omitempty"`
+	// Address is the address of the site, for wordpress and nextcloud. When it is exactly one
+	// "{key}", that field takes the address the site really answers at.
+	Address      string `json:"address,omitempty"`
+	AuthorizeURL string `json:"authorize_url,omitempty"`
+	TokenURL     string `json:"token_url,omitempty"`
+	ClientID     string `json:"client_id,omitempty"`
 	// ClientSecret is the secret of an app registered as a public (installed) client. It is not
 	// a secret in such apps, and may be empty.
 	ClientSecret string   `json:"client_secret,omitempty"`
 	Scopes       []string `json:"scopes,omitempty"`
 	// Params are further query parameters of the authorization request.
 	Params map[string]string `json:"params,omitempty"`
-	// Store maps keys of the token response (refresh_token, access_token, instance_url) to
-	// the connection fields that keep them. A token is kept in a secret field.
+	// Store maps what the sign-in gives to the connection fields that keep it: for oauth, keys
+	// of the token response (refresh_token, access_token, instance_url); for wordpress and
+	// nextcloud, username and password. A token or password is kept in a secret field.
 	Store map[string]string `json:"store"`
+}
+
+// TheType is the sign-in's type, oauth when it names none.
+func (s SignIn) TheType() string {
+	if s.Type == "" {
+		return SignInOAuth
+	}
+	return s.Type
 }
 
 // Field is one field of a connection form.

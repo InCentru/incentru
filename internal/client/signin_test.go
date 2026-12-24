@@ -27,8 +27,8 @@ type signInOps struct {
 
 func (o signInOps) SignInSetup(_ context.Context, start SignInStart) (SignInSetup, error) {
 	return SignInSetup{AuthorizeURL: o.server + "/authorize", TokenURL: o.server + "/token", ClientID: "incentru-app",
-		Scopes: []string{"read", "offline"}, Store: map[string]string{"refresh_token": "token", "instance_url": "site"},
-		Secret: map[string]bool{"token": true}}, nil
+		Scopes: []string{"read", "offline"}, Fills: map[string]SignInFill{"example": {
+			Store: map[string]string{"refresh_token": "token", "instance_url": "site"}, Secret: map[string]bool{"token": true}}}}, nil
 }
 
 func (o signInOps) SaveConnection(_ context.Context, e ConnectionEdit) (ConnectionView, error) {
@@ -142,7 +142,7 @@ func TestSignInKeepsTheTokenOnThisMachine(t *testing.T) {
 
 	// The sign-in is offered only on this computer's address.
 	other := map[string]string{"Authorization": auth2["Authorization"], "Host": "192.0.2.7:1"}
-	if _, err := h.s.startSignIn(SignInSetup{AuthorizeURL: auth.URL + "/authorize"}, other["Host"], ""); err == nil {
+	if _, err := h.s.startSignIn(context.Background(), SignInSetup{AuthorizeURL: auth.URL + "/authorize"}, other["Host"], ""); err == nil {
 		t.Fatal("started a sign-in coming back to another address")
 	}
 }

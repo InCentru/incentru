@@ -358,6 +358,49 @@ func (c *checker) linkURL(m *Module, where, raw string) {
 
 func (c *checker) signIn(m *Module, s *contract.SignIn) {
 	const where = "connection.sign_in"
+	switch s.TheType() {
+	case contract.SignInOAuth:
+		c.oauthSignIn(m, where, s)
+	case contract.SignInWordPress, contract.SignInNextcloud:
+		c.passwordSignIn(m, where, s)
+	default:
+		c.errorf(where+".type", "%q is not a way to sign in: one of %s", s.Type, strings.Join(contract.SignInTypes, ", "))
+	}
+}
+
+// passwordSignIn checks a sign-in in which the site itself makes a password for incentru.
+func (c *checker) passwordSignIn(m *Module, where string, s *contract.SignIn) {
+	c.linkURL(m, where+".address", s.Address)
+	if s.AuthorizeURL != "" || s.TokenURL != "" || s.ClientID != "" || s.ClientSecret != "" || len(s.Scopes) > 0 || len(s.Params) > 0 {
+		c.errorf(where, "a %s sign-in takes address and store, and none of authorize_url, token_url, client_id, client_secret, scopes and params", s.Type)
+	}
+	for _, from := range []string{"username", "password"} {
+		if s.Store[from] == "" {
+			c.errorf(where+".store", "say which field keeps the %s", from)
+		}
+	}
+	for _, from := range slices.Sorted(maps.Keys(s.Store)) {
+		to := s.Store[from]
+		f, ok := m.Field(to)
+		switch {
+		case from != "username" && from != "password":
+			c.errorf(where+".store."+from, "a %s sign-in gives a username and a password, and no %q", s.Type, from)
+		case to == "":
+		case !ok:
+			c.errorf(where+".store."+from, "%q names no field of the connection", to)
+		case from == "password" && !f.Secret:
+			c.errorf(where+".store."+from, "a password is kept in a secret field, and %q is not one", to)
+		}
+	}
+	if to := s.Store["username"]; to != "" && to == s.Store["password"] {
+		c.errorf(where+".store", "the username and the password go in two fields")
+	}
+}
+
+func (c *checker) oauthSignIn(m *Module, where string, s *contract.SignIn) {
+	if s.Address != "" {
+		c.errorf(where+".address", "only a wordpress or nextcloud sign-in has an address")
+	}
 	c.linkURL(m, where+".authorize_url", s.AuthorizeURL)
 	c.linkURL(m, where+".token_url", s.TokenURL)
 	if strings.TrimSpace(s.ClientID) == "" {
@@ -655,11 +698,16 @@ func (c *checker) notDeclarative(m *Module) {
 			c.errorf("actions."+k, "a %s module's action has no declarative keys (%s)", m.Kind, strings.Join(keys, ", "))
 		}
 	}
-	// A module that is not declarative names a language only to carry translations or an index,
-	// and then the one they need.
+	// A module that is not declarative names a language only when it uses something newer than
+	// what such a module always had (translations, an index, watches, a sign-in type), and then the
+	// one that needs.
 	if need, _ := m.LanguageNeeded(); m.Language != 0 && (need < contract.TranslationsLanguage || m.Language != need) {
-		c.errorf("language", "a %s module names a language only with translations (%d) or an index (%d), and then the one they need",
-			m.Kind, contract.TranslationsLanguage, contract.IndexLanguage)
+		if need < contract.TranslationsLanguage {
+			c.errorf("language", "a %s module names no language unless it has something that needs one, such as translations (%d), and this one has nothing: leave it out",
+				m.Kind, contract.TranslationsLanguage)
+		} else {
+			c.errorf("language", "a %s module names the language that what it uses needs: \"language\": %d", m.Kind, need)
+		}
 	}
 }
 
