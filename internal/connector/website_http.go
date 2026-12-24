@@ -88,6 +88,8 @@ type siteStatus struct {
 	FinalURL      string   `json:"final_url,omitempty"`
 	HTTPSRedirect bool     `json:"https_redirect"`
 	Says          []string `json:"says"`
+	// err is why the site gave no answer.
+	err error
 	// words are Says in a form any language can be made from.
 	words []i18n.Msg
 }
@@ -105,6 +107,7 @@ func (w Website) status(ctx context.Context, s site) siteStatus {
 	start := time.Now()
 	resp, _, err := w.fetch(ctx, w.client(true), http.MethodGet, s.URL.String())
 	if err != nil {
+		st.err = err
 		if isCertError(err) {
 			st.say(i18n.F("%s does not answer: its certificate is not trusted", i18n.V(s.Name)))
 		} else {

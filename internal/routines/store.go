@@ -58,6 +58,11 @@ type state struct {
 	Cursor time.Time `json:"cursor,omitzero"`
 	// Seen are the fingerprints of the items its watches found and it told of.
 	Seen []string `json:"seen,omitempty"`
+	// Open is what a routine that also tells what is over found and has not seen end, by
+	// fingerprint.
+	Open map[string]openFind `json:"open,omitempty"`
+	// Checked is when every watch of such a routine last ran.
+	Checked time.Time `json:"checked,omitzero"`
 	// Last is the last run's id.
 	Last string `json:"last,omitempty"`
 	// Told is the run whose findings the person was told of here and hasn't marked as seen.

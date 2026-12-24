@@ -75,6 +75,11 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	directory := stateDir(*l.dir, getenv)
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	if cmd == "on" || cmd == "run" {
+		if err := ensureLocalKey(directory); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+	}
 	te, err := newTaskEngine(directory, *l.locksFile, getenv, log, nil)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)

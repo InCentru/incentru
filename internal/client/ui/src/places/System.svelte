@@ -18,11 +18,13 @@
   import Mark from "../parts/Mark.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Section from "../parts/Section.svelte";
+  import SiteDown from "../parts/SiteDown.svelte";
   import SetupSteps from "../parts/SetupSteps.svelte";
   import Switch from "../parts/Switch.svelte";
   import SystemForm from "../parts/SystemForm.svelte";
   import TestResult from "../parts/TestResult.svelte";
-  import { cards } from "./systems";
+  import { cards, WEBSITE } from "./systems";
+  import { nowFirst } from "./tasks";
 
   interface Advice {
     id: string;
@@ -57,7 +59,7 @@
     ask("index", "/api/index").catch(() => {});
     ask("connections", "/api/connections").catch(() => {});
     if (!answers().health) ask("health", "/api/health").catch(() => {});
-    get<TaskSummary[] | null>(`/api/tasks?system=${encodeURIComponent(who)}`).then((k) => (tasks = k || []), () => (tasks = []));
+    get<TaskSummary[] | null>(`/api/tasks?system=${encodeURIComponent(who)}`).then((k) => (tasks = nowFirst(k || [])), () => (tasks = []));
     get<{ items: Advice[] | null }>("/api/recommendations")
       // Advice that only leads back to this page says nothing the page doesn't already show.
       .then((r) => (advice = (r.items || []).filter((a) => a.subject === who && !a.dismissed && a.link !== to("connections", who))), () => (advice = []));
@@ -223,6 +225,9 @@
     {#if test && !test.works}<TestResult result={test} />{/if}
     {#if failed.check}<ErrorBox text={failed.check} />{/if}
     <div><Button disabled={!!busy} onclick={check}>{busy === "check" ? t("Checking…") : t("Check now")}</Button></div>
+    {#if detail.connector === WEBSITE}
+      <SiteDown several={(answers().connections || []).filter((c) => c.connector === WEBSITE).length > 1} />
+    {/if}
   </Section>
 
   {#if tasks.length}

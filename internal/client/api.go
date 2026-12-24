@@ -219,7 +219,7 @@ func (s *Server) routes() http.Handler {
 		if !decode(w, r, &edit) {
 			return
 		}
-		edit.New = true
+		edit.New, edit.TellDown = true, true
 		s.write.Lock()
 		defer s.write.Unlock()
 		answer(w, s, call(func() (ConnectionView, error) {

@@ -6,6 +6,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -151,6 +152,43 @@ func TestReleaseRoundTrip(t *testing.T) {
 		ix.Integrations[0].Descriptions["ro"] != "Descriere în română." || ix.Integrations[0].Releases[0].Withdrawn == nil ||
 		ix.Integrations[0].Releases[0].URL != "https://github.com/example/integrations/releases/download/example_helpdesk/v1.0.0/example_helpdesk-1.0.0.tar.gz" {
 		t.Fatalf("%+v %v", ix, err)
+	}
+	// Without the bundle, the logo comes from the module's folder; when that is another version,
+	// a new release is refused and one already in the index keeps what it has.
+	indexed := func(args ...string) (string, error) {
+		out, err := tool(t, nil, append([]string{"index", "-keys", "keys.json", "-out", "bare"}, args...)...)
+		if err != nil {
+			return "", fmt.Errorf("%s %w", out, err)
+		}
+		doc, _ := os.ReadFile("bare/index.json")
+		var ix marketplace.Index
+		if err := json.Unmarshal(doc, &ix); err != nil {
+			return "", err
+		}
+		return ix.Integrations[0].Logo + ix.Integrations[0].Descriptions["ro"], nil
+	}
+	for _, name := range []string{"example_helpdesk-1.0.0.release.json", "example_helpdesk-1.0.0.release.json.sig"} {
+		write(t, "docs/"+name, read(t, "dist/"+name))
+	}
+	source := read(t, dir+"/connector.json")
+	if got, err := indexed("-releases", "docs"); err != nil || got != "" {
+		t.Fatalf("no bundle and no modules: %q %v", got, err)
+	}
+	want := string(logo) + "Descriere în română."
+	if got, err := indexed("-releases", "docs", "-modules", "integrations"); err != nil || got != want {
+		t.Fatalf("from the module's folder: %q %v", got, err)
+	}
+	if _, err := tool(t, env, "sign", "-keys", "keys.json", "bare/index.json"); err != nil {
+		t.Fatal(err)
+	}
+	write(t, "bare-before/index.json", read(t, "bare/index.json"))
+	write(t, "bare-before/index.json.sig", read(t, "bare/index.json.sig"))
+	write(t, dir+"/connector.json", strings.Replace(source, `"1.0.0"`, `"1.1.0"`, 1))
+	if _, err := indexed("-releases", "docs", "-modules", "integrations"); err == nil {
+		t.Fatal("a new release was indexed without its logo")
+	}
+	if got, err := indexed("-previous", "bare-before/index.json", "-modules", "integrations"); err != nil || got != want {
+		t.Fatalf("another version in the folder: %q %v", got, err)
 	}
 	// A release already in the index is never replaced.
 	if _, err := tool(t, nil, "index", "-previous", "pub/index.json", "-releases", "dist", "-keys", "keys.json", "-out", "again"); err == nil {

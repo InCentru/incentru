@@ -7,7 +7,7 @@ import "./app.css";
 import { get, onSignedOut } from "./lib/api";
 import { languages, t, lang, useLanguage } from "./lib/i18n";
 import { elsewhere, getSession, keepAfter, phone, readLink, setScope, setSession, takeAfter } from "./lib/session";
-import { app, clearCache, drawFromCache, go, loadServers, view } from "./lib/store.svelte";
+import { app, clearCache, drawFromCache, go, loadServers, toast, view } from "./lib/store.svelte";
 import { viewing } from "./lib/target.svelte";
 import type { Me } from "./lib/types";
 
@@ -48,8 +48,14 @@ async function useLink(): Promise<boolean> {
     /* not JSON */
   }
   if (!res.ok || !data?.session) {
-    signOut(elsewhere() && res.status === 403 ? t("This link or code was used already or has expired.")
-      : data?.error || t("This link can't be used. Open a new one from incentru."));
+    const error = elsewhere() && res.status === 403 ? t("This link or code was used already or has expired.")
+      : data?.error || t("This link can't be used. Open a new one from incentru.");
+    // Any page can link here with a made-up link, so a bad one never ends the session there is.
+    if (getSession()) {
+      toast(error, true);
+      return true;
+    }
+    signOut(error);
     return false;
   }
   setSession(data.session);

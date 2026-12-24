@@ -31,9 +31,17 @@ export function line(task: TaskSummary): string {
   return [where, task.changes ? t("Waits for your OK") : ""].filter(Boolean).join(" · ");
 }
 
+type Kind = Pick<TaskSummary, "id" | "family" | "joins">;
+
+/** overPeriod says a task is a report over a period, which needs days of data. */
+export const overPeriod = (k: Kind): boolean => k.family === "reports" || /^recipe:.*report$/.test(k.id) || /report$/.test(k.joins || "");
+
+/** nowFirst puts the tasks that give an answer at once before the reports over a period. */
+export const nowFirst = <T extends Kind>(tasks: T[]): T[] => [...tasks.filter((k) => !overPeriod(k)), ...tasks.filter(overPeriod)];
+
 /** groups puts the tasks under their kind of work. With system, only the tasks that run there. */
 export function groups(tasks: TaskSummary[], system?: string | null): TaskGroup[] {
-  const shown = system ? tasks.filter((k) => (k.systems || []).includes(system)) : tasks;
+  const shown = nowFirst(system ? tasks.filter((k) => (k.systems || []).includes(system)) : tasks);
   const known = new Set(FAMILIES.map(([f]) => f));
   const out: TaskGroup[] = [...FAMILIES, ["", N_("Other")] as [string, string]].map(([key, title]) => ({
     key: key || "other",

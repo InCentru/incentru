@@ -68,6 +68,17 @@ func hasLocalKey(directory string) bool {
 	return err == nil && store.HasKey()
 }
 
+// ensureLocalKey makes the local key when the state folder has none, as before a routine is turned
+// on: runs are kept sealed under it, and a website, which has no sign-in, does not make one.
+func ensureLocalKey(directory string) error {
+	store, err := local.Open(directory)
+	if err != nil {
+		return err
+	}
+	_, err = store.Key()
+	return err
+}
+
 // runRoutines runs the routines while the Client runs, telling the person with notify. On a
 // machine with no local key yet, it waits for one: routines run on what the key opens.
 func (o *nodeOps) runRoutines(ctx context.Context, notify func(client.Notice) error) {
@@ -143,6 +154,9 @@ func routineSummary(lang string, e *routines.Engine, it routines.Item) client.Ro
 	if it.Last != nil {
 		s.LastState = it.Last.State
 	}
+	if !it.Checked.IsZero() && (it.Last == nil || it.Checked.Sub(it.Last.Started) >= time.Minute) {
+		s.Last, s.LastState = routines.CheckedWords(lang, it.Checked, time.Now()), routines.StateNothing
+	}
 	if it.When.Schedule != nil && !it.Next.IsZero() {
 		s.NextWords = routines.When(lang, it.Next, time.Now())
 	}
@@ -204,6 +218,9 @@ func (o *nodeOps) Routine(ctx context.Context, id string) (client.RoutineDetail,
 }
 
 func (o *nodeOps) SaveRoutine(ctx context.Context, in client.RoutineSave) (client.RoutineSummary, error) {
+	if err := ensureLocalKey(o.directory); err != nil {
+		return client.RoutineSummary{}, err
+	}
 	e, err := o.routineEngine()
 	if err != nil {
 		return client.RoutineSummary{}, err
@@ -230,7 +247,39 @@ func (o *nodeOps) SaveRoutine(ctx context.Context, in client.RoutineSave) (clien
 	return routineSummary(i18n.From(ctx), e, it), nil
 }
 
+// siteDown is the ready-made routine that tells when a website is down.
+const siteDown = "site_down"
+
+// tellDown turns on the routine that tells when a website is down, when the connection is a
+// website and the person does not have the routine yet. One they turned off stays off.
+func (o *nodeOps) tellDown(conn string) error {
+	e, err := o.routineEngine()
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(e.Watches(), func(w routines.WatchInfo) bool { return w.Conn == conn && w.Topic == siteDown }) {
+		return nil
+	}
+	items, err := e.List()
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(items, func(it routines.Item) bool { return it.Ready == siteDown }) {
+		return nil
+	}
+	if err := ensureLocalKey(o.directory); err != nil {
+		return err
+	}
+	_, err = e.FromReady(siteDown, nil)
+	return err
+}
+
 func (o *nodeOps) SetRoutineOn(ctx context.Context, id string, on bool) (client.RoutineSummary, error) {
+	if on {
+		if err := ensureLocalKey(o.directory); err != nil {
+			return client.RoutineSummary{}, err
+		}
+	}
 	e, err := o.routineEngine()
 	if err != nil {
 		return client.RoutineSummary{}, err
@@ -246,6 +295,9 @@ func (o *nodeOps) SetRoutineOn(ctx context.Context, id string, on bool) (client.
 }
 
 func (o *nodeOps) RunRoutine(ctx context.Context, id string) (client.RoutineRun, error) {
+	if err := ensureLocalKey(o.directory); err != nil {
+		return client.RoutineRun{}, err
+	}
 	e, err := o.routineEngine()
 	if err != nil {
 		return client.RoutineRun{}, err
@@ -380,7 +432,7 @@ func (o *nodeOps) Watches(ctx context.Context) ([]client.WatchInfo, error) {
 	}
 	out := []client.WatchInfo{}
 	for _, w := range e.Watches() {
-		out = append(out, client.WatchInfo{Ref: w.Ref, System: w.System, Title: e.WatchTitle(i18n.From(ctx), w), Topic: w.Topic, Change: w.Change})
+		out = append(out, client.WatchInfo{Ref: w.Ref, System: w.System, Title: e.WatchTitle(i18n.From(ctx), w), Topic: w.Topic, Change: w.Change, Lasts: w.Lasts})
 	}
 	return out, nil
 }

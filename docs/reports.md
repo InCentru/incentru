@@ -43,8 +43,9 @@ began keeping the list, and are as fresh as its last look at each system.
 
 ### Website uptime
 
-Uptime comes from incentru's own checks of the website. Turn on the routine that tells you when a
-website is down, so incentru checks all day. See [Website checks](website-checks.md#uptime).
+Uptime comes from incentru's own checks of the website. The routine
+**Tell me when the website is down**, on from the start for a website you add in the app, makes incentru
+check all day. See [Website checks](website-checks.md#uptime).
 
 ## Saving a report
 

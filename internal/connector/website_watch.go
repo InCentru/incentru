@@ -8,13 +8,18 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
+	"syscall"
 	"time"
 
 	"golang.org/x/net/html"
+
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
 // visibleText is the text a visitor sees on a page: no scripts or styles, spaces collapsed.
@@ -119,18 +124,87 @@ func watchResult(items []any, says []string, none string) map[string]any {
 	return map[string]any{"found": len(items) > 0, "count": len(items), "items": items, "says": plain(says)}
 }
 
-func (w Website) watchDown(ctx context.Context, ss []site) map[string]any {
-	var items []any
-	var says []string
-	for _, s := range ss {
-		st := w.status(ctx, s)
-		w.noteCheck(s, st)
+// watchParallel is how many sites the "website is down" watch asks at once.
+const watchParallel = 8
+
+// statuses asks every site whether it answers, a few at a time.
+func (w Website) statuses(ctx context.Context, ss []site) []siteStatus {
+	out := make([]siteStatus, len(ss))
+	sem := make(chan struct{}, watchParallel)
+	var wg sync.WaitGroup
+	for i, s := range ss {
+		sem <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-sem }()
+			out[i] = w.status(ctx, s)
+		})
+	}
+	wg.Wait()
+	return out
+}
+
+// watchDown finds the sites that do not answer. One that seems down is asked once more after a
+// moment. When no site gives any sign of life and neither does the internet, this computer is
+// offline: that is an error, and says nothing about the sites.
+func (w Website) watchDown(ctx context.Context, ss []site) (map[string]any, error) {
+	sts := w.statuses(ctx, ss)
+	var again []int
+	for i, st := range sts {
 		if !st.Up {
-			items = append(items, plain(st))
-			says = append(says, st.Says[0])
+			again = append(again, i)
 		}
 	}
-	return watchResult(items, says, "Every website answers")
+	if len(again) > 0 {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(w.Again):
+		}
+		down := make([]site, len(again))
+		for n, i := range again {
+			down[n] = ss[i]
+		}
+		for n, st := range w.statuses(ctx, down) {
+			sts[again[n]] = st
+		}
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if !slices.ContainsFunc(sts, siteStatus.reached) && !w.online(ctx) {
+		return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_UNREACHABLE, NoSideEffects: true,
+			Message: "this computer seems to be offline, so the websites could not be checked"}
+	}
+	var items []any
+	var says []string
+	for i, s := range ss {
+		w.noteCheck(s, sts[i])
+		if !sts[i].Up {
+			items = append(items, plain(sts[i]))
+			says = append(says, sts[i].Says[0])
+		}
+	}
+	return watchResult(items, says, "Every website answers"), nil
+}
+
+// reached says the answer, or the way there was none, shows that the network works: the site
+// answered, or turned the connection down. A certificate error shows nothing, because a hotel's
+// sign-in page answers in the site's place with one.
+func (st siteStatus) reached() bool {
+	return st.Answered || errors.Is(st.err, syscall.ECONNREFUSED)
+}
+
+// online says the internet answers: IANA's list of domain registries, which the domain check
+// reads too. An owner's list of allowed hosts that leaves it out says nothing about the network,
+// so that counts as online.
+func (w Website) online(ctx context.Context) bool {
+	src := w.Bootstrap
+	if src == "" {
+		src = ianaBootstrap
+	}
+	_, _, err := w.fetch(ctx, w.client(false), http.MethodHead, src)
+	var refused *EgressRefused
+	return err == nil || errors.As(err, &refused)
 }
 
 func (w Website) watchExpiring(ctx context.Context, in map[string]any, ss []site) map[string]any {

@@ -16,6 +16,7 @@ test("each kind of When comes back as it was", () => {
     { name: "Often", when: { schedule: { every: "hours", hours: 4 } }, do: [{ tell: { here: true } }], ask_first: true },
     { name: "Leavers", when: { change: { watch: "hr:person_leaving" } }, do: [{ task: { id: "recipe:someone_leaving", input: { who: "item" } } }], ask_first: true },
     { name: "New admins", when: { change: { systems: ["Staff"], changes: ["admin_given"] } }, do: [{ tell: { here: true } }], ask_first: true },
+    { name: "Down and back", when: { found: { watches: ["site_down"], every: "15m", back: true } }, do: [{ tell: { here: true } }], ask_first: true },
     { name: "Found", when: { found: { watches: ["shop:orders_not_shipped"], every: "4h" } }, do: [{ tell: { email: true, to: ["it@example.org"] } }], ask_first: true },
   ];
   for (const r of routines) expect(round(r)).toEqual(r);

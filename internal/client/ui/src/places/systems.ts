@@ -127,6 +127,10 @@ export const FAMILIES: Family[] = [
 export const WEBSITE = "website";
 const UTILITY = "utility";
 
+/** COMMON are the systems most people have, which the picker shows after any website. */
+const COMMON = ["wordpress", "woocommerce", "google_workspace", "microsoft_365"];
+const rank = (key: string) => (COMMON.includes(key) ? COMMON.indexOf(key) : COMMON.length);
+
 /** ADDRESS is the connector that reaches any web address. */
 export const ADDRESS = "http";
 
@@ -169,7 +173,7 @@ const familyOf = (category: string) => FAMILIES.find((f) => f.categories.include
 
 /**
  * picks merges what is on this computer and what the marketplace offers into the picker's rows,
- * Any website first. canSignIn tells whether a connector signs in with one button here.
+ * Any website first, then what most people have, then the rest by name. canSignIn tells whether a connector signs in with one button here.
  */
 export function picks<C extends Omit<Connector, "name"> & { name?: string }>(connectors: C[], offers: Offer[],
   have: { connector: string }[], canSignIn: (c: C) => boolean): Pick[] {
@@ -204,7 +208,7 @@ export function picks<C extends Omit<Connector, "name"> & { name?: string }>(con
     }
     out.push(row);
   }
-  out.sort((a, b) => a.name.localeCompare(b.name));
+  out.sort((a, b) => rank(a.key) - rank(b.key) || a.name.localeCompare(b.name));
   const website = connectors.find((c) => c.key === WEBSITE);
   if (website) {
     out.unshift({

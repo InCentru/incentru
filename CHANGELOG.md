@@ -4,6 +4,28 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Be told when your website is down, and when it is back.** The new ready-made routine **Tell me when
+  the website is down** checks every 15 minutes and tells you once each time, with about how long the
+  site was down. It is on from the start for a website you add in the app, and its switch is on the
+  website's page. It asks twice before it says a site is down, and says nothing while this computer is
+  offline. Your own routines can do the same: **Also tell me when it's over**, or `"back": true` in a
+  routine file. See [Website checks](docs/website-checks.md#know-when-it-is-down).
+- **The quick start ends with what it found.** For each system you added, the last screen shows what the
+  first check said, such as how fast the website answers and until when its certificate and domain are
+  valid, with a few next steps. It also offers systems from the marketplace, such as Microsoft 365, which
+  it skipped without a word.
+- **Check your website without an AI tool.** **Is my website up?**, **When does my certificate run
+  out?** and **Find broken links** are tasks you can run in the app, and come before the reports, which
+  need days of checks. Testing a website also says until when its domain is registered.
+- **Routines run when none of your systems needs a sign-in**, such as with only a website. They showed as
+  on, and did nothing.
+- **A link to the app works from webmail or a chat in the browser.** It showed "Requests from other
+  websites are refused." Other sites still can't read or change anything, and a link that no longer
+  works doesn't sign you out.
+- The ready-made routine "Update the website safely" is gone, because no integration can update or back
+  up a website.
+- **Add a system** starts with what most people have: any website, WordPress, WooCommerce, Google
+  Workspace and Microsoft 365.
 - **AI tools read much less through incentru.** Existing setups keep working, and every lock and
   approval holds as before.
   - With more than 30 actions connected, incentru lists a few general tools (`read_action_help`,

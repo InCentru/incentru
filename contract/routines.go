@@ -72,6 +72,10 @@ type WhenFound struct {
 	Watches []string `json:"watches"`
 	// Every is how often, such as "1h"; at least 15 minutes, an hour when empty.
 	Every string `json:"every,omitempty"`
+	// Back also tells the person when something the watches found is over, such as a website that
+	// answers again, with how long it lasted. A thing that comes back later is told of again.
+	// It says nothing about watches that find what changed since the last check.
+	Back bool `json:"back,omitempty"`
 }
 
 // Do is one thing a routine does: exactly one of its fields.

@@ -654,6 +654,12 @@ func (o *nodeOps) SaveConnection(ctx context.Context, edit client.ConnectionEdit
 	if err := store.Save(data); err != nil {
 		return client.ConnectionView{}, err
 	}
+	if edit.TellDown && i < 0 {
+		// The system is saved whatever comes of this; the switch is on its page too.
+		if err := o.tellDown(c.ID); err != nil {
+			o.log.Warn("the check that tells when the website is down could not be turned on", "error", err)
+		}
+	}
 	return view(c, ic), nil
 }
 
@@ -1024,6 +1030,13 @@ func (o *nodeOps) Connection(ctx context.Context, name string) (client.Connectio
 	return d, nil
 }
 
+// quietCheck says e is a routine's own look at a system that worked and changed nothing. A routine
+// can make many a day; the record keeps them all, and the list leaves them out so that they don't
+// push out what AI tools asked. What a routine found has its own run.
+func quietCheck(e activity.Entry) bool {
+	return e.Tool == activity.RoutineTool && e.OK && !e.Change && !strings.HasPrefix(e.Action, "routine ")
+}
+
 func (o *nodeOps) Activity(ctx context.Context, days int) (client.ActivityView, error) {
 	if days < 1 {
 		days = 1
@@ -1042,6 +1055,9 @@ func (o *nodeOps) Activity(ctx context.Context, days int) (client.ActivityView, 
 	v := client.ActivityView{Today: activity.Summarise(entries[today:]), LogPath: filepath.Join(o.directory, activity.File),
 		Days: days, Entries: []activity.Entry{}, Refusals: []client.LockRefusal{}}
 	for i := len(entries) - 1; i >= 0; i-- {
+		if quietCheck(entries[i]) {
+			continue
+		}
 		if len(v.Entries) == client.MaxActivity {
 			v.More = true
 			break

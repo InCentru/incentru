@@ -542,7 +542,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		// The system's sign-in page sends the browser back to /signed-in, a static page that
 		// passes what it got to the Client's own tab; that one navigation comes from another site.
 		comingBack := r.Method == http.MethodGet && r.URL.Path == signedInPath
-		if f := r.Header.Get("Sec-Fetch-Site"); f != "" && f != "same-origin" && f != "none" && !comingBack {
+		if f := r.Header.Get("Sec-Fetch-Site"); f != "" && f != "same-origin" && f != "none" && !comingBack && !opensPage(r) {
 			fail(w, http.StatusForbidden, "Requests from other websites are refused.")
 			return
 		}
@@ -557,7 +557,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		}
 		r = r.WithContext(i18n.WithLang(r.Context(), lang))
 		w = &langWriter{ResponseWriter: w, lang: lang}
-		if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") {
+		if isAPI(r.URL.Path) {
 			h.Set("Cache-Control", "no-store")
 			if !keyless[r.Method+" "+r.URL.Path] {
 				scope, ok := s.authorised(r)
@@ -579,6 +579,17 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+// opensPage reports whether r is a browser opening the app's page in a tab, as when someone clicks
+// a link to it in webmail. The page is the same for everyone and holds no data; what it shows comes
+// from /api, which stays closed to other sites.
+func opensPage(r *http.Request) bool {
+	return r.Method == http.MethodGet && !isAPI(r.URL.Path) &&
+		r.Header.Get("Sec-Fetch-Mode") == "navigate" && r.Header.Get("Sec-Fetch-Dest") == "document"
+}
+
+// isAPI reports whether path belongs to the API.
+func isAPI(path string) bool { return path == "/api" || strings.HasPrefix(path, "/api/") }
 
 // checkBody refuses an API request that changes something unless it sends JSON, and limits how
 // much it may send. A request to a paired server is limited as the server limits it.

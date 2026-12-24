@@ -1706,7 +1706,7 @@ Key `website`, builtin module, version 1.0.0, published by incentru. Capabilitie
 
 | Action | | What it does |
 |---|---|---|
-| `broken_links` (Find broken links) | reads | Reads the pages of each website, one at a time and at least a second apart, never a page its robots.txt keeps out, and checks every link on them. A link is broken when it is not found, gone, gives a server error or does not answer. Stops after 5 minutes per site. |
+| `broken_links` (Find broken links) | reads | Reads the pages of each website, one at a time and at least a second apart, never a page its robots.txt keeps out, and checks every link on them. A link is broken when it is not found, gone, gives a server error or does not answer. Stops after 5 minutes per site, or sooner with max_seconds. |
 | `certificate` (Read the certificate) | reads | Reads the TLS certificate each website shows: who issued it, when it runs out, the names it covers and whether browsers trust it. |
 | `dns` (Read the DNS records) | reads | Reads the DNS records of each website: A, AAAA and CNAME for its host; MX, TXT, NS and CAA for its domain. Tells what changed since the DNS watch last ran, without moving that watch on. |
 | `domain` (Read the domain registration) | reads | Asks the domain's registry (over RDAP) when the domain of each website was registered, when its registration runs out and with which registrar. Some registries do not publish this. |
@@ -1720,7 +1720,7 @@ Key `website`, builtin module, version 1.0.0, published by incentru. Capabilitie
 
 **Privacy defaults** on this connector's connections
 
-- organisational: `added`, `address`, `average_seconds`, `broken`, `certificates`, `change`, `changed`, `changes`, `checked`, `checks`, `could_not_read`, `count`, `covers_host`, `covers`, `days_left`, `domain`, `domains`, `down`, `expires`, `final_url`, `first_check`, `found_on`, `found`, `from`, `host`, `https_redirect`, `issuer`, `items`, `known`, `last_changed`, `links_checked`, `minutes`, `new`, `outages`, `pages_checked`, `pages`, `records`, `registered`, `registrar`, `removed`, `says`, `seconds`, `since`, `sites`, `status`, `stopped`, `to`, `trusted`, `type`, `up_percent`, `up`, `url`, `valid_from`, `value`, `what`
+- organisational: `added`, `address`, `average_seconds`, `broken`, `certificates`, `change`, `changed`, `changes`, `checked`, `checks`, `could_not_read`, `count`, `covers_host`, `covers`, `days_left`, `domain`, `domains`, `down`, `expires`, `final_url`, `first_check`, `found_on`, `found`, `from`, `host`, `https_redirect`, `issuer`, `items`, `known`, `last_changed`, `links_checked`, `minutes`, `new`, `outages`, `pages_checked`, `pages`, `records`, `registered`, `registrar`, `removed`, `says`, `seconds`, `since`, `site`, `sites`, `status`, `stopped`, `to`, `trusted`, `type`, `up_percent`, `up`, `url`, `valid_from`, `value`, `what`
 - recommended preset for new connections: `hide-personal`
 
 <a id="woocommerce"></a>

@@ -17,7 +17,7 @@
 //	                                      checks a module and writes its bundle and release document
 //	integrations sign FILE...             signs release documents and indexes
 //	integrations verify -release F [-sig F] [-bundle F] | -index F [-sig F]
-//	integrations index -releases D [-previous F] [-withdrawn F] -out O
+//	integrations index -releases D [-previous F] [-withdrawn F] [-modules D] -out O
 //	                                      writes the index of every release
 //	integrations site -out DIR [-index URL] [-keys F] [-base URL]
 //	                                      writes the marketplace web site from the signed index
@@ -183,6 +183,7 @@ func run(args []string, stdout io.Writer, getenv func(string) string) error {
 		f.StringVar(&a.releases, "releases", "", "the directory of new release documents and their signatures")
 		f.StringVar(&a.previous, "previous", "", "the index published before, with its .sig next to it")
 		f.StringVar(&a.withdrawn, "withdrawn", "", "the withdrawn.json list")
+		f.StringVar(&a.modules, "modules", "", "the directory of the modules' sources, one directory per key: gives an entry the logo and translated descriptions of its newest release, when the folder holds that version")
 		f.StringVar(&a.out, "out", "", "the directory to write index.json into")
 		keysFile := f.String("keys", "", "a marketplace_keys.json to check the releases against (default: the keys this build trusts)")
 		if err := f.Parse(args[1:]); err != nil {

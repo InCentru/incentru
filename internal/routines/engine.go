@@ -211,9 +211,14 @@ func (e *Engine) checkFound(ctx context.Context, r contract.Routine, s state, v 
 	e.setState(r.ID, func(x *state) { x.Next = now.Add(gap) })
 	wv := e.view(s.Cursor)
 	run := e.newRun(r, TriggerFound, now)
-	fs := e.check(ctx, r.When.Found.Watches, wv, run)
+	fs, ok := e.check(ctx, r.When.Found.Watches, wv, run)
 	e.setState(r.ID, func(x *state) { x.Cursor = now })
-	var fresh []found
+	var fresh, over []found
+	if tellsBack(r) {
+		var lasting []found
+		lasting, fs = splitLasting(fs)
+		fresh, over = e.openAndOver(r, lasting, ok, now)
+	}
 	var keys []string
 	for _, f := range fs {
 		isNew := false
@@ -235,10 +240,10 @@ func (e *Engine) checkFound(ctx context.Context, r contract.Routine, s state, v 
 			x.Seen = x.Seen[len(x.Seen)-maxSeen:]
 		}
 	})
-	if len(fresh) == 0 {
-		return
+	if len(fresh) > 0 {
+		e.execute(ctx, r, run, map[string]any{}, fresh)
 	}
-	e.execute(ctx, r, run, map[string]any{}, fresh)
+	e.tellOver(ctx, r, TriggerFound, over)
 }
 
 // RunNow runs a routine at once, by hand, whatever starts it otherwise.
@@ -255,11 +260,19 @@ func (e *Engine) RunNow(ctx context.Context, id string) (*Run, error) {
 	}
 	now := e.cfg.Now()
 	run := e.newRun(it.Routine, TriggerByHand, now)
-	var pre []found
+	var pre, over []found
 	if f := it.When.Found; f != nil {
-		pre = e.check(ctx, f.Watches, e.view(now.Add(-24*time.Hour)), run)
+		var ok map[string]bool
+		pre, ok = e.check(ctx, f.Watches, e.view(now.Add(-24*time.Hour)), run)
+		if tellsBack(it.Routine) {
+			lasting, _ := splitLasting(pre)
+			_, over = e.openAndOver(it.Routine, lasting, ok, now)
+		}
 	}
 	e.execute(ctx, it.Routine, run, map[string]any{}, pre)
+	if back := e.tellOver(ctx, it.Routine, TriggerByHand, over); back != nil && len(pre) == 0 {
+		run = back
+	}
 	return e.Run(run.ID)
 }
 
@@ -297,11 +310,13 @@ func foundList(fs []found) []any {
 	return out
 }
 
-// check runs the watches refs name.
-func (e *Engine) check(ctx context.Context, refs []string, v *indexView, run *Run) []found {
+// check runs the watches refs name. It also says, for each watch, whether it could run.
+func (e *Engine) check(ctx context.Context, refs []string, v *indexView, run *Run) ([]found, map[string]bool) {
 	var out []found
+	ok := map[string]bool{}
 	for _, w := range e.resolve(refs) {
 		fs, err := e.runWatch(ctx, w, v, tasks.By{Tool: activity.RoutineTool, RoutineRun: run.ID, Routine: run.Name})
+		ok[w.ref()] = err == nil
 		if err != nil {
 			e.cfg.Log.Warn("a watch could not run", "watch", w.ref(), "error", err)
 			run.Did = append(run.Did, i18n.F("Could not check %s on %s.", i18n.M(w.w.Title), i18n.V(w.conn.Name)))
@@ -310,7 +325,7 @@ func (e *Engine) check(ctx context.Context, refs []string, v *indexView, run *Ru
 		run.Worked = true
 		out = append(out, fs...)
 	}
-	return out
+	return out, ok
 }
 
 // execute runs the routine's Do from the first, or goes on from a waiting run.
@@ -335,7 +350,8 @@ func (e *Engine) continueRun(ctx context.Context, r contract.Routine, run *Run, 
 		switch {
 		case d.Check != nil:
 			checked = true
-			fs = append(fs, e.check(ctx, d.Check.Watches, e.view(run.Started.Add(-24*time.Hour)), run)...)
+			more, _ := e.check(ctx, d.Check.Watches, e.view(run.Started.Add(-24*time.Hour)), run)
+			fs = append(fs, more...)
 			vars["found"] = foundList(fs)
 		case d.Tell != nil:
 			e.tell(ctx, r, run, *d.Tell, fs)
@@ -696,13 +712,13 @@ func (e *Engine) tell(ctx context.Context, r contract.Routine, run *Run, t contr
 		e.notify(Notice{ID: "routine-" + run.ID, Title: r.Name, Body: strings.Join(lines, "\n"), Run: run.ID})
 		run.Did = append(run.Did, i18n.F("Told you here."))
 	}
-	if t.Here {
+	if t.Here && !overOnly(fs) {
 		// Home shows the findings until the person marks them as seen; a run that found
 		// nothing means there is nothing left to show.
 		e.setState(run.Routine, func(x *state) {
 			if len(fs) > 0 {
 				x.Told = run.ID
-			} else {
+			} else if len(x.Open) == 0 {
 				x.Told = ""
 			}
 		})

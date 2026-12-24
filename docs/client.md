@@ -91,7 +91,8 @@ Quick start (`#start/quick`) asks:
    ![What do you look after?](images/first-run-what.png)
 
 2. **Sign in to each system you picked**, one at a time, with **Skip for now** on each. Sign-ins are
-   encrypted on this computer and are never sent anywhere else.
+   encrypted on this computer and are never sent anywhere else. A system that is in the marketplace
+   and not on this computer yet has **Set up**, which brings it here first.
 
    ![Sign in to a system](images/first-run-sign-in.png)
 
@@ -104,10 +105,13 @@ Quick start (`#start/quick`) asks:
 
 Finish adds incentru to the tool you picked, as `incentru setup <id> --write` does, and says how to
 restart the tool so it sees incentru. Then **You're set** turns on and runs the ready checks that
-need no answers, and lists what they and the health check found.
+need no answers. It shows, for each system you added, what its first check found (for a website: how fast
+it answers and until when its certificate and domain are valid), then what the ready checks and the
+health check found. A website also has the switch of **Tell me when the website is down**, which is on.
+The buttons below open the app, run a task or two that answer at once, or add another system.
 
 Settings, **Run the first questions again**, opens the questions once more; it only adds, and
-changes nothing that is already set up. While the demo runs or its connections are kept, Settings has
+changes nothing that is already set up. A routine you turned off stays off. While the demo runs or its connections are kept, Settings has
 Stop and Remove for it. The demo starts again with the app until it is stopped.
 
 ## The pages in detail

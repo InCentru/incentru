@@ -200,6 +200,8 @@ type brokenLink struct {
 	URL     string `json:"url"`
 	Status  int    `json:"status,omitempty"`
 	FoundOn string `json:"found_on"`
+	// Site is the website's address, as the connection names it.
+	Site string `json:"site,omitempty"`
 }
 
 type siteLinks struct {
@@ -223,11 +225,13 @@ func brokenStatus(code int) bool {
 
 // crawl reads up to limit pages of the site, one at a time and at least Pause apart (or the
 // robots.txt Crawl-delay), never a page robots.txt keeps out, and checks the links they hold.
-// Links to other sites are checked with HEAD, at most maxOutsideLinks of them.
-func (w Website) crawl(ctx context.Context, s site, limit int) siteLinks {
+// It stops at the deadline, and a request that is cut short then says nothing about its link. Links to
+// other sites are checked with HEAD, at most maxOutsideLinks of them.
+func (w Website) crawl(ctx context.Context, s site, limit int, deadline time.Time) siteLinks {
+	ctx, cancel := context.WithDeadline(ctx, deadline)
+	defer cancel()
 	res := siteLinks{Address: s.Name, Broken: []brokenLink{}}
 	c := w.client(true)
-	deadline := time.Now().Add(crawlBudget)
 	pause := w.Pause
 	var rb robots
 	root := *s.URL
@@ -259,18 +263,18 @@ func (w Website) crawl(ctx context.Context, s site, limit int) siteLinks {
 	foundOn[s.URL.String()] = s.URL.String()
 	var outside []*url.URL
 	for len(queue) > 0 && res.PagesChecked < limit {
-		if time.Now().After(deadline) {
-			res.Stopped = true
-			break
-		}
 		u := queue[0]
 		queue = queue[1:]
 		if !wait() {
 			res.Stopped = true
 			break
 		}
-		res.PagesChecked++
 		resp, body, err := w.fetch(ctx, c, http.MethodGet, u.String())
+		if err != nil && ctx.Err() != nil {
+			res.Stopped = true
+			break
+		}
+		res.PagesChecked++
 		if err != nil || brokenStatus(resp.StatusCode) {
 			b := brokenLink{URL: u.String(), FoundOn: foundOn[u.String()]}
 			if err == nil {
@@ -307,12 +311,12 @@ func (w Website) crawl(ctx context.Context, s site, limit int) siteLinks {
 	}
 	head := w.client(true)
 	for _, l := range outside {
-		if ctx.Err() != nil || time.Now().After(deadline) {
+		code, err := w.linkStatus(ctx, head, l.String())
+		if err != nil && ctx.Err() != nil {
 			res.Stopped = true
 			break
 		}
 		res.LinksChecked++
-		code, err := w.linkStatus(ctx, head, l.String())
 		if err != nil || brokenStatus(code) {
 			res.Broken = append(res.Broken, brokenLink{URL: l.String(), Status: code, FoundOn: foundOn[l.String()]})
 		}
@@ -351,9 +355,19 @@ func linkLimit(conn, in map[string]any) int {
 // links crawls each site and marks the broken links that the broken-link watch has not seen.
 func (w Website) links(ctx context.Context, conn, in map[string]any, ss []site) []siteLinks {
 	limit := linkLimit(conn, in)
+	// max_seconds is for all the sites together; without it each site has its own limit.
+	most := time.Duration(num(in["max_seconds"], 0)) * time.Second
+	end := time.Now().Add(most)
 	var out []siteLinks
-	for _, s := range ss {
-		r := w.crawl(ctx, s, limit)
+	for i, s := range ss {
+		deadline := time.Now().Add(crawlBudget)
+		if most > 0 {
+			// Each site gets an equal part of what is left, so the last one is read too.
+			if part := time.Until(end) / time.Duration(len(ss)-i); part < crawlBudget {
+				deadline = time.Now().Add(part)
+			}
+		}
+		r := w.crawl(ctx, s, limit, deadline)
 		mem := w.recall(s.Name)
 		r.New = []string{}
 		for _, b := range r.Broken {
@@ -370,7 +384,7 @@ func (w Website) links(ctx context.Context, conn, in map[string]any, ss []site) 
 			say = fmt.Sprintf("The robots.txt of %s asks visitors like incentru not to read it, so no pages were checked", s.Name)
 		}
 		if r.Stopped {
-			say += fmt.Sprintf(" (stopped after %d minutes)", int(crawlBudget.Minutes()))
+			say += " (stopped early, because it took too long)"
 		}
 		r.Says = []string{say}
 		out = append(out, r)
@@ -386,7 +400,10 @@ func (w Website) brokenLinksAction(ctx context.Context, conn, in map[string]any,
 	pages, links := 0, 0
 	for _, r := range rs {
 		says = append(says, r.Says...)
-		broken = append(broken, r.Broken...)
+		for _, b := range r.Broken {
+			b.Site = r.Address
+			broken = append(broken, b)
+		}
 		newer = append(newer, r.New...)
 		pages += r.PagesChecked
 		links += r.LinksChecked

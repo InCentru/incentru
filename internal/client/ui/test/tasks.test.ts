@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 import type { TaskPlan, TaskSummary } from "../src/lib/types";
-import { changes, count, groups, routineFrom } from "../src/places/tasks";
+import { changes, count, groups, nowFirst, routineFrom } from "../src/places/tasks";
 
 const task = (id: string, family: string, systems: string[], changes = false): TaskSummary =>
   ({ id, title: id, family, systems, changes, report: !changes, steps: 1 });
@@ -21,6 +21,16 @@ test("tasks are grouped by the kind of work, in a fixed order", () => {
   ]);
   expect(g[2].tasks[0].line).toBe("Staff, Helpdesk · Waits for your OK");
   expect(groups(list, "Staff").flatMap((x) => x.tasks.map((k) => k.id))).toEqual(["leaving", "odd"]);
+});
+
+test("what answers now comes before the reports, which need days of data", () => {
+  const list = [
+    task("recipe:report", "reports", ["Shop"]), { ...task("task:site:uptime", "website", ["site"]), joins: "report" },
+    task("task:site:up", "website", ["site"]), task("task:shop:refund", "shop", ["Shop"], true), task("recipe:website_report", "reports", ["site"]),
+  ];
+  expect(nowFirst(list).map((k) => k.id)).toEqual(
+    ["task:site:up", "task:shop:refund", "recipe:report", "task:site:uptime", "recipe:website_report"]);
+  expect(groups(list, "site")[0].tasks.map((k) => k.id)).toEqual(["task:site:up", "task:site:uptime"]);
 });
 
 const plan: TaskPlan = {

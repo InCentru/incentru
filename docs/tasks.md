@@ -15,8 +15,6 @@ Before a task changes anything, its last step lists each change and waits for yo
 
 - **Ready-made tasks** that incentru comes with. Each one uses whichever of your systems can do the
   job:
-  - Update the website safely: back up the site, install the updates, check that it still opens,
-    and roll back if it doesn't.
   - Refund an order: give a customer their money back and tell them.
   - Someone is leaving: turn off their accounts, hand over their files and tickets, and remove them
     from groups.
@@ -135,8 +133,8 @@ See [Commands](commands.md).
 
 ## Routines
 
-A [routine](routines.md) runs a task by itself: on a schedule, such as "Update the website safely"
-on Mondays, or when something happens, such as someone being marked as leaving. A task a routine
+A [routine](routines.md) runs a task by itself: on a schedule, such as "Monthly report"
+on the 1st, or when something happens, such as someone being marked as leaving. A task a routine
 starts waits for your OK unless you turn that off for the routine, and is undone the same way.
 
 ## Writing tasks

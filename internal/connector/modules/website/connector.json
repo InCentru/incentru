@@ -82,6 +82,7 @@
       "first_check": "organisational",
       "found": "organisational",
       "found_on": "organisational",
+      "site": "organisational",
       "from": "organisational",
       "host": "organisational",
       "https_redirect": "organisational",
@@ -120,26 +121,160 @@
     {
       "key": "up",
       "title": "Is my website up?",
+      "family": "website",
       "request": "Using {system}, tell me whether my website is up and how fast it answers.",
       "actions": [
         "status"
+      ],
+      "description": "Whether each website answers, and how fast.",
+      "steps": [
+        {
+          "key": "status",
+          "title": "Check that the website answers",
+          "action": "status",
+          "input": {},
+          "show": {
+            "label": "Website",
+            "rows": "out.sites",
+            "columns": [
+              {
+                "label": "Website",
+                "value": "row.address"
+              },
+              {
+                "label": "Answers",
+                "value": "row.up ? '✓' : '✗'"
+              },
+              {
+                "label": "Seconds to answer",
+                "value": "has(row.seconds) ? string(row.seconds) : row.up ? '0.1' : '–'"
+              },
+              {
+                "label": "Code",
+                "value": "has(row.status) ? string(int(row.status)) : '–'"
+              }
+            ]
+          }
+        }
       ]
     },
     {
       "key": "certificate",
       "title": "When does my certificate run out?",
+      "family": "website",
       "request": "Using {system}, tell me when the certificate and the domain of my website run out.",
       "actions": [
         "certificate",
         "domain"
+      ],
+      "description": "Until when the certificate and the domain of each website are valid.",
+      "steps": [
+        {
+          "key": "certificate",
+          "title": "Read the certificate",
+          "action": "certificate",
+          "input": {},
+          "show": {
+            "label": "Certificate",
+            "rows": "out.certificates",
+            "columns": [
+              {
+                "label": "Website",
+                "value": "row.address"
+              },
+              {
+                "label": "Valid until",
+                "value": "has(row.expires) ? row.expires.substring(0, 10) : '–'"
+              },
+              {
+                "label": "Days left",
+                "value": "row.found ? string(int(row.days_left)) : '–'"
+              },
+              {
+                "label": "Trusted by browsers",
+                "value": "!row.found ? '–' : row.trusted && row.covers_host ? '✓' : '✗'"
+              }
+            ]
+          }
+        },
+        {
+          "key": "domain",
+          "title": "Ask the registry about the domain",
+          "action": "domain",
+          "input": {},
+          "show": {
+            "label": "Domain",
+            "rows": "out.domains",
+            "columns": [
+              {
+                "label": "Domain",
+                "value": "row.domain"
+              },
+              {
+                "label": "Registered until",
+                "value": "has(row.expires) ? row.expires.substring(0, 10) : '–'"
+              },
+              {
+                "label": "Days left",
+                "value": "has(row.expires) ? string(has(row.days_left) ? int(row.days_left) : 0) : '–'"
+              },
+              {
+                "label": "Registered with",
+                "value": "has(row.registrar) ? row.registrar : '–'"
+              }
+            ]
+          }
+        }
       ]
     },
     {
       "key": "links",
       "title": "Find broken links",
+      "family": "website",
       "request": "Using {system}, find the broken links on my website and tell me which pages they are on.",
       "actions": [
         "broken_links"
+      ],
+      "description": "Reads the pages of the website for up to a minute and lists the links that lead nowhere.",
+      "steps": [
+        {
+          "key": "links",
+          "title": "Read the pages and check their links",
+          "action": "broken_links",
+          "input": {
+            "max_seconds": "60"
+          },
+          "show": {
+            "label": "Broken links",
+            "rows": "out.broken + out.sites.filter(s, size(s.broken) == 0)",
+            "columns": [
+              {
+                "label": "Website",
+                "value": "has(row.site) ? row.site : row.address"
+              },
+              {
+                "label": "Broken link",
+                "value": "has(row.url) ? row.url : '–'"
+              },
+              {
+                "label": "On the page",
+                "value": "has(row.found_on) ? row.found_on : '–'"
+              },
+              {
+                "label": "Code",
+                "value": "has(row.status) ? string(int(row.status)) : '–'"
+              },
+              {
+                "label": "Pages read",
+                "value": "string(int((has(row.site) ? out.sites.filter(s, s.address == row.site)[0] : row).pages_checked))"
+              },
+              {
+                "label": "All read in time",
+                "value": "has((has(row.site) ? out.sites.filter(s, s.address == row.site)[0] : row).stopped) ? '✗' : '✓'"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -539,7 +674,7 @@
     },
     "broken_links": {
       "title": "Find broken links",
-      "description": "Reads the pages of each website, one at a time and at least a second apart, never a page its robots.txt keeps out, and checks every link on them. A link is broken when it is not found, gone, gives a server error or does not answer. Stops after 5 minutes per site.",
+      "description": "Reads the pages of each website, one at a time and at least a second apart, never a page its robots.txt keeps out, and checks every link on them. A link is broken when it is not found, gone, gives a server error or does not answer. Stops after 5 minutes per site, or sooner with max_seconds.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -551,6 +686,10 @@
           "limit": {
             "type": "integer",
             "description": "how many pages of each site to read, up to 500; the connection's setting, or 50, when empty"
+          },
+          "max_seconds": {
+            "type": "integer",
+            "description": "the longest the whole check may take, for all the sites together, in seconds; 5 minutes per site when empty"
           }
         }
       },
@@ -570,6 +709,10 @@
                 },
                 "found_on": {
                   "type": "string"
+                },
+                "site": {
+                  "type": "string",
+                  "description": "the website whose page holds the link"
                 }
               }
             }
@@ -964,7 +1107,27 @@
       "Times it was down": "Când nu a funcționat",
       "Site": "Site",
       "Down from": "Căzut de la",
-      "Minutes": "Minute"
+      "Minutes": "Minute",
+      "Whether each website answers, and how fast.": "Dacă fiecare site răspunde și cât de repede.",
+      "Until when the certificate and the domain of each website are valid.": "Până când sunt valabile certificatul și domeniul fiecărui site.",
+      "Reads the pages of the website for up to a minute and lists the links that lead nowhere.": "Citește paginile site-ului timp de cel mult un minut și arată linkurile care nu duc nicăieri.",
+      "Check that the website answers": "Verifică dacă site-ul răspunde",
+      "Answers": "Răspunde",
+      "Seconds to answer": "Secunde până la răspuns",
+      "Code": "Cod",
+      "Certificate": "Certificat",
+      "Valid until": "Valabil până la",
+      "Days left": "Zile rămase",
+      "Trusted by browsers": "De încredere pentru browsere",
+      "Ask the registry about the domain": "Întreabă registrul despre domeniu",
+      "Domain": "Domeniu",
+      "Registered with": "Înregistrat la",
+      "Read the pages and check their links": "Citește paginile și verifică linkurile din ele",
+      "Broken links": "Linkuri stricate",
+      "Broken link": "Link stricat",
+      "On the page": "Pe pagina",
+      "Pages read": "Pagini citite",
+      "All read in time": "Toate citite la timp"
     }
   }
 }

@@ -320,8 +320,8 @@ func pack(stdout io.Writer, p packArgs) error {
 }
 
 type indexArgs struct {
-	releases, previous, withdrawn, out string
-	keys                               map[string]ed25519.PublicKey
+	releases, previous, withdrawn, modules, out string
+	keys                                        map[string]ed25519.PublicKey
 }
 
 // withdrawal is one entry of withdrawn.json.
@@ -380,6 +380,15 @@ func writeIndex(stdout io.Writer, a indexArgs) error {
 			if err != nil {
 				return fmt.Errorf("%s: %w", name, err)
 			}
+			if a.modules != "" && !known {
+				if info, known, err = readSourceInfo(a.modules, r.Key, r.Version); err != nil {
+					return err
+				}
+				if !known {
+					return fmt.Errorf("%s: put %s next to it, or that version in %s: without either the index would lose the integration's logo",
+						name, r.Bundle.Name, a.modules)
+				}
+			}
 			if err := addRelease(&ix, r, compact.Bytes(), s, info, known); err != nil {
 				return err
 			}
@@ -416,6 +425,15 @@ func writeIndex(stdout io.Writer, a indexArgs) error {
 			if rel.Withdrawn == nil {
 				e.Latest = rel.Version
 				break
+			}
+		}
+		if a.modules != "" && len(e.Releases) > 0 {
+			info, known, err := readSourceInfo(a.modules, e.Key, e.Releases[0].Version)
+			if err != nil {
+				return err
+			}
+			if known {
+				e.Logo, e.Descriptions = info.Logo, info.Descriptions
 			}
 		}
 	}
@@ -463,6 +481,25 @@ func readBundleInfo(dir string, r *marketplace.Release) (info bundleInfo, known 
 	if err != nil {
 		return info, false, err
 	}
+	return readModuleInfo(fsys, r.Version)
+}
+
+// readSourceInfo reads the same from the module's folder in dir. Known is false when there is no
+// such folder, or it holds another version.
+func readSourceInfo(dir, key, version string) (info bundleInfo, known bool, err error) {
+	info, known, err = readModuleInfo(os.DirFS(filepath.Join(dir, key)), version)
+	if errors.Is(err, fs.ErrNotExist) {
+		return info, false, nil
+	}
+	if err != nil {
+		return info, false, fmt.Errorf("%s: %w", filepath.Join(dir, key), err)
+	}
+	return info, known, nil
+}
+
+// readModuleInfo reads the logo and the translated descriptions of the module in fsys. Known is
+// false when it is not the version wanted.
+func readModuleInfo(fsys fs.FS, version string) (info bundleInfo, known bool, err error) {
 	raw, err := fs.ReadFile(fsys, contract.File)
 	if err != nil {
 		return info, false, err
@@ -470,6 +507,9 @@ func readBundleInfo(dir string, r *marketplace.Release) (info bundleInfo, known 
 	m, err := contract.Parse(raw)
 	if err != nil {
 		return info, false, err
+	}
+	if m.Version != version {
+		return info, false, nil
 	}
 	for lang, catalog := range m.Translations {
 		if s := catalog[m.Description]; s != "" && m.Description != "" {
@@ -488,7 +528,7 @@ func readBundleInfo(dir string, r *marketplace.Release) (info bundleInfo, known 
 	}
 	svg, err := fs.ReadFile(fsys, p)
 	if err != nil {
-		return info, false, err
+		return info, false, fmt.Errorf("the logo %s cannot be read: %v", p, err)
 	}
 	if err := connector.CheckLogo(svg); err != nil {
 		return info, false, err

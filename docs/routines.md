@@ -24,7 +24,8 @@ in the four parts above:
 
 - **When**: pick a schedule, a change (one a system watches for, such as a person marked as
   leaving, or "something new", "something turned off" and the like in a system and kind you pick),
-  or the checks to run and how often.
+  or the checks to run and how often. **Also tell me when it's over** adds a word when what a check
+  found is no longer so, such as a website that answers again, with about how long it lasted.
 - **Only if**: for a change or a check, a detail of the thing that changed, such as "Total is at
   least 500". A condition written in a routine file is kept as written.
 - **Do**: add, remove and reorder the steps. A task step takes fixed values, or, for a change,
@@ -42,7 +43,7 @@ Each turns on with one switch, and is offered when your systems can do what it n
 |---|---|
 | Morning check | Every day at 08:00: is the website up and its certificate valid, are paid orders shipping, are there new admins, are files open to anyone, are backups recent, and are sign-ins, storage, tickets, customer ratings, automatic runs, security and monitoring alerts and incidents in order. It tells you what it found, and "All fine" when nothing. |
 | Weekly tidy-up | Mondays at 08:30: accounts without 2-step sign-in or unused for 90 days, paid seats nobody uses, pull requests left untouched, warranties ending and audits due. It tells you what it found. |
-| Update the website safely | On Mondays at 06:00: back up the website, update it and check it still works. Waits for your OK. |
+| Tell me when the website is down | Every 15 minutes: does each website answer. It tells you once when one stops working and once when it is back, with about how long it was down. On from the start for a website you add in the app; its switch is on the website's page too. |
 | Big orders to Slack | When an order over an amount (500 unless you choose) is paid, posts it to the messaging connection you choose. Waits for your OK unless you turn that off. |
 | When someone leaves | When someone is marked as leaving in your HR system, prepares "Someone is leaving" for them and waits for your OK. |
 | Monthly report | On the 1st at 09:00: last month's report, sent by email with a PDF attached and people's details replaced. Off until you turn it on and say where it goes. |
@@ -78,7 +79,9 @@ once.
 Every run lands in Activity: which routine, and what it found or did, in a sentence. A routine
 that tells you "here" shows a notification on this computer; you can turn notifications off in
 Settings. What it found also waits on Home, under **Needs you**, and counts in the app's menu,
-until you press **Got it**. A later run that finds nothing takes it off by itself.
+until you press **Got it**. A later run that finds nothing takes it off by itself. A routine that also
+tells you when it's over takes each thing off once it is, and says nothing about a check that could
+not run, such as when this computer is offline.
 
 The morning summary is an email of everything your routines found and did since the last one,
 the changes that wait for your OK and how many changes incentru noticed. Set it up in Settings:
@@ -130,7 +133,7 @@ without a restart. A routine from a file can be turned on and off, but is change
 | Key | What it is |
 |---|---|
 | `name` | What you call it. |
-| `when` | Exactly one of: `schedule` with `every` (`day`, `weekdays`, `week`, `month` or `hours`), `at` ("08:00"), `days` for a week (`mon` to `sun`), `day` for a month (1 to 31; a shorter month uses its last day) and `hours` for every few hours; `change` with `watch` (a topic, or `<connection>:<watch>`) or with `systems`, `kinds` and `changes`; `found` with `watches` and `every` (such as `1h`, at least `15m`). |
+| `when` | Exactly one of: `schedule` with `every` (`day`, `weekdays`, `week`, `month` or `hours`), `at` ("08:00"), `days` for a week (`mon` to `sun`), `day` for a month (1 to 31; a shorter month uses its last day) and `hours` for every few hours; `change` with `watch` (a topic, or `<connection>:<watch>`) or with `systems`, `kinds` and `changes`; `found` with `watches`, `every` (such as `1h`, at least `15m`) and `back` (`true` also tells you when what was found is over; watches for changes, such as changed DNS records, have no end to tell of). |
 | `if` | Optional. A CEL condition over `event`, `item`, `found`, `input` and `now`. `fact(item, "Total")` is one of a record's facts, `amount(...)` the number in a text and `day(now, -1)` yesterday's date, such as `2026-12-17`. |
 | `do` | A list; each entry is one of `check` (`watches`: topics or `<connection>:<watch>`), `tell` (`here`, `summary`, `email`, and `to` for the email's addresses), `task` (`id`: `recipe:<key>`, `task:<connection>:<key>` or `action:<connection>:<action>`; `input`: each input as CEL; `systems`: the only connections it runs on) and `list` (`name`, and `from`: `found` or `index` with `kinds`, `systems` and `text`). |
 | `ask_first` | Optional. `false` lets a change go ahead without your OK, unless a lock asks for one. |

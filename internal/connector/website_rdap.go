@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/InCentru/incentru/internal/i18n"
 )
 
 // ianaBootstrap is IANA's list of the RDAP service of each top-level domain (RFC 9224).
@@ -82,6 +84,8 @@ type domainInfo struct {
 	Expires    time.Time `json:"expires,omitzero"`
 	DaysLeft   int       `json:"days_left,omitempty"`
 	Says       []string  `json:"says"`
+	// words says when the registration runs out, in a form any language can be made from.
+	words i18n.Msg
 }
 
 // domain reads the registration of host's domain from its registry over RDAP. A registry with no
@@ -172,8 +176,10 @@ func (w Website) domain(ctx context.Context, host string) domainInfo {
 	}
 	d.DaysLeft = daysUntil(d.Expires, now)
 	if d.DaysLeft < 0 {
+		d.words = i18n.F("The registration of %s ran out on %s", i18n.V(name), dateMsg(d.Expires, now))
 		d.Says = []string{fmt.Sprintf("The registration of %s ran out on %s%s", name, d.Expires.Format("2 January 2006"), with)}
 	} else {
+		d.words = i18n.F("%s is registered until %s (%s)", i18n.V(name), dateMsg(d.Expires, now), daysMsg(d.DaysLeft))
 		d.Says = []string{fmt.Sprintf("%s is registered until %s%s (%s)", name, d.Expires.Format("2 January 2006"), with, daysWords(d.DaysLeft))}
 	}
 	return d
