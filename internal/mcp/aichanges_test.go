@@ -135,7 +135,7 @@ func orgHolding(t *testing.T, p *people, ran *int, l locks.Locks) (Config, *fake
 	return cfg, cp, srv, key, &entries
 }
 
-const removeMixed = `{"input":{"email":"[email 1]","n":3,"tags":["vip"],"notify":true,"manager":null}}`
+const removeMixed = `{"input":{"email":"[email 1]","n":3,"tags":["vip customer"],"notify":true,"manager":null}}`
 
 func TestOrgRuleNotRequiredRunsAtOnce(t *testing.T) {
 	p := &people{}
@@ -168,7 +168,7 @@ func TestOrgRuleHoldsAChangeWithItsValuesSealed(t *testing.T) {
 		t.Fatalf("the held change ran: %d %v", ran, p.last)
 	}
 	body := cp.posts[0]
-	if strings.Contains(body, "ann@example.com") || strings.Contains(body, "[email 1]") || strings.Contains(body, "vip") {
+	if strings.Contains(body, "ann@example.com") || strings.Contains(body, "[email 1]") || strings.Contains(body, "vip customer") {
 		t.Fatalf("a value went out in clear: %s", body)
 	}
 	var req struct {
@@ -213,7 +213,7 @@ func TestOrgRuleHoldsAChangeWithItsValuesSealed(t *testing.T) {
 		return string(plain)
 	}
 	if open(req.Change["email"]) != `"ann@example.com"` || open(req.Change["n"]) != "3" ||
-		open(req.Change["tags"].([]any)[0]) != `"vip"` || len(req.Sealed) != 3 {
+		open(req.Change["tags"].([]any)[0]) != `"vip customer"` || len(req.Sealed) != 3 {
 		t.Fatalf("sealed values %v", req.Change)
 	}
 	last := (*entries)[len(*entries)-1]
