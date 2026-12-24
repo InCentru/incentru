@@ -21,8 +21,8 @@
     ["not_empty", N_("is not empty")],
     ["more_than", N_("is more than")],
     ["less_than", N_("is less than")],
-    ["newer_than_days", N_("is in the last days")],
-    ["older_than_days", N_("is more days ago than")],
+    ["newer_than_days", N_("is in the last … days")],
+    ["older_than_days", N_("is longer ago than … days")],
     ["looks", N_("looks like")],
     ["mail_domain", N_("is an address at")],
   ];

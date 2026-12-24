@@ -4,6 +4,17 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **An AI tool can write a job once, and incentru runs it again without AI.** For a job no task does, your AI
+  tool writes the steps, and incentru runs all of them in one call. A job that changes something always waits
+  for your approval, which shows the whole job in words. Save it from the approval or from
+  **Written by your AI tool** on the Tasks page, and it is a task of your own. On a server, use
+  `incentru tasks written` and `incentru tasks save`. A job that picks things by a detail hidden from the AI tool
+  is one only you can run. See [Jobs an AI tool writes](docs/tasks.md#jobs-an-ai-tool-writes), and
+  [what it saves and where it costs more](docs/ai-usage.md).
+- **A step of your own task can go through a list**, and pick by simple conditions, such as "registered in the
+  last 30 days". A detail can also be a date counted from the day the task runs.
+- **Jobs your AI tool repeats are offered also when no task does them**: make a task of the steps, or copy a
+  request for your AI tool to write it.
 - **Make your own tasks.** Put together what your systems can do, step after step, in the app. Each detail
   is always the same, asked for, or taken from what an earlier step found. Something you just did can become
   a task with **Save as a task**. Your tasks run like the ready-made ones: a preview first, undo after, later or

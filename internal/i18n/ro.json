@@ -3725,9 +3725,7 @@
  "How many days": "Câte zile",
  "is an address at": "este o adresă la",
  "is empty": "este gol",
- "is in the last days": "este în ultimele zile",
  "is less than": "este mai mic decât",
- "is more days ago than": "este cu mai multe zile în urmă decât",
  "is more than": "este mai mare decât",
  "is not": "nu este",
  "is not empty": "este completat",
@@ -3758,5 +3756,7 @@
  "It wrote the steps down. Save them as a task to do this without using AI.": "A scris pașii. Salvează-i ca sarcină ca să faci asta fără AI.",
  "See and save the task": "Vezi și salvează sarcina",
  "No task does this yet. Make one of these steps to do it without using AI, or ask your AI tool to write it with all the details.": "Nicio sarcină nu face încă asta. Fă una din acești pași ca să o faci fără AI sau cere-i instrumentului tău AI să o scrie cu toate detaliile.",
- "Copy the request for your AI tool": "Copiază cererea pentru instrumentul tău AI"
+ "Copy the request for your AI tool": "Copiază cererea pentru instrumentul tău AI",
+ "is in the last … days": "este în ultimele … zile",
+ "is longer ago than … days": "este cu mai mult de … zile în urmă"
 }

@@ -63,6 +63,8 @@ The state directory (`/var/lib/incentru`, or `~/.config/incentru` for a user) ho
   same. What an action was given is compared while the call is made and is not kept.
   `ai-job-offers.json` holds which offers the app showed and the answers. Both are kept also when AI
   sessions are not, and neither leaves the machine.
+- `tasks/written/`: the jobs AI tools wrote in the last 30 days, at most 100, with the real values their
+  placeholders stand for. Each file is encrypted with `local.key`, and its name is random.
 - `index/`: the list of the people, groups and other things in each connection's system, for
   Find, a person's page and noticed changes (see [Find people and things](find.md)). Each
   system's list, the changes noticed, the "same person" answers and the notes of changes made
@@ -298,6 +300,36 @@ in the app, with a link in the answer. At level `real`, when no floor is stricte
 hides a field, text that is not JSON is sent as it is. A value the model typed into the call itself, such as a DN in its input, can
 still come back in the part `incentru` writes.
 
+### Jobs that pick by a hidden value
+
+An AI tool can [write a job](tasks.md#jobs-an-ai-tool-writes) that goes through a list and picks things by
+conditions. If it could run "remove the accounts whose name starts with `j`", the number of accounts
+removed would tell it about the names, and enough such questions would spell one out. So:
+
+- **An AI tool runs only tasks whose conditions are on fields it can see.** For any other, also one you
+  saved yourself, it gets one fixed answer with a link for you, whatever the condition says. Nothing is
+  read, so neither the answer nor the time it takes depends on your data. You can run the job.
+- **Under Hidden, with hints, a condition may use the hints**: what a login looks like, and whose mail
+  domain an address is at. The AI tool is given those for every value anyway.
+- **When an AI tool runs a job, its conditions are judged on what it would see.** A field sent as it is can
+  hold a name the session hides. Such a value meets no condition, neither `contains` nor `contains_not`.
+- **A hidden value can be used without being seen**, such as an email address as a detail of a later step.
+  On another connection that needs a flow you allowed, and a job is checked for it before it reads anything.
+  A field that is never given to an AI tool, such as a password, cannot be used at all.
+- **What a job moves stays hidden.** When it writes a hidden value into a field that is sent as it is, the
+  value comes back as its placeholder, within the limits described above.
+- **A step's error says nothing of a hidden value it was given.** The AI tool reads that you can see what
+  happened in the app.
+
+What still gets through:
+
+- What a job did can be read afterwards. If you run a job that picks by a hidden name, the AI tool can
+  list the accounts and see which are gone.
+- Some integrations have tasks and searches with a filter of their own on hidden details, such as "Find
+  spam accounts" with a word that the usernames contain. An AI tool that calls one with a guess learns
+  from the count whether it was right, as under
+  [Answers to its own questions](#what-the-model-can-still-learn). A job with such a step does not change that.
+
 ## What incentru does not protect against
 
 - **A compromised machine or account.** Whoever controls the account that runs `incentru`, root, or
@@ -432,6 +464,9 @@ a process of its own, driven over stdio by a plain JSON-RPC client against the s
 helpdesk, approve through the app's HTTP API, and fail if a change reaches a system it should not.
 Each claim and the test that checks it:
 
+- A job an AI tool writes gives the same answer whatever a hidden field holds, moves no value where no flow
+  allows it, and always waits when it changes something:
+  [`internal/mcp/written_test.go`](../internal/mcp/written_test.go).
 - A change is held, answered without values or placeholders, and reaches no system:
   `TestApprovalHoldsAChangeAndNothingReachesTheTarget`.
 - Once approved, the same call in the same session runs once: `TestApprovalRunsOnceAfterTheClientApproves`;
