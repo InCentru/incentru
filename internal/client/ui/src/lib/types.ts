@@ -53,6 +53,11 @@ export interface Connector {
   /** The words on the sign-in button, when the system signs in through its own page. */
   sign_in?: string;
   sign_in_fields?: string[];
+  sign_in_type?: string;
+  /** One sentence to show by the button, such as what the sign-in it gives cannot do. */
+  sign_in_note?: string;
+  /** The button also works where the page is not open on incentru's own computer. */
+  sign_in_anywhere?: boolean;
   tasks?: Task[];
 }
 

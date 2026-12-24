@@ -656,6 +656,23 @@ func httpError(status int, h http.Header, msg string) *Error {
 	return e
 }
 
+// SignInClient is the HTTP client that signs a person in to a system of module m with a
+// connection's settings: it keeps to the owner's egress locks, checks the certificate as the
+// connection says and follows no redirects.
+func SignInClient(m *Module, conn map[string]any, timeout time.Duration) (*http.Client, error) {
+	r := &declRun{d: &Declarative{m: m}, conn: conn}
+	t := clientTLS{verify: true}
+	if m.VerifyTLS != "" {
+		if v, err := r.eval(m.VerifyTLS, nil); err == nil && v == false {
+			t.verify = false
+		}
+	}
+	if m.CACert != "" {
+		t.ca, _ = r.evalString(m.CACert)
+	}
+	return guardedClient(t, timeout)
+}
+
 func guardedClient(t clientTLS, timeout time.Duration) (*http.Client, error) {
 	cfg := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: !t.verify} // an operator's explicit choice
 	if strings.TrimSpace(t.ca) != "" {

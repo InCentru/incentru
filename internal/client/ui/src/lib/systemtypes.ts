@@ -70,6 +70,9 @@ export interface ConnectorInfo {
   setup?: string[];
   sign_in?: string;
   sign_in_fields?: string[];
+  sign_in_type?: string;
+  sign_in_note?: string;
+  sign_in_anywhere?: boolean;
   fields: Field[];
   actions: ConnectorAction[];
   tasks?: SystemTask[];

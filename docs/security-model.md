@@ -106,6 +106,39 @@ A call that would carry a value anywhere else does not run. So the directory's p
 the model holds as placeholders, reach the helpdesk only if you allowed that flow. What the model
 received as it is (a plain field, a value at `real`) it can write to any connection.
 
+### Signing in with one button
+
+A system can offer a button instead of asking for a key. The person approves on the system's own
+page, and incentru stores what the system gives like a typed secret. The app's page only ever holds a
+reference to it, which works once, for whoever started the sign-in, and for 30 minutes.
+
+What reaches the browser depends on the system:
+
+- **OAuth** (such as Dropbox): a single-use code. It is useless without a verifier that stays with the
+  incentru that started the sign-in.
+- **Nextcloud**: nothing. incentru asks the Nextcloud for the password itself, with a token it
+  never shows. The token and the password travel only to the address the person typed.
+- **WordPress**: the password itself. WordPress puts it in the address it sends the browser back to,
+  on `127.0.0.1`. incentru answers that address with no content (`204`, `no-store`), so the browser
+  stays on the site's page and keeps the address neither in its history nor in its cache. incentru
+  writes the address to no log. The app's page learns that an answer came, never what it was.
+
+incentru takes a WordPress answer only when it carries the 256-bit state of a sign-in that this app
+started in the last 10 minutes and that has no answer yet, and only from the same site: the same host,
+with or without `www.`, on the same port, and never without encryption when the sign-in had it. It uses
+the answer once. A site that names another site's sign-in page is refused, so it can't have a person
+approve on their real site and receive that password. A password goes over plain `http` only
+on this computer or the local network.
+
+**With a paired server**, an OAuth code or a WordPress password passes through the app's computer. The
+app adds the password to the request itself, only for the server that started the sign-in, and
+drops one the page sends. A Nextcloud's password goes straight to the server.
+
+What this does not cover: a browser extension that may read addresses, and any program that controls the
+browser, can see a WordPress password as it passes. So can a program on this computer that takes
+over incentru's port. The password can be taken back in WordPress, in the person's profile, under
+Application Passwords.
+
 ### InCentru Cloud, when enrolled
 
 `incentru` makes outbound connections only; InCentru Cloud cannot connect to it. An enrolled
@@ -397,6 +430,13 @@ Each claim and the test that checks it:
   `TestApprovalRefusesATamperedOrMovedChange`.
 - If approvals cannot be kept, every change is refused: `TestApprovalFailsClosedWhenItCannotKeepChanges`.
 - The app takes a decision only from its own signed-in page: `TestApprovalClientAPIRefusesStrangers`.
+- A password a WordPress site sends back is kept only for a sign-in that waits for it, of the same
+  site, for whoever started it; it is in no answer to the page and no log, and with a paired server it
+  goes only to the one that started the sign-in: `TestASitesPasswordIsKeptOnlyForASignInThatWaits`,
+  `TestAnotherSitesAnswerIsRefused`, `TestOnlyWhoStartedASiteSignInCanUseIt`,
+  `TestOneApprovalAddsTheSiteAndItsShop`, `TestSiteSignInThroughAServer`. A site cannot send the
+  person or the token elsewhere: `TestWordPressThatCannotDoItSaysSo`,
+  `TestNextcloudOnAnotherAddressIsRefused`.
 - Every non-read tool, the change half of an HTTP connection with each changing method, `run_workflow`,
   and a real run however `dry_run` is written, are held; reads and dry runs run at once:
   `TestApprovalGatesEveryChange`. It also takes each change through `run_action` and as a list of inputs.

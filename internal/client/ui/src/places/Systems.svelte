@@ -8,13 +8,14 @@
   import type { Answers } from "../lib/cache";
   import { t } from "../lib/i18n";
   import { to } from "../lib/router";
-  import { canSignIn, openWindow, signIn } from "../lib/signin";
+  import { canSignIn, openWindow, signIn, Stopped } from "../lib/signin";
   import { answers, app, ask, keep, redraw, refreshOverview, toast } from "../lib/store.svelte";
   import type { Connector, Health, HealthItem } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import Card from "../parts/Card.svelte";
   import Dot from "../parts/Dot.svelte";
   import Empty from "../parts/Empty.svelte";
+  import SignInWait from "../parts/SignInWait.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Mark from "../parts/Mark.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
@@ -27,7 +28,7 @@
     notice?: string;
   }
 
-  const oneButton = (c?: Connector) => !!c?.sign_in && canSignIn();
+  const oneButton = (c?: Connector) => !!c?.sign_in && canSignIn(c);
   const list = $derived(cards(answers(), oneButton));
   let errors = $state<Partial<Record<keyof Answers, string>>>({});
   let demo = $state<Demo | null>(null);
@@ -63,7 +64,7 @@
     try {
       await work();
     } catch (e) {
-      failed[key] = (e as Error).message;
+      if (!(e instanceof Stopped)) failed[key] = (e as Error).message;
     }
     busy = "";
   }
@@ -76,10 +77,14 @@
   });
 
   // signInAgain signs in to the system, saves the new sign-in and checks it, all from one button.
+  let waiting = $state.raw<{ system: Connector; stop: AbortController } | null>(null);
   function signInAgain(s: SystemCard) {
     const win = openWindow();
     run(s.name, async () => {
-      const handle = await signIn(s.connector, s.name, {}, win);
+      const stop = new AbortController();
+      const system = (answers().connectors || []).find((c) => c.key === s.connector);
+      if (system) waiting = { system, stop };
+      const handle = await signIn(s.connector, s.name, {}, win, { signal: stop.signal }).finally(() => (waiting = null));
       await put(`/api/connections/${encodeURIComponent(s.name)}`, { set: {}, secrets: {}, unset: [], sign_in: handle });
       await post(`/api/connections/${encodeURIComponent(s.name)}/test`, {});
       toast(t("Signed in to {name} again.", { name: s.name }));
@@ -120,6 +125,7 @@
           {#if s.more?.link}<p class="why"><a href={s.more.link}>{s.more.label}</a></p>{/if}
         {/if}
         {#if failed[s.name]}<ErrorBox text={failed[s.name]} />{/if}
+        {#if waiting && busy === s.name}<SignInWait system={waiting.system} onstop={() => waiting?.stop.abort()} />{/if}
         {#snippet buttons()}
           {#if s.fix?.signIn}
             <Button kind="primary" disabled={!!busy} onclick={() => signInAgain(s)}>{busy === s.name ? t("Waiting for the sign-in…") : s.fix.label}</Button>

@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 to 12, and host API 1, and runs
+This version of incentru reads contract 1, declarative languages 1 to 13, and host API 1, and runs
 all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
 API.
 
@@ -129,7 +129,17 @@ module's name.
 ### Signing in
 
 `sign_in` lets a person connect by signing in on the system's own page instead of pasting a token
-(OAuth 2.0 authorization code with PKCE). Register incentru with the system as a public (desktop
+or password. `type` says how the system does it:
+
+| `type` | What it is |
+|---|---|
+| `oauth` | OAuth 2.0 authorization code with PKCE, the default. The system's maker registers incentru as an app |
+| `wordpress` | the site makes an application password on its own page. Needs `"language": 13` |
+| `nextcloud` | Nextcloud's login flow v2, which makes an app password. Needs `"language": 13` |
+
+#### OAuth
+
+Register incentru with the system as a public (desktop
 or installed) app that may send the browser back to `http://127.0.0.1` on any port, and to
 `http://localhost` if the system tells them apart. When the app signs in through a paired server, the
 sign-in page must be reachable from the app's computer and the token address from the server.
@@ -148,6 +158,7 @@ sign-in page must be reachable from the app's computer and the token address fro
 | Key | What it is |
 |---|---|
 | `label` | the button's text; "Sign in with" and the module's name when left out |
+| `note` | one sentence shown by the button, such as what the sign-in it gives cannot do. Any type may have one. Needs `"language": 13` |
 | `authorize_url`, `token_url` | the system's sign-in page and token address: `https://`, or starting with a `{key}` of a field that is not secret, for a system each customer runs at their own address |
 | `client_id` | the app's client ID; may hold `{key}` placeholders |
 | `client_secret` | the secret of a public app, for systems that hand one out even to those; it is not a secret there |
@@ -159,6 +170,36 @@ The token response is read on the machine and the token stored encrypted there, 
 would be: the browser only holds a reference to it until the connection is saved. The sign-in is
 offered when the app is opened on the computer incentru runs on; elsewhere the form asks for
 the token.
+
+#### WordPress and Nextcloud
+
+These two need no registered app: the person approves on the site itself, which makes a password
+for incentru alone. It can be taken back there without changing the person's own password.
+
+```json
+"sign_in": {
+  "type": "wordpress",
+  "address": "{base_url}",
+  "note": "It can do what your own account can do on the site.",
+  "store": {"username": "username", "password": "app_password"}
+}
+```
+
+| Key | What it is |
+|---|---|
+| `address` | the site's address, usually `{base_url}`. When it is exactly one `{key}`, that field takes the address the site really answers at, such as the one with `www.` |
+| `store` | the fields that take the `username` and the `password`; both are needed, and the password goes into a secret field |
+
+`label` and `note` work as above, and the OAuth keys are refused. `type: "wordpress"` also suits a
+module for a WordPress plugin whose API takes application passwords, such as a shop's: name its two
+fields in `store`.
+
+Both ask the site first whether it offers this. When it does not, the form says why and asks for
+the password instead: a WordPress older than 7.0, application passwords turned off, a closed API, an
+address that is not encrypted (except on the local network), or no login flow. WordPress sends the
+browser back to this computer, so that button needs the app opened on it. Nextcloud does not, so its
+button works anywhere. See [Signing in with one
+button](security-model.md#signing-in-with-one-button) for who sees the password.
 
 ## Actions
 

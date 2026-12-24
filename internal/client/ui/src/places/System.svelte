@@ -7,7 +7,7 @@
   import { api, get, post, put } from "../lib/api";
   import { t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
-  import { canSignIn, openWindow, signIn } from "../lib/signin";
+  import { canSignIn, openWindow, signIn, Stopped } from "../lib/signin";
   import { answers, app, ask, browse, keep, refreshOverview, toast } from "../lib/store.svelte";
   import type { ConnectionDetail, ConnectorInfo, TestResult as Result } from "../lib/systemtypes";
   import type { CheckUpSummary, Health, IndexView, TaskSummary } from "../lib/types";
@@ -22,6 +22,7 @@
   import SiteDown from "../parts/SiteDown.svelte";
   import SetupSteps from "../parts/SetupSteps.svelte";
   import Switch from "../parts/Switch.svelte";
+  import SignInWait from "../parts/SignInWait.svelte";
   import SystemForm from "../parts/SystemForm.svelte";
   import TestResult from "../parts/TestResult.svelte";
   import { newCheckUp } from "./checkup";
@@ -78,7 +79,7 @@
     untrack(() => load(who));
   });
 
-  const oneButton = $derived(!!connector?.sign_in && canSignIn());
+  const oneButton = $derived(!!connector?.sign_in && canSignIn(connector));
   const card = $derived(cards(answers(), () => oneButton).find((c) => c.name === name));
   const list = $derived(answers().index?.systems?.find((s) => s.system === name));
   const actions = $derived(withoutTasks((answers().actions || []).filter((a) => a.system === name), tasks));
@@ -97,7 +98,7 @@
     try {
       await work();
     } catch (e) {
-      failed[key] = (e as Error).message;
+      if (!(e instanceof Stopped)) failed[key] = (e as Error).message;
     }
     busy = "";
   }
@@ -109,6 +110,7 @@
     keep({ health: await get<Health>("/api/health") });
   });
 
+  let waiting = $state.raw<AbortController | null>(null);
   let form = $state<SystemForm>();
   let details = $state<HTMLDetailsElement>();
 
@@ -120,7 +122,8 @@
     if (f.signIn) {
       const win = openWindow();
       run("fix", async () => {
-        const handle = await signIn(detail!.connector, name, {}, win);
+        const stop = (waiting = new AbortController());
+        const handle = await signIn(detail!.connector, name, {}, win, { signal: stop.signal }).finally(() => (waiting = null));
         await put(`/api/connections/${encodeURIComponent(name)}`, { set: {}, secrets: {}, unset: [], sign_in: handle });
         toast(t("Signed in to {name} again.", { name }));
         await check();
@@ -189,6 +192,7 @@
     <article class="problem">
       <p>{card.line}</p>
       {#if failed.fix}<ErrorBox text={failed.fix} />{/if}
+      {#if waiting && connector}<SignInWait system={connector} onstop={() => waiting?.abort()} />{/if}
       <div class="buttons">
         <Button kind="primary" disabled={!!busy} onclick={fix}>{busy === "fix" ? t("Working…") : card.fix.label}</Button>
       </div>

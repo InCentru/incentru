@@ -4,15 +4,18 @@
 -->
 <script lang="ts">
   import { t } from "../lib/i18n";
+  import { canSignIn, makesPassword } from "../lib/signin";
   import type { ConnectorInfo } from "../lib/systemtypes";
   /** The steps to take in the system before it can be added, in order. */
   let { connector }: { connector: ConnectorInfo } = $props();
   const steps = $derived(connector.setup ?? []);
+  // With the button, the system makes the password and none of the steps are needed.
+  const button = $derived(!!connector.sign_in && makesPassword(connector) && canSignIn(connector));
 </script>
 
 {#if steps.length}
   <section>
-    <h3>{t("What to do in {system} first", { system: connector.name ?? connector.key })}</h3>
+    <h3>{button ? t("Only if you make the password yourself") : t("What to do in {system} first", { system: connector.name ?? connector.key })}</h3>
     <ol>
       {#each steps as step}
         <li>{step}</li>

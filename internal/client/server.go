@@ -88,9 +88,9 @@ type Server struct {
 	write sync.Mutex // serialises the handlers that change the node
 
 	signIns     map[string]pendingSignIn  // sign-ins started and not yet finished, by state
-	signInsAway map[string]time.Time      // sign-ins this app started on paired servers, by state, until they run out
+	signInsAway map[string]signInAway     // sign-ins this app started on paired servers, by state
 	signedIn    map[string]signedInTokens // tokens of finished sign-ins, by handle
-	tokenClient *http.Client              // exchanges sign-in codes; nil means the default
+	tokenClient *http.Client              // asks the systems people sign in to; nil means the sign-in's own
 	// signInBack are the answers the system's sign-in sent back to /signed-in, by state, for a
 	// page that cannot hear the sign-in tab, such as the incentru app's window.
 	signInBack map[string]SignInBack

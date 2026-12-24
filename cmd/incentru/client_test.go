@@ -384,6 +384,78 @@ func TestClientDraftTestExplainsAClosedAddress(t *testing.T) {
 	}
 }
 
+// installChanged installs the example module under key, changed by change.
+func installChanged(t *testing.T, env map[string]string, key string, change func(m map[string]any)) {
+	t.Helper()
+	from := filepath.Join("..", "..", "internal", "connector", "testdata", "modules", "example_helpdesk")
+	raw, err := os.ReadFile(filepath.Join(from, "connector.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	logo, err := os.ReadFile(filepath.Join(from, "logo.svg"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(raw, &m); err != nil {
+		t.Fatal(err)
+	}
+	m["key"] = key
+	change(m)
+	if raw, err = json.Marshal(m); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(t.TempDir(), key)
+	if err := errors.Join(os.Mkdir(dir, 0o700), os.WriteFile(filepath.Join(dir, "connector.json"), raw, 0o600),
+		os.WriteFile(filepath.Join(dir, "logo.svg"), logo, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, errOut := invoke(t, env, "integrations", "install", "--dev", dir); code != 0 {
+		t.Fatalf("install %s: %d %s%s", key, code, out, errOut)
+	}
+}
+
+func TestClientSignInSetupOfASiteThatMakesAPassword(t *testing.T) {
+	env := standaloneEnv(t)
+	signIn := func(typ, address string) func(m map[string]any) {
+		return func(m map[string]any) {
+			m["language"] = 13
+			m["connection"].(map[string]any)["sign_in"] = map[string]any{"type": typ, "address": address, "note": "It only reads.",
+				"store": map[string]any{"username": "base_url", "password": "api_token"}}
+		}
+	}
+	installChanged(t, env, "example_site", signIn("wordpress", "{base_url}"))
+	installChanged(t, env, "example_shop", signIn("wordpress", "{base_url}"))
+	installChanged(t, env, "example_part", signIn("wordpress", "{base_url}/part"))
+	installChanged(t, env, "example_files", signIn("nextcloud", "{base_url}"))
+	getenv := func(k string) string { return env[k] }
+	ops := &nodeOps{directory: stateDir("", getenv), explicitDir: true, getenv: getenv, log: quietLog()}
+	infos, err := ops.Connectors(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range infos {
+		if want := c.Key == "example_files"; strings.HasPrefix(c.Key, "example_") && (c.SignInAnywhere != want || c.SignInNote != "It only reads." || c.SignInType == "") {
+			t.Errorf("%s: %+v", c.Key, c)
+		}
+	}
+	set := map[string]any{"base_url": "https://example.org/"}
+	s, err := ops.SignInSetup(t.Context(), client.SignInStart{Connector: "example_site", Set: set, With: []string{"example_shop"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Type != "wordpress" || s.Address != "https://example.org" || len(s.Fills) != 2 || s.HTTP == nil ||
+		s.Fills["example_shop"].AddressField != "base_url" || !s.Fills["example_shop"].Secret["api_token"] || s.Fills["example_shop"].Secret["base_url"] {
+		t.Fatalf("setup: %+v", s)
+	}
+	for _, other := range []string{"example_files", "example_part", "not_here", "http"} {
+		_, err := ops.SignInSetup(t.Context(), client.SignInStart{Connector: "example_site", Set: set, With: []string{other}})
+		if err == nil {
+			t.Errorf("one approval serves %s too", other)
+		}
+	}
+}
+
 func TestClientSignInSetupTakesTheAddressTyped(t *testing.T) {
 	env := standaloneEnv(t)
 	dir := filepath.Join("..", "..", "internal", "connector", "testdata", "modules", "example_helpdesk")
@@ -412,7 +484,7 @@ func TestClientSignInSetupTakesTheAddressTyped(t *testing.T) {
 		t.Fatal(err)
 	}
 	if s.AuthorizeURL != "https://helpdesk.example.org/oauth/authorize" || s.TokenURL != "https://helpdesk.example.org/oauth/token" ||
-		s.ClientID != "incentru" || !s.Secret["api_token"] {
+		s.ClientID != "incentru" || !s.Fills["example_helpdesk"].Secret["api_token"] || s.HTTP == nil {
 		t.Fatalf("setup: %+v", s)
 	}
 }

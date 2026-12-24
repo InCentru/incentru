@@ -578,6 +578,8 @@ func connectorInfo(c connector.Connector, lang string) client.ConnectorInfo {
 	}
 	if s := mod.Connection.SignIn; s != nil {
 		info.SignIn = cmp.Or(t(s.Label), "Sign in with "+cmp.Or(mod.Name, mod.Key))
+		info.SignInType, info.SignInNote = s.TheType(), t(s.Note)
+		info.SignInAnywhere = s.TheType() == contract.SignInNextcloud
 		for _, f := range mod.Connection.Fields {
 			if slices.Contains(slices.Collect(maps.Values(s.Store)), f.Key) {
 				info.SignInFields = append(info.SignInFields, f.Key)

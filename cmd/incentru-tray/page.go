@@ -44,7 +44,8 @@ const pageScript = `(function () {
   var outside = function (u) { post({ open: u }); };
   window.incentruApp = {
     open: function (u) { outside(String(new URL(u, location.href))); },
-    signIn: function () { post({ signIn: true }); }
+    signIn: function () { post({ signIn: true }); },
+    front: function () { post({ front: true }); }
   };
   // The page's content policy lets it fetch no blob: address, so the files it makes are kept
   // here until it lets go of them.
@@ -92,7 +93,9 @@ const pageScript = `(function () {
 type pageMessage struct {
 	Open   string `json:"open"`
 	SignIn bool   `json:"signIn"`
-	Save   *struct {
+	// Front asks for the window, once the person is done with a page in the browser.
+	Front bool `json:"front"`
+	Save  *struct {
 		Name string `json:"name"`
 		// Data is the file's bytes as base64.
 		Data string `json:"data"`
@@ -113,6 +116,8 @@ func (a *app) fromPage(raw string) {
 		openOutside(m.Open)
 	case m.SignIn:
 		a.signIn()
+	case m.Front:
+		a.win.show("", "")
 	case m.Save != nil:
 		data, err := base64.StdEncoding.DecodeString(m.Save.Data)
 		if err != nil {

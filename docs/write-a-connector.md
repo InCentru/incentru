@@ -75,7 +75,7 @@ with the system's own term in brackets where they will meet it. Help them find e
   "Example Helpdesk did not accept the token.", "fix": "Create a new token; tokens expire after a
   year."}}`.
 - `sign_in` lets people sign in on the system's page instead of pasting a token, where the system
-  supports it.
+  supports it: with OAuth, or with the application passwords of WordPress and Nextcloud.
 
 [The connector contract](connector-contract.md#connection-form) lists them all.
 
