@@ -441,10 +441,7 @@ func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contr
 		run.Did = append(run.Did, i18n.F("Could not prepare the task: %s", i18n.V(err.Error())))
 		return false
 	}
-	title := i18n.M(p.Title)
-	if strings.HasPrefix(d.ID, tasks.PrefixRecipe) {
-		title = i18n.F(p.Title)
-	}
+	title := nameOf(d.ID, p.Title)
 	if blocked := p.Blocked(); len(blocked) > 0 {
 		run.State = StateBlocked
 		run.Did = append(run.Did, i18n.F("Did not run %s: %s", title, blocked[0]))
@@ -466,6 +463,18 @@ func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contr
 		return e.ask(r, run, d.ID, title, p, req, vars, at)
 	}
 	return e.start(ctx, r, run, p, title)
+}
+
+// nameOf is a task's title: incentru's own words for a recipe, the person's for a task they
+// made, and else its module's.
+func nameOf(id, title string) i18n.Msg {
+	switch {
+	case strings.HasPrefix(id, tasks.PrefixRecipe):
+		return i18n.F(title)
+	case strings.HasPrefix(id, tasks.PrefixOwn):
+		return i18n.V(title)
+	}
+	return i18n.M(title)
 }
 
 func (e *Engine) start(ctx context.Context, r contract.Routine, run *Run, p *tasks.Plan, title i18n.Msg) bool {
@@ -618,6 +627,9 @@ func (e *Engine) ask(r contract.Routine, run *Run, id string, title i18n.Msg, p 
 					later = i18n.F("%s: %s", i18n.M(st.Title), i18n.V(strings.Join(st.Names, ", ")))
 				}
 				c.Steps = append(c.Steps, approval.Preview{Summary: later.English(), SummaryMsg: &later})
+				for _, m := range p.Details(sys) {
+					c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: &m})
+				}
 			}
 			for _, it := range st.Items {
 				if it.Preview != nil {
@@ -669,10 +681,7 @@ func (e *Engine) goOn(ctx context.Context) {
 		}
 		r := item.Routine
 		w := run.Waiting
-		title := i18n.M(w.Title)
-		if strings.HasPrefix(w.Task, tasks.PrefixRecipe) {
-			title = i18n.F(w.Title)
-		}
+		title := nameOf(w.Task, w.Title)
 		switch {
 		case c.State == approval.Rejected:
 			run.State = StateDeclined

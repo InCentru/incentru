@@ -105,16 +105,25 @@ func taskProblem(ctx context.Context, err error) error {
 	case errors.Is(err, tasks.ErrRunning):
 		return client.Problemf(http.StatusConflict, "This task is still running. Wait until it is done.")
 	}
+	var problem *tasks.ProblemError
+	if errors.As(err, &problem) {
+		return client.Problemf(http.StatusConflict, "%s", problem.Msg.In(i18n.From(ctx), nil))
+	}
 	return err
 }
 
 // texts translates a task's own words: a recipe's are incentru's, a module task's its module's.
+// Those of a task a person made are shown as they wrote them.
 type texts struct {
 	lang   string
 	module *contract.Module
+	own    bool
 }
 
 func (t texts) of(s string) string {
+	if t.own {
+		return s
+	}
 	if t.module != nil {
 		if tr := t.module.T(t.lang, s); tr != s {
 			return tr
@@ -140,7 +149,7 @@ func upperFirst(s string) string {
 }
 
 func taskSummary(ctx context.Context, d tasks.Def) client.TaskSummary {
-	t := texts{i18n.From(ctx), d.Module()}
+	t := texts{i18n.From(ctx), d.Module(), d.Own != nil}
 	s := client.TaskSummary{ID: d.ID, Title: t.of(d.Title), Description: t.of(d.Description), Family: d.Family,
 		Systems: d.Systems(), Joins: d.Joins, Changes: d.Changes(), Many: d.Many()}
 	s.Report = !s.Changes
@@ -218,7 +227,7 @@ func (o *nodeOps) Actions(ctx context.Context, system string) ([]client.ActionSu
 	}
 	out := make([]client.ActionSummary, 0, len(list))
 	for _, a := range list {
-		t := texts{i18n.From(ctx), a.Conn.Module()}
+		t := texts{lang: i18n.From(ctx), module: a.Conn.Module()}
 		v := client.ActionSummary{ID: a.ID, Key: a.Key, Title: t.of(a.Title), Description: t.of(a.Description),
 			System: a.Conn.Name, Connector: a.Conn.Connector, About: actionAbout(ctx, t, a.About), Changes: a.Changes,
 			Expert: a.Expert, AlwaysApprove: a.AlwaysApprove, Blocked: a.Blocked}
@@ -294,7 +303,7 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 		return client.TaskForm{}, taskProblem(ctx, err)
 	}
 	lang := i18n.From(ctx)
-	t := texts{lang, d.Module()}
+	t := texts{lang, d.Module(), d.Own != nil}
 	f := client.TaskForm{TaskSummary: taskSummary(ctx, d), Inputs: []client.TaskInput{}, StepsBySystem: []client.TaskFormSystem{}}
 	password := false
 	for _, in := range d.Inputs {
@@ -323,7 +332,7 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 		f.Inputs = append(f.Inputs, v)
 	}
 	for _, p := range d.Parts {
-		mt := texts{lang, p.Conn.Module()}
+		mt := texts{lang: lang, module: p.Conn.Module()}
 		sys := client.TaskFormSystem{System: p.Conn.Name, Steps: []client.TaskFormStep{}}
 		m := p.Conn.Module()
 		for _, s := range p.Task.Steps {
@@ -402,8 +411,8 @@ func (o *nodeOps) planView(ctx context.Context, p *tasks.Plan) client.TaskPlan {
 
 // taskTitle is the plan's task's title in the person's language.
 func (o *nodeOps) taskTitle(ctx context.Context, p *tasks.Plan) string {
-	t := texts{lang: i18n.From(ctx)}
-	if !strings.HasPrefix(p.Task, tasks.PrefixRecipe) && len(p.Systems) > 0 {
+	t := texts{lang: i18n.From(ctx), own: strings.HasPrefix(p.Task, tasks.PrefixOwn)}
+	if !t.own && !strings.HasPrefix(p.Task, tasks.PrefixRecipe) && len(p.Systems) > 0 {
 		t.module = o.moduleOf(p.Systems[0].Connector)
 	}
 	return t.of(p.Title)
@@ -436,7 +445,7 @@ func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskS
 	lang := i18n.From(ctx)
 	out := []client.TaskSystemView{}
 	for _, s := range p.Systems {
-		t := texts{lang, o.moduleOf(s.Connector)}
+		t := texts{lang: lang, module: o.moduleOf(s.Connector)}
 		sv := client.TaskSystemView{For: taskPerson(s.For), System: s.Conn, Off: s.Off, Steps: []client.TaskStepView{}}
 		if s.LeftOut != nil {
 			sv.LeftOut = s.LeftOut.In(lang, t.fn())
@@ -487,7 +496,7 @@ func (o *nodeOps) shownViews(ctx context.Context, p *tasks.Plan) []client.TaskSh
 	var out []client.TaskShown
 	lang := i18n.From(ctx)
 	for _, s := range p.Systems {
-		t := texts{lang, o.moduleOf(s.Connector)}
+		t := texts{lang: lang, module: o.moduleOf(s.Connector)}
 		for _, st := range s.Steps {
 			for _, it := range st.Items {
 				if it.Shown != nil {
@@ -671,7 +680,7 @@ func (o *nodeOps) UndoTaskRun(ctx context.Context, id string, steps []string, pr
 				conn = s.Connector
 			}
 		}
-		t := texts{lang, o.moduleOf(conn)}
+		t := texts{lang: lang, module: o.moduleOf(conn)}
 		us := client.TaskUndoStep{ID: u.ID, For: taskPerson(u.For), System: u.Conn, Title: t.of(u.Title), Preview: translatePreview(u.Preview, lang, t.fn()),
 			OK: u.OK, Message: u.Message}
 		if u.Note != nil {

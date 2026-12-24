@@ -123,11 +123,11 @@ func (s *OwnStore) Get(id string) (OwnFile, error) {
 	return OwnFile{}, fmt.Errorf("task %q: %w", PrefixOwn+id, ErrNotFound)
 }
 
-// Save keeps a task made in the app, new or changed. A task without an id gets one from its
-// name.
+// Save keeps a task made in the app, new or changed. A task without an id gets a
+// new one.
 func (s *OwnStore) Save(t contract.OwnTask) (contract.OwnTask, error) {
 	if t.ID == "" {
-		t.ID = ownIDFrom(t.Name)
+		t.ID = newOwnID()
 	}
 	if !ValidOwnID(t.ID) {
 		return t, fmt.Errorf("the id %q is not lower-case letters, digits, - and _", t.ID)
@@ -169,26 +169,10 @@ func (s *OwnStore) written(id string) bool {
 	return err == nil && f.Path != ""
 }
 
-// ownIDFrom makes a new task's id from its name.
-func ownIDFrom(name string) string {
-	var b strings.Builder
-	dash := false
-	for _, r := range strings.ToLower(name) {
-		switch {
-		case r >= 'a' && r <= 'z' || r >= '0' && r <= '9':
-			b.WriteRune(r)
-			dash = false
-		case !dash && b.Len() > 0:
-			b.WriteByte('-')
-			dash = true
-		}
-	}
-	id := b.String()
-	id = strings.Trim(id[:min(len(id), 40)], "-")
-	if id == "" {
-		id = "task"
-	}
-	var x [3]byte
+// newOwnID is a new task's id. It says nothing of the task's name, which may name a person: AI
+// tools and the activity record get ids as they are.
+func newOwnID() string {
+	var x [4]byte
 	_, _ = rand.Read(x[:])
-	return id + "-" + hex.EncodeToString(x[:])
+	return "task-" + hex.EncodeToString(x[:])
 }

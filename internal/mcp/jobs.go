@@ -53,7 +53,7 @@ func (s *server) noteJob(ctx context.Context, t tool, args, m map[string]any, ca
 	case t.name == toolRunTask && c.OK && args["at"] == nil:
 		id, _ := args["task"].(string)
 		d, err := s.cfg.Tasks.Def(ctx, id)
-		if err != nil {
+		if err != nil || d.Own != nil {
 			return
 		}
 		in, _ := args["inputs"].(map[string]any)

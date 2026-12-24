@@ -22,9 +22,19 @@ import (
 // routineFiles are the folders of routines written as files: routines.d in the state folder,
 // and on Linux and macOS routines.d next to the locks file.
 func routineFiles(directory, locksFile string) []string {
-	out := []string{filepath.Join(directory, routines.FilesDir)}
+	return filesDirs(directory, locksFile, routines.FilesDir)
+}
+
+// ownTasks is where the tasks people made are kept: those made in the app in the state folder,
+// and those written as files in tasks.d, there and next to the locks file.
+func ownTasks(directory, locksFile string) *tasks.OwnStore {
+	return tasks.NewOwnStore(directory, filesDirs(directory, locksFile, tasks.FilesDir))
+}
+
+func filesDirs(directory, locksFile, name string) []string {
+	out := []string{filepath.Join(directory, name)}
 	if runtime.GOOS != "windows" && locksFile != "" {
-		out = append(out, filepath.Join(filepath.Dir(locksFile), routines.FilesDir))
+		out = append(out, filepath.Join(filepath.Dir(locksFile), name))
 	}
 	return out
 }

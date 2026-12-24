@@ -14,6 +14,7 @@ import (
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/preview"
 )
 
 // PrefixOwn starts the id of a task a person made themselves.
@@ -40,6 +41,44 @@ type Given struct {
 	// earlier step.
 	Title string `json:"title,omitempty"`
 	Conn  string `json:"conn,omitempty"`
+}
+
+// Details says, for a stage that is worked out when it runs, where each of its details comes
+// from: the value, when it is known already, or the step that finds it. They stand in for the
+// preview such a stage cannot have.
+func (p *Plan) Details(s *System) []i18n.Msg {
+	if !s.Later {
+		return nil
+	}
+	secret := p.passwordValues()
+	var out []i18n.Msg
+	for _, g := range s.Given {
+		if g.From != nil && s.Known[g.Key] == nil {
+			out = append(out, i18n.F("%s: from %s in %s", i18n.M(g.Label), i18n.M(g.Title), i18n.V(g.Conn)))
+		} else if v := s.Known[g.Key]; !empty(v) {
+			out = append(out, i18n.F("%s: %s", i18n.M(g.Label), i18n.V(redactString(inWords(v), secret))))
+		}
+	}
+	return out
+}
+
+// inWords is a detail's value as a person reads it: something picked by its title.
+func inWords(v any) string {
+	switch x := v.(type) {
+	case map[string]any:
+		for _, k := range []string{"title", "person", "id"} {
+			if s, _ := x[k].(string); s != "" {
+				return s
+			}
+		}
+	case []any:
+		words := make([]string, len(x))
+		for i, y := range x {
+			words[i] = inWords(y)
+		}
+		return strings.Join(words, ", ")
+	}
+	return preview.Words(v)
 }
 
 // ProblemError is the error of an own task that cannot run on this machine.

@@ -13,6 +13,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"text/tabwriter"
@@ -47,6 +48,9 @@ Commands:
   runs [--json]              recent and scheduled runs
   undo <run> [--step <id>]   undo a run's steps: all that can be undone, or the ones named
   cancel <run>               cancel a scheduled run, or the steps a run still waits to run
+  check <file>               say whether a task you wrote as a file is right, for the systems here
+
+Your own tasks, made in the Client or written as files in tasks.d, are listed as own:<id>.
 
 Flags:
   --state-dir <dir>          the state directory
@@ -103,6 +107,11 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		return positional[0], true
 	}
 	switch cmd {
+	case "check":
+		if len(positional) != 1 {
+			return complain(stderr, 2, "name the file: incentru tasks check <file>")
+		}
+		return tasksCheck(e, positional[0], stdout, stderr)
 	case "list":
 		if *actions {
 			return actionsList(ctx, e, *system, *asJSON, stdout, stderr)
@@ -277,6 +286,35 @@ func tasksList(ctx context.Context, e *tasks.Engine, system string, asJSON bool,
 	return 0
 }
 
+// tasksCheck says what is wrong with a task written as a file. Without any system here, only
+// the file itself is checked.
+func tasksCheck(e *tasks.Engine, path string, stdout, stderr io.Writer) int {
+	t, err := tasks.ReadOwnFile(path)
+	if err != nil {
+		return complain(stderr, 1, "%s: %v", path, err)
+	}
+	if id := strings.TrimSuffix(filepath.Base(path), ".json"); !tasks.ValidOwnID(id) || filepath.Ext(path) != ".json" {
+		return complain(stderr, 1, "%s: name the file <id>.json, the id in lower-case letters, digits, - and _", path)
+	}
+	conns, err := e.Conns()
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	if len(conns) == 0 {
+		fmt.Fprintf(stdout, "%s: the file is right. No system is set up here, so what its steps run was not checked.\n", path)
+		return 0
+	}
+	d, err := e.OwnDef(t)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	if d.Problem != nil {
+		return complain(stderr, 1, "%s: %s", path, d.Problem.English())
+	}
+	fmt.Fprintf(stdout, "%s: right: %d steps on %s\n", path, len(t.Steps), strings.Join(d.Systems(), ", "))
+	return 0
+}
+
 func tasksShow(ctx context.Context, e *tasks.Engine, id string, stdout, stderr io.Writer) int {
 	d, err := e.Def(ctx, id)
 	if err != nil {
@@ -299,8 +337,50 @@ func tasksShow(ctx context.Context, e *tasks.Engine, id string, stdout, stderr i
 			fmt.Fprintf(stdout, "  %s\t%s (%s%s)\n", in.Key, in.Label, cmp.Or(strings.Join(in.Kinds, " or "), in.Type), req)
 		}
 	}
+	if d.Problem != nil {
+		fmt.Fprintf(stdout, "\nIt cannot run here: %s\n", d.Problem.English())
+	}
 	fmt.Fprintln(stdout, "\nSteps:")
-	for _, p := range d.Parts {
+	if d.Own != nil {
+		showStages(stdout, d)
+		return 0
+	}
+	showParts(stdout, d.Parts, "")
+	return 0
+}
+
+// showStages prints the steps of a task a person made, each with where its details come from.
+func showStages(w io.Writer, d tasks.Def) {
+	titles := map[string]string{}
+	for _, st := range d.Stages {
+		titles[st.Key] = st.Def.Title
+		note := ""
+		if st.Optional {
+			note = map[bool]string{true: " (optional, off)", false: " (optional)"}[st.Off]
+		}
+		fmt.Fprintf(w, "  @%s\t%s, on %s%s\n", st.Key, st.Def.Title, strings.Join(st.Def.Systems(), ", "), note)
+		for _, in := range st.Def.Inputs {
+			v, ok := st.Input[in.Key]
+			switch {
+			case !ok:
+			case v.Ask != "":
+				fmt.Fprintf(w, "      %s: asks for %s\n", in.Label, v.Ask)
+			case v.From != nil:
+				fmt.Fprintf(w, "      %s: %s from %q (@%s)\n", in.Label, v.From.Value, titles[v.From.Step], v.From.Step)
+			default:
+				raw, _ := json.Marshal(v.Always)
+				fmt.Fprintf(w, "      %s: always %s\n", in.Label, raw)
+			}
+		}
+		if !st.Def.Action {
+			showParts(w, st.Def.Parts, "@"+st.Key)
+		}
+	}
+}
+
+// showParts prints the steps of each system. A step's id is what --step takes.
+func showParts(w io.Writer, parts []tasks.Part, stage string) {
+	for _, p := range parts {
 		m := p.Conn.Module()
 		for _, s := range p.Task.Steps {
 			note := ""
@@ -310,10 +390,9 @@ func tasksShow(ctx context.Context, e *tasks.Engine, id string, stdout, stderr i
 			if s.Optional || s.Off {
 				note += map[bool]string{true: " (optional, off)", false: " (optional)"}[s.Off]
 			}
-			fmt.Fprintf(stdout, "  %s/%s\t%s%s\n", p.Conn.Name, s.Key, s.Title, note)
+			fmt.Fprintf(w, "  %s%s/%s\t%s%s\n", p.Conn.Name, stage, s.Key, s.Title, note)
 		}
 	}
-	return 0
 }
 
 func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request, at time.Time, yes, asJSON bool, in io.Reader, stdout, stderr io.Writer) int {
@@ -416,6 +495,9 @@ func printPlan(w io.Writer, p *tasks.Plan) {
 		if s.Off {
 			fmt.Fprintln(w, "  Left out")
 			continue
+		}
+		for _, m := range p.Details(s) {
+			fmt.Fprintf(w, "  %s\n", m.English())
 		}
 		for _, st := range s.Steps {
 			switch {

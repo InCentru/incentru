@@ -576,3 +576,64 @@ func TestANewAdminIsCountedOnceWhenTheSystemHasItsOwnWatch(t *testing.T) {
 		}
 	}
 }
+
+func TestARoutineRunsATaskAPersonMadeAfterAsking(t *testing.T) {
+	now := time.Now().Truncate(time.Second)
+	w := newWorld(t, now)
+	own := tasks.NewOwnStore(w.dir, nil)
+	task, err := contract.ParseOwnTask([]byte(`{"name":"Ship the first","systems":{"shop":{"integration":"shop"}},"steps":[
+		{"key":"find","system":"shop","action":"orders"},
+		{"key":"ship","system":"shop","action":"ship"},
+		{"key":"again","system":"shop","action":"orders"},
+		{"key":"tell","system":"shop","action":"send","input":{"to":{"always":"team@example.org"},"body":{"from":{"step":"again","value":"orders.title"}}}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if task, err = own.Save(task); err != nil {
+		t.Fatal(err)
+	}
+	conns, _ := w.tasks.Conns()
+	w.tasks = tasks.New(tasks.Config{Conns: func() ([]tasks.Conn, error) { return conns, nil }, Run: w.run, Now: w.clock, Own: own})
+	w.e.cfg.Tasks = w.tasks
+	r, err := w.e.Save(contract.Routine{Name: "Every day", When: contract.When{Schedule: &contract.Schedule{Every: "day", At: "08:00"}},
+		Do: []contract.Do{{Task: &contract.DoTask{ID: tasks.PrefixOwn + task.ID}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.tick()
+	w.set(now.Add(25 * time.Hour))
+	w.tick()
+	// The email summary is sent the same day: it is not the task's.
+	did := func() []string {
+		return slices.DeleteFunc(w.changes(), func(c string) bool { return strings.Contains(c, "incentru summary") })
+	}
+	runs := w.e.Runs(r.ID)
+	if len(runs) != 1 || runs[0].State != StateWaiting || len(did()) != 0 {
+		t.Fatalf("runs: %+v %v", runs, did())
+	}
+	c, err := w.ap.Find(runs[0].ApprovalID)
+	if err != nil || c.Task != "Ship the first" {
+		t.Fatalf("approval: %+v %v", c, err)
+	}
+	var says []string
+	for _, st := range c.Steps {
+		says = append(says, st.Summary)
+	}
+	if all := strings.Join(says, "\n"); !strings.Contains(all, "To: team@example.org") || !strings.Contains(all, "Body: from Orders in Example Shop") {
+		t.Fatalf("the approval does not say where the details come from: %s", all)
+	}
+	if _, err := w.ap.Decide(c.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	w.tick()
+	run, _ := w.e.Run(runs[0].ID)
+	if run.TaskRun == "" {
+		t.Fatalf("after the OK: %+v", run)
+	}
+	if tr, err := w.tasks.Wait(context.Background(), run.TaskRun); err != nil || tr.State != tasks.RunDone {
+		t.Fatalf("task: %+v %v", tr, err)
+	}
+	if got := did(); len(got) != 2 || !strings.Contains(got[1], "Order 1041") {
+		t.Fatalf("changes: %v", got)
+	}
+}

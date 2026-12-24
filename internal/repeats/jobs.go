@@ -57,6 +57,8 @@ func (j job) start() time.Time { return j.calls[0].Time }
 // Find returns the jobs done several times in the last Days days of calls that one of defs covers
 // or, for jobs that only read at regular times, watches; those done most often first.
 func Find(calls []Call, defs []tasks.Def, watches []routines.WatchInfo, now time.Time) []Job {
+	// A task a person made is not offered: they know it, and may run it whenever they want.
+	defs = slices.DeleteFunc(slices.Clone(defs), func(d tasks.Def) bool { return d.Own != nil })
 	byShape := map[string][]job{}
 	for _, j := range split(calls, now.AddDate(0, 0, -Days)) {
 		if s := j.shape(); s != "" {

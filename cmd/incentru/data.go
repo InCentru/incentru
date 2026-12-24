@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
@@ -30,14 +31,15 @@ import (
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/setupfile"
 	"github.com/InCentru/incentru/internal/statedir"
+	"github.com/InCentru/incentru/internal/tasks"
 )
 
 // setupVersion is the version of setupPayload this incentru writes and reads.
 const setupVersion = 1
 
 // setupPayload is what a setup file holds once opened: the connections with their secrets, the
-// settings that belong to the person rather than to this computer, their own locks, and the
-// integrations the connections use. Run data (AI sessions, records, approvals, history) and an
+// settings that belong to the person rather than to this computer, their own locks, the
+// integrations the connections use, and the tasks the person made. Run data (AI sessions, records, approvals, history) and an
 // organisation's membership stay on the computer they belong to.
 type setupPayload struct {
 	Version     int                `json:"version"`
@@ -48,6 +50,8 @@ type setupPayload struct {
 	LocalModelKey string                       `json:"local_model_key,omitempty"`
 	UserLocks     *locks.Locks                 `json:"user_locks,omitempty"`
 	Integrations  []setupIntegration           `json:"integrations,omitempty"`
+	// Tasks are the tasks the person made in the app, by id.
+	Tasks map[string]contract.OwnTask `json:"tasks,omitempty"`
 }
 
 // setupIntegration is an installed integration a connection in the file uses.
@@ -132,6 +136,15 @@ func collectSetup(dir string) (setupPayload, error) {
 				Dev: in.Source == connector.SourceDev})
 		}
 	}
+	for _, f := range tasks.NewOwnStore(dir, nil).List() {
+		if f.Problem != "" {
+			continue // it could not run here either
+		}
+		if p.Tasks == nil {
+			p.Tasks = map[string]contract.OwnTask{}
+		}
+		p.Tasks[f.Task.ID] = f.Task
+	}
 	return p, nil
 }
 
@@ -176,7 +189,8 @@ type installFunc func(ctx context.Context, key, version string) error
 // already here is left as it is; the others are added with their own IDs, so the masking choices
 // made for them still apply, and their secrets are sealed with this computer's local key. The
 // settings and the person's own locks are taken only on a computer that had no connections yet.
-// Integrations the added connections use are installed from the marketplace when missing. With
+// Integrations the added connections use are installed from the marketplace when missing. A task
+// the person made is added unless one with its id is here. With
 // preview, nothing is written or installed and the result says what an import would do.
 func applySetup(ctx context.Context, dir string, p setupPayload, preview bool, install installFunc) (client.ImportResult, error) {
 	store, err := local.Open(dir)
@@ -188,7 +202,7 @@ func applySetup(ctx context.Context, dir string, p setupPayload, preview bool, i
 		return client.ImportResult{}, err
 	}
 	res := client.ImportResult{SystemsAdded: []string{}, SystemsKept: []string{}, IntegrationsAdded: []string{},
-		IntegrationsMissing: []string{}}
+		IntegrationsMissing: []string{}, TasksAdded: []string{}, TasksKept: []string{}}
 	var add []local.Connection
 	for _, c := range p.Connections {
 		if d.FindID(c.ID) >= 0 || d.Find(c.Name) >= 0 || local.ValidName(c.Name) != nil {
@@ -223,6 +237,18 @@ func applySetup(ctx context.Context, dir string, p setupPayload, preview bool, i
 			res.IntegrationsAdded = append(res.IntegrationsAdded, in.Key)
 		default:
 			res.IntegrationsMissing = append(res.IntegrationsMissing, in.Key)
+		}
+	}
+	own := tasks.NewOwnStore(dir, nil)
+	var addTasks []contract.OwnTask
+	for _, id := range slices.Sorted(maps.Keys(p.Tasks)) {
+		t := p.Tasks[id]
+		t.ID = id
+		if _, err := own.Get(id); err == nil {
+			res.TasksKept = append(res.TasksKept, t.Name)
+		} else if tasks.ValidOwnID(id) && contract.CheckOwnTask(t) == nil {
+			res.TasksAdded = append(res.TasksAdded, t.Name)
+			addTasks = append(addTasks, t)
 		}
 	}
 	if preview {
@@ -300,6 +326,11 @@ func applySetup(ctx context.Context, dir string, p setupPayload, preview bool, i
 	d.Settings.FirstRun = "closed"
 	if err := store.Save(d); err != nil {
 		return client.ImportResult{}, err
+	}
+	for _, t := range addTasks {
+		if _, err := own.Save(t); err != nil {
+			return client.ImportResult{}, err
+		}
 	}
 	if res.SafetyRules {
 		if err := locks.SaveUser(dir, *p.UserLocks); err != nil {
@@ -406,8 +437,8 @@ const dataUsage = `Usage:
   incentru data [show] [--state-dir DIR]
       Show what incentru keeps on this computer, and for how long.
   incentru data export FILE [--passphrase-file F] [--state-dir DIR]
-      Save this computer's setup (systems with their passwords, settings, your own locks) to
-      FILE, encrypted with a passphrase you choose, to bring to another computer.
+      Save this computer's setup (systems with their passwords, settings, your own locks and
+      the tasks you made) to FILE, encrypted with a passphrase you choose, to bring to another computer.
   incentru data import FILE [--preview] [--passphrase-file F] [--state-dir DIR]
       Bring a setup file in. Systems already here stay as they are. --preview only says what
       would change.
@@ -569,6 +600,12 @@ func printImport(w io.Writer, r client.ImportResult, preview bool) {
 	}
 	if len(r.SystemsKept) > 0 {
 		fmt.Fprintf(w, "Already here, left as they are: %s\n", strings.Join(r.SystemsKept, ", "))
+	}
+	if len(r.TasksAdded) > 0 {
+		fmt.Fprintf(w, "%s your tasks: %s\n", verb, strings.Join(r.TasksAdded, ", "))
+	}
+	if len(r.TasksKept) > 0 {
+		fmt.Fprintf(w, "Tasks already here, left as they are: %s\n", strings.Join(r.TasksKept, ", "))
 	}
 	if r.Settings {
 		fmt.Fprintln(w, map[bool]string{true: "Would take the file's settings.", false: "Took the file's settings."}[preview])

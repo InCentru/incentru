@@ -402,7 +402,7 @@ func TestOwnTasksWrittenAsFiles(t *testing.T) {
 	}
 	task := files["team"].Task
 	task.ID, task.Name = "", "Ședință: Friday!"
-	if task, err := e.cfg.Own.Save(task); err != nil || !strings.HasPrefix(task.ID, "edin-friday-") {
+	if task, err := e.cfg.Own.Save(task); err != nil || !strings.HasPrefix(task.ID, "task-") {
 		t.Fatalf("%v %q", err, task.ID)
 	}
 }

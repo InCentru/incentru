@@ -17,6 +17,7 @@ import (
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/copies"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/tasks"
@@ -91,6 +92,16 @@ func (s *server) listTasks(ctx context.Context, search string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A task that cannot run here is for the person to mend, not for an AI tool to try.
+	defs = slices.DeleteFunc(defs, func(d tasks.Def) bool { return d.Problem != nil })
+	if slices.ContainsFunc(defs, func(d tasks.Def) bool { return d.Own != nil }) {
+		hide := s.ownWords()
+		for i, d := range defs {
+			if d.Own != nil {
+				defs[i] = hiddenDef(d, hide)
+			}
+		}
+	}
 	words := strings.Fields(strings.ToLower(search))
 	var all, some []tasks.Def
 	for _, d := range defs {
@@ -146,6 +157,50 @@ func (s *server) listTasks(ctx context.Context, search string) (any, error) {
 		out = append(out, t)
 	}
 	return textResult(compactJSON(map[string]any{"tasks": out}), false), nil
+}
+
+// ownWords returns what hides people's details in the words of tasks people made themselves:
+// names, descriptions and questions, which may name anyone. What the chat knows by a placeholder
+// becomes that placeholder; any other detail is only hidden.
+func (s *server) ownWords() func(string) string {
+	if s.cfg.Masking.Clear() {
+		return func(text string) string {
+			clean, _ := masking.CleanText(text)
+			return masking.HideSecrets(s.table.HideKnown(clean))
+		}
+	}
+	var people []copies.Word
+	if s.cfg.Index != nil {
+		people = copies.KnownPeople(s.cfg.Index.Store)
+	}
+	scanner := copies.NewScanner(people)
+	return func(text string) string {
+		clean, _ := masking.CleanText(text)
+		clean = s.table.HideKnown(clean)
+		found := masking.NewTable()
+		out := scanner.Scan(clean, found)
+		if out == clean {
+			return masking.HideSecrets(out)
+		}
+		// The scanner's own stand-ins would read as the chat's placeholders for somebody else.
+		return standIn.ReplaceAllString(out, "[hidden]")
+	}
+}
+
+var standIn = regexp.MustCompile(`\[[a-z][a-z _]* \d+\]`)
+
+// hiddenDef is a task a person made as an AI tool sees it.
+func hiddenDef(d tasks.Def, hide func(string) string) tasks.Def {
+	d.Title, d.Description = hide(d.Title), hide(d.Description)
+	d.Inputs = slices.Clone(d.Inputs)
+	for i, in := range d.Inputs {
+		d.Inputs[i].Label = hide(in.Label)
+		if in.Default != nil {
+			// What the person filled in beforehand is used when the AI tool gives nothing.
+			d.Inputs[i].Default, d.Inputs[i].Required = nil, false
+		}
+	}
+	return d
 }
 
 // inputSchema is a task input as JSON Schema for an AI tool.
@@ -260,6 +315,14 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	}
 	plan, err := s.cfg.Tasks.Plan(ctx, id, req, prepare)
 	var inErr *tasks.InputError
+	var problem *tasks.ProblemError
+	switch {
+	case d.Own != nil && errors.As(err, &inErr):
+		return nil, invalid("%s", s.ownWords()(inErr.Error()))
+	case errors.As(err, &problem):
+		return refuse("Not run: this task cannot run on this machine as it is. The user can see why in the incentru app. " +
+			"Nothing was changed."), nil
+	}
 	if errors.As(err, &inErr) {
 		return nil, invalid("%s", inErr.Error())
 	}
@@ -268,6 +331,10 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	}
 	for _, sys := range plan.Systems {
 		if sys.Blocked != nil && !sys.Off && sys.LeftOut == nil {
+			if d.Own != nil {
+				return refuse("Not run: the step on " + sys.Conn + " needs a value from an earlier step, which could not be " +
+					"read or used. The user can see why in the incentru app. Nothing was changed."), nil
+			}
 			// The reason names the login or address, which the AI tool may know by a placeholder only.
 			return refuse("Not run: on " + sys.Conn + " the new person's login or email address is already taken, or " +
 				"incentru could not check that it is free. Give another `login` or `email`. Nothing was changed."), nil
@@ -286,6 +353,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	// different when the call is made again (a list a step goes through grew, say) asks anew.
 	raw := []byte(compactJSON(map[string]any{"call": args, "changes": plan.Binding()}))
 	if changes > 0 && (s.mustHold() || alwaysApprove) {
+		if d.Own != nil {
+			d = hiddenDef(d, s.ownWords())
+		}
 		fill := func(c *approval.Change) {
 			c.Task = d.Title
 			c.Preview = &approval.Preview{Summary: s.table.HideKnown(d.Title + ": " + plan.Summary())}
@@ -303,6 +373,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 							what = strings.Join(st.Names, ", ")
 						}
 						c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(st.Title + ": " + what)})
+						for _, m := range plan.Details(sys) {
+							c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
+						}
 					}
 					for _, it := range st.Items {
 						if it.Preview != nil {
@@ -360,9 +433,13 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 	page := s.cfg.Tasks.Report(ctx, p)
 	var taint *readInfo
 	var systems []map[string]any
+	carried := carries(p)
 	for _, sys := range p.Systems {
 		ci := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == sys.Conn })
 		m := map[string]any{"connection": sys.Conn}
+		if sys.Stage != "" {
+			m["step"], m["optional"], m["on"] = "@"+sys.Stage, sys.StageOptional, !sys.Off
+		}
 		if sys.LeftOut != nil {
 			// The reason names the person or record: the AI tool gets it without the name.
 			m["left_out"] = "not run here: a person or record the task needs is not in this system"
@@ -381,13 +458,18 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 				item := map[string]any{"id": it.ID}
 				// A change step's input and problems can carry values read from the system or the
 				// index, so they are masked like any output of the connection.
-				if st.Changes && ci >= 0 {
-					raw, _ := json.Marshal(it.Input)
+				if set := ownInput(sys, it.Input); st.Changes && ci >= 0 && set != nil {
+					raw, _ := json.Marshal(set)
 					text, rep := s.maskOutput(&conns[ci], raw, false)
 					s.taintedBy(&conns[ci], rep, &taint)
 					item["input"] = asJSON(text)
 				}
-				if len(it.Problems) > 0 && ci >= 0 {
+				if set := setInTask(sys); st.Changes && len(set) > 0 {
+					item["set_in_task"] = set
+				}
+				if len(it.Problems) > 0 && len(setInTask(sys)) > 0 {
+					item["problems"] = []string{"the system found a problem with this step: the user can see it in the incentru app"}
+				} else if len(it.Problems) > 0 && ci >= 0 {
 					var ps []string
 					for _, p := range it.Problems {
 						shown, _, _ := s.maskDetail(&conns[ci], p)
@@ -395,7 +477,9 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 					}
 					item["problems"] = ps
 				}
-				if !st.Changes && it.Out != nil && ci >= 0 {
+				if !st.Changes && it.Out != nil && carried[sys.Stage] {
+					item["output"] = notShown
+				} else if !st.Changes && it.Out != nil && ci >= 0 {
 					raw, _ := json.Marshal(it.Out)
 					text, rep := s.maskOutput(&conns[ci], raw, false)
 					s.taintedBy(&conns[ci], rep, &taint)
@@ -431,6 +515,58 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 		out["page"] = s.pageResult(page, conns, &taint)
 	}
 	return withTaint(out, taint)
+}
+
+// notShown stands for what a step gave when it was sent a value another system gave: the answer
+// may repeat it, and it would be masked by the wrong system's rules.
+const notShown = "not shown: the step uses a value from another system"
+
+// carries are the steps of an own task that are sent a value another system gave, straight from
+// it or through a step before it.
+func carries(p *tasks.Plan) map[string]bool {
+	out := map[string]bool{}
+	for _, sys := range p.Systems {
+		for _, g := range sys.Given {
+			if g.From != nil && (g.Conn != sys.Conn || out[g.From.Step]) {
+				out[sys.Stage] = true
+			}
+		}
+	}
+	return out
+}
+
+// setInTask says, by detail, which of an own task's details the AI tool did not give: those that
+// are always the same, and those an earlier step finds. Their values stay with the user.
+func setInTask(sys *tasks.System) map[string]string {
+	out := map[string]string{}
+	for _, g := range sys.Given {
+		switch {
+		case g.From != nil:
+			out[g.Key] = "from an earlier step"
+		case g.Always != nil:
+			out[g.Key] = "set in the task"
+		}
+	}
+	return out
+}
+
+// ownInput is the part of a step's input an AI tool may see: all of it, but in an own task only
+// what comes from its own answers. It is nil when the two cannot be told apart.
+func ownInput(sys *tasks.System, in map[string]any) map[string]any {
+	set := setInTask(sys)
+	if len(set) == 0 {
+		return in
+	}
+	if !sys.Action {
+		return nil
+	}
+	out := map[string]any{}
+	for k, v := range in {
+		if set[k] == "" {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 // asJSON is text, a masked output, as a part of a larger answer.
@@ -582,12 +718,20 @@ func (s *server) runResult(r *tasks.Run) map[string]any {
 	conns, _ := s.usable()
 	var taint *readInfo
 	var steps []map[string]any
+	carried := carries(r.Plan)
 	for _, sys := range r.Plan.Systems {
 		i := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == sys.Conn })
 		for _, st := range sys.Steps {
 			for _, it := range st.Items {
 				item := map[string]any{"id": it.ID, "title": st.Title, "state": it.State}
-				if i >= 0 {
+				if carried[sys.Stage] {
+					if it.Message != "" || it.Note != nil {
+						item["message"] = "the user can see what happened in the incentru app"
+					}
+					if it.Out != nil {
+						item["output"] = notShown
+					}
+				} else if i >= 0 {
 					if it.Note != nil {
 						shown, _, _ := s.maskDetail(&conns[i], it.Note.English())
 						item["message"] = shown

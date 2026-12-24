@@ -85,7 +85,7 @@ func (o *nodeOps) JobOffer(ctx context.Context) (*client.JobOffer, error) {
 	out := &client.JobOffer{Key: j.Key, Times: j.Times, Routine: j.Routine}
 	if j.Task != nil {
 		out.Task, out.Systems = j.Task.ID, j.Task.Systems()
-		out.Title = texts{lang, j.Task.Module()}.of(j.Task.Title)
+		out.Title = texts{lang: lang, module: j.Task.Module()}.of(j.Task.Title)
 	} else {
 		out.Title = re.WatchTitle(lang, j.Watches[0])
 		for _, w := range j.Watches {
