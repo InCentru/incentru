@@ -54,6 +54,15 @@ func hinted(value, token string) map[string]any {
 	return out
 }
 
+// Looks says what the hints rule tells of a value: its shape, that of the part before the "@" for
+// an email address, and whose mail domain an address is at.
+func Looks(value string) (shape, domain string) {
+	if local, d, ok := splitEmail(value); ok {
+		return Shape(local), DomainType(d)
+	}
+	return Shape(value), ""
+}
+
 // splitEmail splits an email address into the part before the "@" and its domain, lower-cased and
 // without a trailing dot. ok is false when value is not shaped like an address.
 func splitEmail(value string) (local, domain string, ok bool) {

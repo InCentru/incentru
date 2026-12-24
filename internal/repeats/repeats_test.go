@@ -143,7 +143,7 @@ func TestARepeatedJobIsFoundOnlyWhenATaskCoversIt(t *testing.T) {
 			for _, d := range c.on {
 				calls = append(calls, w.job(day(d), c.do...)...)
 			}
-			got := Find(calls, w.defs, nil, now)
+			got := Find(calls, w.defs, nil, nil, now)
 			if c.want == "" {
 				if len(got) != 0 {
 					t.Fatalf("found %+v", got[0].Key)
@@ -164,12 +164,12 @@ func TestTheSameCallsGiveTheSameJob(t *testing.T) {
 		calls = append(calls, w.job(day(d), subscribers)...)
 		calls = append(calls, w.job(day(d), subscribers, removed)...)
 	}
-	first := Find(calls, w.defs, nil, now)
+	first := Find(calls, w.defs, nil, nil, now)
 	if len(first) != 1 || first[0].Times != 3 {
 		t.Fatalf("got %+v", first)
 	}
 	for range 50 {
-		if got := Find(calls, w.defs, nil, now); len(got) != 1 || got[0].Extra != first[0].Extra || got[0].Calls != first[0].Calls {
+		if got := Find(calls, w.defs, nil, nil, now); len(got) != 1 || got[0].Extra != first[0].Extra || got[0].Calls != first[0].Calls {
 			t.Fatalf("got %+v, then %+v", first, got)
 		}
 	}
@@ -217,7 +217,7 @@ func TestARoutineIsSuggestedOnlyForReadingAtRegularTimes(t *testing.T) {
 	}
 	got := Find(weekly(func(at time.Time) []Call {
 		return w.ran(at, "recipe:report", map[string]any{"period": "last_week"})
-	}), w.defs, nil, now)
+	}), w.defs, nil, nil, now)
 	if len(got) != 1 || got[0].Key != "recipe:report" || got[0].Times != 4 || got[0].Routine == nil {
 		t.Fatalf("got %+v", got)
 	}
@@ -236,7 +236,7 @@ func TestARoutineIsSuggestedOnlyForReadingAtRegularTimes(t *testing.T) {
 	}
 
 	// With a change, at the same regular times, it is the task that is offered.
-	got = Find(weekly(func(at time.Time) []Call { return w.job(at, subscribers, removed) }), w.defs, nil, now)
+	got = Find(weekly(func(at time.Time) []Call { return w.job(at, subscribers, removed) }), w.defs, nil, nil, now)
 	if len(got) != 1 || got[0].Routine != nil {
 		t.Errorf("got %+v", got)
 	}
@@ -251,7 +251,7 @@ func TestWatchesCoverAMorningLook(t *testing.T) {
 		at := day(d)
 		calls = append(calls, w.job(at, did{"Helpdesk", "overdue_tickets", map[string]any{"before": at.Format("2006-01-02")}})...)
 	}
-	got := Find(calls, nil, watches, now)
+	got := Find(calls, nil, watches, nil, now)
 	if len(got) != 1 || got[0].Key != "id-Helpdesk:tickets_overdue" || got[0].Routine.When.Schedule.Every != "weekdays" {
 		t.Fatalf("got %+v", got)
 	}
@@ -325,4 +325,44 @@ func TestOffersDoNotNag(t *testing.T) {
 	expect(24, "c")
 	answer("c", Opened, in(24))
 	expect(60, "")
+}
+
+func TestARepeatedJobNoTaskCoversIsKnownByItsSteps(t *testing.T) {
+	w := newWorld(t)
+	conns := []tasks.Conn{w.conns["Shop"], w.conns["Helpdesk"]}
+	health := did{"Shop", "site_health", nil}
+	search := did{"Helpdesk", "search_tickets", map[string]any{"query": "priority:4"}}
+	times := func(do ...did) []Call {
+		var calls []Call
+		for _, n := range []int{9, 4, 1} {
+			calls = append(calls, w.job(day(n), do...)...)
+		}
+		return calls
+	}
+	got := Find(times(health, search, search), w.defs, nil, conns, now)
+	if len(got) != 1 || got[0].Task != nil || got[0].Times != 3 || !slices.Equal(got[0].Steps, []Step{{"Shop", "site_health"}, {"Helpdesk", "search_tickets"}}) {
+		t.Fatalf("found %+v", got)
+	}
+	if strings.Contains(got[0].Key, "Shop") || got[0].Key != Find(times(health, search), w.defs, nil, conns, now)[0].Key {
+		t.Errorf("its key: %s", got[0].Key)
+	}
+	for name, calls := range map[string][]Call{
+		"one step":            times(health, health),
+		"covered by a task":   times(subscribers, removed),
+		"an action that went": times(health, did{"Helpdesk", "search_tickets", nil}),
+	} {
+		cs := conns
+		if name == "an action that went" {
+			cs = conns[:1]
+		}
+		if got := Find(calls, w.defs, nil, cs, now); slices.ContainsFunc(got, func(j Job) bool { return len(j.Steps) > 0 }) {
+			t.Errorf("%s: found %+v", name, got)
+		}
+	}
+	// A task the person made of the same steps does it already.
+	mine := tasks.Def{ID: "own:x", Own: &contract.OwnTask{}, Stages: []tasks.Stage{
+		{Def: tasks.Def{ID: "action:Shop:site_health"}}, {Def: tasks.Def{ID: "action:Helpdesk:search_tickets"}}}}
+	if got := Find(times(health, search), append(slices.Clone(w.defs), mine), nil, conns, now); len(got) != 0 {
+		t.Errorf("with a task of their own: %+v", got)
+	}
 }

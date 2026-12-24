@@ -6,7 +6,8 @@
   import { onMount, untrack } from "svelte";
   import { post, put } from "../lib/api";
   import type { Answers } from "../lib/cache";
-  import { setDraft } from "../lib/draft";
+  import { copyText } from "../lib/copies";
+  import { setDraft, setSteps } from "../lib/draft";
   import { locale, t } from "../lib/i18n";
   import { to } from "../lib/router";
   import { answers, app, ask, find, keep, redraw, refreshOverview, toast, tryCompany as startCompany } from "../lib/store.svelte";
@@ -125,10 +126,14 @@
     answerOffer(key, "shown").catch(() => {});
   });
   async function openOffer(o: Offer) {
+    if (o.from.steps?.length) setSteps(o.from.steps);
     if (o.from.routine) setDraft($state.snapshot(o.from.routine) as Routine);
     await answerOffer(o.from.key, "opened").catch(() => {});
     keep({ offer: null });
     location.hash = o.href;
+  }
+  async function copyRequest(text: string) {
+    toast((await copyText(text)) ? t("Copied") : t("Couldn't copy"), false);
   }
   async function noThanks(o: Offer) {
     busy = "offer";
@@ -234,6 +239,7 @@
       {#if failed.offer}<ErrorBox text={failed.offer} />{/if}
       {#snippet buttons()}
         <Button kind="secondary" disabled={!!busy} onclick={() => openOffer(offer)}>{offer.button}</Button>
+        {#if offer.from.request}<Button kind="secondary" onclick={() => copyRequest(offer.from.request!)}>{t("Copy the request for your AI tool")}</Button>{/if}
         <Button kind="quiet" disabled={!!busy} onclick={() => noThanks(offer)}>{t("No thanks")}</Button>
       {/snippet}
     </Card>

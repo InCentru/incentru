@@ -21,6 +21,7 @@ appears, it carries its mark: the logo, a neutral glyph or its initials (see [Lo
   - When your AI tools did the same job several times in the last 30 days and a task covers all of
     it, a card offers it: **Open the task**, or **Set up a routine** for a job that only reads and was
     done every day or every week. The routine opens filled in and is off until you turn it on.
+    When no task covers it, the card offers to make one of its steps, or to save the job your AI tool wrote.
     **No thanks** removes the offer for good. See
     [Jobs your AI tool repeats](tasks.md#jobs-your-ai-tool-repeats).
   - **Do something**: the jobs at hand, such as finding a person, adding a system or checking that
@@ -325,7 +326,9 @@ work, each a short flow: who or what, what happens when there is something to ch
 every change with its value now and after, and done, with undo. Something that only looks shows its
 results under its form. **Check-up**, first on the page, tells what to fix on a website or in a system
 (see [Check-up](check-up.md)). **Make a task** puts several steps together into a task of your own, which you
-can save to a file for somebody else ([Making your own](tasks.md#making-your-own)). **Runs by itself** holds your routines, each with a switch, and the
+can save to a file for somebody else ([Making your own](tasks.md#making-your-own)). **Written by your AI tool** is there when an
+AI tool wrote a job for incentru: save it to run it again without the AI tool
+([Jobs an AI tool writes](tasks.md#jobs-an-ai-tool-writes)). **Runs by itself** holds your routines, each with a switch, and the
 ready-made ones. Home shows a few tasks under **Do something**. None of this needs an AI tool.
 See [Tasks](tasks.md) and [Routines](routines.md).
 
@@ -601,7 +604,8 @@ and written to `reveal/<session id>/` in the state directory (files 0600, direct
   Expired files are deleted when `incentru mcp` starts and by the app.
 - **Record.** Every reveal is written to `activity.log` as an entry for the tool "incentru Client",
   with `"reveal":"session"` (a session was opened), `"reveal":"chat"` (a session was shown as its
-  chat) or `"reveal":"text"` (a pasted text was filled in)
+  chat), `"reveal":"text"` (a pasted text was filled in), `"reveal":"approval"` (a change waiting for
+  approval was shown) or `"reveal":"job"` (a [job an AI tool wrote](tasks.md#jobs-an-ai-tool-writes) was shown)
   and `"revealed": N`, the number of distinct values shown, never the values. These entries do not
   count as AI requests in the app's figures for today.
 - **Lock.** The `no_reveal` lock (see [Locks](locks.md#locks)) switches reveals off for the machine's owner.

@@ -6,6 +6,7 @@ package client
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/InCentru/incentru/contract"
 )
@@ -14,8 +15,8 @@ import (
 type OwnTaskOps interface {
 	OwnTask(ctx context.Context, id string) (OwnTask, error)
 	// SaveOwnTask keeps a task, new when id is "". A system of the task may be given by its name
-	// alone.
-	SaveOwnTask(ctx context.Context, id string, t contract.OwnTask) (OwnTask, error)
+	// alone. written is the id of the task an AI tool wrote that it was made of, or "".
+	SaveOwnTask(ctx context.Context, id, written string, t contract.OwnTask) (OwnTask, error)
 	DeleteOwnTask(ctx context.Context, id string) error
 	// OwnTaskFromRuns makes a task of what the runs did, for the editor: it is not kept yet.
 	OwnTaskFromRuns(ctx context.Context, runs []string) (OwnTask, error)
@@ -24,6 +25,27 @@ type OwnTaskOps interface {
 	// OpenOwnTask reads a task's file from anywhere and says what it does on the systems chosen,
 	// by the file's names for them. It keeps and runs nothing.
 	OpenOwnTask(ctx context.Context, file string, systems map[string]string) (OwnTaskLook, error)
+	// WrittenTasks are the tasks AI tools wrote that the person has not saved or turned down.
+	WrittenTasks(ctx context.Context) ([]WrittenTask, error)
+	// WrittenTask is one of them for the editor, which keeps it as the person's own.
+	WrittenTask(ctx context.Context, id string) (OwnTask, error)
+	// DismissWrittenTask takes it off the list. A run of it still waiting goes on.
+	DismissWrittenTask(ctx context.Context, id string) error
+}
+
+// WrittenTask is a task an AI tool wrote, in the list of those to save.
+type WrittenTask struct {
+	TaskSummary
+	AITool string    `json:"ai_tool,omitempty"`
+	Time   time.Time `json:"time"`
+}
+
+// ApprovalWritten is the task an AI tool wrote that a change waiting for approval runs.
+type ApprovalWritten struct {
+	ID   string      `json:"id"`
+	Look OwnTaskLook `json:"look"`
+	// Saved is the id of the person's own task it was saved as.
+	Saved string `json:"saved,omitempty"`
 }
 
 // OwnTask is a task a person made.
@@ -92,6 +114,8 @@ type OwnTaskStep struct {
 	Changes  bool     `json:"changes"`
 	Optional bool     `json:"optional,omitempty"`
 	Off      bool     `json:"off,omitempty"`
+	// Each says what the step goes through, one after another, then each condition on it.
+	Each []string `json:"each,omitempty"`
 	// Details are what it is given, and Parts the steps of a task of several.
 	Details []TaskDetail     `json:"details"`
 	Parts   []TaskFormSystem `json:"parts,omitempty"`
@@ -112,16 +136,26 @@ func (s *Server) ownTaskRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("POST /api/own-tasks", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
-			ID   string           `json:"id"`
-			Task contract.OwnTask `json:"task"`
+			ID      string           `json:"id"`
+			Written string           `json:"written"`
+			Task    contract.OwnTask `json:"task"`
 		}
 		if !decode(w, r, &in) {
 			return
 		}
-		answer(w, s, call(func() (OwnTask, error) { return s.ops.SaveOwnTask(r.Context(), in.ID, in.Task) }))
+		answer(w, s, call(func() (OwnTask, error) { return s.ops.SaveOwnTask(r.Context(), in.ID, in.Written, in.Task) }))
 	})
 	mux.HandleFunc("DELETE /api/own-tasks/{id}", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (struct{}, error) { return struct{}{}, s.ops.DeleteOwnTask(r.Context(), r.PathValue("id")) }))
+	})
+	mux.HandleFunc("GET /api/written-tasks", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() ([]WrittenTask, error) { return s.ops.WrittenTasks(r.Context()) }))
+	})
+	mux.HandleFunc("GET /api/written-tasks/{id}", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (OwnTask, error) { return s.ops.WrittenTask(r.Context(), r.PathValue("id")) }))
+	})
+	mux.HandleFunc("DELETE /api/written-tasks/{id}", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (struct{}, error) { return struct{}{}, s.ops.DismissWrittenTask(r.Context(), r.PathValue("id")) }))
 	})
 	mux.HandleFunc("POST /api/own-tasks/from-runs", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {

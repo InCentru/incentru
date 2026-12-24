@@ -1,0 +1,778 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package mcp
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"reflect"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/tasks"
+)
+
+// A job is a task an AI tool writes, in the format of the tasks people make themselves. The AI
+// tool may only run one that picks by what it can see: what is picked would otherwise tell it a
+// value it is not given. See docs/security-model.md.
+
+// writtenWaits is why a change waits when it is part of a job an AI tool wrote.
+const writtenWaits = "a job an AI tool writes always waits until the user approves it in the app"
+
+// userSees is what the AI tool reads of a failure whose words could hold a value it is not given.
+const userSees = "the user can see what happened in the incentru app"
+
+// noValuesKept is the answer for a job with a placeholder where the owner's no_reveal lock keeps no
+// value behind one: the job would be kept with it.
+const noValuesKept = `Not run: this machine keeps no value behind a placeholder, so a job cannot hold one. Nothing was read or changed. ` +
+	`For a detail of a step, let the job ask for it: "inputs":[{"key":"who","label":"Who","type":"text"}] in the job, {"ask":"who"} in the step, ` +
+	`and the placeholder in ` + "`inputs`" + ` of run_task.`
+
+// writeFormat explains the format of a job. It is sent only when asked for.
+const writeFormat = `Send the job as ` + "`job`" + ` to run_task:
+{"name":"Remove spam sign-ups","steps":[
+ {"key":"list","system":"site","action":"list_users","input":{"registered_after":{"days_ago":30}}},
+ {"key":"remove","system":"site","action":"remove_user",
+  "each":{"step":"list","list":"users","where":[{"field":"username","is":"looks","value":["random","number"]}]},
+  "input":{"user_id":{"item":"user_id"},"reason":{"always":"spam"}}}],
+ "results":{"list":["user_id"]}}
+- system: a connection's name. Steps run in order; one that fails ends the job.
+- Each input has one source: {"always": a value or a placeholder}; {"days_ago": n}, a date counted from the day it runs, so the job works again next time; {"from":{"step":"list","value":"users.email","take":"first" or "all"}}, from what an earlier step gave; {"item": a field}, in a step with each.
+- each runs the step once for each thing in a list an earlier step gave, at most 200. where picks: all conditions must hold, and a list as value means any of them. is: is, is_not, contains, contains_not, starts_with, ends_with, empty, not_empty (no value), more_than, less_than, newer_than_days, older_than_days (a number), looks ("number", "random", "word and number", "word"), mail_domain ("public", "disposable", "own"; for an email address).
+- A field in hidden comes to you as placeholders. from and item may use it; a condition on it makes the job one that only the user can run, except looks and mail_domain on a field in hints.
+- results: the fields you get back, by step; [] is all of them. Without it, only the last step's result comes back.
+Reads run at once. A job that changes something waits for one approval by the user, for all of it. dry_run shows how many things it picks. The user can keep the job and run it again without you, so write it for the next time too: days_ago in place of a date, conditions in place of a list of ids.`
+
+// maxWrite is the most actions one call asks the format for.
+const maxWrite = 12
+
+// describeWriting is the format of a job, with what each of the actions, named
+// "<connection>/<action>", takes and gives.
+func (s *server) describeWriting(list []any) (any, error) {
+	if len(list) > maxWrite {
+		return nil, invalid("ask for at most %d actions at a time", maxWrite)
+	}
+	tools, err := s.tools()
+	if err != nil {
+		return nil, err
+	}
+	conns, err := s.cfg.Tasks.Conns()
+	if err != nil {
+		return nil, err
+	}
+	actions, missing := map[string]any{}, []string{}
+	for _, v := range list {
+		name, _ := v.(string)
+		conn, action, _ := strings.Cut(name, "/")
+		i := slices.IndexFunc(tools, func(t tool) bool {
+			return t.conn != nil && t.conn.Name == conn && t.action.Key == action && t.blocked == ""
+		})
+		j := slices.IndexFunc(conns, func(c tasks.Conn) bool { return c.Name == conn })
+		if i < 0 || j < 0 {
+			missing = append(missing, name)
+			continue
+		}
+		t := tools[i]
+		_, does := actionText(t)
+		a := map[string]any{"input": t.schema["properties"].(map[string]any)["input"]}
+		if does != "" {
+			a["description"] = does
+		}
+		if !t.readOnly {
+			a["changes"] = true
+		}
+		if m := conns[j].Module(); m != nil {
+			maps.Copy(a, s.gives(conns[j], m.Actions[action]))
+		}
+		actions[name] = a
+	}
+	res := map[string]any{"format": writeFormat, "actions": actions}
+	if len(missing) > 0 {
+		res["not_found"] = strings.Join(missing, ", ") + ": write connection/action, as `connections` lists them"
+	}
+	return textResult(compactJSON(res), false), nil
+}
+
+// gives says what an action gives, by the list each field stands in, and which fields the AI tool
+// gets as placeholders.
+func (s *server) gives(c tasks.Conn, a *contract.Action) map[string]any {
+	outs := tasks.Outputs(a)
+	if len(outs) == 0 {
+		return map[string]any{"gives": "not described: run it once to see its fields"}
+	}
+	fields, lists := []string{}, map[string][]string{}
+	var hidden, hints []string
+	for _, o := range outs {
+		if o.Many {
+			if lists[o.List] == nil {
+				lists[o.List] = []string{}
+			}
+			if field := strings.TrimPrefix(strings.TrimPrefix(o.Path, o.List), "."); field != "" {
+				lists[o.List] = append(lists[o.List], field)
+			}
+		} else {
+			fields = append(fields, o.Path)
+		}
+		switch {
+		case s.visible(c.ID, o.Path, o.Number):
+		case s.cfg.Masking.Rule(lastKey(o.Path), c.ID) == masking.Hints:
+			hints = append(hints, o.Path)
+			hidden = append(hidden, o.Path)
+		default:
+			hidden = append(hidden, o.Path)
+		}
+	}
+	// A list whose things are not described is named, so that it can be asked for whole.
+	props, _ := a.OutputSchema["properties"].(map[string]any)
+	for k, v := range props {
+		if p, _ := v.(map[string]any); p["type"] == "array" && lists[k] == nil {
+			lists[k] = []string{}
+		}
+	}
+	out := map[string]any{}
+	if len(fields) > 0 {
+		out["gives"] = fields
+	}
+	if len(lists) > 0 {
+		out["gives_lists"] = lists
+	}
+	if len(hidden) > 0 {
+		out["hidden"] = hidden
+	}
+	if len(hints) > 0 {
+		out["hints"] = hints
+	}
+	return out
+}
+
+func lastKey(path string) string { return path[strings.LastIndex(path, ".")+1:] }
+
+// visible says the AI tool gets every value at the path in what an action of the connection gives.
+func (s *server) visible(conn, path string, number bool) bool {
+	keys := strings.Split(path, ".")
+	for _, k := range keys[:len(keys)-1] {
+		if s.cfg.Masking.Rule(k, conn) == masking.Never {
+			return false
+		}
+	}
+	return s.cfg.Masking.Visible(keys[len(keys)-1], conn, number)
+}
+
+// never says some part of the path is never given to an AI tool.
+func (s *server) never(conn, path string) bool {
+	return slices.ContainsFunc(strings.Split(path, "."), func(k string) bool {
+		return s.cfg.Masking.Rule(k, conn) == masking.Never
+	})
+}
+
+// picksHidden says a step of the task picks by a field the AI tool gets as a placeholder. What
+// such a task does would tell the AI tool about the values, so only the user runs it.
+func (s *server) picksHidden(d tasks.Def) bool {
+	for _, st := range d.Stages {
+		if st.Each == nil {
+			continue
+		}
+		src := stageOf(d, st.Each.Step)
+		if src == nil {
+			return true
+		}
+		conn := src.Def.Parts[0].Conn.ID
+		for _, w := range st.Each.Where {
+			path := joined(st.Each.List, w.Field)
+			if s.visible(conn, path, isNumber(src.Def.ActionOf(), path)) {
+				continue
+			}
+			look := w.Is == contract.WhereLooks || w.Is == contract.WhereMailDomain
+			if !look || s.never(conn, path) || s.cfg.Masking.Rule(lastKey(path), conn) != masking.Hints {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func joined(list, field string) string {
+	if list == "" {
+		return field
+	}
+	return list + "." + field
+}
+
+func isNumber(a *contract.Action, path string) bool {
+	return slices.ContainsFunc(tasks.Outputs(a), func(o tasks.Output) bool { return o.Path == path && o.Number })
+}
+
+// stageOf is the stage with the key, when it runs an action that is here.
+func stageOf(d tasks.Def, key string) *tasks.Stage {
+	for i, st := range d.Stages {
+		if st.Key == key && len(st.Def.Parts) > 0 {
+			return &d.Stages[i]
+		}
+	}
+	return nil
+}
+
+// onlyUser is the answer for a task that picks by a hidden field. It is the same whatever the
+// systems hold.
+func (s *server) onlyUser(d tasks.Def) map[string]any {
+	what, where := "task", " in the incentru app"
+	if d.Written != nil {
+		what = "job"
+		if link := s.taskLink(d.ID); link != "" {
+			where = " here: " + link
+		}
+	}
+	return refuse("Not run: this " + what + " picks by a value that is hidden from you, so only the user can run it. " +
+		"Nothing was read or changed. They find it" + where)
+}
+
+func (s *server) taskLink(id string) string {
+	if s.cfg.TaskLink == nil {
+		return ""
+	}
+	return s.cfg.TaskLink(id)
+}
+
+// writeJob checks a job the AI tool sent and keeps it, and returns the arguments that run it. The
+// answer, when there is one, is given in place of running it. Nothing is read from a system.
+func (s *server) writeJob(args map[string]any) (run, answer map[string]any, err error) {
+	store := s.cfg.Tasks.Written()
+	if store == nil {
+		return nil, refuse("Not run: this machine cannot keep a job. Call the tools of its actions one by one instead."), nil
+	}
+	if args["task"] != nil {
+		return nil, nil, invalid("give `task` or `job`, not both")
+	}
+	job, ok := args["job"].(map[string]any)
+	if text, isText := args["job"].(string); isText {
+		dec := json.NewDecoder(strings.NewReader(text))
+		dec.UseNumber()
+		ok = dec.Decode(&job) == nil
+	}
+	if !ok {
+		return nil, nil, invalid("job is an object: `tasks` with `write` explains it")
+	}
+	sum := sha256.Sum256([]byte(compactJSON(job)))
+	w := tasks.Written{AITool: aiTool(s.client), Session: s.session, Time: time.Now(), Sent: hex.EncodeToString(sum[:])}
+	for _, x := range store.List() {
+		// The same job sent again is told by what was sent: comparing the values behind its
+		// placeholders would tell the AI tool which of them are equal.
+		if x.Session == w.Session && x.Sent == w.Sent {
+			w.ID, w.Runs, w.Days, w.SavedAs, w.Dismissed = x.ID, x.Runs, x.Days, x.SavedAs, x.Dismissed
+		}
+	}
+	job = maps.Clone(job)
+	if w.Results, err = resultsOf(job["results"]); err != nil {
+		return nil, nil, err
+	}
+	delete(job, "results")
+	if name, _ := job["name"].(string); strings.TrimSpace(name) == "" {
+		job["name"] = "Job"
+	}
+	t, err := contract.ReadOwnTask([]byte(compactJSON(job)))
+	if err != nil {
+		return nil, nil, invalid("the job: %s", strings.TrimPrefix(err.Error(), "the file cannot be read as a task: "))
+	}
+	conns, err := s.cfg.Tasks.Conns()
+	if err != nil {
+		return nil, nil, err
+	}
+	tasks.Complete(&t, conns)
+	if err := contract.CheckOwnTask(t); err != nil {
+		return nil, nil, invalid("the job: %s", err)
+	}
+	for k := range w.Results {
+		if !slices.ContainsFunc(t.Steps, func(x contract.OwnStep) bool { return x.Key == k }) {
+			return nil, nil, invalid("the job: results names %q, which is not a step", k)
+		}
+	}
+	d, err := s.cfg.Tasks.OwnDef(t)
+	if err != nil {
+		return nil, nil, err
+	}
+	if answer, err = s.mayUse(d); answer != nil || err != nil {
+		return nil, answer, err
+	}
+	for _, tok := range masking.Tokens(compactJSON(job)) {
+		if s.table.Reveal(tok) != any(tok) {
+			w.Filled++
+		}
+	}
+	if w.Filled > 0 && s.cfg.Locks.NoReveal {
+		return nil, refuse(noValuesKept), nil
+	}
+	if t, w.OnlyUser, answer, err = s.fillJob(t, d); answer != nil || err != nil {
+		return nil, answer, err
+	}
+	if contract.CheckOwnTask(t) != nil {
+		return nil, nil, invalid("the job: a value behind a placeholder cannot be used where it stands")
+	}
+	if d, err = s.cfg.Tasks.OwnDef(t); err != nil {
+		return nil, nil, err
+	}
+	if problems := wordsOf(d); len(problems) > 0 {
+		for i, p := range problems {
+			problems[i] = s.table.HideKnown(p)
+		}
+		return nil, nil, invalid("the job cannot run as it is. %s", strings.Join(problems, " "))
+	}
+	w.Task = t
+	if w, err = store.Save(w); err != nil {
+		return nil, nil, err
+	}
+	run = map[string]any{"task": tasks.PrefixWritten + w.ID}
+	for _, k := range []string{"inputs", "steps", "dry_run", "at"} {
+		if args[k] != nil && args[k] != false {
+			run[k] = args[k]
+		}
+	}
+	return run, nil, nil
+}
+
+func wordsOf(d tasks.Def) []string {
+	var out []string
+	for _, p := range d.Problems {
+		out = append(out, p.English())
+	}
+	if len(out) == 0 && d.Problem != nil {
+		out = append(out, d.Problem.English())
+	}
+	return out
+}
+
+// resultsOf reads which fields of which steps the AI tool wants back.
+func resultsOf(v any) (map[string][]string, error) {
+	if v == nil {
+		return nil, nil
+	}
+	bad := invalid("the job: results is an object from a step's key to a list of its fields")
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil, bad
+	}
+	out := map[string][]string{}
+	for k, x := range m {
+		list, ok := x.([]any)
+		if !ok {
+			return nil, bad
+		}
+		out[k] = []string{}
+		for _, f := range list {
+			name, ok := f.(string)
+			if !ok {
+				return nil, bad
+			}
+			out[k] = append(out[k], name)
+		}
+	}
+	return out, nil
+}
+
+// maskResult is what a step gave as the AI tool reads it, with only the fields it asked for: a
+// name in the answer itself, or one of the things in a list there, alone or after the list's own
+// ("total", "email", "users.email").
+func (s *server) maskResult(conn *local.Connection, raw []byte, fields []string) (string, masking.Report, error) {
+	read, err := decode(raw)
+	answer, ok := read.(map[string]any)
+	if lists := listsIn(read, nil); err == nil && ok && len(lists) > 0 && len(fields) > 0 {
+		keep, inLists, whole := map[string]bool{}, []string{}, false
+		for _, f := range fields {
+			if _, there := answer[f]; there {
+				keep[f] = true
+				whole = whole || slices.ContainsFunc(lists, func(l listAt) bool { return l.objects && l.path[0] == f })
+				continue
+			}
+			name := f
+			for _, l := range lists {
+				in, dotted := strings.CutPrefix(f, strings.Join(l.path, ".")+".")
+				if !dotted {
+					in = f
+				}
+				if slices.Contains(fieldsOf(l.items), in) {
+					name, keep[l.path[0]] = in, true
+				}
+			}
+			inLists = append(inLists, name)
+		}
+		if whole {
+			inLists = nil // one of the lists is wanted as it is, and a choice of fields is for all of them
+		}
+		// It is masked whole, as what stands beside a value can say what it is.
+		out, rep, err := s.maskLists(conn, read, view{fields: inLists})
+		if err != nil {
+			return "", rep, err
+		}
+		if m, ok := out.(map[string]any); ok {
+			maps.DeleteFunc(m, func(k string, _ any) bool { return !keep[k] })
+		}
+		return compactJSON(out), rep, nil
+	}
+	return s.maskView(conn, raw, view{fields: fields})
+}
+
+// mayUse checks, before anything is read, what the job's steps take from earlier ones: a field
+// that is never given to an AI tool is not used, and a hidden one goes to another connection only
+// where the user allowed a flow of its kind.
+func (s *server) mayUse(d tasks.Def) (map[string]any, error) {
+	data, err := s.cfg.Load()
+	if err != nil {
+		return nil, err
+	}
+	for _, st := range d.Stages {
+		for _, k := range slices.Sorted(maps.Keys(st.Input)) {
+			v := st.Input[k]
+			from, path := "", ""
+			switch {
+			case v.From != nil:
+				from, path = v.From.Step, v.From.Value
+			case v.Item != "" && st.Each != nil:
+				from, path = st.Each.Step, joined(st.Each.List, v.Item)
+			default:
+				continue
+			}
+			src := stageOf(d, from)
+			if src == nil {
+				continue // the step has a problem of its own
+			}
+			conn := src.Def.Parts[0].Conn
+			if s.never(conn.ID, path) {
+				return refuse(fmt.Sprintf("Not run: %s of the step %q is never given to an AI tool, so a job cannot use it. Nothing was changed.", path, from)), nil
+			}
+			if s.visible(conn.ID, path, isNumber(src.Def.ActionOf(), path)) {
+				continue
+			}
+			kind := s.kind(lastKey(path), conn.ID)
+			for _, p := range st.Def.Parts {
+				if p.Conn.ID != conn.ID && !data.FlowAllowed(conn.ID, p.Conn.ID, kind) {
+					return refused(data, p.Conn.Name, []masking.Stopped{{Token: path, Kind: kind, From: []string{conn.ID}}}), nil
+				}
+			}
+		}
+	}
+	return nil, nil
+}
+
+// kind is the kind of the placeholder a value of the field gets.
+func (s *server) kind(field, conn string) string {
+	kind, class := s.cfg.Masking.Kind(field, conn), s.cfg.Masking.Class(field, conn).Class
+	switch {
+	case class == masking.FreeText:
+		return "text"
+	case kind == "value" && class == masking.Identifier:
+		return "id"
+	}
+	return kind
+}
+
+// fillJob fills in the job's placeholders: a value for the connections its step runs on, as in any
+// call, and the words and conditions for the user, who reads the job in the app. onlyUser says a
+// condition compares with a placeholder.
+func (s *server) fillJob(t contract.OwnTask, d tasks.Def) (out contract.OwnTask, onlyUser bool, answer map[string]any, err error) {
+	conns, err := s.usable()
+	if err != nil {
+		return t, false, nil, err
+	}
+	reveal := func(st tasks.Stage, v any) (any, map[string]any, error) {
+		out := v
+		for _, p := range st.Def.Parts {
+			i := slices.IndexFunc(conns, func(c local.Connection) bool { return c.ID == p.Conn.ID })
+			if i < 0 {
+				return nil, refuse("Not run: " + p.Conn.Name + " cannot be used here. Nothing was changed."), nil
+			}
+			filled, refusal, _, err := s.reveal(&conns[i], v)
+			if err != nil || refusal != nil {
+				return nil, refusal, err
+			}
+			out = plainNumbers(filled)
+		}
+		return out, nil, nil
+	}
+	words := func(text string, most int) string {
+		full, _ := s.table.Reveal(text).(string)
+		if len([]rune(full)) > most {
+			return text
+		}
+		return full
+	}
+	t.Name, t.Description = words(t.Name, contract.MaxOwnName), words(t.Description, contract.MaxOwnDescription)
+	t.Inputs, t.Steps = slices.Clone(t.Inputs), slices.Clone(t.Steps)
+	for i, in := range t.Inputs {
+		t.Inputs[i].Label = words(in.Label, contract.MaxOwnLabel)
+	}
+	for i, st := range d.Stages {
+		in := maps.Clone(t.Steps[i].Input)
+		for k, v := range in {
+			switch {
+			case v.Always != nil:
+				if v.Always, answer, err = reveal(st, v.Always); err != nil || answer != nil {
+					return t, false, answer, err
+				}
+				in[k] = v
+			case v.Ask != "":
+				j := slices.IndexFunc(t.Inputs, func(x contract.OwnInput) bool { return x.Key == v.Ask })
+				if t.Inputs[j].Default == nil {
+					continue
+				}
+				for _, tok := range masking.Tokens(compactJSON(t.Inputs[j].Default)) {
+					if s.table.Reveal(tok) != any(tok) {
+						return t, false, nil, invalid("the job: a default cannot hold a placeholder: give the value with always")
+					}
+				}
+			}
+		}
+		t.Steps[i].Input = in
+		if each := t.Steps[i].Each; each != nil {
+			copied := *each
+			copied.Where = slices.Clone(each.Where)
+			for j, w := range copied.Where {
+				if full := s.table.Reveal(w.Value); !reflect.DeepEqual(full, w.Value) {
+					onlyUser = true
+					copied.Where[j].Value = plainNumbers(full)
+				}
+			}
+			t.Steps[i].Each = &copied
+		}
+	}
+	return t, onlyUser, nil, nil
+}
+
+// plainNumbers is v as JSON gives it: its numbers as float64.
+func plainNumbers(v any) any {
+	var out any
+	if json.Unmarshal([]byte(compactJSON(v)), &out) != nil {
+		return v
+	}
+	return out
+}
+
+// seen is what the AI tool may see of what an action of the connection gave: its masked copy.
+func (s *server) seen(conn string, out any) any {
+	id := conn
+	if data, err := s.cfg.Load(); err == nil {
+		for _, c := range data.Connections {
+			if c.Name == conn {
+				id = c.ID
+			}
+		}
+	}
+	return plainNumbers(s.copyFor(id, out))
+}
+
+// copyFor masks out, an output of the connection, whole. The values it hides are then known in
+// every later answer.
+func (s *server) copyFor(conn string, out any) any {
+	ms := s.masking()
+	ms.Summarizer, ms.MarkText = nil, false
+	read, err := decode([]byte(compactJSON(out)))
+	if err != nil {
+		return nil
+	}
+	return masking.Mask(read, s.table, ms, conn, "", 0)
+}
+
+// carry says whether a value an earlier step of a job gave may go to connection to, as if the AI
+// tool had passed on what it sees of it.
+func (s *server) carry(to string, real, seen any) bool {
+	if reflect.DeepEqual(real, seen) {
+		return true
+	}
+	data, err := s.cfg.Load()
+	if err != nil {
+		return false
+	}
+	i := slices.IndexFunc(data.Connections, func(c local.Connection) bool { return c.Name == to })
+	if i < 0 {
+		return false
+	}
+	if m, ok := seen.(map[string]any); ok {
+		if seen = m["value"]; seen == nil {
+			seen = m["text"]
+		}
+	}
+	full, stopped := s.table.RevealFor(seen, data.Connections[i].ID, data.FlowAllowed)
+	if len(stopped) > 0 {
+		return false
+	}
+	if text, ok := real.(string); ok {
+		got, _ := full.(string)
+		clean, _ := masking.CleanText(text)
+		return got == text || got == clean
+	}
+	return bytes.Equal([]byte(compactJSON(full)), []byte(compactJSON(real)))
+}
+
+// learn masks what every step gave, also what is not sent, so that a value a step moved into a
+// field that is sent as it is comes back as its placeholder.
+func (s *server) learn(p *tasks.Plan) {
+	for _, sys := range p.Systems {
+		for _, st := range sys.Steps {
+			for _, it := range st.Items {
+				if it.Out != nil {
+					s.copyFor(sys.ConnID, it.Out)
+				}
+			}
+		}
+	}
+}
+
+// catchUp is learn for the jobs that went on after their call was answered.
+func (s *server) catchUp() {
+	if len(s.going) == 0 || s.catching {
+		return
+	}
+	s.catching = true
+	defer func() { s.catching = false }()
+	s.going = slices.DeleteFunc(s.going, func(id string) bool {
+		r, err := s.cfg.Tasks.Get(id)
+		if err != nil {
+			return errors.Is(err, tasks.ErrNotFound)
+		}
+		s.learn(r.Plan)
+		return r.Over()
+	})
+}
+
+// jobResult is a job's plan, or its run r, as a tool result: how each step went and how many things
+// it did, and of what the steps gave only what the job asked for.
+func (s *server) jobResult(p *tasks.Plan, r *tasks.Run, results map[string][]string) map[string]any {
+	s.learn(p)
+	conns, _ := s.usable()
+	last := ""
+	for _, sys := range p.Systems {
+		last = sys.Stage
+	}
+	var taint *readInfo
+	steps := []map[string]any{}
+	for _, sys := range p.Systems {
+		i := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == sys.Conn })
+		if sys.Off || sys.LeftOut != nil {
+			why := "left out"
+			if !sys.Off {
+				why = "nothing to do: nothing came from an earlier step, or a person or thing is not in this system"
+			}
+			steps = append(steps, map[string]any{"step": sys.Stage, "state": why})
+			continue
+		}
+		fields, wanted := results[sys.Stage]
+		if results == nil {
+			wanted = sys.Stage == last && sys.Each == nil
+		}
+		for _, st := range sys.Steps {
+			if !st.On || st.Skipped {
+				continue
+			}
+			m := map[string]any{"step": sys.Stage, "state": st.State}
+			if !sys.Action {
+				m["part"], m["connection"] = st.Key, sys.Conn
+			}
+			var outs []any
+			failed, problem := 0, ""
+			for _, it := range st.Items {
+				if it.Out != nil && (it.State == tasks.StateDone || it.State == tasks.StateRead) {
+					outs = append(outs, it.Out)
+				}
+				if it.State == tasks.StateFailed {
+					failed++
+				}
+				if problem == "" && i >= 0 {
+					problem = s.jobProblem(&conns[i], sys, it)
+				}
+			}
+			if r == nil && st.Changes {
+				m["state"] = "would run"
+				if st.Later {
+					m["state"] = "worked out when it runs"
+				}
+			}
+			if r != nil && st.State == "" {
+				m["state"] = tasks.StatePending
+			}
+			if sys.Each != nil && (len(st.Items) > 0 || !st.Later) {
+				m["items"] = len(st.Items)
+				if failed > 0 {
+					m["failed"] = failed
+				}
+			}
+			if problem != "" {
+				m["message"] = problem
+			}
+			if wanted && i >= 0 && len(outs) > 0 {
+				var out any = outs
+				if sys.Each == nil && len(outs) == 1 {
+					out = outs[0]
+				}
+				raw := []byte(compactJSON(out))
+				text, rep, err := s.maskResult(&conns[i], raw, fields)
+				if err != nil {
+					m["note"] = err.Error()
+					text, rep, _ = s.maskView(&conns[i], raw, view{})
+				}
+				s.taintedBy(&conns[i], rep, &taint)
+				m["output"] = asJSON(text)
+			}
+			steps = append(steps, m)
+		}
+	}
+	out := map[string]any{"task": p.Task, "steps": steps}
+	if r != nil {
+		out["run"], out["state"] = r.ID, r.State
+		if r.State == tasks.RunRunning {
+			out["note"] = "still running: read it later with task_result"
+		}
+	}
+	if link := s.taskLink(p.Task); link != "" {
+		out["keep"] = "The user can save this job and run it again without you: " + link
+	}
+	return withTaint(out, taint)
+}
+
+// jobProblem is what the AI tool reads of what went wrong with one item. A step that was sent a
+// value an earlier step gave may repeat it in the system's own words, so those stay with the user.
+func (s *server) jobProblem(conn *local.Connection, sys *tasks.System, it *tasks.Item) string {
+	text := it.Message
+	if text == "" && it.State == tasks.StateFailed && it.Note != nil {
+		text = it.Note.English()
+	}
+	if text == "" && len(it.Problems) > 0 {
+		text = strings.Join(it.Problems, " ")
+	}
+	if text == "" {
+		return ""
+	}
+	if slices.ContainsFunc(sys.Given, func(g tasks.Given) bool { return g.From != nil || g.Item != "" }) {
+		return userSees
+	}
+	shown, _, _ := s.maskDetail(conn, text)
+	return shown
+}
+
+// jobBlocked is the answer for a job a step of which cannot be worked out.
+func jobBlocked(sys *tasks.System) map[string]any {
+	why := "The step " + sys.Stage + " needs a value from an earlier step, which could not be used: " + userSees + "."
+	if !tasks.SaysValue(*sys.Blocked) {
+		why = i18n.F("%s", *sys.Blocked).English()
+	}
+	return refuse("Not run: " + why + " Nothing was changed.")
+}
+
+// noteRun counts a run of the job, for the offer to save one that is run again and again.
+func (s *server) noteRun(d tasks.Def) {
+	day := time.Now().Format(time.DateOnly)
+	_ = s.cfg.Tasks.Written().Change(d.Written.ID, func(w *tasks.Written) {
+		w.Runs++
+		if !slices.Contains(w.Days, day) {
+			w.Days = append(w.Days, day)
+		}
+	})
+}

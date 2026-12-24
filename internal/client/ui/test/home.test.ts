@@ -69,6 +69,13 @@ test("what a routine found waits on Home until it is seen", () => {
     .toEqual({ label: "See the routine", href: "#routine/morning-check" });
 });
 
+test("a job no task does is offered as a new task, and one an AI tool wrote to be saved", () => {
+  const steps = homeView({ ...example(), offer: { key: "steps:1", times: 3, title: "List orders, Add a note", systems: ["Shop"], steps: ["action:Shop:list"], request: "Write it" } }, morning).offer!;
+  expect(steps).toMatchObject({ button: "Make a task", href: "#own-task/new" });
+  const written = homeView({ ...example(), offer: { key: "written:1", times: 3, title: "Orders this week", systems: ["Shop"], written: "written:ab" } }, morning).offer!;
+  expect(written).toMatchObject({ button: "See and save the task", href: "#own-task/written%3Aab" });
+});
+
 test("a job AI tools did several times is offered, and does not count as something that needs you", () => {
   const plain = homeView(example(), morning);
   expect(plain.offer).toBeNull();

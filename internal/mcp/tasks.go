@@ -13,9 +13,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/copies"
 	"github.com/InCentru/incentru/internal/local"
@@ -31,6 +33,15 @@ const (
 	toolTaskResult = "task_result"
 )
 
+// What the tools say of jobs an AI tool writes. Every session reads it, so it only says where the
+// rest is explained: writeFormat.
+const aboutWriting = " `write`, a list of connection/action, explains how to write a job with them."
+
+var (
+	writeArg = map[string]any{"type": "array", "items": map[string]any{"type": "string"}}
+	jobArg   = map[string]any{"type": "object", "description": "a job you write, in place of `task`"}
+)
+
 // taskWait is how long run_task waits for a run to finish; task_result reads it later.
 const taskWait = 120 * time.Second
 
@@ -41,9 +52,10 @@ func (s *server) taskTools() []tool {
 	tools := []tool{{name: toolTasks, title: "List tasks", readOnly: true,
 		description: "Lists the tasks incentru can run on this machine, such as \"Someone is leaving\". With " +
 			"`search`, the tasks with those words come with what they do, their systems and their inputs " +
-			"(as JSON Schema).",
+			"(as JSON Schema)." + aboutWriting,
 		schema: map[string]any{"type": "object", "properties": map[string]any{
-			"search": map[string]any{"type": "string"}}}}}
+			"search": map[string]any{"type": "string"},
+			"write":  writeArg}}}}
 	if !s.cfg.Locks.ReadOnly {
 		tools = append(tools, tool{name: toolRunTask, title: "Run a task",
 			description: "Runs a task: search for it in `tasks` first, for its inputs. A task that changes " +
@@ -51,11 +63,12 @@ func (s *server) taskTools() []tool {
 				"email, a login or an id. A report task returns a page of figures.",
 			schema: map[string]any{"type": "object", "properties": map[string]any{
 				"task":    map[string]any{"type": "string", "description": "the task's id, from `tasks`"},
+				"job":     jobArg,
 				"inputs":  map[string]any{"type": "object", "description": "the task's inputs, by key"},
 				"steps":   map[string]any{"type": "object", "description": "optional steps to turn on or off, by the id dry_run gives", "additionalProperties": map[string]any{"type": "boolean"}},
 				"dry_run": map[string]any{"type": "boolean", "description": "show the changes without making them"},
 				"at":      map[string]any{"type": "string", "format": "date-time", "description": "run at this time instead of now"},
-			}, "required": []string{"task"}}})
+			}}})
 	}
 	tools = append(tools, tool{name: toolTaskResult, title: "Read a task run", readOnly: true,
 		description: "Shows a run of a task: the state of each step and what it returned.",
@@ -68,6 +81,9 @@ func (s *server) taskTools() []tool {
 func (s *server) callTask(ctx context.Context, name string, args map[string]any) (any, error) {
 	switch name {
 	case toolTasks:
+		if list, ok := args["write"].([]any); ok && !s.cfg.Locks.ReadOnly {
+			return s.describeWriting(list)
+		}
 		search, _ := args["search"].(string)
 		return s.listTasks(ctx, search)
 	case toolRunTask:
@@ -80,6 +96,13 @@ func (s *server) callTask(ctx context.Context, name string, args map[string]any)
 	}
 	if err != nil {
 		return nil, err
+	}
+	if w, ok := strings.CutPrefix(r.Plan.Task, tasks.PrefixWritten); ok {
+		var results map[string][]string
+		if x, err := s.cfg.Tasks.Written().Get(w); err == nil {
+			results = x.Results
+		}
+		return s.jobResult(r.Plan, r, results), nil
 	}
 	return s.runResult(r), nil
 }
@@ -153,6 +176,9 @@ func (s *server) listTasks(ctx context.Context, search string) (any, error) {
 		t := map[string]any{"id": d.ID, "title": d.Title, "systems": d.Systems(), "changes": d.Changes(), "inputs": inputs}
 		if d.Description != "" {
 			t["description"] = d.Description
+		}
+		if d.Own != nil && s.picksHidden(d) {
+			t["run_by"] = "the user only: it picks by a value hidden from you"
 		}
 		out = append(out, t)
 	}
@@ -238,13 +264,32 @@ func inputSchema(in contract.TaskInput) map[string]any {
 }
 
 func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) {
+	if args["job"] != nil {
+		run, answer, err := s.writeJob(args)
+		if err != nil {
+			return nil, err
+		}
+		if answer != nil {
+			return answer, nil
+		}
+		args = run
+	}
 	id, _ := args["task"].(string)
 	d, err := s.cfg.Tasks.Def(ctx, id)
+	if err == nil && d.Written != nil && d.Written.Session != s.session {
+		err = tasks.ErrNotFound // a job is for the chat that wrote it
+	}
 	if errors.Is(err, tasks.ErrNotFound) {
 		return nil, invalid("there is no task %q: call `tasks` for the ids", id)
 	}
 	if err != nil {
 		return nil, err
+	}
+	if d.Own != nil && (d.Written != nil && d.Written.OnlyUser || s.picksHidden(d)) {
+		return s.onlyUser(d), nil
+	}
+	if d.Written != nil && args["at"] != nil {
+		return nil, invalid("a job runs at once: the user can save it and have it run on a schedule")
 	}
 	conns, err := s.usable()
 	if err != nil {
@@ -281,6 +326,26 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		}
 	}
 	req := tasks.Request{}
+	// running says the run may ask from outside a call what the AI tool may see.
+	var running atomic.Bool
+	if d.Own != nil {
+		req.Seen = func(conn string, out any) any {
+			if running.Load() {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+			}
+			return s.seen(conn, out)
+		}
+	}
+	if d.Written != nil {
+		req.Carry = func(to string, real, seen any) bool {
+			if running.Load() {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+			}
+			return s.carry(to, real, seen)
+		}
+	}
 	if in, ok := args["inputs"].(map[string]any); ok {
 		req.Inputs = numbers(in).(map[string]any)
 	}
@@ -331,6 +396,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	}
 	for _, sys := range plan.Systems {
 		if sys.Blocked != nil && !sys.Off && sys.LeftOut == nil {
+			if d.Written != nil {
+				return jobBlocked(sys), nil
+			}
 			if d.Own != nil {
 				return refuse("Not run: the step on " + sys.Conn + " needs a value from an earlier step, which could not be " +
 					"read or used. The user can see why in the incentru app. Nothing was changed."), nil
@@ -346,13 +414,23 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	dryRun, _ := args["dry_run"].(bool)
 	changes, _ := plan.Changes()
 	if dryRun || plan.Report {
+		if d.Written != nil {
+			if !dryRun {
+				s.noteRun(d)
+			}
+			return s.jobResult(plan, nil, d.Written.Results), nil
+		}
 		return s.planResult(ctx, plan), nil
 	}
 	approvalID := ""
 	// The approval is bound to the call and to the changes its plan makes, so a plan that came out
 	// different when the call is made again (a list a step goes through grew, say) asks anew.
 	raw := []byte(compactJSON(map[string]any{"call": args, "changes": plan.Binding()}))
-	if changes > 0 && (s.mustHold() || alwaysApprove) {
+	otherwise := alwaysWaits
+	if d.Written != nil {
+		otherwise = writtenWaits
+	}
+	if changes > 0 && (s.mustHold() || alwaysApprove || d.Written != nil) {
 		if d.Own != nil {
 			d = hiddenDef(d, s.ownWords())
 		}
@@ -388,7 +466,10 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			}
 		}
 		var answer map[string]any
-		if answer, approvalID = s.hold(toolRunTask, "", id, alwaysWaits, args, raw, fill); answer != nil {
+		if answer, approvalID = s.hold(toolRunTask, "", id, otherwise, args, raw, fill); answer != nil {
+			if d.Written != nil && answer[approvalKey] == activity.ApprovalRequested {
+				addNote(answer, fmt.Sprintf("The job is kept: once it is approved, call run_task with `task`: %q, and do not write it again.", id))
+			}
 			return answer, nil
 		}
 		if !s.useApproval(s.callHash(toolRunTask, "", id, raw), approvalID) {
@@ -396,6 +477,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 				"call again to ask anew. Nothing was changed."), nil
 		}
 	}
+	running.Store(true)
 	by := tasks.By{Tool: s.client, AITool: aiTool(s.client), Session: s.session}
 	r, err := s.cfg.Tasks.Start(ctx, plan.ID, by, at)
 	if err != nil {
@@ -404,9 +486,21 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	if r.State == tasks.RunRunning {
 		wctx, cancel := context.WithTimeout(ctx, taskWait)
 		defer cancel()
-		if r, err = s.cfg.Tasks.Wait(wctx, r.ID); err != nil {
+		s.mu.Unlock() // the run asks what the AI tool may see
+		r, err = s.cfg.Tasks.Wait(wctx, r.ID)
+		s.mu.Lock()
+		if err != nil {
 			return nil, err
 		}
+	}
+	if d.Written != nil {
+		s.noteRun(d)
+		if !r.Over() {
+			s.going = append(s.going, r.ID)
+		}
+		res := s.jobResult(r.Plan, r, d.Written.Results)
+		res["isError"] = r.State == tasks.RunFailed
+		return approved(res, approvalID), nil
 	}
 	res := s.runResult(r)
 	res["isError"] = r.State == tasks.RunFailed
@@ -531,6 +625,9 @@ func carries(p *tasks.Plan) map[string]bool {
 				out[sys.Stage] = true
 			}
 		}
+		if sys.Each != nil && (sys.Each.Conn != sys.Conn || out[sys.Each.Step]) {
+			out[sys.Stage] = true
+		}
 	}
 	return out
 }
@@ -543,7 +640,9 @@ func setInTask(sys *tasks.System) map[string]string {
 		switch {
 		case g.From != nil:
 			out[g.Key] = "from an earlier step"
-		case g.Always != nil:
+		case g.Item != "":
+			out[g.Key] = "from the list it goes through"
+		case g.Always != nil, g.DaysAgo != nil:
 			out[g.Key] = "set in the task"
 		}
 	}

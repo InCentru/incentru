@@ -112,8 +112,8 @@
 
   {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
   <RunSteps systems={run.systems} onundo={run.can_undo ? (s) => askUndo([s]) : undefined} />
-  <!-- A person's own task shows what each step found with the step. -->
-  {#each (!ownId(run.task || "") && run.results) || [] as r, i (i)}<section class="panel"><Shown shown={r} /></section>{/each}
+  <!-- A task made of steps shows what each step found with the step. -->
+  {#each (!/^(own|written):/.test(run.task || "") && run.results) || [] as r, i (i)}<section class="panel"><Shown shown={r} /></section>{/each}
 
   {#if run.welcome}<Welcome welcome={run.welcome} id={run.id} />{/if}
 
@@ -136,7 +136,8 @@
     {#if run.can_undo && !undo}<Button disabled={busy} onclick={() => askUndo()}>{t("Undo all")}</Button>{/if}
     {#if run.state === "scheduled"}<Button disabled={busy} onclick={cancel}>{t("Don't run it")}</Button>{/if}
     {#if run.task}<Button href={"#task/" + encodeURIComponent(run.task)}>{t("Run it again")}</Button>{/if}
-    {#if run.task && over(run) && !ownId(run.task)}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
+    {#if run.task?.startsWith("written:")}<Button href={to("own-task", run.task)}>{t("Save it as your task")}</Button>
+    {:else if run.task && over(run) && !ownId(run.task)}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
   </div>
 {:else if error}
   <PageHeader title={t("This run is not here")} line={t("Runs are kept for 30 days.")} />

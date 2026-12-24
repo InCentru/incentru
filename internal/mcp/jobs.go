@@ -64,14 +64,17 @@ func (s *server) noteJob(ctx context.Context, t tool, args, m map[string]any, ca
 	s.cfg.Jobs(c)
 }
 
-// usualJob is a job done action by action before that one run_task does.
+// usualJob is a job done action by action before that one run_task does: with Task, or as a job
+// the AI tool writes with these steps.
 type usualJob struct {
-	Task  string `json:"task"`
-	Title string `json:"title"`
+	Task  string   `json:"task,omitempty"`
+	Title string   `json:"title,omitempty"`
+	Steps []string `json:"steps,omitempty"`
 }
 
 // usualJobs are the tasks that do in one call what AI tools did several times in many: only those
 // that can run here from an AI tool, and that do the whole job without a step turned on for it.
+// After them come the jobs no task does, by their steps.
 func (s *server) usualJobs() []usualJob {
 	if s.cfg.UsualJobs == nil || s.cfg.Tasks == nil {
 		return nil
@@ -87,11 +90,46 @@ func (s *server) usualJobs() []usualJob {
 	gate := s.orgGate()
 	var out []usualJob
 	for _, j := range jobs {
-		if j.Task != nil && !j.Extra && j.Calls >= minUsualCalls && s.runsHere(*j.Task, conns, gate) && len(out) < maxUsual {
-			out = append(out, usualJob{j.Task.ID, j.Task.Title})
+		if j.Calls < minUsualCalls || len(out) == maxUsual {
+			continue
+		}
+		if j.Task != nil && !j.Extra && s.runsHere(*j.Task, conns, gate) {
+			out = append(out, usualJob{Task: j.Task.ID, Title: j.Task.Title})
+		}
+		if len(j.Steps) > 0 && s.canWrite(j.Steps, conns, gate) {
+			u := usualJob{}
+			for _, st := range j.Steps {
+				u.Steps = append(u.Steps, st.Connection+"/"+st.Action)
+			}
+			out = append(out, u)
 		}
 	}
 	return out
+}
+
+// canWrite says whether a job of these steps may run here.
+func (s *server) canWrite(steps []repeats.Step, conns []local.Connection, gate func(*local.Connection) (bool, string)) bool {
+	if s.cfg.Tasks.Written() == nil || s.cfg.Locks.ReadOnly {
+		return false
+	}
+	for _, st := range steps {
+		i := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == st.Connection })
+		if i < 0 {
+			return false
+		}
+		c, ok := s.cfg.Registry.Get(conns[i].Connector)
+		if !ok {
+			return false
+		}
+		m := tasks.Conn{Connection: conns[i], C: c}.Module()
+		if m == nil || m.Actions[st.Action] == nil {
+			return false
+		}
+		if held, blocked := gate(&conns[i]); !m.Actions[st.Action].ReadOnly && (held || blocked != "") {
+			return false
+		}
+	}
+	return true
 }
 
 // runsHere says whether run_task may run d as a whole: it needs no password, and neither the

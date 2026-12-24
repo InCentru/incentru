@@ -5,6 +5,8 @@ package repeats
 
 import (
 	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"maps"
 	"slices"
@@ -19,21 +21,32 @@ import (
 const (
 	// Days is how far back Find looks.
 	Days = 30
-	// minTimes and minDays are how many times, and on how many different days, a job was done
+	// MinTimes and MinDays are how many times, and on how many different days, a job was done
 	// before it counts as repeated.
-	minTimes = 3
-	minDays  = 2
+	MinTimes = 3
+	MinDays  = 2
 	// jobGap is the pause after which a session's next call starts another job.
 	jobGap = 10 * time.Minute
+	// minSteps and maxSteps are how many different steps a job no task covers has, to be worth a
+	// task of its own.
+	minSteps = 2
+	maxSteps = 12
 )
 
-// Job is a job an AI tool did several times that a task or watches cover.
+// Step is an action of a connection, by their names.
+type Step struct {
+	Connection string
+	Action     string
+}
+
+// Job is a job an AI tool did several times: Task covers it, or Watches do, or neither does and
+// Steps are what it did.
 type Job struct {
-	// Key is the task's id, or the watches' refs.
-	Key string
-	// Task covers the job; nil when Watches do.
+	// Key is the task's id, the watches' refs, or made from the names of the steps.
+	Key     string
 	Task    *tasks.Def
 	Watches []routines.WatchInfo
+	Steps   []Step
 	// Times is how many times the job was done in the last Days days, and Calls how many actions
 	// it took, the median of those times.
 	Times int
@@ -54,9 +67,11 @@ type job struct {
 
 func (j job) start() time.Time { return j.calls[0].Time }
 
-// Find returns the jobs done several times in the last Days days of calls that one of defs covers
-// or, for jobs that only read at regular times, watches; those done most often first.
-func Find(calls []Call, defs []tasks.Def, watches []routines.WatchInfo, now time.Time) []Job {
+// Find returns the jobs done several times in the last Days days of calls: those that one of defs
+// covers or, for jobs that only read at regular times, watches, then those nothing covers whose
+// steps conns still have. Those done most often come first.
+func Find(calls []Call, defs []tasks.Def, watches []routines.WatchInfo, conns []tasks.Conn, now time.Time) []Job {
+	all := defs
 	// A task a person made is not offered: they know it, and may run it whenever they want.
 	defs = slices.DeleteFunc(slices.Clone(defs), func(d tasks.Def) bool { return d.Own != nil })
 	byShape := map[string][]job{}
@@ -73,6 +88,9 @@ func Find(calls []Call, defs []tasks.Def, watches []routines.WatchInfo, now time
 		if !ok {
 			found, ok = byWatches(same, watches, now)
 		}
+		if !ok {
+			found, ok = bySteps(same, all, conns, now)
+		}
 		if ok && found.Times > best[found.Key].Times {
 			best[found.Key] = found
 		}
@@ -82,7 +100,7 @@ func Find(calls []Call, defs []tasks.Def, watches []routines.WatchInfo, now time
 		out = append(out, j)
 	}
 	slices.SortFunc(out, func(a, b Job) int {
-		return cmp.Or(cmp.Compare(b.Times, a.Times), cmp.Compare(a.Key, b.Key))
+		return cmp.Or(cmp.Compare(min(len(a.Steps), 1), min(len(b.Steps), 1)), cmp.Compare(b.Times, a.Times), cmp.Compare(a.Key, b.Key))
 	})
 	return out
 }
@@ -131,7 +149,7 @@ func (j job) shape() string {
 
 // repeated says whether js are enough times on enough days.
 func repeated(js []job, now time.Time) bool {
-	return len(js) >= minTimes && len(days(js, now)) >= minDays
+	return len(js) >= MinTimes && len(days(js, now)) >= MinDays
 }
 
 // days are the different local days js started on, each with the time of its first job.
@@ -369,12 +387,52 @@ func byWatches(js []job, watches []routines.WatchInfo, now time.Time) (Job, bool
 	return out, true
 }
 
+// bySteps names the steps of the jobs, which have the same shape, when no task does any of them:
+// neither one of the systems' own nor one a person made of the same steps.
+func bySteps(js []job, defs []tasks.Def, conns []tasks.Conn, now time.Time) (Job, bool) {
+	if !repeated(js, now) {
+		return Job{}, false
+	}
+	var steps []Step
+	for _, c := range js[0].calls {
+		s := Step{c.Connection, c.Action}
+		if c.Lookup || slices.Contains(steps, s) {
+			continue
+		}
+		i := slices.IndexFunc(conns, func(x tasks.Conn) bool { return x.Name == s.Connection })
+		if i < 0 || conns[i].Module() == nil || conns[i].Module().Actions[s.Action] == nil {
+			return Job{}, false // it is gone, or a whole task was run
+		}
+		steps = append(steps, s)
+	}
+	if len(steps) < minSteps || len(steps) > maxSteps {
+		return Job{}, false
+	}
+	for _, d := range defs {
+		if d.Own == nil {
+			if slices.ContainsFunc(js, func(j job) bool { _, ok := covers(d, j); return ok }) {
+				return Job{}, false
+			}
+			continue
+		}
+		if !slices.ContainsFunc(steps, func(s Step) bool {
+			return !slices.ContainsFunc(d.Stages, func(st tasks.Stage) bool {
+				return st.Def.ID == tasks.PrefixAction+s.Connection+":"+s.Action
+			})
+		}) {
+			return Job{}, false
+		}
+	}
+	sum := sha256.Sum256([]byte(js[0].shape()))
+	return Job{Key: "steps:" + hex.EncodeToString(sum[:8]), Steps: steps, Times: len(js), Calls: calls(js)}, true
+}
+
 // schedule is when the jobs were done, if that was every day, every working day or every week for
 // at least three quarters of the time; else nil. The time of day is the median one, rounded down
 // to the half hour.
 func schedule(js []job, now time.Time) *contract.Schedule {
 	on := days(js, now)
-	if len(on) < minTimes {
+	if len(on) < MinTimes {
 		return nil
 	}
 	var daily, working, weekly int

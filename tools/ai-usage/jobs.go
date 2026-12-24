@@ -27,10 +27,13 @@ const (
 	Script   Way = "script"    // the AI tool writes a script and reads its short output
 	AllTools Way = "all"       // through incentru, every tool definition loaded
 	OnDemand Way = "on-demand" // through incentru, an AI tool that loads definitions when needed
-	Alone    Way = "alone"     // incentru without AI
+	// The AI tool writes the job as steps once, and incentru runs it from then on.
+	WriteAll   Way = "write"
+	WriteAsked Way = "write-on-demand"
+	Alone      Way = "alone" // incentru without AI
 )
 
-var ways = []Way{Direct, Script, AllTools, OnDemand, Alone}
+var ways = []Way{Direct, Script, AllTools, OnDemand, WriteAll, WriteAsked, Alone}
 
 // daysOfChecks is how many times the daily check is repeated.
 const daysOfChecks = 30
@@ -56,6 +59,7 @@ type job struct {
 	direct     func(*Demo) (Session, error)
 	script     func(*Demo) (Session, error)
 	incentru   func(*Demo) (Session, []Tool, error)
+	write      func(*Demo) (Session, []Tool, error) // nil for a job that is not written
 	alone      func(*Demo) error
 }
 
@@ -63,9 +67,9 @@ var jobs = []job{
 	{key: "find", title: "Find a person and their tickets", times: 1,
 		direct: findDirect, script: findScript, incentru: findIncentru},
 	{key: "spam", title: "Remove spam sign-ups", times: 1, changes: true,
-		direct: spamDirect, script: spamScript, incentru: spamIncentru, alone: spamAlone},
+		direct: spamDirect, script: spamScript, incentru: spamIncentru, write: spamWritten, alone: spamAlone},
 	{key: "report", title: "Weekly report", times: 1,
-		direct: reportDirect, script: reportScript, incentru: reportIncentru, alone: reportAlone},
+		direct: reportDirect, script: reportScript, incentru: reportIncentru, write: reportWritten, alone: reportAlone},
 	{key: "leaving", title: "Someone is leaving", times: 1, changes: true,
 		direct: leavingDirect, script: leavingScript, incentru: leavingIncentru, alone: leavingAlone},
 	{key: "daily", title: "A daily check, 30 days", times: daysOfChecks,
@@ -124,6 +128,14 @@ func measure(ctx context.Context, bin, work, size, tools string) ([]Result, erro
 				keep(j, OnDemand, onDemand(s, tools), j.times)
 				return err
 			},
+		}
+		if j.write != nil {
+			out = append(out, func(d *Demo) error {
+				s, tools, err := j.write(d)
+				keep(j, WriteAll, s, 1) // written once; incentru then runs it without the model
+				keep(j, WriteAsked, onDemand(s, tools), 1)
+				return err
+			})
 		}
 		if j.alone != nil {
 			out = append(out, func(d *Demo) error {
@@ -560,6 +572,90 @@ func spamIncentru(d *Demo) (Session, []Tool, error) {
 	return r.Session, r.client.Tools, r.err
 }
 
+// spamWritten has the model look at a few sign-ups, write the job that removes the spam among them,
+// and run it once. A week later the same job runs again without a model.
+func spamWritten(d *Demo) (Session, []Tool, error) {
+	before, err := d.subscribers()
+	if err != nil {
+		return Session{}, nil, err
+	}
+	if _, err := d.incentru("settings", "masking", "--exception", "username=hints@website-admin",
+		"--exception", "email=hints@website-admin"); err != nil {
+		return Session{}, nil, err
+	}
+	r, done, err := withIncentru(d)
+	if err != nil {
+		return Session{}, nil, err
+	}
+	defer done()
+	r.first()
+	r.turn(toolCall{"tasks", map[string]any{"write": []string{"website-admin/find_users", "website-admin/remove_user"}}})
+	look := action{conn: "website-admin", key: "find_users", args: input(map[string]any{"role": "subscriber", "max": 20})}
+	look.args["fields"] = []string{"registered", "username"}
+	r.turn(r.calls(look)...)
+	id := r.write(`{"name":"Remove spam sign-ups","steps":[
+{"key":"list","system":"website-admin","action":"find_users","input":{"role":{"always":"subscriber"},"max":{"always":1000}}},
+{"key":"remove","system":"website-admin","action":"remove_user",
+"each":{"step":"list","list":"users","where":[{"field":"registered","is":"newer_than_days","value":30},{"field":"username","is":"looks","value":["random","number","word and number"]}]},
+"input":{"user_id":{"item":"user_id"},"delete_their_content":{"always":true}}}]}`, true)
+	if r.err == nil {
+		r.err = checkSpam(d, before, spamMissed)
+	}
+	if r.err != nil {
+		return r.Session, r.client.Tools, r.err
+	}
+
+	// New sign-ups, spam and genuine.
+	for _, name := range []string{"seo-boost-9001", "xk7qzp92", "cheap-watches-4417", "ioana.marin", "tom.baker"} {
+		if _, err := d.shell(fmt.Sprintf(`curl -sf -X POST -u "$WP_LOGIN" "$SITE/wp-json/wp/v2/users" -H "Content-Type: application/json" -d '{"username":"%s","email":"%s@example.org","password":"not-a-real-one","roles":["subscriber"]}'`, name, name)); err != nil {
+			return r.Session, r.client.Tools, err
+		}
+	}
+	if before, err = d.subscribers(); err != nil {
+		return r.Session, r.client.Tools, err
+	}
+	if _, err := d.runSaved(id); err != nil {
+		return r.Session, r.client.Tools, err
+	}
+	return r.Session, r.client.Tools, checkSpam(d, before, spamMissed)
+}
+
+// write has the model send a job, and returns its id. A job that changes something waits: the user
+// approves it, and the model runs it by its id.
+func (r *recorder) write(job string, changes bool) string {
+	var steps map[string]any
+	if err := json.Unmarshal([]byte(job), &steps); err != nil {
+		r.check(false, "the job: %v", err)
+	}
+	out := r.turn(toolCall{"run_task", map[string]any{"job": steps}})
+	if r.err != nil {
+		return ""
+	}
+	id := writtenID.FindString(out[0].Text)
+	if changes {
+		message, answer, err := r.client.approve(out)
+		if r.err = err; err != nil {
+			return ""
+		}
+		r.Turns = append(r.Turns, Turn{Written: []Piece{message}, Read: []Piece{answer}})
+		r.turn(toolCall{"run_task", map[string]any{"task": id}})
+	}
+	r.check(id != "", "the answer does not name the job: %s", out[0].Text)
+	return id
+}
+
+var writtenID = regexp.MustCompile(`written:[0-9a-f]{16}`)
+
+// runSaved keeps the job with the id as the user's own task and runs it, without a model.
+func (d *Demo) runSaved(id string) (string, error) {
+	out, err := d.incentru("tasks", "save", id)
+	if err != nil {
+		return "", err
+	}
+	own := regexp.MustCompile(`own:[\w-]+`).FindString(out)
+	return d.incentru("tasks", "run", own, "--yes")
+}
+
 type maskedUser struct {
 	UserID     string `json:"user_id"`
 	Registered string `json:"registered"`
@@ -700,6 +796,37 @@ func reportIncentru(d *Demo) (Session, []Tool, error) {
 		r.err = checkReport(d, out[0].Text)
 	}
 	return r.Session, r.client.Tools, r.err
+}
+
+// reportWritten has the model write the weekly report as a job and run it. The next week the same
+// job runs without a model.
+func reportWritten(d *Demo) (Session, []Tool, error) {
+	r, done, err := withIncentru(d)
+	if err != nil {
+		return Session{}, nil, err
+	}
+	defer done()
+	r.first()
+	r.turn(toolCall{"tasks", map[string]any{"write": []string{"shop/sales_report", "website-admin/list_posts", "website-admin/list_comments", "website/status"}}})
+	id := r.write(`{"name":"Weekly report","steps":[
+{"key":"sales","system":"shop","action":"sales_report","input":{"from":{"days_ago":7},"to":{"days_ago":0}}},
+{"key":"before","system":"shop","action":"sales_report","input":{"from":{"days_ago":15},"to":{"days_ago":8}}},
+{"key":"posts","system":"website-admin","action":"list_posts","input":{"modified_after":{"days_ago":7}}},
+{"key":"comments","system":"website-admin","action":"list_comments","input":{"status":{"always":"all"},"after":{"days_ago":7}}},
+{"key":"site","system":"website","action":"status"}],
+"results":{"sales":["total_sales","net_sales","orders","refunds","top_products"],"before":["total_sales","net_sales","orders","refunds"],"posts":["count"],"comments":["count"],"site":["sites.up"]}}`, false)
+	if r.err != nil {
+		return r.Session, r.client.Tools, r.err
+	}
+	last := r.Turns[len(r.Turns)-1].Read
+	if err := checkReport(d, last[0].Text); err != nil {
+		return r.Session, r.client.Tools, err
+	}
+	out, err := d.runSaved(id)
+	if err != nil {
+		return r.Session, r.client.Tools, err
+	}
+	return r.Session, r.client.Tools, checkReport(d, out)
 }
 
 func reportAlone(d *Demo) error {

@@ -95,6 +95,16 @@ For each detail of a step, say where it comes from:
   Where there can be several values, the first one is used, or all of them when the detail takes a list. An
   id means something only in its own system, so the only thing you can pick by it in another system is a
   person, by their email address.
+- **From each one**: a field of the thing the step runs for, in a step that goes through a list.
+- **A date, counted from the day it runs**: such as 7 days before, so that a weekly task needs no new
+  dates.
+
+**Do this for each** makes a step run once for each thing in a list an earlier step gives, up to 200
+things. Add conditions to pick only some of them: a field is, is not, contains, starts with or ends with
+a text, is empty, is more or less than a number, or is a date in the last days or longer ago. For a login or
+an email address, a condition can also say what it looks like, such as random letters, or whether its mail
+domain is a public, a throwaway or its own. A thing is picked when it meets every condition. The check
+shows each thing it picked with its change, and each can be undone. Both steps have to be single actions.
 
 A step can be left out when you run the task, if you say so in the editor. What only that step asks
 for is then not asked. When a step needs something a change before it gives, the preview says where the
@@ -102,8 +112,8 @@ detail will come from, and incentru works out the rest when the step runs. When 
 it don't run.
 
 A few things can't be steps: another task of your own, "Someone is joining", and any task that makes
-passwords itself. A step runs once, not once for each thing found, and a task of your own runs for one
-person at a time.
+passwords itself. A step that goes through a list gives nothing to later steps, and a task of your own runs
+for one person at a time.
 
 ### Giving a task to somebody else
 
@@ -147,8 +157,40 @@ and the file's name without `.json`.
 - `steps`: each runs an `action` or a `task` on its `system`, or a `recipe` (one of the ready-made tasks
   for several systems) on its `systems`. `optional` lets you leave it out, `off` leaves it out unless you turn
   it on, and `choices` turns the optional parts of a task on or off, such as `{"shop/tell": false}`.
-- `input`: for each detail, `always` (a value), `ask` (the key of an input) or `from` (an earlier
-  step, where the value stands in what it gives, and `take`: `first` or `all`).
+- `input`: for each detail, `always` (a value), `ask` (the key of an input), `from` (an earlier
+  step, where the value stands in what it gives, and `take`: `first` or `all`), `days_ago` (a date that many
+  days before the day it runs; 0 is that day) or `item` (a field of the thing the step runs for).
+- `each`: the step runs once for each thing in the `list` an earlier `step` gives, or for those that meet
+  all conditions in `where`.
+
+```json
+{
+  "name": "Remove spam sign-ups",
+  "systems": {"site": {"integration": "wordpress"}},
+  "steps": [
+    {"key": "list", "system": "site", "action": "find_users", "input": {"role": {"always": "subscriber"}}},
+    {"key": "remove", "system": "site", "action": "remove_user",
+     "each": {"step": "list", "list": "users", "where": [
+       {"field": "registered", "is": "newer_than_days", "value": 30},
+       {"field": "username", "is": "looks", "value": ["random", "number"]}]},
+     "input": {"user_id": {"item": "user_id"}, "delete_their_content": {"always": true}}}
+  ]
+}
+```
+
+A condition has a `field`, one of these words as `is`, and a `value` to compare with. Capitals make no
+difference. A list as `value` means any of them, and for `is_not` and `contains_not` none of them.
+
+| `is` | `value` |
+|---|---|
+| `is`, `is_not`, `contains`, `contains_not`, `starts_with`, `ends_with` | a text or a number, or up to 20 of them |
+| `empty`, `not_empty` | none |
+| `more_than`, `less_than` | one number |
+| `newer_than_days`, `older_than_days` | whole days, counted back from the moment it runs |
+| `looks` | `number`, `random`, `word and number` or `word`: what a login, or an email address before the `@`, looks like |
+| `mail_domain` | `public`, `disposable` or `own`: whose mail domain an email address is at |
+
+A step has at most 8 conditions.
 
 Values are only values: nothing in the file is worked out as an expression. `incentru tasks check <file>`
 says what is wrong with a file, or what it would run on.
@@ -228,6 +270,22 @@ read the result. A task that changes something waits for your approval in the ap
 rules as any other change. One approval lists the change of every step. See
 [AI tools](ai-tools.md#tasks).
 
+### Jobs an AI tool writes
+
+An AI tool can also write a job as steps, in the same format as your own tasks, and have incentru run it in
+one call. That is for a job no task does, above all one that goes through a list or comes back every week.
+
+- **A job that changes something always waits for you**, also when you turned approvals off. The approval
+  shows the whole job in words, then every change it makes now. A job that only reads runs at once.
+- **You can keep it.** Under **Written by your AI tool** on the Tasks page, **Save** opens the job in the
+  editor, and then it is a task of your own: run it, change it or make it a routine, without the AI tool and
+  without using AI. **No thanks** takes it off the list. A job you don't save is deleted after 30 days, and
+  incentru keeps the latest 100.
+- **Some jobs only you can run**: those that pick things by a detail hidden from the AI tool, such as a name.
+  What such a job finds would tell the AI tool what is behind the placeholder. It gets a link
+  to give you, and nothing is read until you run the job. See
+  [Jobs that pick by a hidden value](security-model.md#jobs-that-pick-by-a-hidden-value).
+
 ![An approval for "Someone is leaving", listing each step's change](images/approval-task.png)
 
 ## Jobs your AI tool repeats
@@ -241,8 +299,17 @@ or more, and a task does all of it, Home offers to do it without AI:
   until you turn it on.
 - **No thanks** removes the offer, and it does not come back.
 
+When no task does the job, and it had 2 to 12 different steps, Home offers to make one:
+
+- **Make a task** opens the editor with those steps. incentru didn't keep what they were given, so you fill in
+  the details.
+- **Copy the request for your AI tool** copies a text that asks it to write the job with all its details,
+  for you to save.
+- When your AI tool [wrote the job](#jobs-an-ai-tool-writes) and sent the same one each time, **See and save
+  the task** opens it complete.
+
 There is one offer at a time. One you don't answer goes away after a week, and the next one comes a
-week after that at the earliest. A job that no task covers completely is not offered.
+week after that at the earliest.
 
 To notice this, incentru keeps the names of the connections and actions AI tools used in the last 35
 days, on this computer only. It never keeps what an action was given or what it answered.
@@ -259,6 +326,8 @@ incentru tasks runs                              # recent and scheduled runs
 incentru tasks undo <run> [--step <id>]
 incentru tasks cancel <run>
 incentru tasks check friday.json                 # is this task's file right?
+incentru tasks written                           # the jobs AI tools wrote
+incentru tasks save <written task> [--name <name>]   # keep one as your own task
 ```
 
 `run` shows the changes and asks before it runs; `--yes` skips the question, `--step <id>=off` turns

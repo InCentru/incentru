@@ -127,11 +127,13 @@ func build(root, dir string) (string, error) {
 }
 
 var wayNames = map[Way]string{
-	Direct:   "AI calls the APIs",
-	Script:   "AI writes a script",
-	AllTools: "AI through incentru, all tools loaded",
-	OnDemand: "AI through incentru, tools loaded on demand",
-	Alone:    "incentru without AI",
+	Direct:     "AI calls the APIs",
+	Script:     "AI writes a script",
+	AllTools:   "AI through incentru, all tools loaded",
+	OnDemand:   "AI through incentru, tools loaded on demand",
+	WriteAll:   "AI writes a job for incentru, all tools loaded",
+	WriteAsked: "AI writes a job for incentru, tools loaded on demand",
+	Alone:      "incentru without AI",
 }
 
 // table is the results as Markdown.
@@ -146,6 +148,9 @@ func table(results []Result) string {
 			if j.key == r.Job && j.title != title {
 				name, title = j.title, j.title
 			}
+		}
+		if r.NotRun && (r.Way == WriteAll || r.Way == WriteAsked) {
+			continue // only measured for the jobs it was written for
 		}
 		if r.NotRun {
 			fmt.Fprintf(&b, "| %s | %s | not run | | | | | | | |\n", name, wayNames[r.Way])

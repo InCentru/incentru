@@ -31,7 +31,8 @@ func TestOutputsAreWhatTheSchemaNames(t *testing.T) {
 		got = append(got, o.Path+"="+strings.Join(o.Labels, " · "))
 	}
 	slices.Sort(got)
-	if want := []string{"orders.by.email=Orders · By · Email", "orders.id=Orders · Number"}; !slices.Equal(got, want) {
+	if want := []string{"orders.by.email=Orders · By · Email", "orders.created=Orders · Created", "orders.id=Orders · Number",
+		"orders.login=Orders · Sign-in name", "orders.tags=Orders · Tags", "orders.total=Orders · Total"}; !slices.Equal(got, want) {
 		t.Fatalf("outputs: %v", got)
 	}
 	if d, _ = e.Def(context.Background(), "action:shop:off"); len(Outputs(d.ActionOf())) != 0 {

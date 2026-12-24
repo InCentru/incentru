@@ -113,6 +113,11 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 		cfg.Index = func() (*index.Searcher, error) { return cache.Searcher(nil) }
 		cfg.Events = cache.Store.AllEvents
 		cfg.Store = tasks.NewStore(directory, env)
+		cfg.Written = tasks.NewWrittenStore(directory, env)
+		cfg.Written.NoValues = func() bool {
+			inForce, _, err := nodeLocks(directory, locksFile, getenv)
+			return err != nil || inForce.NoReveal
+		}
 	}
 	return tasks.New(cfg), nil
 }

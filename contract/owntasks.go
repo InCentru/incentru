@@ -20,8 +20,9 @@ import (
 // is kept as a JSON file, and the same file moves it to another computer.
 //
 // A file may come from a stranger, so it can say little: it names existing tasks and actions,
-// and gives each of their details a value, a question or something an earlier step found. It has
-// no expressions, and it cannot give a step a title of its own.
+// and gives each of their details a value, a question, a date or something an earlier step found,
+// and picks from a list by the words of OwnConditions. It has no expressions, and it cannot give
+// a step a title of its own.
 type OwnTask struct {
 	// ID is the file's name without ".json".
 	ID          string `json:"-"`
@@ -66,11 +67,13 @@ type OwnStep struct {
 	Optional bool `json:"optional,omitempty"`
 	Off      bool `json:"off,omitempty"`
 	// Choices turn optional steps of the task or recipe on or off, by "<system>/<step>".
-	Choices map[string]bool     `json:"choices,omitempty"`
-	Input   map[string]OwnValue `json:"input,omitempty"`
+	Choices map[string]bool `json:"choices,omitempty"`
+	// Each makes the step run once for each thing in a list an earlier step found.
+	Each  *OwnEach            `json:"each,omitempty"`
+	Input map[string]OwnValue `json:"input,omitempty"`
 }
 
-// OwnValue is where a detail of a step comes from. Exactly one of the three is set.
+// OwnValue is where a detail of a step comes from. Exactly one of the five is set.
 type OwnValue struct {
 	// Always is the value itself. It is sent as it is, and never worked out.
 	Always any `json:"always,omitempty"`
@@ -78,6 +81,11 @@ type OwnValue struct {
 	Ask string `json:"ask,omitempty"`
 	// From is what an earlier step found.
 	From *OwnFrom `json:"from,omitempty"`
+	// Item is a field of the thing the step runs for, in a step with Each, as names with dots
+	// between them.
+	Item string `json:"item,omitempty"`
+	// DaysAgo is a date, counted back from the day the task runs: 0 is that day.
+	DaysAgo *int `json:"days_ago,omitempty"`
 }
 
 // OwnFrom is a value in the output of an earlier step, which runs a single action.
@@ -116,6 +124,15 @@ var (
 // ParseOwnTask reads an own task's file and checks it. A field it does not know is an error, so
 // that nothing in a file goes unseen.
 func ParseOwnTask(b []byte) (OwnTask, error) {
+	t, err := ReadOwnTask(b)
+	if err != nil {
+		return t, err
+	}
+	return t, CheckOwnTask(t)
+}
+
+// ReadOwnTask is ParseOwnTask without the check of what the file says.
+func ReadOwnTask(b []byte) (OwnTask, error) {
 	var t OwnTask
 	if len(b) > MaxOwnTask {
 		return t, fmt.Errorf("the file is larger than %d KB", MaxOwnTask>>10)
@@ -131,7 +148,7 @@ func ParseOwnTask(b []byte) (OwnTask, error) {
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return t, errors.New("the file has something after the task")
 	}
-	return t, CheckOwnTask(t)
+	return t, nil
 }
 
 // CheckOwnTask says what is wrong with an own task, as far as the task alone tells: whether the
@@ -289,18 +306,18 @@ func checkOwnStep(t OwnTask, s OwnStep, inputs map[string]OwnInput, before map[s
 			return fmt.Errorf("%s: %w", k, err)
 		}
 	}
-	return nil
+	return checkOwnEach(s, before)
 }
 
 func checkOwnValue(v OwnValue, inputs map[string]OwnInput, before map[string]OwnStep) error {
 	n := 0
-	for _, set := range []bool{v.Always != nil, v.Ask != "", v.From != nil} {
+	for _, set := range []bool{v.Always != nil, v.Ask != "", v.From != nil, v.Item != "", v.DaysAgo != nil} {
 		if set {
 			n++
 		}
 	}
 	if n != 1 {
-		return errors.New("give exactly one of always, ask and from")
+		return errors.New("give exactly one of always, ask, from, item and days_ago")
 	}
 	switch {
 	case v.Always != nil:
@@ -308,6 +325,13 @@ func checkOwnValue(v OwnValue, inputs map[string]OwnInput, before map[string]Own
 	case v.Ask != "":
 		if _, ok := inputs[v.Ask]; !ok {
 			return fmt.Errorf("the task does not ask for %q", v.Ask)
+		}
+		return nil
+	case v.Item != "":
+		return CheckOwnPath(v.Item)
+	case v.DaysAgo != nil:
+		if !ownDays(float64(*v.DaysAgo)) {
+			return fmt.Errorf("days_ago is whole days from 0 to %d", MaxOwnDays)
 		}
 		return nil
 	}

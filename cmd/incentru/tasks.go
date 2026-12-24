@@ -48,6 +48,9 @@ Commands:
   runs [--json]              recent and scheduled runs
   undo <run> [--step <id>]   undo a run's steps: all that can be undone, or the ones named
   cancel <run>               cancel a scheduled run, or the steps a run still waits to run
+  written [--json]           the jobs AI tools wrote for incentru, kept for 30 days
+  save <written task>        keep one of them as your own task, to run without an AI tool
+      --name <name>          what to call it
   check <file>               say whether a task you wrote as a file is right, for the systems here
 
 Your own tasks, made in the Client or written as files in tasks.d, are listed as own:<id>.
@@ -79,6 +82,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	actions := l.flags.Bool("actions", false, "list every single action")
 	system := l.flags.String("system", "", "only the tasks or actions of this system")
 	yes := l.flags.Bool("yes", false, "run without asking")
+	name := l.flags.String("name", "", "what to call the saved task")
 	at := l.flags.String("at", "", "run at this time")
 	var inputs, steps repeated
 	l.flags.Var(&inputs, "input", "an input, as key=value")
@@ -117,6 +121,14 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 			return actionsList(ctx, e, *system, *asJSON, stdout, stderr)
 		}
 		return tasksList(ctx, e, *system, *asJSON, stdout, stderr)
+	case "written":
+		return tasksWritten(ctx, e, *asJSON, stdout, stderr)
+	case "save":
+		id, ok := need("written task")
+		if !ok {
+			return 2
+		}
+		return tasksSave(ctx, e, id, *name, stdout, stderr)
 	case "show":
 		id, ok := need("task")
 		if !ok {
@@ -349,6 +361,75 @@ func tasksShow(ctx context.Context, e *tasks.Engine, id string, stdout, stderr i
 	return 0
 }
 
+// tasksWritten lists the tasks AI tools wrote.
+func tasksWritten(ctx context.Context, e *tasks.Engine, asJSON bool, stdout, stderr io.Writer) int {
+	type row struct {
+		ID      string    `json:"id"`
+		Title   string    `json:"title"`
+		AITool  string    `json:"ai_tool,omitempty"`
+		Time    time.Time `json:"time"`
+		SavedAs string    `json:"saved_as,omitempty"`
+		Changes bool      `json:"changes"`
+	}
+	rows := []row{}
+	for _, x := range e.Written().List() {
+		if x.Dismissed {
+			continue
+		}
+		r := row{ID: tasks.PrefixWritten + x.ID, Title: x.Task.Name, AITool: x.AITool, Time: x.Time}
+		if x.SavedAs != "" {
+			r.SavedAs = tasks.PrefixOwn + x.SavedAs
+		}
+		if d, err := e.Def(ctx, r.ID); err == nil {
+			r.Changes = d.Changes()
+		}
+		rows = append(rows, r)
+	}
+	if asJSON {
+		if err := json.NewEncoder(stdout).Encode(rows); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		return 0
+	}
+	if len(rows) == 0 {
+		fmt.Fprintln(stdout, "No AI tool wrote a job here in the last 30 days.")
+		return 0
+	}
+	w := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(w, "TASK\tNAME\tAI TOOL\tWRITTEN\tSAVED AS")
+	for _, r := range rows {
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", r.ID, r.Title, cmp.Or(r.AITool, "-"), r.Time.Local().Format("2006-01-02 15:04"), cmp.Or(r.SavedAs, "-"))
+	}
+	_ = w.Flush()
+	return 0
+}
+
+// tasksSave keeps a task an AI tool wrote as the person's own.
+func tasksSave(ctx context.Context, e *tasks.Engine, id, name string, stdout, stderr io.Writer) int {
+	key, written := strings.CutPrefix(id, tasks.PrefixWritten)
+	if !written || e.Written() == nil {
+		return complain(stderr, 2, "%s is not a job an AI tool wrote: see them with incentru tasks written", id)
+	}
+	x, err := e.Written().Get(key)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	if x.SavedAs != "" {
+		if _, err := e.Own().Get(x.SavedAs); err == nil {
+			return complain(stderr, 1, "it is saved already, as %s", tasks.PrefixOwn+x.SavedAs)
+		}
+	}
+	if name != "" {
+		x.Task.Name = name
+	}
+	t, err := e.SaveWritten(key, x.Task)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	fmt.Fprintf(stdout, "Saved as %s%s. Run it with: incentru tasks run %s%s\n", tasks.PrefixOwn, t.ID, tasks.PrefixOwn, t.ID)
+	return 0
+}
+
 // showStages prints the steps of a task a person made, each with where its details come from.
 func showStages(w io.Writer, d tasks.Def) {
 	titles := map[string]string{}
@@ -359,12 +440,23 @@ func showStages(w io.Writer, d tasks.Def) {
 			note = map[bool]string{true: " (optional, off)", false: " (optional)"}[st.Off]
 		}
 		fmt.Fprintf(w, "  @%s\t%s, on %s%s\n", st.Key, st.Def.Title, strings.Join(st.Def.Systems(), ", "), note)
+		if st.Each != nil {
+			src := d.Stages[slices.IndexFunc(d.Stages, func(x tasks.Stage) bool { return x.Key == st.Each.Step })].Def
+			label := func(field string) i18n.Msg { return tasks.FieldLabel(src.ActionOf(), st.Each.List, field) }
+			for _, m := range tasks.EachWords(*st.Each, i18n.V(fmt.Sprintf("%q", src.Title)), strings.Join(src.Systems(), ", "), label) {
+				fmt.Fprintf(w, "      %s\n", m.In(i18n.English, nil))
+			}
+		}
 		for _, in := range st.Def.Inputs {
 			v, ok := st.Input[in.Key]
 			switch {
 			case !ok:
 			case v.Ask != "":
 				fmt.Fprintf(w, "      %s: asks for %s\n", in.Label, v.Ask)
+			case v.Item != "":
+				fmt.Fprintf(w, "      %s: %s of each one\n", in.Label, v.Item)
+			case v.DaysAgo != nil:
+				fmt.Fprintf(w, "      %s: %s\n", in.Label, strings.ToLower(daysAgoWords(i18n.English, *v.DaysAgo)))
 			case v.From != nil:
 				fmt.Fprintf(w, "      %s: %s from %q (@%s)\n", in.Label, v.From.Value, titles[v.From.Step], v.From.Step)
 			default:

@@ -125,11 +125,31 @@ A task is a job done in your systems in a few steps ([Tasks](tasks.md)). Three t
   change of every step, then the AI tool calls `run_task` again with the same input and the task
   runs once. A task that only reads runs at once. A task that makes first passwords, such as "Someone is
   joining", runs in the app, which shows them to the person: the AI tool never gets them.
+  In place of a task it takes a `job` the AI tool writes, as below.
 - `task_result` reads a run: its steps and their outputs, masked as every read is. It only reads.
 
+**Jobs an AI tool writes.** `tasks` with `write`, a list of actions such as `shop/list_orders`, explains the
+format of a job and says what each of those actions takes and gives, and which fields are hidden.
+`run_task` with `job` then runs all the steps in one call:
+
+- A job that only reads runs at once. One that changes something waits for the person's approval, also
+  with `approve_changes` off, and one approval covers all of it. The answer has the job's id, `written:` and
+  16 letters and digits: once it is approved, `run_task` with that id runs it. Only the
+  session that wrote a job can run it. With the `read_only` lock, or when the organisation requires an
+  approver, it is refused like any task that changes something.
+- `results` names the fields the AI tool gets back, by step. Without it, it gets the last step's answer.
+  They are masked as every read is, and so is a hidden value the job itself moved into another field.
+- A value goes from one connection to another only where the person allowed that
+  [flow](masking.md), also inside a job.
+- A job whose conditions are on a hidden field is one only the person can run
+  ([why](security-model.md#jobs-that-pick-by-a-hidden-value)).
+- The answer has a link with which the person can save the job and run it again without the AI tool
+  ([Jobs an AI tool writes](tasks.md#jobs-an-ai-tool-writes)).
+
 When AI tools did a job action by action at least three times and a task does all of it, `connections`
-names that task in `usual_jobs`, so the AI tool can make one `run_task` call instead. It names at most
-three, only tasks that can run here from an AI tool, and none you answered **No thanks** to
+names that task in `usual_jobs`, so the AI tool can make one `run_task` call instead. A job no task does is
+named by its `steps`, to be written as a job. It names at most
+three, only what can run here from an AI tool, and none you answered **No thanks** to
 ([Jobs your AI tool repeats](tasks.md#jobs-your-ai-tool-repeats)). Approvals stay the same.
 
 Every step goes through the same path as a call to one of the action tools, so the owner's locks

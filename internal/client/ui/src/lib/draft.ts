@@ -35,6 +35,20 @@ export function takeMade(): OwnTask | undefined {
   return k;
 }
 
+let steps: string[] = [];
+
+/** setSteps keeps the ids of the forms a new task starts with, until its editor opens. */
+export function setSteps(forms: string[]): void {
+  steps = forms;
+}
+
+/** takeSteps gives them once. */
+export function takeSteps(): string[] {
+  const s = steps;
+  steps = [];
+  return s;
+}
+
 /** setSettings keeps what is already known of a system the person is about to add. byHand says its sign-in button can't work, so its form opens with the fields to type. */
 export function setSettings(connector: string, set: Record<string, unknown>, byHand = false): void {
   settings = { connector, set, byHand };

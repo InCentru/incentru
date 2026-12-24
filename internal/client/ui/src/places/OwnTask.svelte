@@ -6,7 +6,7 @@
   import { onMount, tick } from "svelte";
   import { api, get, post } from "../lib/api";
   import { saveText } from "../lib/copies";
-  import { takeMade } from "../lib/draft";
+  import { takeMade, takeSteps } from "../lib/draft";
   import { t } from "../lib/i18n";
   import { addStep, blank, missing, MOST_STEPS, move, remove, toModel, toTask, type Lost, type Model } from "../lib/owntask";
   import { to } from "../lib/router";
@@ -19,9 +19,13 @@
   import PageHeader from "../parts/PageHeader.svelte";
   import PickStep from "../parts/PickStep.svelte";
   import StepDetail from "../parts/StepDetail.svelte";
+  import StepEach from "../parts/StepEach.svelte";
   import TaskLook from "../parts/TaskLook.svelte";
 
-  const id = app.route.arg === "new" ? "" : app.route.arg || "";
+  const arg = app.route.arg || "";
+  /** The task an AI tool wrote that this one is made of, or "". */
+  const written = arg.startsWith("written:") ? arg.slice(8) : "";
+  const id = arg === "new" || written ? "" : arg;
   const path = `/api/own-tasks/${encodeURIComponent(id)}`;
   let own = $state.raw<OwnTask>();
   let model = $state<Model>();
@@ -37,10 +41,12 @@
   onMount(async () => {
     try {
       if (id) own = await get<OwnTask>(path);
-      const start = own || takeMade();
+      const start = own || (written ? await get<OwnTask>(`/api/written-tasks/${encodeURIComponent(written)}`) : takeMade());
       if (!start) {
-        model = blank();
-        picking = true;
+        const made = blank();
+        for (const f of takeSteps()) addStep(made, await get<TaskForm>(`/api/tasks/${encodeURIComponent(f)}`));
+        model = made;
+        picking = !made.steps.length;
         return;
       }
       const forms: Record<string, TaskForm | undefined> = {};
@@ -66,6 +72,9 @@
       case "questions": return t("A task can ask at most 12 questions.");
       case "gone": return t("Step {n} cannot run here: remove it, or add its system again.", { n: m.step });
       case "systems": return t("Choose where step {n} runs.", { n: m.step });
+      case "each": return t("Step {n}: choose what it goes through.", { n: m.step });
+      case "where": return t("Step {n}: fill in each condition.", { n: m.step });
+      case "item": return t("Step {n}: take at least one detail from each one.", { n: m.step });
       case "detail": return t("Step {n}: say where {detail} comes from.", { n: m.step, detail: m.label });
     }
     return "";
@@ -92,7 +101,7 @@
     busy = true;
     error = "";
     try {
-      const k = await post<OwnTask>("/api/own-tasks", { id, task: toTask($state.snapshot(model) as Model) });
+      const k = await post<OwnTask>("/api/own-tasks", { id, written, task: toTask($state.snapshot(model) as Model) });
       toast(t("Saved."));
       location.hash = to("task", "own:" + k.id);
     } catch (e) {
@@ -136,7 +145,7 @@
   }
 </script>
 
-<a class="back" href={id ? to("task", "own:" + id) : "#tasks"}><Icon name="back" size={18} />{id ? t("Back") : t("All tasks")}</a>
+<a class="back" href={id ? to("task", "own:" + id) : written ? to("task", arg) : "#tasks"}><Icon name="back" size={18} />{id || written ? t("Back") : t("All tasks")}</a>
 
 {#if model}
   <PageHeader title={id ? own?.task.name || t("Your task") : t("New task")}
@@ -179,7 +188,9 @@
 
     {#if lost.length}
       <div class="panel" role="status">
-        {#each lost as l, i (i)}<p class="problem"><Dot state="warn" />{t("{detail} in “{step}” came from a step that no longer runs before it. Choose again where it comes from.", { detail: l.label, step: l.step })}</p>{/each}
+        {#each lost as l, i (i)}<p class="problem"><Dot state="warn" />{l.label
+          ? t("{detail} in “{step}” came from a step that no longer runs before it. Choose again where it comes from.", { detail: l.label, step: l.step })
+          : t("What “{step}” goes through came from a step that no longer runs before it. Choose it again.", { step: l.step })}</p>{/each}
       </div>
     {/if}
 
@@ -204,6 +215,7 @@
               {#each names as name (name)}<label><input type="checkbox" bind:checked={step.systems[name]} />{name}</label>{/each}
             </fieldset>
           {/if}
+          <StepEach bind:model {n} />
           {#each inputs.filter((i) => !i.more || i.required) as input (input.key)}<StepDetail bind:model {n} {input} />{/each}
           {#if inputs.some((i) => i.more && !i.required)}
             <details class="more" open={inputs.some((i) => i.more && !i.required && step.details[i.key])}>

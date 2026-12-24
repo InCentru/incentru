@@ -152,7 +152,7 @@ func taskSummary(ctx context.Context, d tasks.Def) client.TaskSummary {
 	t := texts{i18n.From(ctx), d.Module(), d.Own != nil}
 	s := client.TaskSummary{ID: d.ID, Title: t.of(d.Title), Description: t.of(d.Description), Family: d.Family,
 		Systems: d.Systems(), Joins: d.Joins, Changes: d.Changes(), Many: d.Many()}
-	s.Report, s.Alone = !s.Changes, d.Alone()
+	s.Report, s.Alone, s.Written = !s.Changes, d.Alone(), d.Written != nil
 	if s.Own = d.Own != nil; s.Own {
 		s.File = d.File != ""
 		if d.Problem != nil {
@@ -346,10 +346,16 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 		f.StepsBySystem = formSteps(lang, d.Parts, "")
 	}
 	for _, out := range tasks.Outputs(d.ActionOf()) {
-		f.Outputs = append(f.Outputs, client.TaskOutput{Path: out.Path, Label: outputLabel(t, out), Many: out.Many})
+		f.Outputs = append(f.Outputs, taskOutput(t, out))
 	}
 	f.CanSchedule = !password && o.canKeepRuns()
 	f.Suggests, f.Starts = d.Suggests(), d.Starts()
+	if d.Written != nil {
+		if look, err := o.lookAtWritten(ctx, e, d.Written.Task); err == nil {
+			f.Look = &look
+		}
+		o.revealedJob(ctx, d.Written)
+	}
 	return f, nil
 }
 
@@ -448,7 +454,7 @@ func (o *nodeOps) planView(ctx context.Context, p *tasks.Plan) client.TaskPlan {
 
 // taskTitle is the plan's task's title in the person's language.
 func (o *nodeOps) taskTitle(ctx context.Context, p *tasks.Plan) string {
-	t := texts{lang: i18n.From(ctx), own: strings.HasPrefix(p.Task, tasks.PrefixOwn)}
+	t := texts{lang: i18n.From(ctx), own: strings.HasPrefix(p.Task, tasks.PrefixOwn) || strings.HasPrefix(p.Task, tasks.PrefixWritten)}
 	if !t.own && !strings.HasPrefix(p.Task, tasks.PrefixRecipe) && len(p.Systems) > 0 {
 		t.module = o.moduleOf(p.Systems[0].Connector)
 	}

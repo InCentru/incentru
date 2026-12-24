@@ -30,6 +30,12 @@ type JobOffer struct {
 	Systems []string `json:"systems"`
 	// Task is the id of the task that does the job, empty when watches do.
 	Task string `json:"task,omitempty"`
+	// Written is the id of the task an AI tool wrote and sent each time, to save with its details.
+	Written string `json:"written,omitempty"`
+	// Steps are the forms of what the job did when no task does it, to make one of, and Request
+	// what to ask an AI tool so that it writes that task.
+	Steps   []string `json:"steps,omitempty"`
+	Request string   `json:"request,omitempty"`
 	// Routine, when set, does the job by itself at the usual time. It is a draft for the
 	// routine's editor: nothing runs until the person turns it on.
 	Routine *contract.Routine `json:"routine,omitempty"`

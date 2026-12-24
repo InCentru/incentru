@@ -24,8 +24,12 @@ type Output struct {
 	Path string
 	// Labels name it, from the outside in: "Orders", "Number".
 	Labels []string
-	// Many says it stands in a list, so there can be several.
+	// Many says it stands in a list, so there can be several, and List where the outermost list
+	// it stands in does.
 	Many bool
+	List string
+	// Number says it is a number.
+	Number bool
 }
 
 // maxOutputs is the most outputs listed for an action.
@@ -38,16 +42,19 @@ func Outputs(a *contract.Action) []Output {
 		return nil
 	}
 	var out []Output
-	var walk func(p map[string]any, path, labels []string, many bool)
-	walk = func(p map[string]any, path, labels []string, many bool) {
+	var walk func(p map[string]any, path, labels []string, list string, many bool)
+	walk = func(p map[string]any, path, labels []string, list string, many bool) {
 		if items, ok := p["items"].(map[string]any); ok {
-			walk(items, path, labels, true)
+			if !many {
+				list = strings.Join(path, ".")
+			}
+			walk(items, path, labels, list, true)
 			return
 		}
 		props, _ := p["properties"].(map[string]any)
 		if len(props) == 0 {
 			if len(path) > 0 && !hasType(p, "object") && !hasType(p, "array") {
-				out = append(out, Output{strings.Join(path, "."), labels, many})
+				out = append(out, Output{strings.Join(path, "."), labels, many, list, hasType(p, "integer") || hasType(p, "number")})
 			}
 			return
 		}
@@ -60,10 +67,10 @@ func Outputs(a *contract.Action) []Output {
 			if label == "" {
 				label = preview.Humanize(k)
 			}
-			walk(child, append(slices.Clone(path), k), append(slices.Clone(labels), label), many)
+			walk(child, append(slices.Clone(path), k), append(slices.Clone(labels), label), list, many)
 		}
 	}
-	walk(a.OutputSchema, nil, nil, false)
+	walk(a.OutputSchema, nil, nil, "", false)
 	out = slices.DeleteFunc(out, func(o Output) bool {
 		return contract.CheckOwnPath(o.Path) != nil
 	})
@@ -310,6 +317,52 @@ func choicesOf(p *Plan, d Def) map[string]bool {
 	return out
 }
 
+// Complete fills in what the steps of a task written by hand leave out: a step may name its
+// systems by the names of connections, and one without a key gets the name of what it runs.
+func Complete(t *contract.OwnTask, conns []Conn) {
+	systems := map[string]contract.OwnSystem{}
+	for k, s := range t.Systems {
+		systems[k] = s
+	}
+	t.Systems, t.Steps = systems, slices.Clone(t.Steps)
+	slot := func(name string) string {
+		if _, ok := t.Systems[name]; ok {
+			return name
+		}
+		for _, c := range conns {
+			if c.Name == name {
+				return slotOf(t, c)
+			}
+		}
+		return name
+	}
+	for i := range t.Steps {
+		s := &t.Steps[i]
+		choices := map[string]bool{}
+		for k, on := range s.Choices {
+			if j := strings.LastIndex(k, "/"); j > 0 {
+				k = slot(k[:j]) + k[j:]
+			}
+			choices[k] = on
+		}
+		if len(choices) > 0 {
+			s.Choices = choices
+		}
+		if s.System != "" {
+			s.System = slot(s.System)
+		}
+		s.Systems = slices.Clone(s.Systems)
+		for j, name := range s.Systems {
+			s.Systems[j] = slot(name)
+		}
+		if s.Key == "" {
+			s.Key = freeKey(s.Action+s.Task+s.Recipe, "s", func(k string) bool {
+				return slices.ContainsFunc(t.Steps, func(x contract.OwnStep) bool { return x.Key == k })
+			})
+		}
+	}
+}
+
 // slotOf is the task's name for the connection, added when it has none.
 func slotOf(t *contract.OwnTask, c Conn) string {
 	for k, s := range t.Systems {
@@ -435,6 +488,18 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 		for _, k := range st.Systems {
 			s.Systems = append(s.Systems, slots[k])
 		}
+		if st.Each != nil {
+			// A condition is never left out: the task would change more than its owner chose.
+			for _, w := range st.Each.Where {
+				if own(w.Value) {
+					return out, &ProblemError{i18n.F("A condition in step %s names somebody, so the task cannot be saved to a file: change the condition first.",
+						i18n.V(strconv.Itoa(i+1)))}
+				}
+			}
+			each := *st.Each
+			each.Step = steps[each.Step]
+			s.Each = &each
+		}
 		s.Choices, s.Input = nil, nil
 		for k, on := range st.Choices {
 			slot, key, _ := strings.Cut(k, "/")
@@ -455,6 +520,7 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 				from := *v.From
 				from.Step = steps[from.Step]
 				v = contract.OwnValue{From: &from}
+			case v.Item != "", v.DaysAgo != nil:
 			case contract.IsIndexKind(in.Type) || own(v.Always):
 				v = contract.OwnValue{Ask: asks.ask(in, v.Always, nil, def.Systems(), def.Title)}
 				out.Asked = append(out.Asked, in.Label)

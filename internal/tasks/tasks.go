@@ -73,6 +73,8 @@ type Config struct {
 	Store *Store
 	// Own, when set, keeps the tasks people make themselves.
 	Own *OwnStore
+	// Written, when set, keeps the tasks AI tools write.
+	Written *WrittenStore
 	// Made, when set, keeps the passwords this engine's runs make, for ShowPasswords. An engine
 	// without it leaves the runs that make passwords to one that can show them, for a while
 	// (leaveMade).
@@ -145,11 +147,14 @@ type Def struct {
 	Action bool
 	// Own is set on a task a person made. Stages are its steps, whose parts are in Parts too,
 	// File the file it is written in when it was not made in the app, and Problem why it cannot
-	// run here, when it cannot.
-	Own     *contract.OwnTask
-	Stages  []Stage
-	File    string
-	Problem *i18n.Msg
+	// run here, when it cannot. Problems are those of all its steps, one for each at most.
+	Own      *contract.OwnTask
+	Stages   []Stage
+	File     string
+	Problem  *i18n.Msg
+	Problems []i18n.Msg
+	// Written is set, besides Own, on a task an AI tool wrote and nobody saved.
+	Written *Written
 }
 
 // Part is the steps a task runs on one connection.
@@ -242,6 +247,15 @@ func (e *Engine) Def(ctx context.Context, id string) (Def, error) {
 			return Def{}, err
 		}
 		return e.ownFileDef(f, cs), nil
+	}
+	if w, ok := strings.CutPrefix(id, PrefixWritten); ok && e.cfg.Written != nil {
+		x, err := e.cfg.Written.Get(w)
+		if err != nil {
+			return Def{}, err
+		}
+		d, err := e.OwnDef(x.Task)
+		d.ID, d.Written = id, &x
+		return d, err
 	}
 	return e.find(id, cs)
 }

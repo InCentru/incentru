@@ -26,7 +26,7 @@ const ownModule = `{"contract":1,"key":"KEY","name":"Example KEY","kind":"builti
 "index":{"kinds":[{"kind":"person","label":"People","action":"list","rows":"out.people","fields":{"id":"row.id","title":"row.name"}}]},
 "actions":{
   "list":{"title":"List orders","read_only":true,"input_schema":{"type":"object","properties":{"status":{"type":"string"}}},
-     "output_schema":{"type":"object","properties":{"orders":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer","title":"Number"},"by":{"type":"object","properties":{"email":{"type":"string"}}}}}}}}},
+     "output_schema":{"type":"object","properties":{"orders":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer","title":"Number"},"by":{"type":"object","properties":{"email":{"type":"string"}}},"login":{"type":"string","title":"Sign-in name"},"created":{"type":"string"},"total":{"type":"string"},"tags":{"type":"array","items":{"type":"string"}}}}}}}},
   "note":{"title":"Add a note","undo":"unnote","input_schema":{"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string","x-long":true}},"required":["id"]},
      "output_schema":{"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string"}}}},
   "unnote":{"title":"Remove a note"},
@@ -220,7 +220,9 @@ func TestAScheduledOwnTaskBindsWhatIsFoundLater(t *testing.T) {
 	files := map[string]string{"clean": own(askText, listStep+","+noteStep+","+sendStep)}
 	e, f := ownEngine(t, st, files)
 	schedule := func() *Run {
-		p := planOwnTask(t, e, "clean", Request{Inputs: map[string]any{"text": "hello"}})
+		// An AI tool asked for it, and is gone when it runs.
+		seen := func(_ string, out any) any { return out }
+		p := planOwnTask(t, e, "clean", Request{Inputs: map[string]any{"text": "hello"}, Seen: seen})
 		r, err := e.Start(context.Background(), p.ID, By{}, f.now.Add(time.Hour))
 		if err != nil {
 			t.Fatal(err)

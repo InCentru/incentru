@@ -44,6 +44,11 @@ type Request struct {
 	// Each are the people the task runs for, one after the other, in place of its one person
 	// input. The other inputs, steps and systems are the same for everyone. See Def.Many.
 	Each []Each `json:"each,omitempty"`
+	// Seen, when set, is what whoever asks for the plan may see of what a step gives. The
+	// conditions of an own task's steps are then judged on that.
+	Seen Seen `json:"-"`
+	// Carry, when set besides Seen, decides which values of earlier steps later ones may use.
+	Carry Carry `json:"-"`
 	// By is who the reads made while planning are recorded for; empty for the Client.
 	By By `json:"-"`
 }
@@ -76,10 +81,18 @@ type Plan struct {
 	// Kinds are the index kinds of the inputs that pick a person or a thing, by key.
 	Kinds map[string]string `json:"kinds,omitempty"`
 
+	// BySeen and ByCarry say the plan was made with Request.Seen and Request.Carry. Without them a
+	// run that needs them stops: they are not kept with a run that starts later.
+	BySeen  bool `json:"by_seen,omitempty"`
+	ByCarry bool `json:"by_carry,omitempty"`
+
 	by By
 	// req and prepare are what the plan was made with, so a report can plan the period before.
 	req     Request
 	prepare Prepare
+	// seen and carry are those of the request.
+	seen  Seen
+	carry Carry
 	// form is the task's inputs.
 	form []contract.TaskInput
 }
@@ -114,8 +127,9 @@ type System struct {
 	StageTitle    string `json:"stage_title,omitempty"`
 	StageOf       string `json:"stage_of,omitempty"`
 	StageOptional bool   `json:"stage_optional,omitempty"`
-	// Given is where each detail comes from.
+	// Given is where each detail comes from, and Each the list the step goes through.
 	Given []Given `json:"given,omitempty"`
+	Each  *EachOf `json:"each,omitempty"`
 	// Later says a detail comes from a step that has not run yet: the steps are worked out when
 	// they run, with the details known before that in Known.
 	Later bool           `json:"later,omitempty"`
@@ -322,7 +336,7 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 	}
 	searcher := e.searcher()
 	p := &Plan{ID: newID(), Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
-		req: req, prepare: prepare, form: d.Inputs}
+		req: req, prepare: prepare, seen: req.Seen, carry: req.Carry, BySeen: req.Seen != nil, ByCarry: req.Carry != nil, form: d.Inputs}
 	for _, in := range d.Inputs {
 		switch {
 		case in.Type == "password":
@@ -357,7 +371,7 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 			}
 		}
 	}
-	jobs.run(ctx, planTime(len(req.Each)))
+	jobs.run(ctx, planTime(max(len(req.Each), len(jobs.jobs))))
 	// The person sees a password they typed as such, never its value.
 	values := p.passwordValues()
 	for _, s := range p.Systems {
@@ -1053,7 +1067,11 @@ func (p *Plan) Binding() []any {
 					answers[g.Key] = p.Inputs[g.Ask]
 				}
 			}
-			out = append(out, map[string]any{"stage": sys.name(), "of": sys.StageOf, "known": sys.Known, "from": from, "answers": answers})
+			b := map[string]any{"stage": sys.name(), "of": sys.StageOf, "known": sys.Known, "from": from, "answers": answers}
+			if sys.Each != nil {
+				b["each"] = sys.Each.OwnEach
+			}
+			out = append(out, b)
 		}
 		for _, st := range sys.Steps {
 			if !st.On || st.Skipped || !st.Changes && !(waits && st.Later) {

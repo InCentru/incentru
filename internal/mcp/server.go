@@ -108,6 +108,8 @@ type Config struct {
 	// `connections` names.
 	Jobs      func(repeats.Call)
 	UsualJobs func() []repeats.Job
+	// TaskLink returns the Client's address for the task with the id.
+	TaskLink func(id string) string
 	// Paused, when set, is asked on every tools/call; while it is true every call is answered
 	// with PausedMessage and runs nothing.
 	Paused func() bool
@@ -211,6 +213,11 @@ type server struct {
 	listsMade int
 	// sizes are the sizes of the session's texts since its last kept line.
 	sizes sizes
+	// going are the runs of jobs that were not over when their call was answered. mu is held
+	// while a call is answered and while such a run asks what the AI tool may see.
+	going    []string
+	catching bool
+	mu       sync.Mutex
 }
 
 func (s *server) handle(ctx context.Context, method string, params json.RawMessage) (any, error) {
@@ -579,6 +586,8 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 	if s.cfg.Paused != nil && s.cfg.Paused() {
 		return textResult(PausedMessage, true), nil
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	args := map[string]any{}
 	if len(p.Arguments) > 0 && string(p.Arguments) != "null" {
 		dec := json.NewDecoder(bytes.NewReader(p.Arguments))
@@ -1453,6 +1462,7 @@ func decode(raw []byte) (any, error) {
 
 // masking are the settings for masking one answer.
 func (s *server) masking() masking.Settings {
+	s.catchUp()
 	ms := s.cfg.Masking
 	ms.Summarizer = localmodel.ForAnswer(ms.Summarizer)
 	ms.MarkText = true
