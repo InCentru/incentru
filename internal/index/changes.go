@@ -125,13 +125,13 @@ func Diff(prev, next *Snapshot, full bool, now time.Time) []Event {
 			switch {
 			case a.Off && !b.Off:
 				ev(TurnedOff, item, Event{})
-			case !a.Off && b.Off:
+			case !a.Off && b.Off && a.On() != nil:
 				ev(TurnedOn, item, Event{})
 			}
 			switch {
 			case a.Admin && !b.Admin:
 				ev(AdminGiven, item, Event{})
-			case !a.Admin && b.Admin:
+			case !a.Admin && b.Admin && a.AdminFlag() != nil:
 				ev(AdminTaken, item, Event{})
 			}
 			if add, rem := setDiff(union2(b.Groups, pg[b.ID]), union2(a.Groups, ng[a.ID])); len(add)+len(rem) > 0 {

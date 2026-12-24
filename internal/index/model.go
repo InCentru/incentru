@@ -18,9 +18,16 @@ type Account struct {
 	Email  string   `json:"email,omitempty"`
 	Emails []string `json:"emails,omitempty"`
 	Login  string   `json:"login,omitempty"`
-	// Off is true when the system says the account is turned off.
-	Off    bool     `json:"off,omitempty"`
-	Admin  bool     `json:"admin,omitempty"`
+	// Off is true when the system says the account is turned off, and Admin when it says the
+	// account has administrator rights. NotKnown names those of the two ("off", "admin") the
+	// system says nothing about, whose false means nothing.
+	Off      bool     `json:"off,omitempty"`
+	Admin    bool     `json:"admin,omitempty"`
+	NotKnown []string `json:"not_known,omitempty"`
+	// Outside says the system tells that the account is a customer's, a subscriber's or a
+	// contact's rather than one of the organisation's own people.
+	Outside bool `json:"outside,omitempty"`
+
 	Groups []string `json:"groups,omitempty"`
 	Roles  []string `json:"roles,omitempty"`
 	// TwoStep is whether the account signs in with a second step, nil when the system does not say.
@@ -28,6 +35,25 @@ type Account struct {
 	LastSignIn time.Time `json:"last_sign_in,omitzero"`
 	URL        string    `json:"url,omitempty"`
 	Facts      []Fact    `json:"facts,omitempty"`
+}
+
+// On is whether the account is turned on, nil when the system does not say.
+func (a *Account) On() *bool {
+	if contains(a.NotKnown, "off") {
+		return nil
+	}
+	on := !a.Off
+	return &on
+}
+
+// AdminFlag is whether the system says the account has administrator rights, nil when it does
+// not say.
+func (a *Account) AdminFlag() *bool {
+	if contains(a.NotKnown, "admin") {
+		return nil
+	}
+	admin := a.Admin
+	return &admin
 }
 
 // AllEmails are the account's addresses, lower-case, without repeats.
@@ -100,8 +126,13 @@ func FactValue(facts []Fact, label string) string {
 	return ""
 }
 
+// snapFormat is the version of what a snapshot keeps of each thing. A snapshot of an older one
+// is read in full again at the next refresh. Version 1 added NotKnown and Outside.
+const snapFormat = 1
+
 // Snapshot is what one refresh found in one connection's system.
 type Snapshot struct {
+	Format    int    `json:"format,omitempty"`
 	Conn      string `json:"conn"`
 	ConnName  string `json:"conn_name"`
 	Connector string `json:"connector"`
@@ -136,6 +167,31 @@ func (s *Snapshot) EntryLabel(kind, entry string) string {
 		return entry
 	}
 	return s.Labels[kind]
+}
+
+// upgrade makes a snapshot of an older format say no more than it knows: a "no" it kept may
+// have been no answer at all.
+func (s *Snapshot) upgrade() {
+	if s.Format >= snapFormat {
+		return
+	}
+	for i := range s.Accounts {
+		a := &s.Accounts[i]
+		a.NotKnown = nil
+		if !a.Off {
+			a.NotKnown = append(a.NotKnown, "off")
+		}
+		if !a.Admin {
+			a.NotKnown = append(a.NotKnown, "admin")
+		}
+	}
+}
+
+// PeopleWhole says the snapshot holds every person of the system: the list was read to its end
+// at least once, was not cut at the size limit, and was not refused in the last refresh.
+func (s *Snapshot) PeopleWhole() bool {
+	e := s.entry(KindPerson, "")
+	return !s.LastFull.IsZero() && !s.Partial && len(s.Accounts) > 0 && (e == nil || e.Unread == "")
 }
 
 // lists says whether the snapshot listed the entry (kind, entry).

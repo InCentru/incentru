@@ -18,6 +18,8 @@ export interface Need {
   lines: string[];
   /** Where its button goes, for the waiting changes and what routines found; a problem brings its own buttons. */
   button?: { label: string; href: string };
+  /** A person who left still has access: the button goes straight to taking it away. */
+  left?: boolean;
   item?: HealthItem;
   /** The routine run whose findings a "Got it" button marks as seen. */
   seen?: string;
@@ -93,6 +95,18 @@ function routineNeeds(a: Answers): Need[] {
     if (found.length > SHOWN_FINDINGS) lines.push(tn(found.length - SHOWN_FINDINGS, "and {n} more", "and {n} more"));
     const systems = new Set(found.map((f) => f.system));
     const [system] = systems;
+    const left = found.filter((f) => f.topic === "left_with_access");
+    if (left.length && left.length === found.length) {
+      return {
+        key: `routine:${r.id}`,
+        dot: "warn",
+        title: t("{routine} found something", { routine: r.name }),
+        lines,
+        button: { label: left.length === 1 && left[0].count === 1 ? t("Take their access away") : t("See who still has access"), href: to("people", "left") },
+        left: left.length === 1 && left[0].count === 1,
+        seen: r.id,
+      };
+    }
     return {
       key: `routine:${r.id}`,
       dot: "warn",

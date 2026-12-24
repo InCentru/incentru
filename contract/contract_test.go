@@ -34,12 +34,12 @@ func TestParseReadsEveryLanguageVersion(t *testing.T) {
 }
 
 func TestParseRefusesANewerLanguageWithAVersionError(t *testing.T) {
-	_, err := Parse([]byte(`{"key":"x","kind":"declarative","language":12,"base_url":"conn.base","stream":{"a":1}}`))
+	_, err := Parse([]byte(`{"key":"x","kind":"declarative","language":13,"base_url":"conn.base","stream":{"a":1}}`))
 	var ve *VersionError
-	if !errors.As(err, &ve) || ve.Version != 12 || ve.Min != MinLanguage || ve.Max != LanguageVersion {
+	if !errors.As(err, &ve) || ve.Version != 13 || ve.Min != MinLanguage || ve.Max != LanguageVersion {
 		t.Fatalf("err: %v", err)
 	}
-	if want := "the module is written in declarative language 12, and this incentru reads declarative languages 1 to 11: update incentru to run it"; err.Error() != want {
+	if want := "the module is written in declarative language 13, and this incentru reads declarative languages 1 to 12: update incentru to run it"; err.Error() != want {
 		t.Fatalf("message: %q", err.Error())
 	}
 	if _, err := Parse([]byte(`{"contract":2,"key":"x","new":true}`)); !errors.As(err, &ve) {
@@ -290,6 +290,23 @@ func TestParseRefusesBadUndoAndPreviewKeys(t *testing.T) {
 		_, err := Parse([]byte(`{"key":"x","kind":"declarative","base_url":"conn.base",` + actions + `}`))
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", actions, err)
+		}
+	}
+}
+
+func TestOutsideAndLeftWithAccessNeedLanguage12(t *testing.T) {
+	const module = `{"key":"x","kind":"declarative","language":%s,"base_url":"conn.base","actions":{"people":{"title":"People","read_only":true,"requests":[{"path":"'/p'"}]}},%s}`
+	for name, part := range map[string]string{
+		"outside": `"index":{"kinds":[{"kind":"person","label":"People","action":"people","rows":"out.rows","fields":{"id":"row.id","title":"row.name","outside":"row.role == 'customer'"}}]}`,
+		"a watch": `"watches":[{"key":"left","title":"Left","topic":"left_with_access","read":{"action":"people"},"says":"{count} on {system}"}]`,
+	} {
+		m, err := Parse([]byte(strings.NewReplacer("%s,\"base", "12,\"base", "%s}", part+"}").Replace(module)))
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if need, _ := m.LanguageNeeded(); need != AccessLanguage {
+			t.Errorf("%s needs language %d", name, need)
 		}
 	}
 }

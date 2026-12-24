@@ -110,9 +110,10 @@
     if (!same(a.name, who.name)) add(t("Name"), a.name);
     if (!same(a.email, who.email)) add(t("Email"), a.email);
     if (!same(a.login, a.email)) add(t("Login"), a.login);
-    if (a.two_step !== undefined) add(t("2-step sign-in"), a.two_step ? t("On") : t("Off"), a.two_step ? "ok" : "warn");
-    add(t("Last sign-in"), when(a.last_sign_in));
-    if (a.admin) add(t("Administrator"), t("Yes"));
+    if (typeof a.two_step === "boolean") add(t("2-step sign-in"), a.two_step ? t("On") : t("Off"), a.two_step ? "ok" : "warn");
+    else add(t("2-step sign-in"), t("Not known"));
+    add(t("Last sign-in"), when(a.last_sign_in) || t("Not known"));
+    if (a.admin !== false) add(t("Administrator"), a.admin ? t("Yes") : t("Not known"));
     add(t("Groups"), some(a.groups));
     add(t("Roles"), some(a.roles));
     for (const f of a.facts) if (!out.some((o) => same(o.label, f.label))) add(f.label, f.value);
@@ -155,7 +156,7 @@
             <div class="top">
               <Mark url={logoOf(a)} label={a.system} />
               <h3>{a.system}</h3>
-              <span class="state"><Dot state={a.on ? "ok" : "none"} />{a.on ? t("Active") : t("Turned off")}</span>
+              <span class="state"><Dot state={a.on ? "ok" : "none"} />{a.on ? t("Active") : a.on === false ? t("Turned off") : t("On or off: not known")}</span>
             </div>
             <Facts facts={facts(who, a)} />
             {#if fix}

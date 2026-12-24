@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/access"
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/aitools"
@@ -370,6 +371,9 @@ type nodeOps struct {
 
 	indexMu    sync.Mutex
 	indexCache *index.Cache
+	// access is who has access to what, worked out for accessKey.
+	access    *access.Table
+	accessKey accessKey
 
 	tasksMu sync.Mutex
 	tasks   *tasks.Engine

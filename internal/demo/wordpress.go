@@ -77,8 +77,8 @@ type wpData struct {
 
 func days(n int) time.Duration { return time.Duration(n) * 24 * time.Hour }
 
-// seedWordPress fills the website with invented content: staff accounts and a few suspicious
-// sign-ups from the last week, pages and posts, comments waiting for moderation (some of them
+// seedWordPress fills the website with invented content: staff accounts, one of them of an editor
+// who is no longer in the directory, a few suspicious sign-ups from the last week, pages and posts, comments waiting for moderation (some of them
 // spam), files nothing uses, plugins and themes.
 func seedWordPress(now time.Time) wpData {
 	d := wpData{nextID: 200}
@@ -91,10 +91,10 @@ func seedWordPress(now time.Time) wpData {
 		ago       int
 	}{
 		{"lena.hartmann", "administrator", 900}, {"priya.nair", "editor", 610},
-		{"ines.duarte", "editor", 420}, {"mei.chen", "author", 300},
+		{"ines.duarte", "editor", 420}, {"mei.chen", "author", 300}, {FormerUser, "editor", 760},
 	}
 	for i, st := range staff {
-		name := st.uid
+		name := formerName
 		for _, p := range people {
 			if p.uid == st.uid {
 				name = p.given + " " + p.family

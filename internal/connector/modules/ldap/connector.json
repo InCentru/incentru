@@ -666,7 +666,7 @@
         "action": "search",
         "input": {
           "filter": "get(conn, 'directory_type') == 'active_directory' ? '(&(objectCategory=person)(objectClass=user))' : '(|(objectClass=inetOrgPerson)(objectClass=posixAccount))'",
-          "attributes": "['cn', 'displayName', 'mail', 'uid', 'sAMAccountName', 'userPrincipalName', 'userAccountControl', 'adminCount', 'lastLogonTimestamp', 'title', 'department', 'departmentNumber']",
+          "attributes": "['cn', 'displayName', 'mail', 'uid', 'sAMAccountName', 'userPrincipalName', 'userAccountControl', 'adminCount', 'lastLogonTimestamp', 'pwdAccountLockedTime', 'title', 'department', 'departmentNumber']",
           "size_limit": "50000"
         },
         "rows": "get(out, 'entries', [])",
@@ -675,8 +675,8 @@
           "title": "first(asList(get(row, 'attributes.displayName')) + asList(get(row, 'attributes.cn')))",
           "email": "first(asList(get(row, 'attributes.mail')) + asList(get(row, 'attributes.userPrincipalName')))",
           "login": "first(asList(get(row, 'attributes.sAMAccountName')) + asList(get(row, 'attributes.uid')))",
-          "off": "get(conn, 'directory_type') == 'active_directory' && present(get(row, 'attributes.userAccountControl')) && (int(first(asList(get(row, 'attributes.userAccountControl')))) / 2) % 2 == 1",
-          "admin": "get(conn, 'directory_type') == 'active_directory' && first(asList(get(row, 'attributes.adminCount'))) == '1'",
+          "off": "get(conn, 'directory_type') == 'active_directory' ? (present(get(row, 'attributes.userAccountControl')) ? dyn((int(first(asList(get(row, 'attributes.userAccountControl')))) / 2) % 2 == 1) : dyn(null)) : (present(get(row, 'attributes.pwdAccountLockedTime')) ? dyn(first(asList(get(row, 'attributes.pwdAccountLockedTime'))) == '000001010000Z') : dyn(null))",
+          "admin": "get(conn, 'directory_type') == 'active_directory' ? dyn(first(asList(get(row, 'attributes.adminCount'))) == '1') : dyn(null)",
           "last_sign_in": "present(get(row, 'attributes.lastLogonTimestamp')) && first(asList(get(row, 'attributes.lastLogonTimestamp'))) != '0' ? dyn(int(first(asList(get(row, 'attributes.lastLogonTimestamp')))) / 10000000 - 11644473600) : dyn(null)"
         },
         "facts": [

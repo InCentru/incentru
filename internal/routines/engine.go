@@ -317,6 +317,10 @@ func (e *Engine) check(ctx context.Context, refs []string, v *indexView, run *Ru
 	for _, w := range e.resolve(refs) {
 		fs, err := e.runWatch(ctx, w, v, tasks.By{Tool: activity.RoutineTool, RoutineRun: run.ID, Routine: run.Name})
 		ok[w.ref()] = err == nil
+		if errors.Is(err, errNotWhole) {
+			// What it did find counts, and what it no longer finds is not over.
+			err = nil
+		}
 		if err != nil {
 			e.cfg.Log.Warn("a watch could not run", "watch", w.ref(), "error", err)
 			run.Did = append(run.Did, i18n.F("Could not check %s on %s.", i18n.M(w.w.Title), i18n.V(w.conn.Name)))

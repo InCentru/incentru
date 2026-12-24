@@ -112,6 +112,7 @@ type RoutineRun struct {
 // titles with people's details replaced.
 type RoutineFinding struct {
 	System string   `json:"system"`
+	Topic  string   `json:"topic,omitempty"`
 	Says   string   `json:"says"`
 	Count  int      `json:"count"`
 	Items  []string `json:"items,omitempty"`

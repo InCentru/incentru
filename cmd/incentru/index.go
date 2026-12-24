@@ -15,6 +15,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/InCentru/incentru/internal/access"
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/index"
@@ -70,6 +71,7 @@ func indexConns(directory, locksFile string, getenv func(string) string) func() 
 				if m.Index != nil {
 					ic.Spec = m.Index
 				}
+				ic.Category, ic.Directory = m.Category, access.PeopleSystem(m.Category)
 			}
 			if s := c.Index; s != nil {
 				ic.Off, ic.Limit = s.Off, s.Limit

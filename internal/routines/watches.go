@@ -98,11 +98,14 @@ func (e *Engine) allWatches() []watch {
 	if indexed {
 		out = append(out, watch{w: newAdmins, except: own})
 	}
+	if e.knowsWhoLeft() {
+		out = append(out, watch{w: leftAccess})
+	}
 	return out
 }
 
 // resolve finds the watches refs name: a topic names every watch about it, "<connection>:<key>"
-// one watch (the connection by id or name), and new_admins incentru's own.
+// one watch (the connection by id or name), and new_admins and left_access incentru's own.
 func (e *Engine) resolve(refs []string) []watch {
 	all := e.allWatches()
 	var out []watch
@@ -244,6 +247,8 @@ func withScope(vars map[string]any) map[string]any {
 func (e *Engine) runWatch(ctx context.Context, w watch, v *indexView, by tasks.By) ([]found, error) {
 	now := e.cfg.Now().Format(time.RFC3339)
 	switch {
+	case w.ref() == LeftAccess:
+		return e.whoLeft(w, v)
 	case w.w.Read != nil:
 		f, err := e.readWatch(ctx, w, now, by)
 		if err != nil || f == nil {

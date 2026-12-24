@@ -32,6 +32,13 @@ import (
 // SiteUser is the WordPress account the demo connection signs in as.
 const SiteUser = "example-admin"
 
+// FormerUser is someone who left Example Org: not in the directory any more, with an account on
+// the website that still works.
+const (
+	FormerUser = "viktor.olsen"
+	formerName = "Viktor Olsen"
+)
+
 // SiteDescription says what the website offers, for the demo connections' descriptions.
 const SiteDescription = `Example Org's website, a WordPress site with a WooCommerce shop, all invented and served on
 this computer. It has pages, blog posts, comments waiting for moderation (some of them spam),

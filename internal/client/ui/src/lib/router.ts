@@ -17,6 +17,7 @@ export interface Screen {
 export const SCREENS: Record<string, Screen> = {
   home: { place: "home", title: N_("Home") },
   find: { place: "find", title: N_("Find") },
+  people: { place: "find", title: N_("Who has access") },
   // An address and a window's title stay in the browser's history, on the disk: these two never
   // name who or what the page shows.
   person: { place: "find", title: N_("Person") },
@@ -50,6 +51,10 @@ const MOVED: Record<string, string> = { "what-ai-sees": "privacy", machine: "set
 
 /** PARTS are the chips above the screens of a place that has several. */
 export const PARTS: Partial<Record<Place, { name: string; label: string }[]>> = {
+  find: [
+    { name: "find", label: N_("Search") },
+    { name: "people", label: N_("Who has access") },
+  ],
   tasks: [
     { name: "tasks", label: N_("Do it now") },
     { name: "routines", label: N_("Runs by itself") },
@@ -62,6 +67,9 @@ export interface Route {
   /** The address as it should read. */
   hash: string;
 }
+
+/** ACCESS are the filters of who has access. An address may name one, and nothing else. */
+export const ACCESS = ["left", "admins", "no_two_step", "unused", "off_elsewhere", "not_in_main"];
 
 function decode(s: string): string {
   try {
@@ -80,6 +88,7 @@ export function parse(hash: string, onlyApprovals = false): Route {
   const arg = rest.join("/");
   // A link may carry a search, which is often someone's name: it is read, and leaves the address.
   if (name === "find") return { name, arg: arg ? decode(arg) : null, hash: "#find" };
+  if (name === "people" && !ACCESS.includes(arg)) return { name, arg: null, hash: "#people" };
   if (name === "connections" && !arg) name = "systems";
   if (name === "systems" && arg) name = "connections";
   if (name === "settings" && arg === "locks") return { name: "safety", arg: null, hash: "#safety" };

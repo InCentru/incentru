@@ -64,7 +64,8 @@ type WatchIndex struct {
 var (
 	// WatchTopics are what a watch may be about.
 	WatchTopics = []string{"site_down", "site_expiring", "dns_changed", "broken_links", "orders_not_shipped",
-		"paid_order", "low_stock", "new_admin", "public_files", "person_leaving", "person_joining", "backup_old", "no_two_step",
+		"paid_order", "low_stock", "new_admin", "public_files", "person_leaving", "person_joining",
+		"left_with_access", "backup_old", "no_two_step",
 		"unused_accounts", "sign_in_expiring", "storage_full", "tickets_waiting", "unhappy_customers",
 		"runs_failing", "security_alerts", "stale_changes", "warranty_ending", "audit_due", "unused_licences",
 		"incidents_open", "alerts_firing"}

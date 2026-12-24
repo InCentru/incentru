@@ -46,13 +46,66 @@ What you search for stays in the app's memory: it is not in the page's address. 
 people and things have addresses and window titles without names, so your browser's history holds
 none.
 
+## Who has access
+
+![Who has access: someone who left Example Org and still has an account on its website](images/app-access.png)
+
+**Find**, then **Who has access**, shows everyone's accounts side by side: a row for each person, a
+column for each system. In each place it says whether the account is on, whether it is an
+administrator and through which group or role, whether it signs in with a second step, and the
+last sign-in. What a system does not say is shown as **not known**, never as "no", and each filter
+says for how many accounts that is so.
+
+The buttons above the table show only:
+
+- **Left, still has access**: people who left, by your main list of people, and still have an
+  account somewhere else.
+- **Administrators** in any system.
+- **No second step**: they can sign in without one.
+- **Not signed in for 90 days**, by an account's last sign-in.
+- **Off in one, not in another**: turned off in one system, with an account in another that is on, or
+  may be.
+- **Not in** your main list of people.
+
+Customers, subscribers and contacts are left out, unless you tick **Customers and contacts too**.
+
+### Your main list of people
+
+One system says who works with you: usually the staff directory or the HR system. When only one of
+your systems can be it, incentru uses that one and says so; otherwise it asks. **Change** picks
+another.
+
+Someone is shown as left for one of three reasons, and the row says which:
+
+- **Turned off in** the main list.
+- **No longer in** the main list: incentru saw them there before. It remembers the people who
+  disappear from a directory, identity or HR system, and from the main list.
+- **Not in** the main list, **but has an address at** one of the domains its people have theirs at. This
+  finds people who left before incentru was there. It may also be a shared mailbox, or someone who
+  was never on the list: the words say only what incentru knows.
+
+While the main list has not been read to its end, for example because it is longer than the system's
+limit, only the first reason is used, and the page says so.
+
+**Someone is leaving** opens that task with the person filled in. **This is fine** takes an account out
+of the list for the reason shown, such as a shared mailbox; it comes back when there is another
+reason, or when you choose **Check it again** below the table. The morning check looks for people who
+left too (see [Routines](routines.md)).
+
+On a server or in a script, `incentru access` prints the same table. It writes names on a terminal only: in
+a file, or read by another program, they are replaced.
+
 ## What is kept
 
 For each system whose connector says how to list it:
 
 - **People:** name, email addresses, login, id, whether the account is turned off, whether it is an
   administrator, groups and roles, whether it signs in with a second step and when it last signed
-  in, where the system says so.
+  in, where the system says so, and that it does not where it doesn't.
+- **Who left:** which system is your main list of people, the accounts you said are fine, and the
+  name, email addresses and login of the last 10,000 people who disappeared from it, or from another
+  directory, identity or HR system. Turning a system's list off, or removing the system, forgets
+  what was kept from it.
 - **Groups:** name, email address and members.
 - **Other things:** id, title, state, whether it still needs something, when it was made and last
   changed, a link to it, a few key facts (a price, who can open a file, a plugin's version) and

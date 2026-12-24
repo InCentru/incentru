@@ -169,20 +169,6 @@ func foldedName(first, last string) (string, string) {
 	return folded(first), folded(last)
 }
 
-// webmail are the domains anyone can have an address at, which say nothing about how an
-// organisation names its people.
-var webmail = []string{"gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com",
-	"icloud.com", "me.com", "mac.com", "aol.com", "gmx.com", "gmx.net", "gmx.de", "web.de", "mail.com", "mail.ru",
-	"yandex.ru", "yandex.com", "proton.me", "protonmail.com", "zoho.com", "qq.com", "163.com"}
-
-func ownDomain(email string) string {
-	_, d, ok := strings.Cut(strings.ToLower(strings.TrimSpace(email)), "@")
-	if !ok || slices.Contains(webmail, d) {
-		return ""
-	}
-	return d
-}
-
 // staff are the accounts of the people of the organisation: those of its directory, identity
 // and HR systems, or every system's when those say too little, without a shop's customers.
 func staff(s *index.Searcher, conns []Conn) []index.Account {
@@ -201,11 +187,9 @@ func staff(s *index.Searcher, conns []Conn) []index.Account {
 		if c == "" {
 			c = category[snap.ConnName]
 		}
-		for _, a := range snap.Accounts {
-			if slices.ContainsFunc(a.Roles, func(r string) bool {
-				r = strings.ToLower(r)
-				return r == "customer" || r == "subscriber"
-			}) || c == "shop" || a.Email != "" && ownDomain(a.Email) == "" {
+		for i := range snap.Accounts {
+			a := snap.Accounts[i]
+			if snap.IsOutside(&a, c) || a.Email != "" && index.OwnDomain(a.Email) == "" {
 				continue
 			}
 			all = append(all, a)
@@ -308,7 +292,7 @@ func newDomain(s *index.Searcher, accounts []index.Account, colleague any) strin
 		if p := personOf(colleague, s); p != nil {
 			for _, r := range p.Accounts {
 				for _, a := range r.Account.AllEmails() {
-					if d := ownDomain(a); d != "" {
+					if d := index.OwnDomain(a); d != "" {
 						return d
 					}
 				}
@@ -317,7 +301,7 @@ func newDomain(s *index.Searcher, accounts []index.Account, colleague any) strin
 	}
 	counts := map[string]int{}
 	for _, a := range accounts {
-		if d := ownDomain(a.Email); d != "" {
+		if d := index.OwnDomain(a.Email); d != "" {
 			counts[d]++
 		}
 	}

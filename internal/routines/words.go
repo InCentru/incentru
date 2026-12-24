@@ -13,9 +13,11 @@ import (
 )
 
 var (
-	newAdminsSays  = i18n.F("People who became admins on {system}: {count}")
-	newAdminsTitle = i18n.F("New admins")
-	dayNames       = map[string]i18n.Msg{"mon": i18n.F("Mondays"), "tue": i18n.F("Tuesdays"), "wed": i18n.F("Wednesdays"),
+	newAdminsSays   = i18n.F("People who became admins on {system}: {count}")
+	newAdminsTitle  = i18n.F("New admins")
+	leftAccessSays  = i18n.F("People who left and still have an account in {system}: {count}")
+	leftAccessTitle = i18n.F("Someone who left still has access")
+	dayNames        = map[string]i18n.Msg{"mon": i18n.F("Mondays"), "tue": i18n.F("Tuesdays"), "wed": i18n.F("Wednesdays"),
 		"thu": i18n.F("Thursdays"), "fri": i18n.F("Fridays"), "sat": i18n.F("Saturdays"), "sun": i18n.F("Sundays")}
 	topicWords = map[string]i18n.Msg{
 		"site_down":          i18n.F("When a website stops answering"),
@@ -29,6 +31,7 @@ var (
 		"public_files":       i18n.F("When files are open to anyone"),
 		"person_leaving":     i18n.F("When someone is marked as leaving"),
 		"person_joining":     i18n.F("When someone new is about to join"),
+		"left_with_access":   i18n.F("When someone who left still has access"),
 		"backup_old":         i18n.F("When the newest backup is missing or old"),
 		"no_two_step":        i18n.F("When accounts have no 2-step sign-in"),
 		"unused_accounts":    i18n.F("When accounts go unused for 90 days"),
@@ -176,6 +179,9 @@ func (e *Engine) WatchTitle(lang string, w WatchInfo) string {
 	if w.Key == NewAdmins {
 		return newAdminsTitle.In(lang, nil)
 	}
+	if w.Key == LeftAccess {
+		return leftAccessTitle.In(lang, nil)
+	}
 	for _, c := range e.conns() {
 		if m := c.Module(); m != nil && c.ID == w.Conn {
 			if tr := m.Translations[lang][w.Title]; tr != "" {
@@ -203,6 +209,8 @@ func (e *Engine) says(lang string, f Finding) string {
 	switch {
 	case f.Watch == NewAdmins:
 		text = newAdminsSays.In(lang, nil)
+	case f.Watch == LeftAccess:
+		text = leftAccessSays.In(lang, nil)
 	case text == "":
 		return f.Says
 	default:

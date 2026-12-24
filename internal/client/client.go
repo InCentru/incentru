@@ -28,6 +28,7 @@ import (
 // Ops are what the Client can do on the node. Every call reads the node's state afresh.
 type Ops interface {
 	IndexOps
+	PeopleAccessOps
 	TaskOps
 	RoutineOps
 	JobOps

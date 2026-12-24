@@ -54,6 +54,7 @@ Commands:
   data        Show what incentru keeps here; save your setup to an encrypted file, bring one in,
               or delete everything
   locks       Try locks against past AI calls before turning them on
+  access      Show who has access to what, and who left and still has it
   index       See and refresh the list of people and other things kept from each system
   tasks       List, run and undo tasks of a few steps, such as "Someone is leaving"
   routines    Checks on a schedule, and "when this happens, do that"
@@ -185,6 +186,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		return runData(ctx, args[1:], stdout, stderr, getenv)
 	case "activity":
 		return runActivity(ctx, args[1:], stdout, stderr, getenv)
+	case "access":
+		return runAccess(ctx, args[1:], stdout, stderr, getenv)
 	case "index":
 		return runIndexCmd(ctx, args[1:], stdout, stderr, getenv)
 	case "tasks":
