@@ -165,14 +165,62 @@ export interface Account {
   name?: string;
   email?: string;
   login?: string;
-  on: boolean;
-  admin: boolean;
+  /** On, admin and two_step are null or missing when the system does not say. */
+  on: boolean | null;
+  admin: boolean | null;
   groups: string[];
   roles: string[];
   two_step?: boolean;
   last_sign_in?: string;
   url?: string;
   facts: Fact[];
+}
+
+/** AccessQuery picks people from the table of who has access. */
+export interface AccessQuery {
+  filter?: string;
+  text?: string;
+  systems?: string[];
+  outside?: boolean;
+  offset?: number;
+  limit?: number;
+}
+
+export interface AccessCell {
+  system: string;
+  account: string;
+  login?: string;
+  /** Null when the system does not say, as for admin and two_step. */
+  on: boolean | null;
+  admin: boolean | null;
+  admin_by?: string;
+  two_step: boolean | null;
+  last_sign_in?: string;
+  outside?: boolean;
+  left?: boolean;
+  fine?: boolean;
+}
+
+export interface AccessRow {
+  id: string;
+  name: string;
+  email?: string;
+  left?: string;
+  words?: string;
+  cells: AccessCell[];
+  maybe?: FindItem[];
+}
+
+export interface AccessView {
+  main: { system: string; chosen: boolean; whole: boolean } | null;
+  systems: { system: string; connector: string; people: number; own: number }[];
+  filters: { key: string; count: number; ready: boolean; known: boolean }[];
+  rows: AccessRow[];
+  total: number;
+  everyone: number;
+  not_said: { system: string; count: number; of: number }[];
+  fine: { account: string; system: string; person: string; name: string; words: string }[];
+  filling: boolean;
 }
 
 /** Pointing is the things of one kind in one system that point at the person or thing shown. */
@@ -582,6 +630,7 @@ export interface RoutineSummary {
 
 export interface RoutineFinding {
   system: string;
+  topic?: string;
   says: string;
   count: number;
   items?: string[];

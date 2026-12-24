@@ -14,6 +14,7 @@
   import Rail from "./parts/Rail.svelte";
   import ServerBar from "./parts/ServerBar.svelte";
   import Toast from "./parts/Toast.svelte";
+  import Access from "./places/Access.svelte";
   import Activity from "./places/Activity.svelte";
   import AITools from "./places/AITools.svelte";
   import Cloud from "./places/Cloud.svelte";
@@ -88,11 +89,12 @@
       {#if overview()?.paused && !approvalsOnly()}<PausedBar />{/if}
       {#if parts}
         <nav class="parts" bind:this={chips} aria-label={t(SCREENS[screen.place].title)}>
-          {#each parts as part (part.name)}<Chip label={chip(part.name, part.label)} href={`#${part.name}`} on={part.name === app.route.name || (part.name === "tasks" && (app.route.name === "task" || app.route.name === "run")) || (part.name === "routines" && app.route.name === "routine")} />{/each}
+          {#each parts as part (part.name)}<Chip label={chip(part.name, part.label)} href={`#${part.name}`} on={part.name === app.route.name || (part.name === "tasks" && (app.route.name === "task" || app.route.name === "run")) || (part.name === "routines" && app.route.name === "routine") || (part.name === "find" && app.route.name === "thing")} />{/each}
         </nav>
       {/if}
       {#if app.route.name === "home"}<Home />
       {:else if app.route.name === "find"}<Find />
+      {:else if app.route.name === "people"}<Access />
       {:else if app.route.name === "person"}<Person />
       {:else if app.route.name === "thing"}<Thing />
       {:else if app.route.name === "copy"}<CopySafely />

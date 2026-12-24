@@ -211,10 +211,14 @@ func (o *nodeOps) personCopy(ctx context.Context, cs *copyState, m *copies.Maske
 	}
 	var rows []map[string]string
 	for _, a := range v.Accounts {
-		rec := map[string]any{"id": a.ID, "name": a.Name, "email": a.Email, "login": a.Login, "off": !a.On,
-			"admin": a.Admin, "groups": strs(a.Groups), "roles": strs(a.Roles), "last_sign_in": when(a.LastSignIn)}
-		if a.TwoStep != nil {
-			rec["two_step"] = *a.TwoStep
+		rec := map[string]any{"id": a.ID, "name": a.Name, "email": a.Email, "login": a.Login, "groups": strs(a.Groups), "roles": strs(a.Roles), "last_sign_in": when(a.LastSignIn)}
+		if a.On != nil {
+			rec["off"] = !*a.On
+		}
+		for k, v := range map[string]*bool{"admin": a.Admin, "two_step": a.TwoStep} {
+			if v != nil {
+				rec[k] = *v
+			}
 		}
 		for _, f := range a.Facts {
 			k := factKey(f.Label)
@@ -357,8 +361,14 @@ func (o *nodeOps) findCopy(ctx context.Context, cs *copyState, m *copies.Masker,
 				}
 				for _, r := range h.Person.Accounts {
 					a := r.Account
-					add(map[string]any{"name": a.Name, "email": a.Email, "login": a.Login, "off": a.Off,
-						"admin": a.Admin, "groups": strs(s.People.AccountGroups(r))}, r.Snap)
+					rec := map[string]any{"name": a.Name, "email": a.Email, "login": a.Login, "groups": strs(s.People.AccountGroups(r))}
+					if on := a.On(); on != nil {
+						rec["off"] = !*on
+					}
+					if admin := a.AdminFlag(); admin != nil {
+						rec["admin"] = *admin
+					}
+					add(rec, r.Snap)
 				}
 			case h.Group != nil:
 				cols.add("id", i18n.Tc(ctx, "ID"))

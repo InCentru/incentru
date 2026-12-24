@@ -45,6 +45,11 @@ type Conn struct {
 	Spec  *contract.Index
 	Off   bool
 	Limit int
+	// Category is the connector's, such as directory or shop.
+	Category string
+	// Directory says the system may be the main list of people, so the people who go missing
+	// from it are remembered.
+	Directory bool
 }
 
 // Refresher keeps the index current: every Every, and when asked.
@@ -155,6 +160,7 @@ func (r *Refresher) refresh(ctx context.Context, name string, dueOnly bool) erro
 			_ = r.Store.Remove(id)
 		}
 		_ = r.Store.KeepStatuses(ids)
+		_ = r.Store.keepAccess(ids)
 	}
 	return nil
 }
@@ -187,9 +193,9 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn) error {
 	st.Fetched, st.Tried = 0, start
 	r.setStatus(c, st, StateRefreshing, "")
 
-	full := prev == nil || start.Sub(prev.LastFull) > fullEvery
+	full := prev == nil || prev.Format < snapFormat || start.Sub(prev.LastFull) > fullEvery
 	limit := cmp.Or(c.Limit, DefaultLimit)
-	next := &Snapshot{Conn: c.ID, ConnName: c.Name, Connector: c.Connector, At: start, Labels: map[string]string{}}
+	next := &Snapshot{Format: snapFormat, Conn: c.ID, ConnName: c.Name, Connector: c.Connector, At: start, Labels: map[string]string{}}
 	if !full {
 		next.LastFull = prev.LastFull
 	}
@@ -197,6 +203,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn) error {
 		return r.Read(ctx, c, action, input)
 	}
 	fetched, readable := 0, 0
+	people := false // the list of people was read whole
 	var refused error
 	var unread []UnreadKind
 	for i := range c.Spec.Kinds {
@@ -242,6 +249,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn) error {
 		}
 		readable++
 		add(next, k, entry, rows, incremental, prev)
+		people = people || k.Kind == KindPerson && !incremental
 		if next.Partial {
 			break
 		}
@@ -289,6 +297,9 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn) error {
 		next.LastFull = start
 	}
 	events := Diff(prev, next, full && !next.Partial, start)
+	if err := r.Store.keepGone(c, prev, next, people && !next.Partial, start); err != nil {
+		r.log().Warn("the people no longer in a system could not be saved", "connection", c.Name, "error", err)
+	}
 	if len(events) > 0 && prev != nil {
 		since := prev.At.Add(-overlap)
 		entries, _ := activity.Read(r.Activity, since)
@@ -433,6 +444,12 @@ func toAccount(r connector.IndexRow) Account {
 	a := Account{ID: text(f["id"]), Name: text(f["title"]), Email: text(f["email"]), Emails: texts(f["emails"]),
 		Login: text(f["login"]), Off: truth(f["off"]), Admin: truth(f["admin"]), Groups: texts(f["groups"]),
 		Roles: texts(f["roles"]), LastSignIn: when(f["last_sign_in"]), URL: text(f["url"]), Facts: facts(r)}
+	a.Outside = truth(f["outside"])
+	for _, k := range []string{"off", "admin"} {
+		if _, ok := f[k]; !ok {
+			a.NotKnown = append(a.NotKnown, k)
+		}
+	}
 	if v, ok := f["two_step"]; ok {
 		b := truth(v)
 		a.TwoStep = &b

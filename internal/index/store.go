@@ -113,11 +113,15 @@ func (s *Store) Load(conn string) (*Snapshot, error) {
 	if err := s.open(snapName(conn), b, &snap); err != nil {
 		return nil, err
 	}
+	snap.upgrade()
 	return &snap, nil
 }
 
-// Remove deletes the connection's snapshot.
+// Remove deletes the connection's snapshot, and what the main list of people kept of it.
 func (s *Store) Remove(conn string) error {
+	if err := s.forgetAccess(conn); err != nil {
+		return err
+	}
 	err := os.Remove(filepath.Join(s.dir(), conn+snapExt))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil

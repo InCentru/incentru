@@ -124,6 +124,9 @@ func TestApprovalsSessionReachesOnlyTheApprovals(t *testing.T) {
 	refused := []struct{ method, path, body string }{
 		{"GET", "/api/connections", ""},
 		{"GET", "/api/overview", ""},
+		{"POST", "/api/access", `{"filter":"left"}`},
+		{"PUT", "/api/access/main", `{"system":"Staff"}`},
+		{"POST", "/api/access/fine", `{"account":"c1/7","reason":"off","fine":true}`},
 		{"GET", "/api/sessions", ""},
 		{"GET", "/api/machine", ""},
 		{"GET", "/api/machine/addresses", ""},

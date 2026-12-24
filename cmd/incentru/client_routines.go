@@ -172,7 +172,7 @@ func routineRun(lang string, e *routines.Engine, r *routines.Run) client.Routine
 		out.Note = r.Note.In(lang, nil)
 	}
 	for _, f := range r.Found {
-		out.Found = append(out.Found, client.RoutineFinding{System: f.System, Says: e.Says(lang, f), Count: f.Count,
+		out.Found = append(out.Found, client.RoutineFinding{System: f.System, Topic: f.Topic, Says: e.Says(lang, f), Count: f.Count,
 			Items: f.Items, Fix: f.Fix})
 	}
 	for _, d := range r.Did {

@@ -38,7 +38,8 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ]
     },
     "host": {
@@ -1657,7 +1658,7 @@
         },
         "fields": {
           "type": "object",
-          "description": "Each standard field as a CEL value with row bound. id is required, and title too except for a person with an email or login. email, emails, login, off, admin, groups, roles, two_step and last_sign_in are a person's; email and members a group's.",
+          "description": "Each standard field as a CEL value with row bound. id is required, and title too except for a person with an email or login. email, emails, login, off, admin, groups, roles, two_step, last_sign_in and outside (language 12: a customer or contact rather than one of the organisation's own people) are a person's; a field that is left out or null is not known. email and members a group's.",
           "properties": {
             "id": {
               "type": "string"
@@ -1705,6 +1706,9 @@
               "type": "string"
             },
             "last_sign_in": {
+              "type": "string"
+            },
+            "outside": {
               "type": "string"
             },
             "members": {
@@ -1917,6 +1921,7 @@
             "public_files",
             "person_leaving",
             "person_joining",
+            "left_with_access",
             "backup_old",
             "no_two_step",
             "unused_accounts",

@@ -1,0 +1,117 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"context"
+	"io"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/routines"
+)
+
+func accessNames(v client.PeopleAccessView) string {
+	var out []string
+	for _, r := range v.Rows {
+		out = append(out, r.Name)
+	}
+	return strings.Join(out, ", ")
+}
+
+func TestExampleOrgShowsWhoLeftAndEveryAdministrator(t *testing.T) {
+	env, directory := startIndexedDemoWith(t, func(context.Context, string) error { return nil })
+	ops := &nodeOps{directory: directory, getenv: func(name string) string { return env[name] }}
+	ctx := context.Background()
+	look := func(q client.PeopleAccessQuery) client.PeopleAccessView {
+		t.Helper()
+		v, err := ops.PeopleAccess(ctx, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	left := look(client.PeopleAccessQuery{Filter: "left"})
+	if left.Main == nil || left.Main.System != demoDirectoryName || left.Main.Chosen || !left.Main.Whole {
+		t.Fatalf("main list: %+v", left.Main)
+	}
+	if accessNames(left) != "Viktor Olsen" || left.Rows[0].Words != "Not in staff-directory, but has an address at example.org" {
+		t.Fatalf("left: %+v", left.Rows)
+	}
+	cell := left.Rows[0].Cells[0]
+	if len(left.Rows[0].Cells) != 1 || cell.On != nil || cell.TwoStep != nil || !cell.LastSignIn.IsZero() || !cell.Left {
+		t.Errorf("the website does not say whether an account is on: %+v", cell)
+	}
+	admins := look(client.PeopleAccessQuery{Filter: "admins"})
+	if accessNames(admins) != "Lena Hartmann, Omar Haddad" {
+		t.Errorf("administrators: %s", accessNames(admins))
+	}
+	for _, r := range admins.Rows {
+		if r.Name == "Omar Haddad" && !slices.ContainsFunc(r.Cells, func(c client.AccessCell) bool { return c.AdminBy == "administrators" }) {
+			t.Errorf("why Omar is an administrator: %+v", r.Cells)
+		}
+	}
+	if v := look(client.PeopleAccessQuery{Text: "clara weiss"}); v.Total != 0 {
+		t.Errorf("a subscriber is among the staff: %s", accessNames(v))
+	}
+	if v := look(client.PeopleAccessQuery{Text: "clara weiss", Outside: true}); v.Total != 1 || !v.Rows[0].Cells[0].Outside {
+		t.Errorf("with subscribers: %s", accessNames(v))
+	}
+
+	// The morning check finds the account too.
+	e, err := ops.routineEngine()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(e.Watches(), func(w routines.WatchInfo) bool { return w.Ref == routines.LeftAccess }) {
+		t.Error("the check for people who left is not offered")
+	}
+
+	// Fine as it is, and not after all.
+	fine := client.AccessFineEdit{Account: cell.Account, Reason: "missing", Fine: true}
+	if err := ops.SetAccessFine(ctx, fine); err != nil {
+		t.Fatal(err)
+	}
+	if v := look(client.PeopleAccessQuery{Filter: "left"}); v.Total != 0 || len(v.Fine) != 1 || v.Fine[0].Name != "Viktor Olsen" {
+		t.Errorf("fine: %d left, %+v", v.Total, v.Fine)
+	}
+	fine.Fine = false
+	if err := ops.SetAccessFine(ctx, fine); err != nil {
+		t.Fatal(err)
+	}
+
+	// Taking his access away on the website clears it: a subscriber can do nothing there.
+	if code, out, errOut := invoke(t, env, "tasks", "run", "recipe:someone_leaving", "--input", "person=viktor.olsen@example.org", "--yes"); code != 0 {
+		t.Fatalf("someone is leaving: %d %s%s", code, out, errOut)
+	}
+	if code, out, errOut := invoke(t, env, "index", "refresh"); code != 0 {
+		t.Fatalf("index refresh: %d %s%s", code, out, errOut)
+	}
+	if v := look(client.PeopleAccessQuery{Filter: "left"}); v.Total != 0 {
+		t.Errorf("after his access was taken away: %+v", v.Rows)
+	}
+}
+
+func TestAccessCommandNamesPeopleOnATerminalOnly(t *testing.T) {
+	env, _ := startIndexedDemoWith(t, func(context.Context, string) error { return nil })
+	code, out, errOut := invoke(t, env, "access", "--filter", "left", "--json")
+	if code != 0 || strings.Contains(strings.ToLower(out), "viktor") || strings.Contains(out, `"account": "`+"c") || !strings.Contains(out, `"total": 1`) {
+		t.Fatalf("into a pipe: %d %s%s", code, out, errOut)
+	}
+	old := stdoutIsTerminal
+	stdoutIsTerminal = func(io.Writer) bool { return true }
+	t.Cleanup(func() { stdoutIsTerminal = old })
+	code, out, _ = invoke(t, env, "access", "--filter", "left")
+	if code != 0 || !strings.Contains(out, "Viktor Olsen") || !strings.Contains(out, "not known") || !strings.Contains(out, "Not in staff-directory") {
+		t.Fatalf("on a terminal: %d %s", code, out)
+	}
+	if code, _, errOut := invoke(t, env, "access", "--main", "nowhere"); code != 1 || !strings.Contains(errOut, "nowhere") {
+		t.Errorf("a main list that is not there: %d %s", code, errOut)
+	}
+	if code, out, _ := invoke(t, env, "access", "--main", demoWordPressName, "--filter", "not_in_main"); code != 0 || !strings.Contains(out, "Main list of people: "+demoWordPressName) {
+		t.Errorf("another main list: %d %s", code, out)
+	}
+}

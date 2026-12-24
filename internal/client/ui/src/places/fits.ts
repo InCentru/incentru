@@ -54,7 +54,7 @@ export function actionsFor(actions: ActionSummary[], tasks: TaskSummary[], kind:
 /** states are the states of an account a task can fit. */
 export function states(a: Account): string[] {
   const out: string[] = [];
-  if (!a.on) out.push("off");
+  if (a.on === false) out.push("off");
   if (a.two_step === false) out.push("two_step_off");
   return out;
 }

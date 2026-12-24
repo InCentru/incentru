@@ -60,6 +60,20 @@ class Finding {
   }
 }
 export const finding = new Finding();
+
+/** Looking is what the table of who has access is narrowed to. It stays in memory too. */
+class Looking {
+  text = $state("");
+  system = $state("");
+  /** Customers, subscribers and contacts are shown too. */
+  outside = $state(false);
+
+  clear() {
+    this.text = this.system = "";
+    this.outside = false;
+  }
+}
+export const looking = new Looking();
 /** find looks for text, on Find. */
 export function find(text: string): void {
   finding.clear();
@@ -79,6 +93,7 @@ export function clearCache(): void {
   cleared++;
   held = {};
   finding.clear();
+  looking.clear();
   cache.clear();
 }
 

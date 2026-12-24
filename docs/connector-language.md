@@ -22,6 +22,7 @@ contract](connector-contract.md) describes the rest of the file.
 | 9 | Language 8, plus `undo` as `{"action": …, "input": {…}}`: an undo whose input is built from what the action returned, such as the id of what it created. |
 | 10 | Language 9, plus the action keys `about` and `expert`: where a person finds the action in the app. See [Actions](connector-contract.md#actions). |
 | 11 | Language 10, plus what "Someone is joining" needs: the recipe `someone_joining`, the task key `sign_in`, the step keys `admin` and `taken`, inputs of type `new_password`, a group's `admin` in the index and the watch topic `person_joining`. See [Tasks](connector-contract.md#tasks). |
+| 12 | Language 11, plus a person's `outside` in the index and the watch topic `left_with_access`. |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:
@@ -34,7 +35,7 @@ A module written in a newer language than the incentru that reads it is refused 
 it needs:
 
 ```text
-the module is written in declarative language 12, and this incentru reads declarative languages 1 to 11: update incentru to run it (this is incentru 0.4.0)
+the module is written in declarative language 13, and this incentru reads declarative languages 1 to 12: update incentru to run it (this is incentru 0.4.0)
 ```
 
 Write a module in the lowest language that has what it needs, so that older incentru releases can
@@ -134,8 +135,11 @@ things of other kinds.
   the secrets; one that is not set is its default or null, so `present(conn.region)` is false
   rather than an error.
 - A `person` may also map `email`, `emails`, `login`, `off` (a bool: the account is turned off),
-  `admin`, `groups`, `roles`, `two_step` and `last_sign_in`, and needs a `title`, `email` or
-  `login`. A `group` may map `email`, `admin` (a bool: it gives administrator rights; language 11) and
+  `admin`, `groups`, `roles`, `two_step`, `last_sign_in` and `outside` (a bool: a customer, a
+  subscriber or a contact rather than one of the organisation's own people; language 12), and needs
+  a `title`, `email` or `login`. A field that is left out or null is shown as "not known", so give
+  `false` only when the system says so: `null` for a second step nobody can read, never `false`.
+  A `group` may map `email`, `admin` (a bool: it gives administrator rights; language 11) and
   `members` (a list of the members' emails, logins or ids),
   or list its members with a `members` action whose input has `group` bound.
 - `facts` are a few key facts worth showing and comparing, each a label and a CEL value shown as

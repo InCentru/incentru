@@ -255,6 +255,7 @@ func TestTheStateFileHoldsStandIns(t *testing.T) {
 func TestReadyRoutinesHaveSomethingToUse(t *testing.T) {
 	have := map[string]bool{
 		newAdmins.Topic:  true,
+		leftAccess.Topic: true,
 		"person_leaving": true, // BambooHR, from the marketplace
 		"person_joining": true, // an HR system, from the marketplace
 	}

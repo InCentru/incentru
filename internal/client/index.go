@@ -91,14 +91,15 @@ type PersonView struct {
 
 // PersonAccount is one of a person's accounts.
 type PersonAccount struct {
-	System     string    `json:"system"`
-	Connector  string    `json:"connector"`
-	ID         string    `json:"id"`
-	Name       string    `json:"name,omitempty"`
-	Email      string    `json:"email,omitempty"`
-	Login      string    `json:"login,omitempty"`
-	On         bool      `json:"on"`
-	Admin      bool      `json:"admin"`
+	System    string `json:"system"`
+	Connector string `json:"connector"`
+	ID        string `json:"id"`
+	Name      string `json:"name,omitempty"`
+	Email     string `json:"email,omitempty"`
+	Login     string `json:"login,omitempty"`
+	// On, Admin and TwoStep are null when the system does not say.
+	On         *bool     `json:"on"`
+	Admin      *bool     `json:"admin"`
 	Groups     []string  `json:"groups"`
 	Roles      []string  `json:"roles"`
 	TwoStep    *bool     `json:"two_step,omitempty"`

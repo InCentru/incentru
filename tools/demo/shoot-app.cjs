@@ -50,6 +50,10 @@ const [link, dir] = process.argv.slice(2);
     await page.waitForTimeout(1500);
     await shot("app-task-preview");
 
+    // Who left and can still get in.
+    await open("people/left", "main table");
+    await shot("app-access");
+
     // The shop's page, at everything it can do.
     await open("connections/shop", "#all");
     await page.locator("#all").evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 40));

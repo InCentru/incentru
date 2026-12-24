@@ -13,6 +13,10 @@ import (
 // IndexLanguage is the declarative language version a module with an index section needs.
 const IndexLanguage = 5
 
+// AccessLanguage is the declarative language version a module needs for a person's outside field
+// and a watch about left_with_access.
+const AccessLanguage = 12
+
 // Index says what kinds of things a connection's system holds (people, groups, pages, orders,
 // tickets, files, devices and the like) and how incentru lists them, for the index it keeps on
 // the machine. Every kind is described the same way: a title, its state, dates, a few key facts
@@ -105,8 +109,10 @@ var (
 	// IndexFields are the fields every kind may map; id and title are required.
 	IndexFields = []string{"id", "title", "state", "open", "created", "updated", "url"}
 	// IndexPersonFields are the further fields a person may map. A person needs one of title,
-	// email and login rather than a title.
-	IndexPersonFields = []string{"email", "emails", "login", "off", "admin", "groups", "roles", "two_step", "last_sign_in"}
+	// email and login rather than a title. outside says the person is a customer, a subscriber or
+	// a contact rather than one of the organisation's own people. A field that is left out or
+	// null is not known: only true and false are the system's answer.
+	IndexPersonFields = []string{"email", "emails", "login", "off", "admin", "groups", "roles", "two_step", "last_sign_in", "outside"}
 	// IndexGroupFields are the further fields a group may map; members is a list of the members'
 	// emails, logins or ids, and admin says the group gives administrator rights.
 	IndexGroupFields = []string{"email", "members", "admin"}

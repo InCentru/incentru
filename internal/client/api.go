@@ -304,6 +304,7 @@ func (s *Server) routes() http.Handler {
 		answer(w, s, call(func() (TestResult, error) { return s.ops.TestConnection(r.Context(), r.PathValue("name")) }))
 	})
 	s.indexRoutes(mux)
+	s.peopleAccessRoutes(mux)
 	s.taskRoutes(mux)
 	s.routineRoutes(mux)
 	s.jobRoutes(mux)

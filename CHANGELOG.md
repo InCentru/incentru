@@ -4,6 +4,18 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **See who has access to what.** **Find** has a new page, **Who has access**: a row for each person, a column for
+  each system. One press shows every administrator, who signs in without a second step, who has not
+  signed in for 90 days, who is turned off in one system but not in another, and who is not in your
+  main list of people. What a system does not say is shown as "not known", never as "no". On a server,
+  `incentru access` prints it. See [Who has access](docs/find.md#who-has-access).
+- **Find people who left and still have access.** incentru compares your main list of people, such as the
+  staff directory, with your other systems. The morning check tells you when it finds someone, and
+  one press opens **Someone is leaving** for them. A morning check that is already on keeps its own
+  list of checks: add "Someone who left still has access" to it.
+- **For connector authors:** language 12 adds a person's `outside` to the index, for customers and contacts,
+  and the watch topic `left_with_access`. A person's field that is null is now shown as "not known". See
+  [the connector language](docs/connector-language.md).
 - **Add a new colleague to every system from one form.** The new task **Someone is joining** suggests a
   login and an email address nobody has yet, makes the accounts, and adds the person to the same groups
   as a colleague you pick. Administrator rights are left out unless you tick them. It can run on their

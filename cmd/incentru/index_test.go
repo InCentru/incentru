@@ -17,6 +17,13 @@ import (
 // startIndexedDemo starts the demo systems and refreshes the index from them.
 func startIndexedDemo(t *testing.T) (map[string]string, string) {
 	t.Helper()
+	return startIndexedDemoWith(t, nil)
+}
+
+// startIndexedDemoWith starts them with install, which installs an integration. The website's
+// and the shop's come with incentru, so one that does nothing adds those two systems too.
+func startIndexedDemoWith(t *testing.T, install func(context.Context, string) error) (map[string]string, string) {
+	t.Helper()
 	env := standaloneEnv(t)
 	getenv := func(name string) string { return env[name] }
 	directory := stateDir("", getenv)
@@ -26,7 +33,7 @@ func startIndexedDemo(t *testing.T) (map[string]string, string) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	if _, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(string) {}); err != nil {
+	if _, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, install, func(string) {}); err != nil {
 		t.Fatal(err)
 	}
 	if code, out, errOut := invoke(t, env, "index", "refresh"); code != 0 {

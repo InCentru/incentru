@@ -41,7 +41,7 @@ Each turns on with one switch, and is offered when your systems can do what it n
 
 | Routine | What it does |
 |---|---|
-| Morning check | Every day at 08:00: is the website up and its certificate valid, are paid orders shipping, are there new admins, are files open to anyone, are backups recent, and are sign-ins, storage, tickets, customer ratings, automatic runs, security and monitoring alerts and incidents in order. It tells you what it found, and "All fine" when nothing. |
+| Morning check | Every day at 08:00: is the website up and its certificate valid, are paid orders shipping, are there new admins, does someone who left still have access (see [Who has access](find.md#who-has-access)), are files open to anyone, are backups recent, and are sign-ins, storage, tickets, customer ratings, automatic runs, security and monitoring alerts and incidents in order. It tells you what it found, and "All fine" when nothing. |
 | Weekly tidy-up | Mondays at 08:30: accounts without 2-step sign-in or unused for 90 days, paid seats nobody uses, pull requests left untouched, warranties ending and audits due. It tells you what it found. |
 | Tell me when the website is down | Every 15 minutes: does each website answer. It tells you once when one stops working and once when it is back, with about how long it was down. On from the start for a website you add in the app; its switch is on the website's page too. |
 | Big orders to Slack | When an order over an amount (500 unless you choose) is paid, posts it to the messaging connection you choose. Waits for your OK unless you turn that off. |

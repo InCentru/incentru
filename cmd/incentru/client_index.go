@@ -177,7 +177,7 @@ func (o *nodeOps) Person(ctx context.Context, id string, limit int) (client.Pers
 	for _, r := range p.Accounts {
 		a := r.Account
 		pa := client.PersonAccount{System: r.Snap.ConnName, Connector: r.Snap.Connector, ID: a.ID, Name: a.Name,
-			Email: a.Email, Login: a.Login, On: !a.Off, Admin: a.Admin, Groups: s.People.AccountGroups(r),
+			Email: a.Email, Login: a.Login, On: a.On(), Admin: a.AdminFlag(), Groups: s.People.AccountGroups(r),
 			Roles: a.Roles, TwoStep: a.TwoStep, LastSignIn: a.LastSignIn, URL: webURL(a.URL), Facts: []client.Fact{}}
 		if pa.Groups == nil {
 			pa.Groups = []string{}

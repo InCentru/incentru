@@ -22,6 +22,7 @@
   import Section from "../parts/Section.svelte";
   import Tile from "../parts/Tile.svelte";
   import { onServer } from "../lib/target.svelte";
+  import { leavingFor } from "./access";
   import { homeView, type Offer } from "./home";
 
   let now = $state(new Date());
@@ -93,6 +94,13 @@
       failed[key] = (e as Error).message;
     }
     busy = "";
+  }
+
+  /** takeAway opens "Someone is leaving" for the one person who left, or the list of them. */
+  async function takeAway(e: MouseEvent) {
+    e.preventDefault();
+    const href = await leavingFor(answers().tasks || []).catch(() => "");
+    location.hash = href || to("people", "left");
   }
 
   async function gotIt(key: string, run: string) {
@@ -168,7 +176,7 @@
           {/if}
           {#if failed[need.key]}<ErrorBox text={failed[need.key]} />{/if}
           {#snippet buttons()}
-            {#if need.button}<Button kind="primary" href={need.button.href}>{need.button.label}</Button>{/if}
+            {#if need.button}<Button kind="primary" href={need.button.href} onclick={need.left ? takeAway : undefined}>{need.button.label}</Button>{/if}
             {#if need.item?.fix}{@render fixButton(need.key, need.item, need.item.fix, true)}{/if}
             {#if need.item?.more}{@render fixButton(need.key, need.item, need.item.more, false)}{/if}
             {#if need.seen}
