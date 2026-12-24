@@ -6,7 +6,7 @@
   import { onMount } from "svelte";
   import { api, get, post } from "../lib/api";
   import { saveFile } from "../lib/copies";
-  import { setAddress } from "../lib/draft";
+  import { setSettings } from "../lib/draft";
   import { t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
   import { app, toast } from "../lib/store.svelte";
@@ -89,7 +89,7 @@
     busy = "";
   }
   function add() {
-    setAddress(view!.address!);
+    setSettings(WEBSITE, { addresses: view!.address! });
     location.hash = to("connect", WEBSITE);
   }
   const DOTS = { fix_now: "warn", worth_doing: "none", fine: "ok" } as const;

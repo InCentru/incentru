@@ -37,6 +37,9 @@ export const KINDS: Kind[] = [
 
 export const OTHER = "other";
 
+/** kindOf is the tile a system of connector answers, or "" when none names it. */
+export const kindOf = (connector: string): string => KINDS.find((k) => k.keys.includes(connector))?.key || "";
+
 /** The parts of an integration the quick start needs. */
 export interface Fits {
   key: string;

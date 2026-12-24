@@ -92,6 +92,9 @@ func (m *Module) Texts() []string {
 	for _, w := range m.Watches {
 		add(w.Title, w.Says)
 	}
+	if r := m.Recognise; r != nil {
+		add(r.Is, r.With)
+	}
 	return out
 }
 

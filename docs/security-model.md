@@ -139,6 +139,24 @@ browser, can see a WordPress password as it passes. So can a program on this com
 over incentru's port. The password can be taken back in WordPress, in the person's profile, under
 Application Passwords.
 
+### Looking at an address
+
+When a person asks what is at an address, incentru reads at most 16 pages there, at most 1 MiB of each,
+within 12 seconds. When a WordPress site is there, it then asks that site whether its sign-in button can
+work, as it does before a sign-in: the start of its API and its home page, within 5 seconds. It sends no
+cookie, key or password, and only reads (`GET`).
+
+- It asks only the address the person typed and, when its first page sends elsewhere, the address that one
+  names. A page on the internet can't send it to this computer or the local network.
+- It keeps to the owner's network locks, and never reads the addresses that hold a cloud machine's own
+  credentials.
+- The rules come from the integrations on this computer and from the signed marketplace index. A
+  rule sees one page and nothing else: no connection, no secret and no other page.
+- What a page says is only compared with the rules. The app shows the integration's words, never the
+  page's.
+
+A device that may only approve changes can't use it.
+
 ### InCentru Cloud, when enrolled
 
 `incentru` makes outbound connections only; InCentru Cloud cannot connect to it. An enrolled
@@ -437,6 +455,10 @@ Each claim and the test that checks it:
   `TestOneApprovalAddsTheSiteAndItsShop`, `TestSiteSignInThroughAServer`. A site cannot send the
   person or the token elsewhere: `TestWordPressThatCannotDoItSaysSo`,
   `TestNextcloudOnAnotherAddressIsRefused`.
+- Looking at an address reads that site only, within its limits, without a cookie or a key, and
+  follows neither an address nor a name into the local network: `TestLookGoesNowhereElse`,
+  `TestLookFollowsNoNameIntoTheLocalNetwork`, `TestLookStaysWithinItsLimits`,
+  `TestLookKeepsToTheOwnersLocks`.
 - Every non-read tool, the change half of an HTTP connection with each changing method, `run_workflow`,
   and a real run however `dry_run` is written, are held; reads and dry runs run at once:
   `TestApprovalGatesEveryChange`. It also takes each change through `run_action` and as a list of inputs.

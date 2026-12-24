@@ -51,8 +51,9 @@ func TestReleaseRoundTrip(t *testing.T) {
 	if err := json.Unmarshal(connectorJSON, &module); err != nil {
 		t.Fatal(err)
 	}
-	module["language"] = 4
-	module["translations"] = map[string]any{"ro": map[string]any{module["description"].(string): "Descriere în română."}}
+	module["language"] = 13
+	module["recognise"] = map[string]any{"is": "a helpdesk", "home": "text.contains('helpdesk')"}
+	module["translations"] = map[string]any{"ro": map[string]any{module["description"].(string): "Descriere în română.", "a helpdesk": "un serviciu de suport"}}
 	connectorJSON, _ = json.Marshal(module)
 	logo, _ := os.ReadFile(src + "logo.svg")
 	repo := t.TempDir()
@@ -149,7 +150,8 @@ func TestReleaseRoundTrip(t *testing.T) {
 	keys, _ := loadKeys("keys.json")
 	ix, err := marketplace.VerifyIndex(doc, sig, keys)
 	if err != nil || ix.Serial != 2 || ix.Integrations[0].Latest != "" || ix.Integrations[0].Logo != string(logo) ||
-		ix.Integrations[0].Descriptions["ro"] != "Descriere în română." || ix.Integrations[0].Releases[0].Withdrawn == nil ||
+		ix.Integrations[0].Descriptions["ro"] != "Descriere în română." ||
+		ix.Integrations[0].Recognise == nil || ix.Integrations[0].Recognise.Home == "" || ix.Integrations[0].Recognise.T("ro", "a helpdesk") != "un serviciu de suport" || ix.Integrations[0].Releases[0].Withdrawn == nil ||
 		ix.Integrations[0].Releases[0].URL != "https://github.com/example/integrations/releases/download/example_helpdesk/v1.0.0/example_helpdesk-1.0.0.tar.gz" {
 		t.Fatalf("%+v %v", ix, err)
 	}

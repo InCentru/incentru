@@ -867,7 +867,6 @@
  "Saved. Your AI gets this from its next session.": "Salvat. AI-ul tău primește asta de la următoarea sesiune.",
  "Say which field to change.": "Spune ce câmp să se schimbe.",
  "Scan it with your phone's camera. It works once, for 10 minutes.": "Scanează-l cu camera telefonului. Merge o singură dată, timp de 10 minute.",
- "Search systems": "Caută sisteme",
  "Searched {system}": "Am căutat în {system}",
  "Secrets never shown": "Secretele nu sunt arătate niciodată",
  "See how to set it up": "Vezi cum se configurează",
@@ -3526,5 +3525,38 @@
  "This site runs an older WordPress. The button needs WordPress %d.0 or newer.": "Site-ul are un WordPress mai vechi. Butonul are nevoie de WordPress %d.0 sau mai nou.",
  "This Nextcloud calls itself %s. Use that address.": "Acest Nextcloud își spune %s. Folosește adresa aceea.",
  "Only if you make the password yourself": "Doar dacă creezi chiar tu parola",
- "This site has application passwords turned off, so neither the button nor a password you make can work here. A security plugin or the site's host may have done that: turn them on, then try again.": "Site-ul are parolele de aplicație oprite, așa că aici nu funcționează nici butonul, nici o parolă creată de tine. Poate le-a oprit un modul de securitate sau firma de găzduire: pornește-le, apoi încearcă din nou."
+ "This site has application passwords turned off, so neither the button nor a password you make can work here. A security plugin or the site's host may have done that: turn them on, then try again.": "Site-ul are parolele de aplicație oprite, așa că aici nu funcționează nici butonul, nici o parolă creată de tine. Poate le-a oprit un modul de securitate sau firma de găzduire: pornește-le, apoi încearcă din nou.",
+ "It sent incentru on to {address}, so that address is used.": "Te-a trimis mai departe la {address}, așa că se folosește adresa aceea.",
+ "%s does not answer. Check the address.": "%s nu răspunde. Verifică adresa.",
+ "Added as {name}.": "Adăugat ca {name}.",
+ "Added as {name}, but its check says: {problem}": "Adăugat ca {name}, dar verificarea spune: {problem}",
+ "There is no %s. Check the address.": "Nu există %s. Verifică adresa.",
+ "See what is there": "Vezi ce este acolo",
+ "Looking at {address}…": "Se citește {address}…",
+ "Already added as {name}.": "Adăugat deja ca {name}.",
+ "What is at this address": "Ce este la această adresă",
+ "This is %s.": "Aici este %s.",
+ "This is %s with %s.": "Aici este %s cu %s.",
+ "Set it up by hand": "Configurează manual",
+ "incentru reads a few pages at this address to see which systems are there. It asks nobody else.": "incentru citește câteva pagini de la această adresă, ca să vadă ce sisteme sunt acolo. Nu întreabă pe nimeni altcineva.",
+ "Sign in and add {n} systems": {
+  "one": "Conectează-te și adaugă un sistem",
+  "few": "Conectează-te și adaugă {n} sisteme",
+  "other": "Conectează-te și adaugă {n} de sisteme"
+ },
+ "Add {n} systems": {
+  "one": "Adaugă un sistem",
+  "few": "Adaugă {n} sisteme",
+  "other": "Adaugă {n} de sisteme"
+ },
+ "%s sends to an address on your own network, which incentru doesn't follow. Type that address itself.": "%s trimite la o adresă din rețeaua ta, pe care incentru nu o urmează. Scrie chiar adresa aceea.",
+ "Its address is filled in. It needs a sign-in you type or paste.": "Adresa este completată. Mai are nevoie de datele de conectare, pe care le scrii sau le lipești.",
+ "Have a website or a system with an address? Type it, and incentru says what is there.": "Ai un site sau un sistem cu o adresă? Scrie-o, iar incentru îți spune ce este acolo.",
+ "Search, or type an address such as example.org": "Caută sau scrie o adresă, cum ar fi example.org",
+ "Search systems, or type an address": "Caută sisteme sau scrie o adresă",
+ "The certificate of %s is not trusted, so incentru did not read it. Add the system by hand from the list.": "Certificatul %s nu este de încredere, așa că incentru nu a citit site-ul. Adaugă sistemul manual, din listă.",
+ "The owner of this computer does not let incentru reach %s.": "Proprietarul acestui calculator nu îi permite lui incentru să ajungă la %s.",
+ "Type the address of a website or a system, such as example.org.": "Scrie adresa unui site sau a unui sistem, cum ar fi example.org.",
+ "You approve it on the site's own page. Nothing to copy.": "Aprobi pe pagina site-ului. Nu ai nimic de copiat.",
+ "A website answers there. incentru doesn't recognise the system behind it.": "Acolo răspunde un site. incentru nu recunoaște sistemul din spatele lui."
 }

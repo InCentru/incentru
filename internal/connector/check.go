@@ -331,6 +331,30 @@ func (c *checker) form(m *Module) {
 	if s := m.Connection.SignIn; s != nil {
 		c.signIn(m, s)
 	}
+	if m.Recognise != nil {
+		c.recognise(m, *m.Recognise)
+	}
+}
+
+func (c *checker) recognise(m *Module, r contract.Recognise) {
+	const where = "recognise"
+	if _, err := NewRecogniser(r); err != nil {
+		c.errorf(where, "%v", err)
+	}
+	if r.On == m.Key {
+		c.errorf(where+".on", "it names this module itself")
+	}
+	for _, field := range slices.Sorted(maps.Keys(r.Settings())) {
+		f, ok := m.Field(field)
+		switch {
+		case !ok && len(r.Set) == 0:
+			c.errorf(where, "the module has no field base_url: say which fields the address fills (set)")
+		case !ok:
+			c.errorf(where+".set."+field, "%q names no field of the connection", field)
+		case f.Secret:
+			c.errorf(where+".set."+field, "%q is a secret, which no page gives", field)
+		}
+	}
 }
 
 // placeholderRE finds the {key} placeholders of a sign-in or link URL.

@@ -269,6 +269,42 @@ func TestCheckFindsWhatBreaksTheContract(t *testing.T) {
 			m["language"] = 12
 			get(m, "connection")["sign_in"] = map[string]any{"type": "wordpress", "address": "{base_url}", "store": map[string]any{"username": "base_url", "password": "api_token"}}
 		}, "", "13"},
+		{"recognise without words", func(m map[string]any) {
+			m["language"] = 13
+			m["recognise"] = map[string]any{"home": "true"}
+		}, "", "say what it is"},
+		{"recognise without a rule", func(m map[string]any) {
+			m["language"] = 13
+			m["recognise"] = map[string]any{"is": "a helpdesk"}
+		}, "", "how the system shows itself"},
+		{"recognise with a path and no if", func(m map[string]any) {
+			m["language"] = 13
+			m["recognise"] = map[string]any{"is": "a helpdesk", "path": "/x"}
+		}, "", "go together"},
+		{"recognise on another host", func(m map[string]any) {
+			m["language"] = 13
+			m["recognise"] = map[string]any{"is": "a helpdesk", "path": "//example.net/x", "if": "true"}
+		}, "", "not a page of the site"},
+		{"recognise above the site", func(m map[string]any) {
+			m["language"] = 13
+			m["recognise"] = map[string]any{"is": "a helpdesk", "path": "/a/../../x", "if": "true"}
+		}, "", "not a page of the site"},
+		{"recognise that reads a connection", func(m map[string]any) {
+			m["language"] = 13
+			m["recognise"] = map[string]any{"is": "a helpdesk", "home": "conn.base_url == address"}
+		}, "", "does not compile"},
+		{"recognise that fills a secret", func(m map[string]any) {
+			m["language"] = 13
+			m["recognise"] = map[string]any{"is": "a helpdesk", "home": "true", "set": map[string]any{"api_token": "text"}}
+		}, "", "which no page gives"},
+		{"recognise that fills no field", func(m map[string]any) {
+			m["language"] = 13
+			m["recognise"] = map[string]any{"is": "a helpdesk", "home": "true", "set": map[string]any{"nothing": "host"}}
+		}, "", "names no field"},
+		{"recognise a part of itself", func(m map[string]any) {
+			m["language"] = 13
+			m["recognise"] = map[string]any{"is": "a shop", "with": "a shop", "on": m["key"], "home": "true"}
+		}, "", "this module itself"},
 		{"no actions", func(m map[string]any) { m["actions"] = map[string]any{} }, "", "no actions"},
 		{"no title", func(m map[string]any) { delete(get(m, "actions", "list_tickets"), "title") }, "", "no title"},
 		{"no output schema", func(m map[string]any) { delete(get(m, "actions", "list_tickets"), "output_schema") }, "", "JSON Schema"},
@@ -326,6 +362,16 @@ func TestCheckTakesAOneButtonSignIn(t *testing.T) {
 		if problems := checkMap(t, m, logo); Failed(problems) {
 			t.Errorf("%s: %v", typ, problems)
 		}
+	}
+}
+
+func TestCheckTakesARecogniseRule(t *testing.T) {
+	m, logo := exampleModule(t)
+	m["language"] = 13
+	m["recognise"] = map[string]any{"is": "a helpdesk", "home": "text.contains('helpdesk') && host != ''",
+		"path": "/api/?all=1", "if": "status == 200 && 'v3' in get(body, 'versions', [])", "set": map[string]any{"base_url": "address + '/api'"}}
+	if problems := checkMap(t, m, logo); Failed(problems) {
+		t.Fatalf("problems: %v", problems)
 	}
 }
 

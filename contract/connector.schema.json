@@ -216,6 +216,9 @@
     "index": {
       "$ref": "#/$defs/Index"
     },
+    "recognise": {
+      "$ref": "#/$defs/Recognise"
+    },
     "watches": {
       "type": "array",
       "description": "What is worth telling a person about that incentru can look for in the system. Routines run them.",
@@ -1944,6 +1947,47 @@
       "required": [
         "input"
       ]
+    },
+    "Recognise": {
+      "type": "object",
+      "description": "How the system shows itself at an address a person typed, so incentru can say what is there and fill in its form (language 13). home, if and the values of set are CEL over one page: status, headers, text, body, host and address.",
+      "required": [
+        "is"
+      ],
+      "properties": {
+        "is": {
+          "type": "string",
+          "description": "The system in a sentence, with its article, such as \"a WordPress site\". Translatable."
+        },
+        "with": {
+          "type": "string",
+          "description": "The system as a part of the one on names, such as \"a shop\". Translatable."
+        },
+        "on": {
+          "type": "string",
+          "description": "The key of the connector whose system this one is a part of. It is looked for only where that one was found."
+        },
+        "home": {
+          "type": "string",
+          "description": "True when the page at the address shows the system."
+        },
+        "path": {
+          "type": "string",
+          "description": "One more page of the site, starting with /, read when home does not say so."
+        },
+        "if": {
+          "type": "string",
+          "description": "True when the page at path shows the system."
+        },
+        "set": {
+          "type": "object",
+          "description": "Fields of the form that are not secret, each with the CEL that fills it. Without it, base_url takes address.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "Watch": {
       "type": "object",

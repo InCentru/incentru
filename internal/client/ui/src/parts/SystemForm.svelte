@@ -18,10 +18,12 @@
   import Switch from "./Switch.svelte";
 
   /** The settings of one system, built from what its integration declares: simple fields first, advanced ones folded away, secrets only ever written, and sign-in through the system's own page where it offers one. Adding and editing use the same form. */
-  let { connector, mode, detail, disabled = false, name = "", byHand = $bindable(false), signing = $bindable(false), onchange }: {
+  let { connector, mode, detail, given = {}, disabled = false, name = "", byHand = $bindable(false), signing = $bindable(false), onchange }: {
     connector: ConnectorInfo;
     mode: "new" | "edit";
     detail?: ConnectionDetail;
+    /** Settings a new system starts with. */
+    given?: Record<string, unknown>;
     disabled?: boolean;
     name?: string;
     /** Whether the person types the sign-in details of a system that also has a sign-in button. */
@@ -98,6 +100,7 @@
       return type === "json" ? JSON.stringify(cur, null, 2) : showPlain(cur);
     }
     if (has(f.name)) return type === "select" ? String(cur) : showPlain(cur);
+    if (!edit && typeof given[f.name] === "string") return given[f.name] as string;
     // A new system starts with the field's default filled in.
     return !edit && !none(f.default) && type !== "select" ? showPlain(f.default) : "";
   }
@@ -120,7 +123,7 @@
 
   let advOpen = $state(edit && advanced.some((f) => hasValue(f)));
   let signedIn = $state("");
-  let showKey = $state(edit);
+  let showKey = $state(edit || untrack(() => byHand));
   let busy = $state(false);
   let problem = $state("");
   let problemDetail = $state("");

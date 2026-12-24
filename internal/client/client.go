@@ -49,6 +49,8 @@ type Ops interface {
 	// SignInSetup is the sign-in of the connector start names, with its placeholders filled
 	// from the settings in start and, when editing, the connection's own.
 	SignInSetup(ctx context.Context, start SignInStart) (SignInSetup, error)
+	// Recognise reads the site at an address the person typed and says which systems are there.
+	Recognise(ctx context.Context, address string) (Recognised, error)
 	// MaskingPreview masks the edit's record, or ExampleRecord when it gives none, with the
 	// edit's settings, and saves nothing.
 	MaskingPreview(ctx context.Context, edit MaskingEdit) (Preview, error)
@@ -1454,6 +1456,38 @@ func (p *Problem) In(lang string) string {
 		return i18n.T(lang, p.Message)
 	}
 	return i18n.T(lang, p.format, p.args...)
+}
+
+// Recognised is what answers at an address, and the systems to add from it.
+type Recognised struct {
+	// Address is the site's address as it answers. Moved says it is on another host than the one
+	// typed.
+	Address string `json:"address"`
+	Moved   bool   `json:"moved,omitempty"`
+	// Says is one sentence, such as "This is a WordPress site with a shop."
+	Says    string             `json:"says"`
+	Systems []RecognisedSystem `json:"systems"`
+}
+
+// RecognisedSystem is one system to add from an address.
+type RecognisedSystem struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	Logo string `json:"logo,omitempty"`
+	// Here says its integration is on this computer; otherwise it is brought from the
+	// marketplace first.
+	Here bool `json:"here,omitempty"`
+	// Set are the settings the address fills in.
+	Set map[string]any `json:"set"`
+	// SignIn is the type of its sign-in when one approval on the site's own page is all that is
+	// left to do (contract.SignInWordPress or SignInNextcloud). Systems of the same Group are
+	// served by the same approval.
+	SignIn string `json:"sign_in,omitempty"`
+	Group  string `json:"group,omitempty"`
+	// Problem is why its button can't work at this site, in a sentence.
+	Problem string `json:"problem,omitempty"`
+	// Have is the name of the system already added for this address, or "".
+	Have string `json:"have,omitempty"`
 }
 
 // Problemf makes a Problem.

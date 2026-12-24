@@ -16,14 +16,16 @@
   import ConnectOne from "../parts/ConnectOne.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
+  import Found from "../parts/Found.svelte";
   import Logo from "../parts/Logo.svelte";
   import Mark from "../parts/Mark.svelte";
   import SiteDown from "../parts/SiteDown.svelte";
   import {
-    aiOptions, doneTitle, findings, foundLines, KINDS, NO_AI, nextLine, nextTasks, offered, OTHER, OTHER_AI, setupTool, signedLine, steps, toTurnOn,
+    aiOptions, doneTitle, findings, foundLines, kindOf, KINDS, NO_AI, nextLine, nextTasks, offered, OTHER, OTHER_AI, setupTool, signedLine, steps, toTurnOn,
     type Offered, type Tool,
   } from "./firstrun";
   import { CHECK_UP, newCheckUp } from "./checkup";
+  import { looksLikeAddress } from "./recognise";
   import { WEBSITE } from "./systems";
   import { problems } from "./home";
 
@@ -127,6 +129,24 @@
     taken = [...taken, name];
     s.signed = { ...s.signed, [here.kind.key]: signedLine(name, result?.counts) };
     s.added = [...s.added, name];
+  }
+
+  let typed = $state("");
+  // The address being looked at: only once the person asks, never while they type.
+  let looked = $state("");
+  // names are the ones taken when the address was looked at; the systems added there add theirs.
+  let names = $state.raw<string[]>([]);
+  function lookAt(e: Event) {
+    e.preventDefault();
+    if (!looksLikeAddress(typed)) return;
+    names = taken;
+    looked = typed.trim();
+  }
+  function foundOne(name: string, key: string, result?: TestResult) {
+    taken = [...taken, name];
+    s.added = [...s.added, name];
+    const kind = kindOf(key);
+    if (kind) s.signed = { ...s.signed, [kind]: signedLine(name, result?.counts) };
   }
 
   /** bring installs a system from the marketplace; its sign-in follows on the same screen. */
@@ -271,6 +291,14 @@
           <h1>{t("What do you look after?")}</h1>
           <p>{t("Pick all that apply. incentru will help you connect them, one at a time.")}</p>
         </div>
+        <form class="ask" onsubmit={lookAt}>
+          <label for="quick-address">{t("Have a website or a system with an address? Type it, and incentru says what is there.")}</label>
+          <div>
+            <input id="quick-address" type="text" inputmode="url" bind:value={typed} oninput={() => (looked = "")} placeholder={t("example.org")} autocomplete="off" autocapitalize="off" spellcheck="false" />
+            <Button type="submit" disabled={!looksLikeAddress(typed)}>{t("See what is there")}</Button>
+          </div>
+        </form>
+        {#if looked}<Found address={looked} taken={names} onadded={foundOne} />{/if}
         <div class="tiles" role="group" aria-label={t("What do you look after?")}>
           {#each KINDS as kind (kind.key)}
             <button type="button" class="tile" aria-pressed={s.picked.includes(kind.key)} onclick={() => toggle(kind.key)}>
@@ -280,7 +308,7 @@
         </div>
         <div class="nav">
           <Button size="large" onclick={back}>{t("Back")}</Button>
-          <Button kind="primary" size="large" onclick={next}>{s.picked.length ? t("Next") : t("Skip for now")}</Button>
+          <Button kind="primary" size="large" onclick={next}>{s.picked.length || s.added.length ? t("Next") : t("Skip for now")}</Button>
         </div>
       </section>
     {:else if s.step === 2}
@@ -426,6 +454,9 @@
   .tile[aria-pressed="true"],.tile[aria-checked="true"]{background:var(--surface-2);border-color:var(--text)}
   .tile .name{font-size:17px;font-weight:600}
   .tile .hint{font-size:14px;color:var(--text-2)}
+  .ask{display:flex;flex-direction:column;gap:10px;font-size:15px;color:var(--text-2)}
+  .ask div{display:flex;flex-wrap:wrap;gap:12px}
+  .ask input{flex:1 1 280px;min-width:0;box-sizing:border-box;height:52px;padding:0 16px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface-2);color:var(--text);font:inherit;font-size:17px}
   .which{display:flex;flex-wrap:wrap;gap:10px}
   .tile.small{min-height:52px;justify-content:center;padding:10px 18px}
   .nav{display:flex;justify-content:space-between;gap:12px}

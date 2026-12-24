@@ -23,7 +23,7 @@ contract](connector-contract.md) describes the rest of the file.
 | 10 | Language 9, plus the action keys `about` and `expert`: where a person finds the action in the app. See [Actions](connector-contract.md#actions). |
 | 11 | Language 10, plus what "Someone is joining" needs: the recipe `someone_joining`, the task key `sign_in`, the step keys `admin` and `taken`, inputs of type `new_password`, a group's `admin` in the index and the watch topic `person_joining`. See [Tasks](connector-contract.md#tasks). |
 | 12 | Language 11, plus a person's `outside` in the index and the watch topic `left_with_access`. |
-| 13 | Language 12, plus the `sign_in` types `wordpress` and `nextcloud`: signing in with one button to a system that needs no registered app; and a `note` by the button. See [Signing in](connector-contract.md#signing-in). |
+| 13 | Language 12, plus the `sign_in` types `wordpress` and `nextcloud`: signing in with one button to a system that needs no registered app; a `note` by the button; and `recognise`, which tells the system from its address. See [Signing in](connector-contract.md#signing-in) and [Recognising a system](connector-contract.md#recognising-a-system). |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:
