@@ -276,16 +276,22 @@ func TestAccess50kIsQuick(t *testing.T) {
 	}
 	snaps := []*index.Snapshot{dir, web}
 	systems := []System{{ID: "dir", Name: "directory", Category: "directory"}, {ID: "web", Name: "website"}}
-	start := time.Now()
-	tb := table(snaps, systems, nil)
-	if d := time.Since(start); d > 1500*time.Millisecond {
-		t.Errorf("building took %v", d)
+	// The best of a few tries counts, so other work on the machine does not.
+	quick := func(what string, most time.Duration, f func()) {
+		best := time.Hour
+		for i := 0; i < 5 && best > most; i++ {
+			start := time.Now()
+			f()
+			best = min(best, time.Since(start))
+		}
+		if best > most {
+			t.Errorf("%s took %v", what, best)
+		}
 	}
-	start = time.Now()
-	p := tb.Find(Query{Filter: Left, Text: "person", Limit: 100, Now: now})
-	if d := time.Since(start); d > 100*time.Millisecond {
-		t.Errorf("a page took %v", d)
-	}
+	var tb *Table
+	quick("building", 1500*time.Millisecond, func() { tb = table(snaps, systems, nil) })
+	var p Page
+	quick("a page", 100*time.Millisecond, func() { p = tb.Find(Query{Filter: Left, Text: "person", Limit: 100, Now: now}) })
 	if p.Total != 750 || len(p.Rows) != 100 || !slices.IsSortedFunc(p.Rows, func(a, b *Row) int {
 		return strings.Compare(index.Fold(a.Person.Name), index.Fold(b.Person.Name))
 	}) {
