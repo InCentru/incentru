@@ -276,7 +276,7 @@ func TestReadyRoutinesHaveSomethingToUse(t *testing.T) {
 	for _, r := range contract.ReadyRoutines() {
 		if !slices.ContainsFunc(r.Needs, func(n string) bool {
 			rec := contract.Recipe(n)
-			return n == "accounts" || have[n] || rec != nil && slices.ContainsFunc(rec.Sections, func(s string) bool { return sections[s] })
+			return n == "accounts" || n == "systems" || have[n] || rec != nil && slices.ContainsFunc(rec.Sections, func(s string) bool { return sections[s] })
 		}) {
 			t.Errorf("no system offers what the ready-made routine %s needs", r.Key)
 		}

@@ -84,14 +84,14 @@
     ["domain", N_("Domains")], ["dns_record", N_("DNS records")], ["message", N_("Messages")], ["event", N_("Events")], ["other", N_("Other things")],
   ];
   const OPS: [string, string][] = [["over", N_("is at least")], ["under", N_("is at most")], ["is", N_("is")], ["contains", N_("contains")]];
-  const KIND_OF_DO: Record<string, string> = { check: N_("Check"), tell: N_("Tell me"), task: N_("Run a task"), list: N_("Save a list"), review: N_("Make an access review") };
+  const KIND_OF_DO: Record<string, string> = { check: N_("Check"), tell: N_("Tell me"), task: N_("Run a task"), list: N_("Save a list"), review: N_("Make an access review"), check_up: N_("Make a check-up") };
 
-  const kindOf = (d: Do) => (d.check ? "check" : d.tell ? "tell" : d.task ? "task" : d.review ? "review" : "list");
+  const kindOf = (d: Do) => (d.check ? "check" : d.tell ? "tell" : d.task ? "task" : d.review ? "review" : d.check_up ? "check_up" : "list");
   const toggle = (list: string[], v: string, on: boolean) => (on ? [...new Set([...list, v])] : list.filter((x) => x !== v));
 
   function add(kind: string) {
     if (!model) return;
-    const d: Do = kind === "check" ? { check: { watches: [] } } : kind === "tell" ? { tell: { here: true } } : kind === "task" ? { task: { id: "" } } : kind === "review" ? { review: {} } : { list: { name: "", from: hasItem ? "found" : "index" } };
+    const d: Do = kind === "check" ? { check: { watches: [] } } : kind === "tell" ? { tell: { here: true } } : kind === "task" ? { task: { id: "" } } : kind === "review" ? { review: {} } : kind === "check_up" ? { check_up: {} } : { list: { name: "", from: hasItem ? "found" : "index" } };
     model.do.push(d);
   }
   function move(i: number, by: number) {
@@ -345,6 +345,12 @@
                 </select>
               </div>
               <p class="quiet">{t("It tells you here when the review is ready. Nothing is taken away before you go through it.")}</p>
+            {:else if d.check_up}
+              <select class="in" aria-label={t("System")} value={d.check_up.systems?.[0] || ""} onchange={(e) => (d.check_up!.systems = e.currentTarget.value ? [e.currentTarget.value] : undefined)}>
+                <option value="">{t("All systems")}</option>
+                {#each systems as s (s)}<option value={s}>{s}</option>{/each}
+              </select>
+              <p class="quiet">{t("It tells you here when something was fixed or is new, and says nothing otherwise.")}</p>
             {:else if d.list}
               <div class="row">
                 <input class="in" aria-label={t("List name")} placeholder={t("List name")} bind:value={d.list.name} />

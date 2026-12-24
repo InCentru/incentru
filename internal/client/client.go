@@ -30,6 +30,7 @@ type Ops interface {
 	IndexOps
 	PeopleAccessOps
 	ReviewOps
+	CheckUpOps
 	TaskOps
 	RoutineOps
 	JobOps

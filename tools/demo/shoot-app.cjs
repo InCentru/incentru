@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Takes the screenshots of the app that the README and docs/client.md show, on `incentru demo`:
-// the places, a person's page, who has access, an access review, a task at its check step, what a shop can do, and the three first-run questions.
+// the places, a person's page, who has access, an access review, a task at its check step, what a shop can do, a check-up, and the three first-run questions.
 //
 // Usage: node shoot-app.cjs <client link> <out dir>
 // Start the demo with `incentru demo --directory-address 127.0.0.1:0 --api-address 127.0.0.1:0`
@@ -69,6 +69,13 @@ const [link, dir] = process.argv.slice(2);
     await page.locator("#all").evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 40));
     await page.waitForTimeout(300);
     await shot("app-system-actions");
+
+    // A check-up of the website, which takes some seconds.
+    await open("checkups", "form");
+    await page.getByRole("link", { name: "Check up website", exact: true }).click();
+    await page.waitForSelector(".sum", { timeout: 60000 });
+    await page.waitForTimeout(500);
+    await shot("app-check-up");
 
     await open("tasks");
     await shot("app-tasks");

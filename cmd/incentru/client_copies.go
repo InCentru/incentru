@@ -115,6 +115,8 @@ func (o *nodeOps) makeCopy(ctx context.Context, cs *copyState, src client.CopySo
 		out.what, err = o.thingCopy(ctx, cs, m, c, src.Thing)
 	case src.Review != "" || src.Access != nil:
 		out.what, err = o.accessCopy(ctx, m, c, src)
+	case src.CheckUp != "":
+		out.what, err = o.checkUpCopy(ctx, m, c, src.CheckUp)
 	case src.Find != nil:
 		out.what = i18n.Tc(ctx, "search")
 		c.Kind = copies.KindList

@@ -46,33 +46,44 @@ func (e *Engine) makeReview(d contract.DoReview) (*access.Review, error) {
 	if e.cfg.Index == nil || e.cfg.Index() == nil || e.cfg.Env == nil {
 		return nil, access.ErrNobody
 	}
-	st := e.cfg.Index()
-	systems := e.peopleSystems(st)
-	kept, err := st.Access()
-	if err != nil {
-		return nil, err
-	}
-	same, err := st.Decisions()
+	t, snaps, err := e.accessTable()
 	if err != nil {
 		return nil, err
 	}
 	q := access.Query{Filter: d.Filter, Now: e.cfg.Now()}
-	var snaps []*index.Snapshot
-	for _, s := range systems {
-		if snap, err := st.Load(s.ID); err == nil && snap != nil {
-			snaps = append(snaps, snap)
-		}
-		if slices.Contains(d.Systems, s.ID) || slices.Contains(d.Systems, s.Name) {
-			q.Systems = append(q.Systems, s.ID)
+	for _, s := range snaps {
+		if slices.Contains(d.Systems, s.Conn) || slices.Contains(d.Systems, s.ConnName) {
+			q.Systems = append(q.Systems, s.Conn)
 		}
 	}
 	if len(d.Systems) > 0 && len(q.Systems) == 0 {
 		return nil, errors.New("none of its systems has a list of people")
 	}
-	r, err := access.Build(index.LinkPeople(snaps, same), snaps, systems, kept, same).NewReview(q)
+	r, err := t.NewReview(q)
 	if err != nil {
 		return nil, err
 	}
 	r.Routine = true
 	return r, (&access.Reviews{State: e.cfg.State, Env: e.cfg.Env}).Add(r)
+}
+
+// accessTable is who has access to what, from the lists kept on this machine, and the lists.
+func (e *Engine) accessTable() (*access.Table, []*index.Snapshot, error) {
+	st := e.cfg.Index()
+	systems := e.peopleSystems(st)
+	kept, err := st.Access()
+	if err != nil {
+		return nil, nil, err
+	}
+	same, err := st.Decisions()
+	if err != nil {
+		return nil, nil, err
+	}
+	var snaps []*index.Snapshot
+	for _, s := range systems {
+		if snap, err := st.Load(s.ID); err == nil && snap != nil {
+			snaps = append(snaps, snap)
+		}
+	}
+	return access.Build(index.LinkPeople(snaps, same), snaps, systems, kept, same), snaps, nil
 }

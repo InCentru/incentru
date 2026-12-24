@@ -372,6 +372,14 @@ func (e *Engine) continueRun(ctx context.Context, r contract.Routine, run *Run, 
 			if len(f) > 0 {
 				e.tell(ctx, r, run, contract.DoTell{Here: true}, f)
 			}
+		case d.CheckUp != nil:
+			checked = true
+			f := e.checkUps(ctx, run, *d.CheckUp)
+			fs = append(fs, f...)
+			vars["found"] = foundList(fs)
+			if len(f) > 0 {
+				e.tell(ctx, r, run, contract.DoTell{Here: true}, f)
+			}
 		case d.Task != nil:
 			if !e.task(ctx, r, run, *d.Task, vars, i) {
 				e.finishRun(run, fs)

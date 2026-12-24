@@ -609,6 +609,7 @@ export interface Do {
   task?: { id: string; input?: Record<string, string>; systems?: string[] };
   list?: { name: string; from: string; kinds?: string[]; systems?: string[]; text?: string };
   review?: { filter?: string; systems?: string[] };
+  check_up?: { systems?: string[] };
 }
 
 /** Routine is a routine as it is saved: when it starts, only if what, what it does. */
@@ -650,6 +651,8 @@ export interface RoutineFinding {
   fix?: string;
   /** The access review that is ready. */
   review?: string;
+  /** The check-up that found something changed. */
+  check_up?: string;
 }
 
 export interface RoutineRun {
@@ -736,6 +739,63 @@ export interface CopySource {
   /** review is an access review, and access the table of who has access. */
   review?: string;
   access?: { filter?: string; text?: string; systems?: string[]; outside?: boolean };
+  check_up?: string;
+}
+
+/** CheckUpSummary is a check-up in a list: of a system, or of a website by its address. */
+export interface CheckUpSummary {
+  id: string;
+  system?: string;
+  address?: string;
+  website: boolean;
+  made: string;
+  routine?: boolean;
+  fix_now: number;
+  worth_doing: number;
+  fine: number;
+  words: string;
+  /** What changed since the check-up before, such as "2 fixed, 1 new". */
+  change?: string;
+}
+
+export interface CheckUpStarted {
+  id: string;
+}
+
+export interface CheckUpItem {
+  title: string;
+  url?: string;
+  found_on?: string;
+  status?: number;
+}
+
+export interface CheckUpFinding {
+  key: string;
+  site?: string;
+  title: string;
+  means?: string;
+  do?: string;
+  who?: string;
+  items: CheckUpItem[];
+  /** How many items there are; items holds the first ones. */
+  count: number;
+  new?: boolean;
+}
+
+export interface CheckUpGroup {
+  key: "fix_now" | "worth_doing" | "fine";
+  title: string;
+  findings: CheckUpFinding[];
+}
+
+export interface CheckUpView extends CheckUpSummary {
+  state: "running" | "done" | "failed";
+  problem?: string;
+  groups: CheckUpGroup[];
+  fixed: string[];
+  skipped: string[];
+  pages?: number;
+  earlier: CheckUpSummary[];
 }
 
 /** ReviewSummary is an access review in the list. */

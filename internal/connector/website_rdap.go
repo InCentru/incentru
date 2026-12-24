@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/when"
 )
 
 // ianaBootstrap is IANA's list of the RDAP service of each top-level domain (RFC 9224).
@@ -86,6 +87,8 @@ type domainInfo struct {
 	Says       []string  `json:"says"`
 	// words says when the registration runs out, in a form any language can be made from.
 	words i18n.Msg
+	// silent says the registry publishes no dates at all.
+	silent bool
 }
 
 // domain reads the registration of host's domain from its registry over RDAP. A registry with no
@@ -115,6 +118,7 @@ func (w Website) domain(ctx context.Context, host string) domainInfo {
 		suffix = suffix[i+1:]
 	}
 	if base == "" {
+		d.silent = true
 		d.Says = []string{"The registry for ." + tld + " does not publish expiry dates"}
 		return d
 	}
@@ -174,13 +178,13 @@ func (w Website) domain(ctx context.Context, host string) domainInfo {
 		d.Says = []string{name + " is registered" + with + "; the registry does not say until when"}
 		return d
 	}
-	d.DaysLeft = daysUntil(d.Expires, now)
+	d.DaysLeft = when.DaysUntil(d.Expires, now)
 	if d.DaysLeft < 0 {
-		d.words = i18n.F("The registration of %s ran out on %s", i18n.V(name), dateMsg(d.Expires, now))
+		d.words = i18n.F("The registration of %s ran out on %s", i18n.V(name), when.Date(d.Expires, now))
 		d.Says = []string{fmt.Sprintf("The registration of %s ran out on %s%s", name, d.Expires.Format("2 January 2006"), with)}
 	} else {
-		d.words = i18n.F("%s is registered until %s (%s)", i18n.V(name), dateMsg(d.Expires, now), daysMsg(d.DaysLeft))
-		d.Says = []string{fmt.Sprintf("%s is registered until %s%s (%s)", name, d.Expires.Format("2 January 2006"), with, daysWords(d.DaysLeft))}
+		d.words = i18n.F("%s is registered until %s (%s)", i18n.V(name), when.Date(d.Expires, now), when.Days(d.DaysLeft))
+		d.Says = []string{fmt.Sprintf("%s is registered until %s%s (%s)", name, d.Expires.Format("2 January 2006"), with, when.Days(d.DaysLeft).English())}
 	}
 	return d
 }

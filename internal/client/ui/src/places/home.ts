@@ -102,6 +102,14 @@ function routineNeeds(a: Answers): Need[] {
         button: { label: t("Go through it"), href: to("review", review) }, seen: r.id,
       };
     }
+    const checked = found.filter((f) => f.check_up);
+    if (checked.length) {
+      return {
+        key: `routine:${r.id}`, dot: "warn", title: t("The check-up has news"), lines,
+        button: checked.length === 1 ? { label: t("Open the check-up"), href: to("checkup", checked[0].check_up) } : { label: t("Open the check-ups"), href: "#checkups" },
+        seen: r.id,
+      };
+    }
     const left = found.filter((f) => f.topic === "left_with_access");
     if (left.length && left.length === found.length) {
       return {

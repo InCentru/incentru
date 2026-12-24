@@ -334,7 +334,7 @@ func (s *Site) servePublic(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		b.WriteString("</ul>\n")
-		writeHTML(w, http.StatusOK, "Example Org", b.String())
+		writeHTML(w, http.StatusOK, "Example Org", pageHead("Notebooks, mugs and bags, made in small batches and sent from our workshop."), b.String())
 		return
 	}
 	slug := strings.Trim(r.URL.Path, "/")
@@ -344,11 +344,11 @@ func (s *Site) servePublic(w http.ResponseWriter, r *http.Request) {
 			if p.Slug == "shop" {
 				body += s.shopList()
 			}
-			writeHTML(w, http.StatusOK, p.Title+" – Example Org", "<h1>"+html.EscapeString(p.Title)+"</h1>\n"+body)
+			writeHTML(w, http.StatusOK, p.Title+" – Example Org", postHead(p), "<h1>"+html.EscapeString(p.Title)+"</h1>\n"+body)
 			return
 		}
 	}
-	writeHTML(w, http.StatusNotFound, "Page not found – Example Org",
+	writeHTML(w, http.StatusNotFound, "Page not found – Example Org", "",
 		"<h1>Page not found</h1>\n<p>It looks like nothing was found at this location.</p>")
 }
 
@@ -369,12 +369,29 @@ func (s *Site) shopList() string {
 	return b.String()
 }
 
-func writeHTML(w http.ResponseWriter, status int, title, body string) {
+// pageHead is the description a page has for search engines.
+func pageHead(description string) string {
+	return `<meta name="description" content="` + html.EscapeString(description) + `">`
+}
+
+// postHead is what a post's or a page's head says. Two pages are left with something to do, for
+// the check-up to find: contact has no description, and delivery is hidden from search engines.
+func postHead(p *wpPost) string {
+	switch p.Slug {
+	case "contact":
+		return ""
+	case "delivery":
+		return `<meta name="robots" content="noindex">`
+	}
+	return pageHead(p.Title + ", from Example Org's workshop.")
+}
+
+func writeHTML(w http.ResponseWriter, status int, title, head, body string) {
 	w.Header().Set("Content-Type", "text/html; charset=UTF-8")
 	w.WriteHeader(status)
 	fmt.Fprintf(w, `<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title>%s</title><meta name="generator" content="WordPress 6.8.1"></head>
+<head><meta charset="utf-8"><title>%s</title><meta name="generator" content="WordPress 6.8.1">%s</head>
 <body>
 <header><a href="/">Example Org</a> · <a href="/shop/">Shop</a> · <a href="/contact/">Contact</a></header>
 <main>
@@ -383,7 +400,7 @@ func writeHTML(w http.ResponseWriter, status int, title, body string) {
 <footer>© Example Org · <a href="/delivery/">Delivery and returns</a></footer>
 </body>
 </html>
-`, html.EscapeString(title), body)
+`, html.EscapeString(title), head, body)
 }
 
 func (s *Site) writeFeed(w http.ResponseWriter, base string) {

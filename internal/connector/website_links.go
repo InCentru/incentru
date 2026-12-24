@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"mime"
 	"net/http"
@@ -44,7 +45,11 @@ type robotsRule struct {
 }
 
 // parseRobots reads the group for "incentru" when there is one, otherwise the group for "*".
-func parseRobots(body []byte) robots {
+func parseRobots(body []byte) robots { return parseRobotsFor(body, "incentru") }
+
+// parseRobotsFor reads the group for agent, in lower case, when there is one, otherwise the group
+// for "*".
+func parseRobotsFor(body []byte, agent string) robots {
 	type group struct {
 		agents []string
 		r      robots
@@ -90,7 +95,7 @@ func parseRobots(body []byte) robots {
 	var star *robots
 	for _, g := range groups {
 		for _, a := range g.agents {
-			if strings.Contains(a, "incentru") {
+			if strings.Contains(a, agent) {
 				return g.r
 			}
 			if a == "*" && star == nil {
@@ -217,18 +222,28 @@ type siteLinks struct {
 	Says    []string `json:"says"`
 	// complete is true when the crawl read the site's address and was not stopped early.
 	complete bool
+	// robotsTxt is the site's robots.txt, when it has one.
+	robotsTxt []byte
+}
+
+// crawlLimits say how much of a site a crawl reads, and until when.
+type crawlLimits struct {
+	pages, outside int
+	deadline       time.Time
+	// visit, when set, is given each page read: its answer and its text.
+	visit func(resp *http.Response, body []byte)
 }
 
 func brokenStatus(code int) bool {
 	return code == http.StatusNotFound || code == http.StatusGone || code >= 500
 }
 
-// crawl reads up to limit pages of the site, one at a time and at least Pause apart (or the
+// crawl reads up to lim.pages pages of the site, one at a time and at least Pause apart (or the
 // robots.txt Crawl-delay), never a page robots.txt keeps out, and checks the links they hold.
 // It stops at the deadline, and a request that is cut short then says nothing about its link. Links to
-// other sites are checked with HEAD, at most maxOutsideLinks of them.
-func (w Website) crawl(ctx context.Context, s site, limit int, deadline time.Time) siteLinks {
-	ctx, cancel := context.WithDeadline(ctx, deadline)
+// other sites are checked with HEAD, at most lim.outside of them.
+func (w Website) crawl(ctx context.Context, s site, lim crawlLimits) siteLinks {
+	ctx, cancel := context.WithDeadline(ctx, lim.deadline)
 	defer cancel()
 	res := siteLinks{Address: s.Name, Broken: []brokenLink{}}
 	c := w.client(true)
@@ -237,7 +252,7 @@ func (w Website) crawl(ctx context.Context, s site, limit int, deadline time.Tim
 	root := *s.URL
 	root.Path, root.RawQuery = "/robots.txt", ""
 	if resp, body, err := w.fetch(ctx, c, http.MethodGet, root.String()); err == nil && resp.StatusCode == http.StatusOK {
-		rb = parseRobots(body)
+		rb, res.robotsTxt = parseRobots(body), body
 		if rb.delay > pause {
 			pause = rb.delay
 		}
@@ -262,7 +277,7 @@ func (w Website) crawl(ctx context.Context, s site, limit int, deadline time.Tim
 	queue := []*url.URL{s.URL}
 	foundOn[s.URL.String()] = s.URL.String()
 	var outside []*url.URL
-	for len(queue) > 0 && res.PagesChecked < limit {
+	for len(queue) > 0 && res.PagesChecked < lim.pages {
 		u := queue[0]
 		queue = queue[1:]
 		if !wait() {
@@ -291,6 +306,9 @@ func (w Website) crawl(ctx context.Context, s site, limit int, deadline time.Tim
 		if !isHTML(resp) || !sameSite(resp.Request.URL, s.URL) {
 			continue
 		}
+		if lim.visit != nil && resp.StatusCode < http.StatusBadRequest {
+			lim.visit(resp, body)
+		}
 		for _, l := range pageLinks(body, resp.Request.URL) {
 			key := l.String()
 			if _, ok := foundOn[key]; ok {
@@ -306,15 +324,18 @@ func (w Website) crawl(ctx context.Context, s site, limit int, deadline time.Tim
 		}
 	}
 	res.LinksChecked = res.PagesChecked
-	if len(outside) > maxOutsideLinks {
-		outside = outside[:maxOutsideLinks]
-	}
+	outside = outside[:min(len(outside), lim.outside)]
 	head := w.client(true)
 	for _, l := range outside {
 		code, err := w.linkStatus(ctx, head, l.String())
 		if err != nil && ctx.Err() != nil {
 			res.Stopped = true
 			break
+		}
+		var refused *EgressRefused
+		if errors.As(err, &refused) {
+			// The owner's list of allowed hosts leaves it out, which says nothing about the link.
+			continue
 		}
 		res.LinksChecked++
 		if err != nil || brokenStatus(code) {
@@ -367,7 +388,7 @@ func (w Website) links(ctx context.Context, conn, in map[string]any, ss []site) 
 				deadline = time.Now().Add(part)
 			}
 		}
-		r := w.crawl(ctx, s, limit, deadline)
+		r := w.crawl(ctx, s, crawlLimits{pages: limit, outside: maxOutsideLinks, deadline: deadline})
 		mem := w.recall(s.Name)
 		r.New = []string{}
 		for _, b := range r.Broken {

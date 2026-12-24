@@ -28,6 +28,8 @@ export const SCREENS: Record<string, Screen> = {
   tasks: { place: "tasks", title: N_("Tasks") },
   task: { place: "tasks", title: N_("Task") },
   run: { place: "tasks", title: N_("Task") },
+  checkups: { place: "tasks", title: N_("Check-ups") },
+  checkup: { place: "tasks", title: N_("Check-up") },
   routines: { place: "tasks", title: N_("Routines") },
   routine: { place: "tasks", title: N_("Routine") },
   activity: { place: "activity", title: N_("Activity") },

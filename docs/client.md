@@ -109,7 +109,7 @@ restart the tool so it sees incentru. Then **You're set** turns on and runs the 
 need no answers. It shows, for each system you added, what its first check found (for a website: how fast
 it answers and until when its certificate and domain are valid), then what the ready checks and the
 health check found. A website also has the switch of **Tell me when the website is down**, which is on.
-The buttons below open the app, run a task or two that answer at once, or add another system.
+**See what to fix** makes a [check-up](check-up.md) of the first of them. The other buttons open the app, run a task or two that answer at once, or add another system.
 
 Settings, **Run the first questions again**, opens the questions once more; it only adds, and
 changes nothing that is already set up. A routine you turned off stays off. While the demo runs or its connections are kept, Settings has
@@ -311,7 +311,8 @@ chart never do).
 **Tasks** has two parts. **Do it now** holds the jobs your systems offer, grouped by the kind of
 work, each a short flow: who or what, what happens when there is something to choose, a check of
 every change with its value now and after, and done, with undo. Something that only looks shows its
-results under its form. **Runs by itself** holds your routines, each with a switch, and the
+results under its form. **Check-up**, first on the page, tells what to fix on a website or in a system
+(see [Check-up](check-up.md)). **Runs by itself** holds your routines, each with a switch, and the
 ready-made ones. Home shows a few tasks under **Do something**. None of this needs an AI tool.
 See [Tasks](tasks.md) and [Routines](routines.md).
 

@@ -119,6 +119,8 @@ type RoutineFinding struct {
 	Fix    string   `json:"fix,omitempty"`
 	// Review is the access review that is ready to go through.
 	Review string `json:"review,omitempty"`
+	// CheckUp is the check-up that found something changed.
+	CheckUp string `json:"check_up,omitempty"`
 }
 
 // ReadyRoutine is a ready-made routine, turned on with one switch.

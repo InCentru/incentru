@@ -463,8 +463,11 @@ func tooLongForPDF(format string, sheet *copies.Sheet) error {
 
 // saveWithNames makes the file as it is, with people's names. Nothing of it is kept here.
 func (o *nodeOps) saveWithNames(ctx context.Context, save client.CopySave) (client.CopyFile, error) {
+	if save.Source.CheckUp != "" {
+		return o.saveCheckUp(ctx, save)
+	}
 	if save.Source.Review == "" && save.Source.Access == nil {
-		return client.CopyFile{}, client.Problemf(http.StatusBadRequest, "Only who has access and an access review can be saved with names.")
+		return client.CopyFile{}, client.Problemf(http.StatusBadRequest, "Only who has access, an access review and a check-up can be saved with names.")
 	}
 	r, marks, err := o.accessSource(ctx, save.Source)
 	if err != nil {

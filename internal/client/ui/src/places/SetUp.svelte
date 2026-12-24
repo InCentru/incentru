@@ -16,6 +16,7 @@
   import Mark from "../parts/Mark.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import SetupSteps from "../parts/SetupSteps.svelte";
+  import { newCheckUp } from "./checkup";
   import { WEBSITE } from "./systems";
 
   const key = $derived(app.route.arg || "");
@@ -50,7 +51,8 @@
 
   function added(as: string) {
     toast(t("{name} is added.", { name: as }));
-    location.hash = to("connections", as);
+    // A website is checked at once: its address is all that needs.
+    location.hash = website ? newCheckUp(as) : to("connections", as);
   }
 </script>
 

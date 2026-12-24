@@ -9,6 +9,7 @@
 package routines
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -79,6 +80,10 @@ type Finding struct {
 	Fix   string   `json:"fix,omitempty"`
 	// Review is the access review that is ready.
 	Review string `json:"review,omitempty"`
+	// CheckUp is the check-up that found something changed, and Words what changed, in a form
+	// any language can be made from.
+	CheckUp string    `json:"check_up,omitempty"`
+	Words   *i18n.Msg `json:"words,omitempty"`
 	// Over says what was found is over; Minutes is about how long it lasted, as the checks saw it.
 	Over    bool `json:"over,omitempty"`
 	Minutes int  `json:"minutes,omitempty"`
@@ -174,6 +179,8 @@ type Config struct {
 	// notifications off.
 	Notify    func(Notice)
 	NotifyOff func() bool
+	// Test runs the connection test of a system.
+	Test func(ctx context.Context, conn string) (TestResult, error)
 	// Activity is told of every run.
 	Activity func(activity.Entry)
 	// Mask replaces people's details in a value with stand-ins, the way AI tools get it.
@@ -557,14 +564,14 @@ func Check(r contract.Routine) error {
 	}
 	for i, d := range r.Do {
 		n := 0
-		for _, set := range []bool{d.Check != nil, d.Tell != nil, d.Task != nil, d.List != nil, d.Review != nil} {
+		for _, set := range []bool{d.Check != nil, d.Tell != nil, d.Task != nil, d.List != nil, d.Review != nil, d.CheckUp != nil} {
 			if set {
 				n++
 			}
 		}
 		where := fmt.Sprintf("do %d", i+1)
 		if n != 1 {
-			return fmt.Errorf("%s: give exactly one of check, tell, task, list and review", where)
+			return fmt.Errorf("%s: give exactly one of check, tell, task, list, review and check_up", where)
 		}
 		switch {
 		case d.Check != nil && len(d.Check.Watches) == 0:
