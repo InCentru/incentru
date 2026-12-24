@@ -14,6 +14,7 @@
   import Facts from "../parts/Facts.svelte";
   import Gone from "../parts/Gone.svelte";
   import Lately from "../parts/Lately.svelte";
+  import MoreActions from "../parts/MoreActions.svelte";
   import OpenIn from "../parts/OpenIn.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Points from "../parts/Points.svelte";
@@ -21,7 +22,7 @@
   import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
   import TaskButtons from "../parts/TaskButtons.svelte";
-  import { fitting, runsAbout } from "./fits";
+  import { actionsFor, fitting, runsAbout } from "./fits";
 
   let thing = $state.raw<ThingView | null>(null);
   let error = $state("");
@@ -52,9 +53,11 @@
   let runs = $state.raw<TaskRun[]>([]);
   onMount(() => {
     ask("tasks", "/api/tasks").catch(() => {});
+    ask("actions", "/api/actions").catch(() => {});
     get<TaskRun[] | null>("/api/runs").then((r) => (runs = r || []), () => {});
   });
   const fits = $derived(thing ? fitting(answers().tasks || [], thing.kind, [thing.system]) : []);
+  const more = $derived(thing ? actionsFor(answers().actions || [], answers().tasks || [], thing.kind, thing.label, [thing.system]) : []);
   const done = $derived(
     thing ? runsAbout(runs, (a) => a.kind === thing?.kind && a.id === thing?.id && a.system === thing?.system) : [],
   );
@@ -84,9 +87,10 @@
 
 {#if thing}
   {@const it = thing}
-  {@const me: FindItem = { kind: it.kind, id: it.id, ref: it.ref, title: it.title, system: it.system, state: it.state }}
+  {@const me: FindItem = { kind: it.kind, id: it.id, ref: it.ref, title: it.title, system: it.system, state: it.state, label: it.label }}
   {#key it.ref}
     <TaskButtons {fits} item={me} />
+    <MoreActions actions={more} item={me} />
     {#if facts.length}<div class="facts"><Facts {facts} /></div>{/if}
     {#each it.links as link, i (i)}
       <Section id={`link-${i}`} title={link.label}>

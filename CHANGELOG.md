@@ -4,6 +4,17 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Do everything your systems can do, without an AI tool.** Each system's page now lists every action
+  it has under **Everything you can do here**, sorted by what it is about, with what only looks apart
+  from what changes something. Actions that need a specialist, such as a query, are folded under "For
+  experts".
+- **Find what you want to do.** Press Ctrl K and type "refund" or "broken links": Find lists the matching
+  tasks and actions beside people and things. A person's or a thing's page has **More you can do**, with
+  them already filled in.
+- **Fewer steps.** Something that only looks shows its results under its form, on one page. A change
+  goes straight from its form to the check when there is nothing to choose.
+- **Results are easier to use.** Dates are written the way your language writes them, a row opens the
+  person or thing it is about, and tables fit a phone.
 - **The form of an action is easier to fill in.** Every field has a short label with its help under it,
   in the order you need them, with the less common ones under "More options". For your directory, your
   mailbox and your website you pick the person, the group, the message or the website instead of typing

@@ -12,6 +12,7 @@
   import type { ConnectionDetail, ConnectorInfo, TestResult as Result } from "../lib/systemtypes";
   import type { Health, IndexView, TaskSummary } from "../lib/types";
   import { when } from "../lib/when";
+  import ActionGroups from "../parts/ActionGroups.svelte";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
@@ -24,6 +25,7 @@
   import SystemForm from "../parts/SystemForm.svelte";
   import TestResult from "../parts/TestResult.svelte";
   import { cards, WEBSITE } from "./systems";
+  import { withoutTasks } from "./actions";
   import { nowFirst } from "./tasks";
 
   interface Advice {
@@ -58,6 +60,7 @@
     if (!answers().overview) refreshOverview().catch(() => {});
     ask("index", "/api/index").catch(() => {});
     ask("connections", "/api/connections").catch(() => {});
+    ask("actions", "/api/actions").catch(() => {});
     if (!answers().health) ask("health", "/api/health").catch(() => {});
     get<TaskSummary[] | null>(`/api/tasks?system=${encodeURIComponent(who)}`).then((k) => (tasks = nowFirst(k || [])), () => (tasks = []));
     get<{ items: Advice[] | null }>("/api/recommendations")
@@ -74,6 +77,7 @@
   const oneButton = $derived(!!connector?.sign_in && canSignIn());
   const card = $derived(cards(answers(), () => oneButton).find((c) => c.name === name));
   const list = $derived(answers().index?.systems?.find((s) => s.system === name));
+  const actions = $derived(withoutTasks((answers().actions || []).filter((a) => a.system === name), tasks));
   const test = $derived(detail?.last_test);
   const reads = $derived((detail?.actions || []).filter((a) => a.kind === "read").length);
   const changes = $derived((detail?.actions || []).length - reads);
@@ -237,6 +241,12 @@
           <li><a href={to("task", task.id)}><span>{task.title}</span>{#if task.changes}<span class="note">{t("Changes something: waits for your OK")}</span>{/if}</a></li>
         {/each}
       </ul>
+    </Section>
+  {/if}
+
+  {#if actions.length}
+    <Section id="all" title={t("Everything you can do here")}>
+      {#key name}<ActionGroups {name} {actions} kinds={list?.kinds} />{/key}
     </Section>
   {/if}
 

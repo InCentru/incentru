@@ -25,6 +25,11 @@ export const example = (): Required<Answers> => ({
   tasks: [
     { id: "recipe:someone_leaving", title: "Someone is leaving", family: "people", systems: ["Staff", "Helpdesk"], changes: true, report: false, steps: 3 },
   ],
+  actions: [
+    { id: "action:Staff:unlock", key: "unlock", title: "Unlock an account", system: "Staff", connector: "ldap", about: { key: "person", kind: "person", label: "People" }, changes: true, picks: [{ key: "who", kinds: ["person"] }] },
+    { id: "action:Staff:search", key: "search", title: "Search entries", system: "Staff", connector: "ldap", about: { key: "person", kind: "person", label: "People" }, changes: false, expert: true },
+    { id: "action:Helpdesk:ticket_list", key: "ticket_list", title: "List tickets", system: "Helpdesk", connector: "desk", about: { key: "ticket", kind: "ticket", label: "Tickets" }, changes: false },
+  ],
   approvals: { on: true, changes: [{ id: "abcd2345", ai_tool: "example", ai_tool_name: "Example AI", state: "pending", connection: "Staff", summary: "Turn off Priya Nair in Staff" }] },
   findings: [],
   offer: null,

@@ -10,10 +10,13 @@ import Find from "../src/places/Find.svelte";
 import FirstRun from "../src/places/FirstRun.svelte";
 import Home from "../src/places/Home.svelte";
 import Person from "../src/places/Person.svelte";
+import System from "../src/places/System.svelte";
+import TaskFlow from "../src/places/TaskFlow.svelte";
 import Settings from "../src/places/Settings.svelte";
 import Thing from "../src/places/Thing.svelte";
 import { example } from "./example";
 
+Element.prototype.scrollIntoView = () => {}; // jsdom has none
 const asked: string[] = [];
 function client(answers: Record<string, unknown>) {
   asked.length = 0;
@@ -233,4 +236,112 @@ test("Settings shows six groups with their values in words", async () => {
   expect(page.textContent).toContain("None yet. Add one, or use incentru without AI.");
   expect(page.textContent).toContain("Set by your organisation");
   expect(page.textContent).toContain("2.3 MB on this computer");
+});
+
+const type = async (page: HTMLElement, id: string, text: string) => {
+  const field = page.querySelector<HTMLInputElement>("#" + id)!;
+  field.focus();
+  field.value = text;
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+  await new Promise((ok) => setTimeout(ok, 300));
+  flushSync();
+};
+
+test("Find offers what can be done, first when the title says it", async () => {
+  const a = example();
+  client({ "/api/connections": a.connections, "/api/index": index, "/api/tasks": a.tasks, "/api/actions": a.actions, "/api/find": { groups: [people] } });
+  finding.text = "unlock";
+  const page = await show(Find);
+  expect(page.querySelector("[role=status]")!.textContent).toBe("2 found");
+  expect([...page.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Things you can do", "People"]);
+  expect(page.querySelector("a.row")!.getAttribute("href")).toBe("#task/action%3AStaff%3Aunlock");
+  await click(page, "Things you can do · 1");
+  expect([...page.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["Things you can do"]);
+});
+
+test("Find offers what can be done while no system has a list", async () => {
+  const a = example();
+  client({ "/api/connections": a.connections, "/api/index": { systems: [] }, "/api/tasks": [], "/api/actions": a.actions, "/api/find": { groups: [] } });
+  finding.text = "tickets";
+  const page = await show(Find);
+  expect(page.textContent).toContain("List tickets");
+  expect(page.textContent).not.toContain("Nothing found");
+});
+
+const system = async (actions: unknown[]) => {
+  app.route = { name: "connections", arg: "Staff", hash: "#connections/Staff" };
+  const a = example();
+  client({
+    "/api/connections": a.connections, "/api/index": a.index, "/api/overview": a.overview, "/api/health": a.health, "/api/connectors": [],
+    "/api/connections/Staff": { name: "Staff", connector: "ldap", actions: [], privacy: "", outside_content: false }, "/api/tasks": [], "/api/recommendations": { items: [] }, "/api/actions": actions,
+  });
+  return show(System);
+};
+
+test("a system's page lists what it can do, with what needs a specialist apart", async () => {
+  const page = await system(example().actions);
+  expect(page.textContent).toContain("Everything you can do here");
+  expect([...page.querySelectorAll("a.row")].map((x) => x.getAttribute("href"))).toEqual(["#task/action%3AStaff%3Aunlock", "#task/action%3AStaff%3Asearch"]);
+  expect(page.querySelector("details a.row")!.textContent).toContain("Search entries");
+  expect(page.textContent).not.toContain("List tickets");
+});
+
+test("while this computer may only look, changes are shown but don't open", async () => {
+  const page = await system(example().actions.map((x) => ({ ...x, blocked: x.changes })));
+  expect(page.querySelector(".row.off")!.textContent).toContain("Unlock an account");
+  expect(page.querySelector('a[href="#safety"]')).not.toBeNull();
+  expect(page.querySelector('a[href="#task/action%3AStaff%3Aunlock"]')).toBeNull();
+});
+
+const form = (more: object) => ({
+  id: "action:Shop:order_get", title: "Look at an order", systems: ["Shop"], changes: false, report: true, steps: 1, can_schedule: true,
+  steps_by_system: [{ system: "Shop", steps: [{ id: "do", title: "Look at an order", optional: false, on: true, changes: false }] }],
+  inputs: [{ key: "id", label: "Order", type: "order", pick: "order", kinds: ["order"], required: true }], ...more,
+});
+const open = async (f: ReturnType<typeof form>, from = "") => {
+  app.route = { name: "task", arg: f.id, hash: `#task/${f.id}` };
+  app.from = from;
+  const results = [{ label: f.title, columns: ["", ""], rows: [["Number", "1001"], ["Placed", "2026-01-05"]], parts: [{ label: "Items", columns: ["Name"], rows: [["Mug"]], links: ["thing/aaaabbbbccccdddd"] }] }];
+  client({
+    [`/api/tasks/${encodeURIComponent(f.id)}`]: f, "/api/routines/ready": [], "/api/find": { groups: [{ key: "order", kind: "order", label: "Orders", items: [{ kind: "order", id: "1001", title: "Order 1001", system: "Shop" }] }] },
+    [`/api/tasks/${encodeURIComponent(f.id)}/preview`]: { id: "p", report: true, changes: 0, expires: "2099-01-01T00:00:00Z", systems: [], results },
+  });
+  return show(TaskFlow);
+};
+
+test("something that only looks has its form and its results on one page", async () => {
+  const page = await open(form({}), "#connections/Shop");
+  expect(page.querySelector("a.back")!.textContent).toBe("Back to Shop");
+  expect(page.querySelector(".steps")).toBeNull();
+  expect(page.textContent).not.toContain("When?");
+  page.querySelector<HTMLInputElement>("#in-id")!.focus();
+  await new Promise((ok) => setTimeout(ok, 20));
+  flushSync();
+  expect(asked.some((x) => x.includes("system=Shop&kinds=order&q="))).toBe(true);
+  await click(page, "Order 1001");
+  await click(page, "Show");
+  expect(page.querySelector(".results")!.textContent).toContain("Jan 5, 2026");
+  expect(page.querySelector(".results td a")!.getAttribute("href")).toBe("#thing/aaaabbbbccccdddd");
+  expect(page.querySelector("form")).not.toBeNull();
+});
+
+test("what is not in the list can be typed", async () => {
+  const page = await open(form({}));
+  await click(page, "Type it instead");
+  await type(page, "in-id", "2002");
+  expect(page.querySelector<HTMLButtonElement>("button[type=submit]")!.disabled).toBe(false);
+});
+
+test("something that looks and asks nothing answers at once", async () => {
+  const page = await open(form({ inputs: [] }));
+  expect(page.querySelector(".results")!.textContent).toContain("Mug");
+});
+
+test("a change with nothing to choose goes from its form to the check, with rare fields folded", async () => {
+  const more = { key: "note", label: "Note", type: "text", required: false, more: true };
+  const page = await open(form({ changes: true, report: false, inputs: [more] }));
+  expect([...page.querySelectorAll(".steps li")].length).toBe(3);
+  expect(page.querySelector("details.more #in-note")).not.toBeNull();
+  await click(page, "Next: check the changes");
+  expect(asked.some((x) => x.startsWith("POST") && x.endsWith("/preview"))).toBe(true);
 });

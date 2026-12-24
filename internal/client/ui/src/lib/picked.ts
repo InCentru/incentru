@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The person or thing a task was started for from its page, waiting for the task's form to
-// open. In memory only, so the name never reaches an address or a window's title.
+// open. In memory only, so the name never reaches an address or a window's title. And how a
+// form's picked people and things are sent.
 
-import type { FindItem } from "./types";
+import type { FindItem, TaskInput } from "./types";
 
 let held: { task: string; item: FindItem } | undefined;
 
@@ -17,4 +18,37 @@ export function takePicked(task: string): FindItem | undefined {
   const h = held;
   held = undefined;
   return h?.task === task ? h.item : undefined;
+}
+
+/** kindsOf are the kinds an input picks from; none when it takes no person or thing. */
+export const kindsOf = (i: TaskInput): string[] => (i.kinds?.length ? i.kinds : i.pick ? [i.pick] : []);
+
+/**
+ * inList says a thing of a kind, from the list with the label, is one the list wanted holds.
+ * People and groups have one list each, whatever a system calls it.
+ */
+export const inList = (kind: string, label: string | undefined, wanted: string | undefined): boolean =>
+  !wanted || !label || kind === "person" || kind === "group" || label === wanted;
+
+/** slotFor is the first input that takes the person or thing. */
+export const slotFor = (inputs: TaskInput[], item: FindItem): TaskInput | undefined =>
+  inputs.find((i) => kindsOf(i).includes(item.kind) && inList(item.kind, item.label, i.list));
+
+/** filled says an input has a value. */
+export function filled(v: unknown): boolean {
+  if (Array.isArray(v)) return v.length > 0;
+  return v !== undefined && v !== null && String(v).trim() !== "";
+}
+
+const one = (v: unknown): unknown => {
+  if (!v || typeof v !== "object") return v;
+  const item = v as FindItem;
+  if (item.kind === "person") return { person: item.id, title: item.title };
+  return { id: item.id, system: item.system || "", kind: item.kind, title: item.title };
+};
+
+/** sent is what the Client is sent for an input: picked people and things as a task reads them. */
+export function sent(i: TaskInput, v: unknown): unknown {
+  if (!i.pick) return v;
+  return Array.isArray(v) ? v.map(one) : one(v);
 }

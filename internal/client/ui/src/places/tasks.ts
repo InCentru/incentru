@@ -5,7 +5,7 @@
 
 import { literal } from "../lib/cel";
 import { N_, t, tn } from "../lib/i18n";
-import type { Routine, TaskForm, TaskPlan, TaskRun, TaskStepView, TaskSummary, TaskSystemView } from "../lib/types";
+import type { Routine, TaskForm, TaskPlan, TaskRun, TaskShown, TaskStepView, TaskSummary, TaskSystemView } from "../lib/types";
 
 /** FAMILIES are the kinds of work, in the order Tasks shows them. */
 export const FAMILIES: [string, string][] = [
@@ -71,7 +71,8 @@ export function changes(systems: TaskSystemView[] | null): ChangeRow[] {
     if (sys.off || sys.left_out) continue;
     for (const step of (sys.steps || []).filter(changing)) {
       if (step.later) {
-        rows.push({ system: sys.system, what: step.title, now: "", after: t("Worked out when it runs") });
+        const what = step.wait_days ? `${step.title} · ${tn(step.wait_days, "After {n} day", "After {n} days")}` : step.title;
+        rows.push({ system: sys.system, what, now: "", after: t("Worked out when it runs") });
         continue;
       }
       for (const item of step.items || []) {
@@ -97,6 +98,26 @@ export function count(plan: Pick<TaskPlan, "changes" | "systems">): string {
   const systems = (plan.systems || []).filter((s) => !s.off && !s.left_out && (s.steps || []).some(changing)).length;
   const n = tn(plan.changes, "{n} change", "{n} changes");
   return systems > 1 ? t("{changes} in {systems} systems", { changes: n, systems }) : n;
+}
+
+/** permanent says some change of the plan can't be undone. */
+export const permanent = (systems: TaskSystemView[] | null): boolean =>
+  (systems || []).some((s) => !s.off && !s.left_out && (s.steps || []).some((k) => changing(k) && k.undo === "no"));
+
+/** choosing says a person can choose what a task does: which systems, or which optional steps. */
+export const choosing = (form: Pick<TaskForm, "steps_by_system">): boolean =>
+  form.steps_by_system.length > 1 || form.steps_by_system.some((s) => s.steps.some((k) => k.optional));
+
+/** csv is a report's results as a spreadsheet file reads them, each table with its name above it. */
+export function csv(results: TaskShown[]): string {
+  const line = (cells: string[]) => cells.map((c) => `"${String(c ?? "").replaceAll('"', '""')}"`).join(",");
+  const table = (r: TaskShown): string[] => {
+    const lines = [line([r.label])];
+    if (r.columns?.length) lines.push(line(r.columns), ...(r.rows || []).map(line));
+    else if (r.value || !r.parts?.length) lines.push(line([r.value || ""]));
+    return [lines.join("\n"), ...(r.parts || []).flatMap(table)];
+  };
+  return results.flatMap(table).join("\n\n");
 }
 
 /** undoable says some change of the plan can be undone. */

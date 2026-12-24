@@ -742,7 +742,7 @@ func shown(cs contract.Step, s *System, results map[string]any, it *Item, e *Eng
 		row := make([]string, len(cs.Show.Columns))
 		for j, c := range cs.Show.Columns {
 			if v, err := connector.EvalTask(c.Value, withRow(vars, r)); err == nil {
-				row[j] = preview.Words(v)
+				row[j] = cell(v)
 			}
 		}
 		sh.Rows = append(sh.Rows, row)

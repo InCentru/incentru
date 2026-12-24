@@ -10,6 +10,7 @@
   import { answers, ask, finding, keep } from "../lib/store.svelte";
   import type { FindGroup, FindResult, IndexView } from "../lib/types";
   import { names, when } from "../lib/when";
+  import ActionRows from "../parts/ActionRows.svelte";
   import Button from "../parts/Button.svelte";
   import Card from "../parts/Card.svelte";
   import Chip from "../parts/Chip.svelte";
@@ -20,6 +21,7 @@
   import SearchField from "../parts/SearchField.svelte";
   import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
+  import { matching } from "./actions";
 
   const EACH = 10; // of each kind in Everything
   const ONE = 50; // with one kind chosen
@@ -29,7 +31,13 @@
   const none = $derived(answers().connections?.length === 0);
   const size = (g: FindGroup) => g.items.length + (g.more || 0);
   const groups = $derived(finding.all?.groups || []);
-  const total = $derived(groups.reduce((n, g) => n + size(g), 0));
+  // Tasks and actions are searched here, among the lists the app already has.
+  const DO = "actions"; // the chip of things to do
+  const FEW = 6;
+  const todo = $derived(matching(answers().tasks || [], answers().actions || [], finding.text));
+  const doing = $derived(finding.chip === DO);
+  const things = $derived(groups.reduce((n, g) => n + size(g), 0));
+  const total = $derived(things + todo.found.length);
   const shown = $derived(
     finding.chip ? groups.filter((g) => g.key === finding.chip).map((g) => (finding.one?.key === g.key ? finding.one : g)) : groups,
   );
@@ -54,7 +62,7 @@
       finding.all = got;
       const chosen = got.groups?.find((g) => g.key === finding.chip);
       if (chosen) lookIn(chosen);
-      else finding.chip = "";
+      else if (finding.chip !== DO) finding.chip = "";
     } catch (e) {
       if (finding.asked !== q) return;
       finding.all = finding.one = null;
@@ -139,6 +147,8 @@
   onMount(() => {
     ask("connections", "/api/connections").catch(() => {});
     ask("index", "/api/index").catch(() => {});
+    ask("tasks", "/api/tasks").catch(() => {});
+    ask("actions", "/api/actions").catch(() => {});
     return () => {
       here = false;
       clearTimeout(timer);
@@ -172,13 +182,25 @@
   const title = (g: FindGroup) => (g.systems?.length === 1 ? t("{label} in {system}", { label: g.label, system: g.systems[0] }) : g.label);
 </script>
 
+{#snippet toDo()}
+  {#if todo.found.length && (!finding.chip || doing)}
+    <Section id="things-to-do" title={t("Things you can do")}>
+      <ActionRows items={doing ? todo.found : todo.found.slice(0, FEW)} systems />
+      {#if !doing && todo.found.length > FEW}
+        <div><Button onclick={() => (finding.chip = DO)}>{t("Show all {n}", { n: todo.found.length })}</Button></div>
+      {/if}
+    </Section>
+  {/if}
+{/snippet}
+
 <PageHeader title={t("Find")} line={t("Looks in all your systems at once. The search runs on this computer.")} />
 <div class="search">
   <SearchField bind:value={text} onsearch={search} oninput={soon}
     count={finding.text && finding.all ? tn(total, "{n} found", "{n} found") : undefined} />
-  {#if groups.length > 1}
+  {#if groups.length + Number(todo.found.length > 0) > 1}
     <div class="chips" role="group" aria-label={t("Show")}>
       <Chip label={`${t("Everything")} · ${total}`} on={!finding.chip} onclick={() => pick()} />
+      {#if todo.found.length}<Chip label={`${t("Things you can do")} · ${todo.found.length}`} on={doing} onclick={() => ((finding.chip = DO), (finding.one = null))} />{/if}
       {#each groups as group (group.key)}
         <Chip label={`${group.label} · ${size(group)}`} on={finding.chip === group.key} onclick={() => pick(group)} />
       {/each}
@@ -214,7 +236,8 @@
       {@const src = { find: { q: "", systems: [finding.system], kinds: finding.label ? listed.map((g) => g.kind) : [] } }}
       {#key JSON.stringify(src)}<SaveCopy source={src} label={t("Save these results without names")} />{/key}
     {/if}
-  {:else if finding.text && finding.all}
+  {:else if finding.text && (finding.all || todo.found.length)}
+    {#if todo.titled}{@render toDo()}{/if}
     {#each shown as group (group.key)}
       <Section id={`kind-${groups.indexOf(group)}`} title={title(group)}>
         <Rows items={group.items} count={finding.chip ? size(group) : group.items.length} systems={(group.systems?.length || 0) > 1} />
@@ -223,15 +246,16 @@
         {/if}
       </Section>
     {:else}
-      <p class="note">{t("Nothing found for “{text}”.", { text: finding.asked || finding.text })}</p>
+      {#if finding.all && !todo.found.length}<p class="note">{t("Nothing found for “{text}”.", { text: finding.asked || finding.text })}</p>{/if}
     {/each}
-    {#if total}
+    {#if !todo.titled}{@render toDo()}{/if}
+    {#if things && !doing}
       {@const src = { find: { q: finding.asked, kinds: finding.chip ? shown.map((g) => g.kind) : [] } }}
       {#key JSON.stringify(src)}<SaveCopy source={src} label={t("Save these results without names")} />{/key}
     {/if}
   {:else if !finding.text && !first.length}
     <Empty icon="find" title={t("Find anyone or anything")}>
-      {t("Type a name, an email address or a few words from a title, such as an order, a page, a file or a ticket.")}
+      {t("Type a name, an email address or a few words from a title, such as an order, a page, a file or a ticket. Or what you want to do, such as “refund”.")}
     </Empty>
   {/if}
 

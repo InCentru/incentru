@@ -19,6 +19,8 @@ export const app = $state({
   route: { name: "home", arg: null, hash: "#home" } as Route,
   /** Goes up each time a screen must be drawn anew, also when the address stays the same. */
   routeId: 0,
+  /** The address of the screen before this one, or "" when the app opened here. In memory only. */
+  from: "",
   /** The title the screen shows, for the window's title. */
   title: "",
   /** How many routines are on, for the chip that leads to them, once known. */
@@ -141,6 +143,7 @@ export async function go(): Promise<void> {
     finding.text = next.arg;
     next.arg = null;
   }
+  if (before !== next.hash) app.from = app.routeId ? before : "";
   app.route = next;
   app.title = t(SCREENS[next.name].title);
   app.routeId++;

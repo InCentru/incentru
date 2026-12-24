@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Takes the screenshots of the app that the README and docs/client.md show, on `incentru demo`:
-// the places, a person's page, a task at its check step, and the three first-run questions.
+// the places, a person's page, a task at its check step, what a shop can do, and the three first-run questions.
 //
 // Usage: node shoot-app.cjs <client link> <out dir>
 // Start the demo with `incentru demo --directory-address 127.0.0.1:0 --api-address 127.0.0.1:0`
@@ -46,12 +46,15 @@ const [link, dir] = process.argv.slice(2);
     // From the person's page a task starts with the person already chosen; go on to its check step.
     await page.getByRole("link", { name: "Unlock an account" }).or(page.getByRole("button", { name: "Unlock an account" })).first().click();
     await page.waitForTimeout(1000);
-    const next = page.locator("main button.primary, main button", { hasText: /^Next/ });
-    for (let i = 0; i < 2; i++) {
-      await next.first().click();
-      await page.waitForTimeout(1500);
-    }
+    await page.locator("main button", { hasText: /^Next/ }).first().click();
+    await page.waitForTimeout(1500);
     await shot("app-task-preview");
+
+    // The shop's page, at everything it can do.
+    await open("connections/shop", "#all");
+    await page.locator("#all").evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 40));
+    await page.waitForTimeout(300);
+    await shot("app-system-actions");
 
     await open("tasks");
     await shot("app-tasks");

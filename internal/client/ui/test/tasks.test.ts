@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 import type { TaskPlan, TaskSummary } from "../src/lib/types";
-import { changes, count, groups, nowFirst, routineFrom } from "../src/places/tasks";
+import { changes, choosing, count, csv, groups, nowFirst, routineFrom } from "../src/places/tasks";
 
 const task = (id: string, family: string, systems: string[], changes = false): TaskSummary =>
   ({ id, title: id, family, systems, changes, report: !changes, steps: 1 });
@@ -68,4 +68,18 @@ test("a task run becomes a weekly routine with the same inputs", () => {
   expect(r.when).toEqual({ schedule: { every: "week", days: ["mon"], at: "09:00" } });
   expect(r.do).toEqual([{ task: { id: "recipe:someone_leaving", input: { who: "{'person': 'p1', 'title': 'Jonas Berg'}", note: "'It\\'s done'" } } }]);
   expect(r.ask_first).toBe(true);
+});
+
+test("a saved file holds every table as it was read, the lists a thing holds included", () => {
+  const items = { label: "Items", columns: ["Name", "Sent"], rows: [['A "big" mug', "2026-01-05"]] };
+  expect(csv([{ label: "Order", columns: ["", ""], rows: [["Number", "1001"]], parts: [items] }, { label: "Count", value: "2" }])).toBe(
+    '"Order"\n"",""\n"Number","1001"\n\n"Items"\n"Name","Sent"\n"A ""big"" mug","2026-01-05"\n\n"Count"\n"2"',
+  );
+});
+
+test("there is something to choose with several systems or an optional step", () => {
+  const step = (optional: boolean) => ({ id: "s", title: "S", optional, on: true, changes: true });
+  expect(choosing({ steps_by_system: [{ system: "Shop", steps: [step(false)] }] })).toBe(false);
+  expect(choosing({ steps_by_system: [{ system: "Shop", steps: [step(true)] }] })).toBe(true);
+  expect(choosing({ steps_by_system: [{ system: "Shop", steps: [step(false)] }, { system: "Staff", steps: [step(false)] }] })).toBe(true);
 });

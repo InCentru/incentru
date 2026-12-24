@@ -3,20 +3,34 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
+  import { tick } from "svelte";
   import { get } from "../lib/api";
   import { t } from "../lib/i18n";
-  import type { FindItem, FindResult } from "../lib/types";
+  import { inList, kindsOf } from "../lib/picked";
+  import type { FindItem, FindResult, TaskInput } from "../lib/types";
   import Button from "./Button.svelte";
   import Initials from "./Initials.svelte";
 
-  /** Picks one person or thing of a kind from what incentru found in the systems. */
-  let { id, kind, value = $bindable(), label }: { id: string; kind: string; value?: FindItem | null; label: string } = $props();
+  /**
+   * Picks a person or a thing from what incentru found in the systems, or several of them. With
+   * system, only that system's are offered, the first of them before anything is typed. What is
+   * not in the list can be typed instead: value is then the text.
+   */
+  let { id, input, value = $bindable(), system = "" }: { id: string; input: TaskInput; value?: unknown; system?: string } = $props();
 
+  const FIRST = 8;
   let text = $state("");
   let found = $state.raw<FindItem[]>([]);
   let looked = $state(false);
   let error = $state("");
+  let open = $state(false);
+  let typing = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const byHand = $derived(typing || (typeof value === "string" && value !== ""));
+  const chosen = $derived((Array.isArray(value) ? value : value && typeof value === "object" ? [value] : []) as FindItem[]);
+  const same = (a: FindItem, b: FindItem) => a.kind === b.kind && a.id === b.id && a.system === b.system;
+  const offered = $derived(found.filter((f) => !chosen.some((c) => same(c, f))));
 
   function typed() {
     clearTimeout(timer);
@@ -24,71 +38,120 @@
   }
   async function look() {
     const q = text.trim();
-    if (!q) {
+    if (!q && !system) {
       found = [];
       looked = false;
       return;
     }
+    const where = system ? `&system=${encodeURIComponent(system)}` : "";
     try {
-      const got = await get<FindResult>(`/api/find?limit=8&kinds=${encodeURIComponent(kind)}&q=${encodeURIComponent(q)}`);
+      const got = await get<FindResult>(`/api/find?limit=${FIRST}${where}&kinds=${encodeURIComponent(kindsOf(input).join(","))}&q=${encodeURIComponent(q)}`);
       if (q !== text.trim()) return;
-      found = (got.groups || []).flatMap((g) => g.items);
-      looked = true;
+      found = (got.groups || []).filter((g) => inList(g.kind, g.label, input.list)).flatMap((g) => g.items);
+      looked = !!q;
       error = "";
     } catch (e) {
       error = (e as Error).message;
     }
   }
+  function enter() {
+    open = true;
+    if (system && !text && !found.length) look();
+  }
+  /** leave closes the list once the keyboard moves on from the field and what it found. */
+  function leave(e: FocusEvent) {
+    const to = e.relatedTarget as Node | null;
+    if (to && !(e.currentTarget as HTMLElement).contains(to)) open = false;
+  }
+  let box = $state<HTMLElement>();
+  /** settle puts the keyboard on the field, or on the button of what was chosen, once either is there. */
+  async function settle() {
+    await tick();
+    (document.getElementById(id) || box?.querySelector("button"))?.focus();
+    open = false;
+  }
   function choose(item: FindItem) {
-    value = item;
+    value = input.many ? [...chosen, item] : item;
     text = "";
     found = [];
     looked = false;
+    settle();
   }
-  const where = (i: FindItem) => [i.detail, (i.systems || (i.system ? [i.system] : [])).join(", ")].filter(Boolean).join(" · ");
+  function drop(item: FindItem) {
+    value = input.many ? chosen.filter((c) => !same(c, item)) : null;
+    settle();
+  }
+  function byText(on: boolean) {
+    typing = on;
+    value = on ? "" : null;
+    settle();
+  }
+  const where = (i: FindItem) => [i.detail, system ? "" : (i.systems || (i.system ? [i.system] : [])).join(", ")].filter(Boolean).join(" · ");
 
   let list = $state<HTMLUListElement>();
 
-  /** keys lets the arrow keys move between the field and what was found, and Enter in the field
-   * choose the first one found. */
+  /** keys lets the arrow keys move between the field and what was found, Enter in the field
+   * choose the first one found, and Escape close the list. */
   function keys(e: KeyboardEvent) {
+    if (e.key === "Escape" && open) {
+      open = false;
+      return;
+    }
     const buttons = [...(list?.querySelectorAll("button") || [])];
-    if (!buttons.length) return;
+    if (!buttons.length) {
+      // Enter must not send the form while a name is still being looked for.
+      if (e.key === "Enter" && text.trim()) e.preventDefault();
+      return;
+    }
     const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const next = at + (e.key === "ArrowDown" ? 1 : -1);
-      if (next < 0) (at >= 0 ? list?.previousElementSibling as HTMLElement | null : null)?.focus();
+      if (next < 0) (at >= 0 ? document.getElementById(id) : null)?.focus();
       else buttons[Math.min(next, buttons.length - 1)].focus();
-    } else if (e.key === "Enter" && at < 0) {
+    } else if (e.key === "Enter" && at < 0 && text.trim()) {
       e.preventDefault();
-      choose(found[0]);
+      choose(offered[0]);
     }
   }
 </script>
 
-{#if value}
-  <div class="chosen">
-    <Initials name={value.title} />
-    <div class="who"><strong>{value.title}</strong>{#if where(value)}<span>{where(value)}</span>{/if}</div>
-    <Button kind="quiet" onclick={() => (value = null)}>{t("Change")}</Button>
-  </div>
-{:else}
-  <input class="in" {id} type="search" autocomplete="off" spellcheck="false" bind:value={text} oninput={typed}
-    placeholder={t("Type a name to search")} aria-label={label} onkeydown={keys} />
-  {#if found.length}
-    <ul class="found" aria-label={t("Found")} bind:this={list}>
-      {#each found as item (item.kind + item.id)}
-        <li><button type="button" onclick={() => choose(item)} onkeydown={keys}>
-          <Initials name={item.title} />
-          <span class="who"><strong>{item.title}</strong>{#if where(item)}<span>{where(item)}</span>{/if}</span>
-        </button></li>
-      {/each}
-    </ul>
-  {:else if looked}
-    <p class="quiet">{t("Nothing found. Try another name.")}</p>
+{#if byHand}
+  {#if input.many}
+    <textarea class="in area" {id} value={String(value || "")} oninput={(e) => (value = e.currentTarget.value)}></textarea>
+    <span class="quiet">{t("One on each line.")}</span>
+  {:else}
+    <input class="in" {id} autocomplete="off" spellcheck="false" value={String(value || "")} oninput={(e) => (value = e.currentTarget.value)} />
   {/if}
-  {#if error}<p class="bad">{error}</p>{/if}
+  <button type="button" class="other" onclick={() => byText(false)}>{t("Pick from the list instead")}</button>
+{:else}
+  <div class="many" bind:this={box} onfocusout={leave}>
+    {#each chosen as c (c.kind + c.id + c.system)}
+      <div class="chosen">
+        {#if c.kind === "person"}<Initials name={c.title} />{/if}
+        <div class="who"><strong>{c.title}</strong>{#if where(c)}<span>{where(c)}</span>{/if}</div>
+        <Button kind="quiet" onclick={() => drop(c)}>{input.many ? t("Remove") : t("Change")}</Button>
+      </div>
+    {/each}
+    {#if input.many || !chosen.length}
+      <input class="in" {id} type="search" autocomplete="off" spellcheck="false" bind:value={text} oninput={() => ((open = true), typed())}
+        placeholder={input.many && chosen.length ? t("Add another") : t("Type a name to search")} aria-label={input.label} onfocus={enter} onclick={enter} onkeydown={keys} />
+      {#if open && offered.length}
+        <ul class="found" aria-label={t("Found")} bind:this={list}>
+          {#each offered as item (item.kind + item.id + item.system)}
+            <li><button type="button" onclick={() => choose(item)} onkeydown={keys}>
+              {#if item.kind === "person"}<Initials name={item.title} />{/if}
+              <span class="who"><strong>{item.title}</strong>{#if where(item)}<span>{where(item)}</span>{/if}</span>
+            </button></li>
+          {/each}
+        </ul>
+      {:else if looked}
+        <p class="quiet">{t("Nothing found. Try another name.")}</p>
+      {/if}
+      {#if error}<p class="bad">{error}</p>{/if}
+    {/if}
+  </div>
+  {#if !chosen.length}<button type="button" class="other" onclick={() => byText(true)}>{t("Type it instead")}</button>{/if}
 {/if}
 
 <style>
@@ -101,4 +164,8 @@
   .found button{display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:10px 16px;border:0;background:none;text-align:left;cursor:pointer}
   .found button:hover{background:var(--tile-over)}
   .bad{color:var(--bad);font-size:14px}
+  .many{width:100%;display:flex;flex-direction:column;gap:8px}
+  .other{padding:0;border:0;background:none;color:var(--text-2);font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  .other:hover{color:var(--text)}
+  .area{min-height:96px}
 </style>

@@ -3,7 +3,9 @@
 
 // The tasks that fit a person or a thing, and what was done to them, for their pages.
 
-import type { Account, TaskAbout, TaskRun, TaskSummary } from "../lib/types";
+import { inList } from "../lib/picked";
+import type { Account, ActionSummary, TaskAbout, TaskRun, TaskSummary } from "../lib/types";
+import { withoutTasks } from "./actions";
 
 export interface Fit {
   id: string;
@@ -36,6 +38,17 @@ export function fitting(tasks: TaskSummary[], kind: string, systems: string[], s
     label: (titles.get(k.title) || 0) > 1 && k.systems?.length === 1 ? `${k.title} · ${k.systems[0]}` : k.title,
     fits: k.fits || [],
   }));
+}
+
+/**
+ * actionsFor are the actions with an input that takes the thing, on one of the systems, that the
+ * tasks don't offer there already. Kinds no word exists for are all "other", so those must come
+ * from the list with the thing's label. Actions for specialists are left out.
+ */
+export function actionsFor(actions: ActionSummary[], tasks: TaskSummary[], kind: string, label: string, systems: string[]): ActionSummary[] {
+  const takes = (a: ActionSummary) =>
+    (a.picks || []).some((p) => p.kinds.includes(kind) && inList(kind, label, p.list) && (!!p.list || kind !== "other"));
+  return withoutTasks(actions, tasks).filter((a) => !a.expert && systems.includes(a.system) && takes(a));
 }
 
 /** states are the states of an account a task can fit. */

@@ -6,6 +6,7 @@
   import { get } from "../lib/api";
   import { literal, readMap, unquote } from "../lib/cel";
   import { t } from "../lib/i18n";
+  import { filled, sent } from "../lib/picked";
   import type { Do, FindItem, TaskForm, TaskInput, TaskSummary } from "../lib/types";
   import Button from "./Button.svelte";
   import Input from "./Input.svelte";
@@ -28,11 +29,11 @@
     // A picked person or thing, as this editor writes it.
     const m = i.pick ? readMap(cel) : undefined;
     if (m && (m.person || m.id)) {
-      const item: FindItem = { kind: i.pick!, id: m.person || m.id, title: m.title || m.person || m.id, system: m.system || undefined };
+      const item: FindItem = { kind: m.person ? "person" : m.kind || i.pick!, id: m.person || m.id, title: m.title || m.person || m.id, system: m.system || undefined };
       return { mode: "value", value: item, raw: "" };
     }
     const s = unquote(cel);
-    if (s !== undefined && !i.pick) return { mode: "value", value: s, raw: "" };
+    if (s !== undefined) return { mode: "value", value: s, raw: "" };
     if (/^-?\d+(\.\d+)?$/.test(cel.trim()) && !i.pick) return { mode: "value", value: cel.trim(), raw: "" };
     if ((cel === "true" || cel === "false") && i.type === "yes_no") return { mode: "value", value: cel === "true", raw: "" };
     return { mode: "raw", value: undefined, raw: cel };
@@ -58,11 +59,8 @@
     if (s.mode === "item") return "item";
     if (s.mode === "raw") return s.raw || undefined;
     const v = s.value;
-    if (v === undefined || v === null || v === "") return undefined;
-    if (i.pick && typeof v === "object") {
-      const item = v as FindItem;
-      return literal(i.pick === "person" ? { person: item.id, title: item.title } : { id: item.id, system: item.system || "", title: item.title });
-    }
+    if (!filled(v)) return undefined;
+    if (i.pick && typeof v === "object") return literal(sent(i, v));
     if (i.type === "number") return literal(Number(v));
     if (i.type === "list") return literal(String(v).split(/\n|,/).map((x) => x.trim()).filter(Boolean));
     return literal(v);
@@ -109,7 +107,7 @@
             </fieldset>
           {/if}
           {#if slots[i.key].mode === "value"}
-            <Input input={i} id={`do-${n}-${i.key}`} bind:value={slots[i.key].value} />
+            <Input input={i} system={task.id.startsWith("action:") ? form?.steps_by_system[0]?.system : undefined} id={`do-${n}-${i.key}`} bind:value={slots[i.key].value} />
           {/if}
         {/if}
       {/if}
