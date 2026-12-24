@@ -28,6 +28,8 @@
   const filter = $derived(app.route.name === "people" ? app.route.arg || "" : "");
   const tasks = $derived(answers().tasks || []);
   const main = $derived(view?.main || null);
+  // Without a main list, or with only a part of it, nobody found does not mean there is nobody.
+  const canTell = $derived((filter !== "left" && filter !== "not_in_main") || !!main?.whole);
   const columns = $derived((view?.systems || []).filter((s) => looking.system ? s.system === looking.system : s.own > 0 || looking.outside));
 
   let asked = 0;
@@ -185,7 +187,7 @@
       </div>
     {/if}
   {:else}
-    <p class="note">{looking.text ? t("Nobody matches “{text}” here.", { text: looking.text }) : filter === "left" ? t("Nobody who left still has access, as far as your systems say.") : t("Nobody here.")}</p>
+    <p class="note">{looking.text ? t("Nobody matches “{text}” here.", { text: looking.text }) : !canTell ? t("incentru can't tell yet: it needs your main list of people, read to its end.") : filter === "left" ? t("Nobody who left still has access, as far as your systems say.") : t("Nobody here.")}</p>
   {/if}
 
   {#if filter === "left" && view.fine.length}

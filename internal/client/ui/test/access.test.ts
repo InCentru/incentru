@@ -109,3 +109,10 @@ test("Home goes straight to the task only when one person left", async () => {
   client(view());
   expect(await leavingFor([])).toBe("");
 });
+
+test("without a main list, nobody found is not said to be nobody", async () => {
+  client(view({ main: null, rows: [], total: 0 }));
+  const page = await show("#people/left");
+  expect(page.textContent).toContain("incentru can't tell yet");
+  expect(page.textContent).not.toContain("Nobody who left still has access");
+});
