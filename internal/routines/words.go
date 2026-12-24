@@ -74,6 +74,8 @@ func WhenWords(r contract.Routine) i18n.Msg {
 			return i18n.F("%s at %s", days, at)
 		case "month":
 			return i18n.F("Every month on day %s at %s", i18n.V(fmt.Sprint(s.Day)), at)
+		case "quarter":
+			return i18n.F("Every quarter on day %s at %s", i18n.V(fmt.Sprint(s.Day)), at)
 		case "hours":
 			if s.Hours == 1 {
 				return i18n.F("Every hour")
@@ -209,6 +211,8 @@ func (e *Engine) says(lang string, f Finding) string {
 	switch {
 	case f.Watch == NewAdmins:
 		text = newAdminsSays.In(lang, nil)
+	case f.Watch == ReviewReady:
+		return i18n.F("Access review: %s accounts to go through", i18n.V(fmt.Sprint(f.Count))).In(lang, nil)
 	case f.Watch == LeftAccess:
 		text = leftAccessSays.In(lang, nil)
 	case text == "":

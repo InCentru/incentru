@@ -8,11 +8,11 @@ the app running in the background, and on a server under `incentru up`.
 A routine has four parts:
 
 - **When**: on a schedule (every day, on weekdays, on some days of the week, on a day of the
-  month, or every few hours), when incentru notices a change in one of your systems, or when a
+  month or of the quarter, or every few hours), when incentru notices a change in one of your systems, or when a
   check finds something it had not found before.
 - **Only if**: an optional condition, such as "the order is over €500".
-- **Do**: one thing after another. Check your systems, tell you, run a [task](tasks.md), or save
-  a list with people's details replaced.
+- **Do**: one thing after another. Check your systems, tell you, run a [task](tasks.md), save a
+  list with people's details replaced, or make an [access review](access.md#access-reviews).
 - **Ask me first**: a routine that would change something waits for your OK. You can turn that
   off for a routine you trust.
 
@@ -41,7 +41,7 @@ Each turns on with one switch, and is offered when your systems can do what it n
 
 | Routine | What it does |
 |---|---|
-| Morning check | Every day at 08:00: is the website up and its certificate valid, are paid orders shipping, are there new admins, does someone who left still have access (see [Who has access](find.md#who-has-access)), are files open to anyone, are backups recent, and are sign-ins, storage, tickets, customer ratings, automatic runs, security and monitoring alerts and incidents in order. It tells you what it found, and "All fine" when nothing. |
+| Morning check | Every day at 08:00: is the website up and its certificate valid, are paid orders shipping, are there new admins, does someone who left still have access (see [Who has access](access.md)), are files open to anyone, are backups recent, and are sign-ins, storage, tickets, customer ratings, automatic runs, security and monitoring alerts and incidents in order. It tells you what it found, and "All fine" when nothing. |
 | Weekly tidy-up | Mondays at 08:30: accounts without 2-step sign-in or unused for 90 days, paid seats nobody uses, pull requests left untouched, warranties ending and audits due. It tells you what it found. |
 | Tell me when the website is down | Every 15 minutes: does each website answer. It tells you once when one stops working and once when it is back, with about how long it was down. On from the start for a website you add in the app; its switch is on the website's page too. |
 | Big orders to Slack | When an order over an amount (500 unless you choose) is paid, posts it to the messaging connection you choose. Waits for your OK unless you turn that off. |
@@ -49,6 +49,7 @@ Each turns on with one switch, and is offered when your systems can do what it n
 | When someone joins | When someone new is on their way in your HR system, prepares "Someone is joining" for their first day and waits for your OK. Choose a colleague whose groups every new person gets, or none. The app shows you the first passwords once. |
 | Monthly report | On the 1st at 09:00: last month's report, sent by email with a PDF attached and people's details replaced. Off until you turn it on and say where it goes. |
 | Weekly helpdesk report | On Mondays at 09:00: last week's tickets, compared with the week before, sent by email with people's details replaced. Off until you turn it on and say where it goes. |
+| Access review | On the first day of January, April, July and October at 09:00: makes a list of who has access to what, and tells you it is ready. You say of every account whether it stays (see [Access reviews](access.md#access-reviews)). Off until you turn it on. |
 
 What a check looks for comes from your systems' integrations: each can offer
 [watches](connector-contract.md#watches), such as "paid orders not shipped". incentru adds one of
@@ -134,9 +135,9 @@ without a restart. A routine from a file can be turned on and off, but is change
 | Key | What it is |
 |---|---|
 | `name` | What you call it. |
-| `when` | Exactly one of: `schedule` with `every` (`day`, `weekdays`, `week`, `month` or `hours`), `at` ("08:00"), `days` for a week (`mon` to `sun`), `day` for a month (1 to 31; a shorter month uses its last day) and `hours` for every few hours; `change` with `watch` (a topic, or `<connection>:<watch>`) or with `systems`, `kinds` and `changes`; `found` with `watches`, `every` (such as `1h`, at least `15m`) and `back` (`true` also tells you when what was found is over; watches for changes, such as changed DNS records, have no end to tell of). |
+| `when` | Exactly one of: `schedule` with `every` (`day`, `weekdays`, `week`, `month`, `quarter` or `hours`), `at` ("08:00"), `days` for a week (`mon` to `sun`), `day` for a month or a quarter (1 to 31; a shorter month uses its last day; a quarter starts in January, April, July and October) and `hours` for every few hours; `change` with `watch` (a topic, or `<connection>:<watch>`) or with `systems`, `kinds` and `changes`; `found` with `watches`, `every` (such as `1h`, at least `15m`) and `back` (`true` also tells you when what was found is over; watches for changes, such as changed DNS records, have no end to tell of). |
 | `if` | Optional. A CEL condition over `event`, `item`, `found`, `input` and `now`. `fact(item, "Total")` is one of a record's facts, `amount(...)` the number in a text, `first_name(item.title)` and `last_name(item.title)` the parts of a person's name, and `day(now, -1)` yesterday's date, such as `2026-12-17`. |
-| `do` | A list; each entry is one of `check` (`watches`: topics or `<connection>:<watch>`), `tell` (`here`, `summary`, `email`, and `to` for the email's addresses), `task` (`id`: `recipe:<key>`, `task:<connection>:<key>` or `action:<connection>:<action>`; `input`: each input as CEL; `systems`: the only connections it runs on) and `list` (`name`, and `from`: `found` or `index` with `kinds`, `systems` and `text`). |
+| `do` | A list; each entry is one of `check` (`watches`: topics or `<connection>:<watch>`), `tell` (`here`, `summary`, `email`, and `to` for the email's addresses), `task` (`id`: `recipe:<key>`, `task:<connection>:<key>` or `action:<connection>:<action>`; `input`: each input as CEL; `systems`: the only connections it runs on), `list` (`name`, and `from`: `found` or `index` with `kinds`, `systems` and `text`) and `review` (`filter`: `left`, `admins`, `no_two_step`, `unused`, `off_elsewhere` or `not_in_main`, everyone without it; `systems`: the only ones it looks at). |
 | `ask_first` | Optional. `false` lets a change go ahead without your OK, unless a lock asks for one. |
 
 An email a routine sends goes through the email connection set for the morning summary.

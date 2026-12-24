@@ -11,7 +11,7 @@ import (
 
 func TestReadyRoutinesNameWhatExists(t *testing.T) {
 	ready := ReadyRoutines()
-	if len(ready) != 8 {
+	if len(ready) != 9 {
 		t.Fatalf("%d ready-made routines", len(ready))
 	}
 	for _, r := range ready {
@@ -19,7 +19,7 @@ func TestReadyRoutinesNameWhatExists(t *testing.T) {
 			t.Errorf("%s: incomplete", r.Key)
 		}
 		for _, n := range r.Needs {
-			if !slices.Contains(WatchTopics, n) && Recipe(n) == nil {
+			if n != "accounts" && !slices.Contains(WatchTopics, n) && Recipe(n) == nil {
 				t.Errorf("%s: needs %q, neither a topic nor a recipe", r.Key, n)
 			}
 		}

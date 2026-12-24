@@ -8,7 +8,7 @@ import { quote, unquote } from "./cel";
 import type { Do, Routine } from "./types";
 
 export type WhenKind = "schedule" | "change" | "found";
-export type Every = "day" | "weekdays" | "week" | "month" | "hours";
+export type Every = "day" | "weekdays" | "week" | "month" | "quarter" | "hours";
 export type OnlyOp = "over" | "under" | "is" | "contains";
 
 export type Only =
@@ -112,7 +112,8 @@ export function toRoutine(m: Model): Routine {
         when.schedule = { every: "week", days: s.days, at: s.at };
         break;
       case "month":
-        when.schedule = { every: "month", day: s.day, at: s.at };
+      case "quarter":
+        when.schedule = { every: s.every, day: s.day, at: s.at };
         break;
       default:
         when.schedule = { every: s.every, at: s.at };

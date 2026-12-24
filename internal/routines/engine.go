@@ -361,6 +361,17 @@ func (e *Engine) continueRun(ctx context.Context, r contract.Routine, run *Run, 
 			e.tell(ctx, r, run, *d.Tell, fs)
 		case d.List != nil:
 			e.saveList(r, run, *d.List, fs)
+		case d.Review != nil:
+			f, ok := e.review(run, *d.Review)
+			if !ok {
+				e.finishRun(run, fs)
+				return
+			}
+			fs = append(fs, f...)
+			vars["found"] = foundList(fs)
+			if len(f) > 0 {
+				e.tell(ctx, r, run, contract.DoTell{Here: true}, f)
+			}
 		case d.Task != nil:
 			if !e.task(ctx, r, run, *d.Task, vars, i) {
 				e.finishRun(run, fs)

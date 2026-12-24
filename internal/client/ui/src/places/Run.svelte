@@ -106,7 +106,7 @@
   {#if undo}
     <div class="confirm" role="group" aria-label={t("Undo")}>
       <h2>{t("Undo will do this:")}</h2>
-      <ul>{#each undo.answer.steps || [] as s (s.id)}<li>{s.system} · {s.preview?.summary || s.title}{#if s.message} <span class="quiet">{s.message}</span>{/if}</li>{/each}</ul>
+      <ul>{#each undo.answer.steps || [] as s (s.id)}<li>{s.for ? s.for.name + " · " : ""}{s.system} · {s.preview?.summary || s.title}{#if s.message} <span class="quiet">{s.message}</span>{/if}</li>{/each}</ul>
       <div class="buttons">
         <Button onclick={() => (undo = undefined)}>{t("Keep the changes")}</Button>
         <Button kind="primary" disabled={busy} onclick={doUndo}>{t("Undo them")}</Button>
@@ -115,7 +115,7 @@
   {/if}
   <!-- The steps above already say which were undone: only what could not be undone is repeated here. -->
   {#if undone?.steps?.some((s) => !s.ok)}
-    <ul class="undone">{#each undone.steps.filter((s) => !s.ok) as s (s.id)}<li><Dot state="bad" />{s.system} · {s.title}: {s.message || t("Couldn't undo it")}</li>{/each}</ul>
+    <ul class="undone">{#each undone.steps.filter((s) => !s.ok) as s (s.id)}<li><Dot state="bad" />{s.for ? s.for.name + " · " : ""}{s.system} · {s.title}: {s.message || t("Couldn't undo it")}</li>{/each}</ul>
   {/if}
 
   <div class="buttons">

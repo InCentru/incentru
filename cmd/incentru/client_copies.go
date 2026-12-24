@@ -113,6 +113,8 @@ func (o *nodeOps) makeCopy(ctx context.Context, cs *copyState, src client.CopySo
 		err = o.personCopy(ctx, cs, m, c, src.Person)
 	case src.Thing != "":
 		out.what, err = o.thingCopy(ctx, cs, m, c, src.Thing)
+	case src.Review != "" || src.Access != nil:
+		out.what, err = o.accessCopy(ctx, m, c, src)
 	case src.Find != nil:
 		out.what = i18n.Tc(ctx, "search")
 		c.Kind = copies.KindList
@@ -507,6 +509,9 @@ func (o *nodeOps) SaveCopy(ctx context.Context, save client.CopySave) (client.Co
 	if !slices.Contains([]string{copies.CSV, copies.XLSX, copies.PDF}, save.Format) {
 		return client.CopyFile{}, client.Problemf(http.StatusBadRequest, "Choose a spreadsheet, CSV or PDF.")
 	}
+	if save.Names {
+		return o.saveWithNames(ctx, save)
+	}
 	cs, err := o.copyState(save.Source.List == "")
 	if err != nil {
 		return client.CopyFile{}, err
@@ -526,6 +531,9 @@ func (o *nodeOps) SaveCopy(ctx context.Context, save client.CopySave) (client.Co
 		c.ID = copies.NewID()
 		c.Format = save.Format
 	}
+	if err := tooLongForPDF(save.Format, c.Sheet); err != nil {
+		return client.CopyFile{}, err
+	}
 	b, err := copies.File(save.Format, c.Sheet, c.ID, copyLabels(ctx))
 	if err != nil {
 		return client.CopyFile{}, err
@@ -537,7 +545,11 @@ func (o *nodeOps) SaveCopy(ctx context.Context, save client.CopySave) (client.Co
 		return client.CopyFile{}, err
 	}
 	name := copies.FileName(what, i18n.Tc(ctx, "without names"), save.Format, time.Now())
-	return client.CopyFile{Copy: c.ID, Name: name, Type: copies.Type(save.Format), Data: base64.StdEncoding.EncodeToString(b)}, nil
+	return copyFile(c.ID, name, save.Format, b), nil
+}
+
+func copyFile(id, name, format string, b []byte) client.CopyFile {
+	return client.CopyFile{Copy: id, Name: name, Type: copies.Type(format), Data: base64.StdEncoding.EncodeToString(b)}
 }
 
 func (o *nodeOps) Copies(ctx context.Context) ([]client.CopySummary, error) {

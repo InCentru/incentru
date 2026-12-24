@@ -189,17 +189,30 @@ func (w *pdfWriter) section(sec Section) error {
 	return nil
 }
 
+// maxWord is the most width a column gets only to keep its longest word in one piece.
+const maxWord = 80.0
+
 // widths shares the page's width among the columns by how long their texts are, each at least
-// a share of its own.
+// a share of its own and, while there is room, wide enough for its longest word.
 func (w *pdfWriter) widths(sec Section) []float64 {
 	n := len(sec.Columns)
 	weight := make([]float64, n)
+	word := make([]string, n)
+	longest := func(i int, text string) {
+		for _, x := range strings.Fields(text) {
+			if len([]rune(x)) > len([]rune(word[i])) {
+				word[i] = x
+			}
+		}
+	}
 	for i, c := range sec.Columns {
 		weight[i] = float64(min(len([]rune(c)), 40))
+		longest(i, c)
 	}
 	for _, row := range sec.Rows {
 		for i := 0; i < n && i < len(row); i++ {
 			weight[i] = max(weight[i], float64(min(len([]rune(row[i])), 40)))
+			longest(i, row[i])
 		}
 	}
 	total := 0.0
@@ -208,8 +221,21 @@ func (w *pdfWriter) widths(sec Section) []float64 {
 		total += weight[i]
 	}
 	out := make([]float64, n)
+	rest := pageW - 2*margin
+	if err := w.pdf.SetFont("plex-semibold", "", 9); err == nil {
+		for i := range word {
+			if wide, err := w.pdf.MeasureTextWidth(word[i]); err == nil {
+				out[i] = min(wide+2*cellPad+1, maxWord)
+				rest -= out[i]
+			}
+		}
+	}
+	if rest < 0 {
+		clear(out)
+		rest = pageW - 2*margin
+	}
 	for i := range weight {
-		out[i] = (pageW - 2*margin) * weight[i] / total
+		out[i] += rest * weight[i] / total
 	}
 	return out
 }

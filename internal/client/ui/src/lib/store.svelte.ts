@@ -10,7 +10,7 @@ import * as cache from "./cache";
 import { t } from "./i18n";
 import { parse, SCREENS, type Route } from "./router";
 import { approvalsOnly, choose, viewing, type Chosen, type PairedServer } from "./target.svelte";
-import type { FindGroup, FindResult, Overview } from "./types";
+import type { AccessRow, FindGroup, FindResult, Overview } from "./types";
 
 export const app = $state({
   /** "" while starting, "in" once signed in, "out" for the page that says how to open the Client. */
@@ -67,9 +67,12 @@ class Looking {
   system = $state("");
   /** Customers, subscribers and contacts are shown too. */
   outside = $state(false);
+  /** The people ticked for a task, in the order they were. */
+  ticked = $state.raw<AccessRow[]>([]);
 
   clear() {
     this.text = this.system = "";
+    this.ticked = [];
     this.outside = false;
   }
 }

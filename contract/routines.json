@@ -115,5 +115,16 @@
         {"tell": {"email": true, "to": ["input.to"]}}
       ]
     }
+  },
+  {
+    "key": "access_review",
+    "name": "Access review",
+    "description": "Every quarter: makes a list of who has access to what, for you to say of every account whether it stays. What you take away goes to one task.",
+    "needs": ["accounts"],
+    "routine": {
+      "name": "Access review",
+      "when": {"schedule": {"every": "quarter", "day": 1, "at": "09:00"}},
+      "do": [{"review": {}}]
+    }
   }
 ]

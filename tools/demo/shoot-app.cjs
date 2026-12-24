@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Takes the screenshots of the app that the README and docs/client.md show, on `incentru demo`:
-// the places, a person's page, a task at its check step, what a shop can do, and the three first-run questions.
+// the places, a person's page, who has access, an access review, a task at its check step, what a shop can do, and the three first-run questions.
 //
 // Usage: node shoot-app.cjs <client link> <out dir>
 // Start the demo with `incentru demo --directory-address 127.0.0.1:0 --api-address 127.0.0.1:0`
@@ -53,6 +53,16 @@ const [link, dir] = process.argv.slice(2);
     // Who left and can still get in.
     await open("people/left", "main table");
     await shot("app-access");
+
+    // A review of everyone's access, with one account to remove.
+    await open("people", "main table");
+    await page.getByRole("button", { name: "Start an access review" }).click();
+    await page.getByRole("group", { name: /^Viktor Olsen/ }).getByRole("button", { name: "Remove" }).click();
+    await page.waitForTimeout(300);
+    await page.getByRole("button", { name: "Keep all shown" }).click();
+    await page.waitForTimeout(500);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await shot("app-access-review");
 
     // The shop's page, at everything it can do.
     await open("connections/shop", "#all");

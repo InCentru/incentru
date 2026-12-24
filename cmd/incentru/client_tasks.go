@@ -88,6 +88,10 @@ func taskProblem(ctx context.Context, err error) error {
 		return client.Problemf(http.StatusBadRequest, "%s", in.Msg.In(i18n.From(ctx), nil))
 	case errors.Is(err, tasks.ErrNotFound):
 		return client.Problemf(http.StatusNotFound, "There is no such task, or it is no longer there. Start again.")
+	case errors.Is(err, tasks.ErrNotMany):
+		return client.Problemf(http.StatusBadRequest, "This task is for one person at a time.")
+	case errors.Is(err, tasks.ErrTooMany):
+		return client.Problemf(http.StatusBadRequest, "Choose at most %d people at once.", tasks.MaxEach)
 	case errors.Is(err, tasks.ErrBlocked):
 		return client.Problemf(http.StatusConflict, "Some steps cannot run on this computer.")
 	case errors.Is(err, tasks.ErrNoSchedule):
@@ -138,7 +142,7 @@ func upperFirst(s string) string {
 func taskSummary(ctx context.Context, d tasks.Def) client.TaskSummary {
 	t := texts{i18n.From(ctx), d.Module()}
 	s := client.TaskSummary{ID: d.ID, Title: t.of(d.Title), Description: t.of(d.Description), Family: d.Family,
-		Systems: d.Systems(), Joins: d.Joins, Changes: d.Changes()}
+		Systems: d.Systems(), Joins: d.Joins, Changes: d.Changes(), Many: d.Many()}
 	s.Report = !s.Changes
 	for _, p := range d.Parts {
 		s.Steps += len(p.Task.Steps)
@@ -370,7 +374,11 @@ func (o *nodeOps) PreviewTask(ctx context.Context, id string, req client.TaskReq
 	if err != nil {
 		return client.TaskPlan{}, err
 	}
-	p, err := e.Plan(ctx, id, tasks.Request{Inputs: req.Inputs, Steps: req.Steps, Systems: req.Systems}, nil)
+	each := make([]tasks.Each, 0, len(req.Each))
+	for _, x := range req.Each {
+		each = append(each, tasks.Each{Person: x.Person, Systems: x.Systems})
+	}
+	p, err := e.Plan(ctx, id, tasks.Request{Inputs: req.Inputs, Steps: req.Steps, Systems: req.Systems, Each: each}, nil)
 	if err != nil {
 		return client.TaskPlan{}, taskProblem(ctx, err)
 	}
@@ -417,12 +425,19 @@ func changesSummary(ctx context.Context, changes, systems int) string {
 		i18n.Nc(ctx, systems, "%d system", "%d systems", systems))
 }
 
+func taskPerson(f *tasks.For) *client.TaskPerson {
+	if f == nil {
+		return nil
+	}
+	return &client.TaskPerson{N: f.N, ID: f.ID, Name: f.Name}
+}
+
 func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskSystemView {
 	lang := i18n.From(ctx)
 	out := []client.TaskSystemView{}
 	for _, s := range p.Systems {
 		t := texts{lang, o.moduleOf(s.Connector)}
-		sv := client.TaskSystemView{System: s.Conn, Off: s.Off, Steps: []client.TaskStepView{}}
+		sv := client.TaskSystemView{For: taskPerson(s.For), System: s.Conn, Off: s.Off, Steps: []client.TaskStepView{}}
 		if s.LeftOut != nil {
 			sv.LeftOut = s.LeftOut.In(lang, t.fn())
 		}
@@ -657,7 +672,7 @@ func (o *nodeOps) UndoTaskRun(ctx context.Context, id string, steps []string, pr
 			}
 		}
 		t := texts{lang, o.moduleOf(conn)}
-		us := client.TaskUndoStep{ID: u.ID, System: u.Conn, Title: t.of(u.Title), Preview: translatePreview(u.Preview, lang, t.fn()),
+		us := client.TaskUndoStep{ID: u.ID, For: taskPerson(u.For), System: u.Conn, Title: t.of(u.Title), Preview: translatePreview(u.Preview, lang, t.fn()),
 			OK: u.OK, Message: u.Message}
 		if u.Note != nil {
 			us.Message = u.Note.In(lang, t.fn())

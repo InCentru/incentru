@@ -75,6 +75,9 @@ type Run struct {
 	Finished time.Time `json:"finished,omitzero"`
 	// Late says the run started later than planned, because incentru was not running.
 	Late bool `json:"late,omitempty"`
+	// Lost says something failed for one of the several people the run is for. It goes on for
+	// the others, and has failed once it is over.
+	Lost bool `json:"lost,omitempty"`
 	// Made are the connections the run set a password on, and PasswordsShown says a person saw
 	// them. The passwords themselves are never part of a run.
 	Made           []string `json:"made,omitempty"`
@@ -348,7 +351,14 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 	r.State = RunRunning
 	_ = e.save(r)
 	failed, waiting := false, false
-	for _, s := range r.Plan.Systems {
+	for i, s := range r.Plan.Systems {
+		if i > 0 && s.For != nil && s.For.N != r.Plan.Systems[i-1].For.N {
+			// What failed for one person does not stop the next.
+			if failed {
+				r.giveUp(r.Plan.Systems[i-1].For)
+			}
+			failed = false
+		}
 		if s.LeftOut != nil || s.Off {
 			continue
 		}
@@ -362,6 +372,13 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 		f, w := e.runSystem(ctx, r, s, failed)
 		failed = failed || f
 		waiting = waiting || w
+	}
+	if n := len(r.Plan.Systems); n > 0 && r.Plan.Systems[n-1].For != nil {
+		if failed {
+			r.giveUp(r.Plan.Systems[n-1].For)
+		}
+		waiting = r.waits()
+		failed = !waiting && r.Lost
 	}
 	switch {
 	case failed:
@@ -694,7 +711,9 @@ func (e *Engine) Cancel(id string) (*Run, error) {
 
 // UndoStep is one step an undo takes back, with what it does.
 type UndoStep struct {
-	ID      string            `json:"id"`
+	ID string `json:"id"`
+	// For is who the step was for, in a run for several people.
+	For     *For              `json:"for,omitempty"`
 	Conn    string            `json:"conn"`
 	Title   string            `json:"title"`
 	Preview *approval.Preview `json:"preview,omitempty"`
@@ -758,12 +777,12 @@ func (e *Engine) Undo(ctx context.Context, id string, ids []string, previewOnly 
 	for _, t := range list {
 		if t.s.conn.C == nil {
 			if err := e.attach(t.s); err != nil {
-				out = append(out, UndoStep{ID: t.it.ID, Conn: t.s.Conn, Title: t.st.Title,
+				out = append(out, UndoStep{ID: t.it.ID, For: t.s.For, Conn: t.s.Conn, Title: t.st.Title,
 					Note: note(i18n.F("%s is no longer set up on this computer.", i18n.V(t.s.Conn)))})
 				continue
 			}
 		}
-		u := UndoStep{ID: t.it.ID, Conn: t.s.Conn, Title: t.st.Title}
+		u := UndoStep{ID: t.it.ID, For: t.s.For, Conn: t.s.Conn, Title: t.st.Title}
 		in := undoInput(t.s, t.it)
 		if hasRedacted(in) || hasMade(in) {
 			// The undo needs a password the run no longer keeps.

@@ -6,7 +6,7 @@
   import { t, tn } from "../lib/i18n";
   import type { TaskSystemView } from "../lib/types";
   import { when } from "../lib/when";
-  import { dot, stateWords } from "../places/tasks";
+  import { byPerson, dot, stateWords } from "../places/tasks";
   import Button from "./Button.svelte";
   import Dot from "./Dot.svelte";
   import Shown from "./Shown.svelte";
@@ -18,8 +18,10 @@
 </script>
 
 <div class="systems">
-  {#each shown as sys (sys.system)}
-    <section class="panel" aria-label={sys.system}>
+  {#each byPerson(shown) as who (who.n)}
+  {#if who.name}<h2>{who.name}</h2>{/if}
+  {#each who.systems as sys (sys.system)}
+    <section class="panel" aria-label={who.name ? `${who.name} · ${sys.system}` : sys.system}>
       <h3>{sys.system}</h3>
       <ul>
         {#each (sys.steps || []).filter((s) => s.on && !s.skipped) as step (step.id)}
@@ -45,10 +47,12 @@
       </ul>
     </section>
   {/each}
+  {/each}
 </div>
 
 <style>
   .systems{display:flex;flex-direction:column;gap:14px}
+  h2{margin-top:8px;font-size:18px;font-weight:600}
   h3{font-size:17px;font-weight:600}
   ul{display:flex;flex-direction:column}
   li{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 20px;padding:12px 0;border-top:1px solid var(--border)}

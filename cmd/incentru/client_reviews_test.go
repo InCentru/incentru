@@ -1,0 +1,141 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"context"
+	"encoding/base64"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/copies"
+	"github.com/InCentru/incentru/internal/tasks"
+)
+
+func TestAnAccessReviewEndsInOneTaskAndAFile(t *testing.T) {
+	env, directory := startIndexedDemoWith(t, func(context.Context, string) error { return nil })
+	ops := &nodeOps{directory: directory, getenv: func(name string) string { return env[name] }}
+	ctx := context.Background()
+	made, err := ops.StartReview(ctx, client.PeopleAccessQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	look := func(q client.ReviewQuery) client.ReviewView {
+		t.Helper()
+		v, err := ops.Review(ctx, made.ID, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	all := look(client.ReviewQuery{Limit: 1000})
+	if all.Total != made.People || all.Accounts != made.Accounts || len(all.Rounds) != 0 {
+		t.Fatalf("a new review: %+v", all.ReviewSummary)
+	}
+	// Two people lose their access, and the rest keep theirs.
+	leaving := map[string]bool{"Viktor Olsen": true, "Priya Nair": true}
+	marks := map[string]string{}
+	removed := 0
+	for _, r := range all.Rows {
+		for _, c := range r.Cells {
+			marks[c.Account] = "keep"
+			if leaving[r.Name] {
+				marks[c.Account] = "remove"
+				removed++
+			}
+		}
+	}
+	if err := ops.MarkReview(ctx, made.ID, map[string]string{all.Rows[0].Cells[0].Account: "keep"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ops.FinishReview(ctx, made.ID, ""); err == nil || !strings.Contains(err.Error(), "have no answer yet") {
+		t.Fatalf("finish too early: %v", err)
+	}
+	if err := ops.MarkReview(ctx, made.ID, marks); err != nil {
+		t.Fatal(err)
+	}
+	if v := look(client.ReviewQuery{Only: "open"}); v.Total != 0 {
+		t.Errorf("%d people are still open", v.Total)
+	}
+	if err := ops.FinishReview(ctx, made.ID, "Dana Example"); err != nil {
+		t.Fatal(err)
+	}
+	v := look(client.ReviewQuery{Only: "remove"})
+	if v.Total != 2 || v.Remove != removed || len(v.Rounds) != 1 || len(v.Rounds[0]) != 2 {
+		t.Fatalf("to remove: %+v, rounds %+v, by hand %+v", v.ReviewSummary, v.Rounds, v.ByHand)
+	}
+
+	// One task takes the access of both away, each only where the review says so.
+	req := client.TaskRequest{}
+	for _, p := range v.Rounds[0] {
+		req.Each = append(req.Each, client.TaskFor{Person: map[string]any{"person": p.ID, "title": p.Name}, Systems: p.Systems})
+	}
+	plan, err := ops.PreviewTask(ctx, leavingTask, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Systems) == 0 || plan.Systems[0].For == nil || !leaving[plan.Systems[0].For.Name] {
+		t.Fatalf("plan: %+v", plan.Systems)
+	}
+	run, err := ops.RunTask(ctx, plan.ID, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := ops.taskEngine()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wait, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	if r, err := e.Wait(wait, run.ID); err != nil || r.State == tasks.RunFailed {
+		t.Fatalf("run: %v, %v", r, err)
+	}
+	if v := look(client.ReviewQuery{}); len(v.Rounds) != 0 || v.Taken+len(v.ByHand) != removed {
+		t.Errorf("after the task: rounds %+v, %d taken, by hand %+v", v.Rounds, v.Taken, v.ByHand)
+	}
+
+	// The file with names holds them and leaves nothing behind; the other one has stand-ins.
+	src := client.CopySource{Review: made.ID}
+	text := func(names bool) (client.CopyFile, string) {
+		t.Helper()
+		f, err := ops.SaveCopy(ctx, client.CopySave{Source: src, Format: copies.CSV, Names: names})
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := base64.StdEncoding.DecodeString(f.Data)
+		return f, string(b)
+	}
+	f, with := text(true)
+	if f.Copy != "" || !strings.Contains(f.Name, "with-names") || !strings.Contains(with, "Viktor Olsen") || !strings.Contains(with, "Dana Example") || !strings.Contains(with, "Not known") {
+		t.Errorf("with names: %s\n%s", f.Name, with)
+	}
+	if kept, _ := os.ReadDir(filepath.Join(directory, copies.Dir)); len(kept) != 0 {
+		t.Errorf("the file with names was kept: %v", kept)
+	}
+	f, without := text(false)
+	if f.Copy == "" || !strings.Contains(f.Name, "without-names") {
+		t.Errorf("without names: %+v", f.Name)
+	}
+	for _, name := range []string{"Viktor", "viktor", "Priya", "Dana", "@example.org"} {
+		if strings.Contains(without, name) {
+			t.Errorf("the file without names holds %q", name)
+		}
+	}
+	if _, err := ops.SaveCopy(ctx, client.CopySave{Source: client.CopySource{Access: &client.PeopleAccessQuery{Filter: "admins"}}, Format: copies.PDF, Names: true}); err != nil {
+		t.Errorf("the table as a PDF: %v", err)
+	}
+	if _, err := ops.SaveCopy(ctx, client.CopySave{Source: client.CopySource{Person: "x"}, Format: copies.CSV, Names: true}); err == nil {
+		t.Error("a person's page was saved with names")
+	}
+	if err := ops.DeleteReview(ctx, made.ID); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := ops.Reviews(ctx); err != nil || len(list) != 0 {
+		t.Errorf("after the delete: %+v, %v", list, err)
+	}
+}

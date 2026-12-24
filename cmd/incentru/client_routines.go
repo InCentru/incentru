@@ -173,7 +173,7 @@ func routineRun(lang string, e *routines.Engine, r *routines.Run) client.Routine
 	}
 	for _, f := range r.Found {
 		out.Found = append(out.Found, client.RoutineFinding{System: f.System, Topic: f.Topic, Says: e.Says(lang, f), Count: f.Count,
-			Items: f.Items, Fix: f.Fix})
+			Items: f.Items, Fix: f.Fix, Review: f.Review})
 	}
 	for _, d := range r.Did {
 		out.Did = append(out.Did, d.In(lang, nil))
@@ -380,7 +380,7 @@ func (o *nodeOps) ReadyRoutines(ctx context.Context) ([]client.ReadyRoutine, err
 // readyRoutines are the ready-made routines, each with whether the person's systems offer
 // what it needs and whether it is on.
 func readyRoutines(ctx context.Context, lang string, e *routines.Engine, te *tasks.Engine) ([]client.ReadyRoutine, error) {
-	have := map[string]bool{}
+	have := map[string]bool{"accounts": e.HasAccounts()}
 	for _, w := range e.Watches() {
 		have[w.Topic] = true
 	}

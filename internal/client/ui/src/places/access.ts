@@ -6,10 +6,11 @@
 
 import { post } from "../lib/api";
 import { t } from "../lib/i18n";
-import { setPicked } from "../lib/picked";
+import { setGroup, setPicked } from "../lib/picked";
 import { to } from "../lib/router";
-import type { AccessCell, AccessRow, AccessView, TaskSummary } from "../lib/types";
+import type { AccessCell, AccessRow, AccessView, ReviewPerson, TaskSummary } from "../lib/types";
 import { when } from "../lib/when";
+import { type Fit, fitting } from "./fits";
 
 export const LEAVING = "recipe:someone_leaving";
 
@@ -63,6 +64,27 @@ export const leaving = (tasks: TaskSummary[], row: AccessRow): boolean => {
 /** pickLeaver fills the task in for the person and gives its address. The name stays in memory. */
 export function pickLeaver(row: AccessRow): string {
   setPicked(LEAVING, { kind: "person", id: row.id, title: row.name, detail: row.email });
+  return to("task", LEAVING);
+}
+
+/** MAX_PEOPLE is the most people one task takes. */
+export const MAX_PEOPLE = 100;
+
+const inSystems = (row: AccessRow): string[] => [...new Set(row.cells.map((c) => c.system))];
+
+/** forMany are the tasks that take several people and run on a system one of them is in. */
+export const forMany = (tasks: TaskSummary[], rows: AccessRow[]): Fit[] =>
+  fitting(tasks.filter((k) => k.many), "person", rows.flatMap(inSystems));
+
+/** startFor fills a task in for the people and gives its address. */
+export function startFor(task: string, rows: AccessRow[]): string {
+  setGroup(task, rows.map((r) => ({ item: { kind: "person", id: r.id, title: r.name, detail: r.email } })));
+  return to("task", task);
+}
+
+/** takeAway fills the task that takes access away in for what a review removes, and gives its address. */
+export function takeAway(people: ReviewPerson[]): string {
+  setGroup(LEAVING, people.map((p) => ({ item: { kind: "person", id: p.id, title: p.name, detail: p.email }, systems: p.systems })));
   return to("task", LEAVING);
 }
 

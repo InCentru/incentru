@@ -3,7 +3,7 @@
 
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
-import { takePicked } from "../src/lib/picked";
+import { takeGroup, takePicked } from "../src/lib/picked";
 import { parse } from "../src/lib/router";
 import { app, clearCache, go, keep, looking } from "../src/lib/store.svelte";
 import type { AccessRow, AccessView, TaskSummary } from "../src/lib/types";
@@ -21,11 +21,11 @@ const view = (o: Partial<AccessView> = {}): AccessView => ({
 const task = { id: LEAVING, title: "Someone is leaving", systems: ["Staff", "Website"], picks: ["person"] } as unknown as TaskSummary;
 
 let sent: { path: string; body: unknown }[] = [];
-function client(answer: AccessView) {
+function client(answer: AccessView, tasks: TaskSummary[] = [task]) {
   sent = [];
   vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
     sent.push({ path: `${init?.method || "GET"} ${path}`, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-    return new Response(JSON.stringify(path === "/api/access" ? answer : path === "/api/tasks" ? [task] : {}));
+    return new Response(JSON.stringify(path === "/api/access" ? answer : path === "/api/tasks" ? tasks : {}));
   });
 }
 const settle = async () => {
@@ -88,6 +88,23 @@ test("an account can be fine as it is, and the search stays out of the address",
   await settle();
   expect(sent.at(-1)).toMatchObject({ path: "POST /api/access", body: { text: "viktor" } });
   expect(sent.some((s) => s.path.includes("viktor")) || app.route.hash.includes("viktor")).toBe(false);
+});
+
+test("the people ticked go to one task, however the list is searched", async () => {
+  const other: AccessRow = { ...row, id: "cd34", name: "Mia Berg", email: "mia.berg@example.org" };
+  client(view({ rows: [row, other], total: 2 }), [{ ...task, many: "person" }, { ...task, id: "task:Website:one", title: "For one" }]);
+  const page = await show("#people");
+  const box = (name: string) => page.querySelector<HTMLInputElement>(`input[aria-label="Choose ${name}"]`)!;
+  box("Viktor Olsen").click();
+  looking.text = "mia";
+  await settle();
+  box("Mia Berg").click();
+  flushSync();
+  const bar = page.querySelector<HTMLElement>(".bar")!;
+  expect(bar.textContent).toContain("2 people chosen");
+  expect(bar.textContent).not.toContain("For one");
+  [...bar.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Someone is leaving")!.click();
+  expect(takeGroup(LEAVING).map((p) => p.item.id)).toEqual(["ab12", "cd34"]);
 });
 
 test("without a main list of people the page asks for it", async () => {

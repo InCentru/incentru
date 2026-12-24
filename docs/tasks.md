@@ -101,6 +101,12 @@ Because only the app and a terminal can show the passwords, a task an AI tool, a
 starts is handed to the app, which runs it and keeps the passwords for you. If the app doesn't start it
 within 10 minutes, `incentru up` makes the accounts and the passwords are lost: set new ones.
 
+## Several people at once
+
+A task that asks for one person, such as **Someone is leaving**, can run for up to 100 people at once: tick
+them in [Who has access](access.md#one-task-for-several-people). When something fails for one person, the
+others still get theirs, and the run counts as failed.
+
 ## Undoing
 
 Each step that can be undone can be undone for 30 days: one step, or all of them, newest first. In
