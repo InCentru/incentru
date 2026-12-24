@@ -75,6 +75,10 @@ type Run struct {
 	Finished time.Time `json:"finished,omitzero"`
 	// Late says the run started later than planned, because incentru was not running.
 	Late bool `json:"late,omitempty"`
+	// Made are the connections the run set a password on, and PasswordsShown says a person saw
+	// them. The passwords themselves are never part of a run.
+	Made           []string `json:"made,omitempty"`
+	PasswordsShown bool     `json:"passwords_shown,omitempty"`
 	// Beat is when the process running it last saved it.
 	Beat time.Time `json:"beat,omitzero"`
 }
@@ -99,6 +103,10 @@ func (r *Run) Over() bool {
 // stale is how long a running run may go without being saved before Due checks whether the
 // process running it is still there.
 const stale = 10 * time.Minute
+
+// leaveMade is how long an engine that cannot show passwords leaves a due run that makes them to
+// one that can.
+const leaveMade = 10 * time.Minute
 
 // Errors of Start, Undo and Cancel.
 var (
@@ -165,7 +173,8 @@ func (e *Engine) pending(id string) (r *Run, done func(), err error) {
 }
 
 // Start runs the plan exactly as it was shown: now, in the background, or at at when at is
-// later than now. The plan can be started once. ctx is the context the run goes on in, not a
+// later than now, or when the plan says when at is zero. An engine that cannot show the passwords
+// a plan makes saves the run as due now, for one that can. The plan can be started once. ctx is the context the run goes on in, not a
 // request's.
 func (e *Engine) Start(ctx context.Context, planID string, by By, at time.Time) (*Run, error) {
 	now := e.cfg.Now()
@@ -179,7 +188,13 @@ func (e *Engine) Start(ctx context.Context, planID string, by By, at time.Time) 
 		e.mu.Unlock()
 		return nil, ErrBlocked
 	}
+	if at.IsZero() {
+		at = p.At
+	}
 	later := at.After(now.Add(time.Minute))
+	if !later && e.cfg.Made == nil && e.cfg.Store != nil && p.makes() {
+		later, at = true, now
+	}
 	switch {
 	case later && e.cfg.Store == nil:
 		e.mu.Unlock()
@@ -323,6 +338,7 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 			delete(e.snaps, r.ID)
 		}
 		e.mu.Unlock()
+		e.doneMaking(r.ID)
 		unhold()
 	}()
 	now := e.cfg.Now()
@@ -512,7 +528,11 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 		}
 		it.State, it.Started = StateRunning, e.cfg.Now()
 		_ = e.save(r)
-		out, msg := e.call(ctx, s, it.Input, st.Action, false, callInfo{task: r.Plan.Task, run: r.ID, step: it.ID, by: r.By})
+		in, pw := e.sent(r, s, it.Input)
+		out, msg := e.call(ctx, s, in, st.Action, false, callInfo{task: r.Plan.Task, run: r.ID, step: it.ID, by: r.By})
+		if pw != "" {
+			out, msg = unmade(out, pw), unmade(msg, pw).(string)
+		}
 		it.Out, it.Ended = out, e.cfg.Now()
 		if msg != "" {
 			it.State, it.Message = StateFailed, msg
@@ -520,6 +540,9 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 			continue
 		}
 		it.State = StateDone
+		if pw != "" {
+			e.made(r, s, out, pw)
+		}
 		if cs.Expect != "" {
 			v, err := connector.EvalTask(cs.Expect, e.vars(s, results, map[string]any{"out": out, "item": it.Item}))
 			if err != nil || v != true {
@@ -588,7 +611,7 @@ func undoFor(s *System, cs contract.Step, it *Item, e *Engine) (string, map[stri
 // run no longer keeps when the undo action's schema does not take them.
 func undoInput(s *System, it *Item) map[string]any {
 	in := it.UndoInput
-	if !hasRedacted(in) || s.conn.Module() == nil {
+	if !hasRedacted(in) && !hasMade(in) || s.conn.Module() == nil {
 		return in
 	}
 	a := s.conn.Module().Actions[it.UndoAction]
@@ -601,7 +624,7 @@ func undoInput(s *System, it *Item) map[string]any {
 	}
 	out := make(map[string]any, len(in))
 	for k, v := range in {
-		if _, takes := props[k]; takes || !hasRedacted(v) {
+		if _, takes := props[k]; takes || !hasRedacted(v) && !hasMade(v) {
 			out[k] = v
 		}
 	}
@@ -742,7 +765,7 @@ func (e *Engine) Undo(ctx context.Context, id string, ids []string, previewOnly 
 		}
 		u := UndoStep{ID: t.it.ID, Conn: t.s.Conn, Title: t.st.Title}
 		in := undoInput(t.s, t.it)
-		if hasRedacted(in) {
+		if hasRedacted(in) || hasMade(in) {
 			// The undo needs a password the run no longer keeps.
 			u.Note = note(i18n.F("This step needs a password to be undone. Undo it in the system itself."))
 			out = append(out, u)
@@ -767,6 +790,9 @@ func (e *Engine) Undo(ctx context.Context, id string, ids []string, previewOnly 
 		u.OK, u.Message = msg == "", msg
 		if u.OK {
 			t.it.State = StateUndone
+			if hasMade(t.it.Input) {
+				e.cfg.Made.forget(r.ID, t.s.Conn)
+			}
 			if e.cfg.Changed != nil {
 				e.cfg.Changed(t.s.Conn)
 			}
@@ -826,6 +852,8 @@ func (e *Engine) Due(ctx context.Context) error {
 			continue
 		}
 		switch {
+		case r.State == RunScheduled && !now.Before(r.At) && e.cfg.Made == nil && now.Sub(r.At) < leaveMade && r.Plan.makes():
+			// An engine that can show its passwords may still start it.
 		case r.State == RunScheduled && !now.Before(r.At):
 			r.Late = now.Sub(r.At) > 5*time.Minute
 			e.begin(ctx, r)
@@ -1030,18 +1058,21 @@ func redactString(s string, values []string) string {
 }
 
 // hasRedacted says a password was taken out somewhere in v.
-func hasRedacted(v any) bool {
+func hasRedacted(v any) bool { return holds(v, Redacted) }
+
+// holds says a text in v holds mark.
+func holds(v any, mark string) bool {
 	switch x := v.(type) {
 	case string:
-		return strings.Contains(x, Redacted)
+		return strings.Contains(x, mark)
 	case map[string]any:
 		for _, y := range x {
-			if hasRedacted(y) {
+			if holds(y, mark) {
 				return true
 			}
 		}
 	case []any:
-		return slices.ContainsFunc(x, hasRedacted)
+		return slices.ContainsFunc(x, func(y any) bool { return holds(y, mark) })
 	}
 	return false
 }

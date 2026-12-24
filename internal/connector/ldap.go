@@ -148,6 +148,8 @@ func (l LDAP) run(ctx context.Context, call Call) (map[string]any, error) {
 		return l.findAvailable(ctx, conn, in)
 	case "clone":
 		return l.clone(ctx, conn, in)
+	case "create_person":
+		return l.createPerson(ctx, conn, in)
 	}
 	return nil, invalidf("unknown action %q", call.Action)
 }
@@ -710,6 +712,14 @@ func (l LDAP) setPassword(ctx context.Context, conn, in map[string]any) (map[str
 		return nil, err
 	}
 	defer c.Close()
+	if err := setEntryPassword(c, conn, dn, pw); err != nil {
+		return nil, err
+	}
+	return map[string]any{"dn": dn, "ok": true}, nil
+}
+
+// setEntryPassword sets the password of the entry dn on an open connection.
+func setEntryPassword(c *ldap.Conn, conn map[string]any, dn, pw string) error {
 	if isAD(conn) {
 		req := ldap.NewModifyRequest(dn, nil)
 		req.Replace("unicodePwd", []string{adPassword(pw)})
@@ -724,17 +734,17 @@ func (l LDAP) setPassword(ctx context.Context, conn, in map[string]any) (map[str
 					"encrypted connection; use an ldaps:// uri or set start_tls"
 				e.NoSideEffects = true
 			}
-			return nil, e
+			return e
 		}
 	} else if _, err := c.PasswordModify(ldap.NewPasswordModifyRequest(dn, "", pw)); err != nil {
 		// The password-modify operation honours password policy; without it, replace userPassword.
 		req := ldap.NewModifyRequest(dn, nil)
 		req.Replace("userPassword", []string{pw})
 		if err := c.Modify(req); err != nil {
-			return nil, ldapError("set_password", err)
+			return ldapError("set_password", err)
 		}
 	}
-	return map[string]any{"dn": dn, "ok": true}, nil
+	return nil
 }
 
 func (l LDAP) unlock(ctx context.Context, conn, in map[string]any) (map[string]any, error) {
@@ -819,11 +829,12 @@ func (l LDAP) groupChange(ctx context.Context, conn, in map[string]any, add bool
 		return nil, err
 	}
 	defer c.Close()
+	attr, as := groupAttr(c, conn, group, member)
 	req := ldap.NewModifyRequest(group, nil)
 	if add {
-		req.Add("member", []string{member})
+		req.Add(attr, []string{as})
 	} else {
-		req.Delete("member", []string{member})
+		req.Delete(attr, []string{as})
 	}
 	out := map[string]any{"group_dn": group, "member_dn": member, "changed": true}
 	if err := c.Modify(req); err != nil {

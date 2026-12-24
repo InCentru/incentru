@@ -27,6 +27,23 @@
     ]
   },
   {
+    "key": "someone_joining",
+    "title": "Someone is joining",
+    "description": "Make their accounts, add them to the same groups as a colleague, and give you their first passwords.",
+    "family": "people",
+    "starts": "start",
+    "inputs": [
+      {"key": "first_name", "label": "First name", "type": "text", "required": true},
+      {"key": "last_name", "label": "Last name", "type": "text"},
+      {"key": "login", "label": "Login", "help": "Leave it empty to use the suggestion.", "type": "text"},
+      {"key": "email", "label": "Email address", "help": "Leave it empty to use the suggestion.", "type": "text"},
+      {"key": "colleague", "label": "Same access as", "help": "A colleague with the same work. The new person joins the groups they are in.", "type": "person", "admin_apart": true},
+      {"key": "device", "label": "Laptop to hand out", "type": "device"},
+      {"key": "start", "label": "First day", "help": "The accounts are made on this day. Leave it empty to make them now.", "type": "date"},
+      {"key": "password", "label": "First password", "type": "new_password"}
+    ]
+  },
+  {
     "key": "announcement",
     "title": "Send an announcement",
     "description": "Post the same message on several channels at once.",

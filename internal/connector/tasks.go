@@ -27,6 +27,11 @@ var readsItem = regexp.MustCompile(`(^|[^.\w'"])item\b`)
 func CheckTasks(m *Module) []Problem {
 	c := &checker{}
 	for _, t := range m.Tasks {
+		if t.SignIn != "" {
+			if _, err := program(t.SignIn); err != nil {
+				c.errorf("tasks."+t.Key+".sign_in", "%q does not compile: %v", t.SignIn, err)
+			}
+		}
 		for _, s := range t.Steps {
 			where := fmt.Sprintf("tasks.%s.steps.%s", t.Key, s.Key)
 			exprs := s.Exprs()

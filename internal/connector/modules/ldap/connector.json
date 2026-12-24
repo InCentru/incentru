@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 10,
+  "language": 11,
   "kind": "builtin",
   "key": "ldap",
   "name": "LDAP and Active Directory",
@@ -158,7 +158,23 @@
      "steps": [
        {"key": "off", "title": "Turn off the account", "action": "disable", "input": {"dn": "input.person.id"}},
        {"key": "groups", "title": "Remove them from their groups", "action": "group_remove_member", "each": "input.person.groups", "optional": true,
-        "input": {"group_dn": "item", "member_dn": "input.person.id"}}]}
+        "input": {"group_dn": "item", "member_dn": "input.person.id"}}]},
+    {"key": "joining", "title": "Make their directory account", "recipe": "someone_joining",
+     "steps": [
+       {"key": "login", "title": "Check that the login is free", "action": "find_available",
+        "input": {"attribute": "get(conn, 'directory_type') == 'active_directory' ? 'sAMAccountName' : 'uid'", "candidate": "input.login"},
+        "taken": "out.value == input.login ? '' : input.login"},
+       {"key": "email", "title": "Check that the email address is free", "action": "find_available",
+        "input": {"attribute": "'mail'", "candidate": "input.email"},
+        "taken": "out.value == input.email ? '' : input.email"},
+       {"key": "create", "title": "Make the account", "action": "create_person",
+        "input": {"first_name": "input.first_name", "last_name": "input.last_name", "login": "input.login", "email": "input.email",
+                  "password": "input.password", "like_dn": "input.colleague.found ? input.colleague.id : ''"}},
+       {"key": "groups", "title": "Add them to the same groups", "action": "group_add_member", "each": "input.colleague.groups", "optional": true,
+        "input": {"group_dn": "item", "member_dn": "steps.create.out.dn"}},
+       {"key": "admin", "title": "Give them administrator rights", "action": "group_add_member", "each": "input.colleague.admin_groups",
+        "optional": true, "off": true, "admin": true,
+        "input": {"group_dn": "item", "member_dn": "steps.create.out.dn"}}]}
   ],
   "actions": {
     "search": {
@@ -565,6 +581,35 @@
       },
       "classes": {"value": "personal", "attribute": "identifier", "tries": "organisational"}
     },
+    "create_person": {
+      "title": "Make an account for a person",
+      "description": "Creates a person's account with a first password. With a colleague, it goes in the same place and gets the same department, company, manager and address, never their groups. The person chooses a new password at the first sign-in where the directory asks for one (must_change).",
+      "undo": {"action": "delete", "input": {"dn": "out.dn"}},
+      "undo_note": "Undoing deletes the new account.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "first_name": {"title": "First name", "x-help": "As the person writes it.", "description": "the first name", "type": "string"},
+          "last_name": {"title": "Last name", "x-help": "As the person writes it.", "description": "the last name", "type": "string"},
+          "login": {"title": "Login", "x-help": "The name they sign in with, such as ann.example.", "description": "the login (uid, or sAMAccountName in Active Directory), which nobody may have yet", "type": "string"},
+          "email": {"title": "Email address", "x-help": "Their work address.", "description": "the email address, which nobody may have yet", "type": "string"},
+          "password": {"title": "First password", "x-help": "The password they first sign in with.", "description": "the first password", "type": "string"},
+          "like_dn": {"title": "Colleague", "x-help": "The account goes in the same place as theirs.", "x-kind": "person", "x-field": "id", "description": "a colleague's account, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"},
+          "parent_dn": {"title": "Place", "x-help": "Leave it empty to put them with their colleague, or where most people are.", "x-more": true, "description": "the container to put the account in, such as OU=People,DC=example,DC=org", "type": "string"}
+        },
+        "required": ["first_name", "login", "password"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "dn": {"type": "string"},
+          "login": {"type": "string"},
+          "created": {"type": "boolean"},
+          "must_change": {"type": "boolean", "description": "true when the directory asks for a new password at the first sign-in"}
+        }
+      },
+      "classes": {"dn": "identifier", "login": "identifier", "created": "organisational", "must_change": "organisational"}
+    },
     "clone": {
       "title": "Clone an entry",
       "description": "Creates a new entry from a copy of an existing one's attributes, with changes, and optionally adds it to the same groups.",
@@ -651,7 +696,7 @@
         "action": "search",
         "input": {
           "filter": "get(conn, 'directory_type') == 'active_directory' ? '(objectClass=group)' : '(|(objectClass=groupOfNames)(objectClass=groupOfUniqueNames)(objectClass=posixGroup))'",
-          "attributes": "['cn', 'mail', 'member', 'uniqueMember', 'memberUid']",
+          "attributes": "['cn', 'mail', 'member', 'uniqueMember', 'memberUid', 'adminCount']",
           "size_limit": "50000"
         },
         "rows": "get(out, 'entries', [])",
@@ -659,6 +704,7 @@
           "id": "row.dn",
           "title": "first(asList(get(row, 'attributes.cn')))",
           "email": "first(asList(get(row, 'attributes.mail')))",
+          "admin": "get(conn, 'directory_type') == 'active_directory' && first(asList(get(row, 'attributes.adminCount'))) == '1'",
           "members": "asList(get(row, 'attributes.member')) + asList(get(row, 'attributes.uniqueMember')) + asList(get(row, 'attributes.memberUid'))"
         }
       }
@@ -666,6 +712,28 @@
   },
   "translations": {
     "ro": {
+      "Make their directory account": "Fă-i contul din director",
+      "First name": "Prenume",
+      "Last name": "Nume de familie",
+      "As the person writes it.": "Așa cum îl scrie persoana.",
+      "Login": "Nume de utilizator",
+      "Email address": "Adresa de e-mail",
+      "Place": "Locul",
+      "Creates a person's account with a first password. With a colleague, it goes in the same place and gets the same department, company, manager and address, never their groups. The person chooses a new password at the first sign-in where the directory asks for one (must_change).": "Creează contul unei persoane, cu o primă parolă. Cu un coleg ales, contul ajunge în același loc și primește același departament, companie, manager și adresă, niciodată grupurile lui. Persoana își alege o parolă nouă la prima conectare, dacă directorul o cere (must_change).",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Add them to the same groups": "Adaugă-l în aceleași grupuri",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Make an account for a person": "Fă un cont pentru o persoană",
+      "Undoing deletes the new account.": "Anularea șterge contul nou.",
+      "The name they sign in with, such as ann.example.": "Numele cu care se conectează, de exemplu ann.example.",
+      "Their work address.": "Adresa de serviciu.",
+      "First password": "Prima parolă",
+      "The password they first sign in with.": "Parola cu care se conectează prima dată.",
+      "Colleague": "Coleg",
+      "The account goes in the same place as theirs.": "Contul ajunge în același loc cu al colegului.",
+      "Leave it empty to put them with their colleague, or where most people are.": "Lasă gol ca să ajungă lângă coleg sau unde sunt cei mai mulți.",
       "Whose account": "Contul cui",
       "Unlock the account": "Deblochează contul",
       "Turn an account back on": "Pornește din nou un cont",

@@ -256,6 +256,7 @@ func TestReadyRoutinesHaveSomethingToUse(t *testing.T) {
 	have := map[string]bool{
 		newAdmins.Topic:  true,
 		"person_leaving": true, // BambooHR, from the marketplace
+		"person_joining": true, // an HR system, from the marketplace
 	}
 	sections := map[string]bool{}
 	builtin := connector.Builtin()

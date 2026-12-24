@@ -63,7 +63,7 @@ func TestRecipesAreWellFormed(t *testing.T) {
 			t.Errorf("%s: %v", r.Key, err)
 		}
 	}
-	for _, k := range []string{"update_website", "refund_order", "someone_leaving", "announcement", "report", "helpdesk_report", "website_report"} {
+	for _, k := range []string{"update_website", "refund_order", "someone_leaving", "someone_joining", "announcement", "report", "helpdesk_report", "website_report"} {
 		if !keys[k] {
 			t.Errorf("no recipe %s", k)
 		}

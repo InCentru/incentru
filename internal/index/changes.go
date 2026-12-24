@@ -328,8 +328,11 @@ func (s *Store) NoteChange(conn string, input []byte) error {
 				walk(y)
 			}
 		case map[string]any:
-			for _, y := range t {
-				walk(y)
+			for k, y := range t {
+				// The index holds no passwords, so not even a hash of one is kept.
+				if !strings.Contains(strings.ToLower(k), "password") {
+					walk(y)
+				}
 			}
 		}
 	}

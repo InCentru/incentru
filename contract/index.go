@@ -108,8 +108,8 @@ var (
 	// email and login rather than a title.
 	IndexPersonFields = []string{"email", "emails", "login", "off", "admin", "groups", "roles", "two_step", "last_sign_in"}
 	// IndexGroupFields are the further fields a group may map; members is a list of the members'
-	// emails, logins or ids.
-	IndexGroupFields = []string{"email", "members"}
+	// emails, logins or ids, and admin says the group gives administrator rights.
+	IndexGroupFields = []string{"email", "members", "admin"}
 	// IndexSinceFormats are the ways a since input writes a time.
 	IndexSinceFormats = []string{"rfc3339", "unix", "unix_ms"}
 )

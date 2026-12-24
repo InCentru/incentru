@@ -49,8 +49,10 @@ type Group struct {
 	Name    string   `json:"name,omitempty"`
 	Email   string   `json:"email,omitempty"`
 	Members []string `json:"members,omitempty"`
-	URL     string   `json:"url,omitempty"`
-	Facts   []Fact   `json:"facts,omitempty"`
+	// Admin says the system tells that the group gives administrator rights.
+	Admin bool   `json:"admin,omitempty"`
+	URL   string `json:"url,omitempty"`
+	Facts []Fact `json:"facts,omitempty"`
 }
 
 // Record is a thing of any other kind in one system: a page, an order, a ticket, a file, a

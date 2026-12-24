@@ -381,7 +381,7 @@ func add(s *Snapshot, k *contract.IndexKind, entry string, rows []connector.Inde
 		var got []Group
 		for _, r := range rows {
 			f := r.Fields
-			g := Group{ID: text(f["id"]), Name: text(f["title"]), Email: text(f["email"]), Members: texts(f["members"]),
+			g := Group{ID: text(f["id"]), Name: text(f["title"]), Email: text(f["email"]), Members: texts(f["members"]), Admin: truth(f["admin"]),
 				URL: text(f["url"]), Facts: facts(r)}
 			if g.ID != "" {
 				got = append(got, g)

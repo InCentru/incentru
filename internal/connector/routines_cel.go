@@ -24,7 +24,9 @@ import (
 //   - fact(item, label): the value of one of a record's facts, or "";
 //   - amount(text): the first number in a text such as "740.00 EUR", or 0;
 //   - day(time) and day(time, days): the calendar day of a time as text such as "2026-12-17",
-//     moved by a number of days: day(now, -1) is yesterday.
+//     moved by a number of days: day(now, -1) is yesterday;
+//   - first_name(name) and last_name(name): a person's name as "Ana Maria" and "Popescu": the
+//     last word is the last name, and a name of one word is a first name.
 type routineLib struct{}
 
 func (routineLib) CompileOptions() []cel.EnvOption {
@@ -42,6 +44,16 @@ func (routineLib) CompileOptions() []cel.EnvOption {
 			cel.UnaryBinding(func(v ref.Val) ref.Val {
 				return types.Double(Amount(scalarText(native(v))))
 			}))),
+		cel.Function("first_name", cel.Overload("first_name_dyn", []*cel.Type{dyn}, cel.StringType,
+			cel.UnaryBinding(func(v ref.Val) ref.Val {
+				first, _ := SplitName(scalarText(native(v)))
+				return types.String(first)
+			}))),
+		cel.Function("last_name", cel.Overload("last_name_dyn", []*cel.Type{dyn}, cel.StringType,
+			cel.UnaryBinding(func(v ref.Val) ref.Val {
+				_, last := SplitName(scalarText(native(v)))
+				return types.String(last)
+			}))),
 		cel.Function("day",
 			cel.Overload("day_string", []*cel.Type{cel.StringType}, cel.StringType,
 				cel.UnaryBinding(func(v ref.Val) ref.Val { return dayVal(v, 0) })),
@@ -52,6 +64,15 @@ func (routineLib) CompileOptions() []cel.EnvOption {
 			cel.Overload("day_timestamp_int", []*cel.Type{cel.TimestampType, cel.IntType}, cel.StringType,
 				cel.BinaryBinding(func(v, n ref.Val) ref.Val { return dayVal(v, int(n.(types.Int))) }))),
 	}
+}
+
+// SplitName splits a person's name into first and last name: the last word is the last name.
+func SplitName(name string) (first, last string) {
+	words := strings.Fields(name)
+	if len(words) < 2 {
+		return strings.Join(words, ""), ""
+	}
+	return strings.Join(words[:len(words)-1], " "), words[len(words)-1]
 }
 
 func dayVal(v ref.Val, days int) ref.Val {
