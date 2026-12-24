@@ -499,11 +499,11 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			s.going = append(s.going, r.ID)
 		}
 		res := s.jobResult(r.Plan, r, d.Written.Results)
-		res["isError"] = r.State == tasks.RunFailed
+		res["isError"] = r.Failed()
 		return approved(res, approvalID), nil
 	}
 	res := s.runResult(r)
-	res["isError"] = r.State == tasks.RunFailed
+	res["isError"] = r.Failed()
 	return approved(res, approvalID), nil
 }
 

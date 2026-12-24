@@ -336,10 +336,12 @@ type TaskShown struct {
 
 // TaskRun is a run of a task.
 type TaskRun struct {
-	ID      string `json:"id"`
-	Task    string `json:"task"`
-	Title   string `json:"title"`
-	State   string `json:"state"`
+	ID    string `json:"id"`
+	Task  string `json:"task"`
+	Title string `json:"title"`
+	State string `json:"state"`
+	// Failed says a step failed, also while the state is still "waiting" for other steps.
+	Failed  bool   `json:"failed,omitempty"`
 	Summary string `json:"summary"`
 	// By is who started it: the Client, or an AI tool's name.
 	By string `json:"by"`

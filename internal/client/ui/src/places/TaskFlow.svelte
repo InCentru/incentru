@@ -25,7 +25,7 @@
   import Steps from "../parts/Steps.svelte";
   import TaskLook from "../parts/TaskLook.svelte";
   import Welcome from "../parts/Welcome.svelte";
-  import { byPerson, changes, choosing, chosen, count, csv, fillIn, leftOut, needed, over, ownId, permanent, routineFrom, stages, systemKey, undoable } from "./tasks";
+  import { byPerson, changes, choosing, chosen, count, csv, fillIn, leftOut, needed, over, ownId, permanent, routineFrom, runState, stages, systemKey, undoable } from "./tasks";
 
   type Stage = ReturnType<typeof stages>[number];
   const id = app.route.arg || "";
@@ -534,8 +534,8 @@
       <h2>
         {#if run.state === "scheduled"}{t("Planned for {when}.", { when: whenText || new Date(run.at || "").toLocaleString() })}
         {:else if run.state === "running"}{t("Working on it…")}
+        {:else if runState(run) === "failed"}{t("Some changes didn't work.")}
         {:else if run.state === "waiting"}{t("Some changes wait for your OK.")}
-        {:else if run.state === "failed"}{t("Some changes didn't work.")}
         {:else if run.state === "undone"}{t("Undone.")}
         {:else}{t("Done.")} {run.summary}{/if}
       </h2>

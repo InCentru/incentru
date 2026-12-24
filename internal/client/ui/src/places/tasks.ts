@@ -222,6 +222,9 @@ export function dot(state?: string): "ok" | "warn" | "bad" | "none" {
   return "none";
 }
 
+/** runState is the state to show for a run: one with a failed step shows as failed while it waits. */
+export const runState = (run: TaskRun): string => (run.failed ? "failed" : run.state);
+
 /** over says a run will run no more steps. */
 export const over = (run: TaskRun): boolean => !["scheduled", "running", "waiting"].includes(run.state);
 

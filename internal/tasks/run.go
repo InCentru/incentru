@@ -75,8 +75,8 @@ type Run struct {
 	Finished time.Time `json:"finished,omitzero"`
 	// Late says the run started later than planned, because incentru was not running.
 	Late bool `json:"late,omitempty"`
-	// Lost says something failed for one of the several people the run is for. It goes on for
-	// the others, and has failed once it is over.
+	// Lost says a step failed. The run goes on in its other systems and for its other people,
+	// and has failed once it is over.
 	Lost bool `json:"lost,omitempty"`
 	// Made are the connections the run set a password on, and PasswordsShown says a person saw
 	// them. The passwords themselves are never part of a run.
@@ -101,6 +101,11 @@ const (
 // Finished says the run will not run any more steps.
 func (r *Run) Over() bool {
 	return !slices.Contains([]string{RunScheduled, RunRunning, RunWaiting}, r.State)
+}
+
+// Failed says a step of the run failed, also while other steps still wait for their day.
+func (r *Run) Failed() bool {
+	return r.State == RunFailed || r.State == RunWaiting && r.Lost
 }
 
 // stale is how long a running run may go without being saved before Due checks whether the
@@ -350,19 +355,14 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 	}
 	r.State = RunRunning
 	_ = e.save(r)
-	failed, waiting := false, false
+	// A step that failed stops the later steps of its own system only: turning someone's account
+	// off in one system must not depend on another system.
+	failed := false
 	stage, stopped := "", false
-	for i, s := range r.Plan.Systems {
+	for _, s := range r.Plan.Systems {
 		if s.Stage != stage {
 			// In an own task, a step that failed ends the task: no later step starts.
 			stage, stopped = s.Stage, failed
-		}
-		if i > 0 && s.For != nil && s.For.N != r.Plan.Systems[i-1].For.N {
-			// What failed for one person does not stop the next.
-			if failed {
-				r.giveUp(r.Plan.Systems[i-1].For)
-			}
-			failed = false
 		}
 		if s.LeftOut != nil || s.Off {
 			continue
@@ -388,23 +388,16 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 				continue
 			}
 		}
-		f, w := e.runSystem(ctx, r, s, failed)
-		failed = failed || f
-		waiting = waiting || w
-	}
-	if n := len(r.Plan.Systems); n > 0 && r.Plan.Systems[n-1].For != nil {
-		if failed {
-			r.giveUp(r.Plan.Systems[n-1].For)
+		if e.runSystem(ctx, r, s) {
+			failed = true
 		}
-		waiting = r.waits()
-		failed = !waiting && r.Lost
 	}
+	r.Lost = r.Lost || failed
 	switch {
-	case failed:
-		r.State = RunFailed
-		e.cancelWaiting(r)
-	case waiting:
+	case r.waits():
 		r.State = RunWaiting
+	case r.Lost:
+		r.State = RunFailed
 	default:
 		r.State = RunDone
 	}
@@ -415,7 +408,7 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 	if err := e.save(r); err != nil {
 		e.cfg.Log.Warn("a task run could not be saved", "run", r.ID, "err", err)
 	}
-	if e.cfg.Finished != nil && (scheduled || r.State == RunFailed) {
+	if e.cfg.Finished != nil && (scheduled || r.Failed()) {
 		e.cfg.Finished(r)
 	}
 }
@@ -438,21 +431,21 @@ func (e *Engine) attach(s *System) error {
 // steps are the steps the system runs, as they were planned.
 func (s *System) steps() []contract.Step { return s.Spec.Steps }
 
-// runSystem runs the system's steps from s.Next. It reports whether a step failed, and whether
-// the system waits for a later step.
-func (e *Engine) runSystem(ctx context.Context, r *Run, s *System, failedBefore bool) (failed, waiting bool) {
+// runSystem runs the system's steps from s.Next, up to one that waits for its day. It reports
+// whether a step of the system failed, now or before the wait.
+func (e *Engine) runSystem(ctx context.Context, r *Run, s *System) (failed bool) {
 	specs := s.steps()
 	results := map[string]any{}
 	for i := 0; i < s.Next && i < len(s.Steps); i++ {
 		results[s.Steps[i].Key] = doneResult(specs, s.Steps[i])
+		failed = failed || s.Steps[i].State == StateFailed
 	}
-	failed = failedBefore
 	for i := s.Next; i < len(s.Steps); i++ {
 		st := s.Steps[i]
 		cs, ok := specOf(specs, st.Key)
 		if !ok {
 			e.stopSystem(s, i18n.F("The task changed since it was planned."))
-			return true, false
+			return true
 		}
 		switch {
 		case !st.On || st.Skipped:
@@ -469,7 +462,7 @@ func (e *Engine) runSystem(ctx context.Context, r *Run, s *System, failedBefore 
 					st.Items = []*Item{{ID: st.ID, State: StateWaiting, Due: due}}
 					s.Next = i
 					_ = e.save(r)
-					return failed, true
+					return failed
 				}
 				st.Items = nil
 				st.Later = true
@@ -482,7 +475,7 @@ func (e *Engine) runSystem(ctx context.Context, r *Run, s *System, failedBefore 
 		s.Next = i + 1
 		_ = e.save(r)
 	}
-	return failed, false
+	return failed
 }
 
 func specOf(specs []contract.Step, key string) (contract.Step, bool) {

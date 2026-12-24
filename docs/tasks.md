@@ -109,7 +109,7 @@ shows each thing it picked with its change, and each can be undone. Both steps h
 A step can be left out when you run the task, if you say so in the editor. What only that step asks
 for is then not asked. When a step needs something a change before it gives, the preview says where the
 detail will come from, and incentru works out the rest when the step runs. When a step fails, the steps after
-it don't run.
+it don't run. When the step is a task over several systems, it still finishes in the other systems first.
 
 A few things can't be steps: another task of your own, "Someone is joining", and any task that makes
 passwords itself. A step that goes through a list gives nothing to later steps, and a task of your own runs
@@ -227,11 +227,21 @@ Because only the app and a terminal can show the passwords, a task an AI tool, a
 starts is handed to the app, which runs it and keeps the passwords for you. If the app doesn't start it
 within 10 minutes, `incentru up` makes the accounts and the passwords are lost: set new ones.
 
+## When a step fails
+
+A task such as **Someone is leaving** or **Someone is joining** runs in several systems. When a step fails in
+one of them, the later steps of that system don't run, and the task goes on in the others: files that
+can't be handed over in one system don't leave the person's account on in the next. The run counts as
+failed, and shows which step failed.
+
+Steps that wait some days in the other systems still run on their day. Until then the run shows as failed
+in the app, and as `waiting` on a server.
+
 ## Several people at once
 
 A task that asks for one person, such as **Someone is leaving**, can run for up to 100 people at once: tick
 them in [Who has access](access.md#one-task-for-several-people). When something fails for one person, the
-others still get theirs, and the run counts as failed.
+task goes on in their other systems and for the others, and the run counts as failed.
 
 ## Undoing
 

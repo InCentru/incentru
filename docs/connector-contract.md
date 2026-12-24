@@ -545,7 +545,7 @@ A step runs one action of the module. Its keys:
 | `each` | a CEL list (at most 200 items); the step runs once per item, with `item` bound |
 | `optional`, `off` | the person may turn the step off; with `off` it starts turned off |
 | `expect` | a CEL expression over `out`; when false the step counts as failed, which makes it a check |
-| `after_failure` | the step runs even when an earlier step failed |
+| `after_failure` | the step runs even when an earlier step of the task failed. A failure in another system never stops a task's steps |
 | `wait_days` | wait 1 to 90 days after the step before it before running |
 | `admin` | the step gives administrator rights. It must be `optional` and `off`, so it runs only when the person ticks it, and the check names what is left out. Needs `"language": 11` |
 | `taken` | for a step that only reads: a CEL text over `input` and `out` that gives the login or address already in use in the system, or `""` when it is free. The task doesn't start while one is in use. Needs `"language": 11` |
