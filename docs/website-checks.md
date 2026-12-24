@@ -123,8 +123,8 @@ When it looks for broken links, incentru:
   asks to be left alone entirely;
 - reads one page at a time, at least a second apart, or slower when `robots.txt` asks for a
   `Crawl-delay` (up to 10 seconds);
-- stays on the site's own address, and checks links to other sites with a single light request
-  each, at most 200 of them;
+- stays on the site's own address, and checks links to other sites, at most 200 of them,
+  with a single light request each, and one more when that gives an error;
 - reads 50 pages of each site unless you choose another number (up to 500), and stops after 5
   minutes; a [check-up](check-up.md) reads at most 25 pages for 45 seconds, and checks at most 30
   links to other sites;
