@@ -1055,7 +1055,7 @@ func (e *Engine) listCopy(run *Run, listName, name, dir string, cols []string, t
 	if e.cfg.Index != nil {
 		st = e.cfg.Index()
 	}
-	sc := copies.NewScanner(copies.KnownPeople(st))
+	sc := copies.NewScanner(e.words(st))
 	tab := masking.NewTable()
 	sec := copies.Section{Columns: cols, Rows: make([][]string, 0, len(table))}
 	for _, line := range table {

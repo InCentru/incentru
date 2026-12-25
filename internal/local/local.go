@@ -46,6 +46,9 @@ type Data struct {
 	Settings    Settings     `json:"settings"`
 	// Clients are who the owner looks after systems for (Connection.Client).
 	Clients []Customer `json:"clients,omitempty"`
+	// OwnWords are names of clients, projects or places the owner always wants replaced in what
+	// is made without names (CleanOwnWords).
+	OwnWords []string `json:"own_words,omitempty"`
 }
 
 // Connection is a connection configured on this node. A secret field's value is

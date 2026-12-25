@@ -450,7 +450,7 @@ func TestStandInsReplaceOnlyPeople(t *testing.T) {
 		Accounts: []index.Account{{ID: "u1", Name: "Mei Chen", Email: "mei.chen@example.org"}}}); err != nil {
 		t.Fatal(err)
 	}
-	got := StandIns(w.idx)([]any{"Order 1041 for Mei Chen", "mei.chen@example.org", "jonas@example.org", "Order 1042"})
+	got := StandIns(w.idx, nil)([]any{"Order 1041 for Mei Chen", "mei.chen@example.org", "jonas@example.org", "Order 1042"})
 	want := []any{"Order 1041 for [person 1]", "[person 1]", "[person 2]", "Order 1042"}
 	if b, _ := json.Marshal(got); string(b) != string(must(json.Marshal(want))) {
 		t.Fatalf("got %s", b)

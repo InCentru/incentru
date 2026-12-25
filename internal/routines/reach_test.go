@@ -287,7 +287,7 @@ func TestPeoplesDetailsStayHere(t *testing.T) {
 	if err := o.idx.Save(&index.Snapshot{Conn: "d1", ConnName: "Directory", Accounts: []index.Account{{ID: "u1", Name: "Mei Chen", Email: "mei.chen@example.org"}}}); err != nil {
 		t.Fatal(err)
 	}
-	o.e.cfg.Mask = StandIns(o.idx)
+	o.e.cfg.Mask = StandIns(o.idx, nil)
 	o.after(quarter, "Mei Chen", "mei.chen@example.org/shop")
 	raw, _ := json.Marshal([]any{o.chat, o.phone})
 	if s := string(raw); len(o.chat) != 1 || strings.Contains(s, "Mei") || strings.Contains(s, "mei.chen") || !strings.Contains(s, "[person 1]") {

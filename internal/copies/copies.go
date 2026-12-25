@@ -61,4 +61,10 @@ type Copy struct {
 	Hashes []string `json:"hashes,omitempty"`
 	// Replaced counts the stand-ins of each kind.
 	Replaced map[string]int `json:"replaced,omitempty"`
+	// Running marks the copy that texts made safe from the menu or a shortcut continue, so that
+	// the same person keeps one stand-in through a conversation. Its Text is the latest text.
+	Running bool `json:"running,omitempty"`
+	// Foreign are stand-ins the running copy's texts held that are not its own: it never gives
+	// them out.
+	Foreign []string `json:"foreign,omitempty"`
 }

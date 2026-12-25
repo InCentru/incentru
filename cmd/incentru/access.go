@@ -125,7 +125,7 @@ func (o *nodeOps) hideNames(v *client.PeopleAccessView) error {
 		}
 	}
 	each(func(s *string) { values = append(values, *s) })
-	masked, _ := routines.StandIns(c.Store)(values).([]any)
+	masked, _ := routines.StandIns(c.Store, nil)(values).([]any)
 	if len(masked) != len(values) {
 		return fmt.Errorf("the names could not be replaced")
 	}

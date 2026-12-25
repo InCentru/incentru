@@ -82,8 +82,9 @@ func (o *nodeOps) copyState(withPeople bool) (*copyState, error) {
 	settings.Schemas = per
 	cs.settings = settings
 	if withPeople {
+		cs.words = copies.OwnWords(data)
 		if c, err := o.index(); err == nil && c != nil {
-			cs.words = copies.KnownPeople(c.Store)
+			cs.words = append(cs.words, copies.KnownPeople(c.Store)...)
 		}
 	}
 	return cs, nil

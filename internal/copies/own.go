@@ -1,0 +1,194 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package copies
+
+import (
+	"regexp"
+	"slices"
+	"sort"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
+
+	"github.com/InCentru/incentru/internal/local"
+)
+
+// OwnWords returns the words the owner always wants replaced: their own list, then the names and
+// email addresses of the clients they look after systems for. Person numbers the words from 1.
+func OwnWords(d local.Data) []Word {
+	seen := map[string]bool{}
+	var words []Word
+	add := func(w, kind string) {
+		k := foldWord(w)
+		if utf8.RuneCountInString(k) < local.MinOwnWord || seen[k] {
+			return
+		}
+		seen[k] = true
+		words = append(words, Word{Text: strings.Join(strings.Fields(w), " "), Person: len(words) + 1, Kind: kind, Own: true})
+	}
+	for _, w := range d.OwnWords {
+		add(w, "name")
+	}
+	for _, c := range d.Clients {
+		add(c.Name, "name")
+		for _, e := range c.Emails {
+			add(e, "email")
+		}
+	}
+	return words
+}
+
+// OwnMatcher finds the owner's own words in text: whole words only, whatever their case (a word
+// of 2 characters matches only as it is written), with any run of spaces or a line break where
+// the word has a space. A word that is part of an email address is left to what hides the whole
+// address.
+type OwnMatcher struct {
+	first map[rune][]ownWord // by the first letter, folded; longest first
+}
+
+type ownWord struct {
+	word Word
+	re   *regexp.Regexp
+}
+
+// NewOwnMatcher returns a matcher for those of words that are the owner's own.
+func NewOwnMatcher(words []Word) *OwnMatcher {
+	m := &OwnMatcher{first: map[rune][]ownWord{}}
+	for _, w := range words {
+		if !w.Own || w.Text == "" {
+			continue
+		}
+		re, err := regexp.Compile(ownPattern(w.Text))
+		if err != nil {
+			continue // not reached: every character is quoted
+		}
+		k := firstRune(w.Text)
+		m.first[k] = append(m.first[k], ownWord{w, re})
+	}
+	for _, list := range m.first {
+		sort.SliceStable(list, func(i, j int) bool { return len(list[i].word.Text) > len(list[j].word.Text) })
+	}
+	return m
+}
+
+// Replace returns text with each of the owner's words in it replaced by what with gives.
+func (m *OwnMatcher) Replace(text string, with func(Word) string) string {
+	if m == nil || len(m.first) == 0 {
+		return text
+	}
+	emails := emailRE.FindAllStringIndex(text, -1)
+	inEmail := func(start, end int) bool {
+		for len(emails) > 0 && emails[0][1] <= start {
+			emails = emails[1:]
+		}
+		return len(emails) > 0 && emails[0][0] < end && (start > emails[0][0] || end < emails[0][1])
+	}
+	var b strings.Builder
+	last := 0
+	for i := 0; i < len(text); {
+		r, size := utf8.DecodeRuneInString(text[i:])
+		if prev, _ := utf8.DecodeLastRuneInString(text[:i]); i == last || !wordRune(prev) || !wordRune(r) {
+			if w, n := m.at(text[i:]); n > 0 && !inEmail(i, i+n) {
+				b.WriteString(text[last:i])
+				b.WriteString(with(w))
+				i += n
+				last = i
+				continue
+			}
+		}
+		i += size
+	}
+	if last == 0 {
+		return text
+	}
+	b.WriteString(text[last:])
+	return b.String()
+}
+
+// at returns the longest own word s starts with, and its length in s; 0 when there is none.
+func (m *OwnMatcher) at(s string) (Word, int) {
+	r, _ := utf8.DecodeRuneInString(s)
+	for _, w := range m.first[firstRune(string(r))] {
+		loc := w.re.FindStringIndex(s)
+		if loc == nil {
+			continue
+		}
+		before, _ := utf8.DecodeLastRuneInString(s[:loc[1]])
+		after, _ := utf8.DecodeRuneInString(s[loc[1]:])
+		if loc[1] < len(s) && (unicode.IsMark(after) || wordRune(before) && wordRune(after)) {
+			continue
+		}
+		return w.word, loc[1]
+	}
+	return Word{}, 0
+}
+
+// wordRune reports whether r is part of a word.
+func wordRune(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) }
+
+// alike are letters that read the same and are often written one for the other: s and t with a
+// cedilla for s and t with a comma below.
+var alike = map[rune]rune{'ş': 'ș', 'Ş': 'Ș', 'ţ': 'ț', 'Ţ': 'Ț'}
+
+// foldWord is w as the owner's words are compared: composed letters, single spaces, no case.
+func foldWord(w string) string {
+	w = strings.Map(func(r rune) rune {
+		if a, ok := alike[r]; ok {
+			return a
+		}
+		return r
+	}, norm.NFC.String(w))
+	return strings.ToLower(strings.Join(strings.Fields(w), " "))
+}
+
+// firstRune is the first letter of s without its marks and case.
+func firstRune(s string) rune {
+	if s != "" && s[0] < utf8.RuneSelf && (len(s) == 1 || s[1] < utf8.RuneSelf) {
+		return unicode.ToLower(rune(s[0]))
+	}
+	r, _ := utf8.DecodeRuneInString(norm.NFD.String(s))
+	return unicode.ToLower(unicode.ToUpper(r))
+}
+
+// ownPattern matches word at the start of a text: each letter composed or as a letter and its
+// marks, and any run of spaces where the word has one.
+func ownPattern(word string) string {
+	word = norm.NFC.String(word)
+	var b strings.Builder
+	if utf8.RuneCountInString(word) > 2 {
+		b.WriteString("(?i)")
+	}
+	b.WriteString("^")
+	for i, part := range strings.Fields(word) {
+		if i > 0 {
+			b.WriteString(`[\s\p{Z}]+`)
+		}
+		for _, r := range part {
+			forms := []string{string(r)}
+			for a, is := range alike {
+				if a == r || is == r {
+					forms = append(forms, string(a), string(is))
+				}
+			}
+			for _, f := range forms {
+				forms = append(forms, norm.NFD.String(f))
+			}
+			slices.Sort(forms)
+			forms = slices.Compact(forms)
+			if len(forms) == 1 {
+				b.WriteString(regexp.QuoteMeta(forms[0]))
+				continue
+			}
+			// Longest first, so a letter is matched with its mark.
+			slices.SortFunc(forms, func(x, y string) int { return len(y) - len(x) })
+			for j := range forms {
+				forms[j] = regexp.QuoteMeta(forms[j])
+			}
+			b.WriteString("(?:" + strings.Join(forms, "|") + ")")
+		}
+	}
+	return b.String()
+}

@@ -104,8 +104,8 @@ func (s *Sheet) texts() []string {
 // Replaced counts the stand-ins of each kind the sheet holds.
 func (s *Sheet) Replaced() map[string]int { return Count(s.texts()...) }
 
-// tableOf returns a table holding the stand-ins of c.
-func tableOf(c *Copy) *masking.Table {
+// TableOf returns a table holding the stand-ins of c.
+func TableOf(c *Copy) *masking.Table {
 	t := masking.NewTable()
 	if len(c.Table) > 0 {
 		if parsed, err := masking.ParseTable(mustJSON(c.Table)); err == nil {

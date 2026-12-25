@@ -145,6 +145,16 @@ func (e *Engine) reportOf(ctx context.Context, run *Run, report string, c local.
 	return page, nil
 }
 
+// words are the details a copy replaces wherever they are: the owner's own words and the people
+// st knows.
+func (e *Engine) words(st *index.Store) []copies.Word {
+	var own []copies.Word
+	if e.cfg.OwnWords != nil {
+		own = e.cfg.OwnWords()
+	}
+	return append(own, copies.KnownPeople(st)...)
+}
+
 // keepReport gives the page with people's details replaced, and keeps it as a PDF copy that can
 // put them back.
 func (e *Engine) keepReport(page *tasks.Report) (masked *tasks.Report, id string, pdf []byte, err error) {
@@ -153,7 +163,7 @@ func (e *Engine) keepReport(page *tasks.Report) (masked *tasks.Report, id string
 		st = e.cfg.Index()
 	}
 	lang := e.cfg.Lang()
-	masked, c := page.Masked(lang, copies.KnownPeople(st), e.cfg.Now())
+	masked, c := page.Masked(lang, e.words(st), e.cfg.Now())
 	if e.cfg.Env == nil {
 		return masked, "", nil, nil
 	}

@@ -511,11 +511,26 @@ func ParseTable(raw []byte) (*Table, error) {
 			continue
 		}
 		t.byVal[valueKey(v)] = tok
-		if kind, _, ok := strings.Cut(strings.TrimPrefix(tok, "["), " "); ok {
-			t.counts[kind]++
-		}
+		t.Reserve([]string{tok})
 	}
 	return t, nil
+}
+
+// maxReserved is the highest number Reserve keeps free. A table never gets that far.
+const maxReserved = 1_000_000
+
+// Reserve keeps the table from giving out the placeholders in tokens, or any with a lower number
+// of their kind, for a value it has not seen yet.
+func (t *Table) Reserve(tokens []string) {
+	for _, tok := range tokens {
+		if whole, _, ok := partOf(tok); ok {
+			tok = whole
+		}
+		kind, num, ok := strings.Cut(strings.Trim(tok, "[]"), " ")
+		if n, err := strconv.Atoi(num); ok && err == nil && n <= maxReserved {
+			t.counts[kind] = max(t.counts[kind], n)
+		}
+	}
 }
 
 // Map returns the table's entries.

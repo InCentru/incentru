@@ -54,6 +54,8 @@ type setupPayload struct {
 	Tasks map[string]contract.OwnTask `json:"tasks,omitempty"`
 	// Clients are who the connections are looked after for.
 	Clients []local.Customer `json:"clients,omitempty"`
+	// OwnWords are the words the person always wants replaced in copies.
+	OwnWords []string `json:"own_words,omitempty"`
 }
 
 // setupIntegration is an installed integration a connection in the file uses.
@@ -86,7 +88,7 @@ func collectSetup(dir string) (setupPayload, error) {
 			return setupPayload{}, err
 		}
 	}
-	p := setupPayload{Version: setupVersion, Connections: []local.Connection{}, Clients: d.Clients}
+	p := setupPayload{Version: setupVersion, Connections: []local.Connection{}, Clients: d.Clients, OwnWords: d.OwnWords}
 	used := map[string]bool{}
 	for _, c := range d.Connections {
 		c.Config = maps.Clone(c.Config)
@@ -274,6 +276,7 @@ func applySetup(ctx context.Context, dir string, p setupPayload, preview bool, i
 		return client.ImportResult{}, err
 	}
 	clientIDs := bringClients(&d, p.Clients)
+	d.OwnWords = bringWords(d.OwnWords, p.OwnWords)
 	added := map[string]bool{}
 	now := time.Now().UTC()
 	for _, c := range add {
@@ -365,6 +368,16 @@ func bringClients(d *local.Data, list []local.Customer) map[string]string {
 		ids[c.ID] = here.ID
 	}
 	return ids
+}
+
+// bringWords adds the own words in list that can be one to have, as far as there is room.
+func bringWords(have, list []string) []string {
+	for _, w := range list {
+		if more, err := local.CleanOwnWords(append(slices.Clone(have), w)); err == nil {
+			have = more
+		}
+	}
+	return have
 }
 
 // importSetup opens a setup file with passphrase and applies it to dir, as applySetup does.

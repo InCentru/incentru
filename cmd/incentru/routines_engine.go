@@ -14,6 +14,7 @@ import (
 	"github.com/InCentru/incentru/internal/applink"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/copies"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
@@ -98,6 +99,13 @@ func newRoutineEngine(directory, locksFile string, getenv func(string) string, l
 			}
 			return data.SortedClients()
 		},
+		OwnWords: func() []copies.Word {
+			data, err := store.Load()
+			if err != nil {
+				return nil
+			}
+			return copies.OwnWords(data)
+		},
 		Test: func(ctx context.Context, conn string) (routines.TestResult, error) {
 			return testForCheckUp(ctx, directory, locksFile, getenv, log, conn)
 		},
@@ -130,7 +138,7 @@ func newRoutineEngine(directory, locksFile string, getenv func(string) string, l
 		cfg.Env = env
 		idx := index.NewStore(directory, env)
 		cfg.Index = func() *index.Store { return idx }
-		cfg.Mask = routines.StandIns(idx)
+		cfg.Mask = routines.StandIns(idx, cfg.OwnWords)
 		if cfg.Approvals, err = approval.New(directory, env, nil); err != nil {
 			return nil, err
 		}

@@ -234,11 +234,14 @@ func (s *server) ownWords() func(string) string {
 			return masking.HideSecrets(s.table.HideKnown(clean))
 		}
 	}
-	var people []copies.Word
-	if s.cfg.Index != nil {
-		people = copies.KnownPeople(s.cfg.Index.Store)
+	var words []copies.Word
+	if data, err := s.cfg.Load(); err == nil {
+		words = copies.OwnWords(data)
 	}
-	scanner := copies.NewScanner(people)
+	if s.cfg.Index != nil {
+		words = append(words, copies.KnownPeople(s.cfg.Index.Store)...)
+	}
+	scanner := copies.NewScanner(words)
 	return func(text string) string {
 		clean, _ := masking.CleanText(text)
 		clean = s.table.HideKnown(clean)
