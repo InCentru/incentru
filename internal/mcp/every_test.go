@@ -4,14 +4,17 @@
 package mcp
 
 import (
+	"context"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -29,6 +32,14 @@ func several(t *testing.T, n int) (Config, *int) {
 	p, ran := &people{}, 0
 	cfg, _, _ := holding(t, p, &ran)
 	cfg.Locks.ApproveChanges = false
+	// Several systems are asked at once, and the fakes take one call at a time.
+	var one sync.Mutex
+	run := cfg.Run
+	cfg.Run = func(ctx context.Context, task *agentv2.Task) (*agentv2.Result, string) {
+		one.Lock()
+		defer one.Unlock()
+		return run(ctx, task)
+	}
 	tp := taskPeople{p, m}
 	cfg.Registry = connector.NewRegistry(tp)
 	var conns []local.Connection
