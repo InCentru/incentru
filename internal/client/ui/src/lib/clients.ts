@@ -36,6 +36,8 @@ export function narrow(a: Answers, systems: Systems): Answers {
   const has = (name?: string) => name !== undefined && systems.has(name);
   return {
     ...a,
+    // Until the waiting changes are known, whose they are is not.
+    overview: a.overview && (a.approvals ? a.overview : { ...a.overview, approvals_pending: 0 }),
     connections: a.connections?.filter((c) => has(c.name)),
     health: a.health && {
       ...a.health,
