@@ -92,6 +92,16 @@ func TestTextsHaveTheWordsAPreviewShows(t *testing.T) {
 	}
 }
 
+func TestAlsoShownHasTheWordsOfTheChecks(t *testing.T) {
+	m := &Module{Test: &Action{Output: `{'ok': true, 'note': 'Not shown', 'checks': [
+		{'key': 'reach', 'ok': true, 'title': 'Reached it', ?'detail': optional.none()}, {'key': 'in', 'ok': true, 'title': 'Signed in as ' + who},
+		probe('allow.accounts', can, 'Can change people', app ? "Can't: an app password" : "Can't change people", 'Ask for the right.', ['create_user'])]}`}}
+	want := []string{"Ask for the right.", "Can change people", "Can't change people", "Can't: an app password", "Reached it"}
+	if got := m.AlsoShown(); !slices.Equal(got, want) {
+		t.Fatalf("AlsoShown: %q", got)
+	}
+}
+
 func TestTextsHaveThoseInsideAnInput(t *testing.T) {
 	m := &Module{Actions: map[string]*Action{"refund": {InputSchema: map[string]any{"properties": map[string]any{
 		"lines": map[string]any{"title": "Lines", "items": map[string]any{"properties": map[string]any{

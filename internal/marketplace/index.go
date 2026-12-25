@@ -47,6 +47,10 @@ type IndexEntry struct {
 	// SignIn is the type of the newest release's sign-in button (contract.SignInTypes), or ""
 	// when it has none.
 	SignIn string `json:"sign_in,omitempty"`
+	// SignInNote is the note by that button, and SignInNotes the note in other languages, by
+	// language code.
+	SignInNote  string            `json:"sign_in_note,omitempty"`
+	SignInNotes map[string]string `json:"sign_in_notes,omitempty"`
 	// SendsMail says that a connection of the newest release can send an email.
 	SendsMail bool `json:"sends_mail,omitempty"`
 	// Latest is the newest release that is not withdrawn, or empty when every one is.
@@ -72,11 +76,19 @@ func (r IndexRecognise) T(lang, text string) string {
 // Describe fills in what the entry takes from the module of its newest release, its logo and
 // descriptions aside.
 func (e *IndexEntry) Describe(m *contract.Module) {
-	e.SignIn, e.Recognise = "", nil
+	e.SignIn, e.SignInNote, e.SignInNotes, e.Recognise = "", "", nil, nil
 	// The address to send from is the owner's to fill in, once connected.
 	e.SendsMail = m.SendsMail(map[string]any{contract.MailFrom: "set"})
 	if s := m.Connection.SignIn; s != nil {
-		e.SignIn = s.TheType()
+		e.SignIn, e.SignInNote = s.TheType(), s.Note
+		for lang, catalog := range m.Translations {
+			if note := catalog[s.Note]; note != "" && s.Note != "" {
+				if e.SignInNotes == nil {
+					e.SignInNotes = map[string]string{}
+				}
+				e.SignInNotes[lang] = note
+			}
+		}
 	}
 	if m.Recognise == nil {
 		return

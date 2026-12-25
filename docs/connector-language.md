@@ -76,6 +76,9 @@ has none.
   texts a row's `field`, `before` or `after` can be (`'Account'`, `'active'` and `'suspended'`
   in the example under [Showing a change before it runs](#showing-a-change-before-it-runs)).
   Values a row takes from the input or the system are shown as they are.
+- The words of the checks a connection test reports can be translated too: each quoted text that is
+  a check's `title`, `detail` or `fix` as a whole, also as an argument of `probe`. A text joined from
+  parts (`'Signed in as ' + who`) is shown in English. `integrations lint` doesn't ask for these.
 - What is not translated: `name`, which is the system's name as people know it, and what the AI
   model reads: each action's `description` and its input and output schemas.
 - A translation of a text the module no longer has is ignored, so a module keeps loading when its

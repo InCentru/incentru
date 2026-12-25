@@ -4,6 +4,13 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **What to do about a failed check shows wherever a system is checked.** When a system answers but a check fails, such
+  as "Can't change people", the first run, the systems found at an address and **Check it** on the form now say how to
+  fix it, as the system's own page does.
+- **The note about a sign-in shows before you press Sign in and add it.** For a system found at an address, such as a
+  Nextcloud whose button makes a password that can't change people, the app now says so there, as on the form.
+- **For connector authors:** `translations` can carry the words of the connection test's checks: a `title`, `detail` or
+  `fix` that is one quoted text. See [Translations](docs/connector-language.md#translations).
 - **Shop staff who left can show in Who has access.** In a shop, everyone but an administrator counted as a customer,
   even when the shop's integration said they were staff. Now what the integration says counts.
 - **For connector authors:** a person's `outside: false` in the `index` is believed over the module's category, the

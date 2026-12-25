@@ -4,6 +4,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -95,12 +96,15 @@ func (o *nodeOps) Recognise(ctx context.Context, address string) (client.Recogni
 		s := client.RecognisedSystem{Key: f.Key, Name: k.name, Here: k.mod != nil, Set: f.Set, Have: added(data.Connections, f)}
 		if k.mod != nil {
 			s.Logo, s.SignIn = connectorLogo(registry, f.Key), oneApproval(k.mod, f.Set)
+			if s.SignIn != "" {
+				s.SignInNote = k.mod.T(lang, k.mod.Connection.SignIn.Note)
+			}
 		} else {
 			if k.offer.Logo != "" && connector.CheckLogo([]byte(k.offer.Logo)) == nil {
 				s.Logo = "/api/integrations/" + url.PathEscape(f.Key) + "/logo"
 			}
 			if k.offer.SignIn != contract.SignInOAuth {
-				s.SignIn = k.offer.SignIn
+				s.SignIn, s.SignInNote = k.offer.SignIn, cmp.Or(k.offer.SignInNotes[lang], k.offer.SignInNote)
 			}
 		}
 		if s.SignIn != "" {

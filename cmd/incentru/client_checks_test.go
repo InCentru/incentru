@@ -9,11 +9,12 @@ import (
 	"testing"
 
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/i18n"
 )
 
 func TestTestChecksReadsTheConnectorsChecks(t *testing.T) {
-	got := testChecks("en", "staff", []byte(`{"ok":true,"checks":[{"key":"up","ok":true,"title":"example.org answers in 0.4 seconds"},
+	got := testChecks("en", "staff", nil, []byte(`{"ok":true,"checks":[{"key":"up","ok":true,"title":"example.org answers in 0.4 seconds"},
 		{"key":"cert","ok":null,"title":"The certificate could not be read"},{"key":"x","ok":false}]}`))
 	if len(got) != 2 || got[0].Title != "example.org answers in 0.4 seconds" || got[0].OK == nil || !*got[0].OK || got[1].OK != nil {
 		t.Errorf("checks = %+v", got)
@@ -25,18 +26,29 @@ func TestTestChecksAreInTheRequestLanguage(t *testing.T) {
 		"title_msg":{"key":"Reached the mail server"},
 		"detail":"mail.example.org:587, without encryption",
 		"detail_msg":{"key":"%s, without encryption","args":[{"value":"mail.example.org:587"}]}}]}`)
-	if got := testChecks("ro", "staff", out); len(got) != 1 || got[0].Title != "Serverul de e-mail a fost contactat" ||
+	if got := testChecks("ro", "staff", nil, out); len(got) != 1 || got[0].Title != "Serverul de e-mail a fost contactat" ||
 		got[0].Detail != "mail.example.org:587, fără criptare" {
 		t.Errorf("in Romanian: %+v", got)
 	}
-	if got := testChecks("en", "staff", out); len(got) != 1 || got[0].Title != "Reached the mail server" ||
+	if got := testChecks("en", "staff", nil, out); len(got) != 1 || got[0].Title != "Reached the mail server" ||
 		got[0].Detail != "mail.example.org:587, without encryption" {
 		t.Errorf("in English: %+v", got)
 	}
 }
 
+func TestTestChecksUseTheConnectorsTranslations(t *testing.T) {
+	mod := &connector.Module{Translations: map[string]map[string]string{"ro": {"Can't change people": "Nu poate modifica persoane", "Use another password.": "Folosește altă parolă."}}}
+	out := []byte(`{"checks":[{"key":"allow.accounts","ok":false,"title":"Can't change people","fix":"Use another password."}]}`)
+	if got := testChecks("ro", "staff", mod, out); len(got) != 1 || got[0].Title != "Nu poate modifica persoane" || got[0].Fix != "Folosește altă parolă." {
+		t.Errorf("in Romanian: %+v", got)
+	}
+	if got := testChecks("en", "staff", mod, out); len(got) != 1 || got[0].Fix != "Use another password." {
+		t.Errorf("in English: %+v", got)
+	}
+}
+
 func TestRightsASystemSaysNothingAboutAreOneLine(t *testing.T) {
-	got := testChecks("en", "staff", []byte(`{"checks":[{"key":"reach","ok":true,"title":"Reached it"},
+	got := testChecks("en", "staff", nil, []byte(`{"checks":[{"key":"reach","ok":true,"title":"Reached it"},
 		{"key":"allow.create","ok":null,"title":"Couldn't tell whether it can create accounts"},
 		{"key":"allow.groups","ok":null,"title":"Couldn't tell whether it can change group members"},
 		{"key":"allow.password","ok":false,"title":"Can't set passwords","fix":"Ask for the right."}]}`))

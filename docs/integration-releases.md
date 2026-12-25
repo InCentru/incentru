@@ -129,7 +129,8 @@ list or whose hash differs.
   the same logo checks as a module's own logo.
 - `recognise` is how the newest release [recognises its system](connector-contract.md#recognising-a-system),
   with `words`, the translations of `is` and `with` by language. `sign_in` is the type of its sign-in
-  button. Both are left out when the release has none. With them the app recognises a system whose
+  button, `sign_in_note` the note by it, and `sign_in_notes` that note in other languages. Each is
+  left out when the release has none. With them the app recognises a system whose
   integration is not installed yet.
 - A release is never replaced: a fix is a new version.
 
