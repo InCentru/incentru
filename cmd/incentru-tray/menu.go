@@ -54,6 +54,7 @@ var english = map[string]string{
 	"clip_changed": "You copied something else meanwhile, so nothing was replaced.",
 	"clip_no_text": "What you copied has no text, so nothing was replaced.",
 	"clip_unread":  "incentru could not read what you copied.",
+	"no_webview2":  "incentru opens in your browser, because Microsoft Edge WebView2 is missing on this computer. To get the app's own window, install WebView2 from microsoft.com and choose Open incentru again.",
 	"hide":         "Hide incentru", "edit": "Edit", "undo": "Undo", "redo": "Redo", "cut": "Cut", "copy": "Copy",
 	"paste": "Paste", "select_all": "Select all", "window": "Window", "close": "Close window",
 }

@@ -424,7 +424,34 @@ jobs:
           Start-Process "$dir\incentru-tray.exe" -ArgumentList '--quit' -Wait
           Start-Sleep 8
           if (Get-Process incentru-tray -ErrorAction SilentlyContinue) { throw 'the app did not quit' }
-          Get-Content (Join-Path $env:INCENTRU_STATE_DIR 'tray.log') -ErrorAction SilentlyContinue
+          $log = Join-Path $env:INCENTRU_STATE_DIR 'tray.log'
+          Get-Content $log -ErrorAction SilentlyContinue
+          if (Select-String -Path $log -Pattern 'the window' -ErrorAction SilentlyContinue) { throw 'the window had a problem' }
+          if (-not (Test-Path (Join-Path $env:INCENTRU_STATE_DIR 'webview\EBWebView'))) { throw 'no web view opened' }
+
+          # Without WebView2 the app says what is missing, and opens its window once it is there.
+          $keys = @('HKLM:\SOFTWARE\WOW6432Node', 'HKCU:\Software') | ForEach-Object {
+            Get-ChildItem "$_\Microsoft\EdgeUpdate\ClientState" -ErrorAction SilentlyContinue
+          } | Where-Object { $_.GetValue('EBWebView') } | ForEach-Object { @{ Path = $_.PSPath; Value = $_.GetValue('EBWebView') } }
+          if (-not $keys) { throw 'this computer has no WebView2 to hide' }
+          $keys | ForEach-Object { Remove-ItemProperty -Path $_.Path -Name EBWebView }
+          try {
+            Start-Process "$dir\incentru-tray.exe"
+            Start-Sleep 20
+            Shot 'no-webview2.png'
+          } finally {
+            $keys | ForEach-Object { Set-ItemProperty -Path $_.Path -Name EBWebView -Value $_.Value }
+          }
+          if (-not (Select-String -Path $log -Pattern 'WebView2 is missing')) { throw 'the app did not say that WebView2 is missing' }
+          if (Get-Process msedgewebview2 -ErrorAction SilentlyContinue) { throw 'a web view opened without WebView2' }
+          Start-Process "$dir\incentru-tray.exe" -ArgumentList '--page', 'settings' -Wait
+          Start-Sleep 10
+          Shot 'webview2-back.png'
+          if (-not (Get-Process msedgewebview2 -ErrorAction SilentlyContinue)) { throw 'the window did not open once WebView2 was back' }
+          Start-Process "$dir\incentru-tray.exe" -ArgumentList '--quit' -Wait
+          Start-Sleep 8
+          if (Get-Process incentru-tray -ErrorAction SilentlyContinue) { throw 'the app did not quit the second time' }
+          Get-Content $log
       - name: Copy safely
         shell: pwsh
         timeout-minutes: 5
