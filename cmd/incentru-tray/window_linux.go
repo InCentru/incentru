@@ -8,6 +8,7 @@ package main
 /*
 #cgo pkg-config: gtk+-3.0 webkit2gtk-4.1
 #include <stdlib.h>
+#include "clip_linux.h"
 #include "native_linux.h"
 */
 import "C"
@@ -35,6 +36,10 @@ func (a *app) main(first request) {
 	}
 	the = a
 	a.win = gtkWindow{a: a}
+	a.clip = gtkClipboard{}
+	if C.incentru_on_x11() == 1 {
+		a.binder = x11Keys{}
+	}
 	go systray.Run(func() { a.ready(first) }, nil)
 	C.incentru_gtk_main()
 }
@@ -61,6 +66,6 @@ func (w gtkWindow) eval(js string) {
 	})
 }
 
-func (w gtkWindow) quit() { onMain(func() { C.incentru_gtk_quit() }) }
+func (w gtkWindow) quit() { onMain(func() { C.incentru_clip_keep(); C.incentru_gtk_quit() }) }
 
 func dispatch(id uintptr) { C.incentru_dispatch(C.uintptr_t(id)) }

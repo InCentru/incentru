@@ -68,6 +68,11 @@ type app struct {
 	drawn    [slotCount]item
 	settled  time.Time // since when Approve stands for the change it shows
 
+	clip    clipboard // nil where this computer's clipboard cannot be reached
+	copying sync.Mutex
+	binder  binder // nil where the system has no shortcuts
+	keys    shortcuts
+
 	win    window
 	openMu sync.Mutex // one opening of the window at a time
 	serve  func()     // starts listening to other starts of the app
@@ -110,6 +115,9 @@ func (a *app) handle(r request) {
 		}
 		a.start()
 		go a.open(l.Route())
+	case "copy":
+		a.start()
+		go a.copyNow(r.What)
 	case "quit":
 		go a.quit()
 	}
@@ -132,6 +140,8 @@ func (a *app) ready(first request) {
 	a.slots[slotMore3] = systray.AddMenuItem("", "")
 	systray.AddSeparator()
 	a.slots[slotRoutines] = systray.AddMenuItem("", "")
+	a.slots[slotSafe] = systray.AddMenuItem("", "")
+	a.slots[slotBack] = systray.AddMenuItem("", "")
 	a.slots[slotOpen] = systray.AddMenuItem("", "")
 	a.slots[slotPause] = systray.AddMenuItemCheckbox("", "", false)
 	systray.AddSeparator()
@@ -180,6 +190,10 @@ func (a *app) clicked(i int) {
 		a.quit()
 	case i == slotPause:
 		a.togglePause()
+	case i == slotSafe:
+		go a.copyNow(copySafe)
+	case i == slotBack:
+		go a.copyNow(copyBack)
 	case it.approve != "" && settled:
 		go a.approve(it.approve)
 	case it.approve != "":
@@ -195,6 +209,7 @@ func (a *app) clicked(i int) {
 // Client hands over once.
 func (a *app) refresh() error {
 	var st client.AppState
+	asked := time.Now()
 	err := a.call(http.MethodGet, "/api/app", nil, &st)
 	a.mu.Lock()
 	if err != nil {
@@ -208,6 +223,7 @@ func (a *app) refresh() error {
 		for _, n := range st.Notices {
 			a.notify(n)
 		}
+		a.syncShortcuts(st.Shortcuts, asked)
 	}
 	return err
 }
@@ -217,7 +233,7 @@ func (a *app) draw() {
 	a.drawMu.Lock()
 	defer a.drawMu.Unlock()
 	a.mu.Lock()
-	m := menuItems(a.st, a.stopped)
+	m := menuItems(a.st, a.stopped, a.clip != nil)
 	paused := a.st != nil && a.st.Paused
 	tip := "incentru"
 	if paused {
@@ -414,8 +430,30 @@ func (a *app) waitClient(limit time.Duration) (int, error) {
 	}
 }
 
+// limits is how long a call to the Client may take, and the longest answer read.
+type limits struct {
+	wait   time.Duration
+	answer int64
+}
+
+var (
+	quickCall = limits{10 * time.Second, 1 << 20}
+	// textCall carries a text of up to client.MaxCopyText, there and back.
+	textCall = limits{30 * time.Second, 8 << 20}
+)
+
+// clientError is a call the Client refused: message says why, in the owner's language.
+type clientError struct{ status, message string }
+
+func (e clientError) Error() string { return "the Client answered " + e.status }
+
 // call asks the Client, with the launch key from client.json, at path.
 func (a *app) call(method, path string, in, out any) error {
+	return a.ask(method, path, in, out, quickCall)
+}
+
+// ask is call within l.
+func (a *app) ask(method, path string, in, out any, l limits) error {
 	port, key, ok := client.ReadClient(a.stateDir)
 	if !ok || key == "" {
 		return errors.New("the Client is not running")
@@ -425,7 +463,7 @@ func (a *app) call(method, path string, in, out any) error {
 		raw, _ := json.Marshal(in)
 		body = bytes.NewReader(raw)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), l.wait)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, method, fmt.Sprintf("http://127.0.0.1:%d%s", port, path), body)
 	if err != nil {
@@ -441,12 +479,16 @@ func (a *app) call(method, path string, in, out any) error {
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("the Client answered %s", res.Status)
+		var said struct {
+			Error string `json:"error"`
+		}
+		_ = json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(&said)
+		return clientError{res.Status, client.CleanText(said.Error)}
 	}
 	if out == nil {
 		return nil
 	}
-	return json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(out)
+	return json.NewDecoder(io.LimitReader(res.Body, l.answer)).Decode(out)
 }
 
 // start runs the Client when it does not run.

@@ -21,11 +21,13 @@ import (
 var errRunning = errors.New("incentru runs already")
 
 // request is what a second start of the app asks the running one, as one JSON line over
-// tray.sock: open the window at a page, open a link, only make sure the Client runs, or quit.
+// tray.sock: open the window at a page, open a link, only make sure the Client runs, make
+// what the person copied safe or put the names back in it, or quit.
 type request struct {
-	Cmd   string `json:"cmd"` // open, link, start or quit
+	Cmd   string `json:"cmd"` // open, link, start, copy or quit
 	Route string `json:"route,omitempty"`
 	URL   string `json:"url,omitempty"`
+	What  string `json:"what,omitempty"` // copySafe or copyBack
 }
 
 // maxRequest is the longest request line read.
@@ -34,6 +36,12 @@ const maxRequest = 4 << 10
 // valid says r is a request the app carries out; links and pages are checked again here, as
 // anything on this computer that runs as this user could have sent them.
 func (r request) valid() bool {
+	if r.Cmd == "copy" {
+		return r.Route == "" && r.URL == "" && (r.What == copySafe || r.What == copyBack)
+	}
+	if r.What != "" {
+		return false
+	}
 	switch r.Cmd {
 	case "start", "quit":
 		return r.Route == "" && r.URL == ""

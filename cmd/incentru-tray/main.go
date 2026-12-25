@@ -40,6 +40,7 @@ func run(args []string) int {
 	bg := fl.Bool("background", false, "start without opening the window, as at sign-in")
 	page := fl.String("page", "", "the page to open, such as approvals")
 	link := fl.String("link", "", "an incentru:// link to open")
+	what := fl.String("copy", "", `make what you copied "safe", or put the names "back" in it`)
 	quit := fl.Bool("quit", false, "ask the running app to stop the Client and quit")
 	after := fl.Int("after", 0, "wait for the process with this id to exit first")
 	check := fl.Bool("check", false, "exit 0 when this computer can show the window")
@@ -65,6 +66,12 @@ func run(args []string) int {
 	switch {
 	case *quit:
 		req = request{Cmd: "quit"}
+	case *what != "":
+		req = request{Cmd: "copy", What: *what}
+		if !req.valid() {
+			fmt.Fprintln(os.Stderr, "--copy takes safe or back")
+			return 2
+		}
 	case *link != "":
 		if _, err := applink.Parse(*link); err != nil {
 			fmt.Fprintln(os.Stderr, err)

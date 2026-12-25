@@ -13,11 +13,11 @@ import (
 )
 
 func TestMenuBeforeTheClientAnswers(t *testing.T) {
-	m := menuItems(nil, false)
+	m := menuItems(nil, false, true)
 	if m[slotStatus].text != "incentru is starting…" || m[slotPause].enabled || !m[slotOpen].enabled || m[slotApprove].shown {
 		t.Fatalf("starting: %+v", m)
 	}
-	if m := menuItems(nil, true); m[slotStatus].text != "incentru stopped. Choose Open incentru to try again." {
+	if m := menuItems(nil, true, true); m[slotStatus].text != "incentru stopped. Choose Open incentru to try again." {
 		t.Fatalf("stopped: %+v", m[slotStatus])
 	}
 }
@@ -29,7 +29,7 @@ func TestMenuShowsWhatNeedsTheOwner(t *testing.T) {
 		Needs: client.AppNeeds{Count: 3, Newest: &client.AppChange{ID: "aaaaaaaa", Ask: "Example AI asks", Summary: "Lock an account"},
 			More: []client.AppItem{{Text: "1 more change waits for your OK", Route: "approvals"}, {Text: "Example Desk: sign in again", Route: "connections/desk"}}},
 	}
-	m := menuItems(st, false)
+	m := menuItems(st, false, true)
 	if m[slotStatus].text != "3 things need you" || m[slotAsk].text != "Example AI asks" || m[slotSummary].text != "Lock an account" {
 		t.Fatalf("newest: %+v", m)
 	}
@@ -40,12 +40,12 @@ func TestMenuShowsWhatNeedsTheOwner(t *testing.T) {
 		t.Fatalf("rest: %+v", m)
 	}
 
-	m = menuItems(&client.AppState{Labels: map[string]string{}}, false)
+	m = menuItems(&client.AppState{Labels: map[string]string{}}, false, false)
 	if m[slotStatus].text != "Nothing needs you right now." || m[slotAsk].shown || m[slotMore1].shown || m[slotRoutines].shown {
 		t.Fatalf("nothing: %+v", m)
 	}
 
-	m = menuItems(&client.AppState{Labels: map[string]string{}, NextRoutine: &client.AppItem{Text: "Routines (next: tomorrow at 08:00)", Route: "tasks"}}, false)
+	m = menuItems(&client.AppState{Labels: map[string]string{}, NextRoutine: &client.AppItem{Text: "Routines (next: tomorrow at 08:00)", Route: "tasks"}}, false, false)
 	if r := m[slotRoutines]; !r.shown || !r.enabled || r.route != "tasks" || r.text != "Routines (next: tomorrow at 08:00)" {
 		t.Fatalf("routines: %+v", r)
 	}
@@ -55,7 +55,7 @@ func TestApproveSettlesOnEachChange(t *testing.T) {
 	a := newApp("incentru-tray", t.TempDir())
 	show := func(id string) time.Time {
 		a.st = &client.AppState{Labels: map[string]string{}, Needs: client.AppNeeds{Count: 1, Newest: &client.AppChange{ID: id}}}
-		a.remember(menuItems(a.st, false))
+		a.remember(menuItems(a.st, false, false))
 		return a.settled
 	}
 	first := show("aaaaaaaa")
