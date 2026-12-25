@@ -9,6 +9,7 @@ import (
 	"os"
 	"runtime"
 	"sync"
+	"syscall"
 	"unsafe"
 
 	"fyne.io/systray"
@@ -145,7 +146,8 @@ func (e *edgeWindow) open() bool {
 // runs once. The thread ends with it, as it is never unlocked.
 func (e *edgeWindow) run(created chan<- error) {
 	runtime.LockOSThread()
-	if err := windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED); err != nil {
+	// S_FALSE says the thread had COM already.
+	if err := windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED); err != nil && err != syscall.Errno(windows.S_FALSE) {
 		created <- fmt.Errorf("starting COM: %w", err)
 		return
 	}
