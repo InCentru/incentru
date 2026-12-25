@@ -265,6 +265,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn) error {
 		if k.Kind != KindGroup || k.Members == nil || unreadEntry(next, KindGroup) {
 			continue
 		}
+		next.MembersUnread = next.MembersUnread || len(next.Groups) > maxGroupsWithMembers
 		var had map[string][]string
 		for gi := range next.Groups[:min(len(next.Groups), maxGroupsWithMembers)] {
 			g := &next.Groups[gi]
@@ -276,7 +277,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn) error {
 				map[string]any{"id": g.ID, "title": g.Name, "email": g.Email}, read)
 			if code := refusal(err); code != "" {
 				// Keep the members the previous snapshot had, for this group and the rest.
-				had = map[string][]string{}
+				had, next.MembersUnread = map[string][]string{}, true
 				if prev != nil {
 					for _, pg := range prev.Groups {
 						had[pg.ID] = pg.Members

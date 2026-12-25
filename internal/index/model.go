@@ -7,6 +7,7 @@
 package index
 
 import (
+	"slices"
 	"strings"
 	"time"
 )
@@ -140,10 +141,13 @@ type Snapshot struct {
 	At       time.Time `json:"at"`
 	LastFull time.Time `json:"last_full,omitzero"`
 	// Partial is set when the refresh stopped at the connection's size limit.
-	Partial  bool      `json:"partial,omitempty"`
-	Accounts []Account `json:"accounts,omitempty"`
-	Groups   []Group   `json:"groups,omitempty"`
-	Records  []Record  `json:"records,omitempty"`
+	Partial bool `json:"partial,omitempty"`
+	// MembersUnread is set when the members of some groups are not known, or only as an earlier
+	// refresh found them: the system refused them, or it has more groups than are asked about.
+	MembersUnread bool      `json:"members_unread,omitempty"`
+	Accounts      []Account `json:"accounts,omitempty"`
+	Groups        []Group   `json:"groups,omitempty"`
+	Records       []Record  `json:"records,omitempty"`
 	// Labels name each kind as the connector does, such as "Tickets": the label of its first
 	// entry when the module lists a kind more than once.
 	Labels map[string]string `json:"labels,omitempty"`
@@ -192,6 +196,15 @@ func (s *Snapshot) upgrade() {
 func (s *Snapshot) PeopleWhole() bool {
 	e := s.entry(KindPerson, "")
 	return !s.LastFull.IsZero() && !s.Partial && len(s.Accounts) > 0 && (e == nil || e.Unread == "")
+}
+
+// GroupsWhole says the snapshot holds every person and every group of the system, and so all the
+// groups someone is in: PeopleWhole holds, no list of groups was refused in the last refresh, and
+// it read the members of each.
+func (s *Snapshot) GroupsWhole() bool {
+	return s.PeopleWhole() && !s.MembersUnread && !slices.ContainsFunc(s.Entries, func(e SnapshotEntry) bool {
+		return e.Kind == KindGroup && e.Unread != ""
+	})
 }
 
 // lists says whether the snapshot listed the entry (kind, entry).

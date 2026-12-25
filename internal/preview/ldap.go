@@ -29,6 +29,21 @@ var nameAttrs = []string{"displayName", "cn"}
 // ppolicyLocked is the pwdAccountLockedTime value that turns an account off for good.
 const ppolicyLocked = "000001010000Z"
 
+// memberFilter matches a group that has the entry dn as a member, whether the group lists its
+// members by their DN or, as a posixGroup does, by their login.
+func memberFilter(dn string) string {
+	v := ldap.EscapeFilter(dn)
+	f := "(member=" + v + ")(uniqueMember=" + v + ")"
+	if d, err := ldap.ParseDN(dn); err == nil && len(d.RDNs) > 0 {
+		for _, a := range d.RDNs[0].Attributes {
+			if strings.EqualFold(a.Type, "uid") {
+				f += "(memberUid=" + ldap.EscapeFilter(a.Value) + ")"
+			}
+		}
+	}
+	return "(|" + f + ")"
+}
+
 // readEntry is the search that reads attrs of the entry dn.
 func readEntry(dn string, attrs []string) (string, map[string]any) {
 	list := make([]any, 0, len(attrs)+len(nameAttrs))
@@ -219,7 +234,7 @@ func ldapPlan(action string, in map[string]any) (*connector.PreviewPlan, func(i1
 			verb = func(t i18n.Msg) i18n.Msg { return i18n.F("Remove %s from %s", t, i18n.V(firstValue(group))) }
 		}
 		input := map[string]any{"base_dn": group, "scope": "base",
-			"filter": "(member=" + ldap.EscapeFilter(member) + ")", "attributes": []any{"cn"}, "size_limit": 1}
+			"filter": memberFilter(member), "attributes": []any{"cn"}, "size_limit": 1}
 		return withUndo(&connector.PreviewPlan{Read: "search", ReadInput: input, Undo: connector.UndoYes,
 				Build: func(before map[string]any) (string, []connector.PreviewRow, error) {
 					row := connector.Row(i18n.F("Member of %s", i18n.V(firstValue(group))), after)

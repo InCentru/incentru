@@ -608,6 +608,9 @@ func (e *Engine) planStage(ctx context.Context, p *Plan, s *System, d Def, part 
 		return nil
 	}
 	e.planSystem(ctx, p, s, s.Spec, p.req, jobs)
+	if d.changing() {
+		s.teamSteps(snapOf(searcher, part.Conn))
+	}
 	return nil
 }
 

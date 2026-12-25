@@ -4,6 +4,15 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Someone changes team.** Choose the person and a colleague from the new team, and incentru takes them out of the
+  groups the colleague is not in and adds them to the ones they lack, in every system at once. The check names each
+  group, administrator groups are given only when you tick them, and undoing puts every group back. It works with
+  LDAP, Active Directory and SCIM. Integrations can join it with the recipe `changing_team` (language 15). See
+  [Someone changes team](docs/tasks.md#someone-changes-team).
+- **A directory that refuses to take someone out of a group is now reported as a failure.** With LDAP and Active
+  Directory, some refusals were shown as if the person had not been a member.
+- **Adding someone to a group in SCIM shows the group's name first**, and undoing it leaves a membership the person
+  already had.
 - **One card for a website that is down.** While **Tell me when the website is down** is on, Home and the app's menu
   show its card only, and no second one saying that incentru can't reach the website. Turning the routine off takes
   its card away, and Home then says that incentru can't reach the website.

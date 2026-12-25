@@ -380,6 +380,11 @@ type NamedAction struct {
 // that needs it ("" when language 1 is enough).
 func (m *Module) LanguageNeeded() (int, string) {
 	for _, t := range m.Tasks {
+		if t.Recipe == RecipeChanging {
+			return ChangingLanguage, "the recipe " + RecipeChanging
+		}
+	}
+	for _, t := range m.Tasks {
 		if t.Job != "" {
 			return JobsLanguage, "a task's job"
 		}

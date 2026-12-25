@@ -44,6 +44,16 @@
     ]
   },
   {
+    "key": "changing_team",
+    "title": "Someone changes team",
+    "description": "Take them out of their old team's groups and add them to the new team's, like a colleague there.",
+    "family": "people",
+    "inputs": [
+      {"key": "person", "label": "Who changes team", "type": "person", "required": true},
+      {"key": "colleague", "label": "Same access as", "help": "A colleague from the new team. The person ends up in the same groups.", "type": "person", "required": true, "admin_apart": true}
+    ]
+  },
+  {
     "key": "administrators",
     "title": "Who is an administrator?",
     "description": "Everyone with administrator rights in each system, from the list of people incentru keeps.",

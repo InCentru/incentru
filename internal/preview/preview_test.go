@@ -106,3 +106,16 @@ func TestWords(t *testing.T) {
 		t.Error("words")
 	}
 }
+
+func TestLDAPGroupPreviewReadsEveryKindOfGroup(t *testing.T) {
+	for member, want := range map[string]string{
+		"uid=ada,ou=people,dc=example,dc=org": "(|(member=uid=ada,ou=people,dc=example,dc=org)(uniqueMember=uid=ada,ou=people,dc=example,dc=org)(memberUid=ada))",
+		`uid=a\28b,dc=example,dc=org`:         `(|(member=uid=a\5c28b,dc=example,dc=org)(uniqueMember=uid=a\5c28b,dc=example,dc=org)(memberUid=a\28b))`,
+		priya:                                 "(|(member=" + priya + ")(uniqueMember=" + priya + "))",
+	} {
+		p := ldapChange("group_remove_member", map[string]any{"group_dn": "cn=sales,ou=groups,dc=example,dc=org", "member_dn": member})
+		if p.ReadInput["filter"] != want {
+			t.Errorf("filter: %v, want %s", p.ReadInput["filter"], want)
+		}
+	}
+}

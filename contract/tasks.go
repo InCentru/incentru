@@ -32,6 +32,20 @@ const JoiningLanguage = 11
 // RecipeJoining is the recipe that makes a new colleague's accounts.
 const RecipeJoining = "someone_joining"
 
+// ChangingLanguage is the declarative language version a module needs for a task that joins the
+// recipe changing_team.
+const ChangingLanguage = 15
+
+// RecipeChanging is the recipe that moves someone to another team: out of the groups a colleague
+// there is not in, and into the ones they lack. incentru compares the two people itself, and gives
+// the steps the ids of the groups on input.person:
+//
+//   - old_groups and old_admin_groups: those to leave, the second giving administrator rights;
+//   - new_groups and new_admin_groups: those to join, the second giving administrator rights.
+//
+// A system where it cannot tell them for certain is left out of the task.
+const RecipeChanging = "changing_team"
+
 // NewPassword is the type of an input nobody fills in: incentru makes the password itself, a
 // different one on each system, just before the step that sends it, and shows it to the person
 // once. A step's expressions never see it: input.<key> is a marker, and may only be passed on
@@ -325,6 +339,10 @@ func (t Task) joiningKey() string {
 	return ""
 }
 
+// newAdminGroups matches an expression that reads the groups that give the colleague of the recipe
+// changing_team administrator rights.
+var newAdminGroups = regexp.MustCompile(`\bnew_admin_groups\b|\bcolleague\b["'\]\s]*(?:\.\s*|\[\s*["'])admin_groups\b`)
+
 func (t Task) needsTasksLanguage() bool {
 	return len(t.Inputs) > 0 || len(t.Steps) > 0 || t.Recipe != "" || t.Family != "" || t.Description != ""
 }
@@ -501,6 +519,13 @@ func checkSteps(m Module, t Task) error {
 			return fmt.Errorf("%s changes something: only a step that reads has taken", where)
 		case s.Admin && !changes:
 			return fmt.Errorf("%s only reads, so it gives no administrator rights", where)
+		}
+		if t.Recipe == RecipeChanging && changes && !s.Admin {
+			for at, e := range s.Exprs() {
+				if newAdminGroups.MatchString(e) {
+					return fmt.Errorf("%s: %s reads the colleague's administrator groups, so the step gives administrator rights: add \"admin\": true, \"optional\": true and \"off\": true", where, at)
+				}
+			}
 		}
 		for at, e := range s.Exprs() {
 			for _, in := range inputs {

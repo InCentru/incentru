@@ -150,3 +150,31 @@ func TestAStepThatReadsNowNeedsLanguage14(t *testing.T) {
 		}
 	}
 }
+
+func TestChangingTeamNeedsLanguage15(t *testing.T) {
+	module := func(language, step string) string {
+		return `{"key":"x","language":` + language + `,` + taskActions + `,"tasks":[{"key":"a","title":"t","recipe":"changing_team","steps":[` + step + `]}]}`
+	}
+	const (
+		join  = `{"key":"s","title":"S","action":"enable","each":"input.person.new_groups"}`
+		admin = `{"key":"s","title":"S","action":"enable","each":"input.person.new_admin_groups","optional":true,"off":true`
+	)
+	for _, step := range []string{join, admin + `,"admin":true}`} {
+		m, err := Parse([]byte(module("15", step)))
+		if err != nil {
+			t.Fatalf("%s: %v", step, err)
+		}
+		if need, _ := m.LanguageNeeded(); need != ChangingLanguage {
+			t.Errorf("%s needs language %d", step, need)
+		}
+	}
+	if _, err := Parse([]byte(module("14", join))); err == nil || !strings.Contains(err.Error(), `needs "language": 15`) {
+		t.Errorf("in language 14: %v", err)
+	}
+	for _, step := range []string{admin + `}`, strings.Replace(admin, "person.new_admin_groups", "colleague.admin_groups", 1) + `}`,
+		strings.Replace(admin, "input.person.new_admin_groups", "input['colleague']['admin_groups']", 1) + `}`} {
+		if _, err := Parse([]byte(module("15", step))); err == nil || !strings.Contains(err.Error(), `add "admin": true`) {
+			t.Errorf("%s: %v", step, err)
+		}
+	}
+}

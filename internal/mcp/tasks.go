@@ -597,6 +597,9 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 			if p.Task == tasks.PrefixRecipe+contract.RecipeAdmins {
 				m["left_out"] = "this system does not say who is an administrator"
 			}
+			if sys.Spec.Recipe == contract.RecipeChanging {
+				m["left_out"] = "not run here: one of the two people has no working account in this system, or incentru cannot tell for certain which groups to change"
+			}
 		}
 		var steps []map[string]any
 		for _, st := range sys.Steps {
@@ -630,6 +633,13 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 						ps = append(ps, shown)
 					}
 					item["problems"] = ps
+				}
+				if len(it.Warnings) > 0 {
+					var ws []string
+					for _, w := range it.Warnings {
+						ws = append(ws, w.English())
+					}
+					item["warnings"] = ws
 				}
 				if !st.Changes && it.Out != nil && carried[sys.Stage] {
 					item["output"] = notShown
