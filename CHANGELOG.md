@@ -4,6 +4,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Paste a setup script's block once to fill in the whole form.** A script that sets up a system, such as the ones for
+  Google Workspace and Microsoft 365, ends with one block of text. Paste it into any field of the system's form and
+  every field it names is filled in, secrets included, also when the terminal broke a long line. The form says what it
+  filled in, and refuses a block for another system or one without its end.
+- **Links and commands in the setup steps.** Web addresses in the steps open with a click, and a command to paste
+  elsewhere has a **Copy** button.
 - **What to do about a failed check shows wherever a system is checked.** When a system answers but a check fails, such
   as "Can't change people", the first run, the systems found at an address and **Check it** on the form now say how to
   fix it, as the system's own page does.

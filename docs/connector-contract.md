@@ -98,6 +98,26 @@ use.
 `setup` lists the steps to take in the system before a connection works: which account to create
 and the least rights the actions need.
 
+A step is plain text. The app shows an `https://` address in it as a link. A command that ends the
+step after a colon gets a button that copies it: "Paste this line: `curl -fsSL
+https://example.org/setup.sh -o setup.sh && bash setup.sh`", without the backticks. A command is
+recognised by its options (`-o`, `--all`), so write no full stop after it. A list of `https://`
+addresses joined by commas, such as scopes, is copied the same way.
+
+A script that sets up the system can print the form's values as one block. Pasted into any field of
+the form, it fills in every field it names:
+
+```
+----- incentru: example_helpdesk -----
+base_url: https://helpdesk.example.org
+api_token: example
+----- end -----
+```
+
+The first line names the connectors the block is for, separated by commas. Each line after it is a
+field's `key`, a colon, a space and the value. A value holds no spaces or line breaks (write
+a space inside JSON text as `\u0020`), so a long line that a terminal broke is joined again.
+
 ### Problems
 
 When a connection's test fails, the app and `incentru connection test` say in plain words what
