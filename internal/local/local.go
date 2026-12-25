@@ -284,6 +284,8 @@ type Settings struct {
 	BackgroundOff bool `json:"background_off,omitempty"`
 	// IndexEveryMinutes is how often the index refreshes; 0 is every 15 minutes.
 	IndexEveryMinutes int `json:"index_every_minutes,omitempty"`
+	// Shortcuts are the keys that make what the person copied safe; nil when never set (Shortcut).
+	Shortcuts *Shortcuts `json:"shortcuts,omitempty"`
 }
 
 // LocalModel is an OpenAI-compatible server and the model on it that writes the summaries of

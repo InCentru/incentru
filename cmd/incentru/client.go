@@ -391,6 +391,12 @@ type nodeOps struct {
 	tasksKeyed bool
 	// routinesKeyed says routines was made with the local key, so it can run routines.
 	routinesKeyed bool
+	// clipMu is held while a text the person copied is made safe or gets its names back.
+	clipMu sync.Mutex
+	// shortcuts is what the incentru app said came of the shortcuts, while the Client runs.
+	shortcutsMu sync.Mutex
+	shortcuts   client.ShortcutState
+
 	// notify tells the person on the desktop; nil until the Client starts.
 	notify func(client.Notice) error
 	// movedPort is the port the Client opened on because another program held the usual one.

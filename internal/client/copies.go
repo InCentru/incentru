@@ -17,6 +17,8 @@ const (
 	maxCopyFile = 28 << 20
 	// maxCopyTextBody is the largest request that carries a text.
 	maxCopyTextBody = 2 << 20
+	// maxWordsBody is the largest request that carries the owner's own words.
+	maxWordsBody = 512 << 10
 )
 
 // CopySource names what a copy is made of: one of a person, a thing, a search or a list a

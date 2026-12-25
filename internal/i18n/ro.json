@@ -4180,5 +4180,41 @@
  "Who you look after systems for. AI tools are not told who they are.": "Cei pentru care te ocupi de sisteme. Instrumentele AI nu află cine sunt.",
  "the report could not be saved as a PDF": "raportul nu a putut fi salvat ca PDF",
  "Under {name} now": "Acum la {name}",
- "Choose its systems": "Alege sistemele lui"
+ "Choose its systems": "Alege sistemele lui",
+ "What you copied has no text, so nothing was replaced.": "Ce ai copiat nu conține text, așa că nu s-a înlocuit nimic.",
+ "The text is too long. Copy at most 1 MB at a time.": "Textul este prea lung. Copiază cel mult 1 MB odată.",
+ "A name incentru doesn't know stays in the text. Read it before you send it.": "Un nume pe care incentru nu îl știe rămâne în text. Citește-l înainte să îl trimiți.",
+ "%d passwords or keys left out": {
+  "one": "%d parolă sau cheie lăsată deoparte",
+  "few": "%d parole sau chei lăsate deoparte",
+  "other": "%d de parole sau chei lăsate deoparte"
+ },
+ "No names or details found": "Niciun nume și niciun detaliu găsit",
+ "%s replaced": "Înlocuit: %s",
+ "No names to put back": "Niciun nume de pus la loc",
+ "What you copied has no stand-ins from your copies, such as [name 1].": "Ce ai copiat nu are înlocuitori din copiile tale, precum [name 1].",
+ "Names put back in %d places": {
+  "one": "Nume puse la loc în %d loc",
+  "few": "Nume puse la loc în %d locuri",
+  "other": "Nume puse la loc în %d de locuri"
+ },
+ "%d stand-ins are not from your copies, and stay.": {
+  "one": "%d înlocuitor nu este din copiile tale și rămâne.",
+  "few": "%d înlocuitori nu sunt din copiile tale și rămân.",
+  "other": "%d de înlocuitori nu sunt din copiile tale și rămân."
+ },
+ "%q is too long. A word or name has at most %d characters.": "%q este prea lung. Un cuvânt sau un nume are cel mult %d de caractere.",
+ "%q is too short. A word or name has at least %d characters.": "%q este prea scurt. Un cuvânt sau un nume are cel puțin %d caractere.",
+ "The list is too long. Keep at most %d words and names.": "Lista este prea lungă. Păstrează cel mult %d de cuvinte și nume.",
+ "Shortcuts need the incentru app on this computer.": "Scurtăturile au nevoie de aplicația incentru pe acest computer.",
+ "Hold two of the keys such as Ctrl, Alt and Shift, and press a letter or a digit.": "Ține apăsate două dintre tastele precum Ctrl, Alt și Shift și apasă o literă sau o cifră.",
+ "The two shortcuts need different keys.": "Cele două scurtături au nevoie de taste diferite.",
+ "Make what I copied safe": "Fă sigur ce am copiat",
+ "Put the names back in what I copied": "Pune numele la loc în ce am copiat",
+ "incentru is making this safe…": "incentru face textul sigur…",
+ "Not made safe. What you copied still has the names.": "Textul nu a fost făcut sigur. Ce ai copiat conține în continuare numele.",
+ "Not made safe. Copy the text again.": "Textul nu a fost făcut sigur. Copiază-l din nou.",
+ "The names were not put back. What you copied is as it was.": "Numele nu au fost puse la loc. Ce ai copiat a rămas cum era.",
+ "You copied something else meanwhile, so nothing was replaced.": "Ai copiat altceva între timp, așa că nu s-a înlocuit nimic.",
+ "incentru could not read what you copied.": "incentru nu a putut citi ce ai copiat."
 }

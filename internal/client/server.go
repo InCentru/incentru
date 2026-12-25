@@ -469,6 +469,7 @@ func (s *Server) deviceGuard(next http.Handler) http.Handler {
 var keyless = map[string]bool{
 	"POST /api/session": true, "POST /api/link": true, "POST /api/stop": true,
 	"GET /api/app": true, "POST /api/app/approve": true,
+	"POST /api/app/copy-safe": true, "POST /api/app/names-back": true, "POST /api/app/shortcuts": true,
 	"POST /api/server/pair-code": true, "GET /api/server/apps": true, "POST /api/server/unpair": true,
 	"GET /api/server/relay": true, "POST /api/server/relay": true, "DELETE /api/server/relay": true,
 	"POST /api/server/rights": true,
@@ -615,7 +616,9 @@ func checkBody(w http.ResponseWriter, r *http.Request) bool {
 		limit = maxCopyFile // a file to open
 	case "/api/lists/read", "/api/sites/read":
 		limit = maxListBody // a spreadsheet
-	case "/api/copies/text", "/api/copies/names-back":
+	case "/api/copies/words":
+		limit = maxWordsBody
+	case "/api/copies/text", "/api/copies/names-back", "/api/app/copy-safe", "/api/app/names-back":
 		limit = maxCopyTextBody // a pasted text
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
