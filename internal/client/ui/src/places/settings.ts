@@ -5,7 +5,8 @@
 // the screen, so the words can be tested.
 
 import { N_, t, tn } from "../lib/i18n";
-import type { ReachSettings, ReachWay } from "../lib/types";
+import { keyNames, shortcutWords } from "../lib/shortcuts";
+import type { ReachSettings, ReachWay, ShortcutsView } from "../lib/types";
 
 /** What Settings asks the Client for. Each answer may be missing while it loads or if it failed. */
 export interface SettingsAnswers {
@@ -16,7 +17,8 @@ export interface SettingsAnswers {
     mine: { read_only?: boolean; approve_changes?: boolean };
   };
   reach?: ReachSettings;
-  machine?: { background?: boolean; background_problem?: string; desktop?: boolean };
+  machine?: { background?: boolean; background_problem?: string; desktop?: boolean; platform?: string };
+  shortcuts?: ShortcutsView;
   data?: { total: number };
   /** The servers this app is paired with. */
   servers?: number;
@@ -35,6 +37,8 @@ export interface SettingsRow {
   on?: boolean;
   /** For a switch that something else set: the reason it can't be changed here. */
   fixed?: string;
+  /** For keys that can be changed in place: which of the two shortcuts. */
+  keys?: "safe" | "back";
 }
 
 export interface SettingsGroup {
@@ -182,6 +186,17 @@ export function settingsRows(a: SettingsAnswers): SettingsGroup[] {
       fixed: m.background_problem || undefined,
       value: m.background ? t("On. incentru starts in the background, so it can tell you when something needs you.") : t("Off. incentru runs only while you have it open."),
     });
+  }
+  if (m?.desktop && a.shortcuts) {
+    const s = a.shortcuts;
+    const platform = m.platform || "";
+    here.push({ key: "shortcuts", name: t("Copy safely with a shortcut"), on: s.on, value: shortcutWords(s, platform) });
+    if (s.on) {
+      here.push(
+        { key: "keys-safe", keys: "safe", name: t("Make what I copied safe"), value: s.shown_safe || keyNames(s.safe, platform) },
+        { key: "keys-back", keys: "back", name: t("Put the names back in what I copied"), value: s.shown_back || keyNames(s.back, platform) },
+      );
+    }
   }
   here.push(
     { key: "update", name: t("Updates"), href: "#settings/update", value: t("See whether a newer version is out") },

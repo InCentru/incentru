@@ -1199,6 +1199,23 @@ export interface SafeText {
   replaced: CopyCount[];
 }
 
+/** The owner's own words, which every copy replaces. */
+export interface OwnWords {
+  words: string[];
+  clients: number;
+}
+
+/** The shortcuts that copy safely from any app, and what came of asking the computer for them. */
+export interface ShortcutsView {
+  on: boolean;
+  safe: string;
+  back: string;
+  state: "" | "on" | "taken" | "refused" | "unsupported";
+  /** The keys as the desktop says them, where it chooses them itself. */
+  shown_safe?: string;
+  shown_back?: string;
+}
+
 export interface NamesBack {
   copy: string;
   text: string;
