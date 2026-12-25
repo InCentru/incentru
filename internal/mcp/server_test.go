@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/InCentru/incentru/internal/activity"
@@ -28,6 +29,8 @@ import (
 // people has one action that reads and one that writes; it remembers the last input. note, when
 // set, replaces the note it returns.
 type people struct {
+	// mu guards last and the count holding keeps: a task previews its items at the same time.
+	mu   sync.Mutex
 	last map[string]any
 	note string
 	// always marks remove as a change that always waits for approval.
@@ -40,7 +43,9 @@ func (p *people) Manifest() connector.Manifest {
 }
 
 func (p *people) Invoke(_ context.Context, call connector.Call) (map[string]any, error) {
+	p.mu.Lock()
 	p.last = call.Input
+	p.mu.Unlock()
 	items := make([]any, 25)
 	for i := range items {
 		items[i] = map[string]any{"name": "person", "id": i}
