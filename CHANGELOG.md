@@ -5,8 +5,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 ## Unreleased
 
 - **The Windows app says when WebView2 is missing.** Its window needs Microsoft Edge WebView2, which comes with Windows
-  10 and 11. On a computer without it the app opens in the browser as before, and a notification now says why and what
-  to install. The window then opens without restarting the app.
+  10 and 11. On a computer without it the app opens in the browser as before, and a notification now says what to
+  install. The window then opens without restarting the app.
 - **The Windows app is built from source only.** It no longer carries Microsoft's WebView2 loader, a DLL without source.
   It finds the WebView2 on your computer itself.
 - **The Windows app's window has the incentru icon** in its title bar and on the taskbar, not a blank one.

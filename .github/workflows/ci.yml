@@ -449,7 +449,7 @@ jobs:
             [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory('InCentru.App') | ForEach-Object { $_.Content.InnerText }
           }
           "notifications: $notices"
-          if ("$notices" -notmatch 'WebView2') { throw 'no notification says that WebView2 is missing' }
+          if ("$notices" -notmatch 'install Microsoft Edge WebView2 .*choose Open incentru\.') { throw 'no notification says to install WebView2' }
           if (Get-Process msedgewebview2 -ErrorAction SilentlyContinue) { throw 'a web view opened without WebView2' }
           Start-Process "$dir\incentru-tray.exe" -ArgumentList '--page', 'settings' -Wait
           Start-Sleep 10

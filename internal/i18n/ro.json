@@ -4231,7 +4231,7 @@
  "The names were not put back. What you copied is as it was.": "Numele nu au fost puse la loc. Ce ai copiat a rămas cum era.",
  "You copied something else meanwhile, so nothing was replaced.": "Ai copiat altceva între timp, așa că nu s-a înlocuit nimic.",
  "incentru could not read what you copied.": "incentru nu a putut citi ce ai copiat.",
- "incentru opens in your browser, because Microsoft Edge WebView2 is missing on this computer. To get the app's own window, install WebView2 from microsoft.com and choose Open incentru again.": "incentru se deschide în browser, pentru că Microsoft Edge WebView2 lipsește de pe acest calculator. Ca să ai fereastra aplicației, instalează WebView2 de pe microsoft.com și alege din nou Deschide incentru.",
+ "To open incentru in its own window, install Microsoft Edge WebView2 from microsoft.com, then choose Open incentru.": "Ca să ai fereastra aplicației, instalează Microsoft Edge WebView2 de pe microsoft.com, apoi alege Deschide incentru.",
  "incentru is reading what you copied…": "incentru citește ce ai copiat…",
  "Off. Turn it on to copy text in any app, press the keys, and paste it without names.": "Oprită. Pornește-o ca să copiezi text în orice aplicație, să apeși tastele și să îl lipești fără nume.",
  "On. Copy text in any app, press the keys, then paste.": "Pornită. Copiază text în orice aplicație, apasă tastele, apoi lipește.",

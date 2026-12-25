@@ -202,3 +202,14 @@ func TestAppStateCountsWhatRoutinesFound(t *testing.T) {
 		t.Fatalf("more: %+v", st.Needs.More)
 	}
 }
+
+// A notification cut short would lose what it tells the owner to do.
+func TestAppLabelsFitANotification(t *testing.T) {
+	for _, lang := range []string{"en", "ro"} {
+		for key, text := range appLabels(lang) {
+			if CleanText(text) != text {
+				t.Errorf("%s %s is cut short: %q", lang, key, CleanText(text))
+			}
+		}
+	}
+}

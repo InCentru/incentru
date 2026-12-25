@@ -136,7 +136,7 @@ func appLabels(lang string) map[string]string {
 		"clip_no_text": i18n.T(lang, "What you copied has no text, so nothing was replaced."),
 		"clip_unread":  i18n.T(lang, "incentru could not read what you copied."),
 		// The window on Windows.
-		"no_webview2": i18n.T(lang, "incentru opens in your browser, because Microsoft Edge WebView2 is missing on this computer. To get the app's own window, install WebView2 from microsoft.com and choose Open incentru again."),
+		"no_webview2": i18n.T(lang, "To open incentru in its own window, install Microsoft Edge WebView2 from microsoft.com, then choose Open incentru."),
 		// The macOS menu bar's menus while the window is in front.
 		"hide":       i18n.T(lang, "Hide incentru"),
 		"edit":       i18n.T(lang, "Edit"),
