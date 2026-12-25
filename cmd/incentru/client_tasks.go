@@ -515,11 +515,21 @@ func (o *nodeOps) planView(ctx context.Context, p *tasks.Plan) client.TaskPlan {
 	for _, b := range p.Blocked() {
 		v.Blocked = append(v.Blocked, b.In(lang, o.wordsOf(lang, p)))
 	}
+	v.Cut = o.cutViews(ctx, p)
 	v.Results = o.shownViews(ctx, p)
 	if e, err := o.taskEngine(); err == nil && p.Report {
 		v.Page = reportView(lang, e.Report(ctx, p), o.moduleOf)
 	}
 	return v
+}
+
+// cutViews are the plan's Cuts in the person's language.
+func (o *nodeOps) cutViews(ctx context.Context, p *tasks.Plan) []string {
+	var out []string
+	for _, m := range p.Cuts() {
+		out = append(out, m.In(i18n.From(ctx), o.wordsOf(i18n.From(ctx), p)))
+	}
+	return out
 }
 
 // taskTitle is the plan's task's title in the person's language.
@@ -662,7 +672,7 @@ func (o *nodeOps) runView(ctx context.Context, r *tasks.Run) client.TaskRun {
 	changes, systems := r.Plan.Changes()
 	v := client.TaskRun{ID: r.ID, Task: r.Plan.Task, Title: o.taskTitle(ctx, r.Plan), State: r.State, Failed: r.Failed(),
 		Summary: changesSummary(ctx, changes, systems), At: r.At, Started: r.Started, Finished: r.Finished,
-		Late: r.Late, Systems: o.systemViews(ctx, r.Plan), Results: o.shownViews(ctx, r.Plan), About: about(r.Plan)}
+		Late: r.Late, Systems: o.systemViews(ctx, r.Plan), Cut: o.cutViews(ctx, r.Plan), Results: o.shownViews(ctx, r.Plan), About: about(r.Plan)}
 	if e, err := o.taskEngine(); err == nil {
 		v.Passwords = e.PasswordsState(r)
 		v.Welcome = o.welcome(ctx, e, r)

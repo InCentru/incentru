@@ -111,6 +111,7 @@
   {#if error}<ErrorBox text={error} />{/if}
 
   {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
+  {#each run.cut || [] as c, i (i)}<p class="problem"><Dot state="warn" />{c}</p>{/each}
   <RunSteps systems={run.systems} onundo={run.can_undo ? (s) => askUndo([s]) : undefined} />
   <!-- A task made of steps shows what each step found with the step. -->
   {#each (!/^(own|written):/.test(run.task || "") && run.results) || [] as r, i (i)}<section class="panel"><Shown shown={r} /></section>{/each}
@@ -145,6 +146,7 @@
 {/if}
 
 <style>
+  .problem{display:flex;align-items:center;gap:8px;color:var(--text-2);font-size:14px}
   .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;color:var(--text-2);font-size:15px;text-decoration:none}
   .back:hover{color:var(--text)}
   .facts{display:grid;gap:10px 32px;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));margin:0}

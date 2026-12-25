@@ -198,6 +198,9 @@ func printListCheck(w io.Writer, l *tasks.RowList) {
 			}
 			what = append(what, c.Conn+": "+text)
 		}
+		if r.Why != nil {
+			what = append(what, "Note: "+r.Why.English())
+		}
 		fmt.Fprintf(tw, "row %d\t%s\t%s\n", r.N, r.Name, strings.Join(what, " | "))
 	}
 	_ = tw.Flush()
@@ -206,7 +209,7 @@ func printListCheck(w io.Writer, l *tasks.RowList) {
 
 func printListRun(w io.Writer, l *tasks.RowList) {
 	for _, r := range l.Rows {
-		if r.State == tasks.StateFailed || r.State == tasks.StateStopped {
+		if r.State == tasks.StateFailed || r.State == tasks.StateStopped || r.State == tasks.StateDone && r.Why != nil {
 			fmt.Fprintf(w, "row %d, %s: %s: %s\n", r.N, r.Name, r.State, rowWhy(r))
 		}
 	}

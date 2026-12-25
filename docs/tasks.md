@@ -11,6 +11,10 @@ Before a task changes anything, its last step lists each change and waits for yo
 
 ![A task at its check step](images/app-task-preview.png)
 
+A step that repeats for each item of a list, such as each group of a person, does so for at most 200.
+When the list is longer, the check and the result say how many are included, such as "only the first
+200 of 250".
+
 ## Where tasks come from
 
 - **Ready-made tasks** that incentru comes with. Each one uses whichever of your systems can do the

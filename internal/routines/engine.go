@@ -504,6 +504,7 @@ func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contr
 		run.Did = append(run.Did, i18n.F("Did not run %s: %s", title, blocked[0]))
 		return false
 	}
+	run.Did = append(run.Did, p.Cuts()...)
 	changes, _ := p.Changes()
 	if p.Report {
 		run.Did = append(run.Did, i18n.F("Made %s.", title))
@@ -712,6 +713,9 @@ func (e *Engine) ask(r contract.Routine, run *Run, id string, title i18n.Msg, p 
 		Preview: &approval.Preview{Summary: summary.English(), SummaryMsg: &summary}}
 	if m := p.AtMsg(); m != nil {
 		c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: m})
+	}
+	for _, m := range p.Cuts() {
+		c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: &m})
 	}
 	for _, sys := range p.Systems {
 		for _, st := range sys.Steps {

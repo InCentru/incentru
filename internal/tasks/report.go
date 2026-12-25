@@ -293,6 +293,9 @@ func sections(p *Plan) []*Section {
 				}
 			}
 		}
+		if cuts := s.cuts(); len(cuts) > 0 && sec.Problem == nil {
+			sec.Problem = &cuts[0]
+		}
 		out = append(out, sec)
 	}
 	return out

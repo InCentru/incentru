@@ -505,6 +505,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			if m := plan.AtMsg(); m != nil {
 				c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
 			}
+			for _, m := range plan.Cuts() {
+				c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
+			}
 			for _, sys := range plan.Systems {
 				for _, st := range sys.Steps {
 					if !st.Changes || !st.On || st.Skipped {
@@ -680,6 +683,7 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 		systems = append(systems, m)
 	}
 	out := map[string]any{"task": p.Task, "summary": p.Summary(), "report": p.Report}
+	addCuts(out, p)
 	if systems != nil {
 		out["systems"] = systems
 	}
@@ -687,6 +691,17 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 		out["page"] = s.pageResult(page, conns, &taint)
 	}
 	return withTaint(out, taint)
+}
+
+// addCuts tells the AI tool which steps leave out a part of their list.
+func addCuts(out map[string]any, p *tasks.Plan) {
+	var cut []string
+	for _, m := range p.Cuts() {
+		cut = append(cut, m.English())
+	}
+	if cut != nil {
+		out["cut"] = cut
+	}
 }
 
 // notShown stands for what a step gave when it was sent a value another system gave: the answer
@@ -932,6 +947,7 @@ func (s *server) runResult(r *tasks.Run) map[string]any {
 		}
 	}
 	out := map[string]any{"run": r.ID, "task": r.Plan.Task, "state": r.State, "steps": steps}
+	addCuts(out, r.Plan)
 	switch {
 	case r.State == tasks.RunRunning:
 		out["note"] = "still running: read it later with task_result"

@@ -652,6 +652,7 @@ func printPlan(w io.Writer, p *tasks.Plan) {
 	if !p.At.IsZero() {
 		fmt.Fprintf(w, "It runs at %s.\n", p.At.Local().Format("2006-01-02 15:04"))
 	}
+	printCuts(w, p)
 	if p.Report && p.OnEach() {
 		for _, s := range p.Together() {
 			fmt.Fprintln(w)
@@ -721,6 +722,13 @@ func printPlan(w io.Writer, p *tasks.Plan) {
 	}
 }
 
+// printCuts says which steps leave out a part of their list.
+func printCuts(w io.Writer, p *tasks.Plan) {
+	for _, m := range p.Cuts() {
+		fmt.Fprintf(w, "Note: %s\n", m.English())
+	}
+}
+
 func printShown(w io.Writer, s *tasks.Shown) {
 	if s.Value != "" {
 		fmt.Fprintf(w, "      %s: %s\n", s.Label, s.Value)
@@ -752,6 +760,7 @@ func printShown(w io.Writer, s *tasks.Shown) {
 
 func printRun(w io.Writer, r *tasks.Run) {
 	fmt.Fprintf(w, "\nRun %s: %s\n", r.ID, r.State)
+	printCuts(w, r.Plan)
 	for _, s := range r.Plan.Systems {
 		for _, st := range s.Steps {
 			for _, it := range st.Items {

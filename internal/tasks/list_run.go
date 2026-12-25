@@ -213,6 +213,14 @@ func unread(p *Plan, err error) string {
 	return strings.Join(out, ", ")
 }
 
+// firstCut is what a row says when one of its steps leaves out a part of its list, or nil.
+func firstCut(p *Plan) *i18n.Msg {
+	if cuts := p.Cuts(); len(cuts) > 0 {
+		return &cuts[0]
+	}
+	return nil
+}
+
 // judge says what a row's plan comes to: ready, wrong and why, or nothing to change.
 func judge(p *Plan, err error, in rowInputs) ListRow {
 	r := ListRow{Name: in.name, State: RowWrong}
@@ -292,6 +300,7 @@ func judge(p *Plan, err error, in rowInputs) ListRow {
 	switch {
 	case changed:
 		r.State = RowReady
+		r.Why = firstCut(p)
 	case readFailure != "":
 		r.Text = redactString(readFailure, values)
 	default:
@@ -487,6 +496,8 @@ func (e *Engine) runRow(ctx context.Context, j *listJob, i int, p *Plan) bool {
 		if why != nil {
 			m := why.Map(func(s string) string { return redactString(s, values) })
 			r.Why = &m
+		} else if text == "" {
+			r.Why = firstCut(p)
 		}
 		l.Made = l.Made || len(run.Made) > 0
 	})

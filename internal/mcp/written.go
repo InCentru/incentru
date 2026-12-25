@@ -725,6 +725,7 @@ func (s *server) jobResult(p *tasks.Plan, r *tasks.Run, results map[string][]str
 		}
 	}
 	out := map[string]any{"task": p.Task, "steps": steps}
+	addCuts(out, p)
 	if r != nil {
 		out["run"], out["state"] = r.ID, r.State
 		if r.State == tasks.RunRunning {

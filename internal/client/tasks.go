@@ -287,7 +287,9 @@ type TaskPlan struct {
 	Expires time.Time        `json:"expires"`
 	Systems []TaskSystemView `json:"systems"`
 	// Blocked says why some steps cannot run on this computer; the plan cannot run then.
-	Blocked []string    `json:"blocked,omitempty"`
+	Blocked []string `json:"blocked,omitempty"`
+	// Cut says which steps go through only the first items of a longer list.
+	Cut     []string    `json:"cut,omitempty"`
 	Results []TaskShown `json:"results,omitempty"`
 	// Page is the report's page, for a report with a period: figures compared with the period
 	// before.
@@ -380,8 +382,10 @@ type TaskRun struct {
 	Finished time.Time        `json:"finished,omitzero"`
 	Late     bool             `json:"late,omitempty"`
 	Systems  []TaskSystemView `json:"systems"`
-	Results  []TaskShown      `json:"results,omitempty"`
-	CanUndo  bool             `json:"can_undo"`
+	// Cut says which steps go through only the first items of a longer list.
+	Cut     []string    `json:"cut,omitempty"`
+	Results []TaskShown `json:"results,omitempty"`
+	CanUndo bool        `json:"can_undo"`
 	// About are the people and things the run was given.
 	About []TaskAbout `json:"about,omitempty"`
 	// Passwords says what became of the first passwords the run made: "ready" to be shown once

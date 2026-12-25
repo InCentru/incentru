@@ -68,8 +68,8 @@ type ListRow struct {
 	N     int    `json:"n"`
 	Name  string `json:"name,omitempty"`
 	State string `json:"state"`
-	// Why says, in incentru's words, what is wrong with the row or what happened to it; Text is
-	// the system's own words.
+	// Why says, in incentru's words, what is wrong with the row, what happened to it or what it
+	// leaves out; Text is the system's own words.
 	Why  *i18n.Msg `json:"why,omitempty"`
 	Text string    `json:"text,omitempty"`
 	// Run is the id of the row's run, once it started.

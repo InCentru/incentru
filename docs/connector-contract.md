@@ -564,7 +564,7 @@ A step runs one action of the module. Its keys:
 | `action` | the action it runs |
 | `input` | the action's input: each key is a [CEL](connector-language.md) expression |
 | `when` | a CEL expression that must be true for the step to run |
-| `each` | a CEL list (at most 200 items); the step runs once per item, with `item` bound |
+| `each` | a CEL list (at most 200 items); the step runs once per item, with `item` bound. A longer list is cut, and the person sees how many of how many are included |
 | `optional`, `off` | the person may turn the step off; with `off` it starts turned off |
 | `expect` | a CEL expression over `out`; when false the step counts as failed, which makes it a check |
 | `after_failure` | the step runs even when an earlier step of the task failed. A failure in another system never stops a task's steps |

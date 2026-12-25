@@ -12,6 +12,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -165,6 +166,9 @@ type Step struct {
 	// Names are what the step goes through, such as the groups it adds someone to, when that is
 	// known although the rest of its input is worked out when it runs.
 	Names []string `json:"names,omitempty"`
+	// CutFrom is how many items the list the step goes through had, when that is more than
+	// contract.MaxStepItems: the step runs for the first of them only.
+	CutFrom int `json:"cut_from,omitempty"`
 	// Admin says the step gives administrator rights; Left names what it leaves out while it is
 	// off.
 	Admin bool     `json:"admin,omitempty"`
@@ -272,6 +276,43 @@ func (p *Plan) Changes() (changes, systems int) {
 		}
 	}
 	return changes, len(in)
+}
+
+// Cuts says which steps go through only the first items of a longer list, once per message.
+func (p *Plan) Cuts() []i18n.Msg {
+	var out []i18n.Msg
+	for _, s := range p.Systems {
+		if s.Off || s.LeftOut != nil {
+			continue
+		}
+		for _, m := range s.cuts() {
+			if !slices.ContainsFunc(out, func(o i18n.Msg) bool { return o.English() == m.English() }) {
+				out = append(out, m)
+			}
+		}
+	}
+	return out
+}
+
+func (s *System) cuts() []i18n.Msg {
+	var out []i18n.Msg
+	for _, st := range s.Steps {
+		if st.CutFrom > 0 && st.On && !st.Skipped {
+			out = append(out, i18n.F("%s in %s: only the first %s of %s are included.", i18n.M(st.Title), i18n.V(s.Conn),
+				i18n.V(strconv.Itoa(contract.MaxStepItems)), i18n.V(strconv.Itoa(st.CutFrom))))
+		}
+	}
+	return out
+}
+
+// cut is the part of list the step goes through. It notes on the step when that is not all of it.
+func (st *Step) cut(list []any) []any {
+	st.CutFrom = 0
+	if len(list) > contract.MaxStepItems {
+		st.CutFrom = len(list)
+		list = list[:contract.MaxStepItems]
+	}
+	return list
 }
 
 // AtMsg says when the plan runs, when its inputs name a day still to come, or nil.
@@ -583,7 +624,8 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 			st.Later = true
 			if cs.Each != "" && cs.WaitDays == 0 {
 				if items, names, ok := e.each(s, cs, unknown, results); ok {
-					st.each, st.Names = items, names
+					st.each = st.cut(items)
+					st.Names = names[:len(st.each)]
 					if len(names) == 0 {
 						st.Later, st.Skipped = false, true
 					}
@@ -665,7 +707,8 @@ func (e *Engine) listSteps(s *System, req Request, later bool) {
 
 // each are the items a step goes through and their names, when they do not depend on a step
 // that has not run. For a step that runs once, the one name is its title. ok is false when they
-// are not known; there are none when the step's when does not hold.
+// are not known; there are none when the step's when does not hold. They are the whole list, which
+// can be longer than what a step runs for.
 func (e *Engine) each(s *System, cs contract.Step, unknown map[string]bool, results map[string]any) (items []any, names []string, ok bool) {
 	if dependsOn(contract.Step{When: cs.When, Each: cs.Each}, unknown) {
 		return nil, nil, false
@@ -688,7 +731,6 @@ func (e *Engine) each(s *System, cs contract.Step, unknown map[string]bool, resu
 		return nil, nil, false
 	}
 	items, _ = v.([]any)
-	items = items[:min(len(items), contract.MaxStepItems)]
 	snap := snapOf(e.searcher(), s.conn)
 	for _, x := range items {
 		names = append(names, itemName(x, snap))
@@ -731,9 +773,7 @@ func (e *Engine) items(st *Step, cs contract.Step, vars map[string]any) ([]*Item
 		return nil, err
 	}
 	xs, _ := list.([]any)
-	if len(xs) > contract.MaxStepItems {
-		xs = xs[:contract.MaxStepItems]
-	}
+	xs = st.cut(xs)
 	var out []*Item
 	for i, x := range xs {
 		v := withItem(vars, x)

@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A task says when a list was too long for it.** A step that repeats for each item of a list, such as each group of
+  a person, does so for at most 200. When the list is longer, the check before the change, the request for your OK, the
+  result and reports now say so, for example "only the first 200 of 250 are included".
 - **Someone is joining stops only for a login or address the system would get.** A system that adds a person who is
   already there to channels, or invites them by address only, is no longer held back by "already taken" for something
   it doesn't use.
