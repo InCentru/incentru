@@ -686,7 +686,7 @@ func (o *nodeOps) runView(ctx context.Context, r *tasks.Run) client.TaskRun {
 }
 
 // welcome is a text for the person the run made accounts for: the accounts it made and still
-// has, with where to sign in. It never holds a password.
+// has and they can sign in with, with where to sign in. It never holds a password.
 func (o *nodeOps) welcome(ctx context.Context, e *tasks.Engine, r *tasks.Run) *client.TaskWelcome {
 	p := r.Plan.Person
 	if p == nil || !r.Over() {
@@ -697,7 +697,7 @@ func (o *nodeOps) welcome(ctx context.Context, e *tasks.Engine, r *tasks.Run) *c
 	for _, s := range r.Plan.Systems {
 		if !slices.ContainsFunc(s.Steps, func(st *tasks.Step) bool {
 			return st.Changes && slices.ContainsFunc(st.Items, func(it *tasks.Item) bool { return it.State == tasks.StateDone })
-		}) {
+		}) || s.CannotSignIn() {
 			continue
 		}
 		login, _ := s.Bound["login"].(string)

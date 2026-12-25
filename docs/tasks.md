@@ -269,10 +269,10 @@ ready, choose **Show the passwords**: you see them once, and can copy each one t
 face to face or by phone. They are never written to disk or to the activity record, and no AI tool gets
 them. They wait for you for 7 days while the app stays open, and are gone when it closes. If one is lost,
 set a new password in that system. Where the system can, it asks the person to choose their own at the
-first sign-in.
+first sign-in. A system that adds the person without letting them sign in shows no password.
 
-**Welcome message.** The finished task has a short text for the new person, with their accounts and where
-to sign in, and no password. Change it, copy it, or send it through an email connection.
+**Welcome message.** The finished task has a short text for the new person, with the accounts they can sign
+in with and where, and no password. Change it, copy it, or send it through an email connection.
 
 Undoing the task deletes the new accounts, with whatever is in them by then.
 
