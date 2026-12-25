@@ -4,9 +4,9 @@
 -->
 <script lang="ts">
   import { get } from "../lib/api";
-  import { literal, readMap, unquote } from "../lib/cel";
+  import { literal, readList, readMap, unquote } from "../lib/cel";
   import { t } from "../lib/i18n";
-  import { filled, sent } from "../lib/picked";
+  import { filled, itemsOf, sent } from "../lib/picked";
   import { answers } from "../lib/store.svelte";
   import { needed, once, ownId, stages, where } from "../places/tasks";
   import type { Do, FindItem, TaskForm, TaskInput, TaskSummary } from "../lib/types";
@@ -34,6 +34,8 @@
       const item: FindItem = { kind: m.person ? "person" : m.kind || i.pick!, id: m.person || m.id, title: m.title || m.person || m.id, system: m.system || undefined };
       return { mode: "value", value: item, raw: "" };
     }
+    const several = i.type === "list" ? readList(cel) : undefined;
+    if (several) return { mode: "value", value: several, raw: "" };
     const s = unquote(cel);
     if (s !== undefined) return { mode: "value", value: s, raw: "" };
     if (/^-?\d+(\.\d+)?$/.test(cel.trim()) && !i.pick) return { mode: "value", value: cel.trim(), raw: "" };
@@ -64,7 +66,7 @@
     if (!filled(v)) return undefined;
     if (i.pick && typeof v === "object") return literal(sent(i, v));
     if (i.type === "number") return literal(Number(v));
-    if (i.type === "list") return literal(String(v).split(/\n|,/).map((x) => x.trim()).filter(Boolean));
+    if (i.type === "list") return literal(itemsOf(v));
     return literal(v);
   }
 

@@ -100,7 +100,7 @@ function toItem(v: unknown): unknown {
 /** toField turns a kept value into what the detail's field shows. */
 function toField(i: TaskInput, v: unknown): unknown {
   if (i.pick) return toItem(v);
-  if (i.type === "list" && Array.isArray(v)) return v.join("\n");
+  if (i.type === "list" && !i.options?.length && Array.isArray(v)) return v.join("\n");
   return v;
 }
 

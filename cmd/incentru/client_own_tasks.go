@@ -529,11 +529,21 @@ func (o *nodeOps) lookAtDetail(lang string, tx texts, t contract.OwnTask, key st
 			v.Says = i18n.T(lang, "“%s” from “%s”", what, names[from.From.Step])
 		}
 	default:
-		v.Says = sayValue(lang, from.Always)
-		for _, op := range in.Options {
-			if s, _ := from.Always.(string); s == op.Value && op.Label != "" {
-				v.Says = tx.of(op.Label)
+		name := func(value any) string {
+			for _, op := range in.Options {
+				if s, _ := value.(string); s == op.Value && op.Label != "" {
+					return tx.of(op.Label)
+				}
 			}
+			return sayValue(lang, value)
+		}
+		v.Says = name(from.Always)
+		if list, ok := from.Always.([]any); ok && len(in.Options) > 0 {
+			names := make([]string, len(list))
+			for i, x := range list {
+				names[i] = name(x)
+			}
+			v.Says = strings.Join(names, ", ")
 		}
 	}
 	return v

@@ -76,6 +76,10 @@ export function filled(v: unknown): boolean {
   return v !== undefined && v !== null && String(v).trim() !== "";
 }
 
+/** itemsOf are the items of a list, given as one or as text with one on each line or between commas. */
+export const itemsOf = (v: unknown): string[] =>
+  (Array.isArray(v) ? v.map(String) : String(v ?? "").split(/\n|,/)).map((x) => x.trim()).filter(Boolean);
+
 const one = (v: unknown): unknown => {
   if (!v || typeof v !== "object") return v;
   const item = v as FindItem;

@@ -4,6 +4,13 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Lists with fixed choices are ticked, not typed.** Where an action takes several of a few known values, such as the
+  statuses to list, its form shows each choice by name instead of a text field for codes. AI tools get the choices too.
+- **The check before a change speaks as the form does.** It shows each input by its label, choices by their names and a
+  picked channel, order or person by name instead of its id.
+- **For connector authors:** `x-options` works on a list whose `items` have an `enum`, and `translations` can carry
+  `title`, `x-help` and `x-options` of the properties inside an object or a list's items. See
+  [The form of an action](docs/connector-contract.md#the-form-of-an-action).
 - **Someone changes team.** Choose the person and a colleague from the new team, and incentru takes them out of the
   groups the colleague is not in and adds them to the ones they lack, in every system at once. The check names each
   group, administrator groups are given only when you tick them, and undoing puts every group back. It works with

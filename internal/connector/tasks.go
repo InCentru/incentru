@@ -162,7 +162,7 @@ func (c *checker) formWords(where string, m *Module, p map[string]any) {
 		if !isMap {
 			c.errorf(where, "x-options is an object of value to label")
 		}
-		enum, _ := p["enum"].([]any)
+		enum := contract.PropertyEnum(p)
 		for _, value := range slices.Sorted(maps.Keys(names)) {
 			if s, _ := names[value].(string); s == "" {
 				c.errorf(where, "x-options: the label of %q is a text", value)
@@ -171,6 +171,9 @@ func (c *checker) formWords(where string, m *Module, p map[string]any) {
 				c.errorf(where, "x-options names %q, which is not in the enum", value)
 			}
 		}
+	}
+	for _, in := range contract.InnerProperties(p) {
+		c.formWords(where+"."+in.Path, m, in.Schema)
 	}
 }
 

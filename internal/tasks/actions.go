@@ -230,8 +230,8 @@ func actionInputs(a *contract.Action) []contract.TaskInput {
 			in.List, _ = p[contract.WordList].(string)
 			in.Many = hasType(p, "array")
 		}
-		if in.Type == "choice" {
-			for _, v := range p["enum"].([]any) {
+		if in.Type == "choice" || in.Type == "list" {
+			for _, v := range contract.PropertyEnum(p) {
 				s := fmt.Sprint(v)
 				if s == "" {
 					continue // leaving the choice empty says the same

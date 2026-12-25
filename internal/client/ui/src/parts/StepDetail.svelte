@@ -69,7 +69,7 @@
       <label class="ask" for={id}>{t("The question")}</label>
       <input class="in" {id} maxlength="80" autocomplete="off" bind:value={question.label} />
       {#if input.type === "password"}<span class="quiet">{t("Passwords are never kept: the task asks each time.")}</span>
-      {:else if question.preset !== undefined && typeof question.preset !== "object"}
+      {:else if question.preset !== undefined && (typeof question.preset !== "object" || (input.type === "list" && Array.isArray(question.preset)))}
         <Input input={{ ...input, key: question.key, label: t("Filled in beforehand"), required: false, help: "" }} id={id + "-preset"} bind:value={question.preset} />
       {/if}
     {/if}

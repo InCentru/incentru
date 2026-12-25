@@ -99,9 +99,22 @@ func check(inputs []contract.TaskInput, raw map[string]any, now time.Time) (out 
 			default:
 				return nil, nil, bad
 			}
+			if len(in.Options) > 0 {
+				var chosen []any
+				for _, x := range out[in.Key].([]any) {
+					s := fmt.Sprint(x)
+					if !offers(in, s) {
+						return nil, nil, bad
+					}
+					if !slices.Contains(chosen, any(s)) {
+						chosen = append(chosen, s)
+					}
+				}
+				out[in.Key] = chosen
+			}
 		case "choice":
 			s := fmt.Sprint(v)
-			if !slices.ContainsFunc(in.Options, func(o contract.Option) bool { return o.Value == s }) {
+			if !offers(in, s) {
 				return nil, nil, bad
 			}
 			out[in.Key] = s

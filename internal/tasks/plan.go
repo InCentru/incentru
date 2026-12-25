@@ -899,7 +899,8 @@ func stepResult(cs contract.Step, ok, ran bool, outs []any) map[string]any {
 // problems a dry run finds.
 func (e *Engine) previewItem(ctx context.Context, p *Plan, s *System, st *Step, cs contract.Step, it *Item) {
 	title := st.Title
-	plan := preview.For(preview.Change{Connector: s.conn.C, Connection: s.Conn, Action: st.Action, Title: title, Input: it.Input})
+	plan := preview.For(preview.Change{Connector: s.conn.C, Connection: s.Conn, Action: st.Action, Title: title, Input: it.Input,
+		Name: namesIn(snapOf(e.searcher(), s.conn))})
 	var before map[string]any
 	failed := false
 	if plan.Read != "" {

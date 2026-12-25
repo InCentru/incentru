@@ -866,7 +866,8 @@ func (e *Engine) undoRun(ctx context.Context, r *Run, ids []string, previewOnly 
 			continue
 		}
 		if previewOnly {
-			plan := preview.For(preview.Change{Connector: t.s.conn.C, Connection: t.s.Conn, Action: t.it.UndoAction, Input: in})
+			plan := preview.For(preview.Change{Connector: t.s.conn.C, Connection: t.s.Conn, Action: t.it.UndoAction, Input: in,
+				Name: namesIn(snapOf(e.searcher(), t.s.conn))})
 			var before map[string]any
 			failed := false
 			if plan.Read != "" {

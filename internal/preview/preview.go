@@ -11,15 +11,16 @@ package preview
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 	"unicode"
 
-	"github.com/InCentru/incentru/internal/i18n"
-
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/i18n"
 )
 
 // Change is the change to describe.
@@ -32,13 +33,17 @@ type Change struct {
 	Title  string
 	// Input is the call's input.
 	Input map[string]any
+	// Name is what a person calls the thing with the id that an input picks from the index, given
+	// the input's property, or "" when it is not known. It may be nil.
+	Name func(p map[string]any, id any) string
 }
 
 // Plan is how to describe one change.
 type Plan struct {
 	*connector.PreviewPlan
 	summary func(target i18n.Msg) i18n.Msg
-	input   map[string]any
+	// sent are the rows of what the change sends.
+	sent func() []connector.PreviewRow
 }
 
 // For is the plan for change c. It is never nil.
@@ -62,7 +67,7 @@ func For(c Change) *Plan {
 	}
 	if p, ok := c.Connector.(connector.Previewer); ok {
 		if plan := p.PreviewPlan(c.Action, c.Input); plan != nil {
-			return &Plan{PreviewPlan: plan, summary: generic, input: c.Input}
+			return &Plan{PreviewPlan: plan, summary: generic, sent: c.sent}
 		}
 	}
 	key := ""
@@ -77,12 +82,15 @@ func For(c Change) *Plan {
 					target = i18n.F("an entry")
 				}
 				return in(sum(target))
-			}}
+			}, sent: c.sent}
 		}
 	case "http":
-		return &Plan{PreviewPlan: httpPlan(c.Input), summary: generic}
+		return &Plan{PreviewPlan: httpPlan(c.Input), summary: generic, sent: c.sent}
 	}
-	return &Plan{PreviewPlan: afterOnly(c.Input, connector.UndoUnknown, ""), summary: generic}
+	plan := &connector.PreviewPlan{Undo: connector.UndoUnknown, Build: func(map[string]any) (string, []connector.PreviewRow, error) {
+		return "", c.sent(), nil
+	}}
+	return &Plan{PreviewPlan: plan, summary: generic, sent: c.sent}
 }
 
 // Make is the preview of a change planned by p. before is what the plan's read returned, nil when
@@ -115,7 +123,7 @@ func (p *Plan) Make(before map[string]any, failed bool, now time.Time, hide func
 		target, rows = t, r
 		if err != nil && len(rows) == 0 {
 			// Without the values now the plan has nothing to show: list what the change sends.
-			_, rows, _ = afterOnly(p.input, "", "").Build(nil)
+			rows = p.sent()
 		}
 	}
 	out.Target = hide(cut(target))
@@ -259,15 +267,100 @@ func sortedKeys(m map[string]any) []string {
 	return keys
 }
 
-// afterOnly shows each top-level input field and the value the change sets.
-func afterOnly(input map[string]any, undo, how string) *connector.PreviewPlan {
-	return &connector.PreviewPlan{Undo: undo, UndoHow: how, Build: func(map[string]any) (string, []connector.PreviewRow, error) {
-		var rows []connector.PreviewRow
-		for _, k := range sortedKeys(input) {
-			rows = append(rows, connector.Row(i18n.V(Humanize(k)), words(input[k])))
+// sent shows each input of the change and the value it sets, as the action's form has them: in
+// its order, by their labels, with the names of choices and of picked things.
+func (c Change) sent() []connector.PreviewRow {
+	a := &contract.Action{}
+	if m := connector.ModuleOf(c.Connector); m != nil && m.Actions[c.Action] != nil {
+		a = m.Actions[c.Action]
+	}
+	keys := slices.DeleteFunc(a.InputKeys(), func(k string) bool { _, ok := c.Input[k]; return !ok })
+	for _, k := range sortedKeys(c.Input) {
+		if !slices.Contains(keys, k) {
+			keys = append(keys, k)
 		}
-		return "", rows, nil
-	}}
+	}
+	var rows []connector.PreviewRow
+	for _, k := range keys {
+		p := a.InputProperty(k)
+		rows = append(rows, connector.Row(label(k, p), c.value(p, c.Input[k])))
+	}
+	return rows
+}
+
+// label is what a form calls the property: its title, else its key in words.
+func label(key string, p map[string]any) i18n.Msg {
+	if s, _ := p[contract.WordTitle].(string); s != "" {
+		return i18n.M(s)
+	}
+	return i18n.V(Humanize(key))
+}
+
+// value is Words(v) for a value of the property p, with the names p has for its choices, labels
+// for what is inside it, and the names of picked things.
+func (c Change) value(p map[string]any, v any) i18n.Msg {
+	switch x := v.(type) {
+	case []any:
+		if len(x) == 0 {
+			break
+		}
+		of := p
+		if items, ok := p["items"].(map[string]any); ok && len(contract.PropertyKinds(p)) == 0 && len(contract.PropertyEnum(p)) == 0 {
+			of = items
+		}
+		parts := make([]i18n.Msg, len(x))
+		for i, e := range x {
+			parts[i] = c.value(of, e)
+		}
+		return joined(parts, ", ")
+	case map[string]any:
+		if len(x) == 0 {
+			break
+		}
+		props, _ := p["properties"].(map[string]any)
+		var parts []i18n.Msg
+		for _, k := range sortedKeys(x) {
+			in, _ := props[k].(map[string]any)
+			parts = append(parts, i18n.F("%s: %s", label(k, in), c.value(in, x[k])))
+		}
+		return joined(parts, "; ")
+	case nil, bool:
+	default:
+		text := fmt.Sprint(x)
+		if s := contract.PropertyOption(p, text); s != "" {
+			return i18n.M(s)
+		}
+		if text != "" && slices.ContainsFunc(contract.PropertyEnum(p), func(e any) bool { return fmt.Sprint(e) == text }) {
+			return i18n.V(Humanize(text))
+		}
+		if c.Name != nil && len(contract.PropertyKinds(p)) > 0 {
+			if s := c.Name(p, x); s != "" {
+				return i18n.V(s)
+			}
+		}
+	}
+	return words(v)
+}
+
+// joined are the parts with sep between them.
+func joined(parts []i18n.Msg, sep string) i18n.Msg {
+	holes := make([]string, len(parts))
+	for i := range parts {
+		holes[i] = "%s"
+	}
+	m := i18n.F(strings.Join(holes, sep), parts...)
+	if !slices.ContainsFunc(parts, hasWords) {
+		return i18n.V(m.English())
+	}
+	return m
+}
+
+// hasWords says m has a text another language can say differently.
+func hasWords(m i18n.Msg) bool {
+	if m.Plain() || m.Module || len(m.Args) == 0 {
+		return !m.Plain()
+	}
+	return slices.ContainsFunc(m.Args, hasWords)
 }
 
 // httpPlan shows a request to a web API: the method and path, then the fields of its JSON body.

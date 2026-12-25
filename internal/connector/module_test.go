@@ -475,6 +475,7 @@ func TestFormWordsAreChecked(t *testing.T) {
 		`{"title":"Coupon","type":"string","x-kind":"other","x-list":"Coupons","x-help":"Pick one."}`,
 		`{"title":"Page or post","type":"string","x-kind":["page","post"],"x-more":false}`,
 		`{"title":"Kind","type":"string","enum":["a","b"],"x-options":{"a":"First"}}`,
+		`{"title":"Kinds","type":"array","items":{"type":"string","enum":["a","b"]},"x-options":{"a":"First"}}`,
 		`{"title":"Text","type":"string","x-long":true}`,
 	} {
 		if got := check(ok, `"about":"Coupons",`); got != "" {
@@ -482,15 +483,17 @@ func TestFormWordsAreChecked(t *testing.T) {
 		}
 	}
 	for schema, want := range map[string]string{
-		`{"title":"F","x-kind":"colour"}`:                       "is not a kind from the index",
-		`{"title":"F","x-kind":["person","page"]}`:              "person stands on its own",
-		`{"title":"F","x-kind":"other","x-list":"Vouchers"}`:    "is not the label of one of the module's lists",
-		`{"title":"F","x-kind":"page","x-list":"Coupons"}`:      "x-kind does not name it",
-		`{"title":"F","enum":["a"],"x-options":{"b":"B"}}`:      "which is not in the enum",
-		`{"title":"F","x-more":"yes"}`:                          "x-more is true or false",
-		`{"title":"F","x-help":3}`:                              "x-help is a text",
-		`{"type":"string","description":"the thing to change"}`: "warning: 1 inputs have no title",
-		`{"title":"The number that the order has"}`:             "is long for a label",
+		`{"title":"F","x-kind":"colour"}`:                                           "is not a kind from the index",
+		`{"title":"F","x-kind":["person","page"]}`:                                  "person stands on its own",
+		`{"title":"F","x-kind":"other","x-list":"Vouchers"}`:                        "is not the label of one of the module's lists",
+		`{"title":"F","x-kind":"page","x-list":"Coupons"}`:                          "x-kind does not name it",
+		`{"title":"F","enum":["a"],"x-options":{"b":"B"}}`:                          "which is not in the enum",
+		`{"title":"F","type":"array","items":{"enum":["a"]},"x-options":{"b":"B"}}`: "which is not in the enum",
+		`{"title":"F","type":"array","items":{"properties":{"note":{"title":3}}}}`:  "items.properties.note: error: title is a text",
+		`{"title":"F","x-more":"yes"}`:                                              "x-more is true or false",
+		`{"title":"F","x-help":3}`:                                                  "x-help is a text",
+		`{"type":"string","description":"the thing to change"}`:                     "warning: 1 inputs have no title",
+		`{"title":"The number that the order has"}`:                                 "is long for a label",
 	} {
 		if got := check(schema, ""); !strings.Contains(got, want) {
 			t.Errorf("%s: want %q, got %q", schema, want, got)

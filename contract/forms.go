@@ -22,7 +22,8 @@ const (
 	WordTitle = "title"
 	// WordHelp is the help under the label; without it, the property's description.
 	WordHelp = "x-help"
-	// WordOptions names the values of an enum for people: {"value": "Label"}.
+	// WordOptions names the values of an enum for people: {"value": "Label"}. The enum is the
+	// property's, or that of a list's items.
 	WordOptions = "x-options"
 	// WordKind is the kind of thing the input takes, from IndexKinds, or a list of kinds other
 	// than person: the person picks it from the index.
@@ -140,29 +141,77 @@ func PropertyHelp(p map[string]any) string {
 	return d
 }
 
-// PropertyOption is the property's name for one of its enum's values, or "".
+// PropertyEnum are the values the property chooses from: its enum or, for a list, that of its
+// items.
+func PropertyEnum(p map[string]any) []any {
+	if enum, ok := p["enum"].([]any); ok {
+		return enum
+	}
+	items, _ := p["items"].(map[string]any)
+	enum, _ := items["enum"].([]any)
+	return enum
+}
+
+// PropertyOption is the property's name for one of the values it chooses from, or "". A list can
+// have the names beside its items' enum as well.
 func PropertyOption(p map[string]any, value string) string {
 	names, _ := p[WordOptions].(map[string]any)
+	if s, _ := names[value].(string); s != "" {
+		return s
+	}
+	items, _ := p["items"].(map[string]any)
+	names, _ = items[WordOptions].(map[string]any)
 	s, _ := names[value].(string)
 	return s
 }
 
-// PropertyTexts are the texts of the action's inputs that were written for the form a person
-// fills in, in the form's order: titles, x-help and the names of x-options.
+// PropertyTexts are the texts of the action's inputs that were written for people, in the form's
+// order: titles, x-help and the names of x-options, each input's own before those of the
+// properties inside it.
 func (a *Action) PropertyTexts() []string {
 	var out []string
 	for _, k := range a.InputKeys() {
-		p := a.InputProperty(k)
-		for _, w := range []string{WordTitle, WordHelp} {
-			if s, _ := p[w].(string); s != "" {
-				out = append(out, s)
-			}
+		out = append(out, propertyTexts(a.InputProperty(k))...)
+	}
+	return out
+}
+
+func propertyTexts(p map[string]any) []string {
+	var out []string
+	for _, w := range []string{WordTitle, WordHelp} {
+		if s, _ := p[w].(string); s != "" {
+			out = append(out, s)
 		}
-		names, _ := p[WordOptions].(map[string]any)
-		for _, v := range slices.Sorted(maps.Keys(names)) {
-			if s, _ := names[v].(string); s != "" {
-				out = append(out, s)
-			}
+	}
+	names, _ := p[WordOptions].(map[string]any)
+	for _, v := range slices.Sorted(maps.Keys(names)) {
+		if s, _ := names[v].(string); s != "" {
+			out = append(out, s)
+		}
+	}
+	for _, in := range InnerProperties(p) {
+		out = append(out, propertyTexts(in.Schema)...)
+	}
+	return out
+}
+
+// InnerProperty is a schema inside a property. Path says where, as "items.properties.note".
+type InnerProperty struct {
+	Path   string
+	Schema map[string]any
+}
+
+// InnerProperties are the schemas directly inside the property: those of a list's items and of an
+// object's properties, by key.
+func InnerProperties(p map[string]any) []InnerProperty {
+	var out []InnerProperty
+	if items, ok := p["items"].(map[string]any); ok {
+		out = append(out, InnerProperty{"items", items})
+	}
+	props, _ := p["properties"].(map[string]any)
+	for _, k := range slices.Sorted(maps.Keys(props)) {
+		if in, ok := props[k].(map[string]any); ok {
+			out = append(out, InnerProperty{"properties." + k, in})
 		}
 	}
 	return out

@@ -61,14 +61,22 @@ func TestAColumnSaysHowItsNumbersAndDatesAreWritten(t *testing.T) {
 		{"text", false, "4.07E+11=407123456789", "407123456789"},
 		{"text", false, "007", "007"},
 		{"list", false, "a; b,c", "[a b c]"},
+		{"statuses", false, "in review; review", "[review review]"},
+		{"statuses", false, "review, gone", `"gone" is not one of the choices.`},
 	} {
 		var cells []listCell
 		for _, x := range strings.Split(c.cells, "|") {
 			text, raw, _ := strings.Cut(x, "=")
 			cells = append(cells, listCell{text, raw})
 		}
-		r := &colReader{in: contract.TaskInput{Key: "x", Label: "X", Type: c.typ, Options: []contract.Option{{Value: "review", Label: "In review"}}},
-			lang: "ro", whole: c.whole}
+		in := contract.TaskInput{Key: "x", Label: "X", Type: c.typ, Options: []contract.Option{{Value: "review", Label: "In review"}}}
+		switch c.typ {
+		case "list":
+			in.Options = nil
+		case "statuses": // a list with choices
+			in.Type = "list"
+		}
+		r := &colReader{in: in, lang: "ro", whole: c.whole}
 		r.learn(cells)
 		v, _, why := r.read(cells[0])
 		got := fmt.Sprint(v)
