@@ -87,10 +87,11 @@ func (e *Engine) Suggest(ctx context.Context, id string, inputs map[string]any) 
 	login, email := inputText(inputs, "login"), inputText(inputs, "email")
 	for _, p := range d.Parts {
 		snap := snapOf(s, p.Conn)
-		if login != "" && taken(snap, login, "") {
+		givesLogin, givesEmail := passesOn(p.Task, p.Conn.Module())
+		if givesLogin && login != "" && taken(snap, login, "") {
 			sg.Taken = append(sg.Taken, Taken{"login", p.Conn.Name})
 		}
-		if email != "" && taken(snap, "", email) {
+		if givesEmail && email != "" && taken(snap, "", email) {
 			sg.Taken = append(sg.Taken, Taken{"email", p.Conn.Name})
 		}
 		if snap != nil && !empty(inputs["colleague"]) {
@@ -125,6 +126,22 @@ func taken(snap *index.Snapshot, login, email string) bool {
 		l := strings.ToLower(a.Login)
 		return login != "" && l == login || email != "" && (l == email || slices.Contains(a.AllEmails(), email))
 	})
+}
+
+// passesOn says whether a step of the task that changes something gives the system the new person's
+// login, and their address. A task that does neither makes no account there: it only looks for one,
+// to add it to a channel for example, so a login or address in use is not in its way.
+func passesOn(t contract.Task, m *contract.Module) (login, email bool) {
+	for _, st := range t.Steps {
+		if m != nil && m.Actions[st.Action] != nil && m.Actions[st.Action].ReadOnly {
+			continue
+		}
+		for _, expr := range st.Input {
+			login = login || contract.ReadsInput(expr, "login")
+			email = email || contract.ReadsInput(expr, "email")
+		}
+	}
+	return login, email
 }
 
 // maxLogin is the longest login suggested: Active Directory takes no longer one.
@@ -417,7 +434,8 @@ func badInput(inputs []contract.TaskInput, key string) error {
 }
 
 // joinSystem fits the bound inputs of a joining task to the system: the login is the address
-// where people sign in with theirs, and a login or address in use there blocks it.
+// where people sign in with theirs, and a login or address in use there blocks it when the task
+// gives it to the system.
 func joinSystem(s *System, p *NewPerson, snap *index.Snapshot) {
 	s.Bound["login"], s.Bound["email"] = p.Login, p.Email
 	if snap == nil {
@@ -427,7 +445,8 @@ func joinSystem(s *System, p *NewPerson, snap *index.Snapshot) {
 	for _, a := range snap.Accounts {
 		if a.Login != "" {
 			logins++
-			if strings.Contains(a.Login, "@") {
+			// A login such as @ada:example.org is a name, not an address.
+			if strings.Index(a.Login, "@") > 0 {
 				addresses++
 			}
 		}
@@ -436,10 +455,11 @@ func joinSystem(s *System, p *NewPerson, snap *index.Snapshot) {
 		s.Bound["login"] = p.Email
 	}
 	login := s.Bound["login"].(string)
+	givesLogin, givesEmail := passesOn(s.Spec, s.conn.Module())
 	switch {
-	case taken(snap, login, ""):
+	case givesLogin && taken(snap, login, ""):
 		s.Blocked = takenIn(login, s.Conn)
-	case taken(snap, "", p.Email):
+	case givesEmail && taken(snap, "", p.Email):
 		s.Blocked = takenIn(p.Email, s.Conn)
 	}
 }
@@ -447,6 +467,23 @@ func joinSystem(s *System, p *NewPerson, snap *index.Snapshot) {
 // takenIn says the login or address is in use in the system, never by whom.
 func takenIn(what, conn string) *i18n.Msg {
 	return note(i18n.F("%s is already taken in %s. Choose another one, or leave %s out.", i18n.V(what), i18n.V(conn), i18n.V(conn)))
+}
+
+// CannotSignIn says the action that made the new person's account said, with can_sign_in, that they
+// may not sign in with it.
+func (s *System) CannotSignIn() bool {
+	return slices.ContainsFunc(s.Steps, func(st *Step) bool {
+		return st.Changes && slices.ContainsFunc(st.Items, func(it *Item) bool {
+			return it.State == StateDone && noSignIn(it.Out)
+		})
+	})
+}
+
+// noSignIn says an action's output says that the person may not sign in.
+func noSignIn(out any) bool {
+	m, _ := out.(map[string]any)
+	can, ok := m["can_sign_in"].(bool)
+	return ok && !can
 }
 
 // startHour is when a task that runs on a day starts, in the machine's time zone.

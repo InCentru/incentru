@@ -284,8 +284,11 @@ func (e *Engine) doneMaking(run string) {
 	}
 }
 
-// made keeps the password a step set, for the person to see once.
+// made keeps the password a step set, for the person to see once, unless nobody can sign in with it.
 func (e *Engine) made(r *Run, s *System, out any, password string) {
+	if noSignIn(out) {
+		return
+	}
 	p := MadePassword{Conn: s.Conn, Password: password, made: e.cfg.Now()}
 	m, _ := out.(map[string]any)
 	p.Change, _ = m["must_change"].(bool)

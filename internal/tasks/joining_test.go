@@ -174,7 +174,7 @@ func TestAdministratorRightsAreCopiedOnlyWhenTicked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if wait(t, e, r.ID); strings.Contains(strings.Join(f.changes(), "\n"), "g2") {
+	if wait(t, e, r.ID); strings.Contains(strings.Join(f.changes(), "\n"), `"g2"`) {
 		t.Fatalf("administrator rights copied: %v", f.changes())
 	}
 
@@ -442,5 +442,101 @@ func TestAFirstDayRunsTheTaskOnThatMorning(t *testing.T) {
 	}
 	if _, err = e.Plan(ctx, joiningID, newHire("start", "soon"), nil); err == nil {
 		t.Fatal("a day that is no date was accepted")
+	}
+}
+
+// joiningPart is an engine with one system, chat, whose part of the task has the steps, and whose
+// accounts are those given.
+func joiningPart(t *testing.T, steps string, accounts ...index.Account) (*Engine, *fake) {
+	t.Helper()
+	e, f := joiningEngine(t, nil, NewMadePasswords())
+	m, err := contract.Parse([]byte(`{"contract":1,"key":"chat","name":"Example Chat","kind":"builtin","version":"1","language":11,
+"actions":{"find":{"read_only":true},"create":{"undo":{"action":"remove","input":{"id":"out.id"}}},"remove":{"undo":false},
+  "add_member":{"undo":"remove_member"},"remove_member":{}},
+"tasks":[{"key":"joining","title":"Add them","recipe":"someone_joining","sign_in":"'https://chat.example.org'","steps":[` + steps + `]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	conns := []Conn{{Connection: local.Connection{ID: "c1", Name: "chat", Connector: "chat"}, C: fakeConn{m}}}
+	s := index.NewSearcher([]*index.Snapshot{{Conn: "c1", ConnName: "chat", Accounts: accounts}}, nil)
+	e.cfg.Conns = func() ([]Conn, error) { return conns, nil }
+	e.cfg.Index = func() (*index.Searcher, error) { return s, nil }
+	return e, f
+}
+
+func TestOnlyWhatAPartGivesTheSystemCanBeTaken(t *testing.T) {
+	const (
+		channels = `{"key":"find","title":"Look for them","action":"find","input":{"email":"input.email","login":"input.login"}},
+  {"key":"channels","title":"Add them to the channels","action":"add_member","input":{"id":"steps.find.out.id"}}`
+		invite  = `{"key":"create","title":"Invite them","action":"create","input":{"email":"input.email"}}`
+		account = `{"key":"create","title":"Make the account","action":"create","input":{"email":"input.email","login":"input.login"}}`
+	)
+	person := index.Account{ID: "u1", Name: "Zoë Müller", Login: "zoe", Email: "zoe@example.org"}
+	sameLogin := index.Account{ID: "u2", Name: "Zoe Berg", Login: "zoe", Email: "z.berg@example.org"}
+	for _, c := range []struct {
+		name, steps string
+		has         index.Account
+		taken       []Taken
+	}{
+		{"channels for a person who is there", channels, person, nil},
+		{"an invitation, with the login in use", invite, sameLogin, nil},
+		{"an invitation, with the address in use", invite, person, []Taken{{"email", "chat"}}},
+		{"an account, with the login in use", account, sameLogin, []Taken{{"login", "chat"}}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e, _ := joiningPart(t, c.steps, c.has)
+			req := newHire("login", "zoe", "email", "zoe@example.org")
+			p, err := e.Plan(context.Background(), joiningID, req, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if blocked := len(p.Blocked()) > 0; blocked != (len(c.taken) > 0) {
+				t.Errorf("blocked: %v", p.Blocked())
+			}
+			s, err := e.Suggest(context.Background(), joiningID, req.Inputs)
+			if err != nil || !slices.Equal(s.Taken, c.taken) {
+				t.Errorf("taken: %v %+v", err, s)
+			}
+		})
+	}
+}
+
+func TestALoginIsTheAddressOnlyWherePeopleSignInWithTheirs(t *testing.T) {
+	const account = `{"key":"create","title":"Make the account","action":"create","input":{"email":"input.email","login":"input.login"}}`
+	for login, want := range map[string]string{"@ada:example.org": "zoe", "ada@example.org": "zoe.muller@example.org"} {
+		e, _ := joiningPart(t, account, index.Account{ID: "u1", Name: "Ada Berg", Login: login})
+		p, err := e.Plan(context.Background(), joiningID, newHire("login", "zoe", "email", "zoe.muller@example.org"), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := p.Systems[0].Steps[0].Items[0].Input["login"]; got != want {
+			t.Errorf("where people sign in as %s: %v, not %s", login, got, want)
+		}
+	}
+}
+
+func TestNoPasswordIsKeptForSomeoneWhoCannotSignIn(t *testing.T) {
+	const account = `{"key":"create","title":"Add the person","action":"create","input":{"login":"input.login","password":"input.password"}}`
+	for _, can := range []bool{true, false} {
+		e, f := joiningPart(t, account)
+		f.outs["create"] = map[string]any{"id": "new1", "can_sign_in": can}
+		p, err := e.Plan(context.Background(), joiningID, newHire("login", "zoe", "email", "zoe@example.org"), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := e.Start(context.Background(), p.ID, By{}, time.Time{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r = wait(t, e, r.ID); r.State != RunDone || len(madeIn(f)) != 1 {
+			t.Fatalf("run: %s, %d passwords sent", r.State, len(madeIn(f)))
+		}
+		state := map[bool]string{true: MadeReady}[can]
+		if got := e.PasswordsState(r); got != state || r.Plan.Systems[0].CannotSignIn() == can {
+			t.Errorf("can sign in %v: passwords %q, cannot sign in %v", can, got, r.Plan.Systems[0].CannotSignIn())
+		}
+		if shown, err := e.ShowPasswords(r.ID); err != nil || (len(shown) == 1) != can {
+			t.Errorf("can sign in %v: %v, %d passwords shown", can, err, len(shown))
+		}
 	}
 }

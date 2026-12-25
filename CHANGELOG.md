@@ -4,6 +4,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Someone is joining stops only for a login or address the system would get.** A system that adds a person who is
+  already there to channels, or invites them by address only, is no longer held back by "already taken" for something
+  it doesn't use.
+- **Someone is joining keeps the login you typed where logins look like `@ada:example.org`**, as in Matrix, instead of
+  using the email address.
+- **For connector authors:** the action that makes a new person's account can return `can_sign_in: false`. incentru then
+  shows no password for that system and leaves it out of the welcome message. See
+  [Someone is joining](docs/connector-contract.md#recipes).
 - **Something removed from a system is noticed at the next refresh.** Most lists are read whole every 15 minutes, but
   most removals from them were never noted, so **What happened lately** and routines missed them. Now each is noted
   once. Things that leave a list holding only a part, such as the messages of the last 30 days, are not taken for

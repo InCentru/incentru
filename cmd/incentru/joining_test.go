@@ -169,3 +169,24 @@ func TestTasksCommandShowsMadePasswordsOnATerminalOnly(t *testing.T) {
 		t.Fatalf("the printed password does not work: %v", err)
 	}
 }
+
+func TestTheWelcomeLeavesOutASystemThePersonCannotSignInTo(t *testing.T) {
+	part := func(conn string, out map[string]any) *tasks.System {
+		return &tasks.System{Conn: conn, SignIn: "https://" + conn + ".example.org", Bound: map[string]any{"login": "zoe"},
+			Steps: []*tasks.Step{{Changes: true, Items: []*tasks.Item{{State: tasks.StateDone, Out: out}}}}}
+	}
+	devices := part("devices", map[string]any{"can_sign_in": false})
+	run := func(systems ...*tasks.System) *tasks.Run {
+		return &tasks.Run{State: tasks.RunDone, Plan: &tasks.Plan{Systems: systems,
+			Person: &tasks.NewPerson{FirstName: "Zoë", Login: "zoe", Email: "zoe@example.org"}}}
+	}
+	e := tasks.New(tasks.Config{Conns: func() ([]tasks.Conn, error) { return nil, nil }})
+	o := &nodeOps{}
+	w := o.welcome(context.Background(), e, run(part("chat", map[string]any{"id": "1"}), devices))
+	if w == nil || !strings.Contains(w.Text, "https://chat.example.org") || strings.Contains(w.Text, "devices") {
+		t.Fatalf("welcome: %+v", w)
+	}
+	if w = o.welcome(context.Background(), e, run(devices)); w != nil {
+		t.Fatalf("a welcome with no account to sign in to: %+v", w)
+	}
+}

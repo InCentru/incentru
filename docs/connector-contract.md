@@ -667,17 +667,22 @@ A task that joins `someone_joining` makes the account of a new person:
 
 - Its inputs are `first_name`, `last_name`, `login`, `email`, `colleague`, `device`, `start` and
   `password`. `login` and `email` are always filled in. Where people sign in with their address,
-  `login` is the address.
+  `login` is the address. A login that starts with `@`, such as `@ada:example.org`, is not one.
 - `colleague` is the person's account in this system, with `admin` (whether it has administrator
   rights), `admin_groups` and `roles` besides the fields every `person` has. `groups` and `roles` leave
   out the ones that give administrator rights: use `admin` and `admin_groups` for those, in a step with
   `admin`.
 - incentru knows a group gives administrator rights from its name, or from `admin` in the group's
   fields in the module's `index`, which also needs `"language": 11`.
-- incentru looks for the login and the address in its list of the system's people. Add a step with
-  `taken` when the system can say it itself.
+- incentru looks for the login and the address in its list of the system's people, and the task does not
+  start here while one is in use. It compares only what a step that changes something passes on directly, as
+  `input.login` or `input.email`. A task that adds someone who is already there, for example to channels,
+  finds them in a step that reads and passes on the id it found. Add a step with `taken` when the
+  system can say it itself.
 - The action that makes the account may return `login`, when the system signs people in with another
   name than it was given, and `must_change: true` when it asks for a new password at the first sign-in.
+  When the person may not sign in, it returns `can_sign_in: false`: incentru then shows no password for
+  the system and leaves it out of the welcome message.
 
 A task that joins `changing_team` moves someone from the groups of one team to those of another. It needs
 `"language": 15`:
