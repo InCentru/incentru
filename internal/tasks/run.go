@@ -269,17 +269,55 @@ func (e *Engine) Start(ctx context.Context, planID string, by By, at time.Time) 
 	return e.Get(r.ID)
 }
 
-// Wait returns the run once it is no longer running, or when ctx ends.
+// Wait returns the run once no process is running its steps, or when ctx ends. A run that waits
+// for its time or for a step's day is returned at once.
 func (e *Engine) Wait(ctx context.Context, id string) (*Run, error) {
 	t := time.NewTicker(200 * time.Millisecond)
 	defer t.Stop()
 	for {
 		if !e.isActive(id) {
-			return e.Get(id)
+			r, err := e.Get(id)
+			if err != nil || r.State != RunRunning {
+				return r, err
+			}
+			if !e.heldElsewhere(id) {
+				// The process may have saved the run's last state just before it let go.
+				return e.Get(id)
+			}
 		}
 		select {
 		case <-ctx.Done():
 			return e.Get(id)
+		case <-t.C:
+		}
+	}
+}
+
+// heldElsewhere says another process is running the run's steps.
+func (e *Engine) heldElsewhere(id string) bool {
+	unhold, err := e.hold(id)
+	if err != nil {
+		return errors.Is(err, ErrBusy)
+	}
+	unhold()
+	return false
+}
+
+// WaitAll waits until this engine is running no run, or until ctx ends. The steps of a run stop
+// when their process does, so a command calls it before it ends.
+func (e *Engine) WaitAll(ctx context.Context) {
+	t := time.NewTicker(200 * time.Millisecond)
+	defer t.Stop()
+	for {
+		e.mu.Lock()
+		n := len(e.active)
+		e.mu.Unlock()
+		if n == 0 {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
 		case <-t.C:
 		}
 	}

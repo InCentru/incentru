@@ -6,15 +6,20 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/routines"
+	"github.com/InCentru/incentru/internal/tasks"
 )
 
 const routinesUsage = `Usage: incentru routines <command> [flags]
@@ -38,6 +43,9 @@ Commands:
 
 Flags:
   --state-dir <dir>          the state directory
+
+run and approve wait until the change is made, and end with an error when it failed. A task
+that runs later, or a step that waits some days, is left to the Client or 'incentru up'.
 
 Routines run while the Client or 'incentru up' runs. Routines can also be written as files,
 one routine in each .json file of routines.d in the state directory or next to the locks
@@ -203,11 +211,12 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 		if !ok {
 			return 2
 		}
+		began := time.Now()
 		r, err := e.RunNow(ctx, id)
 		if err != nil {
 			return complain(stderr, 1, "%v", err)
 		}
-		return printRoutineRun(stdout, stderr, lang, e, r, *asJSON)
+		return endRoutineRun(ctx, stdout, stderr, lang, e, te, r, began, *asJSON)
 	case "runs":
 		id := ""
 		if len(positional) == 1 {
@@ -232,20 +241,106 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 		if !ok {
 			return 2
 		}
+		began := time.Now()
 		r, err := e.Decide(ctx, id, cmd == "approve")
+		if err == nil {
+			r, err = afterAnswer(ctx, e, r)
+		}
 		if err != nil {
 			return complain(stderr, 1, "%v", err)
 		}
-		return printRoutineRun(stdout, stderr, lang, e, r, *asJSON)
+		return endRoutineRun(ctx, stdout, stderr, lang, e, te, r, began, *asJSON)
 	}
 	fmt.Fprint(stderr, routinesUsage)
 	return 2
 }
 
-func printRoutineRun(stdout, stderr io.Writer, lang string, e *routines.Engine, r *routines.Run, asJSON bool) int {
+// answerWait is how long approve and decline wait for another incentru that is running the
+// routines.
+const answerWait = time.Minute
+
+// afterAnswer goes on with a run the person just answered while another incentru was running the
+// routines: here once that one is done, unless it went on with the run itself.
+func afterAnswer(ctx context.Context, e *routines.Engine, r *routines.Run) (*routines.Run, error) {
+	ctx, cancel := context.WithTimeout(ctx, answerWait)
+	defer cancel()
+	for answered := r.ApprovalID; r.State == routines.StateWaiting && r.ApprovalID == answered; {
+		select {
+		case <-ctx.Done():
+			return nil, errors.New("your answer is kept, but another incentru is still running the routines: it goes on with this run when it is done")
+		case <-time.After(200 * time.Millisecond):
+		}
+		busy := e.Tick(ctx)
+		if busy != nil && !errors.Is(busy, routines.ErrBusy) {
+			return nil, busy
+		}
+		var err error
+		if r, err = e.Run(r.ID); err != nil || busy == nil {
+			return r, err
+		}
+	}
+	return r, nil
+}
+
+// endRoutineRun waits for the tasks a run started since began, whose steps would stop with this
+// process, and prints the run and what came of them. The exit code is 1 when the run or one of
+// its tasks failed. A task that runs later, or has steps that wait for their day, is not waited
+// for.
+func endRoutineRun(ctx context.Context, stdout, stderr io.Writer, lang string, e *routines.Engine, te *tasks.Engine, r *routines.Run, began time.Time, asJSON bool) int {
+	defer endOthers(ctx, stderr, e, te)
+	var made []*tasks.Run
+	if r.TaskRun != "" {
+		all, err := te.Runs()
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		for _, tr := range slices.Backward(all) {
+			if tr.By.RoutineRun != r.ID || tr.Plan.Created.Before(began) {
+				continue
+			}
+			if tr, err = te.Wait(ctx, tr.ID); err != nil {
+				return complain(stderr, 1, "%v", err)
+			}
+			made = append(made, tr)
+		}
+	}
+	code := printRoutineRun(stdout, stderr, lang, e, r, made, asJSON)
+	if slices.Contains([]string{routines.StateFailed, routines.StateBlocked, routines.StateExpired}, r.State) {
+		code = 1
+	}
+	for _, tr := range made {
+		// A run that is still running was cut off: by the person, or because its process stopped.
+		if tr.Failed() || tr.State == tasks.RunStopped || tr.State == tasks.RunRunning {
+			code = 1
+		}
+	}
+	return code
+}
+
+// endOthers waits for what other routines that were due started in this process.
+func endOthers(ctx context.Context, stderr io.Writer, e *routines.Engine, te *tasks.Engine) {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		e.WaitApart()
+		te.WaitAll(ctx)
+	}()
+	select {
+	case <-done:
+		return
+	case <-time.After(time.Second):
+	}
+	fmt.Fprintln(stderr, "Finishing other routines that were due.")
+	<-done
+}
+
+func printRoutineRun(stdout, stderr io.Writer, lang string, e *routines.Engine, r *routines.Run, made []*tasks.Run, asJSON bool) int {
 	v := routineRun(lang, e, r)
 	if asJSON {
-		return printJSON(stdout, stderr, v)
+		return printJSON(stdout, stderr, struct {
+			client.RoutineRun
+			Tasks []*tasks.Run `json:"tasks,omitempty"`
+		}{v, made})
 	}
 	fmt.Fprintf(stdout, "%s: %s\n", v.Name, v.Headline)
 	if v.Note != "" {
@@ -264,6 +359,9 @@ func printRoutineRun(stdout, stderr io.Writer, lang string, e *routines.Engine, 
 		if p, err := e.ListPath(v.List); err == nil {
 			fmt.Fprintf(stdout, "The list is in %s\n", p)
 		}
+	}
+	for _, tr := range made {
+		printRun(stdout, tr)
 	}
 	return 0
 }
