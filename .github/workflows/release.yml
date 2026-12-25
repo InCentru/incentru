@@ -14,9 +14,11 @@
 #   waits for a person to approve two signing requests at SignPath, the second for the setups that
 #   hold the signed programs, and fails when either isn't approved in time;
 # - or with a certificate in WINDOWS_SIGN_PFX and its password in WINDOWS_SIGN_PASSWORD.
-# When one of them is set up, nothing is released unless Windows finds every signature valid. The self-update manifests (incentru's and the app's) are signed with the release key, whose public half is in
-# internal/update/release_keys.json. The key is a secret of the GitHub environment `release`, which
-# only tags matching v* can use.
+# When one of them is set up, nothing is released unless Windows finds every signature valid.
+#
+# The self-update manifests (incentru's and the app's) are signed with the release key, whose public
+# half is in internal/update/release_keys.json. The key is a secret of the GitHub environment
+# `release`, which only tags matching v* can use.
 name: Release
 
 on:
