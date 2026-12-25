@@ -13,6 +13,7 @@
   import type { ReachCandidate, ReachSettings, ReachView, ReachWay, ReadyRoutine } from "../lib/types";
   import { when } from "../lib/when";
   import Button from "./Button.svelte";
+  import EmailSetup from "./EmailSetup.svelte";
   import ErrorBox from "./ErrorBox.svelte";
   import ReadySwitch from "./ReadySwitch.svelte";
 
@@ -25,6 +26,7 @@
   let problem = $state("");
   let busy = $state("");
   let adding = $state(false);
+  let mailing = $state(false);
   let via = $state("");
   let channel = $state("");
   let to = $state("");
@@ -33,6 +35,7 @@
 
   const chosen = $derived(view?.candidates.find((c) => c.connection === via));
   const away = $derived((view?.ways || []).some((w) => w.urgent));
+  const hasEmail = $derived((view?.ways || []).some((w) => w.kind === "email"));
   const hasPhone = $derived((view?.ways || []).some((w) => w.kind === "phone"));
 
   function shown(v: ReachView) {
@@ -49,6 +52,14 @@
       error = (e as Error).message;
     }
   });
+
+  async function reload() {
+    try {
+      shown(await get<ReachView>("/api/settings/reach"));
+    } catch (e) {
+      problem = (e as Error).message;
+    }
+  }
 
   async function run(name: string, fn: () => Promise<void>) {
     busy = name;
@@ -186,12 +197,20 @@
       </form>
     {:else}
       <div class="buttons">
+        {#if !hasEmail && !mailing}<Button onclick={() => (mailing = true)} disabled={!!busy}>{t("Use my email address")}</Button>{/if}
         {#if view.candidates.length}<Button onclick={() => (adding = true)} disabled={!!busy}>{t("Add email or a chat")}</Button>{/if}
         <Button onclick={setUpPhone} disabled={!!busy}>{hasPhone ? t("Show the code for my phone") : t("Set up my phone")}</Button>
       </div>
       {#if !view.candidates.length}
-        <p class="quiet">{t("To use email or a chat such as Slack, Teams or Matrix, add it as a system first.")} <a href="#connect">{t("Add a system")}</a></p>
+        <p class="quiet">{t("To use a chat such as Slack, Teams or Matrix, add it as a system first.")} <a href="#connect">{t("Add a system")}</a></p>
       {/if}
+    {/if}
+
+    {#if mailing}
+      <div class="mail">
+        <EmailSetup bare ondone={reload} />
+        <Button kind="quiet" onclick={() => (mailing = false)}>{t("Close")}</Button>
+      </div>
     {/if}
 
     {#if phone}
@@ -280,6 +299,7 @@
   .in.time{width:auto;max-width:160px}
   .switches{display:flex;flex-direction:column;gap:12px;width:100%}
   .switches:empty{display:none}
+  .mail{display:flex;flex-direction:column;align-items:flex-start;gap:16px;width:100%;padding-top:16px;border-top:1px solid var(--border)}
   .phone{display:flex;flex-direction:column;gap:12px;width:100%;padding-top:16px;border-top:1px solid var(--border)}
   ol{list-style:decimal;display:flex;flex-direction:column;gap:14px;margin:0;padding-left:22px}
   img{display:block;margin-top:10px}

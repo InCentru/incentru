@@ -644,11 +644,7 @@ func (o *nodeOps) welcome(ctx context.Context, e *tasks.Engine, r *tasks.Run) *c
 	if conns, err := e.Conns(); err == nil {
 		for _, c := range conns {
 			m := c.Module()
-			if m == nil || m.Actions["send"] == nil {
-				continue
-			}
-			props, _ := m.Actions["send"].InputSchema["properties"].(map[string]any)
-			if props["to"] != nil && props["subject"] != nil && props["body"] != nil {
+			if m != nil && m.SendsMail(c.Config) {
 				w.Send = tasks.PrefixAction + c.Name + ":send"
 				break
 			}

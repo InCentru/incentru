@@ -17,7 +17,7 @@ import (
 // ownDomain is the domain someone registered for host, or "" when there is none: an IP address, a
 // local name, or a name under a service that gives names away, whose DNS is not its user's.
 func ownDomain(host string) string {
-	d := registrable(host)
+	d := Registrable(host)
 	if d == "" {
 		return ""
 	}

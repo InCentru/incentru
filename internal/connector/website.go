@@ -318,7 +318,7 @@ func (w Website) Test(ctx context.Context, conn map[string]any) (map[string]any,
 		}
 		// The registry is only asked for a moment: a slow one, or one that gives no date, adds
 		// nothing to the test.
-		if name := registrable(s.host()); st.Answered && name != "" && !domains[name] && asking < testDomainsTime {
+		if name := Registrable(s.host()); st.Answered && name != "" && !domains[name] && asking < testDomainsTime {
 			domains[name] = true
 			start := time.Now()
 			dctx, cancel := context.WithTimeout(ctx, testDomainTime)

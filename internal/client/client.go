@@ -36,6 +36,7 @@ type Ops interface {
 	OwnTaskOps
 	RoutineOps
 	ReachOps
+	EmailOps
 	JobOps
 	UsageOps
 	CopyOps

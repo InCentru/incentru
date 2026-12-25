@@ -105,6 +105,9 @@ func (m Mailbox) connect(ctx context.Context, conn map[string]any) (*session, er
 	defer cancel()
 	raw, err := dial(dctx, "tcp", addr)
 	if err != nil {
+		if err := ownerRefusal(err); err != nil {
+			return nil, err
+		}
 		return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_UNREACHABLE, NoSideEffects: true,
 			Message: fmt.Sprintf("can't reach the mail server %s", addr)}
 	}
@@ -136,8 +139,7 @@ func (m Mailbox) connect(ctx context.Context, conn map[string]any) (*session, er
 	}
 	if err := c.Login(str(conn["username"]), str(conn["password"])).Wait(); err != nil {
 		c.Close()
-		return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED, NoSideEffects: true,
-			Message: "the mail server refused the user name or password. Many mail services need an app password for programs like incentru"}
+		return nil, imapRefusal(err)
 	}
 	return &session{c: c, raw: raw}, nil
 }

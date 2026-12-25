@@ -64,7 +64,8 @@ it: a name incentru does not know from your systems can still be in it.
 
 Turn one on in **Routines** and say who gets it. The email has the report in plain words, with
 people's details replaced, and the same report attached as a PDF when your email connection can
-attach files (the SMTP connection can). The email goes through the connection chosen for the email
+attach files (the SMTP connection can). To add that connection, your address and its password are
+enough: see [Set up email from your address](mailboxes.md#set-up-email-from-your-address). The email goes through the connection chosen for the email
 summary. See [Routines](routines.md).
 
 ## From an AI tool

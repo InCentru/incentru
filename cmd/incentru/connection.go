@@ -41,6 +41,8 @@ a key only this node holds.
 Commands:
   list                       List the local connections
   add <connector> --name N   Add a connection
+  email <address>            Send email from an address, and read it with --read, from its
+                             password alone
   set <name>                 Change a connection's fields
   show <name>                Print a connection; secrets are never shown
   remove <name>              Remove a connection
@@ -161,6 +163,8 @@ func runConnection(ctx context.Context, args []string, stdout, stderr io.Writer,
 		return connectionList(args[1:], stdout, stderr, getenv)
 	case "add":
 		return connectionEdit(args[1:], true, stdout, stderr, getenv)
+	case "email":
+		return connectionEmail(ctx, args[1:], stdout, stderr, getenv)
 	case "set":
 		return connectionEdit(args[1:], false, stdout, stderr, getenv)
 	case "show":

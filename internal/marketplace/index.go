@@ -47,6 +47,8 @@ type IndexEntry struct {
 	// SignIn is the type of the newest release's sign-in button (contract.SignInTypes), or ""
 	// when it has none.
 	SignIn string `json:"sign_in,omitempty"`
+	// SendsMail says that a connection of the newest release can send an email.
+	SendsMail bool `json:"sends_mail,omitempty"`
 	// Latest is the newest release that is not withdrawn, or empty when every one is.
 	Latest   string         `json:"latest"`
 	Releases []IndexRelease `json:"releases"`
@@ -71,6 +73,8 @@ func (r IndexRecognise) T(lang, text string) string {
 // descriptions aside.
 func (e *IndexEntry) Describe(m *contract.Module) {
 	e.SignIn, e.Recognise = "", nil
+	// The address to send from is the owner's to fill in, once connected.
+	e.SendsMail = m.SendsMail(map[string]any{contract.MailFrom: "set"})
 	if s := m.Connection.SignIn; s != nil {
 		e.SignIn = s.TheType()
 	}

@@ -165,8 +165,10 @@ func TestEveryRouteADeviceMayNotUseExists(t *testing.T) {
 			t.Errorf("deviceDenied lists %q, which is no route", d)
 		}
 	}
-	if !allows(ScopeDevice, "POST", "/api/recognise") || allows(ScopeDeviceApprovals, "POST", "/api/recognise") {
-		t.Error("a paired app may look at an address, and one that only approves may not")
+	for _, p := range []string{"/api/recognise", "/api/email/find", "/api/email/add"} {
+		if !allows(ScopeDevice, "POST", p) || allows(ScopeDeviceApprovals, "POST", p) {
+			t.Errorf("a paired app may use %s, and one that only approves may not", p)
+		}
 	}
 	if allows(ScopeDevice, "GET", "/api/servers/abc/api/overview") || allows(ScopeDevice, "POST", "/api/server/pair-code") {
 		t.Error("a paired app may reach this server's own servers")

@@ -4,6 +4,15 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Set up email with only your address and a password.** Type your email address in **Add a system** or in
+  **Settings, How to reach you**: incentru finds the mail servers, shows how to make an app password where the
+  provider wants one, signs in and sends you a test email. Tick reading to use the mailbox too. When something
+  is refused, it says whether the password is wrong, an app password is needed or the provider no longer allows
+  passwords. incentru looks in its own list, the domain's DNS and the domain's own settings, and asks no other service. The
+  server settings are under **Set it up by hand**. On a server, use `incentru connection email <address>`. See
+  [Set up email from your address](docs/mailboxes.md#set-up-email-from-your-address).
+- **Any connection that can send email can carry reports and messages**, not only SMTP mail.
+- **SMTP mail signs in to servers that offer only AUTH LOGIN.**
 - **Hear about it wherever you are.** **Settings, How to reach you** says where you are told about what
   can't wait (a website down, a new administrator, a change waiting for your OK) and about the rest: on this
   computer, by email, in a connected chat such as Slack, Teams, Mattermost, Matrix or Discord, or on your phone

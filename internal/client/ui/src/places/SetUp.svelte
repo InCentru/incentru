@@ -12,6 +12,7 @@
   import type { Connection } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import ConnectOne from "../parts/ConnectOne.svelte";
+  import EmailSetup from "../parts/EmailSetup.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Mark from "../parts/Mark.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
@@ -21,6 +22,7 @@
 
   const key = $derived(app.route.arg || "");
   const website = $derived(key === WEBSITE);
+  const mail = $derived(key === "smtp" || key === "mailbox");
   let connector = $state<ConnectorInfo | null>(null);
   let taken = $state<string[]>([]);
   let error = $state("");
@@ -64,6 +66,8 @@
 {#if error}<ErrorBox text={error} />{/if}
 {#if loaded && !connector}
   <ErrorBox text={t("There is no system called {name} on this computer.", { name: key })} />
+{:else if connector && mail}
+  {#key connector}<EmailSetup reading={key === "mailbox"} {byHand} />{/key}
 {:else if connector}
   <div class="cols">
     {#key connector}<ConnectOne {connector} {taken} ondone={added} />{/key}
@@ -71,8 +75,18 @@
   </div>
 {/if}
 
+{#snippet byHand()}
+  {#if connector}
+    <div class="hand">
+      <SetupSteps {connector} />
+      <ConnectOne {connector} {taken} bare ondone={added} />
+    </div>
+  {/if}
+{/snippet}
+
 <style>
   .cols{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
   .panel{display:flex;flex-direction:column;gap:20px;padding:28px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+  .hand{display:flex;flex-direction:column;gap:24px}
   .side{flex:1 1 280px}
 </style>

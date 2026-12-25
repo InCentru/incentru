@@ -164,6 +164,26 @@ cookie, key or password, and only reads (`GET`).
 
 A device that may only approve changes can't use it.
 
+### Setting up email from an address
+
+When a person gives an email address, incentru finds its mail servers within 12 seconds:
+
+- For an address of a large provider it asks nobody. For another it asks this machine's DNS for the domain's
+  MX and SRV records, then reads up to three files at the domain, and up to three at the domain its mail
+  goes to, over https only and at most 256 KiB of each. No other service is asked.
+- The address itself is sent only to its own domain, never to the mail service's domain and never along a
+  redirect.
+- DNS can be forged. When a server found this way is on another domain than the address, the person sees its
+  name and confirms it before typing the password.
+- The password goes only to the mail servers shown, over an encrypted connection with a certificate that is
+  checked. It is kept encrypted like every secret, and is in no log.
+- What a mail server says when it refuses a sign-in can hold the address, so incentru reads the reason from it
+  and never shows or logs its words.
+- The owner's network locks apply to every connection, and a domain on the internet can't send incentru to
+  this computer or the local network.
+
+A device that may only approve changes can't use it.
+
 ### InCentru Cloud, when enrolled
 
 `incentru` makes outbound connections only; InCentru Cloud cannot connect to it. An enrolled

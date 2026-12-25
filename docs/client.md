@@ -221,6 +221,8 @@ The other pages:
   them all. One approval on the site's page serves the site and its shop. A system that needs more than
   that has **Set up**, with its address filled in. One that is already added says so. incentru reads
   the address only when you press the button, and asks no other service about it.
+  Type an email address and press **Set up this email** to send, and read, mail with only its password: see
+  [Set up email from your address](mailboxes.md#set-up-email-from-your-address).
 
   ![An address typed in Add a system, and the systems found there](images/app-add-by-address.png)
 - **A system's own page** is built from what its integration describes, so every system has one:

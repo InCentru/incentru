@@ -101,7 +101,7 @@ Until you choose, both show on this computer. You can add:
 
 | Way | What it needs |
 |---|---|
-| Email | An email connection and the addresses. |
+| Email | **Use my email address** needs [only your address and a password](mailboxes.md#set-up-email-from-your-address). Or choose any connection that can send email, and the addresses. |
 | A chat | A connected system that can post a message: Slack, Microsoft Teams, Mattermost, Matrix, Discord, ntfy, or any other whose integration has a task for announcements. Say which channel, room or topic; it need not be the one announcements go to. |
 | Your phone | The free [ntfy](https://ntfy.sh) app. **Set up my phone** makes a topic nobody can guess and shows a code to scan on Android; on an iPhone, type the topic. |
 

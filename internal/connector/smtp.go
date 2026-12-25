@@ -255,6 +255,9 @@ func (s SMTP) client(ctx context.Context, conn map[string]any) (*smtp.Client, er
 	}
 	raw, err := dial(dctx, "tcp", address)
 	if err != nil {
+		if err := ownerRefusal(err); err != nil {
+			return nil, err
+		}
 		return nil, unreachable
 	}
 	// Every read and write stops at the run's deadline, or after smtpTimeout at the latest.
@@ -294,10 +297,9 @@ func (s SMTP) client(ctx context.Context, conn map[string]any) (*smtp.Client, er
 		}
 	}
 	if user != "" {
-		if err := c.Auth(smtp.PlainAuth("", user, str(conn["password"]), host)); err != nil {
+		if err := c.Auth(&smtpAuth{user: user, password: str(conn["password"]), host: host}); err != nil {
 			_ = c.Close()
-			return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED, NoSideEffects: true,
-				Message: "the SMTP relay refused the login"}
+			return nil, smtpRefusal(err)
 		}
 	}
 	return c, nil

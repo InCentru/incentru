@@ -741,6 +741,29 @@ func (m *Module) ActionKeys() []string {
 // HasCapability reports whether the module declares capability name.
 func (m *Module) HasCapability(name string) bool { return slices.Contains(m.Capabilities, name) }
 
+// MailFrom is the connection field that says which address a system sends mail from, on a system
+// that sends mail only once its owner fills it in.
+const MailFrom = "mail_from"
+
+// SendsMail says whether a connection of the module with the settings set can send an email: the
+// module has a send action that takes to, subject and body, and a MailFrom field, when it has
+// one, is filled in.
+func (m *Module) SendsMail(set map[string]any) bool {
+	send := m.Actions["send"]
+	if send == nil {
+		return false
+	}
+	props, _ := send.InputSchema["properties"].(map[string]any)
+	if props["to"] == nil || props["subject"] == nil || props["body"] == nil {
+		return false
+	}
+	if _, asks := m.Field(MailFrom); asks {
+		from, _ := set[MailFrom].(string)
+		return strings.TrimSpace(from) != ""
+	}
+	return true
+}
+
 // FieldClasses are the classes the module gives output fields, its own and every action's, by
 // lower-case name. Where two give one field different classes, the stricter wins.
 func (m *Module) FieldClasses() map[string]string {
