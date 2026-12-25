@@ -86,6 +86,8 @@ export interface Row {
   undoRun?: string;
   /** The requests of an AI tool the row stands for, when no session of theirs is kept. */
   requests?: Entry[];
+  /** The systems it is about, when it is about any. */
+  systems?: string[];
 }
 
 export interface Input {
@@ -132,6 +134,7 @@ function decided(a: Approval): Row {
     what: words[a.state] || what,
     detail: [askedBy(a), a.connection].filter(Boolean).join(" · "),
     action: { label: t("See it"), href: "#approvals/" + encodeURIComponent(a.id) },
+    systems: a.connection ? [a.connection] : [],
   };
 }
 
@@ -150,6 +153,7 @@ function taskRow(r: TaskRun, names: Record<string, string>): Row {
     detail: [systems(r), stateWords(runState(r)), listLine(r)].filter(Boolean).join(" · "),
     action: { label: t("See it"), href: runHref(r) },
     undoRun: r.can_undo && !r.list ? r.id : undefined,
+    systems: (r.systems || []).map((s) => s.system),
   };
 }
 
@@ -168,6 +172,7 @@ function routineRow(r: RoutineRun, runs: Map<string, TaskRun>): Row {
     detail: [r.name, r.state_words].filter(Boolean).join(" · "),
     action,
     undoRun: run?.can_undo ? run.id : undefined,
+    systems: [...(r.found || []).map((f) => f.system), ...(run?.systems || []).map((s) => s.system)].filter((s): s is string => !!s),
   };
 }
 
@@ -189,6 +194,8 @@ function aiWhat(tool: string, list: Entry[]): string {
     ? tn(list.length, "{tool}: {n} request to {systems}", "{tool}: {n} requests to {systems}", { tool, systems })
     : tn(list.length, "{tool}: {n} request", "{tool}: {n} requests", { tool });
 }
+
+const connectionsOf = (list: Entry[]): string[] => [...new Set(list.map((e) => e.connection || "").filter(Boolean))];
 
 /** aiRows makes one row per kept session the requests fall in, and one per burst of the rest. */
 function aiRows(entries: Entry[], sessions: SessionSummary[], names: Record<string, string>): Row[] {
@@ -215,6 +222,7 @@ function aiRows(entries: Entry[], sessions: SessionSummary[], names: Record<stri
       what: aiWhat(tool, list),
       detail: aiDetail(list),
       action: { label: t("Read it"), href: "#sessions/" + encodeURIComponent(s.id) },
+      systems: connectionsOf(list),
     });
   }
   for (const [key, all] of loose) {
@@ -232,6 +240,7 @@ function aiRows(entries: Entry[], sessions: SessionSummary[], names: Record<stri
         detail: aiDetail(burst),
         action: { label: t("See the requests"), href: "" },
         requests: [...burst].reverse(),
+        systems: connectionsOf(burst),
       });
       burst = [];
     };
@@ -259,6 +268,7 @@ function noticedRow(n: Noticed): Row {
     what: n.words,
     detail: notes.join(" · "),
     action,
+    systems: [n.system],
   };
 }
 

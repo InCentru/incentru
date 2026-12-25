@@ -10,8 +10,10 @@
   import { api, get, put } from "../lib/api";
   import { decide, type Approval, type ApprovalList } from "../lib/approvals";
   import { N_, t, tn } from "../lib/i18n";
-  import { app, toast } from "../lib/store.svelte";
+  import { app, shownSystems, toast } from "../lib/store.svelte";
   import type { AIUsage, Noticed, RoutineRun, TaskRun } from "../lib/types";
+  import { inClient } from "../lib/clients";
+  import ClientPick from "../parts/ClientPick.svelte";
   import ApprovalCard from "../parts/ApprovalCard.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import UndoRun from "../parts/UndoRun.svelte";
@@ -75,7 +77,7 @@
   let batch = $state(false);
   let timer: ReturnType<typeof setInterval> | undefined;
 
-  const waiting = $derived(approvals.filter((a) => a.state === "pending"));
+  const waiting = $derived(approvals.filter((a) => a.state === "pending" && (approvalsOnly() || inClient(shownSystems(), [a.connection]))));
   const names = $derived.by(() => {
     const out: Record<string, string> = {};
     for (const c of sessions?.chats || []) out[c.key] = c.name;
@@ -91,7 +93,7 @@
       sessions: sessions?.sessions || [],
       noticed,
       names,
-    }),
+    }).filter((r) => approvalsOnly() || inClient(shownSystems(), r.systems)),
   );
   const count = $derived(counts(all, waiting.length));
   const shown = $derived(chip === "waiting" ? [] : pick(all, chip));
@@ -244,6 +246,7 @@
       ? t("The changes that wait for your OK, and what you decided today.")
       : t("Everything incentru did, and changes it noticed in your systems. Kept on this computer.")}
   </p>
+  {#if !approvalsOnly()}<ClientPick />{/if}
 </header>
 
 {#if !approvalsOnly()}

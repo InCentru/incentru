@@ -63,6 +63,7 @@
     if (!answers().overview) refreshOverview().catch(() => {});
     ask("index", "/api/index").catch(() => {});
     ask("connections", "/api/connections").catch(() => {});
+    ask("clients", "/api/clients").catch(() => {});
     ask("actions", "/api/actions").catch(() => {});
     if (!answers().health) ask("health", "/api/health").catch(() => {});
     get<TaskSummary[] | null>(`/api/tasks?system=${encodeURIComponent(who)}`).then((k) => (tasks = nowFirst(k || [])), () => (tasks = []));
@@ -153,6 +154,15 @@
     detail = await put<ConnectionDetail>(`/api/connections/${encodeURIComponent(name)}`, { outside_content: on });
   });
 
+  // under puts the system under a client, or under none.
+  const clients = $derived(answers().clients || []);
+  const under = (id: string) => run("client", async () => {
+    await put(`/api/connections/${encodeURIComponent(name)}`, { client: id });
+    if (detail) detail = { ...detail, client: id };
+    await Promise.all([ask("connections", "/api/connections"), ask("clients", "/api/clients")]);
+    toast(t("Saved."));
+  });
+
   const setList = (edit: { off?: boolean; limit?: number }) => run("list", async () => {
     keep({ index: await put<IndexView>(`/api/index/${encodeURIComponent(name)}`, edit) });
   });
@@ -197,6 +207,18 @@
         <Button kind="primary" disabled={!!busy} onclick={fix}>{busy === "fix" ? t("Working…") : card.fix.label}</Button>
       </div>
     </article>
+  {/if}
+
+  {#if clients.length}
+    <label class="client">
+      <span>{t("Client")}</span>
+      <select class="select" value={detail.client || ""} disabled={!!busy} onchange={(e) => under(e.currentTarget.value)}>
+        <option value="">{t("No client")}</option>
+        {#each clients as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+      </select>
+      {#if detail.client}<a href={to("client", detail.client)}>{t("See the client")}</a>{/if}
+    </label>
+    {#if failed.client}<ErrorBox text={failed.client} />{/if}
   {/if}
 
   <Section id="doing" title={t("How it's doing")}>
@@ -380,6 +402,8 @@
 
 <style>
   .state{display:flex;align-items:center;gap:8px;font-weight:500}
+  .client{display:flex;flex-wrap:wrap;align-items:center;gap:12px;color:var(--text-2);font-size:15px}
+  .client a{text-underline-offset:3px}
   .problem{display:flex;flex-direction:column;gap:14px;padding:20px 24px;border:1px solid var(--bad);border-radius:16px;background:var(--surface)}
   .buttons{display:flex;flex-wrap:wrap;gap:10px}
   .tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr))}

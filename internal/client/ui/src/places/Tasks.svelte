@@ -8,9 +8,11 @@
   import { setMade } from "../lib/draft";
   import { t } from "../lib/i18n";
   import { to } from "../lib/router";
-  import { answers, app, ask, refreshOverview } from "../lib/store.svelte";
+  import { answers, app, ask, refreshOverview, shownSystems } from "../lib/store.svelte";
   import type { OwnTask, RoutineSummary, TaskRun, WrittenTask } from "../lib/types";
   import { when } from "../lib/when";
+  import { narrow } from "../lib/clients";
+  import ClientPick from "../parts/ClientPick.svelte";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import Empty from "../parts/Empty.svelte";
@@ -70,13 +72,13 @@
   }
 
   const system = $derived(app.route.arg);
-  const shown = $derived(groups(answers().tasks || [], system));
+  const shown = $derived(groups(narrow(answers(), system ? null : shownSystems()).tasks || [], system));
   const none = $derived(answers().overview?.connections === 0);
   const runLine = (r: TaskRun) =>
     r.state === "scheduled" && r.at ? t("Runs {when}", { when: new Date(r.at).toLocaleString() }) : [stateWords(runState(r)), listLine(r), when(r.finished || r.started)].filter(Boolean).join(" · ");
 </script>
 
-<PageHeader title={t("Tasks")} line={t("Everyday jobs in a few clicks, no AI needed. Each one shows what will change and waits for your OK.")} />
+<PageHeader title={t("Tasks")} line={t("Everyday jobs in a few clicks, no AI needed. Each one shows what will change and waits for your OK.")}>{#if !system}<ClientPick />{/if}</PageHeader>
 
 {#if error}<ErrorBox text={error} />{/if}
 

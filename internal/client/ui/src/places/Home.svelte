@@ -8,11 +8,12 @@
   import type { Answers } from "../lib/cache";
   import { copyText } from "../lib/copies";
   import { setDraft, setSteps } from "../lib/draft";
-  import { locale, t } from "../lib/i18n";
+  import { locale, t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
-  import { answers, app, ask, find, keep, redraw, refreshOverview, toast, tryCompany as startCompany } from "../lib/store.svelte";
+  import { answers, app, ask, find, keep, redraw, refreshOverview, shownSystems, toast, tryCompany as startCompany } from "../lib/store.svelte";
   import type { Fix, Health, HealthItem, Routine } from "../lib/types";
   import Button from "../parts/Button.svelte";
+  import ClientPick from "../parts/ClientPick.svelte";
   import Card from "../parts/Card.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
@@ -27,7 +28,7 @@
   import { homeView, type Offer } from "./home";
 
   let now = $state(new Date());
-  const view = $derived(homeView(answers(), now));
+  const view = $derived(homeView(answers(), now, shownSystems()));
   const date = $derived(now.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" }));
 
   // Each part of Home has its own request, so a slow or broken one holds up only its own part.
@@ -200,7 +201,7 @@
   {/if}
 {/snippet}
 
-<PageHeader above={date} title={view.title} />
+<PageHeader above={date} title={view.title}>{#if !view.empty}<ClientPick />{/if}</PageHeader>
 
 {#if view.empty}
   <section class="start" aria-labelledby="start">
@@ -264,8 +265,11 @@
           {#snippet picture()}<Mark url={system.logo} label={system.connector} />{/snippet}
           {#snippet line()}<Dot state={system.dot} />{system.words}{/snippet}
         </Tile>
+      {:else}
+        {#if answers().connections}<p class="today">{t("No system is under this client yet.")}</p>{/if}
       {/each}
     </div>
+    {#if view.more}<p class="today"><a href="#systems">{tn(view.more, "and {n} more", "and {n} more")}</a></p>{/if}
   </Section>
 
   {#if errors.activity}

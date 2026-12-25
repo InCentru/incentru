@@ -7,6 +7,7 @@
 import { tick } from "svelte";
 import { get, post, put } from "./api";
 import * as cache from "./cache";
+import { chosenClient, EVERY, systemsOf, type Systems } from "./clients";
 import { t } from "./i18n";
 import { parse, SCREENS, type Route } from "./router";
 import { approvalsOnly, choose, viewing, type Chosen, type PairedServer } from "./target.svelte";
@@ -38,7 +39,34 @@ export function keep(part: cache.Answers): void {
 }
 export const drawFromCache = () => {
   held = cache.load();
+  picked = pickedBefore();
 };
+
+// The client whose systems Home, Systems, Tasks and Activity show. Only its id is kept on the
+// disk, and only for this computer: a server's clients are others.
+const CLIENT = "incentru.client.v1";
+let picked = $state("");
+function pickedBefore(): string {
+  try {
+    return (cache.allowed() && localStorage.getItem(CLIENT)) || EVERY;
+  } catch {
+    return EVERY;
+  }
+}
+/** client is the choice: a client's id, or one of EVERY and NONE. */
+export const client = (): string => chosenClient(picked, held.clients);
+/** shownSystems are the systems of the client chosen, or null for every system. */
+export const shownSystems = (): Systems => systemsOf(held.connections, client());
+export function showClient(choice: string): void {
+  picked = choice;
+  if (!cache.allowed()) return;
+  try {
+    if (choice) localStorage.setItem(CLIENT, choice);
+    else localStorage.removeItem(CLIENT);
+  } catch {
+    /* storage unavailable */
+  }
+}
 
 /** Finding is the search and what it found. It holds people's names, so it stays in memory. */
 class Finding {
@@ -95,6 +123,7 @@ let cleared = 0;
 export function clearCache(): void {
   cleared++;
   held = {};
+  showClient(EVERY);
   finding.clear();
   looking.clear();
   cache.clear();
@@ -108,6 +137,7 @@ export function view(server: Chosen): void {
   choose(server);
   cleared++;
   held = cache.load();
+  picked = pickedBefore();
   finding.clear();
   app.routinesOn = undefined;
   if (location.hash === "#home") void go();

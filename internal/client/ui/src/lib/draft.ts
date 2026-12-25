@@ -60,3 +60,17 @@ export function takeSettings(connector: string): { set: Record<string, unknown>;
   settings = undefined;
   return s?.connector === connector ? { set: s.set, byHand: s.byHand } : { set: {}, byHand: false };
 }
+
+let sites = "";
+
+/** setSites keeps the website addresses pasted while adding a system, until the page for many opens. */
+export function setSites(text: string): void {
+  sites = text;
+}
+
+/** takeSites gives the waiting addresses once, or "". */
+export function takeSites(): string {
+  const s = sites;
+  sites = "";
+  return s;
+}

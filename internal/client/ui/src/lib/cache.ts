@@ -9,7 +9,7 @@
 import { lang } from "./i18n";
 import { elsewhere, phone } from "./session";
 import { onServer } from "./target.svelte";
-import type { ActionSummary, Activity, Approvals, Connection, Connector, Fix, Health, HealthItem, IndexView, JobOffer, Overview, RoutineRun, TaskSummary } from "./types";
+import type { ActionSummary, Activity, Approvals, Connection, Connector, Customer, Fix, Health, HealthItem, IndexView, JobOffer, Overview, RoutineRun, TaskSummary } from "./types";
 
 /** Answers are the parts of Home, each from its own request and each missing until it arrives. */
 export interface Answers {
@@ -28,6 +28,8 @@ export interface Answers {
   /** What routines found and told of here, not yet marked as seen. Says what is in a system: in memory only. */
   findings?: RoutineRun[];
   offer?: JobOffer | null;
+  /** Who the person looks after systems for: in memory only. */
+  clients?: Customer[];
 }
 
 const KEY = "incentru.screen.v1";
@@ -47,7 +49,7 @@ export function keepable(a: Answers): Answers {
       connections: o.connections, masking_chosen: o.masking_chosen, approve_changes: o.approve_changes,
       approvals_pending: o.approvals_pending, ai_used: o.ai_used, first_run_closed: o.first_run_closed, paused: o.paused,
     },
-    connections: a.connections?.map((c) => ({ name: c.name, connector: c.connector, logo: c.logo })),
+    connections: a.connections?.map((c) => ({ name: c.name, connector: c.connector, logo: c.logo, client: c.client })),
     health: a.health && { areas: (a.health.areas || []).map((r) => ({ id: r.id, items: (r.items || []).map(item) })) },
     index: a.index && {
       systems: (a.index.systems || []).map((s) => ({
@@ -79,7 +81,7 @@ export function isOwn(tool: string): boolean {
 }
 
 // What a server shows stays in memory: the disk keeps only what this computer showed.
-const allowed = () => !phone() && !elsewhere() && !onServer();
+export const allowed = () => !phone() && !elsewhere() && !onServer();
 // today is the day in this computer's time zone: yesterday's counts are not today's.
 const today = () => new Date().toDateString();
 

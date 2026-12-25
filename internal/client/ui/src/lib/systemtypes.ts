@@ -145,6 +145,8 @@ export interface ConnectionDetail {
   import_problem?: string;
   personal?: boolean;
   logo?: string;
+  /** The id of the client it is under. */
+  client?: string;
   fields: FieldState[];
   actions: ActionView[];
   last_test?: TestResult;

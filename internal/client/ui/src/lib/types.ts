@@ -34,6 +34,42 @@ export interface Connection {
   logo?: string;
   /** The host of a website's first address. */
   host?: string;
+  /** The id of the client it is under. */
+  client?: string;
+}
+
+/** Customer is a client: somebody the person looks after systems for. */
+export interface Customer {
+  id: string;
+  name: string;
+  /** Where the client's reports go. */
+  emails: string[];
+  /** The names of the client's systems. */
+  systems: string[];
+}
+
+/** SiteRow is one website of a list to add. */
+export interface SiteRow {
+  n: number;
+  address: string;
+  name: string;
+  /** The name of the client it goes under, or "". */
+  client: string;
+  email?: string;
+  state: "ready" | "exists" | "twice" | "wrong";
+  why?: string;
+}
+
+export interface SitesDraft {
+  sheets: string[];
+  sheet: string;
+  rows: SiteRow[];
+}
+
+export interface SitesAdded {
+  added: string[];
+  clients: string[];
+  left: SiteRow[];
 }
 
 /** Task is a request a connector offers to copy into an AI tool; {system} is the system's name. */
