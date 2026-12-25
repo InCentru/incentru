@@ -69,6 +69,22 @@ test("what a routine found waits on Home until it is seen", () => {
     .toEqual({ label: "See the routine", href: "#routine/morning-check" });
 });
 
+test("a website that is down is one card: the routine's, or the health check's without it", () => {
+  const down = (watched: boolean) => ({
+    ...example(), approvals: undefined, overview: { ...example().overview, approvals_pending: 0 },
+    health: { areas: [{ id: "systems", items: [{
+      id: "system-unreachable", subject: "Website", problem: true, watched, text: "incentru can't reach Website.", fix: { label: "Try again", action: "test_system" },
+    }] }] },
+  });
+  const run = {
+    id: "0123456789abcdef", routine: "site-down", name: "Tell me when the website is down", trigger: "found", started: "2026-01-05T08:00:00Z",
+    headline: "", state: "found", state_words: "", found: [{ system: "Website", says: "example.org is down", count: 1 }],
+  };
+  expect(homeView({ ...down(true), findings: [run] }, morning).needs.map((n) => n.key)).toEqual(["routine:0123456789abcdef"]);
+  expect(homeView(down(true), morning).title).toBe("Good morning. Nothing needs you right now.");
+  expect(homeView(down(false), morning).needs.map((n) => n.key)).toEqual(["system-unreachable/Website"]);
+});
+
 test("a job no task does is offered as a new task, and one an AI tool wrote to be saved", () => {
   const steps = homeView({ ...example(), offer: { key: "steps:1", times: 3, title: "List orders, Add a note", systems: ["Shop"], steps: ["action:Shop:list"], request: "Write it" } }, morning).offer!;
   expect(steps).toMatchObject({ button: "Make a task", href: "#own-task/new" });

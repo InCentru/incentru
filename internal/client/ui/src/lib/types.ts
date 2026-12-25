@@ -128,6 +128,8 @@ export interface HealthItem {
   text: string;
   fix?: Fix;
   more?: Fix;
+  /** A routine tells of this problem, so Home leaves it out. */
+  watched?: boolean;
 }
 
 export interface Health {

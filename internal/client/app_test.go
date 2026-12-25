@@ -31,6 +31,7 @@ func (appOps) Health(context.Context, HealthLocal, bool) (health.View, error) {
 	return health.View{Areas: []health.Area{{ID: "ai", Items: []health.Item{
 		{ID: "ai-stale", Problem: true, Text: "Example AI: set up again", Fix: &health.Fix{Label: "Set up again", Link: "#ai-tools"}},
 		{ID: "note", Text: "Only a note"},
+		{ID: "system-unreachable", Problem: true, Watched: true, Text: "A routine tells of this", Fix: &health.Fix{Label: "Try again", Action: health.ActionTestSystem}},
 		{ID: "ai-none", Problem: true, Text: "No AI tool yet", Fix: &health.Fix{Label: "Connect one", Link: "#ai-tools"}},
 	}}}}, nil
 }

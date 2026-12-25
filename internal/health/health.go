@@ -79,6 +79,9 @@ type System struct {
 	Tested  bool
 	Works   bool
 	Problem string
+	// Watched says a routine that tells when a website is down speaks for it: it told that the
+	// website is down, or saw it answer after the check ran.
+	Watched bool
 }
 
 // Update is what incentru knows about newer releases.
@@ -124,6 +127,8 @@ type Item struct {
 	Text    string `json:"text"`
 	Fix     *Fix   `json:"fix,omitempty"`
 	More    *Fix   `json:"more,omitempty"`
+	// Watched says a routine tells of this problem, so Home and the tray leave the item out.
+	Watched bool `json:"watched,omitempty"`
 }
 
 // Fix is a button: an action the Client carries out, or a link to a Client screen.
@@ -271,7 +276,7 @@ func systems(s State) Area {
 		case c.Works:
 			works++
 		case c.Problem == "address_unknown" || c.Problem == "refused" || c.Problem == "timeout" || c.Problem == "unreachable":
-			items = append(items, Item{ID: "system-unreachable", Subject: c.Name, Problem: true,
+			items = append(items, Item{ID: "system-unreachable", Subject: c.Name, Problem: true, Watched: c.Watched,
 				Text: i18n.T(l, "incentru can't reach %s. Check that it's switched on and that this computer is on the right network.", c.Name),
 				Fix:  &Fix{Label: i18n.T(l, "Try again"), Action: ActionTestSystem},
 				More: &Fix{Label: i18n.T(l, "Change the address"), Link: link}})
