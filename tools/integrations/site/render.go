@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -27,7 +28,10 @@ type page struct {
 	// Category is the category a category page lists.
 	Category string
 	// Shown are the integrations a list shows.
-	Shown       []*Integration
+	Shown []*Integration
+	// Common and Areas are the front page's lists.
+	Common      []*Integration
+	Areas       []Area
 	Integration *Integration
 	Categories  []Pair
 	NotFound    bool
@@ -46,6 +50,45 @@ type renderer struct {
 var funcs = template.FuncMap{
 	"category": CategoryLabel,
 	"join":     strings.Join,
+	"count":    count,
+	"first":    first,
+	"words":    words,
+}
+
+// count is n and the word for it: "1 job", "3 jobs".
+func count(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return strconv.Itoa(n) + " " + many
+}
+
+// first is at most n of the jobs.
+func first(n int, jobs []Job) []Job { return jobs[:min(n, len(jobs))] }
+
+// words are what a search finds an integration by.
+func words(in *Integration) string {
+	w := []string{in.Name, in.Key, in.Description, in.Publisher, CategoryLabel(in.Category)}
+	for _, j := range slices.Concat(in.Jobs, in.Shared) {
+		w = append(w, j.Title)
+	}
+	return strings.Join(append(w, in.Watches...), " ")
+}
+
+// summary is what an integration's page says of itself to a search engine.
+func summary(in *Integration) string {
+	s := in.Description
+	if s == "" {
+		s = in.Name + " in incentru."
+	}
+	if len(in.Jobs) == 0 {
+		return s
+	}
+	var titles []string
+	for _, j := range first(3, in.Jobs) {
+		titles = append(titles, j.Title)
+	}
+	return s + " Without AI: " + strings.Join(titles, ", ") + "."
 }
 
 func newRenderer(d *Data, base, dir string) (*renderer, error) {
@@ -76,9 +119,9 @@ func newRenderer(d *Data, base, dir string) (*renderer, error) {
 
 func (r *renderer) all() error {
 	gen := day(r.d.Generated)
-	if err := r.render("home", "/", gen, page{Title: "incentru integrations",
-		Description: "Integrations for incentru, tested against real systems and signed by InCentru.",
-		Shown:       r.d.Integrations}); err != nil {
+	if err := r.render("home", "/", gen, page{Title: "What incentru can look after for you",
+		Description: "Everyday jobs, checks and reports for your website, shop, office or helpdesk, with or without AI. Your sign-ins stay on your computer.",
+		Common:      commonOf(r.d.Integrations), Areas: byArea(r.d.Integrations)}); err != nil {
 		return err
 	}
 	for _, c := range r.categories {
@@ -88,19 +131,19 @@ func (r *renderer) all() error {
 				shown = append(shown, in)
 			}
 		}
+		names := make([]string, 0, 3)
+		for _, in := range shown[:min(3, len(shown))] {
+			names = append(names, in.Name)
+		}
 		if err := r.render("home", "/category/"+c.Name+"/", gen, page{Title: c.Value + " integrations for incentru",
-			Description: c.Value + " integrations for incentru, tested against real systems and signed by InCentru.",
+			Description: "What you can do in " + strings.Join(names, ", ") + " with incentru, with or without AI.",
 			Category:    c.Name, Shown: shown}); err != nil {
 			return err
 		}
 	}
 	for _, in := range r.d.Integrations {
-		desc := in.Description
-		if desc == "" {
-			desc = in.Name + " integration for incentru."
-		}
-		if err := r.render("integration", "/"+in.Key+"/", in.Shown.Date, page{Title: in.Name + " integration for incentru",
-			Description: desc, Integration: in}); err != nil {
+		if err := r.render("integration", "/"+in.Key+"/", in.Shown.Date, page{Title: in.Name + " with incentru",
+			Description: summary(in), Integration: in}); err != nil {
 			return err
 		}
 	}

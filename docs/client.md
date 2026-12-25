@@ -384,7 +384,9 @@ The app shows the notifications (see Activity above), with **Approve** for a sin
 `incentru://settings` and so on, or `incentru://open`. Links from AI tools' answers and from notifications are of this
 kind once the app has run on this computer, and the app's address otherwise. A link only ever
 opens a page; nothing in a link can approve a change, except the notification's own Approve
-button, which works once, for that change, within 30 minutes.
+button, which works once, for that change, within 30 minutes. `incentru://connect/<key>`, the button on an
+integration's page at [marketplace.incentru.com](https://marketplace.incentru.com), opens the form that adds that
+system. When its integration is not on this computer yet, the page offers it, and gets it only once you press **Set up**.
 
 On Linux the window needs GTK 3 and WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Debian and Ubuntu,
 `webkit2gtk4.1` on Fedora); without them `incentru app` opens the app in the browser. Where the

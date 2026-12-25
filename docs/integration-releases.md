@@ -142,13 +142,19 @@ go run ./tools/integrations site -out _site
 ```
 
 It checks the index, every release in it and the bundle of each integration's latest release
-against the keys this build trusts, and writes static pages: one per integration (what it reads
-and changes, what the AI sees of its fields by default, setup, the versions it was tested
-against, every release with any withdrawal, and its changelog), a page per category, a page on
+against the keys this build trusts, and writes static pages: one per integration, a front page that groups them by what
+someone looks after (a website, a shop, an office, a helpdesk), a page per category, a page on
 how integrations are verified, `sitemap.xml` and `robots.txt`. Only verified releases appear. When
 anything fails to verify, nothing is written and the site already in `-out` stays as it was. The
 same index gives the same files. `-index`, `-keys` and `-base` set the index's address, the keys
 file and the address the site is served at.
+
+An integration's page starts with a button that opens the app on **Add** for it, and how it connects.
+Then come the jobs it does without AI (its [tasks](connector-contract.md#tasks) with steps), what incentru can keep an eye
+on (its [watches](connector-contract.md#watches)), what it adds to reports, and what to ask an AI tool. Every action is in a closed list
+below, followed by what the AI sees of its fields by default, setup, the versions it was tested
+against, every release with any withdrawal, and its changelog. All of it comes from the integration,
+so a new one needs no text of its own, and a part with nothing in it is left out.
 
 ## Bundled copies
 

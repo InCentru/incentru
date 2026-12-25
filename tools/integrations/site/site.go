@@ -94,7 +94,16 @@ type Integration struct {
 	Initial   string
 	Changelog template.HTML
 	// Builtin is true when incentru ships a connector with the same key.
-	Builtin        bool
+	Builtin bool
+	// Jobs are what a person can do in the system without an AI tool, and Shared the parts it
+	// has in tasks across several systems.
+	Jobs, Shared []Job
+	// Watches are what incentru can look for in the system.
+	Watches []string
+	Reports []Report
+	// Asks are examples of what to ask an AI tool.
+	Asks           []Job
+	Connect        Connect
 	Reads, Changes []Action
 	Classes        []ClassRow
 	Kinds          []Pair
@@ -324,6 +333,11 @@ func describe(in *Integration, m *contract.Module) {
 		} else {
 			in.Changes = append(in.Changes, act)
 		}
+	}
+	in.Jobs, in.Shared, in.Reports = jobs(m), shared(m), reports(m)
+	in.Asks, in.Connect = asks(m, in.Name), connect(m)
+	for _, w := range m.Watches {
+		in.Watches = append(in.Watches, w.Title)
 	}
 	byClass := map[string][]string{}
 	for f, c := range m.FieldClasses() {

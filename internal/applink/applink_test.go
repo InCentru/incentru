@@ -19,6 +19,7 @@ func TestParseAccepts(t *testing.T) {
 		"incentru://connections/zendesk_main":    "connections/zendesk_main",
 		"incentru://sessions/0a1b2c3d/12":        "sessions/0a1b2c3d/12",
 		"incentru://settings/update":             "settings/update",
+		"incentru://connect/google_workspace":    "connect/google_workspace",
 		"incentru://ai-tools/":                   "ai-tools",
 		"incentru://approve/abcd2345?n=" + nonce: "approvals/abcd2345",
 	} {

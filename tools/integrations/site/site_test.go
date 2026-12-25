@@ -15,6 +15,9 @@ func TestEveryCategoryHasALabel(t *testing.T) {
 		if Categories[c] == "" {
 			t.Errorf("the category %q has no label", c)
 		}
+		if categoryAreas[c] == "" {
+			t.Errorf("the category %q has no area", c)
+		}
 	}
 }
 

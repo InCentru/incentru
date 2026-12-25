@@ -13,20 +13,62 @@
   </div>
 </header>
 
+<p class="lead">{{.Description}}</p>
+
 {{if .AllWithdrawn}}
 <p class="banner bad" role="note">Every version of this integration was withdrawn. It cannot be installed; see the reasons under Versions.</p>
 {{else}}
-<section class="panel install" aria-labelledby="install">
-  <h2 id="install">Install</h2>
-  <div class="cmd"><code id="cmd">incentru integrations install {{.Key}}</code><button type="button" class="copy" data-copy="cmd" hidden>Copy</button></div>
-  {{if .Builtin}}<p class="note">Also ships with incentru.</p>{{end}}
+<section class="panel add" aria-label="Add {{.Name}}">
+  <div>
+    <p><a class="button primary" href="incentru://connect/{{.Key}}">Add {{.Name}} in the app</a></p>
+    <p>{{template "connect" .}}</p>
+    <p class="note">Nothing opened? <a href="https://github.com/InCentru/incentru/blob/main/docs/install.md">Get the app</a>, then choose Add a system.</p>
+  </div>
+  <div>
+    <p class="label">On a server, or in a terminal</p>
+    <div class="cmd"><code id="cmd">incentru integrations install {{.Key}}</code><button type="button" class="copy" data-copy="cmd" hidden>Copy</button></div>
+    {{if .Builtin}}<p class="note">Also ships with incentru.</p>{{end}}
+  </div>
 </section>
 {{end}}
 
-<p class="lead">{{.Description}}</p>
+{{if or .Jobs .Shared}}
+<section aria-labelledby="jobs">
+  <h2 id="jobs">What you can do</h2>
+  <p class="muted">No AI needed. You fill in a short form, and incentru shows you every change before you say yes.</p>
+  {{if .Jobs}}<ul class="jobs">{{range .Jobs}}{{template "job" .}}{{end}}</ul>{{end}}
+  {{if .Shared}}
+  <h3>Together with your other systems</h3>
+  <ul class="jobs">{{range .Shared}}{{template "job" .}}{{end}}</ul>
+  {{end}}
+</section>
+{{end}}
 
-<section aria-labelledby="actions">
-  <h2 id="actions">What it can do</h2>
+{{if .Watches}}
+<section aria-labelledby="watches">
+  <h2 id="watches">What incentru keeps an eye on</h2>
+  <p class="muted">Turn on a routine for these, and incentru looks by itself and tells you what it finds.</p>
+  <ul class="jobs">{{range .Watches}}<li><strong>{{.}}</strong></li>{{end}}</ul>
+</section>
+{{end}}
+
+{{if .Reports}}
+<section aria-labelledby="reports">
+  <h2 id="reports">What it adds to reports</h2>
+  <ul class="jobs">{{range .Reports}}<li><strong>{{.Title}}</strong>{{if .Shows}}<span class="muted">{{join .Shows ", "}}</span>{{end}}{{if .In}}<span class="muted">In: {{join .In ", "}}</span>{{end}}</li>{{end}}</ul>
+</section>
+{{end}}
+
+{{if .Asks}}
+<section aria-labelledby="ai">
+  <h2 id="ai">With an AI tool</h2>
+  <p class="muted">Optional. Any AI tool that speaks MCP can use every action below. Your sign-in stays on your computer, and you decide what the tool sees and may change. You could ask:</p>
+  <ul class="jobs">{{range .Asks}}<li><strong>{{.Title}}</strong><q class="muted">{{.Description}}</q></li>{{end}}</ul>
+</section>
+{{end}}
+
+<details class="every" id="actions"{{if not .Jobs}} open{{end}}>
+  <summary>Every action: {{count (len .Reads) "reads" "read"}}, {{count (len .Changes) "changes something" "change something"}}</summary>
   <div class="cols">
     <div class="panel">
       <h3>Reads</h3>
@@ -39,12 +81,13 @@
       {{else}}<p class="muted">Nothing: it only reads.</p>{{end}}
     </div>
   </div>
-</section>
+</details>
 
 <section aria-labelledby="sees">
   <h2 id="sees">What the AI sees</h2>
-  <p>incentru decides on your machine what reaches the model. By default:</p>
+  <p>incentru decides on your machine what reaches the model.</p>
   {{if .Classes}}
+  <details><summary>What it gets of each field by default</summary>
   <div class="scroll"><table>
     <thead><tr><th>Fields</th><th>What they hold</th><th>By default</th></tr></thead>
     <tbody>
@@ -52,6 +95,7 @@
     {{end}}
     </tbody>
   </table></div>
+  </details>
   {{end}}
   <p class="muted">Other fields follow incentru's defaults: secrets never leave the machine, fields that identify nobody are sent as they are, and the rest are replaced by placeholders.</p>
   {{if .Kinds}}<p>Placeholders name what they stand for: {{range $i, $k := .Kinds}}{{if $i}}, {{end}}<span class="mono">{{$k.Name}}</span> as {{$k.Value}}{{end}}.</p>{{end}}
@@ -118,3 +162,11 @@
   </tbody>
 </table></div>
 {{else}}<p class="muted">No test results.</p>{{end}}{{end}}
+
+{{define "job"}}<li><strong>{{.Title}}</strong>{{if .Description}}<span class="muted">{{.Description}}</span>{{end}}</li>{{end}}
+
+{{define "connect"}}{{with .Connect}}{{if eq .Kind "button"}}Connects with a sign-in button.
+{{- else if eq .Kind "key"}}Connects with a key you make on one page in {{$.Name}}.
+{{- else if eq .Kind "none"}}Needs no sign-in.
+{{- else if not .Steps}}Connects with a <a href="#setup">form you fill in</a>.
+{{- else}}Takes a {{if .Long}}longer{{else}}short{{end}} setup: <a href="#setup">{{count .Steps "step" "steps"}}</a>.{{end}}{{end}}{{end}}

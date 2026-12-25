@@ -41,6 +41,55 @@ func read(t *testing.T, name string) string {
 	return string(b)
 }
 
+// withTasks gives the module at raw a job, a part in a task across systems, a report section and
+// a watch.
+func withTasks(t *testing.T, raw []byte) []byte {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal(raw, &m); err != nil {
+		t.Fatal(err)
+	}
+	var more map[string]any
+	if err := json.Unmarshal([]byte(`{
+		"language": 14,
+		"tasks": [
+			{"key": "waiting", "title": "See waiting tickets", "description": "List the open tickets.",
+			 "request": "In {system}, list the open tickets. Change nothing.", "actions": ["list_tickets"],
+			 "steps": [{"key": "list", "title": "List them", "action": "list_tickets", "input": {"status": "'open'"},
+			            "show": {"label": "Tickets", "rows": "out.tickets", "columns": [{"label": "Subject", "value": "row.subject"}]}}]},
+			{"key": "leaving", "title": "Hand over their tickets", "recipe": "someone_leaving",
+			 "steps": [{"key": "list", "title": "List them", "action": "list_tickets"}]},
+			{"key": "month", "title": "Tickets this month", "recipe": "report",
+			 "steps": [{"key": "list", "title": "List them", "action": "list_tickets",
+			            "show": {"label": "Tickets", "rows": "out.tickets", "columns": [{"label": "Subject", "value": "row.subject"}]}}]}
+		],
+		"watches": [{"key": "waiting", "title": "Tickets waiting", "says": "{count} tickets wait in {system}.",
+			"read": {"action": "list_tickets", "items": "out.tickets"}}]
+	}`), &more); err != nil {
+		t.Fatal(err)
+	}
+	for k, v := range more {
+		m[k] = v
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// inOrder checks that page has each of the texts, one after the other.
+func inOrder(t *testing.T, page string, texts ...string) {
+	t.Helper()
+	for _, s := range texts {
+		_, rest, ok := strings.Cut(page, s)
+		if !ok {
+			t.Fatalf("the page lacks %q, or has it too early", s)
+		}
+		page = rest
+	}
+}
+
 // The site from a market of two integrations: one with a withdrawn older version, one tested
 // against fixtures only.
 func TestSite(t *testing.T) {
@@ -49,6 +98,7 @@ func TestSite(t *testing.T) {
 	a1 := testmarket.Module(t, src, "1.0.0")
 	a2 := testmarket.Module(t, src, "1.1.0")
 	a2["CHANGELOG.md"] = &fstest.MapFile{Data: []byte("# Changelog\n\n## 1.1.0\n\n- Lists `closed` tickets. See [the docs](https://example.com/docs).\n- <b>bold</b>\n")}
+	a2["connector.json"].Data = withTasks(t, a2["connector.json"].Data)
 	b := testmarket.Module(t, src, "2.0.0")
 	b["connector.json"].Data = []byte(strings.Replace(string(b["connector.json"].Data), `"key": "example_helpdesk"`, `"key": "example_desk"`, 1))
 	b["connector.json"].Data = []byte(strings.Replace(string(b["connector.json"].Data), `"name": "Example Helpdesk"`, `"name": "Example Desk"`, 1))
@@ -80,7 +130,23 @@ func TestSite(t *testing.T) {
 			t.Errorf("the integration page lacks %s", want)
 		}
 	}
-	if desk := read(t, out+"/example_desk/index.html"); !strings.Contains(desk, "fixtures from the API documentation") ||
+	inOrder(t, page, `href="incentru://connect/example_helpdesk"`, `id="jobs"`, "See waiting tickets", "Someone is leaving",
+		"Hand over their tickets", `id="watches"`, "Tickets waiting", `id="reports"`, "Tickets this month", "Weekly helpdesk report",
+		`id="ai"`, "In Example Helpdesk, list the open tickets.", "Every action: 1 reads, 1 changes something")
+	if strings.Contains(page, `id="actions" open`) {
+		t.Error("the list of actions is open on a page with jobs")
+	}
+	desk := read(t, out+"/example_desk/index.html")
+	for _, not := range []string{`id="jobs"`, `id="watches"`, `id="reports"`, `id="ai"`} {
+		if strings.Contains(desk, not) {
+			t.Errorf("the page of an integration without tasks has %s", not)
+		}
+	}
+	if !strings.Contains(desk, `id="actions" open`) {
+		t.Error("the list of actions is folded on a page without jobs")
+	}
+	inOrder(t, home, `href="#for-helpdesk"`, `id="for-helpdesk"`, "1 job without AI", `id="for-more"`, "By category")
+	if !strings.Contains(desk, "fixtures from the API documentation") ||
 		!strings.Contains(desk, "API v2") {
 		t.Error("the fixtures-only integration's compatibility is missing")
 	}
