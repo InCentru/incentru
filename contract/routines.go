@@ -132,10 +132,15 @@ type DoTell struct {
 	Via []string `json:"via,omitempty"`
 }
 
-// DoTask runs a task: "recipe:<key>", "task:<connection>:<key>", "action:<connection>:<key>" or
+// ClientPrefix starts an entry of DoTask.Systems that stands for all the systems of a client, by
+// the client's id or name, as they are when the routine runs.
+const ClientPrefix = "client:"
+
+// DoTask runs a task: "recipe:<key>", "every:<connector>:<key>", "task:<connection>:<key>", "action:<connection>:<key>" or
 // "own:<id>" for one a person made.
 // Input maps each of the task's inputs to a CEL expression. Systems, when given, are the only
-// connections it runs on; "input.<key>" takes the connection from the routine's inputs.
+// connections it runs on; "input.<key>" takes the connection from the routine's inputs,
+// and "client:<id or name>" stands for a client's.
 type DoTask struct {
 	ID      string            `json:"id"`
 	Input   map[string]string `json:"input,omitempty"`

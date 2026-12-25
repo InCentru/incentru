@@ -91,6 +91,13 @@ func newRoutineEngine(directory, locksFile string, getenv func(string) string, l
 			inForce, _, err := nodeLocks(directory, locksFile, getenv)
 			return err != nil || inForce.ApproveChanges
 		},
+		Clients: func() []local.Customer {
+			data, err := store.Load()
+			if err != nil {
+				return nil
+			}
+			return data.SortedClients()
+		},
 		Test: func(ctx context.Context, conn string) (routines.TestResult, error) {
 			return testForCheckUp(ctx, directory, locksFile, getenv, log, conn)
 		},

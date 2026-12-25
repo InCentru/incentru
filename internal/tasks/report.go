@@ -144,8 +144,16 @@ func (e *Engine) periodInput(ctx context.Context, p *Plan) (string, Period) {
 	return "", Period{}
 }
 
-// peopleReport says whether the recipe is a report with a People section the index can fill.
-func (e *Engine) peopleReport(r contract.Task) bool {
+// peopleReportOf says whether the task is a report with a People section the index can fill, from
+// the connections with the ids in only.
+func (e *Engine) peopleReportOf(d Def, only []string) bool {
+	rc := contract.Recipe(strings.TrimPrefix(d.ID, PrefixRecipe))
+	return d.Recipe && rc != nil && e.peopleReport(*rc, only)
+}
+
+// peopleReport says whether the recipe is a report with a People section the index can fill, from
+// the connections with the ids in only, or from any when it is nil.
+func (e *Engine) peopleReport(r contract.Task, only []string) bool {
 	if !contract.IsReport(r.Key) || (len(r.Sections) > 0 && !slices.Contains(r.Sections, "people")) ||
 		e.cfg.Events == nil || e.cfg.Index == nil {
 		return false
@@ -154,8 +162,11 @@ func (e *Engine) peopleReport(r contract.Task) bool {
 	if err != nil || s == nil {
 		return false
 	}
-	return slices.ContainsFunc(s.Snaps, func(sn *index.Snapshot) bool { return len(sn.Accounts) > 0 })
+	return slices.ContainsFunc(s.Snaps, func(sn *index.Snapshot) bool { return len(sn.Accounts) > 0 && allowed(only, sn.Conn) })
 }
+
+// allowed says whether the connection with id is among only; nil is every connection.
+func allowed(only []string, id string) bool { return only == nil || slices.Contains(only, id) }
 
 // Report is the page of a plan that only reads and has a period: each system's reads, and the
 // same reads for the period before to compare with. It is nil for any other plan. A page is
@@ -191,10 +202,8 @@ func (e *Engine) Report(ctx context.Context, p *Plan) *Report {
 		}
 	}
 	if d, err := e.Def(ctx, p.Task); err == nil {
-		if rc := contract.Recipe(strings.TrimPrefix(d.ID, PrefixRecipe)); d.Recipe && rc != nil {
-			if e.peopleReport(*rc) {
-				r.Sections = append(r.Sections, e.peopleSection(r.Period, r.Before))
-			}
+		if e.peopleReportOf(d, p.req.Only) {
+			r.Sections = append(r.Sections, e.peopleSection(r.Period, r.Before, p.req.Only))
 		}
 	}
 	order := func(s *Section) int {
@@ -387,8 +396,9 @@ func signed(f float64) string {
 }
 
 // peopleSection counts the people who joined and left in the period and the period before,
-// from the changes the index noticed in every system.
-func (e *Engine) peopleSection(p, before Period) *Section {
+// from the changes the index noticed in the connections with the ids in only, or in every one
+// when it is nil.
+func (e *Engine) peopleSection(p, before Period, only []string) *Section {
 	sec := &Section{Family: "people", Title: i18n.F("People").Key,
 		Note: i18n.F("From the changes incentru noticed in your systems.").Key}
 	type count struct {
@@ -404,7 +414,7 @@ func (e *Engine) peopleSection(p, before Period) *Section {
 		}
 		seen := [2]map[string]bool{{}, {}}
 		for _, ev := range e.cfg.Events(from, to.AddDate(0, 0, 1)) {
-			if ev.Item.Kind != index.KindPerson {
+			if ev.Item.Kind != index.KindPerson || !allowed(only, ev.Conn) {
 				continue
 			}
 			id := strings.ToLower(ev.Item.Email)

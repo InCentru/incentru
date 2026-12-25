@@ -177,6 +177,8 @@ type Config struct {
 	Reach func() local.Reach
 	// Link is the link that opens a page of the app, for a message read elsewhere.
 	Link func(route string) string
+	// Clients are the clients the systems are kept by, nil when there are none.
+	Clients func() []local.Customer
 	// Test runs the connection test of a system.
 	Test func(ctx context.Context, conn string) (TestResult, error)
 	// Activity is told of every run.
@@ -580,8 +582,11 @@ func Check(r contract.Routine) error {
 			return fmt.Errorf("%s: name the watches", where)
 		case d.Task != nil:
 			id := d.Task.ID
-			if !slices.ContainsFunc([]string{tasks.PrefixRecipe, tasks.PrefixTask, tasks.PrefixAction, tasks.PrefixOwn}, func(p string) bool { return strings.HasPrefix(id, p) }) {
-				return fmt.Errorf("%s: a task is recipe:<key>, task:<connection>:<key>, action:<connection>:<key> or own:<id>", where)
+			if !slices.ContainsFunc([]string{tasks.PrefixRecipe, tasks.PrefixTask, tasks.PrefixEvery, tasks.PrefixAction, tasks.PrefixOwn}, func(p string) bool { return strings.HasPrefix(id, p) }) {
+				return fmt.Errorf("%s: a task is recipe:<key>, every:<connector>:<key>, task:<connection>:<key>, action:<connection>:<key> or own:<id>", where)
+			}
+			if strings.HasPrefix(id, tasks.PrefixOwn) && slices.ContainsFunc(d.Task.Systems, isClient) {
+				return fmt.Errorf("%s: a task you made runs on the systems it was made with, not on a client's", where)
 			}
 			for _, k := range sortedKeys(d.Task.Input) {
 				if err := compiles(where+": input "+k, d.Task.Input[k]); err != nil {

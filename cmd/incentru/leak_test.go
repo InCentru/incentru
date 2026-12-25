@@ -657,6 +657,10 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 	ai.tool("task_result", map[string]any{"run": field(parsed(text), "run")})
 	ai.tool("task_result", map[string]any{"run": "0000000000000000"})
 	ai.tool("run_task", map[string]any{"task": "recipe:someone_leaving", "inputs": map[string]any{"person": aMail}, "dry_run": true})
+	// Who is an administrator is answered with stand-ins for the people.
+	if text, ok := ai.tool("run_task", map[string]any{"task": "recipe:administrators"}); !ok || !strings.Contains(text, "administrators") {
+		ai.t.Errorf("who is an administrator: %s", text)
+	}
 
 	// Directory changes.
 	person := func(uid string) string { return "uid=" + uid + "," + demo.PeopleDN }

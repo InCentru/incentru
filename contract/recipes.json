@@ -44,6 +44,12 @@
     ]
   },
   {
+    "key": "administrators",
+    "title": "Who is an administrator?",
+    "description": "Everyone with administrator rights in each system, from the list of people incentru keeps.",
+    "family": "people"
+  },
+  {
     "key": "announcement",
     "title": "Send an announcement",
     "description": "Post the same message on several channels at once.",

@@ -9,7 +9,7 @@
 //
 //   - a recipe incentru ships (contract.Recipes), whose steps are those of every module task
 //     that joins it, on each connection of that module;
-//   - a module task with steps, on one connection;
+//   - a module task with steps, on one connection or on several of the module's;
 //   - one action of a connection, with a form made from its input schema.
 //
 // People can also put these together into a task of their own (contract.OwnTask), which runs them
@@ -146,6 +146,8 @@ type Def struct {
 	Parts  []Part
 	// Action is set on a task made from one action.
 	Action bool
+	// Every is set on a module task that runs on several connections of the module.
+	Every bool
 	// Own is set on a task a person made. Stages are its steps, whose parts are in Parts too,
 	// File the file it is written in when it was not made in the app, and Problem why it cannot
 	// run here, when it cannot. Problems are those of all its steps, one for each at most.
@@ -206,8 +208,9 @@ func (e *Engine) conns() ([]Conn, error) {
 	return cs, nil
 }
 
-// List returns each recipe that at least one connection joins, then each module task with
-// steps on each connection, then the tasks people made.
+// List returns each recipe that at least one connection joins, then the module tasks that run on
+// several connections at once, then each module task with steps on each connection, then the
+// tasks people made.
 func (e *Engine) List(ctx context.Context) ([]Def, error) {
 	cs, err := e.conns()
 	if err != nil {
@@ -215,10 +218,11 @@ func (e *Engine) List(ctx context.Context) ([]Def, error) {
 	}
 	var out []Def
 	for _, r := range contract.Recipes() {
-		if d := recipeDef(r, cs); len(d.Parts) > 0 || e.peopleReport(r) {
+		if d, ok := e.recipe(r, cs); ok {
 			out = append(out, d)
 		}
 	}
+	out = append(out, everyDefs(cs)...)
 	for _, c := range cs {
 		m := c.Module()
 		if m == nil {
@@ -266,9 +270,13 @@ func (e *Engine) find(id string, cs []Conn) (Def, error) {
 	switch {
 	case strings.HasPrefix(id, PrefixRecipe):
 		if r := contract.Recipe(strings.TrimPrefix(id, PrefixRecipe)); r != nil {
-			if d := recipeDef(*r, cs); len(d.Parts) > 0 || e.peopleReport(*r) {
+			if d, ok := e.recipe(*r, cs); ok {
 				return d, nil
 			}
+		}
+	case strings.HasPrefix(id, PrefixEvery):
+		if defs := everyDefs(cs); slices.ContainsFunc(defs, func(d Def) bool { return d.ID == id }) {
+			return defs[slices.IndexFunc(defs, func(d Def) bool { return d.ID == id })], nil
 		}
 	case strings.HasPrefix(id, PrefixTask):
 		conn, key, _ := strings.Cut(strings.TrimPrefix(id, PrefixTask), ":")
@@ -291,6 +299,15 @@ func (e *Engine) find(id string, cs []Conn) (Def, error) {
 		}
 	}
 	return Def{}, fmt.Errorf("task %q: %w", id, ErrNotFound)
+}
+
+// recipe is the recipe on the connections cs, and whether it is of use here.
+func (e *Engine) recipe(r contract.Task, cs []Conn) (Def, bool) {
+	d := recipeDef(r, cs)
+	if isAdmins(d) {
+		d.Parts = e.adminParts(cs)
+	}
+	return d, len(d.Parts) > 0 || e.peopleReport(r, nil)
 }
 
 func recipeDef(r contract.Task, cs []Conn) Def {

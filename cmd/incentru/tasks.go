@@ -40,6 +40,8 @@ Commands:
       --system <name>        only those of one system
   show <task>                a task's inputs and steps
   run <task> [flags]         show the changes, ask, then run them
+      --system <name>        run it only on this system; repeat for each
+      --client <name>        run it only on the systems of this client
       --input key=value      an input; repeat for each (a person by email or login)
       --step <id>=on|off     turn an optional step on or off; repeat for each
       --at <time>            run later, such as 2026-05-31T18:00:00+02:00
@@ -73,6 +75,33 @@ type repeated []string
 func (r *repeated) String() string     { return strings.Join(*r, ",") }
 func (r *repeated) Set(v string) error { *r = append(*r, v); return nil }
 
+// last is the last value given, or "".
+func (r repeated) last() string {
+	if len(r) == 0 {
+		return ""
+	}
+	return r[len(r)-1]
+}
+
+// namedSystems are the ids of the connections called names, or of all those of the client called
+// under; with both, of those names under the client.
+func namedSystems(directory string, names []string, under string) ([]string, error) {
+	ops := &nodeOps{directory: directory, explicitDir: true, log: quietLog()}
+	_, d, err := ops.open()
+	if err != nil {
+		return nil, err
+	}
+	id := ""
+	if under != "" {
+		c, ok := d.ClientByName(under)
+		if !ok {
+			return nil, fmt.Errorf("there is no client called %q", under)
+		}
+		id = c.ID
+	}
+	return ops.onlySystems(names, id)
+}
+
 func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stderr io.Writer, getenv func(string) string) int {
 	if len(args) == 0 {
 		fmt.Fprint(stderr, tasksUsage)
@@ -86,7 +115,9 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	l := newLocalFlags("tasks "+cmd, stderr)
 	asJSON := l.flags.Bool("json", false, "print JSON")
 	actions := l.flags.Bool("actions", false, "list every single action")
-	system := l.flags.String("system", "", "only the tasks or actions of this system")
+	var systems repeated
+	l.flags.Var(&systems, "system", "only the tasks or actions of this system (run: only on it; repeatable)")
+	under := l.flags.String("client", "", "run only on the systems of this client")
 	yes := l.flags.Bool("yes", false, "run without asking")
 	name := l.flags.String("name", "", "what to call the saved task")
 	at := l.flags.String("at", "", "run at this time")
@@ -132,9 +163,9 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		return tasksCheck(e, positional[0], stdout, stderr)
 	case "list":
 		if *actions {
-			return actionsList(ctx, e, *system, *asJSON, stdout, stderr)
+			return actionsList(ctx, e, systems.last(), *asJSON, stdout, stderr)
 		}
-		return tasksList(ctx, e, *system, *asJSON, stdout, stderr)
+		return tasksList(ctx, e, systems.last(), *asJSON, stdout, stderr)
 	case "written":
 		return tasksWritten(ctx, e, *asJSON, stdout, stderr)
 	case "save":
@@ -155,6 +186,11 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 			return 2
 		}
 		req := tasks.Request{Inputs: map[string]any{}, Steps: map[string]bool{}}
+		if len(systems) > 0 || *under != "" {
+			if req.Only, err = namedSystems(directory, systems, *under); err != nil {
+				return complain(stderr, 1, "%v", err)
+			}
+		}
 		for _, kv := range inputs {
 			k, v, found := strings.Cut(kv, "=")
 			if !found {
@@ -183,6 +219,9 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		if *rows != "" {
 			if *at != "" {
 				return complain(stderr, 2, "a list runs at once: leave out --at")
+			}
+			if req.Only != nil {
+				return complain(stderr, 2, "a list runs on every system of its task: leave out --system and --client")
 			}
 			return tasksRunList(ctx, e, id, req, listFlags{*rows, *save, columns, *yes, *asJSON}, in, stdout, stderr)
 		}
@@ -314,8 +353,17 @@ func tasksList(ctx context.Context, e *tasks.Engine, system string, asJSON bool,
 	}
 	w := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(w, "TASK\tWHAT\tSYSTEMS")
+	covered := tasks.Covered(defs)
 	for _, d := range defs {
-		fmt.Fprintf(w, "%s\t%s\t%s\n", d.ID, d.Title, strings.Join(d.Systems(), ", "))
+		// What a task does on several systems at once stands for the same on each of them.
+		if system == "" && covered[d.ID] != "" || system != "" && d.Every {
+			continue
+		}
+		where := strings.Join(d.Systems(), ", ")
+		if n := len(d.Systems()); n > 3 {
+			where = fmt.Sprintf("%d systems", n)
+		}
+		fmt.Fprintf(w, "%s\t%s\t%s\n", d.ID, d.Title, where)
 	}
 	w.Flush()
 	return 0
@@ -600,6 +648,18 @@ func printPlan(w io.Writer, p *tasks.Plan) {
 	fmt.Fprintf(w, "%s: %s\n", p.Title, p.Summary())
 	if !p.At.IsZero() {
 		fmt.Fprintf(w, "It runs at %s.\n", p.At.Local().Format("2006-01-02 15:04"))
+	}
+	if p.Report && p.OnEach() {
+		for _, s := range p.Together() {
+			fmt.Fprintln(w)
+			printShown(w, s)
+		}
+		for _, s := range p.Systems {
+			if s.LeftOut != nil {
+				fmt.Fprintf(w, "\n%s\n  Left out: %s\n", s.Conn, s.LeftOut.English())
+			}
+		}
+		return
 	}
 	for _, s := range p.Systems {
 		fmt.Fprintf(w, "\n%s\n", s.Conn)

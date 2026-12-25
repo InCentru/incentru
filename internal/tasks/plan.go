@@ -41,6 +41,9 @@ type Request struct {
 	Inputs  map[string]any  `json:"inputs,omitempty"`
 	Steps   map[string]bool `json:"steps,omitempty"`
 	Systems map[string]bool `json:"systems,omitempty"`
+	// Only, when not nil, are the ids of the only connections the task may run on: every other one
+	// is out, one added since included. An empty list is none of them.
+	Only []string `json:"only,omitzero"`
 	// Each are the people the task runs for, one after the other, in place of its one person
 	// input. The other inputs, steps and systems are the same for everyone. See Def.Many.
 	Each []Each `json:"each,omitempty"`
@@ -348,6 +351,18 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 	if d.Problem != nil {
 		return nil, &ProblemError{*d.Problem}
 	}
+	if req.Only != nil {
+		var err error
+		if d, err = d.only(req.Only); err != nil {
+			return nil, err
+		}
+		if len(d.Parts) == 0 && !e.peopleReportOf(d, req.Only) {
+			return nil, &InputError{Msg: i18n.F("None of the systems you chose can do this.")}
+		}
+	}
+	if d.Every && len(d.Parts) > MaxSystems {
+		return nil, &InputError{Msg: i18n.F("Choose at most %s systems at once.", i18n.V(fmt.Sprint(MaxSystems)))}
+	}
 	now := e.cfg.Now()
 	many, err := d.each(&req)
 	if err != nil {
@@ -361,6 +376,9 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 		for _, k := range left {
 			delete(checked, k)
 		}
+	}
+	if d.Every {
+		d.byName(checked)
 	}
 	searcher := from.searcher
 	p := &Plan{ID: newID(), Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
@@ -393,11 +411,11 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 		if err := e.planOwn(ctx, p, d, searcher, jobs); err != nil {
 			return nil, err
 		}
+	case isAdmins(d):
+		e.planAdmins(p, d, searcher)
 	default:
-		for _, part := range d.Parts {
-			if err := e.planPart(ctx, p, d, part, checked, left, from, jobs); err != nil {
-				return nil, err
-			}
+		if err := e.planParts(ctx, p, d, checked, left, from, jobs); err != nil {
+			return nil, err
 		}
 	}
 	jobs.run(ctx, planTime(max(len(req.Each), len(jobs.jobs))))
@@ -424,10 +442,9 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 }
 
 // planPart works out the task's steps on one connection: it fills in and binds the inputs for it,
-// and adds the system to the plan.
-func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checked map[string]any, left []string, from planFrom, jobs *previews) error {
+// and works out its steps.
+func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checked map[string]any, left []string, from planFrom, jobs *previews) (*System, error) {
 	s := &System{Conn: part.Conn.Name, ConnID: part.Conn.ID, Connector: part.Conn.Connector, Action: d.Action, conn: part.Conn}
-	p.Systems = append(p.Systems, s)
 	if on, ok := p.req.Systems[s.Conn]; ok && !on {
 		s.Off = true
 	}
@@ -449,7 +466,7 @@ func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checke
 				var err error
 				conns, _ := from.conns()
 				if p.Person, err = newPerson(d.Inputs, from.searcher, conns, in); err != nil {
-					return err
+					return s, err
 				}
 			}
 			snap := snapOf(from.searcher, part.Conn)
@@ -465,7 +482,7 @@ func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checke
 		}
 	}
 	e.planSystem(ctx, p, s, s.Spec, p.req, jobs)
-	return nil
+	return s, nil
 }
 
 // fill binds the inputs in for the system, unless it is left out, and sets the steps it runs.

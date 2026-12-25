@@ -508,11 +508,32 @@ func (e *Engine) request(r contract.Routine, d contract.DoTask, vars map[string]
 	}
 	if len(d.Systems) > 0 {
 		want := map[string]bool{}
+		clients := false
 		for _, s := range d.Systems {
+			if isClient(s) {
+				ids, err := e.clientSystems(strings.TrimPrefix(s, contract.ClientPrefix))
+				if err != nil {
+					return req, err
+				}
+				clients = true
+				for _, id := range ids {
+					want[id] = true
+				}
+				continue
+			}
 			if k, ok := strings.CutPrefix(s, "input."); ok {
 				s = fmt.Sprint(r.Inputs[k])
 			}
 			want[s] = true
+		}
+		if clients {
+			req.Only = []string{}
+			for _, c := range e.conns() {
+				if want[c.ID] || want[c.Name] {
+					req.Only = append(req.Only, c.ID)
+				}
+			}
+			return req, nil
 		}
 		req.Systems = map[string]bool{}
 		for _, c := range e.conns() {
@@ -520,6 +541,40 @@ func (e *Engine) request(r contract.Routine, d contract.DoTask, vars map[string]
 		}
 	}
 	return req, nil
+}
+
+// isClient says an entry of a task's systems stands for a client's.
+func isClient(s string) bool { return strings.HasPrefix(s, contract.ClientPrefix) }
+
+// client is the client with the id or the name.
+func (e *Engine) client(which string) (local.Customer, bool) {
+	if e.cfg.Clients == nil {
+		return local.Customer{}, false
+	}
+	list := e.cfg.Clients()
+	i := slices.IndexFunc(list, func(c local.Customer) bool { return c.ID == which })
+	if i < 0 {
+		i = slices.IndexFunc(list, func(c local.Customer) bool { return strings.EqualFold(c.Name, which) })
+	}
+	if i < 0 {
+		return local.Customer{}, false
+	}
+	return list[i], true
+}
+
+// clientSystems are the ids of the client's connections.
+func (e *Engine) clientSystems(which string) ([]string, error) {
+	c, ok := e.client(which)
+	if !ok {
+		return nil, fmt.Errorf("the client %q is not here any more", which)
+	}
+	ids := []string{}
+	for _, x := range e.conns() {
+		if x.Client == c.ID {
+			ids = append(ids, x.ID)
+		}
+	}
+	return ids, nil
 }
 
 func reportOf(p *tasks.Plan) []any {
