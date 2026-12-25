@@ -84,6 +84,7 @@ type ReachPhone struct {
 }
 
 func (s *Server) reachRoutes(mux *http.ServeMux) {
+	s.emailRoutes(mux)
 	mux.HandleFunc("GET /api/settings/reach", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (ReachView, error) { return s.ops.Reach(r.Context()) }))
 	})

@@ -94,7 +94,7 @@ type domainInfo struct {
 // domain reads the registration of host's domain from its registry over RDAP. A registry with no
 // RDAP service, or one that does not answer, gives known false and says so.
 func (w Website) domain(ctx context.Context, host string) domainInfo {
-	name := registrable(host)
+	name := Registrable(host)
 	if name == "" {
 		return domainInfo{Domain: host, Says: []string{host + " is not a registered domain name"}}
 	}

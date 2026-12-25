@@ -256,7 +256,7 @@ func (w Website) checkSite(ctx context.Context, s site, domain string, count boo
 // sameOwner says two hosts are one, or belong to one registered domain, such as example.org and
 // www.example.org.
 func sameOwner(a, b string) bool {
-	return strings.EqualFold(a, b) || registrable(a) != "" && registrable(a) == registrable(b)
+	return strings.EqualFold(a, b) || Registrable(a) != "" && Registrable(a) == Registrable(b)
 }
 
 // registration tells until when the domain is registered.

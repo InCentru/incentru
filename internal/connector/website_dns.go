@@ -205,9 +205,9 @@ type dnsChanges struct {
 	Removed []dnsRecord `json:"removed"`
 }
 
-// registrable is the domain a person registers for host, such as example.org for
+// Registrable is the domain a person registers for host, such as example.org for
 // shop.example.org; empty for an IP address or a name with no public suffix.
-func registrable(host string) string {
+func Registrable(host string) string {
 	if net.ParseIP(host) != nil {
 		return ""
 	}
@@ -250,7 +250,7 @@ func (w Website) records(ctx context.Context, s site) (recs []dnsRecord, unread 
 	if lookupFailed(err) {
 		unread = append(unread, "CNAME")
 	}
-	domain := registrable(host)
+	domain := Registrable(host)
 	if domain == "" {
 		domain = host
 	}

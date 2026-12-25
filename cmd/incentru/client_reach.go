@@ -68,7 +68,7 @@ func (o *nodeOps) reachCandidates(lang string) []client.ReachCandidate {
 		if m == nil {
 			continue
 		}
-		if c.Connector == "smtp" && m.Actions["send"] != nil {
+		if m.SendsMail(c.Config) {
 			out = append(out, client.ReachCandidate{Connection: c.ID, Name: c.Name, Kind: local.ReachEmail})
 			continue
 		}
@@ -244,10 +244,7 @@ func (o *nodeOps) ReachPhone(ctx context.Context) (client.ReachPhone, error) {
 		if at >= 0 {
 			id = data.Connections[at].ID
 		} else {
-			name := local.ReachPhone
-			for n := 2; data.Find(name) >= 0; n++ {
-				name = fmt.Sprintf("%s-%d", local.ReachPhone, n)
-			}
+			name := freeConnectionName(data, local.ReachPhone)
 			c, err := o.SaveConnection(ctx, client.ConnectionEdit{Name: name, Connector: ntfyConnector, New: true,
 				Set: map[string]any{"base_url": ntfyServer}})
 			if err != nil {

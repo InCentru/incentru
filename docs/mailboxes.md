@@ -5,9 +5,43 @@ form writes to. Your AI tool can count and find messages, read them, turn form m
 table, and read a supplier's price list sent as a spreadsheet. incentru only reads unless you allow
 changes, and it never deletes mail. Sending mail is done with the SMTP connector.
 
-## Add a mailbox
+## Set up email from your address
 
-In the incentru app, choose **Add a system**, then **Mailbox**, and give:
+In the incentru app, choose **Add a system** and type your email address, or choose **Mailbox** or
+**SMTP mail**. incentru finds the mail servers, and for a large provider shows how to make an app
+password and links to the page for it. Paste the password and press **Set up email**. That sets up
+sending and, if you tick it, reading the mailbox. incentru sends a test email to the same address;
+when that can't be sent, nothing is added.
+
+On a server:
+
+```sh
+incentru connection email office@example.org --read
+```
+
+`--tell` also has what can't wait and the morning summary come to the address. `--yes` accepts mail
+servers on another domain than the address, which incentru otherwise asks you to confirm.
+
+incentru looks in this order, and asks no other service:
+
+1. its own list of large providers, by the address's domain or by the mail servers (MX) in its DNS;
+2. the domain's SRV records ([RFC 6186](https://www.rfc-editor.org/rfc/rfc6186));
+3. the settings the domain publishes for mail programs (`autoconfig`), then those of the domain its
+   mail goes to. They are read over https only.
+
+What large providers allow:
+
+| Provider | What you need |
+|---|---|
+| Gmail and Google Workspace | An app password, which needs 2-Step Verification. The person who manages a work account may have switched app passwords off. |
+| Yahoo Mail, AOL, iCloud Mail, Fastmail, Yandex Mail, Infomaniak | An app password |
+| GMX, WEB.DE, mail.com, Zoho Mail, Orange | Your password, once access for mail programs is switched on in the settings |
+| Microsoft 365 | No password: a connected system that can send mail for the address does it |
+| Outlook.com, Hotmail, Proton Mail, Tuta | Programs can't sign in with a password. Use another address, a chat or your phone. |
+
+## Add a mailbox by hand
+
+In the incentru app, choose **Add a system**, then **Mailbox** and **Set it up by hand**, and give:
 
 - **Incoming mail server (IMAP)**: your mail provider's help pages list it, often `imap.` followed
   by the provider's domain, such as `imap.example.org`.

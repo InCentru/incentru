@@ -89,7 +89,7 @@ func Look(ctx context.Context, client *http.Client, typed string, rules []Rule) 
 	r.client.Jar = nil
 	if tr, ok := client.Transport.(*http.Transport); ok && tr.DialContext != nil {
 		tr = tr.Clone()
-		tr.DialContext = keepOut(tr.DialContext, u.Host)
+		tr.DialContext = KeepOut(tr.DialContext, u.Host)
 		defer tr.CloseIdleConnections()
 		r.client.Transport = tr
 	}
@@ -375,11 +375,12 @@ func sendsInside(host string) error {
 	return failf("%s sends to an address on your own network, which incentru doesn't follow. Type that address itself.", host)
 }
 
-type dialer = func(ctx context.Context, network, address string) (net.Conn, error)
+// Dialer opens a connection, as net.Dialer.DialContext does.
+type Dialer = func(ctx context.Context, network, address string) (net.Conn, error)
 
-// keepOut is dial, except that once the site typed answered from the internet, no connection to
+// KeepOut is dial, except that once the site typed answered from the internet, no connection to
 // this computer or the local network is made, whatever name leads there. typed is that site.
-func keepOut(dial dialer, typed string) dialer {
+func KeepOut(dial Dialer, typed string) Dialer {
 	var mu sync.Mutex
 	var known, outside bool
 	return func(ctx context.Context, network, address string) (net.Conn, error) {

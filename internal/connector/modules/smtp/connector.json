@@ -4,7 +4,7 @@
   "kind": "builtin",
   "key": "smtp",
   "name": "SMTP mail",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "incentru",
   "category": "mail",
   "description": "Send email through your mail server, from the address you choose.",
@@ -37,7 +37,7 @@
         "group": "simple",
         "secret": true,
         "label": "Password",
-        "help": "The password for signing in to the mail server. Some providers (for example Gmail or Microsoft 365) require an app password instead of your normal password.",
+        "help": "The password for signing in to the mail server. Some providers (for example Gmail or Yahoo Mail) require an app password instead of your normal password.",
         "where": "Your email provider's account settings → Security → App passwords (not all providers have this)."
       },
       {
@@ -174,7 +174,7 @@
       "The address the mail is sent from: a plain address, or a name followed by an address in angle brackets.": "Adresa de la care se trimite emailul: o adresă simplă sau un nume urmat de o adresă între paranteze unghiulare.",
       "Example Org <noreply@example.org>": "Example Org <noreply@example.org>",
       "Password": "Parolă",
-      "The password for signing in to the mail server. Some providers (for example Gmail or Microsoft 365) require an app password instead of your normal password.": "Parola pentru autentificarea la serverul de email. Unii furnizori (de exemplu Gmail sau Microsoft 365) cer o parolă de aplicație în loc de parola ta obișnuită.",
+      "The password for signing in to the mail server. Some providers (for example Gmail or Yahoo Mail) require an app password instead of your normal password.": "Parola pentru autentificarea la serverul de email. Unii furnizori (de exemplu Gmail sau Yahoo Mail) cer o parolă de aplicație în loc de parola ta obișnuită.",
       "Your email provider's account settings → Security → App passwords (not all providers have this).": "Setările contului la furnizorul de email → Security → App passwords (nu toți furnizorii au asta).",
       "Port": "Port",
       "The port of the mail server. 587 when empty, the usual one for a protected connection. Some servers use 465 with Protected from the start.": "Portul serverului de email. Dacă e gol, 587, cel obișnuit pentru o conexiune protejată. Unele servere folosesc 465 cu „Protejată de la început”.",

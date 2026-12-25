@@ -1535,7 +1535,7 @@ Key `slack`, declarative module, version 1.6.0, published by incentru. Capabilit
 
 Send email through your mail server, from the address you choose.
 
-Key `smtp`, builtin module, version 1.0.0, published by incentru. Capabilities: test.
+Key `smtp`, builtin module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -1550,7 +1550,7 @@ Key `smtp`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 |---|---|---|---|
 | `host` (Mail server address) | string | required | The address of the server that sends your mail, for example smtp.example.org (an SMTP server). Your email provider or IT administrator can tell you. |
 | `from_address` (Sender address) | string | required | The address the mail is sent from: a plain address, or a name followed by an address in angle brackets. |
-| `password` (Password) | string | secret | The password for signing in to the mail server. Some providers (for example Gmail or Microsoft 365) require an app password instead of your normal password. |
+| `password` (Password) | string | secret | The password for signing in to the mail server. Some providers (for example Gmail or Yahoo Mail) require an app password instead of your normal password. |
 | `port` (Port) | integer | advanced | The port of the mail server. 587 when empty, the usual one for a protected connection. Some servers use 465 with Protected from the start. |
 | `security` (Connection protection) | select | advanced | How the connection to the mail server is protected. Upgrade to protected (STARTTLS) when empty. |
 | `username` (User name) | string |  | The name used to sign in to the mail server, often the full email address. Leave empty when the server needs no sign-in. Signing in needs a protected connection. |

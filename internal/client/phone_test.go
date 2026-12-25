@@ -179,7 +179,7 @@ func TestApprovalsAllowList(t *testing.T) {
 		{"GET", "/api/approvals/.."}, {"GET", "/api/approvals//"}, {"GET", "/api/me/"}, {"GET", "/api"},
 		{"POST", "/api/me"}, {"GET", "/api/connections"},
 		{"POST", "/api/runs/abc/passwords"}, {"POST", "/api/tasks/recipe:someone_joining/suggest"},
-		{"POST", "/api/recognise"},
+		{"POST", "/api/recognise"}, {"POST", "/api/email/find"}, {"POST", "/api/email/add"},
 	}
 	for _, c := range refused {
 		if allows(ScopeApprovals, c[0], c[1]) {
