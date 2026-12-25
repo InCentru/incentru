@@ -5,11 +5,13 @@
   "use strict";
 
   function filter() {
-    var grid = document.getElementById("grid");
     var bar = document.getElementById("filters");
-    if (!grid || !bar) return;
+    if (!bar) return;
     var q = document.getElementById("q");
     var cat = document.getElementById("category");
+    // While something is searched for, each integration shows once, under its area.
+    var browse = [document.getElementById("common"), document.getElementById("areas")];
+    var areas = document.querySelectorAll(".area");
     var none = document.getElementById("none");
     var params = new URLSearchParams(location.search);
     q.value = params.get("q") || "";
@@ -20,19 +22,25 @@
     function apply() {
       var words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
       var shown = 0;
-      grid.querySelectorAll(".card").forEach(function (card) {
-        var text = (card.getAttribute("data-text") || "").toLowerCase();
-        var ok = (!cat.value || card.getAttribute("data-category") === cat.value) &&
-          words.every(function (w) { return text.indexOf(w) >= 0; });
-        card.hidden = !ok;
-        if (ok) shown++;
+      browse.forEach(function (el) { if (el) el.hidden = words.length > 0 || !!cat.value; });
+      areas.forEach(function (area) {
+        var here = 0;
+        area.querySelectorAll(".card").forEach(function (card) {
+          var text = (card.getAttribute("data-text") || "").toLowerCase();
+          var ok = (!cat.value || card.getAttribute("data-category") === cat.value) &&
+            words.every(function (w) { return text.indexOf(w) >= 0; });
+          card.hidden = !ok;
+          if (ok) here++;
+        });
+        area.hidden = !here;
+        shown += here;
       });
       none.hidden = shown > 0;
       var next = new URLSearchParams();
       if (q.value) next.set("q", q.value);
       if (cat.value) next.set("category", cat.value);
       var s = next.toString();
-      history.replaceState(null, "", location.pathname + (s ? "?" + s : ""));
+      history.replaceState(null, "", location.pathname + (s ? "?" + s : "") + location.hash);
     }
     q.addEventListener("input", apply);
     cat.addEventListener("change", apply);

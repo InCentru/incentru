@@ -4,6 +4,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **The marketplace says what you can do with each integration.** A page on
+  [marketplace.incentru.com](https://marketplace.incentru.com) starts with the jobs that need no AI, what incentru can
+  keep an eye on and what it adds to reports, says how the system connects, and has a button that opens the app to add
+  it. The front page goes by what you look after: a website, a shop, an office or a helpdesk.
+- **A link to add a system works before its integration is on your computer.** The app shows what it is and gets it from
+  the marketplace when you press **Set up**.
 - **[Privacy](docs/privacy.md) and a [code signing policy](docs/code-signing.md).** One page says what incentru
   connects to, by itself and when you ask, and what it keeps. The other says which files are signed, by whom and
   who approves it. The Windows setup links to the first, and says that it adds the `incentru` command to your PATH.

@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { get } from "../lib/api";
+  import { get, post } from "../lib/api";
   import { t } from "../lib/i18n";
   import { to } from "../lib/router";
   import { app, toast } from "../lib/store.svelte";
@@ -18,19 +18,25 @@
   import PageHeader from "../parts/PageHeader.svelte";
   import SetupSteps from "../parts/SetupSteps.svelte";
   import { newCheckUp } from "./checkup";
-  import { WEBSITE } from "./systems";
+  import { target, WEBSITE, type Offer, type Target } from "./systems";
 
   const key = $derived(app.route.arg || "");
   const website = $derived(key === WEBSITE);
   const mail = $derived(key === "smtp" || key === "mailbox");
   let connector = $state<ConnectorInfo | null>(null);
   let taken = $state<string[]>([]);
+  // Where the system is: on this computer, or in the marketplace.
+  let found = $state<Target | null>(null);
+  let unreachable = $state(false);
+  let working = $state(false);
   let error = $state("");
   let loaded = $state(false);
 
   async function load() {
     error = "";
     loaded = false;
+    found = null;
+    unreachable = false;
     try {
       const [all, have] = await Promise.all([
         get<ConnectorInfo[] | null>("/api/connectors"),
@@ -38,6 +44,12 @@
       ]);
       connector = (all || []).find((c) => c.key === key) || null;
       taken = (have || []).map((c) => c.name);
+      if (!connector) {
+        const market = await get<{ problem?: string; entries?: Offer[] | null }>("/api/integrations")
+          .catch((e: Error) => ({ problem: e.message, entries: [] as Offer[] }));
+        unreachable = !!market.problem;
+        found = target(key, all || [], market.entries || []);
+      }
     } catch (e) {
       error = (e as Error).message;
     }
@@ -49,7 +61,23 @@
     untrack(load);
   });
 
-  const title = $derived(website ? t("the website") : connector?.name || key);
+  const pick = $derived(found?.pick);
+  const title = $derived(website ? t("the website") : connector?.name || pick?.name || key);
+
+  // install brings the system to this computer once the person asks for it: a link that opens
+  // this page never does.
+  async function install() {
+    const wanted = key;
+    working = true;
+    error = "";
+    try {
+      await post("/api/integrations/install", { key: wanted, version: "" });
+      if (wanted === key) await load();
+    } catch (e) {
+      if (wanted === key) error = (e as Error).message;
+    }
+    working = false;
+  }
 
   function added(as: string) {
     toast(t("{name} is added.", { name: as }));
@@ -58,13 +86,21 @@
   }
 </script>
 
-<PageHeader title={website ? t("Add a website") : t("Add {system}", { system: title })} line={website ? t("Type its address. incentru tells you when it stops answering, its certificate or domain is about to run out, or a link breaks.") : connector?.description}>
-  {#snippet picture()}<Mark url={connector?.logo} label={website ? "www" : title} size={48} />{/snippet}
+<PageHeader title={website ? t("Add a website") : t("Add {system}", { system: title })} line={website ? t("Type its address. incentru tells you when it stops answering, its certificate or domain is about to run out, or a link breaks.") : connector?.description || pick?.line}>
+  {#snippet picture()}<Mark url={connector?.logo || pick?.logo} label={website ? "www" : title} size={48} />{/snippet}
   <Button href="#connect">{t("All systems")}</Button>
 </PageHeader>
 
 {#if error}<ErrorBox text={error} />{/if}
-{#if loaded && !connector}
+{#if loaded && !connector && found?.at === "offered"}
+  <section class="panel offer">
+    <p>{t("{name} is not on this computer yet. incentru gets it from the marketplace and checks its signature.", { name: title })}</p>
+    <div><Button kind="primary" disabled={working} onclick={install}>{working ? t("Working…") : t("Set up")}</Button></div>
+  </section>
+{:else if loaded && !connector && found?.at === "blocked"}
+  <ErrorBox text={pick?.note || ""} />
+{:else if loaded && !connector && found}
+  {#if unreachable}<p>{t("The marketplace can't be reached. Check this computer's internet connection and try again.")}</p>{/if}
   <ErrorBox text={t("There is no system called {name} on this computer.", { name: key })} />
 {:else if connector && mail}
   {#key connector}<EmailSetup reading={key === "mailbox"} {byHand} />{/key}
@@ -87,6 +123,7 @@
 <style>
   .cols{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
   .panel{display:flex;flex-direction:column;gap:20px;padding:28px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+  .offer{align-items:flex-start}
   .hand{display:flex;flex-direction:column;gap:24px}
   .side{flex:1 1 280px}
 </style>

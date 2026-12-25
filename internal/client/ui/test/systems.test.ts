@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, test } from "vitest";
-import { cards, families, freeName, siteName, pickable, picks, WEBSITE } from "../src/places/systems";
+import { cards, families, freeName, siteName, pickable, picks, target, WEBSITE } from "../src/places/systems";
 import { example } from "./example";
 
 const now = new Date(2026, 0, 5, 9);
@@ -53,6 +53,15 @@ test("the picker starts with what most people have", () => {
   const here = ["website", "zendesk", "google_workspace", "wordpress"].map((key) => ({ ...connectors[0], key, name: key, category: "directory" }));
   expect(picks(here, more, [], () => false).map((p) => p.key)).toEqual(
     [WEBSITE, "wordpress", "woocommerce", "google_workspace", "microsoft_365", "bamboohr", "zendesk"]);
+});
+
+test("a link finds a system here, in the marketplace or nowhere", () => {
+  const market = [...offers, { key: "xero", latest_note: "It needs a newer incentru." }, { key: "bad", latest: "1.0.0", problem: "signature" }];
+  expect(target("zendesk", connectors, market)).toEqual({ at: "here" });
+  expect(target("stripe", connectors, market)).toMatchObject({ at: "offered", pick: { name: "Stripe" } });
+  expect(target("xero", connectors, market)).toMatchObject({ at: "blocked", pick: { note: "It needs a newer incentru." } });
+  expect(target("bad", connectors, market).at).toBe("blocked");
+  expect(target("nothing", connectors, market)).toEqual({ at: "unknown" });
 });
 
 test("the picker filters by family and by words", () => {

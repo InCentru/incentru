@@ -5,16 +5,28 @@
   <p class="lead">There is no page at this address. <a href="/">See every integration</a>.</p>
 </section>
 {{else}}
+{{if .Category}}
 <section class="intro">
-  {{if .Category}}<p class="crumb"><a href="/">Integrations</a> / {{category .Category}}</p>
+  <p class="crumb"><a href="/">Integrations</a> / {{category .Category}}</p>
   <h1>{{category .Category}} integrations</h1>
-  {{else}}<h1>Integrations for incentru</h1>{{end}}
-  <p class="lead">Connect an AI model to your systems through <a href="https://incentru.com">incentru</a>: it reaches the system for the model, keeps the credentials on your machine and hides personal data behind placeholders. Each integration here is tested against real versions of its system and signed by InCentru.</p>
+  <p class="lead">What <a href="https://incentru.com">incentru</a> can do in each of these systems, with or without AI. Your sign-ins stay on your computer.</p>
 </section>
-{{if not .Category}}
+{{template "cats" .}}
+<ul class="grid">
+{{range .Shown}}{{template "card" .}}{{end}}
+</ul>
+{{else}}
+<section class="intro">
+  <h1>What incentru can look after for you</h1>
+  <p class="lead"><a href="https://incentru.com">incentru</a> is an app that looks after your website, shop, office or helpdesk. It does everyday jobs, keeps an eye on things and tells you when something needs you, with or without AI. Your sign-ins stay on your computer.</p>
+</section>
+<nav class="areas" id="areas" aria-labelledby="look-after">
+  <h2 id="look-after">What do you look after?</h2>
+  <ul>{{range .Areas}}<li><a href="#for-{{.Key}}">{{.Title}}</a></li>{{end}}</ul>
+</nav>
 <div class="filters" id="filters" hidden>
-  <label class="search"><span class="sr">Search integrations</span>
-    <input type="search" id="q" placeholder="Search integrations" autocomplete="off">
+  <label class="search"><span class="sr">Search systems and jobs</span>
+    <input type="search" id="q" placeholder="Search for a system or a job, such as refund" autocomplete="off">
   </label>
   <label><span class="sr">Category</span>
     <select id="category">
@@ -24,33 +36,31 @@
     </select>
   </label>
 </div>
+{{if .Common}}
+<section id="common" aria-labelledby="start-here">
+  <h2 id="start-here">Most people start here</h2>
+  <ul class="grid">
+  {{range .Common}}{{template "card" .}}{{end}}
+  </ul>
+</section>
 {{end}}
-<nav class="cats" aria-label="Categories">
+{{range .Areas}}
+<section class="area" id="for-{{.Key}}" aria-labelledby="area-{{.Key}}">
+  <h2 id="area-{{.Key}}">{{.Title}}</h2>
+  <ul class="grid">
+  {{range .Integrations}}{{template "card" .}}{{end}}
+  </ul>
+</section>
+{{end}}
+<p class="empty" id="none" hidden>Nothing matches. Try another word.</p>
+<h2>By category</h2>
+{{template "cats" .}}
+{{end}}
+{{end}}
+{{end}}
+
+{{define "cats"}}<nav class="cats" aria-label="Categories">
   <a href="/"{{if not .Category}} aria-current="page"{{end}}>All</a>
   {{range .Categories}}<a href="/category/{{.Name}}/"{{if eq .Name $.Category}} aria-current="page"{{end}}>{{.Value}}</a>
   {{end}}
-</nav>
-<ul class="grid" id="grid">
-{{range .Shown}}
-  <li class="card" data-text="{{.Name}} {{.Key}} {{.Description}} {{.Publisher}} {{category .Category}}" data-category="{{.Category}}">
-    <a href="/{{.Key}}/">
-      <span class="card-head">
-        {{template "logo" .}}
-        <span>
-          <span class="card-name">{{.Name}}</span>
-          <span class="card-pub">{{.Publisher}}</span>
-        </span>
-      </span>
-      <span class="card-desc">{{.Description}}</span>
-      <span class="card-meta">
-        <span>{{category .Category}}</span>
-        <span class="mono">{{.Shown.Version}}</span>
-        {{if .AllWithdrawn}}<span class="tag bad">Withdrawn</span>{{else}}<span class="tag ok">Verified</span>{{end}}
-      </span>
-    </a>
-  </li>
-{{end}}
-</ul>
-<p class="empty" id="none" hidden>No integrations match.</p>
-{{end}}
-{{end}}
+</nav>{{end}}

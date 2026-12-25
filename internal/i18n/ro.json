@@ -4232,5 +4232,6 @@
  "What your AI tools read from your systems follows Privacy, not this list.": "Ce citesc instrumentele tale AI din sisteme urmează setările de Confidențialitate, nu această listă.",
  "Read it before you send it. A name that is in no system and not in your own words stays in the text.": "Citește-l înainte să îl trimiți. Un nume care nu este în niciun sistem și nici printre cuvintele tale rămâne în text.",
  "From any app: copy the text, then choose “Make what I copied safe” in the incentru menu.": "Din orice aplicație: copiază textul, apoi alege „Fă sigur ce am copiat” în meniul incentru.",
- "Or use a shortcut": "Sau folosește o scurtătură"
+ "Or use a shortcut": "Sau folosește o scurtătură",
+ "{name} is not on this computer yet. incentru gets it from the marketplace and checks its signature.": "{name} nu este încă pe acest computer. incentru îl ia din magazinul de integrări și îi verifică semnătura."
 }

@@ -259,6 +259,20 @@ export function picks<C extends Omit<Connector, "name"> & { name?: string }>(con
   return out;
 }
 
+/** Target is where a system is that a link asks to set up. */
+export interface Target {
+  at: "here" | "offered" | "blocked" | "unknown";
+  pick?: Pick;
+}
+
+/** target finds the system with the key on this computer, else in the marketplace. */
+export function target(key: string, connectors: (Omit<Connector, "name"> & { name?: string })[], offers: Offer[]): Target {
+  if (connectors.some((c) => c.key === key)) return { at: "here" };
+  const pick = picks([], offers.filter((o) => o.key === key), [], () => false)[0];
+  if (!pick) return { at: "unknown" };
+  return { at: pick.blocked ? "blocked" : "offered", pick };
+}
+
 /** families are the chips that have something to show. */
 export const families = (all: Pick[]): Family[] => FAMILIES.filter((f) => all.some((p) => f.categories.includes(p.category)));
 

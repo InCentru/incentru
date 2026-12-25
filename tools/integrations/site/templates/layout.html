@@ -41,3 +41,21 @@
 </html>
 
 {{define "logo"}}{{if .Logo}}<span class="logo"><img src="{{.Logo}}" alt="" width="40" height="40"></span>{{else}}<span class="logo letter" aria-hidden="true">{{.Initial}}</span>{{end}}{{end}}
+
+{{define "card"}}
+  <li class="card" data-text="{{words .}}" data-category="{{.Category}}">
+    <a href="/{{.Key}}/">
+      <span class="card-head">
+        {{template "logo" .}}
+        <span class="card-name">{{.Name}}</span>
+      </span>
+      <span class="card-desc">{{.Description}}</span>
+      {{if .Jobs}}<span class="card-jobs">{{range first 3 .Jobs}}<span>{{.Title}}</span>{{end}}</span>{{end}}
+      {{if or .AllWithdrawn .Jobs .Watches}}<span class="card-meta">
+        {{if .Jobs}}<span>{{count (len .Jobs) "job" "jobs"}} without AI</span>{{end}}
+        {{if .Watches}}<span>{{count (len .Watches) "check" "checks"}}</span>{{end}}
+        {{if .AllWithdrawn}}<span class="tag bad">Withdrawn</span>{{end}}
+      </span>{{end}}
+    </a>
+  </li>
+{{end}}
