@@ -234,7 +234,7 @@ func (b *ownBuild) stage(s contract.OwnStep) (Stage, *i18n.Msg) {
 // Alone says the task cannot be a step of an own task: it is one itself, it makes passwords, or
 // it starts on a day of its own.
 func (d Def) Alone() bool {
-	return d.Own != nil || d.joining() || d.Starts() != "" ||
+	return d.Own != nil || d.Every || isAdmins(d) || d.joining() || d.Starts() != "" ||
 		slices.ContainsFunc(d.Inputs, func(in contract.TaskInput) bool { return in.Type == contract.NewPassword })
 }
 

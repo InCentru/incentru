@@ -4,6 +4,7 @@
 // What Home shows, worked out from the Client's answers. Nothing here draws or asks for anything.
 
 import { isOwn, type Answers } from "../lib/cache";
+import { narrow, type Systems } from "../lib/clients";
 import { t, tn } from "../lib/i18n";
 import { to } from "../lib/router";
 import type { HealthItem, JobOffer } from "../lib/types";
@@ -43,6 +44,8 @@ export interface HomeView {
   offer: Offer | null;
   jobs: Job[];
   systems: SystemRow[];
+  /** How many more systems there are than those in systems. */
+  more: number;
   today: string;
   /** Set while the first questions are neither answered nor skipped. */
   unfinished: boolean;
@@ -56,6 +59,8 @@ const NOT_NEEDED = new Set(["ai-none", "ai-unreadable", "system-none", "paused"]
 
 const SHOWN_CHANGES = 3;
 const SHOWN_FINDINGS = 3;
+const MANY_SYSTEMS = 12;
+const SHOWN_SYSTEMS = 8;
 
 export const problems = (a: Answers): HealthItem[] =>
   (a.health?.areas || []).flatMap((r) => r.items || []).filter((i) => i.problem && i.fix && !NOT_NEEDED.has(i.id));
@@ -189,12 +194,22 @@ function offer(a: Answers): Offer | null {
   };
 }
 
-export function homeView(a: Answers, now: Date): HomeView {
+/** some are the systems that need the person and a few others, once there are many. */
+function some(all: SystemRow[]): SystemRow[] {
+  if (all.length <= MANY_SYSTEMS) return all;
+  return [...all.filter((s) => s.dot === "bad"), ...all.filter((s) => s.dot !== "bad").slice(0, SHOWN_SYSTEMS)];
+}
+
+/** homeView is what Home shows, of every system or only of those in systems. */
+export function homeView(every: Answers, now: Date, systems: Systems = null): HomeView {
+  const a = narrow(every, systems);
   const { count, need } = waiting(a);
   const found = problems(a);
   const told = routineNeeds(a);
   const o = a.overview;
-  const empty = a.connections?.length === 0;
+  const empty = every.connections?.length === 0;
+  const rows = homeRows(a);
+  const shown = some(rows);
   const needs: Need[] = found.map((i) => ({
     key: `${i.id}/${i.subject || ""}`, dot: i.id.startsWith("system-") ? "bad" : "warn", title: i.text, lines: [], item: i,
   }));
@@ -208,7 +223,8 @@ export function homeView(a: Answers, now: Date): HomeView {
     needs,
     offer: empty ? null : offer(a),
     jobs: jobs(a),
-    systems: homeRows(a),
+    systems: shown,
+    more: rows.length - shown.length,
     today: today(a),
     unfinished: !!o && !empty && !o.first_run_closed && !(o.masking_chosen && o.ai_used),
   };

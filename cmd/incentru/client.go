@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -366,8 +367,9 @@ type nodeOps struct {
 	checkUpsMu sync.Mutex
 	checkUps   map[string]*checkUpRun
 
-	mu    sync.Mutex
-	tests map[string]client.TestResult // each connection's last test, while the Client runs
+	mu     sync.Mutex
+	tested map[string]time.Time         // when each connection was last tested
+	tests  map[string]client.TestResult // each connection's last test, while the Client runs
 	// newer is the newer release the owner's last look for one found, while the Client runs.
 	newer string
 	// health holds the results of Health's network checks.
@@ -598,7 +600,7 @@ func view(c local.Connection, ic importContext) client.ConnectionView {
 		config[k] = v
 	}
 	v := client.ConnectionView{Name: c.Name, Connector: c.Connector, ID: c.ID, Config: config,
-		Created: c.Created, Updated: c.Updated}
+		Created: c.Created, Updated: c.Updated, Client: c.Client}
 	if c.Connector == "website" {
 		v.Host = connector.WebsiteHost(config)
 	}
@@ -646,6 +648,12 @@ func (o *nodeOps) ChooseImports(ctx context.Context, choices []client.ImportChoi
 }
 
 func (o *nodeOps) SaveConnection(ctx context.Context, edit client.ConnectionEdit) (client.ConnectionView, error) {
+	// The client is kept on this machine only, so it can change on a system the organisation holds.
+	if !edit.New && edit.Client != nil {
+		if err := o.setConnectionClient(edit.Name, *edit.Client); err != nil {
+			return client.ConnectionView{}, err
+		}
+	}
 	store, data, err := o.open()
 	if err != nil {
 		return client.ConnectionView{}, err
@@ -653,6 +661,9 @@ func (o *nodeOps) SaveConnection(ctx context.Context, edit client.ConnectionEdit
 	ic, err := loadImportContext(o.directory)
 	if err != nil {
 		return client.ConnectionView{}, err
+	}
+	if i := data.Find(edit.Name); i >= 0 && reflect.DeepEqual(edit, client.ConnectionEdit{Name: edit.Name, Client: edit.Client}) {
+		return view(data.Connections[i], ic), nil
 	}
 	c, i, err := o.buildConnection(store, data, ic, edit)
 	if err != nil {
@@ -710,6 +721,12 @@ func (o *nodeOps) buildConnection(store *local.Store, data local.Data, ic import
 	}
 	if edit.Description != nil {
 		c.Description = strings.TrimSpace(*edit.Description)
+	}
+	if edit.Client != nil {
+		if _, ok := data.Client(*edit.Client); !ok && *edit.Client != "" {
+			return local.Connection{}, -1, clientProblem(local.ErrNoClient)
+		}
+		c.Client = *edit.Client
 	}
 	if edit.OutsideContent != nil {
 		c.OutsideContent = new(*edit.OutsideContent)
@@ -816,7 +833,10 @@ func (o *nodeOps) TestConnection(ctx context.Context, name string) (client.TestR
 	if o.tests == nil {
 		o.tests = map[string]client.TestResult{}
 	}
-	o.tests[name] = r
+	if o.tested == nil {
+		o.tested = map[string]time.Time{}
+	}
+	o.tests[name], o.tested[name] = r, time.Now()
 	return r, nil
 }
 

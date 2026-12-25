@@ -6,7 +6,7 @@
   import { t, tn } from "../lib/i18n";
   import type { TaskSystemView } from "../lib/types";
   import { when } from "../lib/when";
-  import { byPerson, dot, stateWords } from "../places/tasks";
+  import { A_FEW, byPerson, dot, failedFirst, stateWords, systemState } from "../places/tasks";
   import Button from "./Button.svelte";
   import Dot from "./Dot.svelte";
   import Shown from "./Shown.svelte";
@@ -14,16 +14,37 @@
   /** What each step of a run did, system by system, with an undo for each step that allows it. */
   let { systems, onundo }: { systems: TaskSystemView[] | null; onundo?: (step: string) => void } = $props();
 
+  // With many systems, each is one line that opens to what was done there.
+  const folded = (list: TaskSystemView[]) => list.length > A_FEW && !list.some((s) => s.stage);
   const shown = $derived((systems || []).filter((s) => !s.off && !s.left_out));
 </script>
 
 <div class="systems">
   {#each byPerson(shown) as who (who.n)}
   {#if who.name}<h2>{who.name}</h2>{/if}
+  {#if folded(who.systems)}
+    <div class="panel lines">
+      {#each failedFirst(who.systems) as sys (sys.system)}
+        {@const state = systemState(sys)}
+        <details open={state === "failed" || state === "stopped"}>
+          <summary><span class="sys">{sys.system}</span><span class="state"><Dot state={dot(state)} />{stateWords(state)}</span></summary>
+          {@render steps(sys)}
+        </details>
+      {/each}
+    </div>
+  {:else}
   {#each who.systems as sys, n (n)}
     <section class="panel" aria-label={[who.name, sys.stage_title, sys.system].filter(Boolean).join(" · ")}>
       <h3>{[sys.stage_title, sys.system].filter(Boolean).join(" · ")}</h3>
       {#if (sys.steps || []).some((s) => s.later)}{#each sys.details || [] as d, i (i)}<p class="note">{d}</p>{/each}{/if}
+      {@render steps(sys)}
+    </section>
+  {/each}
+  {/if}
+  {/each}
+</div>
+
+{#snippet steps(sys: TaskSystemView)}
       <ul>
         {#each (sys.steps || []).filter((s) => s.on && !s.skipped) as step (step.id)}
           {@const items = step.items?.length ? step.items : [{ id: step.id, state: step.state, can_undo: false }]}
@@ -46,10 +67,7 @@
           {/if}
         {/each}
       </ul>
-    </section>
-  {/each}
-  {/each}
-</div>
+{/snippet}
 
 <style>
   .systems{display:flex;flex-direction:column;gap:14px}
@@ -59,6 +77,10 @@
   li{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 20px;padding:12px 0;border-top:1px solid var(--border)}
   li.undo{justify-content:flex-start;border-top:0;padding-top:0}
   .what{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
+  .lines{padding-top:4px;padding-bottom:4px;gap:0}
+  details + details{border-top:1px solid var(--border)}
+  summary{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;cursor:pointer}
+  .sys{min-width:0;overflow-wrap:anywhere;font-weight:500}
   .note{color:var(--text-2);font-size:14px}
   .state{display:inline-flex;align-items:center;gap:8px;font-size:15px;white-space:nowrap}
 </style>

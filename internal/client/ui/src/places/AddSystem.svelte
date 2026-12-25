@@ -5,6 +5,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { get, post } from "../lib/api";
+  import { setSites } from "../lib/draft";
   import { t } from "../lib/i18n";
   import { to } from "../lib/router";
   import { canSignIn, openWindow, signIn } from "../lib/signin";
@@ -20,6 +21,7 @@
   import PageHeader from "../parts/PageHeader.svelte";
   import { looksLikeEmail } from "./email";
   import { looksLikeAddress } from "./recognise";
+  import { looksLikeAddresses } from "./sites";
   import { families, freeName, pickable, picks, WEBSITE, type Pick } from "./systems";
 
   let connectors = $state<ConnectorInfo[]>([]);
@@ -59,6 +61,17 @@
   const isEmail = $derived(looksLikeEmail(query));
   const isAddress = $derived(isEmail || looksLikeAddress(query));
   const shown = $derived(pickable(all, query, family));
+
+  // Several addresses at once are a list of websites, which has a page of its own.
+  function many(text: string): boolean {
+    if (!looksLikeAddresses(text)) return false;
+    setSites(text);
+    location.hash = "#add-sites";
+    return true;
+  }
+  function paste(e: ClipboardEvent) {
+    if (many(e.clipboardData?.getData("text") || "")) e.preventDefault();
+  }
 
   let busy = $state("");
   let failed = $state<Record<string, string>>({});
@@ -109,6 +122,7 @@
 </script>
 
 <PageHeader title={t("Add a system")} line={t("What do you want to add?")}>
+  <Button href="#add-sites">{t("Add many websites")}</Button>
   <Button href="#systems">{t("Back to systems")}</Button>
 </PageHeader>
 
@@ -116,8 +130,8 @@
 {#if market?.problem}<p class="note">{t("The list of systems to add can't be reached right now. What is on this computer is shown.")}</p>{/if}
 
 <div class="filters">
-  <form class="ask" onsubmit={(e) => { e.preventDefault(); if (isAddress) looked = query.trim(); }}>
-    <input class="search" type="search" bind:value={query} oninput={() => (looked = "")} placeholder={t("Search, or type an address such as example.org")} aria-label={t("Search systems, or type an address")} autocomplete="off" autocapitalize="off" spellcheck="false" />
+  <form class="ask" onsubmit={(e) => { e.preventDefault(); if (many(query)) return; if (isAddress) looked = query.trim(); }}>
+    <input class="search" type="search" bind:value={query} oninput={() => (looked = "")} onpaste={paste} placeholder={t("Search, or type an address such as example.org")} aria-label={t("Search systems, or type an address")} autocomplete="off" autocapitalize="off" spellcheck="false" />
     {#if isAddress}<Button kind={looked ? "secondary" : "primary"} type="submit">{isEmail ? t("Set up this email") : t("See what is there")}</Button>{/if}
   </form>
   {#if !looked}

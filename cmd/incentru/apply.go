@@ -140,7 +140,7 @@ func runApply(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 			fail("system %s is a %s system, not %s: remove it first to change its type", s.Name, data.Connections[i].Connector, s.Type)
 			continue
 		}
-		if i >= 0 && systemUnchanged(store, data.Connections[i], s, secrets[s.Name]) {
+		if i >= 0 && systemUnchanged(store, data, data.Connections[i], s, secrets[s.Name]) {
 			say("system %s: unchanged", s.Name)
 			continue
 		}
@@ -152,8 +152,13 @@ func runApply(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 			say("system %s: %s", s.Name, would(word))
 			continue
 		}
-		_, err := ops.SaveConnection(ctx, client.ConnectionEdit{New: i < 0, Name: s.Name, Connector: s.Type,
-			Set: s.Settings, Secrets: secrets[s.Name]})
+		under, err := clientNamed(store, s.Client)
+		if err != nil {
+			fail("system %s: %v", s.Name, err)
+			continue
+		}
+		_, err = ops.SaveConnection(ctx, client.ConnectionEdit{New: i < 0, Name: s.Name, Connector: s.Type,
+			Set: s.Settings, Secrets: secrets[s.Name], Client: under})
 		if err != nil {
 			fail("system %s: %v", s.Name, err)
 			continue
@@ -318,9 +323,36 @@ func checkRoutine(r applyfile.Routine) ([]byte, error) {
 	return b, nil
 }
 
+// clientNamed is the id of the client a system in a file is under, adding the client when there
+// is none called that: "" for none, and nil when the file does not say.
+func clientNamed(store *local.Store, name *string) (*string, error) {
+	if name == nil {
+		return nil, nil
+	}
+	if strings.TrimSpace(*name) == "" {
+		return new(string), nil
+	}
+	var id string
+	err := store.Change(func(d *local.Data) error {
+		c, ok := d.ClientByName(*name)
+		if !ok {
+			var err error
+			if c, err = d.AddClient(*name, nil); err != nil {
+				return err
+			}
+		}
+		id = c.ID
+		return nil
+	})
+	return &id, err
+}
+
 // systemUnchanged says whether the stored connection already has what the file describes: the
-// settings it lists, and the secrets it lists once opened.
-func systemUnchanged(store *local.Store, c local.Connection, s applyfile.System, secrets map[string]string) bool {
+// client and the settings it lists, and the secrets it lists once opened.
+func systemUnchanged(store *local.Store, d local.Data, c local.Connection, s applyfile.System, secrets map[string]string) bool {
+	if s.Client != nil && !strings.EqualFold(d.ClientName(c), strings.Join(strings.Fields(*s.Client), " ")) {
+		return false
+	}
 	same := func(a, b any) bool {
 		x, _ := json.Marshal(a)
 		y, _ := json.Marshal(b)

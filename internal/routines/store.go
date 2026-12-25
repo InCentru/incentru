@@ -36,6 +36,8 @@ var (
 	ErrNotFound = errors.New("not found")
 	// ErrBusy says another incentru on the machine is running the routines.
 	ErrBusy = errors.New("another incentru is running the routines")
+	// ErrRunning says a long run of the routine still goes on.
+	ErrRunning = errors.New("this routine is still running")
 	// ErrFromFile is the error of a change to a routine written as a file, other than turning it
 	// on or off.
 	ErrFromFile = errors.New("the routine is written in a file: change the file")
@@ -63,6 +65,10 @@ type state struct {
 	Open map[string]openFind `json:"open,omitempty"`
 	// Checked is when every watch of such a routine last ran.
 	Checked time.Time `json:"checked,omitzero"`
+	// Ran is when each watch last ran, by its ref, in a routine with many that ask a system:
+	// they take turns. Missed says one could not run since Cursor, when the last round began.
+	Ran    map[string]time.Time `json:"ran,omitempty"`
+	Missed bool                 `json:"missed,omitempty"`
 	// Last is the last run's id.
 	Last string `json:"last,omitempty"`
 	// Told is the run whose findings the person was told of here and hasn't marked as seen.

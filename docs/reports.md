@@ -30,6 +30,9 @@ one panel per system:
   rows each. An empty list says "Nothing in this period".
 - A quiet line under a system that could not be read, with the reason.
 
+With four or more websites, they share one panel: a table with a row for each website, and their
+lists together. A website that could not be read keeps its own panel.
+
 To compare, incentru reads each system twice: once for the period and once for the period before.
 Both reads only read, and both appear in Activity.
 
@@ -67,6 +70,13 @@ people's details replaced, and the same report attached as a PDF when your email
 attach files (the SMTP connection can). To add that connection, your address and its password are
 enough: see [Set up email from your address](mailboxes.md#set-up-email-from-your-address). The email goes through the connection chosen for the email
 summary. See [Routines](routines.md).
+
+## A report for each client
+
+If you keep your systems by [client](clients.md), each client can get last month's report of their
+own systems, and nothing about anyone else's. Choose **Send every month** on a client's page, or
+turn on the routine **A report for each client** for all of them. See
+[A report for each client](clients.md#a-report-for-each-client).
 
 ## From an AI tool
 

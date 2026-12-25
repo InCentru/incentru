@@ -32,6 +32,9 @@ type System struct {
 	Type     string
 	Settings map[string]any
 	Secrets  map[string]SecretSource
+	// Client is the name of the client the system is under, "" for none, or nil when the file does
+	// not say.
+	Client *string
 }
 
 // SecretSource says where a secret is read from when the file is applied: an environment
@@ -180,8 +183,8 @@ func list(doc map[string]any, key string) ([]map[string]any, error) {
 func parseSystem(m map[string]any) (System, error) {
 	var s System
 	for k := range m {
-		if !slices.Contains([]string{"name", "type", "settings", "secrets"}, k) {
-			return s, fmt.Errorf("unknown key %q: a system has name, type, settings and secrets", k)
+		if !slices.Contains([]string{"name", "type", "settings", "secrets", "client"}, k) {
+			return s, fmt.Errorf("unknown key %q: a system has name, type, settings, secrets and client", k)
 		}
 	}
 	s.Name, _ = m["name"].(string)
@@ -191,6 +194,13 @@ func parseSystem(m map[string]any) (System, error) {
 	}
 	if !systemName.MatchString(s.Name) {
 		return s, fmt.Errorf("the name %q is not lower-case letters, digits, - and _", s.Name)
+	}
+	if v, ok := m["client"]; ok {
+		name, ok := v.(string)
+		if !ok && v != nil {
+			return s, fmt.Errorf("system %s: client must be a name", s.Name)
+		}
+		s.Client = &name
 	}
 	if v, ok := m["settings"]; ok && v != nil {
 		settings, ok := v.(map[string]any)

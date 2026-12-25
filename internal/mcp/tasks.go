@@ -66,6 +66,7 @@ func (s *server) taskTools() []tool {
 				"job":     jobArg,
 				"inputs":  map[string]any{"type": "object", "description": "the task's inputs, by key"},
 				"steps":   map[string]any{"type": "object", "description": "optional steps to turn on or off, by the id dry_run gives", "additionalProperties": map[string]any{"type": "boolean"}},
+				"systems": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "run only on these of its systems"},
 				"dry_run": map[string]any{"type": "boolean", "description": "show the changes without making them"},
 				"at":      map[string]any{"type": "string", "format": "date-time", "description": "run at this time instead of now"},
 			}}})
@@ -125,6 +126,7 @@ func (s *server) listTasks(ctx context.Context, search string) (any, error) {
 			}
 		}
 	}
+	defs = shortList(defs)
 	words := strings.Fields(strings.ToLower(search))
 	var all, some []tasks.Def
 	for _, d := range defs {
@@ -183,6 +185,42 @@ func (s *server) listTasks(ctx context.Context, search string) (any, error) {
 		out = append(out, t)
 	}
 	return textResult(compactJSON(map[string]any{"tasks": out}), false), nil
+}
+
+// manySystems is how many systems have the same task when it is listed once for all of them.
+const manySystems = 4
+
+// shortList is defs with each job once: a task on several systems stands for the same task on
+// each of them, and one that runs on a single system at a time, which many have, is listed once,
+// with the systems its id takes. The ids left out work all the same.
+func shortList(defs []tasks.Def) []tasks.Def {
+	covered := tasks.Covered(defs)
+	kind := func(d tasks.Def) string {
+		if len(d.Parts) != 1 || !strings.HasPrefix(d.ID, tasks.PrefixTask) {
+			return ""
+		}
+		return d.Parts[0].Conn.Connector + ":" + d.Parts[0].Task.Key
+	}
+	parts := map[string][]tasks.Part{}
+	for _, d := range defs {
+		if k := kind(d); k != "" && covered[d.ID] == "" {
+			parts[k] = append(parts[k], d.Parts[0])
+		}
+	}
+	var out []tasks.Def
+	done := map[string]bool{}
+	for _, d := range defs {
+		k := kind(d)
+		switch {
+		case covered[d.ID] != "" || done[k]:
+			continue
+		case len(parts[k]) >= manySystems:
+			done[k] = true
+			d.ID, d.Parts = tasks.PrefixTask+"<system>:"+d.Parts[0].Task.Key, parts[k]
+		}
+		out = append(out, d)
+	}
+	return out
 }
 
 // ownWords returns what hides people's details in the words of tasks people made themselves:
@@ -299,11 +337,26 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	for i := range conns {
 		byName[conns[i].Name] = &conns[i]
 	}
+	var only []string
+	if given, ok := args["systems"]; ok && given != nil {
+		names, isList := given.([]any)
+		if !isList {
+			return nil, invalid("systems is a list of names")
+		}
+		only = []string{}
+		for _, v := range names {
+			name, _ := v.(string)
+			if byName[name] == nil || !slices.Contains(d.Systems(), name) {
+				return nil, invalid("the task does not run on a system called %q: `tasks` lists its systems", name)
+			}
+			only = append(only, byName[name].ID)
+		}
+	}
 	gate := s.orgGate()
 	alwaysApprove := false
 	for _, p := range d.Parts {
 		conn := byName[p.Conn.Name]
-		if conn == nil {
+		if conn == nil || only != nil && !slices.Contains(only, conn.ID) {
 			continue
 		}
 		m := p.Conn.Module()
@@ -325,7 +378,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			}
 		}
 	}
-	req := tasks.Request{}
+	req := tasks.Request{Only: only}
 	// running says the run may ask from outside a call what the AI tool may see.
 	var running atomic.Bool
 	if d.Own != nil {
@@ -537,6 +590,9 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 		if sys.LeftOut != nil {
 			// The reason names the person or record: the AI tool gets it without the name.
 			m["left_out"] = "not run here: a person or record the task needs is not in this system"
+			if p.Task == tasks.PrefixRecipe+contract.RecipeAdmins {
+				m["left_out"] = "this system does not say who is an administrator"
+			}
 		}
 		var steps []map[string]any
 		for _, st := range sys.Steps {

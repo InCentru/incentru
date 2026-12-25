@@ -613,7 +613,7 @@ func checkBody(w http.ResponseWriter, r *http.Request) bool {
 		limit = 4 * contract.MaxOwnTask // a task's file, as text in JSON
 	case "/api/copies/open":
 		limit = maxCopyFile // a file to open
-	case "/api/lists/read":
+	case "/api/lists/read", "/api/sites/read":
 		limit = maxListBody // a spreadsheet
 	case "/api/copies/text", "/api/copies/names-back":
 		limit = maxCopyTextBody // a pasted text

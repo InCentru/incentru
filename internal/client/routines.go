@@ -28,6 +28,8 @@ type RoutineOps interface {
 	// UnseenRoutineRuns are the runs whose findings the person was told of here and hasn't
 	// marked as seen, one per routine, newest first.
 	UnseenRoutineRuns(ctx context.Context) ([]RoutineRun, error)
+	// SendRoutineReport sends one client's report of a run again.
+	SendRoutineReport(ctx context.Context, run, client string) (RoutineRun, error)
 	// SeeRoutineRun marks a run's findings as seen.
 	SeeRoutineRun(ctx context.Context, id string) error
 	ReadyRoutines(ctx context.Context) ([]ReadyRoutine, error)
@@ -104,6 +106,22 @@ type RoutineRun struct {
 	// PDF that can be saved in other formats and put the names back.
 	Page       *ReportPage `json:"page,omitempty"`
 	ReportCopy string      `json:"report_copy,omitempty"`
+	// Reports are the reports the run made, one for each client.
+	Reports []RoutineReport `json:"reports,omitempty"`
+}
+
+// RoutineReport is one client's report in a run.
+type RoutineReport struct {
+	Client string `json:"client"`
+	Name   string `json:"name"`
+	// Page has people's details replaced; Copy is its copy, a PDF that can be saved in other
+	// formats and put the names back.
+	Page *ReportPage `json:"page,omitempty"`
+	Copy string      `json:"copy,omitempty"`
+	To   []string    `json:"to"`
+	Sent time.Time   `json:"sent,omitzero"`
+	// Problem says why it was not made or not sent.
+	Problem string `json:"problem,omitempty"`
 }
 
 // RoutineFinding is what one watch found on one system: a sentence, and a few of the items'
@@ -172,6 +190,11 @@ func (s *Server) routineRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /api/routine-runs/{run}", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (RoutineRun, error) { return s.ops.RoutineRun(r.Context(), r.PathValue("run")) }))
+	})
+	mux.HandleFunc("POST /api/routine-runs/{run}/reports/{client}/send", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (RoutineRun, error) {
+			return s.ops.SendRoutineReport(r.Context(), r.PathValue("run"), r.PathValue("client"))
+		}))
 	})
 	mux.HandleFunc("GET /api/routine-lists/{name}", func(w http.ResponseWriter, r *http.Request) {
 		path, err := s.ops.RoutineList(r.Context(), r.PathValue("name"))

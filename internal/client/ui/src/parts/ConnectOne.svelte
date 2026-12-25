@@ -5,13 +5,14 @@
 <script lang="ts">
   // ConnectOne adds one system: its address or its sign-in and settings, a check, and the button
   // that saves it. ondone gets the name it was saved under and what its first check found.
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
+  import { NONE } from "../lib/clients";
   import { fullAddress } from "../lib/address";
   import { post } from "../lib/api";
   import { takeSettings } from "../lib/draft";
   import { t } from "../lib/i18n";
   import { canSignIn, openWindow } from "../lib/signin";
-  import { refreshOverview } from "../lib/store.svelte";
+  import { answers, ask, client, refreshOverview } from "../lib/store.svelte";
   import type { ConnectorInfo, TestResult as Result } from "../lib/systemtypes";
   import { freeName, NAME, siteName, WEBSITE } from "../places/systems";
   import Button from "./Button.svelte";
@@ -67,10 +68,15 @@
     return "";
   }
 
+  // The client the screens show is the one a new system is most likely for.
+  let under = $state(untrack(() => (client() === NONE ? "" : client())));
+  const clients = $derived(answers().clients || []);
+  onMount(() => void ask("clients", "/api/clients").catch(() => {}));
+
   function body() {
-    if (website) return { name: shownName, connector: WEBSITE, set: { addresses: fullAddress(address) }, secrets: {} };
+    if (website) return { name: shownName, connector: WEBSITE, set: { addresses: fullAddress(address) }, secrets: {}, client: under };
     const d = form!.draft();
-    return { name: shownName.trim(), connector: key, set: d.set, secrets: d.secrets, sign_in: d.sign_in };
+    return { name: shownName.trim(), connector: key, set: d.set, secrets: d.secrets, sign_in: d.sign_in, client: under };
   }
 
   function ready(): boolean {
@@ -148,6 +154,16 @@
     </label>
   {:else}
     {#key connector}<SystemForm bind:this={form} bind:byHand bind:signing {connector} given={given.set} mode="new" name={shownName} onchange={() => { result = null; anyway = false; }} />{/key}
+  {/if}
+
+  {#if clients.length}
+    <label class="field">
+      <span class="label">{t("Client")}</span>
+      <select class="input" bind:value={under}>
+        <option value="">{t("No client")}</option>
+        {#each clients as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+      </select>
+    </label>
   {/if}
 
   <details class="more" open={naming} ontoggle={(e) => (naming = (e.currentTarget as HTMLDetailsElement).open || naming)}>

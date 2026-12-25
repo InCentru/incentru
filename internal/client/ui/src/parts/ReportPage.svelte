@@ -18,7 +18,7 @@
 
 <div class="report">
   <p class="period">
-    {page.before ? t("{period}, compared with {before}", { period: page.period, before: page.before }) : page.period}
+    {#if page.client}<strong>{page.client}</strong>{" · "}{/if}{page.before ? t("{period}, compared with {before}", { period: page.period, before: page.before }) : page.period}
   </p>
   {#if !page.sections.length}
     <p class="quiet">{t("None of your systems has anything for this report yet.")}</p>

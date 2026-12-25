@@ -65,7 +65,7 @@ func TestPeopleWhoLeftAndStillHaveAccessAreFound(t *testing.T) {
 	look := func() string {
 		t.Helper()
 		fs, ok := w.e.check(context.Background(), ref, w.e.view(at), &Run{})
-		fresh, over := w.e.openAndOver(r, fs, ok, at)
+		fresh, over := w.e.openAndOver(r, fs, ok, nil, at)
 		at = at.Add(time.Hour)
 		var out []string
 		for _, f := range fresh {

@@ -34,6 +34,42 @@ export interface Connection {
   logo?: string;
   /** The host of a website's first address. */
   host?: string;
+  /** The id of the client it is under. */
+  client?: string;
+}
+
+/** Customer is a client: somebody the person looks after systems for. */
+export interface Customer {
+  id: string;
+  name: string;
+  /** Where the client's reports go. */
+  emails: string[];
+  /** The names of the client's systems. */
+  systems: string[];
+}
+
+/** SiteRow is one website of a list to add. */
+export interface SiteRow {
+  n: number;
+  address: string;
+  name: string;
+  /** The name of the client it goes under, or "". */
+  client: string;
+  email?: string;
+  state: "ready" | "exists" | "twice" | "wrong";
+  why?: string;
+}
+
+export interface SitesDraft {
+  sheets: string[];
+  sheet: string;
+  rows: SiteRow[];
+}
+
+export interface SitesAdded {
+  added: string[];
+  clients: string[];
+  left: SiteRow[];
 }
 
 /** Task is a request a connector offers to copy into an AI tool; {system} is the system's name. */
@@ -313,6 +349,12 @@ export interface TaskSummary {
   alone?: boolean;
   /** It can run for every row of a spreadsheet. */
   for_list?: boolean;
+  /** It runs on several systems of a kind at once. */
+  several?: boolean;
+  /** For a task of one system: the task that does the same on several, if there is one. */
+  every?: string;
+  /** Equal for the same task on each system of a kind. */
+  same?: string;
 }
 /** One of the several people a task runs for. */
 export interface TaskPerson {
@@ -629,6 +671,8 @@ export interface TaskPlan {
 export interface ReportPage {
   plan?: string;
   title: string;
+  /** The client whose systems alone it is about. */
+  client?: string;
   made: string;
   /** period and before are in words, such as "1–30 November 2026". */
   period: string;
@@ -813,6 +857,7 @@ export interface Do {
   list?: { name: string; from: string; kinds?: string[]; systems?: string[]; text?: string };
   review?: { filter?: string; systems?: string[] };
   check_up?: { systems?: string[] };
+  reports?: { report?: string; clients?: string[]; to?: string[] };
 }
 
 /** Routine is a routine as it is saved: when it starts, only if what, what it does. */
@@ -880,6 +925,19 @@ export interface RoutineRun {
   /** page is the report the run made, people's details replaced; report_copy its copy. */
   page?: ReportPage;
   report_copy?: string;
+  /** reports are the reports the run made, one for each client. */
+  reports?: RoutineReport[];
+}
+
+/** RoutineReport is one client's report in a run. */
+export interface RoutineReport {
+  client: string;
+  name: string;
+  page?: ReportPage;
+  copy?: string;
+  to: string[];
+  sent?: string;
+  problem?: string;
 }
 
 export interface RoutineDetail extends RoutineSummary {

@@ -72,6 +72,12 @@ type TaskSummary struct {
 	Written bool `json:"written,omitempty"`
 	// Alone says the task cannot be a step of a task a person makes.
 	Alone bool `json:"alone,omitempty"`
+	// Every is, for a task of one system, the id of the task that does the same on several
+	// systems at once, when there is one. Several says the task is one of those.
+	Every string `json:"every,omitempty"`
+	// Same is equal for the same task on each system of a kind.
+	Same    string `json:"same,omitempty"`
+	Several bool   `json:"several,omitempty"`
 }
 
 // ActionSummary is one action of a system in the list of all it can do.
@@ -240,6 +246,10 @@ type TaskRequest struct {
 	Systems map[string]bool `json:"systems,omitempty"`
 	// Each are the people the task runs for, for a task that takes several at once.
 	Each []TaskFor `json:"each,omitempty"`
+	// Only, when given, are the names of the only systems the task runs on: one added in the
+	// meantime is out. Client is the id of the client whose systems it runs on.
+	Only   []string `json:"only,omitzero"`
+	Client string   `json:"client,omitempty"`
 }
 
 // TaskFor is one of several people a task runs for. Systems limits it to these systems; without

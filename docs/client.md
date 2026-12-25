@@ -27,7 +27,8 @@ appears, it carries its mark: the logo, a neutral glyph or its initials (see [Lo
   - **Do something**: the jobs at hand, such as finding a person, adding a system or checking that
     your systems still work, and the ready requests of your systems once you use an AI tool.
   - **Your systems**: each with its state in words and how much is in it, such as "Working ·
-    214 people".
+    214 people". With more than 12 systems, Home shows those that need you and a few others, with
+    a link to the rest.
   - What your AI tools did today, with a link to Activity.
 
   With no system yet, Home offers three ways to start: **Quick start** (the first-run setup,
@@ -58,6 +59,8 @@ appears, it carries its mark: the logo, a neutral glyph or its initials (see [Lo
   and about how many tokens asking an AI tool each time would have used. It opens to say how that is
   worked out, with **Copy** for a text with no names in it. See
   [What the app shows](ai-usage.md#what-the-app-shows).
+- **Clients**: if you look after systems for others, **Home**, **Systems**, **Tasks** and
+  **Activity** can show one client's at a time. See [Clients](clients.md).
 - **Settings** is one page of groups of rows, each row with its value in words (see below).
   Every screen opened from Settings has a **Settings** link at the top to come back.
 
@@ -200,8 +203,12 @@ The other pages:
   in through its own page, **Sign in to …** signs in again at once, and everything that waited
   carries on. At the foot, **Start Example Org** starts a made-up company (a staff directory, a
   helpdesk, a WordPress website and a WooCommerce shop, all invented, on this computer) to try
-  things on.
-- **Add a system** asks "What do you want to add?" with a search field and chips for each family:
+  things on. With more than 12 systems, or once you have a [client](clients.md), the page has
+  those that need you first and the others in folded groups, with a search past 12. **Clients**
+  opens your clients. With more than 40 systems, each round of checks tests the 40 tested longest
+  ago.
+- **Add a system** has **Add many websites**, for a list or a spreadsheet of addresses (see
+  [Add many websites at once](clients.md#add-many-websites-at-once)). It asks "What do you want to add?" with a search field and chips for each family:
   Websites and shops; Mail, files and calendars; Helpdesk and chat; Devices; Customers and sales;
   Payments and accounting; Code; Databases and spreadsheets. A chip shows only when it has something in it. **Any website**
   comes first and needs only an address: incentru then checks that it answers and that its

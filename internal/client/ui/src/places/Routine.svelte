@@ -19,6 +19,7 @@
   import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import ReportPage from "../parts/ReportPage.svelte";
+  import ClientReports from "../parts/ClientReports.svelte";
   import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
   import Switch from "../parts/Switch.svelte";
@@ -38,6 +39,7 @@
   onMount(async () => {
     refreshOverview().catch(() => {});
     ask("connections", "/api/connections").catch(() => {});
+    ask("clients", "/api/clients").catch(() => {});
     get<WatchInfo[] | null>("/api/watches").then((w) => (watches = w || []), () => {});
     get<ReachView>("/api/settings/reach").then((r) => (ways = r.ways), () => {});
     ask("tasks", "/api/tasks").then((k) => (tasks = k.filter((x) => !x.problem)), () => {});
@@ -55,6 +57,7 @@
   });
 
   const readOnly = $derived(!!detail?.file);
+  const reports = $derived(tasks.filter((k) => k.id.startsWith("recipe:") && k.family === "reports"));
   const hasItem = $derived(model?.when === "change" || model?.when === "found");
   const changeWatches = $derived(watches.filter((w) => w.change));
   const foundWatches = $derived(watches.filter((w) => !w.change));
@@ -85,7 +88,7 @@
     ["domain", N_("Domains")], ["dns_record", N_("DNS records")], ["message", N_("Messages")], ["event", N_("Events")], ["other", N_("Other things")],
   ];
   const OPS: [string, string][] = [["over", N_("is at least")], ["under", N_("is at most")], ["is", N_("is")], ["contains", N_("contains")]];
-  const KIND_OF_DO: Record<string, string> = { check: N_("Check"), tell: N_("Tell me"), task: N_("Run a task"), list: N_("Save a list"), review: N_("Make an access review"), check_up: N_("Make a check-up") };
+  const KIND_OF_DO: Record<string, string> = { check: N_("Check"), tell: N_("Tell me"), task: N_("Run a task"), list: N_("Save a list"), review: N_("Make an access review"), check_up: N_("Make a check-up"), reports: N_("Send each client a report") };
 
   // What a tell step says about how: as chosen in Settings, at once, with the rest, or by some ways only.
   let ways = $state.raw<ReachWay[]>([]);
@@ -105,12 +108,12 @@
     for (const v of chosen) if (!out.some((x) => x.key === v)) out.push({ key: v, name: v });
     return out;
   };
-  const kindOf = (d: Do) => (d.check ? "check" : d.tell ? "tell" : d.task ? "task" : d.review ? "review" : d.check_up ? "check_up" : "list");
+  const kindOf = (d: Do) => (d.check ? "check" : d.tell ? "tell" : d.task ? "task" : d.review ? "review" : d.check_up ? "check_up" : d.reports ? "reports" : "list");
   const toggle = (list: string[], v: string, on: boolean) => (on ? [...new Set([...list, v])] : list.filter((x) => x !== v));
 
   function add(kind: string) {
     if (!model) return;
-    const d: Do = kind === "check" ? { check: { watches: [] } } : kind === "tell" ? { tell: { here: true } } : kind === "task" ? { task: { id: "" } } : kind === "review" ? { review: {} } : kind === "check_up" ? { check_up: {} } : { list: { name: "", from: hasItem ? "found" : "index" } };
+    const d: Do = kind === "check" ? { check: { watches: [] } } : kind === "tell" ? { tell: { here: true } } : kind === "task" ? { task: { id: "" } } : kind === "review" ? { review: {} } : kind === "check_up" ? { check_up: {} } : kind === "reports" ? { reports: {} } : { list: { name: "", from: hasItem ? "found" : "index" } };
     model.do.push(d);
   }
   function move(i: number, by: number) {
@@ -155,6 +158,13 @@
       toast((e as Error).message, true);
     }
   }
+  // A run that goes on by itself is looked at again until it is over.
+  $effect(() => {
+    if (!detail?.runs?.some((r) => r.state === "running")) return;
+    const id = detail.id;
+    const timer = setTimeout(() => get<RoutineDetail>(`/api/routines/${encodeURIComponent(id)}`).then((d) => (detail = d), () => (detail = { ...detail! })), 3000);
+    return () => clearTimeout(timer);
+  });
   async function runNow() {
     if (!detail) return;
     busy = true;
@@ -386,6 +396,15 @@
                 {#each systems as s (s)}<option value={s}>{s}</option>{/each}
               </select>
               <p class="quiet">{t("It tells you here when something was fixed or is new, and says nothing otherwise.")}</p>
+            {:else if d.reports}
+              <select class="in" aria-label={t("Report")} value={d.reports.report || "recipe:report"} onchange={(e) => (d.reports!.report = e.currentTarget.value)}>
+                {#each reports as k (k.id)}<option value={k.id}>{k.title}</option>{/each}
+              </select>
+              <select class="in" aria-label={t("Client")} value={d.reports.clients?.[0] || ""} onchange={(e) => (d.reports!.clients = e.currentTarget.value ? [e.currentTarget.value] : undefined)}>
+                <option value="">{t("All clients")}</option>
+                {#each answers().clients || [] as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+              </select>
+              <p class="quiet">{t("Each report is about one client's systems and goes to that client's addresses. Without one, it comes to you.")}</p>
             {:else if d.list}
               <div class="row">
                 <input class="in" aria-label={t("List name")} placeholder={t("List name")} bind:value={d.list.name} />
@@ -450,6 +469,7 @@
                 <ReportPage page={r.page} />
               </details>
             {/if}
+            {#if r.reports?.length}<div class="list"><ClientReports run={r} /></div>{/if}
             {#if r.report_copy}<div class="list"><SaveCopy source={{ list: r.report_copy }} label={t("Save the report without names")} /></div>{/if}
           </li>
         {/each}

@@ -44,6 +44,8 @@ type Data struct {
 	Version     int          `json:"version"`
 	Connections []Connection `json:"connections"`
 	Settings    Settings     `json:"settings"`
+	// Clients are who the owner looks after systems for (Connection.Client).
+	Clients []Customer `json:"clients,omitempty"`
 }
 
 // Connection is a connection configured on this node. A secret field's value is
@@ -77,6 +79,9 @@ type Connection struct {
 	Demo string `json:"demo,omitempty"`
 	// Index is how the connection's system is indexed on this machine; nil is the default.
 	Index *IndexSettings `json:"index,omitempty"`
+	// Client is the id of the client the system is looked after for, or "" for none. It stays on
+	// this machine: neither AI tools nor a control plane are told.
+	Client string `json:"client,omitempty"`
 }
 
 // IndexSettings are a connection's index settings.

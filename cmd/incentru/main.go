@@ -38,6 +38,7 @@ Commands:
               the demo, connections, masking, AI tools, sessions, activity, locks, updates
               and InCentru Cloud; --install runs it in the background for this user
   connection  Add, change, test and remove the connections this node keeps itself
+  clients     Keep systems by the client you look after them for
   connector   Check a connector module against the connector contract, or list the connectors
   integrations
               Install a connector module you are writing, list and remove installed ones
@@ -106,7 +107,7 @@ func main() {
 // runsStaged holds the commands that run a staged release.
 // The others run the installed build: `version` names the build that answers it, and the
 // commands for nodes and services follow `incentru up`.
-var runsStaged = map[string]bool{"": true, "app": true, "demo": true, "status": true, "client": true, "connection": true,
+var runsStaged = map[string]bool{"": true, "app": true, "demo": true, "status": true, "client": true, "clients": true, "connection": true,
 	"mcp": true, "setup": true, "instructions": true, "settings": true, "activity": true, "locks": true, "update": true}
 
 // flagValue is the value given to the flag name in args (as -name v, --name v or --name=v), or "".
@@ -166,6 +167,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		return runClient(ctx, args[1:], stdout, stderr, getenv)
 	case "connection":
 		return runConnection(ctx, args[1:], stdout, stderr, getenv)
+	case "clients":
+		return runClients(ctx, args[1:], stdout, stderr, getenv)
 	case "connector":
 		return runConnector(args[1:], stdout, stderr, getenv)
 	case "integrations":

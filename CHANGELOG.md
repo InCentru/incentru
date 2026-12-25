@@ -4,6 +4,25 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Keep your systems by client.** A client has a name and email addresses, and a system can be under one.
+  **Home**, **Systems**, **Tasks** and **Activity** can then show one client's systems. AI tools are not told who
+  your clients are. On a server, use `incentru clients`. See [Clients](docs/clients.md).
+- **Add many websites at once.** Choose **Add many websites** and paste the addresses, or choose a spreadsheet
+  with the columns Address, Name, Client and Email, up to 500 rows. incentru shows what needs correcting before
+  anything is added. On a server, use `incentru connection add-many <file>`. See
+  [Add many websites at once](docs/clients.md#add-many-websites-at-once).
+- **Run one task on several systems of a kind at once**, up to 200. Choose them from a list with a search, or all
+  of one client's. You say yes once and can undo as usual, and a system that fails leaves the others done. On a
+  server, use `incentru tasks run <task> --system <name>` or `--client <name>`; an AI tool's `run_task` takes
+  `systems`. See [One task on several systems](docs/tasks.md#one-task-on-several-systems).
+- **A new ready-made task: Who is an administrator?**, answered from the list of people incentru keeps.
+- **Send each client a report of its own.** The new ready-made routine **A report for each client**, or **Send
+  every month** on a client's page, emails last month's report of that client's systems alone, with people's
+  details replaced. A report can be sent again from its run, and `incentru clients report <name>` shows one.
+  See [A report for each client](docs/clients.md#a-report-for-each-client).
+- **Many systems fit better.** With more than 10 checks, a routine's checks take turns over the time between two
+  checks. Long check-ups and reports go on by themselves. With four or more websites, a report shows them as
+  one table. Home, Systems and Tasks show long lists shortened or grouped.
 - **Set up email with only your address and a password.** Type your email address in **Add a system** or in
   **Settings, How to reach you**: incentru finds the mail servers, shows how to make an app password where the
   provider wants one, signs in and sends you a test email. Tick reading to use the mailbox too. When something

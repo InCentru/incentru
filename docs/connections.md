@@ -59,6 +59,12 @@ and [Mailboxes](mailboxes.md).
   `imports.json`. While enrolled, InCentru Cloud's masking settings take the place of the local
   ones.
 
+## Many websites, and clients
+
+`incentru connection add-many <file>` adds a website for each row of a list or a spreadsheet.
+`connection add` and `connection set` take `--client <name>`, and `connection list --client <name>`
+shows one client's. See [Clients](clients.md).
+
 ## Field catalogue
 
 For each connection the node keeps a list of every field it can return, in `field-classes.json` in

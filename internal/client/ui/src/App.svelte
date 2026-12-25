@@ -17,6 +17,7 @@
   import Access from "./places/Access.svelte";
   import Activity from "./places/Activity.svelte";
   import AITools from "./places/AITools.svelte";
+  import Clients from "./places/Clients.svelte";
   import Cloud from "./places/Cloud.svelte";
   import Data from "./places/Data.svelte";
   import FirstRun from "./places/FirstRun.svelte";
@@ -25,6 +26,7 @@
   import Privacy from "./places/Privacy.svelte";
   import Safety from "./places/Safety.svelte";
   import Settings from "./places/Settings.svelte";
+  import AddSites from "./places/AddSites.svelte";
   import AddSystem from "./places/AddSystem.svelte";
   import Approval from "./places/Approval.svelte";
   import CopySafely from "./places/CopySafely.svelte";
@@ -43,6 +45,7 @@
   import Routines from "./places/Routines.svelte";
   import Run from "./places/Run.svelte";
   import Session from "./places/Session.svelte";
+  import OneClient from "./places/OneClient.svelte";
   import OpenTask from "./places/OpenTask.svelte";
   import OwnTask from "./places/OwnTask.svelte";
   import List from "./places/List.svelte";
@@ -120,6 +123,9 @@
       {:else if app.route.name === "routines"}<Routines />
       {:else if app.route.name === "routine"}{#key app.route.arg}<RoutineEditor />{/key}
       {:else if app.route.name === "systems"}<Systems />
+      {:else if app.route.name === "add-sites"}<AddSites />
+      {:else if app.route.name === "client" && app.route.arg}{#key app.route.arg}<OneClient />{/key}
+      {:else if app.route.name === "clients" || app.route.name === "client"}<Clients />
       {:else if app.route.name === "connections"}<System />
       {:else if app.route.name === "connect" && app.route.arg}<SetUp />
       {:else if app.route.name === "connect"}<AddSystem />

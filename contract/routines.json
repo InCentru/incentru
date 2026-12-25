@@ -111,6 +111,24 @@
     }
   },
   {
+    "key": "client_reports",
+    "name": "A report for each client",
+    "description": "On the 1st of the month: each client gets last month's report of their own systems by email, with a PDF attached, and people's details replaced.",
+    "needs": ["report"],
+    "clients": true,
+    "inputs": [
+      {"key": "to", "label": "For clients without an address, send to", "help": "Email addresses, separated by commas. Leave it empty to get them yourself.", "type": "emails"}
+    ],
+    "routine": {
+      "name": "A report for each client",
+      "when": {"schedule": {"every": "month", "day": 1, "at": "09:00"}},
+      "do": [
+        {"reports": {"report": "recipe:report", "to": ["input.to"]}},
+        {"tell": {"summary": true}}
+      ]
+    }
+  },
+  {
     "key": "weekly_helpdesk_report",
     "name": "Weekly helpdesk report",
     "description": "On Monday morning: last week's tickets by email, compared with the week before, with people's details replaced.",

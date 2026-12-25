@@ -22,6 +22,7 @@
   import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
   import { matching } from "./actions";
+  import { once } from "./tasks";
   import { asksCheckUp } from "./checkup";
 
   const EACH = 10; // of each kind in Everything
@@ -35,7 +36,7 @@
   // Tasks and actions are searched here, among the lists the app already has.
   const DO = "actions"; // the chip of things to do
   const FEW = 6;
-  const todo = $derived(matching(answers().tasks || [], answers().actions || [], finding.text));
+  const todo = $derived(matching(once(answers().tasks || []), answers().actions || [], finding.text));
   const doing = $derived(finding.chip === DO);
   const things = $derived(groups.reduce((n, g) => n + size(g), 0));
   const total = $derived(things + todo.found.length);

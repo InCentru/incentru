@@ -7,7 +7,7 @@
 import type { Answers } from "../lib/cache";
 import { N_, t, tn } from "../lib/i18n";
 import { to } from "../lib/router";
-import type { Connector, Fix, HealthItem, IndexSystem } from "../lib/types";
+import type { Connector, Customer, Fix, HealthItem, IndexSystem } from "../lib/types";
 import { names, when } from "../lib/when";
 
 /** SystemRow is a system on Home: its dot and a few words. */
@@ -167,6 +167,45 @@ export interface Pick {
   note?: string;
   /** Set when it can't be added. */
   blocked?: boolean;
+}
+
+/** Fold is a closed part of Systems: a client's systems, or those under none. */
+export interface Fold {
+  key: string;
+  title: string;
+  /** How its systems are, in words. */
+  words: string;
+  rows: SystemCard[];
+}
+
+/** FEW is how many systems Systems shows as cards, while there are no clients. */
+export const FEW = 12;
+
+/** counted says how systems are, such as "24 work, 1 not checked yet". */
+export function counted(list: SystemCard[]): string {
+  const n = (dot: SystemCard["dot"]) => list.filter((s) => s.dot === dot).length;
+  return [
+    n("bad") && tn(n("bad"), "{n} needs you", "{n} need you"),
+    n("ok") && tn(n("ok"), "{n} works", "{n} work"),
+    n("none") && tn(n("none"), "{n} not checked yet", "{n} not checked yet"),
+  ].filter(Boolean).join(", ");
+}
+
+/**
+ * folds are the systems by client, clients by name and those under none last, with only the
+ * systems the words typed fit. of gives the id of the client a system is under.
+ */
+export function folds(list: SystemCard[], clients: Customer[], of: (name: string) => string | undefined, query = ""): Fold[] {
+  const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const out: Fold[] = [...clients.map((c) => ({ key: c.id, title: c.name, words: "", rows: [] })),
+    { key: "", title: clients.length ? t("No client") : t("All systems"), words: "", rows: [] }];
+  const none = out[out.length - 1];
+  for (const s of list) {
+    const fold = out.find((f) => f.key && f.key === of(s.name)) || none;
+    const text = [s.name, s.host, s.connector, fold.title].join(" ").toLocaleLowerCase();
+    if (words.every((w) => text.includes(w))) fold.rows.push(s);
+  }
+  return out.filter((f) => f.rows.length).map((f) => ({ ...f, words: counted(f.rows) }));
 }
 
 const familyOf = (category: string) => FAMILIES.find((f) => f.categories.includes(category));

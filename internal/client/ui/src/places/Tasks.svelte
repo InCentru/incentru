@@ -8,9 +8,11 @@
   import { setMade } from "../lib/draft";
   import { t } from "../lib/i18n";
   import { to } from "../lib/router";
-  import { answers, app, ask, refreshOverview } from "../lib/store.svelte";
+  import { answers, app, ask, refreshOverview, shownSystems } from "../lib/store.svelte";
   import type { OwnTask, RoutineSummary, TaskRun, WrittenTask } from "../lib/types";
   import { when } from "../lib/when";
+  import { narrow } from "../lib/clients";
+  import ClientPick from "../parts/ClientPick.svelte";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import Empty from "../parts/Empty.svelte";
@@ -70,13 +72,15 @@
   }
 
   const system = $derived(app.route.arg);
-  const shown = $derived(groups(answers().tasks || [], system));
+  const shown = $derived(groups(narrow(answers(), system ? null : shownSystems()).tasks || [], system));
+  /** The task whose systems are open to choose from. */
+  let openRow = $state("");
   const none = $derived(answers().overview?.connections === 0);
   const runLine = (r: TaskRun) =>
     r.state === "scheduled" && r.at ? t("Runs {when}", { when: new Date(r.at).toLocaleString() }) : [stateWords(runState(r)), listLine(r), when(r.finished || r.started)].filter(Boolean).join(" · ");
 </script>
 
-<PageHeader title={t("Tasks")} line={t("Everyday jobs in a few clicks, no AI needed. Each one shows what will change and waits for your OK.")} />
+<PageHeader title={t("Tasks")} line={t("Everyday jobs in a few clicks, no AI needed. Each one shows what will change and waits for your OK.")}>{#if !system}<ClientPick />{/if}</PageHeader>
 
 {#if error}<ErrorBox text={error} />{/if}
 
@@ -129,11 +133,21 @@
       <h2 id={"g-" + group.key}>{group.title}</h2>
       <ul class="tiles">
         {#each group.tasks as task (task.id)}
-          <li><a class="tile" href={task.problem ? to("own-task", ownId(task.id)) : to("task", task.id)}>
+          <li>{#if task.on}
+            <button type="button" class="tile" aria-expanded={openRow === task.id} onclick={() => (openRow = openRow === task.id ? "" : task.id)}>
+              <span class="name">{task.title}</span><span class="line">{task.line}</span><Icon name="start" size={18} />
+            </button>
+          {:else}<a class="tile" href={task.problem ? to("own-task", ownId(task.id)) : to("task", task.id)}>
             <span class="name">{task.title}</span>
             {#if task.line}<span class="line">{#if task.problem}<Dot state="bad" />{/if}{task.line}</span>{/if}
             <Icon name="start" size={18} />
-          </a></li>
+          </a>{/if}</li>
+          {#if task.on && openRow === task.id}
+            <li class="on">
+              <p class="quiet">{t("Choose a system")}</p>
+              <ul>{#each task.on as o (o.id)}<li><a href={to("task", o.id)}>{o.system}</a></li>{/each}</ul>
+            </li>
+          {/if}
         {/each}
       </ul>
     </section>
@@ -178,6 +192,10 @@
   h2{font-size:20px;font-weight:600}
   .tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
   .tile{position:relative;display:flex;flex-direction:column;justify-content:center;gap:4px;height:100%;min-height:76px;padding:14px 48px 14px 20px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);text-decoration:none}
+  button.tile{width:100%;font:inherit;text-align:left;cursor:pointer}
+  .on{grid-column:1/-1;padding:14px 20px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+  .on ul{display:grid;gap:0 24px;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));max-height:360px;overflow-y:auto}
+  .on a{display:block;padding:10px 0;overflow-wrap:anywhere}
   .tile:hover{border-color:var(--border-strong);background:var(--tile-over)}
   .tile :global(svg){position:absolute;right:18px;top:50%;translate:0 -50%;color:var(--text-2)}
   .name{font-size:17px;font-weight:500}

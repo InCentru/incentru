@@ -10,13 +10,14 @@
   import { type Chosen, filled, sent, sentEach, slotFor, takeFilled, takeGroup, takePicked } from "../lib/picked";
   import { t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
-  import { app, toast } from "../lib/store.svelte";
+  import { answers, app, ask, client, shownSystems, toast } from "../lib/store.svelte";
   import type { CopyFile, OwnTask, ReadyRoutine, TaskForm, TaskFormSystem, TaskPlan, TaskInput, TaskRun, TaskSuggestion, TaskUndo } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Icon from "../parts/Icon.svelte";
   import Input from "../parts/Input.svelte";
+  import PickSystems from "../parts/PickSystems.svelte";
   import MadePasswords from "../parts/MadePasswords.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import RunSteps from "../parts/RunSteps.svelte";
@@ -25,9 +26,10 @@
   import Steps from "../parts/Steps.svelte";
   import TaskLook from "../parts/TaskLook.svelte";
   import Welcome from "../parts/Welcome.svelte";
-  import { byPerson, changes, choosing, chosen, count, csv, fillIn, leftOut, needed, over, ownId, permanent, routineFrom, runState, stages, systemKey, undoable } from "./tasks";
+  import { A_FEW, byPerson, changes, choosing, clientOf, chosen, count, csv, fillIn, leftOut, needed, over, overPeriod, ownId, permanent, perSystem, PICK, reportClient, routineFrom, runState, stages, systemKey, undoable } from "./tasks";
 
   type Stage = ReturnType<typeof stages>[number];
+  type ChangeRow = ReturnType<typeof changes>[number];
   const id = app.route.arg || "";
   // The page the person came from, to go back to.
   const back = (() => {
@@ -81,6 +83,11 @@
         if (s.stage_optional) stepsOn["@" + s.stage] = !!s.stage_on;
         for (const st of s.steps) stepsOn[st.id] = st.on;
       }
+      // Under a client, the task starts with that client's systems.
+      await Promise.all([ask("connections", "/api/connections"), ask("clients", "/api/clients")]).catch(() => {});
+      const shown = shownSystems();
+      if (shown && !ownId(id) && systems.length > 1 && systems.some((s) => shown.has(s))) for (const s of systems) systemsOn[s] = shown.has(s);
+      if (straight) step = 1;
       // With nothing left to ask, the answer is there at once.
       if (onePage && canGoOn && (!form.inputs.length || slot)) find(false);
     } catch (e) {
@@ -146,8 +153,10 @@
   /** Something that only looks and leaves nothing to choose: its form and its results on one page. */
   const optional = $derived((form ? stages(form) : []).filter((g) => g.optional));
   const onePage = $derived(!!form && !form.changes && !chooses && !optional.length);
+  /** Something that only looks and asks nothing starts with which systems to look at. */
+  const straight = $derived(!!form && chooses && !form.changes && !form.inputs.length && !optional.length);
   // The step at each place: 1, choosing what happens, is there only when something can be chosen.
-  const stops = $derived(chooses ? [0, 1, 2, 3] : [0, 2, 3]);
+  const stops = $derived(straight ? [1, 2] : chooses ? [0, 1, 2, 3] : [0, 2, 3]);
   const names = $derived([who ? t("Who") : t("Details"), t("What happens"), t("Check"), t("Done")]);
   // Making the same new person's accounts again helps nobody: only the ready-made routine, which
   // takes each new person from another system, does.
@@ -158,12 +167,47 @@
   // An action picks people and things from its own system only.
   const system = $derived(id.startsWith("action:") ? form?.steps_by_system[0]?.system : undefined);
   const own = ownId(id);
+  /** The systems of a task nobody made, by name, and the ticked ones. */
+  const systems = $derived(own || !form ? [] : form.steps_by_system.map((s) => s.system));
+  const ticked = $derived(systems.filter((s) => systemsOn[s]));
+  const clientIds = $derived(new Map((answers().connections || []).map((c) => [c.name, c.client])));
+  const clientOn = $derived(systems.length > 1 ? clientOf(ticked, systems, answers().clients || [], (s) => clientIds.get(s)) : "");
+  const manyToPick = $derived(systems.length > PICK);
+  /** The optional steps of many systems, each once for all the systems that have it. */
+  const steps = $derived.by(() => {
+    const out: { title: string; final: boolean; ids: string[] }[] = [];
+    for (const st of manyToPick ? form!.steps_by_system.flatMap((s) => s.steps) : []) {
+      if (!st.optional) continue;
+      const row = out.find((x) => x.title === st.title);
+      if (row) row.ids.push(st.id);
+      else out.push({ title: st.title, final: st.changes && st.undo === "no", ids: [st.id] });
+    }
+    return out;
+  });
+  /**
+   * where is which systems the request names: only the ticked ones, so one added in the meantime is
+   * out. A report also tells of people, whom systems without a part in it list: it takes the client.
+   */
+  const where = () => {
+    if (overPeriod(form!)) {
+      const whose = reportClient(ticked, systems, clientOn, client(), shownSystems());
+      return whose ? { client: whose } : {};
+    }
+    if (systems.length < 2) return {};
+    return { only: ticked };
+  };
   const groupsOf = $derived(form ? stages(form) : []);
   /** offIn says a system's steps are left out. */
   const offIn = (g: Stage, sys: TaskFormSystem) => g.systems.length > 1 && !systemsOn[systemKey(sys)];
-  const rows = $derived(plan ? byPerson(plan.systems).map((g) => ({ ...g, rows: changes(g.systems) })).filter((g) => g.rows.length) : []);
+  const rows = $derived(plan ? byPerson(plan.systems).map((g) => ({ ...g, rows: oneLine(changes(g.systems)) })).filter((g) => g.rows.length) : []);
+  const notOn = $derived((plan?.systems || []).filter((s) => s.left_out));
   const left = $derived(plan ? leftOut(plan.systems) : []);
   const whenText = $derived(plan?.at ? new Date(plan.at).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }) : at ? new Date(at).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }) : "");
+
+  /** oneLine is a line for each system once there are more than a few. */
+  function oneLine(list: ChangeRow[]): ChangeRow[] {
+    return !own && new Set(list.map((r) => r.system)).size > A_FEW ? perSystem(list) : list;
+  }
 
   const inputs = () => Object.fromEntries((form?.inputs || []).filter((i) => filled(values[i.key]) && needed(i, stepsOn)).map((i) => [i.key, sent(i, values[i.key])]));
 
@@ -178,7 +222,7 @@
     busy = true;
     error = "";
     try {
-      plan = await post<TaskPlan>(`/api/tasks/${encodeURIComponent(id)}/preview`, { inputs: inputs(), steps: stepsOn, systems: systemsOn, each: group.length ? sentEach(group) : undefined });
+      plan = await post<TaskPlan>(`/api/tasks/${encodeURIComponent(id)}/preview`, { inputs: inputs(), steps: stepsOn, systems: systemsOn, each: group.length ? sentEach(group) : undefined, ...where() });
       return true;
     } catch (e) {
       error = (e as Error).message;
@@ -289,7 +333,7 @@
       location.hash = "#routines";
       return;
     }
-    setDraft(routineFrom(form, inputs(), new Date(), chosen(form, stepsOn)));
+    setDraft(routineFrom(form, inputs(), new Date(), chosen(form, stepsOn), clientOn ? ["client:" + clientOn] : ticked.length < systems.length ? ticked : []));
     location.hash = to("routine", "new");
   }
 
@@ -336,7 +380,14 @@
 
 {#snippet stopped(p: TaskPlan)}
   {#each p.blocked || [] as b, i (i)}<p class="problem"><Dot state="bad" />{b}</p>{/each}
-  {#each (p.systems || []).filter((s) => s.left_out) as s, i (i)}<p class="quiet">{s.for ? s.for.name + " · " : ""}{s.system}: {s.left_out}</p>{/each}
+  {#if notOn.length > A_FEW}
+    <details class="more">
+      <summary>{tn(notOn.length, "Not on {n} system", "Not on {n} systems")}</summary>
+      <ul class="inner">{#each notOn as s, i (i)}<li class="quiet">{s.for ? s.for.name + " · " : ""}{s.system}: {s.left_out}</li>{/each}</ul>
+    </details>
+  {:else}
+    {#each notOn as s, i (i)}<p class="quiet">{s.for ? s.for.name + " · " : ""}{s.system}: {s.left_out}</p>{/each}
+  {/if}
 {/snippet}
 {#snippet found(p: TaskPlan)}
   {#if !onePage}<h2>{t("Here is what incentru found.")}</h2>{/if}
@@ -447,8 +498,20 @@
     {/if}
   {:else if step === 1}
     <section class="panel">
-      <h2>{t("What should happen?")}</h2>
-      {#each groupsOf as g, n (g.key)}
+      <h2>{manyToPick ? t("On which systems?") : t("What should happen?")}</h2>
+      {#if manyToPick}
+        <PickSystems {systems} bind:on={systemsOn} clients={answers().clients || []} of={(s) => clientIds.get(s)} />
+        {#if steps.length}
+          <fieldset>
+            <legend>{t("What should happen?")}</legend>
+            {#each steps as st (st.title)}
+              <label class="choice"><input type="checkbox" checked={st.ids.every((i) => stepsOn[i])} onchange={(e) => { for (const i of st.ids) stepsOn[i] = e.currentTarget.checked; }} />
+                <span class="what"><span>{st.title}</span>{#if st.final}<span class="note">{t("Can't be undone")}</span>{/if}</span></label>
+            {/each}
+          </fieldset>
+        {/if}
+      {/if}
+      {#each manyToPick ? [] : groupsOf as g, n (g.key)}
       {#if !g.optional || stepsOn["@" + g.key]}
       {@const several = g.systems.length > 1}
       {#if g.key}<h3 class="stage">{n + 1}. {g.title}{#if !several}<span class="note">{g.systems[0].system}</span>{/if}</h3>{/if}
@@ -476,8 +539,8 @@
       {/if}
       {/each}
       <div class="buttons">
-        <Button onclick={() => show(0)}>{t("Back")}</Button>
-        <Button kind="primary" size="large" disabled={busy} onclick={toCheck}>{form.report ? t("Next: see the results") : t("Next: check the changes")}</Button>
+        {#if !straight}<Button onclick={() => show(0)}>{t("Back")}</Button>{/if}
+        <Button kind="primary" size="large" disabled={busy || (systems.length > 1 && !ticked.length)} onclick={toCheck}>{form.report ? t("Next: see the results") : t("Next: check the changes")}</Button>
       </div>
     </section>
   {:else if step === 2 && plan}

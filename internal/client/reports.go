@@ -9,9 +9,11 @@ import "time"
 // before, and short lists, in the person's language.
 type ReportPage struct {
 	// Plan is the plan the page was made from; a copy of the page names it.
-	Plan  string    `json:"plan,omitempty"`
-	Title string    `json:"title"`
-	Made  time.Time `json:"made"`
+	Plan  string `json:"plan,omitempty"`
+	Title string `json:"title"`
+	// Client is the name of the client whose systems alone the page is about, or "".
+	Client string    `json:"client,omitempty"`
+	Made   time.Time `json:"made"`
 	// Period and Before are the period and the period before in words, such as
 	// "1–30 November 2026"; Before is empty when nothing is compared.
 	Period   string          `json:"period"`

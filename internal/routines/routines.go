@@ -53,6 +53,7 @@ const (
 	StateDeclined = "declined"
 	StateExpired  = "expired"
 	StateFailed   = "failed"
+	StateRunning  = "running"
 	StateBlocked  = "blocked"
 )
 
@@ -121,6 +122,8 @@ type Run struct {
 	Page       *tasks.Report  `json:"page,omitempty"`
 	ReportCopy string         `json:"report_copy,omitempty"`
 	Report     []*tasks.Shown `json:"report,omitempty"`
+	// Reports are the reports it made, one for each client.
+	Reports []ClientReport `json:"reports,omitempty"`
 	// reportPDF is the copy's file, attached to the run's email.
 	reportPDF []byte
 	attach    bool
@@ -177,6 +180,8 @@ type Config struct {
 	Reach func() local.Reach
 	// Link is the link that opens a page of the app, for a message read elsewhere.
 	Link func(route string) string
+	// Clients are the clients the systems are kept by, nil when there are none.
+	Clients func() []local.Customer
 	// Test runs the connection test of a system.
 	Test func(ctx context.Context, conn string) (TestResult, error)
 	// Activity is told of every run.
@@ -199,6 +204,10 @@ type Engine struct {
 	// sent are the messages that went out and could not be taken off the queue; only the holder
 	// of due.lock uses it.
 	sent map[string]bool
+	// apartRuns are the long runs that go on by themselves, and leftOnce ends those a stopped
+	// incentru left.
+	apartRuns sync.WaitGroup
+	leftOnce  sync.Once
 }
 
 // New returns an engine.
@@ -566,22 +575,25 @@ func Check(r contract.Routine) error {
 			return fmt.Errorf("do %d: %w", i+1, err)
 		}
 		n := 0
-		for _, set := range []bool{d.Check != nil, d.Tell != nil, d.Task != nil, d.List != nil, d.Review != nil, d.CheckUp != nil} {
+		for _, set := range []bool{d.Check != nil, d.Tell != nil, d.Task != nil, d.List != nil, d.Review != nil, d.CheckUp != nil, d.Reports != nil} {
 			if set {
 				n++
 			}
 		}
 		where := fmt.Sprintf("do %d", i+1)
 		if n != 1 {
-			return fmt.Errorf("%s: give exactly one of check, tell, task, list, review and check_up", where)
+			return fmt.Errorf("%s: give exactly one of check, tell, task, list, review, check_up and reports", where)
 		}
 		switch {
 		case d.Check != nil && len(d.Check.Watches) == 0:
 			return fmt.Errorf("%s: name the watches", where)
 		case d.Task != nil:
 			id := d.Task.ID
-			if !slices.ContainsFunc([]string{tasks.PrefixRecipe, tasks.PrefixTask, tasks.PrefixAction, tasks.PrefixOwn}, func(p string) bool { return strings.HasPrefix(id, p) }) {
-				return fmt.Errorf("%s: a task is recipe:<key>, task:<connection>:<key>, action:<connection>:<key> or own:<id>", where)
+			if !slices.ContainsFunc([]string{tasks.PrefixRecipe, tasks.PrefixTask, tasks.PrefixEvery, tasks.PrefixAction, tasks.PrefixOwn}, func(p string) bool { return strings.HasPrefix(id, p) }) {
+				return fmt.Errorf("%s: a task is recipe:<key>, every:<connector>:<key>, task:<connection>:<key>, action:<connection>:<key> or own:<id>", where)
+			}
+			if strings.HasPrefix(id, tasks.PrefixOwn) && slices.ContainsFunc(d.Task.Systems, isClient) {
+				return fmt.Errorf("%s: a task you made runs on the systems it was made with, not on a client's", where)
 			}
 			for _, k := range sortedKeys(d.Task.Input) {
 				if err := compiles(where+": input "+k, d.Task.Input[k]); err != nil {
@@ -590,6 +602,8 @@ func Check(r contract.Routine) error {
 			}
 		case d.Review != nil && d.Review.Filter != "" && !slices.Contains(access.Filters, d.Review.Filter):
 			return fmt.Errorf("%s: a review's filter is one of %s", where, strings.Join(access.Filters, ", "))
+		case d.Reports != nil && d.Reports.Report != "" && !contract.IsReport(strings.TrimPrefix(d.Reports.Report, tasks.PrefixRecipe)):
+			return fmt.Errorf("%s: reports takes a ready-made report, such as recipe:report", where)
 		case d.List != nil && d.List.From != "found" && d.List.From != "index":
 			return fmt.Errorf("%s: a list is from found or from index", where)
 		case d.List != nil && !ValidID(d.List.Name):

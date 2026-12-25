@@ -26,9 +26,9 @@ const (
 	FullNameTurns = "@name_turns" // Popescu Ana Maria
 )
 
-// foldColumn is a column's name or an input's label as they are compared: small ASCII letters,
+// FoldColumn is a column's name or an input's label as they are compared: small ASCII letters,
 // with one space for every dash, underscore and point.
-func foldColumn(s string) string {
+func FoldColumn(s string) string {
 	s = strings.ToLower(values.ASCIIFold(s))
 	return strings.Join(strings.FieldsFunc(s, func(r rune) bool {
 		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9')
@@ -84,11 +84,11 @@ func (d Def) Fillable() []contract.TaskInput {
 
 // likeness is how well a column's name fits an input, or 0 when it does not.
 func likeness(d Def, in contract.TaskInput, s *index.Searcher, column string, say func(string) string) int {
-	c := foldColumn(column)
+	c := FoldColumn(column)
 	if c == "" {
 		return 0
 	}
-	own := []string{foldColumn(in.Key), foldColumn(in.Label), foldColumn(say(in.Label))}
+	own := []string{FoldColumn(in.Key), FoldColumn(in.Label), FoldColumn(say(in.Label))}
 	picks := contract.IsIndexKind(in.Type)
 	if picks && isCode(column) {
 		if factLabel(d, in, s, column) != "" {
@@ -164,7 +164,7 @@ func guess(d Def, s *index.Searcher, columns []string, remembered map[string]str
 		}
 	}
 	for _, c := range columns {
-		if to, ok := remembered[foldColumn(c)]; ok && valid(to) && !taken[to] {
+		if to, ok := remembered[FoldColumn(c)]; ok && valid(to) && !taken[to] {
 			give(c, to)
 		}
 	}
@@ -192,7 +192,7 @@ func guess(d Def, s *index.Searcher, columns []string, remembered map[string]str
 			if _, done := out[c]; done {
 				continue
 			}
-			f := foldColumn(c)
+			f := FoldColumn(c)
 			full, turns := slices.Contains(fullNames, f), slices.Contains(turnsNames, f)
 			switch {
 			case !full && !turns || taken["last_name"]:
@@ -262,7 +262,7 @@ func (s *Store) rememberColumns(task string, match map[string]string) error {
 		all[task] = map[string]string{}
 	}
 	for c, to := range match {
-		if k := foldColumn(c); k != "" {
+		if k := FoldColumn(c); k != "" {
 			all[task][k] = to
 		}
 	}

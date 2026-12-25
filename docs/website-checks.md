@@ -21,6 +21,10 @@ In the incentru app, choose **Add a system**, then **Any website**, and type the
 as `example.org`. You can add several websites to one system: put each address on its own line, or
 separate them with commas.
 
+To give each website a system of its own, choose **Add many websites** and paste the addresses or
+choose a spreadsheet, or use `incentru connection add-many <file>`. See
+[Add many websites at once](clients.md#add-many-websites-at-once).
+
 On a server, the same works from the command line:
 
 ```sh
@@ -57,7 +61,9 @@ once when a site stops working and once when it is back:
 > example.org is back. It was down for about 45 minutes.
 
 The time is as exact as the checks, so within 15 minutes or so. On a server, or for a website added
-from the command line, turn it on with `incentru routines on site_down`.
+from the command line with `connection add`, turn it on with `incentru routines on site_down`.
+With more than 10 websites as systems of their own, they take turns over the 15 minutes (see
+[With many systems](routines.md#with-many-systems)).
 
 To hear of it away from the computer, choose email, a chat or your phone in
 [How to reach you](routines.md#how-to-reach-you).

@@ -56,8 +56,9 @@ func overOnly(fs []found) bool {
 
 // openAndOver compares what the watches found with what was still open, and remembers it. It
 // gives what is new and what is over. A watch that could not run changes nothing, and neither a
-// watch that is gone nor changed settings make anything over. ok says which watches ran.
-func (e *Engine) openAndOver(r contract.Routine, fs []found, ok map[string]bool, now time.Time) (fresh, over []found) {
+// watch that is gone nor changed settings make anything over. ok says which watches ran, and rest
+// those whose turn it was not: what they found stays as it was.
+func (e *Engine) openAndOver(r contract.Routine, fs []found, ok, rest map[string]bool, now time.Time) (fresh, over []found) {
 	settings := e.settingsPrints()
 	// Each item with a sentence of its own can be told of again, by itself, once it is over.
 	alone := map[string]found{}
@@ -98,7 +99,7 @@ func (e *Engine) openAndOver(r contract.Routine, fs []found, ok map[string]bool,
 				continue
 			}
 			ran, known := ok[o.Finding.Watch]
-			if known && !ran {
+			if known && !ran || rest[o.Finding.Watch] {
 				continue
 			}
 			delete(s.Open, k)
@@ -121,7 +122,12 @@ func (e *Engine) openAndOver(r contract.Routine, fs []found, ok map[string]bool,
 		if len(s.Open) == 0 && len(over) > 0 {
 			s.Told = ""
 		}
-		if len(ok) > 0 && !slices.Contains(slices.Collect(maps.Values(ok)), false) {
+		// With watches that rest, all have looked once each ran since the round began.
+		whole := !s.Missed
+		for ref := range rest {
+			whole = whole && !s.Ran[ref].Before(s.Cursor)
+		}
+		if len(ok) > 0 && whole && !slices.Contains(slices.Collect(maps.Values(ok)), false) {
 			s.Checked = now
 		}
 		return nil

@@ -41,6 +41,7 @@ a key only this node holds.
 Commands:
   list                       List the local connections
   add <connector> --name N   Add a connection
+  add-many <file|->          Add every website of a list or a spreadsheet
   email <address>            Send email from an address, and read it with --read, from its
                              password alone
   set <name>                 Change a connection's fields
@@ -75,6 +76,10 @@ was read from, unless that connection allows a flow to the one the call goes to:
                                    kinds are email, phone, name, group, id and value, and none
                                    means every kind
   --remove-flow target[:kind,...]  stop the flow to target, or only those kinds
+
+Who the system is looked after for (see "incentru clients"):
+  --client NAME              for add and set, the client it goes under, added when there is none
+                             called that; "" takes it out. For list, only that client's.
 
 Every command takes --state-dir. Run "incentru connection <command> -h" for its options.
 `
@@ -163,6 +168,8 @@ func runConnection(ctx context.Context, args []string, stdout, stderr io.Writer,
 		return connectionList(args[1:], stdout, stderr, getenv)
 	case "add":
 		return connectionEdit(args[1:], true, stdout, stderr, getenv)
+	case "add-many":
+		return connectionAddMany(ctx, args[1:], stdout, stderr, getenv)
 	case "email":
 		return connectionEmail(ctx, args[1:], stdout, stderr, getenv)
 	case "set":
@@ -196,12 +203,20 @@ func complain(stderr io.Writer, code int, format string, a ...any) int {
 
 func connectionList(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
 	l := newLocalFlags("connection list", stderr)
+	only := l.flags.String("client", "", "list only the connections under this client")
 	if _, code, ok := l.parse(args); !ok {
 		return code
 	}
 	_, data, directory, err := l.open(getenv)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
+	}
+	if *only != "" {
+		k, ok := data.ClientByName(*only)
+		if !ok {
+			return complain(stderr, 1, "there is no client called %q", *only)
+		}
+		data.Connections = slices.DeleteFunc(data.Connections, func(c local.Connection) bool { return c.Client != k.ID })
 	}
 	if len(data.Connections) == 0 {
 		fmt.Fprintln(stdout, "no local connections")
@@ -482,11 +497,14 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 	var outside outsideFlag
 	l.flags.Var(&outside, "outside-content", "true, false or default: whether the system holds text people outside "+
 		"an AI session can write (tickets, comments, articles, mail); once a session reads such text, its changes wait for approval")
+	under := l.flags.String("client", "", "the client the system is looked after for; \"\" for none")
 	name := l.flags.String("name", "", "the connection's name: lower-case letters, digits, '-' and '_'")
 	positional, code, ok := l.parse(args)
 	if !ok {
 		return code
 	}
+	clientGiven := false
+	l.flags.Visit(func(f *flag.Flag) { clientGiven = clientGiven || f.Name == "client" })
 	description, described, classes, err := about.value(l.flags)
 	if err != nil {
 		return complain(stderr, 2, "%v", err)
@@ -505,15 +523,20 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 		if i < 0 {
 			return complain(stderr, 1, "there is no system called %q", positional[0])
 		}
-		if fields.empty() && len(allowFlows)+len(removeFlows) == 0 && !described && !outside.set {
+		if fields.empty() && len(allowFlows)+len(removeFlows) == 0 && !described && !outside.set && !clientGiven {
 			return complain(stderr, 2, "give the fields to change (--set, --json, --secret, --secret-file, --unset), "+
 				"the flows (--allow-flow, --remove-flow), the description (--description, --description-file, --openapi) "+
-				"or --outside-content")
+				"--outside-content or --client")
 		}
 		if err := changeFlows(&data, data.Connections[i].ID, allowFlows, removeFlows); err != nil {
 			return complain(stderr, 1, "%v", err)
 		}
 		c := data.Connections[i]
+		if clientGiven {
+			if err := clientFlag(&data, &c, *under); err != nil {
+				return complain(stderr, 1, "%v", err)
+			}
+		}
 		if !fields.empty() || outside.set {
 			ic, err := loadImportContext(directory)
 			if err != nil {
@@ -594,6 +617,9 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 		}
 	}
 	if err := applyChanges(store, &c, ch); err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	if err := clientFlag(&data, &c, *under); err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
 	c.Description = description

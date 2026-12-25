@@ -20,6 +20,7 @@ import (
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/desktop"
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -151,7 +152,7 @@ func upperFirst(s string) string {
 func taskSummary(ctx context.Context, d tasks.Def) client.TaskSummary {
 	t := texts{i18n.From(ctx), d.Module(), d.Own != nil}
 	s := client.TaskSummary{ID: d.ID, Title: t.of(d.Title), Description: t.of(d.Description), Family: d.Family,
-		Systems: d.Systems(), Joins: d.Joins, Changes: d.Changes(), Many: d.Many(), ForList: d.ListOffered()}
+		Systems: d.Systems(), Joins: d.Joins, Changes: d.Changes(), Many: d.Many(), ForList: d.ListOffered() && !d.Every, Several: d.Every}
 	s.Report, s.Alone, s.Written = !s.Changes, d.Alone(), d.Written != nil
 	if s.Own = d.Own != nil; s.Own {
 		s.File = d.File != ""
@@ -173,6 +174,9 @@ func taskSummary(ctx context.Context, d tasks.Def) client.TaskSummary {
 	}
 	if !d.Recipe && len(d.Parts) == 1 {
 		s.Fits = d.Parts[0].Task.Fits
+		if strings.HasPrefix(d.ID, tasks.PrefixTask) {
+			s.Same = d.Parts[0].Conn.Connector + ":" + d.Parts[0].Task.Key
+		}
 	}
 	return s
 }
@@ -217,10 +221,15 @@ func (o *nodeOps) Tasks(ctx context.Context, system string) ([]client.TaskSummar
 		return nil, err
 	}
 	out := []client.TaskSummary{}
+	covered := tasks.Covered(defs)
 	for _, d := range defs {
-		if system == "" || strings.Contains(","+strings.Join(d.Systems(), ",")+",", ","+system+",") {
-			out = append(out, taskSummary(ctx, d))
+		// A system's own page has its own tasks, not those for several systems at once.
+		if system != "" && (d.Every || !slices.Contains(d.Systems(), system)) {
+			continue
 		}
+		s := taskSummary(ctx, d)
+		s.Every = covered[d.ID]
+		out = append(out, s)
 	}
 	return out, nil
 }
@@ -426,15 +435,66 @@ func (o *nodeOps) PreviewTask(ctx context.Context, id string, req client.TaskReq
 	if err != nil {
 		return client.TaskPlan{}, err
 	}
+	only, err := o.onlySystems(req.Only, req.Client)
+	if err != nil {
+		return client.TaskPlan{}, err
+	}
 	each := make([]tasks.Each, 0, len(req.Each))
 	for _, x := range req.Each {
 		each = append(each, tasks.Each{Person: x.Person, Systems: x.Systems})
 	}
-	p, err := e.Plan(ctx, id, tasks.Request{Inputs: req.Inputs, Steps: req.Steps, Systems: req.Systems, Each: each}, nil)
+	p, err := e.Plan(ctx, id, tasks.Request{Inputs: req.Inputs, Steps: req.Steps, Systems: req.Systems, Each: each, Only: only,
+		Client: o.clientName(req.Client)}, nil)
 	if err != nil {
 		return client.TaskPlan{}, taskProblem(ctx, err)
 	}
 	return o.planView(ctx, p), nil
+}
+
+// clientName is the name of the client with the id, or "".
+func (o *nodeOps) clientName(id string) string {
+	if id == "" {
+		return ""
+	}
+	_, d, err := o.open()
+	if err != nil {
+		return ""
+	}
+	c, _ := d.Client(id)
+	return c.Name
+}
+
+// onlySystems are the ids of the connections a task may run on: those of the client with the id
+// under, and of them those called names. It is nil when neither is given, which is every system.
+func (o *nodeOps) onlySystems(names []string, under string) ([]string, error) {
+	if names == nil && under == "" {
+		return nil, nil
+	}
+	_, d, err := o.open()
+	if err != nil {
+		return nil, err
+	}
+	ids := []string{}
+	if under != "" {
+		if _, ok := d.Client(under); !ok {
+			return nil, clientProblem(local.ErrNoClient)
+		}
+		ids = d.ClientConns(under)
+	}
+	if names == nil {
+		return ids, nil
+	}
+	out := []string{}
+	for _, n := range names {
+		i := d.Find(n)
+		if i < 0 {
+			return nil, client.Problemf(http.StatusNotFound, "There is no system called %q.", n)
+		}
+		if id := d.Connections[i].ID; under == "" || slices.Contains(ids, id) {
+			out = append(out, id)
+		}
+	}
+	return out, nil
 }
 
 func (o *nodeOps) planView(ctx context.Context, p *tasks.Plan) client.TaskPlan {
@@ -565,6 +625,13 @@ func shownView(t texts, s *tasks.Shown) client.TaskShown {
 func (o *nodeOps) shownViews(ctx context.Context, p *tasks.Plan) []client.TaskShown {
 	var out []client.TaskShown
 	lang := i18n.From(ctx)
+	if p.OnEach() {
+		t := texts{lang: lang, module: o.moduleOf(p.Systems[0].Connector)}
+		for _, s := range p.Together() {
+			out = append(out, shownView(t, s))
+		}
+		return out
+	}
 	for _, s := range p.Systems {
 		t := texts{lang: lang, module: o.moduleOf(s.Connector)}
 		for _, st := range s.Steps {

@@ -18,7 +18,7 @@ import (
 func (r *Report) names() []string {
 	var out []string
 	for _, s := range r.Sections {
-		if s.Conn != "" {
+		if s.Conn != "" || s.Family != "people" {
 			continue
 		}
 		for _, l := range s.Lists {
@@ -58,7 +58,7 @@ func (r *Report) Masked(lang string, known []copies.Word, now time.Time) (*Repor
 	}
 	sc := copies.NewScanner(words)
 	tab := masking.NewTable()
-	m := r.Clone()
+	m := r.Gathered().Clone()
 	m.Cells(func(s string) string { return sc.Scan(s, tab) })
 	sheet := m.Sheet(lang)
 	c := &copies.Copy{ID: copies.NewID(), Made: now, Title: sheet.Title, Kind: copies.KindPage,
@@ -70,7 +70,7 @@ func (r *Report) Masked(lang string, known []copies.Word, now time.Time) (*Repor
 // and the period before, then one table per list.
 func (r *Report) Sheet(lang string) *copies.Sheet {
 	period := PeriodWords(lang, r.Period)
-	sh := &copies.Sheet{Title: r.Title + ", " + period}
+	sh := &copies.Sheet{Title: r.Heading(lang) + ", " + period}
 	for _, s := range r.Sections {
 		title := s.Title
 		tr := func(t string) string { return t }
@@ -108,7 +108,7 @@ func (r *Report) Sheet(lang string) *copies.Sheet {
 			if len(sec.Columns) == 0 {
 				sec.Columns = []string{tr(l.Label)}
 			}
-			sec.Rows = append(sec.Rows, l.Rows...)
+			sec.Rows = append(sec.Rows, l.Cells(lang)...)
 			if len(l.Rows) == 0 {
 				sec.Rows = append(sec.Rows, fill([]string{i18n.T(lang, "Nothing in this period")}, len(sec.Columns)))
 			}

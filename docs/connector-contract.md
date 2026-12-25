@@ -595,7 +595,9 @@ app: `update_website` (Update the website safely), `refund_order` (Refund an ord
 `someone_leaving` (Someone is leaving), `someone_joining` (Someone is joining), `announcement` (Send an announcement) and `report` (Monthly
 report). A module joins one with `recipe`, and contributes the steps that do that job in its system.
 Incentru puts the steps of every connection that joined into one task, and asks the recipe's inputs
-once. A joining task takes the recipe's inputs and declares none of its own.
+once. A joining task takes the recipe's inputs and declares none of its own. One more ready-made
+task, `administrators` (Who is an administrator?), has no steps and can't be joined: incentru
+answers it from the list of people it keeps.
 
 ```json
 {"key": "turn_off_account", "title": "Turn off their account", "recipe": "someone_leaving",

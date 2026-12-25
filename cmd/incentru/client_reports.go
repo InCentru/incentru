@@ -16,14 +16,15 @@ func reportView(lang string, r *tasks.Report, module func(connector string) *con
 	if r == nil {
 		return nil
 	}
-	v := &client.ReportPage{Plan: r.Plan, Title: i18n.T(lang, r.Title), Made: r.Made, Period: tasks.PeriodWords(lang, r.Period),
+	r = r.Gathered()
+	v := &client.ReportPage{Plan: r.Plan, Title: i18n.T(lang, r.Title), Client: r.Client, Made: r.Made, Period: tasks.PeriodWords(lang, r.Period),
 		From: r.Period.From, To: r.Period.To, Sections: []client.ReportSection{}}
 	if r.Before.From != "" {
 		v.Before = tasks.PeriodWords(lang, r.Before)
 	}
 	for _, s := range r.Sections {
 		t := texts{lang: lang}
-		if s.Conn != "" && module != nil {
+		if s.Connector != "" && module != nil {
 			t.module = module(s.Connector)
 		}
 		sec := client.ReportSection{Title: s.Title, Connector: s.Connector, Family: s.Family,
@@ -48,7 +49,7 @@ func reportView(lang string, r *tasks.Report, module func(connector string) *con
 			sec.Figures = append(sec.Figures, fv)
 		}
 		for _, l := range s.Lists {
-			lv := client.ReportList{Label: t.of(l.Label), Columns: []string{}, Rows: l.Rows, More: l.More, Cut: l.Cut}
+			lv := client.ReportList{Label: t.of(l.Label), Columns: []string{}, Rows: l.Cells(lang), More: l.More, Cut: l.Cut}
 			for _, c := range l.Columns {
 				lv.Columns = append(lv.Columns, t.of(c))
 			}

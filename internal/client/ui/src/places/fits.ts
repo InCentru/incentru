@@ -6,6 +6,7 @@
 import { inList } from "../lib/picked";
 import type { Account, ActionSummary, TaskAbout, TaskRun, TaskSummary } from "../lib/types";
 import { withoutTasks } from "./actions";
+import { single } from "./tasks";
 
 export interface Fit {
   id: string;
@@ -27,7 +28,7 @@ const on = (task: TaskSummary, systems: Set<string>) => (task.systems || []).som
 export function fitting(tasks: TaskSummary[], kind: string, systems: string[], states: string[] = []): Fit[] {
   const where = new Set(systems);
   const now = (k: TaskSummary) => !k.fits?.length || k.fits.some((f) => states.includes(f));
-  const found = tasks.filter((k) => (k.picks || []).includes(kind) && on(k, where) && now(k));
+  const found = single(tasks).filter((k) => (k.picks || []).includes(kind) && on(k, where) && now(k));
   const ready = new Set(found.filter((k) => k.id.startsWith(RECIPE)).map((k) => k.id.slice(RECIPE.length)));
   const shown = found.filter((k) => !k.joins || !ready.has(k.joins));
   shown.sort((a, b) => Number(a.id.startsWith(RECIPE)) - Number(b.id.startsWith(RECIPE)));

@@ -33,6 +33,7 @@ type Ops interface {
 	CheckUpOps
 	TaskOps
 	ListOps
+	ClientOps
 	OwnTaskOps
 	RoutineOps
 	ReachOps
@@ -1010,6 +1011,8 @@ type ConnectionView struct {
 	Logo string `json:"logo,omitempty"`
 	// Host is the host of a website connection's first address, or "" for other connectors.
 	Host string `json:"host,omitempty"`
+	// Client is the id of the client the system is under, or "".
+	Client string `json:"client,omitempty"`
 }
 
 // ImportChoice is the owner's choice for one connection.
@@ -1043,6 +1046,8 @@ type ConnectionEdit struct {
 	// SignIn is the handle of a sign-in finished in the Client, whose tokens go into the
 	// connection's fields.
 	SignIn string `json:"sign_in,omitempty"`
+	// Client, when given, is the id of the client the system goes under; "" takes it out.
+	Client *string `json:"client,omitempty"`
 }
 
 // TestResult is the outcome of a connection's test. It carries counts from the target's

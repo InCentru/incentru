@@ -200,6 +200,10 @@ const (
 	TaskPlaceholder    = "{system}"
 )
 
+// RecipeAdmins is the recipe that says who is an administrator of each system. It has no steps:
+// the list of people incentru keeps answers it, so no module joins it.
+const RecipeAdmins = "administrators"
+
 // RecipeReport is the recipe whose steps only read.
 const RecipeReport = "report"
 
@@ -366,7 +370,7 @@ func checkTasks(m Module) error {
 		}
 		if t.Recipe != "" {
 			switch {
-			case Recipe(t.Recipe) == nil:
+			case Recipe(t.Recipe) == nil, t.Recipe == RecipeAdmins:
 				return fmt.Errorf("task %q: there is no recipe %q", t.Key, t.Recipe)
 			case len(t.Inputs) > 0:
 				return fmt.Errorf("task %q joins the recipe %q, so it takes the recipe's inputs and declares none of its own", t.Key, t.Recipe)

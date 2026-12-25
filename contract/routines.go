@@ -90,6 +90,19 @@ type Do struct {
 	// CheckUp checks systems for what to fix and tells the person what changed since the last
 	// time.
 	CheckUp *DoCheckUp `json:"check_up,omitempty"`
+	// Reports makes a report for each client, of that client's systems alone, and emails it to them.
+	Reports *DoReports `json:"reports,omitempty"`
+}
+
+// DoReports makes a report for each client and emails it to the client's addresses.
+type DoReports struct {
+	// Report is the ready-made report, "recipe:<key>"; the monthly report without it.
+	Report string `json:"report,omitempty"`
+	// Clients are the clients it is for, by id or name; every client that has systems without them.
+	Clients []string `json:"clients,omitempty"`
+	// To are the addresses for a client that has none; "input.<key>" takes them from the routine's
+	// inputs. Without them it goes to the person's own addresses in Settings.
+	To []string `json:"to,omitempty"`
 }
 
 // DoCheckUp checks each system for what to fix.
@@ -132,10 +145,15 @@ type DoTell struct {
 	Via []string `json:"via,omitempty"`
 }
 
-// DoTask runs a task: "recipe:<key>", "task:<connection>:<key>", "action:<connection>:<key>" or
+// ClientPrefix starts an entry of DoTask.Systems that stands for all the systems of a client, by
+// the client's id or name, as they are when the routine runs.
+const ClientPrefix = "client:"
+
+// DoTask runs a task: "recipe:<key>", "every:<connector>:<key>", "task:<connection>:<key>", "action:<connection>:<key>" or
 // "own:<id>" for one a person made.
 // Input maps each of the task's inputs to a CEL expression. Systems, when given, are the only
-// connections it runs on; "input.<key>" takes the connection from the routine's inputs.
+// connections it runs on; "input.<key>" takes the connection from the routine's inputs,
+// and "client:<id or name>" stands for a client's.
 type DoTask struct {
 	ID      string            `json:"id"`
 	Input   map[string]string `json:"input,omitempty"`
@@ -185,7 +203,9 @@ type ReadyRoutine struct {
 	// Needs are the topics and recipes the routine needs at least one of: without any on the
 	// person's systems it cannot be turned on. "accounts" is a system whose people are listed, and
 	// "systems" any system at all.
-	Needs   []string       `json:"needs,omitempty"`
+	Needs []string `json:"needs,omitempty"`
+	// Clients says it is also of use only once there is a client.
+	Clients bool           `json:"clients,omitempty"`
 	Inputs  []RoutineInput `json:"inputs,omitempty"`
 	Routine Routine        `json:"routine"`
 }
