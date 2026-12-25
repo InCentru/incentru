@@ -317,6 +317,34 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 	if err != nil {
 		return nil, err
 	}
+	p, err := e.plan(ctx, d, req, prepare, planFrom{searcher: e.searcher(), conns: e.conns})
+	if err != nil {
+		return nil, err
+	}
+	now := e.cfg.Now()
+	e.mu.Lock()
+	for k, old := range e.plans {
+		if now.After(old.Expires) {
+			delete(e.plans, k)
+			delete(e.reports, k)
+		}
+	}
+	e.plans[p.ID] = p
+	e.mu.Unlock()
+	return p, nil
+}
+
+// planFrom is what a plan is worked out from besides the task and the request. Many plans can
+// share it.
+type planFrom struct {
+	searcher *index.Searcher
+	conns    func() ([]Conn, error)
+	// person, when set, is who the task makes accounts for, already worked out.
+	person *NewPerson
+}
+
+// plan works out task d as Plan does, without keeping the plan for Start.
+func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, from planFrom) (*Plan, error) {
 	if d.Problem != nil {
 		return nil, &ProblemError{*d.Problem}
 	}
@@ -334,9 +362,10 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 			delete(checked, k)
 		}
 	}
-	searcher := e.searcher()
+	searcher := from.searcher
 	p := &Plan{ID: newID(), Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
-		req: req, prepare: prepare, seen: req.Seen, carry: req.Carry, BySeen: req.Seen != nil, ByCarry: req.Carry != nil, form: d.Inputs}
+		req: req, prepare: prepare, seen: req.Seen, carry: req.Carry, BySeen: req.Seen != nil, ByCarry: req.Carry != nil, form: d.Inputs,
+		Person: from.person}
 	for _, in := range d.Inputs {
 		switch {
 		case in.Type == "password":
@@ -366,7 +395,7 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 		}
 	default:
 		for _, part := range d.Parts {
-			if err := e.planPart(ctx, p, d, part, checked, left, searcher, jobs); err != nil {
+			if err := e.planPart(ctx, p, d, part, checked, left, from, jobs); err != nil {
 				return nil, err
 			}
 		}
@@ -391,21 +420,12 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 	p.Report = changes == 0 && !slices.ContainsFunc(p.Systems, func(s *System) bool {
 		return slices.ContainsFunc(s.Steps, func(st *Step) bool { return st.Changes })
 	})
-	e.mu.Lock()
-	for k, old := range e.plans {
-		if now.After(old.Expires) {
-			delete(e.plans, k)
-			delete(e.reports, k)
-		}
-	}
-	e.plans[p.ID] = p
-	e.mu.Unlock()
 	return p, nil
 }
 
 // planPart works out the task's steps on one connection: it fills in and binds the inputs for it,
 // and adds the system to the plan.
-func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checked map[string]any, left []string, searcher *index.Searcher, jobs *previews) error {
+func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checked map[string]any, left []string, from planFrom, jobs *previews) error {
 	s := &System{Conn: part.Conn.Name, ConnID: part.Conn.ID, Connector: part.Conn.Connector, Action: d.Action, conn: part.Conn}
 	p.Systems = append(p.Systems, s)
 	if on, ok := p.req.Systems[s.Conn]; ok && !on {
@@ -422,17 +442,17 @@ func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checke
 			in = filled
 		}
 	}
-	s.fill(d, part, in, left, searcher)
+	s.fill(d, part, in, left, from.searcher)
 	if s.LeftOut == nil {
 		if d.joining() {
 			if p.Person == nil {
 				var err error
-				conns, _ := e.conns()
-				if p.Person, err = newPerson(d.Inputs, searcher, conns, in); err != nil {
+				conns, _ := from.conns()
+				if p.Person, err = newPerson(d.Inputs, from.searcher, conns, in); err != nil {
 					return err
 				}
 			}
-			snap := snapOf(searcher, part.Conn)
+			snap := snapOf(from.searcher, part.Conn)
 			joinSystem(s, p.Person, snap)
 			if c, _ := s.Bound["colleague"].(map[string]any); !empty(in["colleague"]) && c["found"] != true && snap != nil && !p.req.Systems[s.Conn] {
 				// The colleague does not use this system, so the new person starts without it.
@@ -814,7 +834,7 @@ func (e *Engine) previewItem(ctx context.Context, p *Plan, s *System, st *Step, 
 	var before map[string]any
 	failed := false
 	if plan.Read != "" {
-		before, failed = preview.ReadBefore(ctx, preview.RunFunc(e.cfg.Run), s.conn.C, &s.conn.Connection, plan.Read, plan.ReadInput, "task-preview-"+newID())
+		before, failed = preview.ReadBefore(ctx, preview.RunFunc(e.read), s.conn.C, &s.conn.Connection, plan.Read, plan.ReadInput, "task-preview-"+newID())
 		e.record(callInfo{step: it.ID}, s, plan.Read, false, !failed, true)
 	}
 	it.Preview, it.Before = plan.Make(before, failed, e.cfg.Now(), nil), before
@@ -888,8 +908,8 @@ func (e *Engine) call(ctx context.Context, s *System, input map[string]any, acti
 	e.seq++
 	id := fmt.Sprintf("task-%d", e.seq)
 	e.mu.Unlock()
-	r, detail := e.cfg.Run(ctx, &agentv2.Task{TaskId: id, DryRun: dry, Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
-		Connector: s.Connector, Action: action, InputJson: raw, Connection: pc}}})
+	r, detail := e.run(ctx, &agentv2.Task{TaskId: id, DryRun: dry, Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
+		Connector: s.Connector, Action: action, InputJson: raw, Connection: pc}}}, sentOnce(s.action(action)))
 	var out any
 	if ok := r.GetSucceeded(); ok != nil {
 		_ = json.Unmarshal(ok.GetOutputJson(), &out)

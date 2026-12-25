@@ -38,13 +38,21 @@ func NewStore(state string, env *secrets.Envelope) *Store { return &Store{State:
 
 func (s *Store) dir() string { return filepath.Join(s.State, Dir, "runs") }
 
+// dirOf is the folder of a run: the one of its list, when it is a row of one.
+func (s *Store) dirOf(list string) string {
+	if list != "" {
+		return s.listDir(list)
+	}
+	return s.dir()
+}
+
 var runID = regexp.MustCompile(`^[a-f0-9]{16}$`)
 
 func sealName(id string) string { return "incentru-task-run:" + id }
 
 // Save writes the run, without its passwords.
 func (s *Store) Save(r *Run) error {
-	if !runID.MatchString(r.ID) {
+	if !runID.MatchString(r.ID) || r.List != "" && !runID.MatchString(r.List) {
 		return fmt.Errorf("bad run id %q", r.ID)
 	}
 	raw, err := json.Marshal(r)
@@ -67,18 +75,21 @@ func (s *Store) Save(r *Run) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := os.MkdirAll(s.dir(), 0o700); err != nil {
+	if err := os.MkdirAll(s.dirOf(r.List), 0o700); err != nil {
 		return err
 	}
-	return fileutil.WriteAtomic(s.dir(), r.ID, []byte(ref), 0o600)
+	return fileutil.WriteAtomic(s.dirOf(r.List), r.ID, []byte(ref), 0o600)
 }
 
-// Load reads a run.
-func (s *Store) Load(id string) (*Run, error) {
-	if !runID.MatchString(id) {
+// Load reads a run that is not a row of a list.
+func (s *Store) Load(id string) (*Run, error) { return s.LoadRow("", id) }
+
+// LoadRow reads the run of a row of the list.
+func (s *Store) LoadRow(list, id string) (*Run, error) {
+	if !runID.MatchString(id) || list != "" && !runID.MatchString(list) {
 		return nil, fmt.Errorf("run %q: %w", id, ErrNotFound)
 	}
-	b, err := os.ReadFile(filepath.Join(s.dir(), id))
+	b, err := os.ReadFile(filepath.Join(s.dirOf(list), id))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("run %q: %w", id, ErrNotFound)
 	}
@@ -99,7 +110,7 @@ func (s *Store) Load(id string) (*Run, error) {
 	return &r, nil
 }
 
-// List reads every run; a run that cannot be read is left out.
+// List reads every run that is not a row of a list; a run that cannot be read is left out.
 func (s *Store) List() ([]*Run, error) {
 	entries, err := os.ReadDir(s.dir())
 	if errors.Is(err, os.ErrNotExist) {

@@ -34,7 +34,7 @@ var (
 	goPMsg   = regexp.MustCompile(`\bi18n\.P\([^",]+,\s*` + lit + `\s*,\s*` + lit)
 	goProb   = regexp.MustCompile(`\bProblemf\([^",]+,\s*` + lit)
 	goFail   = regexp.MustCompile(`\bfail(?:Detail)?\(w,\s*[^",]+,\s*` + lit)
-	goMsg    = regexp.MustCompile(`\bi18n\.F\(\s*` + lit)
+	goMsg    = regexp.MustCompile(`\b(?:i18n\.F|bad)\(\s*` + lit)
 	goSignIn = regexp.MustCompile(`\b(?:failf|byHandf)\(\s*` + lit)
 
 	jsHole = regexp.MustCompile(`\{\w+\}`)

@@ -58,6 +58,8 @@ type TaskSummary struct {
 	Picks []string `json:"picks,omitempty"`
 	// Fits are the states of an account the task is for, such as "off".
 	Fits []string `json:"fits,omitempty"`
+	// ForList says the task can run for every row of a spreadsheet (POST /api/lists/read).
+	ForList bool `json:"for_list,omitempty"`
 	// Many is the input that several people can fill in at once, or empty when the task is for
 	// one person at a time.
 	Many string `json:"many,omitempty"`
@@ -359,6 +361,9 @@ type TaskRun struct {
 	// Passwords says what became of the first passwords the run made: "ready" to be shown once
 	// (POST /api/runs/{id}/passwords), "shown", or "gone"; "" when it made none.
 	Passwords string `json:"passwords,omitempty"`
+	// List is set, with the numbers of its rows, on a task that ran for a list. It has no systems
+	// and steps here: GET /api/lists/{id} has its rows.
+	List *ListCounts `json:"list,omitempty"`
 	// Welcome is a text for the person the run made accounts for.
 	Welcome *TaskWelcome `json:"welcome,omitempty"`
 }

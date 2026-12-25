@@ -311,6 +311,8 @@ export interface TaskSummary {
   written?: boolean;
   /** It cannot be a step of a task a person makes. */
   alone?: boolean;
+  /** It can run for every row of a spreadsheet. */
+  for_list?: boolean;
 }
 /** One of the several people a task runs for. */
 export interface TaskPerson {
@@ -690,6 +692,73 @@ export interface TaskRun {
   /** What became of the first passwords the run made; missing when it made none. */
   passwords?: "ready" | "shown" | "gone";
   welcome?: TaskWelcome;
+  /** It ran for every row of a spreadsheet: how that went. Its page is #list/<id>. */
+  list?: ListCounts;
+}
+
+/** ListDraft is a spreadsheet as it was read for a task, before its rows are checked. */
+export interface ListDraft {
+  draft: string;
+  sheets: string[];
+  sheet: string;
+  columns: string[];
+  first: string[][];
+  count: number;
+  /** For each column, the input it fills in; "@name" or "@name_turns" for a whole name; or "". */
+  match: Record<string, string>;
+  /** The task takes a whole name. */
+  names?: boolean;
+}
+
+export interface ListCounts {
+  count: number;
+  checked: number;
+  ready: number;
+  wrong: number;
+  nothing: number;
+  /** How many rows run, how many did, and how those went. */
+  total: number;
+  ran: number;
+  done: number;
+  failed: number;
+  undone: number;
+}
+
+export interface ListView extends ListCounts {
+  id: string;
+  task: string;
+  title: string;
+  state: "checking" | "checked" | "running" | "done" | "stopped" | "undoing" | "undone";
+  expires?: string;
+  started?: string;
+  finished?: string;
+  /** Why it stopped by itself. */
+  problem?: string;
+  /** The spreadsheet's kind; missing once it is no longer in memory. */
+  format?: "csv" | "xlsx";
+  can_undo: number;
+  cannot_undo: number;
+  /** The next result has the passwords incentru made. */
+  passwords?: boolean;
+  /** Missing when only the progress was asked for. */
+  rows?: ListRow[] | null;
+}
+
+export interface ListRow {
+  n: number;
+  name: string;
+  state: string;
+  problem?: string;
+  can_undo?: boolean;
+  changes?: ListChange[];
+}
+
+export interface ListChange {
+  system: string;
+  title: string;
+  values?: PreviewRow[];
+  names?: string[];
+  undo?: string;
 }
 
 /** TaskAbout is a person (by id) or a thing (by id and system) a run was given. */

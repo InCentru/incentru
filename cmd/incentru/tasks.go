@@ -45,8 +45,14 @@ Commands:
       --at <time>            run later, such as 2026-05-31T18:00:00+02:00
       --yes                  run without asking
       --json                 print the run as JSON
+  run <task> --rows <file>   run it for every row of a spreadsheet (.xlsx or .csv): all rows are
+                             checked first, and a row that fails does not stop the others
+      --column "<name>=key"  which input a column fills in, when its name does not say
+      --save <file>          write the result: the same rows, what happened to each, and the
+                             passwords incentru made
   runs [--json]              recent and scheduled runs
-  undo <run> [--step <id>]   undo a run's steps: all that can be undone, or the ones named
+  undo <run> [--step <id>]   undo a run's steps: all that can be undone, or the ones named;
+                             the id of a list undoes all its rows
   cancel <run>               cancel a scheduled run, or the steps a run still waits to run
   written [--json]           the jobs AI tools wrote for incentru, kept for 30 days
   save <written task>        keep one of them as your own task, to run without an AI tool
@@ -84,7 +90,10 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	yes := l.flags.Bool("yes", false, "run without asking")
 	name := l.flags.String("name", "", "what to call the saved task")
 	at := l.flags.String("at", "", "run at this time")
-	var inputs, steps repeated
+	rows := l.flags.String("rows", "", "run the task for every row of this spreadsheet")
+	save := l.flags.String("save", "", "write what happened to each row to this file")
+	var inputs, steps, columns repeated
+	l.flags.Var(&columns, "column", "what a column of the spreadsheet fills in, as name=input")
 	l.flags.Var(&inputs, "input", "an input, as key=value")
 	l.flags.Var(&steps, "step", "a step, as id=on or id=off (undo: a step id)")
 	positional, code, ok := l.parse(args[1:])
@@ -98,6 +107,11 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	var made *tasks.MadePasswords
 	if cmd == "run" && !*asJSON && stdinIsTerminal() && stdoutIsTerminal(stdout) {
 		made = tasks.NewMadePasswords()
+	}
+	if cmd == "run" && *rows != "" {
+		if made = nil; *save != "" {
+			made = tasks.NewMadePasswords() // for the file of --save
+		}
 	}
 	e, err := newTaskEngine(directory, *l.locksFile, getenv, log, nil, made)
 	if err != nil {
@@ -166,6 +180,12 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 				return complain(stderr, 2, "--at is a time such as 2026-05-31T18:00:00+02:00")
 			}
 		}
+		if *rows != "" {
+			if *at != "" {
+				return complain(stderr, 2, "a list runs at once: leave out --at")
+			}
+			return tasksRunList(ctx, e, id, req, listFlags{*rows, *save, columns, *yes, *asJSON}, in, stdout, stderr)
+		}
 		return tasksRun(ctx, e, id, req, when, *yes, *asJSON, in, stdout, stderr)
 	case "runs":
 		return tasksRuns(e, *asJSON, stdout, stderr)
@@ -173,6 +193,9 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		id, ok := need("run")
 		if !ok {
 			return 2
+		}
+		if code, isList := tasksUndoList(ctx, e, id, stdout, stderr); isList {
+			return code
 		}
 		done, r, err := e.Undo(ctx, id, steps, false)
 		if err != nil {
@@ -697,12 +720,17 @@ func tasksRuns(e *tasks.Engine, asJSON bool, stdout, stderr io.Writer) int {
 	if asJSON {
 		return printJSON(stdout, stderr, runs)
 	}
-	if len(runs) == 0 {
+	lists, err := e.Lists()
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	if len(runs)+len(lists) == 0 {
 		fmt.Fprintln(stdout, "No runs yet.")
 		return 0
 	}
 	w := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(w, "RUN\tTASK\tSTATE\tWHEN")
+	listLines(w, lists)
 	for _, r := range runs {
 		when := r.Started
 		if when.IsZero() {

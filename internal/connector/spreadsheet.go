@@ -187,7 +187,7 @@ func (pl sheetPlace) pick(in map[string]any) (sheetFile, error) {
 }
 
 // read reads a spreadsheet of the place as sheets.
-func (pl sheetPlace) read(f sheetFile) ([]sheetTable, error) {
+func (pl sheetPlace) read(f sheetFile) ([]Table, error) {
 	if tableKind(f.Name) == "" {
 		return nil, errOldSpreadsheet(f.Name)
 	}
@@ -209,9 +209,9 @@ func (pl sheetPlace) read(f sheetFile) ([]sheetTable, error) {
 }
 
 // pickSheet is the sheet the input names, or the first one.
-func pickSheet(ts []sheetTable, want string) (sheetTable, error) {
+func pickSheet(ts []Table, want string) (Table, error) {
 	if len(ts) == 0 {
-		return sheetTable{}, invalidf("the spreadsheet has no sheets incentru can read")
+		return Table{}, invalidf("the spreadsheet has no sheets incentru can read")
 	}
 	want = strings.TrimSpace(want)
 	if want == "" {
@@ -222,7 +222,7 @@ func pickSheet(ts []sheetTable, want string) (sheetTable, error) {
 			return t, nil
 		}
 	}
-	return sheetTable{}, &Error{Code: agentv2.ErrorCode_ERROR_CODE_NOT_FOUND, NoSideEffects: true,
+	return Table{}, &Error{Code: agentv2.ErrorCode_ERROR_CODE_NOT_FOUND, NoSideEffects: true,
 		Message: fmt.Sprintf("the spreadsheet has no sheet called %s", want)}
 }
 
@@ -306,7 +306,7 @@ func errorText(err error) string {
 
 // tableRows picks rows of a sheet by an input's columns, match, search, offset and limit, the way
 // the rows action and a mailbox's attachment rows read them.
-func tableRows(t sheetTable, in map[string]any) map[string]any {
+func tableRows(t Table, in map[string]any) map[string]any {
 	keep := t.Columns
 	if want := columnList(in["columns"]); len(want) > 0 {
 		keep = nil
@@ -422,7 +422,7 @@ func (s Spreadsheet) recordsAction(pl sheetPlace, conn, in map[string]any) (map[
 	}
 	limit := num(in["limit"], 5000)
 	people := columnList(conn["people"])
-	isPeople := func(file, sheet string, t sheetTable) bool {
+	isPeople := func(file, sheet string, t Table) bool {
 		if len(people) == 0 {
 			return t.column(emailColumns...) >= 0
 		}
@@ -453,7 +453,7 @@ func (s Spreadsheet) recordsAction(pl sheetPlace, conn, in map[string]any) (map[
 	return map[string]any{"people": orEmpty(persons), "things": orEmpty(things)}, nil
 }
 
-func peopleOf(file string, t sheetTable, limit int) []any {
+func peopleOf(file string, t Table, limit int) []any {
 	email := t.column(emailColumns...)
 	name := t.column(nameColumns...)
 	first, last := t.column("first name", "given name"), t.column("last name", "surname", "family name")
@@ -479,7 +479,7 @@ func peopleOf(file string, t sheetTable, limit int) []any {
 	return out
 }
 
-func thingsOf(file string, t sheetTable, limit int) []any {
+func thingsOf(file string, t Table, limit int) []any {
 	title := t.column(titleColumns...)
 	idc := t.column(idColumns...)
 	var out []any
@@ -523,7 +523,7 @@ func saveName(raw string) (string, string, error) {
 
 // saveSheets reads the sheets to save from an input: columns and rows, or sheets of their own.
 // Rows are lists of cells or objects of column to cell.
-func saveSheets(in map[string]any) ([]sheetTable, int, error) {
+func saveSheets(in map[string]any) ([]Table, int, error) {
 	var parts []map[string]any
 	if list, ok := in["sheets"].([]any); ok && len(list) > 0 {
 		for _, e := range list {
@@ -536,10 +536,10 @@ func saveSheets(in map[string]any) ([]sheetTable, int, error) {
 	} else {
 		parts = []map[string]any{in}
 	}
-	var out []sheetTable
+	var out []Table
 	total := 0
 	for i, p := range parts {
-		t := sheetTable{Name: str(p["sheet"]), Columns: columnList(p["columns"])}
+		t := Table{Name: str(p["sheet"]), Columns: columnList(p["columns"])}
 		if t.Name == "" {
 			t.Name = fmt.Sprintf("Sheet %d", i+1)
 		}

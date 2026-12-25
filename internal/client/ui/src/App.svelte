@@ -45,7 +45,9 @@
   import Session from "./places/Session.svelte";
   import OpenTask from "./places/OpenTask.svelte";
   import OwnTask from "./places/OwnTask.svelte";
+  import List from "./places/List.svelte";
   import TaskFlow from "./places/TaskFlow.svelte";
+  import TaskList from "./places/TaskList.svelte";
   import Tasks from "./places/Tasks.svelte";
   import Thing from "./places/Thing.svelte";
 
@@ -110,6 +112,8 @@
       {:else if app.route.name === "checkups"}<CheckUps />
       {:else if app.route.name === "checkup"}{#key app.route.arg}<CheckUp />{/key}
       {:else if app.route.name === "task"}{#key app.route.arg}<TaskFlow />{/key}
+      {:else if app.route.name === "task-list"}{#key app.route.arg}<TaskList />{/key}
+      {:else if app.route.name === "list"}{#key app.route.arg}<List />{/key}
       {:else if app.route.name === "run"}{#key app.route.arg}<Run />{/key}
       {:else if app.route.name === "own-task"}{#key app.route.arg}<OwnTask />{/key}
       {:else if app.route.name === "open-task"}<OpenTask />

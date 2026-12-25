@@ -104,6 +104,7 @@ type Engine struct {
 	// no store. A reader gets a copy, never the run a goroutine is changing.
 	snaps  map[string][]byte
 	active map[string]bool
+	lists  lists
 	// making are the passwords of the runs in hand here, by run and connection, so that every
 	// step of a system sends the same one.
 	making map[string]string
@@ -119,7 +120,7 @@ func New(cfg Config) *Engine {
 		cfg.Log = slog.New(slog.DiscardHandler)
 	}
 	return &Engine{cfg: cfg, plans: map[string]*Plan{}, reports: map[string]*Report{}, snaps: map[string][]byte{}, active: map[string]bool{},
-		making: map[string]string{}}
+		making: map[string]string{}, lists: lists{drafts: map[string]*ListDraft{}, jobs: map[string]*listJob{}}}
 }
 
 // The prefixes of a task's id.

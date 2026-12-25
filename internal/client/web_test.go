@@ -47,7 +47,7 @@ func TestPageFilesFitTheContentSecurityPolicy(t *testing.T) {
 }
 
 // maxScript is the most the app's script may weigh, so the first screen stays quick.
-const maxScript = 680_000
+const maxScript = 720_000
 
 // The built app is what the sources in ui/ become: one page, one script and one stylesheet, all
 // served from here.

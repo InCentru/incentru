@@ -243,6 +243,47 @@ A task that asks for one person, such as **Someone is leaving**, can run for up 
 them in [Who has access](access.md#one-task-for-several-people). When something fails for one person, the
 task goes on in their other systems and for the others, and the run counts as failed.
 
+## Do it for a list
+
+A task that changes something can run once for every row of a spreadsheet, such as new stock for 50 products
+or accounts for 20 new people. Open the task and choose **Do it for a list**.
+
+1. **Choose the rows.** An Excel or CSV file, or rows you paste, with the names of the columns in the
+   first row. A list has at most 1,000 rows and 10 MB. When the file has several sheets, you pick one.
+2. **Say which column is what.** incentru guesses from the names of the columns and shows the first values of
+   each. An input without a column can be the same for every row. What you choose is remembered for the next
+   file with the same columns. People and things are found by what the column says: an email address or a login,
+   or the name or number of a product, an order or a page. A column with both the first and the last name works
+   too.
+3. **Check every row.** Nothing changes yet. incentru looks up each row in the system and shows what is there now
+   and what it becomes. Rows that can't run come first, each with its number in the spreadsheet and the reason:
+   a product that isn't there, a name that fits two people, something that isn't a number, the same row twice, a
+   login already in use. Correct them and choose the file again, or go on without them: they never run. You can
+   also leave out rows that are ready.
+4. **Do it.** You say yes once, for all the rows. They run one after the other, and you can stop at any time: the
+   row in hand is finished first. A row that fails doesn't stop the others, unless the first five all fail.
+
+**Save the result** gives you the same table with what happened to each row. The passwords incentru makes for new
+accounts are only in that file: it doesn't keep them, so save the result before you close the app. **Undo** takes
+back every row that can be undone, or only one, for 30 days.
+
+When a system asks incentru to slow down, the list waits and goes on. One list is worked on at a time.
+
+A list isn't offered for reports, for a task that asks for nothing, or for one with a step that always waits some
+days. An optional step that waits is left out. A list runs at once: it can't be planned for later or
+be a routine, and a row whose first day is still to come doesn't run. AI tools can't start one.
+
+On a server:
+
+```sh
+incentru tasks run recipe:someone_joining --rows people.xlsx --save result.xlsx
+incentru tasks run task:shop:restock --rows stock.csv --column "New stock=quantity"
+incentru tasks undo <list>
+```
+
+`--column "Name=input"` says which input a column fills in (`Name=` leaves the column out), `--input` gives a value that
+is the same for every row, and `--save` writes the result.
+
 ## Undoing
 
 Each step that can be undone can be undone for 30 days: one step, or all of them, newest first. In
@@ -265,7 +306,10 @@ was made.
 ## What is kept
 
 Runs are kept on this computer, encrypted with the same key that protects your systems' passwords,
-for 30 days. Passwords typed for a task, and the first passwords incentru makes, are never written down.
+for 30 days. Passwords typed for a task, and the first passwords incentru makes, are never written down. Of a [list](#do-it-for-a-list)
+incentru keeps each row's number, name and what happened, and for each row that ran the same as for any other run, not the
+spreadsheet. The spreadsheet stays in memory for a day, so
+that the result can be saved, or until incentru stops.
 
 ## Locks and the activity record
 
@@ -329,9 +373,10 @@ days, on this computer only. It never keeps what an action was given or what it 
 ```sh
 incentru tasks list                              # the tasks you can run here
 incentru tasks list --actions --system shop      # every single action of one system
-incentru tasks show someone_leaving              # its inputs and steps
-incentru tasks run someone_leaving --input person=mei.chen@example.org
+incentru tasks show recipe:someone_leaving       # its inputs and steps
+incentru tasks run recipe:someone_leaving --input person=mei.chen@example.org
 incentru tasks run report --at 2026-05-31T18:00:00+02:00
+incentru tasks run recipe:someone_joining --rows people.xlsx --save result.xlsx   # once for every row
 incentru tasks runs                              # recent and scheduled runs
 incentru tasks undo <run> [--step <id>]
 incentru tasks cancel <run>

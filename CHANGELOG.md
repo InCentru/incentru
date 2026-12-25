@@ -4,6 +4,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Do a task for every row of a spreadsheet.** Choose **Do it for a list** on a task that changes something, then an
+  Excel or CSV file, or paste the rows. incentru matches the columns, checks every row before anything changes and shows
+  the wrong ones first. You say yes once, can stop at any time, save the same table with what happened to each row, and
+  undo the whole list. The file is read and never kept. On a server, use `incentru tasks run <task> --rows <file>`. See
+  [Do it for a list](docs/tasks.md#do-it-for-a-list).
+- **The busy demo's shop has 60 more products** (`incentru demo --size busy`).
 - **A step that fails in one system no longer stops a task in the others.** When a file can't be handed over
   in one system, **Someone is leaving** still turns off the person's accounts in the rest. **Someone is
   joining** and every other task over several systems work the same way. The run still counts as failed and

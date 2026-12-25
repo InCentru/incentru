@@ -237,49 +237,101 @@ func localPart(email string) string {
 
 // suggest works out a login and an address nobody has yet.
 func suggest(s *index.Searcher, conns []Conn, in map[string]any) Suggestion {
+	return newNamer(s, conns).suggest(in)
+}
+
+// namer suggests logins and addresses, for one new person after the other.
+type namer struct {
+	s        *index.Searcher
+	accounts []index.Account
+	// logins and emails are those in use, in small letters.
+	logins, emails       map[string]bool
+	loginForm, emailForm nameForm
+}
+
+func newNamer(s *index.Searcher, conns []Conn) *namer {
+	n := &namer{s: s, accounts: staff(s, conns), logins: map[string]bool{}, emails: map[string]bool{}}
+	n.loginForm = formOf(n.accounts, func(a index.Account) string { return localPart(a.Login) })
+	n.emailForm = formOf(n.accounts, func(a index.Account) string { return localPart(a.Email) })
+	if s != nil {
+		for _, snap := range s.Snaps {
+			for i := range snap.Accounts {
+				a := &snap.Accounts[i]
+				n.logins[strings.ToLower(a.Login)] = true
+				for _, email := range a.AllEmails() {
+					n.emails[email] = true
+				}
+			}
+		}
+	}
+	return n
+}
+
+// use marks a login and an address as in use.
+func (n *namer) use(login, email string) {
+	n.logins[strings.ToLower(login)], n.emails[strings.ToLower(email)] = true, true
+}
+
+// used says whether a login and an address are in use.
+func (n *namer) used(login, email string) (bool, bool) {
+	return n.logins[strings.ToLower(login)], n.emails[strings.ToLower(email)]
+}
+
+// give marks the login and the address as free again, where told to.
+func (n *namer) give(login, email string, freeLogin, freeEmail bool) {
+	if freeLogin {
+		delete(n.logins, strings.ToLower(login))
+	}
+	if freeEmail {
+		delete(n.emails, strings.ToLower(email))
+	}
+}
+
+// suggest works out a login and an address that are not in use.
+func (n *namer) suggest(in map[string]any) Suggestion {
 	first, last := foldedName(inputText(in, "first_name"), inputText(in, "last_name"))
 	if first == "" && last == "" {
 		return Suggestion{}
 	}
-	accounts := staff(s, conns)
-	write := func(form nameForm, limit, n int) string {
+	write := func(form nameForm, limit, try int) string {
 		base := first + last
 		if first != "" && last != "" {
 			base = form.make(first, last)
 		}
 		number := ""
-		if n > 1 {
-			number = strconv.Itoa(n)
+		if try > 1 {
+			number = strconv.Itoa(try)
 		}
 		if len(base) > limit-len(number) {
 			base = strings.TrimRight(base[:limit-len(number)], ".-_")
 		}
 		return base + number
 	}
+	// An address is also taken by whoever signs in with it.
 	free := func(login, email string) bool {
-		return s == nil || !slices.ContainsFunc(s.Snaps, func(snap *index.Snapshot) bool { return taken(snap, login, email) })
+		login, email = strings.ToLower(login), strings.ToLower(email)
+		return (login == "" || !n.logins[login]) && (email == "" || !n.emails[email] && !n.logins[email])
 	}
-	domain := newDomain(s, accounts, in["colleague"])
-	loginForm := formOf(accounts, func(a index.Account) string { return localPart(a.Login) })
-	emailForm := formOf(accounts, func(a index.Account) string { return localPart(a.Email) })
+	domain := newDomain(n.s, n.accounts, in["colleague"])
+	loginForm, emailForm := n.loginForm, n.emailForm
 	var out Suggestion
 	const tries = 1000
-	for n := 1; n < tries && out.Login == ""; n++ {
-		login := write(loginForm, maxLogin, n)
+	for try := 1; try < tries && out.Login == ""; try++ {
+		login := write(loginForm, maxLogin, try)
 		if !free(login, "") {
 			continue
 		}
 		// One number for both, when they are written the same way.
-		if domain != "" && loginForm.key == emailForm.key && !free("", write(emailForm, 64, n)+"@"+domain) {
+		if domain != "" && loginForm.key == emailForm.key && !free("", write(emailForm, 64, try)+"@"+domain) {
 			continue
 		}
 		out.Login = login
 		if domain != "" && loginForm.key == emailForm.key {
-			out.Email = write(emailForm, 64, n) + "@" + domain
+			out.Email = write(emailForm, 64, try) + "@" + domain
 		}
 	}
-	for n := 1; n < tries && domain != "" && out.Email == ""; n++ {
-		if email := write(emailForm, 64, n) + "@" + domain; free("", email) {
+	for try := 1; try < tries && domain != "" && out.Email == ""; try++ {
+		if email := write(emailForm, 64, try) + "@" + domain; free("", email) {
 			out.Email = email
 		}
 	}
@@ -317,6 +369,12 @@ func newDomain(s *index.Searcher, accounts []index.Account, colleague any) strin
 // newPerson fills in the login and the address the person left empty, and says who the accounts
 // are for. in are the inputs as the first system may see them.
 func newPerson(inputs []contract.TaskInput, s *index.Searcher, conns []Conn, in map[string]any) (*NewPerson, error) {
+	return namedPerson(inputs, s, func() *namer { return newNamer(s, conns) }, in)
+}
+
+// namedPerson is newPerson with the namer that names gives, which is asked for only when the
+// person left the login or the address empty.
+func namedPerson(inputs []contract.TaskInput, s *index.Searcher, names func() *namer, in map[string]any) (*NewPerson, error) {
 	if !empty(in["colleague"]) && s != nil && personOf(in["colleague"], s) == nil {
 		return nil, &InputError{"colleague", i18n.F("Nobody in your systems matches the colleague you gave.")}
 	}
@@ -329,7 +387,7 @@ func newPerson(inputs []contract.TaskInput, s *index.Searcher, conns []Conn, in 
 		return nil, badInput(inputs, "login")
 	}
 	if p.Login == "" || p.Email == "" {
-		sg := suggest(s, conns, in)
+		sg := names().suggest(in)
 		if p.Login == "" {
 			p.Login = sg.Login
 		}
