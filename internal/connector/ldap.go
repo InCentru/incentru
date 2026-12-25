@@ -844,7 +844,8 @@ func (l LDAP) groupChange(ctx context.Context, conn, in map[string]any, add bool
 		if add {
 			benign = []uint16{ldap.LDAPResultAttributeOrValueExists, ldap.LDAPResultEntryAlreadyExists}
 		}
-		// The second also answers a change the directory refuses, as when it is read-only.
+		// "Unwilling to perform" is also how a directory refuses, as when it is read-only: only the
+		// group itself tells the two apart.
 		refused := !add && ldap.IsErrorWithCode(err, ldap.LDAPResultUnwillingToPerform) && !notMember(c, group, attr, as)
 		if ldap.IsErrorAnyOf(err, benign...) && !refused {
 			out["changed"] = false
