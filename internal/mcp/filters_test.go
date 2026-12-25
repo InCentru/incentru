@@ -10,7 +10,9 @@ import (
 	"testing"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/tasks"
 )
 
 // filterTasks are tasks with a filter of their own: over what is hidden by default (username), over
@@ -188,5 +190,23 @@ func TestAJobCannotFillInAHiddenFilter(t *testing.T) {
 	}
 	if len(j.calls) == 0 {
 		t.Error("nothing ran")
+	}
+}
+
+// An object compared as a whole can hold more than its action describes, so it is hidden unless
+// everything is shown.
+func TestAFilterOverAWholeObjectIsHidden(t *testing.T) {
+	cfg, _ := filterConfig(t)
+	cfg.Masking.Exceptions = append(cfg.Masking.Exceptions, masking.Exception{Field: "title", Rule: masking.Real})
+	leaf := tasks.Filter{Conn: tasks.Conn{Connection: local.Connection{ID: "c1"}}, Field: "title", Paths: []tasks.Output{{Path: "posts.title"}}}
+	whole := leaf
+	whole.Field = "posts"
+	s := &server{cfg: cfg}
+	if s.filterHidden(leaf) || !s.filterHidden(whole) {
+		t.Errorf("the field %v, the object %v", s.filterHidden(leaf), s.filterHidden(whole))
+	}
+	s.cfg.Masking = masking.Settings{Level: masking.Real}
+	if s.filterHidden(whole) {
+		t.Error("hidden with everything shown")
 	}
 }

@@ -121,11 +121,13 @@ type use struct {
 	// object as the step read it, whose entries go by their own names.
 	of  map[string]use
 	raw bool
+	// anyKey says the expression works out the name of an entry, so of may not say what stands under one.
+	anyKey bool
 }
 
 func (u use) with(o use) use {
 	r := use{inputs: map[string]bool{}, fields: map[string]bool{}, of: map[string]use{},
-		data: u.data || o.data, cut: u.cut || o.cut, raw: u.raw || o.raw}
+		data: u.data || o.data, cut: u.cut || o.cut, raw: u.raw || o.raw, anyKey: u.anyKey || o.anyKey}
 	for _, x := range []use{u, o} {
 		maps.Copy(r.inputs, x.inputs)
 		maps.Copy(r.fields, x.fields)
@@ -146,7 +148,7 @@ func inputNamed(key string) use { return use{inputs: map[string]bool{key: true}}
 func (u use) entry(name string) use {
 	built, ok := u.of[name]
 	if !u.raw {
-		if ok {
+		if ok && !u.anyKey {
 			return built
 		}
 		return u
@@ -154,7 +156,12 @@ func (u use) entry(name string) use {
 	if name == "out" {
 		name = AnyField // an answer as a whole: steps.find.out
 	}
-	return built.with(use{data: true, raw: true, cut: u.cut, inputs: u.inputs, fields: map[string]bool{name: true}})
+	read := use{data: true, raw: true, cut: u.cut, inputs: u.inputs, fields: map[string]bool{name: true}}
+	if u.cut || u.anyKey {
+		// What was worked out from a field is still that field's: textPart(u.note, 0, 100).text.
+		maps.Copy(read.fields, u.fields)
+	}
+	return built.with(read)
 }
 
 // filterWalk is what a walk found: by input, the fields it is compared with parts of.
@@ -217,9 +224,9 @@ func (w filterWalk) walk(e ast.Expr, vars map[string]use) use {
 			key, v := x.AsMapEntry().Key(), w.walk(x.AsMapEntry().Value(), vars)
 			built := w.walk(key, vars).with(v)
 			// The object's own names are the ones it is built with.
-			built.raw, built.of = false, nil
+			built.raw, built.of, built.anyKey = false, nil, true
 			if name, ok := textLiteral(key); ok {
-				built.of = map[string]use{name: v}
+				built.of, built.anyKey = map[string]use{name: v}, false
 			}
 			all = all.with(built)
 		}
@@ -285,6 +292,10 @@ func (w filterWalk) call(c ast.CallExpr, vars map[string]use) use {
 			w.note(all)
 		}
 		return use{}
+	case name == "lists.range":
+		// Equal to one of a range of numbers is less than its end.
+		all.cut = true
+		return all
 	case orderFuncs[name]:
 		w.note(all)
 		return all

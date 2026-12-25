@@ -32,7 +32,12 @@ func (s *server) filterHidden(f tasks.Filter) bool {
 	if len(f.Paths) == 0 {
 		return !s.visible(f.Conn.ID, f.Field, false)
 	}
-	return slices.ContainsFunc(f.Paths, func(o tasks.Output) bool { return !s.visible(f.Conn.ID, o.Path, o.Number) })
+	return slices.ContainsFunc(f.Paths, func(o tasks.Output) bool {
+		if lastKey(o.Path) != f.Field && !s.cfg.Masking.Clear() {
+			return true // an object as a whole, which can hold more than the action describes
+		}
+		return !s.visible(f.Conn.ID, o.Path, o.Number)
+	})
 }
 
 // hiddenFilters are the task's inputs that filter by a hidden field, by key. only, when it is not
