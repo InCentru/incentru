@@ -146,8 +146,11 @@ type Def struct {
 	Parts  []Part
 	// Action is set on a task made from one action.
 	Action bool
-	// Every is set on a module task that runs on several connections of the module.
+	// Every is set on a task that runs on several connections with the same inputs: a module's
+	// task on those of the module, or a job on those of any.
 	Every bool
+	// Job is set on a job that systems of several kinds have a task for.
+	Job *contract.Job
 	// Own is set on a task a person made. Stages are its steps, whose parts are in Parts too,
 	// File the file it is written in when it was not made in the app, and Problem why it cannot
 	// run here, when it cannot. Problems are those of all its steps, one for each at most.
@@ -164,6 +167,10 @@ type Def struct {
 type Part struct {
 	Conn Conn
 	Task contract.Task
+	// Inputs and From are set on a part of a job: the inputs of the module's own task, and by
+	// their keys those of the job that fill them in.
+	Inputs []contract.TaskInput
+	From   map[string]string
 }
 
 // Changes says the task has a step that changes something.
@@ -188,9 +195,9 @@ func (d Def) Systems() []string {
 }
 
 // Module is the module whose texts the task's title, description and inputs are, or nil for a
-// recipe (incentru's own texts) and a task a person made (theirs).
+// recipe or a job (incentru's own texts) and a task a person made (theirs).
 func (d Def) Module() *contract.Module {
-	if d.Recipe || d.Own != nil || len(d.Parts) == 0 {
+	if d.Recipe || d.Job != nil || d.Own != nil || len(d.Parts) == 0 {
 		return nil
 	}
 	return d.Parts[0].Conn.Module()
@@ -208,8 +215,8 @@ func (e *Engine) conns() ([]Conn, error) {
 	return cs, nil
 }
 
-// List returns each recipe that at least one connection joins, then the module tasks that run on
-// several connections at once, then each module task with steps on each connection, then the
+// List returns each recipe that at least one connection joins, then the jobs several connections
+// have a task for, then the other module tasks that run on several connections at once, then each module task with steps on each connection, then the
 // tasks people made.
 func (e *Engine) List(ctx context.Context) ([]Def, error) {
 	cs, err := e.conns()
@@ -222,7 +229,14 @@ func (e *Engine) List(ctx context.Context) ([]Def, error) {
 			out = append(out, d)
 		}
 	}
-	out = append(out, everyDefs(cs)...)
+	jobs := jobDefs(cs)
+	covered := Covered(jobs)
+	out = append(out, jobs...)
+	for _, d := range everyDefs(cs) {
+		if covered[PrefixTask+d.Parts[0].Conn.Name+":"+d.Parts[0].Task.Key] == "" {
+			out = append(out, d)
+		}
+	}
 	for _, c := range cs {
 		m := c.Module()
 		if m == nil {
@@ -276,6 +290,10 @@ func (e *Engine) find(id string, cs []Conn) (Def, error) {
 		}
 	case strings.HasPrefix(id, PrefixEvery):
 		if defs := everyDefs(cs); slices.ContainsFunc(defs, func(d Def) bool { return d.ID == id }) {
+			return defs[slices.IndexFunc(defs, func(d Def) bool { return d.ID == id })], nil
+		}
+	case strings.HasPrefix(id, PrefixJob):
+		if defs := jobDefs(cs); slices.ContainsFunc(defs, func(d Def) bool { return d.ID == id }) {
 			return defs[slices.IndexFunc(defs, func(d Def) bool { return d.ID == id })], nil
 		}
 	case strings.HasPrefix(id, PrefixTask):

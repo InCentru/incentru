@@ -43,10 +43,16 @@ export const A_FEW = 3;
 export const where = (systems: string[] | null | undefined): string =>
   (systems || []).length > A_FEW ? tn(systems!.length, "{n} system", "{n} systems") : (systems || []).join(", ");
 
-/** once leaves out the tasks of one system that another in the list does on several at once. */
+const JOB = "job:";
+
+/**
+ * once has each job there once: it leaves out the tasks of one system that another in the list
+ * does on several at once, and the parts of a ready-made task in the list.
+ */
 export function once(tasks: TaskSummary[]): TaskSummary[] {
   const several = new Set(tasks.filter((k) => k.several && (k.systems || []).length > 1).map((k) => k.id));
-  return tasks.filter((k) => (k.several ? several.has(k.id) : !k.every || !several.has(k.every)));
+  const ids = new Set(tasks.map((k) => k.id));
+  return tasks.filter((k) => (k.several ? several.has(k.id) : !k.every || !several.has(k.every)) && !(k.part_of && ids.has(k.part_of)));
 }
 
 /** single leaves out the tasks for several systems at once, where a person or a thing of one system is shown. */
@@ -57,6 +63,16 @@ export function line(task: TaskSummary): string {
   if (task.problem) return task.problem;
   return [where(task.systems), task.changes ? t("Waits for your OK") : ""].filter(Boolean).join(" · ");
 }
+
+/** partOf names the ready-made task a system's task is part of, or is "". */
+export function partOf(task: TaskSummary, tasks: TaskSummary[]): string {
+  const whole = task.part_of && tasks.find((k) => k.id === task.part_of);
+  return whole ? t("Part of {task}", { task: whole.title }) : "";
+}
+
+/** oneOf says the rows are the same job in different systems, or one task that many systems have. */
+const oneOf = (row: TaskSummary[]): boolean =>
+  row.length > A_FEW || (row.length > 1 && !!row[0].same?.startsWith(JOB) && new Set(row.map((k) => (k.systems || []).join())).size === row.length);
 
 type Kind = Pick<TaskSummary, "id" | "family" | "joins">;
 
@@ -90,10 +106,10 @@ export function groups(tasks: TaskSummary[], system?: string | null): TaskGroup[
         return rows;
       }, [])
       .flatMap((row): TaskRow[] =>
-        row.length > A_FEW
-          ? [{ id: row[0].same!, title: row[0].title, line: line({ ...row[0], systems: row.flatMap((k) => k.systems || []) }),
+        oneOf(row)
+          ? [{ id: row[0].same!, title: row[0].same_title || row[0].title, line: line({ ...row[0], systems: row.flatMap((k) => k.systems || []) }),
               on: row.map((k) => ({ id: k.id, system: (k.systems || []).join(", ") })) }]
-          : row.map((k) => ({ id: k.id, title: k.title, line: line(k) })),
+          : row.map((k) => ({ id: k.id, title: k.title, line: (system && partOf(k, tasks)) || line(k) })),
       ),
   }));
   return [own, ...out].filter((g) => g.tasks.length);

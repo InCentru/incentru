@@ -77,6 +77,9 @@ type Finding struct {
 type Rule struct {
 	ID    string
 	Where []string
+	// AI says the advice is about what an AI tool does or sees: it is given only when one is
+	// connected.
+	AI    bool
 	Check func(State) []Finding
 }
 
@@ -97,6 +100,9 @@ type Item struct {
 func Evaluate(s State, extra []Rule, dismissed []string) []Item {
 	out := []Item{}
 	for _, r := range slices.Concat(Rules, extra) {
+		if r.AI && !s.AIUsed && !s.AIToolConfigured {
+			continue
+		}
 		for _, f := range r.Check(s) {
 			id := r.ID
 			if f.Subject != "" {
@@ -157,14 +163,14 @@ var Rules = []Rule{
 		return when(!s.AIUsed && !s.AIToolConfigured, Finding{Message: i18n.T(s.Lang, "Connect an AI tool to incentru so it can use your systems."),
 			Action: i18n.T(s.Lang, "Set up an AI tool"), Link: "#ai-tools"})
 	}},
-	{ID: "not-discovered", Check: each(func(s State, c Conn) *Finding {
+	{ID: "not-discovered", AI: true, Check: each(func(s State, c Conn) *Finding {
 		if c.Discovered || c.Tested { // a test that worked asked the system to describe itself
 			return nil
 		}
 		return &Finding{Message: i18n.T(s.Lang, "incentru does not know the fields of %s yet. Test it to read them, so you can choose what the AI sees.", c.Name),
 			Action: i18n.T(s.Lang, "Open the system"), Link: ConnectionLink(c.Name)}
 	})},
-	{ID: "fields-to-review", Where: []string{Privacy}, Check: each(func(s State, c Conn) *Finding {
+	{ID: "fields-to-review", AI: true, Where: []string{Privacy}, Check: each(func(s State, c Conn) *Finding {
 		if c.ToReview == 0 {
 			return nil
 		}
@@ -172,18 +178,18 @@ var Rules = []Rule{
 			"%s has %d new fields nobody has reviewed. They stay hidden from the AI until you choose.", c.Name, c.ToReview),
 			Action: i18n.T(s.Lang, "Review fields"), Link: privacyLink(c.Name)}
 	})},
-	{ID: "approve-changes-off", Where: []string{Settings}, Check: func(s State) []Finding {
+	{ID: "approve-changes-off", AI: true, Where: []string{Settings}, Check: func(s State) []Finding {
 		return when(!s.ApproveChanges, Finding{Message: i18n.T(s.Lang, "Changes an AI tool asks for run without a person approving them. Turn on Approve every change to check each one first."),
 			Action: i18n.T(s.Lang, "Open safety rules"), Link: "#settings/locks"})
 	}},
-	{ID: "read-only-admin", Where: []string{Settings}, Check: each(func(s State, c Conn) *Finding {
+	{ID: "read-only-admin", AI: true, Where: []string{Settings}, Check: each(func(s State, c Conn) *Finding {
 		if s.ReadOnly || !AdminAccount(Account(c.Config)) {
 			return nil
 		}
 		return &Finding{Message: i18n.T(s.Lang, "%s signs in with an administrator account, and the AI can make changes. Turn on Reads only, or use an account with fewer rights.", c.Name),
 			Action: i18n.T(s.Lang, "Open safety rules"), Link: "#settings/locks"}
 	})},
-	{ID: "free-text-as-written", Where: []string{Privacy}, Check: each(func(s State, c Conn) *Finding {
+	{ID: "free-text-as-written", AI: true, Where: []string{Privacy}, Check: each(func(s State, c Conn) *Finding {
 		if len(c.AsWritten) == 0 {
 			return nil
 		}
@@ -194,14 +200,14 @@ var Rules = []Rule{
 		return &Finding{Message: i18n.T(s.Lang, "The AI gets free text from %s as written (%s), names and all. Choose a summary or hide the names.", c.Name, names),
 			Action: i18n.T(s.Lang, "Choose for free text"), Link: privacyLink(c.Name)}
 	})},
-	{ID: "egress-unlimited", Where: []string{Settings}, Check: each(func(s State, c Conn) *Finding {
+	{ID: "egress-unlimited", AI: true, Where: []string{Settings}, Check: each(func(s State, c Conn) *Finding {
 		if s.EgressLimited || !Public(Host(c.Config)) {
 			return nil
 		}
 		return &Finding{Message: i18n.T(s.Lang, "%s reaches a system on the internet, and actions may connect anywhere. Turn on Only these places and list the addresses they may reach.", c.Name),
 			Action: i18n.T(s.Lang, "Open safety rules"), Link: "#settings/locks"}
 	})},
-	{ID: "summary-without-model", Where: []string{Privacy}, Check: func(s State) []Finding {
+	{ID: "summary-without-model", AI: true, Where: []string{Privacy}, Check: func(s State) []Finding {
 		return when(s.SummaryChosen && !s.LocalModelSet, Finding{Message: i18n.T(s.Lang, "Some free text is to be sent as a summary, and no local model is set to write it. Until one is, the AI gets a stand-in."),
 			Action: i18n.T(s.Lang, "Set up summaries"), Link: "#privacy"})
 	}},

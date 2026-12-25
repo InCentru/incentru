@@ -109,6 +109,14 @@ export interface Compatibility {
 }
 
 /** TestResult is the outcome of testing a system's settings. */
+/** One thing a test checked, and what to do about it when it failed. */
+export interface SystemCheck {
+  title: string;
+  detail?: string;
+  ok: boolean | null;
+  fix?: string;
+}
+
 export interface TestResult {
   works: boolean;
   title?: string;
@@ -118,7 +126,7 @@ export interface TestResult {
   counts: Count[] | null;
   found?: Entity[];
   /** What the test checked, in plain words; ok is null when it could not be told. */
-  checks?: { title: string; detail?: string; ok: boolean | null }[];
+  checks?: SystemCheck[];
   tested: string;
   system_version?: string;
   compatibility?: Compatibility;

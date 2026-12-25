@@ -175,6 +175,13 @@ func (e *Engine) changed(ctx context.Context, r contract.Routine, s state, v *in
 			}
 		}
 	}
+	if len(ws) > 0 {
+		ok := map[string]bool{}
+		for _, w := range ws {
+			ok[w.ref()] = true
+		}
+		e.looked(ok, now)
+	}
 	var hits []index.Event
 	items := map[string]map[string]any{}
 	cursor := s.Cursor
@@ -376,6 +383,7 @@ func (e *Engine) checkAll(ctx context.Context, ws []watch, v *indexView, run *Ru
 		out = append(out, fs...)
 	}
 	e.settle(out, ok, e.cfg.Now())
+	e.looked(ok, e.cfg.Now())
 	return out, ok
 }
 
@@ -552,14 +560,15 @@ func (e *Engine) request(r contract.Routine, d contract.DoTask, vars map[string]
 	}
 	if len(d.Systems) > 0 {
 		want := map[string]bool{}
-		clients := false
+		// A job runs only where somebody said it should.
+		only := strings.HasPrefix(d.ID, tasks.PrefixJob)
 		for _, s := range d.Systems {
 			if isClient(s) {
 				ids, err := e.clientSystems(strings.TrimPrefix(s, contract.ClientPrefix))
 				if err != nil {
 					return req, err
 				}
-				clients = true
+				only = true
 				for _, id := range ids {
 					want[id] = true
 				}
@@ -570,7 +579,7 @@ func (e *Engine) request(r contract.Routine, d contract.DoTask, vars map[string]
 			}
 			want[s] = true
 		}
-		if clients {
+		if only {
 			req.Only = []string{}
 			for _, c := range e.conns() {
 				if want[c.ID] || want[c.Name] {

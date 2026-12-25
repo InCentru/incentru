@@ -9,7 +9,9 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
+	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/client"
 )
 
@@ -18,6 +20,18 @@ func adviceOps(t *testing.T) *nodeOps {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", "")
 	return testOps(t, nil)
+}
+
+// useAI records a request of an AI tool, so one counts as connected.
+func useAI(t *testing.T, ops *nodeOps) {
+	t.Helper()
+	if err := os.MkdirAll(ops.directory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	rec := &activity.Recorder{Dir: ops.directory}
+	if err := rec.Record(activity.Entry{Time: time.Now(), Tool: "Example Tool", OK: true}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func recommended(t *testing.T, ops *nodeOps) (open, dismissed []string) {
@@ -39,8 +53,18 @@ func recommended(t *testing.T, ops *nodeOps) (open, dismissed []string) {
 func TestRecommendationsOnAnEmptyMachine(t *testing.T) {
 	ops := adviceOps(t)
 	open, _ := recommended(t, ops)
-	if want := []string{"no-connection", "no-ai-tool", "approve-changes-off"}; !slices.Equal(open, want) {
+	if want := []string{"no-connection", "no-ai-tool"}; !slices.Equal(open, want) {
 		t.Fatalf("got %v, want %v", open, want)
+	}
+	if o, err := ops.Overview(context.Background()); err != nil || o.AIConnected {
+		t.Fatalf("no AI tool is connected: %+v %v", o, err)
+	}
+	useAI(t, ops)
+	if o, err := ops.Overview(context.Background()); err != nil || !o.AIConnected {
+		t.Fatalf("an AI tool is connected: %+v %v", o, err)
+	}
+	if open, _ := recommended(t, ops); !slices.Equal(open, []string{"no-connection", "approve-changes-off"}) {
+		t.Fatalf("with an AI tool: %v", open)
 	}
 	if _, err := ops.SetLocks(context.Background(), client.UserLocks{ApproveChanges: true}); err != nil {
 		t.Fatal(err)
@@ -52,6 +76,7 @@ func TestRecommendationsOnAnEmptyMachine(t *testing.T) {
 
 func TestRecommendationsOnAConnection(t *testing.T) {
 	ops, ctx := adviceOps(t), context.Background()
+	useAI(t, ops)
 	if _, err := ops.SaveConnection(ctx, client.ConnectionEdit{New: true, Name: "files", Connector: "nextcloud",
 		Set:     map[string]any{"base_url": "https://files.example.org", "username": "admin"},
 		Secrets: map[string]string{"password": "p"}}); err != nil {
@@ -151,9 +176,13 @@ func TestRecommendationsOnTheDemo(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ops.demo.stop()
+	if open, _ := recommended(t, ops); !slices.Equal(open, []string{"no-ai-tool"}) {
+		t.Fatalf("without an AI tool: %v", open)
+	}
 	// The sample directory signs in as its administrator, and nothing locks it to reading.
+	useAI(t, ops)
 	open, _ := recommended(t, ops)
-	if want := []string{"no-ai-tool", "approve-changes-off", "read-only-admin:staff-directory"}; !slices.Equal(open, want) {
+	if want := []string{"approve-changes-off", "read-only-admin:staff-directory"}; !slices.Equal(open, want) {
 		t.Fatalf("got %v, want %v", open, want)
 	}
 }

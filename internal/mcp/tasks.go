@@ -191,10 +191,10 @@ func (s *server) listTasks(ctx context.Context, search string) (any, error) {
 const manySystems = 4
 
 // shortList is defs with each job once: a task on several systems stands for the same task on
-// each of them, and one that runs on a single system at a time, which many have, is listed once,
+// each of them, a ready-made task for its parts, and one that runs on a single system at a time, which many have, is listed once,
 // with the systems its id takes. The ids left out work all the same.
 func shortList(defs []tasks.Def) []tasks.Def {
-	covered := tasks.Covered(defs)
+	defs = tasks.Once(defs)
 	kind := func(d tasks.Def) string {
 		if len(d.Parts) != 1 || !strings.HasPrefix(d.ID, tasks.PrefixTask) {
 			return ""
@@ -203,7 +203,7 @@ func shortList(defs []tasks.Def) []tasks.Def {
 	}
 	parts := map[string][]tasks.Part{}
 	for _, d := range defs {
-		if k := kind(d); k != "" && covered[d.ID] == "" {
+		if k := kind(d); k != "" {
 			parts[k] = append(parts[k], d.Parts[0])
 		}
 	}
@@ -212,7 +212,7 @@ func shortList(defs []tasks.Def) []tasks.Def {
 	for _, d := range defs {
 		k := kind(d)
 		switch {
-		case covered[d.ID] != "" || done[k]:
+		case done[k]:
 			continue
 		case len(parts[k]) >= manySystems:
 			done[k] = true

@@ -100,14 +100,14 @@ func TestRulesThatDoNotApply(t *testing.T) {
 }
 
 func TestEvaluateKeepsTheOrderOfRulesAndMarksDismissed(t *testing.T) {
-	s := State{UpdateLatest: "v2.0.0"}
-	got := Evaluate(s, nil, []string{"no-ai-tool"})
-	want := []string{"no-connection", "no-ai-tool", "approve-changes-off", "update-available"}
+	s := State{UpdateLatest: "v2.0.0", AIUsed: true}
+	got := Evaluate(s, nil, []string{"approve-changes-off"})
+	want := []string{"no-connection", "approve-changes-off", "update-available"}
 	if !slices.Equal(ids(got), want) {
 		t.Fatalf("got %v", ids(got))
 	}
 	for _, it := range got {
-		if it.Dismissed != (it.ID == "no-ai-tool") {
+		if it.Dismissed != (it.ID == "approve-changes-off") {
 			t.Errorf("%s dismissed %v", it.ID, it.Dismissed)
 		}
 	}
@@ -212,4 +212,18 @@ func TestWithdrawnMessage(t *testing.T) {
 		}
 	}
 	t.Fatalf("no withdrawn item in %v", ids(got))
+}
+
+func TestAdviceAboutAIWaitsForAnAITool(t *testing.T) {
+	s := settled()
+	s.ApproveChanges, s.ReadOnly, s.Connections[0].ToReview = false, false, 2
+	s.Connections[0].Config["username"] = "admin"
+	s.Connections[0].AsWritten = []string{"notes"}
+	if got := ids(Evaluate(s, nil, nil)); len(got) < 4 {
+		t.Fatalf("with an AI tool: %v", got)
+	}
+	s.AIUsed = false
+	if got := ids(Evaluate(s, nil, nil)); !slices.Equal(got, []string{"no-ai-tool"}) {
+		t.Fatalf("without one: %v", got)
+	}
 }

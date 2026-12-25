@@ -13,7 +13,7 @@ import (
 )
 
 func TestTestChecksReadsTheConnectorsChecks(t *testing.T) {
-	got := testChecks("en", []byte(`{"ok":true,"checks":[{"key":"up","ok":true,"title":"example.org answers in 0.4 seconds"},
+	got := testChecks("en", "staff", []byte(`{"ok":true,"checks":[{"key":"up","ok":true,"title":"example.org answers in 0.4 seconds"},
 		{"key":"cert","ok":null,"title":"The certificate could not be read"},{"key":"x","ok":false}]}`))
 	if len(got) != 2 || got[0].Title != "example.org answers in 0.4 seconds" || got[0].OK == nil || !*got[0].OK || got[1].OK != nil {
 		t.Errorf("checks = %+v", got)
@@ -25,13 +25,35 @@ func TestTestChecksAreInTheRequestLanguage(t *testing.T) {
 		"title_msg":{"key":"Reached the mail server"},
 		"detail":"mail.example.org:587, without encryption",
 		"detail_msg":{"key":"%s, without encryption","args":[{"value":"mail.example.org:587"}]}}]}`)
-	if got := testChecks("ro", out); len(got) != 1 || got[0].Title != "Serverul de e-mail a fost contactat" ||
+	if got := testChecks("ro", "staff", out); len(got) != 1 || got[0].Title != "Serverul de e-mail a fost contactat" ||
 		got[0].Detail != "mail.example.org:587, fără criptare" {
 		t.Errorf("in Romanian: %+v", got)
 	}
-	if got := testChecks("en", out); len(got) != 1 || got[0].Title != "Reached the mail server" ||
+	if got := testChecks("en", "staff", out); len(got) != 1 || got[0].Title != "Reached the mail server" ||
 		got[0].Detail != "mail.example.org:587, without encryption" {
 		t.Errorf("in English: %+v", got)
+	}
+}
+
+func TestRightsASystemSaysNothingAboutAreOneLine(t *testing.T) {
+	got := testChecks("en", "staff", []byte(`{"checks":[{"key":"reach","ok":true,"title":"Reached it"},
+		{"key":"allow.create","ok":null,"title":"Couldn't tell whether it can create accounts"},
+		{"key":"allow.groups","ok":null,"title":"Couldn't tell whether it can change group members"},
+		{"key":"allow.password","ok":false,"title":"Can't set passwords","fix":"Ask for the right."}]}`))
+	if len(got) != 3 || got[1].Title != "staff doesn't say what incentru may change there. You find out when you try." ||
+		got[1].OK != nil || got[2].Fix != "Ask for the right." {
+		t.Errorf("checks = %+v", got)
+	}
+}
+
+func TestCountsAreWordsPeopleKnow(t *testing.T) {
+	described := map[string]any{"naming_contexts": []any{"dc=example"}, "containers": []any{1, 2, 3}, "projects": []any{1, 2}}
+	if got := plainCounts("en", []byte(`{"ok":true}`), described); len(got) != 1 || got[0] != (client.Count{Label: "Projects", N: 2}) {
+		t.Errorf("described = %+v", got)
+	}
+	got := plainCounts("en", []byte(`{"counts":{"people":12,"groups":5}}`), described)
+	if len(got) != 2 || got[0] != (client.Count{Label: "People", N: 12}) {
+		t.Errorf("tested = %+v", got)
 	}
 }
 

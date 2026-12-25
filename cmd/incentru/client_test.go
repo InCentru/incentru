@@ -184,8 +184,7 @@ func TestClientConnectionDetailTestCountsAndDraft(t *testing.T) {
 		t.Fatalf("fields: %+v", d.Fields)
 	}
 	r, err := ops.TestConnection(ctx, "demo")
-	if err != nil || !r.Works || len(r.Counts) != 2 || r.Counts[0] != (client.Count{Label: "entities", N: 1}) ||
-		r.Counts[1] != (client.Count{Label: "fields", N: 1}) {
+	if err != nil || !r.Works || len(r.Counts) != 0 || len(r.Found) != 1 {
 		t.Fatalf("test: %+v %v", r, err)
 	}
 	if d, _ := ops.Connection(ctx, "demo"); d.LastTest == nil || !d.LastTest.Works {

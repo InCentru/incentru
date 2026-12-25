@@ -153,6 +153,7 @@ func (e *Engine) planPerson(ctx context.Context, p *Plan, d Def, key string, che
 			in[k] = v
 		}
 		in[key] = x.Person
+		leave := left
 		s := &System{Conn: part.Conn.Name, ConnID: part.Conn.ID, Connector: part.Conn.Connector, For: who, conn: part.Conn}
 		if on, ok := p.req.Systems[s.Conn]; ok && !on {
 			s.Off = true
@@ -166,9 +167,12 @@ func (e *Engine) planPerson(ctx context.Context, p *Plan, d Def, key string, che
 			in = filled
 		}
 		if s.LeftOut == nil {
-			s.Bound, s.LeftOut = bind(d.Inputs, in, part.Conn, searcher)
+			var inputs []contract.TaskInput
+			if inputs, in, leave, s.LeftOut = d.form(part, in, left, e.cfg.Now()); s.LeftOut == nil {
+				s.Bound, s.LeftOut = bind(inputs, in, part.Conn, searcher)
+			}
 		}
-		s.Spec = leaveOut(part.Task, left)
+		s.Spec = leaveOut(part.Task, leave)
 		e.planSystem(ctx, p, s, s.Spec, p.req, jobs)
 		if s.LeftOut != nil && len(x.Systems) == 0 {
 			without = append(without, s)

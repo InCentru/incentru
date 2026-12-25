@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 to 13, and host API 1, and runs
+This version of incentru reads contract 1, declarative languages 1 to 14, and host API 1, and runs
 all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
 API.
 
@@ -456,6 +456,21 @@ recommendation.
 
 A task needs a request, steps or both. Tasks with `inputs`, `steps`, `recipe`, `description` or
 `family` need `"language": 6`.
+
+A task that does a job other systems have too can name it with `job` (language 14). incentru then shows the
+job once, and runs each system's task on the systems the person chooses:
+
+| `job` | The inputs the task declares, with these keys and types |
+|---|---|
+| `set_password` | `person` (person, required), `password` (password, required) |
+| `unlock`, `turn_on`, `turn_off` | `person` (person, required) |
+| `change_groups` | `person` (person, required), `add_to` (group), `remove_from` (group) |
+| `add_person` | any: a new account needs different things in each system, so the person chooses one |
+
+Such a task has steps and no `recipe`, and may have optional inputs of its own, which take their defaults
+when the job runs. It may not require anything else. Without `job`, incentru knows the job of a
+task about one person by a usual key, such as `new_password`, `reset_password`, `unlock`, `offboard` or
+`change_groups`.
 
 ```json
 "tasks": [

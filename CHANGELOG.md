@@ -4,6 +4,15 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Each job is in Tasks once.** The same job in several systems, such as **Set a new password**, is one task:
+  choose the person, then the systems. incentru never chooses the systems of a job for you. Parts of a ready-made
+  task, such as turning off the directory account of someone who is leaving, are on their system's page. On a server,
+  use `incentru tasks run job:set_password --system <name>`. An integration names the job of its task with `job`
+  (language 14). See [One task on several systems](docs/tasks.md#one-task-on-several-systems).
+- **A system's page says how it is doing, what needs a fix, what you can do, what is there and what incentru
+  watches**, in that order and in plain words, with its settings folded at the end.
+- **Turn each watch on or off for one system**, and see when it last looked. See [On one system](docs/routines.md#on-one-system).
+- **Advice about AI shows only when an AI tool is connected.**
 - **Keep your systems by client.** A client has a name and email addresses, and a system can be under one.
   **Home**, **Systems**, **Tasks** and **Activity** can then show one client's systems. AI tools are not told who
   your clients are. On a server, use `incentru clients`. See [Clients](docs/clients.md).

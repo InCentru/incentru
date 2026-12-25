@@ -68,6 +68,11 @@ func (o *nodeOps) SetFirstRun(ctx context.Context, closed bool) (client.Overview
 	return o.Overview(ctx)
 }
 
+// aiConnected says an AI tool uses this incentru, or is set up to.
+func (o *nodeOps) aiConnected() bool {
+	return activity.UsedByAI(o.directory) || aitools.Configured(aitoolsEnv(o.getenv), aitools.Name)
+}
+
 // adviceState gathers what the recommendations look at, and the rules of the connector modules
 // the connections use.
 func (o *nodeOps) adviceState(data local.Data) (advice.State, []advice.Rule, error) {

@@ -47,7 +47,7 @@ export function keepable(a: Answers): Answers {
   return {
     overview: o && {
       connections: o.connections, masking_chosen: o.masking_chosen, approve_changes: o.approve_changes,
-      approvals_pending: o.approvals_pending, ai_used: o.ai_used, first_run_closed: o.first_run_closed, paused: o.paused,
+      approvals_pending: o.approvals_pending, ai_used: o.ai_used, ai_connected: o.ai_connected, first_run_closed: o.first_run_closed, paused: o.paused,
     },
     connections: a.connections?.map((c) => ({ name: c.name, connector: c.connector, logo: c.logo, client: c.client })),
     health: a.health && { areas: (a.health.areas || []).map((r) => ({ id: r.id, items: (r.items || []).map(item) })) },
@@ -67,7 +67,7 @@ export function keepable(a: Answers): Answers {
     // The name of a task a person made may name somebody.
     tasks: a.tasks?.filter((k) => !k.own).map((k) => ({
       id: k.id, title: k.title, family: k.family, systems: k.systems, changes: k.changes, report: k.report, steps: k.steps,
-      several: k.several, every: k.every, same: k.same,
+      several: k.several, every: k.every, same: k.same, same_title: k.same_title, job: k.job, part_of: k.part_of,
     })),
   };
 }

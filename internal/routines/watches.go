@@ -106,8 +106,23 @@ func (e *Engine) allWatches() []watch {
 
 // resolve finds the watches refs name: a topic names every watch about it, "<connection>:<key>"
 // one watch (the connection by id or name), and new_admins and left_access incentru's own.
+// "<connection>:new_admins" is incentru's own on that connection alone. A watch the person turned
+// off for a system is left out, however it is named.
 func (e *Engine) resolve(refs []string) []watch {
-	all := e.allWatches()
+	var all []watch
+	for _, w := range e.allWatches() {
+		if w.conn.ID == "" && w.w.Key == NewAdmins {
+			w.except = slices.Clone(w.except)
+			for _, c := range e.conns() {
+				if slices.Contains(c.WatchOff, NewAdmins) {
+					w.except = append(w.except, c.ID)
+				}
+			}
+		}
+		if !slices.Contains(w.conn.WatchOff, w.w.Key) {
+			all = append(all, w)
+		}
+	}
 	var out []watch
 	add := func(w watch) {
 		if !slices.ContainsFunc(out, func(x watch) bool { return x.ref() == w.ref() }) {
@@ -116,6 +131,13 @@ func (e *Engine) resolve(refs []string) []watch {
 	}
 	for _, ref := range refs {
 		conn, key, scoped := strings.Cut(ref, ":")
+		if scoped && key == NewAdmins {
+			for _, c := range e.conns() {
+				if (c.ID == conn || c.Name == conn) && ownNewAdmins(c) && !slices.Contains(c.WatchOff, NewAdmins) {
+					add(watch{conn: c, w: newAdmins})
+				}
+			}
+		}
 		for _, w := range all {
 			switch {
 			case scoped && w.w.Key == key && (w.conn.ID == conn || w.conn.Name == conn):

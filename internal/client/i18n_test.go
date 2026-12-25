@@ -108,6 +108,19 @@ func textKeys(t *testing.T) map[string]string {
 			}
 		}
 	}
+	// So are the jobs.
+	for _, j := range contract.Jobs() {
+		for _, k := range []string{j.Title, j.Description} {
+			keys[k] = "contract/jobs.json"
+		}
+		for _, in := range j.Inputs {
+			for _, k := range []string{in.Label, in.Help} {
+				if k != "" {
+					keys[k] = "contract/jobs.json"
+				}
+			}
+		}
+	}
 	// So are the ready-made routines.
 	for _, r := range contract.ReadyRoutines() {
 		for _, k := range []string{r.Name, r.Description} {

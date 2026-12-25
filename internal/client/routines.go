@@ -22,6 +22,10 @@ type RoutineOps interface {
 	// RunRoutine runs a routine now, whatever starts it otherwise.
 	RunRoutine(ctx context.Context, id string) (RoutineRun, error)
 	DeleteRoutine(ctx context.Context, id string) error
+	// SystemWatches are what incentru can watch for on the connection, and SetSystemWatch turns
+	// one of them on or off there.
+	SystemWatches(ctx context.Context, name string) ([]SystemWatch, error)
+	SetSystemWatch(ctx context.Context, name, key string, on bool) ([]SystemWatch, error)
 	// RoutineRuns are the kept runs of a routine, or of all when id is "", newest first.
 	RoutineRuns(ctx context.Context, id string) ([]RoutineRun, error)
 	RoutineRun(ctx context.Context, id string) (RoutineRun, error)
@@ -166,7 +170,32 @@ type WatchInfo struct {
 	Lasts bool `json:"lasts,omitempty"`
 }
 
+// SystemWatch is something incentru can watch for on one system.
+type SystemWatch struct {
+	Key   string `json:"key"`
+	Title string `json:"title"`
+	// On says a routine that is on looks for it here.
+	On bool `json:"on"`
+	// Last is when it last looked, and Routine the id of a routine that does.
+	Last    time.Time `json:"last,omitzero"`
+	Routine string    `json:"routine,omitempty"`
+}
+
 func (s *Server) routineRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/connections/{name}/watches", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() ([]SystemWatch, error) { return s.ops.SystemWatches(r.Context(), r.PathValue("name")) }))
+	})
+	mux.HandleFunc("PUT /api/connections/{name}/watches/{key}", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			On bool `json:"on"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() ([]SystemWatch, error) {
+			return s.ops.SetSystemWatch(r.Context(), r.PathValue("name"), r.PathValue("key"), in.On)
+		}))
+	})
 	mux.HandleFunc("GET /api/routines", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() ([]RoutineSummary, error) { return s.ops.Routines(r.Context()) }))
 	})

@@ -23,6 +23,8 @@ export interface Overview {
   approve_changes: boolean;
   approvals_pending: number;
   ai_used: boolean;
+  /** An AI tool uses incentru, or is set up to. */
+  ai_connected?: boolean;
   ai_tool?: string;
   first_run_closed: boolean;
   paused: boolean;
@@ -353,8 +355,14 @@ export interface TaskSummary {
   several?: boolean;
   /** For a task of one system: the task that does the same on several, if there is one. */
   every?: string;
-  /** Equal for the same task on each system of a kind. */
+  /** Equal for the same task on each system of a kind, and for the tasks that do the same job,
+   * which same_title names. */
   same?: string;
+  same_title?: string;
+  /** The job it does, such as "set_password". */
+  job?: string;
+  /** The ready-made task that does all this one does, and more. */
+  part_of?: string;
 }
 /** One of the several people a task runs for. */
 export interface TaskPerson {
@@ -455,6 +463,10 @@ export interface TaskForm extends TaskSummary {
   starts?: string;
   /** What a single action gives. */
   outputs?: TaskOutput[];
+  /** It runs only on the systems the person ticks, and none is ticked for them. */
+  choose?: boolean;
+  /** The tasks of single systems that do the same for every row of a spreadsheet. */
+  lists?: { id: string; system: string }[];
   /** All a task an AI tool wrote does, in words. */
   look?: OwnTaskLook;
 }

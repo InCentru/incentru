@@ -239,9 +239,10 @@ func (j *listJob) change(f func(l *RowList)) {
 }
 
 // ListOffered says the task can run for a list: it changes something, asks for something, and
-// does not wait days between its steps.
+// does not wait days between its steps. A job runs for a list in one of its systems, as that
+// system's own task.
 func (d Def) ListOffered() bool {
-	if d.Problem != nil || d.Written != nil || !d.Changes() || len(d.Fillable()) == 0 {
+	if d.Job != nil || d.Problem != nil || d.Written != nil || !d.Changes() || len(d.Fillable()) == 0 {
 		return false
 	}
 	return !slices.ContainsFunc(d.Parts, func(p Part) bool {

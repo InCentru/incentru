@@ -897,6 +897,8 @@ type Overview struct {
 	// AIUsed says an AI tool has made a request through this machine: the activity log holds
 	// something.
 	AIUsed bool `json:"ai_used"`
+	// AIConnected says an AI tool has done that, or is set up to use incentru.
+	AIConnected bool `json:"ai_connected"`
 	// AITool is the name of the AI tool that made the most recent request, as people know it.
 	AITool string `json:"ai_tool,omitempty"`
 	// FirstRunClosed says the owner finished or skipped the first-run setup.
@@ -1079,6 +1081,8 @@ type TestCheck struct {
 	Title  string `json:"title"`
 	Detail string `json:"detail,omitempty"`
 	OK     *bool  `json:"ok"`
+	// Fix says what to do about a check that failed.
+	Fix string `json:"fix,omitempty"`
 }
 
 // Entity is a kind of record the target describes, with the names of its fields: names from

@@ -362,6 +362,9 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 			return nil, &InputError{Msg: i18n.F("None of the systems you chose can do this.")}
 		}
 	}
+	if err := d.chosen(req.Only); err != nil {
+		return nil, err
+	}
 	if d.Every && len(d.Parts) > MaxSystems {
 		return nil, &InputError{Msg: i18n.F("Choose at most %s systems at once.", i18n.V(fmt.Sprint(MaxSystems)))}
 	}
@@ -460,6 +463,9 @@ func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checke
 		} else {
 			in = filled
 		}
+	}
+	if s.LeftOut == nil {
+		d.Inputs, in, left, s.LeftOut = d.form(part, in, left, e.cfg.Now())
 	}
 	s.fill(d, part, in, left, from.searcher)
 	if s.LeftOut == nil {

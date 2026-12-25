@@ -17,20 +17,26 @@ export interface Fit {
 }
 
 const RECIPE = "recipe:";
+const JOB = "job:";
 const on = (task: TaskSummary, systems: Set<string>) => (task.systems || []).some((s) => systems.has(s));
 
 /**
  * fitting are the tasks with an input of the kind that run on one of the systems. A system's
  * task that is part of a ready-made task listed here is left out, as the ready-made one runs it.
+ * The same job in several of the systems is there once.
  * A task for accounts in some state is there only when one of states is among them. Ready-made
  * tasks, which span systems, come last.
  */
 export function fitting(tasks: TaskSummary[], kind: string, systems: string[], states: string[] = []): Fit[] {
   const where = new Set(systems);
   const now = (k: TaskSummary) => !k.fits?.length || k.fits.some((f) => states.includes(f));
-  const found = single(tasks).filter((k) => (k.picks || []).includes(kind) && on(k, where) && now(k));
+  const fit = (k: TaskSummary) => (k.picks || []).includes(kind) && on(k, where) && now(k);
+  // A job stands for the tasks of the systems it runs on, when it runs on several of these.
+  const jobs = tasks.filter((k) => k.id.startsWith(JOB) && fit(k) && (k.systems || []).filter((s) => where.has(s)).length > 1);
+  const covered = new Set(jobs.map((k) => k.id));
+  const found = [...jobs, ...single(tasks).filter((k) => fit(k) && !(k.every && covered.has(k.every)))];
   const ready = new Set(found.filter((k) => k.id.startsWith(RECIPE)).map((k) => k.id.slice(RECIPE.length)));
-  const shown = found.filter((k) => !k.joins || !ready.has(k.joins));
+  const shown = found.filter((k) => !(k.joins && ready.has(k.joins)) && !(k.part_of && ready.has(k.part_of.slice(RECIPE.length))));
   shown.sort((a, b) => Number(a.id.startsWith(RECIPE)) - Number(b.id.startsWith(RECIPE)));
   const titles = new Map<string, number>();
   for (const k of shown) titles.set(k.title, (titles.get(k.title) || 0) + 1);
