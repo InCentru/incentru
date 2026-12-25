@@ -141,7 +141,7 @@ func (o *nodeOps) saveReach(r local.Reach) error {
 			return err
 		}
 		if w.ID == "" || ids[w.ID] {
-			w.ID = "way-" + local.NewID()
+			w.ID = w.Kind + "-" + strings.ToLower(rand.Text())[:6]
 		}
 		ids[w.ID] = true
 		r.Ways[i] = w

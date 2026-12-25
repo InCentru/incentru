@@ -3903,7 +3903,7 @@
  "the connection is gone": "conexiunea nu mai există",
  "the message was not sent": "mesajul nu a fost trimis",
  "Open in the incentru app": "Deschide în aplicația incentru",
- "A change waiting for your OK is always told.": "O modificare care așteaptă acordul tău este anunțată întotdeauna.",
+ "A change waiting for your OK can't wait either.": "Nici o modificare care așteaptă acordul tău nu poate aștepta.",
  "Add": "Adaugă",
  "Add email or a chat": "Adaugă email sau chat",
  "As it happens": "Pe loc",

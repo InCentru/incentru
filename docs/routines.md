@@ -45,6 +45,7 @@ Each turns on with one switch, and is offered when your systems can do what it n
 |---|---|
 | Morning check | Every day at 08:00: is the website up and its certificate valid, are paid orders shipping, are there new admins, does someone who left still have access (see [Who has access](access.md)), are files open to anyone, are backups recent, and are sign-ins, storage, tickets, customer ratings, automatic runs, security and monitoring alerts and incidents in order. It tells you what it found, and "All fine" when nothing. |
 | Weekly tidy-up | Mondays at 08:30: accounts without 2-step sign-in or unused for 90 days, paid seats nobody uses, pull requests left untouched, warranties ending and audits due. It tells you what it found. |
+| Tell me about a new administrator | Every 15 minutes: did someone become an administrator of one of your systems. It tells you once. |
 | Tell me when the website is down | Every 15 minutes: does each website answer. It tells you once when one stops working and once when it is back, with about how long it was down. On from the start for a website you add in the app; its switch is on the website's page too. |
 | Big orders to Slack | When an order over an amount (500 unless you choose) is paid, posts it to the messaging connection you choose. Waits for your OK unless you turn that off. |
 | When someone leaves | When someone is marked as leaving in your HR system, prepares "Someone is leaving" for them and waits for your OK. |
@@ -81,17 +82,57 @@ once.
 
 ## What you are told
 
-Every run lands in Activity: which routine, and what it found or did, in a sentence. A routine
-that tells you "here" shows a notification on this computer; you can turn notifications off in
-Settings. What it found also waits on Home, under **Needs you**, and counts in the app's menu,
-until you press **Got it**. A later run that finds nothing takes it off by itself. A routine that also
-tells you when it's over takes each thing off once it is, and says nothing about a check that could
-not run, such as when this computer is offline.
+Every run lands in Activity: which routine, and what it found or did, in a sentence. What a routine
+that tells you found also waits on Home, under **Needs you**, and counts in the app's menu, until you
+press **Got it**. A later run that finds nothing takes it off by itself. A routine that also tells
+you when it's over takes each thing off once it is, and says nothing about a check that could not
+run, such as when this computer is offline.
 
-The morning summary is an email of everything your routines found and did since the last one,
-the changes that wait for your OK and how many changes incentru noticed. Set it up in Settings:
-on or off, the time, the email connection it goes through and who it goes to. People's names and
-email addresses in it are replaced with stand-ins, such as "[person 1]".
+### How to reach you
+
+**Settings, How to reach you** says where you hear about two kinds of thing:
+
+- **What can't wait**: a website is down, someone became an administrator, or a change waits for your
+  OK. It is told at once.
+- **The rest**: everything else. It shows on this computer as it happens. Anywhere else it comes once
+  a day, in the morning summary.
+
+Until you choose, both show on this computer. You can add:
+
+| Way | What it needs |
+|---|---|
+| Email | An email connection and the addresses. |
+| A chat | A connected system that can post a message: Slack, Microsoft Teams, Mattermost, Matrix, Discord, ntfy, or any other whose integration has a task for announcements. Say which channel, room or topic; it need not be the one announcements go to. |
+| Your phone | The free [ntfy](https://ntfy.sh) app. **Set up my phone** makes a topic nobody can guess and shows a code to scan on Android; on an iPhone, type the topic. |
+
+**Send a test** sends a message at once and shows the system's own words when it can't.
+
+- You are told once for each problem, however many routines find it, and once when it is over. A
+  website that goes down and comes back is two messages.
+- Things that happen together come as one message. After three messages in ten minutes, the rest
+  wait and come as one.
+- In **quiet hours** nothing is sent and nothing shows on this computer, not even what can't wait.
+  What happened comes as one message when they end.
+- A change is told of away from this computer once it has waited two minutes. The message names who
+  asks and the system, never what the change holds.
+- A message that can't be sent is tried again for a day.
+- People's names and email addresses are replaced with stand-ins, such as "[person 1]". Names of
+  systems and addresses of websites are not.
+- A message has a link that opens the app. It works on this computer, and on a phone set up under
+  [Approve from your phone](client.md#approve-from-your-phone) while it is on the same network.
+- The messages follow your safety rules like every change: with **Look but don't touch** on, only
+  this computer tells you, and Settings shows why.
+
+Messages to a phone go through ntfy.sh, a public service, unless you connected an ntfy server of your
+own. Anyone who knows the topic can read them, so keep it to yourself.
+
+**Nothing is watched while this computer is off or asleep.** [A server](servers.md) watches day and
+night. There, set the same up with [`incentru reach`](commands.md) or from the paired app.
+
+### The morning summary
+
+It holds everything your routines found and did since the last one, the changes that wait for your OK
+and how many changes incentru noticed. It goes each way you chose for the rest, at the time you set.
 
 ## What is kept
 
@@ -114,7 +155,7 @@ incentru routines approve <run>                  # say OK to the change a run wa
 incentru routines off morning-check
 ```
 
-Routines run on the server day and night. Approve their changes in the [paired app](servers.md#connect-the-app), which tells you when one waits, or with `approve` and `decline` on the server. Routines can be written in a file and put on the server with `incentru apply -f`. See [Servers and Cloud](servers.md) and [Commands](commands.md).
+Routines run on the server day and night. A server has no screen to show a notification on: choose how it tells you in the paired app or with `incentru reach` (see [How to reach you](#how-to-reach-you)). Approve their changes in the [paired app](servers.md#connect-the-app), which tells you when one waits, or with `approve` and `decline` on the server. Routines can be written in a file and put on the server with `incentru apply -f`. See [Servers and Cloud](servers.md) and [Commands](commands.md).
 
 ## Routines in files
 
@@ -140,7 +181,17 @@ without a restart. A routine from a file can be turned on and off, but is change
 | `name` | What you call it. |
 | `when` | Exactly one of: `schedule` with `every` (`day`, `weekdays`, `week`, `month`, `quarter` or `hours`), `at` ("08:00"), `days` for a week (`mon` to `sun`), `day` for a month or a quarter (1 to 31; a shorter month uses its last day; a quarter starts in January, April, July and October) and `hours` for every few hours; `change` with `watch` (a topic, or `<connection>:<watch>`) or with `systems`, `kinds` and `changes`; `found` with `watches`, `every` (such as `1h`, at least `15m`) and `back` (`true` also tells you when what was found is over; watches for changes, such as changed DNS records, have no end to tell of). |
 | `if` | Optional. A CEL condition over `event`, `item`, `found`, `input` and `now`. `fact(item, "Total")` is one of a record's facts, `amount(...)` the number in a text, `first_name(item.title)` and `last_name(item.title)` the parts of a person's name, and `day(now, -1)` yesterday's date, such as `2026-12-17`. |
-| `do` | A list; each entry is one of `check` (`watches`: topics or `<connection>:<watch>`), `tell` (`here`, `summary`, `email`, and `to` for the email's addresses), `task` (`id`: `recipe:<key>`, `task:<connection>:<key>`, `action:<connection>:<action>`, or `own:<id>` for a task you made; `steps`: optional steps turned on or off, such as `{"@tell": false}`; `input`: each input as CEL; `systems`: the only connections it runs on), `list` (`name`, and `from`: `found` or `index` with `kinds`, `systems` and `text`) and `review` (`filter`: `left`, `admins`, `no_two_step`, `unused`, `off_elsewhere` or `not_in_main`, everyone without it; `systems`: the only ones it looks at). |
+| `do` | A list; each entry is one of `check` (`watches`: topics or `<connection>:<watch>`), `tell` (see [below](#how-a-file-tells-you)), `task` (`id`: `recipe:<key>`, `task:<connection>:<key>`, `action:<connection>:<action>`, or `own:<id>` for a task you made; `steps`: optional steps turned on or off, such as `{"@tell": false}`; `input`: each input as CEL; `systems`: the only connections it runs on), `list` (`name`, and `from`: `found` or `index` with `kinds`, `systems` and `text`) and `review` (`filter`: `left`, `admins`, `no_two_step`, `unused`, `off_elsewhere` or `not_in_main`, everyone without it; `systems`: the only ones it looks at). |
 | `ask_first` | Optional. `false` lets a change go ahead without your OK, unless a lock asks for one. |
 
-An email a routine sends goes through the email connection set for the morning summary.
+### How a file tells you
+
+| Key of `tell` | What it does |
+|---|---|
+| `here` | `true` tells you the way you chose in Settings, and shows it on Home. |
+| `level` | Optional, with `here`: `urgent` sends what was found at once, `rest` leaves it for the morning summary. Without it, a website down and a new administrator can't wait, and the rest can. |
+| `via` | Instead of `here`: a list of the only ways to use, at once. `computer`, `email`, `phone`, or the name of a connection you chose in Settings, such as `["team-chat"]`. |
+| `summary` | `true` puts the run in the next morning summary. |
+| `email` | `true` sends the whole run by email now, to the addresses in `to` or else those in Settings. It goes through the first email connection chosen there. |
+
+`here` and `via` say something only when a check found something.

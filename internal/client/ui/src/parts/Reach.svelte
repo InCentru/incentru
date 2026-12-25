@@ -226,7 +226,7 @@
         <ReadySwitch ready="new_admin" what={t("Someone became an administrator")} note={t("On any of the systems you connected.")} />
       {/if}
     </div>
-    <p>{t("A change waiting for your OK is always told.")} {#if away}{t("Away from this computer, once it has waited 2 minutes.")}{/if}</p>
+    <p>{t("A change waiting for your OK can't wait either.")} {#if away}{t("Away from this computer, once it has waited 2 minutes.")}{/if}</p>
     <p class="note">{t("Nothing is watched while this computer is off or asleep. A server watches day and night.")} <a href="#server">{t("Run on a server")}</a></p>
   </section>
 
@@ -281,7 +281,7 @@
   .switches{display:flex;flex-direction:column;gap:12px;width:100%}
   .switches:empty{display:none}
   .phone{display:flex;flex-direction:column;gap:12px;width:100%;padding-top:16px;border-top:1px solid var(--border)}
-  ol{display:flex;flex-direction:column;gap:14px;margin:0;padding-left:22px}
+  ol{list-style:decimal;display:flex;flex-direction:column;gap:14px;margin:0;padding-left:22px}
   img{display:block;margin-top:10px}
   .url{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:8px}
   code{font-family:var(--mono);font-size:15px;overflow-wrap:anywhere}
