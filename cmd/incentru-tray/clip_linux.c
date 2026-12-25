@@ -21,10 +21,12 @@ static GtkClipboard *clip;
 static uint64_t copies = 1; // counts what others copied; the mark of a copy
 static int ours;            // the clipboard holds what this app left there
 static int leaving;         // this app is replacing its own text
+static int heard;           // the desktop spoke of a change since this app last left a text
 
 int incentru_on_x11(void) { return GDK_IS_X11_DISPLAY(gdk_display_get_default()) ? 1 : 0; }
 
 static void on_owner_change(GtkClipboard *c, GdkEvent *e, gpointer data) {
+  heard = 1;
   if (!ours) copies++;
 }
 
@@ -50,12 +52,13 @@ static GtkClipboard *the_clipboard(void) {
 
 // leave puts text on the clipboard as plain text only. GTK's own call for this does not say when
 // another app copies something.
-static int leave(const char *text) {
+static void leave(const char *text) {
   GtkTargetList *list = gtk_target_list_new(NULL, 0);
   gtk_target_list_add_text_targets(list, 0);
   gint n = 0;
   GtkTargetEntry *targets = gtk_target_table_new_from_list(list, &n);
   char *kept = g_strdup(text);
+  heard = 0;
   leaving = 1;
   gboolean ok = gtk_clipboard_set_with_data(the_clipboard(), targets, n, on_get, on_clear, kept);
   leaving = 0;
@@ -63,11 +66,39 @@ static int leave(const char *text) {
     ours = 1;
     gtk_clipboard_set_can_store(the_clipboard(), targets, n);
   } else {
+    ours = 0;
     g_free(kept);
   }
   gtk_target_table_free(targets, n);
   gtk_target_list_unref(list);
-  return ok ? 1 : 0;
+}
+
+// A Wayland desktop may refuse the text an app leaves, and does not always say so. It does tell
+// the app of every text it takes. So a text counts as left only once the desktop spoke of it.
+#define SETTLE_STEP_MS 20
+#define SETTLE_STEPS 50
+
+typedef struct {
+  void (*then)(int left, gpointer data);
+  gpointer data;
+  int steps;
+} settling;
+
+static gboolean on_settle(gpointer data) {
+  settling *s = data;
+  int left = ours && (heard || incentru_on_x11());
+  if (ours && !left && ++s->steps < SETTLE_STEPS) return G_SOURCE_CONTINUE;
+  s->then(left, s->data);
+  g_free(s);
+  return G_SOURCE_REMOVE;
+}
+
+// settle calls then with whether the text this app just left is on the clipboard.
+static void settle(void (*then)(int left, gpointer data), gpointer data) {
+  settling *s = g_new0(settling, 1);
+  s->then = then;
+  s->data = data;
+  g_timeout_add(incentru_on_x11() ? 0 : SETTLE_STEP_MS, on_settle, s);
 }
 
 // ask is one ask for the clipboard's text. The app that owns the text may answer late or never:
@@ -75,49 +106,190 @@ static int leave(const char *text) {
 typedef struct {
   uintptr_t id;
   char *holding;
+  char *text; // what was read, while the desktop has yet to take the holding text
   guint timer;
   int over;
 } ask;
 
 static void ask_free(ask *a) {
   g_free(a->holding);
+  g_free(a->text);
   g_free(a);
+}
+
+// ---- the small window on Wayland ----
+//
+// Wayland gives the clipboard only to the window the person is in, and lets only that one change
+// it. So the app shows a small window while it works, which also says what came of it.
+
+#define SAID_SECONDS 4
+#define FOCUS_MS 100
+
+static GtkWidget *small, *heading, *line;
+static ask *waiting;     // waits for the small window to be the one the person is in
+static char *token;      // lets the window come to the front after a shortcut
+static guint closing;
+
+static void small_close(void) {
+  if (closing != 0) g_source_remove(closing);
+  closing = 0;
+  if (small != NULL) gtk_widget_hide(small);
+}
+
+static gboolean on_said(gpointer data) {
+  closing = 0;
+  small_close();
+  return G_SOURCE_REMOVE;
+}
+
+static void on_text(GtkClipboard *c, const char *text, gpointer data);
+
+static gboolean on_ready(gpointer data) {
+  gtk_clipboard_request_text(the_clipboard(), on_text, data);
+  return G_SOURCE_REMOVE;
+}
+
+static void on_active(GObject *w, GParamSpec *p, gpointer data) {
+  if (waiting == NULL || !gtk_window_is_active(GTK_WINDOW(small))) return;
+  ask *a = waiting;
+  waiting = NULL;
+  // What the desktop says of the clipboard as the person comes to a window is heard first, so it
+  // is not taken for its word on the text left here.
+  g_timeout_add(FOCUS_MS, on_ready, a);
+}
+
+static gboolean on_small_delete(GtkWidget *w, GdkEvent *e, gpointer data) {
+  small_close();
+  return TRUE;
+}
+
+static gboolean on_small_key(GtkWidget *w, GdkEventKey *e, gpointer data) {
+  if (e->keyval != GDK_KEY_Escape) return FALSE;
+  small_close();
+  return TRUE;
+}
+
+static void small_show(void) {
+  if (small == NULL) {
+    small = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_title(GTK_WINDOW(small), "incentru");
+    gtk_window_set_icon_name(GTK_WINDOW(small), "incentru");
+    gtk_window_set_resizable(GTK_WINDOW(small), FALSE);
+    gtk_window_set_type_hint(GTK_WINDOW(small), GDK_WINDOW_TYPE_HINT_DIALOG);
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+    gtk_container_set_border_width(GTK_CONTAINER(box), 20);
+    heading = gtk_label_new("");
+    line = gtk_label_new("");
+    PangoAttrList *bold = pango_attr_list_new();
+    pango_attr_list_insert(bold, pango_attr_weight_new(PANGO_WEIGHT_BOLD));
+    gtk_label_set_attributes(GTK_LABEL(heading), bold);
+    pango_attr_list_unref(bold);
+    GtkWidget *labels[] = {heading, line};
+    for (int i = 0; i < 2; i++) {
+      gtk_label_set_line_wrap(GTK_LABEL(labels[i]), TRUE);
+      gtk_label_set_max_width_chars(GTK_LABEL(labels[i]), 48);
+      gtk_label_set_xalign(GTK_LABEL(labels[i]), 0);
+      gtk_container_add(GTK_CONTAINER(box), labels[i]);
+    }
+    gtk_container_add(GTK_CONTAINER(small), box);
+    gtk_widget_show_all(box);
+    g_signal_connect(small, "delete-event", G_CALLBACK(on_small_delete), NULL);
+    g_signal_connect(small, "key-press-event", G_CALLBACK(on_small_key), NULL);
+    g_signal_connect(small, "notify::is-active", G_CALLBACK(on_active), NULL);
+  }
+  if (closing != 0) g_source_remove(closing);
+  closing = 0;
+  if (token != NULL) {
+    gtk_window_set_startup_id(GTK_WINDOW(small), token);
+    g_free(token);
+    token = NULL;
+  }
+  gtk_window_present(GTK_WINDOW(small));
+}
+
+void incentru_clip_token(const char *t) {
+  g_free(token);
+  token = t[0] != '\0' ? g_strdup(t) : NULL;
+}
+
+// incentru_clip_say shows what came of it in the small window. It is 0 on X11, where there is no
+// such window.
+int incentru_clip_say(const char *title, const char *body) {
+  if (incentru_on_x11() || small == NULL) return 0;
+  gtk_label_set_text(GTK_LABEL(heading), title);
+  gtk_label_set_text(GTK_LABEL(line), body);
+  gtk_widget_set_visible(line, body[0] != '\0');
+  small_show();
+  closing = g_timeout_add_seconds(SAID_SECONDS, on_said, NULL);
+  return 1;
 }
 
 static gboolean on_late(gpointer data) {
   ask *a = data;
   a->over = 1;
   a->timer = 0;
+  int asked = a != waiting; // GTK was asked for the text, and calls on_text in the end
+  waiting = NULL;
   goClipTaken(a->id, CLIP_UNREAD, NULL, 0);
-  return G_SOURCE_REMOVE; // on_text frees a: GTK always calls it in the end
+  if (!asked) ask_free(a);
+  return G_SOURCE_REMOVE;
+}
+
+// on_taken gives the text once the desktop has taken the holding text.
+static void on_taken(int left, gpointer data) {
+  ask *a = data;
+  goClipTaken(a->id, left ? CLIP_OK : CLIP_UNREAD, a->text, copies);
+  ask_free(a);
 }
 
 static void on_text(GtkClipboard *c, const char *text, gpointer data) {
   ask *a = data;
-  if (!a->over) {
-    g_source_remove(a->timer);
-    int status = CLIP_OK;
-    if (text == NULL || text[0] == '\0') {
-      status = CLIP_NO_TEXT;
-    } else if (a->holding[0] != '\0' && !leave(a->holding)) {
-      status = CLIP_UNREAD;
-    }
-    goClipTaken(a->id, status, (char *)text, copies);
+  if (a->over) {
+    ask_free(a);
+    return;
+  }
+  g_source_remove(a->timer);
+  if (text == NULL || text[0] == '\0') {
+    goClipTaken(a->id, CLIP_NO_TEXT, NULL, 0);
+  } else if (a->holding[0] == '\0') {
+    goClipTaken(a->id, CLIP_OK, (char *)text, copies);
+  } else {
+    a->text = g_strdup(text);
+    leave(a->holding);
+    settle(on_taken, a);
+    return;
   }
   ask_free(a);
 }
 
-void incentru_clip_take(uintptr_t id, const char *holding) {
+// doing is what the small window says meanwhile.
+void incentru_clip_take(uintptr_t id, const char *holding, const char *doing) {
   ask *a = g_new0(ask, 1);
   a->id = id;
   a->holding = g_strdup(holding);
   a->timer = g_timeout_add_seconds(TAKE_SECONDS, on_late, a);
-  gtk_clipboard_request_text(the_clipboard(), on_text, a);
+  if (incentru_on_x11()) {
+    gtk_clipboard_request_text(the_clipboard(), on_text, a);
+    return;
+  }
+  // A desktop takes a text only from a window the person came to after the last copy: the small
+  // window opens anew each time.
+  small_close();
+  waiting = a;
+  small_show();
+  gtk_label_set_text(GTK_LABEL(heading), doing);
+  gtk_widget_hide(line);
 }
 
-int incentru_clip_put(uint64_t mark, const char *text) {
-  if (mark != copies) return CLIP_CHANGED;
-  return leave(text) ? CLIP_OK : CLIP_UNREAD;
+static void on_put(int left, gpointer id) { goClipPut((uintptr_t)id, left ? CLIP_OK : CLIP_UNREAD); }
+
+void incentru_clip_put(uintptr_t id, uint64_t mark, const char *text) {
+  if (mark != copies) {
+    goClipPut(id, CLIP_CHANGED);
+    return;
+  }
+  leave(text);
+  settle(on_put, (gpointer)id);
 }
 
 // incentru_clip_keep hands the text this app left to the desktop's clipboard manager, when there

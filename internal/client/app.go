@@ -128,6 +128,7 @@ func appLabels(lang string) map[string]string {
 		"safe":         i18n.T(lang, "Make what I copied safe"),
 		"back":         i18n.T(lang, "Put the names back in what I copied"),
 		"clip_holding": i18n.T(lang, "incentru is making this safe…"),
+		"clip_reading": i18n.T(lang, "incentru is reading what you copied…"),
 		"safe_failed":  i18n.T(lang, "Not made safe. What you copied still has the names."),
 		"safe_lost":    i18n.T(lang, "Not made safe. Copy the text again."),
 		"back_failed":  i18n.T(lang, "The names were not put back. What you copied is as it was."),

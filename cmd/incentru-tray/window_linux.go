@@ -16,6 +16,7 @@ import "C"
 import (
 	"fmt"
 	"os"
+	"time"
 	"unsafe"
 
 	"fyne.io/systray"
@@ -36,9 +37,12 @@ func (a *app) main(first request) {
 	}
 	the = a
 	a.win = gtkWindow{a: a}
-	a.clip = gtkClipboard{}
+	clip := gtkClipboard{a: a}
+	a.clip = clip
 	if C.incentru_on_x11() == 1 {
 		a.binder = x11Keys{}
+	} else {
+		a.binder = &portalKeys{text: a.text, activated: clip.comeForward, answerIn: 2 * time.Minute}
 	}
 	go systray.Run(func() { a.ready(first) }, nil)
 	C.incentru_gtk_main()

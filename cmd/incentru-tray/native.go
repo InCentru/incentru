@@ -60,3 +60,33 @@ func goWindowHidden(width, height, x, y C.int) {
 		go saveGeometry(the.stateDir, geometry{Width: int(width), Height: int(height), X: int(x), Y: int(y)})
 	}
 }
+
+// pressed is called with what a shortcut is for each time it is pressed.
+var (
+	pressMu sync.Mutex
+	pressed func(what string)
+)
+
+func onPress(press func(what string)) {
+	pressMu.Lock()
+	defer pressMu.Unlock()
+	pressed = press
+}
+
+//export goShortcut
+func goShortcut(which C.int) {
+	pressMu.Lock()
+	press := pressed
+	pressMu.Unlock()
+	if press != nil && (which == 0 || which == 1) {
+		press([]string{copySafe, copyBack}[which])
+	}
+}
+
+// cBool is on as C takes it.
+func cBool(on bool) C.int {
+	if on {
+		return 1
+	}
+	return 0
+}

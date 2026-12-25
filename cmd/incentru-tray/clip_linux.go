@@ -13,6 +13,7 @@ package main
 import "C"
 
 import (
+	"cmp"
 	"errors"
 	"strings"
 	"sync"
@@ -23,13 +24,13 @@ import (
 )
 
 // gtkClipboard is the clipboard on Linux. GTK runs on the main thread; every call goes there.
-type gtkClipboard struct{}
+type gtkClipboard struct{ a *app }
 
-// taken is what an ask for the clipboard's text gave.
+// taken is what an ask of the clipboard gave.
 type taken struct {
-	text string
-	mark uint64
-	err  error
+	text   string
+	mark   uint64
+	status C.int
 }
 
 var (
@@ -38,81 +39,95 @@ var (
 	taking   = map[uintptr]chan taken{}
 )
 
-//export goClipTaken
-func goClipTaken(id C.uintptr_t, status C.int, text *C.char, mark C.uint64_t) {
+// asked makes a channel for the answer to an ask of the clipboard, and its number.
+func asked() (uintptr, <-chan taken) {
+	ch := make(chan taken, 1)
+	takingMu.Lock()
+	defer takingMu.Unlock()
+	takingID++
+	taking[takingID] = ch
+	return takingID, ch
+}
+
+func answered(id C.uintptr_t, t taken) {
 	takingMu.Lock()
 	ch := taking[uintptr(id)]
 	delete(taking, uintptr(id))
 	takingMu.Unlock()
-	if ch == nil {
-		return
-	}
-	switch status {
-	case C.CLIP_OK:
-		ch <- taken{text: C.GoString(text), mark: uint64(mark)}
-	case C.CLIP_NO_TEXT:
-		ch <- taken{err: errNoText}
-	default:
-		ch <- taken{err: errors.New("the app it was copied from did not answer")}
+	if ch != nil {
+		ch <- t
 	}
 }
 
-func (gtkClipboard) take(holding string) (string, uint64, error) {
-	ch := make(chan taken, 1)
-	takingMu.Lock()
-	takingID++
-	id := takingID
-	taking[id] = ch
-	takingMu.Unlock()
+//export goClipTaken
+func goClipTaken(id C.uintptr_t, status C.int, text *C.char, mark C.uint64_t) {
+	answered(id, taken{text: C.GoString(text), mark: uint64(mark), status: status})
+}
+
+//export goClipPut
+func goClipPut(id C.uintptr_t, status C.int) { answered(id, taken{status: status}) }
+
+func (g gtkClipboard) take(holding string) (string, uint64, error) {
+	id, answer := asked()
+	meanwhile := cmp.Or(holding, g.a.text("clip_reading"))
 	onMain(func() {
-		c := C.CString(holding)
-		C.incentru_clip_take(C.uintptr_t(id), c)
+		c, doing := C.CString(holding), C.CString(meanwhile)
+		C.incentru_clip_take(C.uintptr_t(id), c, doing)
 		C.free(unsafe.Pointer(c))
+		C.free(unsafe.Pointer(doing))
 	})
-	got := <-ch
-	return got.text, got.mark, got.err
+	got := <-answer
+	switch got.status {
+	case C.CLIP_OK:
+		return got.text, got.mark, nil
+	case C.CLIP_NO_TEXT:
+		return "", 0, errNoText
+	}
+	return "", 0, errors.New("the desktop or the app it was copied from gave no text")
 }
 
 func (gtkClipboard) put(mark uint64, text string) error {
-	ch := make(chan C.int, 1)
+	id, answer := asked()
 	onMain(func() {
 		c := C.CString(strings.ReplaceAll(text, "\x00", ""))
-		ch <- C.incentru_clip_put(C.uint64_t(mark), c)
+		C.incentru_clip_put(C.uintptr_t(id), C.uint64_t(mark), c)
 		C.free(unsafe.Pointer(c))
 	})
-	switch <-ch {
+	switch (<-answer).status {
 	case C.CLIP_OK:
 		return nil
 	case C.CLIP_CHANGED:
 		return errChanged
 	}
-	return errors.New("the clipboard could not be changed")
+	return errors.New("the desktop did not take the text")
 }
 
-func (gtkClipboard) say(string, string) bool { return false }
+func (gtkClipboard) say(title, body string) bool {
+	ch := make(chan bool, 1)
+	onMain(func() {
+		cs := []*C.char{C.CString(title), C.CString(body)}
+		ch <- C.incentru_clip_say(cs[0], cs[1]) == 1
+		for _, c := range cs {
+			C.free(unsafe.Pointer(c))
+		}
+	})
+	return <-ch
+}
+
+// comeForward lets the small window come to the front, with the token a shortcut came with.
+func (gtkClipboard) comeForward(token string) {
+	onMain(func() {
+		c := C.CString(token)
+		C.incentru_clip_token(c)
+		C.free(unsafe.Pointer(c))
+	})
+}
 
 // x11Keys are the shortcuts on X11.
 type x11Keys struct{}
 
-var (
-	pressMu sync.Mutex
-	pressed func(what string)
-)
-
-//export goShortcut
-func goShortcut(which C.int) {
-	pressMu.Lock()
-	press := pressed
-	pressMu.Unlock()
-	if press != nil {
-		press([]string{copySafe, copyBack}[which])
-	}
-}
-
 func (k x11Keys) bind(safe, back local.Keys, press func(what string)) client.ShortcutState {
-	pressMu.Lock()
-	pressed = press
-	pressMu.Unlock()
+	onPress(press)
 	ch := make(chan bool, 1)
 	onMain(func() {
 		ok := grabKey(0, safe) && grabKey(1, back)
@@ -138,13 +153,7 @@ func grabKey(which int, k local.Keys) bool {
 	if len(key) == 1 {
 		key = strings.ToLower(key)
 	}
-	held := func(on bool) C.int {
-		if on {
-			return 1
-		}
-		return 0
-	}
 	c := C.CString(key)
 	defer C.free(unsafe.Pointer(c))
-	return C.incentru_key_grab(C.int(which), c, held(k.Ctrl), held(k.Alt), held(k.Shift), held(k.Cmd)) == 1
+	return C.incentru_key_grab(C.int(which), c, cBool(k.Ctrl), cBool(k.Alt), cBool(k.Shift), cBool(k.Cmd)) == 1
 }

@@ -47,6 +47,7 @@ var english = map[string]string{
 	"approved_routine": "Approved. The routine goes ahead now.",
 	"safe":             "Make what I copied safe", "back": "Put the names back in what I copied",
 	"clip_holding": "incentru is making this safe…",
+	"clip_reading": "incentru is reading what you copied…",
 	"safe_failed":  "Not made safe. What you copied still has the names.",
 	"safe_lost":    "Not made safe. Copy the text again.",
 	"back_failed":  "The names were not put back. What you copied is as it was.",
