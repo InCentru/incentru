@@ -46,6 +46,9 @@ type Error struct {
 	RetryAfter time.Duration
 	// NoSideEffects says nothing reached the target, so the control plane may retry freely.
 	NoSideEffects bool
+
+	// refused is the target's answer, {status, headers, body}, when it refused a sign-in.
+	refused map[string]any
 }
 
 func (e *Error) Error() string { return e.Text() }

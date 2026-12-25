@@ -290,6 +290,10 @@ type Request struct {
 	OKIf string `json:"ok_if"`
 	// Optional requests never fail the action.
 	Optional bool `json:"optional"`
+	// SignInWith values are CEL, laid over v while the auth rules are read: the request signs in
+	// by itself with them instead of using the run's sign-in, for example with another scope. Only
+	// for the requests of test; language 16.
+	SignInWith map[string]string `json:"sign_in_with,omitempty"`
 	// After checks run once the response is in, before the next request.
 	After []Check `json:"after"`
 }
@@ -344,6 +348,10 @@ type Retry struct {
 	WaitS string `json:"wait_s,omitempty"`
 }
 
+// SignInWithLanguage is the declarative language version a module needs for a request's
+// sign_in_with.
+const SignInWithLanguage = 16
+
 // Language limits.
 const (
 	MaxPagesLimit    = 1000
@@ -379,6 +387,13 @@ type NamedAction struct {
 // LanguageNeeded is the oldest language version the module's keys are in, and the first key
 // that needs it ("" when language 1 is enough).
 func (m *Module) LanguageNeeded() (int, string) {
+	for _, op := range m.Operations() {
+		for _, r := range op.Action.Requests {
+			if r.SignInWith != nil {
+				return SignInWithLanguage, "sign_in_with"
+			}
+		}
+	}
 	for _, t := range m.Tasks {
 		if t.Recipe == RecipeChanging {
 			return ChangingLanguage, "the recipe " + RecipeChanging
@@ -550,6 +565,9 @@ func (m *Module) checkLanguage() error {
 			if err := checkRequest(*a.Login); err != nil {
 				return fmt.Errorf("auth %d: login: %w", i+1, err)
 			}
+			if a.Login.SignInWith != nil {
+				return fmt.Errorf("auth %d: login: sign_in_with is for the requests of test", i+1)
+			}
 		}
 	}
 	if err := checkCodes(m.Checks); err != nil {
@@ -563,7 +581,11 @@ func (m *Module) checkLanguage() error {
 			return fmt.Errorf("%s: %w", op.Name, err)
 		}
 		for i, r := range op.Action.Requests {
-			if err := checkRequest(r); err != nil {
+			err := checkRequest(r)
+			if err == nil && r.SignInWith != nil && op.Action != m.Test {
+				err = errors.New("sign_in_with is for the requests of test")
+			}
+			if err != nil {
 				name := r.Name
 				if name == "" {
 					name = strconv.Itoa(i + 1)
@@ -590,6 +612,9 @@ func checkRequest(r Request) error {
 	}
 	if r.Body != "" && r.ContentType == "" {
 		return errors.New("a body needs a content_type")
+	}
+	if r.SignInWith != nil && len(r.SignInWith) == 0 {
+		return errors.New("sign_in_with names at least one value")
 	}
 	if r.Response != "" && !slices.Contains([]string{"json", "xml", "text"}, r.Response) {
 		return fmt.Errorf("unknown response %q: json, xml or text", r.Response)

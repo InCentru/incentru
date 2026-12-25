@@ -10,10 +10,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"net"
 	"net/http"
+	"net/url"
 	"reflect"
 	"slices"
 	"strconv"
@@ -27,7 +29,8 @@ import (
 // fixture is one test of a module, in tests/<name>.json: a call, the responses the API gives,
 // and what the call must answer. In connection, {{target}} stands for the address of the local
 // server that gives the responses. A response with a query answers only requests whose query
-// has those values. In expect.output, a key that starts with / is a JSON pointer (RFC 6901) into
+// has those values, and one with sign_in only a sign-in that sends those values (signInHas). In
+// expect.output, a key that starts with / is a JSON pointer (RFC 6901) into
 // the output, and any other key names a top-level key of the output.
 //
 // A fixture with index lists the index entry with that label, every page of it, and
@@ -45,6 +48,7 @@ type fixture struct {
 		Method  string            `json:"method"`
 		Path    string            `json:"path"`
 		Query   map[string]string `json:"query"`
+		SignIn  map[string]string `json:"sign_in"`
 		Status  int               `json:"status"`
 		Headers map[string]string `json:"headers"`
 		Body    any               `json:"body"`
@@ -93,12 +97,13 @@ func runFixture(ctx context.Context, conn Connector, m *Module, f fixture) strin
 	var mu sync.Mutex
 	var unmatched []string
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sent, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
 		for _, resp := range f.Responses {
 			method := resp.Method
 			if method == "" {
 				method = http.MethodGet
 			}
-			if !strings.EqualFold(method, r.Method) || resp.Path != r.URL.Path || !queryHas(r, resp.Query) {
+			if !strings.EqualFold(method, r.Method) || resp.Path != r.URL.Path || !queryHas(r, resp.Query) || !signInHas(sent, resp.SignIn) {
 				continue
 			}
 			for k, v := range resp.Headers {
@@ -201,6 +206,31 @@ func queryHas(r *http.Request, want map[string]string) bool {
 	q := r.URL.Query()
 	for k, v := range want {
 		if !q.Has(k) || q.Get(k) != v {
+			return false
+		}
+	}
+	return true
+}
+
+// signInHas says whether body, a sign-in's, has each of the values want names: a field of its form
+// or of its JSON object, or a claim of the signed assertion (RFC 7523) its form carries.
+func signInHas(body []byte, want map[string]string) bool {
+	if len(want) == 0 {
+		return true
+	}
+	has := map[string]any{}
+	if json.Unmarshal(body, &has) != nil {
+		form, _ := url.ParseQuery(string(body))
+		has = tokenClaims(form.Get("assertion"))
+		if has == nil {
+			has = map[string]any{}
+		}
+		for k := range form {
+			has[k] = form.Get(k)
+		}
+	}
+	for k, v := range want {
+		if got, ok := has[k]; !ok || scalarText(got) != v {
 			return false
 		}
 	}

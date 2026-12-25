@@ -824,6 +824,7 @@ func (c *checker) declarative(m *Module) {
 			c.errorf("", "the expression %q does not compile: %v", expr, err)
 		}
 	}
+	c.signInWith(m)
 	var has []string
 	for name, op := range map[string]*contract.Action{"test": m.Test, "discover": m.Discover, "classify": m.Classify, "search": m.Search} {
 		if op != nil {
@@ -866,6 +867,22 @@ func (c *checker) declarative(m *Module) {
 		for _, d := range slices.Sorted(maps.Keys(a.Defaults)) {
 			if a.InputSchema != nil && props[d] == nil {
 				c.errorf(where+".input_schema", "the action has a default for %q: describe it in properties", d)
+			}
+		}
+	}
+}
+
+// signInWith refuses a sign_in_with value that no auth rule reads: the request would sign in as
+// the others do, and its result would say nothing about the value.
+func (c *checker) signInWith(m *Module) {
+	if m.Test == nil {
+		return
+	}
+	auth := strings.Join(expressions(&Module{Auth: m.Auth}), "\n")
+	for i, r := range m.Test.Requests {
+		for _, k := range slices.Sorted(maps.Keys(r.SignInWith)) {
+			if !regexp.MustCompile(`\b` + regexp.QuoteMeta(k) + `\b`).MatchString(auth) {
+				c.errorf(fmt.Sprintf("test.requests.%d.sign_in_with", i), "no auth rule reads v.%s", k)
 			}
 		}
 	}

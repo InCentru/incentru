@@ -19,6 +19,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"unicode/utf8"
 
 	"github.com/InCentru/incentru/internal/proto/agentv2"
@@ -78,7 +79,7 @@ func newWasmHost(w *Wasm, conn map[string]any, c wasmCall) *wasmHost {
 	h := &wasmHost{w: w, readOnly: c.readOnly, secrets: w.secretFields(conn), tag: hex.EncodeToString(tag[:]),
 		signIn: map[string]bool{}}
 	h.run = &declRun{d: w.engine, conn: conn, input: c.input, vars: map[string]any{}, resps: map[string]any{},
-		call: map[string]any{"idempotency_key": c.key}, test: c.op == "test"}
+		call: map[string]any{"idempotency_key": c.key}, test: c.op == "test", requests: new(atomic.Int64)}
 	h.buildScrubber()
 	return h
 }
@@ -338,7 +339,11 @@ func (h *wasmHost) Request(ctx context.Context, raw []byte) []byte {
 	if h.run.requests.Load() >= maxRunRequests {
 		return hostError("limit", "the call would send more than %d requests", maxRunRequests)
 	}
-	parsed, _, err := h.run.do(ctx, b, "text", sign)
+	var by *declRun
+	if sign {
+		by = h.run
+	}
+	parsed, _, err := h.run.do(ctx, b, "text", by)
 	if sign {
 		h.learnSignIn()
 	}

@@ -42,7 +42,8 @@
         12,
         13,
         14,
-        15
+        15,
+        16
       ]
     },
     "host": {
@@ -1330,6 +1331,14 @@
         "optional": {
           "type": "boolean",
           "description": "The request never fails the action."
+        },
+        "sign_in_with": {
+          "type": "object",
+          "description": "Values laid over v while the auth rules are read (language 16): the request signs in by itself with them, for example with another scope. Only for the requests of test. Each value is a CEL expression.",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "after": {
           "type": "array",

@@ -26,6 +26,7 @@ contract](connector-contract.md) describes the rest of the file.
 | 13 | Language 12, plus the `sign_in` types `wordpress` and `nextcloud`: signing in with one button to a system that needs no registered app; a `note` by the button; and `recognise`, which tells the system from its address. See [Signing in](connector-contract.md#signing-in) and [Recognising a system](connector-contract.md#recognising-a-system). |
 | 14 | Language 13, plus a task's `job`: which common job it does, so the same job in several systems is shown as one task; and `now` in a task's steps. See [Tasks](connector-contract.md#tasks). |
 | 15 | Language 14, plus the recipe `changing_team` (Someone changes team), see [Recipes](connector-contract.md#recipes); and `partial` in an entry of the [index](#index). |
+| 16 | Language 15, plus the request key [`sign_in_with`](#signing-in-for-one-request): a request of the connection test that signs in by itself, for example with another scope. |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:
@@ -38,7 +39,7 @@ A module written in a newer language than the incentru that reads it is refused 
 it needs:
 
 ```text
-the module is written in declarative language 16, and this incentru reads declarative languages 1 to 15: update incentru to run it (this is incentru 0.4.0)
+the module is written in declarative language 17, and this incentru reads declarative languages 1 to 16: update incentru to run it (this is incentru 0.4.0)
 ```
 
 Write a module in the lowest language that has what it needs, so that older incentru releases can
@@ -206,7 +207,7 @@ all have one.
 | `v` | the action's `vars`, evaluated in order |
 | `r` | the responses so far, by request name: `{status, headers, body}`, and more for [pages](#pagination) and [loops](#loops) |
 | `call` | `{idempotency_key}`, for systems that deduplicate requests by a key the client picks |
-| `token` | the access token's claims, in a connection test only |
+| `token` | the claims of the access token the test signed in with, in a connection test only |
 | `body` | the response's body, in `error_message` |
 | `resp` | a response, `{status, headers, body}`, in `ok_if`, the pagination expressions, `retry.wait_s` and the session's `token` and `expires_s` |
 | `page` | the page being asked for, in a paginated request: `{index, number, offset, cursor, size}` |
@@ -306,6 +307,7 @@ as every connector, and does not follow redirects.
 | `optional` | the request never fails the action; when it cannot be sent, `r.<name>` is missing |
 | `after` | checks run once the response is in, before the next request |
 | `when` | a CEL bool: the request is skipped when it does not hold |
+| `sign_in_with` | in `test` only: CEL values by name, laid over `v` for a sign-in of the request's own; see [Signing in for one request](#signing-in-for-one-request) |
 
 ```json
 {"name": "create", "method": "POST", "path": "'/tickets'", "json": "{'subject': input.subject}",
@@ -453,7 +455,7 @@ is evaluated for each item. A request that paginates paginates for every item.
 
 `r.<name>` is a list, in the items' order, of `{item, status, headers, body}`, and with the
 [pagination fields](#pagination) when the request paginates. An item skipped by `when`, or whose
-`optional` request fails, is left out. The first failure stops the other requests and fails the
+`optional` request fails, is left out, except one whose [own sign-in](#signing-in-for-one-request) was refused. The first failure stops the other requests and fails the
 action. `after` checks run once, after every item.
 
 ## Retries
@@ -573,6 +575,50 @@ address, headers (the module's `headers` included), body and client certificate.
 that changes every time, such as the time, in the login: each run would sign in again.
 
 After a 401, the OAuth 2.0 rules and `session` sign in again once and send the request again once.
+
+### Signing in for one request
+
+A run signs in once, and every request uses that sign-in. Some systems refuse the whole sign-in when
+one of the scopes it asks for is not allowed, without saying which. A request of `test` can sign in
+by itself with `sign_in_with`, so the test can try one scope at a time and name each one that is
+refused:
+
+```json
+"auth": [{"type": "jwt_bearer", "token_url": "conn.token_url", "service_account": "conn.service_account",
+          "scope": "text(get(v, 'scope', 'users'))"}],
+"test": {
+  "requests": [
+    {"name": "scopes", "for_each": "['users', 'files']", "method": "GET", "path": "'/' + item",
+     "sign_in_with": {"scope": "item"}, "optional": true, "ok_if": "true"}
+  ],
+  "output": "{'ok': true, 'refused': r.scopes.filter(s, s.sign_in_refused).map(s, s.item)}"
+}
+```
+
+Each value is CEL, over what the request's `path` reads, `item` and `index` included. The `auth`
+rules, their `when` included, then read `v` with these values laid over it. Everything else in the
+request reads `v` as it was, and the other requests keep the run's sign-in.
+
+`r.<name>` has `sign_in_refused` as well:
+
+| The request | `r.<name>` |
+|---|---|
+| signed in and was answered | the response, with `sign_in_refused` false |
+| is `optional`, and its sign-in was refused | `sign_in_refused` true, `status` 401, and the `headers` and `body` of the answer to the sign-in |
+| is `optional`, and the system was not reached or was too busy to sign it in | missing |
+
+- A sign-in is refused when it is answered with HTTP 400, 401, 403 or 422, or when a `session` login
+  returns no token.
+- A refused sign-in fails the test when the request is not `optional`.
+- In a [loop](#loops), an item whose sign-in was refused stays in the list. One whose response is a
+  failure is left out as always, unless `ok_status` or `ok_if` allows it.
+- A sign-in that can't be tried at all, because a key in the connection can't be read, fails the
+  test.
+- When every request of the test has `sign_in_with`, the test does not sign in otherwise, and `token`
+  is empty.
+
+`incentru connector check` refuses a name that no `auth` rule reads. A
+[fixture](write-a-connector.md#fixtures) can refuse the sign-in of one request with `sign_in`.
 
 ### Client certificates
 
