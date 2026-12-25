@@ -51,14 +51,15 @@ The secret or key is kept encrypted on your computer and is never shown again.
 ### A task: hand someone's tickets to a colleague
 
 1. Open **Tasks** and click **Hand someone's tickets to a colleague**.
-2. Under **Whose tickets**, type a name and click the person. Do the same under **Who takes them
-   over**. Click **Next: check the changes**.
+2. Say whose tickets they are and who takes them over. With Zendesk, type each name and click the person.
+   With Freshdesk, type the email address each agent signs in with. Click **Next: check the changes**.
 3. Read the list of tickets. Nothing has changed yet.
 4. Click **Make the change**.
 
 ![The check step: one ticket goes from Hana Sato to Mei Chen](../images/guide-helpdesk-task.png)
 
-Only unsolved tickets move, up to 100 at once. Keep the list: **Undo** doesn't give these tickets back, so
+Only tickets that are still open or waiting move, up to 100 at once in Zendesk and 30 in Freshdesk. If there
+are more, run the task again. Keep the list: **Undo** doesn't give these tickets back, so
 when your colleague returns you assign them again in the helpdesk. Running the task the other way round
 would hand over all of the other person's tickets, their own too.
 

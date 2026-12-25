@@ -3,7 +3,7 @@
 What you get, in about half an hour, most of it spent in Google's or Microsoft's own settings:
 
 - One page says what to look at in your staff accounts.
-- When someone leaves, one form closes their accounts in every system you connected.
+- When someone leaves, one form turns off their accounts in all the systems that can take part.
 - Every Monday incentru lists what to tidy up.
 
 You don't need an AI tool or an account with us.
@@ -77,7 +77,7 @@ encrypted on your computer and is never shown again.
 
 | System | What it looks for |
 |---|---|
-| Google Workspace | new administrators, accounts without 2-step sign-in, accounts unused for 90 days, files anyone can open, storage nearly full |
+| Google Workspace | accounts without 2-step sign-in, accounts unused for 90 days, files anyone can open, storage nearly full |
 | Microsoft 365 | mailboxes and OneDrives that are nearly full |
 | Entra ID, updated | paid licences nobody uses, and app sign-ins that end soon |
 
@@ -100,8 +100,8 @@ another. What a system doesn't tell is listed under **Could not be checked**.
 ![The check step of Someone is leaving on Example Org: six changes in the chat, devices, helpdesk and staff directory](../images/guide-office-task.png)
 
 To do it on their last day, choose **Later** under **When?** on the first step. If it was a mistake, click
-**Undo** at the end or, for 30 days, in **Activity**. Files that were handed over may not come back
-that way: the check marks what can't be undone.
+**Undo** at the end or, for 30 days, in **Activity**. Files and tickets that were handed over don't come
+back that way.
 
 ### A routine: the weekly tidy-up
 
