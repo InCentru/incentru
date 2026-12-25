@@ -175,6 +175,16 @@ func routineRun(lang string, e *routines.Engine, r *routines.Run) client.Routine
 		out.Found = append(out.Found, client.RoutineFinding{System: f.System, Topic: f.Topic, Says: e.Says(lang, f), Count: f.Count,
 			Items: f.Items, Fix: f.Fix, Review: f.Review, CheckUp: f.CheckUp})
 	}
+	for _, c := range r.Reports {
+		v := client.RoutineReport{Client: c.Client, Name: c.Name, Page: reportView(lang, c.Page, nil), Copy: c.Copy, To: c.To, Sent: c.Sent}
+		if v.To == nil {
+			v.To = []string{}
+		}
+		if c.Problem != nil {
+			v.Problem = c.Problem.In(lang, nil)
+		}
+		out.Reports = append(out.Reports, v)
+	}
 	for _, d := range r.Did {
 		out.Did = append(out.Did, d.In(lang, nil))
 	}
@@ -335,6 +345,18 @@ func (o *nodeOps) RoutineRun(ctx context.Context, id string) (client.RoutineRun,
 		return client.RoutineRun{}, err
 	}
 	r, err := e.Run(id)
+	if err != nil {
+		return client.RoutineRun{}, routineProblem(err)
+	}
+	return routineRun(i18n.From(ctx), e, r), nil
+}
+
+func (o *nodeOps) SendRoutineReport(ctx context.Context, run, under string) (client.RoutineRun, error) {
+	e, err := o.routineEngine()
+	if err != nil {
+		return client.RoutineRun{}, err
+	}
+	r, err := e.SendReport(o.runCtx(ctx), run, under)
 	if err != nil {
 		return client.RoutineRun{}, routineProblem(err)
 	}

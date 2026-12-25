@@ -367,8 +367,9 @@ type nodeOps struct {
 	checkUpsMu sync.Mutex
 	checkUps   map[string]*checkUpRun
 
-	mu    sync.Mutex
-	tests map[string]client.TestResult // each connection's last test, while the Client runs
+	mu     sync.Mutex
+	tested map[string]time.Time         // when each connection was last tested
+	tests  map[string]client.TestResult // each connection's last test, while the Client runs
 	// newer is the newer release the owner's last look for one found, while the Client runs.
 	newer string
 	// health holds the results of Health's network checks.
@@ -832,7 +833,10 @@ func (o *nodeOps) TestConnection(ctx context.Context, name string) (client.TestR
 	if o.tests == nil {
 		o.tests = map[string]client.TestResult{}
 	}
-	o.tests[name] = r
+	if o.tested == nil {
+		o.tested = map[string]time.Time{}
+	}
+	o.tests[name], o.tested[name] = r, time.Now()
 	return r, nil
 }
 

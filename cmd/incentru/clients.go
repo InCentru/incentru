@@ -7,8 +7,10 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,7 +18,9 @@ import (
 	"text/tabwriter"
 
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/routines"
 )
 
 const clientsUsage = `Usage: incentru clients <command> [options]
@@ -28,6 +32,7 @@ Commands:
   list [--json]            List the clients and how many systems each has
   add <name>               Add a client
   set <name>               Change a client
+  report <name>            Show last month's report of the client's systems, people's details replaced
   remove <name>            Remove a client; its systems stay, under no client
 
 Options for add and set:
@@ -37,11 +42,14 @@ Options for add and set:
   --remove-system NAME     (set only) take a system out (repeatable)
   --name NAME              (set only) the client's new name
 
+Option for report:
+  --pdf FILE               write it to a PDF file as well
+
 To add many websites with their clients at once, see "incentru connection add-many -h".
 Every command takes --state-dir.
 `
 
-func runClients(_ context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+func runClients(ctx context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) int {
 	command := "list"
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		command, args = args[0], args[1:]
@@ -52,7 +60,7 @@ func runClients(_ context.Context, args []string, stdout, stderr io.Writer, gete
 	case "help":
 		fmt.Fprint(stdout, clientsUsage)
 		return 0
-	case "list", "add", "set", "remove":
+	case "list", "add", "set", "remove", "report":
 	default:
 		fmt.Fprintf(stderr, "incentru: unknown clients command %q\n\n%s", command, clientsUsage)
 		return 2
@@ -60,8 +68,10 @@ func runClients(_ context.Context, args []string, stdout, stderr io.Writer, gete
 	l := newLocalFlags("clients "+command, stderr)
 	var emails, systems, without multi
 	var asJSON, noEmail bool
-	var rename string
+	var rename, pdf string
 	switch command {
+	case "report":
+		l.flags.StringVar(&pdf, "pdf", "", "write it to this PDF file as well")
 	case "list":
 		l.flags.BoolVar(&asJSON, "json", false, "print JSON")
 	case "set":
@@ -91,6 +101,9 @@ func runClients(_ context.Context, args []string, stdout, stderr io.Writer, gete
 		return complain(stderr, 2, "say what to change: --name, --email, --no-email, --system or --remove-system")
 	}
 	name := names[0]
+	if command == "report" {
+		return clientsReport(ctx, directory, *l.locksFile, name, pdf, stdout, stderr, getenv)
+	}
 	err = store.Change(func(d *local.Data) error {
 		c, found := d.ClientByName(name)
 		if !found && command != "add" {
@@ -131,6 +144,38 @@ func runClients(_ context.Context, args []string, stdout, stderr io.Writer, gete
 	}
 	handOver(directory)
 	fmt.Fprintf(stdout, "%s %s\n", map[string]string{"add": "added", "set": "updated", "remove": "removed"}[command], name)
+	return 0
+}
+
+// clientsReport shows a client's report as it is now. It is sent to nobody.
+func clientsReport(ctx context.Context, directory, locksFile, name, pdf string, stdout, stderr io.Writer, getenv func(string) string) int {
+	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	te, err := newTaskEngine(directory, locksFile, getenv, log, nil, nil)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	e, err := newRoutineEngine(directory, locksFile, getenv, log, te, nil, false)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	page, file, err := e.ReportNow(ctx, name)
+	if err != nil {
+		if errors.Is(err, routines.ErrNotFound) {
+			return complain(stderr, 1, "there is no client called %q", name)
+		}
+		return complain(stderr, 1, "%v", err)
+	}
+	fmt.Fprint(stdout, page.Text(i18n.English, nil))
+	if pdf == "" {
+		return 0
+	}
+	if len(file) == 0 {
+		return complain(stderr, 1, "there is no PDF without the local key of this computer")
+	}
+	if err := os.WriteFile(pdf, file, 0o600); err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	fmt.Fprintf(stdout, "\nSaved %s\n", pdf)
 	return 0
 }
 

@@ -18,10 +18,12 @@ import (
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/background"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/desktop"
 	"github.com/InCentru/incentru/internal/health"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/integrations"
+	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/statedir"
 	"github.com/InCentru/incentru/internal/update"
 	"github.com/InCentru/incentru/internal/version"
@@ -35,6 +37,11 @@ const (
 	healthTestWait = 10 * time.Second
 	// healthTests is how many systems are tested at once.
 	healthTests = 4
+	// healthRound is how many systems one round tests: those tested longest ago.
+	healthRound = 40
+	// healthBrief is how many systems are tested in full. With more, a website's test does not ask
+	// the registry of its domain, which answers slowly and limits how often it is asked.
+	healthBrief = 10
 )
 
 // Replaced in tests.
@@ -55,14 +62,14 @@ type healthChecks struct {
 	update     *client.UpdateCheck
 }
 
-func (o *nodeOps) Health(ctx context.Context, local client.HealthLocal, force bool) (health.View, error) {
+func (o *nodeOps) Health(ctx context.Context, here client.HealthLocal, force bool) (health.View, error) {
 	o.mu.Lock()
 	stale := time.Since(o.health.checked) > healthEvery
 	o.mu.Unlock()
 	if force || stale {
 		o.runHealthChecks(ctx, force)
 	}
-	s, err := o.healthState(local)
+	s, err := o.healthState(here)
 	if err != nil {
 		return health.View{}, err
 	}
@@ -86,8 +93,11 @@ func (o *nodeOps) runHealthChecks(ctx context.Context, force bool) {
 	defer cancel()
 	var wg sync.WaitGroup
 	if _, data, err := o.open(); err == nil {
-		slots := make(chan struct{}, healthTests)
-		for _, c := range data.Connections {
+		slots, tests := make(chan struct{}, healthTests), ctx
+		if len(data.Connections) > healthBrief {
+			tests = connector.WithoutRegistries(ctx)
+		}
+		for _, c := range o.testedLongestAgo(data.Connections) {
 			wg.Add(1)
 			go func(name string) {
 				defer wg.Done()
@@ -97,7 +107,7 @@ func (o *nodeOps) runHealthChecks(ctx context.Context, force bool) {
 					return
 				}
 				defer func() { <-slots }()
-				tctx, cancel := context.WithTimeout(ctx, healthTestWait)
+				tctx, cancel := context.WithTimeout(tests, healthTestWait)
 				defer cancel()
 				_, _ = o.TestConnection(tctx, name)
 			}(c.Name)
@@ -132,8 +142,20 @@ func (o *nodeOps) runHealthChecks(ctx context.Context, force bool) {
 	}
 }
 
+// testedLongestAgo are the connections one round of checks tests, those never tested first.
+func (o *nodeOps) testedLongestAgo(conns []local.Connection) []local.Connection {
+	if len(conns) <= healthRound {
+		return conns
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	conns = slices.Clone(conns)
+	slices.SortStableFunc(conns, func(a, b local.Connection) int { return o.tested[a.Name].Compare(o.tested[b.Name]) })
+	return conns[:healthRound]
+}
+
 // healthState gathers what Health shows from this machine and the last checks' results.
-func (o *nodeOps) healthState(local client.HealthLocal) (health.State, error) {
+func (o *nodeOps) healthState(here client.HealthLocal) (health.State, error) {
 	_, data, err := o.open()
 	if err != nil {
 		return health.State{}, err
@@ -141,10 +163,10 @@ func (o *nodeOps) healthState(local client.HealthLocal) (health.State, error) {
 	_, running := nodeContact("", o.directory, enrolled(o.directory))
 	s := health.State{
 		Version: version.Version, NodeRunning: running, Paused: statedir.Paused(o.directory),
-		PhoneProblem: local.PhoneSet && !local.PhoneOn,
+		PhoneProblem: here.PhoneSet && !here.PhoneOn,
 		Tools:        o.healthTools(),
 	}
-	if o.movedPort != 0 && local.Port == o.movedPort {
+	if o.movedPort != 0 && here.Port == o.movedPort {
 		s.Port, s.UsualPort = o.movedPort, client.DefaultPort
 	}
 	o.mu.Lock()

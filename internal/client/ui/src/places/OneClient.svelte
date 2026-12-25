@@ -4,10 +4,11 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, put } from "../lib/api";
+  import { api, get, post, put } from "../lib/api";
   import { t, tn } from "../lib/i18n";
+  import { to } from "../lib/router";
   import { answers, app, ask, showClient, toast } from "../lib/store.svelte";
-  import type { Customer } from "../lib/types";
+  import type { Customer, RoutineDetail, RoutineSummary } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Mark from "../parts/Mark.svelte";
@@ -43,6 +44,30 @@
     }
   }
   onMount(load);
+
+  // The routine that sends this client its report: one for this client, or one for every client.
+  let sends = $state.raw<RoutineSummary>();
+  onMount(async () => {
+    try {
+      for (const r of (await get<RoutineSummary[] | null>("/api/routines")) || []) {
+        if (!r.on || r.starts !== "schedule") continue;
+        const { routine } = await get<RoutineDetail>(`/api/routines/${encodeURIComponent(r.id)}`);
+        if (routine.do.some((d) => d.reports && (!d.reports.clients?.length || d.reports.clients.includes(id)))) {
+          sends = r;
+          break;
+        }
+      }
+    } catch {
+      /* the button makes one */
+    }
+  });
+  const monthly = () => run("monthly", async () => {
+    sends = await post<RoutineSummary>("/api/routines", { routine: {
+      name: t("Monthly report for {name}", { name: who!.name }), when: { schedule: { every: "month", day: 1, at: "09:00" } },
+      do: [{ reports: { report: "recipe:report", clients: [id] } }, { tell: { summary: true } }], ask_first: false,
+    } });
+    toast(who!.emails.length ? t("On the 1st of each month, the report goes to {to}.", { to: who!.emails.join(", ") }) : t("On the 1st of each month, the report comes to you: this client has no address yet."));
+  });
 
   async function run(key: string, work: () => Promise<void>) {
     busy = key;
@@ -93,7 +118,13 @@
   <div class="buttons">
     <Button href="#activity" onclick={() => showClient(id)}>{t("See activity")}</Button>
     <Button href="#tasks" onclick={() => showClient(id)}>{t("Do something")}</Button>
+    {#if mine.length}
+      <Button href={to("task", "recipe:report")} onclick={() => showClient(id)}>{t("See the report")}</Button>
+      {#if sends}<Button href={to("routine", sends.id)}>{t("Its report goes out by itself")}</Button>
+      {:else}<Button disabled={!!busy} onclick={monthly}>{t("Send every month")}</Button>{/if}
+    {/if}
   </div>
+  {#if failed.monthly}<ErrorBox text={failed.monthly} />{/if}
 
   <Section id="theirs" title={t("Systems")}>
     {#if !changing}

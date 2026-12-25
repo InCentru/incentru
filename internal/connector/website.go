@@ -299,6 +299,13 @@ const (
 	testDomainsTime = 15 * time.Second
 )
 
+type withoutRegistries struct{}
+
+// WithoutRegistries makes a website's test leave out until when its domain is registered.
+func WithoutRegistries(ctx context.Context) context.Context {
+	return context.WithValue(ctx, withoutRegistries{}, true)
+}
+
 // Test checks that every address answers, and reads its certificate and until when its domain is
 // registered.
 func (w Website) Test(ctx context.Context, conn map[string]any) (map[string]any, error) {
@@ -312,6 +319,7 @@ func (w Website) Test(ctx context.Context, conn map[string]any) (map[string]any,
 	}
 	var checks []any
 	domains := map[string]bool{}
+	brief := ctx.Value(withoutRegistries{}) != nil
 	var asking time.Duration
 	answered := 0
 	for _, s := range ss {
@@ -330,7 +338,7 @@ func (w Website) Test(ctx context.Context, conn map[string]any) (map[string]any,
 		}
 		// The registry is only asked for a moment: a slow one, or one that gives no date, adds
 		// nothing to the test.
-		if name := Registrable(s.host()); st.Answered && name != "" && !domains[name] && asking < testDomainsTime {
+		if name := Registrable(s.host()); !brief && st.Answered && name != "" && !domains[name] && asking < testDomainsTime {
 			domains[name] = true
 			start := time.Now()
 			dctx, cancel := context.WithTimeout(ctx, testDomainTime)

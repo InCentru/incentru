@@ -671,6 +671,8 @@ export interface TaskPlan {
 export interface ReportPage {
   plan?: string;
   title: string;
+  /** The client whose systems alone it is about. */
+  client?: string;
   made: string;
   /** period and before are in words, such as "1–30 November 2026". */
   period: string;
@@ -855,6 +857,7 @@ export interface Do {
   list?: { name: string; from: string; kinds?: string[]; systems?: string[]; text?: string };
   review?: { filter?: string; systems?: string[] };
   check_up?: { systems?: string[] };
+  reports?: { report?: string; clients?: string[]; to?: string[] };
 }
 
 /** Routine is a routine as it is saved: when it starts, only if what, what it does. */
@@ -922,6 +925,19 @@ export interface RoutineRun {
   /** page is the report the run made, people's details replaced; report_copy its copy. */
   page?: ReportPage;
   report_copy?: string;
+  /** reports are the reports the run made, one for each client. */
+  reports?: RoutineReport[];
+}
+
+/** RoutineReport is one client's report in a run. */
+export interface RoutineReport {
+  client: string;
+  name: string;
+  page?: ReportPage;
+  copy?: string;
+  to: string[];
+  sent?: string;
+  problem?: string;
 }
 
 export interface RoutineDetail extends RoutineSummary {

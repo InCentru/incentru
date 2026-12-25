@@ -443,11 +443,25 @@ func (o *nodeOps) PreviewTask(ctx context.Context, id string, req client.TaskReq
 	for _, x := range req.Each {
 		each = append(each, tasks.Each{Person: x.Person, Systems: x.Systems})
 	}
-	p, err := e.Plan(ctx, id, tasks.Request{Inputs: req.Inputs, Steps: req.Steps, Systems: req.Systems, Each: each, Only: only}, nil)
+	p, err := e.Plan(ctx, id, tasks.Request{Inputs: req.Inputs, Steps: req.Steps, Systems: req.Systems, Each: each, Only: only,
+		Client: o.clientName(req.Client)}, nil)
 	if err != nil {
 		return client.TaskPlan{}, taskProblem(ctx, err)
 	}
 	return o.planView(ctx, p), nil
+}
+
+// clientName is the name of the client with the id, or "".
+func (o *nodeOps) clientName(id string) string {
+	if id == "" {
+		return ""
+	}
+	_, d, err := o.open()
+	if err != nil {
+		return ""
+	}
+	c, _ := d.Client(id)
+	return c.Name
 }
 
 // onlySystems are the ids of the connections a task may run on: those of the client with the id
