@@ -19,6 +19,8 @@ export interface FoundSystem {
   set: Record<string, unknown>;
   /** The type of its sign-in, when one approval on the site's page is all that is left to do. */
   sign_in?: string;
+  /** What that sign-in can and can't do, in a sentence. */
+  sign_in_note?: string;
   /** Systems of the same group are served by the same approval. */
   group?: string;
   /** Why its button can't work at this site. */

@@ -156,6 +156,8 @@ export const toTurnOn = (ready: ReadyRoutine[]): ReadyRoutine[] =>
 export interface FoundLine {
   state: "ok" | "bad" | "none";
   text: string;
+  /** What to do about it, when it failed. */
+  fix?: string;
 }
 
 /** foundLines say what the first check of a system found: what it checked, or else what it holds. */
@@ -165,6 +167,7 @@ export function foundLines(d: Pick<ConnectionDetail, "name" | "last_test">): Fou
   if (!test.works) return [{ state: "bad", text: [test.title || t("This doesn't work yet."), test.hint].filter(Boolean).join(" ") }];
   const checks = (test.checks || []).map((c): FoundLine => ({
     state: c.ok === true ? "ok" : c.ok === false ? "bad" : "none", text: [c.title, c.detail].filter(Boolean).join(" · "),
+    ...(c.ok === false && c.fix ? { fix: c.fix } : {}),
   }));
   return checks.length ? checks : [{ state: "ok", text: signedLine(d.name, test.counts) }];
 }

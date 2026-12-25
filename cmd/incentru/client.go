@@ -892,7 +892,7 @@ func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data,
 		}
 	}
 	lang := i18n.From(ctx)
-	res := client.TestResult{Works: true, Counts: plainCounts(lang, out, described), Found: found, Checks: testChecks(lang, c.Name, out), Tested: now}
+	res := client.TestResult{Works: true, Counts: plainCounts(lang, out, described), Found: found, Checks: testChecks(lang, c.Name, o.moduleOf(c.Connector), out), Tested: now}
 	if m := testCompatibility(o.directory, o.getenv, c.Connector, out); m != nil {
 		res.SystemVersion = m.Version
 		if m.Release != "" {
@@ -903,8 +903,8 @@ func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data,
 }
 
 // testChecks reads the checks a connector's test output reports about the system, their texts in
-// language lang. Several rights the system says nothing about are one line.
-func testChecks(lang, system string, out []byte) []client.TestCheck {
+// language lang, by the translations of its module mod (nil when it has none). Several rights the system says nothing about are one line.
+func testChecks(lang, system string, mod *connector.Module, out []byte) []client.TestCheck {
 	var v struct {
 		Checks []struct {
 			client.TestCheck
@@ -933,6 +933,7 @@ func testChecks(lang, system string, out []byte) []client.TestCheck {
 			}
 			continue
 		}
+		c.Title, c.Detail, c.Fix = mod.T(lang, c.Title), mod.T(lang, c.Detail), mod.T(lang, c.Fix)
 		if c.TitleMsg != nil {
 			c.Title = c.TitleMsg.In(lang, nil)
 		}

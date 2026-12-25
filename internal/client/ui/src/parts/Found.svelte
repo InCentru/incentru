@@ -17,6 +17,7 @@
   import { WEBSITE } from "../places/systems";
   import Button from "./Button.svelte";
   import Dot from "./Dot.svelte";
+  import FailedChecks from "./FailedChecks.svelte";
   import ErrorBox from "./ErrorBox.svelte";
   import Mark from "./Mark.svelte";
   import SignInWait from "./SignInWait.svelte";
@@ -183,8 +184,10 @@
                 {done.result && !done.result.works
                   ? t("Added as {name}, but its check says: {problem}", { name: done.name, problem: done.result.title || t("This doesn't work yet.") })
                   : t("Added as {name}.", { name: done.name })}</p>
+              <FailedChecks result={done.result} />
             {:else}
               <p>{line(s)}</p>
+              {#if how === "approve" && !s.have && s.sign_in_note}<p>{s.sign_in_note}</p>{/if}
             {/if}
             {#if failed[s.key]}<ErrorBox text={failed[s.key]} />{/if}
           </div>

@@ -52,12 +52,12 @@ func TestRecogniseSaysWhatIsAtAnAddress(t *testing.T) {
 	}))
 	defer site.Close()
 
-	signIn := map[string]any{"type": "wordpress", "address": "{base_url}", "store": map[string]any{"username": "base_url", "password": "api_token"}}
+	signIn := map[string]any{"type": "wordpress", "address": "{base_url}", "note": "It only reads.", "store": map[string]any{"username": "base_url", "password": "api_token"}}
 	m := testmarket.New(t)
 	shop := m.Publish(t, recognisable(t, "example_shop", func(m map[string]any) {
 		m["connection"].(map[string]any)["sign_in"] = signIn
 		m["recognise"] = map[string]any{"is": "a shop site", "with": "a shop", "on": "example_site", "home": "text.contains('/plugins/shop/')"}
-		m["translations"] = map[string]any{"ro": map[string]any{"a shop": "un magazin"}}
+		m["translations"] = map[string]any{"ro": map[string]any{"a shop": "un magazin", "It only reads.": "Doar citește."}}
 	}))
 	m.PublishIndex(1, nil, shop)
 	getenv := useMarket(t, m)
@@ -66,7 +66,7 @@ func TestRecogniseSaysWhatIsAtAnAddress(t *testing.T) {
 		m["language"] = 13
 		m["connection"].(map[string]any)["sign_in"] = signIn
 		m["recognise"] = map[string]any{"is": "a WordPress site", "home": "text.contains('/wp-content/')"}
-		m["translations"] = map[string]any{"ro": map[string]any{"a WordPress site": "un site WordPress"}}
+		m["translations"] = map[string]any{"ro": map[string]any{"a WordPress site": "un site WordPress", "It only reads.": "Doar citește."}}
 	})
 
 	ops := &nodeOps{directory: stateDir("", getenv), explicitDir: true, getenv: getenv, log: quietLog()}
@@ -90,6 +90,12 @@ func TestRecogniseSaysWhatIsAtAnAddress(t *testing.T) {
 	if !wp.Here || sh.Here || wp.SignIn != "wordpress" || wp.Group == "" || wp.Group != sh.Group || wp.Problem != "" || wp.Have != "" ||
 		wp.Set["base_url"] != site.URL || sh.Set["base_url"] != site.URL || by["website"].Set["addresses"] != site.URL {
 		t.Fatalf("%+v", got.Systems)
+	}
+	if wp.SignInNote != "It only reads." || sh.SignInNote != "It only reads." {
+		t.Errorf("notes: %q, %q", wp.SignInNote, sh.SignInNote)
+	}
+	if _, by := look(i18n.WithLang(t.Context(), "ro")); by["example_site"].SignInNote != "Doar citește." || by["example_shop"].SignInNote != "Doar citește." {
+		t.Errorf("notes in Romanian: %+v", by)
 	}
 	if got, _ := look(i18n.WithLang(t.Context(), "ro")); !strings.Contains(got.Says, "un site WordPress") || !strings.Contains(got.Says, "un magazin") {
 		t.Errorf("in Romanian: %s", got.Says)

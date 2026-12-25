@@ -98,9 +98,10 @@ func (m *Module) Texts() []string {
 	return out
 }
 
-// AlsoShown are the texts written for AI models that a person sees as well: each action's
-// description, and the description of an input that has no x-help. A translation of one is used,
-// and none has to be there.
+// AlsoShown are the other texts a person can see: the ones written for AI models that the Client
+// shows as well (each action's description, and the description of an input that has no x-help),
+// and the words of the checks the connection test reports. A translation of one is used, and none
+// has to be there.
 func (m *Module) AlsoShown() []string {
 	var out []string
 	for _, k := range m.ActionKeys() {
@@ -112,6 +113,9 @@ func (m *Module) AlsoShown() []string {
 				out = append(out, PropertyHelp(p))
 			}
 		}
+	}
+	if t := m.Test; t != nil {
+		out = append(out, checkWords(t.Output)...)
 	}
 	slices.Sort(out)
 	return slices.DeleteFunc(slices.Compact(out), func(s string) bool { return s == "" })
@@ -126,36 +130,74 @@ func previewWords(rows string) []string {
 		return nil
 	}
 	var out []string
-	var shown func(e ast.Expr)
-	shown = func(e ast.Expr) {
-		switch e.Kind() {
-		case ast.LiteralKind:
-			if s, ok := e.AsLiteral().(types.String); ok {
-				out = append(out, string(s))
-			}
-		case ast.ListKind:
-			for _, el := range e.AsList().Elements() {
-				shown(el)
-			}
-		case ast.CallKind:
-			if c := e.AsCall(); c.FunctionName() == operators.Conditional && len(c.Args()) == 3 {
-				shown(c.Args()[1])
-				shown(c.Args()[2])
-			}
-		}
-	}
 	ast.PreOrderVisit(a.Expr(), ast.NewExprVisitor(func(e ast.Expr) {
 		if e.Kind() == ast.MapKind {
 			for _, entry := range e.AsMap().Entries() {
-				shown(entry.AsMapEntry().Value())
+				out = append(out, literals(entry.AsMapEntry().Value())...)
 			}
 		}
 	}))
 	return out
 }
 
+// checkWords are the words the checks of a connection test's output show as written: the string
+// literals a check's title, detail or fix can be, in a map or as an argument of probe. A text
+// joined from parts is not among them.
+func checkWords(output string) []string {
+	p, err := parser.NewParser(parser.Macros(parser.AllMacros...), parser.EnableOptionalSyntax(true))
+	if err != nil {
+		return nil
+	}
+	a, errs := p.Parse(common.NewTextSource(output))
+	if a == nil || (errs != nil && len(errs.GetErrors()) > 0) {
+		return nil
+	}
+	var out []string
+	ast.PreOrderVisit(a.Expr(), ast.NewExprVisitor(func(e ast.Expr) {
+		switch e.Kind() {
+		case ast.MapKind:
+			for _, entry := range e.AsMap().Entries() {
+				switch k := entry.AsMapEntry().Key(); {
+				case k.Kind() != ast.LiteralKind:
+				case slices.Contains([]string{"title", "detail", "fix"}, fmt.Sprint(k.AsLiteral().Value())):
+					out = append(out, literals(entry.AsMapEntry().Value())...)
+				}
+			}
+		case ast.CallKind:
+			// probe(key, ok, yes, no, fix, actions)
+			if c := e.AsCall(); c.FunctionName() == "probe" && len(c.Args()) == 6 {
+				for _, arg := range c.Args()[2:5] {
+					out = append(out, literals(arg)...)
+				}
+			}
+		}
+	}))
+	return out
+}
+
+// literals are the strings e can be as written: directly, as an item of a list, or as a branch
+// of a ?: choice.
+func literals(e ast.Expr) []string {
+	var out []string
+	switch e.Kind() {
+	case ast.LiteralKind:
+		if s, ok := e.AsLiteral().(types.String); ok {
+			out = append(out, string(s))
+		}
+	case ast.ListKind:
+		for _, el := range e.AsList().Elements() {
+			out = append(out, literals(el)...)
+		}
+	case ast.CallKind:
+		if c := e.AsCall(); c.FunctionName() == operators.Conditional && len(c.Args()) == 3 {
+			out = append(literals(c.Args()[1]), literals(c.Args()[2])...)
+		}
+	}
+	return out
+}
+
 // T is text in the language lang when the module translates it, and text itself otherwise. text
-// is one of the module's Texts, in English.
+// is one of the module's Texts or AlsoShown, in English.
 func (m *Module) T(lang, text string) string {
 	if m == nil {
 		return text

@@ -97,10 +97,10 @@ test("no tile promises to update or back up a website", () => {
 
 test("the last screen says what the first check of each system found", () => {
   const checked = { works: true, counts: [{ label: "sites", n: 1 }], tested: "", checks: [
-    { title: "example.org answers in 0.6 seconds", ok: true }, { title: "The certificate for example.org ran out on 5 March", ok: false },
+    { title: "example.org answers in 0.6 seconds", ok: true }, { title: "The certificate for example.org ran out on 5 March", ok: false, fix: "Renew it." },
   ] };
   expect(foundLines({ name: "example.org", last_test: checked })).toEqual([
-    { state: "ok", text: "example.org answers in 0.6 seconds" }, { state: "bad", text: "The certificate for example.org ran out on 5 March" },
+    { state: "ok", text: "example.org answers in 0.6 seconds" }, { state: "bad", text: "The certificate for example.org ran out on 5 March", fix: "Renew it." },
   ]);
   expect(foundLines({ name: "shop", last_test: { works: true, counts: [{ label: "Orders", n: 3 }], tested: "" } })).toEqual([
     { state: "ok", text: "shop is connected. Found 3 orders." }]);

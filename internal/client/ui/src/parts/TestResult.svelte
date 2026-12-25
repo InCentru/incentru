@@ -6,6 +6,7 @@
   import { t } from "../lib/i18n";
   import type { TestResult } from "../lib/systemtypes";
   import Dot from "./Dot.svelte";
+  import FailedChecks from "./FailedChecks.svelte";
   /** What testing a system's settings found, in plain words. */
   let { result }: { result: TestResult } = $props();
   const seen = $derived(
@@ -25,6 +26,7 @@
     {#if seen}
       <p class="line">{t("Can see {counts}", { counts: seen })}</p>
     {/if}
+    <FailedChecks {result} />
   {:else}
     <p class="head"><Dot state="bad" size={12} /><strong>{result.title || t("This doesn't work yet.")}</strong></p>
     {#if result.hint}

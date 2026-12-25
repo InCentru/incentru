@@ -123,3 +123,23 @@ test("a sign-in that can't work leaves the website added and offers the form", a
   expect(document.body.textContent).toContain("Set it up by hand");
   end();
 });
+
+test("the sign-in's note shows before the press, and what to do about a failed check after it", async () => {
+  const note = "The password this makes can't change people.";
+  let before = "";
+  const { end } = await press1([{ ...cloud, sign_in_note: note }], (url, body) => {
+    before ||= document.body.textContent || "";
+    if (url === "/api/sign-in/start") return { body: { url: "https://www.example.org/approve", state: "s" } };
+    if (url === "/api/sign-in/s") return { body: { state: "s" } };
+    if (url === "/api/sign-in/finish") return { body: { handle: "h" } };
+    if (url === "/api/connections") return { body: { name: body.name } };
+    return { body: { works: true, counts: [], checks: [{ title: "Reached it", ok: true }, { title: "Can't change people", ok: false, fix: "Use the account's own password." }] } };
+  });
+  expect(before).toContain(note);
+  const after = document.body.textContent;
+  expect(after).not.toContain(note);
+  expect(after).toContain("Can't change people");
+  expect(after).toContain("Use the account's own password.");
+  expect(after).not.toContain("Reached it");
+  end();
+});

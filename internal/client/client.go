@@ -1502,6 +1502,8 @@ type RecognisedSystem struct {
 	// served by the same approval.
 	SignIn string `json:"sign_in,omitempty"`
 	Group  string `json:"group,omitempty"`
+	// SignInNote is one sentence by that button: what the sign-in can and can't do.
+	SignInNote string `json:"sign_in_note,omitempty"`
 	// Problem is why its button can't work at this site, in a sentence.
 	Problem string `json:"problem,omitempty"`
 	// Have is the name of the system already added for this address, or "".

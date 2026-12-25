@@ -400,7 +400,7 @@
                 <div>
                   <h2>{c.name}</h2>
                   <ul>
-                    {#each foundLines(c) as line, i (i)}<li><Dot state={line.state} />{line.text}</li>{/each}
+                    {#each foundLines(c) as line, i (i)}<li><Dot state={line.state} /><span>{line.text}{#if line.fix}<span class="fix">{line.fix}</span>{/if}</span></li>{/each}
                   </ul>
                 </div>
               </li>
@@ -472,6 +472,7 @@
   .added h2{margin:0;font-size:18px;font-weight:600;overflow-wrap:anywhere}
   .added ul{gap:8px}
   .added ul li{display:flex;align-items:baseline;gap:12px;font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+  .added .fix{display:block;font-size:15px;color:var(--text-2)}
   .bring{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:20px 24px;background:var(--surface);border:1px solid var(--border);border-radius:14px}
   .bring p{margin:0;flex:1 1 320px;display:flex;flex-direction:column;gap:4px;font-size:17px}
   .dot{width:10px;height:10px;border-radius:50%;background:var(--warn);flex:none}
