@@ -1,11 +1,13 @@
 // Copyright 2026 The InCentru owners
 // SPDX-License-Identifier: Apache-2.0
 
-// Command release makes and checks the signed node releases nodes update themselves to.
+// Command release makes and checks the signed node releases nodes update themselves to, and
+// writes the files that list a release in winget and in the MCP registry.
 //
 //	release keygen -keys F                      makes a key: prints the seed, adds the public key to F
 //	release sign -dir D -version V [-commit C] [-desktop]  signs every incentru_<os>_<arch> file in D
 //	release verify -dir D [-desktop]                       checks D with the keys this build trusts
+//	release listings -version V -checksums F -date YYYY-MM-DD -out D   writes the listings of V into D
 //
 // sign reads the base64 Ed25519 seed from INCENTRU_RELEASE_SIGNING_KEY and writes
 // manifest.json and manifest.sig into D. With -desktop it signs the incentru-tray_<os>_<arch>
@@ -43,7 +45,7 @@ func main() {
 
 func run(args []string, stdout io.Writer, getenv func(string) string) error {
 	if len(args) == 0 {
-		return errors.New("usage: release keygen | sign -dir D -version V [-commit C] [-desktop] | verify -dir D [-keys F] [-desktop]")
+		return errors.New("usage: release keygen | sign -dir D -version V [-commit C] [-desktop] | verify -dir D [-keys F] [-desktop] | listings -version V -checksums F -date YYYY-MM-DD -out D")
 	}
 	switch args[0] {
 	case "keygen":
@@ -91,6 +93,16 @@ func run(args []string, stdout io.Writer, getenv func(string) string) error {
 		}
 		fmt.Fprintf(stdout, "release %s verified: %d builds\n", m.Version, len(m.Files))
 		return nil
+	case "listings":
+		f := flag.NewFlagSet("listings", flag.ContinueOnError)
+		v := f.String("version", "", "the release's version")
+		checksums := f.String("checksums", "", "the release's checksums.txt")
+		date := f.String("date", "", "the day of the release, YYYY-MM-DD")
+		out := f.String("out", "", "the directory to write to")
+		if err := f.Parse(args[1:]); err != nil {
+			return err
+		}
+		return writeListings(*v, *checksums, *date, *out)
 	}
 	return fmt.Errorf("unknown command %q", args[0])
 }

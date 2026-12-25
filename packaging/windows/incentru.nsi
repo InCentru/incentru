@@ -11,6 +11,10 @@
 ;   OUTFILE    the setup program to write
 ;   ICON       the InCentru icon, packaging/icons/incentru.ico
 ;   SIDEBAR    the picture beside the first and last pages, packaging/windows/sidebar.bmp
+; and, when they apply:
+;   SIGNED           the setup will be signed, so it doesn't explain the warning for unsigned files
+;   UNINSTALLER_OUT  where to write a copy of the uninstaller, to be signed
+;   UNINSTALLER      the uninstaller to carry instead of the one made here: the signed copy
 ; /S installs silently with the default choices.
 
 Unicode true
@@ -25,6 +29,7 @@ ManifestDPIAware true
 
 !define PRODUCT "InCentru"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\InCentru"
+!define PRIVACY_URL "https://github.com/InCentru/incentru/blob/main/docs/privacy.md"
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
 ; The Run value the app's Settings switch also writes, with the same command line.
 !define RUN_VALUE "incentru-client"
@@ -45,14 +50,27 @@ VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "Licensed under the Apache License 2.0"
 
+; makensis runs this on the uninstaller (%1) before it goes into the setup.
+!ifdef UNINSTALLER_OUT
+  !uninstfinalize 'cp "%1" "${UNINSTALLER_OUT}"'
+!endif
+!ifdef UNINSTALLER
+  !uninstfinalize 'cp "${UNINSTALLER}" "%1"'
+!endif
+
 !define MUI_ICON "${ICON}"
 !define MUI_UNICON "${ICON}"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEFINISHPAGE_BITMAP "${SIDEBAR}"
 !define MUI_UNWELCOMEFINISHPAGE_BITMAP "${SIDEBAR}"
 
+!ifdef SIGNED
+  !define WARNING_HELP ""
+!else
+  !define WARNING_HELP "If Windows SmartScreen stops the setup or the app, click More info, then Run anyway.$\r$\n$\r$\n"
+!endif
 !define MUI_WELCOMEPAGE_TITLE "Install InCentru"
-!define MUI_WELCOMEPAGE_TEXT "InCentru lets your AI tool work on your systems, such as your website or your helpdesk, without seeing their data or your passwords.$\r$\n$\r$\nIt installs for you only and doesn't need an administrator.$\r$\n$\r$\nIf Windows SmartScreen stops the setup or the app, click More info, then Run anyway.$\r$\n$\r$\nClick Next to continue."
+!define MUI_WELCOMEPAGE_TEXT "InCentru lets your AI tool work on your systems, such as your website or your helpdesk, without seeing their data or your passwords.$\r$\n$\r$\nIt installs for you only and doesn't need an administrator.$\r$\n$\r$\n${WARNING_HELP}Click Next to continue."
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_LICENSEPAGE_TEXT_TOP "InCentru is free software under the Apache License 2.0."
 !define MUI_LICENSEPAGE_BUTTON "&Next >"
@@ -97,7 +115,18 @@ Function OptionsPage
   ${NSD_CreateCheckbox} 0 42u 100% 12u "Add a desktop shortcut"
   Pop $DesktopShortcutBox
   ${NSD_SetState} $DesktopShortcutBox $DesktopShortcut
+  ${NSD_CreateLabel} 0 66u 100% 28u "The setup also adds the incentru command to your PATH, so a terminal and your AI tools can run it. Uninstalling InCentru takes it off again."
+  Pop $0
+  ${NSD_CreateLink} 0 100u 100% 12u "Privacy: what InCentru connects to"
+  Pop $0
+  SetCtlColors $0 0000EE transparent
+  ${NSD_OnClick} $0 OpenPrivacy
   nsDialogs::Show
+FunctionEnd
+
+Function OpenPrivacy
+  Pop $0
+  ExecShell "open" "${PRIVACY_URL}"
 FunctionEnd
 
 Function OptionsLeave

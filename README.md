@@ -48,6 +48,9 @@ whether you use an AI tool ("No, not now" is fine).
 - macOS: [`incentru_macos.dmg`](https://github.com/InCentru/incentru/releases/latest/download/incentru_macos.dmg), then drag InCentru to Applications.
 - Linux: [`incentru_linux_amd64.deb`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.deb) or [`.rpm`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.rpm), then open InCentru from your apps.
 
+What incentru connects to, and what it keeps: [Privacy](docs/privacy.md). Which files are signed, and by
+whom: [Code signing policy](docs/code-signing.md).
+
 Not ready to connect your own systems? Choose **Try it on a made-up company first**. Example Org
 has a staff directory, a helpdesk, laptops and licences, a chat, shared files, a website and an online
 shop, all invented and kept in memory on your computer, so you can try everything without touching
@@ -244,7 +247,8 @@ them, and every request, change and refusal goes into a record that shows if any
 - **All the docs** are listed in [docs/README.md](docs/README.md).
 - **Security.** What stays on your computer, what is signed and what incentru doesn't protect
   against: the [security model](docs/security-model.md). Report problems privately, as described
-  in [SECURITY.md](SECURITY.md).
+  in [SECURITY.md](SECURITY.md). See also [Privacy](docs/privacy.md) and the
+  [Code signing policy](docs/code-signing.md).
 - **InCentru Cloud** is coming for teams: one place to run many machines with incentru, with
   workflows, approvals and a shared record. incentru works fully on its own and never needs it.
   Read [InCentru Cloud](docs/cloud.md), or join the waitlist at

@@ -60,3 +60,5 @@ For routines that run day and night, and for teams.
 
 - [The security model](security-model.md): what stays on your computer and what the model can
   still learn.
+- [Privacy](privacy.md): what incentru connects to, by itself and when you ask, and what it keeps.
+- [Code signing policy](code-signing.md): which files are signed, by whom, and who approves it.

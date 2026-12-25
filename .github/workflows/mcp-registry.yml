@@ -1,0 +1,54 @@
+# Every `uses:` is pinned to a full commit SHA; the trailing comment records the version.
+#
+# Lists a published release in the MCP registry (registry.modelcontextprotocol.io), under
+# io.github.InCentru/incentru. The registry accepts it because this workflow runs in this
+# repository and the release's image names the entry in a label. A listed version can't be changed,
+# only hidden, so a maintainer starts this by hand; see packaging/listings/README.md.
+name: MCP registry
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The published version to list, without the v (0.1.0)
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  PUBLISHER_VERSION: v1.8.42
+  PUBLISHER_SHA256: f4d61a0bff64fb829bb9be5baaa09e9d1fa3f63ada3f25d2017ce3a4109ba694
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # proves to the registry which repository this runs in
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: refs/tags/v${{ inputs.version }}
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Write server.json
+        env:
+          V: ${{ inputs.version }}
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/checksums.txt" "https://github.com/$GITHUB_REPOSITORY/releases/download/v$V/checksums.txt"
+          go run ./tools/release listings -version "$V" -checksums "$RUNNER_TEMP/checksums.txt" -date "$(date -u +%F)" -out "$RUNNER_TEMP/listings"
+          cat "$RUNNER_TEMP/listings/server.json"
+      - name: Install mcp-publisher
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o publisher.tgz "https://github.com/modelcontextprotocol/registry/releases/download/$PUBLISHER_VERSION/mcp-publisher_linux_amd64.tar.gz"
+          echo "$PUBLISHER_SHA256  publisher.tgz" | sha256sum -c -
+          tar -xzf publisher.tgz mcp-publisher
+      - name: Publish
+        run: |
+          cd "$RUNNER_TEMP/listings"
+          "$RUNNER_TEMP/mcp-publisher" validate
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish

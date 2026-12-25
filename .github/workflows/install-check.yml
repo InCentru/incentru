@@ -138,3 +138,6 @@ jobs:
           $out = & "$env:LOCALAPPDATA\Programs\InCentru\incentru.exe" version
           if ($out -notlike "incentru $env:V *") { throw "unexpected version: $out" }
           Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name incentru-client
+          # Who signed what, or NotSigned.
+          Get-AuthenticodeSignature $name, "$env:LOCALAPPDATA\Programs\InCentru\*.exe" |
+            Format-Table Status, @{ n = 'Publisher'; e = { $_.SignerCertificate.Subject } }, Path -AutoSize | Out-String -Width 300
