@@ -70,6 +70,7 @@ type world struct {
 	notes   []Notice
 	entries []activity.Entry
 	askAll  bool
+	reach   local.Reach
 	dir     string
 }
 
@@ -136,7 +137,8 @@ func newWorldWith(t *testing.T, now time.Time, module string) *world {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &world{t: t, now: now, dir: t.TempDir()}
+	w := &world{t: t, now: now, dir: t.TempDir(), reach: local.Reach{Here: local.ReachWhen{Urgent: true, Rest: true}, SummaryAt: "08:30",
+		Ways: []local.ReachWay{{ID: "email", Kind: local.ReachEmail, Connection: "c1", To: []string{"owner@example.org"}, ReachWhen: local.ReachWhen{Rest: true}}}}}
 	conn := tasks.Conn{Connection: local.Connection{ID: "c1", Name: "Example Shop", Connector: "shop"}, C: fakeConn{m}}
 	record := func(en activity.Entry) {
 		w.mu.Lock()
@@ -163,10 +165,8 @@ func newWorldWith(t *testing.T, now time.Time, module string) *world {
 			_ = json.Unmarshal([]byte(strings.ReplaceAll(string(raw), "Mei Chen", "[Person 1]")), &out)
 			return out
 		},
-		Summary: func() Summary {
-			return Summary{On: true, At: "08:30", Connection: "c1", To: []string{"owner@example.org"}}
-		},
-		Now: w.clock})
+		Reach: func() local.Reach { return w.reach },
+		Now:   w.clock})
 	return w
 }
 

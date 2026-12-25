@@ -50,7 +50,7 @@ func (o *nodeOps) keyedRoutineEngine() (*routines.Engine, bool, error) {
 				o.log.Warn("the desktop notification could not be shown", "error", err)
 			}
 		}
-	})
+	}, o.server)
 	if err != nil {
 		return nil, false, err
 	}
@@ -447,70 +447,6 @@ func (o *nodeOps) RoutineList(_ context.Context, name string) (string, error) {
 		return "", client.Problemf(http.StatusNotFound, "There is no such list.")
 	}
 	return p, nil
-}
-
-func (o *nodeOps) SummarySettings(ctx context.Context) (client.SummarySettings, error) {
-	_, data, err := o.open()
-	if err != nil {
-		return client.SummarySettings{}, err
-	}
-	out := client.SummarySettings{At: "08:30", To: []string{}}
-	if s := data.Settings.Summary; s != nil {
-		out.On, out.Connection, out.To = s.On, s.Connection, append(out.To, s.To...)
-		if s.At != "" {
-			out.At = s.At
-		}
-	}
-	out.Connections = o.emailConnections()
-	return out, nil
-}
-
-// emailConnections are the connections that can send an email.
-func (o *nodeOps) emailConnections() []client.SummaryConnection {
-	out := []client.SummaryConnection{}
-	te, err := o.taskEngine()
-	if err != nil {
-		return out
-	}
-	cs, _ := te.Conns()
-	for _, c := range cs {
-		if m := c.Module(); m != nil && m.Actions["send"] != nil && c.Connector == "smtp" {
-			out = append(out, client.SummaryConnection{ID: c.ID, Name: c.Name})
-		}
-	}
-	return out
-}
-
-func (o *nodeOps) SetSummarySettings(ctx context.Context, in client.SummarySettings) (client.SummarySettings, error) {
-	if _, err := time.Parse("15:04", in.At); err != nil {
-		return client.SummarySettings{}, client.Problemf(http.StatusBadRequest, "Write the time like 08:30.")
-	}
-	var to []string
-	for _, a := range in.To {
-		if a = strings.TrimSpace(a); a != "" {
-			if !strings.Contains(a, "@") {
-				return client.SummarySettings{}, client.Problemf(http.StatusBadRequest, "%q is not an email address.", a)
-			}
-			to = append(to, a)
-		}
-	}
-	if in.On {
-		if !slices.ContainsFunc(o.emailConnections(), func(c client.SummaryConnection) bool { return c.ID == in.Connection }) {
-			return client.SummarySettings{}, client.Problemf(http.StatusBadRequest, "Choose the email connection the summary goes through.")
-		}
-		if len(to) == 0 {
-			return client.SummarySettings{}, client.Problemf(http.StatusBadRequest, "Add the address the summary goes to.")
-		}
-	}
-	store, data, err := o.open()
-	if err != nil {
-		return client.SummarySettings{}, err
-	}
-	data.Settings.Summary = &local.Summary{On: in.On, At: in.At, Connection: in.Connection, To: to}
-	if err := store.Save(data); err != nil {
-		return client.SummarySettings{}, err
-	}
-	return o.SummarySettings(ctx)
 }
 
 // routineWords says, for each routine run in the activity, what came of it.

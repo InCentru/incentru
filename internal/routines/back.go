@@ -5,7 +5,6 @@ package routines
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"math"
@@ -14,7 +13,6 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/contract"
-	"github.com/InCentru/incentru/internal/tasks"
 )
 
 // openFind is something a routine found that was still so at its last check. The state file is
@@ -60,11 +58,7 @@ func overOnly(fs []found) bool {
 // gives what is new and what is over. A watch that could not run changes nothing, and neither a
 // watch that is gone nor changed settings make anything over. ok says which watches ran.
 func (e *Engine) openAndOver(r contract.Routine, fs []found, ok map[string]bool, now time.Time) (fresh, over []found) {
-	settings := map[string]string{}
-	for _, c := range e.conns() {
-		raw, _ := json.Marshal(tasks.Settings(c))
-		settings[c.ID] = fingerprint(string(raw))
-	}
+	settings := e.settingsPrints()
 	// Each item with a sentence of its own can be told of again, by itself, once it is over.
 	alone := map[string]found{}
 	for _, f := range fs {
@@ -112,7 +106,7 @@ func (e *Engine) openAndOver(r contract.Routine, fs []found, ok map[string]bool,
 				f := o.Finding
 				f.Over, f.Minutes = true, int(math.Round(now.Sub(o.Since).Minutes()))
 				f.Fix = ""
-				over = append(over, found{Finding: f})
+				over = append(over, found{Finding: f, keys: []string{k}})
 			}
 		}
 		for _, k := range newKeys {

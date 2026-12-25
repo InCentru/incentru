@@ -184,8 +184,9 @@ The other pages:
   values, since a notification can show on a locked screen). Clicking it opens the change; in the
   incentru app it also has an **Approve** button, which approves that change from the notification
   and says "Approved. Your AI tool can go ahead once.". Several at once give one notification.
-  Turn it off in Settings, Notifications, "Tell me when a change waits"; it is greyed out on a
-  computer that can't show notifications (on Linux, one without a desktop session).
+  Turn it off in Settings, **How to reach you**, where you can also be told by email, in a chat or on
+  your phone (see [How to reach you](routines.md#how-to-reach-you)). Some computers can't show
+  notifications, such as one with Linux and no desktop session.
 
   A change held because the AI session read outside content shows "Waits because this conversation
   read text from outside" with each system and time (the latest 10, with a count of earlier ones).
@@ -303,9 +304,9 @@ The other pages:
   - **Safety**: **Ask me before every change** and **Look but don't touch** (switches), and **More
     safety rules**, which opens the Safety screen (`#safety`) with every rule in force, who set it, and
     your own.
-  - **Telling you**: **Notifications** and **Morning summary** (an email of what your routines found
-    and did, with names replaced) both open the Notifications screen, which also has approving
-    from a phone and opening the app from another device (see below).
+  - **Telling you**: **How to reach you** opens the screen that says where you hear about what can't
+    wait and about the rest (see [How to reach you](routines.md#how-to-reach-you)). It also has
+    approving from a phone and opening the app from another device (see below).
   - **Server and team**: **Run on a server**, and **InCentru Cloud**.
   - **Your data**: **Back up or move**, and **What incentru keeps** (see [Your data](#your-data)).
   - **This app**: **Language** (a list in the row), **Start when I sign in** (a switch, in the
@@ -701,7 +702,7 @@ Its protections:
 
 #### Opening it from another device
 
-On the Notifications screen (Settings, Notifications), Open from another device takes one IP address this machine has on another
+On the How to reach you screen in Settings, Open from another device takes one IP address this machine has on another
 network, such as a private network or a VLAN. The app then also listens there, on the same
 port, at once and after every restart; leave the address empty to stop. "Make a link for another
 device" gives a one-time link for that address, which works once within 10 minutes. Anyone on that
@@ -710,7 +711,7 @@ network you trust, or forward the port over SSH as below.
 
 #### Approve from your phone
 
-On the Notifications screen, Approve from your phone lets a phone on the same network approve or decline the
+On the How to reach you screen, Approve from your phone lets a phone on the same network approve or decline the
 changes waiting for you, and nothing else:
 
 1. Pick the address this computer has on your network (the list shows its private addresses; type
@@ -718,14 +719,15 @@ changes waiting for you, and nothing else:
 2. Click "Show a code for your phone" and scan the code with the phone's camera, or open the link
    under it. The code works once, for 10 minutes.
 3. The phone opens a page with only the changes waiting for you, today's decisions and each
-   change's detail, with Approve and Decline. It checks for new changes every few seconds; it cannot show notifications.
+   change's detail, with Approve and Decline. It checks for new changes every few seconds; it cannot show notifications. For those, set up the phone under
+   [How to reach you](routines.md#how-to-reach-you).
 
 ![Approve from your phone](images/approvals-settings-phone.png)
 ![The approvals page on a phone](images/approvals-phone.png)
 
 The phone can only see and decide changes waiting for approval. It cannot open your conversations,
 your systems, Settings or anything else in the app, and the app refuses every other request
-from it. It stays signed in for 7 days without use. The Notifications screen shows how many phones can approve;
+from it. It stays signed in for 7 days without use. The How to reach you screen shows how many phones can approve;
 "Sign them all out" signs every one of them out and leaves the browsers on your computer signed in.
 
 The connection is not encrypted: anyone on the network who can see its traffic could see what you

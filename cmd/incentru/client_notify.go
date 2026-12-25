@@ -38,6 +38,14 @@ func (o *nodeOps) watchApprovals(ctx context.Context, notify func(client.Notice)
 
 // notifyNew looks once at the changes that wait, and notifies about the ones not in seen.
 func (o *nodeOps) notifyNew(ctx context.Context, seen map[string]bool, quiet bool, notify func(client.Notice) error) {
+	_, data, err := o.open()
+	if err != nil {
+		return
+	}
+	reach := data.Settings.Reaching()
+	if !quiet && reach.Quiet(time.Now()) {
+		return // the changes stay new until the quiet hours end
+	}
 	v, err := o.Approvals(ctx)
 	if err != nil {
 		return
@@ -53,7 +61,7 @@ func (o *nodeOps) notifyNew(ctx context.Context, seen map[string]bool, quiet boo
 	if quiet || len(fresh) == 0 {
 		return
 	}
-	if _, data, err := o.open(); err != nil || data.Settings.NotifyOff {
+	if !reach.Here.Urgent {
 		return
 	}
 	if err := notify(notificationText(fresh, o.lang())); err != nil {

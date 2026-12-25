@@ -59,6 +59,9 @@ once when a site stops working and once when it is back:
 The time is as exact as the checks, so within 15 minutes or so. On a server, or for a website added
 from the command line, turn it on with `incentru routines on site_down`.
 
+To hear of it away from the computer, choose email, a chat or your phone in
+[How to reach you](routines.md#how-to-reach-you).
+
 A site counts as down when it does not answer, answers with a server error (500 and above) or shows a
 certificate that is not trusted. incentru asks once more after a few seconds before it says so. When no
 site answers at all, it first checks that this computer is online, by asking for the list at

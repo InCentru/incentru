@@ -35,8 +35,6 @@ type RoutineOps interface {
 	Watches(ctx context.Context) ([]WatchInfo, error)
 	// RoutineList is the path of a list a routine saved.
 	RoutineList(ctx context.Context, name string) (string, error)
-	SummarySettings(ctx context.Context) (SummarySettings, error)
-	SetSummarySettings(ctx context.Context, in SummarySettings) (SummarySettings, error)
 }
 
 // RoutineSummary is one routine in the list, its sentences in the person's language.
@@ -150,21 +148,6 @@ type WatchInfo struct {
 	Lasts bool `json:"lasts,omitempty"`
 }
 
-// SummarySettings are the email summary's settings, and the email connections to choose from.
-type SummarySettings struct {
-	On          bool                `json:"on"`
-	At          string              `json:"at"`
-	Connection  string              `json:"connection"`
-	To          []string            `json:"to"`
-	Connections []SummaryConnection `json:"connections,omitempty"`
-}
-
-// SummaryConnection is an email connection the summary can go through.
-type SummaryConnection struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
 func (s *Server) routineRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/routines", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() ([]RoutineSummary, error) { return s.ops.Routines(r.Context()) }))
@@ -231,14 +214,5 @@ func (s *Server) routineRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/watches", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() ([]WatchInfo, error) { return s.ops.Watches(r.Context()) }))
 	})
-	mux.HandleFunc("GET /api/settings/summary", func(w http.ResponseWriter, r *http.Request) {
-		answer(w, s, call(func() (SummarySettings, error) { return s.ops.SummarySettings(r.Context()) }))
-	})
-	mux.HandleFunc("PUT /api/settings/summary", func(w http.ResponseWriter, r *http.Request) {
-		var in SummarySettings
-		if !decode(w, r, &in) {
-			return
-		}
-		answer(w, s, call(func() (SummarySettings, error) { return s.ops.SetSummarySettings(r.Context(), in) }))
-	})
+	s.reachRoutes(mux)
 }

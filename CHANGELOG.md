@@ -4,6 +4,17 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Hear about it wherever you are.** **Settings, How to reach you** says where you are told about what
+  can't wait (a website down, a new administrator, a change waiting for your OK) and about the rest: on this
+  computer, by email, in a connected chat such as Slack, Teams, Mattermost, Matrix or Discord, or on your phone
+  with the ntfy app and a code to scan. You are told once for each problem and once when it is over. Things
+  that happen together come as one message, quiet hours hold everything until they end, and people's details
+  are replaced. A button sends a test. Routines use it unless they say otherwise, and `tell` in a routine's file
+  has `level` and `via`. On a server, use `incentru reach`. See
+  [How to reach you](docs/routines.md#how-to-reach-you).
+- **A new ready-made routine: Tell me about a new administrator.**
+- **Newer versions of the bundled chat integrations** (Slack, Teams, Mattermost, Matrix, Discord, ntfy), which can
+  all post an announcement.
 - **Do a task for every row of a spreadsheet.** Choose **Do it for a list** on a task that changes something, then an
   Excel or CSV file, or paste the rows. incentru matches the columns, checks every row before anything changes and shows
   the wrong ones first. You say yes once, can stop at any time, save the same table with what happened to each row, and

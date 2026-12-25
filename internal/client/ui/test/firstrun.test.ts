@@ -1,6 +1,7 @@
 // Copyright 2026 The InCentru owners
 // SPDX-License-Identifier: Apache-2.0
 
+import type { ReachSettings } from "../src/lib/types";
 import { expect, test } from "vitest";
 import type { ReadyRoutine, TaskSummary } from "../src/lib/types";
 import {
@@ -55,24 +56,26 @@ test("the last screen lists what the first checks and the health check found", (
   expect(doneTitle(0, 0)).toBe("You're set.");
 });
 
+const quietReach: ReachSettings = { here: { urgent: false, rest: false }, ways: [], quiet_from: "", quiet_to: "", summary_at: "08:30" };
+
 test("Settings words a fresh install and a set-up one", () => {
-  const fresh = settingsRows({ tools: [], summary: { on: false, at: "08:30" }, locks: { locks: [], mine: {} } });
+  const fresh = settingsRows({ tools: [], reach: { ...quietReach }, locks: { locks: [], mine: {} } });
   const row = (g: ReturnType<typeof settingsRows>, key: string) => g.flatMap((x) => x.rows).find((r) => r.key === key)!;
   expect(row(fresh, "ai-tools").value).toBe("None yet. Add one, or use incentru without AI.");
   expect(row(fresh, "approve_changes").on).toBe(false);
-  expect(row(fresh, "summary").value).toMatch(/^Off/);
+  expect(row(fresh, "notifications").value).toMatch(/^Off/);
 
   const set = settingsRows({
     overview: { paused: true },
     tools: [{ name: "An editor", configured: true }],
-    summary: { on: true, at: "08:30" },
+    reach: { ...quietReach, ways: [{ kind: "email", connection: "m1", urgent: true, rest: true }] },
     locks: { locks: [{ name: "read_only", value: "on", fixed: "Set on this computer." }], mine: { approve_changes: true } },
   });
   expect(row(set, "ai-tools").value).toBe("An editor is connected. Add another, or none at all.");
   expect(row(set, "pause").on).toBe(true);
   expect(row(set, "read_only")).toMatchObject({ on: true, fixed: "Set by your organisation" });
   expect(row(set, "approve_changes").on).toBe(true);
-  expect(row(set, "summary").value).toBe("By email at 08:30, with names replaced");
+  expect(row(set, "notifications").value).toBe("By email");
 });
 
 test("a system only the marketplace has is offered, unless it can't be brought here", () => {

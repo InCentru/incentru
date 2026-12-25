@@ -113,7 +113,11 @@ func collectSetup(dir string) (setupPayload, error) {
 		used[c.Connector] = true
 	}
 	s := d.Settings
-	p.Settings = local.Settings{Masking: s.Masking, History: s.History, Reveal: s.Reveal, NotifyOff: s.NotifyOff}
+	p.Settings = local.Settings{Masking: s.Masking, History: s.History, Reveal: s.Reveal}
+	// The ways out go through this computer's connections and stay behind.
+	if here := s.Reaching().Here; !here.Urgent || !here.Rest {
+		p.Settings.Reach = &local.Reach{Here: here}
+	}
 	if s.LocalModel != nil {
 		m := *s.LocalModel
 		key, err := m.Key(env)
@@ -288,7 +292,10 @@ func applySetup(ctx context.Context, dir string, p setupPayload, preview bool, i
 	}
 	if fresh {
 		s := p.Settings
-		d.Settings.Masking, d.Settings.History, d.Settings.Reveal, d.Settings.NotifyOff = s.Masking, s.History, s.Reveal, s.NotifyOff
+		d.Settings.Masking, d.Settings.History, d.Settings.Reveal = s.Masking, s.History, s.Reveal
+		reach := d.Settings.Reaching()
+		reach.Here = s.Reaching().Here
+		d.Settings.SetReach(reach)
 		d.Settings.LocalModel = nil
 		if s.LocalModel != nil {
 			m := *s.LocalModel

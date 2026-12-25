@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/applink"
 	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
@@ -57,7 +59,7 @@ func serveRoutines(ctx context.Context, directory, locksFile string, getenv func
 			return
 		}
 	}
-	r, err := newRoutineEngine(directory, locksFile, getenv, log, te, nil)
+	r, err := newRoutineEngine(directory, locksFile, getenv, log, te, nil, true)
 	if err != nil {
 		log.Warn("routines cannot run here", "error", err)
 		return
@@ -67,9 +69,9 @@ func serveRoutines(ctx context.Context, directory, locksFile string, getenv func
 
 // newRoutineEngine is the engine that runs routines on this machine, with te running their
 // tasks. notify, when set, shows the person a notification. Without a local key routines are
-// listed but do not run.
+// listed but do not run. server says it is a server's service, which has no app of its own to open.
 func newRoutineEngine(directory, locksFile string, getenv func(string) string, log *slog.Logger, te *tasks.Engine,
-	notify func(routines.Notice)) (*routines.Engine, error) {
+	notify func(routines.Notice), server bool) (*routines.Engine, error) {
 	store, err := local.Open(directory)
 	if err != nil {
 		return nil, err
@@ -92,19 +94,18 @@ func newRoutineEngine(directory, locksFile string, getenv func(string) string, l
 		Test: func(ctx context.Context, conn string) (routines.TestResult, error) {
 			return testForCheckUp(ctx, directory, locksFile, getenv, log, conn)
 		},
-		Notify:    notify,
-		NotifyOff: func() bool { return settings().NotifyOff },
+		Notify: notify,
+		Reach:  func() local.Reach { return settings().Reaching() },
+		Link: func(route string) string {
+			if server {
+				return applink.ForRoute("server") // the app opens it on the person's computer
+			}
+			return client.OutsideLink(directory, settings().ClientHost, route)
+		},
 		Activity: func(e activity.Entry) {
 			if err := (&activity.Recorder{Dir: directory}).Record(e); err != nil {
 				log.Warn("the activity log cannot be written", "error", err)
 			}
-		},
-		Summary: func() routines.Summary {
-			s := settings().Summary
-			if s == nil {
-				return routines.Summary{}
-			}
-			return routines.Summary{On: s.On, At: s.At, Connection: s.Connection, To: s.To}
 		},
 		Lang: func() string {
 			if l := settings().Language; l != "" {

@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 6,
   "key": "ntfy",
   "name": "ntfy",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "alerts",
   "description": "Send push notifications to phones and computers through ntfy.",
@@ -51,6 +51,14 @@
         "group": "simple",
         "secret": true,
         "help": "The password of that ntfy user."
+      },
+      {
+        "key": "announcement_channel",
+        "label": "Topic for announcements",
+        "type": "string",
+        "group": "advanced",
+        "help": "The topic the \"Send an announcement\" task publishes to: just its name, such as announcements. Leave it empty to leave ntfy out of announcements.",
+        "placeholder": "announcements"
       },
       {
         "key": "timeout_s",
@@ -202,6 +210,24 @@
       "actions": [
         "send_notification"
       ]
+    },
+    {
+      "key": "announcement",
+      "title": "Send it as a notification",
+      "recipe": "announcement",
+      "steps": [
+        {
+          "key": "post",
+          "title": "Send the announcement",
+          "action": "send_notification",
+          "when": "has(conn.announcement_channel) && conn.announcement_channel != ''",
+          "input": {
+            "topic": "conn.announcement_channel",
+            "title": "input.title",
+            "message": "input.message"
+          }
+        }
+      ]
     }
   ],
   "translations": {
@@ -240,7 +266,12 @@
       "Send a high-priority notification to {system} with the title \"Backup failed\" saying last night's backup did not finish.": "Trimite în {system} o notificare cu prioritate mare, cu titlul \"Backup failed\", care spune că backupul de azi-noapte nu s-a terminat.",
       "Send a reminder": "Trimite o reamintire",
       "Send a notification to {system} reminding me to renew the example.org domain this week.": "Trimite în {system} o notificare care îmi amintește să reînnoiesc săptămâna asta domeniul example.org.",
-      "Send a notification": "Trimite o notificare"
+      "Send a notification": "Trimite o notificare",
+      "Topic for announcements": "Topic pentru anunțuri",
+      "The topic the \"Send an announcement\" task publishes to: just its name, such as announcements. Leave it empty to leave ntfy out of announcements.": "Topicul în care publică sarcina \"Trimite un anunț\": doar numele lui, de exemplu announcements. Lasă gol ca ntfy să nu primească anunțurile.",
+      "announcements": "announcements",
+      "Send it as a notification": "Trimite-l ca notificare",
+      "Send the announcement": "Trimite anunțul"
     }
   }
 }

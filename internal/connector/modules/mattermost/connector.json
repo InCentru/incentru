@@ -1,13 +1,13 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 9,
   "key": "mattermost",
   "name": "Mattermost",
-  "version": "1.2.0",
+  "version": "1.9.0",
   "publisher": "incentru",
   "category": "chat",
-  "description": "Post messages in Mattermost, see channels, add or remove channel members, and manage user accounts.",
+  "description": "Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#mattermost",
   "logo": "logo.svg",
   "connection": {
@@ -58,12 +58,20 @@
         "group": "advanced",
         "help": "The PEM certificate of the authority that signed the server certificate, when it is not a public one.",
         "placeholder": "-----BEGIN CERTIFICATE-----"
+      },
+      {
+        "key": "announcement_channel",
+        "label": "Channel for announcements",
+        "type": "string",
+        "group": "advanced",
+        "help": "The id of the channel that Send an announcement posts to. Open the channel, click its name at the top, choose View Info and copy the ID. Leave it empty to keep Mattermost out of announcements.",
+        "placeholder": "Paste the channel ID here"
       }
     ],
     "setup": [
       "Ask a Mattermost system administrator to open System Console → Integrations → Integration Management and turn on personal access tokens. To use a bot account, they also open System Console → Integrations → Bot Accounts and turn on Enable Bot Account Creation.",
       "Choose the account incentru acts as: a bot account (Product menu → Integrations → Bot Accounts → Add Bot Account), or a user you made for incentru.",
-      "For actions on users, give the account the System Admin role. For posting and reading channels, add it to those channels, or give it the post:channels or post:all role.",
+      "For actions on users and to list private and archived channels, give the account the System Admin role. For posting and reading channels, add it to those channels, or give it the post:channels or post:all role. Restoring an archived channel needs the right to manage its team.",
       "If you use a user rather than a bot, a system administrator opens System Console → User Management → Users, picks the user, chooses Manage Roles and ticks Allow this account to generate personal access tokens.",
       "Create the token: signed in as that user, open Profile → Security → Personal Access Tokens → Create Token, type incentru as the description and click Save. A bot account shows its token when you create it.",
       "Copy the token straight away, because Mattermost shows it only once. Paste it here with your server's address."
@@ -198,14 +206,18 @@
     },
     "list_channels": {
       "title": "List channels",
-      "description": "Lists a team's public channels, a page at a time.",
+      "description": "Lists a team's public channels, or its archived ones, a page at a time.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "team_id": {"type": "string", "description": "the team id"},
           "page": {"type": "integer", "description": "the page to read, from 0"},
-          "per_page": {"type": "integer", "description": "how many channels a page holds; 100 by default"}
+          "per_page": {"type": "integer", "description": "how many channels a page holds; 100 by default"},
+          "archived": {
+            "type": "boolean",
+            "description": "true to list the archived channels instead; false when empty"
+          }
         },
         "required": ["team_id"]
       },
@@ -236,17 +248,126 @@
         "purpose": "text",
         "next_page": "organisational"
       },
-      "defaults": {"page": 0, "per_page": 100},
+      "defaults": {"page": 0, "per_page": 100, "archived": false},
       "require": ["team_id"],
       "requests": [
         {
           "name": "list",
           "method": "GET",
-          "path": "'/teams/' + seg(input.team_id) + '/channels'",
+          "path": "'/teams/' + seg(input.team_id) + '/channels' + (input.archived == true ? '/deleted' : '')",
           "query": {"page": "int(input.page)", "per_page": "int(input.per_page)"}
         }
       ],
       "output": "cel.bind(cs, objects(r.list.body), {'channels': cs.map(c, {'id': get(c, 'id'), 'name': get(c, 'name'), 'display_name': get(c, 'display_name'), 'type': get(c, 'type'), 'purpose': get(c, 'purpose')}), 'next_page': size(cs) >= int(input.per_page) ? dyn(int(input.page) + 1) : null, 'count': size(cs)})"
+    },
+    "list_users": {
+      "title": "List users",
+      "description": "Lists the users on the server, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "page": {"type": "integer", "description": "the page to read, from 0"},
+          "per_page": {"type": "integer", "description": "how many users a page holds; 100 by default, 200 at most"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"},
+                "username": {"type": "string"},
+                "email": {"type": "string"},
+                "first_name": {"type": "string"},
+                "last_name": {"type": "string"},
+                "roles": {"type": "string"},
+                "create_at": {"type": "integer"},
+                "update_at": {"type": "integer"},
+                "delete_at": {"type": "integer"}
+              }
+            }
+          },
+          "next_page": {"type": ["integer", "null"]},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "username": "identifier",
+        "email": "personal",
+        "first_name": "personal",
+        "last_name": "personal",
+        "roles": "organisational",
+        "create_at": "organisational",
+        "update_at": "organisational",
+        "delete_at": "organisational",
+        "next_page": "organisational"
+      },
+      "defaults": {"page": 0, "per_page": 100},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users'",
+          "query": {"page": "int(input.page)", "per_page": "math.least(int(input.per_page), 200)"}
+        }
+      ],
+      "output": "cel.bind(us, objects(r.list.body), {'users': us.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email'), 'first_name': get(u, 'first_name'), 'last_name': get(u, 'last_name'), 'roles': get(u, 'roles'), 'create_at': int(get(u, 'create_at', 0)), 'update_at': int(get(u, 'update_at', 0)), 'delete_at': int(get(u, 'delete_at', 0))}), 'next_page': size(us) >= math.least(int(input.per_page), 200) ? dyn(int(input.page) + 1) : null, 'count': size(us)})"
+    },
+    "list_team_channels": {
+      "title": "List channels of every team",
+      "description": "Lists the public channels of every team the account belongs to, all pages.",
+      "read_only": true,
+      "input_schema": {"type": "object", "properties": {}},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"},
+                "team_id": {"type": "string"},
+                "team": {"type": "string"},
+                "name": {"type": "string"},
+                "display_name": {"type": "string"},
+                "type": {"type": "string"},
+                "create_at": {"type": "integer"},
+                "delete_at": {"type": "integer"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "team_id": "identifier",
+        "team": "organisational",
+        "name": "personal",
+        "display_name": "personal",
+        "type": "organisational",
+        "create_at": "organisational",
+        "delete_at": "organisational"
+      },
+      "requests": [
+        {"name": "teams", "method": "GET", "path": "'/users/me/teams'"},
+        {
+          "name": "channels",
+          "for_each": "objects(r.teams.body)",
+          "max_items": 1000,
+          "method": "GET",
+          "path": "'/teams/' + seg(item.id) + '/channels'",
+          "query": {"page": "page.number", "per_page": "page.size"},
+          "paginate": {"type": "page", "start": 0, "items": "objects(resp.body)", "size": "200", "limit": "10000", "max_pages": 100}
+        }
+      ],
+      "output": "cel.bind(cs, r.channels.map(t, t.items.map(c, {'id': get(c, 'id'), 'team_id': get(t.item, 'id'), 'team': get(t.item, 'display_name'), 'name': get(c, 'name'), 'display_name': get(c, 'display_name'), 'type': get(c, 'type'), 'create_at': int(get(c, 'create_at', 0)), 'delete_at': int(get(c, 'delete_at', 0))})).flatten(), {'channels': cs, 'count': size(cs)})"
     },
     "create_user": {
       "title": "Create a user",
@@ -277,7 +398,8 @@
           "json": "compact({'username': input.username, 'email': input.email, 'password': input.password, 'first_name': input.first_name, 'last_name': input.last_name})"
         }
       ],
-      "output": "{'user_id': get(r.create.body, 'id'), 'username': get(r.create.body, 'username'), 'created': true}"
+      "output": "{'user_id': get(r.create.body, 'id'), 'username': get(r.create.body, 'username'), 'created': true}",
+      "undo": {"action": "deactivate_user", "input": {"user_id": "out.user_id"}}
     },
     "deactivate_user": {
       "title": "Deactivate a user",
@@ -306,6 +428,424 @@
       "require": ["user_id"],
       "requests": [{"method": "PUT", "path": "'/users/' + seg(input.user_id) + '/active'", "json": "{'active': true}"}],
       "output": "{'user_id': input.user_id, 'deactivated': false}"
+    },
+    "get_channel": {
+      "title": "Get a channel",
+      "description": "Reads one channel: its name, header and purpose, whether it is archived, and when something was last posted in it.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"channel_id": {"type": "string", "description": "the channel id, as list_channels gives it"}},
+        "required": ["channel_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "team_id": {"type": "string"},
+          "name": {"type": "string"},
+          "display_name": {"type": "string"},
+          "type": {
+            "type": "string",
+            "description": "O for a public channel, P for a private one, D or G for direct and group messages"
+          },
+          "header": {"type": "string"},
+          "purpose": {"type": "string"},
+          "archived": {"type": "boolean"},
+          "last_activity": {
+            "type": "string",
+            "description": "when something was last posted; when the channel was made if nothing was"
+          },
+          "never_used": {"type": "boolean", "description": "whether nothing was ever posted"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "team_id": "identifier",
+        "name": "personal",
+        "display_name": "personal",
+        "header": "text",
+        "purpose": "text",
+        "type": "organisational",
+        "archived": "organisational",
+        "last_activity": "organisational",
+        "never_used": "organisational"
+      },
+      "require": ["channel_id"],
+      "requests": [{"name": "get", "method": "GET", "path": "'/channels/' + seg(input.channel_id)"}],
+      "output": "cel.bind(c, r.get.body, {'id': get(c, 'id'), 'team_id': get(c, 'team_id'), 'name': get(c, 'name'), 'display_name': get(c, 'display_name'), 'type': get(c, 'type'), 'header': get(c, 'header'), 'purpose': get(c, 'purpose'), 'archived': int(get(c, 'delete_at', 0)) > 0, 'last_activity': string(timestamp(int(int((int(get(c, 'last_post_at', 0)) == 0 ? int(get(c, 'create_at', 0)) : int(get(c, 'last_post_at', 0)))) / 1000))), 'never_used': int(get(c, 'last_post_at', 0)) == 0})"
+    },
+    "quiet_channels": {
+      "title": "Find quiet channels",
+      "description": "Lists the public channels where nothing was posted since a day (UTC), the longest silent first, at most 500; more says there are others. It looks at the teams the account belongs to, or at one team. Mattermost counts notices as posts too, such as people joining or a changed header, so a channel can be quieter than it looks here. A channel nobody ever posted in has never_used true, and last_activity is then when it was made. Archived channels are left out.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "quiet_since": {
+            "type": "string",
+            "description": "only channels with nothing posted since the start of this day, such as 2026-09-01"
+          },
+          "team_id": {"type": "string", "description": "only this team's id; every team of the account when empty"}
+        },
+        "required": ["quiet_since"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"},
+                "team_id": {"type": "string"},
+                "team": {"type": "string"},
+                "name": {"type": "string"},
+                "display_name": {"type": "string"},
+                "last_activity": {"type": "string"},
+                "never_used": {"type": "boolean"}
+              }
+            }
+          },
+          "checked": {"type": "integer", "description": "how many channels it looked at"},
+          "more": {"type": "boolean"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "team_id": "identifier",
+        "team": "organisational",
+        "last_activity": "organisational",
+        "never_used": "organisational",
+        "checked": "organisational",
+        "more": "organisational",
+        "name": "personal",
+        "display_name": "personal"
+      },
+      "defaults": {"team_id": null},
+      "require": ["quiet_since"],
+      "checks": [
+        {
+          "if": "!text(input.quiet_since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give quiet_since as year-month-day, such as 2026-09-01.'"
+        }
+      ],
+      "requests": [
+        {"name": "teams", "when": "!present(input.team_id)", "method": "GET", "path": "'/users/me/teams'"},
+        {
+          "name": "channels",
+          "for_each": "('teams' in r ? objects(r.teams.body).map(t, {'id': text(get(t, 'id')), 'team': get(t, 'display_name')}) : [{'id': text(input.team_id), 'team': null}])",
+          "max_items": 1000,
+          "method": "GET",
+          "path": "'/teams/' + seg(item.id) + '/channels'",
+          "query": {"page": "page.number", "per_page": "page.size"},
+          "paginate": {
+            "type": "page",
+            "start": 0,
+            "items": "objects(resp.body)",
+            "size": "200",
+            "limit": "10000",
+            "max_pages": 100
+          }
+        }
+      ],
+      "output": "cel.bind(cs, r.channels.map(t, t.items.filter(c, (int(get(c, 'last_post_at', 0)) == 0 ? int(get(c, 'create_at', 0)) : int(get(c, 'last_post_at', 0))) < int(timestamp(input.quiet_since + 'T00:00:00Z')) * 1000).map(c, {'id': get(c, 'id'), 'team_id': t.item.id, 'team': t.item.team, 'name': get(c, 'name'), 'display_name': get(c, 'display_name'), 'last_activity': string(timestamp(int(int((int(get(c, 'last_post_at', 0)) == 0 ? int(get(c, 'create_at', 0)) : int(get(c, 'last_post_at', 0)))) / 1000))), 'never_used': int(get(c, 'last_post_at', 0)) == 0})).flatten().sortBy(c, c.last_activity), {'channels': size(cs) > 500 ? cs.slice(0, 500) : cs, 'checked': size(r.channels.map(t, t.items).flatten()), 'more': size(cs) > 500 || r.channels.exists(t, t.more), 'count': size(cs) > 500 ? 500 : size(cs)})"
+    },
+    "archive_channel": {
+      "title": "Archive a channel",
+      "description": "Archives a channel: it leaves the channel list and nobody can post in it any more. Its messages are kept, and restore_channel brings it back.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"channel_id": {"type": "string", "description": "the channel id, as list_channels gives it"}},
+        "required": ["channel_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {"type": "string"},
+          "archived": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when it was already archived"}
+        }
+      },
+      "classes": {"channel_id": "identifier", "archived": "organisational", "changed": "organisational"},
+      "require": ["channel_id"],
+      "requests": [
+        {
+          "name": "archive",
+          "method": "DELETE",
+          "path": "'/channels/' + seg(input.channel_id)",
+          "ok_status": [400],
+          "after": [
+            {
+              "if": "r.archive.status == 400 && get(r.archive.body, 'id') == 'api.channel.delete_channel.cannot.app_error'",
+              "code": "invalid_input",
+              "error": "'this is the default channel of its team, and Mattermost does not let it be archived'"
+            },
+            {
+              "if": "r.archive.status == 400 && get(r.archive.body, 'id') != 'api.channel.delete_channel.deleted.app_error'",
+              "code": "invalid_input",
+              "error": "'Mattermost refused to archive the channel. ' + text(get(r.archive.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "{'channel_id': input.channel_id, 'archived': true, 'changed': r.archive.status != 400}",
+      "preview": {
+        "read": "get_channel",
+        "input": "{'channel_id': input.channel_id}",
+        "target": "before == null ? text(input.channel_id) : text(first([get(before, 'display_name'), get(before, 'name'), input.channel_id]))",
+        "rows": "[{'field': 'State', 'before': before == null ? '' : (get(before, 'archived') == true ? 'archived' : 'open'), 'after': 'archived'}]"
+      },
+      "undo": "restore_channel"
+    },
+    "restore_channel": {
+      "title": "Restore an archived channel",
+      "description": "Brings an archived channel back with its messages and members. The account needs the right to manage the team. list_channels with archived true shows what can be restored.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"channel_id": {"type": "string", "description": "the channel id, as list_channels gives it"}},
+        "required": ["channel_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {"type": "string"},
+          "archived": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when it was not archived"}
+        }
+      },
+      "classes": {"channel_id": "identifier", "archived": "organisational", "changed": "organisational"},
+      "require": ["channel_id"],
+      "requests": [
+        {
+          "name": "restore",
+          "method": "POST",
+          "path": "'/channels/' + seg(input.channel_id) + '/restore'",
+          "ok_status": [400],
+          "after": [
+            {
+              "if": "r.restore.status == 400 && get(r.restore.body, 'id') != 'api.channel.restore_channel.restored.app_error'",
+              "code": "invalid_input",
+              "error": "'Mattermost refused to restore the channel. ' + text(get(r.restore.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "{'channel_id': input.channel_id, 'archived': false, 'changed': r.restore.status != 400}",
+      "preview": {
+        "read": "get_channel",
+        "input": "{'channel_id': input.channel_id}",
+        "target": "before == null ? text(input.channel_id) : text(first([get(before, 'display_name'), get(before, 'name'), input.channel_id]))",
+        "rows": "[{'field': 'State', 'before': before == null ? '' : (get(before, 'archived') == true ? 'archived' : 'open'), 'after': 'open'}]"
+      },
+      "undo": "archive_channel"
+    },
+    "set_channel_topic": {
+      "title": "Change a channel's header or purpose",
+      "description": "Changes the header of a channel, the line shown at its top, its purpose, or both. What is left empty stays as it is.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {"type": "string", "description": "the channel id, as list_channels gives it"},
+          "header": {
+            "type": "string",
+            "description": "the new header, in Markdown, at most 1024 characters; unchanged when empty"
+          },
+          "purpose": {
+            "type": "string",
+            "description": "the new purpose, at most 250 characters; unchanged when empty"
+          }
+        },
+        "required": ["channel_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"channel_id": {"type": "string"}, "header": {"type": "string"}, "purpose": {"type": "string"}}
+      },
+      "classes": {"channel_id": "identifier", "header": "text", "purpose": "text"},
+      "defaults": {"header": null, "purpose": null},
+      "require": ["channel_id"],
+      "checks": [
+        {"if": "!present(input.header) && !present(input.purpose)", "error": "'Give a header, a purpose or both.'"},
+        {"if": "size(text(input.header)) > 1024", "error": "'Mattermost keeps at most 1024 characters in a header.'"},
+        {"if": "size(text(input.purpose)) > 250", "error": "'Mattermost keeps at most 250 characters in a purpose.'"}
+      ],
+      "requests": [
+        {
+          "name": "patch",
+          "method": "PUT",
+          "path": "'/channels/' + seg(input.channel_id) + '/patch'",
+          "json": "compact({'header': present(input.header) ? input.header : null, 'purpose': present(input.purpose) ? input.purpose : null})"
+        }
+      ],
+      "output": "{'channel_id': get(r.patch.body, 'id'), 'header': get(r.patch.body, 'header'), 'purpose': get(r.patch.body, 'purpose')}",
+      "preview": {
+        "read": "get_channel",
+        "input": "{'channel_id': input.channel_id}",
+        "target": "before == null ? text(input.channel_id) : text(first([get(before, 'display_name'), get(before, 'name'), input.channel_id]))",
+        "rows": "(present(input.header) ? [{'field': 'Header', 'before': text(get(before, 'header')), 'after': text(input.header)}] : []) + (present(input.purpose) ? [{'field': 'Purpose', 'before': text(get(before, 'purpose')), 'after': text(input.purpose)}] : [])"
+      },
+      "undo_note": "Run it again with the earlier header and purpose to undo it. A text that was empty before can be cleared only in Mattermost."
+    },
+    "list_channel_members": {
+      "title": "List a channel's members",
+      "description": "Lists the people and bots in a channel, 200 a page, with who administers it and whose account is deactivated.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {"type": "string", "description": "the channel id, as list_channels gives it"},
+          "page": {"type": "integer", "description": "the page to read, from 0"}
+        },
+        "required": ["channel_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {"type": "string"},
+                "username": {"type": "string"},
+                "first_name": {"type": "string"},
+                "last_name": {"type": "string"},
+                "email": {"type": "string"},
+                "channel_admin": {"type": "boolean"},
+                "active": {"type": "boolean", "description": "false when the account is deactivated"}
+              }
+            }
+          },
+          "next_page": {"type": ["integer", "null"]},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "username": "identifier",
+        "first_name": "personal",
+        "last_name": "personal",
+        "email": "personal",
+        "channel_admin": "organisational",
+        "active": "organisational",
+        "next_page": "organisational"
+      },
+      "defaults": {"page": 0},
+      "require": ["channel_id"],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/channels/' + seg(input.channel_id) + '/members'",
+          "query": {"page": "int(input.page)", "per_page": "200"}
+        },
+        {
+          "name": "users",
+          "when": "size(objects(r.list.body)) > 0",
+          "method": "POST",
+          "path": "'/users/ids'",
+          "json": "objects(r.list.body).map(x, get(x, 'user_id'))"
+        }
+      ],
+      "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(x, cel.bind(us, objects(r.users.body).filter(u, get(u, 'id') == get(x, 'user_id')), cel.bind(u, size(us) > 0 ? us[0] : {}, {'user_id': get(x, 'user_id'), 'username': get(u, 'username'), 'first_name': get(u, 'first_name'), 'last_name': get(u, 'last_name'), 'email': get(u, 'email'), 'channel_admin': get(x, 'scheme_admin', false) == true || text(get(x, 'roles', '')).contains('channel_admin'), 'active': size(us) == 0 ? null : dyn(int(get(u, 'delete_at', 0)) == 0)}))), 'next_page': size(ms) >= 200 ? dyn(int(input.page) + 1) : null, 'count': size(ms)})"
+    },
+    "list_all_channels": {
+      "title": "List all channels",
+      "description": "Lists every channel on the server, public and private, archived ones too, a page at a time. Needs a system administrator's account.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "description": "the page number, from 0; next_page of the previous page"
+          },
+          "per_page": {
+            "type": "integer",
+            "description": "how many channels per page; 200 by default"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "team_id": {
+                  "type": "string"
+                },
+                "team": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "description": "O for public, P for private"
+                },
+                "create_at": {
+                  "type": "integer"
+                },
+                "update_at": {
+                  "type": "integer"
+                },
+                "delete_at": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "next_page": {
+            "type": "integer"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "team_id": "identifier",
+        "team": "organisational",
+        "name": "personal",
+        "display_name": "personal",
+        "type": "organisational",
+        "create_at": "organisational",
+        "update_at": "organisational",
+        "delete_at": "organisational",
+        "next_page": "organisational"
+      },
+      "defaults": {
+        "page": 0,
+        "per_page": 200
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/channels'",
+          "query": {
+            "include_deleted": "'true'",
+            "exclude_default_channels": "'false'",
+            "page": "int(input.page)",
+            "per_page": "int(input.per_page)"
+          }
+        }
+      ],
+      "output": "cel.bind(cs, objects(r.list.body), {'channels': cs.map(c, {'id': get(c, 'id'), 'team_id': get(c, 'team_id'), 'team': get(c, 'team_display_name'), 'name': get(c, 'name'), 'display_name': get(c, 'display_name'), 'type': get(c, 'type'), 'create_at': int(get(c, 'create_at', 0)), 'update_at': int(get(c, 'update_at', 0)), 'delete_at': int(get(c, 'delete_at', 0))}), 'next_page': size(cs) >= int(input.per_page) ? dyn(int(input.page) + 1) : null, 'count': size(cs)})"
     }
   },
   "checks": [
@@ -333,6 +873,33 @@
       "actions": [
         "list_channels",
         "post_message"
+      ],
+      "description": "Post a message in one channel.",
+      "family": "messages",
+      "inputs": [
+        {
+          "key": "channel",
+          "label": "Channel",
+          "type": "other",
+          "required": true
+        },
+        {
+          "key": "message",
+          "label": "Message",
+          "type": "long_text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "post",
+          "title": "Post the message",
+          "action": "post_message",
+          "input": {
+            "channel_id": "input.channel.id",
+            "message": "input.message"
+          }
+        }
       ]
     },
     {
@@ -343,6 +910,40 @@
         "find_user_by_email",
         "list_channels",
         "add_to_channel"
+      ],
+      "description": "Add a person to a channel.",
+      "family": "messages",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "channel",
+          "label": "Channel",
+          "type": "other",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "add",
+          "title": "Add them to the channel",
+          "action": "add_to_channel",
+          "input": {
+            "channel_id": "input.channel.id",
+            "user_id": "input.person.id"
+          },
+          "undo": {
+            "action": "remove_from_channel",
+            "input": {
+              "channel_id": "input.channel_id",
+              "user_id": "input.user_id"
+            }
+          }
+        }
       ]
     },
     {
@@ -352,12 +953,241 @@
       "actions": [
         "find_user_by_email",
         "deactivate_user"
+      ],
+      "description": "Deactivate the account of someone who left. Their posts stay.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who left",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "off",
+          "title": "Deactivate the account",
+          "action": "deactivate_user",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          },
+          "undo": {
+            "action": "activate_user",
+            "input": {
+              "user_id": "input.user_id"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "quiet_channels",
+      "title": "Clean up quiet channels",
+      "request": "In {system}, find the channels where nothing was posted for three months and suggest which ones to archive. Archive only the ones I agree to.",
+      "actions": [
+        "quiet_channels",
+        "archive_channel"
+      ],
+      "description": "List the channels where nothing was posted since a day and, if you choose, archive them.",
+      "family": "messages",
+      "inputs": [
+        {
+          "key": "since",
+          "label": "Nothing posted since",
+          "type": "date",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the quiet channels",
+          "action": "quiet_channels",
+          "input": {
+            "quiet_since": "input.since"
+          },
+          "show": {
+            "label": "Quiet channels",
+            "rows": "out.channels.filter(c, c.name != 'town-square')",
+            "columns": [
+              {
+                "label": "Channel",
+                "value": "row.display_name"
+              },
+              {
+                "label": "Team",
+                "value": "row.team"
+              },
+              {
+                "label": "Last post",
+                "value": "row.last_activity"
+              }
+            ]
+          }
+        },
+        {
+          "key": "archive",
+          "title": "Archive these channels",
+          "action": "archive_channel",
+          "optional": true,
+          "off": true,
+          "when": "steps.find.ok",
+          "each": "steps.find.out.channels.filter(c, c.name != 'town-square')",
+          "input": {
+            "channel_id": "item.id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "channel_members",
+      "title": "See who is in a channel",
+      "request": "In {system}, list who is in the project-example channel, and point out deactivated accounts.",
+      "actions": [
+        "list_team_channels",
+        "list_channel_members"
+      ],
+      "description": "List the people in one channel, and whether their account is still active.",
+      "family": "messages",
+      "inputs": [
+        {
+          "key": "channel",
+          "label": "Channel",
+          "type": "other",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "members",
+          "title": "List the members",
+          "action": "list_channel_members",
+          "input": {
+            "channel_id": "input.channel.id"
+          },
+          "show": {
+            "label": "Members",
+            "rows": "out.members",
+            "columns": [
+              {
+                "label": "Username",
+                "value": "row.username"
+              },
+              {
+                "label": "Name",
+                "value": "joinPresent([get(row, 'first_name'), get(row, 'last_name')], ' ')"
+              },
+              {
+                "label": "Email",
+                "value": "row.email"
+              },
+              {
+                "label": "Active",
+                "value": "row.active"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "add_person",
+      "title": "Create an account",
+      "description": "Make a Mattermost account for someone, with a first password.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "username",
+          "label": "Username",
+          "help": "What they type to sign in, such as jordan.example.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "email",
+          "label": "Email",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "first_name",
+          "label": "First name",
+          "type": "text"
+        },
+        {
+          "key": "last_name",
+          "label": "Last name",
+          "type": "text"
+        },
+        {
+          "key": "password",
+          "label": "First password",
+          "help": "Give it to them in person or by phone, never by email.",
+          "type": "password",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "create",
+          "title": "Create the account",
+          "action": "create_user",
+          "input": {
+            "username": "input.username",
+            "email": "input.email",
+            "password": "input.password",
+            "first_name": "input.first_name",
+            "last_name": "input.last_name"
+          }
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Deactivate their Mattermost account",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "off",
+          "title": "Deactivate the account",
+          "action": "deactivate_user",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          },
+          "undo": {
+            "action": "activate_user",
+            "input": {
+              "user_id": "input.user_id"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "announcement",
+      "title": "Post it in Mattermost",
+      "recipe": "announcement",
+      "steps": [
+        {
+          "key": "post",
+          "title": "Post the announcement",
+          "action": "post_message",
+          "when": "has(conn.announcement_channel) && conn.announcement_channel != ''",
+          "input": {
+            "channel_id": "conn.announcement_channel",
+            "message": "input.title != '' ? '**' + input.title + '**\\n\\n' + input.message : input.message"
+          }
+        }
       ]
     }
   ],
   "translations": {
     "ro": {
-      "Post messages in Mattermost, see channels, add or remove channel members, and manage user accounts.": "Postează mesaje în Mattermost, vezi canalele, adaugă sau scoate membri din canale și gestionează conturi de utilizator.",
+      "New admins": "Administratori noi",
+      "People made admins in {system}: {count}": "Persoane care au primit drepturi de administrator în {system}: {count}",
       "Server address": "Adresa serverului",
       "The address you open Mattermost at in your browser, without anything after the host name.": "Adresa la care deschizi Mattermost în browser, fără nimic după numele gazdei.",
       "https://chat.example.org": "https://chat.example.org",
@@ -374,7 +1204,6 @@
       "-----BEGIN CERTIFICATE-----": "-----BEGIN CERTIFICATE-----",
       "Ask a Mattermost system administrator to open System Console → Integrations → Integration Management and turn on personal access tokens. To use a bot account, they also open System Console → Integrations → Bot Accounts and turn on Enable Bot Account Creation.": "Cere unui administrator de sistem Mattermost să deschidă System Console → Integrations → Integration Management și să pornească tokenurile personale de acces. Ca să folosești un cont de bot, el deschide și System Console → Integrations → Bot Accounts și pornește Enable Bot Account Creation.",
       "Choose the account incentru acts as: a bot account (Product menu → Integrations → Bot Accounts → Add Bot Account), or a user you made for incentru.": "Alege contul în numele căruia acționează incentru: un cont de bot (Product menu → Integrations → Bot Accounts → Add Bot Account) sau un utilizator creat pentru incentru.",
-      "For actions on users, give the account the System Admin role. For posting and reading channels, add it to those channels, or give it the post:channels or post:all role.": "Pentru acțiuni asupra utilizatorilor, dă contului rolul System Admin. Pentru postare și citirea canalelor, adaugă-l în acele canale sau dă-i rolul post:channels sau post:all.",
       "If you use a user rather than a bot, a system administrator opens System Console → User Management → Users, picks the user, chooses Manage Roles and ticks Allow this account to generate personal access tokens.": "Dacă folosești un utilizator, nu un bot, un administrator de sistem deschide System Console → User Management → Users, alege utilizatorul, alege Manage Roles și bifează Allow this account to generate personal access tokens.",
       "Create the token: signed in as that user, open Profile → Security → Personal Access Tokens → Create Token, type incentru as the description and click Save. A bot account shows its token when you create it.": "Creează tokenul: conectat ca acel utilizator, deschide Profile → Security → Personal Access Tokens → Create Token, scrie incentru ca descriere și apasă Save. Un cont de bot își arată tokenul când îl creezi.",
       "Copy the token straight away, because Mattermost shows it only once. Paste it here with your server's address.": "Copiază tokenul imediat, pentru că Mattermost îl arată o singură dată. Lipește-l aici, împreună cu adresa serverului tău.",
@@ -394,8 +1223,148 @@
       "Deactivate a user": "Dezactivează un utilizator",
       "Find a user by email": "Găsește un utilizator după e-mail",
       "List channels": "Listează canalele",
+      "List channels of every team": "Listează canalele fiecărei echipe",
+      "List users": "Listează utilizatorii",
       "Post a message": "Postează un mesaj",
-      "Remove a user from a channel": "Scoate un utilizator dintr-un canal"
+      "Remove a user from a channel": "Scoate un utilizator dintr-un canal",
+      "People": "Persoane",
+      "Channels": "Canale",
+      "Team": "Echipă",
+      "Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.": "Publică mesaje în Mattermost, găsește, arhivează și descrie canale, schimbă cine face parte din ele și gestionează conturile utilizatorilor.",
+      "For actions on users and to list private and archived channels, give the account the System Admin role. For posting and reading channels, add it to those channels, or give it the post:channels or post:all role. Restoring an archived channel needs the right to manage its team.": "Pentru acțiuni asupra utilizatorilor și pentru a lista canalele private și arhivate, dă contului rolul System Admin. Pentru postare și citirea canalelor, adaugă-l în acele canale sau dă-i rolul post:channels sau post:all. Pentru a restaura un canal arhivat, contul are nevoie de dreptul de a administra echipa.",
+      "Get a channel": "Arată un canal",
+      "Find quiet channels": "Găsește canalele liniștite",
+      "Archive a channel": "Arhivează un canal",
+      "Restore an archived channel": "Restaurează un canal arhivat",
+      "Change a channel's header or purpose": "Schimbă antetul sau scopul unui canal",
+      "List a channel's members": "Listează membrii unui canal",
+      "Run it again with the earlier header and purpose to undo it. A text that was empty before can be cleared only in Mattermost.": "Ca să anulezi, rulează din nou acțiunea cu antetul și scopul de dinainte. Un text care era gol se poate șterge doar în Mattermost.",
+      "State": "Stare",
+      "archived": "arhivat",
+      "open": "deschis",
+      "Header": "Antet",
+      "Purpose": "Scop",
+      "Clean up quiet channels": "Fă curat în canalele liniștite",
+      "In {system}, find the channels where nothing was posted for three months and suggest which ones to archive. Archive only the ones I agree to.": "În {system}, găsește canalele în care nu s-a mai publicat nimic de trei luni și sugerează pe care să le arhivăm. Arhivează doar ce aprob eu.",
+      "See who is in a channel": "Vezi cine este într-un canal",
+      "In {system}, list who is in the project-example channel, and point out deactivated accounts.": "În {system}, listează cine este în canalul project-example și arată conturile dezactivate.",
+      "Channel for announcements": "Canalul pentru anunțuri",
+      "The id of the channel that Send an announcement posts to. Open the channel, click its name at the top, choose View Info and copy the ID. Leave it empty to keep Mattermost out of announcements.": "ID-ul canalului în care publică sarcina Trimite un anunț. Deschide canalul, apasă pe numele lui de sus, alege View Info și copiază ID-ul. Lasă gol ca Mattermost să nu primească anunțuri.",
+      "Paste the channel ID here": "Lipește aici ID-ul canalului",
+      "Post a message in one channel.": "Publică un mesaj într-un canal.",
+      "Channel": "Canal",
+      "Message": "Mesaj",
+      "Post the message": "Publică mesajul",
+      "Add a person to a channel.": "Adaugă o persoană într-un canal.",
+      "Who": "Cine",
+      "Add them to the channel": "Adaugă persoana în canal",
+      "Deactivate the account of someone who left. Their posts stay.": "Dezactivează contul cuiva care a plecat. Mesajele rămân.",
+      "Who left": "Cine a plecat",
+      "Deactivate the account": "Dezactivează contul",
+      "List the channels where nothing was posted since a day and, if you choose, archive them.": "Listează canalele în care nu s-a mai scris nimic de la o anumită zi și, dacă vrei, arhivează-le.",
+      "Nothing posted since": "Nimic publicat din",
+      "Find the quiet channels": "Găsește canalele liniștite",
+      "Quiet channels": "Canale liniștite",
+      "Last post": "Ultimul mesaj",
+      "Archive these channels": "Arhivează aceste canale",
+      "List the people in one channel, and whether their account is still active.": "Listează persoanele dintr-un canal și dacă au contul încă activ.",
+      "List the members": "Listează membrii",
+      "Members": "Membri",
+      "Username": "Nume de utilizator",
+      "Name": "Nume",
+      "Email": "E-mail",
+      "Active": "Activ",
+      "Create an account": "Creează un cont",
+      "Make a Mattermost account for someone, with a first password.": "Creează cuiva un cont Mattermost, cu o primă parolă.",
+      "What they type to sign in, such as jordan.example.": "Ce scrie persoana ca să se autentifice, de exemplu jordan.example.",
+      "First name": "Prenume",
+      "Last name": "Nume de familie",
+      "First password": "Prima parolă",
+      "Give it to them in person or by phone, never by email.": "Dă-i-o personal sau la telefon, niciodată prin e-mail.",
+      "Create the account": "Creează contul",
+      "Deactivate their Mattermost account": "Dezactivează-le contul Mattermost",
+      "Post it in Mattermost": "Publică-l în Mattermost",
+      "Post the announcement": "Publică anunțul",
+      "List all channels": "Listează toate canalele",
+      "Private and archived channels": "Canale private și arhivate",
+      "Private": "Privat",
+      "Archived": "Arhivat"
     }
-  }
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "person", "label": "People", "action": "list_users",
+        "input": {"per_page": "200"},
+        "rows": "out.users",
+        "next": {"input": "page", "value": "out.next_page"},
+        "fields": {
+          "id": "row.id",
+          "title": "joinPresent([get(row, 'first_name'), get(row, 'last_name')], ' ') != '' ? joinPresent([get(row, 'first_name'), get(row, 'last_name')], ' ') : row.username",
+          "email": "row.email", "login": "row.username",
+          "off": "row.delete_at > 0",
+          "admin": "row.roles.split(' ').exists(x, x == 'system_admin')",
+          "roles": "row.roles.split(' ')",
+          "created": "row.create_at", "updated": "row.update_at"
+        }
+      },
+      {
+        "kind": "other", "label": "Channels", "action": "list_team_channels",
+        "rows": "out.channels",
+        "fields": {
+          "id": "row.id", "title": "row.display_name",
+          "state": "row.delete_at > 0 ? 'archived' : 'open'",
+          "created": "row.create_at"
+        },
+        "facts": [
+          {"label": "Team", "value": "row.team"}
+        ]
+      },
+      {
+        "kind": "other",
+        "label": "Private and archived channels",
+        "action": "list_all_channels",
+        "rows": "out.channels.filter(c, c.type == 'P' || c.delete_at > 0)",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "fields": {
+          "id": "row.id",
+          "title": "row.display_name",
+          "state": "row.delete_at > 0 ? 'archived' : 'open'",
+          "created": "row.create_at",
+          "updated": "row.update_at"
+        },
+        "facts": [
+          {
+            "label": "Team",
+            "value": "row.team"
+          },
+          {
+            "label": "Private",
+            "value": "row.type == 'P' ? 'yes' : 'no'"
+          },
+          {
+            "label": "Archived",
+            "value": "row.delete_at > 0 ? 'yes' : 'no'"
+          }
+        ]
+      }
+    ]
+  },
+  "watches": [
+    {
+      "key": "new_admin",
+      "title": "New admins",
+      "topic": "new_admin",
+      "index": {
+        "kind": "person",
+        "changes": [
+          "admin_given"
+        ]
+      },
+      "says": "People made admins in {system}: {count}"
+    }
+  ]
 }

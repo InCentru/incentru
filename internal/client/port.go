@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	"github.com/InCentru/incentru/internal/applink"
 	"github.com/InCentru/incentru/internal/fileutil"
@@ -113,6 +115,16 @@ func HasDesktop(stateDir string) bool {
 	}
 	_, err := os.Stat(d.Tray)
 	return err == nil
+}
+
+// OutsideLink is the link that opens the Client page route from a message read elsewhere, such
+// as a chat or an email. Chats make a web address clickable and not an incentru:// link. It
+// opens on this computer, and on a phone on the same network when the Client listens on host.
+func OutsideLink(stateDir, host, route string) string {
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	return "http://" + net.JoinHostPort(host, strconv.Itoa(ReadPort(stateDir))) + "/#" + route
 }
 
 // AppLink is the link that opens the Client page route: an incentru:// link, which opens the

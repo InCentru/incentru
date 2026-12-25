@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/local"
 )
 
 func TestWatcherNotifiesOncePerNewChange(t *testing.T) {
@@ -47,7 +48,7 @@ func TestWatcherNotifiesOncePerNewChange(t *testing.T) {
 		t.Fatalf("three changes: %v", got)
 	}
 
-	if err := ops.SetNotify(ctx, false); err != nil {
+	if err := ops.saveReach(local.Reach{}); err != nil {
 		t.Fatal(err)
 	}
 	got = nil

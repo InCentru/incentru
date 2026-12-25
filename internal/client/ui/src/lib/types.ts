@@ -808,7 +808,7 @@ export interface WhenFound {
 
 export interface Do {
   check?: { watches: string[] };
-  tell?: { here?: boolean; summary?: boolean; email?: boolean; to?: string[] };
+  tell?: { here?: boolean; summary?: boolean; email?: boolean; to?: string[]; level?: "" | "urgent" | "rest"; via?: string[] };
   task?: { id: string; input?: Record<string, string>; systems?: string[]; steps?: Record<string, boolean> };
   list?: { name: string; from: string; kinds?: string[]; systems?: string[]; text?: string };
   review?: { filter?: string; systems?: string[] };
@@ -912,6 +912,43 @@ export interface JobOffer {
   request?: string;
   /** A routine that does the job at its usual time, for the editor: it is off until the person turns it on. */
   routine?: Routine;
+}
+
+/** ReachWay is a way to reach the person away from this computer, for what can't wait, the rest or both. */
+export interface ReachWay {
+  id?: string;
+  kind: "email" | "chat" | "phone";
+  connection: string;
+  channel?: string;
+  to?: string[];
+  urgent: boolean;
+  rest: boolean;
+  name?: string;
+  last?: string;
+  problem?: string;
+}
+
+export interface ReachSettings {
+  here: { urgent: boolean; rest: boolean };
+  ways: ReachWay[];
+  quiet_from: string;
+  quiet_to: string;
+  summary_at: string;
+}
+
+export interface ReachCandidate {
+  connection: string;
+  name: string;
+  kind: "email" | "chat";
+  needs_channel?: boolean;
+  label?: string;
+  help?: string;
+  placeholder?: string;
+}
+
+export interface ReachView extends ReachSettings {
+  available: boolean;
+  candidates: ReachCandidate[];
 }
 
 export interface ReadyRoutine {

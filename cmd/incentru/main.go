@@ -59,6 +59,7 @@ Commands:
   tasks       List, run and undo tasks of a few steps, such as "Someone is leaving"
   checkup     Check a website or a system and say what to fix: incentru checkup example.org
   routines    Checks on a schedule, and "when this happens, do that"
+  reach       How you hear from incentru: by email, chat or phone
   update      Install the latest signed release for your user, in the state directory; --check
               only says whether one is out
   health      Exit 0 if the running node reached InCentru Cloud recently, or runs on its own
@@ -197,6 +198,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		return runTasksCmd(ctx, args[1:], stdin, stdout, stderr, getenv)
 	case "routines":
 		return runRoutinesCmd(ctx, args[1:], stdout, stderr, getenv)
+	case "reach":
+		return runReach(ctx, args[1:], stdout, stderr, getenv)
 	case "locks":
 		return runLocks(args[1:], stdout, stderr, getenv)
 	case "update":

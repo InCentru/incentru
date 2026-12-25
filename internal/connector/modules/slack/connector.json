@@ -1,13 +1,13 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 6,
   "key": "slack",
   "name": "Slack",
-  "version": "1.2.0",
+  "version": "1.6.0",
   "publisher": "incentru",
   "category": "chat",
-  "description": "Send Slack messages, find people by email, and create channels and change who is in them.",
+  "description": "Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#slack",
   "logo": "logo.svg",
   "connection": {
@@ -26,6 +26,14 @@
           "label": "Open your Slack apps",
           "url": "https://api.slack.com/apps"
         }
+      },
+      {
+        "key": "announcement_channel",
+        "label": "Channel for announcements",
+        "type": "string",
+        "group": "advanced",
+        "help": "The channel the \"Send an announcement\" task posts in: its name, such as general, or its ID, such as C0123456789. Invite the bot to that channel first. Leave it empty to leave Slack out of announcements.",
+        "placeholder": "general"
       },
       {
         "key": "base_url",
@@ -50,7 +58,7 @@
     ],
     "setup": [
       "Open your Slack apps and create an app for your workspace (Create New App → From scratch).",
-      "Open OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Add chat:write to send messages, users:read.email to find people, channels:read (and groups:read for private channels) to list channels, and channels:manage (groups:write for private channels) to create channels and change members.",
+      "Open OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Add chat:write to send and schedule messages, users:read.email to find people, users:read to show who is in a channel by name and to list people, channels:read (and groups:read for private channels) to list channels, channels:history (groups:history for private channels) to find quiet channels, and channels:manage (groups:write for private channels) to create, archive and describe channels and change members.",
       "Click Install to Workspace (Reinstall after any change to the scopes) and allow it.",
       "Copy the Bot User OAuth Token from OAuth & Permissions and paste it here.",
       "In Slack, invite the bot to the channels it should post in or manage."
@@ -180,7 +188,8 @@
                 "name": {"type": "string"},
                 "is_private": {"type": "boolean"},
                 "is_archived": {"type": "boolean"},
-                "num_members": {"type": "integer"}
+                "num_members": {"type": "integer"},
+                "created": {"type": "integer", "description": "when the channel was created, in seconds since 1970"}
               }
             }
           },
@@ -194,6 +203,7 @@
         "is_private": "organisational",
         "is_archived": "organisational",
         "num_members": "organisational",
+        "created": "organisational",
         "next_cursor": "credential"
       },
       "defaults": {"types": "public_channel", "limit": 200, "cursor": null, "exclude_archived": true},
@@ -210,13 +220,18 @@
           },
           "after": [
             {
+              "if": "get(r.list.body, 'ok') != true && get(r.list.body, 'error') in ['missing_scope', 'not_allowed_token_type']",
+              "code": "permission_denied",
+              "error": "'Slack would not list the channels: the app needs the ' + text(get(r.list.body, 'needed', 'missing')) + ' scope'"
+            },
+            {
               "if": "get(r.list.body, 'ok') != true",
               "error": "'Slack would not list the channels: ' + text(get(r.list.body, 'error', 'unknown error'))"
             }
           ]
         }
       ],
-      "output": "cel.bind(cs, objects(get(r.list.body, 'channels', [])), {'channels': cs.map(c, {'id': get(c, 'id'), 'name': get(c, 'name'), 'is_private': get(c, 'is_private', false), 'is_archived': get(c, 'is_archived', false), 'num_members': get(c, 'num_members')}), 'next_cursor': first([get(r.list.body, 'response_metadata.next_cursor')]), 'count': size(cs)})"
+      "output": "cel.bind(cs, objects(get(r.list.body, 'channels', [])), {'channels': cs.map(c, {'id': get(c, 'id'), 'name': get(c, 'name'), 'is_private': get(c, 'is_private', false), 'is_archived': get(c, 'is_archived', false), 'num_members': get(c, 'num_members'), 'created': get(c, 'created')}), 'next_cursor': first([get(r.list.body, 'response_metadata.next_cursor')]), 'count': size(cs)})"
     },
     "create_channel": {
       "title": "Create a channel",
@@ -320,6 +335,793 @@
         }
       ],
       "output": "{'channel': input.channel, 'user_id': input.user_id, 'changed': get(r.kick.body, 'ok') == true}"
+    },
+    "schedule_message": {
+      "title": "Schedule a message",
+      "description": "Schedules a message to be posted to a channel later, or as a reply in a thread. Slack accepts times up to 120 days ahead. Until it is sent, people do not see it in the channel; delete_scheduled_message cancels it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "description": "the channel ID, such as C0123456789; the bot must be in the channel"
+          },
+          "text": {"type": "string", "description": "the message text"},
+          "send_at": {
+            "type": "string",
+            "description": "when to post it: a date and time with seconds and the time zone, such as 2026-12-18T09:00:00+02:00"
+          },
+          "thread_ts": {"type": "string", "description": "the ts of a message to reply to in its thread"}
+        },
+        "required": ["channel", "text", "send_at"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "scheduled_message_id": {"type": "string"},
+          "channel": {"type": "string"},
+          "send_at": {"type": "string"},
+          "scheduled": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "scheduled_message_id": "identifier",
+        "channel": "identifier",
+        "send_at": "organisational",
+        "scheduled": "organisational"
+      },
+      "defaults": {"thread_ts": null},
+      "require": ["channel", "text", "send_at"],
+      "checks": [
+        {
+          "if": "!text(input.send_at).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$')",
+          "error": "'Give send_at with seconds and the time zone, such as 2026-12-18T09:00:00+02:00.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "schedule",
+          "method": "POST",
+          "path": "'/chat.scheduleMessage'",
+          "json": "compact({'channel': input.channel, 'text': input.text, 'post_at': int(timestamp(input.send_at)), 'thread_ts': present(input.thread_ts) ? input.thread_ts : null})",
+          "after": [
+            {
+              "if": "get(r.schedule.body, 'error') == 'missing_scope'",
+              "code": "permission_denied",
+              "error": "'the Slack app lacks the scope ' + text(get(r.schedule.body, 'needed', '')) + '. Add it in your Slack app under OAuth & Permissions → Scopes → Bot Token Scopes, then reinstall the app to the workspace.'"
+            },
+            {
+              "if": "get(r.schedule.body, 'error') == 'channel_not_found'",
+              "code": "not_found",
+              "error": "'Slack has no channel with this ID, or the bot cannot see it: invite the bot when the channel is private'"
+            },
+            {
+              "if": "get(r.schedule.body, 'error') == 'not_in_channel'",
+              "code": "permission_denied",
+              "error": "'the bot is not in this channel: invite it in Slack, then try again'"
+            },
+            {
+              "if": "get(r.schedule.body, 'error') == 'time_in_past'",
+              "code": "invalid_input",
+              "error": "'the time to send it at has already passed'"
+            },
+            {
+              "if": "get(r.schedule.body, 'error') == 'time_too_far'",
+              "code": "invalid_input",
+              "error": "'Slack schedules messages at most 120 days ahead: give an earlier time'"
+            },
+            {
+              "if": "get(r.schedule.body, 'ok') != true",
+              "error": "'Slack would not schedule the message: ' + text(get(r.schedule.body, 'error', 'status ' + string(r.schedule.status)))"
+            }
+          ]
+        }
+      ],
+      "output": "{'scheduled_message_id': get(r.schedule.body, 'scheduled_message_id'), 'channel': get(r.schedule.body, 'channel'), 'send_at': string(timestamp(int(get(r.schedule.body, 'post_at')))), 'scheduled': true}",
+      "preview": {
+        "target": "text(input.channel)",
+        "rows": "[{'field': 'Send at', 'before': '', 'after': text(input.send_at)}, {'field': 'Message', 'before': '', 'after': text(input.text)}]"
+      },
+      "undo": "delete_scheduled_message"
+    },
+    "list_scheduled_messages": {
+      "title": "List scheduled messages",
+      "description": "Lists the messages waiting to be sent that this app scheduled, a page at a time. Messages people scheduled themselves in Slack are not shown.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "channel": {"type": "string", "description": "only this channel's ID; all channels when empty"},
+          "cursor": {"type": "string", "description": "the next_cursor of the previous page"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "scheduled_message_id": {"type": "string"},
+                "channel": {"type": "string"},
+                "send_at": {"type": "string"},
+                "text": {"type": "string"}
+              }
+            }
+          },
+          "next_cursor": {"type": "string"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "scheduled_message_id": "identifier",
+        "channel": "identifier",
+        "send_at": "organisational",
+        "text": "text",
+        "next_cursor": "credential"
+      },
+      "defaults": {"channel": null, "cursor": null},
+      "requests": [
+        {
+          "name": "list",
+          "method": "POST",
+          "path": "'/chat.scheduledMessages.list'",
+          "json": "compact({'channel': present(input.channel) ? input.channel : null, 'cursor': present(input.cursor) ? input.cursor : null, 'limit': 100})",
+          "after": [
+            {
+              "if": "get(r.list.body, 'error') == 'missing_scope'",
+              "code": "permission_denied",
+              "error": "'the Slack app lacks the scope ' + text(get(r.list.body, 'needed', '')) + '. Add it in your Slack app under OAuth & Permissions → Scopes → Bot Token Scopes, then reinstall the app to the workspace.'"
+            },
+            {
+              "if": "get(r.list.body, 'error') == 'channel_not_found'",
+              "code": "not_found",
+              "error": "'Slack has no channel with this ID, or the bot cannot see it: invite the bot when the channel is private'"
+            },
+            {
+              "if": "get(r.list.body, 'error') == 'not_in_channel'",
+              "code": "permission_denied",
+              "error": "'the bot is not in this channel: invite it in Slack, then try again'"
+            },
+            {
+              "if": "get(r.list.body, 'ok') != true",
+              "error": "'Slack would not list the scheduled messages: ' + text(get(r.list.body, 'error', 'status ' + string(r.list.status)))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(ms, objects(get(r.list.body, 'scheduled_messages', [])), {'messages': ms.map(x, {'scheduled_message_id': text(get(x, 'id')), 'channel': get(x, 'channel_id'), 'send_at': string(timestamp(int(get(x, 'post_at')))), 'text': get(x, 'text')}), 'next_cursor': first([get(r.list.body, 'response_metadata.next_cursor')]), 'count': size(ms)})"
+    },
+    "delete_scheduled_message": {
+      "title": "Cancel a scheduled message",
+      "description": "Deletes a message this app scheduled, so it is not sent. Slack refuses when it was already sent or goes out within a minute.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "channel": {"type": "string", "description": "the channel ID the message would be posted to"},
+          "scheduled_message_id": {
+            "type": "string",
+            "description": "the id list_scheduled_messages or schedule_message gave, such as Q1298393284"
+          }
+        },
+        "required": ["channel", "scheduled_message_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "channel": {"type": "string"},
+          "scheduled_message_id": {"type": "string"},
+          "deleted": {"type": "boolean"}
+        }
+      },
+      "classes": {"channel": "identifier", "scheduled_message_id": "identifier", "deleted": "organisational"},
+      "require": ["channel", "scheduled_message_id"],
+      "requests": [
+        {
+          "name": "del",
+          "method": "POST",
+          "path": "'/chat.deleteScheduledMessage'",
+          "json": "{'channel': input.channel, 'scheduled_message_id': input.scheduled_message_id}",
+          "after": [
+            {
+              "if": "get(r.del.body, 'error') == 'missing_scope'",
+              "code": "permission_denied",
+              "error": "'the Slack app lacks the scope ' + text(get(r.del.body, 'needed', '')) + '. Add it in your Slack app under OAuth & Permissions → Scopes → Bot Token Scopes, then reinstall the app to the workspace.'"
+            },
+            {
+              "if": "get(r.del.body, 'error') == 'channel_not_found'",
+              "code": "not_found",
+              "error": "'Slack has no channel with this ID, or the bot cannot see it: invite the bot when the channel is private'"
+            },
+            {
+              "if": "get(r.del.body, 'error') == 'not_in_channel'",
+              "code": "permission_denied",
+              "error": "'the bot is not in this channel: invite it in Slack, then try again'"
+            },
+            {
+              "if": "get(r.del.body, 'error') == 'invalid_scheduled_message_id'",
+              "code": "not_found",
+              "error": "'Slack has no such scheduled message in this channel. It may have been sent already, or be about to go out within a minute'"
+            },
+            {
+              "if": "get(r.del.body, 'ok') != true",
+              "error": "'Slack would not cancel the message: ' + text(get(r.del.body, 'error', 'status ' + string(r.del.status)))"
+            }
+          ]
+        }
+      ],
+      "output": "{'channel': input.channel, 'scheduled_message_id': input.scheduled_message_id, 'deleted': true}",
+      "preview": {
+        "read": "list_scheduled_messages",
+        "input": "{'channel': input.channel}",
+        "target": "text(input.channel)",
+        "rows": "cel.bind(ms, objects(get(before, 'messages')).filter(x, text(get(x, 'scheduled_message_id')).replace('Q', '') == text(input.scheduled_message_id).replace('Q', '')), size(ms) == 0 ? [{'field': 'Scheduled message', 'before': text(input.scheduled_message_id), 'after': ''}] : ms.map(x, {'field': 'Message', 'before': text(get(x, 'text')), 'after': ''}) + ms.map(x, {'field': 'Send at', 'before': text(get(x, 'send_at')), 'after': ''}))"
+      },
+      "undo_note": "Schedule the message again to undo it."
+    },
+    "get_channel": {
+      "title": "Get a channel",
+      "description": "Reads one channel: its name, topic and description, whether it is private or archived, how many members it has and whether the bot is in it.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "channel": {"type": "string", "description": "the channel ID, such as C0123456789; list_channels gives it"}
+        },
+        "required": ["channel"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "topic": {"type": "string"},
+          "description": {"type": "string"},
+          "is_private": {"type": "boolean"},
+          "is_archived": {"type": "boolean"},
+          "num_members": {"type": "integer"},
+          "is_member": {"type": "boolean", "description": "whether the bot is in the channel"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "name": "personal",
+        "topic": "text",
+        "description": "text",
+        "is_private": "organisational",
+        "is_archived": "organisational",
+        "num_members": "organisational",
+        "is_member": "organisational"
+      },
+      "require": ["channel"],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/conversations.info'",
+          "query": {"channel": "input.channel", "include_num_members": "'true'"},
+          "after": [
+            {
+              "if": "get(r.get.body, 'error') == 'missing_scope'",
+              "code": "permission_denied",
+              "error": "'the Slack app lacks the scope ' + text(get(r.get.body, 'needed', '')) + '. Add it in your Slack app under OAuth & Permissions → Scopes → Bot Token Scopes, then reinstall the app to the workspace.'"
+            },
+            {
+              "if": "get(r.get.body, 'error') == 'channel_not_found'",
+              "code": "not_found",
+              "error": "'Slack has no channel with this ID, or the bot cannot see it: invite the bot when the channel is private'"
+            },
+            {
+              "if": "get(r.get.body, 'error') == 'not_in_channel'",
+              "code": "permission_denied",
+              "error": "'the bot is not in this channel: invite it in Slack, then try again'"
+            },
+            {
+              "if": "get(r.get.body, 'ok') != true",
+              "error": "'Slack would not show the channel: ' + text(get(r.get.body, 'error', 'status ' + string(r.get.status)))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(c, obj(get(r.get.body, 'channel')), {'id': get(c, 'id'), 'name': get(c, 'name'), 'topic': get(c, 'topic.value'), 'description': get(c, 'purpose.value'), 'is_private': get(c, 'is_private', false), 'is_archived': get(c, 'is_archived', false), 'num_members': get(c, 'num_members'), 'is_member': get(c, 'is_member', false)})"
+    },
+    "quiet_channels": {
+      "title": "Find quiet channels",
+      "description": "Shows when somebody last wrote in each channel the bot is in, the longest silent first, 50 channels a page. The bot can read only channels it is in: invite it to the others first. With quiet_since it lists only channels without a message since that day (UTC). last_message leaves out notices such as people joining; it is null when the last 15 entries are all notices or the channel is empty, and last_activity then gives the newest notice. Replies in threads do not count. A new channel can look quiet: created tells when it was made. Channels it could not read are listed under failed.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "quiet_since": {
+            "type": "string",
+            "description": "only channels with no message since the start of this day, such as 2026-09-01; all when empty"
+          },
+          "types": {
+            "type": "string",
+            "description": "a comma-separated list of public_channel and private_channel; public_channel by default"
+          },
+          "cursor": {"type": "string", "description": "the next_cursor of the previous page"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"},
+                "name": {"type": "string"},
+                "is_private": {"type": "boolean"},
+                "created": {"type": "integer", "description": "when the channel was created, in seconds since 1970"},
+                "last_message": {"type": "string"},
+                "last_activity": {"type": "string"}
+              }
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "error": {"type": "string"}}
+            }
+          },
+          "checked": {"type": "integer", "description": "how many channels it read on this page"},
+          "next_cursor": {"type": "string"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "name": "personal",
+        "is_private": "organisational",
+        "created": "organisational",
+        "last_message": "organisational",
+        "last_activity": "organisational",
+        "failed": "organisational",
+        "checked": "organisational",
+        "error": "text",
+        "next_cursor": "credential"
+      },
+      "defaults": {"quiet_since": null, "types": "public_channel", "cursor": null},
+      "checks": [
+        {
+          "if": "present(input.quiet_since) && !text(input.quiet_since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give quiet_since as year-month-day, such as 2026-09-01.'"
+        },
+        {
+          "if": "!text(input.types).matches('^(public_channel|private_channel)( *, *(public_channel|private_channel))?$')",
+          "error": "\"'types' must be public_channel, private_channel or both with a comma\""
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users.conversations'",
+          "query": {
+            "types": "text(input.types)",
+            "exclude_archived": "'true'",
+            "limit": "50",
+            "cursor": "input.cursor"
+          },
+          "after": [
+            {
+              "if": "get(r.list.body, 'error') == 'missing_scope'",
+              "code": "permission_denied",
+              "error": "'the Slack app lacks the scope ' + text(get(r.list.body, 'needed', '')) + '. Add it in your Slack app under OAuth & Permissions → Scopes → Bot Token Scopes, then reinstall the app to the workspace.'"
+            },
+            {
+              "if": "get(r.list.body, 'error') == 'channel_not_found'",
+              "code": "not_found",
+              "error": "'Slack has no channel with this ID, or the bot cannot see it: invite the bot when the channel is private'"
+            },
+            {
+              "if": "get(r.list.body, 'error') == 'not_in_channel'",
+              "code": "permission_denied",
+              "error": "'the bot is not in this channel: invite it in Slack, then try again'"
+            },
+            {
+              "if": "get(r.list.body, 'ok') != true",
+              "error": "'Slack would not list the channels: ' + text(get(r.list.body, 'error', 'status ' + string(r.list.status)))"
+            }
+          ]
+        },
+        {
+          "name": "history",
+          "for_each": "objects(get(r.list.body, 'channels', [])).map(c, {'id': text(get(c, 'id')), 'name': get(c, 'name'), 'is_private': get(c, 'is_private', false), 'created': get(c, 'created')})",
+          "max_items": 100,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/conversations.history'",
+          "query": {"channel": "item.id", "limit": "15"},
+          "ok_if": "true",
+          "optional": true,
+          "after": [
+            {
+              "if": "size(r.history) > 0 && r.history.all(h, get(h.body, 'error') == 'missing_scope')",
+              "code": "permission_denied",
+              "error": "'the Slack app lacks the scope ' + text(get(r.history[0].body, 'needed', 'channels:history')) + '. Add it in your Slack app under OAuth & Permissions → Scopes → Bot Token Scopes, then reinstall the app to the workspace.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(cs, r.history.filter(h, get(h.body, 'ok') == true).map(h, cel.bind(ms, objects(get(h.body, 'messages', [])), {'id': h.item.id, 'name': h.item.name, 'is_private': h.item.is_private, 'created': h.item.created, 'last_message': cel.bind(real, ms.filter(x, !text(get(x, 'subtype', '')).matches('^(channel_|group_|bot_add$|bot_remove$|pinned_item$|reminder_add$)')), size(real) > 0 ? dyn(string(timestamp(int(text(get(real[0], 'ts')).split('.')[0])))) : null), 'last_activity': size(ms) > 0 ? dyn(string(timestamp(int(text(get(ms[0], 'ts')).split('.')[0])))) : null})).filter(c, !present(input.quiet_since) || c.last_message == null || timestamp(c.last_message) < timestamp(input.quiet_since + 'T00:00:00Z')).sortBy(c, text(c.last_message)), {'channels': cs, 'failed': r.history.filter(h, get(h.body, 'ok') != true).map(h, {'id': h.item.id, 'name': h.item.name, 'error': get(h.body, 'error') == 'missing_scope' ? 'the app lacks the scope ' + text(get(h.body, 'needed', '')) : text(get(h.body, 'error', 'status ' + string(h.status)))}) + objects(get(r.list.body, 'channels', [])).filter(c, !r.history.exists(h, h.item.id == text(get(c, 'id')))).map(c, {'id': get(c, 'id'), 'name': get(c, 'name'), 'error': 'no answer from Slack'}), 'checked': size(r.history.filter(h, get(h.body, 'ok') == true)), 'next_cursor': first([get(r.list.body, 'response_metadata.next_cursor')]), 'count': size(cs)})"
+    },
+    "archive_channel": {
+      "title": "Archive a channel",
+      "description": "Archives a channel: nobody can post in it any more, and its messages stay readable and searchable. incentru cannot bring it back: Slack lets only people unarchive a channel.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "channel": {"type": "string", "description": "the channel ID, such as C0123456789; list_channels gives it"}
+        },
+        "required": ["channel"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "channel": {"type": "string"},
+          "archived": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when it was already archived"}
+        }
+      },
+      "classes": {"channel": "identifier", "archived": "organisational", "changed": "organisational"},
+      "require": ["channel"],
+      "requests": [
+        {
+          "name": "archive",
+          "method": "POST",
+          "path": "'/conversations.archive'",
+          "json": "{'channel': input.channel}",
+          "after": [
+            {
+              "if": "get(r.archive.body, 'error') == 'missing_scope'",
+              "code": "permission_denied",
+              "error": "'the Slack app lacks the scope ' + text(get(r.archive.body, 'needed', '')) + '. Add it in your Slack app under OAuth & Permissions → Scopes → Bot Token Scopes, then reinstall the app to the workspace.'"
+            },
+            {
+              "if": "get(r.archive.body, 'error') == 'channel_not_found'",
+              "code": "not_found",
+              "error": "'Slack has no channel with this ID, or the bot cannot see it: invite the bot when the channel is private'"
+            },
+            {
+              "if": "get(r.archive.body, 'error') == 'not_in_channel'",
+              "code": "permission_denied",
+              "error": "'the bot is not in this channel: invite it in Slack, then try again'"
+            },
+            {
+              "if": "get(r.archive.body, 'error') == 'cant_archive_general'",
+              "code": "invalid_input",
+              "error": "'this is the channel everyone in the workspace is in, and Slack does not let it be archived'"
+            },
+            {
+              "if": "get(r.archive.body, 'error') == 'restricted_action'",
+              "code": "permission_denied",
+              "error": "'the workspace does not let this app archive channels: an owner can change that in the workspace settings'"
+            },
+            {
+              "if": "get(r.archive.body, 'ok') != true && get(r.archive.body, 'error') != 'already_archived'",
+              "error": "'Slack would not archive the channel: ' + text(get(r.archive.body, 'error', 'status ' + string(r.archive.status)))"
+            }
+          ]
+        }
+      ],
+      "output": "{'channel': input.channel, 'archived': true, 'changed': get(r.archive.body, 'ok') == true}",
+      "preview": {
+        "read": "get_channel",
+        "input": "{'channel': input.channel}",
+        "target": "before == null ? text(input.channel) : '#' + text(get(before, 'name', input.channel))",
+        "rows": "[{'field': 'State', 'before': before == null ? '' : (get(before, 'is_archived') == true ? 'archived' : 'open'), 'after': 'archived'}]"
+      },
+      "undo_note": "A person can open the channel in Slack and unarchive it. incentru cannot, because Slack does not let an app's bot do it."
+    },
+    "set_channel_topic": {
+      "title": "Change a channel's topic or description",
+      "description": "Changes the topic of a channel, its description, or both. What is left empty stays as it is. The bot must be in the channel.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "channel": {"type": "string", "description": "the channel ID, such as C0123456789; list_channels gives it"},
+          "topic": {"type": "string", "description": "the new topic, at most 250 characters; unchanged when empty"},
+          "description": {
+            "type": "string",
+            "description": "the new description, at most 250 characters; unchanged when empty"
+          }
+        },
+        "required": ["channel"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "channel": {"type": "string"},
+          "topic_changed": {"type": "boolean"},
+          "description_changed": {"type": "boolean"}
+        }
+      },
+      "classes": {"channel": "identifier", "topic_changed": "organisational", "description_changed": "organisational"},
+      "defaults": {"topic": null, "description": null},
+      "require": ["channel"],
+      "checks": [
+        {
+          "if": "!present(input.topic) && !present(input.description)",
+          "error": "'Give a topic, a description or both.'"
+        },
+        {
+          "if": "size(text(input.topic)) > 250 || size(text(input.description)) > 250",
+          "error": "'Slack keeps at most 250 characters in a topic or a description.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "topic",
+          "when": "present(input.topic)",
+          "method": "POST",
+          "path": "'/conversations.setTopic'",
+          "json": "{'channel': input.channel, 'topic': input.topic}",
+          "after": [
+            {
+              "if": "get(r.topic.body, 'error') == 'missing_scope'",
+              "code": "permission_denied",
+              "error": "'the Slack app lacks the scope ' + text(get(r.topic.body, 'needed', '')) + '. Add it in your Slack app under OAuth & Permissions → Scopes → Bot Token Scopes, then reinstall the app to the workspace.'"
+            },
+            {
+              "if": "get(r.topic.body, 'error') == 'channel_not_found'",
+              "code": "not_found",
+              "error": "'Slack has no channel with this ID, or the bot cannot see it: invite the bot when the channel is private'"
+            },
+            {
+              "if": "get(r.topic.body, 'error') == 'not_in_channel'",
+              "code": "permission_denied",
+              "error": "'the bot is not in this channel: invite it in Slack, then try again'"
+            },
+            {
+              "if": "get(r.topic.body, 'ok') != true",
+              "error": "'Slack would not change the topic: ' + text(get(r.topic.body, 'error', 'status ' + string(r.topic.status)))"
+            }
+          ]
+        },
+        {
+          "name": "purpose",
+          "when": "present(input.description)",
+          "method": "POST",
+          "path": "'/conversations.setPurpose'",
+          "json": "{'channel': input.channel, 'purpose': input.description}",
+          "ok_if": "'topic' in r",
+          "after": [
+            {
+              "if": "'topic' in r && get(r.purpose.body, 'ok') != true",
+              "code": "permanent",
+              "error": "'The topic was changed, but the description was not: Slack answered ' + text(get(r.purpose.body, 'error', 'status ' + string(r.purpose.status)))"
+            },
+            {
+              "if": "get(r.purpose.body, 'error') == 'missing_scope'",
+              "code": "permission_denied",
+              "error": "'the Slack app lacks the scope ' + text(get(r.purpose.body, 'needed', '')) + '. Add it in your Slack app under OAuth & Permissions → Scopes → Bot Token Scopes, then reinstall the app to the workspace.'"
+            },
+            {
+              "if": "get(r.purpose.body, 'error') == 'channel_not_found'",
+              "code": "not_found",
+              "error": "'Slack has no channel with this ID, or the bot cannot see it: invite the bot when the channel is private'"
+            },
+            {
+              "if": "get(r.purpose.body, 'error') == 'not_in_channel'",
+              "code": "permission_denied",
+              "error": "'the bot is not in this channel: invite it in Slack, then try again'"
+            },
+            {
+              "if": "get(r.purpose.body, 'ok') != true",
+              "error": "'Slack would not change the description: ' + text(get(r.purpose.body, 'error', 'status ' + string(r.purpose.status)))"
+            }
+          ]
+        }
+      ],
+      "output": "{'channel': input.channel, 'topic_changed': 'topic' in r, 'description_changed': 'purpose' in r}",
+      "preview": {
+        "read": "get_channel",
+        "input": "{'channel': input.channel}",
+        "target": "before == null ? text(input.channel) : '#' + text(get(before, 'name', input.channel))",
+        "rows": "(present(input.topic) ? [{'field': 'Topic', 'before': text(get(before, 'topic')), 'after': text(input.topic)}] : []) + (present(input.description) ? [{'field': 'Description', 'before': text(get(before, 'description')), 'after': text(input.description)}] : [])"
+      },
+      "undo_note": "Run it again with the earlier topic and description to undo it. A text that was empty before can be cleared only in Slack."
+    },
+    "list_channel_members": {
+      "title": "List a channel's members",
+      "description": "Lists the people and bots in a channel with their names, 100 a page. Without the users:read scope it gives only their IDs, and incomplete is true.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "channel": {"type": "string", "description": "the channel ID, such as C0123456789; list_channels gives it"},
+          "cursor": {"type": "string", "description": "the next_cursor of the previous page"}
+        },
+        "required": ["channel"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {"type": "string"},
+                "name": {"type": "string"},
+                "real_name": {"type": "string"},
+                "email": {"type": "string"},
+                "is_bot": {"type": "boolean"},
+                "deleted": {"type": "boolean", "description": "whether the account is deactivated"}
+              }
+            }
+          },
+          "incomplete": {"type": "boolean", "description": "whether the names of some members could not be read"},
+          "next_cursor": {"type": "string"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "name": "personal",
+        "real_name": "personal",
+        "email": "personal",
+        "is_bot": "organisational",
+        "deleted": "organisational",
+        "incomplete": "organisational",
+        "next_cursor": "credential"
+      },
+      "defaults": {"cursor": null},
+      "require": ["channel"],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/conversations.members'",
+          "query": {"channel": "input.channel", "limit": "100", "cursor": "input.cursor"},
+          "after": [
+            {
+              "if": "get(r.list.body, 'error') == 'missing_scope'",
+              "code": "permission_denied",
+              "error": "'the Slack app lacks the scope ' + text(get(r.list.body, 'needed', '')) + '. Add it in your Slack app under OAuth & Permissions → Scopes → Bot Token Scopes, then reinstall the app to the workspace.'"
+            },
+            {
+              "if": "get(r.list.body, 'error') == 'channel_not_found'",
+              "code": "not_found",
+              "error": "'Slack has no channel with this ID, or the bot cannot see it: invite the bot when the channel is private'"
+            },
+            {
+              "if": "get(r.list.body, 'error') == 'not_in_channel'",
+              "code": "permission_denied",
+              "error": "'the bot is not in this channel: invite it in Slack, then try again'"
+            },
+            {
+              "if": "get(r.list.body, 'ok') != true",
+              "error": "'Slack would not list the members: ' + text(get(r.list.body, 'error', 'status ' + string(r.list.status)))"
+            }
+          ]
+        },
+        {
+          "name": "people",
+          "for_each": "asList(get(r.list.body, 'members'))",
+          "max_items": 200,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/users.info'",
+          "query": {"user": "item"},
+          "ok_if": "true",
+          "optional": true
+        }
+      ],
+      "output": "cel.bind(ids, asList(get(r.list.body, 'members')), {'members': ids.map(id, cel.bind(us, r.people.filter(p, p.item == id && get(p.body, 'ok') == true).map(p, obj(get(p.body, 'user'))), cel.bind(u, size(us) > 0 ? us[0] : {}, {'user_id': id, 'name': get(u, 'name'), 'real_name': get(u, 'real_name'), 'email': get(u, 'profile.email'), 'is_bot': get(u, 'is_bot'), 'deleted': get(u, 'deleted')}))), 'incomplete': ids.exists(id, !r.people.exists(p, p.item == id && get(p.body, 'ok') == true)), 'next_cursor': first([get(r.list.body, 'response_metadata.next_cursor')]), 'count': size(ids)})"
+    },
+    "list_users": {
+      "title": "List people",
+      "description": "Lists the workspace's people, with their email addresses when the app has the users:read.email scope, a page at a time. Needs the users:read scope.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "how many people to return at most; 200 by default"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "the next_cursor of the previous page"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "real_name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "deleted": {
+                  "type": "boolean"
+                },
+                "is_admin": {
+                  "type": "boolean"
+                },
+                "is_owner": {
+                  "type": "boolean"
+                },
+                "is_bot": {
+                  "type": "boolean"
+                },
+                "has_2fa": {
+                  "type": "boolean"
+                },
+                "updated": {
+                  "type": "integer",
+                  "description": "when the profile last changed, in seconds since 1970"
+                }
+              }
+            }
+          },
+          "next_cursor": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "name": "personal",
+        "real_name": "personal",
+        "email": "personal",
+        "deleted": "organisational",
+        "is_admin": "organisational",
+        "is_owner": "organisational",
+        "is_bot": "organisational",
+        "has_2fa": "organisational",
+        "updated": "organisational",
+        "next_cursor": "credential"
+      },
+      "defaults": {
+        "limit": 200,
+        "cursor": null
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users.list'",
+          "query": {
+            "limit": "int(input.limit)",
+            "cursor": "input.cursor"
+          },
+          "after": [
+            {
+              "if": "get(r.list.body, 'ok') != true && get(r.list.body, 'error') in ['missing_scope', 'not_allowed_token_type']",
+              "code": "permission_denied",
+              "error": "'Slack would not list the people: the app needs the ' + text(get(r.list.body, 'needed', 'missing')) + ' scope'"
+            },
+            {
+              "if": "get(r.list.body, 'ok') != true",
+              "error": "'Slack would not list the people: ' + text(get(r.list.body, 'error', 'unknown error'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(us, objects(get(r.list.body, 'members', [])), {'users': us.map(u, {'user_id': get(u, 'id'), 'name': get(u, 'name'), 'real_name': get(u, 'real_name'), 'email': get(u, 'profile.email'), 'deleted': get(u, 'deleted', false), 'is_admin': get(u, 'is_admin', false), 'is_owner': get(u, 'is_owner', false), 'is_bot': get(u, 'is_bot', false) || get(u, 'id') == 'USLACKBOT', 'has_2fa': get(u, 'has_2fa'), 'updated': get(u, 'updated')}), 'next_cursor': first([get(r.list.body, 'response_metadata.next_cursor')]), 'count': size(us)})"
     }
   },
   "checks": [
@@ -356,6 +1158,40 @@
       "actions": [
         "list_channels",
         "send_message"
+      ],
+      "description": "Post a message in a channel you pick, with an optional title in bold.",
+      "family": "messages",
+      "inputs": [
+        {
+          "key": "channel",
+          "label": "Channel",
+          "type": "other",
+          "required": true,
+          "help": "The channel to post in. The bot must be in it."
+        },
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text"
+        },
+        {
+          "key": "message",
+          "label": "Message",
+          "type": "long_text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "post",
+          "title": "Post the message",
+          "action": "send_message",
+          "when": "input.channel.found",
+          "input": {
+            "channel": "input.channel.id",
+            "text": "present(input.title) ? '*' + input.title + '*\\n\\n' + input.message : input.message"
+          }
+        }
       ]
     },
     {
@@ -377,11 +1213,121 @@
         "find_user_by_email",
         "invite_to_channel"
       ]
+    },
+    {
+      "key": "quiet_channels",
+      "title": "Clean up quiet channels",
+      "request": "In {system}, find the channels nobody has written in for three months and suggest which ones to archive. Archive only the ones I agree to.",
+      "actions": [
+        "quiet_channels",
+        "archive_channel"
+      ]
+    },
+    {
+      "key": "schedule_message",
+      "title": "Schedule an announcement",
+      "request": "In {system}, schedule a message in the general channel for Monday at 9:00, saying that the office is closed on Friday.",
+      "actions": [
+        "list_channels",
+        "schedule_message"
+      ]
+    },
+    {
+      "key": "announcement",
+      "title": "Post it in the Slack channel",
+      "recipe": "announcement",
+      "steps": [
+        {
+          "key": "post",
+          "title": "Post the announcement",
+          "action": "send_message",
+          "when": "has(conn.announcement_channel) && conn.announcement_channel != ''",
+          "input": {
+            "channel": "conn.announcement_channel",
+            "text": "present(input.title) ? '*' + input.title + '*\\n\\n' + input.message : input.message"
+          }
+        }
+      ]
     }
   ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "other", "label": "Channels", "action": "list_channels",
+        "input": {"types": "'public_channel'", "limit": "1000", "exclude_archived": "false"},
+        "rows": "out.channels",
+        "next": {"input": "cursor", "value": "out.next_cursor"},
+        "fields": {"id": "row.id", "title": "'#' + row.name", "state": "row.is_archived ? 'archived' : 'active'",
+                   "created": "row.created"},
+        "facts": [
+          {"label": "Members", "value": "string(row.num_members)"},
+          {"label": "Archived", "value": "row.is_archived ? 'yes' : 'no'"}
+        ]
+      },
+      {
+        "kind": "person",
+        "label": "People",
+        "action": "list_users",
+        "input": {
+          "limit": "200"
+        },
+        "rows": "out.users.filter(u, !u.is_bot)",
+        "next": {
+          "input": "cursor",
+          "value": "out.next_cursor"
+        },
+        "fields": {
+          "id": "row.user_id",
+          "title": "text(first([row.real_name, row.name]))",
+          "email": "row.email",
+          "login": "row.name",
+          "off": "row.deleted",
+          "admin": "row.is_admin || row.is_owner",
+          "two_step": "row.has_2fa",
+          "updated": "row.updated"
+        },
+        "facts": [
+          {
+            "label": "Role",
+            "value": "row.is_owner ? 'owner' : row.is_admin ? 'admin' : 'member'"
+          }
+        ]
+      },
+      {
+        "kind": "other",
+        "label": "Private channels",
+        "action": "list_channels",
+        "input": {
+          "types": "'private_channel'",
+          "limit": "1000",
+          "exclude_archived": "false"
+        },
+        "rows": "out.channels",
+        "next": {
+          "input": "cursor",
+          "value": "out.next_cursor"
+        },
+        "fields": {
+          "id": "row.id",
+          "title": "row.name",
+          "state": "row.is_archived ? 'archived' : 'active'",
+          "created": "row.created"
+        },
+        "facts": [
+          {
+            "label": "Members",
+            "value": "string(row.num_members)"
+          },
+          {
+            "label": "Archived",
+            "value": "row.is_archived ? 'yes' : 'no'"
+          }
+        ]
+      }
+    ]
+  },
   "translations": {
     "ro": {
-      "Send Slack messages, find people by email, and create channels and change who is in them.": "Trimite mesaje Slack, găsește oameni după e-mail și creează canale și schimbă cine face parte din ele.",
       "Bot User OAuth Token": "Bot User OAuth Token",
       "The token Slack gives your app's bot when you install the app. It starts with xoxb-.": "Tokenul pe care Slack îl dă botului aplicației tale când instalezi aplicația. Începe cu xoxb-.",
       "Your app → OAuth & Permissions → OAuth Tokens → Bot User OAuth Token": "Aplicația ta → OAuth & Permissions → OAuth Tokens → Bot User OAuth Token",
@@ -393,7 +1339,6 @@
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
       "Open your Slack apps and create an app for your workspace (Create New App → From scratch).": "Deschide aplicațiile tale Slack și creează o aplicație pentru spațiul tău de lucru (Create New App → From scratch).",
-      "Open OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Add chat:write to send messages, users:read.email to find people, channels:read (and groups:read for private channels) to list channels, and channels:manage (groups:write for private channels) to create channels and change members.": "Deschide OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Adaugă chat:write pentru a trimite mesaje, users:read.email pentru a găsi oameni, channels:read (și groups:read pentru canalele private) pentru a lista canalele și channels:manage (groups:write pentru canalele private) pentru a crea canale și a schimba membrii.",
       "Click Install to Workspace (Reinstall after any change to the scopes) and allow it.": "Apasă Install to Workspace (Reinstall după orice schimbare a scope-urilor) și permite.",
       "Copy the Bot User OAuth Token from OAuth & Permissions and paste it here.": "Copiază Bot User OAuth Token din OAuth & Permissions și lipește-l aici.",
       "In Slack, invite the bot to the channels it should post in or manage.": "În Slack, invită botul în canalele în care trebuie să posteze sau pe care trebuie să le gestioneze.",
@@ -412,7 +1357,49 @@
       "Invite to a channel": "Invită într-un canal",
       "List channels": "Listează canalele",
       "Remove from a channel": "Elimină dintr-un canal",
-      "Send a message": "Trimite un mesaj"
+      "Send a message": "Trimite un mesaj",
+      "Channels": "Canale",
+      "Members": "Membri",
+      "Archived": "Arhivat",
+      "Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.": "Trimite și programează mesaje în Slack, găsește persoane după e-mail, creează, arhivează și descrie canale și schimbă cine face parte din ele.",
+      "Open OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Add chat:write to send and schedule messages, users:read.email to find people, users:read to show who is in a channel by name and to list people, channels:read (and groups:read for private channels) to list channels, channels:history (groups:history for private channels) to find quiet channels, and channels:manage (groups:write for private channels) to create, archive and describe channels and change members.": "Deschide OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Adaugă chat:write ca să trimiți și să programezi mesaje, users:read.email ca să găsești persoane, users:read ca să vezi după nume cine este într-un canal și ca să listezi persoanele, channels:read (și groups:read pentru canalele private) ca să listezi canalele, channels:history (groups:history pentru canalele private) ca să găsești canalele liniștite și channels:manage (groups:write pentru canalele private) ca să creezi, să arhivezi și să descrii canale și să schimbi membrii.",
+      "Schedule a message": "Programează un mesaj",
+      "List scheduled messages": "Listează mesajele programate",
+      "Cancel a scheduled message": "Anulează un mesaj programat",
+      "Get a channel": "Arată un canal",
+      "Find quiet channels": "Găsește canalele liniștite",
+      "Archive a channel": "Arhivează un canal",
+      "Change a channel's topic or description": "Schimbă subiectul sau descrierea unui canal",
+      "List a channel's members": "Listează membrii unui canal",
+      "Schedule the message again to undo it.": "Ca să anulezi, programează din nou mesajul.",
+      "A person can open the channel in Slack and unarchive it. incentru cannot, because Slack does not let an app's bot do it.": "O persoană poate deschide canalul în Slack și îl poate dezarhiva. incentru nu poate, pentru că Slack nu îi permite botului unei aplicații.",
+      "Run it again with the earlier topic and description to undo it. A text that was empty before can be cleared only in Slack.": "Ca să anulezi, rulează din nou acțiunea cu subiectul și descrierea de dinainte. Un text care era gol se poate șterge doar în Slack.",
+      "Send at": "Se trimite la",
+      "Scheduled message": "Mesaj programat",
+      "Message": "Mesaj",
+      "State": "Stare",
+      "archived": "arhivat",
+      "open": "deschis",
+      "Topic": "Subiect",
+      "Description": "Descriere",
+      "Clean up quiet channels": "Fă curat în canalele liniștite",
+      "In {system}, find the channels nobody has written in for three months and suggest which ones to archive. Archive only the ones I agree to.": "În {system}, găsește canalele în care nu a mai scris nimeni de trei luni și sugerează pe care să le arhivăm. Arhivează doar ce aprob eu.",
+      "Schedule an announcement": "Programează un anunț",
+      "In {system}, schedule a message in the general channel for Monday at 9:00, saying that the office is closed on Friday.": "În {system}, programează un mesaj în canalul general pentru luni la 9:00, care să spună că biroul este închis vineri.",
+      "Channel for announcements": "Canal pentru anunțuri",
+      "The channel the \"Send an announcement\" task posts in: its name, such as general, or its ID, such as C0123456789. Invite the bot to that channel first. Leave it empty to leave Slack out of announcements.": "Canalul în care postează sarcina \"Trimite un anunț\": numele lui, de exemplu general, sau ID-ul lui, de exemplu C0123456789. Invită mai întâi botul în acel canal. Lasă gol ca Slack să nu primească anunțurile.",
+      "Post a message in a channel you pick, with an optional title in bold.": "Postează un mesaj într-un canal ales de tine, cu un titlu îngroșat dacă vrei.",
+      "Channel": "Canal",
+      "The channel to post in. The bot must be in it.": "Canalul în care postezi. Botul trebuie să fie în el.",
+      "Title": "Titlu",
+      "Post the message": "Postează mesajul",
+      "Post it in the Slack channel": "Postează-l în canalul Slack",
+      "Post the announcement": "Postează anunțul",
+      "general": "general",
+      "List people": "Listează persoanele",
+      "People": "Persoane",
+      "Private channels": "Canale private",
+      "Role": "Rol"
     }
   }
 }

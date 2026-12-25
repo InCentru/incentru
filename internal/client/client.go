@@ -35,6 +35,7 @@ type Ops interface {
 	ListOps
 	OwnTaskOps
 	RoutineOps
+	ReachOps
 	JobOps
 	UsageOps
 	CopyOps
@@ -208,8 +209,6 @@ type Ops interface {
 	EndLockTrial(ctx context.Context, turnOn bool) (LocksView, error)
 	// SetClientHost saves the other address the Client listens on, for its next start.
 	SetClientHost(ctx context.Context, host string) error
-	// SetNotify turns the desktop notification for a waiting change on or off.
-	SetNotify(ctx context.Context, on bool) error
 	// Language is the language chosen in Settings, or "" to follow the computer.
 	Language(ctx context.Context) string
 	// SetLanguage saves the language the Client speaks; "" follows the computer.

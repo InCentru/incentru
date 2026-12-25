@@ -50,7 +50,7 @@ export const SCREENS: Record<string, Screen> = {
   server: { place: "settings", title: N_("Server and team") },
   cloud: { place: "settings", title: "InCentru Cloud" },
   safety: { place: "settings", title: N_("Safety") },
-  notifications: { place: "settings", title: N_("Notifications") },
+  notifications: { place: "settings", title: N_("How to reach you") },
   start: { place: "home", title: N_("Setup") },
 };
 

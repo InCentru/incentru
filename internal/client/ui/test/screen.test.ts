@@ -224,10 +224,10 @@ test("Settings shows six groups with their values in words", async () => {
   const a = example();
   client({
     "/api/overview": { ...a.overview, paused: false, masking: "Hide people" },
-    "/api/machine": { version: "1.2.0", notify: true, notify_available: true },
+    "/api/machine": { version: "1.2.0" },
     "/api/locks": { locks: [{ name: "approve_changes", value: "", fixed: "" }, { name: "read_only", value: "on", fixed: "Set on this computer." }], mine: { approve_changes: true } },
     "/api/mcp": { tools: [] },
-    "/api/settings/summary": { on: false, at: "08:30" },
+    "/api/settings/reach": { here: { urgent: true, rest: true }, ways: [{ kind: "phone", connection: "n1", urgent: true, rest: false }], quiet_from: "", quiet_to: "", summary_at: "08:30" },
     "/api/data": { total: 2400000 },
     "/api/me": { language: "" },
   });
@@ -235,6 +235,7 @@ test("Settings shows six groups with their values in words", async () => {
   expect([...page.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["AI tools (optional)", "Safety", "Telling you", "Server and team", "Your data", "This app"]);
   expect(page.textContent).toContain("None yet. Add one, or use incentru without AI.");
   expect(page.textContent).toContain("Set by your organisation");
+  expect(page.textContent).toContain("What can't wait: this computer, your phone. The rest: this computer");
   expect(page.textContent).toContain("2.3 MB on this computer");
 });
 

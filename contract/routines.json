@@ -39,6 +39,17 @@
     }
   },
   {
+    "key": "new_admin",
+    "name": "Tell me about a new administrator",
+    "description": "Checks every 15 minutes whether someone became an administrator of one of your systems, and tells you once.",
+    "needs": ["new_admin"],
+    "routine": {
+      "name": "Tell me about a new administrator",
+      "when": {"found": {"watches": ["new_admin"], "every": "15m"}},
+      "do": [{"tell": {"here": true, "summary": true}}]
+    }
+  },
+  {
     "key": "big_orders",
     "name": "Big orders to Slack",
     "description": "When an order over an amount is paid, post it to a channel.",

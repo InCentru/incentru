@@ -888,6 +888,7 @@ func removeConnection(data *local.Data, i int) local.Connection {
 		m.ClassRules = slices.DeleteFunc(m.ClassRules, func(r local.ClassRule) bool { return r.ConnectionID == c.ID })
 	}
 	data.DropFlowsTo(c.ID) // and so do the flows that let values go to it
+	data.DropWaysThrough(c.ID)
 	return c
 }
 

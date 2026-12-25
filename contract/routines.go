@@ -114,15 +114,22 @@ type DoCheck struct {
 	Watches []string `json:"watches"`
 }
 
-// DoTell tells the person what the routine found and did: here (a notification on this
-// computer), in the next email summary, or by email now.
+// DoTell tells the person what the routine found and did: here (the way they chose in Settings,
+// which is a notification on this computer until they choose), in the next morning summary, or
+// by email now.
 type DoTell struct {
 	Here    bool `json:"here,omitempty"`
 	Summary bool `json:"summary,omitempty"`
 	Email   bool `json:"email,omitempty"`
 	// To are the addresses an email goes to; "input.<key>" takes them from the routine's
-	// inputs. Without them it goes to the email summary's addresses.
+	// inputs. Without them it goes to the email addresses chosen in Settings.
 	To []string `json:"to,omitempty"`
+	// Level says, with Here, that what was found can't wait ("urgent") or can ("rest"). Without
+	// it a website down and a new administrator can't, and the rest can.
+	Level string `json:"level,omitempty"`
+	// Via tells at once and by these ways only: "computer", "email", "phone", or the name of a
+	// connection chosen in Settings to reach the person by.
+	Via []string `json:"via,omitempty"`
 }
 
 // DoTask runs a task: "recipe:<key>", "task:<connection>:<key>", "action:<connection>:<key>" or

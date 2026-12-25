@@ -98,7 +98,7 @@ func (o *nodeOps) Machine(ctx context.Context) (client.MachineView, error) {
 		Enrolled: ov.Enrolled, AgentName: ov.AgentName, AgentID: ov.AgentID, OrgID: ov.OrgID,
 		Update: updateSummary(i18n.From(ctx), o.directory, o.getenv), RevealKeepHours: local.RevealKeepHours(data.Settings),
 		ClientHost: data.Settings.ClientHost,
-		Notify:     !data.Settings.NotifyOff, NotifyAvailable: desktop.Available() || o.desktop(),
+		Notify:     data.Settings.Reaching().Here.Urgent, NotifyAvailable: desktop.Available() || o.desktop(),
 	}
 	if v.Enrolled {
 		state, err := o.identity()
@@ -278,16 +278,6 @@ func (o *nodeOps) SetClientHost(ctx context.Context, host string) error {
 		return err
 	}
 	data.Settings.ClientHost = host
-	return store.Save(data)
-}
-
-// SetNotify saves whether a desktop notification tells the owner that a change waits.
-func (o *nodeOps) SetNotify(ctx context.Context, on bool) error {
-	store, data, err := o.open()
-	if err != nil {
-		return err
-	}
-	data.Settings.NotifyOff = !on
 	return store.Save(data)
 }
 

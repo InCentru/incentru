@@ -24,6 +24,7 @@ import (
 	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -64,9 +65,9 @@ func (e *Engine) Kick() {
 }
 
 // Tick does what is due: the runs waiting for an OK that got one, the scheduled routines whose
-// time came, the changes noticed and the checks due, and the email summary. A scheduled run
-// missed while the computer slept runs once, late, with a note. Another incentru on the machine
-// doing the same gives ErrBusy.
+// time came, the changes noticed, the checks due and the morning summary. Then it sends what
+// there is to tell. A scheduled run missed while the computer slept runs once, late, with a
+// note. Another incentru on the machine doing the same gives ErrBusy.
 func (e *Engine) Tick(ctx context.Context) error {
 	e.mu.Lock()
 	e.last = e.cfg.Now().Round(0)
@@ -116,7 +117,9 @@ func (e *Engine) Tick(ctx context.Context) error {
 			e.checkFound(ctx, it.Routine, s, v, now)
 		}
 	}
-	e.summary(ctx, v, now)
+	e.summary(v, now)
+	e.askOutside(now)
+	e.flush(ctx)
 	return nil
 }
 
@@ -273,6 +276,7 @@ func (e *Engine) RunNow(ctx context.Context, id string) (*Run, error) {
 	if back := e.tellOver(ctx, it.Routine, TriggerByHand, over); back != nil && len(pre) == 0 {
 		run = back
 	}
+	e.sendSoon(func() { e.flush(ctx) })
 	return e.Run(run.ID)
 }
 
@@ -329,6 +333,7 @@ func (e *Engine) check(ctx context.Context, refs []string, v *indexView, run *Ru
 		run.Worked = true
 		out = append(out, fs...)
 	}
+	e.settle(out, ok, e.cfg.Now())
 	return out, ok
 }
 
@@ -381,7 +386,7 @@ func (e *Engine) continueRun(ctx context.Context, r contract.Routine, run *Run, 
 				e.tell(ctx, r, run, contract.DoTell{Here: true}, f)
 			}
 		case d.Task != nil:
-			if !e.task(ctx, r, run, *d.Task, vars, i) {
+			if !e.task(ctx, r, run, *d.Task, vars, i, fs) {
 				e.finishRun(run, fs)
 				return
 			}
@@ -427,7 +432,7 @@ func (e *Engine) finishRun(run *Run, fs []found) {
 
 // task plans the task and runs it, or asks for the person's OK. It says whether the routine
 // goes on with what comes after.
-func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contract.DoTask, vars map[string]any, at int) bool {
+func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contract.DoTask, vars map[string]any, at int, fs []found) bool {
 	req, err := e.request(r, d, vars)
 	if err != nil {
 		run.State = StateFailed
@@ -460,7 +465,7 @@ func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contr
 		return true
 	}
 	if changes > 0 && e.asks(r) {
-		return e.ask(r, run, d.ID, title, p, req, vars, at)
+		return e.ask(r, run, d.ID, title, p, req, vars, at, fs)
 	}
 	return e.start(ctx, r, run, p, title)
 }
@@ -609,7 +614,7 @@ func bindingOf(p *tasks.Plan) string {
 }
 
 // ask keeps the plan's changes for the person's OK.
-func (e *Engine) ask(r contract.Routine, run *Run, id string, title i18n.Msg, p *tasks.Plan, req tasks.Request, vars map[string]any, at int) bool {
+func (e *Engine) ask(r contract.Routine, run *Run, id string, title i18n.Msg, p *tasks.Plan, req tasks.Request, vars map[string]any, at int, fs []found) bool {
 	summary := i18n.F("%s: %s", title, p.SummaryMsg())
 	c := approval.Change{Session: Session, Tool: activity.RoutineTool, Task: title.English(), Routine: r.Name, RoutineRun: run.ID,
 		Preview: &approval.Preview{Summary: summary.English(), SummaryMsg: &summary}}
@@ -648,6 +653,10 @@ func (e *Engine) ask(r contract.Routine, run *Run, id string, title i18n.Msg, p 
 	}
 	run.State, run.ApprovalID = StateWaiting, added.ID
 	run.Waiting = &waiting{Task: id, Title: p.Title, Request: req, Binding: bindingOf(p), Next: at + 1, Vars: vars}
+	for _, f := range fs {
+		run.Waiting.Keys = append(run.Waiting.Keys, f.keys)
+		run.Waiting.Lasts = append(run.Waiting.Lasts, f.lasts)
+	}
 	run.Did = append(run.Did, i18n.F("%s waits for your OK.", title))
 	// The Client announces every change that starts waiting, the routines' among them.
 	_ = e.st.update(func(f *stateFile) error {
@@ -705,7 +714,7 @@ func (e *Engine) goOn(ctx context.Context) {
 				run.Waiting.Binding = bindingOf(p)
 				note := i18n.F("The changes are different now, so the routine asks again.")
 				run.Note = &note
-				e.ask(r, run, w.Task, title, p, req, w.Vars, w.Next-1)
+				e.ask(r, run, w.Task, title, p, req, w.Vars, w.Next-1, foundOf(run))
 				e.finishRun(run, foundOf(run))
 				continue
 			}
@@ -715,13 +724,14 @@ func (e *Engine) goOn(ctx context.Context) {
 				e.finishRun(run, foundOf(run))
 				continue
 			}
+			fs := foundOf(run)
 			run.State, run.Waiting = "", nil
 			if e.start(ctx, r, run, p, title) {
 				vars := w.Vars
 				if vars == nil {
 					vars = e.vars(r, nil, now)
 				}
-				e.continueRun(ctx, r, run, vars, foundOf(run), w.Next)
+				e.continueRun(ctx, r, run, vars, fs, w.Next)
 			} else {
 				e.finishRun(run, foundOf(run))
 			}
@@ -731,18 +741,14 @@ func (e *Engine) goOn(ctx context.Context) {
 
 func foundOf(run *Run) []found {
 	var out []found
-	for _, f := range run.Found {
-		out = append(out, found{Finding: f})
+	for i, f := range run.Found {
+		x := found{Finding: f}
+		if w := run.Waiting; w != nil && i < len(w.Keys) && i < len(w.Lasts) {
+			x.keys, x.lasts = w.Keys[i], w.Lasts[i]
+		}
+		out = append(out, x)
 	}
 	return out
-}
-
-// notify shows a notification, unless the person turned them off or there is no screen.
-func (e *Engine) notify(n Notice) {
-	if e.cfg.Notify == nil || (e.cfg.NotifyOff != nil && e.cfg.NotifyOff()) {
-		return
-	}
-	e.cfg.Notify(n)
 }
 
 // tell tells the person what the run found and did.
@@ -751,15 +757,14 @@ func (e *Engine) tell(ctx context.Context, r contract.Routine, run *Run, t contr
 		run.Summary = true
 	}
 	lang := e.cfg.Lang()
-	if t.Here && len(fs) > 0 {
-		var lines []string
-		for _, f := range fs {
-			lines = append(lines, e.says(lang, f.Finding))
+	told := t.Here || len(t.Via) > 0
+	if told && len(fs) > 0 {
+		e.tellFound(r, run, t, fs)
+		if t.Here || slices.Contains(t.Via, wayHere) {
+			run.Did = append(run.Did, i18n.F("Told you here."))
 		}
-		e.notify(Notice{ID: "routine-" + run.ID, Title: r.Name, Body: strings.Join(lines, "\n"), Run: run.ID})
-		run.Did = append(run.Did, i18n.F("Told you here."))
 	}
-	if t.Here && !overOnly(fs) {
+	if told && !overOnly(fs) {
 		// Home shows the findings until the person marks them as seen; a run that found
 		// nothing means there is nothing left to show.
 		e.setState(run.Routine, func(x *state) {
@@ -771,15 +776,16 @@ func (e *Engine) tell(ctx context.Context, r contract.Routine, run *Run, t contr
 		})
 	}
 	if t.Email {
-		to := e.recipients(r, t.To)
-		run.attach = len(run.reportPDF) > 0 && e.canAttach()
+		way, _ := e.emailWay()
+		to := e.recipients(r, t.To, way.To)
+		run.attach = len(run.reportPDF) > 0 && e.canAttach(way)
 		body := e.runText(lang, run, fs)
 		var files []any
 		if run.attach {
 			files = append(files, map[string]any{"name": copies.Slug(run.Page.Title) + "-" + run.Page.Period.From + ".pdf",
 				"content_type": "application/pdf", "data": base64.StdEncoding.EncodeToString(run.reportPDF)})
 		}
-		if err := e.email(ctx, run, to, r.Name, body, files); err != nil {
+		if err := e.email(ctx, run, way, to, r.Name, body, files); err != nil {
 			run.Did = append(run.Did, i18n.F("Could not send the email: %s", i18n.V(err.Error())))
 		} else {
 			run.Did = append(run.Did, i18n.F("Sent it by email."))
@@ -787,7 +793,7 @@ func (e *Engine) tell(ctx context.Context, r contract.Routine, run *Run, t contr
 	}
 }
 
-func (e *Engine) recipients(r contract.Routine, to []string) []string {
+func (e *Engine) recipients(r contract.Routine, to, otherwise []string) []string {
 	var out []string
 	for _, a := range to {
 		if k, ok := strings.CutPrefix(a, "input."); ok {
@@ -803,8 +809,8 @@ func (e *Engine) recipients(r contract.Routine, to []string) []string {
 		}
 		out = append(out, a)
 	}
-	if len(out) == 0 && e.cfg.Summary != nil {
-		out = e.cfg.Summary().To
+	if len(out) == 0 {
+		out = otherwise
 	}
 	return out
 }
@@ -819,66 +825,48 @@ func splitAddresses(s string) []string {
 	return out
 }
 
-// email sends a plain-text email through the summary's email connection, as a task of one
-// action the routine runs: the owner's locks apply.
-// canAttach says whether the summary's email connection can attach files to a message.
-func (e *Engine) canAttach() bool {
-	if e.cfg.Summary == nil {
+// emailWay is the way a routine's own email goes, and whose addresses it goes to when the
+// routine names none: the first email way in Settings.
+func (e *Engine) emailWay() (local.ReachWay, bool) {
+	for _, w := range e.reach().Ways {
+		if w.Kind == local.ReachEmail {
+			return w, true
+		}
+	}
+	return local.ReachWay{}, false
+}
+
+// canAttach says whether the way's email connection can attach files to a message.
+func (e *Engine) canAttach(w local.ReachWay) bool {
+	c, ok := e.conn(w.Connection)
+	if !ok {
 		return false
 	}
-	id := e.cfg.Summary().Connection
-	for _, c := range e.conns() {
-		if c.ID != id && c.Name != id {
-			continue
-		}
-		if m := c.Module(); m != nil && m.Actions["send"] != nil {
-			props, _ := m.Actions["send"].InputSchema["properties"].(map[string]any)
-			return props["attachments"] != nil
-		}
+	if m := c.Module(); m != nil && m.Actions["send"] != nil {
+		props, _ := m.Actions["send"].InputSchema["properties"].(map[string]any)
+		return props["attachments"] != nil
 	}
 	return false
 }
 
-// files, when given, are attached if the connection's send action takes attachments.
-func (e *Engine) email(ctx context.Context, run *Run, to []string, subject, body string, files []any) error {
-	if e.cfg.Summary == nil || e.cfg.Summary().Connection == "" {
-		return errors.New("no email connection is chosen for the summary")
+// email sends a plain-text email through the way's connection. files, when given, are attached
+// if the connection's send action takes attachments.
+func (e *Engine) email(ctx context.Context, run *Run, w local.ReachWay, to []string, subject, body string, files []any) error {
+	lang := e.cfg.Lang()
+	c, ok := e.conn(w.Connection)
+	switch {
+	case w.Connection == "":
+		return errors.New(i18n.T(lang, "no email connection is chosen under How to reach you in Settings"))
+	case !ok:
+		return errors.New(i18n.T(lang, "the connection is gone"))
+	case len(to) == 0:
+		return errors.New(i18n.T(lang, "no address to send it to"))
 	}
-	if len(to) == 0 {
-		return errors.New("no address to send it to")
-	}
-	conn := e.cfg.Summary().Connection
 	inputs := map[string]any{"to": strings.Join(to, ", "), "subject": subject, "body": body}
-	if len(files) > 0 && e.canAttach() {
+	if len(files) > 0 && e.canAttach(w) {
 		inputs["attachments"] = files
 	}
-	for _, c := range e.conns() {
-		if c.ID == conn {
-			conn = c.Name
-		}
-	}
-	by := tasks.By{Tool: activity.RoutineTool, RoutineRun: run.ID, Routine: run.Name}
-	p, err := e.cfg.Tasks.Plan(ctx, tasks.PrefixAction+conn+":send",
-		tasks.Request{Inputs: inputs, By: by}, nil)
-	if err != nil {
-		return err
-	}
-	if b := p.Blocked(); len(b) > 0 {
-		return errors.New(b[0].In(e.cfg.Lang(), nil))
-	}
-	tr, err := e.cfg.Tasks.Start(ctx, p.ID, by, time.Time{})
-	if err != nil {
-		return err
-	}
-	wctx, cancel := context.WithTimeout(ctx, time.Minute)
-	defer cancel()
-	if tr, err = e.cfg.Tasks.Wait(wctx, tr.ID); err != nil {
-		return err
-	}
-	if tr.State != tasks.RunDone {
-		return errors.New("the email was not sent")
-	}
-	return nil
+	return e.act(ctx, run, c.Name, "send", inputs)
 }
 
 // saveList writes a list, people's details replaced, to the lists folder.

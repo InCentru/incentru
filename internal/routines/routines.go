@@ -30,6 +30,7 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -123,7 +124,7 @@ type Run struct {
 	// reportPDF is the copy's file, attached to the run's email.
 	reportPDF []byte
 	attach    bool
-	// Summary says the run goes into the next email summary.
+	// Summary says the run goes into the next morning summary.
 	Summary bool `json:"summary,omitempty"`
 	// Waiting is what the run does once the person says OK.
 	Waiting *waiting `json:"waiting,omitempty"`
@@ -138,6 +139,10 @@ type waiting struct {
 	Binding string         `json:"binding"`
 	Next    int            `json:"next"`
 	Vars    map[string]any `json:"vars,omitempty"`
+	// Keys and Lasts are the fingerprints of each finding's items and whether they last, so what
+	// was told of before the task is not told again after it.
+	Keys  [][]string `json:"keys,omitempty"`
+	Lasts []bool     `json:"lasts,omitempty"`
 }
 
 // Conn is a connection routines may use.
@@ -150,15 +155,6 @@ type Notice struct {
 	Body       string
 	ApprovalID string
 	Run        string
-}
-
-// Summary is how the person wants the email summary: on or off, at what time, through which
-// email connection (one with a send action), and to whom.
-type Summary struct {
-	On         bool
-	At         string
-	Connection string
-	To         []string
 }
 
 // Config is what an Engine needs.
@@ -175,18 +171,18 @@ type Config struct {
 	Approvals *approval.Store
 	// AskAlways says the owner's locks ask for an OK on every change.
 	AskAlways func() bool
-	// Notify, when set, shows the person a notification; NotifyOff says they turned
-	// notifications off.
-	Notify    func(Notice)
-	NotifyOff func() bool
+	// Notify, when set, shows the person a notification on this computer.
+	Notify func(Notice)
+	// Reach is how the person wants to be reached: on this computer only when nil.
+	Reach func() local.Reach
+	// Link is the link that opens a page of the app, for a message read elsewhere.
+	Link func(route string) string
 	// Test runs the connection test of a system.
 	Test func(ctx context.Context, conn string) (TestResult, error)
 	// Activity is told of every run.
 	Activity func(activity.Entry)
 	// Mask replaces people's details in a value with stand-ins, the way AI tools get it.
 	Mask func(v any) any
-	// Summary is how the person wants the email summary.
-	Summary func() Summary
 	// Lang is the person's language.
 	Lang func() string
 	Now  func() time.Time
@@ -200,6 +196,9 @@ type Engine struct {
 	mu   sync.Mutex
 	last time.Time
 	kick chan struct{}
+	// sent are the messages that went out and could not be taken off the queue; only the holder
+	// of due.lock uses it.
+	sent map[string]bool
 }
 
 // New returns an engine.
@@ -563,6 +562,9 @@ func Check(r contract.Routine) error {
 		return errors.New("a routine does at least one thing")
 	}
 	for i, d := range r.Do {
+		if err := checkTell(d.Tell); err != nil {
+			return fmt.Errorf("do %d: %w", i+1, err)
+		}
 		n := 0
 		for _, set := range []bool{d.Check != nil, d.Tell != nil, d.Task != nil, d.List != nil, d.Review != nil, d.CheckUp != nil} {
 			if set {
@@ -593,6 +595,20 @@ func Check(r contract.Routine) error {
 		case d.List != nil && !ValidID(d.List.Name):
 			return fmt.Errorf("%s: a list's name is lower-case letters, digits, - and _", where)
 		}
+	}
+	return nil
+}
+
+func checkTell(t *contract.DoTell) error {
+	switch {
+	case t == nil:
+		return nil
+	case t.Level != "" && t.Level != LevelUrgent && t.Level != LevelRest:
+		return fmt.Errorf("a tell's level is %s or %s", LevelUrgent, LevelRest)
+	case t.Level != "" && len(t.Via) > 0:
+		return errors.New("a tell has a level or via, not both")
+	case t.Level != "" && !t.Here:
+		return errors.New("a tell with a level says here too")
 	}
 	return nil
 }

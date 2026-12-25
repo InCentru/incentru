@@ -63,7 +63,7 @@ var deviceDenied = []string{
 	"POST /api/session", "POST /api/link", "POST /api/stop", "GET /api/app", "POST /api/app/approve",
 	// The server's program, addresses and desktop.
 	"POST /api/machine/update", "PUT /api/machine/address", "POST /api/machine/address/link",
-	"DELETE /api/machine/address/sessions", "PUT /api/machine/background", "PUT /api/machine/notify",
+	"DELETE /api/machine/address/sessions", "PUT /api/machine/background",
 	"PUT /api/node",
 	// AI tools and local models set up on the server's own disk.
 	"POST /api/mcp/setup", "POST /api/local-model/setup", "DELETE /api/local-model/setup",
