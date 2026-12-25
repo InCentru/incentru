@@ -1,0 +1,59 @@
+[
+  {
+    "key": "set_password",
+    "title": "Set a new password",
+    "description": "Give someone a new password in the systems you choose.",
+    "family": "people",
+    "inputs": [
+      {"key": "person", "label": "Whose account", "type": "person", "required": true},
+      {"key": "password", "label": "New password", "help": "Give it to them in person or by phone, never by email.", "type": "password", "required": true}
+    ]
+  },
+  {
+    "key": "unlock",
+    "title": "Unlock an account",
+    "description": "Let someone back in after too many wrong passwords.",
+    "family": "people",
+    "inputs": [
+      {"key": "person", "label": "Whose account", "type": "person", "required": true}
+    ]
+  },
+  {
+    "key": "turn_on",
+    "title": "Turn an account back on",
+    "description": "Let someone sign in again in the systems you choose.",
+    "family": "people",
+    "fits": ["off"],
+    "inputs": [
+      {"key": "person", "label": "Whose account", "type": "person", "required": true}
+    ]
+  },
+  {
+    "key": "turn_off",
+    "title": "Turn off an account",
+    "description": "Stop someone from signing in to the systems you choose.",
+    "family": "people",
+    "recipe": "someone_leaving",
+    "inputs": [
+      {"key": "person", "label": "Whose account", "type": "person", "required": true}
+    ]
+  },
+  {
+    "key": "add_person",
+    "title": "Add a person",
+    "description": "Make an account for someone.",
+    "family": "people",
+    "recipe": "someone_joining"
+  },
+  {
+    "key": "change_groups",
+    "title": "Change someone's groups",
+    "description": "Add someone to a group, or take them out of one.",
+    "family": "people",
+    "inputs": [
+      {"key": "person", "label": "Whose account", "type": "person", "required": true},
+      {"key": "add_to", "label": "Add to", "type": "group"},
+      {"key": "remove_from", "label": "Remove from", "type": "group"}
+    ]
+  }
+]

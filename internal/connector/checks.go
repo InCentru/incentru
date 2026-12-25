@@ -65,6 +65,9 @@ func probeMsg(key string, ok *bool, yes, no, unsure, fix i18n.Msg, actions ...st
 		title = yes
 	default:
 		title = no
+		if fix.English() != "" {
+			c["fix_msg"] = plain(fix)
+		}
 	}
 	return withMsgs(c, title, i18n.Msg{})
 }

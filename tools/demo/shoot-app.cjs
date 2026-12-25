@@ -65,8 +65,10 @@ const [link, dir] = process.argv.slice(2);
     await shot("app-access-review");
 
     // The shop's page, at everything it can do.
-    await open("connections/shop", "#all");
-    await page.locator("#all").evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 40));
+    await open("connections/shop", "#todo");
+    const all = page.locator("details", { has: page.getByText("Everything you can do here", { exact: true }) }).first();
+    await all.locator("summary").first().click();
+    await all.evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 40));
     await page.waitForTimeout(300);
     await shot("app-system-actions");
 

@@ -175,6 +175,13 @@ func (e *Engine) changed(ctx context.Context, r contract.Routine, s state, v *in
 			}
 		}
 	}
+	if len(ws) > 0 {
+		ok := map[string]bool{}
+		for _, w := range ws {
+			ok[w.ref()] = true
+		}
+		e.looked(ok, now)
+	}
 	var hits []index.Event
 	items := map[string]map[string]any{}
 	cursor := s.Cursor
@@ -376,6 +383,7 @@ func (e *Engine) checkAll(ctx context.Context, ws []watch, v *indexView, run *Ru
 		out = append(out, fs...)
 	}
 	e.settle(out, ok, e.cfg.Now())
+	e.looked(ok, e.cfg.Now())
 	return out, ok
 }
 
@@ -527,6 +535,7 @@ func nameOf(id, title string) i18n.Msg {
 }
 
 func (e *Engine) start(ctx context.Context, r contract.Routine, run *Run, p *tasks.Plan, title i18n.Msg) bool {
+	what := p.SummaryMsg() // read before the run starts, which fills in the plan's later steps
 	tr, err := e.cfg.Tasks.Start(ctx, p.ID, e.by(r, run), time.Time{})
 	if err != nil {
 		run.State = StateFailed
@@ -534,7 +543,7 @@ func (e *Engine) start(ctx context.Context, r contract.Routine, run *Run, p *tas
 		return false
 	}
 	run.TaskRun = tr.ID
-	run.Did = append(run.Did, i18n.F("Started %s: %s.", title, p.SummaryMsg()))
+	run.Did = append(run.Did, i18n.F("Started %s: %s.", title, what))
 	return true
 }
 
@@ -552,14 +561,15 @@ func (e *Engine) request(r contract.Routine, d contract.DoTask, vars map[string]
 	}
 	if len(d.Systems) > 0 {
 		want := map[string]bool{}
-		clients := false
+		// A job runs only where somebody said it should.
+		only := strings.HasPrefix(d.ID, tasks.PrefixJob)
 		for _, s := range d.Systems {
 			if isClient(s) {
 				ids, err := e.clientSystems(strings.TrimPrefix(s, contract.ClientPrefix))
 				if err != nil {
 					return req, err
 				}
-				clients = true
+				only = true
 				for _, id := range ids {
 					want[id] = true
 				}
@@ -570,7 +580,7 @@ func (e *Engine) request(r contract.Routine, d contract.DoTask, vars map[string]
 			}
 			want[s] = true
 		}
-		if clients {
+		if only {
 			req.Only = []string{}
 			for _, c := range e.conns() {
 				if want[c.ID] || want[c.Name] {

@@ -475,6 +475,7 @@ func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
 			v.ApprovalsPending++
 		}
 	}
+	v.AIConnected = o.aiConnected()
 	if activity.UsedByAI(o.directory) {
 		v.AIUsed = true
 		if t := activity.LastTool(o.directory); t != "" {
@@ -811,8 +812,14 @@ func (o *nodeOps) RemoveConnection(ctx context.Context, name string) error {
 	if i < 0 {
 		return client.Problemf(http.StatusNotFound, "There is no system called %q.", name)
 	}
-	removeConnection(&data, i)
-	return store.Save(data)
+	gone := removeConnection(&data, i)
+	if err := store.Save(data); err != nil {
+		return err
+	}
+	if err := routines.ForgetSystem(o.directory, gone.ID); err != nil {
+		o.log.Warn("the system's routine could not be removed", "error", err)
+	}
+	return nil
 }
 
 func (o *nodeOps) TestConnection(ctx context.Context, name string) (client.TestResult, error) {
@@ -871,16 +878,15 @@ func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data,
 	if err != nil {
 		return client.TestResult{}, err
 	}
-	counts := []client.Count{}
+	var described map[string]any
 	var found []client.Entity
 	if raw := discoverConnection(ctx, o.directory, o.locksFile, o.getenv, store, data, c, o.log); len(raw) > 0 {
-		var v map[string]any
-		if json.Unmarshal(raw, &v) == nil {
-			counts = summariseDiscover(v)
-			found = discoverEntities(v)
+		if json.Unmarshal(raw, &described) == nil {
+			found = discoverEntities(described)
 		}
 	}
-	res := client.TestResult{Works: true, Counts: counts, Found: found, Checks: testChecks(i18n.From(ctx), out), Tested: now}
+	lang := i18n.From(ctx)
+	res := client.TestResult{Works: true, Counts: plainCounts(lang, out, described), Found: found, Checks: testChecks(lang, c.Name, out), Tested: now}
 	if m := testCompatibility(o.directory, o.getenv, c.Connector, out); m != nil {
 		res.SystemVersion = m.Version
 		if m.Release != "" {
@@ -890,25 +896,45 @@ func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data,
 	return res, nil
 }
 
-// testChecks reads the checks a connector's test output reports, their texts in language lang.
-func testChecks(lang string, out []byte) []client.TestCheck {
+// testChecks reads the checks a connector's test output reports about the system, their texts in
+// language lang. Several rights the system says nothing about are one line.
+func testChecks(lang, system string, out []byte) []client.TestCheck {
 	var v struct {
 		Checks []struct {
 			client.TestCheck
+			Key       string    `json:"key"`
 			TitleMsg  *i18n.Msg `json:"title_msg"`
 			DetailMsg *i18n.Msg `json:"detail_msg"`
+			FixMsg    *i18n.Msg `json:"fix_msg"`
 		} `json:"checks"`
 	}
 	if json.Unmarshal(out, &v) != nil {
 		return nil
 	}
-	var checks []client.TestCheck
+	silent := 0
 	for _, c := range v.Checks {
+		if c.OK == nil && strings.HasPrefix(c.Key, "allow.") {
+			silent++
+		}
+	}
+	var checks []client.TestCheck
+	said := false
+	for _, c := range v.Checks {
+		if silent > 1 && c.OK == nil && strings.HasPrefix(c.Key, "allow.") {
+			if !said {
+				said = true
+				checks = append(checks, client.TestCheck{Title: i18n.T(lang, "%s doesn't say what incentru may change there. You find out when you try.", system)})
+			}
+			continue
+		}
 		if c.TitleMsg != nil {
 			c.Title = c.TitleMsg.In(lang, nil)
 		}
 		if c.DetailMsg != nil {
 			c.Detail = c.DetailMsg.In(lang, nil)
+		}
+		if c.FixMsg != nil {
+			c.Fix = c.FixMsg.In(lang, nil)
 		}
 		if c.Title != "" {
 			checks = append(checks, c.TestCheck)
@@ -970,27 +996,33 @@ func firstString(m map[string]any, keys ...string) string {
 	return ""
 }
 
-// summariseDiscover counts a target's description: the length of each list in it, and the
-// attributes of its entities as "fields". Values are never kept.
-func summariseDiscover(v map[string]any) []client.Count {
+// countLabels are the words for what a system can say it holds, in the order they are told.
+// Anything else it counts, such as the parts of its schema, means nothing to most people.
+var countLabels = []struct{ key, label string }{
+	{"people", i18n.F("People").Key}, {"groups", i18n.F("Groups").Key}, {"files", i18n.F("Files").Key},
+	{"folders", i18n.F("Folders").Key}, {"sheets", i18n.F("Sheets").Key}, {"rows", i18n.F("Rows").Key},
+	{"messages", i18n.F("Messages").Key}, {"sites", i18n.F("Websites").Key}, {"projects", i18n.F("Projects").Key},
+	{"tables", i18n.F("Tables").Key},
+}
+
+// plainCounts are the counts of a system's test or, without them, of its description of itself,
+// each named in lang. Values are never kept.
+func plainCounts(lang string, test []byte, described map[string]any) []client.Count {
+	var v struct {
+		Counts map[string]any `json:"counts"`
+	}
+	_ = json.Unmarshal(test, &v)
+	from := v.Counts
+	if len(from) == 0 {
+		from = described
+	}
 	out := []client.Count{}
-	for _, k := range slices.Sorted(maps.Keys(v)) {
-		switch x := v[k].(type) {
+	for _, l := range countLabels {
+		switch x := from[l.key].(type) {
 		case []any:
-			out = append(out, client.Count{Label: k, N: len(x)})
-			if k == "entities" {
-				fields := 0
-				for _, e := range x {
-					if m, ok := e.(map[string]any); ok {
-						if a, ok := m["attributes"].([]any); ok {
-							fields += len(a)
-						}
-					}
-				}
-				out = append(out, client.Count{Label: "fields", N: fields})
-			}
+			out = append(out, client.Count{Label: i18n.T(lang, l.label), N: len(x)})
 		case float64:
-			out = append(out, client.Count{Label: k, N: int(x)})
+			out = append(out, client.Count{Label: i18n.T(lang, l.label), N: int(x)})
 		}
 	}
 	return out

@@ -82,6 +82,9 @@ type Connection struct {
 	// Client is the id of the client the system is looked after for, or "" for none. It stays on
 	// this machine: neither AI tools nor a control plane are told.
 	Client string `json:"client,omitempty"`
+	// WatchOff are the keys of the watches the owner turned off for the system: no routine runs
+	// them on it.
+	WatchOff []string `json:"watch_off,omitempty"`
 }
 
 // IndexSettings are a connection's index settings.

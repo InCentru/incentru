@@ -79,14 +79,14 @@
       }
       if (form.many) group = several;
       for (const s of form.steps_by_system) {
-        systemsOn[systemKey(s)] = true;
+        systemsOn[systemKey(s)] = !form.choose;
         if (s.stage_optional) stepsOn["@" + s.stage] = !!s.stage_on;
         for (const st of s.steps) stepsOn[st.id] = st.on;
       }
       // Under a client, the task starts with that client's systems.
       await Promise.all([ask("connections", "/api/connections"), ask("clients", "/api/clients")]).catch(() => {});
       const shown = shownSystems();
-      if (shown && !ownId(id) && systems.length > 1 && systems.some((s) => shown.has(s))) for (const s of systems) systemsOn[s] = shown.has(s);
+      if (shown && !form.choose && !ownId(id) && systems.length > 1 && systems.some((s) => shown.has(s))) for (const s of systems) systemsOn[s] = shown.has(s);
       if (straight) step = 1;
       // With nothing left to ask, the answer is there at once.
       if (onePage && canGoOn && (!form.inputs.length || slot)) find(false);
@@ -236,6 +236,31 @@
   async function toCheck() {
     if (await check()) show(2);
   }
+  /** nowhere are the systems the picked person has no account in, for a task that asks for the systems. */
+  let nowhere = $state.raw(new Set<string>());
+  let lookedFor = "";
+  /** place finds where the picked person has an account, so that only those systems can be ticked. */
+  async function place() {
+    const input = form?.choose && !group.length && form.inputs.find((i) => i.pick === "person" && i.required);
+    const person = (input && (values[input.key] as { id?: string } | undefined)?.id) || "";
+    if (!form?.choose || person === lookedFor) return;
+    // The systems ticked for one person are not ticked for the next.
+    if (lookedFor) for (const s of systems) systemsOn[s] = false;
+    lookedFor = person;
+    nowhere = new Set();
+    if (!person) return;
+    try {
+      const p = await get<{ accounts: { system: string }[] | null }>(`/api/people/${encodeURIComponent(person)}`);
+      const there = new Set((p.accounts || []).map((a) => a.system));
+      const left = systems.filter((s) => there.has(s));
+      if (!left.length) return;
+      nowhere = new Set(systems.filter((s) => !there.has(s)));
+      for (const s of nowhere) systemsOn[s] = false;
+      if (left.length === 1) systemsOn[left[0]] = true;
+    } catch {
+      /* the check before the run says where there is no account */
+    }
+  }
   /** find shows the results under the form, and goes to them when the person asked for them. */
   async function find(go = true) {
     if (!(await check()) || !go) return;
@@ -248,7 +273,10 @@
     if (busy || !canGoOn) return;
     await suggest();
     if (onePage) find();
-    else if (chooses) show(1);
+    else if (chooses) {
+      await place();
+      show(1);
+    }
     else toCheck();
   }
 
@@ -333,7 +361,7 @@
       location.hash = "#routines";
       return;
     }
-    setDraft(routineFrom(form, inputs(), new Date(), chosen(form, stepsOn), clientOn ? ["client:" + clientOn] : ticked.length < systems.length ? ticked : []));
+    setDraft(routineFrom(form, inputs(), new Date(), chosen(form, stepsOn), clientOn ? ["client:" + clientOn] : form.choose || ticked.length < systems.length ? ticked : []));
     location.hash = to("routine", "new");
   }
 
@@ -484,6 +512,7 @@
           {onePage ? (busy ? t("Looking…") : t("Show")) : chooses ? t("Next") : form.report ? t("Next: see the results") : t("Next: check the changes")}
         </Button>
         {#if form.for_list && !group.length}<Button href={to("task-list", id)}>{t("Do it for a list")}</Button>{/if}
+        {#each group.length ? [] : form.lists || [] as l (l.id)}<Button href={to("task-list", l.id)}>{t("Do it for a list in {system}", { system: l.system })}</Button>{/each}
       </div>
     </form>
     {/if}
@@ -498,9 +527,9 @@
     {/if}
   {:else if step === 1}
     <section class="panel">
-      <h2>{manyToPick ? t("On which systems?") : t("What should happen?")}</h2>
+      <h2>{manyToPick || form.choose ? t("On which systems?") : t("What should happen?")}</h2>
       {#if manyToPick}
-        <PickSystems {systems} bind:on={systemsOn} clients={answers().clients || []} of={(s) => clientIds.get(s)} />
+        <PickSystems systems={systems.filter((s) => !nowhere.has(s))} bind:on={systemsOn} clients={answers().clients || []} of={(s) => clientIds.get(s)} />
         {#if steps.length}
           <fieldset>
             <legend>{t("What should happen?")}</legend>
@@ -519,7 +548,8 @@
       {#each g.key && !several && !g.systems[0].steps.some((s) => s.optional) ? [] : g.systems as sys (sys.system)}
         <fieldset class="system">
           {#if several}
-            <label class="choice head"><input type="checkbox" bind:checked={systemsOn[systemKey(sys)]} />{sys.system}</label>
+            <label class="choice head"><input type="checkbox" bind:checked={systemsOn[systemKey(sys)]} disabled={nowhere.has(sys.system)} />{sys.system}</label>
+            {#if nowhere.has(sys.system)}<p class="quiet">{t("No account here")}</p>{/if}
           {:else if !g.key}
             <legend class="head">{sys.system}</legend>
           {/if}

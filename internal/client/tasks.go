@@ -75,9 +75,15 @@ type TaskSummary struct {
 	// Every is, for a task of one system, the id of the task that does the same on several
 	// systems at once, when there is one. Several says the task is one of those.
 	Every string `json:"every,omitempty"`
-	// Same is equal for the same task on each system of a kind.
-	Same    string `json:"same,omitempty"`
-	Several bool   `json:"several,omitempty"`
+	// Same is equal for the same task on each system of a kind, and for the tasks that do the
+	// same job, which SameTitle names.
+	Same      string `json:"same,omitempty"`
+	SameTitle string `json:"same_title,omitempty"`
+	Several   bool   `json:"several,omitempty"`
+	// Job is the job the task does, such as "set_password".
+	Job string `json:"job,omitempty"`
+	// PartOf is the id of the ready-made task that does all this task does, and more.
+	PartOf string `json:"part_of,omitempty"`
 }
 
 // ActionSummary is one action of a system in the list of all it can do.
@@ -132,8 +138,18 @@ type TaskForm struct {
 	Starts string `json:"starts,omitempty"`
 	// Outputs are what a single action gives, for a later step of an own task to use.
 	Outputs []TaskOutput `json:"outputs,omitempty"`
+	// Choose says nothing is chosen for the person: the task runs only on the systems they tick.
+	Choose bool `json:"choose,omitempty"`
+	// Lists are the tasks of single systems that do the same for every row of a spreadsheet.
+	Lists []TaskList `json:"lists,omitempty"`
 	// Look says all a task an AI tool wrote does.
 	Look *OwnTaskLook `json:"look,omitempty"`
+}
+
+// TaskList is a task that can run for every row of a spreadsheet, and its system.
+type TaskList struct {
+	ID     string `json:"id"`
+	System string `json:"system"`
 }
 
 // TaskOutput is a value an action gives. Many says there can be several: List is where the list

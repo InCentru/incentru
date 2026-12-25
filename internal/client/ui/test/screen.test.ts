@@ -283,7 +283,7 @@ test("a system's page lists what it can do, with what needs a specialist apart",
   const page = await system(example().actions);
   expect(page.textContent).toContain("Everything you can do here");
   expect([...page.querySelectorAll("a.row")].map((x) => x.getAttribute("href"))).toEqual(["#task/action%3AStaff%3Aunlock", "#task/action%3AStaff%3Asearch"]);
-  expect(page.querySelector("details a.row")!.textContent).toContain("Search entries");
+  expect(page.querySelector("details details a.row")!.textContent).toContain("Search entries");
   expect(page.textContent).not.toContain("List tickets");
 });
 

@@ -495,3 +495,76 @@ func (o *nodeOps) routineWords(ctx context.Context, v *client.ActivityView) {
 		}
 	}
 }
+
+// SystemWatches are what incentru can watch for on the connection.
+func (o *nodeOps) SystemWatches(ctx context.Context, name string) ([]client.SystemWatch, error) {
+	_, data, err := o.open()
+	if err != nil {
+		return nil, err
+	}
+	i := data.Find(name)
+	if i < 0 {
+		return nil, client.Problemf(http.StatusNotFound, "There is no system called %q.", name)
+	}
+	e, err := o.routineEngine()
+	if err != nil {
+		return nil, err
+	}
+	list, err := e.SystemWatches(data.Connections[i].ID)
+	if err != nil {
+		return nil, err
+	}
+	out := []client.SystemWatch{}
+	for _, w := range list {
+		title := e.WatchTitle(i18n.From(ctx), routines.WatchInfo{Conn: data.Connections[i].ID, Key: w.Key, Title: w.Title})
+		out = append(out, client.SystemWatch{Key: w.Key, Title: title, On: w.On, Last: w.Last, Routine: w.Routine})
+	}
+	return out, nil
+}
+
+// SetSystemWatch turns a watch on or off for the connection.
+func (o *nodeOps) SetSystemWatch(ctx context.Context, name, key string, on bool) ([]client.SystemWatch, error) {
+	list, err := o.SystemWatches(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.ContainsFunc(list, func(w client.SystemWatch) bool { return w.Key == key }) {
+		return nil, client.Problemf(http.StatusNotFound, "incentru does not watch for this on %s.", name)
+	}
+	if err := ensureLocalKey(o.directory); err != nil {
+		return nil, err
+	}
+	e, err := o.routineEngine()
+	if err != nil {
+		return nil, err
+	}
+	_, data, err := o.open()
+	if err != nil {
+		return nil, err
+	}
+	i := data.Find(name)
+	if i < 0 {
+		return nil, client.Problemf(http.StatusNotFound, "There is no system called %q.", name)
+	}
+	id := data.Connections[i].ID
+	err = e.SetSystemWatch(id, key, i18n.Tc(ctx, "Watching %s", name), on, func(off bool) error {
+		store, data, err := o.open()
+		if err != nil {
+			return err
+		}
+		i := data.FindID(id)
+		if i < 0 || slices.Contains(data.Connections[i].WatchOff, key) == off {
+			return nil
+		}
+		c := &data.Connections[i]
+		c.WatchOff = slices.DeleteFunc(slices.Clone(c.WatchOff), func(k string) bool { return k == key })
+		if off {
+			c.WatchOff = append(c.WatchOff, key)
+		}
+		return store.Save(data)
+	})
+	if err != nil {
+		return nil, routineProblem(err)
+	}
+	return o.SystemWatches(ctx, name)
+}

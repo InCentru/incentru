@@ -11,7 +11,7 @@
   const seen = $derived(
     (result.counts ?? [])
       .filter((c) => c.n > 0)
-      .map((c) => `${c.label.replace(/_/g, " ")} ${c.n}`)
+      .map((c) => `${c.label} ${c.n}`)
       .join(" · "),
   );
 </script>

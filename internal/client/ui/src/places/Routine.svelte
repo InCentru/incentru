@@ -130,6 +130,7 @@
     if (model.when === "schedule" && model.schedule.every === "week" && !model.schedule.days.length) return t("Pick at least one day.");
     if (!model.do.length) return t("Add at least one thing to do.");
     if (model.do.some((d) => d.task && !d.task.id)) return t("Choose the task to run.");
+    if (model.do.some((d) => d.task?.id.startsWith("job:") && !d.task.systems?.length)) return t("Choose the systems the task runs on.");
     if (model.do.some((d) => d.list && !d.list.name.trim())) return t("Give the list a name.");
     return "";
   });

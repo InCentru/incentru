@@ -231,10 +231,13 @@ func runApply(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 				i = data.Find(name)
 			}
 			if i >= 0 && !*dry {
-				removeConnection(&data, i)
+				gone := removeConnection(&data, i)
 				if err := store.Save(data); err != nil {
 					fail("system %s: %v", name, err)
 					continue
+				}
+				if err := routines.ForgetSystem(dir, gone.ID); err != nil {
+					fail("system %s: %v", name, err)
 				}
 			}
 			if !*dry {

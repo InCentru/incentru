@@ -172,7 +172,11 @@ func taskSummary(ctx context.Context, d tasks.Def) client.TaskSummary {
 			s.Picks = append(s.Picks, in.Type)
 		}
 	}
+	if d.Job != nil {
+		s.Job, s.Fits = d.Job.Key, d.Job.Fits
+	}
 	if !d.Recipe && len(d.Parts) == 1 {
+		s.Job = contract.JobOf(d.Parts[0].Task)
 		s.Fits = d.Parts[0].Task.Fits
 		if strings.HasPrefix(d.ID, tasks.PrefixTask) {
 			s.Same = d.Parts[0].Conn.Connector + ":" + d.Parts[0].Task.Key
@@ -228,7 +232,10 @@ func (o *nodeOps) Tasks(ctx context.Context, system string) ([]client.TaskSummar
 			continue
 		}
 		s := taskSummary(ctx, d)
-		s.Every = covered[d.ID]
+		s.Every, s.PartOf = covered[d.ID], tasks.PartOf(d, defs)
+		if job := contract.JobByKey(s.Job); job != nil && !d.Every && s.Every == "" {
+			s.Same, s.SameTitle = tasks.PrefixJob+s.Job, i18n.Tc(ctx, job.Title)
+		}
 		out = append(out, s)
 	}
 	return out, nil
@@ -322,7 +329,10 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 	}
 	lang := i18n.From(ctx)
 	t := texts{lang, d.Module(), d.Own != nil}
-	f := client.TaskForm{TaskSummary: taskSummary(ctx, d), Inputs: []client.TaskInput{}, StepsBySystem: []client.TaskFormSystem{}}
+	f := client.TaskForm{TaskSummary: taskSummary(ctx, d), Inputs: []client.TaskInput{}, StepsBySystem: []client.TaskFormSystem{}, Choose: d.Job != nil}
+	for _, l := range d.Lists() {
+		f.Lists = append(f.Lists, client.TaskList{ID: l[0], System: l[1]})
+	}
 	password := false
 	for _, in := range d.Inputs {
 		if in.Type == contract.NewPassword {

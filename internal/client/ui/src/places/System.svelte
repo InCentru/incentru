@@ -19,31 +19,22 @@
   import Mark from "../parts/Mark.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Section from "../parts/Section.svelte";
-  import SiteDown from "../parts/SiteDown.svelte";
   import SetupSteps from "../parts/SetupSteps.svelte";
   import Switch from "../parts/Switch.svelte";
   import SignInWait from "../parts/SignInWait.svelte";
   import SystemForm from "../parts/SystemForm.svelte";
   import TestResult from "../parts/TestResult.svelte";
   import { newCheckUp } from "./checkup";
-  import { cards, WEBSITE } from "./systems";
+  import { cards } from "./systems";
   import { withoutTasks } from "./actions";
-  import { nowFirst } from "./tasks";
-
-  interface Advice {
-    id: string;
-    subject?: string;
-    message: string;
-    action: string;
-    link: string;
-    dismissed?: boolean;
-  }
+  import { type Advice, failed as failedChecks, passed, type SystemWatch, todo, todoLine } from "./system";
 
   const name = $derived(app.route.arg || "");
   let detail = $state<ConnectionDetail | null>(null);
   let connector = $state<ConnectorInfo | null>(null);
   let advice = $state<Advice[]>([]);
   let tasks = $state.raw<TaskSummary[]>([]);
+  let watches = $state.raw<SystemWatch[]>([]);
   let error = $state("");
   let checkedUp = $state.raw<CheckUpSummary>();
 
@@ -66,7 +57,8 @@
     ask("clients", "/api/clients").catch(() => {});
     ask("actions", "/api/actions").catch(() => {});
     if (!answers().health) ask("health", "/api/health").catch(() => {});
-    get<TaskSummary[] | null>(`/api/tasks?system=${encodeURIComponent(who)}`).then((k) => (tasks = nowFirst(k || [])), () => (tasks = []));
+    get<TaskSummary[] | null>(`/api/tasks?system=${encodeURIComponent(who)}`).then((k) => (tasks = todo(k || [])), () => (tasks = []));
+    get<SystemWatch[] | null>(`/api/connections/${encodeURIComponent(who)}/watches`).then((l) => { if (who === name) watches = l || []; }, () => {});
     get<CheckUpSummary[] | null>("/api/check-ups").then((l) => (checkedUp = (l || []).find((c) => c.system === who)), () => {});
     get<{ items: Advice[] | null }>("/api/recommendations")
       // Advice that only leads back to this page says nothing the page doesn't already show.
@@ -77,6 +69,7 @@
     const who = name;
     detail = connector = null;
     checkedUp = undefined;
+    watches = [];
     untrack(() => load(who));
   });
 
@@ -90,6 +83,11 @@
   const locked = $derived((detail?.actions || []).filter((a) => a.locked).length);
   const asks = $derived((detail?.actions || []).filter((a) => a.kind !== "read" && a.always_approve).length);
   const imported = $derived(detail?.import === "imported");
+
+  /** An AI tool is connected, so what it sees and does here matters. */
+  const ai = $derived(!!answers().overview?.ai_connected);
+  const broken = $derived(failedChecks(test));
+  const toFix = $derived(!!card?.fix || broken.length > 0 || advice.length > 0);
 
   let busy = $state("");
   let failed = $state<Record<string, string>>({});
@@ -113,6 +111,7 @@
 
   let waiting = $state.raw<AbortController | null>(null);
   let form = $state<SystemForm>();
+  let settings = $state<HTMLDetailsElement>();
   let details = $state<HTMLDetailsElement>();
 
   // fix does what the problem's button says: sign in again at once when the system can, or open
@@ -136,8 +135,8 @@
         keep({ health });
         if (health.message) toast(health.message);
       });
-    } else if (details) {
-      details.open = true;
+    } else if (settings && details) {
+      settings.open = details.open = true;
       details.scrollIntoView({ block: "start" });
     }
   }
@@ -167,6 +166,10 @@
     keep({ index: await put<IndexView>(`/api/index/${encodeURIComponent(name)}`, edit) });
   });
 
+  const setWatch = (key: string, on: boolean) => run("watch", async () => {
+    watches = (await put<SystemWatch[] | null>(`/api/connections/${encodeURIComponent(name)}/watches/${encodeURIComponent(key)}`, { on })) || [];
+  });
+
   let about = $state("");
   $effect(() => {
     about = detail?.description || "";
@@ -187,7 +190,6 @@
   }
 
   const LIMITS = [1_000, 10_000, 50_000, 200_000, 1_000_000];
-  const shownCounts = $derived((test?.counts || []).filter((c) => c.n > 0).slice(0, 2));
 </script>
 
 <PageHeader title={name} line={connector?.description}>
@@ -198,29 +200,6 @@
 {#if error}<ErrorBox text={error} />{/if}
 
 {#if detail}
-  {#if card?.fix}
-    <article class="problem">
-      <p>{card.line}</p>
-      {#if failed.fix}<ErrorBox text={failed.fix} />{/if}
-      {#if waiting && connector}<SignInWait system={connector} onstop={() => waiting?.abort()} />{/if}
-      <div class="buttons">
-        <Button kind="primary" disabled={!!busy} onclick={fix}>{busy === "fix" ? t("Working…") : card.fix.label}</Button>
-      </div>
-    </article>
-  {/if}
-
-  {#if clients.length}
-    <label class="client">
-      <span>{t("Client")}</span>
-      <select class="select" value={detail.client || ""} disabled={!!busy} onchange={(e) => under(e.currentTarget.value)}>
-        <option value="">{t("No client")}</option>
-        {#each clients as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
-      </select>
-      {#if detail.client}<a href={to("client", detail.client)}>{t("See the client")}</a>{/if}
-    </label>
-    {#if failed.client}<ErrorBox text={failed.client} />{/if}
-  {/if}
-
   <Section id="doing" title={t("How it's doing")}>
     <div class="tiles">
       <div class="tile">
@@ -228,31 +207,18 @@
         <span class="value">{test ? (test.works ? t("Yes") : t("No")) : t("Not checked yet")}</span>
         {#if test?.tested}<span class="note">{t("Checked {when}", { when: when(test.tested) })}</span>{/if}
       </div>
-      {#each shownCounts as c (c.label)}
-        <div class="tile">
-          <span class="label">{c.label.replace(/_/g, " ")}</span>
-          <span class="value">{c.n.toLocaleString()}</span>
-        </div>
-      {/each}
       {#if test?.system_version}
         <div class="tile">
           <span class="label">{t("Version")}</span>
           <span class="value">{test.system_version}</span>
         </div>
       {/if}
-      {#if list}
-        <div class="tile">
-          <span class="label">{t("List of what's here")}</span>
-          <span class="value" class:sentence={(list.words || list.state).length > 24}>{list.words || list.state}</span>
-          {#if list.last}<span class="note">{t("Listed {when}", { when: when(list.last) })}</span>{/if}
-        </div>
-      {/if}
     </div>
-    {#if test?.works && test.checks?.length}
+    {#if passed(test).length}
       <ul class="checks">
-        {#each test.checks as c, i (i)}
-          <li><Dot state={c.ok === true ? "ok" : c.ok === false ? "bad" : "none"} />
-            <span>{c.title}{#if c.detail}<span class="note"> · {c.detail}</span>{/if}</span></li>
+        {#each passed(test) as c, i (i)}
+          <li><Dot state={c.ok ? "ok" : "none"} />
+            <span>{c.title}{#if c.detail}<span class="note">{" · " + c.detail}</span>{/if}</span></li>
         {/each}
       </ul>
     {/if}
@@ -260,27 +226,53 @@
     {#if failed.check}<ErrorBox text={failed.check} />{/if}
     <div class="buttons">
       <Button disabled={!!busy} onclick={check}>{busy === "check" ? t("Checking…") : t("Check now")}</Button>
-      <Button href={newCheckUp(name)}>{t("See what to fix")}</Button>
+      {#if !toFix}<Button href={newCheckUp(name)}>{t("See what to fix")}</Button>{/if}
     </div>
     {#if checkedUp}<p class="note">{t("Check-up")} {when(checkedUp.made)}: <a href={to("checkup", checkedUp.id)}>{checkedUp.words}</a>{#if checkedUp.change}{" · " + checkedUp.change}{/if}</p>{/if}
-    {#if detail.connector === WEBSITE}
-      <SiteDown several={(answers().connections || []).filter((c) => c.connector === WEBSITE).length > 1} />
-    {/if}
   </Section>
 
-  {#if tasks.length}
-    <Section id="todo" title={t("Things to do here")} more={{ label: t("All tasks"), href: to("tasks", name) }}>
-      <ul class="tasks">
-        {#each tasks as task (task.id)}
-          <li><a href={to("task", task.id)}><span>{task.title}</span>{#if task.changes}<span class="note">{t("Changes something: waits for your OK")}</span>{/if}</a></li>
-        {/each}
-      </ul>
+  {#if toFix}
+    <Section id="fix" title={t("What needs a fix")}>
+    {#if card?.fix}
+      <article class="problem">
+        <p>{card.line}</p>
+        {#if failed.fix}<ErrorBox text={failed.fix} />{/if}
+        {#if waiting && connector}<SignInWait system={connector} onstop={() => waiting?.abort()} />{/if}
+        <div class="buttons">
+          <Button kind="primary" disabled={!!busy} onclick={fix}>{busy === "fix" ? t("Working…") : card.fix.label}</Button>
+        </div>
+      </article>
+    {/if}
+      {#if broken.length || advice.length}
+        <ul class="tasks">
+          {#each broken as c, i (i)}
+            <li class="item"><span><Dot state="bad" /> {c.title}{#if c.detail}<span class="note">{" · " + c.detail}</span>{/if}</span>{#if c.fix}<span class="note">{c.fix}</span>{/if}</li>
+          {/each}
+          {#each advice as a (a.id)}
+            <li><a href={a.link || "#"}><span>{a.message}</span>{#if a.action}<span class="note">{a.action}</span>{/if}</a></li>
+          {/each}
+        </ul>
+      {/if}
+      <div class="buttons"><Button href={newCheckUp(name)}>{t("See what to fix")}</Button></div>
     </Section>
   {/if}
 
-  {#if actions.length}
-    <Section id="all" title={t("Everything you can do here")}>
-      {#key name}<ActionGroups {name} {actions} kinds={list?.kinds} />{/key}
+  {#if tasks.length || actions.length}
+    <Section id="todo" title={t("What you can do")} more={tasks.length ? { label: t("All tasks"), href: to("tasks", name) } : undefined}>
+      {#if tasks.length}
+        <ul class="tasks">
+          {#each tasks as task (task.id)}
+            {@const line = todoLine(task, tasks)}
+            <li><a href={to("task", task.id)}><span>{task.title}</span>{#if line}<span class="note">{line}</span>{/if}</a></li>
+          {/each}
+        </ul>
+      {/if}
+      {#if actions.length}
+        <details class="fold">
+          <summary>{t("Everything you can do here")}</summary>
+          <div class="inner">{#key name}<ActionGroups {name} {actions} kinds={list?.kinds} />{/key}</div>
+        </details>
+      {/if}
     </Section>
   {/if}
 
@@ -300,104 +292,119 @@
     </Section>
   {/if}
 
-  <Section id="watch" title={t("Watching for you")}>
+  <Section id="watch" title={t("What incentru watches here")} more={{ label: t("All routines"), href: "#routines" }}>
     <div class="rows">
       <div class="row">
         <div class="words">
-          <span class="what">{t("Keep a list of what's here")}</span>
+          <span class="what">{t("What's here, and what changes")}</span>
           <span class="note">{t("Names and titles, encrypted on this computer, so Find answers at once and you see what changed.")}</span>
+          {#if list?.last}<span class="note">{t("Listed {when}", { when: when(list.last) })}</span>{/if}
+          {#if list && list.state !== "idle" && list.state !== "off" && list.words}<span class="note">{list.words}</span>{/if}
         </div>
-        <Switch label={t("Keep a list of what's here")} on={!!list && list.state !== "off"} disabled={!list || !!busy}
+        <Switch label={t("What's here, and what changes")} on={!!list && list.state !== "off"} disabled={!list || !!busy}
           onchange={(on) => setList({ off: !on })} />
       </div>
-      {#if list && list.state !== "off"}
+      {#each watches as w (w.key)}
         <div class="row">
-          <label class="words" for="keep-up-to">
-            <span class="what">{t("How many to keep")}</span>
-            <span class="note">{t("A very large system is listed only up to this many.")}</span>
-          </label>
-          <select id="keep-up-to" class="select" value={list.limit} disabled={!!busy}
-            onchange={(e) => setList({ limit: Number((e.currentTarget as HTMLSelectElement).value) })}>
-            {#each [...new Set([...LIMITS, list.limit || 0])].filter(Boolean).sort((a, b) => a - b) as n (n)}
-              <option value={n}>{t("Up to {n}", { n: n.toLocaleString() })}</option>
-            {/each}
-          </select>
+          <div class="words">
+            <span class="what">{w.title}</span>
+            {#if w.on || w.last}<span class="note">{w.last ? t("Looked {when}", { when: when(w.last) }) : t("Not looked yet")}</span>{/if}
+          </div>
+          <Switch label={w.title} on={w.on} disabled={!!busy} onchange={(on) => setWatch(w.key, on)} />
         </div>
-      {/if}
-      <div class="row">
-        <div class="words">
-          <span class="what">{t("Text people outside can write here")}</span>
-          <span class="note">{t("Such as tickets, comments or mail. Every change asked for after reading it waits for your OK.")}</span>
-        </div>
-        <Switch label={t("Text people outside can write here")} on={detail.outside_content} disabled={!!busy} onchange={setOutside} />
-      </div>
+      {/each}
     </div>
     {#if failed.list}<ErrorBox text={failed.list} />{/if}
-    {#if failed.outside}<ErrorBox text={failed.outside} />{/if}
+    {#if failed.watch}<ErrorBox text={failed.watch} />{/if}
   </Section>
 
-  <Section id="who" title={t("Who may do what here")}>
-    <div class="rows">
-      <div class="row">
-        <div class="words">
-          <span class="what">{changes ? t("incentru may look and change things.") : t("incentru may only look.")}</span>
-          <span class="note">
-            {!answers().overview ? ""
-              : answers().overview?.approve_changes ? t("Every change waits for your OK.")
-              : asks ? tn(asks, "{n} kind of change always waits for your OK.", "{n} kinds of change always wait for your OK.")
-                : t("Changes run without asking.")}
-            {#if locked}{tn(locked, "{n} action is turned off.", "{n} actions are turned off.")}{/if}
-          </span>
-        </div>
-        <Button href="#settings">{t("Change")}</Button>
-      </div>
-      <div class="row">
-        <div class="words">
-          <span class="what">{t("What your AI tool sees")}</span>
-          <span class="note">{detail.privacy}</span>
-        </div>
-        <Button href={to("privacy", name)}>{t("Change")}</Button>
-      </div>
-    </div>
-  </Section>
-
-  {#if advice.length}
-    <Section id="advice" title={t("Worth doing")}>
-      <ul class="tasks">
-        {#each advice as a (a.id)}
-          <li><a href={a.link || "#"}><span>{a.message}</span>{#if a.action}<span class="note">{a.action}</span>{/if}</a></li>
-        {/each}
-      </ul>
-    </Section>
-  {/if}
-
-  <details class="fold" bind:this={details}>
-    <summary>{t("Sign-in details")}</summary>
+  <details class="fold" bind:this={settings}>
+    <summary>{t("Settings")}</summary>
     <div class="inner">
-      {#if imported}<p class="note">{t("These came from another computer with the rest of your setup. Change them there, or add this system again here.")}</p>{/if}
-      {#if connector}
-        {#key detail.updated}<SystemForm bind:this={form} {connector} mode="edit" {detail} {name} disabled={imported} />{/key}
-        <SetupSteps {connector} />
+      {#if clients.length}
+        <label class="client">
+          <span>{t("Client")}</span>
+          <select class="select" value={detail.client || ""} disabled={!!busy} onchange={(e) => under(e.currentTarget.value)}>
+            <option value="">{t("No client")}</option>
+            {#each clients as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+          </select>
+          {#if detail.client}<a href={to("client", detail.client)}>{t("See the client")}</a>{/if}
+        </label>
+        {#if failed.client}<ErrorBox text={failed.client} />{/if}
       {/if}
-      {#if failed.save}<ErrorBox text={failed.save} />{/if}
-      <div><Button kind="primary" disabled={!!busy || imported} onclick={save}>{busy === "save" ? t("Working…") : t("Save changes")}</Button></div>
-      <details class="fold small">
-        <summary>{t("More")}</summary>
+      <div class="rows">
+        {#if list && list.state !== "off"}
+          <div class="row">
+            <label class="words" for="keep-up-to">
+              <span class="what">{t("How many to keep")}</span>
+              <span class="note">{t("A very large system is listed only up to this many.")}</span>
+            </label>
+            <select id="keep-up-to" class="select" value={list.limit} disabled={!!busy}
+              onchange={(e) => setList({ limit: Number((e.currentTarget as HTMLSelectElement).value) })}>
+              {#each [...new Set([...LIMITS, list.limit || 0])].filter(Boolean).sort((a, b) => a - b) as n (n)}
+                <option value={n}>{t("Up to {n}", { n: n.toLocaleString() })}</option>
+              {/each}
+            </select>
+          </div>
+        {/if}
+        <div class="row">
+          <div class="words">
+            <span class="what">{t("Text people outside can write here")}</span>
+            <span class="note">{t("Such as tickets, comments or mail. Every change asked for after reading it waits for your OK.")}</span>
+          </div>
+          <Switch label={t("Text people outside can write here")} on={detail.outside_content} disabled={!!busy} onchange={setOutside} />
+        </div>
+        <div class="row">
+          <div class="words">
+            <span class="what">{changes ? t("incentru may look and change things.") : t("incentru may only look.")}</span>
+            <span class="note">
+              {!answers().overview || !changes ? ""
+                : answers().overview?.approve_changes ? t("Every change waits for your OK.")
+                : asks ? tn(asks, "{n} kind of change always waits for your OK.", "{n} kinds of change always wait for your OK.")
+                  : t("Changes run without asking.")}
+              {#if locked}{tn(locked, "{n} action is turned off.", "{n} actions are turned off.")}{/if}
+            </span>
+          </div>
+          <Button href="#settings">{t("Change")}</Button>
+        </div>
+        {#if ai}
+          <div class="row">
+            <div class="words">
+              <span class="what">{t("What your AI tool sees")}</span>
+              <span class="note">{detail.privacy}</span>
+            </div>
+            <Button href={to("privacy", name)}>{t("Change")}</Button>
+          </div>
+        {/if}
+        {#if ai}
+          <div class="row">
+            <label class="words" for="about">
+              <span class="what">{t("What AI tools are told about it")}</span>
+              <span class="note">{t("Left empty, they get the system's own description.")}</span>
+            </label>
+            <textarea id="about" class="select area" bind:value={about} rows="3"></textarea>
+            {#if failed.about}<ErrorBox text={failed.about} />{/if}
+            <Button disabled={!!busy} onclick={describe}>{t("Save")}</Button>
+          </div>
+        {/if}
+      </div>
+      {#if failed.outside}<ErrorBox text={failed.outside} />{/if}
+      <details class="fold small" bind:this={details}>
+        <summary>{t("Sign-in details")}</summary>
         <div class="inner">
-          <label class="words" for="about">
-            <span class="what">{t("What AI tools are told about it")}</span>
-            <span class="note">{t("Left empty, they get the system's own description.")}</span>
-          </label>
-          <textarea id="about" class="select area" bind:value={about} rows="3"></textarea>
-          {#if failed.about}<ErrorBox text={failed.about} />{/if}
-          <div><Button disabled={!!busy} onclick={describe}>{t("Save")}</Button></div>
+          {#if imported}<p class="note">{t("These came from another computer with the rest of your setup. Change them there, or add this system again here.")}</p>{/if}
+          {#if connector}
+            {#key detail.updated}<SystemForm bind:this={form} {connector} mode="edit" {detail} {name} disabled={imported} />{/key}
+            <SetupSteps {connector} />
+          {/if}
+          {#if failed.save}<ErrorBox text={failed.save} />{/if}
+          <div><Button kind="primary" disabled={!!busy || imported} onclick={save}>{busy === "save" ? t("Working…") : t("Save changes")}</Button></div>
         </div>
       </details>
+      {#if failed.remove}<ErrorBox text={failed.remove} />{/if}
+      <div><Button kind="quiet" disabled={!!busy} onclick={remove}>{t("Remove this system")}</Button></div>
     </div>
   </details>
-
-  {#if failed.remove}<ErrorBox text={failed.remove} />{/if}
-  <div><Button kind="quiet" disabled={!!busy} onclick={remove}>{t("Remove this system")}</Button></div>
 {/if}
 
 <style>
@@ -413,13 +420,13 @@
   .label{font-size:14px;color:var(--text-2)}
   .label::first-letter{text-transform:uppercase}
   .value{font-size:22px;font-weight:600;overflow-wrap:anywhere}
-  .value.sentence{font-size:16px;font-weight:500;line-height:1.4}
   .note{font-size:14px;color:var(--text-2)}
   .checks{list-style:none;display:flex;flex-direction:column;gap:8px}
   .checks li{display:flex;align-items:center;gap:10px}
   .tasks{list-style:none;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
   .tasks li + li{border-top:1px solid var(--border)}
   .tasks a{display:flex;flex-direction:column;gap:2px;min-height:56px;justify-content:center;padding:12px 24px;color:var(--text);text-decoration:none}
+  .tasks .item{display:flex;flex-direction:column;gap:2px;padding:14px 24px}
   .tasks a:hover{background:var(--tile)}
   .rows{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
   .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding:16px 24px;min-height:64px}

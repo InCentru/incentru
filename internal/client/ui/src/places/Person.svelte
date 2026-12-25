@@ -67,13 +67,16 @@
     get<TaskRun[] | null>("/api/runs").then((r) => (runs = r || []), () => {});
   });
 
-  const tasks = $derived(single(answers().tasks || []));
+  const all = $derived(answers().tasks || []);
+  const tasks = $derived(single(all));
   /** The tasks for this person; one that fits the state of an account comes first. */
   const fits = $derived.by(() => {
     if (!person) return [];
-    const all = fitting(tasks, "person", person.accounts.map((a) => a.system), person.accounts.flatMap(states));
-    const urgent = person.accounts.map((a) => forAccount(tasks, a)?.id).find((id) => id && all.some((f) => f.id === id));
-    return urgent ? [...all.filter((f) => f.id === urgent), ...all.filter((f) => f.id !== urgent)] : all;
+    const found = fitting(all, "person", person.accounts.map((a) => a.system), person.accounts.flatMap(states));
+    const urgent = person.accounts
+      .flatMap((a) => { const k = forAccount(tasks, a); return k ? [k.id, k.every] : []; })
+      .find((id) => id && found.some((f) => f.id === id));
+    return urgent ? [...found.filter((f) => f.id === urgent), ...found.filter((f) => f.id !== urgent)] : found;
   });
   const more = $derived(person ? actionsFor(answers().actions || [], answers().tasks || [], "person", "", person.accounts.map((a) => a.system)) : []);
   const done = $derived(person ? runsAbout(runs, (a) => a.kind === "person" && a.id === person?.id) : []);

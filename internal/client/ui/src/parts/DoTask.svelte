@@ -84,8 +84,13 @@
   const clients = $derived(answers().clients || []);
   const CLIENT = "client:";
   const choice = $derived(!task.systems?.length ? "" : task.systems.length === 1 && task.systems[0].startsWith(CLIENT) ? task.systems[0] : "kept");
-  const kept = $derived(choice === "kept" ? task.systems : undefined);
-  const severalSystems = $derived(!!form && !ownId(task.id) && (task.systems?.length || (clients.length > 0 && form.steps_by_system.length > 1)));
+  const kept = $derived(choice === "kept" && !form?.choose ? task.systems : undefined);
+  const severalSystems = $derived(!!form && !ownId(task.id) && (form.choose || task.systems?.length || (clients.length > 0 && form.steps_by_system.length > 1)));
+
+  function tick(system: string, on: boolean) {
+    const systems = [...(task.systems || []).filter((s) => s !== system), ...(on ? [system] : [])];
+    task.systems = systems.length ? systems : undefined;
+  }
 
   // The inputs are written back whenever a value changes.
   $effect(() => {
@@ -105,7 +110,7 @@
     <select class="in" id={"task-" + n} value={task.id} onchange={(e) => { task.id = e.currentTarget.value; task.input = {}; task.steps = undefined; task.systems = undefined; }}>
       {#if !task.id}<option value="">{t("Choose a task…")}</option>{/if}
       {#if task.id && !tasks.some((k) => k.id === task.id)}<option value={task.id}>{task.id}</option>{/if}
-      {#each listed as k (k.id)}<option value={k.id}>{k.same ? `${k.title} · ${where(k.systems)}` : k.title}</option>{/each}
+      {#each listed as k (k.id)}<option value={k.id}>{k.same && !k.several ? `${k.title} · ${where(k.systems)}` : k.title}</option>{/each}
     </select>
   </div>
   {#if error}<p class="bad">{error}</p>{/if}
@@ -113,13 +118,19 @@
     {#if severalSystems}
       <div class="field">
         <label for={"on-" + n}>{t("Systems")}</label>
-        <select class="in" id={"on-" + n} value={choice} onchange={(e) => (task.systems = e.currentTarget.value ? [e.currentTarget.value] : undefined)}>
-          <option value="">{t("All its systems")}</option>
+        <select class="in" id={"on-" + n} value={form.choose && choice === "kept" ? "" : choice} onchange={(e) => (task.systems = e.currentTarget.value ? [e.currentTarget.value] : undefined)}>
+          <option value="">{form.choose ? t("The ones you tick") : t("All its systems")}</option>
           {#if kept}<option value="kept" disabled>{where(kept)}</option>{/if}
           {#if choice.startsWith(CLIENT) && !clients.some((c) => CLIENT + c.id === choice)}<option value={choice}>{t("A client that is gone")}</option>{/if}
           {#each clients as c (c.id)}<option value={CLIENT + c.id}>{c.name}</option>{/each}
         </select>
       </div>
+      {#if form.choose && !choice.startsWith(CLIENT)}
+        <fieldset class="mode">
+          <legend>{t("On which systems?")}</legend>
+          {#each form.steps_by_system as s (s.system)}<label><input type="checkbox" checked={!!task.systems?.includes(s.system)} onchange={(e) => tick(s.system, e.currentTarget.checked)} />{s.system}</label>{/each}
+        </fieldset>
+      {/if}
     {/if}
     {#if optional.length}
       <fieldset class="mode">

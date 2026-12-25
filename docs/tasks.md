@@ -74,9 +74,20 @@ cancel it.
 
 ## One task on several systems
 
-When two or more systems of the same kind have the same task, such as **Is my website up?**,
-incentru lists it once and runs it on the ones you choose. You see every change first, say OK
-once and can undo as usual. When it fails on one system, it goes on with the others.
+**Tasks** lists each job once, however many of your systems can do it:
+
+- **A job several systems have**, whatever they are, such as **Set a new password**: choose the person,
+  then the systems. Only the systems where that person has an account can be ticked. incentru never
+  chooses for you, so a new password goes only where you tick. When they have an account in one of them
+  only, that one is ticked. The jobs are setting a password, unlocking an account, turning one back on,
+  turning one off and changing someone's groups.
+- **The same task on systems of one kind**, such as **Is my website up?** for many websites: it starts
+  with all of them, or the ones of the client you chose.
+- **A part of a ready-made task**, such as turning off someone's directory account, which **Someone is
+  leaving** does: it is on its own system's page, not in **Tasks**.
+
+You see every change first, say OK once and can undo what can be undone. When it fails on one system,
+it goes on with the others.
 
 With more than six systems you choose them from a list: search it, tick **All** or **None**, or
 tick a [client](clients.md) to take all of that client's systems. A task runs on at most 200
@@ -84,20 +95,22 @@ systems at once. With more than three, each system is one line that opens to wha
 and the ones that failed come first. What a task reads from several systems shows as one table,
 with a **System** column.
 
-A task that asks for a password, or picks something that is in one system only, such as an order,
-runs on one system at a time. When more than three systems have it, **Tasks** shows it once and
-asks you to choose a system. **Do it for a list** is for one system.
+A task that picks something that is in one system only, such as an order, or that asks for different
+things in each system, such as adding a person, runs on one system at a time. **Tasks** then shows it
+once and asks you to choose a system. **Do it for a list** is for one system too.
 
-On a server, the id of such a task starts with `every:`. Without `--system` or `--client` it runs
-on all of its systems:
+On a server, `incentru tasks list` shows the same list, and `incentru tasks list --system <name>` all the
+tasks of one system. The id of a job starts with `job:`, and it needs `--system` or `--client`. The id of
+a task on systems of one kind starts with `every:`, and without them it runs on all of its systems:
 
 ```sh
+incentru tasks run job:set_password --system staff --system website --input person=mei.chen@example.org --input password=...
 incentru tasks run every:website:up --system example-org --system example-com
 incentru tasks run every:website:up --client "Example Org"
 ```
 
 A routine's task step has a **Systems** list too, once you have a client: all its systems, or one
-client's as they are when the routine runs.
+client's as they are when the routine runs. For a job you tick the systems.
 
 ## Who is an administrator
 

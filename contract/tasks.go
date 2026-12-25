@@ -74,6 +74,8 @@ type Task struct {
 	// SignIn is a CEL text over conn: the address where the new person signs in to the system.
 	// Only a task that joins the recipe someone_joining has it.
 	SignIn string `json:"sign_in,omitempty"`
+	// Job is the key of the job (Jobs) the task does, which other systems have a task for too.
+	Job string `json:"job,omitempty"`
 }
 
 // TaskInput is one thing a person fills in before a task runs.
@@ -392,6 +394,9 @@ func checkTasks(m Module) error {
 			return fmt.Errorf("task %q: only a recipe's input has admin_apart", t.Key)
 		}
 		if err := checkInputs(fmt.Sprintf("task %q", t.Key), t.Inputs); err != nil {
+			return err
+		}
+		if err := checkJob(t); err != nil {
 			return err
 		}
 		if err := checkSteps(m, t); err != nil {

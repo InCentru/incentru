@@ -67,32 +67,32 @@ the model reads it, because every request sends the whole conversation again.
 |---|---|--:|--:|--:|--:|--:|--:|--:|--:|
 | Find a person and their tickets | AI calls the APIs | 3 | 2 | 1,417 | 262 | 413 | 2,092 | 960 | 2,500 |
 |  | AI writes a script | 2 | 1 | 1,417 | 361 | 153 | 1,931 | 890 | 1,700 |
-|  | AI through incentru, all tools loaded | 4 | 4 | 8,337 | 227 | 7,313 | 15,877 | 6,200 | 21,000 |
+|  | AI through incentru, all tools loaded | 4 | 4 | 8,439 | 227 | 7,313 | 15,979 | 6,300 | 21,000 |
 |  | AI through incentru, tools loaded on demand | 5 | 5 | 2,550 | 363 | 9,174 | 12,087 | 4,900 | 16,000 |
 |  | incentru without AI | not run | | | | | | | |
 | Remove spam sign-ups | AI calls the APIs | 3 | 2 | 1,417 | 352 | 893 | 2,662 | 1,200 | 3,200 |
 |  | AI writes a script | 3 | 2 | 1,417 | 486 | 174 | 2,077 | 960 | 2,700 |
-|  | AI through incentru, all tools loaded | 7 | 5 | 8,337 | 838 | 7,388 | 16,563 | 6,600 | 39,000 |
+|  | AI through incentru, all tools loaded | 7 | 5 | 8,439 | 838 | 7,388 | 16,665 | 6,600 | 40,000 |
 |  | AI through incentru, tools loaded on demand | 8 | 6 | 2,550 | 980 | 9,062 | 12,592 | 5,200 | 31,000 |
-|  | AI writes a job for incentru, all tools loaded | 7 | 5 | 8,337 | 866 | 9,551 | 18,754 | 7,500 | 44,000 |
-|  | AI writes a job for incentru, tools loaded on demand | 8 | 6 | 2,550 | 995 | 11,597 | 15,142 | 6,100 | 36,000 |
+|  | AI writes a job for incentru, all tools loaded | 7 | 5 | 8,439 | 866 | 9,551 | 18,856 | 7,500 | 44,000 |
+|  | AI writes a job for incentru, tools loaded on demand | 8 | 6 | 2,550 | 995 | 11,699 | 15,244 | 6,200 | 36,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Weekly report | AI calls the APIs | 2 | 8 | 1,417 | 1,192 | 524 | 3,133 | 1,500 | 2,700 |
 |  | AI writes a script | 2 | 1 | 1,417 | 713 | 338 | 2,468 | 1,200 | 2,200 |
-|  | AI through incentru, all tools loaded | 3 | 3 | 8,337 | 113 | 7,667 | 16,117 | 6,400 | 15,000 |
-|  | AI through incentru, tools loaded on demand | 4 | 4 | 2,550 | 213 | 9,236 | 11,999 | 4,900 | 12,000 |
-|  | AI writes a job for incentru, all tools loaded | 4 | 3 | 8,337 | 876 | 10,985 | 20,198 | 8,000 | 24,000 |
-|  | AI writes a job for incentru, tools loaded on demand | 5 | 4 | 2,550 | 976 | 12,554 | 16,080 | 6,500 | 19,000 |
+|  | AI through incentru, all tools loaded | 3 | 3 | 8,439 | 113 | 7,280 | 15,832 | 6,300 | 15,000 |
+|  | AI through incentru, tools loaded on demand | 4 | 4 | 2,550 | 213 | 8,951 | 11,714 | 4,800 | 12,000 |
+|  | AI writes a job for incentru, all tools loaded | 4 | 3 | 8,439 | 876 | 10,985 | 20,300 | 8,000 | 24,000 |
+|  | AI writes a job for incentru, tools loaded on demand | 5 | 4 | 2,550 | 976 | 12,656 | 16,182 | 6,500 | 19,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Someone is leaving | AI calls the APIs | 4 | 5 | 1,417 | 1,028 | 379 | 2,824 | 1,300 | 4,200 |
 |  | AI writes a script | 2 | 1 | 1,417 | 903 | 176 | 2,496 | 1,200 | 2,300 |
-|  | AI through incentru, all tools loaded | 6 | 6 | 8,337 | 389 | 8,277 | 17,003 | 6,800 | 35,000 |
-|  | AI through incentru, tools loaded on demand | 7 | 7 | 2,550 | 511 | 10,631 | 13,692 | 5,600 | 29,000 |
+|  | AI through incentru, all tools loaded | 6 | 6 | 8,439 | 389 | 7,543 | 16,371 | 6,500 | 34,000 |
+|  | AI through incentru, tools loaded on demand | 7 | 7 | 2,550 | 511 | 9,999 | 13,060 | 5,300 | 28,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | A daily check, 30 days | AI calls the APIs | 60 | 90 | 42,510 | 10,770 | 5,130 | 58,410 | 27,000 | 51,000 |
 |  | AI writes a script | 2 | 1 | 1,417 | 499 | 106 | 2,022 | 940 | 1,800 |
-|  | AI through incentru, all tools loaded | 120 | 240 | 250,110 | 14,820 | 234,000 | 498,930 | 200,000 | 620,000 |
-|  | AI through incentru, tools loaded on demand | 150 | 270 | 76,500 | 18,240 | 266,280 | 361,020 | 150,000 | 460,000 |
+|  | AI through incentru, all tools loaded | 120 | 240 | 253,170 | 14,820 | 233,580 | 501,570 | 200,000 | 630,000 |
+|  | AI through incentru, tools loaded on demand | 150 | 270 | 76,500 | 18,240 | 265,860 | 360,600 | 150,000 | 460,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 <!-- end of results: normal -->
 
@@ -106,31 +106,31 @@ the model reads it, because every request sends the whole conversation again.
 |---|---|--:|--:|--:|--:|--:|--:|--:|--:|
 | Find a person and their tickets | AI calls the APIs | 3 | 2 | 1,417 | 262 | 933 | 2,612 | 1,200 | 2,700 |
 |  | AI writes a script | 2 | 1 | 1,417 | 361 | 265 | 2,043 | 940 | 1,800 |
-|  | AI through incentru, all tools loaded | 4 | 4 | 8,337 | 227 | 7,858 | 16,422 | 6,500 | 21,000 |
+|  | AI through incentru, all tools loaded | 4 | 4 | 8,439 | 227 | 7,858 | 16,524 | 6,500 | 21,000 |
 |  | AI through incentru, tools loaded on demand | 5 | 5 | 2,550 | 363 | 9,719 | 12,632 | 5,100 | 17,000 |
 |  | incentru without AI | not run | | | | | | | |
 | Remove spam sign-ups | AI calls the APIs | 3 | 2 | 1,417 | 632 | 11,293 | 13,342 | 6,500 | 13,000 |
 |  | AI writes a script | 3 | 2 | 1,417 | 766 | 3,847 | 6,030 | 2,900 | 6,600 |
-|  | AI through incentru, all tools loaded | 8 | 6 | 8,337 | 6,746 | 18,821 | 33,904 | 15,000 | 75,000 |
+|  | AI through incentru, all tools loaded | 8 | 6 | 8,439 | 6,746 | 18,821 | 34,006 | 15,000 | 75,000 |
 |  | AI through incentru, tools loaded on demand | 9 | 7 | 2,550 | 6,915 | 20,961 | 30,426 | 13,000 | 66,000 |
-|  | AI writes a job for incentru, all tools loaded | 7 | 5 | 8,337 | 866 | 11,076 | 20,279 | 8,100 | 47,000 |
-|  | AI writes a job for incentru, tools loaded on demand | 8 | 6 | 2,550 | 995 | 13,122 | 16,667 | 6,800 | 39,000 |
+|  | AI writes a job for incentru, all tools loaded | 7 | 5 | 8,439 | 866 | 11,076 | 20,381 | 8,200 | 47,000 |
+|  | AI writes a job for incentru, tools loaded on demand | 8 | 6 | 2,550 | 995 | 13,224 | 16,769 | 6,900 | 39,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Weekly report | AI calls the APIs | 2 | 8 | 1,417 | 1,192 | 610 | 3,219 | 1,500 | 2,800 |
-|  | AI writes a script | 2 | 1 | 1,417 | 713 | 380 | 2,510 | 1,200 | 2,200 |
-|  | AI through incentru, all tools loaded | 3 | 3 | 8,337 | 113 | 7,750 | 16,200 | 6,400 | 15,000 |
-|  | AI through incentru, tools loaded on demand | 4 | 4 | 2,550 | 213 | 9,319 | 12,082 | 4,900 | 12,000 |
-|  | AI writes a job for incentru, all tools loaded | 4 | 3 | 8,337 | 876 | 11,111 | 20,324 | 8,100 | 24,000 |
-|  | AI writes a job for incentru, tools loaded on demand | 5 | 4 | 2,550 | 976 | 12,680 | 16,206 | 6,600 | 19,000 |
+| Weekly report | AI calls the APIs | 2 | 8 | 1,417 | 1,192 | 609 | 3,218 | 1,500 | 2,800 |
+|  | AI writes a script | 2 | 1 | 1,417 | 713 | 379 | 2,509 | 1,200 | 2,200 |
+|  | AI through incentru, all tools loaded | 3 | 3 | 8,439 | 113 | 7,358 | 15,910 | 6,300 | 15,000 |
+|  | AI through incentru, tools loaded on demand | 4 | 4 | 2,550 | 213 | 9,029 | 11,792 | 4,800 | 12,000 |
+|  | AI writes a job for incentru, all tools loaded | 4 | 3 | 8,439 | 876 | 11,110 | 20,425 | 8,100 | 24,000 |
+|  | AI writes a job for incentru, tools loaded on demand | 5 | 4 | 2,550 | 976 | 12,781 | 16,307 | 6,600 | 19,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Someone is leaving | AI calls the APIs | 4 | 5 | 1,417 | 1,028 | 379 | 2,824 | 1,300 | 4,200 |
 |  | AI writes a script | 2 | 1 | 1,417 | 903 | 176 | 2,496 | 1,200 | 2,300 |
-|  | AI through incentru, all tools loaded | 6 | 6 | 8,337 | 389 | 8,277 | 17,003 | 6,800 | 35,000 |
-|  | AI through incentru, tools loaded on demand | 7 | 7 | 2,550 | 511 | 10,631 | 13,692 | 5,600 | 29,000 |
+|  | AI through incentru, all tools loaded | 6 | 6 | 8,439 | 389 | 7,543 | 16,371 | 6,500 | 34,000 |
+|  | AI through incentru, tools loaded on demand | 7 | 7 | 2,550 | 511 | 9,999 | 13,060 | 5,300 | 28,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | A daily check, 30 days | AI calls the APIs | 60 | 90 | 42,510 | 10,770 | 9,030 | 62,310 | 29,000 | 53,000 |
 |  | AI writes a script | 2 | 1 | 1,417 | 499 | 107 | 2,023 | 940 | 1,800 |
-|  | AI through incentru, all tools loaded | 120 | 240 | 250,110 | 14,820 | 233,700 | 498,630 | 200,000 | 620,000 |
+|  | AI through incentru, all tools loaded | 120 | 240 | 253,170 | 14,820 | 233,700 | 501,690 | 200,000 | 630,000 |
 |  | AI through incentru, tools loaded on demand | 150 | 270 | 76,500 | 18,240 | 265,980 | 360,720 | 150,000 | 460,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 <!-- end of results: busy -->

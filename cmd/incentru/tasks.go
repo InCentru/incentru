@@ -354,10 +354,12 @@ func tasksList(ctx context.Context, e *tasks.Engine, system string, asJSON bool,
 	}
 	w := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(w, "TASK\tWHAT\tSYSTEMS")
-	covered := tasks.Covered(defs)
+	if system == "" {
+		defs = tasks.Once(defs)
+	}
 	for _, d := range defs {
-		// What a task does on several systems at once stands for the same on each of them.
-		if system == "" && covered[d.ID] != "" || system != "" && d.Every {
+		// A system's own list has its own tasks, not those for several systems at once.
+		if system != "" && d.Every {
 			continue
 		}
 		where := strings.Join(d.Systems(), ", ")

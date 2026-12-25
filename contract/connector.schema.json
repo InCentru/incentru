@@ -40,7 +40,8 @@
         10,
         11,
         12,
-        13
+        13,
+        14
       ]
     },
     "host": {
@@ -615,6 +616,18 @@
           "type": "array",
           "description": "Only the ready-made reports incentru ships have sections; a module's task leaves it out.",
           "maxItems": 0
+        },
+        "job": {
+          "type": "string",
+          "description": "The job the task does, which tasks of other modules do too: incentru shows them as one task and runs it on the systems the person chooses. The task declares the job's required inputs with the same key and type, and no other required input. Needs language 14.",
+          "enum": [
+            "set_password",
+            "unlock",
+            "turn_on",
+            "turn_off",
+            "add_person",
+            "change_groups"
+          ]
         },
         "fits": {
           "type": "array",

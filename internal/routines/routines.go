@@ -200,7 +200,9 @@ type Engine struct {
 	st   *store
 	mu   sync.Mutex
 	last time.Time
-	kick chan struct{}
+	// watchMu is held while a system's watch is turned on or off.
+	watchMu sync.Mutex
+	kick    chan struct{}
 	// sent are the messages that went out and could not be taken off the queue; only the holder
 	// of due.lock uses it.
 	sent map[string]bool
@@ -589,8 +591,11 @@ func Check(r contract.Routine) error {
 			return fmt.Errorf("%s: name the watches", where)
 		case d.Task != nil:
 			id := d.Task.ID
-			if !slices.ContainsFunc([]string{tasks.PrefixRecipe, tasks.PrefixTask, tasks.PrefixEvery, tasks.PrefixAction, tasks.PrefixOwn}, func(p string) bool { return strings.HasPrefix(id, p) }) {
-				return fmt.Errorf("%s: a task is recipe:<key>, every:<connector>:<key>, task:<connection>:<key>, action:<connection>:<key> or own:<id>", where)
+			if !slices.ContainsFunc([]string{tasks.PrefixRecipe, tasks.PrefixTask, tasks.PrefixEvery, tasks.PrefixJob, tasks.PrefixAction, tasks.PrefixOwn}, func(p string) bool { return strings.HasPrefix(id, p) }) {
+				return fmt.Errorf("%s: a task is recipe:<key>, every:<connector>:<key>, job:<job>, task:<connection>:<key>, action:<connection>:<key> or own:<id>", where)
+			}
+			if strings.HasPrefix(id, tasks.PrefixJob) && len(d.Task.Systems) == 0 {
+				return fmt.Errorf("%s: name the systems the job runs on", where)
 			}
 			if strings.HasPrefix(id, tasks.PrefixOwn) && slices.ContainsFunc(d.Task.Systems, isClient) {
 				return fmt.Errorf("%s: a task you made runs on the systems it was made with, not on a client's", where)

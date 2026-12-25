@@ -233,11 +233,13 @@ The other pages:
 
   ![An address typed in Add a system, and the systems found there](images/app-add-by-address.png)
 - **A system's own page** is built from what its integration describes, so every system has one:
-  - **How it's doing**: whether it answers and when it was checked, what the last check counted,
-    its version, and where its list stands, with **Check now**.
-  - **Things to do here**: the system's ready tasks.
-  - **Everything you can do here**: every action of the system, under what it is about, such as
-    orders or people, with what only looks beside what changes something. Each opens a form; a
+  - **How it's doing**: whether it answers and when it was checked, its version, and what the last
+    check found, with **Check now**.
+  - **What needs a fix**, when something does: why it stopped, what incentru may not do there and whom to
+    ask, and advice. Advice about AI shows only once an AI tool is connected.
+  - **What you can do**: the system's own tasks, then the ready-made ones it takes part in, then reports.
+    **Everything you can do here**, folded, has every action of the system, under what it is about, such
+    as orders or people, with what only looks beside what changes something. Each opens a form; a
     change shows what it will do and waits for your OK. What asks for something only a specialist
     knows, such as a query, is folded under **For experts**. While the read-only lock is on, the
     changes are greyed out.
@@ -245,15 +247,18 @@ The other pages:
     ![Everything you can do in a shop](images/app-system-actions.png)
   - **What's here**: how many of each kind of thing it holds (people, groups, tickets, pages…);
     each opens Find with that kind in that system.
-  - **Watching for you**: switches for keeping a list of what's here (and up to how many), and for
-    text people outside can write, such as tickets or mail: once an AI session reads such text,
-    every change it asks for waits for your OK (see [Outside content](connections.md#outside-content)).
-  - **Who may do what here**: whether incentru may look or also change things, whether changes wait
-    for your OK, and what your AI tool sees, each with **Change**.
-  - **Sign-in details**, folded: the same form as when adding it, where a secret that is set changes
-    only with **Replace**, and under **More** what AI tools are told about the system. A system
-    brought from another computer shows its details without changing them.
-  - **Remove this system** forgets its sign-in; nothing changes in the system itself.
+  - **What incentru watches here**: the list of what's here, and each thing incentru can watch for, such as
+    the website being down or new admins, with a switch and when it last looked. Turning one on makes
+    a [routine](routines.md#on-one-system) for this system when no routine looks for it yet; turning it off
+    leaves this system out of every routine.
+  - **Settings**, folded: the client it is under, how many things to keep in the list, whether people
+    outside can write text here, such as tickets or mail (once an AI session reads such text, every
+    change it asks for waits for your OK, see [Outside content](connections.md#outside-content)), whether
+    incentru may only look or also change things, and the **Sign-in details**: the same form as when
+    adding it, where a secret that is set changes only with **Replace**. A system brought from another
+    computer shows its details without changing them. With an AI tool connected, also what it sees
+    and what it is told about the system. **Remove this system**, at the end, forgets its sign-in;
+    nothing changes in the system itself.
 
   ![The directory form, with "Where do I find this?" open](images/connection-where.png)
   ![A failed test in plain words, with the details open](images/connection-test-failed.png)
