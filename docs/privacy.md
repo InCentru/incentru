@@ -12,24 +12,25 @@ It does make connections. Whoever is at the other end sees your internet address
 
 While the app runs, and that includes its icon next to the clock:
 
-- **github.com, for a new version.** At most every 10 minutes it reads the latest release's signed list of
-  files, and compares your computer's clock with the server's. It sends no version and nothing that
-  identifies you or your computer. GitHub's [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
+- **github.com, for a new version.** At most every 10 minutes it reads the latest release's signed list
+  of files, and compares your computer's clock with the server's. It sends no version and nothing that
+  identifies you or your computer. GitHub's [privacy
+  statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
   applies. There is no switch for this check. It installs nothing until you choose to update.
 - **Your own systems.** It tests that each connection still works, signing in with the details you gave.
-  It looks through each system for [Find](find.md) every 15 minutes, which you can turn off for each system. It runs the
-  [routines](routines.md) that are switched on. A website you add in the app is asked every 15 minutes
-  whether it answers, until you switch that off.
-- **For a website you added**, its domain's name servers and the registry the domain is registered with. To
-  find the registry it reads a public list at `data.iana.org`. The request to the website names
-  incentru and its version.
+  It looks through each system for [Find](find.md) every 15 minutes, which you can turn off for each
+  system. It runs the [routines](routines.md) that are switched on. A website you add in the app is asked
+  every 15 minutes whether it answers, until you switch that off.
+- **For a website you added**, its domain's name servers and the registry the domain is registered with.
+  To find the registry it reads a public list at `data.iana.org`. A check of the website's links also
+  asks the websites they lead to. Those requests name incentru and its version.
 - **Servers you paired** with the app, directly or through the relay you chose. A relay, also the one
   InCentru Cloud runs, sees the internet addresses at both ends but can't read the traffic.
 
-`incentru up`, the program on a server, looks through your systems and runs routines in the same way. If an
-integration from the marketplace is installed, it reads the marketplace's list at github.com once a day, to warn you when a
-version was withdrawn. A server set up for pairing answers apps that look for it on the local network, with its name.
-On a server that joined InCentru Cloud, updates come from there.
+`incentru up`, the program on a server, looks through your systems and runs routines in the same way. If
+an integration from the marketplace is installed, it reads the marketplace's list at github.com once a
+day, to warn you when a version was withdrawn. A server set up for pairing answers apps that look for it
+on the local network, with its name. On a server that joined InCentru Cloud, updates come from there.
 
 `incentru mcp`, which an AI tool starts, connects to a system when the AI tool uses it.
 
@@ -37,20 +38,22 @@ On a server that joined InCentru Cloud, updates come from there.
 
 - **Do something in a system**, from a form, a task or an AI tool: that system.
 - **Update incentru:** the files come from github.com.
-- **Open the page to add a system, or install an integration:** the marketplace's list and the integration come from
-  github.com.
+- **Open the page to add a system, or install an integration:** the marketplace's list and the
+  integration come from github.com.
 - **Add a system by its web address:** that website, and the one it sends visitors to.
-- **Add a mailbox by its email address:** for a provider incentru doesn't know, the name servers of the address's domain and
-  the settings page mail programs look for at that domain and at its mail provider. They are asked about the domain, not the
-  address. The address and password go only to the mail servers.
-- **Check up a website:** the website, its name servers and its registry, and up to 30 other websites
+- **Add a mailbox by its email address:** for a provider incentru doesn't know, the name servers of the
+  address's domain and the settings page mail programs look for at that domain and at its mail provider.
+  The domain itself is asked with the whole address, because some answer differently for each; the
+  provider only with the domain. The password goes only to the mail servers.
+- **Check up a website:** the website, its name servers and its registry, and some of the other websites
   it links to.
 - **Sign in with Google, Microsoft or another provider:** that provider, straight from your computer.
-- **Messages to your phone:** ntfy.sh, a public service, or an ntfy server of your own. Email and chat messages go
-  through the system you chose. People's names and email addresses are replaced; names of systems and
-  addresses of websites are not.
+- **Messages to your phone:** ntfy.sh, a public service, or an ntfy server of your own. Email and chat
+  messages go through the system you chose. People's names and email addresses are replaced; names of
+  systems and addresses of websites are not.
 - **Approvals on your phone:** the app answers your phone on your own network.
-- **The activity record to your log system:** the server you name (see [Sending the activity log to a SIEM](siem.md)).
+- **The activity record to your log system:** the server you name (see [Sending the activity log to a
+  SIEM](siem.md)).
 - **A local model:** the model program on your computer or your own network. incentru can ask that
   program to download a model.
 - **Links** to the documentation, the marketplace and the website open in your browser.
@@ -58,33 +61,34 @@ On a server that joined InCentru Cloud, updates come from there.
 ## Your AI tool
 
 An AI tool you connect gets results with people and other hidden values replaced by placeholders, as
-[Masking](masking.md) describes. The tool sends what it gets, and what you type into it, to its own provider,
-under that provider's terms. incentru itself sends nothing to an AI provider.
+[Masking](masking.md) describes. The tool sends what it gets, and what you type into it, to its own
+provider, under that provider's terms. incentru itself sends nothing to an AI provider.
 
 ## If you join InCentru Cloud
 
 Joining is your choice and needs a setup key. incentru then sends InCentru Cloud this machine's name,
-system and version, the list of its connections and their kinds, its health and its load, its locks, what
-state each run is in, and numbers that show whether its activity record was changed. The data of runs is encrypted with your organisation's key
-before it leaves. Some things InCentru Cloud can read, such as the tool calls of its assistant chats.
-[The security model](security-model.md#incentru-cloud-when-enrolled) lists them.
+system and version, which kinds of system it can connect to, the connections you choose to bring in, how
+busy it is, its locks, what state each run is in, and numbers that show whether its activity record was
+changed. The data of runs is encrypted with your organisation's key before it leaves. Some things
+InCentru Cloud can read, such as the tool calls of its assistant chats. [The security
+model](security-model.md#incentru-cloud-when-enrolled) lists them.
 
 ## What stays on your computer
 
 Your connections, settings, activity record and the list of people and things for Find are kept in one
 folder: `%APPDATA%\incentru` on Windows, `~/Library/Application Support/incentru` on macOS,
-`~/.config/incentru` on Linux, and `/var/lib/incentru` for a server. Passwords and what was read from your
-systems are encrypted with a key kept in the same folder, so protect the folder as you would the
-passwords. The
-[security model](security-model.md#the-machine-incentru-runs-on) lists what is in it, file by file.
+`~/.config/incentru` on Linux, and `/var/lib/incentru` for a server. Passwords and what was read from
+your systems are encrypted with a key kept in the same folder, so protect the folder as you would the
+passwords. The [security model](security-model.md#the-machine-incentru-runs-on) lists what is in it, file
+by file.
 
-On Windows, the app shows its pages with Microsoft Edge WebView2, which Microsoft provides and
-updates under its own [privacy statement](https://privacy.microsoft.com/privacystatement).
+On Windows, the app shows its pages with Microsoft Edge WebView2, which Microsoft provides and updates
+under its own [privacy statement](https://privacy.microsoft.com/privacystatement).
 
 ## Remove everything
 
-1. To delete what incentru keeps, use **Settings → Your data → Delete everything**, or
-   `incentru data delete --yes`.
+1. To delete what incentru keeps, use **Settings → Your data → Delete everything**, or `incentru data
+   delete --yes`.
 2. Then uninstall it: **Installed apps** on Windows, the Trash on macOS, or your package manager. On a
    server, `sudo incentru server uninstall --purge` does both.
 
