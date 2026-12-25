@@ -150,7 +150,7 @@
     <section class="panel" aria-labelledby="guides">
       <h2 id="guides">{t("Guides")}</h2>
       <ul>
-        {#each guides as g (g.key)}<li><a href={g.url} target="_blank" rel="noopener noreferrer">{g.title}</a></li>{/each}
+        {#each guides as g (g.key)}<li><a href={g.url} target="_blank" rel="noopener noreferrer">{g.title}</a>{#if g.summary}<span class="quiet sum">{g.summary}</span>{/if}</li>{/each}
       </ul>
     </section>
   {/if}
@@ -177,6 +177,7 @@
   .item.bad .text{color:var(--bad)}
   .text{flex:1;min-width:220px}
   .foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+  .sum{display:block}
   ul{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px}
   a{color:var(--text)}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}

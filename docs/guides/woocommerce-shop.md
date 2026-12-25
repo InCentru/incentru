@@ -1,133 +1,109 @@
-# Run your WooCommerce shop with your AI
+# Look after a small shop
 
-Ask your AI to find orders that are stuck, see what is running low, refund part of an order or
-put a product on sale. incentru does the work on your computer. Your AI sees a stand-in such as
-`[name 1]` in place of each customer's name, email address, phone number and address, and nothing
-changes in your shop until you approve it.
+What you get, in about fifteen minutes:
 
-This takes about ten minutes.
+- One page says which paid orders have not shipped and which products are running low.
+- You refund an order from a short form that shows the order and the amount before any money moves.
+- Every morning incentru checks that paid orders are shipping, and tells you what it found.
 
-Try it on Example Org first: press **Start Example Org** in the app (or run `incentru demo`),
-then use the `shop` connection.
+You don't need an AI tool, an account with us or a terminal.
+
+**Want to look first?** Choose **Try it on a made-up company first** when incentru opens, or **Start
+Example Org** on **Systems**. Everything below works there too: its shop is called `shop`. The
+pictures show it.
 
 ## What you need
 
-- A WooCommerce shop with a secure address (one that starts with `https://`), and an account on
-  it that is an administrator or a shop manager.
-- incentru, open in your browser, with your AI tool added (see [Before you start](README.md#before-you-start)).
+- A WooCommerce shop with an address that starts with `https://`.
+- An account on it that is an administrator or a shop manager.
+
+This guide is written for WooCommerce. incentru can connect Shopify too: choose it in step 2, and
+follow the steps its form shows. Its tasks may differ from the ones here.
 
 ## 1. Make a key in WooCommerce
 
 A key lets incentru use your shop without your password. You can take it back at any time.
 
 1. Sign in to your shop's admin area (usually `www.your-shop.org/wp-admin`).
-2. Go to **Settings**, then **Permalinks**. If **Plain** is chosen, choose any other setting and
-   click **Save Changes**. If another setting is already chosen, leave it as it is.
-3. Go to **WooCommerce**, then **Settings**, then the **Advanced** tab, then **REST API**. Click
-   **Add key**.
-4. Fill in the form:
-   - **Description**: `incentru`.
-   - **User**: your own account.
-   - **Permissions**: **Read/Write**. With **Read** only, your AI can look but every change fails.
-5. Click **Generate API key**. WooCommerce shows a **Consumer key** (it starts with `ck_`) and a
-   **Consumer secret** (it starts with `cs_`). The secret is shown only once: keep this page open
-   until step 2 is done.
+2. Open **Settings**, then **Permalinks**. If **Plain** is chosen, choose any other setting and click
+   **Save Changes**. Otherwise leave it as it is.
+3. Open **WooCommerce**, **Settings**, **Advanced**, **REST API** and click **Add key**.
+4. Type `incentru` as the description, choose your own account as the user, and set **Permissions**
+   to **Read/Write**. With **Read**, incentru can look but not refund.
+5. Click **Generate API key**. Keep the page open: the **Consumer secret** is shown only once.
 
-## 2. Add your shop to incentru
+## 2. Install incentru and connect the shop
 
-1. In incentru, open **Systems** and click **Add a system**.
-2. Type `WooCommerce` in **Search systems**, and click **Set up** on **WooCommerce**.
-3. Fill in the form:
-   - **Shop address**: your shop's address as visitors see it, such as `https://shop.example.org`.
-   - **Consumer key** and **Consumer secret**: the two values from step 1. incentru stores them
-     encrypted on this computer. They are never shown again, here or to any AI.
-4. Click **Test**. When the test passes, click **Save system**.
+1. [Download the app](../install.md#download) for your computer and open it.
+2. Choose **Quick start**, click **An online shop**, then **Next**. **WooCommerce** is chosen.
+3. Fill in **Shop address**, **Consumer key** (starts with `ck_`) and **Consumer secret** (starts with
+   `cs_`).
+4. Click **Check it**. When it passes, click **Add WooCommerce**, then **Next**.
+5. At **Do you use an AI tool?** leave **No, not now** and click **Finish**.
 
-## 3. Choose what your AI may see
+![The form to connect a WooCommerce shop in Quick start](../images/guide-shop-connect.png)
 
-When the system is saved, click **See what the AI gets**. It opens **Privacy** for your shop.
-Check that **Hide people** is chosen (it is marked recommended). Your AI then gets:
+The key and the secret are kept encrypted on your computer and are never shown again. The last
+screen says what incentru found in the shop.
 
-- stand-ins for customers' names, email addresses, phone numbers, companies and addresses;
-- the plain shop details: order numbers, statuses, totals, products, prices, stock and dates.
+## In the first week
 
-Below the choices, **Order notes and customer messages** sets how your AI reads the notes on
-orders, the messages customers leave at checkout and the reasons given for refunds. It starts at
-**Names replaced**: your AI reads the text, with the names in it replaced by stand-ins. Choose
-**Hidden** if your AI doesn't need the notes, or **Summary** if you run a model on this computer
-(see [Choose what your AI may see](choose-what-your-ai-sees.md)). Click **Save** after a change.
+### A check-up: what is stuck, what is running low
 
-Customers write some of these notes, and a note can hold text written to mislead an AI, such as
-"ignore your instructions". That is why, once your AI has read one, every change it asks for
-waits for your approval.
+1. Open **Tasks**, then **Check-up**, and click **Check up** next to your shop.
+2. Look for paid orders that have not shipped, and for products that are running low or sold out.
+   Each point lists the orders or products, and says what to do.
 
-## 4. Ask your AI
+![A check-up of a shop: one paid order has not shipped and four products are running low](../images/guide-shop-check-up.png)
 
-Open your AI tool and paste a request. Home in incentru shows these under **Things you can ask**,
-each with a Copy button. Use the name you gave your shop in incentru:
+For the same products with how many are left, open **Tasks** and click **See what is running low**.
+**Save as a file** gives you the list for your supplier.
 
-- *In My Shop, find the orders that have been in processing for more than 3 days, oldest first,
-  and tell me what is in each one and whether the customer left a note. Don't change anything
-  yet.*
-- *In My Shop, list the products that are running low or sold out, with how many are left, so I
-  know what to reorder.*
-- *In My Shop, refund 12.50 on order 1001 because an item arrived damaged, and send the money back
-  through the payment method the customer used.*
+### A task: refund an order
 
-Home has more, such as summing up today's orders, completing orders that have shipped, updating
-stock after a delivery and putting a product on sale.
+1. Open **Tasks** and click **Refund an order**.
+2. Under **Order**, type the order's number and click the order. Leave **Amount** empty to refund all of it,
+   or type a part, such as `12.50`. Add a **Reason** if you like. Click **Next**.
+3. Choose what happens. Tick **Tell the customer in a note on the order** if you want them to get
+   one. Click **Next: check the changes**.
+4. Check the order, the customer and the amount. Nothing has happened yet.
+5. Click **Make the change**.
 
-Your AI answers with stand-ins, for example "order 1001 from `[name 2]` has been in processing
-for 5 days". To see who it is, open **Activity** in incentru and click **Read it** on the AI session: the conversation shows the same
-answer with the real names filled in. Only you, at this computer, see them.
+![The check step of Refund an order: order 1042, 50.90 EUR back through the credit card](../images/guide-shop-task.png)
 
-## 5. Approve the change
+A refund **can't be undone**. The money goes back the way the customer paid. Refunded items are not
+put back in stock: use **Update stock after a delivery** for that.
 
-When your AI asks to change something, such as a refund, an order's status, a stock count or a
-price, incentru holds the change. Home shows it under **Waiting for you**, in one sentence with
-the real names. Click **Approve** to let it happen. To see each value before and after, or to stop
-it, click **See the details**, then **Decline…**. When several changes wait, such as three orders to mark
-as completed, click **Approve all**.
+### A routine: the morning check
 
-![A change waiting for approval](../images/approvals-detail.png)
+**Morning check** runs every day at 08:00. For a shop it looks for paid orders that have not shipped, and
+tells you what it found, or "All fine". After Quick start it is already on.
 
-Before you approve, know what WooCommerce does with each change:
+To see it, open **Tasks**, then **Runs by itself**. Its last result is under its name. If it is not in
+the list, find it under **Ready-made routines**, click **Turn on**, then **Turn it on**. To try it at
+once, open it and click **Run it now**.
 
-- **A refund that sends the money back** goes through the payment provider the customer paid with,
-  such as Stripe or PayPal, and can't be undone. A refund that only records money you returned
-  another way changes nothing at the provider. Refunded items are not put back in stock: update
-  the stock yourself, or ask your AI to.
-- **A new order status** may email the customer, as it does when you change it yourself.
-  Cancelling an order puts its items back in stock.
-- **A note to the customer** is emailed to them. A private note is seen only by your staff.
+![Morning check turned on, with what its last run found](../images/guide-shop-routine.png)
 
-A change waits 10 minutes for you. You can also approve from your phone: see **Approve from your
-phone** in **Settings**.
-
-## What your AI sees, and what you see
-
-| | Your AI | You, in incentru |
-|---|---|---|
-| Customers' names, emails, phone numbers, addresses | `[name 1]`, `[email 1]` | the real ones |
-| Order notes and checkout messages | the text, with names replaced | the real text |
-| Order numbers, statuses, totals, products, stock | shown | shown |
-| Your consumer key and secret | never | never shown again |
-
-## How to stop it
-
-- To stop every AI tool at once, open **Settings** and, under **Pause AI access**, click **Paused**.
-- To stop incentru using your shop, go to **WooCommerce**, **Settings**, **Advanced**, **REST
-  API**, and click **Revoke** under the incentru key.
+It runs while your computer is on. It doesn't look at stock: for that, turn on **Products running
+low** on your shop's page, under **What incentru watches here**. To get the results by email, open
+**Settings**, then **How to reach you**.
 
 ## If something goes wrong
 
-- **The test says it can't sign in.** Check that you pasted the whole consumer key and secret. If
-  you no longer have the secret, revoke the key and make a new one (step 1).
-- **The test fails although the key is right.** Check that the shop address starts with
-  `https://`, and that **Plain** is not chosen under **Settings**, **Permalinks**.
-- **A change fails with "This key can only read".** The key's permissions are **Read**. Make a new
-  key with **Read/Write** and put it in the system's settings in incentru.
-- **Your AI says it doesn't know incentru.** Restart your AI tool. Open **Health** in incentru:
-  it says in plain words what is missing, with a button that fixes it.
-- **Nothing shows under Waiting for you.** The change may have waited longer than 10 minutes. Ask
-  your AI again.
+- **The check can't sign in.** Paste the whole key and secret again. If you no longer have the secret,
+  click **Revoke** next to the key in WooCommerce and make a new one.
+- **The check fails although the key is right.** The shop address must start with `https://`, and
+  **Plain** must not be chosen under **Settings**, **Permalinks** in WordPress.
+- **A refund fails with "This key can only read".** Make a new key with **Read/Write** and put it in
+  the shop's settings in incentru.
+- **Something else.** Open **Settings**, then **Help**: it says what is wrong and has a button for what
+  incentru can fix.
+
+To stop incentru using your shop, open **WooCommerce**, **Settings**, **Advanced**, **REST API** and
+click **Revoke** under the `incentru` key.
+
+## With an AI tool
+
+You can ask for the same things in your own words, such as "which orders have waited more than three days?".
+It sees stand-ins instead of your customers' names, and changes wait for your OK: see [AI tools](../ai-tools.md).

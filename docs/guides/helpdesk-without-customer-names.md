@@ -1,101 +1,43 @@
-# Answer helpdesk tickets without sharing customer names
+# Share a ticket without your customer's name
 
-Let your AI read your helpdesk tickets and draft the replies, while your customers' names, email
-addresses and phone numbers stay on your computer. Your AI reads "`[name 1]` can't open her
-invoice" instead of the real name. When it writes "Hello `[name 1]`", incentru puts the real name
-back before the reply reaches your helpdesk, and nothing is sent until you approve it.
+Sometimes a ticket has to leave your helpdesk: a question to a supplier, a post on a forum, or a chat with
+an AI in your browser. **Copy safely** gives you a copy with stand-ins such as `[name 1]` in place of
+names, email addresses and phone numbers. When the answer comes back, incentru puts the names back.
 
-This guide works with Zendesk and Freshdesk. To try it first with invented customers, choose
-**Try it on a made-up company first** on Home: it comes with a sample helpdesk.
+It works with any text and needs no setup and no AI tool. With your helpdesk
+[connected](helpdesk.md), incentru also knows your customers' names, so it finds more of them.
 
-## What you need
+## Make the copy
 
-- A Zendesk or Freshdesk account with an agent or administrator login.
-- An **OAuth client** (Zendesk) or **API key** (Freshdesk):
-  - Zendesk: in the Admin Center, go to **Apps and integrations**, then **APIs**, then **OAuth
-    clients**, and click **Add OAuth client**. Set **Client kind** to **Confidential** and leave
-    **Scopes** empty. After you save, copy the **Secret**: Zendesk shows it only once.
-  - Freshdesk: click your profile picture, then **Profile settings**. Your API key is on the right.
-- incentru, open in your browser, with your AI tool added (see [Before you start](README.md#before-you-start)).
+1. In your helpdesk, select the text of the ticket and copy it.
+2. In incentru, click **Copy safely** on **Home**. Paste the text under **Your text** and click **Make a
+   safe copy**.
+3. **Read the copy.** A name that is in none of your systems stays in it, such as a relative the customer
+   mentions. If you see one, add it under **Your own words**, click **Save** and make the copy again.
+4. Click **Copy** and paste it where you need it: a chat, an email or a forum.
 
-## 1. Add your helpdesk to incentru
+![Copy safely, with a copy that has stand-ins and an answer with the names put back](../images/share-copy-safely.png)
 
-1. In incentru, open **Systems** and click **Add a system**.
-2. Click **Helpdesks** above the list, then click **Install** (if it shows) and **Set up** on
-   Zendesk or Freshdesk.
-3. Fill in the form:
-   - Zendesk: **Account address**, the OAuth client's **Identifier** and its **Secret**.
-   - Freshdesk: **Helpdesk address** and the **API key**.
+## Put the names back
 
-   incentru stores the secret or key encrypted on this computer. It is never shown again, here or
-   to any AI.
-4. Click **Test**. When the test passes, click **Save system**.
+1. Copy the answer you got. It can use the stand-ins, such as "Hello `[name 1]`".
+2. Paste it under **Paste the answer** on the same page and click **Put the names back**.
+3. Click **Copy** and paste it as your reply in the helpdesk.
 
-## 2. Let your AI read tickets with names replaced
+Only your computer knows who `[name 1]` is. What each stand-in stands for is kept there, locked, until you
+click **Forget** next to the copy.
 
-The recommended privacy choice, **Hide people**, hides everything people wrote, so your AI can't
-read the tickets yet. Change that for tickets only:
+## What to keep in mind
 
-1. When the system is saved, click **See what the AI gets**. It opens **Privacy** for your
-   helpdesk.
-2. Under **Ticket text** (in the Example Org sample, **Text people wrote**), choose **Names replaced**:
-   your AI reads the ticket, with the names it holds replaced by stand-ins.
-3. Check **What your AI gets** below it: one column shows what stays on this computer, the other
-   what your AI gets. Click **See it on a real record** to check it with one of your own tickets.
-4. Click **Save**.
+- A copy without names is not anonymous. Someone who knows the customer may recognise them from what
+  happened.
+- Company names, products and places stay unless you add them to **Your own words**.
+- To share a whole ticket as a file, find it with **Find**, open it and click **Save a copy without names**.
 
-![Text people wrote set to Names replaced, in the Example Org sample, with what the AI gets](../images/guide-helpdesk-privacy.png)
+[Share without names](../share-without-names.md) has the rest, such as a keyboard shortcut that does this
+in any app.
 
-Anyone can write a ticket, and a ticket can hold text written to mislead an AI, such as "ignore
-your instructions". That is why every change still waits for your approval. If you have a model
-running on your own computer, **Summary** is safer still: your AI gets a short summary written on
-this computer instead of the ticket itself.
+## With an AI tool
 
-## 3. Ask your AI
-
-Paste a request into your AI tool, using the name you gave your helpdesk in incentru:
-
-- *In Helpdesk, show me the open tickets from today and draft a friendly reply to each. Don't send
-  anything yet.*
-- *In Helpdesk, read the newest ticket about invoices and add a reply that explains where to find
-  invoices in the customer portal.*
-
-Your AI's drafts use stand-ins, such as "Hello `[name 1]`". In **Activity**, **Read it** on the AI session: the same conversation
-shows the real names, to you only.
-
-## 4. Approve each reply
-
-When your AI asks to send a reply, incentru holds it. Home shows it under **Waiting for you**.
-Click **See the details**: the reply is shown as your customer will get it, with their real name. Click
-**Approve** to send it, or **Decline…** to drop it. To approve several replies at once, open
-**Activity**, then **Waiting for you**, and click **Approve all**.
-
-![Changes waiting for approval](../images/approvals-list.png)
-
-## What your AI sees, and what you see
-
-| | Your AI | You, in incentru |
-|---|---|---|
-| Customer names, emails, phone numbers | `[name 1]`, `[email 1]`, `[phone 1]` | the real ones |
-| What the customer wrote | the text, names replaced | the text as written |
-| Ticket status, priority, dates | shown | shown |
-| Your OAuth client secret | never | never shown again |
-
-A stand-in is the same throughout a conversation: `[name 1]` is always the same customer, so your
-AI can still tell who wrote what.
-
-## How to stop it
-
-- To stop every AI tool at once, open **Settings** and, under **Pause AI access**, click **Paused**.
-- To stop incentru using your helpdesk, delete the OAuth client in Zendesk, or reset the API key in
-  Freshdesk.
-
-## If something goes wrong
-
-- **Your AI says it can only see `[text 1]`.** Ticket text is still **Hidden**. Do step 2 again.
-- **A name slipped through in what your AI saw.** In **Activity**, click **Read it** on the AI session, open
-  **What your AI saw**, click **Change** next to the field and choose **Always hide this**. See [Choose what your AI may see](choose-what-your-ai-sees.md#fix-it-from-a-conversation).
-- **The test says it can't sign in.** For Zendesk, check that the account address is the one in
-  your Zendesk web address and that the Identifier and Secret are those of the OAuth client.
-- **Your AI says it doesn't know incentru.** Restart your AI tool, then open **Health** in
-  incentru: it says what is missing, with a button that fixes it.
+Connected to incentru, it can read tickets with the names replaced and draft the replies, without copying.
+You approve each reply before it is sent: see [AI tools](../ai-tools.md) and [Choose what your AI may see](choose-what-your-ai-sees.md).

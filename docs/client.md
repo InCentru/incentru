@@ -350,10 +350,10 @@ See [Tasks](tasks.md) and [Routines](routines.md).
 
 ## Guides
 
-Step-by-step [guides](guides/README.md) for everyday tasks open from the app: the empty Systems and
-Activity pages, the top of the systems gallery, a small
-**Guide** link on the systems they cover and on those systems' setup, the Privacy page while no
-system is connected, and **Help** in Settings. They open on the web in a new tab.
+Step-by-step [guides](guides/README.md) open from the app: **Help** in Settings lists them all, each with a
+line on what it is for. When Quick start asks you to connect a website, a shop, Google Workspace,
+Microsoft 365 or a helpdesk, a link opens the guide for it. **Privacy** links to the one on what your AI
+may see. They open on the web in a new tab.
 
 ## Its own window
 
@@ -476,7 +476,7 @@ The checks that reach your systems and the internet run when you open Home and a
 minutes after that, and when you click **Check again**. Without internet access, the clock and
 update rows say nothing is wrong rather than guess.
 
-Below the rows, the guides are in one list, and **Report a problem** opens the place to report one.
+Below the rows, the guides are in one list with a line on each, and **Report a problem** opens the place to report one.
 **Copy details for a bug report** puts a short text on the clipboard to paste into a report:
 incentru's version, this computer's system, how incentru runs, the AI tools by kind and
 whether they are set up, each system as `system 1`, `system 2` with its connector and whether it

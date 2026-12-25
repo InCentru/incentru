@@ -40,6 +40,17 @@ export const OTHER = "other";
 /** kindOf is the tile a system of connector answers, or "" when none names it. */
 export const kindOf = (connector: string): string => KINDS.find((k) => k.keys.includes(connector))?.key || "";
 
+/** The parts of a guide from GET /api/guides the quick start needs. */
+export interface Guide {
+  title: string;
+  url: string;
+  /** The tiles it goes with. */
+  kinds?: string[];
+}
+
+/** guideFor is the step-by-step guide that goes with a tile, if there is one. */
+export const guideFor = (guides: Guide[], kind: string): Guide | undefined => guides.find((g) => g.kinds?.includes(kind));
+
 /** The parts of an integration the quick start needs. */
 export interface Fits {
   key: string;
