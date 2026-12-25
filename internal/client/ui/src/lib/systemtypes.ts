@@ -108,7 +108,6 @@ export interface Compatibility {
   release: string;
 }
 
-/** TestResult is the outcome of testing a system's settings. */
 /** One thing a test checked, and what to do about it when it failed. */
 export interface SystemCheck {
   title: string;
@@ -117,6 +116,7 @@ export interface SystemCheck {
   fix?: string;
 }
 
+/** TestResult is the outcome of testing a system's settings. */
 export interface TestResult {
   works: boolean;
   title?: string;

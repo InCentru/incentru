@@ -594,6 +594,9 @@ func Check(r contract.Routine) error {
 			if !slices.ContainsFunc([]string{tasks.PrefixRecipe, tasks.PrefixTask, tasks.PrefixEvery, tasks.PrefixJob, tasks.PrefixAction, tasks.PrefixOwn}, func(p string) bool { return strings.HasPrefix(id, p) }) {
 				return fmt.Errorf("%s: a task is recipe:<key>, every:<connector>:<key>, job:<job>, task:<connection>:<key>, action:<connection>:<key> or own:<id>", where)
 			}
+			if strings.HasPrefix(id, tasks.PrefixJob) && len(d.Task.Systems) == 0 {
+				return fmt.Errorf("%s: name the systems the job runs on", where)
+			}
 			if strings.HasPrefix(id, tasks.PrefixOwn) && slices.ContainsFunc(d.Task.Systems, isClient) {
 				return fmt.Errorf("%s: a task you made runs on the systems it was made with, not on a client's", where)
 			}

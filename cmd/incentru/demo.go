@@ -25,6 +25,7 @@ import (
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/routines"
 )
 
 const demoUsage = `Usage: incentru demo [options]
@@ -344,17 +345,24 @@ func removeDemoConnections(store *local.Store, data local.Data, directory string
 	if err != nil {
 		return 0, err
 	}
-	removed := 0
+	var gone []string
 	for _, name := range demoNames(data) {
 		if i := data.Find(name); i >= 0 {
 			if err := ic.refuseImported(data.Connections[i]); err != nil {
 				return 0, err
 			}
-			removeConnection(&data, i)
-			removed++
+			gone = append(gone, removeConnection(&data, i).ID)
 		}
 	}
-	return removed, store.Save(data)
+	if err := store.Save(data); err != nil {
+		return len(gone), err
+	}
+	for _, id := range gone {
+		if err := routines.ForgetSystem(directory, id); err != nil {
+			return len(gone), err
+		}
+	}
+	return len(gone), nil
 }
 
 // demoConnection is a connection the demo adds.

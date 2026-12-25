@@ -216,8 +216,8 @@ func (e *Engine) conns() ([]Conn, error) {
 }
 
 // List returns each recipe that at least one connection joins, then the jobs several connections
-// have a task for, then the other module tasks that run on several connections at once, then each module task with steps on each connection, then the
-// tasks people made.
+// have a task for, then the other module tasks that run on several connections at once, then each
+// module task with steps on each connection, then the tasks people made.
 func (e *Engine) List(ctx context.Context) ([]Def, error) {
 	cs, err := e.conns()
 	if err != nil {

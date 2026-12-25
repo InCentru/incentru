@@ -244,6 +244,8 @@
     const input = form?.choose && !group.length && form.inputs.find((i) => i.pick === "person" && i.required);
     const person = (input && (values[input.key] as { id?: string } | undefined)?.id) || "";
     if (!form?.choose || person === lookedFor) return;
+    // The systems ticked for one person are not ticked for the next.
+    if (lookedFor) for (const s of systems) systemsOn[s] = false;
     lookedFor = person;
     nowhere = new Set();
     if (!person) return;

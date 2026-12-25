@@ -30,6 +30,7 @@ import (
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/routines"
 	"github.com/InCentru/incentru/internal/secrets"
 )
 
@@ -1026,7 +1027,11 @@ func connectionRemove(args []string, stdout, stderr io.Writer, getenv func(strin
 	if err := store.Save(data); err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
-	handOver(stateDir(*l.dir, getenv))
+	directory := stateDir(*l.dir, getenv)
+	if err := routines.ForgetSystem(directory, c.ID); err != nil {
+		fmt.Fprintf(stderr, "incentru: %v\n", err)
+	}
+	handOver(directory)
 	fmt.Fprintf(stdout, "removed %s\n", c.Name)
 	return 0
 }

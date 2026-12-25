@@ -182,35 +182,35 @@ func (e *Engine) SetSystemWatch(conn, key, name string, on bool, setOff func(off
 	return setOff(true)
 }
 
-// addWatch adds the watch to the system's own routine, and turns the routine on.
+// addWatch adds the watch to the system's own routine, and turns the routine on. What the person
+// changed in the routine stays; the watches of one that is off are not turned on with it.
 func (e *Engine) addWatch(conn, ref, name string) error {
 	id := systemRoutine(conn)
-	refs := []string{ref}
+	r := contract.Routine{ID: id, Name: name, Do: []contract.Do{{Tell: &contract.DoTell{Here: true, Summary: true}}}}
+	found := contract.WhenFound{Every: "1h", Back: true}
 	it, err := e.Get(id)
 	switch {
 	case errors.Is(err, ErrNotFound):
 	case err != nil:
 		return err
-	case it.On && it.When.Found != nil:
-		refs = append(slices.Clone(it.When.Found.Watches), ref)
+	default:
+		r = it.Routine
+		if it.When.Found != nil {
+			found = *it.When.Found
+		}
+		if !it.On {
+			found.Watches = nil
+		}
 	}
-	if err == nil {
-		name = it.Name
+	if found.Every == "1h" && slices.ContainsFunc(e.resolve([]string{ref}), func(w watch) bool { return w.w.Topic == siteDown }) {
+		found.Every = "15m"
 	}
-	if err := e.saveWatches(id, name, refs); err != nil {
+	found.Watches = append(slices.Clone(found.Watches), ref)
+	r.When = contract.When{Found: &found}
+	if _, err := e.Save(r); err != nil {
 		return err
 	}
 	return e.SetOn(id, true)
-}
-
-func (e *Engine) saveWatches(id, name string, refs []string) error {
-	r := contract.Routine{ID: id, Name: name, When: contract.When{Found: &contract.WhenFound{Watches: refs, Every: "1h", Back: true}},
-		Do: []contract.Do{{Tell: &contract.DoTell{Here: true, Summary: true}}}}
-	if slices.ContainsFunc(e.resolve(refs), func(w watch) bool { return w.w.Topic == siteDown }) {
-		r.When.Found.Every = "15m"
-	}
-	_, err := e.Save(r)
-	return err
 }
 
 // dropWatch takes the watch out of the system's own routine, which goes with its last one.
@@ -223,15 +223,24 @@ func (e *Engine) dropWatch(conn, ref string) error {
 	if err != nil {
 		return err
 	}
-	refs := slices.DeleteFunc(slices.Clone(it.When.Found.Watches), func(x string) bool { return x == ref })
-	if len(refs) == 0 {
+	found := *it.When.Found
+	found.Watches = slices.DeleteFunc(slices.Clone(found.Watches), func(x string) bool { return x == ref })
+	if len(found.Watches) == 0 {
 		return e.Delete(id)
 	}
-	return e.saveWatches(id, it.Name, refs)
+	r := it.Routine
+	r.When.Found = &found
+	_, err = e.Save(r)
+	return err
 }
 
-// ForgetSystem removes the routine of a connection that is gone.
-func (e *Engine) ForgetSystem(conn string) error {
+// ForgetSystem removes the routine of a connection that is gone from the state directory.
+func ForgetSystem(directory, conn string) error {
+	e := New(Config{State: directory})
+	rs, err := e.st.saved()
+	if err != nil || !slices.ContainsFunc(rs, func(r contract.Routine) bool { return r.ID == systemRoutine(conn) }) {
+		return err
+	}
 	if err := e.Delete(systemRoutine(conn)); err != nil && !errors.Is(err, ErrNotFound) {
 		return fmt.Errorf("remove the system's routine: %w", err)
 	}

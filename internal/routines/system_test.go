@@ -79,6 +79,46 @@ func TestAWatchTurnedOnForASystemLooksAndSaysWhen(t *testing.T) {
 	}
 }
 
+func TestTheRoutineOfASystemKeepsWhatThePersonChanged(t *testing.T) {
+	w, set := systemWorld(t, time.Now())
+	set("not_shipped", true)
+	it, err := w.e.Get("watch-c1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := it.Routine
+	r.Name, r.When.Found.Every, r.Do = "Shop", "2h", []contract.Do{{Tell: &contract.DoTell{Here: true, Email: true}}}
+	if _, err := w.e.Save(r); err != nil {
+		t.Fatal(err)
+	}
+	for _, on := range []bool{true, false} {
+		set("paid", on)
+		it, err := w.e.Get("watch-c1")
+		if err != nil || it.Name != "Shop" || it.When.Found.Every != "2h" || !it.Do[0].Tell.Email || slices.Contains(it.When.Found.Watches, "c1:paid") != on {
+			t.Fatalf("paid %v: %+v %v", on, it, err)
+		}
+	}
+	// The routine goes with its system.
+	if err := ForgetSystem(w.e.cfg.State, "c1"); err != nil {
+		t.Fatal(err)
+	}
+	if items, _ := w.e.List(); len(items) != 0 {
+		t.Fatalf("left: %+v", items)
+	}
+}
+
+func TestAJobInARoutineNamesItsSystems(t *testing.T) {
+	r := contract.Routine{ID: "unlock", Name: "Unlock", When: contract.When{Schedule: &contract.Schedule{Every: "day", At: "08:00"}},
+		Do: []contract.Do{{Task: &contract.DoTask{ID: "job:unlock"}}}}
+	if err := Check(r); err == nil {
+		t.Fatal("a job without systems is accepted")
+	}
+	r.Do[0].Task.Systems = []string{"staff"}
+	if err := Check(r); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestAWatchTurnedOffForASystemIsLeftOutOfEveryRoutine(t *testing.T) {
 	now := time.Date(2026, 12, 14, 7, 0, 0, 0, time.Local)
 	w, set := systemWorld(t, now)

@@ -816,9 +816,7 @@ func (o *nodeOps) RemoveConnection(ctx context.Context, name string) error {
 	if err := store.Save(data); err != nil {
 		return err
 	}
-	if e, err := o.routineEngine(); err != nil {
-		o.log.Warn("the system's routine could not be removed", "error", err)
-	} else if err := e.ForgetSystem(gone.ID); err != nil {
+	if err := routines.ForgetSystem(o.directory, gone.ID); err != nil {
 		o.log.Warn("the system's routine could not be removed", "error", err)
 	}
 	return nil

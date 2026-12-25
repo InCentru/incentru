@@ -257,8 +257,8 @@ The other pages:
     incentru may only look or also change things, and the **Sign-in details**: the same form as when
     adding it, where a secret that is set changes only with **Replace**. A system brought from another
     computer shows its details without changing them. With an AI tool connected, also what it sees
-    and what it is told about the system.
-  - **Remove this system** forgets its sign-in; nothing changes in the system itself.
+    and what it is told about the system. **Remove this system**, at the end, forgets its sign-in;
+    nothing changes in the system itself.
 
   ![The directory form, with "Where do I find this?" open](images/connection-where.png)
   ![A failed test in plain words, with the details open](images/connection-test-failed.png)

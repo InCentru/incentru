@@ -191,8 +191,9 @@ func (s *server) listTasks(ctx context.Context, search string) (any, error) {
 const manySystems = 4
 
 // shortList is defs with each job once: a task on several systems stands for the same task on
-// each of them, a ready-made task for its parts, and one that runs on a single system at a time, which many have, is listed once,
-// with the systems its id takes. The ids left out work all the same.
+// each of them, a ready-made task for its parts, and one that runs on a single system at a time,
+// which many have, is listed once, with the systems its id takes. The ids left out work all the
+// same.
 func shortList(defs []tasks.Def) []tasks.Def {
 	defs = tasks.Once(defs)
 	kind := func(d tasks.Def) string {

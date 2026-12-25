@@ -77,6 +77,8 @@ switch is on when a routine that is on looks for it on that system. Turning one 
 looks for adds it to a routine of the system's own, **Watching** and the system's name, which looks every
 hour, or every 15 minutes for a website that is down, and tells you here and in the morning summary.
 Turning one off leaves the system out: routines for all your systems go on with the others.
+You can change that routine like any other: the switches change only what it looks for. It goes when you
+remove the system.
 
 ## Asking first, and locks
 
