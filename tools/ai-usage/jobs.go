@@ -15,8 +15,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/InCentru/incentru/internal/demo"
 )
 
 // Way is a way of doing a job.
@@ -77,14 +75,14 @@ var jobs = []job{
 }
 
 // notes are what a model needs to know to reach the systems without incentru, as someone would keep
-// them in the AI tool's rules file. WordPress, WooCommerce and LDAP are widely known, so only the
-// helpdesk's API is described.
+// them in the AI tool's rules file. WordPress, WooCommerce, Zendesk and LDAP are widely known, so none of
+// their APIs is described.
 const notes = `Example Org's systems. Addresses and sign-ins are in the environment; never print them.
 - Staff directory (OpenLDAP): ldapsearch -x -LLL -H "$LDAP_URI" -D "$LDAP_BIND_DN" -w "$LDAP_PASSWORD" -b dc=example,dc=org. People are inetOrgPerson under ou=people, groups are groupOfNames under ou=groups.
 - Website (WordPress REST API): curl -s -u "$WP_LOGIN" "$SITE/wp-json/wp/v2/..."
 - Shop (WooCommerce REST API): curl -s -u "$SHOP_LOGIN" "$SITE/wp-json/wc/v3/..."
-- Helpdesk: curl -s -H "X-API-Key: $HELPDESK_KEY" "$HELPDESK/..."
-` + demo.APIDescription
+- Helpdesk (Zendesk API): curl -s -u "$HELPDESK_LOGIN" "$HELPDESK/api/v2/..."
+`
 
 //go:embed scripts
 var scripts embed.FS
@@ -378,12 +376,15 @@ const (
 
 // Find Mei Chen's account and list her tickets.
 
+// ticketLine is a ticket as the shell commands print it.
+var ticketLine = regexp.MustCompile(`(?m)^\d+ [a-z]+ \d{4}-`)
+
 func findDirect(d *Demo) (Session, error) {
 	r := withShell(d)
 	found := r.turn(command("directory", ldapLogin+`'(cn=`+leaver+`)' uid mail`))
 	r.check(strings.Contains(found[0].Text, "mail: "+leaverEmail), "the person was not found")
-	tickets := r.turn(command("helpdesk", `curl -s -H "X-API-Key: $HELPDESK_KEY" "$HELPDESK/tickets?requester_email=`+leaverEmail+`"`))
-	r.checkTickets(strings.Count(tickets[0].Text, `"requester_email"`))
+	tickets := r.turn(command("helpdesk", `curl -s -G -u "$HELPDESK_LOGIN" "$HELPDESK/api/v2/search" --data-urlencode "query=type:ticket requester:`+leaverEmail+`" | jq -r '.results[] | "\(.id) \(.status) \(.created_at) \(.subject)"'`))
+	r.checkTickets(len(ticketLine.FindAllString(tickets[0].Text, -1)))
 	return r.Session, r.err
 }
 
@@ -391,7 +392,7 @@ func findScript(d *Demo) (Session, error) {
 	r := withShell(d)
 	out := r.turn(command("script", script("find_person.sh")))
 	r.check(strings.Contains(out[0].Text, "mail: "+leaverEmail), "the person was not found")
-	r.checkTickets(len(regexp.MustCompile(`(?m)^\d+ (open|closed) `).FindAllString(out[0].Text, -1)))
+	r.checkTickets(len(ticketLine.FindAllString(out[0].Text, -1)))
 	return r.Session, r.err
 }
 
@@ -402,20 +403,30 @@ func findIncentru(d *Demo) (Session, []Tool, error) {
 	}
 	defer done()
 	person := r.findPerson()
-	list := action{conn: "helpdesk", key: "request", args: input(map[string]any{"path": "/tickets",
-		"query": map[string]any{"requester_email": person}})}
+	list := action{conn: "helpdesk", key: "search_tickets", args: input(map[string]any{"text": "requester:" + person})}
 	r.learn(list)
 	tickets := r.turn(r.calls(list)...)
-	r.checkTickets(strings.Count(tickets[0].Text, `"requester_email"`))
+	r.checkTickets(countOf(tickets[0].Text))
 	return r.Session, r.client.Tools, r.err
 }
 
-// checkTickets checks the number of the person's tickets against the helpdesk's.
+// countOf is the count an action's result gives, or -1.
+func countOf(text string) int {
+	m := regexp.MustCompile(`"count":(\d+)`).FindStringSubmatch(text)
+	if m == nil {
+		return -1
+	}
+	n, _ := strconv.Atoi(m[1])
+	return n
+}
+
+// checkTickets checks the number of the person's tickets against the helpdesk's whole list, read
+// through its other API, which takes the same key.
 func (r *recorder) checkTickets(got int) {
 	if r.err != nil {
 		return
 	}
-	want, err := r.demo.shell(`curl -s -H "X-API-Key: $HELPDESK_KEY" "$HELPDESK/tickets" | jq '[.tickets[] | select(.requester_email == "` + leaverEmail + `")] | length'`)
+	want, err := r.demo.shell(`curl -s -H "X-API-Key: ${HELPDESK_LOGIN#*:}" "$HELPDESK/tickets" | jq '[.tickets[] | select(.requester_email == "` + leaverEmail + `")] | length'`)
 	if err != nil {
 		r.err = err
 		return
@@ -838,7 +849,8 @@ func reportAlone(d *Demo) error {
 }
 
 // Mei Chen is leaving: lock her directory account, take her out of her groups and take away her
-// editing rights on the website.
+// editing rights on the website. Every way does it in the same two systems.
+var leftSystems = []string{"staff-directory", "website-admin"}
 
 func checkLeft(d *Demo) error {
 	out, err := d.shell(ldapLogin + `'(uid=` + leaverUID + `)' pwdAccountLockedTime; ` +
@@ -901,8 +913,8 @@ func leavingIncentru(d *Demo) (Session, []Tool, error) {
 	defer done()
 	found := r.first(toolCall{"tasks", map[string]any{"search": "leaving"}}, toolCall{"find", map[string]any{"query": leaver}})
 	inputs := map[string]any{"person": emailIn(found[1].Text)}
-	r.turn(toolCall{"run_task", map[string]any{"task": "recipe:someone_leaving", "inputs": inputs, "dry_run": true}})
-	r.change(toolCall{"run_task", map[string]any{"task": "recipe:someone_leaving", "inputs": inputs}})
+	r.turn(toolCall{"run_task", map[string]any{"task": "recipe:someone_leaving", "inputs": inputs, "systems": leftSystems, "dry_run": true}})
+	r.change(toolCall{"run_task", map[string]any{"task": "recipe:someone_leaving", "inputs": inputs, "systems": leftSystems}})
 	if r.err == nil {
 		r.err = checkLeft(d)
 	}
@@ -910,7 +922,8 @@ func leavingIncentru(d *Demo) (Session, []Tool, error) {
 }
 
 func leavingAlone(d *Demo) error {
-	if _, err := d.incentru("tasks", "run", "recipe:someone_leaving", "--input", "person="+leaverUID, "--yes"); err != nil {
+	if _, err := d.incentru("tasks", "run", "recipe:someone_leaving", "--input", "person="+leaverUID,
+		"--system", leftSystems[0], "--system", leftSystems[1], "--yes"); err != nil {
 		return err
 	}
 	return checkLeft(d)

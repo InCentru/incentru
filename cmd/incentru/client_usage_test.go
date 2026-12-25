@@ -19,7 +19,7 @@ func TestAIUsageNeedsAnAIToolAndAJob(t *testing.T) {
 	want := func(when string, tasks int) {
 		t.Helper()
 		u, err := ops.AIUsage(ctx)
-		if err != nil || (u != nil) != (tasks > 0) || u != nil && *u != (client.AIUsage{Days: 30, Tasks: tasks, Tokens: 890, PerJob: 890}) {
+		if err != nil || (u != nil) != (tasks > 0) || u != nil && *u != (client.AIUsage{Days: 30, Tasks: tasks, Tokens: 500, PerJob: 500}) {
 			t.Fatalf("%s: %+v %v", when, u, err)
 		}
 	}

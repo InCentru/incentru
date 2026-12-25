@@ -66,7 +66,7 @@ func TestIndexListsTheDemoSystems(t *testing.T) {
 		t.Fatalf("mei chen: %+v", g)
 	}
 	mei := g[0].Hits[0].Person
-	if len(mei.Accounts) != 1 || mei.Email != "mei.chen@example.org" {
+	if len(mei.Accounts) != 4 || mei.Email != "mei.chen@example.org" {
 		t.Fatalf("mei: %+v", mei)
 	}
 	if g := s.Search("laptop", index.Options{Kinds: []string{"ticket"}}); len(g) != 1 || g[0].Label != "Tickets" {
@@ -91,9 +91,19 @@ func TestClientFindsAPersonWithTheirTickets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Accounts) != 1 || p.Accounts[0].System != "staff-directory" || len(p.Things) != 1 {
+	systems := []string{}
+	for _, a := range p.Accounts {
+		systems = append(systems, a.System)
+	}
+	slices.Sort(systems)
+	if !slices.Equal(systems, []string{"chat", "devices", "helpdesk", "staff-directory"}) {
 		t.Fatalf("person: %+v", p)
 	}
+	n := slices.IndexFunc(p.Things, func(th client.PersonThings) bool { return th.System == "helpdesk" && th.Link == "Requester" })
+	if n < 0 || !slices.ContainsFunc(p.Things, func(th client.PersonThings) bool { return th.System == "devices" && th.Count == 2 }) {
+		t.Fatalf("things: %+v", p.Things)
+	}
+	p.Things = p.Things[n:]
 	if th := p.Things[0]; th.System != "helpdesk" || th.Label != "Tickets" || th.Link != "Requester" || th.Count == 0 ||
 		th.Items[0].Title == "" {
 		t.Fatalf("tickets: %+v", th)

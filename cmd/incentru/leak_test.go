@@ -233,7 +233,7 @@ func leakSession(t *testing.T) (map[string]string, *demoSystems, func() string) 
 	t.Cleanup(cancel)
 	var mu sync.Mutex
 	var lines []string
-	systems, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(line string) {
+	systems, err := startPlainDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(line string) {
 		mu.Lock()
 		defer mu.Unlock()
 		lines = append(lines, line)

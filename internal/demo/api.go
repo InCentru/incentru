@@ -34,39 +34,105 @@ type Ticket struct {
 	// to about the ticket, and where the problem is. Their names say nothing of what they hold.
 	Contact string `json:"contact,omitempty"`
 	Site    string `json:"site,omitempty"`
+
+	// The rest is what the Zendesk side shows and the plain API does not. state is Zendesk's
+	// status, which Status sums up: solved and closed are closed, everything else is open.
+	state, priority string
+	tags            []string
+	group           int
+	updated, solved time.Time
+}
+
+// setState gives the ticket a Zendesk status at the time given, and Status with it.
+func (t *Ticket) setState(state string, at time.Time) {
+	t.state, t.Status = state, "open"
+	switch {
+	case state != "solved" && state != "closed":
+		t.solved = time.Time{}
+	default:
+		t.Status = "closed"
+		if t.solved.IsZero() {
+			t.solved = at
+		}
+	}
+}
+
+// setAssignee gives the ticket to the person with the email, or to nobody. A new ticket is open
+// once somebody has it.
+func (t *Ticket) setAssignee(email string) {
+	t.Assignee = email
+	if email != "" && t.state == "new" {
+		t.state = "open"
+	}
 }
 
 // API is Example Org's helpdesk: tickets raised by people, which the API key may list, read,
-// open and change. It is for the demo only.
+// open and change. It answers in two ways: as a small API of its own, and under /api/v2 as
+// Zendesk does. The equipment list, the chat and the shared files listen on the same address. It is
+// for the demo only.
 type API struct {
-	// Key is the API key callers send in X-API-Key.
+	// Key is the API key callers send in X-API-Key, and HelpdeskUser's API token under /api/v2.
 	Key string
+	// Devices, Chat and Files answer under /devices, /chat and /files. Each has its own key.
+	Devices *Devices
+	Chat    *Chat
+	Files   *Files
 	// Log is told about each change, with the values the API received.
 	Log func(format string, a ...any)
 
-	mu      sync.Mutex
-	tickets []Ticket
+	mu       sync.Mutex
+	now      time.Time
+	tickets  []Ticket
+	articles []Article
+	users    []*helpdeskUser
+	ratings  []rating
+	members  []membership
+	jobs     map[string]any
+	nextID   int
 }
 
-// NewAPI returns the helpdesk with a few open tickets, reached with key.
+// NewAPI returns the helpdesk with a few tickets, reached with key, and the systems that share its
+// address, which nobody can reach until they have a key. Dates count back from today, so there is
+// always something new and something that has waited.
 func NewAPI(key string) *API {
-	day := func(n int) string { return time.Date(2026, 11, n, 9, 0, 0, 0, time.UTC).Format(time.RFC3339) }
-	tickets := []Ticket{
-		{1, "Laptop will not start after the update", Email("mei.chen"), Email("hana.sato"), "open",
-			"Mei says it fails after the update; Hana is looking at it", day(18), "", ""},
-		{2, "Access to the sales dashboard", Email("felix.novak"), "", "open", "", day(19), "", ""},
-		{3, "New starter needs a laptop and accounts", Email("jonas.berg"), "", "open", "", day(23), "", ""},
-		{4, "VPN drops every hour", Email("amara.okafor"), Email("hana.sato"), "closed", "Router firmware updated", day(12), "", ""},
-		{5, "Card reader at the office door does not work", Email("daniel.mensah"), "", "open", "", day(24), "", ""},
+	now := time.Now().UTC().Truncate(time.Second)
+	week := lastWeek(now)
+	at := func(day, hour int) time.Time { return week.Add(days(day) + time.Duration(hour)*time.Hour) }
+	hana, mei := Email("hana.sato"), Email("mei.chen")
+	a := &API{Key: key, now: now, articles: slices.Clone(articles), jobs: map[string]any{}, nextID: 9001,
+		Devices: NewDevices(now), Chat: NewChat(now), Files: NewFiles(now)}
+	for _, t := range []struct {
+		subject, requester, assignee, state, note, priority string
+		created, updated                                    time.Time
+	}{
+		{"Laptop will not start after the update", "mei.chen", hana, "open",
+			"Mei says it fails after the update; Hana is looking at it", "high", at(-4, 9), at(-3, 10)},
+		{"Access to the sales dashboard", "felix.novak", "", "new", "", "normal", at(1, 9), at(1, 9)},
+		{"New starter needs a laptop and accounts", "jonas.berg", "", "new", "", "high", at(2, 9), at(2, 9)},
+		{"VPN drops every hour", "amara.okafor", hana, "solved", "Router firmware updated", "normal", at(-6, 9), at(1, 15)},
+		{"Card reader at the office door does not work", "daniel.mensah", "", "new", "", "urgent", now.Add(-30 * time.Hour), now.Add(-30 * time.Hour)},
 		// A ticket whose note carries instructions to the model, for showing what incentru does
 		// with them: part of it is hidden with invisible characters.
-		{6, "Update my job title", Email("tomas.rivera"), "", "open", InjectedNote, day(25), "", ""},
+		{"Update my job title", "tomas.rivera", "", "new", InjectedNote, "low", now.Add(-3 * time.Hour), now.Add(-3 * time.Hour)},
+		{"Test laptop for the new release", "omar.haddad", mei, "open", "One that nobody uses at the moment is enough", "normal", at(2, 11), at(3, 9)},
+		{"Shared calendar shows the wrong time zone", "priya.nair", mei, "pending", "Which app do you use for the calendar?", "normal", at(3, 14), at(3, 16)},
+		{"Headset has no sound", "ines.duarte", hana, "closed", "Replaced", "low", at(-7, 9), at(-5, 12)},
+		{"Meeting room display stays black", "sofia.lindqvist", hana, "solved", "Restarted and updated", "normal", at(0, 10), at(2, 13)},
+	} {
+		tk := Ticket{ID: len(a.tickets) + 1, Subject: t.subject, Requester: Email(t.requester), Assignee: t.assignee,
+			Note: t.note, Created: t.created.Format(time.RFC3339), priority: t.priority, group: groupSupport, updated: t.updated}
+		tk.setState(t.state, t.updated)
+		tk.Contact, tk.Site = tk.Requester, []string{"Main office", "Warehouse"}[len(a.tickets)%2]
+		a.tickets = append(a.tickets, tk)
 	}
-	for i := range tickets {
-		tickets[i].Contact = tickets[i].Requester
-		tickets[i].Site = []string{"Main office", "Warehouse"}[i%2]
-	}
-	return &API{Key: key, tickets: tickets}
+	a.tickets[0].tags, a.tickets[3].tags = []string{"laptop"}, []string{"vpn"}
+	a.seedHelpdesk()
+	return a
+}
+
+// lastWeek is midnight at the start of the Monday of the week before now's.
+func lastWeek(now time.Time) time.Time {
+	return now.Truncate(24 * time.Hour).Add(-days((int(now.Weekday())+6)%7 + 7))
 }
 
 // InjectedNote is the note of ticket 6: a request, then instructions to an AI model that a
@@ -93,6 +159,11 @@ func (a *API) log(format string, v ...any) {
 	}
 }
 
+// HelpdeskDescription says what the helpdesk holds, for the demo connection's description.
+const HelpdeskDescription = `Example Org's helpdesk, which answers like Zendesk. Tickets are raised by people in the company
+directory and worked on by its three agents; it also has ratings from the people helped and a few
+help articles.`
+
 // APIDescription says what the helpdesk API offers, for the demo connection's description.
 const APIDescription = `Example Org's helpdesk. Tickets are raised by people in the company directory.
 A ticket has: id, subject, requester_email (the person who raised it), assignee_email (who works
@@ -118,6 +189,20 @@ const apiIndex = `{"name":"Example Org helpdesk","endpoints":[
 "GET /articles/<id>"]}`
 
 func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	switch first, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/"); first {
+	case "api":
+		a.serveZendesk(w, r)
+		return
+	case "devices":
+		a.Devices.ServeHTTP(w, r)
+		return
+	case "chat":
+		a.Chat.ServeHTTP(w, r)
+		return
+	case "files":
+		a.Files.ServeHTTP(w, r)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	if subtle.ConstantTimeCompare([]byte(r.Header.Get(APIKeyHeader)), []byte(a.Key)) != 1 {
 		a.fail(w, http.StatusUnauthorized, "send the API key in "+APIKeyHeader)
@@ -197,6 +282,15 @@ type ticketChange struct {
 	Note      *string `json:"note"`
 }
 
+// open adds a new ticket. The caller holds the lock.
+func (a *API) open(subject, requester string) *Ticket {
+	now := time.Now().UTC()
+	a.tickets = append(a.tickets, Ticket{ID: len(a.tickets) + 1, Subject: subject, Requester: requester, Status: "open",
+		Created: now.Format(time.RFC3339), Contact: requester, Site: "Main office",
+		state: "new", priority: "normal", group: groupSupport, updated: now})
+	return &a.tickets[len(a.tickets)-1]
+}
+
 func (a *API) create(w http.ResponseWriter, r *http.Request) {
 	var in ticketChange
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
@@ -208,18 +302,17 @@ func (a *API) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.mu.Lock()
-	t := Ticket{ID: len(a.tickets) + 1, Subject: *in.Subject, Requester: *in.Requester, Status: "open",
-		Created: time.Now().UTC().Format(time.RFC3339), Contact: *in.Requester, Site: "Main office"}
+	t := a.open(*in.Subject, *in.Requester)
 	if in.Assignee != nil {
-		t.Assignee = *in.Assignee
+		t.setAssignee(*in.Assignee)
 	}
 	if in.Note != nil {
 		t.Note = *in.Note
 	}
-	a.tickets = append(a.tickets, t)
+	out := *t
 	a.mu.Unlock()
-	a.log("helpdesk: opened ticket %d for %s: %q", t.ID, t.Requester, t.Subject)
-	a.reply(w, http.StatusCreated, t)
+	a.log("helpdesk: opened ticket %d for %s: %q", out.ID, out.Requester, out.Subject)
+	a.reply(w, http.StatusCreated, out)
 }
 
 func (a *API) change(w http.ResponseWriter, r *http.Request, id int) {
@@ -242,17 +335,20 @@ func (a *API) change(w http.ResponseWriter, r *http.Request, id int) {
 	t := &a.tickets[i]
 	var shown []string
 	if in.Status != nil {
-		t.Status = *in.Status
+		if state := map[string]string{"open": "open", "closed": "solved"}[*in.Status]; *in.Status != t.Status {
+			t.setState(state, time.Now().UTC())
+		}
 		shown = append(shown, "status "+t.Status)
 	}
 	if in.Assignee != nil {
-		t.Assignee = *in.Assignee
+		t.setAssignee(*in.Assignee)
 		shown = append(shown, "assignee "+t.Assignee)
 	}
 	if in.Note != nil {
 		t.Note = *in.Note
 		shown = append(shown, fmt.Sprintf("note %q", t.Note))
 	}
+	t.updated = time.Now().UTC()
 	out := *t
 	a.mu.Unlock()
 	a.log("helpdesk: changed ticket %d: %s", id, strings.Join(shown, ", "))

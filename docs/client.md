@@ -84,8 +84,8 @@ The first time you open the app, and while you have no system, it offers to set 
 **Finish setup** stays at the bottom of Home until it is done or skipped. It asks you to choose:
 
 - **Quick start**: three questions, about 2 minutes.
-- **Try it on a made-up company first**: starts the demo's sample directory, helpdesk, website and shop with
-  invented people, so you can try incentru before connecting anything of yours.
+- **Try it on a made-up company first**: starts the demo's sample directory, helpdesk, laptops, chat, shared files, website and
+  shop with invented people, so you can try incentru before connecting anything of yours.
 - **Bring my setup from another computer**: see [Your data](#your-data).
 
 Quick start (`#start/quick`) asks:
@@ -202,7 +202,8 @@ The other pages:
   to Zendesk** or **Try again**; **Why did this happen?** explains the check. Where the system signs
   in through its own page, **Sign in to …** signs in again at once, and everything that waited
   carries on. At the foot, **Start Example Org** starts a made-up company (a staff directory, a
-  helpdesk, a WordPress website and a WooCommerce shop, all invented, on this computer) to try
+  helpdesk that answers like Zendesk, laptops and licences like Snipe-IT, a chat like Mattermost,
+  shared files, a WordPress website and a WooCommerce shop, all invented, on this computer) to try
   things on. With more than 12 systems, or once you have a [client](clients.md), the page has
   those that need you first and the others in folded groups, with a search past 12. **Clients**
   opens your clients. With more than 40 systems, each round of checks tests the 40 tested longest

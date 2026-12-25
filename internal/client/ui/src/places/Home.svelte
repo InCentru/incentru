@@ -218,7 +218,7 @@
       </Tile>
       <Tile onclick={tryMadeUp} disabled={!!busy} title={busy === "company" ? t("Working…") : t("Try it on a made-up company first")}>
         {#snippet picture()}<IconBox name="company" />{/snippet}
-        {#snippet line()}{t("Invented people, tickets, a website and a shop. Nothing real is touched.")}{/snippet}
+        {#snippet line()}{t("Invented people, tickets, laptops, a chat, files, a website and a shop. Nothing real is touched.")}{/snippet}
       </Tile>
       <Tile href="#data/import" title={t("Bring my setup from another computer")}>
         {#snippet picture()}<IconBox name="box" />{/snippet}

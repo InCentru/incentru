@@ -80,10 +80,14 @@ func TestClientRunsSomeoneIsLeavingOnTheDemoDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plan.Changes < 2 || len(plan.Blocked) > 0 || plan.Systems[0].LeftOut != "" {
+	if plan.Changes < 2 || len(plan.Blocked) > 0 {
 		t.Fatalf("plan: %+v", plan)
 	}
-	off := plan.Systems[0].Steps[0]
+	n := slices.IndexFunc(plan.Systems, func(s client.TaskSystemView) bool { return s.System == "staff-directory" && s.LeftOut == "" })
+	if n < 0 {
+		t.Fatalf("the directory is not in the plan: %+v", plan.Systems)
+	}
+	off := plan.Systems[n].Steps[0]
 	if off.ID != "staff-directory/off" || len(off.Items) != 1 || off.Items[0].Preview == nil || off.Items[0].Preview.Summary == "" {
 		t.Fatalf("turn off: %+v", off)
 	}
