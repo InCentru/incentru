@@ -103,6 +103,9 @@ func TestAnAddressOfALargeProvider(t *testing.T) {
 	if g := find(t, fakeDNS{}, none, "ada@icloud.com"); g.Read.User != "ada" || g.Send.User != "ada@icloud.com" || g.Send.Security != "starttls" {
 		t.Errorf("icloud: %+v", g)
 	}
+	if g := find(t, fakeDNS{mx: map[string]string{"example.org": "mx01.mail.icloud.com"}}, none, "ada@example.org"); g.Provider != "iCloud Mail" || g.Read.User != "ada@example.org" || g.Note.Key == "" {
+		t.Errorf("own domain at iCloud: %+v", g)
+	}
 	if g := find(t, fakeDNS{mx: map[string]string{"example.org": "aspmx.l.google.com"}}, none, "ada@Example.org"); g.Provider != "Gmail" || g.Send.User != "ada@example.org" {
 		t.Errorf("own domain at Google: %+v", g)
 	}

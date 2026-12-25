@@ -25,6 +25,8 @@ type Provider struct {
 	Page      string
 	Steps     []i18n.Msg
 	Note      i18n.Msg
+	// OwnNote is the note for people's own domains, where it differs.
+	OwnNote i18n.Msg
 	// Connection is the connector to use when Way is WayConnection.
 	Connection string
 }
@@ -69,7 +71,8 @@ var providers = []Provider{
 			i18n.F("Open your Apple Account page and sign in."),
 			i18n.F("Under Sign-In and Security, choose App-Specific Passwords and make one called incentru."),
 			i18n.F("Copy it and paste it here."),
-		}},
+		},
+		OwnNote: i18n.F("With an address on your own domain, Apple may want your iCloud address to sign in. If the password is refused, set it up by hand with your iCloud address as the user name.")},
 	{Name: "Fastmail", Domains: []string{"fastmail.com", "fastmail.fm"}, MX: []string{"messagingengine.com"},
 		Way: WayAppPassword, Send: overTLS("smtp.fastmail.com", 465), Read: overTLS("imap.fastmail.com", 993),
 		Page: "https://www.fastmail.com/help/articles/360058752854/",
@@ -187,6 +190,9 @@ func ByServer(host string) *Provider {
 func (p *Provider) found(out Found, local string, own bool) Found {
 	out.Provider, out.Way, out.Connection = p.Name, p.Way, p.Connection
 	out.Page, out.Steps, out.Note = p.Page, p.Steps, p.Note
+	if own && p.OwnNote.Key != "" {
+		out.Note = p.OwnNote
+	}
 	give := func(s, forOwn *Server, user string) *Server {
 		if own && forOwn != nil {
 			s = forOwn

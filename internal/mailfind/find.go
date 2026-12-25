@@ -359,7 +359,7 @@ func (c *clientConfig) found(out Found, local string) *Found {
 			}
 			user := strings.NewReplacer("%EMAILADDRESS%", out.Address, "%EMAILLOCALPART%", local, "%EMAILDOMAIN%", out.Domain).
 				Replace(strings.TrimSpace(s.Username))
-			if user == "" || strings.ContainsAny(user, "%\r\n") && !strings.ContainsAny(out.Address, "%") {
+			if user == "" || strings.ContainsAny(user, "\r\n") || strings.Contains(user, "%") && !strings.Contains(out.Address, "%") {
 				user = out.Address
 			}
 			return &Server{Host: host, Port: s.Port, Security: security, User: user}

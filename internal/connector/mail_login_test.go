@@ -21,12 +21,13 @@ func TestWhyTheRelayRefusedTheLogin(t *testing.T) {
 	ca := newTestCA(t)
 	cert := ca.issue(t, "relay.example.org")
 	for reply, want := range map[string]MailRefusal{
-		"535 5.7.8 Username and Password not accepted for ada@example.org": MailPassword,
-		"534 5.7.9 Application-specific password required":                 MailAppPassword,
-		"535 5.7.139 Authentication unsuccessful, basic auth is off":       MailNoPasswords,
-		"550 5.7.30 Basic authentication is not supported":                 MailNoPasswords,
-		"454 4.7.0 Try again later":                                        MailTooMany,
-		"535 5.7.0 (#AUTH005) Too many bad auth attempts.":                 MailTooMany,
+		"535 5.7.8 Username and Password not accepted for ada@example.org":             MailPassword,
+		"534 5.7.9 Application-specific password required":                             MailAppPassword,
+		"535 5.7.139 Authentication unsuccessful, basic auth is off":                   MailNoPasswords,
+		"535 5.7.139 Authentication unsuccessful, the user credentials were incorrect": MailPassword,
+		"550 5.7.30 Basic authentication is not supported":                             MailNoPasswords,
+		"454 4.7.0 Try again later":                                                    MailTooMany,
+		"535 5.7.0 (#AUTH005) Too many bad auth attempts.":                             MailTooMany,
 	} {
 		relay := &scriptedRelay{cert: &cert, implicit: true, authReply: reply}
 		_, err := SMTP{Dial: dialTo(fakeRelay(t, relay.serve)), RootCAs: ca.pool}.Test(context.Background(),

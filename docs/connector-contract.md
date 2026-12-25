@@ -581,9 +581,9 @@ it runs".
 ### Sending email
 
 A connection can carry reports, the morning summary and messages when its module has an action `send`
-whose inputs include `to`, `subject` and `body`. `to` is given as a list when
-its type allows an `array`, otherwise as one text with a comma between addresses. When the input `attachments` is there too, a report's PDF goes along, as `{name, content_type,
-data}` with `data` in base64.
+whose inputs include `to`, `subject` and `body`. `to` is given as a list when its type allows an
+`array`, otherwise as one text with a comma between addresses. When the input `attachments` is there
+too, a report's PDF goes along, as `{name, content_type, data}` with `data` in base64.
 
 A module that sends mail only from an address its owner must choose declares the connection field
 `mail_from`. Until that field is filled in, incentru does not offer the connection for email.

@@ -114,6 +114,9 @@ func refusalIn(code int, text string) MailRefusal {
 		return MailAppPassword
 	case has("not enabled for imap", "enable imap", "imap access is disabled", "imap is disabled", "smtp access is disabled"):
 		return MailSwitchedOff
+	// Microsoft gives a wrong password the same status code as a sign-in that is not allowed.
+	case has("credentials were incorrect"):
+		return MailPassword
 	case has("5.7.139", "5.7.30", "5.7.14", "basicauthblocked", "basic authentication is disabled"):
 		return MailNoPasswords
 	case code == 454, code == 421, has("#auth005", "too many", "[limit]"):

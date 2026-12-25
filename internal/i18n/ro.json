@@ -4015,6 +4015,7 @@
  "Email is set up": "Emailul este configurat",
  "Choose sending, reading or both.": "Alege trimiterea, citirea sau ambele.",
  "It is kept encrypted on this computer and sent only to the mail server.": "Este păstrată criptat pe acest calculator și trimisă doar serverului de email.",
+ "With an address on your own domain, Apple may want your iCloud address to sign in. If the password is refused, set it up by hand with your iCloud address as the user name.": "La o adresă de pe domeniul tău, Apple poate cere adresa ta iCloud pentru autentificare. Dacă parola este refuzată, configurează manual, cu adresa ta iCloud ca nume de utilizator.",
  "The Basic plan does not let mail programs in.": "Planul Basic nu permite accesul programelor de email.",
  "To use a chat such as Slack, Teams or Matrix, add it as a system first.": "Ca să folosești un chat precum Slack, Teams sau Matrix, adaugă-l mai întâi ca sistem.",
  "Mail programs are switched off for this address.": "Programele de email sunt oprite pentru această adresă.",

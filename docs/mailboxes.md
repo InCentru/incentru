@@ -34,7 +34,7 @@ What large providers allow:
 | Provider | What you need |
 |---|---|
 | Gmail and Google Workspace | An app password, which needs 2-Step Verification. The person who manages a work account may have switched app passwords off. |
-| Yahoo Mail, AOL, iCloud Mail, Fastmail, Yandex Mail, Infomaniak | An app password |
+| Yahoo Mail, AOL, iCloud Mail, Fastmail, Yandex Mail, Infomaniak | An app password. For iCloud Mail on your own domain, Apple may want your iCloud address as the user name: set it up by hand if the password is refused. |
 | GMX, WEB.DE, mail.com, Zoho Mail, Orange | Your password, once access for mail programs is switched on in the settings |
 | Microsoft 365 | No password: a connected system that can send mail for the address does it |
 | Outlook.com, Hotmail, Proton Mail, Tuta | Programs can't sign in with a password. Use another address, a chat or your phone. |
