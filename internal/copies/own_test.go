@@ -36,6 +36,31 @@ func TestOwnWordsAreReplacedAsWholeWords(t *testing.T) {
 	}
 }
 
+func TestAnOwnWordIsFoundHoweverItsLettersAreWritten(t *testing.T) {
+	sc := NewScanner([]Word{
+		{Text: "Μάριος", Person: 1, Kind: "name", Own: true},
+		{Text: "Zoë Kask", Person: 2, Kind: "name", Own: true},
+		{Text: "#42-Heron", Person: 3, Kind: "name", Own: true},
+		{Text: "Ștefan", Person: 4, Kind: "name", Own: true},
+		{Text: "Blue", Person: 5, Kind: "name", Own: true},
+		{Text: "Blue Heron", Person: 6, Kind: "name", Own: true},
+		{Text: "Blue-Heron Ltd", Person: 7, Kind: "name", Own: true},
+		{Text: "Blue #4", Person: 8, Kind: "name", Own: true},
+	})
+	for in, want := range map[string]string{
+		"ΜΆΡΙΟΣ, μάριος":                       "[name 1], [name 1]",
+		"ZOE\u0308  \u212aASK":                 "[name 1]",
+		"see #42-HERON and #42-herons":         "see [name 1] and #42-herons",
+		"ŞteFan and S\u0326tefan, Ștefania":    "[name 1] and [name 1], Ștefania",
+		"blue\u00a0\nheron, blue herons, blue": "[name 1], [name 2] herons, [name 2]",
+		"BLUE-heron ltd or blue #4, blue #5":   "[name 1] or [name 2], [name 3] #5",
+	} {
+		if got := sc.Scan(in, masking.NewTable()); got != want {
+			t.Errorf("%q\n got %q\nwant %q", in, got, want)
+		}
+	}
+}
+
 func TestAnOwnWordInsideASecretDoesNotLeaveTheRest(t *testing.T) {
 	sc := NewScanner([]Word{{Text: "Heron", Person: 1, Kind: "name", Own: true}})
 	in := "https://app:Heron-2024-xyz@db.example.org/x"
@@ -51,8 +76,11 @@ func TestOwnWordsAreQuickOnALongText(t *testing.T) {
 	}
 	sc := NewScanner(OwnWords(local.Data{OwnWords: list}))
 	start := time.Now()
-	sc.Scan(strings.Repeat("The project was a good one, and all of it went as they had said it would when we met in the spring. ", 5_000), masking.NewTable())
-	if d := time.Since(start); d > 10*time.Second {
+	text := strings.Repeat("The project was a good one, and all of it went as they had said it would when we met in the spring. ", 2_000)
+	if got := sc.Scan(text+"project aaab", masking.NewTable()); got != text+"[name 1]" {
+		t.Fatalf("it ends with %q", got[len(got)-40:])
+	}
+	if d := time.Since(start); d > 5*time.Second {
 		t.Fatalf("took %s", d)
 	}
 }

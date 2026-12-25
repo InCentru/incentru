@@ -14,7 +14,7 @@
 
 // ---- clipboard ----
 
-// takeSeconds is how long another app may take to hand over what was copied from it.
+// TAKE_SECONDS is how long another app may take to hand over what was copied from it.
 #define TAKE_SECONDS 3
 
 static GtkClipboard *clip;

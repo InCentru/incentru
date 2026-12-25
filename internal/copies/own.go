@@ -46,7 +46,7 @@ func OwnWords(d local.Data) []Word {
 // the word has a space. A word that is part of an email address is left to what hides the whole
 // address.
 type OwnMatcher struct {
-	first map[rune][]ownWord // by the first letter, folded; longest first
+	first map[string][]ownWord // by the last of its startWords; longest first
 }
 
 type ownWord struct {
@@ -56,7 +56,7 @@ type ownWord struct {
 
 // NewOwnMatcher returns a matcher for those of words that are the owner's own.
 func NewOwnMatcher(words []Word) *OwnMatcher {
-	m := &OwnMatcher{first: map[rune][]ownWord{}}
+	m := &OwnMatcher{first: map[string][]ownWord{}}
 	for _, w := range words {
 		if !w.Own || w.Text == "" {
 			continue
@@ -65,7 +65,10 @@ func NewOwnMatcher(words []Word) *OwnMatcher {
 		if err != nil {
 			continue // not reached: every character is quoted
 		}
-		k := firstRune(w.Text)
+		k, two := startWords(w.Text)
+		if two != "" {
+			k = two
+		}
 		m.first[k] = append(m.first[k], ownWord{w, re})
 	}
 	for _, list := range m.first {
@@ -110,8 +113,19 @@ func (m *OwnMatcher) Replace(text string, with func(Word) string) string {
 
 // at returns the longest own word s starts with, and its length in s; 0 when there is none.
 func (m *OwnMatcher) at(s string) (Word, int) {
-	r, _ := utf8.DecodeRuneInString(s)
-	for _, w := range m.first[firstRune(string(r))] {
+	one, two := startWords(s)
+	if two != "" {
+		// Those of two words first: any other that fits here is the first word alone.
+		if w, n := within(m.first[two], s); n > 0 {
+			return w, n
+		}
+	}
+	return within(m.first[one], s)
+}
+
+// within returns the first word of list s starts with, and its length in s; 0 when there is none.
+func within(list []ownWord, s string) (Word, int) {
+	for _, w := range list {
 		loc := w.re.FindStringIndex(s)
 		if loc == nil {
 			continue
@@ -144,13 +158,41 @@ func foldWord(w string) string {
 	return strings.ToLower(strings.Join(strings.Fields(w), " "))
 }
 
-// firstRune is the first letter of s without its marks and case.
-func firstRune(s string) rune {
-	if s != "" && s[0] < utf8.RuneSelf && (len(s) == 1 || s[1] < utf8.RuneSelf) {
-		return unicode.ToLower(rune(s[0]))
+// startWords is the firstWord of s, and that with the word after it when only spaces are between
+// them, or "". They tell which of the own words can be at the start of a text.
+func startWords(s string) (one, two string) {
+	one = firstWord(s)
+	rest := strings.TrimLeftFunc(s, wordRune)
+	next := strings.TrimLeftFunc(rest, func(r rune) bool { return unicode.IsSpace(r) || unicode.Is(unicode.Z, r) })
+	if r, _ := utf8.DecodeRuneInString(next); len(rest) == len(s) || len(next) == len(rest) || !wordRune(r) {
+		return one, ""
 	}
-	r, _ := utf8.DecodeRuneInString(norm.NFD.String(s))
-	return unicode.ToLower(unicode.ToUpper(r))
+	return one, one + " " + firstWord(next)
+}
+
+// firstWord is the letters and digits s starts with, composed and without their case, or else the
+// one character it starts with, without its marks.
+func firstWord(s string) string {
+	end := strings.IndexFunc(s, func(r rune) bool { return !wordRune(r) })
+	if end < 0 {
+		end = len(s)
+	}
+	if end == 0 {
+		r, _ := utf8.DecodeRuneInString(s)
+		r, _ = utf8.DecodeRuneInString(norm.NFD.String(string(r)))
+		return string(r)
+	}
+	return strings.Map(func(r rune) rune {
+		if a, ok := alike[r]; ok {
+			r = a
+		}
+		// The least of the letters that differ from r in case only.
+		least := r
+		for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+			least = min(least, f)
+		}
+		return least
+	}, norm.NFC.String(s[:end]))
 }
 
 // ownPattern matches word at the start of a text: each letter composed or as a letter and its
