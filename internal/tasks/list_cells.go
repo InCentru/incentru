@@ -90,16 +90,18 @@ func (r *colReader) read(c listCell) (value any, typed string, why *i18n.Msg) {
 				options = append(options, contract.Option{Value: p, Label: strings.ReplaceAll(p, "_", " ")})
 			}
 		}
-		for _, same := range []func(a, b string) bool{func(a, b string) bool { return a == b }, sameText} {
-			for _, o := range options {
-				if same(o.Value, c.text) || o.Label != "" && (same(o.Label, c.text) || same(r.say(o.Label), c.text)) {
-					return o.Value, "", nil
+		v, why := r.choice(options, c.text)
+		return v, "", why
+	case "list":
+		all := parts(c.full())
+		if len(r.in.Options) > 0 {
+			for i, x := range all {
+				if all[i], why = r.choice(r.in.Options, x.(string)); why != nil {
+					return nil, "", why
 				}
 			}
 		}
-		return nil, "", bad(`"%s" is not one of the choices.`, i18n.V(c.text))
-	case "list":
-		return parts(c.full()), "", nil
+		return all, "", nil
 	}
 	if !contract.IsIndexKind(r.in.Type) {
 		return c.full(), "", nil
@@ -116,6 +118,18 @@ func (r *colReader) read(c listCell) (value any, typed string, why *i18n.Msg) {
 		all, typed = append(all, v), cmp.Or(typed, t)
 	}
 	return all, typed, nil
+}
+
+// choice is the value of the option the text names, by its value or its label.
+func (r *colReader) choice(options []contract.Option, text string) (any, *i18n.Msg) {
+	for _, same := range []func(a, b string) bool{func(a, b string) bool { return a == b }, sameText} {
+		for _, o := range options {
+			if same(o.Value, text) || o.Label != "" && (same(o.Label, text) || same(r.say(o.Label), text)) {
+				return o.Value, nil
+			}
+		}
+	}
+	return nil, bad(`"%s" is not one of the choices.`, i18n.V(text))
 }
 
 func (r *colReader) say(s string) string {

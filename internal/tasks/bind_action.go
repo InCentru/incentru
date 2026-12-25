@@ -204,3 +204,49 @@ func idText(v any) string {
 	}
 	return ""
 }
+
+// namesIn finds what a person calls the thing an action's input sends the id of, in what the index
+// holds of the system. An email or a login already says who it is. An id that more than one
+// thing has, of the kinds and the list the input picks from, stays an id.
+func namesIn(snap *index.Snapshot) func(p map[string]any, id any) string {
+	if snap == nil {
+		return nil
+	}
+	return func(p map[string]any, v any) string {
+		id := idText(v)
+		if id == "" || pickField(p) != "id" {
+			return ""
+		}
+		kinds := contract.PropertyKinds(p)
+		list, _ := p[contract.WordList].(string)
+		var names []string
+		add := func(name string) {
+			if !slices.Contains(names, name) {
+				names = append(names, name)
+			}
+		}
+		if slices.Contains(kinds, index.KindPerson) {
+			for _, a := range snap.Accounts {
+				if a.ID == id {
+					add(cmp.Or(a.Name, a.Email, a.Login))
+				}
+			}
+		}
+		if slices.Contains(kinds, index.KindGroup) {
+			for _, g := range snap.Groups {
+				if g.ID == id {
+					add(g.Name)
+				}
+			}
+		}
+		for _, r := range snap.Records {
+			if r.ID == id && slices.Contains(kinds, r.Kind) && (list == "" || snap.EntryLabel(r.Kind, r.Entry) == list) {
+				add(r.Title)
+			}
+		}
+		if len(names) != 1 {
+			return ""
+		}
+		return names[0]
+	}
+}

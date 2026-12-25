@@ -91,3 +91,16 @@ func TestTextsHaveTheWordsAPreviewShows(t *testing.T) {
 		t.Fatal("an expression that does not parse has words")
 	}
 }
+
+func TestTextsHaveThoseInsideAnInput(t *testing.T) {
+	m := &Module{Actions: map[string]*Action{"refund": {InputSchema: map[string]any{"properties": map[string]any{
+		"lines": map[string]any{"title": "Lines", "items": map[string]any{"properties": map[string]any{
+			"back": map[string]any{"title": "Put back", "x-help": "Returns it to stock.", "enum": []any{"no"}, "x-options": map[string]any{"no": "Leave out"}},
+		}}},
+	}}}}}
+	for _, want := range []string{"Lines", "Put back", "Returns it to stock.", "Leave out"} {
+		if !slices.Contains(m.Texts(), want) {
+			t.Errorf("Texts has no %q: %q", want, m.Texts())
+		}
+	}
+}

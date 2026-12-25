@@ -387,10 +387,19 @@ func taskDef(c Conn, t contract.Task) Def {
 	return d
 }
 
+// offers says value is one of the input's choices.
+func offers(in contract.TaskInput, value string) bool {
+	return slices.ContainsFunc(in.Options, func(o contract.Option) bool { return o.Value == value })
+}
+
 // formDefault is an action's default as a form shows it, or nil when the input's type cannot
 // show it.
 func formDefault(in contract.TaskInput, d any) any {
 	switch x := d.(type) {
+	case []any:
+		if in.Type == "list" && len(x) > 0 && !slices.ContainsFunc(x, func(v any) bool { return !offers(in, fmt.Sprint(v)) }) {
+			return x
+		}
 	case bool:
 		if in.Type == "yes_no" {
 			return x
@@ -400,8 +409,7 @@ func formDefault(in contract.TaskInput, d any) any {
 			return x
 		}
 	case string:
-		if x != "" && (in.Type == "text" || in.Type == "choice" &&
-			slices.ContainsFunc(in.Options, func(o contract.Option) bool { return o.Value == x })) {
+		if x != "" && (in.Type == "text" || in.Type == "choice" && offers(in, x)) {
 			return x
 		}
 	}

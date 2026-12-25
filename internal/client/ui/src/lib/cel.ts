@@ -26,6 +26,21 @@ export function unquote(s: string): string | undefined {
   return m[1].replace(/\\(.)/g, (_, c: string) => (c === "n" ? "\n" : c));
 }
 
+/** readList reads back a list of strings as literal writes it, or gives undefined for anything else. */
+export function readList(s: string): string[] | undefined {
+  const t = s.trim();
+  if (!t.startsWith("[") || !t.endsWith("]")) return undefined;
+  const item = /\s*('(?:[^'\\]|\\.)*')\s*(,|$)/y;
+  const body = t.slice(1, -1);
+  const out: string[] = [];
+  while (item.lastIndex < body.length) {
+    const m = item.exec(body);
+    if (!m) return undefined;
+    out.push(unquote(m[1])!);
+  }
+  return out;
+}
+
 /** readMap reads back a map of strings as literal writes it, or gives undefined for anything else. */
 export function readMap(s: string): Record<string, string> | undefined {
   const t = s.trim();

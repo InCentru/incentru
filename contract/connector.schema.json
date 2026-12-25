@@ -1516,7 +1516,7 @@
         },
         "input_schema": {
           "type": "object",
-          "description": "A JSON Schema object describing the action's input. A form shows the properties in the order written here. For the form, a property may carry title (its label, a few words), x-help (help for people; the description otherwise), x-options (an object that names an enum's values for people), x-kind (pick the value from the index: person or another index kind, or a list of kinds other than person), x-list (the label of the index list to pick from), x-field (which value of the picked thing to use: id, email or login; email for people, id otherwise), x-more (true puts it under More options, false keeps it out) and x-long (true for a text of several lines). AI tools see none of these."
+          "description": "A JSON Schema object describing the action's input. A form shows the properties in the order written here. For the form, a property may carry title (its label, a few words), x-help (help for people; the description otherwise), x-options (an object that names the values of an enum, its own or its items', for people), x-kind (pick the value from the index: person or another index kind, or a list of kinds other than person), x-list (the label of the index list to pick from), x-field (which value of the picked thing to use: id, email or login; email for people, id otherwise), x-more (true puts it under More options, false keeps it out) and x-long (true for a text of several lines). AI tools see none of these."
         },
         "output_schema": {
           "type": "object",

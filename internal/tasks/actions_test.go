@@ -37,8 +37,10 @@ const storeModule = `{"contract":1,"key":"dir","name":"Example Shop","kind":"bui
      "body":{"type":"string","x-long":true,"title":"Message","description":"the text"},
      "to":{"type":"array","items":{"type":"string"},"x-kind":"person","title":"To"},
      "limit":{"type":"integer"},"mood":{"type":"string","enum":["","ok","so_so"],"x-options":{"ok":"Fine"}},
+     "tags":{"type":"array","items":{"type":"string","enum":["new","sale_now"]},"x-options":{"new":"Just in"},"x-more":true},
      "a1":{"type":"string"},"a2":{"type":"string","description":"the second"},"kept":{"type":"object","x-more":false},"a3":{"type":"string"}},"required":["to"]}},
   "reopen":{"title":"Reopen","input_schema":{"type":"object","properties":{"thing":{"type":"string","x-kind":["post","order"]}},"required":["thing"]}},
+  "cancel":{"title":"Cancel an order","input_schema":{"type":"object","properties":{"order":{"title":"Order","type":"integer","x-kind":"order"}},"required":["order"]}},
   "raw":{"title":"Send a request","expert":true},
   "watch_late":{"title":"Watch: late","read_only":true},
   "ping":{"title":"Ping","read_only":true}
@@ -81,7 +83,7 @@ func TestAnActionsFormIsInTheAuthorsOrder(t *testing.T) {
 	if want := []string{"to", "body", "mood", "a1", "kept"}; !slices.Equal(keys, want) {
 		t.Errorf("shown at once: %v", keys)
 	}
-	if want := []string{"limit", "a2", "a3"}; !slices.Equal(more, want) {
+	if want := []string{"limit", "tags", "a2", "a3"}; !slices.Equal(more, want) {
 		t.Errorf("more options: %v", more)
 	}
 	if in := by["a2"]; in.Label != "A2" || in.Help != "the second" {
@@ -89,6 +91,9 @@ func TestAnActionsFormIsInTheAuthorsOrder(t *testing.T) {
 	}
 	if in := by["mood"]; len(in.Options) != 2 || in.Options[0].Label != "Fine" || in.Options[1].Label != "So so" {
 		t.Errorf("options: %+v", in.Options)
+	}
+	if in := by["tags"]; in.Type != "list" || len(in.Options) != 2 || in.Options[0].Label != "Just in" || in.Options[1].Label != "Sale now" {
+		t.Errorf("a list's options: %+v", in)
 	}
 	if by["body"].Type != "long_text" || !by["to"].Many || by["to"].Type != "person" {
 		t.Errorf("types: %+v %+v", by["body"], by["to"])
@@ -131,6 +136,52 @@ func TestAPickedOrTypedThingBecomesWhatTheActionTakes(t *testing.T) {
 		}
 		if got != c.want {
 			t.Errorf("%s: %s, want %s", name, got, c.want)
+		}
+	}
+}
+
+func TestAListWithChoicesTakesOnlyThose(t *testing.T) {
+	e, _ := store(t, nil)
+	plan := func(tags any) (any, error) {
+		p, err := e.Plan(context.Background(), "action:shop:message", Request{Inputs: map[string]any{"to": "a@example.org", "tags": tags}}, nil)
+		if err != nil {
+			return nil, err
+		}
+		return p.Systems[0].Steps[0].Items[0].Input["tags"], nil
+	}
+	for _, given := range []any{[]any{"new", "sale_now", "new"}, "new, sale_now"} {
+		if got, err := plan(given); err != nil || fmt.Sprint(got) != "[new sale_now]" {
+			t.Errorf("%v: %v %v", given, got, err)
+		}
+	}
+	if _, err := plan([]any{"new", "old"}); err == nil {
+		t.Error("a value that is not a choice was taken")
+	}
+}
+
+func TestAPreviewWithoutItsOwnReadsAsTheForm(t *testing.T) {
+	e, _ := store(t, nil)
+	for want, c := range map[string]struct {
+		action string
+		inputs map[string]any
+	}{
+		"Message: Hello | To: mei@example.org | Mood: Fine | Tags: Just in, Sale now": {"message",
+			map[string]any{"to": "mei@example.org", "body": "Hello", "mood": "ok", "tags": []any{"new", "sale_now"}}},
+		"Order: #1000000": {"cancel", map[string]any{"order": map[string]any{"id": "1000000", "system": "shop"}}},
+		"Order: 4821":     {"cancel", map[string]any{"order": "4821"}},
+		// Post 12 and order 12 are two things.
+		"Thing: 12": {"reopen", map[string]any{"thing": map[string]any{"id": "12", "system": "shop", "kind": "order"}}},
+	} {
+		p, err := e.Plan(context.Background(), "action:shop:"+c.action, Request{Inputs: c.inputs}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var rows []string
+		for _, r := range p.Systems[0].Steps[0].Items[0].Preview.Rows {
+			rows = append(rows, r.Field+": "+r.After)
+		}
+		if got := strings.Join(rows, " | "); got != want {
+			t.Errorf("got %s, want %s", got, want)
 		}
 	}
 }

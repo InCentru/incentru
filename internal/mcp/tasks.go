@@ -287,13 +287,13 @@ func inputSchema(in contract.TaskInput) map[string]any {
 	case in.Type == "yes_no":
 		p["type"] = "boolean"
 	case in.Type == "list":
-		p["type"], p["items"] = "array", map[string]any{"type": "string"}
-	case in.Type == "choice":
-		var values []string
-		for _, o := range in.Options {
-			values = append(values, o.Value)
+		items := map[string]any{"type": "string"}
+		if len(in.Options) > 0 {
+			items["enum"] = optionValues(in)
 		}
-		p["type"], p["enum"] = "string", values
+		p["type"], p["items"] = "array", items
+	case in.Type == "choice":
+		p["type"], p["enum"] = "string", optionValues(in)
 	case in.Type == "period":
 		p["description"] = "one of " + fmt.Sprint(contract.PeriodOptions) + ", or {from, to} as dates"
 	default:
@@ -303,6 +303,14 @@ func inputSchema(in contract.TaskInput) map[string]any {
 		p["default"] = in.Default
 	}
 	return p
+}
+
+func optionValues(in contract.TaskInput) []string {
+	var out []string
+	for _, o := range in.Options {
+		out = append(out, o.Value)
+	}
+	return out
 }
 
 func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) {

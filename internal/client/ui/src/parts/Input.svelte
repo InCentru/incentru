@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import { t } from "../lib/i18n";
+  import { itemsOf } from "../lib/picked";
   import type { TaskInput } from "../lib/types";
   import { clock } from "../lib/when";
   import Dot from "./Dot.svelte";
@@ -27,12 +28,22 @@
 
   const shown = $derived(value === undefined && !input.pick ? input.default : value);
   const asks = $derived(input.type === "yes_no" && typeof input.default !== "boolean");
-  const str = (v: unknown) => (v === undefined || v === null ? "" : String(v));
+  /** A list with choices to tick, rather than one to write. */
+  const several = $derived(input.type === "list" && !!input.options?.length);
+  const ticked = $derived(itemsOf(shown));
+  const str = (v: unknown) => (v === undefined || v === null ? "" : Array.isArray(v) ? v.join("\n") : String(v));
+
+  /** Ticked choices are kept in the order they are offered. */
+  function tick(option: string, on: boolean) {
+    value = (input.options || []).map((o) => o.value).filter((v) => (v === option ? on : ticked.includes(v)));
+  }
 </script>
 
 <div class="field">
   {#if input.type !== "yes_no" || asks}
-    <label for={id}>{input.label}{#if !input.required}<span class="tag">{"\u00a0· "}{t("optional")}</span>{/if}</label>
+    {#snippet name()}{input.label}{#if !input.required}<span class="tag">{"\u00a0· "}{t("optional")}</span>{/if}{/snippet}
+    {#if several}<span class="label" id={id + "-name"}>{@render name()}</span>
+    {:else}<label for={id}>{@render name()}</label>{/if}
   {/if}
   {#if input.pick}
     <Pick {id} {input} {system} bind:value />
@@ -49,6 +60,12 @@
       {#if !input.required || !shown}<option value="">{t("Choose…")}</option>{/if}
       {#each input.options || [] as o (o.value)}<option value={o.value}>{o.label || o.value}</option>{/each}
     </select>
+  {:else if several}
+    <div class="ticks" role="group" {id} tabindex="-1" aria-labelledby={id + "-name"}>
+      {#each input.options || [] as o (o.value)}
+        <label class="tick"><input type="checkbox" checked={ticked.includes(o.value)} onchange={(e) => tick(o.value, e.currentTarget.checked)} />{o.label || o.value}</label>
+      {/each}
+    </div>
   {:else if input.type === "long_text" || input.type === "list"}
     <textarea class="in" {id} value={str(shown)} oninput={(e) => (value = e.currentTarget.value)}></textarea>
     {#if input.type === "list"}<span class="help">{t("One on each line.")}</span>{/if}
@@ -62,7 +79,10 @@
 
 <style>
   .field{display:flex;flex-direction:column;gap:8px;align-items:flex-start;max-width:640px}
-  label{font-size:16px;font-weight:500}
+  label,.label{font-size:16px;font-weight:500}
+  .ticks{display:flex;flex-direction:column}
+  .tick{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:400;cursor:pointer}
+  .tick input{width:20px;height:20px}
   .tag{color:var(--text-2);font-weight:400}
   .help{font-size:14px;color:var(--text-2)}
   .note{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--text-2)}

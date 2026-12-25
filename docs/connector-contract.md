@@ -755,7 +755,7 @@ ignores them, so they need no language version:
 |---|---|
 | `title` | the label: what to fill in, in at most four words and 40 characters. Without it the label is the key in words |
 | `x-help` | the help under the label, for a person. Without it, the `description`, which is written for the AI tool |
-| `x-options` | names an `enum`'s values for people, as `{"so_so": "Not sure"}`. Without it, the value in words |
+| `x-options` | names an `enum`'s values for people, as `{"so_so": "Not sure"}`. Without it, the value in words. For a list whose `items` have an `enum`, the person ticks the values, and `x-options` names those |
 | `x-kind` | the value is picked from the index: `person` or another kind. A list of kinds, such as `["page", "post"]`, takes any of them; `person` stands on its own. With `"type": "array"` the person can pick several |
 | `x-list` | the label of the index list to pick from, for a module that has several lists of one kind |
 | `x-field` | which of the picked thing's values is sent: `id`, `email` or `login`; `email` for people, `id` for other kinds |
@@ -763,6 +763,11 @@ ignores them, so they need no language version:
 | `x-long` | `true` gives a text a field of several lines |
 
 `"format": "date"` and `"format": "date-time"` give a calendar.
+
+A change without a `preview` of its own is shown to the person as its form is: the inputs by their
+`title`, choices by their names, and a picked thing by its name in the index. `title`, `x-help` and
+`x-options` can also stand in the properties inside an object or a list's `items`; `title` and
+`x-options` name those values in the same preview. `translations` can carry all of them.
 
 ```json
 "input_schema": {
