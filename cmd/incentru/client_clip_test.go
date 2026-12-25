@@ -219,3 +219,14 @@ func TestShortcutsAreCheckedAndOffAtFirst(t *testing.T) {
 		t.Fatalf("got %+v", v)
 	}
 }
+
+func TestValuesShownWithoutNamesLeaveOutOwnWords(t *testing.T) {
+	o := clipOps(t)
+	if _, err := o.SetOwnWords(context.Background(), []string{"Blue Heron"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := o.standIns(nil, []any{"Backup of Blue Heron", "Orders"})
+	if err != nil || len(got) != 2 || got[0] != "Backup of [name 1]" || got[1] != "Orders" {
+		t.Fatalf("got %v %v", got, err)
+	}
+}

@@ -16,8 +16,10 @@ import (
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/copies"
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/routines"
 )
 
 // runningFor is how long after its last text the running copy is continued. A text made safe
@@ -165,6 +167,19 @@ func (o *nodeOps) ClipBack(ctx context.Context, text string) (client.Clip, error
 		out.Body = i18n.Nc(ctx, n, "%d stand-in is not from your copies, and stays.", "%d stand-ins are not from your copies, and stay.", n)
 	}
 	return out, nil
+}
+
+// standIns returns values with people's details and the owner's own words replaced.
+func (o *nodeOps) standIns(st *index.Store, values []any) ([]any, error) {
+	_, data, err := o.open()
+	if err != nil {
+		return nil, err
+	}
+	masked, _ := routines.StandIns(st, func() []copies.Word { return copies.OwnWords(data) })(values).([]any)
+	if len(masked) != len(values) {
+		return nil, errors.New("the names could not be replaced")
+	}
+	return masked, nil
 }
 
 func (o *nodeOps) OwnWords(context.Context) (client.OwnWords, error) {

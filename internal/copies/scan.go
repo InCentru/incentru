@@ -112,7 +112,7 @@ func (sc *Scanner) Scan(text string, t *masking.Table) string {
 	text = outside(text, func(s string) string { return masking.ReplaceSecrets(s, LeftOut) })
 	if sc != nil {
 		text = outside(text, func(s string) string {
-			return sc.own.Replace(s, func(w Word) string { return t.Token(w.Text, w.Kind) })
+			return sc.own.Replace(s, sc.details, func(w Word) string { return t.Token(w.Text, w.Kind) })
 		})
 	}
 	if sc != nil && sc.known != nil {
@@ -142,11 +142,45 @@ func (sc *Scanner) Scan(text string, t *masking.Table) string {
 	return outside(text, func(s string) string { return phones(s, t) })
 }
 
-// phones replaces the phone numbers in s: 7 to 15 digits, with + spaces - . ( ) / between them,
-// that are not part of a longer word, a date or an IP address.
+// details returns where s holds a detail that can have spaces in it: the name of a person the
+// index knows, as whole words, an IBAN or a phone number.
+func (sc *Scanner) details(s string) [][]int {
+	out := phoneSpans(s)
+	for _, d := range sc.known.Spans(s) {
+		before, _ := utf8.DecodeLastRuneInString(s[:d[0]])
+		after, _ := utf8.DecodeRuneInString(s[d[1]:])
+		if !wordRune(before) && !wordRune(after) {
+			out = append(out, d)
+		}
+	}
+	for _, d := range ibanRE.FindAllStringIndex(s, -1) {
+		if masking.ValidIBAN(s[d[0]:d[1]]) {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// phones replaces the phone numbers in s.
 func phones(s string, t *masking.Table) string {
 	var b strings.Builder
 	last := 0
+	for _, d := range phoneSpans(s) {
+		b.WriteString(s[last:d[0]])
+		b.WriteString(t.Token(s[d[0]:d[1]], "phone"))
+		last = d[1]
+	}
+	if last == 0 {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+// phoneSpans returns where the phone numbers in s are: 7 to 15 digits, with + spaces - . ( ) /
+// between them, that are not part of a longer word, a date or an IP address.
+func phoneSpans(s string) [][]int {
+	var out [][]int
 	for _, m := range phoneRE.FindAllStringIndex(s, -1) {
 		start, end := m[0], m[1]
 		cand := strings.TrimRight(s[start:end], " ().-/")
@@ -154,15 +188,9 @@ func phones(s string, t *masking.Table) string {
 		if !isPhone(cand) || wordBefore(s, start) || wordAfter(s, end) {
 			continue
 		}
-		b.WriteString(s[last:start])
-		b.WriteString(t.Token(cand, "phone"))
-		last = end
+		out = append(out, []int{start, end})
 	}
-	if last == 0 {
-		return s
-	}
-	b.WriteString(s[last:])
-	return b.String()
+	return out
 }
 
 func isPhone(s string) bool {

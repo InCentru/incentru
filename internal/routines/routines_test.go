@@ -455,6 +455,14 @@ func TestStandInsReplaceOnlyPeople(t *testing.T) {
 	if b, _ := json.Marshal(got); string(b) != string(must(json.Marshal(want))) {
 		t.Fatalf("got %s", b)
 	}
+	own := func() []copies.Word {
+		return copies.OwnWords(local.Data{OwnWords: []string{"Chen", "Blue Heron"}})
+	}
+	got = StandIns(w.idx, own)([]any{"Mei Chen of Blue Heron", "Chen at blue heron"})
+	want = []any{"[person 1] of [name 1]", "[name 2] at [name 1]"}
+	if b, _ := json.Marshal(got); string(b) != string(must(json.Marshal(want))) {
+		t.Fatalf("with own words: got %s", b)
+	}
 }
 
 func must(b []byte, _ error) []byte { return b }

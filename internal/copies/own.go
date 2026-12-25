@@ -43,8 +43,8 @@ func OwnWords(d local.Data) []Word {
 
 // OwnMatcher finds the owner's own words in text: whole words only, whatever their case (a word
 // of 2 characters matches only as it is written), with any run of spaces or a line break where
-// the word has a space. A word that is part of an email address is left to what hides the whole
-// address.
+// the word has a space. A word that is part of a longer detail, such as an email address, is left
+// to what hides the whole detail: the rest of it would stay in the text otherwise.
 type OwnMatcher struct {
 	first map[string][]ownWord // by the last of its startWords; longest first
 }
@@ -77,24 +77,38 @@ func NewOwnMatcher(words []Word) *OwnMatcher {
 	return m
 }
 
-// Replace returns text with each of the owner's words in it replaced by what with gives.
-func (m *OwnMatcher) Replace(text string, with func(Word) string) string {
+// Replace returns text with each of the owner's words in it replaced by what with gives. details,
+// which may be nil, gives where text holds other details that the caller hides afterwards, as the
+// start and end of each; email addresses are known here.
+func (m *OwnMatcher) Replace(text string, details func(text string) [][]int, with func(Word) string) string {
 	if m == nil || len(m.first) == 0 {
 		return text
 	}
-	emails := emailRE.FindAllStringIndex(text, -1)
-	inEmail := func(start, end int) bool {
-		for len(emails) > 0 && emails[0][1] <= start {
-			emails = emails[1:]
+	spans := emailRE.FindAllStringIndex(text, -1)
+	if details != nil {
+		spans = append(spans, details(text)...)
+	}
+	spans = joined(spans)
+	inDetail := func(start, end int) bool {
+		for len(spans) > 0 && spans[0][1] <= start {
+			spans = spans[1:]
 		}
-		return len(emails) > 0 && emails[0][0] < end && (start > emails[0][0] || end < emails[0][1])
+		for _, d := range spans {
+			if d[0] >= end {
+				break
+			}
+			if start > d[0] || end < d[1] {
+				return true
+			}
+		}
+		return false
 	}
 	var b strings.Builder
 	last := 0
 	for i := 0; i < len(text); {
 		r, size := utf8.DecodeRuneInString(text[i:])
 		if prev, _ := utf8.DecodeLastRuneInString(text[:i]); i == last || !wordRune(prev) || !wordRune(r) {
-			if w, n := m.at(text[i:]); n > 0 && !inEmail(i, i+n) {
+			if w, n := m.at(text[i:]); n > 0 && !inDetail(i, i+n) {
 				b.WriteString(text[last:i])
 				b.WriteString(with(w))
 				i += n
@@ -109,6 +123,20 @@ func (m *OwnMatcher) Replace(text string, with func(Word) string) string {
 	}
 	b.WriteString(text[last:])
 	return b.String()
+}
+
+// joined returns spans in order, with those that overlap made one.
+func joined(spans [][]int) [][]int {
+	slices.SortFunc(spans, func(a, b []int) int { return a[0] - b[0] })
+	var out [][]int
+	for _, s := range spans {
+		if n := len(out); n > 0 && s[0] < out[n-1][1] {
+			out[n-1][1] = max(out[n-1][1], s[1])
+			continue
+		}
+		out = append(out, []int{s[0], s[1]})
+	}
+	return out
 }
 
 // at returns the longest own word s starts with, and its length in s; 0 when there is none.

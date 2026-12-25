@@ -85,6 +85,29 @@ func TestOwnWordsAreQuickOnALongText(t *testing.T) {
 	}
 }
 
+func TestAnOwnWordInsideALongerDetailDoesNotLeaveTheRest(t *testing.T) {
+	sc := NewScanner([]Word{
+		{Text: "Heron", Person: 1, Kind: "name", Own: true},
+		{Text: "22", Person: 2, Kind: "name", Own: true},
+		{Text: "Mei Chen Consulting", Person: 3, Kind: "name", Own: true},
+		{Text: "AAAA", Person: 4, Kind: "name", Own: true},
+		{Text: "Mark Heron", Person: 1, Kind: "name"},
+		{Text: "Mei Chen", Person: 2, Kind: "name"},
+		{Text: "ron b", Person: 3, Kind: "name"},
+	})
+	for in, want := range map[string]string{
+		"Mark Heron works at Heron":       "[name 2] works at [name 1]",
+		"Mei Chen of MEI CHEN Consulting": "[name 2] of [name 1]",
+		"call 0722 22 33 44, room 22":     "call [phone 1], room [name 1]",
+		"RO49 AAAA 1B31 0075 9384 0000":   "[id 1]",
+		"Heron best":                      "[name 1] best",
+	} {
+		if got := sc.Scan(in, masking.NewTable()); got != want {
+			t.Errorf("%q\n got %q\nwant %q", in, got, want)
+		}
+	}
+}
+
 func TestReservedStandInsAreNotGivenOut(t *testing.T) {
 	sc := NewScanner([]Word{{Text: "Mei", Person: 1, Kind: "name", Own: true}})
 	tab := masking.NewTable()

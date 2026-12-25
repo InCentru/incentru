@@ -43,6 +43,11 @@ func StandIns(st *index.Store, own func() []copies.Word) func(v any) any {
 		if own != nil {
 			mine = copies.NewOwnMatcher(own())
 		}
+		// An own word inside a person's full name is left to that person's stand-in.
+		var full func(string) [][]int
+		if known != nil {
+			full = func(s string) [][]int { return known.FindAllStringIndex(s, -1) }
+		}
 		names := map[int]int{}
 		given := map[int]int{}
 		emails := map[string]int{}
@@ -53,7 +58,7 @@ func StandIns(st *index.Store, own func() []copies.Word) func(v any) any {
 			return fmt.Sprintf("[person %d]", given[person])
 		}
 		replace := func(s string) string {
-			s = mine.Replace(s, func(w copies.Word) string {
+			s = mine.Replace(s, full, func(w copies.Word) string {
 				if _, ok := names[w.Person]; !ok {
 					names[w.Person] = len(names) + 1
 				}
