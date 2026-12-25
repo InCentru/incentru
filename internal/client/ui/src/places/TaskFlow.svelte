@@ -407,6 +407,7 @@
 </script>
 
 {#snippet stopped(p: TaskPlan)}
+  {#each p.cut || [] as c, i (i)}<p class="problem"><Dot state="warn" />{c}</p>{/each}
   {#each p.blocked || [] as b, i (i)}<p class="problem"><Dot state="bad" />{b}</p>{/each}
   {#if notOn.length > A_FEW}
     <details class="more">
@@ -635,6 +636,7 @@
       </h2>
       {#if run.state === "waiting"}<p><a href="#approvals">{t("See what waits for your OK")}</a></p>{/if}
       {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
+      {#each run.cut || [] as c, i (i)}<p class="problem"><Dot state="warn" />{c}</p>{/each}
       <RunSteps systems={run.systems} />
       {#if run.welcome}<Welcome welcome={run.welcome} id={run.id} />{/if}
       {#each (!form.own && run.results) || [] as r, i (i)}<Shown shown={r} />{/each}

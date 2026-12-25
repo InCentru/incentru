@@ -65,6 +65,7 @@
                   </li>
                 {/each}
               </ul>
+              {#if without && r.problem}<span class="state"><Dot state="warn" />{r.problem}</span>{/if}
             {/if}
           </td>{/if}
           {#if !without}<td data-label={t("State")}><span class="state"><Dot state={rowDot(r.state)} />{rowWords(r.state)}</span>{#if r.problem}<span class="quiet">{r.problem}</span>{/if}</td>{/if}

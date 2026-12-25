@@ -91,7 +91,9 @@ func holding(t *testing.T, p *people, ran *int) (Config, *approval.Store, *[]act
 	cfg.Activity = func(e activity.Entry) { entries = append(entries, e) }
 	run := cfg.Run
 	cfg.Run = func(ctx context.Context, task *agentv2.Task) (*agentv2.Result, string) {
+		p.mu.Lock()
 		*ran++
+		p.mu.Unlock()
 		return run(ctx, task)
 	}
 	return cfg, st, &entries

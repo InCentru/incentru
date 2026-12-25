@@ -674,6 +674,8 @@ export interface TaskPlan {
   expires: string;
   systems: TaskSystemView[] | null;
   blocked?: string[];
+  /** Which steps go through only the first items of a longer list. */
+  cut?: string[];
   results?: TaskShown[];
   /** page is a report's page: figures compared with the period before. */
   page?: ReportPage;
@@ -743,6 +745,8 @@ export interface TaskRun {
   finished?: string;
   late?: boolean;
   systems: TaskSystemView[] | null;
+  /** Which steps went through only the first items of a longer list. */
+  cut?: string[];
   results?: TaskShown[];
   can_undo: boolean;
   /** The people and things the run was given. */

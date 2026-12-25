@@ -5,6 +5,7 @@ package mcp
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -78,6 +79,41 @@ func TestRunTaskWaitsForApprovalThenRunsTheSameCall(t *testing.T) {
 	list, _ := st.List()
 	if len(list) != 1 || list[0].State != approval.Used || list[0].Task != "Someone is leaving" || len(list[0].Steps) != 1 {
 		t.Fatalf("kept: %+v", list)
+	}
+}
+
+func TestRunTaskSaysThatAListWasCut(t *testing.T) {
+	m, err := contract.Parse([]byte(`{"key":"people","language":6,"actions":{"find":{"read_only":true},"remove":{}},
+		"tasks":[{"key":"out","title":"Remove several","inputs":[{"key":"who","label":"Who","type":"list"}],
+		"steps":[{"key":"remove","title":"Remove them","action":"remove","each":"input.who","input":{"email":"item"}}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &people{}
+	ran := 0
+	cfg, st, _ := holding(t, p, &ran)
+	tp := taskPeople{p, m}
+	cfg.Registry = connector.NewRegistry(tp)
+	cfg.Tasks = tasks.New(tasks.Config{Run: cfg.Run, Conns: func() ([]tasks.Conn, error) {
+		return []tasks.Conn{{Connection: local.Connection{ID: "c1", Name: "crm", Connector: "people"}, C: tp}}, nil
+	}})
+	who := make([]string, 250)
+	for i := range who {
+		who[i] = fmt.Sprintf("p%d@example.com", i)
+	}
+	args := map[string]any{"task": "task:crm:out", "inputs": map[string]any{"who": who}}
+	run := compactJSON(args)
+	args["dry_run"] = true
+	got := stepSession(t, cfg, initialize, call(2, "run_task", compactJSON(args)), call(3, "run_task", run), decide(t, st, true), call(4, "run_task", run))
+	const want = "Remove them in crm: only the first 200 of 250 are included."
+	for _, i := range []float64{2, 4} {
+		if text, isErr := resultText(t, got[i]); isErr || !strings.Contains(text, `"cut":["`+want+`"]`) {
+			t.Fatalf("answer %v: %.300s", i, text)
+		}
+	}
+	list, _ := st.List()
+	if len(list) != 1 || list[0].Steps[0].Summary != want {
+		t.Fatalf("the approval does not say it: %d", len(list))
 	}
 }
 
