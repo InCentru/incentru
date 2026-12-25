@@ -207,8 +207,26 @@ without a restart. A routine from a file can be turned on and off, but is change
 | `name` | What you call it. |
 | `when` | Exactly one of: `schedule` with `every` (`day`, `weekdays`, `week`, `month`, `quarter` or `hours`), `at` ("08:00"), `days` for a week (`mon` to `sun`), `day` for a month or a quarter (1 to 31; a shorter month uses its last day; a quarter starts in January, April, July and October) and `hours` for every few hours; `change` with `watch` (a topic, or `<connection>:<watch>`) or with `systems`, `kinds` and `changes`; `found` with `watches`, `every` (such as `1h`, at least `15m`) and `back` (`true` also tells you when what was found is over; watches for changes, such as changed DNS records, have no end to tell of). |
 | `if` | Optional. A CEL condition over `event`, `item`, `found`, `input` and `now`. `fact(item, "Total")` is one of a record's facts, `amount(...)` the number in a text, `first_name(item.title)` and `last_name(item.title)` the parts of a person's name, and `day(now, -1)` yesterday's date, such as `2026-12-17`. |
-| `do` | A list; each entry is one of `check` (`watches`: topics or `<connection>:<watch>`), `tell` (see [below](#how-a-file-tells-you)), `task` (`id`: `recipe:<key>`, `every:<connector>:<key>` for one task on several systems of a kind, `job:<job>` for a job in the `systems` it names, such as `job:set_password`, `task:<connection>:<key>`, `action:<connection>:<action>`, or `own:<id>` for a task you made; `steps`: optional steps turned on or off, such as `{"@tell": false}`; `input`: each input as CEL; `systems`: the only connections it runs on, where `client:<id or name>` stands for a client's), `reports` (a [report for each client](clients.md#a-report-for-each-client): `report`, such as `recipe:report`, the monthly report without it; `clients`, by id or name, every client that has systems without them; `to`, the addresses for a client that has none), `list` (`name`, and `from`: `found` or `index` with `kinds`, `systems` and `text`) and `review` (`filter`: `left`, `admins`, `no_two_step`, `unused`, `off_elsewhere` or `not_in_main`, everyone without it; `systems`: the only ones it looks at). |
+| `do` | A list; each entry is one of `check` (`watches`: topics or `<connection>:<watch>`), `tell` (see [below](#how-a-file-tells-you)), `task` (`id`: `recipe:<key>`, `every:<connector>:<key>` for one task on several systems of a kind, `job:<job>` for a job in the `systems` it names, such as `job:set_password`, `task:<connection>:<key>`, `action:<connection>:<action>`, or `own:<id>` for a task you made; `steps`: optional steps turned on or off, such as `{"@tell": false}`; `input`: each input as CEL; `systems`: the only connections it runs on, where `client:<id or name>` stands for a client's; for a task you made, see [below](#systems-of-a-task-you-made)), `reports` (a [report for each client](clients.md#a-report-for-each-client): `report`, such as `recipe:report`, the monthly report without it; `clients`, by id or name, every client that has systems without them; `to`, the addresses for a client that has none), `list` (`name`, and `from`: `found` or `index` with `kinds`, `systems` and `text`) and `review` (`filter`: `left`, `admins`, `no_two_step`, `unused`, `off_elsewhere` or `not_in_main`, everyone without it; `systems`: the only ones it looks at). |
 | `ask_first` | Optional. `false` lets a change go ahead without your OK, unless a lock asks for one. |
+
+### Systems of a task you made
+
+A task you made can run on several systems in each of its steps, so `systems` can also name one step,
+by its key:
+
+| Entry | What it does |
+|---|---|
+| `Website@tell` | The step `tell` runs only on Website, and on the other systems named for that step. |
+| `@tell` | The step `tell` runs on none of its systems. |
+| `Website` | Every step runs only on Website, and on the other systems named without a step. |
+
+A step that no entry names runs on all of its systems. **Make it a routine** writes these entries when you
+turned a system off in a step, and the routine's page shows them as ticks.
+
+```json
+{"task": {"id": "own:tell-the-teams", "systems": ["Website@tell"]}}
+```
 
 ### How a file tells you
 

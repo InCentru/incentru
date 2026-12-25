@@ -74,7 +74,7 @@ choose its steps, opens in up to four steps:
 
 When it is done, **Make it a routine** sets incentru to do the same by itself: it turns on the
 ready-made routine that runs this task, or opens a new routine that runs it every week with the
-same inputs, which you can change before saving. Every run has its own page, with each step's
+same inputs, on the systems you left turned on, which you can change before saving. Every run has its own page, with each step's
 result, **Undo** for each step that can be undone, and, for a run planned for later, a button to
 cancel it.
 

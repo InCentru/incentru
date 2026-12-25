@@ -562,6 +562,9 @@ func (e *Engine) request(r contract.Routine, d contract.DoTask, vars map[string]
 	}
 	if len(d.Systems) > 0 {
 		want := map[string]bool{}
+		conns := e.conns()
+		// What each step of a task a person made is limited to.
+		own, steps, whole := strings.HasPrefix(d.ID, tasks.PrefixOwn), map[string]map[string]bool{}, false
 		// A job runs only where somebody said it should.
 		only := strings.HasPrefix(d.ID, tasks.PrefixJob)
 		for _, s := range d.Systems {
@@ -579,11 +582,19 @@ func (e *Engine) request(r contract.Routine, d contract.DoTask, vars map[string]
 			if k, ok := strings.CutPrefix(s, "input."); ok {
 				s = fmt.Sprint(r.Inputs[k])
 			}
-			want[s] = true
+			named := slices.ContainsFunc(conns, func(c tasks.Conn) bool { return s == c.ID || s == c.Name })
+			if conn, step, ok := contract.StepSystem(s); own && ok && !named {
+				if steps[step] == nil {
+					steps[step] = map[string]bool{}
+				}
+				steps[step][conn] = true
+				continue
+			}
+			want[s], whole = true, true
 		}
 		if only {
 			req.Only = []string{}
-			for _, c := range e.conns() {
+			for _, c := range conns {
 				if want[c.ID] || want[c.Name] {
 					req.Only = append(req.Only, c.ID)
 				}
@@ -591,8 +602,13 @@ func (e *Engine) request(r contract.Routine, d contract.DoTask, vars map[string]
 			return req, nil
 		}
 		req.Systems = map[string]bool{}
-		for _, c := range e.conns() {
-			req.Systems[c.Name] = want[c.ID] || want[c.Name]
+		for _, c := range conns {
+			if whole {
+				req.Systems[c.Name] = want[c.ID] || want[c.Name]
+			}
+			for step, on := range steps {
+				req.Systems[c.Name+"@"+step] = on[c.ID] || on[c.Name]
+			}
 		}
 	}
 	return req, nil

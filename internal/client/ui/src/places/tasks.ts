@@ -360,6 +360,37 @@ export function chosen(form: Pick<TaskForm, "steps_by_system">, on: Record<strin
 }
 
 /**
+ * systemOn says a routine's task runs on the system, in that step of an own task. An entry
+ * "<system>@<step>" limits that step alone, and "@<step>" leaves all of its systems out.
+ */
+export function systemOn(systems: string[] | undefined, form: Pick<TaskForm, "steps_by_system">, sys: TaskFormSystem): boolean {
+  const all = systems || [];
+  const names = new Set(form.steps_by_system.map((s) => s.system));
+  const ofStep = (s: string) => !names.has(s) && /@[a-z][a-z0-9_]*$/.test(s);
+  const whole = all.filter((s) => !ofStep(s));
+  const here = all.filter((s) => ofStep(s) && s.endsWith("@" + sys.stage));
+  return (!whole.length || whole.includes(sys.system)) && (!here.length || here.includes(systemKey(sys)));
+}
+
+/** stepSystems are the entries that leave the systems turned off out of an own task's steps. */
+export function stepSystems(form: Pick<TaskForm, "steps_by_system">, on: (s: TaskFormSystem) => boolean): string[] {
+  return stages(form).flatMap((g) => {
+    const here = g.systems.filter(on);
+    if (here.length === g.systems.length) return [];
+    return here.length ? here.map(systemKey) : ["@" + g.key];
+  });
+}
+
+/** routineSystems are the systems a routine keeps from a run: none when it was all of them. */
+export function routineSystems(form: Pick<TaskForm, "id" | "choose" | "steps_by_system">, on: Record<string, boolean>, client = ""): string[] {
+  if (ownId(form.id)) return stepSystems(form, (s) => on[systemKey(s)] !== false);
+  if (client) return ["client:" + client];
+  const systems = form.steps_by_system.map((s) => s.system);
+  const ticked = systems.filter((s) => on[s]);
+  return form.choose || ticked.length < systems.length ? ticked : [];
+}
+
+/**
  * routineFrom is a new routine that runs the task again with the same inputs and steps: every
  * week, on this day at this hour, asking first. systems are the ones it runs on, all without them.
  */

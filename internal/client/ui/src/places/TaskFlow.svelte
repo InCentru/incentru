@@ -26,7 +26,7 @@
   import Steps from "../parts/Steps.svelte";
   import TaskLook from "../parts/TaskLook.svelte";
   import Welcome from "../parts/Welcome.svelte";
-  import { A_FEW, byPerson, changes, choosing, clientOf, chosen, count, csv, fillIn, leftOut, needed, over, overPeriod, ownId, permanent, perSystem, PICK, reportClient, routineFrom, runState, stages, systemKey, undoable } from "./tasks";
+  import { A_FEW, byPerson, changes, choosing, clientOf, chosen, count, csv, fillIn, leftOut, needed, over, overPeriod, ownId, permanent, perSystem, PICK, reportClient, routineFrom, routineSystems, runState, stages, systemKey, undoable } from "./tasks";
 
   type Stage = ReturnType<typeof stages>[number];
   type ChangeRow = ReturnType<typeof changes>[number];
@@ -361,7 +361,7 @@
       location.hash = "#routines";
       return;
     }
-    setDraft(routineFrom(form, inputs(), new Date(), chosen(form, stepsOn), clientOn ? ["client:" + clientOn] : form.choose || ticked.length < systems.length ? ticked : []));
+    setDraft(routineFrom(form, inputs(), new Date(), chosen(form, stepsOn), routineSystems(form, systemsOn, clientOn)));
     location.hash = to("routine", "new");
   }
 

@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 import type { Customer, TaskPlan, TaskSummary, TaskSystemView } from "../src/lib/types";
-import { changes, choosing, clientOf, count, csv, failedFirst, groups, nowFirst, once, perSystem, reportClient, routineFrom, runState, systemState } from "../src/places/tasks";
+import { changes, choosing, clientOf, count, csv, failedFirst, groups, nowFirst, once, perSystem, reportClient, routineFrom, routineSystems, runState, stepSystems, systemOn, systemState } from "../src/places/tasks";
 
 const task = (id: string, family: string, systems: string[], changes = false): TaskSummary =>
   ({ id, title: id, family, systems, changes, report: !changes, steps: 1 });
@@ -132,6 +132,29 @@ test("ticking just the systems of a client is choosing the client", () => {
   expect(clientOf(["a", "b", "c"], ["a", "b", "c"], clients, of)).toBe("");
   const r = routineFrom({ id: "every:website:up", title: "Up", inputs: [] }, {}, new Date(2026, 0, 5, 9), {}, ["client:k1"]);
   expect(r.do[0].task).toEqual({ id: "every:website:up", input: {}, systems: ["client:k1"] });
+});
+
+test("a routine keeps the systems that were ticked", () => {
+  const sys = (system: string, stage?: string) => ({ system, connector: "shop", steps: [], ...(stage ? { stage, stage_title: stage } : {}) });
+  const ready = { id: "recipe:someone_leaving", steps_by_system: [sys("A"), sys("B")] };
+  expect(routineSystems(ready, { A: true, B: false })).toEqual(["A"]);
+  expect(routineSystems(ready, { A: true, B: true })).toEqual([]);
+  expect(routineSystems(ready, { A: true, B: false }, "k1")).toEqual(["client:k1"]);
+  expect(routineSystems({ ...ready, choose: true }, { A: true, B: true })).toEqual(["A", "B"]);
+
+  const own = { id: "own:tidy", steps_by_system: [sys("A", "find"), sys("B", "find"), sys("A", "tell"), sys("B", "tell"), sys("A", "last")] };
+  const all = { "A@find": true, "B@find": true, "A@tell": true, "B@tell": true, "A@last": true };
+  expect(routineSystems(own, all)).toEqual([]);
+  expect(routineSystems(own, { ...all, "B@find": false })).toEqual(["A@find"]);
+  expect(routineSystems(own, { ...all, "A@tell": false, "B@tell": false })).toEqual(["@tell"]);
+
+  // The routine's page reads them back as they were chosen.
+  const on = (systems?: string[]) => own.steps_by_system.filter((s) => systemOn(systems, own, s)).map((s) => `${s.system}@${s.stage}`);
+  expect(on()).toEqual(Object.keys(all));
+  expect(on(["A@find"])).toEqual(["A@find", "A@tell", "B@tell", "A@last"]);
+  expect(on(["@tell"])).toEqual(["A@find", "B@find", "A@last"]);
+  expect(on(["B"])).toEqual(["B@find", "B@tell"]);
+  expect(stepSystems(own, (s) => systemOn(["B"], own, s))).toEqual(["B@find", "B@tell", "@last"]);
 });
 
 test("a client's report is never about another client's systems", () => {
