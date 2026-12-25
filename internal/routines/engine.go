@@ -535,6 +535,7 @@ func nameOf(id, title string) i18n.Msg {
 }
 
 func (e *Engine) start(ctx context.Context, r contract.Routine, run *Run, p *tasks.Plan, title i18n.Msg) bool {
+	what := p.SummaryMsg() // read before the run starts, which fills in the plan's later steps
 	tr, err := e.cfg.Tasks.Start(ctx, p.ID, e.by(r, run), time.Time{})
 	if err != nil {
 		run.State = StateFailed
@@ -542,7 +543,7 @@ func (e *Engine) start(ctx context.Context, r contract.Routine, run *Run, p *tas
 		return false
 	}
 	run.TaskRun = tr.ID
-	run.Did = append(run.Did, i18n.F("Started %s: %s.", title, p.SummaryMsg()))
+	run.Did = append(run.Did, i18n.F("Started %s: %s.", title, what))
 	return true
 }
 
