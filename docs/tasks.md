@@ -20,6 +20,8 @@ Before a task changes anything, its last step lists each change and waits for yo
     from groups.
   - Someone is joining: make a new colleague's accounts in every system from one form, with the
     same groups as someone who does the same work. See [Someone is joining](#someone-is-joining).
+  - Someone changes team: take them out of their old team's groups and add them to the new team's. See
+    [Someone changes team](#someone-changes-team).
   - Send an announcement: post the same message on several channels at once.
   - Who is an administrator?: everyone with administrator rights in each system. See
     [Who is an administrator](#who-is-an-administrator).
@@ -278,12 +280,40 @@ Because only the app and a terminal can show the passwords, a task an AI tool, a
 starts is handed to the app, which runs it and keeps the passwords for you. If the app doesn't start it
 within 10 minutes, `incentru up` makes the accounts and the passwords are lost: set new ones.
 
+## Someone changes team
+
+Choose who changes team, and under **Same access as** a colleague from the new team. In every system where
+both have an account, incentru compares their groups: the person leaves the ones the colleague is not in and
+joins the ones they lack. The check names every group, and you say OK once for all of them. Undoing the
+task puts every group back as it was.
+
+- **Administrator groups are apart.** The ones the person has and the colleague doesn't come off in a
+  step of their own, which you can turn off. The colleague's are never given by themselves: the check names
+  what is left out, and you tick "Give them administrator rights" for the system to give them too.
+- **A system is left out, with the reason,** when one of the two has no account there, when the colleague's
+  account is turned off, when incentru does not have the whole list of people and groups, or when more than
+  200 groups would come off or be added at once. When only the person has an account, check there yourself
+  whether they still need it.
+- **The only member.** The check says so when nobody else is in a group the person leaves. Some systems refuse
+  to empty a group.
+- Only groups change. The person's department, manager and job title stay as they are.
+
+incentru compares the lists it keeps of your systems, which can be some minutes old ([Find people and
+things](find.md)). To do it on a later day, choose the day under **When?**. It then makes the changes you
+checked.
+
+Only systems whose connector can change groups for this task take part, such as your directory (LDAP, Active
+Directory or SCIM).
+
 ## When a step fails
 
 A task such as **Someone is leaving** or **Someone is joining** runs in several systems. When a step fails in
 one of them, the later steps of that system don't run, and the task goes on in the others: files that
 can't be handed over in one system don't leave the person's account on in the next. The run counts as
 failed, and shows which step failed.
+
+**Someone changes team** goes on in the same system too: when one group can't be left, the person still gets the
+groups of the new team.
 
 Steps that wait some days in the other systems still run on their day. Until then the run shows as failed
 in the app, and as `waiting` on a server.

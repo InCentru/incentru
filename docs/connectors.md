@@ -1379,22 +1379,23 @@ Key `scim`, declarative module, version 1.0.0, published by incentru. Capabiliti
 | Action | | What it does |
 |---|---|---|
 | `activate_user` (Activate a user) | changes | Marks a user active again. |
-| `add_to_group` (Add to a group) | changes | Adds a user to a group. |
+| `add_to_group` (Add to a group) | changes | Adds a user to a group. Nothing changes when they are already a member. |
 | `create_user` (Create a user) | changes | Creates a user, active unless told otherwise. |
 | `deactivate_user` (Deactivate a user) | changes | Marks a user inactive, so the user can no longer sign in. |
 | `delete_user` (Delete a user) | changes | Deletes a user; it is not an error when the user does not exist. |
 | `find_group` (Find a group) | reads | Finds one group by its exact name. |
 | `find_user` (Find a user) | reads | Finds one user by user name or by email address. |
+| `get_group` (Get a group) | reads | Reads one group by id, with the ids of its members; found is false when there is no such group. |
 | `get_user` (Get a user) | reads | Reads one user by id; found is false when there is no such user. |
 | `list_groups` (List groups) | reads | Lists the groups, a page at a time, with the ids of their members. |
 | `list_users` (List users) | reads | Lists the users, a page at a time, with their email addresses, groups and roles. |
-| `remove_from_group` (Remove from a group) | changes | Removes a user from a group. |
+| `remove_from_group` (Remove from a group) | changes | Removes a user from a group. Nothing changes when they are not a member. |
 
 **Privacy defaults** on this connector's connections
 
 - personal: `display_name`, `email`, `emails`, `family_name`, `given_name`, `name`
 - identifier: `external_id`, `group_id`, `members`, `user_id`, `user_name`
-- organisational: `added`, `deleted`, `found`, `groups`, `next_start_index`, `removed`, `roles`, `total`
+- organisational: `added`, `changed`, `deleted`, `found`, `groups`, `next_start_index`, `removed`, `roles`, `total`
 - recommended preset for new connections: `hide-people`
 
 <a id="secret"></a>

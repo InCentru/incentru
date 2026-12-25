@@ -503,15 +503,22 @@ func settings(c Conn) map[string]any {
 	return out
 }
 
-// groupIDs are the ids of the account's groups in its system: the groups that list it as a
-// member, and the ones the system lists on the account, by id or name.
-func groupIDs(snap *index.Snapshot, a *index.Account) []any {
+// memberKeys are what a group may list the account as, in small letters: its addresses, id and
+// login.
+func memberKeys(a *index.Account) map[string]bool {
 	keys := map[string]bool{}
 	for _, k := range append(a.AllEmails(), a.ID, a.Login) {
 		if k = strings.ToLower(strings.TrimSpace(k)); k != "" {
 			keys[k] = true
 		}
 	}
+	return keys
+}
+
+// groupIDs are the ids of the account's groups in its system: the groups that list it as a
+// member, and the ones the system lists on the account, by id or name.
+func groupIDs(snap *index.Snapshot, a *index.Account) []any {
+	keys := memberKeys(a)
 	out := []any{}
 	add := func(id string) {
 		if id != "" && !slices.Contains(out, any(id)) {

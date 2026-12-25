@@ -7,6 +7,7 @@
 package index
 
 import (
+	"slices"
 	"strings"
 	"time"
 )
@@ -192,6 +193,14 @@ func (s *Snapshot) upgrade() {
 func (s *Snapshot) PeopleWhole() bool {
 	e := s.entry(KindPerson, "")
 	return !s.LastFull.IsZero() && !s.Partial && len(s.Accounts) > 0 && (e == nil || e.Unread == "")
+}
+
+// GroupsWhole says the snapshot holds every person and every group of the system, and so all the
+// groups someone is in: PeopleWhole holds, and no list of groups was refused in the last refresh.
+func (s *Snapshot) GroupsWhole() bool {
+	return s.PeopleWhole() && !slices.ContainsFunc(s.Entries, func(e SnapshotEntry) bool {
+		return e.Kind == KindGroup && e.Unread != ""
+	})
 }
 
 // lists says whether the snapshot listed the entry (kind, entry).

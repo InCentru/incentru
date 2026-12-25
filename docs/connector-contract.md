@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 to 14, and host API 1, and runs
+This version of incentru reads contract 1, declarative languages 1 to 15, and host API 1, and runs
 all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
 API.
 
@@ -625,7 +625,7 @@ A module that sends mail only from an address its owner must choose declares the
 
 A recipe is a ready-made task that incentru ships, with its own title, inputs and place in the
 app: `update_website` (Update the website safely), `refund_order` (Refund an order),
-`someone_leaving` (Someone is leaving), `someone_joining` (Someone is joining), `announcement` (Send an announcement) and `report` (Monthly
+`someone_leaving` (Someone is leaving), `someone_joining` (Someone is joining), `changing_team` (Someone changes team), `announcement` (Send an announcement) and `report` (Monthly
 report). A module joins one with `recipe`, and contributes the steps that do that job in its system.
 Incentru puts the steps of every connection that joined into one task, and asks the recipe's inputs
 once. A joining task takes the recipe's inputs and declares none of its own. One more ready-made
@@ -678,6 +678,45 @@ A task that joins `someone_joining` makes the account of a new person:
   `taken` when the system can say it itself.
 - The action that makes the account may return `login`, when the system signs people in with another
   name than it was given, and `must_change: true` when it asks for a new password at the first sign-in.
+
+A task that joins `changing_team` moves someone from the groups of one team to those of another. It needs
+`"language": 15`:
+
+```json
+{"key": "changing", "title": "Change their groups", "recipe": "changing_team",
+ "steps": [
+   {"key": "leave", "title": "Take them out of the old team's groups", "action": "remove_from_group",
+    "optional": true, "each": "input.person.old_groups",
+    "input": {"group": "item", "id": "input.person.id"}},
+   {"key": "leave_admin", "title": "Take away their administrator rights", "action": "remove_from_group",
+    "optional": true, "after_failure": true, "each": "input.person.old_admin_groups",
+    "input": {"group": "item", "id": "input.person.id"}},
+   {"key": "join", "title": "Add them to the new team's groups", "action": "add_to_group",
+    "optional": true, "after_failure": true, "each": "input.person.new_groups",
+    "input": {"group": "item", "id": "input.person.id"}},
+   {"key": "join_admin", "title": "Give them administrator rights", "action": "add_to_group",
+    "optional": true, "off": true, "admin": true, "after_failure": true, "each": "input.person.new_admin_groups",
+    "input": {"group": "item", "id": "input.person.id"}}
+ ]}
+```
+
+- Its inputs are `person` and `colleague`, someone in the new team. incentru compares the two and gives the
+  steps four lists of group ids on `input.person`, so a module never works them out itself:
+
+  | List | The groups |
+  |---|---|
+  | `old_groups` | the person is in and the colleague is not |
+  | `old_admin_groups` | the same, for those that give administrator rights |
+  | `new_groups` | the colleague is in and the person is not |
+  | `new_admin_groups` | the same, for those that give administrator rights. A step that changes something with it needs `admin` |
+
+- The lists come from the module's `index`, which must say who is in which group: `members` of a group, or
+  `groups` of a person. A system is left out when either has no account there, when the colleague's is turned
+  off, or when incentru could not read every person and group.
+- Leave groups out of the `index` that the system fills by a rule: nobody can be added to them or taken out.
+- Both actions should return `"changed": false` when the group already is as asked, name each other in `undo`,
+  and have a `preview` that names the group.
+- `after_failure` on the later steps adds the new groups also when one of the old ones can't be left.
 
 A task that joins `report` may only have steps that read: every step shows its result with `show`,
 and the results appear at once. The ready-made reports `helpdesk_report` (Weekly helpdesk report)

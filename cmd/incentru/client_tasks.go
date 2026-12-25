@@ -586,6 +586,9 @@ func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskS
 			for _, it := range st.Items {
 				iv := client.TaskItemView{ID: it.ID, State: it.State, Preview: translatePreview(it.Preview, lang, t.fn()),
 					Problems: it.Problems, Message: it.Message, Due: it.Due, CanUndo: it.CanUndo()}
+				for _, w := range it.Warnings {
+					iv.Problems = append(slices.Clone(iv.Problems), w.In(lang, words))
+				}
 				if it.Note != nil {
 					iv.Message = it.Note.In(lang, words)
 				}

@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 14,
+  "language": 15,
   "kind": "builtin",
   "key": "ldap",
   "name": "LDAP and Active Directory",
@@ -174,7 +174,17 @@
         "input": {"group_dn": "item", "member_dn": "steps.create.out.dn"}},
        {"key": "admin", "title": "Give them administrator rights", "action": "group_add_member", "each": "input.colleague.admin_groups",
         "optional": true, "off": true, "admin": true,
-        "input": {"group_dn": "item", "member_dn": "steps.create.out.dn"}}]}
+        "input": {"group_dn": "item", "member_dn": "steps.create.out.dn"}}]},
+    {"key": "changing", "title": "Change their directory groups", "recipe": "changing_team",
+     "steps": [
+       {"key": "leave", "title": "Take them out of the old team's groups", "action": "group_remove_member", "each": "input.person.old_groups",
+        "optional": true, "input": {"group_dn": "item", "member_dn": "input.person.id"}},
+       {"key": "leave_admin", "title": "Take away their administrator rights", "action": "group_remove_member", "each": "input.person.old_admin_groups",
+        "optional": true, "after_failure": true, "input": {"group_dn": "item", "member_dn": "input.person.id"}},
+       {"key": "join", "title": "Add them to the new team's groups", "action": "group_add_member", "each": "input.person.new_groups",
+        "optional": true, "after_failure": true, "input": {"group_dn": "item", "member_dn": "input.person.id"}},
+       {"key": "join_admin", "title": "Give them administrator rights", "action": "group_add_member", "each": "input.person.new_admin_groups",
+        "optional": true, "off": true, "admin": true, "after_failure": true, "input": {"group_dn": "item", "member_dn": "input.person.id"}}]}
   ],
   "actions": {
     "search": {
@@ -712,6 +722,10 @@
   },
   "translations": {
     "ro": {
+      "Change their directory groups": "Schimbă-i grupurile din director",
+      "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Add them to the new team's groups": "Adaugă-l în grupurile echipei noi",
       "Make their directory account": "Fă-i contul din director",
       "First name": "Prenume",
       "Last name": "Nume de familie",

@@ -41,7 +41,8 @@
         11,
         12,
         13,
-        14
+        14,
+        15
       ]
     },
     "host": {
@@ -570,6 +571,7 @@
             "refund_order",
             "someone_leaving",
             "someone_joining",
+            "changing_team",
             "announcement",
             "report"
           ]

@@ -710,6 +710,9 @@ func printPlan(w io.Writer, p *tasks.Plan) {
 				for _, pb := range it.Problems {
 					fmt.Fprintf(w, "      Problem: %s\n", pb)
 				}
+				for _, m := range it.Warnings {
+					fmt.Fprintf(w, "      Note: %s\n", m.English())
+				}
 				if it.Shown != nil {
 					printShown(w, it.Shown)
 				}

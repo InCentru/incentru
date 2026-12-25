@@ -1,7 +1,7 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 11,
+  "language": 15,
   "key": "scim",
   "name": "SCIM",
   "version": "1.0.0",
@@ -83,7 +83,17 @@
        {"key": "admin", "title": "Give them administrator rights", "action": "add_to_group", "each": "input.colleague.admin_groups",
         "optional": true, "off": true, "admin": true,
         "input": {"group_id": "item", "user_id": "steps.create.out.user_id"},
-        "undo": {"action": "remove_from_group", "input": {"group_id": "input.group_id", "user_id": "input.user_id"}}}]}
+        "undo": {"action": "remove_from_group", "input": {"group_id": "input.group_id", "user_id": "input.user_id"}}}]},
+    {"key": "changing", "title": "Change their groups", "recipe": "changing_team",
+     "steps": [
+       {"key": "leave", "title": "Take them out of the old team's groups", "action": "remove_from_group", "each": "input.person.old_groups",
+        "optional": true, "input": {"group_id": "item", "user_id": "input.person.id"}},
+       {"key": "leave_admin", "title": "Take away their administrator rights", "action": "remove_from_group", "each": "input.person.old_admin_groups",
+        "optional": true, "after_failure": true, "input": {"group_id": "item", "user_id": "input.person.id"}},
+       {"key": "join", "title": "Add them to the new team's groups", "action": "add_to_group", "each": "input.person.new_groups",
+        "optional": true, "after_failure": true, "input": {"group_id": "item", "user_id": "input.person.id"}},
+       {"key": "join_admin", "title": "Give them administrator rights", "action": "add_to_group", "each": "input.person.new_admin_groups",
+        "optional": true, "off": true, "admin": true, "after_failure": true, "input": {"group_id": "item", "user_id": "input.person.id"}}]}
   ],
   "actions": {
     "find_user": {
@@ -564,9 +574,41 @@
       ],
       "output": "cel.bind(xs, objects(get(r.find.body, 'Resources')), cel.bind(g, size(xs) > 0 ? xs[0] : {}, {'found': size(g) > 0, 'group_id': get(g, 'id'), 'name': get(g, 'displayName')}))"
     },
+    "get_group": {
+      "title": "Get a group",
+      "description": "Reads one group by id, with the ids of its members; found is false when there is no such group.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "title": "Group",
+            "x-help": "Search by the group's name.",
+            "x-kind": "group",
+            "x-field": "id",
+            "type": "string",
+            "description": "the SCIM group id, as find_group gives it"
+          }
+        },
+        "required": ["group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {"type": "boolean"},
+          "group_id": {"type": "string"},
+          "name": {"type": "string"},
+          "members": {"type": "array", "items": {"type": "string"}}
+        }
+      },
+      "classes": {"group_id": "identifier", "name": "personal", "members": "identifier", "found": "organisational"},
+      "require": ["group_id"],
+      "requests": [{"name": "get", "method": "GET", "path": "'/Groups/' + seg(input.group_id)", "ok_status": [404]}],
+      "output": "cel.bind(g, r.get.status == 404.0 ? {} : obj(r.get.body), {'found': size(g) > 0, 'group_id': get(g, 'id'), 'name': get(g, 'displayName'), 'members': objects(get(g, 'members', [])).map(x, text(get(x, 'value')))})"
+    },
     "add_to_group": {
       "title": "Add to a group",
-      "description": "Adds a user to a group.",
+      "description": "Adds a user to a group. Nothing changes when they are already a member.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -591,23 +633,33 @@
       },
       "output_schema": {
         "type": "object",
-        "properties": {"group_id": {"type": "string"}, "user_id": {"type": "string"}, "added": {"type": "boolean"}}
+        "properties": {"group_id": {"type": "string"}, "user_id": {"type": "string"}, "added": {"type": "boolean"}, "changed": {"type": "boolean", "description": "false when the group already was as asked"}}
       },
-      "classes": {"group_id": "identifier", "user_id": "identifier", "added": "organisational"},
+      "classes": {"group_id": "identifier", "user_id": "identifier", "added": "organisational", "changed": "organisational"},
       "require": ["group_id", "user_id"],
       "requests": [
+        {"name": "group", "method": "GET", "path": "'/Groups/' + seg(input.group_id)", "optional": true},
         {
+          "name": "add",
+          "when": "!('group' in r && r.group.status == 200.0 && objects(get(r.group.body, 'members', [])).exists(x, text(get(x, 'value')) == input.user_id))",
           "method": "PATCH",
           "path": "'/Groups/' + seg(input.group_id)",
           "headers": {"Content-Type": "'application/scim+json'"},
           "json": "{'schemas': ['urn:ietf:params:scim:api:messages:2.0:PatchOp'], 'Operations': [{'op': 'add', 'path': 'members', 'value': [{'value': input.user_id}]}]}"
         }
       ],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'added': true}"
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'added': true, 'changed': 'add' in r}",
+      "preview": {
+        "read": "get_group",
+        "input": "{'group_id': input.group_id}",
+        "target": "before == null ? input.group_id : text(first([before.name, input.group_id]))",
+        "rows": "before == null || size(before.members) == 0 ? [{'field': 'Member', 'after': 'yes'}] : [{'field': 'Member', 'before': before.members.exists(x, x == input.user_id) ? 'yes' : 'no', 'after': 'yes'}]"
+      },
+      "undo": "remove_from_group"
     },
     "remove_from_group": {
       "title": "Remove from a group",
-      "description": "Removes a user from a group.",
+      "description": "Removes a user from a group. Nothing changes when they are not a member.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -632,9 +684,9 @@
       },
       "output_schema": {
         "type": "object",
-        "properties": {"group_id": {"type": "string"}, "user_id": {"type": "string"}, "removed": {"type": "boolean"}}
+        "properties": {"group_id": {"type": "string"}, "user_id": {"type": "string"}, "removed": {"type": "boolean"}, "changed": {"type": "boolean", "description": "false when the group already was as asked"}}
       },
-      "classes": {"group_id": "identifier", "user_id": "identifier", "removed": "organisational"},
+      "classes": {"group_id": "identifier", "user_id": "identifier", "removed": "organisational", "changed": "organisational"},
       "require": ["group_id", "user_id"],
       "checks": [
         {
@@ -643,14 +695,24 @@
         }
       ],
       "requests": [
+        {"name": "group", "method": "GET", "path": "'/Groups/' + seg(input.group_id)", "optional": true},
         {
+          "name": "remove",
+          "when": "!('group' in r && r.group.status == 200.0 && size(objects(get(r.group.body, 'members', []))) > 0 && !objects(get(r.group.body, 'members', [])).exists(x, text(get(x, 'value')) == input.user_id))",
           "method": "PATCH",
           "path": "'/Groups/' + seg(input.group_id)",
           "headers": {"Content-Type": "'application/scim+json'"},
           "json": "{'schemas': ['urn:ietf:params:scim:api:messages:2.0:PatchOp'], 'Operations': [{'op': 'remove', 'path': 'members[value eq \"' + input.user_id + '\"]'}]}"
         }
       ],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'removed': true}"
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'removed': true, 'changed': 'remove' in r}",
+      "preview": {
+        "read": "get_group",
+        "input": "{'group_id': input.group_id}",
+        "target": "before == null ? input.group_id : text(first([before.name, input.group_id]))",
+        "rows": "before == null || size(before.members) == 0 ? [{'field': 'Member', 'after': 'no'}] : [{'field': 'Member', 'before': before.members.exists(x, x == input.user_id) ? 'yes' : 'no', 'after': 'no'}]"
+      },
+      "undo": "add_to_group"
     }
   },
   "checks": [
@@ -731,6 +793,15 @@
   },
   "translations": {
     "ro": {
+      "Change their groups": "Schimbă-i grupurile",
+      "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Add them to the new team's groups": "Adaugă-l în grupurile echipei noi",
+      "Get a group": "Obține un grup",
+      "Reads one group by id, with the ids of its members; found is false when there is no such group.": "Citește un grup după id, cu id-urile membrilor lui; found este false când nu există un astfel de grup.",
+      "Member": "Membru",
+      "yes": "da",
+      "no": "nu",
       "Make their account": "Fă-i contul",
       "Check that the user name is free": "Verifică dacă numele de utilizator este liber",
       "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
@@ -807,8 +878,8 @@
       "Finds one group by its exact name.": "Găsește un grup după numele lui exact.",
       "Group": "Grup",
       "Search by the group's name.": "Caută după numele grupului.",
-      "Adds a user to a group.": "Adaugă un utilizator într-un grup.",
-      "Removes a user from a group.": "Scoate un utilizator dintr-un grup."
+      "Adds a user to a group. Nothing changes when they are already a member.": "Adaugă un utilizator într-un grup. Nu se schimbă nimic dacă este deja membru.",
+      "Removes a user from a group. Nothing changes when they are not a member.": "Scoate un utilizator dintr-un grup. Nu se schimbă nimic dacă nu este membru."
     }
   }
 }

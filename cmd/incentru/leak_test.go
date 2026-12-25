@@ -699,6 +699,13 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 	ai.tool("run_task", map[string]any{"task": "recipe:someone_joining", "inputs": map[string]any{
 		"first_name": "Ana", "last_name": "Person", "login": aUID, "email": aMail, "colleague": aMail}, "dry_run": true})
 	ai.tool("run_task", map[string]any{"task": "recipe:someone_joining", "inputs": joining})
+	changing := map[string]any{"person": aMail, "colleague": bMail}
+	text, _ = ai.tool("run_task", map[string]any{"task": "recipe:changing_team", "inputs": changing, "dry_run": true})
+	if !strings.Contains(text, "group_remove_member") && !strings.Contains(text, "leave") {
+		t.Fatalf("the dry run of someone changing team: %s", text)
+	}
+	ai.tool("run_task", map[string]any{"task": "recipe:changing_team", "inputs": map[string]any{"person": aMail, "colleague": aMail}, "dry_run": true})
+	ai.tool("run_task", map[string]any{"task": "recipe:changing_team", "inputs": changing})
 	ai.change(ldap("group_add_member"), map[string]any{"group_dn": groupDN, "member_dn": person("clone.one")})
 	ai.change(ldap("group_remove_member"), map[string]any{"group_dn": groupDN, "member_dn": bDN})
 	ai.action(ldap("group_add_member"), map[string]any{"group_dn": "cn=no-such-group,ou=groups," + demo.BaseDN, "member_dn": aDN})

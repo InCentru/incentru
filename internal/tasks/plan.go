@@ -192,6 +192,8 @@ type Item struct {
 	Input    map[string]any    `json:"input,omitempty"`
 	Preview  *approval.Preview `json:"preview,omitempty"`
 	Problems []string          `json:"problems,omitempty"`
+	// Warnings are what the person should know before they say OK; the item runs all the same.
+	Warnings []i18n.Msg `json:"warnings,omitempty"`
 	// What a run did.
 	State   string         `json:"state,omitempty"`
 	Due     time.Time      `json:"due,omitzero"`
@@ -472,6 +474,11 @@ func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checke
 	if s.LeftOut == nil {
 		d.Inputs, in, left, s.LeftOut = d.form(part, in, left, e.cfg.Now())
 	}
+	if s.LeftOut == nil && d.changing() {
+		if err := checkTeams(in, from.searcher); err != nil {
+			return s, err
+		}
+	}
 	s.fill(d, part, in, left, from.searcher)
 	if s.LeftOut == nil {
 		if d.joining() {
@@ -495,6 +502,9 @@ func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checke
 		}
 	}
 	e.planSystem(ctx, p, s, s.Spec, p.req, jobs)
+	if d.changing() {
+		s.teamSteps(snapOf(from.searcher, part.Conn))
+	}
 	return s, nil
 }
 
@@ -510,6 +520,9 @@ func (s *System) fill(d Def, part Part, in map[string]any, left []string, search
 			s.Bound, s.LeftOut = bindAction(d.Inputs, in, part.Conn, actionOf(part), searcher)
 		} else {
 			s.Bound, s.LeftOut = bind(d.Inputs, in, part.Conn, searcher)
+			if d.changing() {
+				s.LeftOut = compareTeams(s.Bound, snapOf(searcher, part.Conn), part.Conn.Name, s.LeftOut)
+			}
 		}
 	}
 	if d.Action {
