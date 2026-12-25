@@ -136,3 +136,17 @@ func TestJoiningTasksNeedLanguage11(t *testing.T) {
 		}
 	}
 }
+
+func TestAStepThatReadsNowNeedsLanguage14(t *testing.T) {
+	for expr, want := range map[string]int{
+		"day(now, -30)":  JobsLanguage,
+		"'open now'":     TasksLanguage,
+		"conn.now + ''":  TasksLanguage,
+		"input.now_open": TasksLanguage,
+	} {
+		m := Module{Tasks: []Task{{Key: "t", Steps: []Step{{Key: "s", Action: "a", Input: map[string]string{"x": expr}}}}}}
+		if need, _ := m.LanguageNeeded(); need != want {
+			t.Errorf("%s needs language %d, want %d", expr, need, want)
+		}
+	}
+}

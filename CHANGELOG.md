@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A task's steps can use relative days.** `now` and `day(now, -30)` work in the steps of an integration's tasks, as
+  they do in watches, for tasks such as "deals nobody has changed for 30 days". See
+  [Steps](docs/connector-contract.md#steps).
 - **The marketplace says what you can do with each integration.** A page on
   [marketplace.incentru.com](https://marketplace.incentru.com) starts with the jobs that need no AI, what incentru can
   keep an eye on and what it adds to reports, says how the system connects, and has a button that opens the app to add

@@ -383,6 +383,13 @@ func (m *Module) LanguageNeeded() (int, string) {
 		if t.Job != "" {
 			return JobsLanguage, "a task's job"
 		}
+		for _, s := range t.Steps {
+			for _, e := range s.Exprs() {
+				if ReadsNow(e) {
+					return JobsLanguage, "now in a task's step"
+				}
+			}
+		}
 	}
 	if m.Recognise != nil {
 		return ConnectLanguage, "recognise"

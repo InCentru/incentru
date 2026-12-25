@@ -206,6 +206,9 @@ type Item struct {
 	UndoInput  map[string]any `json:"undo_input,omitempty"`
 	// Unchanged is set when the action said it changed nothing, so there is nothing to undo.
 	Unchanged bool `json:"unchanged,omitempty"`
+
+	// bind is Input as Binding compares it, when Input was worked out from the time.
+	bind map[string]any
 }
 
 // Shown is what a step that reads shows: one value, or a table.
@@ -705,7 +708,7 @@ func (e *Engine) items(st *Step, cs contract.Step, vars map[string]any) ([]*Item
 		if err != nil {
 			return nil, err
 		}
-		return []*Item{{ID: st.ID, Input: in}}, nil
+		return []*Item{{ID: st.ID, Input: in, bind: e.bindInput(cs.Input, vars)}}, nil
 	}
 	list, err := connector.EvalTask(cs.Each, vars)
 	if err != nil {
@@ -722,9 +725,29 @@ func (e *Engine) items(st *Step, cs contract.Step, vars map[string]any) ([]*Item
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, &Item{ID: fmt.Sprintf("%s/%d", st.ID, i+1), Item: x, Input: in})
+		out = append(out, &Item{ID: fmt.Sprintf("%s/%d", st.ID, i+1), Item: x, Input: in, bind: e.bindInput(cs.Input, v)})
 	}
 	return out, nil
+}
+
+// bindInput is the input worked out as at the start of the day, or nil when no expression reads
+// the time. Plans made on the same day then have the same binding, although now has moved on.
+func (e *Engine) bindInput(exprs map[string]string, vars map[string]any) map[string]any {
+	reads := false
+	for _, expr := range exprs {
+		reads = reads || contract.ReadsNow(expr)
+	}
+	if !reads {
+		return nil
+	}
+	now := e.cfg.Now()
+	v := maps.Clone(vars)
+	v["now"] = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).Format(time.RFC3339)
+	in, err := evalInput(exprs, v)
+	if err != nil {
+		return nil
+	}
+	return in
 }
 
 func withItem(vars map[string]any, item any) map[string]any {
@@ -756,7 +779,8 @@ func (e *Engine) vars(s *System, results map[string]any, extra map[string]any) m
 	for k, v := range results {
 		steps[k] = v
 	}
-	v := map[string]any{"input": s.Bound, "steps": steps, "conn": settings(s.conn), "item": nil, "out": nil, "before": nil}
+	v := map[string]any{"input": s.Bound, "steps": steps, "conn": settings(s.conn), "item": nil, "out": nil, "before": nil,
+		"now": e.cfg.Now().Format(time.RFC3339)}
 	for k, x := range extra {
 		v[k] = x
 	}
@@ -1097,7 +1121,8 @@ func sortedKeys(m map[string]any) []string {
 // Binding is what the plan changes, for binding an approval to it: each change step that is on,
 // with the input of each of its items, and whether it is worked out when it runs. A step of an
 // own task that waits for an earlier one counts with where its details come from, also when it
-// only reads: a later change may use what it finds. Two plans with the same binding make the same
+// only reads: a later change may use what it finds. An input worked out from the time counts as at
+// the start of the day. Two plans with the same binding make the same
 // changes.
 func (p *Plan) Binding() []any {
 	var out []any
@@ -1124,7 +1149,11 @@ func (p *Plan) Binding() []any {
 			}
 			var items []any
 			for _, it := range st.Items {
-				items = append(items, map[string]any{"id": it.ID, "input": it.Input})
+				in := it.Input
+				if it.bind != nil {
+					in = it.bind
+				}
+				items = append(items, map[string]any{"id": it.ID, "input": in})
 			}
 			b := map[string]any{"id": st.ID, "later": st.Later, "items": items}
 			if len(st.each) > 0 {

@@ -174,8 +174,9 @@ type ShowColumn struct {
 //   - conn: the connection's settings, without secrets;
 //   - item: the current item of each;
 //   - out: the step's own output (expect, show, undo);
-//   - before: what the action's preview read before the change (undo).
-var StepScope = []string{"input", "steps", "conn", "item", "out", "before"}
+//   - before: what the action's preview read before the change (undo);
+//   - now: the time the step is worked out, as RFC 3339 text.
+var StepScope = []string{"input", "steps", "conn", "item", "out", "before", "now"}
 
 var (
 	// TaskFamilies are the kinds of work a task belongs to.
@@ -449,6 +450,16 @@ func ReadsInput(expr, key string) bool {
 	}
 	k := regexp.QuoteMeta(key)
 	return regexp.MustCompile(`(?:^|[^A-Za-z0-9_.])input\s*\.\s*` + k + `(?:[^A-Za-z0-9_]|$)|["']` + k + `(?:["'.\[])`).MatchString(expr)
+}
+
+var (
+	quotedText = regexp.MustCompile(`'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"`)
+	nowWord    = regexp.MustCompile(`(?:^|[^A-Za-z0-9_.])now\b`)
+)
+
+// ReadsNow says a step's expression reads the time, now.
+func ReadsNow(expr string) bool {
+	return nowWord.MatchString(quotedText.ReplaceAllString(expr, "''"))
 }
 
 func checkSteps(m Module, t Task) error {
