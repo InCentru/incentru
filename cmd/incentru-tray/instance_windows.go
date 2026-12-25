@@ -71,6 +71,8 @@ func send(stateDir string, r request) error {
 		return signal(quitName)
 	case "start":
 		return signal(startName)
+	case "copy":
+		return err // an app without tray.sock has no way to do it
 	default:
 		return signal(openName)
 	}

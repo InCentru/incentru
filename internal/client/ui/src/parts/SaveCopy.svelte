@@ -97,7 +97,7 @@
             </table>
           </div>
         {/if}
-        <p class="warn">{t("Read it before you send it. A name incentru doesn't know from your systems can still be in it.")}</p>
+        <p class="warn">{t("Read it before you send it. A name that is in no system and not in your own words stays in the text.")}</p>
         {@render formats()}
         {#if saved}
           <p class="line">{t("Saved in Downloads: {name}", { name: saved })} · <a href={to("copy")}>{t("Put the names back in a reply")}</a></p>

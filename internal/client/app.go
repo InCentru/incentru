@@ -52,6 +52,9 @@ type AppState struct {
 	// NextRoutine says when the next routine runs, and opens the tasks; nil when none is on a
 	// schedule.
 	NextRoutine *AppItem `json:"next_routine,omitempty"`
+	// Shortcuts are the keys to ask the system for, when they are on, and what the app last
+	// reported came of it.
+	Shortcuts ShortcutsView `json:"shortcuts"`
 }
 
 // AppNeeds are the things that need the owner: changes that wait for approval, newest first,
@@ -121,6 +124,17 @@ func appLabels(lang string) map[string]string {
 		"starting":         i18n.T(lang, "incentru is starting…"),
 		"stopped":          i18n.T(lang, "incentru stopped. Choose Open incentru to try again."),
 		"paused":           i18n.T(lang, "AI access is paused"),
+		// Copying safely from the menu or a shortcut.
+		"safe":         i18n.T(lang, "Make what I copied safe"),
+		"back":         i18n.T(lang, "Put the names back in what I copied"),
+		"clip_holding": i18n.T(lang, "incentru is making this safe…"),
+		"clip_reading": i18n.T(lang, "incentru is reading what you copied…"),
+		"safe_failed":  i18n.T(lang, "Not made safe. What you copied still has the names."),
+		"safe_lost":    i18n.T(lang, "Not made safe. Copy the text again."),
+		"back_failed":  i18n.T(lang, "The names were not put back. What you copied is as it was."),
+		"clip_changed": i18n.T(lang, "You copied something else meanwhile, so nothing was replaced."),
+		"clip_no_text": i18n.T(lang, "What you copied has no text, so nothing was replaced."),
+		"clip_unread":  i18n.T(lang, "incentru could not read what you copied."),
 		// The macOS menu bar's menus while the window is in front.
 		"hide":       i18n.T(lang, "Hide incentru"),
 		"edit":       i18n.T(lang, "Edit"),
@@ -137,14 +151,14 @@ func appLabels(lang string) map[string]string {
 
 // appState gathers what the app shows.
 func (s *Server) appState(ctx context.Context) AppState {
-	lang := s.ops.Language(ctx)
-	if !i18n.IsSupported(lang) {
-		lang = i18n.English
-	}
+	lang := s.ownerLang(ctx)
 	ctx = i18n.WithLang(ctx, lang)
 	out := AppState{Lang: lang, Labels: appLabels(lang), Needs: AppNeeds{More: []AppItem{}}}
 	if s.stateDir != "" {
 		out.Paused = statedir.Paused(s.stateDir)
+	}
+	if v, err := s.ops.Shortcuts(ctx); err == nil {
+		out.Shortcuts = v
 	}
 	if v, err := s.ops.Approvals(ctx); err == nil {
 		var waiting []ApprovalSummary

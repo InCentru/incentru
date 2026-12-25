@@ -511,11 +511,26 @@ func ParseTable(raw []byte) (*Table, error) {
 			continue
 		}
 		t.byVal[valueKey(v)] = tok
-		if kind, _, ok := strings.Cut(strings.TrimPrefix(tok, "["), " "); ok {
-			t.counts[kind]++
-		}
+		t.Reserve([]string{tok})
 	}
 	return t, nil
+}
+
+// maxReserved is the highest number Reserve keeps free. A table never gets that far.
+const maxReserved = 1_000_000
+
+// Reserve keeps the table from giving out the placeholders in tokens, or any with a lower number
+// of their kind, for a value it has not seen yet.
+func (t *Table) Reserve(tokens []string) {
+	for _, tok := range tokens {
+		if whole, _, ok := partOf(tok); ok {
+			tok = whole
+		}
+		kind, num, ok := strings.Cut(strings.Trim(tok, "[]"), " ")
+		if n, err := strconv.Atoi(num); ok && err == nil && n <= maxReserved {
+			t.counts[kind] = max(t.counts[kind], n)
+		}
+	}
 }
 
 // Map returns the table's entries.
@@ -912,6 +927,13 @@ func (v *Values) Replace(text string, tok func(value, matched string) string) st
 	return v.ix.replace(text, tok)
 }
 
+// Spans returns where the values of the set are in text, as the start and end of each, in order.
+func (v *Values) Spans(text string) [][]int {
+	var out [][]int
+	v.ix.each(text, func(from, to int, _ string) { out = append(out, []int{from, to}) })
+	return out
+}
+
 // TrimPartial returns text without the end that could be the start of one of values, case
 // ignored. A text cut short can end inside a value, where no match finds it; trimmed, it keeps
 // no part of the value in clear.
@@ -1008,13 +1030,28 @@ func runesEnd(s string, n int) int {
 // replace returns text with each value of the index it contains replaced by tok, reading text
 // once. Text that contains none is returned as it is.
 func (ix *knownIndex) replace(text string, tok func(value, matched string) string) string {
-	if len(ix.byFold) == 0 {
+	var b strings.Builder
+	written := 0
+	ix.each(text, func(from, to int, value string) {
+		b.WriteString(text[written:from])
+		b.WriteString(tok(value, text[from:to]))
+		written = to
+	})
+	if written == 0 {
 		return text
+	}
+	b.WriteString(text[written:])
+	return b.String()
+}
+
+// each calls hit with where each value of the index is in text, in order, reading text once.
+func (ix *knownIndex) each(text string, hit func(from, to int, value string)) {
+	if len(ix.byFold) == 0 {
+		return
 	}
 	ft := fold(text)
 	// text and ft hold the same runes in the same order, so i and fi step through them together.
-	var b strings.Builder
-	i, fi, written := 0, 0, 0
+	i, fi := 0, 0
 	step := func(runes int) {
 		for ; runes > 0 && i < len(text); runes-- {
 			_, size := utf8.DecodeRuneInString(text[i:])
@@ -1023,28 +1060,21 @@ func (ix *knownIndex) replace(text string, tok func(value, matched string) strin
 		}
 	}
 	for i < len(text) {
-		hit := ""
+		found := ""
 		for _, fv := range ix.byStart[ft[fi:fi+runesEnd(ft[fi:], minKnown)]] {
 			if strings.HasPrefix(ft[fi:], fv) && (!ix.whole[fv] || wordAt(ft, fi, fi+len(fv))) {
-				hit = fv
+				found = fv
 				break
 			}
 		}
-		if hit == "" {
+		if found == "" {
 			step(1)
 			continue
 		}
 		from := i
-		b.WriteString(text[written:from])
-		step(utf8.RuneCountInString(hit))
-		b.WriteString(tok(ix.byFold[hit], text[from:i]))
-		written = i
+		step(utf8.RuneCountInString(found))
+		hit(from, i, ix.byFold[found])
 	}
-	if written == 0 {
-		return text
-	}
-	b.WriteString(text[written:])
-	return b.String()
 }
 
 // wordAt reports whether s[from:to] is a whole word: the runes around it are not letters or digits.

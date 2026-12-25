@@ -35,6 +35,7 @@ func canShowWindow() bool { return true }
 func (a *app) main(first request) {
 	the = a
 	a.win = cocoaWindow{a: a}
+	a.clip, a.binder = macClipboard{}, macKeys{}
 	C.incentru_apple_events()
 	systray.Run(func() {
 		a.ready(first)

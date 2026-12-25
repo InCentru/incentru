@@ -14,13 +14,15 @@ import (
 	"github.com/InCentru/incentru/internal/masking"
 )
 
-// Word is a name, email address or login of a person the index knows.
+// Word is a name, email address or login of a person the index knows, or a word of the owner's own.
 type Word struct {
 	Text string
 	// Person numbers the account the word belongs to, from 1.
 	Person int
 	// Kind is "email" for an email address, otherwise "name".
 	Kind string
+	// Own says the owner listed the word themselves (OwnWords). Person then numbers their words.
+	Own bool
 }
 
 // KnownPeople returns the names, email addresses and logins of the people the index knows, of
@@ -65,18 +67,23 @@ func KnownPeople(st *index.Store) []Word {
 }
 
 // Scanner finds people's details in text and puts stand-ins in their place: the names, email
-// addresses and logins of the people the index knows, any email address, phone number, IBAN or
-// Romanian personal numeric code, and values shaped like a secret, which are left out.
+// addresses and logins of the people the index knows, the owner's own words, any email address,
+// phone number, IBAN or Romanian personal numeric code, and values shaped like a secret, which
+// are left out.
 type Scanner struct {
+	own   *OwnMatcher
 	known *masking.Values
 	kind  map[string]string // known word → its kind
 }
 
 // NewScanner returns a scanner that knows words.
 func NewScanner(words []Word) *Scanner {
-	sc := &Scanner{kind: map[string]string{}}
+	sc := &Scanner{own: NewOwnMatcher(words), kind: map[string]string{}}
 	texts := make([]string, 0, len(words))
 	for _, w := range words {
+		if w.Own {
+			continue
+		}
 		texts = append(texts, w.Text)
 		sc.kind[w.Text] = w.Kind
 	}
@@ -101,12 +108,18 @@ func (sc *Scanner) Scan(text string, t *masking.Table) string {
 	if text == "" {
 		return text
 	}
+	// Secrets first: a name inside one would split it, and leave the rest of it in the text.
+	text = outside(text, func(s string) string { return masking.ReplaceSecrets(s, LeftOut) })
+	if sc != nil {
+		text = outside(text, func(s string) string {
+			return sc.own.Replace(s, sc.details, func(w Word) string { return t.Token(w.Text, w.Kind) })
+		})
+	}
 	if sc != nil && sc.known != nil {
 		text = outside(text, func(s string) string {
 			return sc.known.Replace(s, func(value, _ string) string { return t.Token(value, sc.kind[value]) })
 		})
 	}
-	text = outside(text, func(s string) string { return masking.ReplaceSecrets(s, LeftOut) })
 	text = outside(text, func(s string) string {
 		return emailRE.ReplaceAllStringFunc(s, func(m string) string { return t.Token(m, "email") })
 	})
@@ -129,11 +142,45 @@ func (sc *Scanner) Scan(text string, t *masking.Table) string {
 	return outside(text, func(s string) string { return phones(s, t) })
 }
 
-// phones replaces the phone numbers in s: 7 to 15 digits, with + spaces - . ( ) / between them,
-// that are not part of a longer word, a date or an IP address.
+// details returns where s holds a detail that can have spaces in it: the name of a person the
+// index knows, as whole words, an IBAN or a phone number.
+func (sc *Scanner) details(s string) [][]int {
+	out := phoneSpans(s)
+	for _, d := range sc.known.Spans(s) {
+		before, _ := utf8.DecodeLastRuneInString(s[:d[0]])
+		after, _ := utf8.DecodeRuneInString(s[d[1]:])
+		if !wordRune(before) && !wordRune(after) {
+			out = append(out, d)
+		}
+	}
+	for _, d := range ibanRE.FindAllStringIndex(s, -1) {
+		if masking.ValidIBAN(s[d[0]:d[1]]) {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// phones replaces the phone numbers in s.
 func phones(s string, t *masking.Table) string {
 	var b strings.Builder
 	last := 0
+	for _, d := range phoneSpans(s) {
+		b.WriteString(s[last:d[0]])
+		b.WriteString(t.Token(s[d[0]:d[1]], "phone"))
+		last = d[1]
+	}
+	if last == 0 {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+// phoneSpans returns where the phone numbers in s are: 7 to 15 digits, with + spaces - . ( ) /
+// between them, that are not part of a longer word, a date or an IP address.
+func phoneSpans(s string) [][]int {
+	var out [][]int
 	for _, m := range phoneRE.FindAllStringIndex(s, -1) {
 		start, end := m[0], m[1]
 		cand := strings.TrimRight(s[start:end], " ().-/")
@@ -141,15 +188,9 @@ func phones(s string, t *masking.Table) string {
 		if !isPhone(cand) || wordBefore(s, start) || wordAfter(s, end) {
 			continue
 		}
-		b.WriteString(s[last:start])
-		b.WriteString(t.Token(cand, "phone"))
-		last = end
+		out = append(out, []int{start, end})
 	}
-	if last == 0 {
-		return s
-	}
-	b.WriteString(s[last:])
-	return b.String()
+	return out
 }
 
 func isPhone(s string) bool {

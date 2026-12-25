@@ -48,12 +48,18 @@ type copyState struct {
 }
 
 func (o *nodeOps) copyState(withPeople bool) (*copyState, error) {
+	if !hasLocalKey(o.directory) {
+		return nil, client.Problemf(http.StatusConflict, "Set up incentru first.")
+	}
+	return o.textState(withPeople)
+}
+
+// textState is copyState for a text, which needs no system and no finished setup: the local key
+// is made when there is none yet.
+func (o *nodeOps) textState(withPeople bool) (*copyState, error) {
 	store, data, err := o.open()
 	if err != nil {
 		return nil, err
-	}
-	if !store.HasKey() {
-		return nil, client.Problemf(http.StatusConflict, "Set up incentru first.")
 	}
 	env, err := store.Key()
 	if err != nil {
@@ -82,8 +88,9 @@ func (o *nodeOps) copyState(withPeople bool) (*copyState, error) {
 	settings.Schemas = per
 	cs.settings = settings
 	if withPeople {
+		cs.words = copies.OwnWords(data)
 		if c, err := o.index(); err == nil && c != nil {
-			cs.words = copies.KnownPeople(c.Store)
+			cs.words = append(cs.words, copies.KnownPeople(c.Store)...)
 		}
 	}
 	return cs, nil
@@ -555,6 +562,9 @@ func copyFile(id, name, format string, b []byte) client.CopyFile {
 }
 
 func (o *nodeOps) Copies(ctx context.Context) ([]client.CopySummary, error) {
+	if !hasLocalKey(o.directory) {
+		return []client.CopySummary{}, nil // no copy was ever made here
+	}
 	cs, err := o.copyState(false)
 	if err != nil {
 		return nil, err
@@ -588,17 +598,25 @@ func (o *nodeOps) SafeText(ctx context.Context, text string) (client.SafeText, e
 	if strings.TrimSpace(text) == "" {
 		return client.SafeText{}, client.Problemf(http.StatusBadRequest, "Paste some text first.")
 	}
-	cs, err := o.copyState(true)
+	cs, err := o.textState(true)
 	if err != nil {
 		return client.SafeText{}, err
 	}
 	m := copies.NewMasker(cs.settings, copies.NewScanner(cs.words))
-	safe := m.Text(text)
+	safe := cs.safe(m, text)
 	c := &copies.Copy{Kind: copies.KindText, Title: firstLine(text), Text: safe, Table: m.Map(), Replaced: copies.Count(safe)}
 	if err := cs.store.Save(c); err != nil {
 		return client.SafeText{}, err
 	}
 	return client.SafeText{Copy: c.ID, Text: safe, Replaced: counts(ctx, c.Replaced, 0)}, nil
+}
+
+// safe is text with people's details replaced, with stand-ins that text does not hold already:
+// a text copied from a chat may hold those of another copy.
+func (cs *copyState) safe(m *copies.Masker, text string) string {
+	text, _ = masking.CleanText(text) // an invisible character inside a name would hide it
+	m.Table.Reserve(copies.Stands(text))
+	return m.Text(text)
 }
 
 // firstLine is the start of a text's first line, to name a copy of it on this computer.
@@ -611,6 +629,9 @@ func firstLine(text string) string {
 }
 
 func (o *nodeOps) NamesBack(_ context.Context, ask client.NamesBackAsk) (client.NamesBack, error) {
+	if !hasLocalKey(o.directory) {
+		return client.NamesBack{Text: ask.Text, Unknown: orEmpty(copies.Stands(ask.Text))}, nil
+	}
 	cs, err := o.copyState(false)
 	if err != nil {
 		return client.NamesBack{}, err

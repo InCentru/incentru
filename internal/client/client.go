@@ -41,6 +41,7 @@ type Ops interface {
 	JobOps
 	UsageOps
 	CopyOps
+	ClipOps
 	Overview(ctx context.Context) (Overview, error)
 	Connectors(ctx context.Context) ([]ConnectorInfo, error)
 	Connections(ctx context.Context) ([]ConnectionView, error)

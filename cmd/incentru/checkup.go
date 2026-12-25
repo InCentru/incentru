@@ -17,7 +17,6 @@ import (
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/copies"
-	"github.com/InCentru/incentru/internal/routines"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -185,9 +184,9 @@ func (o *nodeOps) hideCheckUpNames(p *checkup.Page) error {
 		return nil
 	}
 	each(func(s *string) { values = append(values, *s) })
-	masked, _ := routines.StandIns(c.Store)(values).([]any)
-	if len(masked) != len(values) {
-		return fmt.Errorf("the names could not be replaced")
+	masked, err := o.standIns(c.Store, values)
+	if err != nil {
+		return err
 	}
 	i := 0
 	each(func(s *string) { *s = fmt.Sprint(masked[i]); i++ })

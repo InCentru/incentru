@@ -67,6 +67,7 @@ second start hands what it was asked to the app that runs already.
 | `--background` | Start without opening the window, as at sign-in. |
 | `--page <page>` | Open the window at a page, such as `approvals` or `settings/update`. |
 | `--link <incentru://…>` | Open an `incentru://` link; the system passes links this way. |
+| `--copy safe\|back` | Make the text you copied safe, or put the names back in it. See [Share without names](share-without-names.md#from-any-app-the-menu-or-a-shortcut). |
 | `--quit` | Stop the app and quit the app. |
 | `--check` | Exit with 0 when this computer can show the window. |
 

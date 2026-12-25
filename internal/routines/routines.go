@@ -28,6 +28,7 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/copies"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
@@ -182,6 +183,8 @@ type Config struct {
 	Link func(route string) string
 	// Clients are the clients the systems are kept by, nil when there are none.
 	Clients func() []local.Customer
+	// OwnWords are the words the owner always wants replaced, nil when there are none.
+	OwnWords func() []copies.Word
 	// Test runs the connection test of a system.
 	Test func(ctx context.Context, conn string) (TestResult, error)
 	// Activity is told of every run.

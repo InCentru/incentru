@@ -335,7 +335,7 @@ jobs:
         with:
           go-version-file: go.mod
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev xvfb imagemagick dbus-x11
+        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev xvfb imagemagick dbus-x11 xdotool libglib2.0-bin
       - name: Build
         run: |
           dir="$RUNNER_TEMP/app"; mkdir -p "$dir"
@@ -346,6 +346,14 @@ jobs:
       - name: Start the app
         if: runner.os == 'Linux'
         run: dbus-run-session -- xvfb-run -a -s "-screen 0 1440x900x24" cmd/incentru-tray/testdata/smoke.sh "$RUNNER_TEMP/app" "$RUNNER_TEMP/shots" "import -window root"
+      - name: Copy safely from a browser
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: dbus-run-session -- xvfb-run -a -s "-screen 0 1440x900x24" python3 -I cmd/incentru-tray/testdata/copy_linux.py "$RUNNER_TEMP/app" "$RUNNER_TEMP/shots"
+      - name: Copy safely
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
+        run: python3 -I cmd/incentru-tray/testdata/copy_command.py "$RUNNER_TEMP/app"
       - name: Start the app
         if: runner.os == 'macOS'
         run: cmd/incentru-tray/testdata/smoke.sh "$RUNNER_TEMP/app" "$RUNNER_TEMP/shots" "screencapture -x"
@@ -417,6 +425,10 @@ jobs:
           Start-Sleep 8
           if (Get-Process incentru-tray -ErrorAction SilentlyContinue) { throw 'the app did not quit' }
           Get-Content (Join-Path $env:INCENTRU_STATE_DIR 'tray.log') -ErrorAction SilentlyContinue
+      - name: Copy safely
+        shell: pwsh
+        timeout-minutes: 5
+        run: python -I cmd/incentru-tray/testdata/copy_command.py (Join-Path $env:RUNNER_TEMP 'app')
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: windows-setup

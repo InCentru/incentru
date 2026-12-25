@@ -48,6 +48,9 @@ func canShowWindow() bool { return true }
 
 func (a *app) main(first request) {
 	a.win = &edgeWindow{a: a}
+	if d := startDesk(); d != nil {
+		a.clip, a.binder = d, d
+	}
 	systray.Run(func() { a.ready(first) }, nil)
 }
 

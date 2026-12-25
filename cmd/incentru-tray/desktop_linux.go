@@ -65,5 +65,16 @@ Categories=Utility;Network;
 MimeType=x-scheme-handler/incentru;
 StartupWMClass=incentru
 StartupNotify=true
+Actions=copy-safe;names-back;
+
+[Desktop Action copy-safe]
+Name=Make what I copied safe
+Name[ro]=Fă sigur ce am copiat
+Exec=` + exec + ` --copy safe
+
+[Desktop Action names-back]
+Name=Put the names back in what I copied
+Name[ro]=Pune numele la loc în ce am copiat
+Exec=` + exec + ` --copy back
 `
 }

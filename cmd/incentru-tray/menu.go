@@ -20,6 +20,8 @@ const (
 	slotMore2
 	slotMore3
 	slotRoutines // when the next routine runs, opening the tasks
+	slotSafe     // make what the person copied safe
+	slotBack     // put the names back in what the person copied
 	slotOpen
 	slotPause
 	slotQuit
@@ -43,7 +45,16 @@ var english = map[string]string{
 	"stopped": "incentru stopped. Choose Open incentru to try again.", "open_n": "Open",
 	"approved": "Approved. Your AI tool can go ahead once.", "paused": "AI access is paused",
 	"approved_routine": "Approved. The routine goes ahead now.",
-	"hide":             "Hide incentru", "edit": "Edit", "undo": "Undo", "redo": "Redo", "cut": "Cut", "copy": "Copy",
+	"safe":             "Make what I copied safe", "back": "Put the names back in what I copied",
+	"clip_holding": "incentru is making this safe…",
+	"clip_reading": "incentru is reading what you copied…",
+	"safe_failed":  "Not made safe. What you copied still has the names.",
+	"safe_lost":    "Not made safe. Copy the text again.",
+	"back_failed":  "The names were not put back. What you copied is as it was.",
+	"clip_changed": "You copied something else meanwhile, so nothing was replaced.",
+	"clip_no_text": "What you copied has no text, so nothing was replaced.",
+	"clip_unread":  "incentru could not read what you copied.",
+	"hide":         "Hide incentru", "edit": "Edit", "undo": "Undo", "redo": "Redo", "cut": "Cut", "copy": "Copy",
 	"paste": "Paste", "select_all": "Select all", "window": "Window", "close": "Close window",
 }
 
@@ -58,12 +69,15 @@ func label(st *client.AppState, key string) string {
 }
 
 // menuItems is the menu for the Client's last answer st; nil while it has not answered.
-// stopped says the Client stopped and the app gave up starting it again.
-func menuItems(st *client.AppState, stopped bool) [slotCount]item {
+// stopped says the Client stopped and the app gave up starting it again; clip says the app can
+// reach the clipboard.
+func menuItems(st *client.AppState, stopped, clip bool) [slotCount]item {
 	var m [slotCount]item
 	m[slotHeader] = item{text: "incentru", shown: true}
 	m[slotOpen] = item{text: label(st, "open"), shown: true, enabled: true}
 	m[slotPause] = item{text: label(st, "pause"), shown: true, enabled: st != nil, checked: st != nil && st.Paused}
+	m[slotSafe] = item{text: label(st, "safe"), shown: clip, enabled: st != nil}
+	m[slotBack] = item{text: label(st, "back"), shown: clip, enabled: st != nil}
 	m[slotQuit] = item{text: label(st, "quit"), shown: true, enabled: true}
 	switch {
 	case stopped:

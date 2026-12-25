@@ -3,11 +3,13 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { api, get, post, put } from "../lib/api";
   import { languages, t } from "../lib/i18n";
   import { app, overview, refreshOverview, setPaused, toast } from "../lib/store.svelte";
+  import { keysOf } from "../lib/shortcuts";
   import { viewing } from "../lib/target.svelte";
+  import type { ShortcutsView } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Icon from "../parts/Icon.svelte";
@@ -20,6 +22,7 @@
     background?: boolean;
     background_problem?: string;
     desktop?: boolean;
+    platform?: string;
   }
   interface Locks {
     locks: { name: string; value: string; fixed?: string }[];
@@ -31,6 +34,8 @@
   let tools = $state<SettingsAnswers["tools"]>();
   let reach = $state<SettingsAnswers["reach"]>();
   let data = $state<SettingsAnswers["data"]>();
+  let shortcuts = $state.raw<ShortcutsView>();
+  let changing = $state<"" | "safe" | "back">("");
   let language = $state("");
   let error = $state("");
   let busy = $state("");
@@ -56,6 +61,7 @@
     reach = rc;
     data = d;
     language = me?.language || "";
+    if (m?.desktop) await followShortcuts();
     if (app.route.arg === "update") void checkUpdate();
   });
 
@@ -67,6 +73,7 @@
       locks,
       reach,
       machine,
+      shortcuts,
       data,
       servers: viewing.servers.length,
       language: language ? names[language] : "",
@@ -87,11 +94,47 @@
         if (machine) machine.background = r.background;
         if (r.message) toast(r.message);
         if (r.closing && on) setTimeout(() => location.reload(), 5000);
+      } else if (row.key === "shortcuts" && shortcuts) {
+        await saveShortcuts({ on, safe: shortcuts.safe, back: shortcuts.back });
       }
     } catch (e) {
       toast((e as Error).message, true);
     } finally {
       busy = "";
+    }
+  }
+
+  // The app asks the computer for the keys within a few seconds, and the desktop may ask the person
+  // first: the row follows what came of it.
+  let following: ReturnType<typeof setTimeout> | undefined;
+  onDestroy(() => clearTimeout(following));
+
+  async function followShortcuts(tries = 130) {
+    clearTimeout(following);
+    shortcuts = (await quiet(get<ShortcutsView>("/api/machine/shortcuts"))) ?? shortcuts;
+    if (shortcuts?.on && !shortcuts.state && tries > 0) following = setTimeout(() => void followShortcuts(tries - 1), 1000);
+  }
+
+  async function saveShortcuts(s: { on: boolean; safe: string; back: string }) {
+    shortcuts = await put<ShortcutsView>("/api/machine/shortcuts", s);
+    void followShortcuts();
+  }
+
+  async function changeKeys(e: KeyboardEvent) {
+    if (!changing || !shortcuts || e.key === "Tab") return;
+    e.preventDefault();
+    if (e.key === "Escape") {
+      changing = "";
+      return;
+    }
+    const keys = keysOf(e);
+    if (!keys) return;
+    const next = { on: shortcuts.on, safe: shortcuts.safe, back: shortcuts.back, [changing]: keys };
+    changing = "";
+    try {
+      await saveShortcuts(next);
+    } catch (err) {
+      toast((err as Error).message, true);
     }
   }
 
@@ -210,10 +253,18 @@
                 {#each Object.entries(names) as [code, name] (code)}<option value={code} lang={code}>{name}</option>{/each}
               </select>
             </label>
+          {:else if row.keys}
+            <div class="row">
+              <span class="words">
+                <span class="name">{row.name}</span>
+                <span class="value" aria-live="polite">{changing === row.keys ? t("Hold two of the keys such as Ctrl, Alt and Shift, and press a letter or a digit.") : row.value}</span>
+              </span>
+              <button class="keys" onkeydown={changeKeys} onblur={() => (changing = "")} onclick={(e) => { changing = changing === row.keys ? "" : row.keys!; e.currentTarget.focus(); }}>{changing === row.keys ? t("Press the keys…") : t("Change the keys")}</button>
+            </div>
           {:else}
             <div class="row">
               <span class="words"><span class="name">{row.name}</span><span class="value">{row.fixed ? `${row.fixed}. ${row.value}` : row.value}</span></span>
-              <Switch label={row.name} on={!!row.on} disabled={!!row.fixed || busy === row.key || (row.key !== "pause" && !locks && row.key !== "background")} onchange={(on) => flip(row, on)} />
+              <Switch label={row.name} on={!!row.on} disabled={!!row.fixed || busy === row.key || (row.key !== "pause" && !locks && row.key !== "background" && row.key !== "shortcuts")} onchange={(on) => flip(row, on)} />
             </div>
           {/if}
         {/each}
@@ -234,6 +285,7 @@
   .words{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
   .name{font-size:17px;font-weight:600}
   .value{font-size:14px;color:var(--text-2);line-height:1.4}
+  .keys{flex:none;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);font:inherit;font-size:15px;cursor:pointer}
   select{max-width:45%;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);font:inherit;font-size:15px}
   .update{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:20px 24px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
   .update h2{color:var(--text);text-transform:none;letter-spacing:0;font-size:19px}

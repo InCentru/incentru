@@ -4,11 +4,11 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, get, post } from "../lib/api";
+  import { api, get, post, put } from "../lib/api";
   import { copyText, readFile, saveFile, splitStandIns } from "../lib/copies";
   import { t } from "../lib/i18n";
   import { toast } from "../lib/store.svelte";
-  import type { CopyOpened, CopySummary, NamesBack, SafeText } from "../lib/types";
+  import type { CopyOpened, CopySummary, NamesBack, OwnWords, SafeText } from "../lib/types";
   import { when } from "../lib/when";
   import Back from "../parts/Back.svelte";
   import Button from "../parts/Button.svelte";
@@ -25,11 +25,23 @@
   let opened = $state.raw<CopyOpened | null>(null);
   let file = $state.raw<{ name: string; data: string } | null>(null);
   let list = $state.raw<CopySummary[]>([]);
+  let own = $state("");
+  let saved = $state.raw<OwnWords | null>(null);
+  let anywhere = $state(false);
   let busy = $state(false);
   let error = $state<Record<string, string>>({});
 
   const load = () => get<CopySummary[]>("/api/copies").then((l) => (list = l || []), (e) => (error = { ...error, list: e.message }));
-  onMount(load);
+  onMount(() => {
+    void load();
+    get<OwnWords>("/api/copies/words").then(showWords, (e) => (error = { ...error, words: e.message }));
+    get<{ desktop?: boolean }>("/api/machine").then((m) => (anywhere = !!m.desktop), () => undefined);
+  });
+
+  function showWords(w: OwnWords) {
+    saved = w;
+    own = w.words.join("\n");
+  }
 
   async function run(key: string, f: () => Promise<void>) {
     busy = true;
@@ -49,6 +61,12 @@
       from = safe.copy;
       copied = "";
       await load();
+    });
+
+  const saveWords = () =>
+    run("words", async () => {
+      showWords(await put<OwnWords>("/api/copies/words", { words: own.split("\n") }));
+      toast(t("Saved"));
     });
 
   const putBack = () =>
@@ -102,6 +120,10 @@
 <Back to="#home" label={t("Home")} />
 <PageHeader title={t("Copy safely")} line={t("Paste text with people's details. Get a copy to paste into any chat, email or forum, then paste the answer back to see the names again.")} />
 
+{#if anywhere}
+  <p class="note">{t("From any app: copy the text, then choose “Make what I copied safe” in the incentru menu.")} <a href="#settings">{t("Or use a shortcut")}</a></p>
+{/if}
+
 <Section id="safe" title={t("Your text")}>
   <textarea class="area" rows="6" bind:value={text} aria-label={t("Your text")}></textarea>
   <div class="buttons"><Button kind="primary" disabled={busy || !text.trim()} onclick={makeSafe}>{t("Make a safe copy")}</Button></div>
@@ -109,7 +131,7 @@
   {#if safe}
     {@render shown(safe.text)}
     {#if safe.replaced.length}<p class="note">{t("Replaced: {list}", { list: safe.replaced.map((r) => r.words).join(", ") })}</p>{/if}
-    <p class="note">{t("Read it before you send it. A name incentru doesn't know from your systems can still be in it.")}</p>
+    <p class="note">{t("Read it before you send it. A name that is in no system and not in your own words stays in the text.")}</p>
     <div class="buttons"><Button onclick={() => copy("safe", safe!.text)}>{copied === "safe" ? t("Copied") : t("Copy")}</Button></div>
   {/if}
 </Section>
@@ -132,6 +154,15 @@
     <div class="shown">{back.text}</div>
     <div class="buttons"><Button onclick={() => copy("back", back!.text)}>{copied === "back" ? t("Copied") : t("Copy")}</Button></div>
   {/if}
+</Section>
+
+<Section id="words" title={t("Your own words")}>
+  <p class="note">{t("Names of clients, projects or places that are always replaced, in every copy, list and report you make without names. One on each line. Add other forms of a name on their own line.")}</p>
+  <textarea class="area" rows="5" bind:value={own} aria-label={t("Your own words")} disabled={!saved}></textarea>
+  {#if saved?.clients}<p class="note">{t("The names of your clients are replaced too.")}</p>{/if}
+  <p class="note">{t("What your AI tools read from your systems follows Privacy, not this list.")}</p>
+  {#if error.words}<ErrorBox text={error.words} />{/if}
+  <div class="buttons"><Button disabled={busy || !saved || own === saved.words.join("\n")} onclick={saveWords}>{t("Save")}</Button></div>
 </Section>
 
 <Section id="open" title={t("Open a copy you saved")}>

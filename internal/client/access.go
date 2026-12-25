@@ -61,9 +61,11 @@ const ScopeDeviceApprovals = "device-approvals"
 var deviceDenied = []string{
 	// Launch-key routes, for incentru processes on the server.
 	"POST /api/session", "POST /api/link", "POST /api/stop", "GET /api/app", "POST /api/app/approve",
+	"POST /api/app/copy-safe", "POST /api/app/names-back", "POST /api/app/shortcuts",
 	// The server's program, addresses and desktop.
 	"POST /api/machine/update", "PUT /api/machine/address", "POST /api/machine/address/link",
 	"DELETE /api/machine/address/sessions", "PUT /api/machine/background",
+	"PUT /api/machine/shortcuts",
 	"PUT /api/node",
 	// AI tools and local models set up on the server's own disk.
 	"POST /api/mcp/setup", "POST /api/local-model/setup", "DELETE /api/local-model/setup",

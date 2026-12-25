@@ -16,8 +16,9 @@ var emailPattern = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za
 
 // StandIns replaces people's details in v with stand-ins, such as "[person 1]": the names,
 // email addresses and logins of the people the index knows, and every email address. The same
-// person gets the same stand-in everywhere in v. Everything else stays as it is.
-func StandIns(st *index.Store) func(v any) any {
+// person gets the same stand-in everywhere in v. The words own gives, which may be nil, become
+// "[name 1]" and so on. Everything else stays as it is.
+func StandIns(st *index.Store, own func() []copies.Word) func(v any) any {
 	return func(v any) any {
 		people := map[string]int{}
 		var words []string
@@ -38,6 +39,16 @@ func StandIns(st *index.Store) func(v any) any {
 				return hideAll(v)
 			}
 		}
+		var mine *copies.OwnMatcher
+		if own != nil {
+			mine = copies.NewOwnMatcher(own())
+		}
+		// An own word inside a person's full name is left to that person's stand-in.
+		var full func(string) [][]int
+		if known != nil {
+			full = func(s string) [][]int { return known.FindAllStringIndex(s, -1) }
+		}
+		names := map[int]int{}
 		given := map[int]int{}
 		emails := map[string]int{}
 		standIn := func(person int) string {
@@ -47,6 +58,12 @@ func StandIns(st *index.Store) func(v any) any {
 			return fmt.Sprintf("[person %d]", given[person])
 		}
 		replace := func(s string) string {
+			s = mine.Replace(s, full, func(w copies.Word) string {
+				if _, ok := names[w.Person]; !ok {
+					names[w.Person] = len(names) + 1
+				}
+				return fmt.Sprintf("[name %d]", names[w.Person])
+			})
 			if known != nil {
 				s = known.ReplaceAllStringFunc(s, func(m string) string { return standIn(people[strings.ToLower(m)]) })
 			}
