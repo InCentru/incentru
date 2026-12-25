@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -441,5 +442,57 @@ func TestUndoUsesTheCreatedIDAndLeavesWhatWasAlreadySo(t *testing.T) {
 				t.Fatalf("created step: %+v", st)
 			}
 		}
+	}
+}
+
+func TestStepsReadTheTime(t *testing.T) {
+	m, err := contract.Parse([]byte(`{"contract":1,"key":"crm","name":"Example CRM","kind":"builtin","version":"1","language":14,
+"actions":{"list":{"read_only":true},"note":{},"remind":{}},
+"tasks":[{"key":"quiet","title":"Note the quiet deals","steps":[
+  {"key":"find","title":"Find them","action":"list","input":{"before":"day(now, -30)"}},
+  {"key":"note","title":"Note them","action":"note","each":"steps.find.out.items.filter(x, x.changed < day(now, -30))",
+   "input":{"id":"item.id","at":"now"}},
+  {"key":"remind","title":"Remind","action":"remind","when":"steps.note.ok","input":{"on":"day(now, 7)"}}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, f := newEngine(t, nil)
+	conn := Conn{Connection: local.Connection{ID: "c1", Name: "crm", Connector: "crm"}, C: fakeConn{m}}
+	e.cfg.Conns = func() ([]Conn, error) { return []Conn{conn}, nil }
+	f.outs["list"] = map[string]any{"items": []any{map[string]any{"id": "d1", "changed": "2026-01-05"},
+		map[string]any{"id": "d2", "changed": "2026-02-20"}}}
+	ctx := context.Background()
+	plan := func() *Plan {
+		p, err := e.Plan(ctx, "task:crm:quiet", Request{}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	first := plan()
+	if got := f.calls[0].input["before"]; got != "2026-01-31" {
+		t.Fatalf("the read asked for deals before %v", got)
+	}
+	later := func(d time.Duration) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.now = f.now.Add(d)
+	}
+	later(time.Minute)
+	if !reflect.DeepEqual(first.Binding(), plan().Binding()) {
+		t.Fatal("a plan made a minute later needs another approval")
+	}
+	r, err := e.Start(ctx, first.ID, By{}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r = wait(t, e, r.ID)
+	want := []string{`note {"at":"2026-03-02T09:00:00Z","id":"d1"}`, `remind {"on":"2026-03-09"}`}
+	if got := f.changes(); r.State != RunDone || !slices.Equal(got, want) {
+		t.Fatalf("%s: %v", r.State, got)
+	}
+	later(24 * time.Hour)
+	if reflect.DeepEqual(first.Binding(), plan().Binding()) {
+		t.Fatal("a plan made the next day has the same binding")
 	}
 }

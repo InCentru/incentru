@@ -639,7 +639,7 @@ func undoFor(s *System, cs contract.Step, it *Item, e *Engine) (string, map[stri
 			return action, it.Input
 		}
 		vars := map[string]any{"input": it.Input, "out": it.Out, "before": it.Before, "steps": map[string]any{},
-			"conn": settings(s.conn), "item": it.Item}
+			"conn": settings(s.conn), "item": it.Item, "now": e.cfg.Now().Format(time.RFC3339)}
 		in, err := evalInput(exprs, vars)
 		if err != nil {
 			return "", nil

@@ -64,7 +64,7 @@ func Fits(c tasks.Conn, action string, input map[string]any, now time.Time) (fit
 			if st.Action != action {
 				continue
 			}
-			f := fit{a: a, inputs: inputs, change: !a.ReadOnly, vars: map[string]any{"conn": settings}}
+			f := fit{a: a, inputs: inputs, change: !a.ReadOnly, vars: map[string]any{"conn": settings, "now": now.Format(time.RFC3339)}}
 			if f.all(st.Input, input) {
 				name := tasks.PrefixTask + c.Name + ":" + t.Key + "/" + st.Key
 				if f.filled {

@@ -576,6 +576,17 @@ Expressions read:
 | `conn` | the connection's settings, without secrets |
 | `item` | the current item of `each` |
 | `out` | the step's own output, in `expect` and `undo` |
+| `now` | the time the step is worked out, as RFC 3339 text such as `2026-12-18T08:00:00+01:00`. `day(now, -30)` is the date 30 days ago. Needs `"language": 14` |
+
+A step shown before the task starts keeps the time, and so the dates, it was shown with, also when
+the task starts later. A step that is worked out when it runs, such as one with `wait_days`, reads
+the time then. For example, a step that finds the deals nobody has changed for 30 days:
+
+```json
+{"key": "find", "title": "Find the quiet deals", "action": "list_deals", "input": {"changed_before": "day(now, -30)"}}
+```
+
+[Watches](#watches) says more about `day(...)`.
 
 A step that is not `undo`-able in the task can still be taken back: when its action declares
 `"undo": "<key>"`, that action undoes it, with the input the step sent, or with the input the

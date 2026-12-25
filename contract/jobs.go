@@ -11,7 +11,8 @@ import (
 	"strings"
 )
 
-// JobsLanguage is the declarative language version a module needs for a task's job.
+// JobsLanguage is the declarative language version a module needs for a task's job, and for
+// a step that reads now.
 const JobsLanguage = 14
 
 // The jobs.

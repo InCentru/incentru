@@ -15,12 +15,12 @@ import (
 	"cel.dev/cel-go/common/types/ref"
 )
 
-// routineLib adds what a routine's and a watch's expressions see to the expression language:
+// routineLib adds what the expressions of routines, watches and task steps see to the expression language:
 //
 //   - event: the change that started the routine, {kind, system, item};
 //   - found: what the routine's checks found, a list of {watch, system, count, says, items};
 //   - items: the items a watch's read gives;
-//   - now: the time the routine or watch runs, as RFC 3339 text;
+//   - now: the time the routine or watch runs or the task's step is worked out, as RFC 3339 text;
 //   - fact(item, label): the value of one of a record's facts, or "";
 //   - amount(text): the first number in a text such as "740.00 EUR", or 0;
 //   - day(time) and day(time, days): the calendar day of a time as text such as "2026-12-17",
