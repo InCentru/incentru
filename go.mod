@@ -15,12 +15,12 @@ require (
 	github.com/go-sql-driver/mysql v1.10.1
 	github.com/godbus/dbus/v5 v5.1.0
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/jchv/go-webview2 v0.0.0-20260205173254-56598839c808
 	github.com/microsoft/go-mssqldb v1.11.2
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/pkg/sftp v1.13.13
 	github.com/signintech/gopdf v0.39.1
 	github.com/tetratelabs/wazero v1.12.0
+	github.com/wailsapp/go-webview2 v1.0.23
 	github.com/xuri/excelize/v2 v2.11.1
 	go.yaml.in/yaml/v3 v3.0.5
 	golang.org/x/crypto v0.60.0

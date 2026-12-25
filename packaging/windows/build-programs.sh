@@ -32,6 +32,11 @@ build() {
 	CGO_ENABLED=0 GOOS=windows GOARCH=$arch go build -trimpath -tags=release -ldflags "$2" -o "$out/$1.exe" "./cmd/$1"
 	(cd "cmd/$1/winres" && go run github.com/tc-hib/go-winres@v0.3.3 patch --in winres.json --no-backup \
 		--product-version "$version" --file-version "$version" "$out/$1.exe")
+	# Every part of a program is built from source here: none carries another Windows program or DLL.
+	if [ "$(LC_ALL=C grep -ao 'cannot be run in DOS mode' "$out/$1.exe" | wc -l)" -ne 1 ]; then
+		echo "build-programs.sh: $1.exe holds another program or DLL" >&2
+		exit 1
+	fi
 	chmod 755 "$out/$1.exe" # the patched file loses it, and Git Bash and WSL look at it
 	"$here/sign.sh" "$out/$1.exe"
 }

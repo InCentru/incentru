@@ -392,6 +392,9 @@ On Linux the window needs GTK 3 and WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Debi
 `webkit2gtk4.1` on Fedora); without them `incentru app` opens the app in the browser. Where the
 desktop shows no tray icons (GNOME without the AppIndicator extension), the window and the
 notifications still work. On Windows the window uses WebView2, which comes with Windows 10 and 11.
+Where it is missing, the app opens in the browser and a notification says so; install the
+[WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and choose **Open incentru** again to get
+the window.
 
 ## Pause AI access
 
