@@ -92,6 +92,12 @@ func TestStandInsOfAnotherCopyAreNeverReused(t *testing.T) {
 
 func TestClipBackWithoutStandInsChangesNothing(t *testing.T) {
 	o, ctx := clipOps(t), context.Background()
+	if list, err := o.Copies(ctx); err != nil || len(list) != 0 {
+		t.Fatalf("copies on a new computer: %v %+v", err, list)
+	}
+	if b, err := o.NamesBack(ctx, client.NamesBackAsk{Text: "Hello [name 1]"}); err != nil || b.Text != "Hello [name 1]" || len(b.Unknown) != 1 {
+		t.Fatalf("names back on a new computer: %v %+v", err, b)
+	}
 	for _, text := range []string{"Hello", "Hello [name 1]"} {
 		if c, err := o.ClipBack(ctx, text); err != nil || c.Changed || c.Text != text || c.Title != "No names to put back" {
 			t.Fatalf("%q: %v %+v", text, err, c)

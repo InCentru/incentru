@@ -562,6 +562,9 @@ func copyFile(id, name, format string, b []byte) client.CopyFile {
 }
 
 func (o *nodeOps) Copies(ctx context.Context) ([]client.CopySummary, error) {
+	if !hasLocalKey(o.directory) {
+		return []client.CopySummary{}, nil // no copy was ever made here
+	}
 	cs, err := o.copyState(false)
 	if err != nil {
 		return nil, err
@@ -626,6 +629,9 @@ func firstLine(text string) string {
 }
 
 func (o *nodeOps) NamesBack(_ context.Context, ask client.NamesBackAsk) (client.NamesBack, error) {
+	if !hasLocalKey(o.directory) {
+		return client.NamesBack{Text: ask.Text, Unknown: orEmpty(copies.Stands(ask.Text))}, nil
+	}
 	cs, err := o.copyState(false)
 	if err != nil {
 		return client.NamesBack{}, err

@@ -4,6 +4,16 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Copy safely from any app.** Copy a text, choose **Make what I copied safe** in the menu of incentru's icon, and
+  paste it without names, into an AI chat in the browser or anywhere else. **Put the names back in what I copied** does
+  the reverse with the answer. A shortcut for both can be turned on in Settings, and `incentru-tray --copy safe` or
+  `--copy back` does the same from a command. The clipboard is read only when you ask. See
+  [From any app](docs/share-without-names.md#from-any-app-the-menu-or-a-shortcut).
+- **Your own words:** list names of clients, projects or places on **Copy safely**, and every copy, list and report made
+  without names replaces them, along with your clients' names. See
+  [Your own words](docs/share-without-names.md#your-own-words).
+- **Copy safely works before a system is connected**, and a text that holds stand-ins of another copy never gets the
+  same ones for somebody else.
 - **Try a helpdesk, laptops, a chat and shared files on Example Org.** The made-up company's helpdesk now answers
   like Zendesk, so its tasks, checks and weekly report work. New are laptops and licences (like Snipe-IT), a chat that
   announcements go to (like Mattermost), and shared files with backups to check. **Someone is leaving** covers the

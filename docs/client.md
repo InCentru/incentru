@@ -372,6 +372,8 @@ The icon's menu shows what needs you:
   details**.
 - Up to three other things, such as "1 more change waits for your OK" or a system to sign in to
   again; each opens its page.
+- **Make what I copied safe** and **Put the names back in what I copied**, for a text you copied in
+  any app. See [From any app](share-without-names.md#from-any-app-the-menu-or-a-shortcut).
 - **Open incentru**, **Pause AI access** (a checkbox, see below) and **Quit incentru**, which stops
   incentru until you open it again.
 

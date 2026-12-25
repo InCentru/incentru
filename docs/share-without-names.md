@@ -33,14 +33,15 @@ also be saved with names.
 incentru replaces what it can recognise:
 
 - the names, email addresses and logins of the people in your systems, as incentru knows them;
+- [your own words](#your-own-words): names of clients, projects or places you always want replaced;
 - any email address, phone number, IBAN or Romanian personal numeric code (CNP);
 - the fields your privacy settings hide from AI tools. A copy is stricter than what an AI tool
   sees: even when your AI may see people's details, a copy replaces them. Only fields that say
   nothing about a person, such as a state or a department, are kept as they are;
 - values that look like a password or a key, which are left out.
 
-A name incentru doesn't know from your systems, such as a person mentioned in a ticket who has
-no account, can still be in the copy. **Read the copy before you send it.** A copy without names
+A name that is in no system and not in your own words, such as a person mentioned in a ticket who
+has no account, stays in the copy. **Read the copy before you send it.** A copy without names
 is not anonymous: someone who knows the people may still recognise them from what is left.
 
 ## Put the names back
@@ -72,6 +73,61 @@ AI tool set up and no subscription:
 3. When the answer comes, paste it under **Paste the answer** and choose **Put the names back**.
 
 ![An opened copy with the names put back](images/share-open.png)
+
+The page works with no system connected too: then only your own words and what incentru recognises
+by its shape, such as an email address, are replaced.
+
+## From any app: the menu or a shortcut
+
+With [the incentru app](client.md#its-own-window) you don't need to open the page. Copy the text
+where it is, then choose **Make what I copied safe** in the menu of incentru's icon, and paste.
+A notification says what was replaced: "3 names and 2 email addresses replaced". When the answer
+comes, copy it, choose **Put the names back in what I copied**, and paste it where you want to
+read it.
+
+- incentru reads what you copied only when you ask, never by itself, and writes nothing of it in
+  its logs or notifications.
+- What you paste is plain text: the formatting of a web page or a document goes, because the names
+  are in it too. When you copied a picture or a file, nothing changes.
+- While incentru works, a short text takes the place of what you copied, so the names cannot be
+  pasted by mistake. If something goes wrong, what you copied comes back and incentru says that it
+  still has the names.
+- Texts you make safe one after the other belong together: the same person keeps the same stand-in,
+  so you can go on with one chat. After 12 hours without one, the next text starts again at
+  `[name 1]`.
+
+**A shortcut does the same.** Turn on **Copy safely with a shortcut** under **This app** in Settings. It is
+off until you do. The keys are Ctrl+Alt+Shift+C to make it safe and Ctrl+Alt+Shift+V to put the
+names back (Ctrl+Option+Cmd+C and V on a Mac), and you can change them. Copy the text first: the
+shortcut does not copy it for you.
+
+| System | What to know |
+|---|---|
+| Windows | The new text stays out of the clipboard Windows shares with your other computers. |
+| macOS | macOS may ask whether incentru may paste from other apps: allow it, or incentru cannot read what you copied. The new text stays on this Mac. |
+| Linux with X11 | Pasting with the middle mouse button still gives what you selected, with the names: use Ctrl+V. |
+| Linux with Wayland | A small incentru window opens for a few seconds, because Wayland gives the clipboard only to the window you are in. Your desktop may ask you to allow the shortcut, and may choose other keys. |
+
+Where the desktop offers no shortcuts, Settings says so. You can then set one yourself in the
+desktop's keyboard settings, for the commands `incentru-tray --copy safe` and `incentru-tray --copy
+back`. On Linux both are also in the menu that opens with a right click on incentru among your apps.
+
+A clipboard manager that keeps what you copy also keeps the original text.
+
+## Your own words
+
+Under **Your own words** on **Copy safely**, list the names of clients, projects or places that
+should always be replaced, one on each line, and choose **Save**. They are replaced in every copy,
+list and report made without names, also when no system is connected. The names and email addresses
+of [your clients](clients.md) are replaced too, without being listed.
+
+- A word is replaced where it stands as a whole word, whatever its capitals: with `Ana` in the
+  list, "ANA" is replaced and "Anabel" is not. A word of two letters is replaced only as you wrote
+  it, so `IT` leaves "it" alone.
+- Other forms of a name are other words: add them on their own line.
+- The list has up to 500 words or names of up to 80 characters. It stays on this computer, and a
+  [setup file](client.md#move-to-another-computer) carries it.
+- What your AI tools read from your systems follows [Privacy](masking.md), not this list.
 
 ## Your copies
 
