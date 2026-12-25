@@ -350,10 +350,34 @@ What still gets through:
 
 - What a job did can be read afterwards. If you run a job that picks by a hidden name, the AI tool can
   list the accounts and see which are gone.
-- Some integrations have tasks and searches with a filter of their own on hidden details, such as "Find
-  spam accounts" with a word that the usernames contain. An AI tool that calls one with a guess learns
-  from the count whether it was right, as under
-  [Answers to its own questions](#what-the-model-can-still-learn). A job with such a step does not change that.
+- A search the system does itself still answers a guess, as under
+  [Answers to its own questions](#what-the-model-can-still-learn): an action such as `find_users` with
+  `search`, and a task or a job that passes a word on to one.
+
+### Tasks with a filter of their own
+
+Some ready-made tasks ask for a word or a date and pick by it. "Find spam accounts" takes a word that the
+username or email address contains. With the answer to `a`, then `an`, then `ana`, an AI tool could spell out
+a name it is not given. So:
+
+- **Only you give an input that filters by a field hidden from the AI tool.** When an AI tool gives one, it
+  gets one fixed answer, whatever the text and whatever your systems hold, also for a `dry_run`. Nothing is
+  read. It can run the task without that input, and you can use it in the app.
+- **It goes by your privacy settings, for each connection.** Where usernames and email addresses are sent as
+  they are, the AI tool can filter by them. A field under Hidden, with hints, counts as hidden.
+- **incentru works it out from the task's steps.** An integration declares nothing, and one that compares in
+  a way incentru does not know counts as a filter.
+- **A job or a saved task is no way around it.** With such an input filled in, by a fixed value, a default
+  or an earlier step, it is one only you can run.
+
+What still gets through:
+
+- **A whole value can be checked.** A task that looks for exactly the address it is given, such as one that
+  hands over a person's tickets, runs for an AI tool, which has to be able to pass on a placeholder there. It
+  tells whether one complete guess is right, as a search for it does, and nothing about a guess that is
+  almost right.
+- **A field sent as it is can hold a value hidden elsewhere**, such as a name in a title. A ready-made task's
+  filter on that field still finds it.
 
 ## What incentru does not protect against
 

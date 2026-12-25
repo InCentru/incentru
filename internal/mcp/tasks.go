@@ -161,12 +161,28 @@ func (s *server) listTasks(ctx context.Context, search string) (any, error) {
 	}
 	for _, d := range found {
 		props := map[string]any{}
-		var required []string
+		var required, usersOwn []string
+		runBy := ""
+		held := s.hiddenFilters(d, nil, d.HasPage())
 		for _, in := range d.Inputs {
 			if in.Type == contract.NewPassword {
 				continue // made here, and never given to an AI tool
 			}
-			props[in.Key] = inputSchema(in)
+			h := held[in.Key]
+			if h != nil && h.everywhere {
+				usersOwn = append(usersOwn, in.Key)
+				if in.Required && tasks.Empty(in.Default) {
+					runBy = "the user only: it needs `" + in.Key + "`, which picks by a value hidden from you"
+				}
+				continue
+			}
+			p := inputSchema(in)
+			if h != nil {
+				text, _ := p["description"].(string)
+				p["description"] = strings.TrimSpace(text + " Only the user can give it on " + strings.Join(h.systems, ", ") +
+					", where it picks by a value hidden from you: choose others with `systems`.")
+			}
+			props[in.Key] = p
 			if in.Required {
 				required = append(required, in.Key)
 			}
@@ -180,7 +196,13 @@ func (s *server) listTasks(ctx context.Context, search string) (any, error) {
 			t["description"] = d.Description
 		}
 		if d.Own != nil && s.picksHidden(d) {
-			t["run_by"] = "the user only: it picks by a value hidden from you"
+			runBy = "the user only: it picks by a value hidden from you"
+		}
+		if runBy != "" {
+			t["run_by"] = runBy
+		}
+		if len(usersOwn) > 0 {
+			t["only_the_user_fills_in"] = usersOwn
 		}
 		out = append(out, t)
 	}
@@ -363,6 +385,10 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			}
 			only = append(only, byName[name].ID)
 		}
+	}
+	given, _ := args["inputs"].(map[string]any)
+	if answer := s.filterRefused(d, only, given); answer != nil {
+		return answer, nil
 	}
 	gate := s.orgGate()
 	alwaysApprove := false

@@ -4,6 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **An AI tool can't use a task's filter to guess hidden values.** "Find spam accounts" and "Moderate comments waiting
+  for approval" take a word to look for in usernames, email addresses or comments. An AI tool could try one letter after
+  another and learn a hidden name from what the task found. Now only you can give such a word while the field is hidden
+  from the AI tool, and it can still run the task without one. You can use the filter in the app as before. See
+  [Tasks with a filter of their own](docs/security-model.md#tasks-with-a-filter-of-their-own).
 - **Make it a routine keeps the systems you chose in a task you made.** When you turned a system off in one of its
   steps, the routine planned the task on that system again. Now it leaves it out, and the routine's page shows which
   systems each step runs on. In a file, `systems` takes `<connection>@<step>`. See
