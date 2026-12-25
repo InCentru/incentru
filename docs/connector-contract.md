@@ -712,7 +712,9 @@ A task that joins `changing_team` moves someone from the groups of one team to t
 
 - The lists come from the module's `index`, which must say who is in which group: `members` of a group, or
   `groups` of a person. A system is left out when either has no account there, when the colleague's is turned
-  off, or when incentru could not read every person and group.
+  off, or when incentru could not read every person, every group and who is in each. An `index` that asks for
+  the members of one group at a time reads those of 500 groups, so a system with more is left out: give
+  `groups` on the person or `members` on the group's row where the system can.
 - Leave groups out of the `index` that the system fills by a rule: nobody can be added to them or taken out.
 - Both actions should return `"changed": false` when the group already is as asked, name each other in `undo`,
   and have a `preview` that names the group.

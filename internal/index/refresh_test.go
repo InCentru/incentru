@@ -6,6 +6,7 @@ package index
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -165,5 +166,50 @@ func TestWhenReadsOffsetsWithoutAColon(t *testing.T) {
 	}
 	if got := when("2026-01-05T11:00:00+0200"); !got.Equal(time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC)) {
 		t.Errorf("when: %v", got)
+	}
+}
+
+func TestGroupsAreWholeOnlyWhenEveryMemberListWasRead(t *testing.T) {
+	spec := &contract.Index{Kinds: []contract.IndexKind{
+		{Kind: "person", Label: "People", Action: "people", Rows: "out.rows", Fields: map[string]string{"id": "row"}},
+		{Kind: "group", Label: "Groups", Action: "groups", Rows: "out.rows", Fields: map[string]string{"id": "row"},
+			Members: &contract.IndexMembers{Action: "members", Input: map[string]string{"group": "group.id"}, Rows: "out.rows", Member: "row"}},
+	}}
+	for name, c := range map[string]struct {
+		groups  int
+		refused string
+		whole   bool
+	}{
+		"every list read":            {2, "", true},
+		"one list refused":           {2, "g1", false},
+		"more groups than are asked": {maxGroupsWithMembers + 1, "", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := testStore(t)
+			r := &Refresher{Store: s, Activity: t.TempDir(),
+				Conns: func() ([]Conn, error) {
+					return []Conn{{ID: "c1", Name: "Directory", Connector: "directory", Spec: spec}}, nil
+				},
+				Read: func(_ context.Context, _ Conn, action string, in map[string]any) (map[string]any, error) {
+					rows := []any{"ada"}
+					switch {
+					case action == "groups":
+						rows = nil
+						for i := range c.groups {
+							rows = append(rows, fmt.Sprintf("g%d", i))
+						}
+					case action == "members" && in["group"] == c.refused:
+						return nil, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED, "refused")
+					}
+					return map[string]any{"rows": rows}, nil
+				}}
+			if err := r.Refresh(context.Background(), ""); err != nil {
+				t.Fatal(err)
+			}
+			snap, err := s.Load("c1")
+			if err != nil || !snap.PeopleWhole() || snap.GroupsWhole() != c.whole {
+				t.Fatalf("%v %+v", err, snap)
+			}
+		})
 	}
 }

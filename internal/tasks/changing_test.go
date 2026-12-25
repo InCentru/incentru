@@ -158,6 +158,7 @@ func TestChangingTeamLeavesOutASystemItCannotCompare(t *testing.T) {
 		"the list was cut":             {change: func(s *index.Snapshot) { s.Partial = true }, why: "does not have the whole list"},
 		"the list was never read":      {change: func(s *index.Snapshot) { s.LastFull = time.Time{} }, why: "does not have the whole list"},
 		"the groups were refused":      {change: func(s *index.Snapshot) { s.Entries[1].Unread = "permission_denied" }, why: "does not have the whole list"},
+		"some members were not read":   {change: func(s *index.Snapshot) { s.MembersUnread = true }, why: "does not have the whole list"},
 		"the people were refused":      {change: func(s *index.Snapshot) { s.Entries[0].Unread = "permission_denied" }, why: "does not have the whole list"},
 		"there is no list":             {change: func(s *index.Snapshot) { s.Conn, s.ConnName = "c9", "elsewhere" }, why: "does not have the whole list"},
 		"more groups than a step does": {change: manyGroups, why: "More than 200 groups would change in site"},

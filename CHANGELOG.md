@@ -9,6 +9,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   group, administrator groups are given only when you tick them, and undoing puts every group back. It works with
   LDAP, Active Directory and SCIM. Integrations can join it with the recipe `changing_team` (language 15). See
   [Someone changes team](docs/tasks.md#someone-changes-team).
+- **A directory that refuses to take someone out of a group is now reported as a failure.** With LDAP and Active
+  Directory, some refusals were shown as if the person had not been a member.
 - **Adding someone to a group in SCIM shows the group's name first**, and undoing it leaves a membership the person
   already had.
 - **One card for a website that is down.** While **Tell me when the website is down** is on, Home and the app's menu

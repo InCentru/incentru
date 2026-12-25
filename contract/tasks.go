@@ -341,7 +341,7 @@ func (t Task) joiningKey() string {
 
 // newAdminGroups matches an expression that reads the groups that give the colleague of the recipe
 // changing_team administrator rights.
-var newAdminGroups = regexp.MustCompile(`\bnew_admin_groups\b|\bcolleague\s*(?:\.\s*|\[\s*["'])admin_groups\b`)
+var newAdminGroups = regexp.MustCompile(`\bnew_admin_groups\b|\bcolleague\b["'\]\s]*(?:\.\s*|\[\s*["'])admin_groups\b`)
 
 func (t Task) needsTasksLanguage() bool {
 	return len(t.Inputs) > 0 || len(t.Steps) > 0 || t.Recipe != "" || t.Family != "" || t.Description != ""

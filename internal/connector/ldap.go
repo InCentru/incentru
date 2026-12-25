@@ -844,13 +844,22 @@ func (l LDAP) groupChange(ctx context.Context, conn, in map[string]any, add bool
 		if add {
 			benign = []uint16{ldap.LDAPResultAttributeOrValueExists, ldap.LDAPResultEntryAlreadyExists}
 		}
-		if ldap.IsErrorAnyOf(err, benign...) {
+		// The second also answers a change the directory refuses, as when it is read-only.
+		refused := !add && ldap.IsErrorWithCode(err, ldap.LDAPResultUnwillingToPerform) && !notMember(c, group, attr, as)
+		if ldap.IsErrorAnyOf(err, benign...) && !refused {
 			out["changed"] = false
 			return out, nil
 		}
 		return nil, ldapError("group membership change", err)
 	}
 	return out, nil
+}
+
+// notMember says the group is certain not to list the member as in attr.
+func notMember(c ldapReader, group, attr, as string) bool {
+	res, err := c.Search(ldap.NewSearchRequest(group, ldap.ScopeBaseObject, ldap.NeverDerefAliases, 1, 0, false,
+		"("+attr+"="+ldap.EscapeFilter(as)+")", []string{"1.1"}, nil))
+	return err == nil && len(res.Entries) == 0
 }
 
 func (l LDAP) findAvailable(ctx context.Context, conn, in map[string]any) (map[string]any, error) {

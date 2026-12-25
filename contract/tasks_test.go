@@ -171,7 +171,8 @@ func TestChangingTeamNeedsLanguage15(t *testing.T) {
 	if _, err := Parse([]byte(module("14", join))); err == nil || !strings.Contains(err.Error(), `needs "language": 15`) {
 		t.Errorf("in language 14: %v", err)
 	}
-	for _, step := range []string{admin + `}`, strings.Replace(admin, "person.new_admin_groups", "colleague.admin_groups", 1) + `}`} {
+	for _, step := range []string{admin + `}`, strings.Replace(admin, "person.new_admin_groups", "colleague.admin_groups", 1) + `}`,
+		strings.Replace(admin, "input.person.new_admin_groups", "input['colleague']['admin_groups']", 1) + `}`} {
 		if _, err := Parse([]byte(module("15", step))); err == nil || !strings.Contains(err.Error(), `add "admin": true`) {
 			t.Errorf("%s: %v", step, err)
 		}

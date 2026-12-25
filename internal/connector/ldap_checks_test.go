@@ -210,3 +210,19 @@ func TestProbeTitles(t *testing.T) {
 		t.Fatalf("unknown probe: %v", unsure)
 	}
 }
+
+func TestSomeoneIsNotAMemberOnlyWhenTheGroupSaysSo(t *testing.T) {
+	filter := "(member=" + ldap.EscapeFilter(testAnn) + ")"
+	for name, c := range map[string]struct {
+		dir  ldapReader
+		want bool
+	}{
+		"not a member":        {fakeDirectory{}, true},
+		"still a member":      {fakeDirectory{entries: map[string]map[string][]string{strings.ToLower(testTeam): {}}}, false},
+		"the read is refused": {fakeDirectory{fail: map[string]bool{filter: true}}, false},
+	} {
+		if got := notMember(c.dir, testTeam, "member", testAnn); got != c.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
