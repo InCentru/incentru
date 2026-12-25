@@ -21,9 +21,11 @@ import (
 // Report is the page a report task makes: per system, a few figures compared with the period
 // before, and short lists.
 type Report struct {
-	Plan     string     `json:"plan"`
-	Task     string     `json:"task"`
-	Title    string     `json:"title"`
+	Plan  string `json:"plan"`
+	Task  string `json:"task"`
+	Title string `json:"title"`
+	// Client is the name of the client whose systems alone the report is about, or "".
+	Client   string     `json:"client,omitempty"`
 	Period   Period     `json:"period"`
 	Before   Period     `json:"before"`
 	Made     time.Time  `json:"made"`
@@ -73,6 +75,10 @@ type List struct {
 	More    int        `json:"more,omitempty"`
 	// Cut says Rows are the first of a longer list that nobody counted; see Shown.Cut.
 	Cut bool `json:"cut,omitempty"`
+	// Was are the values the period before, cell by cell, "" where there is none.
+	Was [][]string `json:"was,omitempty"`
+	// Named says the first column names a connection, which is no person's detail.
+	Named bool `json:"-"`
 	// Fields is the field of the system each column shows, "" when it is worked out in another
 	// way. Nil means none is known.
 	Fields []string `json:"-"`
@@ -185,7 +191,7 @@ func (e *Engine) Report(ctx context.Context, p *Plan) *Report {
 	if key == "" {
 		return nil
 	}
-	r = &Report{Plan: p.ID, Task: p.Task, Title: p.Title, Period: period, Before: PeriodBefore(period), Made: p.Created}
+	r = &Report{Plan: p.ID, Task: p.Task, Title: p.Title, Client: p.req.Client, Period: period, Before: PeriodBefore(period), Made: p.Created}
 	r.Sections = sections(p)
 	if r.Before.From != "" && len(p.Systems) > 0 {
 		req := p.req
@@ -501,7 +507,7 @@ func (r *Report) Text(lang string, module func(conn, text string) string) string
 		module = func(_, s string) string { return s }
 	}
 	var b strings.Builder
-	b.WriteString(r.Title + "\n" + PeriodWords(lang, r.Period))
+	b.WriteString(r.Heading(lang) + "\n" + PeriodWords(lang, r.Period))
 	if r.Before.From != "" {
 		b.WriteString(", " + i18n.T(lang, "compared with %s", PeriodWords(lang, r.Before)))
 	}
@@ -543,8 +549,16 @@ func (r *Report) Text(lang string, module func(conn, text string) string) string
 			if len(l.Rows) == 0 {
 				b.WriteString("    " + i18n.T(lang, "Nothing in this period") + "\n")
 			}
-			for _, row := range l.Rows {
-				b.WriteString("    " + strings.Join(slices.DeleteFunc(slices.Clone(row), func(c string) bool { return c == "" }), " · ") + "\n")
+			for _, row := range l.Cells(lang) {
+				if l.Was != nil {
+					// A row of figures says what each one is.
+					for j := 1; j < len(row); j++ {
+						if row[j] != "" {
+							row[j] = tr(l.Columns[j]) + ": " + row[j]
+						}
+					}
+				}
+				b.WriteString("    " + strings.Join(slices.DeleteFunc(row, func(c string) bool { return c == "" }), " · ") + "\n")
 			}
 			if w := l.moreWords(lang); w != "" {
 				b.WriteString("    " + w + "\n")
@@ -574,6 +588,13 @@ func (r *Report) Cells(f func(string) string) {
 		for _, l := range s.Lists {
 			for _, row := range l.Rows {
 				for i := range row {
+					if i > 0 || !l.Named {
+						row[i] = f(row[i])
+					}
+				}
+			}
+			for _, row := range l.Was {
+				for i := range row {
 					row[i] = f(row[i])
 				}
 			}
@@ -583,6 +604,17 @@ func (r *Report) Cells(f func(string) string) {
 			s.Problem = &m
 		}
 	}
+}
+
+func cloneRows(rows [][]string) [][]string {
+	if rows == nil {
+		return nil
+	}
+	out := make([][]string, len(rows))
+	for i, row := range rows {
+		out[i] = slices.Clone(row)
+	}
+	return out
 }
 
 // Clone is a deep copy of the page.
@@ -600,10 +632,7 @@ func (r *Report) Clone() *Report {
 		for j, l := range s.Lists {
 			lc := *l
 			lc.Fields = slices.Clone(l.Fields)
-			lc.Rows = make([][]string, len(l.Rows))
-			for k, row := range l.Rows {
-				lc.Rows[k] = slices.Clone(row)
-			}
+			lc.Rows, lc.Was = cloneRows(l.Rows), cloneRows(l.Was)
 			sc.Lists[j] = &lc
 		}
 		c.Sections[i] = &sc

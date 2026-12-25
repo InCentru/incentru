@@ -24,9 +24,11 @@ import (
 // CheckUpChanged names the finding that a check-up found something fixed or new.
 const CheckUpChanged = "check_up"
 
-// How long the check-ups of one step take at most, and how many systems are checked at once.
+// How long the check-ups of one step take at most, with more for each batch of systems when there
+// are many, and how many systems are checked at once.
 const (
 	checkUpsTime     = 6 * time.Minute
+	checkUpsBatch    = 90 * time.Second
 	checkUpsParallel = 4
 )
 
@@ -253,6 +255,9 @@ func anyAccount(t *access.Table, conn string, says func(*access.Cell) bool) bool
 	return false
 }
 
+// HasClients says there is a client the systems are kept by.
+func (e *Engine) HasClients() bool { return e.cfg.Clients != nil && len(e.cfg.Clients()) > 0 }
+
 // HasSystems says there is a system to check.
 func (e *Engine) HasSystems() bool { return len(e.conns()) > 0 }
 
@@ -264,18 +269,24 @@ func (e *Engine) CheckUps() *checkup.Store {
 	return &checkup.Store{State: e.cfg.State, Env: e.cfg.Env}
 }
 
-// checkUps checks the systems d names and keeps each check-up. It gives a finding for each
-// system where something was fixed or is new since the last one, or where the first one found
-// something to fix now.
-func (e *Engine) checkUps(ctx context.Context, run *Run, d contract.DoCheckUp) []found {
-	ctx, cancel := context.WithTimeout(ctx, checkUpsTime)
-	defer cancel()
+// toCheckUp are the systems d names, or all.
+func (e *Engine) toCheckUp(d contract.DoCheckUp) []Conn {
 	var conns []Conn
 	for _, c := range e.conns() {
 		if c.Module() != nil && (len(d.Systems) == 0 || slices.Contains(d.Systems, c.ID) || slices.Contains(d.Systems, c.Name)) {
 			conns = append(conns, c)
 		}
 	}
+	return conns
+}
+
+// checkUps checks the systems d names and keeps each check-up. It gives a finding for each
+// system where something was fixed or is new since the last one, or where the first one found
+// something to fix now.
+func (e *Engine) checkUps(ctx context.Context, run *Run, d contract.DoCheckUp) []found {
+	conns := e.toCheckUp(d)
+	ctx, cancel := context.WithTimeout(ctx, max(checkUpsTime, checkUpsBatch*time.Duration((len(conns)+checkUpsParallel-1)/checkUpsParallel)))
+	defer cancel()
 	pages, errs := make([]*checkup.Page, len(conns)), make([]error, len(conns))
 	sem := make(chan struct{}, checkUpsParallel)
 	var wg sync.WaitGroup

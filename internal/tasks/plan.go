@@ -44,6 +44,8 @@ type Request struct {
 	// Only, when not nil, are the ids of the only connections the task may run on: every other one
 	// is out, one added since included. An empty list is none of them.
 	Only []string `json:"only,omitzero"`
+	// Client is the name of the client whose systems Only are, for a report to say whom it is for.
+	Client string `json:"client,omitempty"`
 	// Each are the people the task runs for, one after the other, in place of its one person
 	// input. The other inputs, steps and systems are the same for everyone. See Def.Many.
 	Each []Each `json:"each,omitempty"`

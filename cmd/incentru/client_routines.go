@@ -302,7 +302,7 @@ func (o *nodeOps) RunRoutine(ctx context.Context, id string) (client.RoutineRun,
 	if err != nil {
 		return client.RoutineRun{}, err
 	}
-	r, err := e.RunNow(o.runCtx(ctx), id)
+	r, err := e.RunSoon(o.runCtx(ctx), id)
 	if err != nil {
 		return client.RoutineRun{}, routineProblem(err)
 	}
@@ -407,7 +407,10 @@ func readyRoutines(ctx context.Context, lang string, e *routines.Engine, te *tas
 		for _, n := range rr.Needs {
 			r.Available = r.Available || have[n]
 		}
-		if !r.Available {
+		if rr.Clients && r.Available && !e.HasClients() {
+			r.Available = false
+			r.Needs = i18n.T(lang, "This needs a client: add one under Systems.")
+		} else if !r.Available {
 			r.Needs = i18n.T(lang, "None of your systems offers what this needs yet.")
 		}
 		for _, d := range rr.Routine.Do {

@@ -63,6 +63,10 @@ type state struct {
 	Open map[string]openFind `json:"open,omitempty"`
 	// Checked is when every watch of such a routine last ran.
 	Checked time.Time `json:"checked,omitzero"`
+	// Ran is when each watch last ran, by its ref, in a routine with many that ask a system:
+	// they take turns. Missed says one could not run since Cursor, when the last round began.
+	Ran    map[string]time.Time `json:"ran,omitempty"`
+	Missed bool                 `json:"missed,omitempty"`
 	// Last is the last run's id.
 	Last string `json:"last,omitempty"`
 	// Told is the run whose findings the person was told of here and hasn't marked as seen.

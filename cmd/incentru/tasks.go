@@ -568,7 +568,7 @@ func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request
 		if asJSON {
 			return printJSON(stdout, stderr, map[string]any{"plan": p, "page": page})
 		}
-		fmt.Fprint(stdout, page.Text(i18n.English, nil))
+		fmt.Fprint(stdout, page.Gathered().Text(i18n.English, nil))
 		return 0
 	}
 	printPlan(stdout, p)

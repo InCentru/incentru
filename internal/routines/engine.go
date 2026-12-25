@@ -5,7 +5,6 @@ package routines
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -14,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/InCentru/incentru/contract"
@@ -86,6 +86,7 @@ func (e *Engine) Tick(ctx context.Context) error {
 		return err
 	}
 	defer unlock()
+	e.leftOnce.Do(e.endLeft)
 	e.goOn(ctx)
 	items, err := e.List()
 	if err != nil {
@@ -157,6 +158,10 @@ func (e *Engine) scheduled(ctx context.Context, r contract.Routine, s state, now
 		run.Note = &note
 	}
 	e.setState(r.ID, func(x *state) { x.Next = Next(sched, now) })
+	if e.long(r) {
+		e.apart(ctx, r, run)
+		return
+	}
 	e.execute(ctx, r, run, map[string]any{}, nil)
 }
 
@@ -211,16 +216,18 @@ func (e *Engine) checkFound(ctx context.Context, r contract.Routine, s state, v 
 	if !s.Next.IsZero() && now.Before(s.Next) {
 		return
 	}
+	ws := e.resolve(r.When.Found.Watches)
+	t := e.turn(s, ws, gap, now)
 	e.setState(r.ID, func(x *state) { x.Next = now.Add(gap) })
 	wv := e.view(s.Cursor)
 	run := e.newRun(r, TriggerFound, now)
-	fs, ok := e.check(ctx, r.When.Found.Watches, wv, run)
-	e.setState(r.ID, func(x *state) { x.Cursor = now })
+	fs, ok := e.checkAll(ctx, t.now, wv, run)
+	e.setState(r.ID, func(x *state) { t.done(x, ok, now) })
 	var fresh, over []found
 	if tellsBack(r) {
 		var lasting []found
 		lasting, fs = splitLasting(fs)
-		fresh, over = e.openAndOver(r, lasting, ok, now)
+		fresh, over = e.openAndOver(r, lasting, ok, t.rest, now)
 	}
 	var keys []string
 	for _, f := range fs {
@@ -249,6 +256,20 @@ func (e *Engine) checkFound(ctx context.Context, r contract.Routine, s state, v 
 	e.tellOver(ctx, r, TriggerFound, over)
 }
 
+// RunSoon is RunNow for somebody who does not wait: a run over many systems or clients goes on by
+// itself, and is given while it runs.
+func (e *Engine) RunSoon(ctx context.Context, id string) (*Run, error) {
+	it, err := e.Get(id)
+	if err != nil || it.Problem != "" || e.cfg.Env == nil || !e.long(it.Routine) {
+		return e.RunNow(ctx, id)
+	}
+	run := e.newRun(it.Routine, TriggerByHand, e.cfg.Now())
+	if !e.apart(context.WithoutCancel(ctx), it.Routine, run) {
+		return nil, errors.New("this routine is still running")
+	}
+	return e.Run(run.ID)
+}
+
 // RunNow runs a routine at once, by hand, whatever starts it otherwise.
 func (e *Engine) RunNow(ctx context.Context, id string) (*Run, error) {
 	it, err := e.Get(id)
@@ -269,7 +290,7 @@ func (e *Engine) RunNow(ctx context.Context, id string) (*Run, error) {
 		pre, ok = e.check(ctx, f.Watches, e.view(now.Add(-24*time.Hour)), run)
 		if tellsBack(it.Routine) {
 			lasting, _ := splitLasting(pre)
-			_, over = e.openAndOver(it.Routine, lasting, ok, now)
+			_, over = e.openAndOver(it.Routine, lasting, ok, nil, now)
 		}
 	}
 	e.execute(ctx, it.Routine, run, map[string]any{}, pre)
@@ -316,10 +337,31 @@ func foundList(fs []found) []any {
 
 // check runs the watches refs name. It also says, for each watch, whether it could run.
 func (e *Engine) check(ctx context.Context, refs []string, v *indexView, run *Run) ([]found, map[string]bool) {
+	return e.checkAll(ctx, e.resolve(refs), v, run)
+}
+
+// checkAll runs the watches, those that ask a system a few at a time.
+func (e *Engine) checkAll(ctx context.Context, ws []watch, v *indexView, run *Run) ([]found, map[string]bool) {
+	by := tasks.By{Tool: activity.RoutineTool, RoutineRun: run.ID, Routine: run.Name}
+	each, errs := make([][]found, len(ws)), make([]error, len(ws))
+	sem := make(chan struct{}, checkParallel)
+	var wg sync.WaitGroup
+	for i, w := range ws {
+		if !w.asks() {
+			each[i], errs[i] = e.runWatch(ctx, w, v, by)
+			continue
+		}
+		sem <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-sem }()
+			each[i], errs[i] = e.runWatch(ctx, w, v, by)
+		})
+	}
+	wg.Wait()
 	var out []found
 	ok := map[string]bool{}
-	for _, w := range e.resolve(refs) {
-		fs, err := e.runWatch(ctx, w, v, tasks.By{Tool: activity.RoutineTool, RoutineRun: run.ID, Routine: run.Name})
+	for i, w := range ws {
+		fs, err := each[i], errs[i]
 		ok[w.ref()] = err == nil
 		if errors.Is(err, errNotWhole) {
 			// What it did find counts, and what it no longer finds is not over.
@@ -385,6 +427,8 @@ func (e *Engine) continueRun(ctx context.Context, r contract.Routine, run *Run, 
 			if len(f) > 0 {
 				e.tell(ctx, r, run, contract.DoTell{Here: true}, f)
 			}
+		case d.Reports != nil:
+			e.clientReports(ctx, r, run, *d.Reports)
 		case d.Task != nil:
 			if !e.task(ctx, r, run, *d.Task, vars, i, fs) {
 				e.finishRun(run, fs)
@@ -631,28 +675,11 @@ func (e *Engine) maskReport(shown []*tasks.Shown) []*tasks.Shown {
 // reportPage keeps a report's page with people's details replaced, and saves it as a PDF copy
 // that can put them back.
 func (e *Engine) reportPage(run *Run, page *tasks.Report) {
-	var st *index.Store
-	if e.cfg.Index != nil {
-		st = e.cfg.Index()
-	}
-	lang := e.cfg.Lang()
-	masked, c := page.Masked(lang, copies.KnownPeople(st), e.cfg.Now())
-	run.Page = masked
-	if e.cfg.Env == nil {
-		return
-	}
-	c.Format = copies.PDF
-	b, err := copies.File(copies.PDF, c.Sheet, c.ID, reportLabels(lang))
-	if err == nil {
-		c.Hashes = []string{copies.Hash(b)}
-		err = copies.NewStore(e.cfg.State, e.cfg.Env).Save(c)
-	}
+	masked, id, pdf, err := e.keepReport(page)
+	run.Page, run.ReportCopy, run.reportPDF = masked, id, pdf
 	if err != nil {
 		run.Did = append(run.Did, i18n.F("Could not save the report as a PDF."))
-		return
 	}
-	run.ReportCopy = c.ID
-	run.reportPDF = b
 }
 
 // reportLabels are the words a report's PDF says about itself.
@@ -837,8 +864,7 @@ func (e *Engine) tell(ctx context.Context, r contract.Routine, run *Run, t contr
 		body := e.runText(lang, run, fs)
 		var files []any
 		if run.attach {
-			files = append(files, map[string]any{"name": copies.Slug(run.Page.Title) + "-" + run.Page.Period.From + ".pdf",
-				"content_type": "application/pdf", "data": base64.StdEncoding.EncodeToString(run.reportPDF)})
+			files = append(files, reportFile(lang, run.Page, run.reportPDF))
 		}
 		if err := e.email(ctx, run, way, to, r.Name, body, files); err != nil {
 			run.Did = append(run.Did, i18n.F("Could not send the email: %s", i18n.V(err.Error())))

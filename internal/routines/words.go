@@ -116,6 +116,8 @@ func StateWords(state string) i18n.Msg {
 		return i18n.F("Nobody said OK in time")
 	case StateBlocked:
 		return i18n.F("Stopped by a lock")
+	case StateRunning:
+		return i18n.F("Working on it…")
 	}
 	return i18n.F("Did not finish")
 }
