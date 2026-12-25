@@ -9,10 +9,12 @@
 <script lang="ts">
   import { fullAddress } from "../lib/address";
   import { tick, untrack } from "svelte";
-  import { ApiError } from "../lib/api";
+  import { ApiError, get } from "../lib/api";
   import { t, tx } from "../lib/i18n";
+  import { readBlock } from "../lib/setupblock";
   import { canSignIn, makesPassword, openWindow, signIn, Stopped } from "../lib/signin";
   import type { ConnectionDetail, ConnectorInfo, Field } from "../lib/systemtypes";
+  import { names } from "../lib/when";
   import Button from "./Button.svelte";
   import SignInWait from "./SignInWait.svelte";
   import Switch from "./Switch.svelte";
@@ -239,6 +241,57 @@
     show(f);
   }
 
+  // What a pasted block did, shown under the field it was pasted into.
+  let pasted = $state.raw<{ at: string; bad?: boolean; lines: string[] } | null>(null);
+
+  /** pasteBlock fills in every field a setup script's block names. Any other text is pasted as usual. */
+  async function pasteBlock(e: ClipboardEvent) {
+    const block = disabled ? null : readBlock(e.clipboardData?.getData("text/plain") ?? "", rows.map((f) => f.name));
+    if (!block) return;
+    e.preventDefault();
+    const id = (e.target as HTMLElement).id;
+    const at = (rows.find((_, i) => prefix + i === id) ?? rows.find((f) => !hidden(f)))?.name ?? "";
+    pasted = null;
+    if (!block.systems.includes(connector.key)) {
+      const system = names(await systemNames(block.systems));
+      if (pasted) return; // another block was pasted meanwhile
+      pasted = { at, bad: true, lines: [t("This block is for {system}, so nothing was filled in.", { system })] };
+      return;
+    }
+    if (block.cut) {
+      pasted = { at, bad: true, lines: [t("The end of this block is missing, so nothing was filled in. Copy it again, from its first line to its last.")] };
+      return;
+    }
+    const filled = rows.filter((f) => block.values.has(f.name));
+    if (panel && filled.some((f) => signInFields.has(f.name))) {
+      waiting?.abort();
+      signedIn = "";
+      instead();
+    }
+    if (filled.some((f) => f.group === "advanced")) advOpen = true;
+    for (const f of filled) fill(f, block.values.get(f.name)!);
+    const lines = [filled.length ? t("Filled in from the block: {fields}.", { fields: names(filled.map(label)) }) : t("This block has nothing for this form.")];
+    if (block.unknown.length) lines.push(t("Left out, because this form has no such field: {fields}.", { fields: names(block.unknown) }));
+    pasted = { at, bad: !filled.length, lines };
+    changed();
+  }
+
+  function fill(f: Row, v: string) {
+    if (f.secret) {
+      secretVals[f.name] = v;
+      replacing[f.name] = true;
+    } else {
+      typed(f, f.type === "boolean" ? v === "true" : v);
+    }
+    left(f);
+  }
+
+  /** systemNames are the names of integrations by key, or the key in words for one this computer doesn't have. */
+  async function systemNames(keys: string[]): Promise<string[]> {
+    const all = await get<ConnectorInfo[] | null>("/api/connectors").catch(() => null);
+    return keys.map((k) => all?.find((c) => c.key === k)?.name || humanize(k));
+  }
+
   /** linkFor is the address of the system's page for a value, once the fields it needs are filled in. */
   function linkFor(f: Row): string {
     if (!f.link?.url) return "";
@@ -454,6 +507,9 @@
         <span class="help">{@render fallback(showPlain(f.default))}</span>
       {/if}
       <span class="bad" id={id + "-err"} hidden={!errs[f.name]}>{errs[f.name]}</span>
+      {#if pasted?.at === f.name}
+        <div class={pasted.bad ? "bad" : "note"} role="status">{#each pasted.lines as line}<div>{line}</div>{/each}</div>
+      {/if}
     </div>
   {/if}
 {/snippet}
@@ -461,7 +517,7 @@
 {#snippet example(v: string)}{#each tx("Example: {value}", { value: v }) as part}{#if part === v}<span class="mono">{part}</span>{:else}{part}{/if}{/each}{/snippet}
 {#snippet fallback(v: string)}{#each tx("Left empty, it is {value}.", { value: v }) as part}{#if part === v}<span class="mono">{part}</span>{:else}{part}{/if}{/each}{/snippet}
 
-<div class="form">
+<div class="form" onpaste={pasteBlock}>
   {#each simple as f (f.name)}
     {@render field(f)}
   {/each}
