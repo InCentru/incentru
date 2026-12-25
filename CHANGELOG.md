@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **`incentru routines run` and `approve` wait for the change.** They return once the change is made, however slow the
+  system is, show what came of it, and exit with 1 when it failed. See [Routines on servers](docs/routines.md#on-servers).
 - **A task's day and time carry the time zone.** A `datetime` input reaches an integration's steps as
   `2026-12-20T09:00:00+02:00`, with the offset this computer has on that day, for systems that schedule messages or
   maintenance. See [Inputs](docs/connector-contract.md#inputs).

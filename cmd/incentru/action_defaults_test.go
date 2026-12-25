@@ -22,7 +22,7 @@ import (
 )
 
 // deskModule has a list with a default limit, and a change with a yes or no that is on by default.
-const deskModule = `{"contract":1,"kind":"declarative","language":3,"key":"example_desk","name":"Example Desk","version":"1.0.0",
+const deskModule = `{"contract":1,"kind":"declarative","language":6,"key":"example_desk","name":"Example Desk","version":"1.0.0",
 "publisher":"Example Org","category":"helpdesk","description":"People and notes in Example Desk.","logo":"logo.svg",
 "capabilities":["test"],"privacy":{"classes":{"name":"personal","people":"personal","more":"organisational"}},
 "connection":{"fields":[{"key":"base_url","label":"Address","type":"url","required":true,"group":"simple","help":"The address you open Example Desk at."}],"setup":["Create an account."]},
@@ -42,12 +42,18 @@ const deskModule = `{"contract":1,"kind":"declarative","language":3,"key":"examp
     "requests":[{"name":"add","method":"POST","path":"'/notes'",
       "json":"{'text': input.text, 'private': input.private, 'hours': int(input.hours), 'pinned': input.pinned}"}],
     "output":"{'ok': true}"}
-}}`
+},
+"tasks":[{"key":"note_twice","title":"Note now and later","family":"helpdesk","steps":[
+  {"key":"now","title":"Add a note","action":"add_note","input":{"text":"'Hi'"}},
+  {"key":"later","title":"Add another","action":"add_note","input":{"text":"'Again'"},"wait_days":2}]}]}`
 
-// desk is a system that keeps what it was asked.
+// desk is a system that keeps what it was asked. It takes slow to add a note, and refuses it
+// when broken.
 type desk struct {
-	mu    sync.Mutex
-	notes []string
+	mu     sync.Mutex
+	notes  []string
+	slow   time.Duration
+	broken bool
 }
 
 func (d *desk) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -57,6 +63,14 @@ func (d *desk) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		var v any
 		_ = json.Unmarshal(b, &v)
 		b, _ = json.Marshal(v)
+		d.mu.Lock()
+		slow, broken := d.slow, d.broken
+		d.mu.Unlock()
+		time.Sleep(slow)
+		if broken {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
 		d.mu.Lock()
 		d.notes = append(d.notes, string(b))
 		d.mu.Unlock()
@@ -230,10 +244,6 @@ func TestAnActionsDefaultsApplyInARoutine(t *testing.T) {
 		var run client.RoutineRun
 		if err := json.Unmarshal([]byte(out), &run); code != 0 || err != nil || run.TaskRun == "" {
 			t.Fatalf("%s: %d %v %s%s", name, code, err, out, errOut)
-		}
-		// The routine starts its task and goes on.
-		if r := waitRun(t, ops, run.TaskRun); r.State != tasks.RunDone {
-			t.Fatalf("%s: %+v", name, r)
 		}
 		if got := d.last(t); got != c.want {
 			t.Errorf("%s sent %s, want %s", name, got, c.want)

@@ -103,11 +103,18 @@ func startMCP(t *testing.T, env map[string]string) *mcpProc {
 // mcpCommand is `incentru mcp` with env and nothing else of the test's environment.
 func mcpCommand(t *testing.T, env map[string]string) *exec.Cmd {
 	t.Helper()
+	return ownProcess(t, env, "mcp")
+}
+
+// ownProcess is `incentru` with args, as a process of its own, with env and nothing else of the
+// test's environment.
+func ownProcess(t *testing.T, env map[string]string, args ...string) *exec.Cmd {
+	t.Helper()
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(exe, "mcp")
+	cmd := exec.Command(exe, args...)
 	cmd.Env = []string{"INCENTRU_TEST_RUN_MAIN=1", "HOME=" + t.TempDir(), "PATH=" + os.Getenv("PATH")}
 	if d := os.Getenv("GOCOVERDIR"); d != "" {
 		cmd.Env = append(cmd.Env, "GOCOVERDIR="+d)

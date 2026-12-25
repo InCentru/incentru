@@ -176,6 +176,9 @@ incentru routines approve <run>                  # say OK to the change a run wa
 incentru routines off morning-check
 ```
 
+`run` and `approve` wait until the change is made, show what came of it, and end with exit code 1 when
+it failed. A task that runs later, or a step that waits some days, is left to the running `incentru`.
+
 Routines run on the server day and night. A server has no screen to show a notification on: choose how it tells you in the paired app or with `incentru reach` (see [How to reach you](#how-to-reach-you)). Approve their changes in the [paired app](servers.md#connect-the-app), which tells you when one waits, or with `approve` and `decline` on the server. Routines can be written in a file and put on the server with `incentru apply -f`. See [Servers and Cloud](servers.md) and [Commands](commands.md).
 
 ## Routines in files

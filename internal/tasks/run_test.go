@@ -42,7 +42,16 @@ func TestRunStateAcrossProcesses(t *testing.T) {
 	if r, _ := store.Load(long.ID); r.State != RunRunning {
 		t.Fatalf("live run marked %s", r.State)
 	}
+	// Waiting for it lasts until that process lets go.
+	short, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
+	defer cancel()
+	if r, err := e.Wait(short, long.ID); err != nil || r.State != RunRunning || short.Err() == nil {
+		t.Fatalf("did not wait for the other process: %v %+v", err, r)
+	}
 	unhold()
+	if r, err := e.Wait(ctx, long.ID); err != nil || r.State != RunRunning {
+		t.Fatalf("waited for a process that is gone: %v %+v", err, r)
+	}
 	if err := e.Due(ctx); err != nil {
 		t.Fatal(err)
 	}
