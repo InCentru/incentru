@@ -147,6 +147,10 @@ things of other kinds.
   subscriber or a contact rather than one of the organisation's own people; language 12), and needs
   a `title`, `email` or `login`. A field that is left out or null is shown as "not known", so give
   `false` only when the system says so: `null` for a second step nobody can read, never `false`.
+  `outside` decides who counts as a customer in [Who has access](access.md), except that an
+  administrator never does. Without it, everyone in a module of category `shop` counts as one, and
+  so do people in a list labelled Customers, Contacts or Subscribers and people with only a
+  customer's role. A shop that lists its staff with its customers therefore gives `false` for staff.
   A `group` may map `email`, `admin` (a bool: it gives administrator rights; language 11) and
   `members` (a list of the members' emails, logins or ids),
   or list its members with a `members` action whose input has `group` bound.

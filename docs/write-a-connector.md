@@ -277,7 +277,8 @@ fixture and no scenario. `--json` prints the whole result, which a compatibility
 A fixture can also test an [index](connector-language.md#index) entry: `index` names the
 entry by its label, the entry's action is run page by page as a refresh runs it, and
 `expect.rows` are the rows it must give, in order. Each expected row names only what it checks:
-standard fields such as `id` and `title`, and `facts` and `links` by label.
+standard fields such as `id` and `title`, and `facts` and `links` by label. `null` says the row must
+not have the value: `"off": null` passes when the row leaves `off` out, and fails when it is `false`.
 
 ```json
 {

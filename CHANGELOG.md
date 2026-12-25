@@ -4,6 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Shop staff who left can show in Who has access.** In a shop, everyone but an administrator counted as a customer,
+  even when the shop's integration said they were staff. Now what the integration says counts.
+- **For connector authors:** a person's `outside: false` in the `index` is believed over the module's category, the
+  list's label and the person's roles. In a test of an index entry, an expected `null` says the row must not have that
+  field, fact or link. See [Test it](docs/write-a-connector.md#8-test-it).
 - **A task says when a list was too long for it.** A step that repeats for each item of a list, such as each group of
   a person, does so for at most 200. When the list is longer, the check before the change, the request for your OK, the
   result and reports now say so, for example "only the first 200 of 250 are included".

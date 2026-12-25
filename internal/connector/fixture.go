@@ -32,7 +32,7 @@ import (
 //
 // A fixture with index lists the index entry with that label, every page of it, and
 // expect.rows are the rows it must give, in order: each names only the standard fields, facts
-// and links it checks.
+// and links it checks, with null for one the row must not have.
 type fixture struct {
 	Op         string            `json:"op"`
 	Action     string            `json:"action"`
@@ -191,7 +191,7 @@ func runFixture(ctx context.Context, conn Connector, m *Module, f fixture) strin
 		return "the call failed: " + err.Error()
 	}
 	if op == "index" {
-		return expectRows(rows, f.Expect.Rows)
+		return expectRows(indexEntry(m, f.Index), rows, f.Expect.Rows)
 	}
 	return expectOutput(out, f.Expect.Output)
 }
@@ -241,47 +241,77 @@ func indexSettings(m *Module, connection map[string]any, secrets map[string]stri
 
 // expectRows compares the listed rows with the expected ones, and describes the first
 // difference. An expected row names standard fields, and "facts" and "links" by label.
-func expectRows(rows []IndexRow, want []map[string]any) string {
+// One expected as null must not be in the row; its name must be one that a row of kind can have,
+// so that a misspelled name does not pass.
+func expectRows(kind *contract.IndexKind, rows []IndexRow, want []map[string]any) string {
 	if len(rows) != len(want) {
 		return fmt.Sprintf("the index listed %d rows, expected %d", len(rows), len(want))
 	}
+	facts, links := map[string]bool{}, map[string]bool{}
+	for _, f := range kind.Facts {
+		facts[f.Label] = true
+	}
+	for _, l := range kind.Links {
+		links[l.Label] = true
+	}
 	for i, w := range want {
-		got := map[string]any{}
-		for k, v := range rows[i].Fields {
-			got[k] = v
-		}
-		facts, links := map[string]any{}, map[string]any{}
+		gotFacts, gotLinks := map[string]any{}, map[string]any{}
 		for _, f := range rows[i].Facts {
-			facts[f.Label] = f.Text
+			gotFacts[f.Label] = f.Text
 		}
 		for _, l := range rows[i].Links {
-			links[l.Label] = l.Values
+			gotLinks[l.Label] = l.Values
 		}
-		got["facts"], got["links"] = facts, links
 		for _, k := range slices.Sorted(maps.Keys(w)) {
-			g, ok := got[k]
-			if k == "facts" || k == "links" {
-				m, _ := w[k].(map[string]any)
-				for _, label := range slices.Sorted(maps.Keys(m)) {
-					v, ok := g.(map[string]any)[label]
-					if !ok {
-						return fmt.Sprintf("row %d has no %s %q", i, strings.TrimSuffix(k, "s"), label)
-					}
-					if msg := differs(fmt.Sprintf("row %d %s %q", i, strings.TrimSuffix(k, "s"), label), v, m[label]); msg != "" {
-						return msg
-					}
-				}
-				continue
+			var msg string
+			switch k {
+			case "facts":
+				msg = expectLabelled(i, "fact", gotFacts, w[k], facts)
+			case "links":
+				msg = expectLabelled(i, "link", gotLinks, w[k], links)
+			default:
+				got, ok := rows[i].Fields[k]
+				msg = expectValue(i, "field "+k, got, ok, w[k], slices.Contains(kind.KnownFields(), k))
 			}
-			if !ok {
-				return fmt.Sprintf("row %d has no field %s", i, k)
-			}
-			if msg := differs(fmt.Sprintf("row %d field %s", i, k), g, w[k]); msg != "" {
+			if msg != "" {
 				return msg
 			}
 		}
 	}
 	return ""
+}
+
+// expectLabelled compares a row's facts or links with the expected ones, by label. A want of
+// null says the row must have none.
+func expectLabelled(row int, what string, got map[string]any, want any, known map[string]bool) string {
+	if want == nil && len(got) > 0 {
+		return fmt.Sprintf("row %d has the %s %q, expected none", row, what, slices.Sorted(maps.Keys(got))[0])
+	}
+	m, _ := want.(map[string]any)
+	for _, label := range slices.Sorted(maps.Keys(m)) {
+		v, ok := got[label]
+		if msg := expectValue(row, fmt.Sprintf("%s %q", what, label), v, ok, m[label], known[label]); msg != "" {
+			return msg
+		}
+	}
+	return ""
+}
+
+// expectValue compares one value of a row with the expected one. ok says the row has it, known
+// that a row of this index entry can.
+func expectValue(row int, name string, got any, ok bool, want any, known bool) string {
+	switch {
+	case want == nil && !known:
+		return fmt.Sprintf("row %d: this index entry cannot have the %s", row, name)
+	case want == nil && ok:
+		g, _ := json.Marshal(got)
+		return fmt.Sprintf("row %d %s is %.300s, expected none", row, name, g)
+	case want == nil:
+		return ""
+	case !ok:
+		return fmt.Sprintf("row %d has no %s", row, name)
+	}
+	return differs(fmt.Sprintf("row %d %s", row, name), got, want)
 }
 
 func differs(what string, got, want any) string {

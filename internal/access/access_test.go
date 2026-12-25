@@ -226,6 +226,20 @@ func TestCustomersNeverLeft(t *testing.T) {
 	}
 }
 
+func TestShopStaffWhoLeftAreShown(t *testing.T) {
+	snaps, systems := world()
+	systems[0].Category = "shop"
+	staff := false
+	for i := range snaps[1].Accounts {
+		if a := &snaps[1].Accounts[i]; a.Name == "Vi Example" {
+			a.Outside = &staff
+		}
+	}
+	if got := leftOf(table(snaps, systems, nil)); got != "Bo:off Vi:missing" {
+		t.Errorf("left: %s", got)
+	}
+}
+
 func TestStaffOnWebmailGiveNoDomain(t *testing.T) {
 	snaps, systems := world()
 	for i := range snaps[0].Accounts {
