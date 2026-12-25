@@ -15,7 +15,7 @@ integrations from the marketplace: see [Integrations](integrations.md).
 |---|---|---|---|---|
 | [BambooHR](#bamboohr) | `bamboohr` | declarative | hr | Look up employees and see who joined, left or changed since a date. |
 | [Confluence](#confluence) | `confluence` | declarative | documents | Search your Confluence pages and read any page as plain text. |
-| [Discord](#discord) | `discord` | declarative | chat | Post messages to a Discord channel. |
+| [Discord](#discord) | `discord` | declarative | chat | Post messages to a Discord channel, list the server's channels and members, and change channel topics. |
 | [Echo](#echo) | `echo` | builtin | utility | Your AI can send a message and get it back, to check that a connection and a flow work. |
 | [Entra ID](#entra_id) | `entra_id` | declarative | identity | Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences. |
 | [File storage](#files) | `files` | builtin | documents | See what's in a file server, cloud storage or a folder: sizes, old and large files, whether the newest backup is there, and upload reports. |
@@ -31,8 +31,8 @@ integrations from the marketplace: see [Integrations](integrations.md).
 | [LDAP and Active Directory](#ldap) | `ldap` | builtin | directory | Look up and change people, groups and passwords in Active Directory or another LDAP directory. |
 | [The model](#llm) | `llm` | declarative | ai | Your AI can ask another language model, such as one running on this computer, and see which models it offers. |
 | [Mailbox](#mailbox) | `mailbox` | builtin | mail | Count, find and read mail in a mailbox (IMAP), and turn messages from a form or a supplier into lists. Reads only, unless you allow changes. |
-| [Matrix](#matrix) | `matrix` | declarative | chat | Send messages to Matrix rooms, invite or remove people, and add or deactivate users on a Synapse server. |
-| [Mattermost](#mattermost) | `mattermost` | declarative | chat | Post messages in Mattermost, see channels, add or remove channel members, and manage user accounts. |
+| [Matrix](#matrix) | `matrix` | declarative | chat | Send messages to Matrix rooms, find quiet rooms, invite or remove people, and add or deactivate users on a Synapse server. |
+| [Mattermost](#mattermost) | `mattermost` | declarative | chat | Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts. |
 | [Microsoft Teams](#microsoft_teams) | `microsoft_teams` | declarative | chat | Post messages to a Microsoft Teams channel. |
 | [Nextcloud](#nextcloud) | `nextcloud` | declarative | documents | Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes. |
 | [No-op](#noop) | `noop` | builtin | utility | A step that does nothing and reports success, to stand in for a real one while you try out a flow. |
@@ -43,7 +43,7 @@ integrations from the marketplace: see [Integrations](integrations.md).
 | [SCIM](#scim) | `scim` | declarative | identity | Find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API. |
 | [Password generator](#secret) | `secret` | builtin | utility | Your AI can make a new random password on this computer without ever seeing it. |
 | [ServiceNow](#servicenow) | `servicenow` | declarative | helpdesk | Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users. |
-| [Slack](#slack) | `slack` | declarative | chat | Send Slack messages, find people by email, and create channels and change who is in them. |
+| [Slack](#slack) | `slack` | declarative | chat | Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them. |
 | [SMTP mail](#smtp) | `smtp` | builtin | mail | Send email through your mail server, from the address you choose. |
 | [Snipe-IT](#snipe_it) | `snipe_it` | declarative | assets | Find assets in Snipe-IT, check them out to people and back in, and manage people. |
 | [Spreadsheets](#spreadsheet) | `spreadsheet` | builtin | database | Read CSV and Excel files on this computer, find rows, and save lists and reports as new files. |
@@ -140,33 +140,41 @@ Key `confluence`, declarative module, version 1.2.0, published by incentru. Capa
 
 ## Discord
 
-Post messages to a Discord channel.
+Post messages to a Discord channel, list the server's channels and members, and change channel topics.
 
-Key `discord`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
+Key `discord`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
 
 **Setup**
 
 1. In Discord, open Server Settings → Integrations → Webhooks. You need the Manage Webhooks permission.
 2. Click New Webhook, give it a name and choose the channel it should post to.
 3. Click Copy Webhook URL and paste the address here.
+4. To list channels and members or change topics, also make a bot: in the Discord Developer Portal create an application, open Bot, turn on Server Members Intent and click Reset Token. Add the bot to the server with the View Channels and Manage Channels permissions (OAuth2 → URL Generator, scope bot), and paste its token here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
 | `webhook_url` (Webhook address) | url | required | The address of a Discord webhook for one channel. Anyone who has it can post to that channel, so keep it private. |
+| `bot_token` (Bot token) | string | secret | Only to list channels and members and change channel topics: the token of a bot in the same server. Leave it empty to only post messages. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 
 | Action | | What it does |
 |---|---|---|
+| `get_channel` (Get a channel) | reads | Reads one channel of the Discord server the webhook belongs to: its name, kind, topic, category and when the newest message was written. Needs the bot token. |
+| `list_channels` (List channels) | reads | Lists the channels of the Discord server the webhook belongs to: name, kind, category, topic and when the newest message was written (last_message; for a forum or media channel the newest post), null when there is none. Threads are not listed. With quiet_since it leaves out categories and lists only channels with no message since the start of that day (UTC), the longest silent first; otherwise channels come by category, then by name. Needs the bot token. |
+| `list_members` (List members) | reads | Lists the members of the Discord server the webhook belongs to, 1000 at a time in the order they were given IDs, with their roles. Give next_after as after for the next page. Needs the bot token, and the Server Members Intent turned on for the bot in the Developer Portal. |
 | `send_message` (Send a message) | changes | Posts a message to the channel of the webhook, with no mentions unless you allow them. |
+| `set_channel_topic` (Change a channel's topic) | changes | Changes the topic of a channel in the Discord server the webhook belongs to. A topic is at most 1024 characters, 4096 in forum and media channels. The bot needs the Manage Channels permission in the channel. Discord lets a channel's topic change only twice in ten minutes. |
 
 **Privacy defaults** on this connector's connections
 
-- identifier: `channel_id`, `message_id`
-- organisational: `sent`
+- personal: `display_name`, `name`, `nickname`, `username`
+- identifier: `category_id`, `channel_id`, `id`, `message_id`, `next_after`, `user_id`
+- text: `topic`
+- organisational: `bot`, `category`, `count`, `joined`, `last_message`, `roles`, `sent`, `type`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 
@@ -936,9 +944,9 @@ Key `mailbox`, builtin module, version 1.0.0, published by incentru. Capabilitie
 
 ## Matrix
 
-Send messages to Matrix rooms, invite or remove people, and add or deactivate users on a Synapse server.
+Send messages to Matrix rooms, find quiet rooms, invite or remove people, and add or deactivate users on a Synapse server.
 
-Key `matrix`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `matrix`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -954,6 +962,7 @@ Key `matrix`, declarative module, version 1.2.0, published by incentru. Capabili
 | `base_url` (Homeserver address) | url | required | The address of your Matrix homeserver, as clients connect to it. |
 | `access_token` (Access token) | string | required, secret | The access token of the Matrix user incentru acts as. Keep it secret: it works like that user's password. |
 | `server_name` (Server name) | string |  | The part after the colon in your Matrix IDs. It lets actions accept a short user name such as ada instead of @ada:example.org. |
+| `announcement_channel` (Room for announcements) | string | advanced | The room the "Send an announcement" task posts in: its ID, such as !abc123:example.org, or its address, such as #general:example.org. Invite the incentru user to that room first. Leave it empty to leave Matrix out of announcements. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 | `verify_tls` (Verify the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate authority to trust, when the server certificate is signed by a private authority. |
@@ -965,18 +974,23 @@ Key `matrix`, declarative module, version 1.2.0, published by incentru. Capabili
 | `add_to_room` (Add a user to a room) | changes | Makes a user join a room without an invitation. Needs a server administrator. |
 | `create_user` (Create a user) | changes | Creates a user, or updates it if it exists. Needs a server administrator. |
 | `deactivate_user` (Deactivate a user) | changes | Deactivates a user so that they can no longer sign in. Needs a server administrator. |
+| `get_room` (Get a room) | reads | Reads one room of the homeserver: its name, address, topic, number of members, and whether it is public and encrypted. Needs a server administrator. |
 | `get_user` (Get a user) | reads | Reads a user's display name, status and email addresses from the homeserver. Needs a server administrator. |
 | `invite_to_room` (Invite a user to a room) | changes | Invites a user to a room. Nothing changes if they are already in it. |
 | `list_room_members` (List room members) | reads | Lists the users in a room. Needs a server administrator. |
+| `list_rooms` (List rooms) | reads | Lists the rooms of the homeserver, a page at a time, with their name, address and number of members. Needs a server administrator. |
 | `list_users` (List users) | reads | Lists the users of the homeserver, a page at a time. Needs a server administrator. |
+| `quiet_rooms` (Find quiet rooms) | reads | Shows when somebody last wrote in each room of the homeserver, the longest silent first within a page. With quiet_since it lists only rooms without a message since that day (UTC), so a page can be empty and still have next_from. last_message is null when the server has no message of the room, because nobody wrote or old messages were deleted. Joins and changed settings do not count as messages. Private chats between two people are rooms too. Rooms it could not read are listed under failed. Needs a server administrator. |
 | `remove_from_room` (Remove a user from a room) | changes | Removes a user from a room. |
 | `send_message` (Send a message) | changes | Sends a text message to a room. |
+| `set_room_topic` (Change a room's topic) | changes | Changes the topic of a room, the line shown under its name. An empty topic clears it. The account must be in the room and allowed to change its topic. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `display_name`, `emails`
+- personal: `alias`, `display_name`, `emails`, `name`
 - identifier: `event_id`, `members`, `next_from`, `room_id`, `user_id`
-- organisational: `added`, `admin`, `deactivated`, `found`, `invited`, `removed`, `sent`
+- text: `error`, `topic`
+- organisational: `added`, `admin`, `changed`, `checked`, `created`, `deactivated`, `encrypted`, `failed`, `found`, `invited`, `last_message`, `locked`, `member_count`, `public`, `removed`, `sent`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 
@@ -984,15 +998,15 @@ Key `matrix`, declarative module, version 1.2.0, published by incentru. Capabili
 
 ## Mattermost
 
-Post messages in Mattermost, see channels, add or remove channel members, and manage user accounts.
+Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.
 
-Key `mattermost`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `mattermost`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
 
 **Setup**
 
 1. Ask a Mattermost system administrator to open System Console → Integrations → Integration Management and turn on personal access tokens. To use a bot account, they also open System Console → Integrations → Bot Accounts and turn on Enable Bot Account Creation.
 2. Choose the account incentru acts as: a bot account (Product menu → Integrations → Bot Accounts → Add Bot Account), or a user you made for incentru.
-3. For actions on users, give the account the System Admin role. For posting and reading channels, add it to those channels, or give it the post:channels or post:all role.
+3. For actions on users and to list private and archived channels, give the account the System Admin role. For posting and reading channels, add it to those channels, or give it the post:channels or post:all role. Restoring an archived channel needs the right to manage its team.
 4. If you use a user rather than a bot, a system administrator opens System Console → User Management → Users, picks the user, chooses Manage Roles and ticks Allow this account to generate personal access tokens.
 5. Create the token: signed in as that user, open Profile → Security → Personal Access Tokens → Create Token, type incentru as the description and click Save. A bot account shows its token when you create it.
 6. Copy the token straight away, because Mattermost shows it only once. Paste it here with your server's address.
@@ -1006,6 +1020,7 @@ Key `mattermost`, declarative module, version 1.2.0, published by incentru. Capa
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 | `verify_tls` (Check the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | The PEM certificate of the authority that signed the server certificate, when it is not a public one. |
+| `announcement_channel` (Channel for announcements) | string | advanced | The id of the channel that Send an announcement posts to. Open the channel, click its name at the top, choose View Info and copy the ID. Leave it empty to keep Mattermost out of announcements. |
 
 **Actions**
 
@@ -1013,19 +1028,28 @@ Key `mattermost`, declarative module, version 1.2.0, published by incentru. Capa
 |---|---|---|
 | `activate_user` (Activate a user) | changes | Lets a deactivated user sign in again. |
 | `add_to_channel` (Add a user to a channel) | changes | Makes a user a member of a channel. |
+| `archive_channel` (Archive a channel) | changes | Archives a channel: it leaves the channel list and nobody can post in it any more. Its messages are kept, and restore_channel brings it back. |
 | `create_user` (Create a user) | changes | Creates a user account. |
 | `deactivate_user` (Deactivate a user) | changes | Deactivates a user so they cannot sign in. Their posts stay. |
 | `find_user_by_email` (Find a user by email) | reads | Finds the user with the email address given. |
-| `list_channels` (List channels) | reads | Lists a team's public channels, a page at a time. |
+| `get_channel` (Get a channel) | reads | Reads one channel: its name, header and purpose, whether it is archived, and when something was last posted in it. |
+| `list_all_channels` (List all channels) | reads | Lists every channel on the server, public and private, archived ones too, a page at a time. Needs a system administrator's account. |
+| `list_channel_members` (List a channel's members) | reads | Lists the people and bots in a channel, 200 a page, with who administers it and whose account is deactivated. |
+| `list_channels` (List channels) | reads | Lists a team's public channels, or its archived ones, a page at a time. |
+| `list_team_channels` (List channels of every team) | reads | Lists the public channels of every team the account belongs to, all pages. |
+| `list_users` (List users) | reads | Lists the users on the server, a page at a time. |
 | `post_message` (Post a message) | changes | Posts a message to a channel, or as a reply in a thread. |
+| `quiet_channels` (Find quiet channels) | reads | Lists the public channels where nothing was posted since a day (UTC), the longest silent first, at most 500; more says there are others. It looks at the teams the account belongs to, or at one team. Mattermost counts notices as posts too, such as people joining or a changed header, so a channel can be quieter than it looks here. A channel nobody ever posted in has never_used true, and last_activity is then when it was made. Archived channels are left out. |
 | `remove_from_channel` (Remove a user from a channel) | changes | Removes a user from a channel. |
+| `restore_channel` (Restore an archived channel) | changes | Brings an archived channel back with its messages and members. The account needs the right to manage the team. list_channels with archived true shows what can be restored. |
+| `set_channel_topic` (Change a channel's header or purpose) | changes | Changes the header of a channel, the line shown at its top, its purpose, or both. What is left empty stays as it is. |
 
 **Privacy defaults** on this connector's connections
 
 - personal: `display_name`, `email`, `first_name`, `last_name`, `name`
-- identifier: `channel_id`, `id`, `post_id`, `user_id`, `username`
-- text: `purpose`
-- organisational: `added`, `deactivated`, `found`, `next_page`, `posted`, `removed`
+- identifier: `channel_id`, `id`, `post_id`, `team_id`, `user_id`, `username`
+- text: `header`, `purpose`
+- organisational: `active`, `added`, `archived`, `changed`, `channel_admin`, `checked`, `create_at`, `deactivated`, `delete_at`, `found`, `last_activity`, `more`, `never_used`, `next_page`, `posted`, `removed`, `roles`, `team`, `type`, `update_at`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 
@@ -1035,7 +1059,7 @@ Key `mattermost`, declarative module, version 1.2.0, published by incentru. Capa
 
 Post messages to a Microsoft Teams channel.
 
-Key `microsoft_teams`, declarative module, version 1.3.0, published by incentru. Capabilities: none.
+Key `microsoft_teams`, declarative module, version 1.4.0, published by incentru. Capabilities: none.
 
 **Setup**
 
@@ -1150,7 +1174,7 @@ Key `noop`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 Send push notifications to phones and computers through ntfy.
 
-Key `ntfy`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `ntfy`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -1168,6 +1192,7 @@ Key `ntfy`, declarative module, version 1.2.0, published by incentru. Capabiliti
 | `token` (Access token) | string | secret | A token of the ntfy user to publish as. Use it, or a username and password, when the topic is protected. Leave empty for open topics. |
 | `username` (Username) | string |  | The ntfy user to publish as, with the password. Leave both empty for open topics or when you use a token. |
 | `password` (Password) | string | secret | The password of that ntfy user. |
+| `announcement_channel` (Topic for announcements) | string | advanced | The topic the "Send an announcement" task publishes to: just its name, such as announcements. Leave it empty to leave ntfy out of announcements. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 | `verify_tls` (Check the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate of the authority that signed the server certificate, when it is not a public one. |
@@ -1453,14 +1478,14 @@ Key `servicenow`, declarative module, version 1.9.0, published by incentru. Capa
 
 ## Slack
 
-Send Slack messages, find people by email, and create channels and change who is in them.
+Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.
 
-Key `slack`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `slack`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
 
 **Setup**
 
 1. Open your Slack apps and create an app for your workspace (Create New App → From scratch).
-2. Open OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Add chat:write to send messages, users:read.email to find people, channels:read (and groups:read for private channels) to list channels, and channels:manage (groups:write for private channels) to create channels and change members.
+2. Open OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Add chat:write to send and schedule messages, users:read.email to find people, users:read to show who is in a channel by name and to list people, channels:read (and groups:read for private channels) to list channels, channels:history (groups:history for private channels) to find quiet channels, and channels:manage (groups:write for private channels) to create, archive and describe channels and change members.
 3. Click Install to Workspace (Reinstall after any change to the scopes) and allow it.
 4. Copy the Bot User OAuth Token from OAuth & Permissions and paste it here.
 5. In Slack, invite the bot to the channels it should post in or manage.
@@ -1470,6 +1495,7 @@ Key `slack`, declarative module, version 1.2.0, published by incentru. Capabilit
 | Field | Type | | What it is |
 |---|---|---|---|
 | `bot_token` (Bot User OAuth Token) | string | required, secret | The token Slack gives your app's bot when you install the app. It starts with xoxb-. |
+| `announcement_channel` (Channel for announcements) | string | advanced | The channel the "Send an announcement" task posts in: its name, such as general, or its ID, such as C0123456789. Invite the bot to that channel first. Leave it empty to leave Slack out of announcements. |
 | `base_url` (API address) | url | advanced | Only when Slack gives your workspace another address for its API. Leave as it is otherwise. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
@@ -1477,19 +1503,29 @@ Key `slack`, declarative module, version 1.2.0, published by incentru. Capabilit
 
 | Action | | What it does |
 |---|---|---|
+| `archive_channel` (Archive a channel) | changes | Archives a channel: nobody can post in it any more, and its messages stay readable and searchable. incentru cannot bring it back: Slack lets only people unarchive a channel. |
 | `create_channel` (Create a channel) | changes | Creates a public or private channel. |
+| `delete_scheduled_message` (Cancel a scheduled message) | changes | Deletes a message this app scheduled, so it is not sent. Slack refuses when it was already sent or goes out within a minute. |
 | `find_user_by_email` (Find a user by email) | reads | Finds the workspace member with an email address. |
+| `get_channel` (Get a channel) | reads | Reads one channel: its name, topic and description, whether it is private or archived, how many members it has and whether the bot is in it. |
 | `invite_to_channel` (Invite to a channel) | changes | Adds a user to a channel. |
+| `list_channel_members` (List a channel's members) | reads | Lists the people and bots in a channel with their names, 100 a page. Without the users:read scope it gives only their IDs, and incomplete is true. |
 | `list_channels` (List channels) | reads | Lists channels of the workspace, a page at a time. |
+| `list_scheduled_messages` (List scheduled messages) | reads | Lists the messages waiting to be sent that this app scheduled, a page at a time. Messages people scheduled themselves in Slack are not shown. |
+| `list_users` (List people) | reads | Lists the workspace's people, with their email addresses when the app has the users:read.email scope, a page at a time. Needs the users:read scope. |
+| `quiet_channels` (Find quiet channels) | reads | Shows when somebody last wrote in each channel the bot is in, the longest silent first, 50 channels a page. The bot can read only channels it is in: invite it to the others first. With quiet_since it lists only channels without a message since that day (UTC). last_message leaves out notices such as people joining; it is null when the last 15 entries are all notices or the channel is empty, and last_activity then gives the newest notice. Replies in threads do not count. A new channel can look quiet: created tells when it was made. Channels it could not read are listed under failed. |
 | `remove_from_channel` (Remove from a channel) | changes | Removes a user from a channel. |
+| `schedule_message` (Schedule a message) | changes | Schedules a message to be posted to a channel later, or as a reply in a thread. Slack accepts times up to 120 days ahead. Until it is sent, people do not see it in the channel; delete_scheduled_message cancels it. |
 | `send_message` (Send a message) | changes | Posts a message to a channel, or as a reply in a thread. |
+| `set_channel_topic` (Change a channel's topic or description) | changes | Changes the topic of a channel, its description, or both. What is left empty stays as it is. The bot must be in the channel. |
 
 **Privacy defaults** on this connector's connections
 
 - credential: `next_cursor`
 - personal: `email`, `name`, `real_name`
-- identifier: `channel_id`, `channel`, `id`, `ts`, `user_id`
-- organisational: `changed`, `deleted`, `found`, `is_archived`, `is_private`, `num_members`, `sent`
+- identifier: `channel_id`, `channel`, `id`, `scheduled_message_id`, `ts`, `user_id`
+- text: `description`, `error`, `text`, `topic`
+- organisational: `archived`, `changed`, `checked`, `created`, `deleted`, `description_changed`, `failed`, `found`, `has_2fa`, `incomplete`, `is_admin`, `is_archived`, `is_bot`, `is_member`, `is_owner`, `is_private`, `last_activity`, `last_message`, `num_members`, `scheduled`, `send_at`, `sent`, `topic_changed`, `updated`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 

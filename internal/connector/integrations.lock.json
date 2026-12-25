@@ -188,48 +188,103 @@
   },
   {
     "key": "discord",
-    "version": "1.3.0",
+    "version": "1.5.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "discord",
-      "version": "1.3.0",
+      "version": "1.5.0",
       "name": "Discord",
       "kind": "declarative",
       "contract": 1,
-      "language": 4,
+      "language": 6,
       "category": "chat",
-      "description": "Post messages to a Discord channel.",
+      "description": "Post messages to a Discord channel, list the server's channels and members, and change channel topics.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "discord/v1.3.0",
-        "commit": "e766d5d9ae7423cc6736d43ee682b7f178f14fb6"
+        "tag": "discord/v1.5.0",
+        "commit": "55b9eaaa03c799fa6eeb57c4f33c8104489ce928"
       },
       "bundle": {
-        "name": "discord-1.3.0.tar.gz",
-        "sha256": "396bbac1508cd18bb2e2ce58918b1476ca8433fdb43c5261c63812e6ce5492d4",
-        "size": 4852
+        "name": "discord-1.5.0.tar.gz",
+        "sha256": "497c6e553caeb0b7a3ef3fc35c065279f1d3442471e51bb7c2ed466ed78ca997",
+        "size": 10380
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "2c8a706cbad541cdd4708395e3baaaf213bf11a7cc228d8e6dbe7a3dc1efa8e6",
-          "size": 908
+          "sha256": "7a7112838d98261b562cde4075ec789621a8071374ed041b14e892d29d25ed04",
+          "size": 1440
         },
         {
           "path": "README.md",
-          "sha256": "6682350af4188ffb6c9e431649bb09ce368a820899cf0b343892b3bf0f26aeb6",
-          "size": 1432
+          "sha256": "6efce0edc014bab42f4f273001bddb13d94f430a613f3df04eea7b06cb019247",
+          "size": 3720
         },
         {
           "path": "connector.json",
-          "sha256": "c944bc41e3d64d6300a236fcfa65921c6d80722e261914a9001f16ce19039aa6",
-          "size": 8598
+          "sha256": "dd41e7584667bef4da8760c4de4f2a15bfc8507a685e6224fd1cc50883eb6588",
+          "size": 31338
         },
         {
           "path": "logo.svg",
           "sha256": "44b0cc481b7c00e77201b0baf90b69c1ffadc2b2d3cd803c79a2c34b502927b9",
           "size": 1362
+        },
+        {
+          "path": "tests/get_channel.json",
+          "sha256": "83480c143ccf2d7e05d6350303e772b2ff77fe2d162f1992383b4be098defd19",
+          "size": 1167
+        },
+        {
+          "path": "tests/get_channel_other_server.json",
+          "sha256": "2c2ebba0d7b1a977d51139540a14fa22c927ea253cb072b60bf53ccb35549536",
+          "size": 781
+        },
+        {
+          "path": "tests/get_channel_unknown.json",
+          "sha256": "6c5e387dacbb65cb8774f20ed7eee35f24d553659197bb8f4162af2402e6db27",
+          "size": 807
+        },
+        {
+          "path": "tests/list_channels.json",
+          "sha256": "552fc9e87650188ed5b8a1cfada4d2b0cc210a9be1290b13dbf4ca974adfeed5",
+          "size": 2450
+        },
+        {
+          "path": "tests/list_channels_bad_token.json",
+          "sha256": "a74adc2a53c58b634c39abbdbd55abd6f4f0f4e265b6bf0b213005ff3ad5d4df",
+          "size": 731
+        },
+        {
+          "path": "tests/list_channels_no_server.json",
+          "sha256": "1bb957e4642370df2fe04c4801710e25232de5ef0f1ce68695d6842c6495e1ae",
+          "size": 441
+        },
+        {
+          "path": "tests/list_channels_no_token.json",
+          "sha256": "f58c7cd2b197b4e090bf5918c63c15ec8698efeda16cdda4f66610f839b6617f",
+          "size": 233
+        },
+        {
+          "path": "tests/list_channels_other_host.json",
+          "sha256": "a154a1522d65bef2c78ece3c7a44c2b627caf4469774359b4034e263a73f0182",
+          "size": 262
+        },
+        {
+          "path": "tests/list_channels_quiet.json",
+          "sha256": "671c2fd8bde90216edc301f487c2af6c70f2b98f160948d255da22634e1f6d23",
+          "size": 2030
+        },
+        {
+          "path": "tests/list_members.json",
+          "sha256": "becdfa49adf921a92d9f0e02d7bdb25b394d1f2b81f9b4b2a8aada00582a134d",
+          "size": 2095
+        },
+        {
+          "path": "tests/list_members_no_intent.json",
+          "sha256": "1d6a1215f4d42b2235c77205fac9a44906b39e8a1e2ee3e05e9159a098502d08",
+          "size": 730
         },
         {
           "path": "tests/send_message.json",
@@ -242,6 +297,26 @@
           "size": 443
         },
         {
+          "path": "tests/set_channel_topic.json",
+          "sha256": "1d0e8fe23f8833a9fb9ec1ada5d98a31232a65093eef9f1b7b7cc3d62ae48ce7",
+          "size": 1475
+        },
+        {
+          "path": "tests/set_channel_topic_denied.json",
+          "sha256": "a3c91b668707ff2393e52c6cee45b3ae8fe913f71d6602e50c313aa86c7d5d8e",
+          "size": 1185
+        },
+        {
+          "path": "tests/set_channel_topic_forum.json",
+          "sha256": "22c44313d800cc88ab381418f45acb99774e11f68d17cd08e2171ddac3f1cbb6",
+          "size": 4733
+        },
+        {
+          "path": "tests/set_channel_topic_too_long.json",
+          "sha256": "2e31144451f5698922c605ea0aaaae75472322858fd985a8583ce74c21296a91",
+          "size": 2102
+        },
+        {
           "path": "tests/test.json",
           "sha256": "cab650411b4ba88db580e2504c2a0dc8182de2f7ab507c4d233bfefb2dca8870",
           "size": 568
@@ -252,7 +327,7 @@
           "size": 195
         }
       ],
-      "digest": "c944bc41e3d64d6300a236fcfa65921c6d80722e261914a9001f16ce19039aa6",
+      "digest": "dd41e7584667bef4da8760c4de4f2a15bfc8507a685e6224fd1cc50883eb6588",
       "compatibility": {
         "system": "Discord",
         "results": [
@@ -260,16 +335,16 @@
             "api": "Webhooks",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
           }
         ]
       },
-      "released": "2026-12-14T19:29:19Z"
+      "released": "2026-12-22T19:12:17Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "7o3I+QnD5cmLq0MrKW2KQziSNV+v4YG0DOtppS4LVmRQoHgw2Ac6zRTFUjU0bSJZm3MvspT7zt/ym/KdBnBHBA=="
+      "signature": "qVm6TuJReeo+pJLMe8F+EQkNBGDSeCzqRhckaCFojoB8xLvrvSIq3bH4k/i76fqeXqYxsBdvUOBRBVKvD2+QBw=="
     }
   },
   {
@@ -1617,43 +1692,43 @@
   },
   {
     "key": "matrix",
-    "version": "1.2.0",
+    "version": "1.7.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "matrix",
-      "version": "1.2.0",
+      "version": "1.7.0",
       "name": "Matrix",
       "kind": "declarative",
       "contract": 1,
-      "language": 4,
+      "language": 7,
       "category": "chat",
-      "description": "Send messages to Matrix rooms, invite or remove people, and add or deactivate users on a Synapse server.",
+      "description": "Send messages to Matrix rooms, find quiet rooms, invite or remove people, and add or deactivate users on a Synapse server.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "matrix/v1.2.0",
-        "commit": "e766d5d9ae7423cc6736d43ee682b7f178f14fb6"
+        "tag": "matrix/v1.7.0",
+        "commit": "84eecdc1440c6de75d73bc6e5f8c0b190fec0208"
       },
       "bundle": {
-        "name": "matrix-1.2.0.tar.gz",
-        "sha256": "a3236e9f7e60d473736fdb9749985fa552ac6db946c8a7fd8a4cae36c73cb51f",
-        "size": 8577
+        "name": "matrix-1.7.0.tar.gz",
+        "sha256": "fd6bd4656b0846c3a48cb6fe665a475ee47bfe1b354c019d17eed4449ba4d173",
+        "size": 13978
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "c44f6ddac583a78e6595e3e1a536e50aff44e620dd3a54275dbc029c78d14325",
-          "size": 768
+          "sha256": "9f96a6cf4f36b7bb91fa5785729d4dd87a0fce67837e3a88fb87d7d87582e901",
+          "size": 1794
         },
         {
           "path": "README.md",
-          "sha256": "541ba56927e0f23ca80fed1a1ccfec62fcb2a948ed899288f272f4ec343c16f2",
-          "size": 3519
+          "sha256": "62e89f259b8bb01a8024bb87012511e78ab5cc1a698fa8c5336530bca9547e2e",
+          "size": 5149
         },
         {
           "path": "connector.json",
-          "sha256": "b7f89ece05fccda2c8e402a126949b4d549a07533110c5d0d46ce7c1e820bb8f",
-          "size": 28951
+          "sha256": "d24ca3f65bde0f82617c713082cfaa3d756d6a21ac98a2427f43271d1f75d2a5",
+          "size": 45145
         },
         {
           "path": "logo.svg",
@@ -1674,6 +1749,16 @@
           "path": "tests/deactivate_user.json",
           "sha256": "89ade211b87bc646cd7fa3b26044a7cec5bb512f7e36c8306a7f77987fab07a3",
           "size": 431
+        },
+        {
+          "path": "tests/get_room.json",
+          "sha256": "69d332bc81e7ffa378340017e393880e04a29af417d1fcdf2fd6baee0eb3e780",
+          "size": 986
+        },
+        {
+          "path": "tests/get_room_not_found.json",
+          "sha256": "ee5db8a4fbd86809c0785c31bdcb87dc86e643cef36b7d160be080368d028028",
+          "size": 439
         },
         {
           "path": "tests/get_user.json",
@@ -1701,9 +1786,34 @@
           "size": 526
         },
         {
+          "path": "tests/list_rooms.json",
+          "sha256": "976b61d2d92cf60251e49a5147af0c7b070e012a7facfe254cc0b12311839b2e",
+          "size": 929
+        },
+        {
+          "path": "tests/list_rooms_last_page.json",
+          "sha256": "b3997175d9f5a7a5286fffa0d18930ccff3460ae7354b1875cb6d6577f6e97c6",
+          "size": 532
+        },
+        {
           "path": "tests/list_users.json",
-          "sha256": "87939956172331727b8fb7abfea8212561c1b3df3836af89ccf283cb10980587",
-          "size": 692
+          "sha256": "afb76f0f92ad3a2e4061a60b8a9a704789e7e0ed1f4f6d673ff56bd2c75ba8b5",
+          "size": 798
+        },
+        {
+          "path": "tests/quiet_rooms.json",
+          "sha256": "a67c4d7d94d4956603789ff022b5ee34a71556fe9e1b321d398ac5278d372e99",
+          "size": 2182
+        },
+        {
+          "path": "tests/quiet_rooms_bad_date.json",
+          "sha256": "84d77c6993c954494435395d7c3e1f1d9748524b61025c6fd16a4e21160f495c",
+          "size": 255
+        },
+        {
+          "path": "tests/quiet_rooms_failed.json",
+          "sha256": "977b790726633b1360e162d1fa3b7b57f0eb95ab230c83c696f39e3864952faf",
+          "size": 1514
         },
         {
           "path": "tests/remove_from_room.json",
@@ -1711,12 +1821,27 @@
           "size": 473
         },
         {
+          "path": "tests/set_room_topic.json",
+          "sha256": "9f9edbe09d9b14698f47f0430182c0d5670d81edae74ea260a133c42b15ca302",
+          "size": 497
+        },
+        {
+          "path": "tests/set_room_topic_clear.json",
+          "sha256": "a8016b637ecb5e4585bffddd180f3c6065239ae56526ac85e98eca55234b78a9",
+          "size": 437
+        },
+        {
+          "path": "tests/set_room_topic_denied.json",
+          "sha256": "6ccb33e5a7b28d19ea4b51876b5ef2ebd1a1e1ab98835f5bd2888eb0e253fdd0",
+          "size": 535
+        },
+        {
           "path": "tests/test.json",
           "sha256": "d9bedd7c08bb49bb43240060278261fb31b6a4cc2b953fd5d7de495c7062870a",
           "size": 510
         }
       ],
-      "digest": "b7f89ece05fccda2c8e402a126949b4d549a07533110c5d0d46ce7c1e820bb8f",
+      "digest": "d24ca3f65bde0f82617c713082cfaa3d756d6a21ac98a2427f43271d1f75d2a5",
       "compatibility": {
         "system": "Synapse",
         "results": [
@@ -1724,71 +1849,71 @@
             "system_version": "1.167.0",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261219003215-333a4d4dec66"
           },
           {
             "system_version": "1.166.0",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261219003215-333a4d4dec66"
           },
           {
             "api": "Client-Server v3 and Synapse Admin",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261219003215-333a4d4dec66"
           }
         ]
       },
-      "released": "2026-12-14T19:29:20Z"
+      "released": "2026-12-22T21:07:54Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "X6Q6ZP5BmPlWXgF1YKzAVFVO1xb8HN0O0GNF5OsVfC8DBQm1hm2yLF6tOxV+yZKvt+O7FmiPi+gQrdxcnUjfCQ=="
+      "signature": "EdW6QpDZRQKAC2Wl1t1qDfV0oB1Cx9ptITmKdp7VCUHVRhX5AjHaeV4A4C9Nq5sDdOdpnvuKX7v4cf2FSdu/AQ=="
     }
   },
   {
     "key": "mattermost",
-    "version": "1.2.0",
+    "version": "1.9.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "mattermost",
-      "version": "1.2.0",
+      "version": "1.9.0",
       "name": "Mattermost",
       "kind": "declarative",
       "contract": 1,
-      "language": 4,
+      "language": 9,
       "category": "chat",
-      "description": "Post messages in Mattermost, see channels, add or remove channel members, and manage user accounts.",
+      "description": "Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "mattermost/v1.2.0",
-        "commit": "e766d5d9ae7423cc6736d43ee682b7f178f14fb6"
+        "tag": "mattermost/v1.9.0",
+        "commit": "84eecdc1440c6de75d73bc6e5f8c0b190fec0208"
       },
       "bundle": {
-        "name": "mattermost-1.2.0.tar.gz",
-        "sha256": "a77a4e7e2790879ce70f7b43fa3e4fa1396080167ebbbd7d2c0d1ac194cd333b",
-        "size": 8198
+        "name": "mattermost-1.9.0.tar.gz",
+        "sha256": "a6109dbd043e40877b61b8bcae3c38434f3b18847dc22c35a3f61e41b5284b1d",
+        "size": 18328
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "72090100b62dd9b68c5d1a0f9102cc4eec2c200278eb04078f0806da11bbcfaf",
-          "size": 788
+          "sha256": "ccc5fc5a27efbf3da97745af3d0bd4953b964ff32c7de631db9d4b4beae09e82",
+          "size": 2817
         },
         {
           "path": "README.md",
-          "sha256": "a67f6ecfb55b15351aacb523fa536edbaa6856e8c373d6b6f4b2ce468ef6eefc",
-          "size": 3790
+          "sha256": "5fa72730d954100020e501698d265142b9944ba0560ec3f603dd1feb3f3b6c02",
+          "size": 6375
         },
         {
           "path": "connector.json",
-          "sha256": "a720e0bf89a9b4f45fee1a5326d8b54599cdc2758bcda7557854d37aca252316",
-          "size": 23051
+          "sha256": "ea916c354432693aac517f21c0cd52a9629ba3f841c2b51e957d6c66c5a57b9a",
+          "size": 62492
         },
         {
           "path": "logo.svg",
@@ -1804,6 +1929,21 @@
           "path": "tests/add_to_channel.json",
           "sha256": "cea13174bd32a5c9e7757e75c802d906b041ad1c7033f754ef2564b2ed73324e",
           "size": 605
+        },
+        {
+          "path": "tests/archive_channel.json",
+          "sha256": "2b9ef87b5409392bdd711b6f5f6892bbfbe8a868e363dccde4f062f5b0824fbd",
+          "size": 405
+        },
+        {
+          "path": "tests/archive_channel_already.json",
+          "sha256": "c6b133f2cfcb591e9b39a026299c65505a8df8ab659de7fada6d58ccf966b078",
+          "size": 605
+        },
+        {
+          "path": "tests/archive_channel_default.json",
+          "sha256": "5924705c8bd555d6db94365e472608498f89e463ed4a1a1f68f27604dd2f279c",
+          "size": 551
         },
         {
           "path": "tests/create_user.json",
@@ -1836,9 +1976,59 @@
           "size": 526
         },
         {
+          "path": "tests/get_channel.json",
+          "sha256": "ef79a29d5a3c6e26a6a5570a03a6ec7b17bf01a9154c9b7e37826ecc75d37ed8",
+          "size": 1065
+        },
+        {
+          "path": "tests/index_private_and_archived_channels.json",
+          "sha256": "73d65068b2c08b26bd4c25e8e2534df6147147f623ccc2c1d3c02c279ac9d0a2",
+          "size": 1706
+        },
+        {
+          "path": "tests/index_private_and_archived_channels_forbidden.json",
+          "sha256": "fe82efba17b1de6cde55d02bd23c2876a23a2a04bf1351fcfdc9d6406f4c7d41",
+          "size": 490
+        },
+        {
+          "path": "tests/list_all_channels.json",
+          "sha256": "644a953b7c1dcbe12622fdf5af29403d3f8d8082724cc09e546a53dfd6ce2013",
+          "size": 1715
+        },
+        {
+          "path": "tests/list_channel_members.json",
+          "sha256": "48277842a42a50044fc5e5b299997b642cd54eb18cb6366db9b6ea702c9ef940",
+          "size": 1231
+        },
+        {
+          "path": "tests/list_channel_members_empty.json",
+          "sha256": "1ec35f7980189fcfc4b2bd6195f4c509520eaeb478223e1d833e71be4801cd4e",
+          "size": 368
+        },
+        {
           "path": "tests/list_channels.json",
           "sha256": "12ebcbd040fbe5f1db347d9703c6e42aff876947811a4e6ed2e3384e28bcfdca",
           "size": 927
+        },
+        {
+          "path": "tests/list_channels_archived.json",
+          "sha256": "ec56616e68231dbb4bffaace0e8b798f56ad9308b4893ebc3bcfe1594bcfe265",
+          "size": 844
+        },
+        {
+          "path": "tests/list_team_channels.json",
+          "sha256": "8675ee934a32e362efd58872230493454d77bf8624bba71a17e095297064986a",
+          "size": 969
+        },
+        {
+          "path": "tests/list_users.json",
+          "sha256": "e919bce697681ca673bc99e884cbdd4d1d3b2c941bd38c06cdbebeec01a1ceb3",
+          "size": 846
+        },
+        {
+          "path": "tests/list_users_last_page.json",
+          "sha256": "9aa18ce14c997743e84945aec41ccef1b83fba3706d037b5ef6ea34aaaffbd97",
+          "size": 546
         },
         {
           "path": "tests/post_message.json",
@@ -1846,9 +2036,44 @@
           "size": 742
         },
         {
+          "path": "tests/quiet_channels.json",
+          "sha256": "1c64e8287783c5e0047bec80088fec3c4426362b620fbcd276684ce0540fc3a4",
+          "size": 1962
+        },
+        {
+          "path": "tests/quiet_channels_bad_date.json",
+          "sha256": "f154cf973504e4ae24640a441ee34f2ca1fdc1eb8e08246b63089c3807bf4141",
+          "size": 228
+        },
+        {
+          "path": "tests/quiet_channels_team.json",
+          "sha256": "6891c2ae1b8665522e6c2f51bc1924101ee628dd94c528b06367edacfb734c6b",
+          "size": 1624
+        },
+        {
           "path": "tests/remove_from_channel.json",
           "sha256": "47f8112adde3cb3efa95b11e8eb7526b6a3548c5d687a8ba6b2edc7401a54c9e",
           "size": 516
+        },
+        {
+          "path": "tests/restore_channel.json",
+          "sha256": "e4ed439d1c52ff1807e1f86fc58f8865225ccb792fdf7a554b73f70c507a3996",
+          "size": 797
+        },
+        {
+          "path": "tests/restore_channel_not_archived.json",
+          "sha256": "0e3c8bef84858ad0517357a10d4e2f6e75263fd737c668e47d671614ffc71cc4",
+          "size": 630
+        },
+        {
+          "path": "tests/set_channel_topic.json",
+          "sha256": "825b5b4bee6658c73f79261b27cb87ad70fdf33ee9ec42d7aefb959b93e53fa7",
+          "size": 892
+        },
+        {
+          "path": "tests/set_channel_topic_empty.json",
+          "sha256": "cbdfb91d20b87ae18245d5ba4fa30ce469741145ac6af82b36df037c348e201b",
+          "size": 246
         },
         {
           "path": "tests/test.json",
@@ -1856,7 +2081,7 @@
           "size": 377
         }
       ],
-      "digest": "a720e0bf89a9b4f45fee1a5326d8b54599cdc2758bcda7557854d37aca252316",
+      "digest": "ea916c354432693aac517f21c0cd52a9629ba3f841c2b51e957d6c66c5a57b9a",
       "compatibility": {
         "system": "Mattermost",
         "results": [
@@ -1864,71 +2089,71 @@
             "system_version": "12.2.0",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261219003215-333a4d4dec66"
           },
           {
             "system_version": "12.1.1",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261219003215-333a4d4dec66"
           },
           {
             "api": "REST v4",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261219003215-333a4d4dec66"
           }
         ]
       },
-      "released": "2026-12-14T19:29:20Z"
+      "released": "2026-12-22T21:07:55Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "fsyNwl0BEC8Tel6OZExrnW3u3gyp1IsBLESoUlW7FocL7LoIpX1r1Mc3xA6wl83KXkkmSsjs3XBrETjFA3f0BQ=="
+      "signature": "3WWmaGLEdHra/Rf9rEvWFnRdBH9+2iZmp+u6mlc7hXAF9EndiZC14Q6i64BM3xD/wMEGiKw+T1yne7LbiBsIBg=="
     }
   },
   {
     "key": "microsoft_teams",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "microsoft_teams",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "name": "Microsoft Teams",
       "kind": "declarative",
       "contract": 1,
-      "language": 4,
+      "language": 6,
       "category": "chat",
       "description": "Post messages to a Microsoft Teams channel.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "microsoft_teams/v1.3.0",
-        "commit": "e766d5d9ae7423cc6736d43ee682b7f178f14fb6"
+        "tag": "microsoft_teams/v1.4.0",
+        "commit": "55b9eaaa03c799fa6eeb57c4f33c8104489ce928"
       },
       "bundle": {
-        "name": "microsoft_teams-1.3.0.tar.gz",
-        "sha256": "aa6611ff20a75d313e29472ee47cfaf2b58206cc2071e1ee902c97277d8225ed",
-        "size": 4162
+        "name": "microsoft_teams-1.4.0.tar.gz",
+        "sha256": "00f4ca98e044c94d6352c1af7eaf5c1e5ce392e571f77148d201f6a80596e11b",
+        "size": 4330
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "e76675078c63cfb2dfc6d6f208aeecad3db8e2fd2d822d429d78bf1a4c96a909",
-          "size": 855
+          "sha256": "c441dd94dd17117eefe88a9cb943dacc7f95041f388ca77c21510d276841de52",
+          "size": 1096
         },
         {
           "path": "README.md",
-          "sha256": "eccf1795e5680b883dd41d240c0c50d72514419d68fa356144417b41090c62f2",
+          "sha256": "2cd6636a163d617402faa09272152f4d4392fd455dba7104b8a4f8ef91466971",
           "size": 1495
         },
         {
           "path": "connector.json",
-          "sha256": "7ae66764ff0c258bac05545bbca550145276130030ffcd0b12bc6a37ec9cc7c4",
-          "size": 8267
+          "sha256": "94d8919bef9f06716cc70746d7ca13309d39e9ed4128db5f7f7f84dae670cf14",
+          "size": 8770
         },
         {
           "path": "logo.svg",
@@ -1951,7 +2176,7 @@
           "size": 248
         }
       ],
-      "digest": "7ae66764ff0c258bac05545bbca550145276130030ffcd0b12bc6a37ec9cc7c4",
+      "digest": "94d8919bef9f06716cc70746d7ca13309d39e9ed4128db5f7f7f84dae670cf14",
       "compatibility": {
         "system": "Microsoft Teams",
         "results": [
@@ -1959,16 +2184,16 @@
             "api": "Workflows webhook",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
           }
         ]
       },
-      "released": "2026-12-14T19:29:20Z"
+      "released": "2026-12-22T19:12:19Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "GtI6J27HtRQYkq8UB4BTOI6z2w57E61QGc2jvqak8wxYcxDY6mR0cqxLqF1KTsCa9ydY0/NRHmW2m2y+CUNABA=="
+      "signature": "+mpPvh5yPu/0x+9AEVHuikBoHdZvqCB6o3ltPhKqfrNgFwQI9TnjmpRO/bNbUj7KpWZ37oMoj3NBGBRMxVd/DA=="
     }
   },
   {
@@ -2208,43 +2433,43 @@
   },
   {
     "key": "ntfy",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "ntfy",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "name": "ntfy",
       "kind": "declarative",
       "contract": 1,
-      "language": 4,
+      "language": 6,
       "category": "alerts",
       "description": "Send push notifications to phones and computers through ntfy.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "ntfy/v1.2.0",
-        "commit": "e766d5d9ae7423cc6736d43ee682b7f178f14fb6"
+        "tag": "ntfy/v1.3.0",
+        "commit": "55b9eaaa03c799fa6eeb57c4f33c8104489ce928"
       },
       "bundle": {
-        "name": "ntfy-1.2.0.tar.gz",
-        "sha256": "9297c52bd08be8202de56894823bd0fd5e6888c4b3e9e76c0d36f1423e7e34ac",
-        "size": 5094
+        "name": "ntfy-1.3.0.tar.gz",
+        "sha256": "d03f11a5dfbd48b8ab9f0836074a01f335c72d94a45b55ff1a982d6fb8f5a62d",
+        "size": 5518
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "2a6a723469bda4855cdbd4d712ee87017868303ad3f83c328c7c872f7c987202",
-          "size": 819
+          "sha256": "988485ca94acf5be5c20bd2f6421a9848694fae581b693e28c98784fc7975841",
+          "size": 1179
         },
         {
           "path": "README.md",
-          "sha256": "7c32b828b2119867d3cfde0615cb8349b1372cead39e75ac5954642438ac05c4",
-          "size": 2427
+          "sha256": "af0909a34b187af24293bf299c26f5fc84f7c9fb4b53d26fe310db8120c3d6fd",
+          "size": 2647
         },
         {
           "path": "connector.json",
-          "sha256": "b02f8b65490e9df6eed8cd9dc4dce4391dc29c057b779b38ee7f1ccab1fbba76",
-          "size": 13147
+          "sha256": "acbfa06d2bfd32a924aff77bada46e9315e83bf1eee5d4e516a42eb52f9b9e48",
+          "size": 14545
         },
         {
           "path": "logo.svg",
@@ -2252,7 +2477,7 @@
           "size": 525
         }
       ],
-      "digest": "b02f8b65490e9df6eed8cd9dc4dce4391dc29c057b779b38ee7f1ccab1fbba76",
+      "digest": "acbfa06d2bfd32a924aff77bada46e9315e83bf1eee5d4e516a42eb52f9b9e48",
       "compatibility": {
         "system": "ntfy",
         "results": [
@@ -2260,23 +2485,23 @@
             "system_version": "2.38.4",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
           },
           {
             "system_version": "2.37.2",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
           }
         ]
       },
-      "released": "2026-12-14T19:29:20Z"
+      "released": "2026-12-22T19:12:19Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "r1KpHebRrA3jy4R793EaY5SzvjwTC5W+7sSv9X03cLSGhKcypAw/BURkO7ZUQxE7O8fKQJApOgdlTdl9PHPHBg=="
+      "signature": "9WNWGfBcpIDGxyz+TYJU+tRu3C0qLbd0XbcIzGuOYCC0s2TCu3PwK+pGzFeML+OylJpUxnVPOIO2Co9Hf03JAQ=="
     }
   },
   {
@@ -2849,43 +3074,43 @@
   },
   {
     "key": "slack",
-    "version": "1.2.0",
+    "version": "1.6.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "slack",
-      "version": "1.2.0",
+      "version": "1.6.0",
       "name": "Slack",
       "kind": "declarative",
       "contract": 1,
-      "language": 4,
+      "language": 6,
       "category": "chat",
-      "description": "Send Slack messages, find people by email, and create channels and change who is in them.",
+      "description": "Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "slack/v1.2.0",
-        "commit": "e766d5d9ae7423cc6736d43ee682b7f178f14fb6"
+        "tag": "slack/v1.6.0",
+        "commit": "55b9eaaa03c799fa6eeb57c4f33c8104489ce928"
       },
       "bundle": {
-        "name": "slack-1.2.0.tar.gz",
-        "sha256": "880948740d024218a1d1223bf21e8cf582e3a0739f4963822323afb69aa211dc",
-        "size": 6554
+        "name": "slack-1.6.0.tar.gz",
+        "sha256": "2dec155fa4ff99e9f5a6cd41a85479ed715a20d9ba7218ad24d1056732a3b297",
+        "size": 17353
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "b4eebff0cbbbd058798b0138f7da24e7a6e37d5c976b85e1b3c476b92857fb85",
-          "size": 765
+          "sha256": "4878e29f56e1f96e74555fedf74a7f6c65f043b0b3bad723e9e8c7f934cde1fa",
+          "size": 2501
         },
         {
           "path": "README.md",
-          "sha256": "b4a9f6828befa8ed1631419b4db1a02933b645840a60b9618b5265525dfc1ad5",
-          "size": 2669
+          "sha256": "69d66e5c00a830e36903e679e10a27913ef14417e764330753f16c5d4c4a21a9",
+          "size": 5937
         },
         {
           "path": "connector.json",
-          "sha256": "81f16723b13a0e9d6c032796f5c88200ae98608014af953da8a467b509c8c254",
-          "size": 19570
+          "sha256": "7cc94d2dc8d78427731074f2d2fca1636cfb776fa98e8db660acc46e6dce5717",
+          "size": 66721
         },
         {
           "path": "logo.svg",
@@ -2893,9 +3118,34 @@
           "size": 329
         },
         {
+          "path": "tests/archive_channel.json",
+          "sha256": "dc5e06e2f7a6c1cf391c485d9bb2188248699a35e718da42a8cd345a1f13ee49",
+          "size": 339
+        },
+        {
+          "path": "tests/archive_channel_already.json",
+          "sha256": "3a7c87d7be47263343b3936d6ef264663238b3ce54d6b1d96a7977df271f6caa",
+          "size": 378
+        },
+        {
+          "path": "tests/archive_channel_general.json",
+          "sha256": "9854752f5a7b3a335eda1ff2070e31024cdf0dddf58248bc9466ce1e6f25c853",
+          "size": 339
+        },
+        {
           "path": "tests/create_channel.json",
           "sha256": "dcf35cf3b14c0e9e55e9174169e07f2e70e79ab36a04ff397649a3d20adc6600",
           "size": 610
+        },
+        {
+          "path": "tests/delete_scheduled_message.json",
+          "sha256": "d5916953ff8162d8fa4b77d4eca291a2eddf2e6e675ba5e0ca3ab0098dac0e3c",
+          "size": 414
+        },
+        {
+          "path": "tests/delete_scheduled_message_sent.json",
+          "sha256": "25d8f9aa76bf4234d05d8e7b6f29cd9a61c07dbf177d7c321cbca475f7a954a4",
+          "size": 421
         },
         {
           "path": "tests/find_user_by_email.json",
@@ -2903,19 +3153,119 @@
           "size": 715
         },
         {
+          "path": "tests/get_channel.json",
+          "sha256": "49eeb7968e20818adb98069f8fdf54702e30de0462c608f7b3a9e520252da9f6",
+          "size": 915
+        },
+        {
+          "path": "tests/get_channel_not_found.json",
+          "sha256": "e7a2c27e183c29a5943e335695b0ab11aa5eb1baec68373ac555491295022be3",
+          "size": 316
+        },
+        {
+          "path": "tests/index_people.json",
+          "sha256": "89cd9efd96351c9a06bf72fcbcf24643cf141d26cb653316d10e968440682817",
+          "size": 2201
+        },
+        {
+          "path": "tests/index_private_channels.json",
+          "sha256": "56814b2713c5bf26233e4697dfb5b9e21279d1830e143aaf7299a1d02f84bfd0",
+          "size": 919
+        },
+        {
+          "path": "tests/index_private_channels_missing_scope.json",
+          "sha256": "993ee0742d500b9319f0673dad9e4309f51856b9620d3b8c8bc1ce8c5003e7d3",
+          "size": 398
+        },
+        {
           "path": "tests/invite_to_channel.json",
           "sha256": "3aa7c5250c25a4fe2b3d1dabf69e22de1733fa37f33a0b4436a8418548986f11",
           "size": 547
         },
         {
+          "path": "tests/list_channel_members.json",
+          "sha256": "b297df67fb0f60a34bc601cc90ec420b9d2942fa016369d2c03daea4447c9102",
+          "size": 1045
+        },
+        {
+          "path": "tests/list_channel_members_no_names.json",
+          "sha256": "4b0176be1cf217d9ee26deea8f773d46835fd4d64065a5ed7ccb44207698a9f5",
+          "size": 597
+        },
+        {
           "path": "tests/list_channels.json",
-          "sha256": "b4eced28ec93cb7c452440432818753c38fca72e80950d2f136b27b37de3f913",
-          "size": 953
+          "sha256": "4a6d36370ebadb12b7c61c1b336125e0a06e910fff3e5bf81c0c09eab35d440e",
+          "size": 1088
+        },
+        {
+          "path": "tests/list_channels_last_page.json",
+          "sha256": "2206c1da7ace790f80b4b7fbfe0c901474f36fa1d6e281c7b2d45e2469acafd7",
+          "size": 1057
+        },
+        {
+          "path": "tests/list_channels_missing_scope.json",
+          "sha256": "1a001ce0818cda01d86e72bca4eded354d1fc09d30d025ca89db3268337dfeda",
+          "size": 493
+        },
+        {
+          "path": "tests/list_scheduled_messages.json",
+          "sha256": "458dc491577b3f6925bf3ea89c5c2896ff67bb90df63780c54ca493a8e0b1367",
+          "size": 830
+        },
+        {
+          "path": "tests/list_users.json",
+          "sha256": "16cffe0ea3d5efc8e26849e22421f1443d6d483f5733767da1d6fc5bfff598c8",
+          "size": 1858
+        },
+        {
+          "path": "tests/list_users_missing_scope.json",
+          "sha256": "f2256dc2bd8faee33b591bdf78438170239f6989afe11366e3b06fda7be97868",
+          "size": 447
+        },
+        {
+          "path": "tests/quiet_channels.json",
+          "sha256": "7041ec400856f6620407532bced5803dca9210d86e0ed123fa24df1dae61a58d",
+          "size": 1094
+        },
+        {
+          "path": "tests/quiet_channels_active.json",
+          "sha256": "b1ed51b97b1bcbbbba98e17b13f9b69744c370a68aa9a9eb67fd1527ff51f3bb",
+          "size": 707
+        },
+        {
+          "path": "tests/quiet_channels_failed.json",
+          "sha256": "2c70cbab9172d313f4efbdcea12e79a52364120403ce24a6bcab809546caba53",
+          "size": 724
+        },
+        {
+          "path": "tests/quiet_channels_missing_scope.json",
+          "sha256": "cf141669ec1bcc1b37e9cecb5867dd519a203830cc8c6c35d1dd72565557a7eb",
+          "size": 670
+        },
+        {
+          "path": "tests/quiet_channels_only_notices.json",
+          "sha256": "7b4a35562afa3f0937808baf61f1c17d021bd1b7d7082cc12c98804a41fa1094",
+          "size": 797
         },
         {
           "path": "tests/remove_from_channel.json",
           "sha256": "c7813d6bf002999f9918c38e274e8385d504dac18e498eb5cfe731155753f359",
           "size": 452
+        },
+        {
+          "path": "tests/schedule_message.json",
+          "sha256": "7a55e39a5865d8dde2d638947621063c130d6c6c9a8fc666c8e15d28f1b75170",
+          "size": 654
+        },
+        {
+          "path": "tests/schedule_message_no_time_zone.json",
+          "sha256": "cee78eef709343a0b33de2288a4aa0638949255b48c8cf400075925f8505e724",
+          "size": 301
+        },
+        {
+          "path": "tests/schedule_message_too_far.json",
+          "sha256": "4f138d970b830aa289b3ecb55740a96124089b95c202264f514ea4b246ead91b",
+          "size": 422
         },
         {
           "path": "tests/send_message.json",
@@ -2928,12 +3278,37 @@
           "size": 429
         },
         {
+          "path": "tests/set_channel_topic.json",
+          "sha256": "f5167f6d8d7dea769f21d68e6211b7581e046ff4cab4ec724b2e1bd996613940",
+          "size": 515
+        },
+        {
+          "path": "tests/set_channel_topic_empty.json",
+          "sha256": "5185db3001d72c68608ff5eea5c7156ae7fcf1b0a1cc733effc21919f5522f10",
+          "size": 225
+        },
+        {
+          "path": "tests/set_channel_topic_half_done.json",
+          "sha256": "b8d861c3801236752ee0a44f709a2d3b0a9d15427a92fc2c676b9a8694ac35bc",
+          "size": 522
+        },
+        {
+          "path": "tests/set_channel_topic_not_in_channel.json",
+          "sha256": "debbf5e08daea93b7b4e2a69948fee1305feab1e77a124bc8910199462f096d4",
+          "size": 405
+        },
+        {
+          "path": "tests/set_channel_topic_only_description.json",
+          "sha256": "a6d41a133584bba31dae6d80e048d1c41701c25228c6e6da1299e988a52532c3",
+          "size": 401
+        },
+        {
           "path": "tests/test.json",
           "sha256": "f3025b60b07d3ed69b5033e9d852624288bca08890a570811d8e820999a503e3",
           "size": 541
         }
       ],
-      "digest": "81f16723b13a0e9d6c032796f5c88200ae98608014af953da8a467b509c8c254",
+      "digest": "7cc94d2dc8d78427731074f2d2fca1636cfb776fa98e8db660acc46e6dce5717",
       "compatibility": {
         "system": "Slack",
         "results": [
@@ -2941,16 +3316,16 @@
             "api": "Web API",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
           }
         ]
       },
-      "released": "2026-12-14T19:29:20Z"
+      "released": "2026-12-22T19:12:19Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "ZIsvjxzJnVc1Hp5bqdOlgw+HV+nCJU0nELdsKZUq3OPbkZUpOmQ37vksm0tFfJ8ySyZkpmbL5XvncJ8yzGNcDw=="
+      "signature": "MYPuJXGXwG+1iA7vvMkjSdK67nC73lGwn40QYsJ6h74r2xEA7K548MNYuqzMgCmQcFclGv1t2tV4eiWTZ23ZDg=="
     }
   },
   {

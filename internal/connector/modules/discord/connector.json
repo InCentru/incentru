@@ -1,13 +1,13 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 6,
   "key": "discord",
   "name": "Discord",
-  "version": "1.3.0",
+  "version": "1.5.0",
   "publisher": "incentru",
   "category": "chat",
-  "description": "Post messages to a Discord channel.",
+  "description": "Post messages to a Discord channel, list the server's channels and members, and change channel topics.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#discord",
   "logo": "logo.svg",
   "connection": {
@@ -24,6 +24,16 @@
         "where": "Server Settings → Integrations → Webhooks → New Webhook: choose the channel, then click Copy Webhook URL."
       },
       {
+        "key": "bot_token",
+        "label": "Bot token",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "Only to list channels and members and change channel topics: the token of a bot in the same server. Leave it empty to only post messages.",
+        "where": "Discord Developer Portal → your app → Bot → Reset Token",
+        "link": {"label": "Open the Developer Portal", "url": "https://discord.com/developers/applications"}
+      },
+      {
         "key": "timeout_s",
         "label": "Timeout (seconds)",
         "type": "integer",
@@ -37,7 +47,8 @@
     "setup": [
       "In Discord, open Server Settings → Integrations → Webhooks. You need the Manage Webhooks permission.",
       "Click New Webhook, give it a name and choose the channel it should post to.",
-      "Click Copy Webhook URL and paste the address here."
+      "Click Copy Webhook URL and paste the address here.",
+      "To list channels and members or change topics, also make a bot: in the Discord Developer Portal create an application, open Bot, turn on Server Members Intent and click Reset Token. Add the bot to the server with the View Channels and Manage Channels permissions (OAuth2 → URL Generator, scope bot), and paste its token here."
     ],
     "problems": {
       "denied": {
@@ -92,6 +103,404 @@
         }
       ],
       "output": "{'message_id': get(r.post.body, 'id'), 'channel_id': get(r.post.body, 'channel_id'), 'sent': true}"
+    },
+    "list_channels": {
+      "title": "List channels",
+      "description": "Lists the channels of the Discord server the webhook belongs to: name, kind, category, topic and when the newest message was written (last_message; for a forum or media channel the newest post), null when there is none. Threads are not listed. With quiet_since it leaves out categories and lists only channels with no message since the start of that day (UTC), the longest silent first; otherwise channels come by category, then by name. Needs the bot token.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "quiet_since": {
+            "type": "string",
+            "description": "only channels with no message since the start of this day, such as 2026-09-01; all when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"},
+                "name": {"type": "string"},
+                "type": {
+                  "type": "string",
+                  "description": "text, voice, category, announcement, stage, forum, media or other"
+                },
+                "category": {"type": "string"},
+                "topic": {"type": "string"},
+                "last_message": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "name": "personal",
+        "type": "organisational",
+        "category": "organisational",
+        "topic": "text",
+        "last_message": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {"quiet_since": null},
+      "checks": [
+        {
+          "if": "!present(conn.bot_token)",
+          "error": "'This needs a Discord bot token in the connection: make a bot in the Discord Developer Portal (your app → Bot → Reset Token), add it to the server, and paste its token in the connection.'"
+        },
+        {
+          "if": "!(host(text(conn.webhook_url)).split(':')[0] in ['discord.com', 'discordapp.com', 'ptb.discord.com', 'canary.discord.com', '127.0.0.1', 'localhost'])",
+          "error": "'The bot token is sent only to Discord itself: the webhook address must start with https://discord.com/api/webhooks/.'"
+        },
+        {
+          "if": "present(input.quiet_since) && !text(input.quiet_since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give quiet_since as year-month-day, such as 2026-09-01.'"
+        }
+      ],
+      "vars": [
+        {"name": "bot", "expr": "true"},
+        {
+          "name": "hook",
+          "expr": "regexReplace(regexReplace(text(conn.webhook_url), '\\\\?.*$', ''), '^.*/webhooks/', '/webhooks/')"
+        }
+      ],
+      "requests": [
+        {
+          "name": "hook",
+          "method": "GET",
+          "path": "v.hook",
+          "after": [
+            {
+              "if": "r.hook.status < 400 && text(get(r.hook.body, 'guild_id', '')) == ''",
+              "error": "'This webhook belongs to no Discord server, so there are no channels or members to read.'"
+            }
+          ]
+        },
+        {
+          "name": "channels",
+          "method": "GET",
+          "path": "'/guilds/' + seg(text(get(r.hook.body, 'guild_id', ''))) + '/channels'",
+          "after": [
+            {
+              "if": "r.channels.status == 401",
+              "code": "permission_denied",
+              "error": "'Discord did not accept the bot token: copy it again in the Developer Portal (your app → Bot → Reset Token) and paste it in the connection.'"
+            },
+            {
+              "if": "r.channels.status == 403",
+              "code": "permission_denied",
+              "error": "'The bot cannot see this server: add the bot to the server the webhook posts in, with the View Channels permission.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(all, objects(r.channels.body), cel.bind(cs, all.map(c, {'id': get(c, 'id'), 'name': get(c, 'name'), 'type': cel.bind(t, int(get(c, 'type', 0)), t == 0 ? 'text' : t == 2 ? 'voice' : t == 4 ? 'category' : t == 5 ? 'announcement' : t == 13 ? 'stage' : t == 15 ? 'forum' : t == 16 ? 'media' : 'other'), 'category': first(all.filter(p, text(get(p, 'id')) == text(get(c, 'parent_id', ''))).map(p, get(p, 'name'))), 'topic': get(c, 'topic'), 'last_message': present(get(c, 'last_message_id')) ? dyn(string(timestamp((int(text(get(c, 'last_message_id'))) / 4194304 + 1420070400000) / 1000))) : null}).filter(c, !present(input.quiet_since) || (c.type != 'category' && (c.last_message == null || timestamp(c.last_message) < timestamp(input.quiet_since + 'T00:00:00Z')))).sortBy(c, present(input.quiet_since) ? text(c.last_message) : (c.type == 'category' ? text(c.name) + '/' : text(c.category) + '/' + text(c.name)).lowerAscii()), {'channels': cs, 'count': size(cs)}))"
+    },
+    "get_channel": {
+      "title": "Get a channel",
+      "description": "Reads one channel of the Discord server the webhook belongs to: its name, kind, topic, category and when the newest message was written. Needs the bot token.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "the channel ID, a long number such as 1100000000000000002; list_channels gives it"
+          }
+        },
+        "required": ["channel_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "type": {"type": "string"},
+          "topic": {"type": "string"},
+          "category_id": {"type": "string"},
+          "last_message": {"type": "string"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "name": "personal",
+        "type": "organisational",
+        "topic": "text",
+        "category_id": "identifier",
+        "last_message": "organisational"
+      },
+      "require": ["channel_id"],
+      "checks": [
+        {
+          "if": "!present(conn.bot_token)",
+          "error": "'This needs a Discord bot token in the connection: make a bot in the Discord Developer Portal (your app → Bot → Reset Token), add it to the server, and paste its token in the connection.'"
+        },
+        {
+          "if": "!(host(text(conn.webhook_url)).split(':')[0] in ['discord.com', 'discordapp.com', 'ptb.discord.com', 'canary.discord.com', '127.0.0.1', 'localhost'])",
+          "error": "'The bot token is sent only to Discord itself: the webhook address must start with https://discord.com/api/webhooks/.'"
+        },
+        {
+          "if": "!text(input.channel_id).matches('^[0-9]+$')",
+          "error": "'Give channel_id as the number Discord shows, such as 1100000000000000002.'"
+        }
+      ],
+      "vars": [
+        {"name": "bot", "expr": "true"},
+        {
+          "name": "hook",
+          "expr": "regexReplace(regexReplace(text(conn.webhook_url), '\\\\?.*$', ''), '^.*/webhooks/', '/webhooks/')"
+        }
+      ],
+      "requests": [
+        {
+          "name": "hook",
+          "method": "GET",
+          "path": "v.hook",
+          "after": [
+            {
+              "if": "r.hook.status < 400 && text(get(r.hook.body, 'guild_id', '')) == ''",
+              "error": "'This webhook belongs to no Discord server, so there are no channels or members to read.'"
+            }
+          ]
+        },
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/channels/' + seg(input.channel_id)",
+          "after": [
+            {
+              "if": "r.get.status == 401",
+              "code": "permission_denied",
+              "error": "'Discord did not accept the bot token: copy it again in the Developer Portal (your app → Bot → Reset Token) and paste it in the connection.'"
+            },
+            {
+              "if": "r.get.status == 403",
+              "code": "permission_denied",
+              "error": "'The bot cannot see this channel: give it the View Channels permission there.'"
+            },
+            {
+              "if": "r.get.status < 400 && text(get(r.get.body, 'guild_id', '')) != text(get(r.hook.body, 'guild_id', ''))",
+              "code": "not_found",
+              "error": "'This channel is not in the server the webhook posts in.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(c, obj(r.get.body), {'id': get(c, 'id'), 'name': get(c, 'name'), 'type': cel.bind(t, int(get(c, 'type', 0)), t == 0 ? 'text' : t == 2 ? 'voice' : t == 4 ? 'category' : t == 5 ? 'announcement' : t == 13 ? 'stage' : t == 15 ? 'forum' : t == 16 ? 'media' : 'other'), 'topic': get(c, 'topic'), 'category_id': get(c, 'parent_id'), 'last_message': present(get(c, 'last_message_id')) ? dyn(string(timestamp((int(text(get(c, 'last_message_id'))) / 4194304 + 1420070400000) / 1000))) : null})"
+    },
+    "set_channel_topic": {
+      "title": "Change a channel's topic",
+      "description": "Changes the topic of a channel in the Discord server the webhook belongs to. A topic is at most 1024 characters, 4096 in forum and media channels. The bot needs the Manage Channels permission in the channel. Discord lets a channel's topic change only twice in ten minutes.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "the channel ID, a long number such as 1100000000000000002; list_channels gives it"
+          },
+          "topic": {"type": "string", "description": "the new topic"}
+        },
+        "required": ["channel_id", "topic"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"channel_id": {"type": "string"}, "name": {"type": "string"}, "topic": {"type": "string"}}
+      },
+      "classes": {"channel_id": "identifier", "name": "personal", "topic": "text"},
+      "require": ["channel_id", "topic"],
+      "checks": [
+        {
+          "if": "!present(conn.bot_token)",
+          "error": "'This needs a Discord bot token in the connection: make a bot in the Discord Developer Portal (your app → Bot → Reset Token), add it to the server, and paste its token in the connection.'"
+        },
+        {
+          "if": "!(host(text(conn.webhook_url)).split(':')[0] in ['discord.com', 'discordapp.com', 'ptb.discord.com', 'canary.discord.com', '127.0.0.1', 'localhost'])",
+          "error": "'The bot token is sent only to Discord itself: the webhook address must start with https://discord.com/api/webhooks/.'"
+        },
+        {
+          "if": "!text(input.channel_id).matches('^[0-9]+$')",
+          "error": "'Give channel_id as the number Discord shows, such as 1100000000000000002.'"
+        },
+        {
+          "if": "size(input.topic) > 4096",
+          "error": "'Discord keeps at most 4096 characters in a topic, 1024 outside forum and media channels.'"
+        }
+      ],
+      "vars": [
+        {"name": "bot", "expr": "true"},
+        {
+          "name": "hook",
+          "expr": "regexReplace(regexReplace(text(conn.webhook_url), '\\\\?.*$', ''), '^.*/webhooks/', '/webhooks/')"
+        }
+      ],
+      "requests": [
+        {
+          "name": "hook",
+          "method": "GET",
+          "path": "v.hook",
+          "after": [
+            {
+              "if": "r.hook.status < 400 && text(get(r.hook.body, 'guild_id', '')) == ''",
+              "error": "'This webhook belongs to no Discord server, so there are no channels or members to read.'"
+            }
+          ]
+        },
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/channels/' + seg(input.channel_id)",
+          "after": [
+            {
+              "if": "r.get.status == 401",
+              "code": "permission_denied",
+              "error": "'Discord did not accept the bot token: copy it again in the Developer Portal (your app → Bot → Reset Token) and paste it in the connection.'"
+            },
+            {
+              "if": "r.get.status == 403",
+              "code": "permission_denied",
+              "error": "'The bot cannot see this channel: give it the View Channels permission there.'"
+            },
+            {
+              "if": "r.get.status < 400 && text(get(r.get.body, 'guild_id', '')) != text(get(r.hook.body, 'guild_id', ''))",
+              "code": "not_found",
+              "error": "'This channel is not in the server the webhook posts in.'"
+            },
+            {
+              "if": "size(input.topic) > 1024 && !(int(get(r.get.body, 'type', 0)) in [15, 16])",
+              "error": "'Discord keeps at most 1024 characters in the topic of this channel.'"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "PATCH",
+          "path": "'/channels/' + seg(input.channel_id)",
+          "json": "{'topic': input.topic}",
+          "after": [
+            {
+              "if": "r.set.status == 403",
+              "code": "permission_denied",
+              "error": "'The bot needs the Manage Channels permission in this channel: give it in Server Settings → Roles, or in the permissions of the channel.'"
+            }
+          ]
+        }
+      ],
+      "output": "{'channel_id': input.channel_id, 'name': get(r.set.body, 'name'), 'topic': get(r.set.body, 'topic')}",
+      "preview": {
+        "read": "get_channel",
+        "input": "{'channel_id': input.channel_id}",
+        "target": "before == null ? text(input.channel_id) : '#' + text(get(before, 'name', input.channel_id))",
+        "rows": "[{'field': 'Topic', 'before': text(get(before, 'topic')), 'after': text(input.topic)}]"
+      },
+      "undo_note": "Run it again with the earlier topic to undo it. A topic that was empty before can be cleared only in Discord."
+    },
+    "list_members": {
+      "title": "List members",
+      "description": "Lists the members of the Discord server the webhook belongs to, 1000 at a time in the order they were given IDs, with their roles. Give next_after as after for the next page. Needs the bot token, and the Server Members Intent turned on for the bot in the Developer Portal.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"after": {"type": "string", "description": "the next_after of the previous page"}}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {"type": "string"},
+                "username": {"type": "string"},
+                "display_name": {"type": "string"},
+                "nickname": {"type": "string"},
+                "bot": {"type": "boolean"},
+                "joined": {"type": "string"},
+                "roles": {"type": "array", "items": {"type": "string"}}
+              }
+            }
+          },
+          "next_after": {"type": "string"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "username": "personal",
+        "display_name": "personal",
+        "nickname": "personal",
+        "bot": "organisational",
+        "joined": "organisational",
+        "roles": "organisational",
+        "next_after": "identifier",
+        "count": "organisational"
+      },
+      "defaults": {"after": null},
+      "checks": [
+        {
+          "if": "!present(conn.bot_token)",
+          "error": "'This needs a Discord bot token in the connection: make a bot in the Discord Developer Portal (your app → Bot → Reset Token), add it to the server, and paste its token in the connection.'"
+        },
+        {
+          "if": "!(host(text(conn.webhook_url)).split(':')[0] in ['discord.com', 'discordapp.com', 'ptb.discord.com', 'canary.discord.com', '127.0.0.1', 'localhost'])",
+          "error": "'The bot token is sent only to Discord itself: the webhook address must start with https://discord.com/api/webhooks/.'"
+        },
+        {
+          "if": "present(input.after) && !text(input.after).matches('^[0-9]+$')",
+          "error": "'Give after as the next_after of the previous page.'"
+        }
+      ],
+      "vars": [
+        {"name": "bot", "expr": "true"},
+        {
+          "name": "hook",
+          "expr": "regexReplace(regexReplace(text(conn.webhook_url), '\\\\?.*$', ''), '^.*/webhooks/', '/webhooks/')"
+        }
+      ],
+      "requests": [
+        {
+          "name": "hook",
+          "method": "GET",
+          "path": "v.hook",
+          "after": [
+            {
+              "if": "r.hook.status < 400 && text(get(r.hook.body, 'guild_id', '')) == ''",
+              "error": "'This webhook belongs to no Discord server, so there are no channels or members to read.'"
+            }
+          ]
+        },
+        {
+          "name": "members",
+          "method": "GET",
+          "path": "'/guilds/' + seg(text(get(r.hook.body, 'guild_id', ''))) + '/members'",
+          "query": {"limit": "1000", "after": "input.after"},
+          "after": [
+            {
+              "if": "r.members.status == 401",
+              "code": "permission_denied",
+              "error": "'Discord did not accept the bot token: copy it again in the Developer Portal (your app → Bot → Reset Token) and paste it in the connection.'"
+            },
+            {
+              "if": "r.members.status == 403",
+              "code": "permission_denied",
+              "error": "'Discord would not list the members: turn on Server Members Intent in the Discord Developer Portal (your app → Bot → Privileged Gateway Intents), and check that the bot is in the server.'"
+            }
+          ]
+        },
+        {
+          "name": "roles",
+          "method": "GET",
+          "path": "'/guilds/' + seg(text(get(r.hook.body, 'guild_id', ''))) + '/roles'"
+        }
+      ],
+      "output": "cel.bind(ms, objects(r.members.body), {'members': ms.map(m, {'user_id': get(m, 'user.id'), 'username': get(m, 'user.username'), 'display_name': get(m, 'user.global_name'), 'nickname': get(m, 'nick'), 'bot': get(m, 'user.bot', false), 'joined': get(m, 'joined_at'), 'roles': objects(r.roles.body).filter(x, text(get(x, 'id')) in get(m, 'roles', [])).map(x, text(get(x, 'name')))}), 'next_after': size(ms) >= 1000 ? get(ms[size(ms) - 1], 'user.id') : null, 'count': size(ms)})"
     }
   },
   "checks": [
@@ -104,9 +513,11 @@
       "error": "'the webhook address starts with https://, or with http:// and a port for a relay on this machine (127.0.0.1 or localhost)'"
     }
   ],
-  "base_url": "regexReplace(text(conn.webhook_url), '\\\\?.*$', '')",
+  "base_url": "get(v, 'bot', false) == true ? regexReplace(regexReplace(text(conn.webhook_url), '\\\\?.*$', ''), '(/v[0-9]+)?/webhooks/.*$', '') + '/v10' : regexReplace(text(conn.webhook_url), '\\\\?.*$', '')",
   "timeout_s": "first([conn.timeout_s, 30])",
-  "auth": [],
+  "auth": [
+    {"when": "get(v, 'bot', false) == true", "type": "header", "header": "Authorization", "value": "'Bot ' + text(conn.bot_token)"}
+  ],
   "error_message": "type(get(body, 'message')) == string ? body.message : ''",
   "test": {
     "requests": [{"name": "hook", "method": "GET", "path": "''"}],
@@ -128,11 +539,33 @@
       "actions": [
         "send_message"
       ]
+    },
+    {
+      "key": "quiet_channels",
+      "title": "Find quiet channels",
+      "request": "In {system}, list the channels where nobody has written since the start of last month.",
+      "actions": [
+        "list_channels"
+      ]
+    },
+    {
+      "key": "announcement",
+      "title": "Post it in the Discord channel",
+      "recipe": "announcement",
+      "steps": [
+        {
+          "key": "post",
+          "title": "Post the announcement",
+          "action": "send_message",
+          "input": {
+            "message": "present(input.title) ? '**' + input.title + '**\\n\\n' + input.message : input.message"
+          }
+        }
+      ]
     }
   ],
   "translations": {
     "ro": {
-      "Post messages to a Discord channel.": "Postează mesaje într-un canal Discord.",
       "Webhook address": "Adresa webhook",
       "The address of a Discord webhook for one channel. Anyone who has it can post to that channel, so keep it private.": "Adresa unui webhook Discord pentru un singur canal. Oricine o are poate posta în acel canal, așa că păstreaz-o privată.",
       "Server Settings → Integrations → Webhooks → New Webhook: choose the channel, then click Copy Webhook URL.": "Server Settings → Integrations → Webhooks → New Webhook: alege canalul, apoi apasă Copy Webhook URL.",
@@ -152,7 +585,23 @@
       "Post a short message to {system} saying the office is closed on Friday and we answer again on Monday.": "Postează în {system} un mesaj scurt care spune că biroul este închis vineri și că răspundem din nou luni.",
       "Post a reminder": "Postează un memento",
       "Post a friendly reminder to {system} that the team meeting starts at 10:00 tomorrow.": "Postează în {system} un memento prietenos că ședința echipei începe mâine la 10:00.",
-      "Send a message": "Trimite un mesaj"
+      "Send a message": "Trimite un mesaj",
+      "Post messages to a Discord channel, list the server's channels and members, and change channel topics.": "Postează mesaje într-un canal Discord, listează canalele și membrii serverului și schimbă subiectul canalelor.",
+      "Bot token": "Tokenul botului",
+      "Only to list channels and members and change channel topics: the token of a bot in the same server. Leave it empty to only post messages.": "Doar ca să listezi canalele și membrii și să schimbi subiectul canalelor: tokenul unui bot din același server. Lasă-l gol dacă doar postezi mesaje.",
+      "Discord Developer Portal → your app → Bot → Reset Token": "Discord Developer Portal → aplicația ta → Bot → Reset Token",
+      "Open the Developer Portal": "Deschide Developer Portal",
+      "To list channels and members or change topics, also make a bot: in the Discord Developer Portal create an application, open Bot, turn on Server Members Intent and click Reset Token. Add the bot to the server with the View Channels and Manage Channels permissions (OAuth2 → URL Generator, scope bot), and paste its token here.": "Ca să listezi canalele și membrii sau să schimbi subiectul, fă și un bot: în Discord Developer Portal creează o aplicație, deschide Bot, pornește Server Members Intent și apasă Reset Token. Adaugă botul în server cu permisiunile View Channels și Manage Channels (OAuth2 → URL Generator, scope bot) și lipește aici tokenul lui.",
+      "Find quiet channels": "Găsește canalele liniștite",
+      "In {system}, list the channels where nobody has written since the start of last month.": "În {system}, listează canalele în care nu a scris nimeni de la începutul lunii trecute.",
+      "Get a channel": "Arată un canal",
+      "List channels": "Listează canalele",
+      "List members": "Listează membrii",
+      "Change a channel's topic": "Schimbă subiectul unui canal",
+      "Run it again with the earlier topic to undo it. A topic that was empty before can be cleared only in Discord.": "Rulează din nou cu subiectul de dinainte ca să anulezi. Un subiect care era gol înainte poate fi șters doar în Discord.",
+      "Topic": "Subiect",
+      "Post it in the Discord channel": "Postează-l în canalul Discord",
+      "Post the announcement": "Postează anunțul"
     }
   }
 }

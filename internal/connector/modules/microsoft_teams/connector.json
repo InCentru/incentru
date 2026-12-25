@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 6,
   "key": "microsoft_teams",
   "name": "Microsoft Teams",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Post messages to a Microsoft Teams channel.",
@@ -117,6 +117,22 @@
       "actions": [
         "send_message"
       ]
+    },
+    {
+      "key": "announcement",
+      "title": "Post it in the Teams channel",
+      "recipe": "announcement",
+      "steps": [
+        {
+          "key": "post",
+          "title": "Post the announcement",
+          "action": "send_message",
+          "input": {
+            "title": "input.title",
+            "message": "input.message"
+          }
+        }
+      ]
     }
   ],
   "translations": {
@@ -138,7 +154,9 @@
       "Post a message to {system} with the title \"Office closed\" saying the office is closed on Friday and we answer again on Monday.": "Postează în {system} un mesaj cu titlul \"Office closed\" care spune că biroul este închis vineri și că răspundem din nou luni.",
       "Announce planned maintenance": "Anunță o mentenanță planificată",
       "Post a message to {system} saying the shared drive is offline on Saturday from 8:00 to 10:00, with a link to https://status.example.org.": "Postează în {system} un mesaj care spune că discul comun este offline sâmbătă între 8:00 și 10:00, cu un link către https://status.example.org.",
-      "Send a message": "Trimite un mesaj"
+      "Send a message": "Trimite un mesaj",
+      "Post it in the Teams channel": "Postează-l în canalul Teams",
+      "Post the announcement": "Postează anunțul"
     }
   }
 }
