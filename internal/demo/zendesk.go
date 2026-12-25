@@ -409,7 +409,7 @@ func (a *API) zendeskTickets(found []*Ticket) []map[string]any {
 func (a *API) zendeskTicketRequest(r *http.Request, key string, id int, in map[string]any) (map[string]any, *zendeskError) {
 	q := r.URL.Query()
 	var t *Ticket
-	if id != 0 {
+	if strings.Contains(key, " tickets/#") {
 		if t = a.ticket(id); t == nil {
 			return nil, zendeskNotFound
 		}
@@ -441,6 +441,7 @@ func (a *API) zendeskTicketRequest(r *http.Request, key string, id int, in map[s
 		t.Note = body
 		delete(want, "comment")
 		if err := a.changeTicket(t, want); err != nil {
+			a.tickets = a.tickets[:len(a.tickets)-1]
 			return nil, err
 		}
 		a.log("helpdesk: opened ticket %d for %s: %q", t.ID, t.Requester, t.Subject)

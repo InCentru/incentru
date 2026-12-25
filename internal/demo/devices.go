@@ -28,11 +28,12 @@ type Devices struct {
 	// Log is told about each change, with the values received.
 	Log func(format string, a ...any)
 
-	mu     sync.Mutex
-	now    time.Time
-	assets []*asset
-	users  []*deviceUser
-	moves  []move
+	mu       sync.Mutex
+	now      time.Time
+	assets   []*asset
+	users    []*deviceUser
+	lastUser int // the id of the newest person; a deleted person's id is not used again
+	moves    []move
 }
 
 type asset struct {
@@ -78,7 +79,7 @@ var deviceStatuses = []map[string]any{
 // NewDevices returns the equipment list as it is at now. Somebody who left still has a laptop, the
 // person who started this week has none, and two are spare.
 func NewDevices(now time.Time) *Devices {
-	d := &Devices{now: now}
+	d := &Devices{now: now, lastUser: 10}
 	for i, p := range people {
 		u := d.addUser(p.given+" "+p.family, p.uid, now.Add(-days(400-10*i)))
 		if p.uid != "jonas.berg" {
@@ -111,7 +112,8 @@ func NewDevices(now time.Time) *Devices {
 }
 
 func (d *Devices) addUser(name, username string, created time.Time) *deviceUser {
-	u := &deviceUser{id: 11 + len(d.users), name: name, username: username, mail: Email(username), signIn: true, created: created,
+	d.lastUser++
+	u := &deviceUser{id: d.lastUser, name: name, username: username, mail: Email(username), signIn: true, created: created,
 		lastLogin: d.now.Add(-days(1 + len(d.users)%20))}
 	d.users = append(d.users, u)
 	return u
@@ -423,6 +425,9 @@ func (d *Devices) userRequest(r *http.Request, u *deviceUser, rest []string, in 
 		}
 		return snipeResult("", "User was successfully updated.", d.showUser(u))
 	case r.Method == http.MethodDelete && len(rest) == 0:
+		if u.username == "hana.sato" {
+			return snipeResult("You cannot delete yourself.", "", nil)
+		}
 		if len(has) > 0 {
 			return snipeResult(fmt.Sprintf("This user still has %d assets assigned.", len(has)), "", nil)
 		}

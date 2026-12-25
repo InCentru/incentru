@@ -401,7 +401,7 @@ placeholder, such as the email address of a person read from the directory, keep
 in the article. Anybody else an article names is sent as written, so do this only for articles
 written for readers, never for a knowledge base that holds people's details. A masking floor of
 `masked` or `layout` still holds the articles back. `incentru demo` sends its sample helpdesk's
-articles this way.
+articles this way too, with exceptions on `title`, `snippet` and `body`, which is what Zendesk calls them.
 
 In InCentru Cloud, open Settings, Assistant, and under Exceptions add three rows for that
 connection, one each for `article_title`, `article_text` and `article_url`, with the rule

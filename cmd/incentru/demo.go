@@ -353,7 +353,7 @@ func startDemoSize(ctx context.Context, store *local.Store, directory, locksFile
 	for _, name := range helpdesks {
 		to := data.Connections[data.Find(name)].ID
 		// The helpdesk's help articles are sample text written for readers, so they go to the model
-		// with names hidden, as "incentru settings masking --articles helpdesk" sets.
+		// with names hidden.
 		fields := articleFields
 		if name == helpdesks[0] {
 			fields = []string{"body", "snippet", "title"} // what Zendesk calls them; a ticket has a subject

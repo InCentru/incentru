@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"regexp"
 	"slices"
@@ -188,6 +189,48 @@ func TestDemoChangesShowInTheNextRead(t *testing.T) {
 	r.run("task:shared-files:old")
 	r.run("action:shared-files:upload", "name=today.txt", "content=Nothing to report")
 	want(t, "uploaded", r.read("shared-files:list", map[string]any{"recursive": true}), "today.txt")
+
+	// What cannot be done changes nothing.
+	call := func(method, path, body string) (int, string) {
+		t.Helper()
+		req, _ := http.NewRequest(method, "http://"+r.systems.apiAddress+path, strings.NewReader(body))
+		if strings.HasPrefix(path, "/api/") {
+			req.SetBasicAuth("hana.sato@example.org/token", r.systems.api.Key)
+		} else {
+			req.Header.Set("Authorization", "Bearer "+r.systems.api.Devices.Key)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(b)
+	}
+	if code, out := call(http.MethodGet, "/api/v2/tickets/0", ""); code != http.StatusNotFound {
+		t.Errorf("ticket 0: %d %s", code, out)
+	}
+	if code, out := call(http.MethodPost, "/api/v2/tickets", `{"ticket":{"comment":{"body":"Hello"},"assignee_id":1012}}`); code != http.StatusUnprocessableEntity {
+		t.Errorf("a ticket for someone who is no agent: %d %s", code, out)
+	}
+	if code, out := call(http.MethodGet, "/api/v2/tickets/12", ""); code != http.StatusNotFound {
+		t.Errorf("the refused ticket is there: %d %s", code, out)
+	}
+
+	// A deleted person's id is not given to somebody else.
+	add := func(username string) string {
+		_, out := call(http.MethodPost, "/devices/api/v1/users", `{"username":"`+username+`","first_name":"New"}`)
+		var res struct{ Payload struct{ ID json.Number } }
+		if err := json.Unmarshal([]byte(out), &res); err != nil || res.Payload.ID == "" {
+			t.Fatalf("adding %s: %v %s", username, err, out)
+		}
+		return res.Payload.ID.String()
+	}
+	first := add("new.one")
+	call(http.MethodDelete, "/devices/api/v1/users/"+first, "")
+	if second := add("new.two"); second == first {
+		t.Errorf("the id %s was used twice", first)
+	}
 
 	// Each part has a key of its own, and refuses another's.
 	for _, c := range []struct{ path, user, password, bearer string }{
