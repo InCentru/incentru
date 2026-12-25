@@ -155,6 +155,9 @@ A task is a job done in your systems in a few steps ([Tasks](tasks.md)). Three t
   runs once. A task that only reads runs at once. A task that makes first passwords, such as "Someone is
   joining", runs in the app, which shows them to the person: the AI tool never gets them.
   In place of a task it takes a `job` the AI tool writes, as below.
+- An input that filters by a value hidden from the AI tool, such as a word the usernames contain, is for the
+  person to give. `tasks` names it under `only_the_user_fills_in`, and `run_task` refuses it before anything is
+  read. See [Tasks with a filter of their own](security-model.md#tasks-with-a-filter-of-their-own).
 - `task_result` reads a run: its steps and their outputs, masked as every read is. It only reads.
 
 **Jobs an AI tool writes.** `tasks` with `write`, a list of actions such as `shop/list_orders`, explains the

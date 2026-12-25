@@ -573,6 +573,13 @@ A `number` or `yes_no` left empty, with no `default`, reads as `0` or `false` in
 expressions. Where a step only passes it on (`input.days`, `int(input.days)`), the step leaves it out
 instead, so the action's own `defaults` apply, and the form shows that default.
 
+An input that a step's expression compares with part of a field, as `u.email.contains(input.word)` or
+`u.created >= input.since` do, is a filter. An AI tool can't give it where the privacy settings hide that field
+from it; the person can. There is nothing to declare. Comparing whole values (`==`, `!=`, `in`) is not a filter,
+so write `u.email == input.email` where the whole value is meant. Make a filter optional, so that an AI tool can
+run the task without it. See
+[Tasks with a filter of their own](security-model.md#tasks-with-a-filter-of-their-own).
+
 ### Steps
 
 A step runs one action of the module. Its keys:

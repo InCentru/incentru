@@ -176,9 +176,13 @@ func (s *server) never(conn, path string) bool {
 	})
 }
 
-// picksHidden says a step of the task picks by a field the AI tool gets as a placeholder. What
-// such a task does would tell the AI tool about the values, so only the user runs it.
+// picksHidden says a step of the task picks by a field the AI tool gets as a placeholder, with a
+// condition or with a filter of the step's own task that is filled in already. What such a task
+// does would tell the AI tool about the values, so only the user runs it.
 func (s *server) picksHidden(d tasks.Def) bool {
+	if s.fillsHidden(d) {
+		return true
+	}
 	for _, st := range d.Stages {
 		if st.Each == nil {
 			continue
