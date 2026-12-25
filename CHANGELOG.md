@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Make it a routine keeps the systems you chose in a task you made.** When you turned a system off in one of its
+  steps, the routine planned the task on that system again. Now it leaves it out, and the routine's page shows which
+  systems each step runs on. In a file, `systems` takes `<connection>@<step>`. See
+  [Systems of a task you made](docs/routines.md#systems-of-a-task-you-made).
 - **For connector authors:** a request of the connection test can sign in by itself with `sign_in_with` (language 16),
   for example with one scope, so a test can name each scope the system refuses. In a fixture, a response with `sign_in`
   answers only the sign-in that sends those values. See

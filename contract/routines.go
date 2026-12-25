@@ -7,6 +7,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"slices"
+	"strings"
 )
 
 // Routine is something incentru does by itself: when something happens (When), and only if a
@@ -153,13 +154,25 @@ const ClientPrefix = "client:"
 // "action:<connection>:<key>" or "own:<id>" for one a person made. A job needs Systems.
 // Input maps each of the task's inputs to a CEL expression. Systems, when given, are the only
 // connections it runs on; "input.<key>" takes the connection from the routine's inputs,
-// and "client:<id or name>" stands for a client's.
+// and "client:<id or name>" stands for a client's. For a task a person made, "<connection>@<step>"
+// limits that step alone to the connections named for it, "@<step>" is none of them, and a step
+// that no entry names keeps all of its systems.
 type DoTask struct {
 	ID      string            `json:"id"`
 	Input   map[string]string `json:"input,omitempty"`
 	Systems []string          `json:"systems,omitempty"`
 	// Steps turn the task's optional steps on or off, by the ids its form gives them.
 	Steps map[string]bool `json:"steps,omitempty"`
+}
+
+// StepSystem reads an entry of DoTask.Systems that limits one step of a task a person made:
+// "<connection>@<step>", or "@<step>" with an empty connection.
+func StepSystem(entry string) (conn, step string, ok bool) {
+	i := strings.LastIndex(entry, "@")
+	if i < 0 || !ownKey.MatchString(entry[i+1:]) {
+		return "", "", false
+	}
+	return entry[:i], entry[i+1:], true
 }
 
 // DoList saves a list, with people's details replaced by stand-ins, to a file on this machine.

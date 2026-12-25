@@ -8,8 +8,8 @@
   import { t } from "../lib/i18n";
   import { filled, itemsOf, sent } from "../lib/picked";
   import { answers } from "../lib/store.svelte";
-  import { needed, once, ownId, stages, where } from "../places/tasks";
-  import type { Do, FindItem, TaskForm, TaskInput, TaskSummary } from "../lib/types";
+  import { needed, once, ownId, stages, stepSystems, systemOn, where } from "../places/tasks";
+  import type { Do, FindItem, TaskForm, TaskFormSystem, TaskInput, TaskSummary } from "../lib/types";
   import Button from "./Button.svelte";
   import Input from "./Input.svelte";
 
@@ -94,6 +94,13 @@
     task.systems = systems.length ? systems : undefined;
   }
 
+  // The steps of a person's own task that run on several systems, each with the ones it runs on.
+  const several = $derived(form && ownId(task.id) ? stages(form).filter((g) => g.systems.length > 1 && (!g.optional || on["@" + g.key])) : []);
+  function tickIn(sys: TaskFormSystem, v: boolean) {
+    const systems = stepSystems(form!, (s) => (s.stage === sys.stage && s.system === sys.system ? v : systemOn(task.systems, form!, s)));
+    task.systems = systems.length ? systems : undefined;
+  }
+
   // The inputs are written back whenever a value changes.
   $effect(() => {
     if (!form) return;
@@ -140,6 +147,12 @@
         {#each optional as g (g.key)}<label><input type="checkbox" checked={on["@" + g.key]} onchange={(e) => turn(g.key, e.currentTarget.checked)} />{g.title}</label>{/each}
       </fieldset>
     {/if}
+    {#each several as g (g.key)}
+      <fieldset class="mode">
+        <legend>{g.title}</legend>
+        {#each g.systems as s (s.system)}<label><input type="checkbox" checked={systemOn(task.systems, form, s)} onchange={(e) => tickIn(s, e.currentTarget.checked)} />{s.system}</label>{/each}
+      </fieldset>
+    {/each}
     {#each form.inputs.filter((i) => i.type !== "password" && needed(i, on)) as i (i.key)}
       {#if slots[i.key]}
         {#if slots[i.key].mode === "raw"}
