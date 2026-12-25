@@ -12,8 +12,8 @@ A routine has four parts:
   check finds something it had not found before.
 - **Only if**: an optional condition, such as "the order is over €500".
 - **Do**: one thing after another. Check your systems, tell you, run a [task](tasks.md), save a
-  list with people's details replaced, make an [access review](access.md#access-reviews), or make a
-  [check-up](check-up.md).
+  list with people's details replaced, make an [access review](access.md#access-reviews), make a
+  [check-up](check-up.md), or send each client a [report](clients.md#a-report-for-each-client).
 - **Ask me first**: a routine that would change something waits for your OK. You can turn that
   off for a routine you trust.
 
@@ -52,12 +52,23 @@ Each turns on with one switch, and is offered when your systems can do what it n
 | When someone joins | When someone new is on their way in your HR system, prepares "Someone is joining" for their first day and waits for your OK. Choose a colleague whose groups every new person gets, or none. The app shows you the first passwords once. |
 | Monthly report | On the 1st at 09:00: last month's report, sent by email with a PDF attached and people's details replaced. Off until you turn it on and say where it goes. |
 | Weekly helpdesk report | On Mondays at 09:00: last week's tickets, compared with the week before, sent by email with people's details replaced. Off until you turn it on and say where it goes. |
+| A report for each client | On the 1st at 09:00: each [client](clients.md) gets last month's report of their own systems by email, with a PDF attached and people's details replaced. Offered once you have a client. A client with no address: it goes to the addresses you give, or else to you. Off until you turn it on. |
 | Access review | On the first day of January, April, July and October at 09:00: makes a list of who has access to what, and tells you it is ready. You say of every account whether it stays (see [Access reviews](access.md#access-reviews)). Off until you turn it on. |
 | Check-up | On Mondays at 08:30: checks your websites and other systems for what to fix, and tells you what was fixed and what is new. It says nothing when nothing changed (see [Check-up](check-up.md)). |
 
 What a check looks for comes from your systems' integrations: each can offer
 [watches](connector-contract.md#watches), such as "paid orders not shipped". incentru adds one of
 its own on every system it keeps a list of: people who became admins.
+
+## With many systems
+
+A routine that checks for something every so often, such as **Tell me when the website is down**,
+asks all its systems together when there are 10 or fewer. With more, they take turns over the time
+between two checks, so each is still asked about once in that time.
+
+A check-up of more than 10 systems, or reports to more than 10 clients, goes on by itself while
+your other routines keep their times. Its run shows as running until it is over. If incentru stops
+before then, the run says it was not finished.
 
 ## Asking first, and locks
 
@@ -181,7 +192,7 @@ without a restart. A routine from a file can be turned on and off, but is change
 | `name` | What you call it. |
 | `when` | Exactly one of: `schedule` with `every` (`day`, `weekdays`, `week`, `month`, `quarter` or `hours`), `at` ("08:00"), `days` for a week (`mon` to `sun`), `day` for a month or a quarter (1 to 31; a shorter month uses its last day; a quarter starts in January, April, July and October) and `hours` for every few hours; `change` with `watch` (a topic, or `<connection>:<watch>`) or with `systems`, `kinds` and `changes`; `found` with `watches`, `every` (such as `1h`, at least `15m`) and `back` (`true` also tells you when what was found is over; watches for changes, such as changed DNS records, have no end to tell of). |
 | `if` | Optional. A CEL condition over `event`, `item`, `found`, `input` and `now`. `fact(item, "Total")` is one of a record's facts, `amount(...)` the number in a text, `first_name(item.title)` and `last_name(item.title)` the parts of a person's name, and `day(now, -1)` yesterday's date, such as `2026-12-17`. |
-| `do` | A list; each entry is one of `check` (`watches`: topics or `<connection>:<watch>`), `tell` (see [below](#how-a-file-tells-you)), `task` (`id`: `recipe:<key>`, `task:<connection>:<key>`, `action:<connection>:<action>`, or `own:<id>` for a task you made; `steps`: optional steps turned on or off, such as `{"@tell": false}`; `input`: each input as CEL; `systems`: the only connections it runs on), `list` (`name`, and `from`: `found` or `index` with `kinds`, `systems` and `text`) and `review` (`filter`: `left`, `admins`, `no_two_step`, `unused`, `off_elsewhere` or `not_in_main`, everyone without it; `systems`: the only ones it looks at). |
+| `do` | A list; each entry is one of `check` (`watches`: topics or `<connection>:<watch>`), `tell` (see [below](#how-a-file-tells-you)), `task` (`id`: `recipe:<key>`, `every:<connector>:<key>` for one task on several systems, `task:<connection>:<key>`, `action:<connection>:<action>`, or `own:<id>` for a task you made; `steps`: optional steps turned on or off, such as `{"@tell": false}`; `input`: each input as CEL; `systems`: the only connections it runs on, where `client:<id or name>` stands for a client's), `reports` (a [report for each client](clients.md#a-report-for-each-client): `report`, such as `recipe:report`, the monthly report without it; `clients`, by id or name, every client that has systems without them; `to`, the addresses for a client that has none), `list` (`name`, and `from`: `found` or `index` with `kinds`, `systems` and `text`) and `review` (`filter`: `left`, `admins`, `no_two_step`, `unused`, `off_elsewhere` or `not_in_main`, everyone without it; `systems`: the only ones it looks at). |
 | `ask_first` | Optional. `false` lets a change go ahead without your OK, unless a lock asks for one. |
 
 ### How a file tells you
@@ -195,3 +206,16 @@ without a restart. A routine from a file can be turned on and off, but is change
 | `email` | `true` sends the whole run by email now, to the addresses in `to` or else those in Settings. It goes through the first email connection chosen there. |
 
 `here` and `via` say something only when a check found something.
+
+A routine that sends one client their report each month:
+
+```json
+{
+  "name": "Monthly report for Example Org",
+  "when": {"schedule": {"every": "month", "day": 1, "at": "09:00"}},
+  "do": [
+    {"reports": {"clients": ["Example Org"], "to": ["ana@example.org"]}},
+    {"tell": {"summary": true}}
+  ]
+}
+```

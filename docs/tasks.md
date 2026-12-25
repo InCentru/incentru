@@ -21,6 +21,8 @@ Before a task changes anything, its last step lists each change and waits for yo
   - Someone is joining: make a new colleague's accounts in every system from one form, with the
     same groups as someone who does the same work. See [Someone is joining](#someone-is-joining).
   - Send an announcement: post the same message on several channels at once.
+  - Who is an administrator?: everyone with administrator rights in each system. See
+    [Who is an administrator](#who-is-an-administrator).
   - Monthly report, Weekly helpdesk report and Website report: a page of numbers from your
     systems, compared with the period before. See [Reports](reports.md).
 - **A connector's own tasks**, such as "Unlock an account" for LDAP and Active Directory.
@@ -69,6 +71,42 @@ ready-made routine that runs this task, or opens a new routine that runs it ever
 same inputs, which you can change before saving. Every run has its own page, with each step's
 result, **Undo** for each step that can be undone, and, for a run planned for later, a button to
 cancel it.
+
+## One task on several systems
+
+When two or more systems of the same kind have the same task, such as **Is my website up?**,
+incentru lists it once and runs it on the ones you choose. You see every change first, say OK
+once and can undo as usual. When it fails on one system, it goes on with the others.
+
+With more than six systems you choose them from a list: search it, tick **All** or **None**, or
+tick a [client](clients.md) to take all of that client's systems. A task runs on at most 200
+systems at once. With more than three, each system is one line that opens to what was done there,
+and the ones that failed come first. What a task reads from several systems shows as one table,
+with a **System** column.
+
+A task that asks for a password, or picks something that is in one system only, such as an order,
+runs on one system at a time. When more than three systems have it, **Tasks** shows it once and
+asks you to choose a system. **Do it for a list** is for one system.
+
+On a server, the id of such a task starts with `every:`. Without `--system` or `--client` it runs
+on all of its systems:
+
+```sh
+incentru tasks run every:website:up --system example-org --system example-com
+incentru tasks run every:website:up --client "Example Org"
+```
+
+A routine's task step has a **Systems** list too, once you have a client: all its systems, or one
+client's as they are when the routine runs.
+
+## Who is an administrator
+
+**Who is an administrator?** shows everyone with administrator rights, system by system: their
+name, email address, login, the group or role that gives the rights, whether they sign in with a
+second step and their last sign-in. Accounts that are turned off are left out. It is answered
+from the list incentru keeps of your systems' people ([Find people and things](find.md)), so
+nothing is asked of the systems and it is as fresh as that list. A system that does not say who
+is an administrator is named as such, never shown as having none.
 
 ## Making your own
 
@@ -320,9 +358,9 @@ the read-only lock on, a step that changes something is blocked), and every step
 ## AI tools
 
 AI tools get three tools: `tasks` to see what can run, `run_task` to run one, and `task_result` to
-read the result. A task that changes something waits for your approval in the app, under the same
-rules as any other change. One approval lists the change of every step. See
-[AI tools](ai-tools.md#tasks).
+read the result. `run_task` takes `systems`, to run a task on only some of its systems. A task that
+changes something waits for your approval in the app, under the same rules as any other change. One
+approval lists the change of every step. See [AI tools](ai-tools.md#tasks).
 
 ### Jobs an AI tool writes
 
@@ -376,6 +414,7 @@ incentru tasks list --actions --system shop      # every single action of one sy
 incentru tasks show recipe:someone_leaving       # its inputs and steps
 incentru tasks run recipe:someone_leaving --input person=mei.chen@example.org
 incentru tasks run report --at 2026-05-31T18:00:00+02:00
+incentru tasks run every:website:up --client "Example Org"  # only on a client's systems
 incentru tasks run recipe:someone_joining --rows people.xlsx --save result.xlsx   # once for every row
 incentru tasks runs                              # recent and scheduled runs
 incentru tasks undo <run> [--step <id>]

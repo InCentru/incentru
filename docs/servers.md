@@ -112,7 +112,7 @@ sudo incentru apply -f servers.yaml
 ```
 
 - `-f` takes a file, a folder (every `.yaml`, `.yml` and `.json` file in it) or `-` for standard input.
-- A system has a `name`, its connector as `type`, `settings` and `secrets`. A routine is written as in [Routines](routines.md#routines-in-files), with an `id`.
+- A system has a `name`, its connector as `type`, `settings` and `secrets`, and can name the [client](clients.md) it is under as `client`, which is added when there is none (`""` takes it out). A routine is written as in [Routines](routines.md#routines-in-files), with an `id`.
 - Secrets come only from an environment variable (`env`) or a file (`file`). They are never written in the file itself.
 - Anything already as the file describes it is left alone. Run it again and nothing changes.
 - `--dry-run` changes and tests nothing and only says what would happen.

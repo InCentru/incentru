@@ -8,7 +8,7 @@
   import { t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
   import { answers, app, ask, showClient, toast } from "../lib/store.svelte";
-  import type { Customer, RoutineDetail, RoutineSummary } from "../lib/types";
+  import type { Customer, ReachView, RoutineDetail, RoutineSummary } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Mark from "../parts/Mark.svelte";
@@ -62,6 +62,8 @@
     }
   });
   const monthly = () => run("monthly", async () => {
+    if (!(await get<ReachView>("/api/settings/reach")).ways.some((w) => w.kind === "email"))
+      throw new Error(t("Reports go out by email: first add an email way under How to reach you."));
     sends = await post<RoutineSummary>("/api/routines", { routine: {
       name: t("Monthly report for {name}", { name: who!.name }), when: { schedule: { every: "month", day: 1, at: "09:00" } },
       do: [{ reports: { report: "recipe:report", clients: [id] } }, { tell: { summary: true } }], ask_first: false,
@@ -124,7 +126,10 @@
       {:else}<Button disabled={!!busy} onclick={monthly}>{t("Send every month")}</Button>{/if}
     {/if}
   </div>
-  {#if failed.monthly}<ErrorBox text={failed.monthly} />{/if}
+  {#if failed.monthly}
+    <ErrorBox text={failed.monthly} />
+    <div><Button href="#notifications">{t("How to reach you")}</Button></div>
+  {/if}
 
   <Section id="theirs" title={t("Systems")}>
     {#if !changing}

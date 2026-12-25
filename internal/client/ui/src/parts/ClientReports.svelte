@@ -19,6 +19,7 @@
   let sending = $state("");
   let failed = $state<Record<string, string>>({});
 
+  const sentence = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
   async function send(client: string) {
     sending = client;
     delete failed[client];
@@ -26,7 +27,7 @@
       run = await post<RoutineRun>(`/api/routine-runs/${encodeURIComponent(run.id)}/reports/${encodeURIComponent(client)}/send`);
       toast(t("Sent."));
     } catch (e) {
-      failed[client] = (e as Error).message;
+      failed[client] = sentence((e as Error).message);
     }
     sending = "";
   }
@@ -38,7 +39,7 @@
       <details>
         <summary>
           <span class="name">{r.name}</span>
-          <span class="quiet"><Dot state={r.problem ? "bad" : "ok"} />{r.problem || (r.sent ? t("Sent to {to} {when}", { to: r.to.join(", "), when: when(r.sent) }) : "")}</span>
+          <span class="quiet"><Dot state={r.problem ? "bad" : "ok"} />{r.problem ? sentence(r.problem) : (r.sent ? t("Sent to {to} {when}", { to: r.to.join(", "), when: when(r.sent) }) : "")}</span>
         </summary>
         {#if r.page}<ReportPage page={r.page} />{/if}
         {#if failed[r.client]}<ErrorBox text={failed[r.client]} />{/if}

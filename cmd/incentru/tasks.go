@@ -84,22 +84,23 @@ func (r repeated) last() string {
 }
 
 // namedSystems are the ids of the connections called names, or of all those of the client called
-// under; with both, of those names under the client.
-func namedSystems(directory string, names []string, under string) ([]string, error) {
+// under; with both, of those names under the client. It also gives the client's name.
+func namedSystems(directory string, names []string, under string) (ids []string, client string, err error) {
 	ops := &nodeOps{directory: directory, explicitDir: true, log: quietLog()}
 	_, d, err := ops.open()
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	id := ""
 	if under != "" {
 		c, ok := d.ClientByName(under)
 		if !ok {
-			return nil, fmt.Errorf("there is no client called %q", under)
+			return nil, "", fmt.Errorf("there is no client called %q", under)
 		}
-		id = c.ID
+		id, client = c.ID, c.Name
 	}
-	return ops.onlySystems(names, id)
+	ids, err = ops.onlySystems(names, id)
+	return ids, client, err
 }
 
 func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stderr io.Writer, getenv func(string) string) int {
@@ -187,7 +188,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		}
 		req := tasks.Request{Inputs: map[string]any{}, Steps: map[string]bool{}}
 		if len(systems) > 0 || *under != "" {
-			if req.Only, err = namedSystems(directory, systems, *under); err != nil {
+			if req.Only, req.Client, err = namedSystems(directory, systems, *under); err != nil {
 				return complain(stderr, 1, "%v", err)
 			}
 		}
