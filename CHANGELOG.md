@@ -4,8 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A task's day and time carry the time zone.** A `datetime` input reaches an integration's steps as
+  `2026-12-20T09:00:00+02:00`, with the offset this computer has on that day, for systems that schedule messages or
+  maintenance. See [Inputs](docs/connector-contract.md#inputs).
 - **A task's steps can use relative days.** `now` and `day(now, -30)` work in the steps of an integration's tasks, as
-  they do in watches, for tasks such as "deals nobody has changed for 30 days". See
+  they do in watches, for tasks such as "deals nobody has changed for 30 days", and stay the same for the whole run. See
   [Steps](docs/connector-contract.md#steps).
 - **The marketplace says what you can do with each integration.** A page on
   [marketplace.incentru.com](https://marketplace.incentru.com) starts with the jobs that need no AI, what incentru can

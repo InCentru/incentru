@@ -28,7 +28,7 @@ type InputError struct {
 func (e *InputError) Error() string { return e.Msg.English() }
 
 // check turns the person's inputs into the values the task's steps see, before they are bound
-// to a connection: numbers, yes or no, lists, periods. People and records stay as given.
+// to a connection: numbers, yes or no, lists, periods, moments. People and records stay as given.
 //
 // left are the numbers and yes or no the person left empty that have no default. A step's
 // expressions see them as 0 and false, but nobody chose those values: they are not sent to an
@@ -111,6 +111,12 @@ func check(inputs []contract.TaskInput, raw map[string]any, now time.Time) (out 
 				return nil, nil, bad
 			}
 			out[in.Key] = p
+		case "datetime":
+			s, ok := v.(string)
+			if !ok {
+				return nil, nil, bad
+			}
+			out[in.Key] = moment(s, now.Location())
 		case "long_text":
 			s, ok := v.(string)
 			if !ok {
@@ -192,6 +198,18 @@ func zero(typ string) any {
 		return []any{}
 	}
 	return ""
+}
+
+// moment is a datetime input's value: a day and time without a time zone gets the seconds and the
+// offset loc has at that moment, and a day alone is its first moment. Any other text, such as one
+// that names its time zone, stays as given.
+func moment(text string, loc *time.Location) string {
+	for _, layout := range []string{"2006-01-02T15:04", "2006-01-02T15:04:05", "2006-01-02 15:04", time.DateTime, time.DateOnly} {
+		if t, err := time.ParseInLocation(layout, strings.TrimSpace(text), loc); err == nil {
+			return t.Format(time.RFC3339)
+		}
+	}
+	return text
 }
 
 // period is a period input's value: {from, to} as dates, from a period's key or as given.

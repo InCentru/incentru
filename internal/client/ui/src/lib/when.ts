@@ -30,6 +30,14 @@ export const names = (list: string[]): string => new Intl.ListFormat(locale()).f
 const DATE = /^(\d{4})-(\d\d)-(\d\d)$/;
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)?$/;
 
+/** clock is a day and time as a form field takes it, 2026-12-20T09:00. One with a time zone is put on this computer's clock. */
+export function clock(text: string): string {
+  const at = /(Z|[+-]\d\d:?\d\d)$/.test(text) && TIME.test(text) ? new Date(text) : null;
+  if (!at || isNaN(at.getTime())) return text;
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}T${two(at.getHours())}:${two(at.getMinutes())}`;
+}
+
 /** local writes a text that is a date or a time the way the language shown does, and leaves any other text alone. */
 export function local(text: string): string {
   const day = DATE.exec(text);

@@ -5,6 +5,7 @@
 <script lang="ts">
   import { t } from "../lib/i18n";
   import type { TaskInput } from "../lib/types";
+  import { clock } from "../lib/when";
   import Dot from "./Dot.svelte";
   import Pick from "./Pick.svelte";
   import Switch from "./Switch.svelte";
@@ -52,7 +53,7 @@
     <textarea class="in" {id} value={str(shown)} oninput={(e) => (value = e.currentTarget.value)}></textarea>
     {#if input.type === "list"}<span class="help">{t("One on each line.")}</span>{/if}
   {:else}
-    <input class="in" {id} autocomplete="off" value={str(shown)} oninput={(e) => (value = e.currentTarget.value)}
+    <input class="in" {id} autocomplete="off" value={input.type === "datetime" ? clock(str(shown)) : str(shown)} oninput={(e) => (value = e.currentTarget.value)}
       type={input.type === "number" ? "number" : input.type === "date" ? "date" : input.type === "datetime" ? "datetime-local" : input.type === "password" ? "password" : "text"} />
   {/if}
   {#if note}<span class="note" role="status"><Dot state={note.state} />{note.text}</span>

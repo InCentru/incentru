@@ -393,6 +393,7 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 			s.Next = len(s.Steps)
 			continue
 		}
+		s.now = r.Plan.Created
 		if s.conn.C == nil {
 			if err := e.attach(s); err != nil {
 				e.stopSystem(s, i18n.F("%s is no longer set up on this computer.", i18n.V(s.Conn)))
@@ -535,7 +536,7 @@ func doneResult(specs []contract.Step, st *Step) map[string]any {
 
 // runStep runs one step's items and reports whether it failed.
 func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs contract.Step, results map[string]any) bool {
-	vars := e.vars(s, results, nil)
+	vars := s.vars(results, nil)
 	if st.Later {
 		if cs.When != "" {
 			ok, err := connector.EvalTask(cs.When, vars)
@@ -592,7 +593,7 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 			e.made(r, s, out, pw)
 		}
 		if cs.Expect != "" {
-			v, err := connector.EvalTask(cs.Expect, e.vars(s, results, map[string]any{"out": out, "item": it.Item}))
+			v, err := connector.EvalTask(cs.Expect, s.vars(results, map[string]any{"out": out, "item": it.Item}))
 			if err != nil || v != true {
 				it.State, it.Note = StateFailed, note(i18n.F("The check did not pass."))
 				failed = true
@@ -608,7 +609,7 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 			if e.cfg.Changed != nil {
 				e.cfg.Changed(s.Conn)
 			}
-			it.UndoAction, it.UndoInput = undoFor(s, cs, it, e)
+			it.UndoAction, it.UndoInput = undoFor(s, cs, it)
 		} else {
 			it.Shown = shown(cs, s, results, it, e)
 		}
@@ -629,7 +630,7 @@ func saysUnchanged(out any) bool {
 // undoFor is the action and input that undo an item that ran: the step's undo, or the undo its
 // action declares. Their input is built from the step's input, out and before when they say how,
 // or else is the input the step sent.
-func undoFor(s *System, cs contract.Step, it *Item, e *Engine) (string, map[string]any) {
+func undoFor(s *System, cs contract.Step, it *Item) (string, map[string]any) {
 	m := s.conn.Module()
 	if m == nil {
 		return "", nil
@@ -639,7 +640,7 @@ func undoFor(s *System, cs contract.Step, it *Item, e *Engine) (string, map[stri
 			return action, it.Input
 		}
 		vars := map[string]any{"input": it.Input, "out": it.Out, "before": it.Before, "steps": map[string]any{},
-			"conn": settings(s.conn), "item": it.Item, "now": e.cfg.Now().Format(time.RFC3339)}
+			"conn": settings(s.conn), "item": it.Item, "now": s.now.Format(time.RFC3339)}
 		in, err := evalInput(exprs, vars)
 		if err != nil {
 			return "", nil

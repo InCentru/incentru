@@ -175,7 +175,7 @@ type ShowColumn struct {
 //   - item: the current item of each;
 //   - out: the step's own output (expect, show, undo);
 //   - before: what the action's preview read before the change (undo);
-//   - now: the time the step is worked out, as RFC 3339 text.
+//   - now: when the plan of the run was made, as RFC 3339 text.
 var StepScope = []string{"input", "steps", "conn", "item", "out", "before", "now"}
 
 var (
