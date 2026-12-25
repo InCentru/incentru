@@ -1722,6 +1722,11 @@
         "next": {
           "$ref": "#/$defs/IndexNext"
         },
+        "partial": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A CEL bool with out bound (language 15): whether the list leaves some things out, as one of the last 30 days does. A thing no longer in such a list is not taken for removed. A list whose last page has more set to true counts as partial by itself."
+        },
         "since": {
           "$ref": "#/$defs/IndexSince"
         },

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -124,6 +125,89 @@ func TestRefreshListsAKindTwiceAndKeepsWhatItMayNotRead(t *testing.T) {
 	fail = map[string]agentv2.ErrorCode{"merges": agentv2.ErrorCode_ERROR_CODE_TRANSIENT}
 	if st := refresh(); st.State != StateFailed {
 		t.Fatalf("a transient error: %+v", st)
+	}
+}
+
+func TestRefreshNoticesOnceWhatLeavesAListReadWhole(t *testing.T) {
+	entry := func(kind string) contract.IndexKind {
+		return contract.IndexKind{Kind: kind, Label: kind, Action: kind, Rows: "out.rows", Fields: map[string]string{"id": "row"}}
+	}
+	changed, recent := entry("issue"), entry("message")
+	changed.Since = &contract.IndexSince{Input: "since"}
+	recent.Partial = "true"
+	spec := &contract.Index{Kinds: []contract.IndexKind{
+		entry("person"), entry("group"), entry("product"), changed, recent, entry("order")}}
+	left := map[string]bool{}
+	now := time.Now().UTC().Add(-24 * time.Hour)
+	s := testStore(t)
+	r := &Refresher{Store: s, Activity: t.TempDir(), Now: func() time.Time { return now },
+		Conns: func() ([]Conn, error) { return []Conn{{ID: "c1", Name: "Shop", Connector: "shop", Spec: spec}}, nil },
+		Read: func(_ context.Context, _ Conn, action string, in map[string]any) (map[string]any, error) {
+			rows := []any{"1", "2"}
+			if left[action] {
+				rows = rows[:1]
+			}
+			if _, ok := in["since"]; ok {
+				rows = nil
+			}
+			return map[string]any{"rows": rows, "more": action == "order"}, nil // only the newest orders
+		}}
+	removed := func(after time.Duration) string {
+		t.Helper()
+		from := now.Add(time.Second)
+		now = now.Add(after)
+		if err := r.Refresh(context.Background(), ""); err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, e := range s.Events(from) {
+			out = append(out, e.Item.Kind+" "+e.Item.ID+" "+e.Kind)
+		}
+		return strings.Join(out, ", ")
+	}
+	removed(0)
+	for _, k := range spec.Kinds {
+		left[k.Kind] = true
+	}
+	if got := removed(10 * time.Minute); got != "person 2 removed, group 2 removed, product 2 removed" {
+		t.Errorf("within two hours of a full refresh: %q", got)
+	}
+	if got := removed(10 * time.Minute); got != "" {
+		t.Errorf("noticed again: %q", got)
+	}
+	if got := removed(3 * time.Hour); got != "issue 2 removed" {
+		t.Errorf("at a full refresh: %q", got)
+	}
+	if got := removed(3 * time.Hour); got != "" {
+		t.Errorf("noticed again at a full refresh: %q", got)
+	}
+}
+
+func TestRefreshCutAtTheLimitNoticesRemovalsFromTheListsBeforeIt(t *testing.T) {
+	entry := func(kind string) contract.IndexKind {
+		return contract.IndexKind{Kind: kind, Label: kind, Action: kind, Rows: "out.rows", Fields: map[string]string{"id": "row"}}
+	}
+	spec := &contract.Index{Kinds: []contract.IndexKind{entry("product"), entry("order")}}
+	rows := map[string][]any{"product": {"1", "2"}, "order": {"1", "2"}}
+	now := time.Now().UTC().Add(-time.Hour)
+	s := testStore(t)
+	r := &Refresher{Store: s, Activity: t.TempDir(), Now: func() time.Time { return now },
+		Conns: func() ([]Conn, error) {
+			return []Conn{{ID: "c1", Name: "Shop", Connector: "shop", Spec: spec, Limit: 4}}, nil
+		},
+		Read: func(_ context.Context, _ Conn, action string, _ map[string]any) (map[string]any, error) {
+			return map[string]any{"rows": rows[action]}, nil
+		}}
+	for range 2 {
+		now = now.Add(10 * time.Minute)
+		if err := r.Refresh(context.Background(), ""); err != nil {
+			t.Fatal(err)
+		}
+		rows = map[string][]any{"product": {"1"}, "order": {"3", "4", "5", "1"}}
+	}
+	got := kinds(s.Events(time.Time{}))
+	if got["product removed"] != 1 || got["order removed"] != 0 {
+		t.Fatalf("events: %v", got)
 	}
 }
 

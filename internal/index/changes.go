@@ -82,9 +82,10 @@ type EventItem struct {
 }
 
 // Diff lists what changed from prev to next, one connection's snapshots. A thing is seen as
-// removed only when next read everything. There is nothing to compare on the first snapshot,
-// nor for a kind the previous snapshot did not list.
-func Diff(prev, next *Snapshot, full bool, now time.Time) []Event {
+// removed only when next read the whole list of its entry, which whole says of a kind and an
+// entry. There is nothing to compare on the first snapshot, nor for a kind the previous
+// snapshot did not list.
+func Diff(prev, next *Snapshot, whole func(kind, entry string) bool, now time.Time) []Event {
 	if prev == nil || next == nil {
 		return nil
 	}
@@ -142,7 +143,7 @@ func Diff(prev, next *Snapshot, full bool, now time.Time) []Event {
 			}
 			facts(item, b.Facts, a.Facts)
 		}
-		if full {
+		if whole(KindPerson, "") {
 			for i := range prev.Accounts {
 				if a := &prev.Accounts[i]; !seen[a.ID] {
 					ev(Removed, accountItem(a), Event{})
@@ -167,9 +168,11 @@ func Diff(prev, next *Snapshot, full bool, now time.Time) []Event {
 				facts(item, b.Facts, g.Facts)
 			}
 		}
-		for i := range prev.Groups {
-			if g := &prev.Groups[i]; full && !seen[g.ID] {
-				ev(Removed, EventItem{Kind: KindGroup, ID: g.ID, Title: g.Name, Email: g.Email}, Event{})
+		if whole(KindGroup, "") {
+			for i := range prev.Groups {
+				if g := &prev.Groups[i]; !seen[g.ID] {
+					ev(Removed, EventItem{Kind: KindGroup, ID: g.ID, Title: g.Name, Email: g.Email}, Event{})
+				}
 			}
 		}
 	}
@@ -198,12 +201,10 @@ func Diff(prev, next *Snapshot, full bool, now time.Time) []Event {
 		}
 		facts(item, b.Facts, r.Facts)
 	}
-	if full {
-		for i := range prev.Records {
-			r := &prev.Records[i]
-			if entryRead(next, r.Kind, r.Entry) && !seen[key{r.Kind, r.Entry, r.ID}] {
-				ev(Removed, EventItem{Kind: r.Kind, Entry: r.Entry, ID: r.ID, Title: r.Title}, Event{})
-			}
+	for i := range prev.Records {
+		r := &prev.Records[i]
+		if !seen[key{r.Kind, r.Entry, r.ID}] && whole(r.Kind, r.Entry) {
+			ev(Removed, EventItem{Kind: r.Kind, Entry: r.Entry, ID: r.ID, Title: r.Title}, Event{})
 		}
 	}
 	return out

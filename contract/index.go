@@ -17,6 +17,9 @@ const IndexLanguage = 5
 // and a watch about left_with_access.
 const AccessLanguage = 12
 
+// PartialLanguage is the declarative language version a module needs for an index entry's partial.
+const PartialLanguage = 15
+
 // Index says what kinds of things a connection's system holds (people, groups, pages, orders,
 // tickets, files, devices and the like) and how incentru lists them, for the index it keeps on
 // the machine. Every kind is described the same way: a title, its state, dates, a few key facts
@@ -45,6 +48,9 @@ type IndexKind struct {
 	Rows string `json:"rows"`
 	// Next pages through the list.
 	Next *IndexNext `json:"next,omitempty"`
+	// Partial is a CEL bool with out bound: whether the list leaves some things out, as one of the
+	// last 30 days does. A thing that is no longer in such a list is not taken for removed.
+	Partial string `json:"partial,omitempty"`
 	// Since lists only what changed after a time, so a refresh can skip what it already has.
 	Since *IndexSince `json:"since,omitempty"`
 	// Fields map each standard field (IndexFields, and IndexPersonFields or IndexGroupFields

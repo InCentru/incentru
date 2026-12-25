@@ -434,9 +434,11 @@ func (s Spreadsheet) recordsAction(pl sheetPlace, conn, in map[string]any) (map[
 		return false
 	}
 	var persons, things []any
+	more := false // a file could not be read, or the limit was reached
 	for _, f := range files {
 		ts, err := pl.read(f)
 		if err != nil {
+			more = true
 			continue
 		}
 		for _, t := range ts {
@@ -450,7 +452,8 @@ func (s Spreadsheet) recordsAction(pl sheetPlace, conn, in map[string]any) (map[
 			}
 		}
 	}
-	return map[string]any{"people": orEmpty(persons), "things": orEmpty(things)}, nil
+	return map[string]any{"people": orEmpty(persons), "things": orEmpty(things),
+		"more": more || len(persons)+len(things) >= limit}, nil
 }
 
 func peopleOf(file string, t Table, limit int) []any {

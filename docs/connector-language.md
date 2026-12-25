@@ -25,7 +25,7 @@ contract](connector-contract.md) describes the rest of the file.
 | 12 | Language 11, plus a person's `outside` in the index and the watch topic `left_with_access`. |
 | 13 | Language 12, plus the `sign_in` types `wordpress` and `nextcloud`: signing in with one button to a system that needs no registered app; a `note` by the button; and `recognise`, which tells the system from its address. See [Signing in](connector-contract.md#signing-in) and [Recognising a system](connector-contract.md#recognising-a-system). |
 | 14 | Language 13, plus a task's `job`: which common job it does, so the same job in several systems is shown as one task; and `now` in a task's steps. See [Tasks](connector-contract.md#tasks). |
-| 15 | Language 14, plus the recipe `changing_team` (Someone changes team). See [Recipes](connector-contract.md#recipes). |
+| 15 | Language 14, plus the recipe `changing_team` (Someone changes team), see [Recipes](connector-contract.md#recipes); and `partial` in an entry of the [index](#index). |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:
@@ -130,7 +130,12 @@ things of other kinds.
   an earlier page's; a page with no rows does not end it.
 - `since` lets a refresh ask only for what changed: the input key that takes a time, written as
   `rfc3339` (the default), `unix` or `unix_ms`. A full refresh still runs every two hours, and
-  only a full refresh can tell that something was removed.
+  only then can incentru tell that something was removed from such a list. A list without `since` is
+  read whole at every refresh, so a thing that is no longer in it is noticed as removed at once.
+- `partial` (language 15) is a CEL bool over `out`: whether the list leaves some things out, such as
+  one of the last 30 days (`"true"`) or one where a part could not be read. Nothing that
+  leaves such a list is seen as removed. One page that is partial is enough. A list that
+  ends while the action's output has `more` set to true counts as partial by itself.
 - `fields` map each standard field to a CEL value with `row` bound. Every kind may map `id`
   (required), `title` (required), `state`, `open` (a bool: whether it still needs something),
   `created`, `updated` (times as RFC 3339 text, with or without a colon in the offset, or seconds

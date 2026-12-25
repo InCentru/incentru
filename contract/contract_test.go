@@ -310,3 +310,14 @@ func TestOutsideAndLeftWithAccessNeedLanguage12(t *testing.T) {
 		}
 	}
 }
+
+func TestAPartialIndexEntryNeedsLanguage15(t *testing.T) {
+	m, err := Parse([]byte(`{"key":"x","kind":"declarative","language":15,"base_url":"conn.base","actions":{"events":{"title":"Events","read_only":true,"requests":[{"path":"'/e'"}]}},
+		"index":{"kinds":[{"kind":"event","label":"Events","action":"events","rows":"out.rows","partial":"true","fields":{"id":"row.id","title":"row.name"}}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if need, _ := m.LanguageNeeded(); need != PartialLanguage {
+		t.Errorf("needs language %d", need)
+	}
+}

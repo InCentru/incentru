@@ -37,6 +37,9 @@ func pair() (*Snapshot, *Snapshot) {
 	return prev, next
 }
 
+// everything says that every list was read whole.
+func everything(string, string) bool { return true }
+
 func kinds(evs []Event) map[string]int {
 	out := map[string]int{}
 	for _, e := range evs {
@@ -47,17 +50,17 @@ func kinds(evs []Event) map[string]int {
 
 func TestDiffNoticesChangesOfEveryKind(t *testing.T) {
 	prev, next := pair()
-	got := kinds(Diff(prev, next, true, time.Now()))
+	got := kinds(Diff(prev, next, everything, time.Now()))
 	for _, want := range []string{"person admin_given", "person groups_changed", "person removed", "group added",
 		"order state_changed", "order fact_changed", "order removed"} {
 		if got[want] != 1 {
 			t.Errorf("%s: %v", want, got)
 		}
 	}
-	if got := kinds(Diff(prev, next, false, time.Now())); got["person removed"]+got["order removed"] != 0 {
-		t.Errorf("removed on a refresh that did not read everything: %v", got)
+	if got := kinds(Diff(prev, next, func(kind, _ string) bool { return kind == KindPerson }, time.Now())); got["person removed"] != 1 || got["order removed"] != 0 {
+		t.Errorf("only the people were read whole: %v", got)
 	}
-	if Diff(nil, next, true, time.Now()) != nil {
+	if Diff(nil, next, everything, time.Now()) != nil {
 		t.Error("the first snapshot has nothing to compare with")
 	}
 }
@@ -71,7 +74,7 @@ func TestKeepMarksChangesIncentruMade(t *testing.T) {
 	}
 	log := []activity.Entry{{Time: time.Now(), Connection: "Shop", Action: "ship_order", Change: true, OK: true}}
 	var notOwn []Event
-	for _, e := range s.Keep(Diff(prev, next, true, time.Now()), "Shop", log, start) {
+	for _, e := range s.Keep(Diff(prev, next, everything, time.Now()), "Shop", log, start) {
 		if !e.Own {
 			notOwn = append(notOwn, e)
 		}
@@ -80,7 +83,7 @@ func TestKeepMarksChangesIncentruMade(t *testing.T) {
 	if kept["order state_changed"]+kept["order fact_changed"] != 0 || kept["person admin_given"] != 1 {
 		t.Fatalf("kept: %v", kept)
 	}
-	if err := s.Record(s.Keep(Diff(prev, next, true, time.Now()), "Shop", log, start)); err != nil {
+	if err := s.Record(s.Keep(Diff(prev, next, everything, time.Now()), "Shop", log, start)); err != nil {
 		t.Fatal(err)
 	}
 	evs := s.Events(start)
@@ -111,7 +114,7 @@ func TestKeepNoticesTheSameChangeMadeOutsideIncentru(t *testing.T) {
 		t.Fatal(err)
 	}
 	log := []activity.Entry{{Time: time.Now(), Connection: "Shop", Action: "change_order_status", Change: true, OK: true}}
-	for _, e := range s.Keep(Diff(prev, next, true, time.Now()), "Shop", log, start) {
+	for _, e := range s.Keep(Diff(prev, next, everything, time.Now()), "Shop", log, start) {
 		if want := e.Item.ID == "1046"; e.Own != want {
 			t.Errorf("%s %s: own %v, want %v", e.Item.ID, e.Kind, e.Own, want)
 		}
