@@ -203,7 +203,8 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn) error {
 		return r.Read(ctx, c, action, input)
 	}
 	fetched, readable := 0, 0
-	people := false // the list of people was read whole
+	type listed struct{ kind, entry string }
+	whole := map[listed]bool{} // the entries whose list was read whole, not only what changed
 	var refused error
 	var unread []UnreadKind
 	for i := range c.Spec.Kinds {
@@ -222,7 +223,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn) error {
 		}
 		var rows []connector.IndexRow
 		before := fetched
-		err := connector.ListIndex(ctx, k, c.Config, since, read, func(page []connector.IndexRow) bool {
+		all, err := connector.ListIndex(ctx, k, c.Config, since, read, func(page []connector.IndexRow) bool {
 			room := limit - fetched
 			if len(page) > room {
 				page, next.Partial = page[:max(room, 0)], true
@@ -249,7 +250,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn) error {
 		}
 		readable++
 		add(next, k, entry, rows, incremental, prev)
-		people = people || k.Kind == KindPerson && !incremental
+		whole[listed{k.Kind, entry}] = all && !incremental
 		if next.Partial {
 			break
 		}
@@ -297,8 +298,8 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn) error {
 	if full && !next.Partial {
 		next.LastFull = start
 	}
-	events := Diff(prev, next, full && !next.Partial, start)
-	if err := r.Store.keepGone(c, prev, next, people && !next.Partial, start); err != nil {
+	events := Diff(prev, next, func(kind, entry string) bool { return whole[listed{kind, entry}] }, start)
+	if err := r.Store.keepGone(c, prev, next, whole[listed{KindPerson, ""}], start); err != nil {
 		r.log().Warn("the people no longer in a system could not be saved", "connection", c.Name, "error", err)
 	}
 	if len(events) > 0 && prev != nil {

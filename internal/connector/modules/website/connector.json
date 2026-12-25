@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 10,
+  "language": 15,
   "kind": "builtin",
   "key": "website",
   "name": "Website",
@@ -1200,6 +1200,7 @@
         "label": "DNS records",
         "action": "dns",
         "rows": "get(out, 'records', [])",
+        "partial": "get(out, 'sites', []).exists(s, size(get(s, 'could_not_read', [])) > 0)",
         "fields": {
           "id": "row.type + ' ' + row.host + ' ' + row.value",
           "title": "row.type + ' ' + row.host + ' ' + row.value"

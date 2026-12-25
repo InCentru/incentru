@@ -4,6 +4,13 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Something removed from a system is noticed at the next refresh.** Most lists are read whole every 15 minutes, but
+  most removals from them were never noted, so **What happened lately** and routines missed them. Now each is noted
+  once. Things that leave a list holding only a part, such as the messages of the last 30 days, are not taken for
+  removed.
+- **For connector authors:** an entry of the `index` can say with `partial` that its list leaves some things out
+  (language 15), and a list that ends with `more` set to true counts as partial by itself. See
+  [Index](docs/connector-language.md#index).
 - **Lists with fixed choices are ticked, not typed.** Where an action takes several of a few known values, such as the
   statuses to list, its form shows each choice by name instead of a text field for codes. AI tools get the choices too.
 - **The check before a change speaks as the form does.** It shows each input by its label, choices by their names and a

@@ -29,7 +29,7 @@ func TestLDAPIndexTellsNotKnownFromNo(t *testing.T) {
 			return map[string]any{"entries": []any{map[string]any{"dn": "uid=ada", "attributes": c.attributes}}}, nil
 		}
 		var rows []IndexRow
-		if err := ListIndex(context.Background(), k, map[string]any{"directory_type": c.kind}, time.Time{}, read, func(p []IndexRow) bool {
+		if _, err := ListIndex(context.Background(), k, map[string]any{"directory_type": c.kind}, time.Time{}, read, func(p []IndexRow) bool {
 			rows = append(rows, p...)
 			return true
 		}); err != nil || len(rows) != 1 {

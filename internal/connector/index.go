@@ -27,6 +27,9 @@ func CheckIndex(x *contract.Index) error {
 		if k.Next != nil {
 			exprs = append(exprs, k.Next.Value)
 		}
+		if k.Partial != "" {
+			exprs = append(exprs, k.Partial)
+		}
 		for _, key := range slices.Sorted(maps.Keys(k.Input)) {
 			exprs = append(exprs, k.Input[key])
 		}
@@ -85,14 +88,16 @@ const MaxIndexPages = 10_000
 
 // ListIndex reads every page of the kind's list and hands the rows of each page to page, which
 // returns false to stop. conn is the connection's settings, without secrets. since, when not
-// zero and the kind can list changes only, asks for things changed after it.
+// zero and the kind can list changes only, asks for things changed after it. whole says that
+// everything the list was asked for was read: page never stopped it, and no page was partial or
+// the last one while the system had more.
 func ListIndex(ctx context.Context, k *contract.IndexKind, conn map[string]any, since time.Time, read IndexRead,
-	page func(rows []IndexRow) bool) error {
+	page func(rows []IndexRow) bool) (whole bool, err error) {
 	var s *contract.IndexSince
 	if !since.IsZero() {
 		s = k.Since
 	}
-	return list(ctx, k.Action, k.Input, k.Rows, k.Next, s, since, conn, nil, read, func(rows []any) (bool, error) {
+	return list(ctx, k.Action, k.Input, k.Rows, k.Partial, k.Next, s, since, conn, nil, read, func(rows []any) (bool, error) {
 		out := make([]IndexRow, 0, len(rows))
 		for _, row := range rows {
 			r, err := MapIndexRow(k, conn, row)
@@ -109,7 +114,7 @@ func ListIndex(ctx context.Context, k *contract.IndexKind, conn map[string]any, 
 // returns their emails, logins or ids.
 func ListMembers(ctx context.Context, m *contract.IndexMembers, conn, group map[string]any, read IndexRead) ([]string, error) {
 	var out []string
-	err := list(ctx, m.Action, m.Input, m.Rows, m.Next, nil, time.Time{}, conn, group, read, func(rows []any) (bool, error) {
+	_, err := list(ctx, m.Action, m.Input, m.Rows, "", m.Next, nil, time.Time{}, conn, group, read, func(rows []any) (bool, error) {
 		for _, row := range rows {
 			if v, err := evaluate(m.Member, map[string]any{"conn": conn, "row": row}); err == nil {
 				if t := indexText(v); t != "" {
@@ -122,8 +127,8 @@ func ListMembers(ctx context.Context, m *contract.IndexMembers, conn, group map[
 	return out, err
 }
 
-func list(ctx context.Context, action string, inputs map[string]string, rows string, next *contract.IndexNext,
-	since *contract.IndexSince, at time.Time, conn, group map[string]any, read IndexRead, page func([]any) (bool, error)) error {
+func list(ctx context.Context, action string, inputs map[string]string, rows, partial string, next *contract.IndexNext,
+	since *contract.IndexSince, at time.Time, conn, group map[string]any, read IndexRead, page func([]any) (bool, error)) (whole bool, err error) {
 	if conn == nil {
 		conn = map[string]any{}
 	}
@@ -135,7 +140,7 @@ func list(ctx context.Context, action string, inputs map[string]string, rows str
 	for k, e := range inputs {
 		v, err := evaluate(e, act)
 		if err != nil {
-			return fmt.Errorf("index: input %s: %w", k, err)
+			return false, fmt.Errorf("index: input %s: %w", k, err)
 		}
 		input[k] = v
 	}
@@ -143,40 +148,51 @@ func list(ctx context.Context, action string, inputs map[string]string, rows str
 		input[since.Input] = sinceValue(at, since.Format)
 	}
 	seen := map[string]bool{}
+	whole = true
 	for n := 0; n < MaxIndexPages; n++ {
 		if err := ctx.Err(); err != nil {
-			return err
+			return false, err
 		}
 		out, err := read(ctx, action, input)
 		if err != nil {
-			return err
+			return false, err
 		}
 		v, err := evaluate(rows, map[string]any{"conn": conn, "out": out})
 		if err != nil {
-			return fmt.Errorf("index: rows: %w", err)
+			return false, fmt.Errorf("index: rows: %w", err)
 		}
 		items, _ := v.([]any)
 		if v != nil && items == nil {
-			return errors.New("index: rows is not a list")
+			return false, errors.New("index: rows is not a list")
+		}
+		if partial != "" {
+			p, err := evaluate(partial, map[string]any{"conn": conn, "out": out})
+			if err != nil {
+				return false, fmt.Errorf("index: partial: %w", err)
+			}
+			whole = whole && p != true
 		}
 		more, err := page(items)
 		// A page may hold no rows while the list goes on, as when an action filters each page: only
 		// an empty or repeated token ends the list.
-		if err != nil || !more || next == nil {
-			return err
+		if err != nil || !more {
+			return false, err
+		}
+		if next == nil {
+			return whole && out["more"] != true, nil
 		}
 		nv, err := evaluate(next.Value, map[string]any{"conn": conn, "out": out})
 		if err != nil {
-			return fmt.Errorf("index: next: %w", err)
+			return false, fmt.Errorf("index: next: %w", err)
 		}
 		token := indexText(nv)
 		if token == "" || seen[token] {
-			return nil
+			return whole && out["more"] != true, nil
 		}
 		seen[token] = true
 		input[next.Input] = nv
 	}
-	return nil
+	return false, nil
 }
 
 // MapIndexRow evaluates the kind's fields, facts and links with row bound. One that is null

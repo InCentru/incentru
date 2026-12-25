@@ -165,7 +165,7 @@ func runFixture(ctx context.Context, conn Connector, m *Module, f fixture) strin
 		read := func(ctx context.Context, action string, input map[string]any) (map[string]any, error) {
 			return conn.Invoke(ctx, Call{Action: action, Input: input, Connection: connection})
 		}
-		err = ListIndex(ctx, k, indexSettings(m, connection, f.Secrets), time.Time{}, read, func(page []IndexRow) bool {
+		_, err = ListIndex(ctx, k, indexSettings(m, connection, f.Secrets), time.Time{}, read, func(page []IndexRow) bool {
 			rows = append(rows, page...)
 			return true
 		})

@@ -384,6 +384,13 @@ func (m *Module) LanguageNeeded() (int, string) {
 			return ChangingLanguage, "the recipe " + RecipeChanging
 		}
 	}
+	if m.Index != nil {
+		for _, k := range m.Index.Kinds {
+			if k.Partial != "" {
+				return PartialLanguage, "an index entry's partial"
+			}
+		}
+	}
 	for _, t := range m.Tasks {
 		if t.Job != "" {
 			return JobsLanguage, "a task's job"

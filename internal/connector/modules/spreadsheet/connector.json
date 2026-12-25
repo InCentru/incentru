@@ -404,6 +404,10 @@
                 }
               }
             }
+          },
+          "more": {
+            "type": "boolean",
+            "description": "whether a file could not be read or the limit left some rows out"
           }
         }
       }

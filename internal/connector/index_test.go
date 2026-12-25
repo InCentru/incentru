@@ -41,7 +41,7 @@ func TestListIndexMapsRowsPageByPage(t *testing.T) {
 		return pages[indexText(in["start_index"])], nil
 	}
 	var rows []map[string]any
-	err := ListIndex(context.Background(), l, map[string]any{"base_url": "https://scim.example.org"}, time.Time{}, read,
+	_, err := ListIndex(context.Background(), l, map[string]any{"base_url": "https://scim.example.org"}, time.Time{}, read,
 		func(page []IndexRow) bool {
 			for _, r := range page {
 				rows = append(rows, r.Fields)
@@ -90,8 +90,49 @@ func TestListIndexPagesThroughAnEmptyPage(t *testing.T) {
 		return pages[indexText(in["page"])], nil
 	}
 	n := 0
-	err := ListIndex(context.Background(), k, nil, time.Time{}, read, func(page []IndexRow) bool { n += len(page); return true })
+	_, err := ListIndex(context.Background(), k, nil, time.Time{}, read, func(page []IndexRow) bool { n += len(page); return true })
 	if err != nil || n != 2 {
 		t.Fatalf("rows %d, err %v", n, err)
+	}
+}
+
+func TestListIndexSaysWhetherTheListWasReadWhole(t *testing.T) {
+	next := &contract.IndexNext{Input: "page", Value: "get(out, 'next')"}
+	for name, c := range map[string]struct {
+		next    *contract.IndexNext
+		partial string
+		pages   map[string]map[string]any
+		stop    bool
+		whole   bool
+	}{
+		"one page":                 {nil, "", map[string]map[string]any{"": {}}, false, true},
+		"one page of more":         {nil, "", map[string]map[string]any{"": {"more": true}}, false, false},
+		"every page":               {next, "", map[string]map[string]any{"": {"more": true, "next": "b"}, "b": {"more": false}}, false, true},
+		"more after the last page": {next, "", map[string]map[string]any{"": {"next": "b"}, "b": {"more": true}}, false, false},
+		"a page that is partial":   {next, "get(out, 'cut') == true", map[string]map[string]any{"": {"next": "b", "cut": true}, "b": {}}, false, false},
+		"no page that is partial":  {next, "get(out, 'cut') == true", map[string]map[string]any{"": {"next": "b"}, "b": {}}, false, true},
+		"stopped":                  {nil, "", map[string]map[string]any{"": {}}, true, false},
+	} {
+		k := &contract.IndexKind{Kind: "issue", Label: "Issues", Action: "list", Rows: "get(out, 'rows', [])", Next: c.next, Partial: c.partial,
+			Fields: map[string]string{"id": "row.id", "title": "row.id"}}
+		whole, err := ListIndex(context.Background(), k, nil, time.Time{}, func(_ context.Context, _ string, in map[string]any) (map[string]any, error) {
+			return c.pages[indexText(in["page"])], nil
+		}, func([]IndexRow) bool { return !c.stop })
+		if err != nil || whole != c.whole {
+			t.Errorf("%s: whole %v, err %v", name, whole, err)
+		}
+	}
+}
+
+func TestDNSRecordsArePartialWhenSomeCouldNotBeRead(t *testing.T) {
+	k := indexEntry(builtinModule("website"), "DNS records")
+	for _, unread := range [][]string{nil, {"MX"}} {
+		out := map[string]any{"records": []any{}, "sites": plain([]siteDNS{{Address: "example.org", Unread: unread}})}
+		whole, err := ListIndex(context.Background(), k, nil, time.Time{},
+			func(context.Context, string, map[string]any) (map[string]any, error) { return out, nil },
+			func([]IndexRow) bool { return true })
+		if err != nil || whole != (unread == nil) {
+			t.Errorf("could not read %v: whole %v, err %v", unread, whole, err)
+		}
 	}
 }

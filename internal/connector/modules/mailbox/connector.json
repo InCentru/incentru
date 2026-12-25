@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 10,
+  "language": 15,
   "kind": "builtin",
   "key": "mailbox",
   "name": "Mailbox",
@@ -966,6 +966,7 @@
           "limit": "1000"
         },
         "rows": "get(out, 'messages', [])",
+        "partial": "true",
         "fields": {
           "id": "row.id",
           "title": "get(row, 'subject', '')",

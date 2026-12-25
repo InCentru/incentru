@@ -113,5 +113,7 @@ turned off, someone added to a group, a plugin added, a file made public, a pric
 made through incentru are left out, so what you see is what happened elsewhere. Changes are kept
 for 180 days.
 
-The first look at a system notes nothing: there is nothing to compare it with yet. Removals are
-only noted after a refresh that read everything.
+The first look at a system notes nothing: there is nothing to compare it with yet. A
+removal is noted once the whole list it was in is read again: at the next refresh for most lists, and
+within about two hours where incentru asks only for what changed. Nothing is noted as removed from a
+list that holds only a part, such as the messages of the last 30 days, or that was cut at the limit.
