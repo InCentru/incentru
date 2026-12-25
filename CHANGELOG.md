@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **For connector authors:** a request of the connection test can sign in by itself with `sign_in_with` (language 16),
+  for example with one scope, so a test can name each scope the system refuses. In a fixture, a response with `sign_in`
+  answers only the sign-in that sends those values. See
+  [Signing in for one request](docs/connector-language.md#signing-in-for-one-request).
 - **Paste a setup script's block once to fill in the whole form.** A script that sets up a system, such as the ones for
   Google Workspace and Microsoft 365, ends with one block of text. Paste it into any field of the system's form and
   every field it names is filled in, secrets included, also when the terminal broke a long line. The form says what it

@@ -268,6 +268,15 @@ fixture and no scenario. `--json` prints the whole result, which a compatibility
   that is not a string is sent as JSON. A response with a `query` (values by parameter, such as
   `{"page": "2"}`) answers only requests whose query has those values, so each page of a list can
   have its own response. A request no response matches fails the fixture.
+- A response with `sign_in` answers only a sign-in that sends those values: fields of its form or
+  JSON body, or claims of the signed assertion of a `jwt_bearer` rule. So a fixture can refuse one
+  scope and allow the others (see
+  [Signing in for one request](connector-language.md#signing-in-for-one-request)):
+
+  ```json
+  {"method": "POST", "path": "/token", "sign_in": {"scope": "files"}, "status": 401, "body": {"error": "unauthorized_client"}},
+  {"method": "POST", "path": "/token", "body": {"access_token": "fixture"}}
+  ```
 - `{{target}}` in a connection value is the local server's address. `secrets` are the connection's
   secret fields.
 - `expect` holds `output` or `error_code` (`not_found`, `permission_denied`, `invalid_input`,

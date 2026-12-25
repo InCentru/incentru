@@ -148,6 +148,40 @@ func (r *declRun) authenticate(ctx context.Context) error {
 	return nil
 }
 
+// signInWith signs in for one request, with the request's sign_in_with laid over v. The run it
+// returns signs that request, and signs in again for it after a 401.
+func (r *declRun) signInWith(ctx context.Context, req DeclReq, scope map[string]any) (*declRun, error) {
+	vars := maps.Clone(r.vars)
+	for k, expr := range req.SignInWith {
+		v, err := r.eval(expr, scope)
+		if err != nil {
+			return nil, r.d.manifestError(err)
+		}
+		vars[k] = v
+	}
+	s := &declRun{d: r.d, conn: r.conn, input: r.input, vars: vars, resps: r.resps, call: r.call,
+		client: r.client, base: r.base, cert: r.cert, key: r.key, claims: r.claims, requests: r.requests}
+	return s, s.authenticate(ctx)
+}
+
+// refusedStatus says whether a sign-in answered with status was refused, rather than not dealt
+// with, as when the target is busy.
+func refusedStatus(status int) bool {
+	return status == 400 || status == 401 || status == 403 || status == 422
+}
+
+// refusedSignIn is the result of a request whose own sign-in err says was refused: the sign-in's
+// answer, with status 401 whatever the sign-in answered with, so that it never reads as a success.
+// nil when err says anything else.
+func refusedSignIn(err error) map[string]any {
+	var e *Error
+	if !errors.As(err, &e) || e.refused == nil {
+		return nil
+	}
+	return map[string]any{"status": float64(http.StatusUnauthorized), "headers": e.refused["headers"],
+		"body": e.refused["body"], "sign_in_refused": true}
+}
+
 // --- HMAC ---------------------------------------------------------------------------------------
 
 // reqVar is what req reads in an hmac rule's expressions.
@@ -377,7 +411,7 @@ func (r *declRun) session(ctx context.Context, a DeclAuth, fresh bool) (signFunc
 	}
 	s, ok := sessionCache.Load(key)
 	if !ok || !time.Now().Before(s.(cachedSession).expires) {
-		parsed, resp, err := r.do(ctx, b, login.Response, false)
+		parsed, resp, err := r.do(ctx, b, login.Response, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -385,6 +419,9 @@ func (r *declRun) session(ctx context.Context, a DeclAuth, fresh bool) (signFunc
 			e := httpError(resp.StatusCode, resp.Header, r.d.m.Name+" sign-in failed: HTTP "+strconv.Itoa(resp.StatusCode))
 			if resp.StatusCode == 400 || resp.StatusCode == 401 || resp.StatusCode == 403 {
 				e.Code = agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED
+			}
+			if refusedStatus(resp.StatusCode) {
+				e.refused = parsed
 			}
 			e.NoSideEffects = true
 			return nil, e
@@ -395,7 +432,9 @@ func (r *declRun) session(ctx context.Context, a DeclAuth, fresh bool) (signFunc
 				return nil, r.d.manifestError(err)
 			}
 			if cs.token == "" {
-				return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED, "%s sign-in returned no session token", r.d.m.Name)
+				e := Errorf(agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED, "%s sign-in returned no session token", r.d.m.Name)
+				e.refused = parsed
+				return nil, e
 			}
 		}
 		if a.Cookie {

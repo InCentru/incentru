@@ -153,7 +153,7 @@ func expressions(m *Module) []string {
 	request := func(r DeclReq) {
 		add(r.When, r.Path, r.JSON, r.OKIf, r.Body, r.ForEach)
 		checks(r.After)
-		for _, m := range []map[string]string{r.Query, r.Headers, r.Form} {
+		for _, m := range []map[string]string{r.Query, r.Headers, r.Form, r.SignInWith} {
 			for _, x := range m {
 				add(x)
 			}
@@ -321,8 +321,9 @@ type declRun struct {
 	auth    signFunc
 	reauth  func(context.Context) error
 	authGen atomic.Int64
-	// requests counts the HTTP requests the run has sent.
-	requests atomic.Int64
+	// requests counts the HTTP requests the run has sent, those of its requests' own sign-ins
+	// included.
+	requests *atomic.Int64
 	// claims are the access token's claims, read for a connection test only: the test reports what
 	// the token's roles allow. Never verified and never used to decide what the connector does.
 	claims map[string]any
@@ -405,7 +406,8 @@ func (d *Declarative) runOp(ctx context.Context, op *DeclOp, conn, input map[str
 		key = fmt.Sprintf("%x", b)
 	}
 	r := &declRun{d: d, conn: withDefaults(d.m.ConnectionDefaults(), conn), vars: map[string]any{},
-		resps: map[string]any{}, call: map[string]any{"idempotency_key": key}, test: test}
+		resps: map[string]any{}, call: map[string]any{"idempotency_key": key}, test: test,
+		requests: new(atomic.Int64)}
 	r.input = withDefaults(op.Defaults, input)
 	for _, name := range op.Require {
 		switch v := r.input[name].(type) {
@@ -432,7 +434,13 @@ func (d *Declarative) runOp(ctx context.Context, op *DeclOp, conn, input map[str
 		r.vars[v.Name] = val
 	}
 	if len(op.Requests) > 0 {
-		if err := r.prepare(ctx); err != nil {
+		// When every request signs in by itself, the run needs no sign-in of its own, so a refused
+		// one is known by its request.
+		prepare := r.connect
+		if slices.ContainsFunc(op.Requests, func(q DeclReq) bool { return q.SignInWith == nil }) {
+			prepare = r.prepare
+		}
+		if err := prepare(ctx); err != nil {
 			return nil, err
 		}
 	}
@@ -478,7 +486,16 @@ func (r *declRun) check(checks []DeclCheck, after bool) error {
 	return nil
 }
 
+// prepare connects the run and signs it in.
 func (r *declRun) prepare(ctx context.Context) error {
+	if err := r.connect(ctx); err != nil {
+		return err
+	}
+	return r.authenticate(ctx)
+}
+
+// connect works out the base URL and makes the HTTP client.
+func (r *declRun) connect(context.Context) error {
 	m := r.d.m
 	base, err := r.evalString(m.BaseURL)
 	if err != nil {
@@ -517,10 +534,7 @@ func (r *declRun) prepare(ctx context.Context) error {
 		r.cert, r.key = cert, key
 	}
 	r.client, err = r.d.client(t, time.Duration(timeout*float64(time.Second)))
-	if err != nil {
-		return err
-	}
-	return r.authenticate(ctx)
+	return err
 }
 
 func toFloat(v any) (float64, bool) {
@@ -921,6 +935,9 @@ func (r *declRun) token(ctx context.Context, a DeclAuth, fresh bool) (string, er
 		}
 		if resp.StatusCode == 400 {
 			e.Code = agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED // a refused grant
+		}
+		if refusedStatus(resp.StatusCode) {
+			e.refused = parsed
 		}
 		e.NoSideEffects = true
 		return "", e

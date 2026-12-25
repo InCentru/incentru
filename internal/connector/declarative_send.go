@@ -90,16 +90,55 @@ func (r *declRun) skipped(req DeclReq, scope map[string]any) (bool, error) {
 
 // fetch sends the request once with scope bound, through its pages when it paginates. It returns
 // the result to keep, nil when an optional request could not be sent, and ok false when an
-// optional request's response is a failure.
+// optional request's response is a failure. The result of a request with sign_in_with says in
+// sign_in_refused whether its own sign-in was refused; an optional one is kept when it was.
 func (r *declRun) fetch(ctx context.Context, req DeclReq, scope map[string]any) (map[string]any, bool, error) {
+	if req.SignInWith == nil {
+		return r.fetchAs(ctx, req, scope, r)
+	}
+	by, err := r.signInWith(ctx, req, scope)
+	if err != nil {
+		if req.Optional {
+			if res := refusedSignIn(err); res != nil {
+				return res, true, nil
+			}
+			if !brokenSignIn(err) {
+				return nil, false, nil
+			}
+		}
+		return nil, false, err
+	}
+	res, ok, err := r.fetchAs(ctx, req, scope, by)
+	if err != nil && req.Optional {
+		if res := refusedSignIn(err); res != nil { // signing in again after a 401
+			return res, true, nil
+		}
+	}
+	if res != nil {
+		res["sign_in_refused"] = false
+	}
+	return res, ok, err
+}
+
+// brokenSignIn says the sign-in failed before the target could answer it, because of the module or
+// of a value in the connection, such as a key that cannot be read. That is no answer about one
+// request, so it fails the operation even when the request is optional.
+func brokenSignIn(err error) bool {
+	var e *Error
+	return !errors.As(err, &e) || e.Code == agentv2.ErrorCode_ERROR_CODE_AGENT ||
+		e.Code == agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT
+}
+
+// fetchAs is fetch with the sign-in of by.
+func (r *declRun) fetchAs(ctx context.Context, req DeclReq, scope map[string]any, by *declRun) (map[string]any, bool, error) {
 	if req.Paginate != nil {
-		return r.paginate(ctx, req, scope)
+		return r.paginate(ctx, req, scope, by)
 	}
 	b, err := r.build(req, scope)
 	if err != nil {
 		return nil, false, err
 	}
-	parsed, resp, err := r.do(ctx, b, req.Response, true)
+	parsed, resp, err := r.do(ctx, b, req.Response, by)
 	if err != nil {
 		if req.Optional && resp == nil {
 			return nil, false, nil
@@ -199,7 +238,7 @@ func (r *declRun) loop(ctx context.Context, req DeclReq) ([]any, error) {
 // paginate fetches the request's pages. The result is the last page's {status, headers, body},
 // with items (every page's, cut to the limit), pages, more (more items are there to fetch) and next
 // (where to continue from, or null).
-func (r *declRun) paginate(ctx context.Context, req DeclReq, scope map[string]any) (map[string]any, bool, error) {
+func (r *declRun) paginate(ctx context.Context, req DeclReq, scope map[string]any, by *declRun) (map[string]any, bool, error) {
 	p := req.Paginate
 	intOf := func(expr string, def int) (int, error) {
 		if expr == "" {
@@ -267,7 +306,7 @@ func (r *declRun) paginate(ctx context.Context, req DeclReq, scope map[string]an
 		if nextURL != nil {
 			b.url = nextURL
 		}
-		parsed, resp, err := r.do(ctx, b, req.Response, true)
+		parsed, resp, err := r.do(ctx, b, req.Response, by)
 		if err != nil {
 			if req.Optional && resp == nil {
 				return nil, false, nil
@@ -518,10 +557,10 @@ func (r *declRun) multipartBody(parts []contract.Part, scope map[string]any) ([]
 
 var quoteEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\r", "", "\n", "")
 
-// do sends b, signed when sign holds, and reads the response. It tries again as the module's
-// retry says, and once more after authenticating again when the target answers 401. A failure to
-// send returns a nil response.
-func (r *declRun) do(ctx context.Context, b *built, format string, sign bool) (map[string]any, *http.Response, error) {
+// do sends b, with the sign-in of by unless by is nil, and reads the response. It tries again as the
+// module's retry says, and once more after authenticating again when the target answers 401. A
+// failure to send returns a nil response.
+func (r *declRun) do(ctx context.Context, b *built, format string, by *declRun) (map[string]any, *http.Response, error) {
 	retry := r.d.m.Retry
 	reauthed := false
 	for attempt := 0; ; attempt++ {
@@ -545,9 +584,10 @@ func (r *declRun) do(ctx context.Context, b *built, format string, sign bool) (m
 		for k, v := range b.headers {
 			hr.Header[k] = v
 		}
-		gen := r.authGen.Load()
-		if sign {
-			if err := r.signer()(hr, b.body); err != nil {
+		var gen int64
+		if by != nil {
+			gen = by.authGen.Load()
+			if err := by.signer()(hr, b.body); err != nil {
 				return nil, nil, err
 			}
 		}
@@ -563,9 +603,9 @@ func (r *declRun) do(ctx context.Context, b *built, format string, sign bool) (m
 		if err != nil {
 			return nil, resp, err
 		}
-		if sign && resp.StatusCode == http.StatusUnauthorized && !reauthed && r.reauth != nil {
+		if by != nil && resp.StatusCode == http.StatusUnauthorized && !reauthed && by.reauth != nil {
 			reauthed = true
-			if err := r.renew(ctx, gen); err != nil {
+			if err := by.renew(ctx, gen); err != nil {
 				return nil, resp, err
 			}
 			attempt--
