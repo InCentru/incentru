@@ -149,7 +149,7 @@ func (d *Demo) readSignIns() error {
 	d.addr = map[string]string{
 		"SITE": wp["base_url"], "WP_LOGIN": wp["username"] + ":" + wp["app_password"],
 		"SHOP_LOGIN": shop["consumer_key"] + ":" + shop["consumer_secret"],
-		"HELPDESK":   desk["base_url"], "HELPDESK_KEY": desk["api_key"],
+		"HELPDESK":   desk["base_url"], "HELPDESK_LOGIN": desk["email"] + "/token:" + desk["api_token"],
 		"LDAP_URI": dir["uri"], "LDAP_BIND_DN": dir["bind_dn"], "LDAP_PASSWORD": dir["bind_password"],
 	}
 	// The website's certificate is its own, so curl is told to trust it.

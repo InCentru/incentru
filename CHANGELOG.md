@@ -4,6 +4,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Try a helpdesk, laptops, a chat and shared files on Example Org.** The made-up company's helpdesk now answers
+  like Zendesk, so its tasks, checks and weekly report work. New are laptops and licences (like Snipe-IT), a chat that
+  announcements go to (like Mattermost), and shared files with backups to check. **Someone is leaving** covers the
+  account, the tickets, the laptop, the chat and the website in one run. An Example Org you already have keeps its
+  helpdesk's name; a job you saved that uses the helpdesk's **request** action has to be made again. Google Workspace
+  and Microsoft 365 are not part of it, because signing in to them needs a real account.
+- **The estimate of what jobs done without AI save is lower:** 500 tokens for each job instead of 890. It follows
+  [the benchmark](docs/ai-usage.md), measured again on the larger Example Org.
 - **Each job is in Tasks once.** The same job in several systems, such as **Set a new password**, is one task:
   choose the person, then the systems. incentru never chooses the systems of a job for you. Parts of a ready-made
   task, such as turning off the directory account of someone who is leaving, are on their system's page. On a server,

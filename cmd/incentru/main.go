@@ -32,8 +32,9 @@ Commands:
               every sign-in, with no terminal needed
   pause       Pause AI access: AI tools can't use your systems on this machine until you resume
   resume      Let AI tools use your systems again after a pause
-  demo        Start Example Org's sample directory, helpdesk API, website and shop on this machine
-              and add them as connections: a first run with no account and no real systems
+  demo        Start Example Org's sample directory, helpdesk, equipment list, chat, shared files,
+              website and shop on this machine and add them as connections: a first run with no
+              account and no real systems
   client      Run the InCentru Client, a local dashboard for everything here (127.0.0.1 only):
               the demo, connections, masking, AI tools, sessions, activity, locks, updates
               and InCentru Cloud; --install runs it in the background for this user

@@ -64,7 +64,7 @@ func TestWasmSamplesEndToEnd(t *testing.T) {
 	t.Cleanup(cancel)
 	var mu sync.Mutex
 	var lines []string
-	if _, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(line string) {
+	if _, err := startPlainDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(line string) {
 		mu.Lock()
 		defer mu.Unlock()
 		lines = append(lines, line)

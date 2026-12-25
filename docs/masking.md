@@ -431,7 +431,7 @@ incentru connection show directory                              # "sends" and "r
 
 The app's Privacy screen shows the same flows under Between systems, and the `connections`
 tool lists them for the model. `incentru demo` lets the sample directory send emails and names to the
-sample helpdesk, and nothing else. Flows apply to placeholders only: a value sent as it is (level `real`, a
+sample helpdesk, equipment list and chat, and nothing else. Flows apply to placeholders only: a value sent as it is (level `real`, a
 plain field or a `real` exception) is already in the model's hands.
 
 What masking leaves visible (counts, the shape of records, error text from your systems) is in the

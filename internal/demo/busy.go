@@ -80,7 +80,8 @@ func (d *Directory) AddBusy() {
 	}
 }
 
-// AddBusy adds the busy size's tickets, most of them closed.
+// AddBusy adds the busy size's tickets, most of them closed, and gives the helpdesk, the equipment
+// list and the chat the busy directory's people.
 func (a *API) AddBusy() {
 	subjects := []string{"Laptop runs slowly", "Cannot print on the second floor", "Access to the shared calendar",
 		"Password does not work after the holiday", "Headset has no sound", "New screen for the desk",
@@ -97,20 +98,35 @@ func (a *API) AddBusy() {
 	}
 	more := busyTickets - len(a.tickets)
 	firstOpen := more - (busyOpen - open) // the newest are the ones still open
-	start := time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC)
+	start := a.now.Add(-time.Duration(more) * 13 * time.Hour)
 	for i := range more {
 		t := Ticket{ID: len(a.tickets) + 1, Subject: subjects[i%len(subjects)], Requester: Email(personUID(i * 7 % busyPeople)),
-			Assignee: Email("hana.sato"), Status: "closed", Note: answers[i%len(answers)],
-			Created: start.Add(time.Duration(i) * 13 * time.Hour).Format(time.RFC3339)}
-		if i >= firstOpen {
-			t.Status, t.Note = "open", notes[i%len(notes)]
-			if i%3 == 0 {
-				t.Assignee = ""
+			Assignee: Email("hana.sato"), Note: answers[i%len(answers)], priority: "normal", group: groupSupport}
+		created := start.Add(time.Duration(i) * 13 * time.Hour)
+		t.Created, t.updated = created.Format(time.RFC3339), created
+		switch {
+		case i >= firstOpen && i%3 == 0:
+			t.setState("new", created)
+			t.Assignee, t.Note = "", notes[i%len(notes)]
+		case i >= firstOpen:
+			t.setState("open", created)
+			t.Note = notes[i%len(notes)]
+		default:
+			t.updated = created.Add(20 * time.Hour)
+			t.setState("closed", t.updated)
+			if i%20 == 0 {
+				a.ratings = append(a.ratings, rating{ID: 8101 + i, Ticket: t.ID, Score: "good", Created: t.updated.Add(time.Hour)})
 			}
 		}
 		t.Contact, t.Site = t.Requester, []string{"Main office", "Warehouse"}[i%2]
 		a.tickets = append(a.tickets, t)
 	}
+	for i := range busyPeople - len(people) {
+		given, family := busyName(i)
+		a.addUser(given+" "+family, Email(busyUID(i)), "end-user", a.now.Add(-days(100+i)))
+	}
+	a.Devices.addBusy()
+	a.Chat.addBusy()
 }
 
 // AddBusy adds the busy size's sign-ups, customers, orders and products to the website and its shop.

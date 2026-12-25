@@ -41,12 +41,16 @@ func TestExampleOrgShowsWhoLeftAndEveryAdministrator(t *testing.T) {
 	if accessNames(left) != "Viktor Olsen" || left.Rows[0].Words != "Not in staff-directory, but has an address at example.org" {
 		t.Fatalf("left: %+v", left.Rows)
 	}
-	cell := left.Rows[0].Cells[0]
-	if len(left.Rows[0].Cells) != 1 || cell.On != nil || cell.TwoStep != nil || !cell.LastSignIn.IsZero() || !cell.Left {
+	n := slices.IndexFunc(left.Rows[0].Cells, func(c client.AccessCell) bool { return c.System == demoWordPressName })
+	if n < 0 || len(left.Rows[0].Cells) != 2 {
+		t.Fatalf("accounts left behind: %+v", left.Rows[0].Cells)
+	}
+	cell := left.Rows[0].Cells[n]
+	if cell.On != nil || cell.TwoStep != nil || !cell.LastSignIn.IsZero() || !cell.Left {
 		t.Errorf("the website does not say whether an account is on: %+v", cell)
 	}
 	admins := look(client.PeopleAccessQuery{Filter: "admins"})
-	if accessNames(admins) != "Lena Hartmann, Omar Haddad" {
+	if accessNames(admins) != "Hana Sato, Lena Hartmann, Omar Haddad" {
 		t.Errorf("administrators: %s", accessNames(admins))
 	}
 	for _, r := range admins.Rows {
@@ -71,17 +75,18 @@ func TestExampleOrgShowsWhoLeftAndEveryAdministrator(t *testing.T) {
 	}
 
 	// Fine as it is, and not after all.
-	fine := client.AccessFineEdit{Account: cell.Account, Reason: "missing", Fine: true}
-	if err := ops.SetAccessFine(ctx, fine); err != nil {
-		t.Fatal(err)
+	setFine := func(fine bool) {
+		for _, c := range left.Rows[0].Cells {
+			if err := ops.SetAccessFine(ctx, client.AccessFineEdit{Account: c.Account, Reason: "missing", Fine: fine}); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
-	if v := look(client.PeopleAccessQuery{Filter: "left"}); v.Total != 0 || len(v.Fine) != 1 || v.Fine[0].Name != "Viktor Olsen" {
+	setFine(true)
+	if v := look(client.PeopleAccessQuery{Filter: "left"}); v.Total != 0 || len(v.Fine) != 2 || v.Fine[0].Name != "Viktor Olsen" {
 		t.Errorf("fine: %d left, %+v", v.Total, v.Fine)
 	}
-	fine.Fine = false
-	if err := ops.SetAccessFine(ctx, fine); err != nil {
-		t.Fatal(err)
-	}
+	setFine(false)
 
 	// Taking his access away on the website clears it: a subscriber can do nothing there.
 	if code, out, errOut := invoke(t, env, "tasks", "run", "recipe:someone_leaving", "--input", "person=viktor.olsen@example.org", "--yes"); code != 0 {

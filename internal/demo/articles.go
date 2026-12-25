@@ -45,7 +45,20 @@ func articleURL(r *http.Request, id int) string {
 // searchArticles lists the articles that hold any of the words searched for, the best match
 // first, without their text; with no words it lists them all.
 func (a *API) searchArticles(w http.ResponseWriter, r *http.Request) {
-	words := strings.FieldsFunc(strings.ToLower(r.URL.Query().Get("search")), func(c rune) bool {
+	a.mu.Lock()
+	out := a.findArticles(r, r.URL.Query().Get("search"))
+	a.mu.Unlock()
+	for i := range out {
+		out[i].Text = ""
+	}
+	a.log("helpdesk: found %d help articles", len(out))
+	a.reply(w, http.StatusOK, map[string]any{"articles": out})
+}
+
+// findArticles is the articles that hold any of the words in text, the best match first. The
+// caller holds the lock.
+func (a *API) findArticles(r *http.Request, text string) []Article {
+	words := strings.FieldsFunc(strings.ToLower(text), func(c rune) bool {
 		return !unicode.IsLetter(c) && !unicode.IsDigit(c)
 	})
 	type hit struct {
@@ -53,7 +66,7 @@ func (a *API) searchArticles(w http.ResponseWriter, r *http.Request) {
 		score int
 	}
 	var hits []hit
-	for _, art := range articles {
+	for _, art := range a.articles {
 		body := strings.ToLower(art.Title + " " + art.Text)
 		score := 0
 		for _, word := range words {
@@ -62,7 +75,7 @@ func (a *API) searchArticles(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if score > 0 || len(words) == 0 {
-			hits = append(hits, hit{Article{ID: art.ID, Title: art.Title, URL: articleURL(r, art.ID)}, score})
+			hits = append(hits, hit{Article{ID: art.ID, Title: art.Title, Text: art.Text, URL: articleURL(r, art.ID)}, score})
 		}
 	}
 	slices.SortStableFunc(hits, func(x, y hit) int { return y.score - x.score })
@@ -70,18 +83,19 @@ func (a *API) searchArticles(w http.ResponseWriter, r *http.Request) {
 	for _, h := range hits {
 		out = append(out, h.Article)
 	}
-	a.log("helpdesk: found %d help articles", len(out))
-	a.reply(w, http.StatusOK, map[string]any{"articles": out})
+	return out
 }
 
 func (a *API) getArticle(w http.ResponseWriter, r *http.Request, id string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	n, _ := strconv.Atoi(id)
-	i := slices.IndexFunc(articles, func(x Article) bool { return x.ID == n })
+	i := slices.IndexFunc(a.articles, func(x Article) bool { return x.ID == n })
 	if i < 0 {
 		a.fail(w, http.StatusNotFound, "no such article")
 		return
 	}
-	art := articles[i]
+	art := a.articles[i]
 	art.URL = articleURL(r, art.ID)
 	a.reply(w, http.StatusOK, art)
 }

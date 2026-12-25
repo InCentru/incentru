@@ -19,7 +19,7 @@ const (
 	// TokensPerJob is the estimate for one job: the smallest of the benchmark's jobs that also
 	// run without AI, done by an AI tool that calls the systems' APIs itself. Only new text is in
 	// it, not what the model reads again, nor the AI tool's own instructions.
-	TokensPerJob = 890
+	TokensPerJob = 500
 )
 
 // Usage is the jobs done without AI in the period, and the tokens they would have taken.

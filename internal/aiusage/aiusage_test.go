@@ -39,7 +39,7 @@ func TestOnlyJobsThatWorkedWithoutAICount(t *testing.T) {
 		routine("skipped", routines.StateNothing, "", false),
 		routine("broken", routines.StateFailed, "", true),
 	}, now)
-	if u != (Usage{Tasks: 2, Routines: 2, Tokens: 3500}) {
+	if u != (Usage{Tasks: 2, Routines: 2, Tokens: 2000}) {
 		t.Fatalf("got %+v", u)
 	}
 }
@@ -51,7 +51,7 @@ func TestARoutineCountsOnceADay(t *testing.T) {
 		runs = append(runs, &routines.Run{Routine: "check", State: routines.StateNothing, Worked: true,
 			Finished: at.Add(time.Duration(i) * 15 * time.Minute)})
 	}
-	if u := Count(nil, runs, now); u != (Usage{Routines: 2, Tokens: 1700}) {
+	if u := Count(nil, runs, now); u != (Usage{Routines: 2, Tokens: 1000}) {
 		t.Fatalf("got %+v", u)
 	}
 }

@@ -49,8 +49,10 @@ whether you use an AI tool ("No, not now" is fine).
 - Linux: [`incentru_linux_amd64.deb`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.deb) or [`.rpm`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.rpm), then open InCentru from your apps.
 
 Not ready to connect your own systems? Choose **Try it on a made-up company first**. Example Org
-has a staff directory, a helpdesk, a website and an online shop, all invented and kept in memory on
-your computer, so you can try everything without touching anything real.
+has a staff directory, a helpdesk, laptops and licences, a chat, shared files, a website and an online
+shop, all invented and kept in memory on your computer, so you can try everything without touching
+anything real. Google Workspace and Microsoft 365 are not part of it, because signing in to them needs
+a real account at Google or Microsoft.
 
 <p align="center">
   <img src="docs/images/first-run-what.png" width="640" alt="The first question: What do you look after? Tiles for a website, an online shop, Google Workspace, Microsoft 365, shared files, a helpdesk and more.">
@@ -61,10 +63,12 @@ Things to try on Example Org, with no AI tool:
 1. **Find** a person. Type "Priya Nair": her page shows her account in each system.
 2. **Do a job.** On her page choose **Unlock an account**. The last step lists what will change and
    waits for your OK. You can undo it from Activity for 30 days.
-3. **Do anything else a system can do.** Press Ctrl K and type "broken links" or "refund", or open a
+3. **Somebody leaves.** In Tasks, open **Someone is leaving**, choose Mei Chen, and Hana Sato to take
+   over. One run turns off the accounts, hands over the tickets and takes back the laptop.
+4. **Do anything else a system can do.** Press Ctrl K and type "broken links" or "refund", or open a
    system: its page lists everything you can do there.
-4. **Switch on a routine**, such as a monthly report, from Tasks, **Runs by itself**.
-5. **Save a copy without names** of her page, to send to someone.
+5. **Switch on a routine**, such as a monthly report, from Tasks, **Runs by itself**.
+6. **Save a copy without names** of her page, to send to someone.
 
 <p align="center">
   <img src="docs/images/app-task-preview.png" width="880" alt="Unlock an account, at its check step: one change in staff-directory, to Priya Nair's account, with the button Make the change.">

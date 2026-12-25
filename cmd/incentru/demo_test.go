@@ -34,7 +34,7 @@ func TestDemoAnswersThroughMCPWithPlaceholders(t *testing.T) {
 	defer cancel()
 	var mu sync.Mutex
 	var received []string
-	if _, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(line string) {
+	if _, err := startPlainDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(line string) {
 		mu.Lock()
 		defer mu.Unlock()
 		received = append(received, line)
@@ -71,7 +71,7 @@ func TestDemoAnswersThroughMCPWithPlaceholders(t *testing.T) {
 	mu.Unlock()
 	for _, want := range []string{
 		"changed uid=jonas.berg,ou=people,dc=example,dc=org: set manager to uid=lena.hartmann,ou=people,dc=example,dc=org",
-		"opened ticket 7 for daniel.mensah@example.org",
+		"opened ticket 11 for daniel.mensah@example.org",
 	} {
 		if !strings.Contains(log, want) {
 			t.Fatalf("the systems received:\n%s\nwant %q", log, want)
@@ -109,7 +109,7 @@ func TestDemoHoldsBackATicketsNote(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	if _, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(string) {}); err != nil {
+	if _, err := startPlainDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(string) {}); err != nil {
 		t.Fatal(err)
 	}
 	read := func() string {
@@ -145,7 +145,7 @@ func TestDemoSendsHelpArticles(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	if _, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(string) {}); err != nil {
+	if _, err := startPlainDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(string) {}); err != nil {
 		t.Fatal(err)
 	}
 	withStdin(t, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`+"\n"+
@@ -184,7 +184,7 @@ func TestDemoKeepsValuesInTheSystemTheyCameFrom(t *testing.T) {
 	defer cancel()
 	var mu sync.Mutex
 	var received []string
-	if _, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(line string) {
+	if _, err := startPlainDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(line string) {
 		mu.Lock()
 		defer mu.Unlock()
 		received = append(received, line)
@@ -214,10 +214,10 @@ func TestDemoKeepsValuesInTheSystemTheyCameFrom(t *testing.T) {
 	}
 	out := session(
 		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"helpdesk__request","arguments":{"input":{"method":"POST","path":"/tickets","json":{"subject":"Printer","requester_email":"someone@example.net","note":"`+instruction+`"}}}}}`,
-		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"read_helpdesk__request","arguments":{"input":{"method":"GET","path":"/tickets/7"}}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"read_helpdesk__request","arguments":{"input":{"method":"GET","path":"/tickets/11"}}}}`,
 		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"read_staff-directory__search","arguments":{"input":{"filter":"(uid=lena.hartmann)","attributes":["telephoneNumber","mail"]}}}}`,
-		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"helpdesk__request","arguments":{"input":{"method":"PATCH","path":"/tickets/7","json":{"note":"[phone 1]"}}}}}`,
-		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"helpdesk__request","arguments":{"input":{"method":"PATCH","path":"/tickets/7","json":{"assignee_email":"[email 2]"}}}}}`)
+		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"helpdesk__request","arguments":{"input":{"method":"PATCH","path":"/tickets/11","json":{"note":"[phone 1]"}}}}}`,
+		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"helpdesk__request","arguments":{"input":{"method":"PATCH","path":"/tickets/11","json":{"assignee_email":"[email 2]"}}}}}`)
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	if len(lines) != 6 {
 		t.Fatalf("mcp output %s", out)
@@ -252,7 +252,7 @@ func TestDemoKeepsValuesInTheSystemTheyCameFrom(t *testing.T) {
 	}
 	out = session(
 		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_staff-directory__search","arguments":{"input":{"filter":"(uid=lena.hartmann)","attributes":["mail"]}}}}`,
-		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"helpdesk__request","arguments":{"input":{"method":"PATCH","path":"/tickets/7","json":{"assignee_email":"[email 1]"}}}}}`)
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"helpdesk__request","arguments":{"input":{"method":"PATCH","path":"/tickets/11","json":{"assignee_email":"[email 1]"}}}}}`)
 	if !strings.Contains(out, "--allow-flow helpdesk:email") {
 		t.Fatalf("the email went without a flow: %s", out)
 	}
@@ -273,7 +273,7 @@ func demoSession(t *testing.T) (map[string]string, func() string) {
 	t.Cleanup(cancel)
 	var mu sync.Mutex
 	var received []string
-	if _, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(line string) {
+	if _, err := startPlainDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(line string) {
 		mu.Lock()
 		defer mu.Unlock()
 		received = append(received, line)
@@ -500,7 +500,7 @@ func TestDemoCatalogueShowsACustomFieldsEvidence(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	if _, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(string) {}); err != nil {
+	if _, err := startPlainDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(string) {}); err != nil {
 		t.Fatal(err)
 	}
 	withStdin(t, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}
@@ -522,7 +522,7 @@ func TestDemoCatalogueShowsACustomFieldsEvidence(t *testing.T) {
 	if i < 0 {
 		t.Fatalf("no contact in %s", out)
 	}
-	if r := rows[i]; r.Class != "personal" || r.Source != "values" || r.Kind != "email" || r.Why != "6 of 6 values looked like email addresses" {
+	if r := rows[i]; r.Class != "personal" || r.Source != "values" || r.Kind != "email" || r.Why != "10 of 10 values looked like email addresses" {
 		t.Fatalf("contact: %+v", r)
 	}
 	code, out, _ = invoke(t, env, "connection", "catalogue", demoAPIName)
@@ -543,7 +543,7 @@ func TestDemoNamesAreReadableAndMarked(t *testing.T) {
 	defer cancel()
 	start := func() {
 		t.Helper()
-		if _, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(string) {}); err != nil {
+		if _, err := startPlainDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(string) {}); err != nil {
 			t.Fatal(err)
 		}
 	}

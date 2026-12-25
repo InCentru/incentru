@@ -44,10 +44,8 @@ func TestClientPrivacyPerConnection(t *testing.T) {
 			t.Fatalf("no rule on %+v", f)
 		}
 	}
-	for _, name := range []string{"article_title", "article_text"} {
-		if f, _ := findField(v.Fields, demoAPIName, name); f.Rule != "record" || f.RuleBy != "connection" {
-			t.Fatalf("%s on %s: %+v", name, demoAPIName, f)
-		}
+	if f, _ := findField(v.Fields, demoAPIName, "body"); f.Rule != "record" || f.RuleBy != "connection" {
+		t.Fatalf("a help article's text on %s: %+v", demoAPIName, f)
 	}
 	names := []string{}
 	var helpdesk client.PrivacyConnection
@@ -57,7 +55,7 @@ func TestClientPrivacyPerConnection(t *testing.T) {
 			helpdesk = c
 		}
 	}
-	if !slices.Equal(names, []string{demoDirectoryName, demoAPIName, demoSiteName, "support"}) {
+	if !slices.Equal(names, []string{demoDirectoryName, demoAPIName, demoDevicesName, demoChatName, demoFilesName, demoSiteName, "support"}) {
 		t.Fatalf("connections %v", names)
 	}
 	if helpdesk.Connector != "freshdesk" || helpdesk.ConnectorName == "" || !strings.HasSuffix(helpdesk.Logo, "/logo.svg") ||
@@ -212,8 +210,8 @@ func TestClientPresets(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range v.Connections {
-		if c.Name == demoSiteName {
-			continue // the website's checks read no people, and keep their own setting
+		if c.Name == demoSiteName || c.Name == demoDevicesName {
+			continue // the website's checks read no people; each keeps the setting its integration asks for
 		}
 		want := "hide-people"
 		if c.Name == demoDirectoryName {
