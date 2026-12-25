@@ -463,6 +463,10 @@ func (e *Engine) SetOn(id string, on bool) error {
 			turnOn(s, now)
 		}
 		s.Off = !on
+		if !on && len(s.Open) > 0 {
+			// Nothing would take what is open off Home once it is over.
+			s.Told = ""
+		}
 		return nil
 	})
 }

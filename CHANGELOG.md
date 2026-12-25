@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **One card for a website that is down.** While **Tell me when the website is down** is on, Home and the app's menu
+  show its card only, and no second one saying that incentru can't reach the website. Turning the routine off takes
+  its card away, and Home then says that incentru can't reach the website.
 - **`incentru routines run` and `approve` wait for the change.** They return once the change is made, however slow the
   system is, show what came of it, and exit with 1 when it failed. See [Routines on servers](docs/routines.md#on-servers).
 - **A task's day and time carry the time zone.** A `datetime` input reaches an integration's steps as

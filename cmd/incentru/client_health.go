@@ -169,6 +169,7 @@ func (o *nodeOps) healthState(here client.HealthLocal) (health.State, error) {
 	if o.movedPort != 0 && here.Port == o.movedPort {
 		s.Port, s.UsualPort = o.movedPort, client.DefaultPort
 	}
+	down, looked := o.sitesWatched()
 	o.mu.Lock()
 	s.Checked = o.health.checked
 	s.Clock, s.ClockKnown = o.health.clock, o.health.clockKnown
@@ -180,11 +181,25 @@ func (o *nodeOps) healthState(here client.HealthLocal) (health.State, error) {
 		sys := health.System{Name: c.Name}
 		if r, ok := o.tests[c.Name]; ok {
 			sys.Tested, sys.Works, sys.Problem = true, r.Works, r.Problem
+			sys.Watched = down[c.ID] || looked[c.ID].After(r.Tested)
 		}
 		s.Systems = append(s.Systems, sys)
 	}
 	o.mu.Unlock()
 	return s, nil
+}
+
+// sitesWatched is what the routines that tell when a website is down say of the connections.
+// Without an answer, Health speaks for every system itself.
+func (o *nodeOps) sitesWatched() (down map[string]bool, looked map[string]time.Time) {
+	e, err := o.routineEngine()
+	if err == nil {
+		down, looked, err = e.SitesWatched()
+	}
+	if err != nil {
+		o.log.Warn("what the routines say of the websites could not be read", "error", err)
+	}
+	return down, looked
 }
 
 // healthTools says, for every AI tool, whether its settings reach this incentru.

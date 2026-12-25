@@ -107,7 +107,9 @@ Every run lands in Activity: which routine, and what it found or did, in a sente
 that tells you found also waits on Home, under **Needs you**, and counts in the app's menu, until you
 press **Got it**. A later run that finds nothing takes it off by itself. A routine that also tells
 you when it's over takes each thing off once it is, and says nothing about a check that could not
-run, such as when this computer is offline.
+run, such as when this computer is offline. While **Tell me when the website is down** is on, its card is
+the only one on Home for a website that is down; without it, Home says that incentru can't reach the
+website.
 
 ### How to reach you
 

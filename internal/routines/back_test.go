@@ -282,3 +282,42 @@ func TestReadyRoutinesHaveSomethingToUse(t *testing.T) {
 		}
 	}
 }
+
+func TestTheRoutineSpeaksForTheWebsitesItWatches(t *testing.T) {
+	s := newSites(t)
+	speaks := func(what string, wantDown, wantLooked bool) {
+		t.Helper()
+		down, looked, err := s.e.SitesWatched()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, up := looked["c1"]; down["c1"] != wantDown || up != wantLooked {
+			t.Fatalf("%s: down %v, looked %v", what, down, looked)
+		}
+	}
+	speaks("before the first check", false, false)
+	s.after(quarter)
+	speaks("up", false, true)
+	s.after(quarter, "example.org")
+	speaks("down", true, false)
+	if u, _ := s.e.Unseen(); len(u) != 1 {
+		t.Fatalf("Home shows %d cards", len(u))
+	}
+	s.after(quarter)
+	speaks("back", false, true)
+	if _, looked, _ := s.e.SitesWatched(); !looked["c1"].Equal(s.clock()) {
+		t.Fatalf("looked at %v, not %v", looked["c1"], s.clock())
+	}
+	s.after(quarter, "example.org")
+	if err := s.e.SetOn("site-down", false); err != nil {
+		t.Fatal(err)
+	}
+	speaks("off", false, false)
+	if u, _ := s.e.Unseen(); len(u) != 0 {
+		t.Fatal("the card of a routine that is off stays on Home")
+	}
+	if err := s.e.SetOn("site-down", true); err != nil {
+		t.Fatal(err)
+	}
+	speaks("on again, before a check", false, false)
+}

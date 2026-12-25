@@ -226,7 +226,7 @@ func (s *Server) appState(ctx context.Context) AppState {
 }
 
 // findProblems are the problems the owner can fix, each with the page that fixes it. It can
-// take as long as the checks of every system do. It leaves out what notNeeded names.
+// take as long as the checks of every system do. It leaves out what notNeeded names, and what a routine tells of.
 func (s *Server) findProblems(ctx context.Context) ([]AppItem, bool) {
 	v, err := s.ops.Health(ctx, s.healthLocal(), false)
 	if err != nil {
@@ -235,7 +235,7 @@ func (s *Server) findProblems(ctx context.Context) ([]AppItem, bool) {
 	var out []AppItem
 	for _, a := range v.Areas {
 		for _, it := range a.Items {
-			if !it.Problem || it.Fix == nil || notNeeded[it.ID] {
+			if !it.Problem || it.Fix == nil || it.Watched || notNeeded[it.ID] {
 				continue
 			}
 			route := "health"

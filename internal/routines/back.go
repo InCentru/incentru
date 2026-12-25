@@ -181,6 +181,43 @@ func (e *Engine) tellOver(ctx context.Context, r contract.Routine, trigger strin
 	return run
 }
 
+// SitesWatched says for which connections a routine that is on tells here when a website is down
+// and when it is back. Those in down have a website that was down at the last check; looked is
+// when the others were last checked.
+func (e *Engine) SitesWatched() (down map[string]bool, looked map[string]time.Time, err error) {
+	items, err := e.List()
+	if err != nil {
+		return nil, nil, err
+	}
+	st, err := e.st.state()
+	if err != nil {
+		return nil, nil, err
+	}
+	down, looked = map[string]bool{}, map[string]time.Time{}
+	for _, it := range items {
+		if !it.On || !tellsBack(it.Routine) || !slices.ContainsFunc(it.Do, func(d contract.Do) bool {
+			return d.Tell != nil && (d.Tell.Here || len(d.Tell.Via) > 0)
+		}) {
+			continue
+		}
+		for _, o := range st.of(it.ID).Open {
+			if o.Finding.Topic == siteDown {
+				down[o.Finding.Conn] = true
+			}
+		}
+		for _, w := range e.resolve(it.When.Found.Watches) {
+			// A check from before the routine was turned on is not one it tells of.
+			if at := st.Looked[w.ref()]; w.w.Topic == siteDown && at.After(st.of(it.ID).Since) {
+				looked[w.conn.ID] = at
+			}
+		}
+	}
+	for conn := range down {
+		delete(looked, conn)
+	}
+	return down, looked, nil
+}
+
 // stillOpen are the findings that are open, the oldest first.
 func stillOpen(open map[string]openFind) []Finding {
 	keys := sortedKeys(open)

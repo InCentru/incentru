@@ -63,7 +63,7 @@ const MANY_SYSTEMS = 12;
 const SHOWN_SYSTEMS = 8;
 
 export const problems = (a: Answers): HealthItem[] =>
-  (a.health?.areas || []).flatMap((r) => r.items || []).filter((i) => i.problem && i.fix && !NOT_NEEDED.has(i.id));
+  (a.health?.areas || []).flatMap((r) => r.items || []).filter((i) => i.problem && i.fix && !i.watched && !NOT_NEEDED.has(i.id));
 
 /** toolName is an AI tool as people know it. The Client answers with these words for one that gave no name. */
 export const toolName = (name?: string): string => (!name || name === "your AI tool" ? t("your AI tool") : name);
