@@ -5,6 +5,7 @@
 // the screen, so the words can be tested.
 
 import { N_, t, tn } from "../lib/i18n";
+import type { ReachSettings, ReachWay } from "../lib/types";
 
 /** What Settings asks the Client for. Each answer may be missing while it loads or if it failed. */
 export interface SettingsAnswers {
@@ -14,8 +15,8 @@ export interface SettingsAnswers {
     locks: { name: string; value: string; fixed?: string }[];
     mine: { read_only?: boolean; approve_changes?: boolean };
   };
-  summary?: { on: boolean; at: string };
-  machine?: { notify?: boolean; notify_available?: boolean; background?: boolean; background_problem?: string; desktop?: boolean };
+  reach?: ReachSettings;
+  machine?: { background?: boolean; background_problem?: string; desktop?: boolean };
   data?: { total: number };
   /** The servers this app is paired with. */
   servers?: number;
@@ -39,6 +40,21 @@ export interface SettingsRow {
 export interface SettingsGroup {
   title: string;
   rows: SettingsRow[];
+}
+
+const wayName = (w: ReachWay) => (w.kind === "email" ? t("email") : w.kind === "phone" ? t("your phone") : w.name || t("a chat"));
+
+/** reachWords says in one line how the person hears about what can't wait, and the rest. */
+export function reachWords(r: ReachSettings): string {
+  const by = (which: "urgent" | "rest") =>
+    [...(r.here[which] ? [t("this computer")] : []), ...r.ways.filter((w) => w[which]).map(wayName)].join(", ");
+  const urgent = by("urgent");
+  const rest = by("rest");
+  if (!urgent && !rest) return t("Off. Nothing tells you when something is wrong.");
+  if (urgent === rest) return t("By {ways}", { ways: urgent });
+  if (!urgent) return t("What can't wait: nowhere. The rest: {rest}", { rest });
+  if (!rest) return t("What can't wait: {urgent}", { urgent });
+  return t("What can't wait: {urgent}. The rest: {rest}", { urgent, rest });
 }
 
 /** size says how big a number of bytes is, in words. */
@@ -115,15 +131,9 @@ export function settingsRows(a: SettingsAnswers): SettingsGroup[] {
   const telling: SettingsRow[] = [
     {
       key: "notifications",
-      name: t("Notifications"),
+      name: t("How to reach you"),
       href: "#notifications",
-      value: !m ? "" : !m.notify_available ? t("This computer can't show notifications.") : m.notify ? t("On this computer when a change waits for you") : t("Off"),
-    },
-    {
-      key: "summary",
-      name: t("Morning summary"),
-      href: "#notifications",
-      value: !a.summary ? "" : a.summary.on ? t("By email at {time}, with names replaced", { time: a.summary.at }) : t("Off. Turn it on to get what your routines found by email."),
+      value: a.reach ? reachWords(a.reach) : "",
     },
   ];
 

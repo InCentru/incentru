@@ -17,8 +17,6 @@
 
   interface Machine {
     version: string;
-    notify?: boolean;
-    notify_available?: boolean;
     background?: boolean;
     background_problem?: string;
     desktop?: boolean;
@@ -31,7 +29,7 @@
   let machine = $state<Machine>();
   let locks = $state<Locks>();
   let tools = $state<SettingsAnswers["tools"]>();
-  let summary = $state<SettingsAnswers["summary"]>();
+  let reach = $state<SettingsAnswers["reach"]>();
   let data = $state<SettingsAnswers["data"]>();
   let language = $state("");
   let error = $state("");
@@ -41,21 +39,21 @@
 
   onMount(async () => {
     void refreshOverview().catch(() => undefined);
-    const [m, l, mcp, sm, d, me] = await Promise.all([
+    const [m, l, mcp, rc, d, me] = await Promise.all([
       get<Machine>("/api/machine").catch((e: Error) => {
         error = e.message;
         return undefined;
       }),
       quiet(get<Locks>("/api/locks")),
       quiet(get<{ tools: { name: string; configured?: boolean }[] }>("/api/mcp")),
-      quiet(get<{ on: boolean; at: string }>("/api/settings/summary")),
+      quiet(get<NonNullable<SettingsAnswers["reach"]>>("/api/settings/reach")),
       quiet(get<{ total: number }>("/api/data")),
       quiet(get<{ language: string }>("/api/me")),
     ]);
     machine = m;
     locks = l;
     tools = mcp?.tools || (mcp ? [] : undefined);
-    summary = sm;
+    reach = rc;
     data = d;
     language = me?.language || "";
     if (app.route.arg === "update") void checkUpdate();
@@ -67,7 +65,7 @@
       overview: overview() as SettingsAnswers["overview"],
       tools,
       locks,
-      summary,
+      reach,
       machine,
       data,
       servers: viewing.servers.length,

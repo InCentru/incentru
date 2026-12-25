@@ -11,54 +11,40 @@
   import Button from "../parts/Button.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import Reach from "../parts/Reach.svelte";
   import ToSettings from "../parts/ToSettings.svelte";
 
-  interface Machine { client_host: string; notify: boolean; notify_available: boolean }
+  interface Machine { client_host: string }
   interface Addresses { addresses?: string[]; approval_devices?: number }
-  interface Summary { on: boolean; at: string; connection: string; to: string[]; connections?: { id: string; name: string }[] }
   interface Link { url: string; qr?: string }
 
   let machine = $state<Machine | null>(null);
   let addresses = $state<Addresses | null>(null);
-  let summary = $state<Summary | null>(null);
   let error = $state("");
   let problem = $state("");
   let busy = $state("");
 
-  let notify = $state(false);
   let address = $state("");
   let phoneLink = $state<Link | null>(null);
   let otherLink = $state<Link | null>(null);
   let devices = $state(0);
-  let sumOn = $state(false);
-  let sumAt = $state("08:30");
-  let sumVia = $state("");
-  let sumTo = $state("");
 
   const options = $derived(
     machine?.client_host && !(addresses?.addresses || []).includes(machine.client_host)
       ? [machine.client_host, ...(addresses?.addresses || [])]
       : addresses?.addresses || [],
   );
-  const conns = $derived(summary?.connections || []);
 
   async function load() {
     try {
-      const [m, a, s] = await Promise.all([
+      const [m, a] = await Promise.all([
         get<Machine>("/api/machine"),
         get<Addresses>("/api/machine/addresses").catch(() => null),
-        get<Summary>("/api/settings/summary").catch(() => null),
       ]);
       machine = m;
       addresses = a;
-      summary = s;
-      notify = !!m.notify;
       address = m.client_host || "";
       devices = a?.approval_devices || 0;
-      sumOn = !!s?.on;
-      sumAt = s?.at || "08:30";
-      sumVia = s?.connection || s?.connections?.[0]?.id || "";
-      sumTo = (s?.to || []).join(", ");
       error = "";
     } catch (e) {
       error = (e as Error).message;
@@ -76,17 +62,6 @@
     }
     busy = "";
   }
-
-  const setNotify = (on: boolean) => run("notify", async () => {
-    try {
-      await put("/api/machine/notify", { on });
-      notify = on;
-      toast(on ? t("You will be told when a change waits") : t("You will not be told when a change waits"));
-    } catch (e) {
-      notify = !on;
-      throw e;
-    }
-  });
 
   const saveAddress = (host: string) => run("address", async () => {
     const r = await put<{ client_host?: string }>("/api/machine/address", { host });
@@ -109,20 +84,13 @@
     devices = 0;
   });
 
-  const saveSummary = () => run("summary", async () => {
-    const r = await put<Summary>("/api/settings/summary", {
-      on: sumOn, at: sumAt, connection: sumVia, to: sumTo.split(/[,;\s]+/).filter(Boolean),
-    });
-    toast(r.on ? t("The morning summary goes by email at {time}", { time: r.at }) : t("The morning summary is off"));
-  });
-
   async function copy(text: string) {
     toast((await copyText(text)) ? t("Copied") : t("Couldn't copy"), false);
   }
 </script>
 
 <ToSettings />
-<PageHeader title={t("Notifications and the morning summary")} line={t("Hear about changes that wait for you, from this computer, a phone or an email.")} />
+<PageHeader title={t("How to reach you")} line={t("Choose how you hear about what can't wait, and about the rest.")} />
 
 {#if error}
   <ErrorBox text={error} />
@@ -131,14 +99,7 @@
 {:else}
   {#if problem}<ErrorBox text={problem} />{/if}
 
-  <section class="panel" aria-labelledby="note">
-    <h2 id="note">{t("Notifications")}</h2>
-    <label class="line">
-      <input type="checkbox" checked={notify} disabled={!machine.notify_available || !!busy} onchange={(e) => setNotify(e.currentTarget.checked)} />
-      <span>{t("Tell me when a change waits")}</span>
-    </label>
-    {#if !machine.notify_available}<p class="quiet">{t("This computer can\u2019t show notifications.")}</p>{/if}
-  </section>
+  <Reach />
 
   <section class="panel" aria-labelledby="phone">
     <h2 id="phone">{t("Approve from your phone")}</h2>
@@ -190,27 +151,6 @@
       </div>
     {/if}
   </section>
-
-  <section class="panel" aria-labelledby="sum">
-    <h2 id="sum">{t("Morning summary")}</h2>
-    <label class="line">
-      <input type="checkbox" bind:checked={sumOn} disabled={!conns.length} />
-      <span>{t("By email, with names replaced")}</span>
-    </label>
-    {#if conns.length}
-      <label class="field"><span class="quiet">{t("At")}</span><input class="in" type="time" bind:value={sumAt} /></label>
-      <label class="field"><span class="quiet">{t("Send it through")}</span>
-        <select class="in" bind:value={sumVia}>{#each conns as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select>
-      </label>
-      <label class="field"><span class="quiet">{t("Send it to")}</span>
-        <input class="in" type="text" bind:value={sumTo} placeholder={"you@example.org"} spellcheck="false" autocomplete="off" />
-      </label>
-      <div><Button kind="primary" onclick={saveSummary} disabled={!!busy}>{t("Save")}</Button></div>
-    {:else}
-      <p class="quiet">{t("Add an email connection first: the summary is sent through it.")}</p>
-    {/if}
-    <p class="quiet">{t("What your routines found and did since the last one. People's names and addresses are replaced with stand-ins.")}</p>
-  </section>
 {/if}
 
 {#snippet url(link: string)}
@@ -222,11 +162,8 @@
   .panel p{max-width:65ch;margin:0}
   h2{font-size:20px;font-weight:600}
   .quiet{color:var(--text-2);font-size:15px}
-  .line{display:flex;align-items:center;gap:12px;min-height:44px}
-  .line input{width:22px;height:22px}
   .row{display:flex;flex-wrap:wrap;gap:12px;width:100%}
   .row :global(.in){flex:1 1 240px;width:auto}
-  .field{display:flex;flex-direction:column;gap:6px;width:100%;max-width:480px}
   .link{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
   .url{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
   code{font-family:var(--mono);font-size:15px;overflow-wrap:anywhere}

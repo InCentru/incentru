@@ -10,7 +10,7 @@
   import { blank, toModel, toRoutine, type Model } from "../lib/routine";
   import { ACCESS, to } from "../lib/router";
   import { answers, app, ask, refreshOverview, toast } from "../lib/store.svelte";
-  import type { Do, RoutineDetail, RoutineRun, RoutineSummary, TaskSummary, WatchInfo } from "../lib/types";
+  import type { Do, ReachView, ReachWay, RoutineDetail, RoutineRun, RoutineSummary, TaskSummary, WatchInfo } from "../lib/types";
   import { when as ago } from "../lib/when";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
@@ -39,6 +39,7 @@
     refreshOverview().catch(() => {});
     ask("connections", "/api/connections").catch(() => {});
     get<WatchInfo[] | null>("/api/watches").then((w) => (watches = w || []), () => {});
+    get<ReachView>("/api/settings/reach").then((r) => (ways = r.ways), () => {});
     ask("tasks", "/api/tasks").then((k) => (tasks = k.filter((x) => !x.problem)), () => {});
     try {
       if (id) {
@@ -86,6 +87,24 @@
   const OPS: [string, string][] = [["over", N_("is at least")], ["under", N_("is at most")], ["is", N_("is")], ["contains", N_("contains")]];
   const KIND_OF_DO: Record<string, string> = { check: N_("Check"), tell: N_("Tell me"), task: N_("Run a task"), list: N_("Save a list"), review: N_("Make an access review"), check_up: N_("Make a check-up") };
 
+  // What a tell step says about how: as chosen in Settings, at once, with the rest, or by some ways only.
+  let ways = $state.raw<ReachWay[]>([]);
+  const howTold = (x: NonNullable<Do["tell"]>) => (x.via ? "via" : !x.here ? "no" : x.level || "settings");
+  function tellBy(x: NonNullable<Do["tell"]>, how: string) {
+    x.here = how !== "via" && how !== "no";
+    x.level = how === "urgent" || how === "rest" ? how : undefined;
+    x.via = how === "via" ? ["computer"] : undefined;
+  }
+  const viaChoices = (chosen: string[]) => {
+    const out = [{ key: "computer", name: t("This computer") }];
+    for (const w of ways) {
+      const key = w.kind === "chat" ? w.name || w.connection : w.kind;
+      if (!out.some((x) => x.key === key)) out.push({ key, name: w.kind === "email" ? t("Email") : w.kind === "phone" ? t("Phone") : key });
+    }
+    // A way that is no longer in Settings, or named another way in a file, can still be taken out.
+    for (const v of chosen) if (!out.some((x) => x.key === v)) out.push({ key: v, name: v });
+    return out;
+  };
   const kindOf = (d: Do) => (d.check ? "check" : d.tell ? "tell" : d.task ? "task" : d.review ? "review" : d.check_up ? "check_up" : "list");
   const toggle = (list: string[], v: string, on: boolean) => (on ? [...new Set([...list, v])] : list.filter((x) => x !== v));
 
@@ -324,11 +343,27 @@
               </fieldset>
             {:else if d.tell}
               <div class="checks">
-                <label><input type="checkbox" bind:checked={d.tell.here} />{t("Here, in the app")}</label>
+                <label class="told">{t("Tell me")}
+                  <select class="in" value={howTold(d.tell)} onchange={(e) => tellBy(d.tell!, e.currentTarget.value)}>
+                    <option value="settings">{t("The way chosen in Settings")}</option>
+                    <option value="urgent">{t("At once: it can't wait")}</option>
+                    <option value="rest">{t("With the rest: it can wait")}</option>
+                    <option value="via">{t("Only in these ways")}</option>
+                    <option value="no">{t("Don't")}</option>
+                  </select>
+                </label>
+                {#if d.tell.via}
+                  {#each viaChoices(d.tell.via) as v (v.key)}
+                    <label><input type="checkbox" checked={d.tell.via.includes(v.key)}
+                      onchange={(e) => (d.tell!.via = toggle(d.tell!.via!, v.key, e.currentTarget.checked))} />{v.name}</label>
+                  {/each}
+                {:else if d.tell.here}
+                  <p class="quiet"><a href="#notifications">{t("How to reach you")}</a></p>
+                {/if}
                 <label><input type="checkbox" bind:checked={d.tell.summary} />{t("In the morning summary")}</label>
                 <label><input type="checkbox" bind:checked={d.tell.email} />{t("By email")}</label>
                 {#if d.tell.email}
-                  <input class="in" aria-label={t("Email addresses")} placeholder={t("Addresses, separated by commas. Empty: the summary's addresses.")}
+                  <input class="in" aria-label={t("Email addresses")} placeholder={t("Addresses, separated by commas. Empty: the addresses in Settings.")}
                     value={(d.tell.to || []).join(", ")} onchange={(e) => (d.tell!.to = e.currentTarget.value.split(/[,;\s]+/).filter(Boolean))} />
                 {/if}
               </div>
@@ -438,6 +473,8 @@
   .field label{font-weight:500}
   .radios,.checks{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;border:0}
   .radios label,.checks label{display:flex;align-items:center;gap:12px;font-size:16px;cursor:pointer}
+  .checks .told{flex-wrap:wrap;cursor:default}
+  .told .in{flex:0 1 320px;width:auto;min-width:0}
   .checks legend{margin-bottom:10px;font-weight:500}
   .row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
   .row .in{flex:0 1 320px;width:auto;min-width:0}

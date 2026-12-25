@@ -69,7 +69,7 @@ type state struct {
 	Told string `json:"told,omitempty"`
 }
 
-// summaryState is what incentru remembers of the email summary.
+// summaryState is what incentru remembers of the morning summary.
 type summaryState struct {
 	Last time.Time `json:"last,omitzero"`
 	Next time.Time `json:"next,omitzero"`
@@ -84,6 +84,7 @@ type summaryState struct {
 type stateFile struct {
 	Routines map[string]*state `json:"routines"`
 	Summary  summaryState      `json:"summary"`
+	Reach    reachState        `json:"reach,omitzero"`
 }
 
 func (f *stateFile) of(id string) *state {

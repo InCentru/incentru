@@ -66,6 +66,11 @@ export function takeAfter(): string | null {
   return h && (/^#sessions\/[a-z2-7]{8}(\/\d+)?$/.test(h) || /^#approvals\/[a-z2-7]{8}$/.test(h)) ? h : null;
 }
 
+/** appLink is the link that opens the page the address names in the incentru app, or "" when it names none. */
+export function appLink(hash: string): string {
+  return /^#[a-z][a-z-]{0,30}(\/[a-z0-9][a-z0-9_-]{0,63}){0,3}$/.test(hash) ? "incentru://" + hash.slice(1) : "";
+}
+
 /** readLink takes a one-time link's token and the page it names from the part after the #. */
 export function readLink(hash: string): { token: string; page: string } | null {
   const m = /(?:^#|&)t=([^&]*)/.exec(hash);

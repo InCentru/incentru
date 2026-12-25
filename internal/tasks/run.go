@@ -32,6 +32,9 @@ type By struct {
 	// run's id, when a routine did.
 	Routine    string `json:"routine,omitempty"`
 	RoutineRun string `json:"routine_run,omitempty"`
+	// Message says the run only sends the person a message from a routine: it is not one of their
+	// tasks, and a failure shows with the routine or the way the message went.
+	Message bool `json:"message,omitempty"`
 	// App and AppKey are the name and key fingerprint of the app paired with the server that
 	// started the run, when one did.
 	App    string `json:"app,omitempty"`
@@ -300,7 +303,8 @@ func (e *Engine) Get(id string) (*Run, error) {
 	return e.cfg.Store.Load(id)
 }
 
-// Runs returns the runs, newest first, without those of the rows of lists.
+// Runs returns the runs, newest first, without those of the rows of lists and
+// those that only send the person a message.
 func (e *Engine) Runs() ([]*Run, error) {
 	byID := map[string]*Run{}
 	if e.cfg.Store != nil {
@@ -322,6 +326,9 @@ func (e *Engine) Runs() ([]*Run, error) {
 	}
 	out := make([]*Run, 0, len(byID))
 	for _, r := range byID {
+		if r.By.Message {
+			continue
+		}
 		out = append(out, r)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Plan.Created.After(out[j].Plan.Created) })
@@ -420,7 +427,7 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 	if err := e.save(r); err != nil {
 		e.cfg.Log.Warn("a task run could not be saved", "run", r.ID, "err", err)
 	}
-	if e.cfg.Finished != nil && r.List == "" && (scheduled || r.Failed()) {
+	if e.cfg.Finished != nil && r.List == "" && !r.By.Message && (scheduled || r.Failed()) {
 		e.cfg.Finished(r)
 	}
 }

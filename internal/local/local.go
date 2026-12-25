@@ -257,6 +257,9 @@ type Settings struct {
 	// Language is the language the Client speaks, chosen in its Settings; "" follows the
 	// computer's.
 	Language string `json:"language,omitempty"`
+	// Reach is how the person wants to be reached; nil until they say, and Reaching then follows
+	// NotifyOff and Summary, which it takes the place of.
+	Reach *Reach `json:"reach,omitempty"`
 	// Summary is the email summary of what the routines found and did; nil when not set.
 	Summary *Summary `json:"summary,omitempty"`
 	// Dismissed are the Client's recommendations the owner dismissed, by id.
