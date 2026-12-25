@@ -173,11 +173,15 @@ func newEngine(t *testing.T, store *Store) (*Engine, *fake) {
 
 func wait(t *testing.T, e *Engine, id string) *Run {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	// Long lists take a while on a busy machine; Wait returns as soon as the run ends.
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	r, err := e.Wait(ctx, id)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if ctx.Err() != nil {
+		t.Fatalf("the run is still %s after a minute", r.State)
 	}
 	return r
 }
