@@ -97,4 +97,21 @@ func TestReachSettingsAreChecked(t *testing.T) {
 		v.Ways[0].ID == "" || v.Ways[0].Name != "alerts" {
 		t.Fatalf("saved: %+v %v", v, err)
 	}
+
+	mail, err := ops.SaveConnection(ctx, client.ConnectionEdit{Name: "mail", Connector: "smtp", New: true,
+		Set: map[string]any{"host": "mail.example.org", "from": "incentru@example.org"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	way := local.ReachWay{ID: "computer", Kind: local.ReachEmail, Connection: mail.ID}
+	if err := ops.saveReach(local.Reach{Ways: []local.ReachWay{way}}); err != nil {
+		t.Errorf("an email way that tells nothing, without an address: %v", err)
+	}
+	if v, err := ops.Reach(ctx); err != nil || len(v.Ways) != 1 || v.Ways[0].ID == "computer" {
+		t.Errorf("a way took this computer's name: %+v %v", v.Ways, err)
+	}
+	way.Rest = true
+	if err := ops.saveReach(local.Reach{Ways: []local.ReachWay{way}}); err == nil {
+		t.Error("an email way for the rest was saved without an address")
+	}
 }

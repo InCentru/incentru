@@ -140,7 +140,7 @@ func (o *nodeOps) saveReach(r local.Reach) error {
 		if err != nil {
 			return err
 		}
-		if w.ID == "" || ids[w.ID] {
+		if w.ID == "" || w.ID == "computer" || ids[w.ID] { // "computer" names this one
 			w.ID = w.Kind + "-" + strings.ToLower(rand.Text())[:6]
 		}
 		ids[w.ID] = true
@@ -202,7 +202,8 @@ func (o *nodeOps) checkWay(w local.ReachWay) (local.ReachWay, error) {
 		}
 		to = append(to, a)
 	}
-	if len(to) == 0 {
+	// A way with neither ticked may have no address: a routine's own email goes through it.
+	if len(to) == 0 && (w.Urgent || w.Rest) {
 		return w, client.Problemf(http.StatusBadRequest, "Add the address the messages go to.")
 	}
 	w.To = to

@@ -313,11 +313,11 @@ func TestAChangeThatWaitsIsToldOfAfterAWhile(t *testing.T) {
 	o.after(0)
 	o.after(5 * time.Minute)
 	o.wantOut("waited already")
-	c := ask("Tidy @here up")
+	c := ask("Tidy @here up.now")
 	o.after(time.Minute)
 	o.wantOut("too soon")
 	o.after(time.Minute)
-	if len(o.phone) != 1 || o.phone[0]["message"] != "Tidy here up asks to make a change in Example Shop" ||
+	if len(o.phone) != 1 || o.phone[0]["message"] != "Tidy here up now asks to make a change in Example Shop" ||
 		!strings.HasSuffix(fmt.Sprint(o.phone[0]["click"]), "#approvals/"+c.ID) {
 		t.Fatalf("phone: %+v", o.phone)
 	}

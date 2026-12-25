@@ -124,7 +124,7 @@ type Run struct {
 	// reportPDF is the copy's file, attached to the run's email.
 	reportPDF []byte
 	attach    bool
-	// Summary says the run goes into the next email summary.
+	// Summary says the run goes into the next morning summary.
 	Summary bool `json:"summary,omitempty"`
 	// Waiting is what the run does once the person says OK.
 	Waiting *waiting `json:"waiting,omitempty"`

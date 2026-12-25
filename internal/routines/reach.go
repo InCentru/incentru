@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"math"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -224,7 +225,7 @@ func (e *Engine) tellFound(r contract.Routine, run *Run, t contract.DoTell, fs [
 	err := e.st.update(func(sf *stateFile) error {
 		q := &sf.Reach
 		for _, f := range fs {
-			now, here, ways := now, viaHere, viaWays
+			here, ways := viaHere, viaWays
 			if len(t.Via) == 0 {
 				if urgent(t, f) {
 					here, ways = reach.Here.Urgent, waysFor(reach, true)
@@ -272,7 +273,7 @@ func (e *Engine) tellWay(q *reachState, w local.ReachWay, r contract.Routine, ru
 		return false
 	}
 	part := f
-	if len(fresh) < len(f.keys) {
+	if len(fresh) < len(f.keys) && len(f.items) > 0 {
 		part = e.only(f, fresh...)
 	}
 	key := ""
@@ -462,6 +463,9 @@ func (e *Engine) askLine(lang string, c approval.Change) string {
 	return i18n.T(lang, "%s asks to make a change in %s", who, c.Connection)
 }
 
+// dotted is a dot that would make an address of the words around it.
+var dotted = regexp.MustCompile(`\.(\pL)`)
+
 // plainName is a name an AI tool gave itself, or a person a routine, as a message shows it: on
 // one line, short, and without what a chat reads as a mention or a link.
 func plainName(s string) string {
@@ -471,7 +475,7 @@ func plainName(s string) string {
 		}
 		return ' '
 	}, s)
-	s = strings.Join(strings.Fields(s), " ")
+	s = strings.Join(strings.Fields(dotted.ReplaceAllString(s, " $1")), " ")
 	if r := []rune(s); len(r) > 60 {
 		s = string(r[:60])
 	}
