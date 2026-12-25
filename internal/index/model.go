@@ -25,9 +25,9 @@ type Account struct {
 	Off      bool     `json:"off,omitempty"`
 	Admin    bool     `json:"admin,omitempty"`
 	NotKnown []string `json:"not_known,omitempty"`
-	// Outside says the system tells that the account is a customer's, a subscriber's or a
-	// contact's rather than one of the organisation's own people.
-	Outside bool `json:"outside,omitempty"`
+	// Outside is whether the account is a customer's, a subscriber's or a contact's rather than
+	// one of the organisation's own people, nil when the system does not say.
+	Outside *bool `json:"outside,omitempty"`
 
 	Groups []string `json:"groups,omitempty"`
 	Roles  []string `json:"roles,omitempty"`
@@ -128,8 +128,9 @@ func FactValue(facts []Fact, label string) string {
 }
 
 // snapFormat is the version of what a snapshot keeps of each thing. A snapshot of an older one
-// is read in full again at the next refresh. Version 1 added NotKnown and Outside.
-const snapFormat = 1
+// is read in full again at the next refresh. Version 1 added NotKnown and Outside,
+// version 2 an Outside that is false.
+const snapFormat = 2
 
 // Snapshot is what one refresh found in one connection's system.
 type Snapshot struct {
@@ -173,10 +174,10 @@ func (s *Snapshot) EntryLabel(kind, entry string) string {
 	return s.Labels[kind]
 }
 
-// upgrade makes a snapshot of an older format say no more than it knows: a "no" it kept may
+// upgrade makes a snapshot from before NotKnown say no more than it knows: a "no" it kept may
 // have been no answer at all.
 func (s *Snapshot) upgrade() {
-	if s.Format >= snapFormat {
+	if s.Format >= 1 {
 		return
 	}
 	for i := range s.Accounts {

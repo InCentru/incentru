@@ -446,7 +446,6 @@ func toAccount(r connector.IndexRow) Account {
 	a := Account{ID: text(f["id"]), Name: text(f["title"]), Email: text(f["email"]), Emails: texts(f["emails"]),
 		Login: text(f["login"]), Off: truth(f["off"]), Admin: truth(f["admin"]), Groups: texts(f["groups"]),
 		Roles: texts(f["roles"]), LastSignIn: when(f["last_sign_in"]), URL: text(f["url"]), Facts: facts(r)}
-	a.Outside = truth(f["outside"])
 	for _, k := range []string{"off", "admin"} {
 		if _, ok := f[k]; !ok {
 			a.NotKnown = append(a.NotKnown, k)
@@ -455,6 +454,10 @@ func toAccount(r connector.IndexRow) Account {
 	if v, ok := f["two_step"]; ok {
 		b := truth(v)
 		a.TwoStep = &b
+	}
+	if v, ok := f["outside"]; ok {
+		b := truth(v)
+		a.Outside = &b
 	}
 	return a
 }

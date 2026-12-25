@@ -38,7 +38,9 @@ func TestRefreshKeepsWhatTheSystemDoesNotSay(t *testing.T) {
 	r := peopleRefresher(t, s, true, func() []any {
 		customer := person("d", nil)
 		customer["outside"] = true
-		return []any{person("a", false), person("b", true), person("c", nil), customer}
+		silent := person("c", nil)
+		silent["outside"] = nil
+		return []any{person("a", false), person("b", true), silent, customer}
 	})
 	if err := r.Refresh(context.Background(), ""); err != nil {
 		t.Fatal(err)
@@ -60,9 +62,59 @@ func TestRefreshKeepsWhatTheSystemDoesNotSay(t *testing.T) {
 		if snap.Accounts[i].AdminFlag() != nil {
 			t.Errorf("account %d: a field the module does not map is known", i)
 		}
-		if snap.Accounts[i].Outside != (i == 3) {
-			t.Errorf("account %d: outside %v", i, snap.Accounts[i].Outside)
+	}
+	for i, want := range []string{"false", "false", "not known", "true"} {
+		if got := show(snap.Accounts[i].Outside); got != want {
+			t.Errorf("account %d is outside: %s, want %s", i, got, want)
 		}
+	}
+}
+
+func TestTheSystemsOwnAnswerSaysWhoIsOutside(t *testing.T) {
+	yes, no := true, false
+	people, customers := map[string]string{KindPerson: "People"}, map[string]string{KindPerson: "Customers"}
+	for name, c := range map[string]struct {
+		account  Account
+		labels   map[string]string
+		category string
+		want     bool
+	}{
+		"staff of a shop":                 {Account{Outside: &no}, people, "shop", false},
+		"a shop that does not say":        {Account{}, people, "shop", true},
+		"staff in a list of customers":    {Account{Outside: &no}, customers, "", false},
+		"a list of customers":             {Account{}, customers, "", true},
+		"staff with a customer's role":    {Account{Outside: &no, Roles: []string{"customer"}}, people, "website", false},
+		"only a customer's role":          {Account{Roles: []string{"customer"}}, people, "website", true},
+		"a customer with another role":    {Account{Outside: &yes, Roles: []string{"editor"}}, people, "website", true},
+		"nothing says so":                 {Account{Roles: []string{"editor"}}, people, "website", false},
+		"an administrator, said to be so": {Account{Outside: &yes, Admin: true}, people, "shop", false},
+	} {
+		if got := (&Snapshot{Labels: c.labels}).IsOutside(&c.account, c.category); got != c.want {
+			t.Errorf("%s: outside %v, want %v", name, got, c.want)
+		}
+	}
+}
+
+func TestASnapshotWithoutStaffAnswersIsReadInFull(t *testing.T) {
+	s := testStore(t)
+	old := &Snapshot{Format: 1, Conn: "c1", ConnName: "Shop", At: time.Now().UTC(), LastFull: time.Now().UTC().Add(-time.Minute),
+		Labels: map[string]string{KindPerson: "People"}, Accounts: []Account{{ID: "a", Name: "Person a"}}}
+	if err := s.Save(old); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Load("c1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := &got.Accounts[0]; a.Outside != nil || a.On() == nil || a.AdminFlag() == nil {
+		t.Errorf("the kept account: %+v", a)
+	}
+	if err := peopleRefresher(t, s, true, func() []any { return []any{person("a", false)} }).Refresh(context.Background(), ""); err != nil {
+		t.Fatal(err)
+	}
+	next, _ := s.Load("c1")
+	if a := next.Accounts[0]; !next.LastFull.After(old.LastFull) || a.Outside == nil || *a.Outside {
+		t.Errorf("not read in full: last full %v, %+v", next.LastFull, a)
 	}
 }
 

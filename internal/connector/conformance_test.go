@@ -239,6 +239,32 @@ func TestIndexFixtures(t *testing.T) {
 	}
 }
 
+func TestIndexFixturesExpectAValueLeftOut(t *testing.T) {
+	kind := &contract.IndexKind{Kind: "person", Fields: map[string]string{"id": "row.id", "off": "row.off"},
+		Facts: []contract.IndexFact{{Label: "Plan"}, {Label: "Site"}}, Links: []contract.IndexLink{{Label: "Owner"}, {Label: "Team"}}}
+	rows := []IndexRow{{Fields: map[string]any{"id": "1", "off": false},
+		Facts: []IndexValue{{Label: "Plan", Text: "Basic"}}, Links: []IndexValue{{Label: "Owner", Values: []string{"7"}}}}}
+	for want, msg := range map[string]string{
+		`{"id": "1", "admin": null, "facts": {"Plan": "Basic", "Site": null}, "links": {"Team": null}}`: "",
+		`{"off": null}`:               `row 0 field off is false, expected none`,
+		`{"facts": {"Plan": null}}`:   `row 0 fact "Plan" is "Basic", expected none`,
+		`{"links": {"Owner": null}}`:  `row 0 link "Owner" is ["7"], expected none`,
+		`{"facts": null}`:             `row 0 has the fact "Plan", expected none`,
+		`{"of": null}`:                `row 0: this index entry cannot have the field of`,
+		`{"facts": {"Planet": null}}`: `row 0: this index entry cannot have the fact "Planet"`,
+		`{"admin": true}`:             `row 0 has no field admin`,
+		`{"facts": {"Site": "a"}}`:    `row 0 has no fact "Site"`,
+	} {
+		var w map[string]any
+		if err := json.Unmarshal([]byte(want), &w); err != nil {
+			t.Fatal(err)
+		}
+		if got := expectRows(kind, rows, []map[string]any{w}); got != msg {
+			t.Errorf("%s: %q, want %q", want, got, msg)
+		}
+	}
+}
+
 func TestCheckStepFindsEscapedSecrets(t *testing.T) {
 	for _, secret := range []string{`p&ss<word>`, `say "hi"`, `back\slash`} {
 		out := map[string]any{"note": "the key is " + secret}

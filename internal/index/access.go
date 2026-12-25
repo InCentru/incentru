@@ -250,13 +250,17 @@ var (
 )
 
 // IsOutside says the account is a customer's, a subscriber's or a contact's rather than one of
-// the organisation's own people: the system says so, it has no other role, or it is in a shop or
-// in a list of nothing else. An administrator never is one. category is the module's.
+// the organisation's own people. An administrator never is one. For anyone else the system's own
+// answer counts; when it gives none, the account is one if it has no other role, or if it is in a
+// shop or in a list of nothing else. category is the module's.
 func (s *Snapshot) IsOutside(a *Account, category string) bool {
 	if a.Admin {
 		return false
 	}
-	if a.Outside || strings.EqualFold(category, "shop") || slices.Contains(outsideLists, strings.ToLower(s.Labels[KindPerson])) {
+	if a.Outside != nil {
+		return *a.Outside
+	}
+	if strings.EqualFold(category, "shop") || slices.Contains(outsideLists, strings.ToLower(s.Labels[KindPerson])) {
 		return true
 	}
 	return len(a.Roles) > 0 && !slices.ContainsFunc(a.Roles, func(r string) bool {
