@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 import type { Customer, TaskPlan, TaskSummary, TaskSystemView } from "../src/lib/types";
-import { changes, choosing, clientOf, count, csv, failedFirst, groups, nowFirst, once, perSystem, routineFrom, runState, systemState } from "../src/places/tasks";
+import { changes, choosing, clientOf, count, csv, failedFirst, groups, nowFirst, once, perSystem, reportClient, routineFrom, runState, systemState } from "../src/places/tasks";
 
 const task = (id: string, family: string, systems: string[], changes = false): TaskSummary =>
   ({ id, title: id, family, systems, changes, report: !changes, steps: 1 });
@@ -132,4 +132,13 @@ test("ticking just the systems of a client is choosing the client", () => {
   expect(clientOf(["a", "b", "c"], ["a", "b", "c"], clients, of)).toBe("");
   const r = routineFrom({ id: "every:website:up", title: "Up", inputs: [] }, {}, new Date(2026, 0, 5, 9), {}, ["client:k1"]);
   expect(r.do[0].task).toEqual({ id: "every:website:up", input: {}, systems: ["client:k1"] });
+});
+
+test("a client's report is never about another client's systems", () => {
+  const theirs = new Set(["a", "b"]);
+  expect(reportClient(["a", "b"], ["a", "b", "c"], "k1", "k1", theirs)).toBe("k1");
+  expect(reportClient(["c"], ["c"], "", "k1", theirs)).toBe("k1");
+  expect(reportClient(["c", "d"], ["c", "d"], "", "k1", theirs)).toBe("k1");
+  expect(reportClient(["a", "c"], ["a", "b", "c"], "", "k1", theirs)).toBe("");
+  expect(reportClient(["c"], ["c"], "", "", null)).toBe("");
 });

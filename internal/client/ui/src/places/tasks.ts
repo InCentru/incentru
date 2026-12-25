@@ -4,6 +4,7 @@
 // What the Tasks screens show, worked out from the Client's answers.
 
 import { literal } from "../lib/cel";
+import { EVERY, NONE, type Systems } from "../lib/clients";
 import { N_, t, tn } from "../lib/i18n";
 import { to } from "../lib/router";
 import type { Customer, Routine, TaskForm, TaskFormSystem, TaskInput, TaskPlan, TaskRun, TaskShown, TaskStepView, TaskSummary, TaskSystemView } from "../lib/types";
@@ -177,6 +178,17 @@ export function clientOf(ticked: string[], all: string[], clients: Customer[], o
     return theirs.length > 0 && theirs.length === ticked.length && theirs.every((s) => ticked.includes(s));
   };
   return clients.find((c) => same(c.id))?.id || "";
+}
+
+/**
+ * reportClient is the id of the client a report is about, or "" for every system. ticked is the
+ * client whose systems are just the ticked ones, and chosen the one the screens show. When there
+ * was nothing to tick of the chosen client's, the report is still about that client alone.
+ */
+export function reportClient(on: string[], all: string[], ticked: string, chosen: string, shown: Systems): string {
+  if (ticked || chosen === EVERY || chosen === NONE) return ticked;
+  const untouched = on.length === all.length && !all.some((s) => shown?.has(s));
+  return all.length < 2 || untouched ? chosen : "";
 }
 
 /**

@@ -121,6 +121,8 @@ func routineProblem(err error) error {
 		return nil
 	case errors.Is(err, routines.ErrNotFound):
 		return client.Problemf(http.StatusNotFound, "There is no such routine, or it is no longer there.")
+	case errors.Is(err, routines.ErrRunning):
+		return client.Problemf(http.StatusConflict, "This routine is still running. Try again when it is done.")
 	case errors.Is(err, routines.ErrFromFile):
 		return client.Problemf(http.StatusConflict, "This routine is written in a file on this computer. Change the file to change it.")
 	}

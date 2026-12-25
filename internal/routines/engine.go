@@ -265,7 +265,7 @@ func (e *Engine) RunSoon(ctx context.Context, id string) (*Run, error) {
 	}
 	run := e.newRun(it.Routine, TriggerByHand, e.cfg.Now())
 	if !e.apart(context.WithoutCancel(ctx), it.Routine, run) {
-		return nil, errors.New("this routine is still running")
+		return nil, ErrRunning
 	}
 	return e.Run(run.ID)
 }

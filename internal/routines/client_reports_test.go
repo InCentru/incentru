@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -190,6 +191,17 @@ func TestOneClientsFailureLeavesTheOthersReports(t *testing.T) {
 		t.Errorf("it says %v", run.Did)
 	}
 	clients[0].Emails = []string{"north@example.org"}
+	going := *run
+	going.State = StateRunning
+	if err := w.e.st.saveRun(&going); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.e.SendReport(context.Background(), run.ID, "k1"); !errors.Is(err, ErrRunning) || len(*sent) != 1 {
+		t.Errorf("sent again while the run goes on: %v", err)
+	}
+	if err := w.e.st.saveRun(run); err != nil {
+		t.Fatal(err)
+	}
 	again, err := w.e.SendReport(context.Background(), run.ID, "k1")
 	if err != nil {
 		t.Fatal(err)

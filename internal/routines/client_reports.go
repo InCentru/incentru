@@ -201,6 +201,9 @@ func (e *Engine) SendReport(ctx context.Context, runID, client string) (*Run, er
 	if err != nil {
 		return nil, err
 	}
+	if run.State == StateRunning {
+		return nil, ErrRunning // the run keeps its reports as it makes them
+	}
 	i := slices.IndexFunc(run.Reports, func(r ClientReport) bool { return r.Client == client })
 	if i < 0 || run.Reports[i].Page == nil {
 		return nil, fmt.Errorf("the report of client %q: %w", client, ErrNotFound)

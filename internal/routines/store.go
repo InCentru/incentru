@@ -36,6 +36,8 @@ var (
 	ErrNotFound = errors.New("not found")
 	// ErrBusy says another incentru on the machine is running the routines.
 	ErrBusy = errors.New("another incentru is running the routines")
+	// ErrRunning says a long run of the routine still goes on.
+	ErrRunning = errors.New("this routine is still running")
 	// ErrFromFile is the error of a change to a routine written as a file, other than turning it
 	// on or off.
 	ErrFromFile = errors.New("the routine is written in a file: change the file")

@@ -10,7 +10,7 @@
   import { type Chosen, filled, sent, sentEach, slotFor, takeFilled, takeGroup, takePicked } from "../lib/picked";
   import { t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
-  import { answers, app, ask, shownSystems, toast } from "../lib/store.svelte";
+  import { answers, app, ask, client, shownSystems, toast } from "../lib/store.svelte";
   import type { CopyFile, OwnTask, ReadyRoutine, TaskForm, TaskFormSystem, TaskPlan, TaskInput, TaskRun, TaskSuggestion, TaskUndo } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
@@ -26,7 +26,7 @@
   import Steps from "../parts/Steps.svelte";
   import TaskLook from "../parts/TaskLook.svelte";
   import Welcome from "../parts/Welcome.svelte";
-  import { A_FEW, byPerson, changes, choosing, clientOf, chosen, count, csv, fillIn, leftOut, needed, over, overPeriod, ownId, permanent, perSystem, PICK, routineFrom, runState, stages, systemKey, undoable } from "./tasks";
+  import { A_FEW, byPerson, changes, choosing, clientOf, chosen, count, csv, fillIn, leftOut, needed, over, overPeriod, ownId, permanent, perSystem, PICK, reportClient, routineFrom, runState, stages, systemKey, undoable } from "./tasks";
 
   type Stage = ReturnType<typeof stages>[number];
   type ChangeRow = ReturnType<typeof changes>[number];
@@ -189,8 +189,11 @@
    * out. A report also tells of people, whom systems without a part in it list: it takes the client.
    */
   const where = () => {
+    if (overPeriod(form!)) {
+      const whose = reportClient(ticked, systems, clientOn, client(), shownSystems());
+      return whose ? { client: whose } : {};
+    }
     if (systems.length < 2) return {};
-    if (overPeriod(form!)) return clientOn ? { client: clientOn } : {};
     return { only: ticked };
   };
   const groupsOf = $derived(form ? stages(form) : []);

@@ -44,7 +44,7 @@
         {#if r.page}<ReportPage page={r.page} />{/if}
         {#if failed[r.client]}<ErrorBox text={failed[r.client]} />{/if}
         <div class="buttons">
-          {#if r.page}<Button disabled={!!sending} label={t("Send {name} its report again", { name: r.name })} onclick={() => send(r.client)}>{sending === r.client ? t("Working…") : t("Send again")}</Button>{/if}
+          {#if r.page}<Button disabled={!!sending || run.state === "running"} label={t("Send {name} its report again", { name: r.name })} onclick={() => send(r.client)}>{sending === r.client ? t("Working…") : t("Send again")}</Button>{/if}
           {#if r.copy}<SaveCopy source={{ list: r.copy }} label={t("Save the report without names")} />{/if}
         </div>
       </details>
