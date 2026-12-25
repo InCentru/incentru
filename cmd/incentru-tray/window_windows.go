@@ -55,7 +55,6 @@ const (
 	imageIcon       = 1
 	sharedIcon      = 0x8040 // LR_SHARED | LR_DEFAULTSIZE
 	monitorNull     = 0
-	windowsFirst    = 1 // the icon resource the window uses
 )
 
 func canShowWindow() bool { return true }
@@ -199,7 +198,8 @@ func createWindow(g geometry) (uintptr, error) {
 		return 0, err
 	}
 	name, title := windows.StringToUTF16Ptr("incentru-window"), windows.StringToUTF16Ptr("incentru")
-	icon, _, _ := procLoadImage.Call(uintptr(instance), windowsFirst, imageIcon, 0, 0, sharedIcon)
+	// APP is the name winres.json gives the app's icon.
+	icon, _, _ := procLoadImage.Call(uintptr(instance), uintptr(unsafe.Pointer(windows.StringToUTF16Ptr("APP"))), imageIcon, 0, 0, sharedIcon)
 	class := &windowClass{proc: windows.NewCallback(wndProc), instance: instance, icon: icon, smallIcon: icon, className: name}
 	class.size = uint32(unsafe.Sizeof(*class))
 	if r, _, err := procRegisterClass.Call(uintptr(unsafe.Pointer(class))); r == 0 {

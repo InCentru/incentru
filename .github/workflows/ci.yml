@@ -443,6 +443,13 @@ jobs:
             $keys | ForEach-Object { Set-ItemProperty -Path $_.Path -Name EBWebView -Value $_.Value }
           }
           if (-not (Select-String -Path $log -Pattern 'WebView2 is missing')) { throw 'the app did not say that WebView2 is missing' }
+          # Windows PowerShell reads what Windows was given to show, which PowerShell 7 cannot.
+          $notices = powershell -NoProfile -Command {
+            [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+            [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory('InCentru.App') | ForEach-Object { $_.Content.InnerText }
+          }
+          "notifications: $notices"
+          if ("$notices" -notmatch 'WebView2') { throw 'no notification says that WebView2 is missing' }
           if (Get-Process msedgewebview2 -ErrorAction SilentlyContinue) { throw 'a web view opened without WebView2' }
           Start-Process "$dir\incentru-tray.exe" -ArgumentList '--page', 'settings' -Wait
           Start-Sleep 10
