@@ -52,6 +52,8 @@ type setupPayload struct {
 	Integrations  []setupIntegration           `json:"integrations,omitempty"`
 	// Tasks are the tasks the person made in the app, by id.
 	Tasks map[string]contract.OwnTask `json:"tasks,omitempty"`
+	// Clients are who the connections are looked after for.
+	Clients []local.Customer `json:"clients,omitempty"`
 }
 
 // setupIntegration is an installed integration a connection in the file uses.
@@ -84,7 +86,7 @@ func collectSetup(dir string) (setupPayload, error) {
 			return setupPayload{}, err
 		}
 	}
-	p := setupPayload{Version: setupVersion, Connections: []local.Connection{}}
+	p := setupPayload{Version: setupVersion, Connections: []local.Connection{}, Clients: d.Clients}
 	used := map[string]bool{}
 	for _, c := range d.Connections {
 		c.Config = maps.Clone(c.Config)
@@ -271,6 +273,7 @@ func applySetup(ctx context.Context, dir string, p setupPayload, preview bool, i
 	if err != nil {
 		return client.ImportResult{}, err
 	}
+	clientIDs := bringClients(&d, p.Clients)
 	added := map[string]bool{}
 	now := time.Now().UTC()
 	for _, c := range add {
@@ -286,7 +289,7 @@ func applySetup(ctx context.Context, dir string, p setupPayload, preview bool, i
 				return client.ImportResult{}, err
 			}
 		}
-		c.Updated = now
+		c.Updated, c.Client = now, clientIDs[c.Client]
 		d.Connections = append(d.Connections, c)
 		added[c.ID] = true
 	}
@@ -345,6 +348,23 @@ func applySetup(ctx context.Context, dir string, p setupPayload, preview bool, i
 		}
 	}
 	return res, nil
+}
+
+// bringClients adds the clients in list that are not in d, by name, and returns the id each has
+// in d by the id it has in list. The addresses of a client that is in d already stay.
+func bringClients(d *local.Data, list []local.Customer) map[string]string {
+	ids := map[string]string{}
+	for _, c := range list {
+		here, ok := d.ClientByName(c.Name)
+		if !ok {
+			var err error
+			if here, err = d.AddClient(c.Name, c.Emails); err != nil {
+				continue // its systems come in under no client
+			}
+		}
+		ids[c.ID] = here.ID
+	}
+	return ids
 }
 
 // importSetup opens a setup file with passphrase and applies it to dir, as applySetup does.

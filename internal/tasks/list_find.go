@@ -48,7 +48,7 @@ const (
 // codeColumn is a column name that holds a code of the organisation's or the maker's own.
 var codeColumn = regexp.MustCompile(`\b(sku|code|cod|codes|ean|gtin|upc|isbn|mpn|barcode|bar code|serial|serie|asset tag|tag|part number|part no|inventory number|numar de inventar|badge|marca)\b`)
 
-func isCode(column string) bool { return codeColumn.MatchString(foldColumn(column)) }
+func isCode(column string) bool { return codeColumn.MatchString(FoldColumn(column)) }
 
 // systemsFor are the task's connections that input in picks from.
 func systemsFor(d Def, in contract.TaskInput) []Conn {
@@ -72,11 +72,11 @@ func kindsOf(in contract.TaskInput) []string {
 // factLabel is the label of the key fact of the input's things that the column is named after, as
 // their systems write it, or "".
 func factLabel(d Def, in contract.TaskInput, s *index.Searcher, column string) string {
-	want := foldColumn(column)
+	want := FoldColumn(column)
 	label := ""
 	look := func(facts []index.Fact) bool {
 		for _, f := range facts {
-			if foldColumn(f.Label) == want {
+			if FoldColumn(f.Label) == want {
 				label = f.Label
 			}
 		}

@@ -118,6 +118,18 @@ func WebsiteHost(conn map[string]any) string {
 	return ""
 }
 
+// WebsiteAddresses are the addresses in a website connection's settings that can be read, by the
+// names people know them by.
+func WebsiteAddresses(conn map[string]any) []string {
+	var out []string
+	for _, a := range addressList(conn["addresses"]) {
+		if s, err := parseAddress(a); err == nil {
+			out = append(out, s.Name)
+		}
+	}
+	return out
+}
+
 // WebsiteAddress reads the one website address in text and returns the name people know it by. It
 // must be a name with a dot, an IP address or localhost: anything else is more likely a typing
 // mistake.
