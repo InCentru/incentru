@@ -542,6 +542,13 @@ and `default`. `type` is one of:
 | `new_password` | nothing: incentru makes a password, a different one for each system, just before the step that sends it, and shows it to the person once. A step may only pass it on as it is (`"password": "input.password"`). Needs `"language": 11` |
 | an index kind, such as `person`, `order`, `page`, `file`, `device` | a person or thing picked from the list incentru keeps ([Find people and things](find.md)) |
 
+A `datetime` reaches the steps as RFC 3339 text with seconds and a time zone, such as
+`2026-12-20T09:00:00+02:00`. When the person gives a day and time without a time zone, as the form in
+the app does, it is the time on this computer's clock, with the offset it has on that day, so summer
+time counts. A value that already has a time zone stays as given. For a system that takes a time on its
+own clock, without a time zone, a step passes on the day and time as they were typed with
+`input.at.substring(0, 16)`.
+
 A `number` or `yes_no` left empty, with no `default`, reads as `0` or `false` in the steps'
 expressions. Where a step only passes it on (`input.days`, `int(input.days)`), the step leaves it out
 instead, so the action's own `defaults` apply, and the form shows that default.
@@ -576,11 +583,11 @@ Expressions read:
 | `conn` | the connection's settings, without secrets |
 | `item` | the current item of `each` |
 | `out` | the step's own output, in `expect` and `undo` |
-| `now` | the time the step is worked out, as RFC 3339 text such as `2026-12-18T08:00:00+01:00`. `day(now, -30)` is the date 30 days ago. Needs `"language": 14` |
+| `now` | the time the task was worked out, the same in every step of a run, as RFC 3339 text such as `2026-12-18T08:00:00+01:00`. `day(now, -30)` is the date 30 days ago. Needs `"language": 14` |
 
-A step shown before the task starts keeps the time, and so the dates, it was shown with, also when
-the task starts later. A step that is worked out when it runs, such as one with `wait_days`, reads
-the time then. For example, a step that finds the deals nobody has changed for 30 days:
+`now` is the time at which the person was shown what the task will do. It stays the same for the whole
+run, also when the task starts later or a step waits with `wait_days`, so every step counts from the
+same day. For example, a step that finds the deals nobody has changed for 30 days:
 
 ```json
 {"key": "find", "title": "Find the quiet deals", "action": "list_deals", "input": {"changed_before": "day(now, -30)"}}

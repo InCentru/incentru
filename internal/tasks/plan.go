@@ -141,6 +141,8 @@ type System struct {
 	Known map[string]any `json:"known,omitempty"`
 
 	conn Conn
+	// now is when the plan was made: the steps' now, the same for the whole run.
+	now time.Time
 	// after says an earlier step of the plan changes something on the same connection, so this
 	// one's reads wait for it.
 	after bool
@@ -549,6 +551,7 @@ func actionTask(t contract.Task, inputs []contract.TaskInput, given map[string]a
 // planSystem works out the steps on one system. Reads before the first change run now; a
 // change whose input depends on a step after it is worked out when it runs.
 func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contract.Task, req Request, jobs *previews) {
+	s.now = p.Created
 	unknown := map[string]bool{} // steps whose output is not known before the run
 	results := map[string]any{}
 	changed := s.after
@@ -576,7 +579,7 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 			unknown[cs.Key] = true
 			continue
 		}
-		vars := e.vars(s, results, nil)
+		vars := s.vars(results, nil)
 		if cs.When != "" {
 			ok, err := connector.EvalTask(cs.When, vars)
 			if err != nil {
@@ -654,7 +657,7 @@ func (e *Engine) each(s *System, cs contract.Step, unknown map[string]bool, resu
 	if dependsOn(contract.Step{When: cs.When, Each: cs.Each}, unknown) {
 		return nil, nil, false
 	}
-	vars := e.vars(s, results, nil)
+	vars := s.vars(results, nil)
 	if cs.When != "" {
 		v, err := connector.EvalTask(cs.When, vars)
 		if err != nil {
@@ -708,7 +711,7 @@ func (e *Engine) items(st *Step, cs contract.Step, vars map[string]any) ([]*Item
 		if err != nil {
 			return nil, err
 		}
-		return []*Item{{ID: st.ID, Input: in, bind: e.bindInput(cs.Input, vars)}}, nil
+		return []*Item{{ID: st.ID, Input: in, bind: bindInput(cs.Input, vars)}}, nil
 	}
 	list, err := connector.EvalTask(cs.Each, vars)
 	if err != nil {
@@ -725,14 +728,14 @@ func (e *Engine) items(st *Step, cs contract.Step, vars map[string]any) ([]*Item
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, &Item{ID: fmt.Sprintf("%s/%d", st.ID, i+1), Item: x, Input: in, bind: e.bindInput(cs.Input, v)})
+		out = append(out, &Item{ID: fmt.Sprintf("%s/%d", st.ID, i+1), Item: x, Input: in, bind: bindInput(cs.Input, v)})
 	}
 	return out, nil
 }
 
 // bindInput is the input worked out as at the start of the day, or nil when no expression reads
 // the time. Plans made on the same day then have the same binding, although now has moved on.
-func (e *Engine) bindInput(exprs map[string]string, vars map[string]any) map[string]any {
+func bindInput(exprs map[string]string, vars map[string]any) map[string]any {
 	reads := false
 	for _, expr := range exprs {
 		reads = reads || contract.ReadsNow(expr)
@@ -740,7 +743,11 @@ func (e *Engine) bindInput(exprs map[string]string, vars map[string]any) map[str
 	if !reads {
 		return nil
 	}
-	now := e.cfg.Now()
+	text, _ := vars["now"].(string)
+	now, err := time.Parse(time.RFC3339, text)
+	if err != nil {
+		return nil
+	}
 	v := maps.Clone(vars)
 	v["now"] = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).Format(time.RFC3339)
 	in, err := evalInput(exprs, v)
@@ -774,13 +781,13 @@ func evalInput(exprs map[string]string, vars map[string]any) (map[string]any, er
 }
 
 // vars are the names a step's expressions see.
-func (e *Engine) vars(s *System, results map[string]any, extra map[string]any) map[string]any {
+func (s *System) vars(results map[string]any, extra map[string]any) map[string]any {
 	steps := make(map[string]any, len(results))
 	for k, v := range results {
 		steps[k] = v
 	}
 	v := map[string]any{"input": s.Bound, "steps": steps, "conn": settings(s.conn), "item": nil, "out": nil, "before": nil,
-		"now": e.cfg.Now().Format(time.RFC3339)}
+		"now": s.now.Format(time.RFC3339)}
 	for k, x := range extra {
 		v[k] = x
 	}
@@ -828,7 +835,7 @@ func (e *Engine) readNow(ctx context.Context, p *Plan, s *System, st *Step, cs c
 		if msg != "" {
 			it.State, ok = StateFailed, false
 		} else if cs.Expect != "" {
-			if v, err := connector.EvalTask(cs.Expect, e.vars(s, results, map[string]any{"out": out, "item": it.Item})); err != nil || v != true {
+			if v, err := connector.EvalTask(cs.Expect, s.vars(results, map[string]any{"out": out, "item": it.Item})); err != nil || v != true {
 				it.State, ok = StateFailed, false
 			}
 		}
@@ -850,7 +857,7 @@ func (e *Engine) readNow(ctx context.Context, p *Plan, s *System, st *Step, cs c
 func (e *Engine) takenHere(s *System, cs contract.Step, it *Item, results map[string]any) *i18n.Msg {
 	why := it.Message
 	if why == "" {
-		v, err := connector.EvalTask(cs.Taken, e.vars(s, results, map[string]any{"out": it.Out, "item": it.Item}))
+		v, err := connector.EvalTask(cs.Taken, s.vars(results, map[string]any{"out": it.Out, "item": it.Item}))
 		if err == nil {
 			if t, _ := v.(string); t != "" {
 				return takenIn(t, s.Conn)
@@ -1031,7 +1038,7 @@ func shown(cs contract.Step, s *System, results map[string]any, it *Item, e *Eng
 		}
 		return nil
 	}
-	vars := e.vars(s, results, map[string]any{"out": it.Out, "item": it.Item})
+	vars := s.vars(results, map[string]any{"out": it.Out, "item": it.Item})
 	sh := &Shown{Label: cs.Show.Label}
 	if cs.Show.Value != "" {
 		v, err := connector.EvalTask(cs.Show.Value, vars)

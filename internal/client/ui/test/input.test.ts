@@ -51,6 +51,17 @@ test("a number shows its default, 0 as well", () => {
   expect(document.querySelector("input")!.value).toBe("0");
 });
 
+test("a day and time with a time zone shows on this computer's clock", () => {
+  const at = new Date(2026, 11, 20, 9, 0);
+  draw({ type: "datetime", default: at.toISOString() });
+  expect(document.querySelector("input")!.value).toBe("2026-12-20T09:00");
+});
+
+test("a day and time without a time zone shows as it is", () => {
+  draw({ type: "datetime", default: "2026-12-20T09:00" });
+  expect(document.querySelector("input")!.value).toBe("2026-12-20T09:00");
+});
+
 test("a list cut at its limit says so", () => {
   drawn = mount(Shown, { target: document.body, props: { shown: { label: "People", columns: ["Name"], rows: [["Mei Chen"], ["Jonas Berg"]], cut: true } } });
   expect(document.body.textContent).toContain("Showing the first 2.");
