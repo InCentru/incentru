@@ -6,7 +6,7 @@
 import { literal } from "../lib/cel";
 import { N_, t, tn } from "../lib/i18n";
 import { to } from "../lib/router";
-import type { Routine, TaskForm, TaskFormSystem, TaskInput, TaskPlan, TaskRun, TaskShown, TaskStepView, TaskSummary, TaskSystemView } from "../lib/types";
+import type { Customer, Routine, TaskForm, TaskFormSystem, TaskInput, TaskPlan, TaskRun, TaskShown, TaskStepView, TaskSummary, TaskSystemView } from "../lib/types";
 
 /** FAMILIES are the kinds of work, in the order Tasks shows them. */
 export const FAMILIES: [string, string][] = [
@@ -23,14 +23,38 @@ export const FAMILIES: [string, string][] = [
 export interface TaskGroup {
   key: string;
   title: string;
-  tasks: { id: string; title: string; line: string; problem?: boolean }[];
+  tasks: TaskRow[];
 }
+
+export interface TaskRow {
+  id: string;
+  title: string;
+  line: string;
+  problem?: boolean;
+  /** The systems to choose one of, for a task that runs on one at a time and that many have. */
+  on?: { id: string; system: string }[];
+}
+
+/** A_FEW is how many systems are named one by one, or shown each with all their changes. */
+export const A_FEW = 3;
+
+/** where names the systems, or counts them when there are more than a few. */
+export const where = (systems: string[] | null | undefined): string =>
+  (systems || []).length > A_FEW ? tn(systems!.length, "{n} system", "{n} systems") : (systems || []).join(", ");
+
+/** once leaves out the tasks of one system that another in the list does on several at once. */
+export function once(tasks: TaskSummary[]): TaskSummary[] {
+  const several = new Set(tasks.filter((k) => k.several && (k.systems || []).length > 1).map((k) => k.id));
+  return tasks.filter((k) => (k.several ? several.has(k.id) : !k.every || !several.has(k.every)));
+}
+
+/** single leaves out the tasks for several systems at once, where a person or a thing of one system is shown. */
+export const single = (tasks: TaskSummary[]): TaskSummary[] => tasks.filter((k) => !k.several);
 
 /** line is what stands under a task's name: where it runs, and that it asks first. */
 export function line(task: TaskSummary): string {
   if (task.problem) return task.problem;
-  const where = (task.systems || []).join(", ");
-  return [where, task.changes ? t("Waits for your OK") : ""].filter(Boolean).join(" · ");
+  return [where(task.systems), task.changes ? t("Waits for your OK") : ""].filter(Boolean).join(" · ");
 }
 
 type Kind = Pick<TaskSummary, "id" | "family" | "joins">;
@@ -49,7 +73,7 @@ export const ownId = (task: string): string => (task.startsWith("own:") ? task.s
  * system, only the tasks that run there.
  */
 export function groups(tasks: TaskSummary[], system?: string | null): TaskGroup[] {
-  const here = system ? tasks.filter((k) => (k.systems || []).includes(system)) : tasks;
+  const here = system ? single(tasks).filter((k) => (k.systems || []).includes(system)) : once(tasks);
   const own = { key: "own", title: t("Your tasks"), tasks: here.filter((k) => k.own).map((k) => ({ id: k.id, title: k.title, line: line(k), problem: !!k.problem })) };
   const shown = nowFirst(here.filter((k) => !k.own));
   const known = new Set(FAMILIES.map(([f]) => f));
@@ -58,7 +82,18 @@ export function groups(tasks: TaskSummary[], system?: string | null): TaskGroup[
     title: t(title),
     tasks: shown
       .filter((k) => (key ? k.family === key : !known.has(k.family || "")))
-      .map((k) => ({ id: k.id, title: k.title, line: line(k) })),
+      .reduce<TaskSummary[][]>((rows, k) => {
+        const row = k.same ? rows.find((r) => r[0].same === k.same) : undefined;
+        if (row) row.push(k);
+        else rows.push([k]);
+        return rows;
+      }, [])
+      .flatMap((row): TaskRow[] =>
+        row.length > A_FEW
+          ? [{ id: row[0].same!, title: row[0].title, line: line({ ...row[0], systems: row.flatMap((k) => k.systems || []) }),
+              on: row.map((k) => ({ id: k.id, system: (k.systems || []).join(", ") })) }]
+          : row.map((k) => ({ id: k.id, title: k.title, line: line(k) })),
+      ),
   }));
   return [own, ...out].filter((g) => g.tasks.length);
 }
@@ -103,7 +138,47 @@ export function changes(systems: TaskSystemView[] | null): ChangeRow[] {
   return rows;
 }
 
-/** leftOut are the administrator rights a plan does not give, system by system. */
+/**
+ * perSystem is one row for each system, those with a problem first: its change, or what its
+ * changes are when it has several.
+ */
+export function perSystem(rows: ChangeRow[]): (ChangeRow & { all: ChangeRow[] })[] {
+  const by = new Map<string, ChangeRow[]>();
+  for (const r of rows) by.set(r.system, [...(by.get(r.system) || []), r]);
+  const out = [...by.entries()].map(([system, all]) => {
+    const problem = [...new Set(all.map((r) => r.problem).filter(Boolean))].join(" ") || undefined;
+    if (all.length === 1) return { ...all[0], problem, all };
+    return { system, what: [...new Set(all.map((r) => r.what))].join(" · "), now: "", after: "", problem, all };
+  });
+  return [...out.filter((r) => r.problem), ...out.filter((r) => !r.problem)];
+}
+
+const WORST = ["failed", "stopped", "running", "waiting", "pending", "scheduled", "undone", "cancelled", "done", "read", "skipped"];
+
+/** systemState is how one system of a run is: the state of its step that matters most. */
+export function systemState(sys: TaskSystemView): string {
+  const states = (sys.steps || []).filter((s) => s.on && !s.skipped).flatMap((s) => (s.items?.length ? s.items.map((i) => i.state || s.state) : [s.state]));
+  return WORST.find((w) => states.includes(w)) || "";
+}
+
+/** failedFirst puts the systems where something failed before the others. */
+export const failedFirst = (systems: TaskSystemView[]): TaskSystemView[] => {
+  const failed = (s: TaskSystemView) => ["failed", "stopped"].includes(systemState(s));
+  return [...systems.filter(failed), ...systems.filter((s) => !failed(s))];
+};
+
+/** PICK is how many systems a task has before they are picked from a list with a search. */
+export const PICK = 6;
+
+/** clientOf is the id of the client whose systems, of all these, are just the ticked ones, or "". */
+export function clientOf(ticked: string[], all: string[], clients: Customer[], of: (system: string) => string | undefined): string {
+  const same = (id: string) => {
+    const theirs = all.filter((s) => of(s) === id);
+    return theirs.length > 0 && theirs.length === ticked.length && theirs.every((s) => ticked.includes(s));
+  };
+  return clients.find((c) => same(c.id))?.id || "";
+}
+
 /**
  * byPerson are the systems of a task in groups, one for each of the people it is for; a task for
  * one person is one group without a name.
@@ -118,6 +193,7 @@ export function byPerson(systems: TaskSystemView[] | null): { n: number; name: s
   return out;
 }
 
+/** leftOut are the administrator rights a plan does not give, system by system. */
 export const leftOut = (systems: TaskSystemView[] | null): { system: string; names: string }[] =>
   (systems || [])
     .filter((s) => !s.off && !s.left_out)
@@ -257,9 +333,9 @@ export function chosen(form: Pick<TaskForm, "steps_by_system">, on: Record<strin
 
 /**
  * routineFrom is a new routine that runs the task again with the same inputs and steps: every
- * week, on this day at this hour, asking first.
+ * week, on this day at this hour, asking first. systems are the ones it runs on, all without them.
  */
-export function routineFrom(form: Pick<TaskForm, "id" | "title" | "inputs">, inputs: Record<string, unknown>, now = new Date(), steps: Record<string, boolean> = {}): Routine {
+export function routineFrom(form: Pick<TaskForm, "id" | "title" | "inputs">, inputs: Record<string, unknown>, now = new Date(), steps: Record<string, boolean> = {}, systems: string[] = []): Routine {
   const input: Record<string, string> = {};
   for (const i of form.inputs) {
     const v = inputs[i.key];
@@ -269,7 +345,7 @@ export function routineFrom(form: Pick<TaskForm, "id" | "title" | "inputs">, inp
   return {
     name: form.title,
     when: { schedule: { every: "week", days: [DAYS[now.getDay()]], at: `${pad(now.getHours())}:00` } },
-    do: [{ task: { id: form.id, input, ...(Object.keys(steps).length ? { steps } : {}) } }],
+    do: [{ task: { id: form.id, input, ...(systems.length ? { systems } : {}), ...(Object.keys(steps).length ? { steps } : {}) } }],
     ask_first: true,
   };
 }

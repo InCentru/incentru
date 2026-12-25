@@ -349,6 +349,12 @@ export interface TaskSummary {
   alone?: boolean;
   /** It can run for every row of a spreadsheet. */
   for_list?: boolean;
+  /** It runs on several systems of a kind at once. */
+  several?: boolean;
+  /** For a task of one system: the task that does the same on several, if there is one. */
+  every?: string;
+  /** Equal for the same task on each system of a kind. */
+  same?: string;
 }
 /** One of the several people a task runs for. */
 export interface TaskPerson {

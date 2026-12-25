@@ -19,6 +19,7 @@
   import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
   import { askedOf, cellFacts, filterName, forMany, leaving, MAX_PEOPLE, pickLeaver, startFor, stateWords } from "./access";
+  import { single } from "./tasks";
 
   let view = $state.raw<AccessView | null>(null);
   let error = $state("");
@@ -27,7 +28,7 @@
   let text = $state(looking.text);
 
   const filter = $derived(app.route.name === "people" ? app.route.arg || "" : "");
-  const tasks = $derived(answers().tasks || []);
+  const tasks = $derived(single(answers().tasks || []));
   const main = $derived(view?.main || null);
   // Without a main list, or with only a part of it, nobody found does not mean there is nobody.
   const canTell = $derived((filter !== "left" && filter !== "not_in_main") || !!main?.whole);

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, test } from "vitest";
-import type { TaskPlan, TaskSummary } from "../src/lib/types";
-import { changes, choosing, count, csv, groups, nowFirst, routineFrom, runState } from "../src/places/tasks";
+import type { Customer, TaskPlan, TaskSummary, TaskSystemView } from "../src/lib/types";
+import { changes, choosing, clientOf, count, csv, failedFirst, groups, nowFirst, once, perSystem, routineFrom, runState, systemState } from "../src/places/tasks";
 
 const task = (id: string, family: string, systems: string[], changes = false): TaskSummary =>
   ({ id, title: id, family, systems, changes, report: !changes, steps: 1 });
@@ -88,4 +88,48 @@ test("a run with a failed step shows as failed while other steps wait", () => {
   const run = { id: "r", task: "t", title: "T", summary: "", by: "You", by_kind: "you" as const, systems: null, can_undo: false };
   expect(runState({ ...run, state: "waiting", failed: true })).toBe("failed");
   expect(runState({ ...run, state: "waiting" })).toBe("waiting");
+});
+
+const names = Array.from({ length: 100 }, (_, i) => `site-${i + 1}`);
+
+test("with many systems, each task is one row", () => {
+  const list = [
+    { ...task("every:website:up", "website", names), several: true },
+    ...names.map((n) => ({ ...task(`task:${n}:up`, "website", [n]), every: "every:website:up", same: "website:up" })),
+    ...names.map((n) => ({ ...task(`task:${n}:refund`, "shop", [n], true), title: "Refund an order", same: "shop:refund" })),
+    { ...task("task:a:pay", "shop", ["a"], true), same: "pay:pay" }, { ...task("task:b:pay", "shop", ["b"], true), same: "pay:pay" },
+  ];
+  const [web, shop] = groups(list);
+  expect(web.tasks).toEqual([{ id: "every:website:up", title: "every:website:up", line: "100 systems" }]);
+  expect(shop.tasks.map((k) => [k.title, k.line, k.on?.length])).toEqual([
+    ["Refund an order", "100 systems · Waits for your OK", 100], ["task:a:pay", "a · Waits for your OK", undefined], ["task:b:pay", "b · Waits for your OK", undefined]]);
+  expect(shop.tasks[0].on![6]).toEqual({ id: "task:site-7:refund", system: "site-7" });
+  // A system's own page keeps its own tasks, and one system left of several needs no task for many.
+  expect(groups(list, "site-7").flatMap((g) => g.tasks.map((k) => k.id))).toEqual(["task:site-7:up", "task:site-7:refund"]);
+  expect(once([{ ...list[0], systems: ["site-1"] }, list[1]]).map((k) => k.id)).toEqual(["task:site-1:up"]);
+});
+
+test("many changes are one line for each system, with problems first", () => {
+  const row = (system: string, what: string, problem?: string) => ({ system, what, now: "1", after: "2", problem });
+  const rows = perSystem([row("a", "Plugin"), row("a", "Theme"), row("b", "Plugin"), row("c", "Plugin", "No room left")]);
+  expect(rows.map((r) => [r.system, r.what, r.after, r.problem])).toEqual([
+    ["c", "Plugin", "2", "No room left"], ["a", "Plugin · Theme", "", undefined], ["b", "Plugin", "2", undefined]]);
+});
+
+test("a system of a run is as its worst step, and the failed ones come first", () => {
+  const sys = (system: string, ...states: string[]): TaskSystemView => ({ system, steps: states.map((state, i) => ({
+    id: `${system}/${i}`, title: "x", changes: true, optional: false, on: true, can_undo: false, state, items: [{ id: `${system}/${i}`, state, can_undo: false }] })) });
+  const list = [sys("a", "done", "done"), sys("b", "done", "failed"), sys("c", "read", "waiting")];
+  expect(list.map(systemState)).toEqual(["done", "failed", "waiting"]);
+  expect(failedFirst(list).map((s) => s.system)).toEqual(["b", "a", "c"]);
+});
+
+test("ticking just the systems of a client is choosing the client", () => {
+  const clients: Customer[] = [{ id: "k1", name: "Example Org", emails: [], systems: [] }, { id: "k2", name: "Example Shop", emails: [], systems: [] }];
+  const of = (s: string) => ({ a: "k1", b: "k1", c: "k2" })[s];
+  expect(clientOf(["b", "a"], ["a", "b", "c", "d"], clients, of)).toBe("k1");
+  expect(clientOf(["a"], ["a", "b", "c"], clients, of)).toBe("");
+  expect(clientOf(["a", "b", "c"], ["a", "b", "c"], clients, of)).toBe("");
+  const r = routineFrom({ id: "every:website:up", title: "Up", inputs: [] }, {}, new Date(2026, 0, 5, 9), {}, ["client:k1"]);
+  expect(r.do[0].task).toEqual({ id: "every:website:up", input: {}, systems: ["client:k1"] });
 });

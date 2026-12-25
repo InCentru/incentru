@@ -7,7 +7,8 @@
   import { literal, readMap, unquote } from "../lib/cel";
   import { t } from "../lib/i18n";
   import { filled, sent } from "../lib/picked";
-  import { needed, stages } from "../places/tasks";
+  import { answers } from "../lib/store.svelte";
+  import { needed, once, ownId, stages, where } from "../places/tasks";
   import type { Do, FindItem, TaskForm, TaskInput, TaskSummary } from "../lib/types";
   import Button from "./Button.svelte";
   import Input from "./Input.svelte";
@@ -77,6 +78,15 @@
     task.steps = Object.keys(steps).length ? steps : undefined;
   }
 
+  // A task runs on all its systems, on those of one client as they are at the time, or on the ones
+  // it was made with.
+  const listed = $derived([...once(tasks), ...tasks.filter((k) => k.id === task.id && !once(tasks).includes(k))]);
+  const clients = $derived(answers().clients || []);
+  const CLIENT = "client:";
+  const choice = $derived(!task.systems?.length ? "" : task.systems.length === 1 && task.systems[0].startsWith(CLIENT) ? task.systems[0] : "kept");
+  const kept = $derived(choice === "kept" ? task.systems : undefined);
+  const severalSystems = $derived(!!form && !ownId(task.id) && (task.systems?.length || (clients.length > 0 && form.steps_by_system.length > 1)));
+
   // The inputs are written back whenever a value changes.
   $effect(() => {
     if (!form) return;
@@ -92,14 +102,25 @@
 <div class="task">
   <div class="field">
     <label for={"task-" + n}>{t("Task")}</label>
-    <select class="in" id={"task-" + n} value={task.id} onchange={(e) => { task.id = e.currentTarget.value; task.input = {}; task.steps = undefined; }}>
+    <select class="in" id={"task-" + n} value={task.id} onchange={(e) => { task.id = e.currentTarget.value; task.input = {}; task.steps = undefined; task.systems = undefined; }}>
       {#if !task.id}<option value="">{t("Choose a task…")}</option>{/if}
       {#if task.id && !tasks.some((k) => k.id === task.id)}<option value={task.id}>{task.id}</option>{/if}
-      {#each tasks as k (k.id)}<option value={k.id}>{k.title}</option>{/each}
+      {#each listed as k (k.id)}<option value={k.id}>{k.same ? `${k.title} · ${where(k.systems)}` : k.title}</option>{/each}
     </select>
   </div>
   {#if error}<p class="bad">{error}</p>{/if}
   {#if form}
+    {#if severalSystems}
+      <div class="field">
+        <label for={"on-" + n}>{t("Systems")}</label>
+        <select class="in" id={"on-" + n} value={choice} onchange={(e) => (task.systems = e.currentTarget.value ? [e.currentTarget.value] : undefined)}>
+          <option value="">{t("All its systems")}</option>
+          {#if kept}<option value="kept" disabled>{where(kept)}</option>{/if}
+          {#if choice.startsWith(CLIENT) && !clients.some((c) => CLIENT + c.id === choice)}<option value={choice}>{t("A client that is gone")}</option>{/if}
+          {#each clients as c (c.id)}<option value={CLIENT + c.id}>{c.name}</option>{/each}
+        </select>
+      </div>
+    {/if}
     {#if optional.length}
       <fieldset class="mode">
         <legend>{t("What should happen?")}</legend>

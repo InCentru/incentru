@@ -38,6 +38,7 @@
   onMount(async () => {
     refreshOverview().catch(() => {});
     ask("connections", "/api/connections").catch(() => {});
+    ask("clients", "/api/clients").catch(() => {});
     get<WatchInfo[] | null>("/api/watches").then((w) => (watches = w || []), () => {});
     get<ReachView>("/api/settings/reach").then((r) => (ways = r.ways), () => {});
     ask("tasks", "/api/tasks").then((k) => (tasks = k.filter((x) => !x.problem)), () => {});

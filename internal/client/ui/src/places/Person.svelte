@@ -29,6 +29,7 @@
   import Section from "../parts/Section.svelte";
   import TaskButtons from "../parts/TaskButtons.svelte";
   import { actionsFor, fitting, forAccount, runsAbout, states } from "./fits";
+  import { single } from "./tasks";
 
   let person = $state.raw<PersonView | null>(null);
   let error = $state("");
@@ -66,7 +67,7 @@
     get<TaskRun[] | null>("/api/runs").then((r) => (runs = r || []), () => {});
   });
 
-  const tasks = $derived(answers().tasks || []);
+  const tasks = $derived(single(answers().tasks || []));
   /** The tasks for this person; one that fits the state of an account comes first. */
   const fits = $derived.by(() => {
     if (!person) return [];

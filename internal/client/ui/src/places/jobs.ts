@@ -7,7 +7,7 @@ import type { Answers } from "../lib/cache";
 import { t } from "../lib/i18n";
 import { to } from "../lib/router";
 import type { IconName } from "../parts/icons";
-import { nowFirst } from "./tasks";
+import { nowFirst, once, where } from "./tasks";
 
 export interface Job {
   key: string;
@@ -22,8 +22,8 @@ const TASKS = 3;
 /** jobs are a few of the tasks the systems offer, then copying safely, adding and checking systems.
  * Finding has the search field above them. */
 export function jobs(a: Answers): Job[] {
-  const tasks = nowFirst(a.tasks || []).slice(0, TASKS).map((k): Job => ({
-    key: k.id, title: k.title, line: (k.systems || []).join(", "), href: to("task", k.id), icon: "task",
+  const tasks = nowFirst(once(a.tasks || [])).slice(0, TASKS).map((k): Job => ({
+    key: k.id, title: k.title, line: where(k.systems), href: to("task", k.id), icon: "task",
   }));
   return [
     ...tasks,

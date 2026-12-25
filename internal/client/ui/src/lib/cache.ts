@@ -67,6 +67,7 @@ export function keepable(a: Answers): Answers {
     // The name of a task a person made may name somebody.
     tasks: a.tasks?.filter((k) => !k.own).map((k) => ({
       id: k.id, title: k.title, family: k.family, systems: k.systems, changes: k.changes, report: k.report, steps: k.steps,
+      several: k.several, every: k.every, same: k.same,
     })),
   };
 }
