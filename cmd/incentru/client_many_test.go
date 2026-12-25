@@ -148,7 +148,9 @@ func TestThirtyWebsitesOfFourClients(t *testing.T) {
 
 	five := slices.Clone(names["Amber Bakery"][:5])
 	list2, err := ops.Tasks(ctx, "")
-	if err != nil || !slices.ContainsFunc(list2, func(k client.TaskSummary) bool { return k.ID == "every:website:up" && k.Several && len(k.Systems) == 30 }) {
+	if err != nil || !slices.ContainsFunc(list2, func(k client.TaskSummary) bool {
+		return k.ID == "every:website:up" && k.Several && len(k.Systems) == 30
+	}) {
 		t.Fatalf("no task for all the websites: %v", err)
 	}
 	plan, err := ops.PreviewTask(ctx, "every:website:up", client.TaskRequest{Only: five})
