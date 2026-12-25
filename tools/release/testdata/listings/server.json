@@ -1,0 +1,36 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "description": "Lets AI tools work on your systems without the model seeing their data or credentials.",
+  "name": "io.github.InCentru/incentru",
+  "packages": [
+    {
+      "identifier": "ghcr.io/incentru/incentru:1.2.3",
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ],
+      "registryType": "oci",
+      "runtimeArguments": [
+        {
+          "description": "Keeps your connections and settings in a volume named incentru",
+          "name": "--volume",
+          "type": "named",
+          "value": "incentru:/var/lib/incentru"
+        }
+      ],
+      "runtimeHint": "docker",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ],
+  "repository": {
+    "source": "github",
+    "url": "https://github.com/InCentru/incentru"
+  },
+  "title": "incentru",
+  "version": "1.2.3",
+  "websiteUrl": "https://incentru.com"
+}

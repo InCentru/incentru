@@ -119,3 +119,6 @@ cosign verify ghcr.io/incentru/incentru:<version> \
   --certificate-identity-regexp '^https://github.com/InCentru/incentru/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
+
+The [code signing policy](code-signing.md) says which Windows files are signed and by whom, and
+[Privacy](privacy.md) says what incentru connects to once it is installed.

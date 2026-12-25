@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
+
+PackageIdentifier: InCentru.InCentru
+PackageVersion: "1.2.3"
+PackageLocale: en-US
+Publisher: InCentru
+PublisherUrl: https://incentru.com
+PublisherSupportUrl: https://github.com/InCentru/incentru/issues
+PrivacyUrl: https://github.com/InCentru/incentru/blob/main/docs/privacy.md
+PackageName: InCentru
+PackageUrl: https://github.com/InCentru/incentru
+License: Apache-2.0
+LicenseUrl: https://github.com/InCentru/incentru/blob/v1.2.3/LICENSE
+ShortDescription: Look after your systems from one app, with or without an AI tool.
+Description: |-
+  InCentru finds anyone across your systems, does everyday jobs from a form that shows what will
+  change and waits for your OK, and tells you when something needs you. Your sign-ins and your data
+  stay on your computer. If you use an AI tool, it can work on your systems while it only sees
+  placeholders in place of people. It needs no account.
+Moniker: incentru
+Tags:
+- access-review
+- ai
+- helpdesk
+- mcp
+- privacy
+- sysadmin
+- website-monitoring
+ReleaseNotesUrl: https://github.com/InCentru/incentru/releases/tag/v1.2.3
+Documentations:
+- DocumentLabel: Documentation
+  DocumentUrl: https://incentru.com/docs/cli/
+ManifestType: defaultLocale
+ManifestVersion: 1.28.0

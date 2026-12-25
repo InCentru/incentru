@@ -5,12 +5,20 @@
 # and on its own for install.sh and self-update), checksums, the multi-arch image (pushed to ghcr.io) and the Homebrew cask, and
 # creates a draft GitHub release with the files; publishing the draft makes it public. The
 # checksums file and the image are signed keyless with cosign: the signature names this workflow,
-# and Sigstore's public transparency log records it. The Windows programs and the macOS app are
-# signed with the publisher's certificates when the `release` environment holds them
-# (WINDOWS_SIGN_PFX, APPLE_DEVELOPER_ID_P12 and the others named in packaging/), and ship unsigned
-# otherwise. The self-update manifests (incentru's and the app's) are signed with the release key, whose public half is in
-# internal/update/release_keys.json. The key is a secret of the GitHub environment `release`, which
-# only tags matching v* can use.
+# and Sigstore's public transparency log records it. The macOS app is signed with the publisher's
+# certificate when the `release` environment holds it (APPLE_DEVELOPER_ID_P12 and the others named
+# in packaging/), and ships unsigned otherwise. So do the Windows programs, their uninstallers and
+# the setups, in one of two ways:
+# - through SignPath, when the environment holds the secret SIGNPATH_API_TOKEN and the variables
+#   SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG and SIGNPATH_SIGNING_POLICY_SLUG. The run then
+#   waits for a person to approve two signing requests at SignPath, the second for the setups that
+#   hold the signed programs, and fails when either isn't approved in time;
+# - or with a certificate in WINDOWS_SIGN_PFX and its password in WINDOWS_SIGN_PASSWORD.
+# When one of them is set up, nothing is released unless Windows finds every signature valid.
+#
+# The self-update manifests (incentru's and the app's) are signed with the release key, whose public
+# half is in internal/update/release_keys.json. The key is a secret of the GitHub environment
+# `release`, which only tags matching v* can use.
 name: Release
 
 on:
@@ -57,8 +65,130 @@ jobs:
           path: ${{ runner.temp }}/desktop
           if-no-files-found: error
 
+  # The Windows programs, their uninstallers and the setups, each signed before the next step puts
+  # it into a file of its own: the programs and the uninstaller go into the setup.
+  windows:
+    runs-on: ubuntu-latest
+    environment: release   # holds the signing secrets, when there are any
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      actions: read   # SignPath reads the run and downloads the files to sign from it
+    env:
+      SIGNPATH: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+      WINDOWS_SIGNED: ${{ secrets.SIGNPATH_API_TOKEN != '' || secrets.WINDOWS_SIGN_PFX != '' }}
+      WINDOWS_SIGN_PFX: ${{ secrets.SIGNPATH_API_TOKEN == '' && secrets.WINDOWS_SIGN_PFX || '' }}
+      WINDOWS_SIGN_PASSWORD: ${{ secrets.WINDOWS_SIGN_PASSWORD }}
+    outputs:
+      signed: ${{ env.WINDOWS_SIGNED }}
+      publisher: ${{ env.SIGNPATH == 'true' && 'SignPath Foundation' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Install NSIS and osslsigncode
+        run: sudo apt-get update && sudo apt-get install -y nsis osslsigncode
+      - name: Build the programs and the uninstallers
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          for arch in amd64 arm64; do
+            packaging/windows/build-programs.sh "$v" "$arch" "build/windows/$arch"
+            packaging/windows/build.sh --uninstaller "$v" "$arch" "build/windows/$arch"
+          done
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+      - name: Upload the programs for signing
+        id: programs
+        if: env.SIGNPATH == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: unsigned-windows-programs
+          path: build/windows
+          if-no-files-found: error
+      - name: Have the programs signed
+        if: env.SIGNPATH == 'true'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb  # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.programs.outputs.artifact-id }}
+          parameters: |
+            version: "${{ env.VERSION }}"
+          # Long enough for a person to approve; both waits fit into the job's six hours.
+          wait-for-completion-timeout-in-seconds: 10200
+          output-artifact-directory: ${{ runner.temp }}/signed-programs
+      - name: Take the signed programs
+        if: env.SIGNPATH == 'true'
+        run: |
+          for arch in amd64 arm64; do
+            for f in incentru.exe incentru-tray.exe uninstall.exe; do
+              cp "$RUNNER_TEMP/signed-programs/$arch/$f" "build/windows/$arch/$f"
+            done
+          done
+      - name: Build the setups
+        run: |
+          mkdir -p build/setups
+          for arch in amd64 arm64; do
+            packaging/windows/build.sh "$VERSION" "$arch" "build/windows/$arch" "build/setups/incentru_setup_windows_$arch.exe"
+          done
+      - name: Upload the setups for signing
+        id: setups
+        if: env.SIGNPATH == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: unsigned-windows-setups
+          path: build/setups
+          if-no-files-found: error
+      - name: Have the setups signed
+        if: env.SIGNPATH == 'true'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb  # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.setups.outputs.artifact-id }}
+          parameters: |
+            version: "${{ env.VERSION }}"
+          wait-for-completion-timeout-in-seconds: 10200
+          output-artifact-directory: ${{ runner.temp }}/signed-setups
+      - name: Take the signed setups
+        if: env.SIGNPATH == 'true'
+        run: |
+          for arch in amd64 arm64; do
+            cp "$RUNNER_TEMP/signed-setups/incentru_setup_windows_$arch.exe" build/setups/
+          done
+      - run: cp build/setups/*.exe build/windows/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: windows
+          path: build/windows
+          if-no-files-found: error
+
+  # Windows itself checks the version of every program and, when they are signed, the signatures.
+  windows-check:
+    needs: windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: windows
+          path: build/windows
+      - shell: pwsh
+        env:
+          SIGNED: ${{ needs.windows.outputs.signed }}
+          PUBLISHER: ${{ needs.windows.outputs.publisher }}
+        run: |
+          $files = (Get-ChildItem build/windows -Recurse -Filter *.exe).FullName
+          if ($files.Count -ne 8) { throw "expected 8 programs, found $($files.Count)" }
+          packaging/windows/check-programs.ps1 -Version $env:GITHUB_REF_NAME.Substring(1) `
+            -Signed:($env:SIGNED -eq 'true') -Publisher $env:PUBLISHER -Files $files
+
   release:
-    needs: desktop
+    needs: [desktop, windows, windows-check]
     runs-on: ubuntu-latest
     environment: release   # holds INCENTRU_PUBLIC_RELEASE_SIGNING_KEY; only v* tags may use it
     permissions:
@@ -96,8 +226,11 @@ jobs:
           merge-multiple: true
           path: build/desktop
       - run: chmod 755 build/desktop/*
-      - name: Install NSIS and osslsigncode for the Windows setups
-        run: sudo apt-get update && sudo apt-get install -y nsis osslsigncode
+      # goreleaser takes the Windows programs from here in place of its own builds (use-built.sh).
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: windows
+          path: build/windows
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de  # v7.3.0
         with:
           version: "~> v2"
@@ -105,8 +238,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
-          WINDOWS_SIGN_PFX: ${{ secrets.WINDOWS_SIGN_PFX }}
-          WINDOWS_SIGN_PASSWORD: ${{ secrets.WINDOWS_SIGN_PASSWORD }}
+          WINDOWS_PROGRAMS: required
       # Go finds a module in a subdirectory by a tag with the directory's path in front.
       - name: Tag the Go SDK
         run: |
@@ -136,21 +268,11 @@ jobs:
           go run ./tools/release verify -desktop -dir "$desktop" -keys internal/update/release_keys.json
           gh release upload "$GITHUB_REF_NAME" "$desktop/desktop-manifest.json" "$desktop/desktop-manifest.sig" --clobber
       # The Windows setups: incentru.exe and the tray in one per-user installer per architecture.
-      - name: Build the Windows setups
+      - name: Upload the Windows setups
         env:
-          WINDOWS_SIGN_PFX: ${{ secrets.WINDOWS_SIGN_PFX }}
-          WINDOWS_SIGN_PASSWORD: ${{ secrets.WINDOWS_SIGN_PASSWORD }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          for arch in amd64 arm64; do
-            dir="$RUNNER_TEMP/windows-$arch"; mkdir -p "$dir"
-            for id in incentru incentru-tray; do
-              path=$(jq -r --arg id "$id" --arg a "$arch" '[.[] | select(.type == "Binary" and .goos == "windows" and .goarch == $a and .extra.ID == $id)][0].path' dist/artifacts.json)
-              cp "$path" "$dir/$id.exe"
-            done
-            packaging/windows/build.sh "${GITHUB_REF_NAME#v}" "$arch" "$dir" "dist/incentru_setup_windows_$arch.exe"
-          done
-          gh release upload "$GITHUB_REF_NAME" dist/incentru_setup_windows_amd64.exe dist/incentru_setup_windows_arm64.exe --clobber
+          gh release upload "$GITHUB_REF_NAME" build/windows/incentru_setup_windows_amd64.exe build/windows/incentru_setup_windows_arm64.exe --clobber
       # The AppImages: incentru and the app in one file per architecture, which installs both for
       # the user and opens the app.
       - name: Build the AppImages
@@ -213,3 +335,30 @@ jobs:
           cd "$RUNNER_TEMP"
           cosign sign-blob --bundle checksums.txt.sigstore.json checksums.txt --yes
           gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" checksums.txt checksums.txt.sigstore.json --clobber
+
+  # The files that list this version in winget and in the MCP registry, as an artifact of the run.
+  # A maintainer checks and submits them once the release is public (packaging/listings/README.md).
+  listings:
+    needs: checksums
+    # Runs when the macOS job failed too, as the checksums do. Pre-releases aren't listed.
+    if: ${{ !cancelled() && needs.checksums.result == 'success' && !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # read the draft release, which needs write access
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Write the listings
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" -D "$RUNNER_TEMP" -p checksums.txt
+          go run ./tools/release listings -version "$GITHUB_REF_NAME" -checksums "$RUNNER_TEMP/checksums.txt" \
+            -date "$(date -u +%F)" -out "$RUNNER_TEMP/listings"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: listings
+          path: ${{ runner.temp }}/listings
+          if-no-files-found: error

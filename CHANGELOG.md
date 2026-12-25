@@ -4,6 +4,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **[Privacy](docs/privacy.md) and a [code signing policy](docs/code-signing.md).** One page says what incentru
+  connects to, by itself and when you ask, and what it keeps. The other says which files are signed, by whom and
+  who approves it. The Windows setup links to the first, and says that it adds the `incentru` command to your PATH.
+- **Windows shows the name, version and icon** of `incentru.exe` and `incentru-tray.exe` in a file's Properties.
+- **Use incentru from its container image with an AI tool.** See
+  [In a container](docs/ai-tools.md#in-a-container).
 - **Copy safely from any app.** Copy a text, choose **Make what I copied safe** in the menu of incentru's icon, and
   paste it without names, into an AI chat in the browser or anywhere else. **Put the names back in what I copied** does
   the reverse with the answer. A shortcut for both can be turned on in Settings, and `incentru-tray --copy safe` or

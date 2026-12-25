@@ -438,10 +438,16 @@ jobs:
         run: |
           $inst = Join-Path $env:LOCALAPPDATA 'Programs\InCentru'
           $state = Join-Path $env:APPDATA 'incentru'
-          Start-Process (Join-Path $env:RUNNER_TEMP 'setup\incentru_setup_windows_amd64.exe') -ArgumentList '/S' -Wait
-          foreach ($f in 'incentru.exe', 'incentru-tray.exe', 'uninstall.exe') {
-            if (-not (Test-Path (Join-Path $inst $f))) { throw "the setup did not install $f" }
-          }
+          $setup = Join-Path $env:RUNNER_TEMP 'setup\incentru_setup_windows_amd64.exe'
+          Start-Process $setup -ArgumentList '/S' -Wait
+          $files = @($setup) + ('incentru.exe', 'incentru-tray.exe', 'uninstall.exe' | ForEach-Object { Join-Path $inst $_ })
+          foreach ($f in $files) { if (-not (Test-Path $f)) { throw "the setup did not install $f" } }
+          # The signatures count only once Windows trusts the certificate they were made with.
+          $refused = $false
+          try { packaging/windows/check-programs.ps1 -Version 0.0.0-ci -Signed -Files $files } catch { $refused = $true; "refused as expected: $_" }
+          if (-not $refused) { throw 'a signature by an unknown publisher passed' }
+          Import-Certificate (Join-Path $env:RUNNER_TEMP 'setup\publisher.crt') -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          packaging/windows/check-programs.ps1 -Version 0.0.0-ci -Signed -Publisher 'Example Publisher' -Files $files
           $run = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').'incentru-client'
           if ($run -ne "`"$inst\incentru-tray.exe`" --background") { throw "the Run value is $run" }
           Start-Process (Join-Path $inst 'incentru-tray.exe') -ArgumentList '--background'
@@ -473,19 +479,32 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
         with:
           go-version-file: go.mod
-      - run: sudo apt-get update && sudo apt-get install -y nsis desktop-file-utils
+      - run: sudo apt-get update && sudo apt-get install -y nsis osslsigncode desktop-file-utils python3-jsonschema python3-yaml
+      # The setup as a release makes it, signed with a certificate made here, which the Windows job
+      # trusts before it checks the signatures. Without the certificate it builds unsigned.
       - name: Windows setup
         run: |
-          dir="$RUNNER_TEMP/windows"; mkdir -p "$dir"
-          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o "$dir/incentru.exe" ./cmd/incentru
-          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags=-H=windowsgui -o "$dir/incentru-tray.exe" ./cmd/incentru-tray
-          packaging/windows/build.sh 0.0.0-ci amd64 "$dir" "$RUNNER_TEMP/incentru_setup_windows_amd64.exe"
-          test -s "$RUNNER_TEMP/incentru_setup_windows_amd64.exe"
+          dir="$RUNNER_TEMP/windows"; out="$RUNNER_TEMP/setup"; cert="$RUNNER_TEMP/cert"; mkdir -p "$dir" "$out" "$cert"
+          packaging/windows/build-programs.sh 0.0.0-ci amd64 "$dir"
+          packaging/windows/build.sh 0.0.0-ci amd64 "$dir" "$RUNNER_TEMP/unsigned.exe"
+          test -s "$RUNNER_TEMP/unsigned.exe"
+          openssl req -x509 -newkey rsa:3072 -nodes -keyout "$cert/key.pem" -out "$out/publisher.crt" -days 2 \
+            -subj "/O=Example Org/CN=Example Publisher" -addext extendedKeyUsage=codeSigning -addext basicConstraints=critical,CA:FALSE
+          openssl pkcs12 -export -inkey "$cert/key.pem" -in "$out/publisher.crt" -out "$cert/cert.pfx" -passout pass:ci
+          WINDOWS_SIGN_PFX="$(base64 -w0 "$cert/cert.pfx")"; export WINDOWS_SIGN_PFX WINDOWS_SIGN_PASSWORD=ci
+          for f in incentru.exe incentru-tray.exe; do packaging/windows/sign.sh "$dir/$f"; done
+          packaging/windows/build.sh --uninstaller 0.0.0-ci amd64 "$dir"
+          packaging/windows/build.sh 0.0.0-ci amd64 "$dir" "$out/incentru_setup_windows_amd64.exe"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: windows-setup
-          path: ${{ runner.temp }}/incentru_setup_windows_amd64.exe
+          path: ${{ runner.temp }}/setup
           if-no-files-found: error
+      - name: The listings match the schemas of winget and the MCP registry
+        run: |
+          printf '%064d  incentru_setup_windows_%s.exe\n' 1 amd64 2 arm64 > "$RUNNER_TEMP/checksums.txt"
+          go run ./tools/release listings -version 1.2.3 -checksums "$RUNNER_TEMP/checksums.txt" -date 2026-01-02 -out "$RUNNER_TEMP/listings"
+          /usr/bin/python3 packaging/listings/check.py "$RUNNER_TEMP/listings"
       - name: macOS app
         run: |
           dir="$RUNNER_TEMP/macos"; mkdir -p "$dir"
@@ -499,7 +518,7 @@ jobs:
             "$dir/InCentru.app/Contents/Info.plist"
           test -x "$dir/InCentru.app/Contents/MacOS/incentru" && test -x "$dir/InCentru.app/Contents/MacOS/incentru-tray"
       - run: desktop-file-validate packaging/linux/incentru.desktop
-      - run: sh -n install.sh packaging/linux/AppRun packaging/linux/build-appimage.sh packaging/desktop/build-tray.sh packaging/desktop/build-tray-linux.sh
+      - run: sh -n install.sh packaging/windows/build-programs.sh packaging/windows/build.sh packaging/windows/sign.sh packaging/windows/use-built.sh packaging/linux/AppRun packaging/linux/build-appimage.sh packaging/desktop/build-tray.sh packaging/desktop/build-tray-linux.sh
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de  # v7.3.0
         with:
           version: "~> v2"

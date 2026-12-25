@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 The InCentru owners
+  SPDX-License-Identifier: Apache-2.0
+
+  The SignPath artifact configuration: what the release workflow sends to be signed. SignPath keeps
+  its own copy, so a change here has to be made in the SignPath project too. A request holds either
+  the programs and uninstallers of both architectures or the two setups, and is refused when a file
+  carries another product name or version.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file-set product-name="InCentru" product-version="${version}">
+      <include path="**/*.exe" min-matches="2" max-matches="unbounded" />
+      <for-each>
+        <authenticode-sign hash-algorithm="sha256" description="InCentru" description-url="https://github.com/InCentru/incentru" />
+      </for-each>
+    </pe-file-set>
+  </zip-file>
+</artifact-configuration>

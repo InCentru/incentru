@@ -40,6 +40,35 @@ call `connections` and `discover` first, pass placeholders such as `[name 2]` ba
 `.github/copilot-instructions.md`), between `<!-- incentru:start -->` and `<!-- incentru:end -->`
 markers, and replaces it there next time.
 
+## In a container
+
+With Docker and no incentru installed, an AI tool can run the image. Everything incentru keeps is then in a
+volume, here called `incentru`. Give the tool this as its MCP server:
+
+```json
+{
+  "mcpServers": {
+    "incentru": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "--volume", "incentru:/var/lib/incentru", "ghcr.io/incentru/incentru", "mcp"]
+    }
+  }
+}
+```
+
+To add systems and to approve changes, run the app on the same volume and open the link it prints:
+
+```sh
+docker run -d --name incentru-app --network host --volume incentru:/var/lib/incentru \
+  ghcr.io/incentru/incentru client --no-browser
+docker logs incentru-app
+```
+
+The app answers only on the computer it runs on (127.0.0.1), which is why it needs `--network host`. In
+Docker Desktop, turn on host networking in its settings first. The link works once;
+`docker exec incentru-app incentru client --no-browser` prints a new one. Without the app running, an AI
+tool can read, but a change it asks for can't be approved.
+
 ## Local models
 
 Any MCP-capable chat app that runs a local model works the same way. For LM Studio, run

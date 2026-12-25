@@ -1,9 +1,9 @@
 # Release builds: static binaries for every supported platform, archives, deb and rpm packages
 # with the incentru app and its desktop entry, the app's builds, a multi-arch container image and
 # a Homebrew cask. A tag v* runs it in the release workflow, which first builds the app for Linux
-# and macOS into build/desktop/ (it needs cgo there), and then creates a draft GitHub release with
-# every file, adds the Windows setups, the AppImages and the macOS disk image and signs the
-# checksums of them all.
+# and macOS into build/desktop/ (it needs cgo there) and the Windows programs into build/windows/
+# (where they are signed), and then creates a draft GitHub release with every file, adds the
+# Windows setups, the AppImages and the macOS disk image and signs the checksums of them all.
 #
 # Build everything locally into dist/, without signing or pushing anything, once build/desktop/
 # holds incentru-tray_linux_amd64 and incentru-tray_linux_arm64 (packaging/desktop/):
@@ -25,8 +25,9 @@ builds:
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
     hooks:
-      # Signs the Windows programs when the release has a code-signing certificate.
-      post: packaging/windows/sign.sh "{{ .Path }}"
+      # Takes the Windows program from build/windows/ when it is there: the one with the icon and
+      # version, signed when the release has a certificate.
+      post: packaging/windows/use-built.sh "{{ .Os }}" "{{ .Arch }}" "{{ .Path }}"
   # The incentru app for Windows, which the Windows setup installs beside incentru.exe. It needs
   # no cgo, unlike the Linux and macOS builds of the app.
   - id: incentru-tray
@@ -39,7 +40,7 @@ builds:
     goos: [windows]
     goarch: [amd64, arm64]
     hooks:
-      post: packaging/windows/sign.sh "{{ .Path }}"
+      post: packaging/windows/use-built.sh "{{ .Os }}" "{{ .Arch }}" "{{ .Path }}"
 
 archives:
   # The bare binary, which install.sh downloads, named for the platform it runs on.
@@ -139,6 +140,8 @@ dockers_v2:
       org.opencontainers.image.description: Lets AI tools work on your systems without the model seeing their data or credentials.
       org.opencontainers.image.version: "{{ .Version }}"
       org.opencontainers.image.licenses: Apache-2.0
+      # Proves to the MCP registry that the image belongs to the entry of this name.
+      io.modelcontextprotocol.server.name: io.github.InCentru/incentru
 
 # `brew install incentru/tap/incentru`, from the tap repository InCentru/homebrew-tap. The
 # release workflow pushes the cask there with a deploy key; a release candidate leaves it alone.
@@ -178,6 +181,8 @@ release:
   replace_existing_draft: true
   prerelease: auto
   name_template: "v{{ .Version }}"
+  footer: |
+    [Code signing policy](https://github.com/InCentru/incentru/blob/main/docs/code-signing.md) · [Privacy](https://github.com/InCentru/incentru/blob/main/docs/privacy.md)
   # The install script is a release file, so releases/latest/download/install.sh resolves.
   extra_files:
     - glob: install.sh

@@ -17,4 +17,6 @@ Until the first stable release, only the latest release receives security fixes.
 
 Credentials are opened only on the machine `incentru` runs on, and the AI model gets placeholders
 in place of values. [The security model](docs/security-model.md) says who sees what, what the model
-can still learn, and what `incentru` does not protect against.
+can still learn, and what `incentru` does not protect against. [Privacy](docs/privacy.md) lists
+what it connects to, and the [code signing policy](docs/code-signing.md) says which files are signed
+and by whom.
