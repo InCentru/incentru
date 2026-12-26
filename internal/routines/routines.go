@@ -395,6 +395,40 @@ func (e *Engine) Save(r contract.Routine) (contract.Routine, error) {
 	})
 }
 
+// Add keeps a routine brought from another computer, under its own id, on or off as given; on, it
+// starts from now. A routine with that id that is here already is ErrHere.
+func (e *Engine) Add(r contract.Routine, on bool) error {
+	if err := Check(r); err != nil {
+		return err
+	}
+	if !ValidID(r.ID) {
+		return fmt.Errorf("%q is not a routine id", r.ID)
+	}
+	for _, f := range e.st.fromFiles() {
+		if f.Routine.ID == r.ID {
+			return ErrHere
+		}
+	}
+	now := e.cfg.Now()
+	return e.st.update(func(f *stateFile) error {
+		rs, err := e.st.saved()
+		if err != nil {
+			return err
+		}
+		if slices.ContainsFunc(rs, func(x contract.Routine) bool { return x.ID == r.ID }) {
+			return ErrHere
+		}
+		if err := e.st.writeSaved(append(rs, r)); err != nil {
+			return err
+		}
+		s := f.of(r.ID)
+		*s = state{}
+		turnOn(s, now)
+		s.Off = !on
+		return nil
+	})
+}
+
 // FromReady turns a ready-made routine on with the inputs: it becomes a routine of its own.
 func (e *Engine) FromReady(key string, inputs map[string]any) (contract.Routine, error) {
 	rr := contract.ReadyRoutineByKey(key)

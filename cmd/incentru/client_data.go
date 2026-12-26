@@ -130,14 +130,14 @@ func (o *nodeOps) ExportSetup(ctx context.Context, passphrase string) (client.Se
 	return client.SetupFile{Name: setupFileName(time.Now()), Text: string(out)}, nil
 }
 
-func (o *nodeOps) ImportSetup(ctx context.Context, file, passphrase string, preview bool) (client.ImportResult, error) {
+func (o *nodeOps) ImportSetup(ctx context.Context, file, passphrase string, preview, routinesOn bool) (client.ImportResult, error) {
 	pass := []byte(passphrase)
 	defer clear(pass)
 	install := func(ctx context.Context, key, version string) error {
 		_, err := integrations.Install(ctx, marketSource(o.directory, o.getenv), integrations.Dir(o.directory), key, version)
 		return err
 	}
-	res, err := importSetup(ctx, o.directory, []byte(file), pass, preview, install)
+	res, err := importSetup(ctx, o.directory, []byte(file), pass, preview, routinesOn, install)
 	if err != nil {
 		if errors.Is(err, setupfile.ErrPassphrase) || errors.Is(err, setupfile.ErrNotSetupFile) || errors.Is(err, setupfile.ErrNewer) {
 			return client.ImportResult{}, client.Problemf(http.StatusBadRequest, "%v", err)

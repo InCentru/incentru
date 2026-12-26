@@ -84,7 +84,7 @@ brew install incentru/tap/incentru
 # the systemd service (not started; see cloud.md) and an InCentru entry in the apps menu
 sudo apt install ./incentru_linux_amd64.deb     # or: sudo dnf install ./…rpm
 
-# the container image
+# the container image (to run it as a server, see home-server.md)
 docker run --rm ghcr.io/incentru/incentru version
 
 # from source, with Go

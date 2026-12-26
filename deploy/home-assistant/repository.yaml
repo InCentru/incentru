@@ -1,0 +1,3 @@
+# Home Assistant reads this file at the root of a repository of apps.
+name: InCentru
+url: https://github.com/InCentru/incentru

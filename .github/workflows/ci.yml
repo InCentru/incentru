@@ -283,6 +283,25 @@ jobs:
             exit 1
           fi
 
+  # The container image as a server: set up with the compose file, paired with the code in its log,
+  # and started from folders it may and may not use.
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version-file: go.mod
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1  # v4.4.0
+      - name: The image pairs with an app and runs a routine, on amd64 and arm64
+        run: |
+          for arch in amd64 arm64; do
+            docker build -q --platform "linux/$arch" -t "incentru-test:$arch" .
+            docker pull -q --platform "linux/$arch" alpine:3
+            INCENTRU_TEST_IMAGE="incentru-test:$arch" INCENTRU_TEST_PLATFORM="linux/$arch" \
+              go test ./cmd/incentru -count=1 -v -run 'TestTheComposeFileMakesAServer|TestTheFolderAContainerIsGiven'
+          done
+
   # Everything that is neither a test nor needs a target system, in one job that shares one
   # build cache: the protocol, licenses, known vulnerabilities, and a static build for every OS and
   # architecture the agent ships for.

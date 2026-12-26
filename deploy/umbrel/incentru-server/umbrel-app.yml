@@ -1,0 +1,24 @@
+manifestVersion: 1
+id: incentru-server
+name: incentru
+tagline: Runs your routines day and night
+category: automation
+version: "latest"
+port: 7438
+description: >-
+  incentru looks after your systems: it checks them, does everyday jobs and tells you when something
+  needs you. This is its server, so routines run when your own computer is off.
+
+
+  It has no page of its own to open: you use it from the incentru app on your computer. After
+  installing, open this app's log: it shows a pairing code. In the incentru app, open Settings,
+  Server and team, Connect to a server, and type umbrel.local and the code.
+developer: InCentru
+website: https://incentru.com
+repo: https://github.com/InCentru/incentru
+support: https://github.com/InCentru/incentru/issues
+icon: https://raw.githubusercontent.com/InCentru/incentru/main/cmd/incentru-tray/icons/incentru-256.png
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""

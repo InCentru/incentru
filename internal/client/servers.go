@@ -227,6 +227,19 @@ func (s *Server) serverRoutes(mux *http.ServeMux) {
 		}
 		reply(w, s.serversView(r.Context()))
 	})
+	mux.HandleFunc("GET /api/servers/my-setup", func(w http.ResponseWriter, r *http.Request) {
+		if !s.fullSession(w, r) {
+			return
+		}
+		answer(w, s, call(func() (MySetup, error) { return s.mySetup(r.Context()) }))
+	})
+	mux.HandleFunc("GET /api/servers/set-up", func(w http.ResponseWriter, r *http.Request) {
+		if !s.fullSession(w, r) {
+			return
+		}
+		reply(w, serverSetUp)
+	})
+	mux.HandleFunc("POST /api/servers/{id}/copy-setup", s.copySetup)
 	for _, m := range []string{"GET", "POST", "PUT", "DELETE"} {
 		mux.HandleFunc(m+" /api/servers/{id}/api/", s.proxy)
 	}

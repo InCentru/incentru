@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -24,7 +25,7 @@ import (
 // serviceDir is the state directory of the service installed here, for the commands that ask
 // it something with its launch key, which only an administrator may read.
 func serviceDir(command string, stderr io.Writer) (string, int, bool) {
-	if !isAdmin() {
+	if !isAdmin() && !runsInContainer() {
 		return "", complain(stderr, 2, "run '%s' %s", command, adminHow), false
 	}
 	dir, ok := installedServerDir()
@@ -63,10 +64,22 @@ func serverPair(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		if strings.Contains(err.Error(), "401") {
 			return complain(stderr, 1, "this service runs as a node of InCentru Cloud: apps reach it through InCentru Cloud")
 		}
-		return complain(stderr, 1, "the service does not answer (%v): see '%s'", err, asAdmin("incentru server status"))
+		return complain(stderr, 1, "the service does not answer (%v): see '%s'", err, serverCommand("incentru server status"))
 	}
 	before, _ := pairedApps(ctx, dir)
 	addresses := client.PrivateAddresses()
+	if runsInContainer() {
+		// The container's own addresses reach it from its host only.
+		addresses = nil
+		if a := pairAddress(os.Getenv); a != "" {
+			if host, port, err := net.SplitHostPort(a); err == nil {
+				addresses = []string{host}
+				if n, err := strconv.Atoi(port); err == nil {
+					pc.Port = n
+				}
+			}
+		}
+	}
 	shown := make([]string, len(addresses))
 	for i, a := range addresses {
 		shown[i] = a
@@ -77,7 +90,7 @@ func serverPair(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	fmt.Fprintf(stdout, "Pairing code for %s:\n\n    %s\n\n", pc.Name, pairing.ShowCode(pc.Code))
 	fmt.Fprintln(stdout, "In the incentru app on your computer, open Settings, Server and team, Connect to a server,")
 	and := "and type"
-	if discoveryOn(dir) {
+	if discoveryOn(dir) && !runsInContainer() {
 		fmt.Fprintf(stdout, "pick %s under On this network and type the code. If it isn't listed,\n", pc.Name)
 		and = "type"
 	}
@@ -114,7 +127,7 @@ func serverPair(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		case <-tick.C:
 		}
 		if time.Now().After(pc.Expires) {
-			fmt.Fprintf(stdout, "The code expired. Run '%s' for a new one.\n", asAdmin("incentru server pair"))
+			fmt.Fprintf(stdout, "The code expired. Run '%s' for a new one.\n", serverCommand("incentru server pair"))
 			return 1
 		}
 		apps, err := pairedApps(ctx, dir)
@@ -192,7 +205,7 @@ func serverApps(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return complain(stderr, 1, "the service does not answer (%v)", err)
 	}
 	if len(apps) == 0 {
-		fmt.Fprintf(stdout, "No app is paired with this server. Run '%s' to pair one.\n", asAdmin("incentru server pair"))
+		fmt.Fprintf(stdout, "No app is paired with this server. Run '%s' to pair one.\n", serverCommand("incentru server pair"))
 		return 0
 	}
 	for _, a := range apps {

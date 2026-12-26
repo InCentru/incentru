@@ -1,0 +1,56 @@
+# incentru for CasaOS: Install a customized app, Import, Docker Compose.
+name: incentru
+services:
+  incentru:
+    image: ghcr.io/incentru/incentru:latest
+    container_name: incentru
+    restart: unless-stopped
+    ports:
+      - target: 7438
+        published: "7438"
+        protocol: tcp
+    environment:
+      INCENTRU_NAME: "Home server"
+      # Routines run at the times of this time zone.
+      TZ: $TZ
+    volumes:
+      - type: bind
+        source: /DATA/AppData/incentru
+        target: /var/lib/incentru
+    # It starts as root only to make the folder above its own, then runs as an ordinary user.
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: [/tmp]
+    x-casaos:
+      ports:
+        - container: "7438"
+          description:
+            en_us: The incentru app on your computer connects here
+      volumes:
+        - container: /var/lib/incentru
+          description:
+            en_us: Your systems, their passwords, routines and the server's key
+x-casaos:
+  architectures: [amd64, arm64]
+  main: incentru
+  author: InCentru
+  developer: InCentru
+  category: Utilities
+  icon: https://raw.githubusercontent.com/InCentru/incentru/main/cmd/incentru-tray/icons/incentru-256.png
+  title:
+    en_us: incentru
+  tagline:
+    en_us: Runs your routines day and night
+  description:
+    en_us: >-
+      incentru looks after your systems: it checks them, does everyday jobs and tells you when
+      something needs you. This is its server. It has no page of its own: you use it from the
+      incentru app on your computer.
+  tips:
+    before_install:
+      en_us: >-
+        The app's log shows a pairing code. In the incentru app on your computer, open Settings,
+        Server and team, Connect to a server, and type this machine's address and the code.

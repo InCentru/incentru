@@ -8,6 +8,7 @@
   import { N_, t, tn } from "../lib/i18n";
   import { app, clearCache, refreshOverview, toast } from "../lib/store.svelte";
   import { onServer } from "../lib/target.svelte";
+  import type { ImportedRoutine } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import HereOnly from "../parts/HereOnly.svelte";
@@ -35,6 +36,8 @@
     systems_kept?: string[] | null;
     tasks_added?: string[] | null;
     tasks_kept?: string[] | null;
+    routines_added?: ImportedRoutine[] | null;
+    routines_kept?: string[] | null;
     settings?: boolean;
     integrations_added?: string[] | null;
     integrations_missing?: string[] | null;
@@ -151,10 +154,11 @@
   let importText = "";
   let previewed = $state<Preview | null>(null);
   let imported = $state(false);
+  let routinesOn = $state(false);
   const check = () => run("check", async () => {
     importError = "";
     previewed = null;
-    imported = false;
+    imported = routinesOn = false;
     const f = files?.[0];
     if (!f) { importError = t("Choose the setup file first."); return; }
     if (f.size > 4_000_000) { importError = t("That file is too large to be a setup file."); return; }
@@ -166,7 +170,7 @@
     }
   });
   const bringIn = () => run("bring", async () => {
-    previewed = await post<Preview>("/api/data/import", { file: importText, passphrase: importPass, preview: false });
+    previewed = await post<Preview>("/api/data/import", { file: importText, passphrase: importPass, preview: false, routines_on: routinesOn });
     imported = true;
     importPass = "";
     importText = "";
@@ -305,11 +309,19 @@
         {@const r = previewed}
         <div class="result" role="status">
           {#if date(r.created)}<p class="quiet">{t("Saved {date}.", { date: date(r.created) })}</p>{/if}
-          {#each [[imported ? t("Added") : t("To add"), r.systems_added], [t("Already here, left as they are"), r.systems_kept], [imported ? t("Tasks added") : t("Tasks to add"), r.tasks_added], [t("Tasks already here, left as they are"), r.tasks_kept], [imported ? t("Installed from the marketplace") : t("To install from the marketplace"), r.integrations_added]] as [title, list]}
+          {#each [[imported ? t("Added") : t("To add"), r.systems_added], [t("Already here, left as they are"), r.systems_kept], [imported ? t("Tasks added") : t("Tasks to add"), r.tasks_added], [t("Tasks already here, left as they are"), r.tasks_kept], [imported ? t("Routines added") : t("Routines to add"), (r.routines_added || []).map((x) => x.name)], [t("Routines already here, left as they are"), r.routines_kept], [imported ? t("Installed from the marketplace") : t("To install from the marketplace"), r.integrations_added]] as [title, list]}
             {#if list && list.length}<strong>{title}</strong><ul>{#each list as n}<li>{n}</li>{/each}</ul>{/if}
           {/each}
           {#if r.settings}<p>{imported ? t("Your privacy choices, safety rules and other settings were brought in too.") : t("Your privacy choices, safety rules and other settings come too, as this computer has no systems yet.")}</p>{/if}
           {#if r.integrations_missing?.length}<p>{t("Add {names} again.", { names: r.integrations_missing.join(", ") })} <a href="#connect">{t("Open Systems")}</a></p>{/if}
+          {#if r.routines_added?.some((x) => x.was_on)}
+            {#if !imported}
+              <label class="check"><input type="checkbox" bind:checked={routinesOn} />{t("Turn its routines on here")}</label>
+              <p class="quiet">{t("Leave this off if they still run on the other computer, so they don't run twice.")}</p>
+            {:else if !routinesOn}
+              <p>{t("Its routines are turned off here.")} <a href="#routines">{t("Open Routines")}</a></p>
+            {/if}
+          {/if}
           {#if imported}
             <p>{t("Done. Next:")} <a href="#ai-tools">{t("connect your AI tool")}</a></p>
           {:else}

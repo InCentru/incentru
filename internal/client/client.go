@@ -235,8 +235,8 @@ type Ops interface {
 	// computer: the connections with their secrets, the person's settings and own locks.
 	ExportSetup(ctx context.Context, passphrase string) (SetupFile, error)
 	// ImportSetup opens a setup file with passphrase and brings it in; with preview it changes
-	// nothing and says what it would do.
-	ImportSetup(ctx context.Context, file, passphrase string, preview bool) (ImportResult, error)
+	// nothing and says what it would do. Its routines come in off, or with routinesOn as they were.
+	ImportSetup(ctx context.Context, file, passphrase string, preview, routinesOn bool) (ImportResult, error)
 	// DeleteEverything removes what incentru keeps on this computer, the activity record
 	// included; confirm must be set. It is refused while the computer is in an organisation.
 	DeleteEverything(ctx context.Context, confirm bool) (Overview, error)
@@ -311,6 +311,15 @@ type SetupFile struct {
 	Text string `json:"text"`
 }
 
+// ImportedRoutine is a routine a setup file brought in.
+type ImportedRoutine struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// WasOn says it was on where the file was made, On that it is on here.
+	WasOn bool `json:"was_on"`
+	On    bool `json:"on"`
+}
+
 // ImportResult is what bringing a setup file in did, or would do.
 type ImportResult struct {
 	// Created is when the file was made.
@@ -331,6 +340,10 @@ type ImportResult struct {
 	// those already here, left as they are.
 	TasksAdded []string `json:"tasks_added"`
 	TasksKept  []string `json:"tasks_kept"`
+	// RoutinesAdded are the routines brought in; RoutinesKept the names of those already here,
+	// left as they are.
+	RoutinesAdded []ImportedRoutine `json:"routines_added"`
+	RoutinesKept  []string          `json:"routines_kept"`
 }
 
 // IntegrationsView is the marketplace as this machine sees it.

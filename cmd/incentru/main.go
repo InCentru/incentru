@@ -86,6 +86,9 @@ func main() {
 	if len(args) > 0 {
 		command = args[0]
 	}
+	if inContainer(os.Getenv) && !preparesItself(args) {
+		dropToOwner(stateDir(flagValue(args, "state-dir"), os.Getenv))
+	}
 	var directory string
 	staged := runsStaged[command]
 	if staged {

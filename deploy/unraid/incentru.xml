@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>incentru</Name>
+  <Repository>ghcr.io/incentru/incentru:latest</Repository>
+  <Registry>https://github.com/InCentru/incentru/pkgs/container/incentru</Registry>
+  <Network>bridge</Network>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/InCentru/incentru/issues</Support>
+  <Project>https://github.com/InCentru/incentru</Project>
+  <Overview>Runs incentru's routines day and night: it looks after your systems, does everyday jobs and tells you when something needs you. It has no web page: you use it from the incentru app on your computer. The container's log shows a pairing code; in the app, open Settings, Server and team, Connect to a server, and type this machine's address and the code.</Overview>
+  <Category>Tools:Utilities</Category>
+  <WebUI/>
+  <Icon>https://raw.githubusercontent.com/InCentru/incentru/main/cmd/incentru-tray/icons/incentru-256.png</Icon>
+  <ExtraParams>--user=0:0 --cap-drop=ALL --cap-add=CHOWN --cap-add=DAC_OVERRIDE --cap-add=SETGID --cap-add=SETUID --security-opt=no-new-privileges:true --read-only --tmpfs=/tmp --restart=unless-stopped</ExtraParams>
+  <Config Name="Port for the app" Target="7438" Default="7438" Mode="tcp" Description="The incentru app on your computer connects here." Type="Port" Display="always" Required="true" Mask="false">7438</Config>
+  <Config Name="State folder" Target="/var/lib/incentru" Default="/mnt/user/appdata/incentru" Mode="rw" Description="Your systems, their passwords, routines and the server's key. Give it a folder of its own." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/incentru</Config>
+  <Config Name="Name" Target="INCENTRU_NAME" Default="Home server" Mode="" Description="What the app calls this server." Type="Variable" Display="always" Required="false" Mask="false">Home server</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="The user incentru runs as and its folder belongs to." Type="Variable" Display="advanced" Required="false" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="The group incentru runs as." Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
+  <Config Name="Pairing code" Target="INCENTRU_PAIR_CODE" Default="first-start|every-start|off" Mode="" Description="When the log shows a pairing code: first-start, while no app is paired; every-start, to pair another app; off, never." Type="Variable" Display="advanced" Required="false" Mask="false">first-start</Config>
+</Container>

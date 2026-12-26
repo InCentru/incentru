@@ -95,7 +95,7 @@ func TestSetupFileBringsTheTasksPeopleMade(t *testing.T) {
 		preview     bool
 		added, kept []string
 	}{{true, []string{"Say it twice"}, []string{}}, {false, []string{"Say it twice"}, []string{}}, {false, []string{}, []string{"Say it twice"}}} {
-		res, err := applySetup(ctx, b.directory, p, step.preview, nil)
+		res, err := applySetup(ctx, b.directory, p, step.preview, false, nil)
 		if err != nil || !slices.Equal(res.TasksAdded, step.added) || !slices.Equal(res.TasksKept, step.kept) {
 			t.Fatalf("%+v: %v %+v", step, err, res)
 		}

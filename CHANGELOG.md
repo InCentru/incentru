@@ -4,6 +4,18 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Run incentru day and night on a NAS or a small server.** The container image is now a server the app connects to,
+  with a pairing code in the container's log and everything in one folder. There is a compose file for any machine with
+  Docker, and steps for Synology, Unraid, Umbrel, CasaOS and Home Assistant. **Server and team** asks where incentru
+  will run and shows the steps for it. See [Run incentru on a NAS or a small server](docs/home-server.md).
+- **The container image's default command is now `server run`, not `up`.** With a setup key, or once enrolled, it still
+  runs as a node of InCentru Cloud. Without one it now listens for apps on port 7438, which nothing reaches until you
+  publish the port. If you give the command `up` yourself, nothing changes.
+- **Copy your setup to a server in one step.** **Copy my setup** in **Server and team** brings your systems, tasks and
+  routines to a server the app is connected to, and stops the routines on your computer so they don't run twice.
+- **A setup file now holds your routines.** They come in turned off, unless you tick **Turn its routines on here** or
+  give `incentru data import --routines-on`.
+- **A server on its own passes `incentru health`.** Before, only a node did.
 - **Update an integration from the app.** When the marketplace has a newer version of an integration, **Add a system**
   says **Update available** with an **Update** button, and the page of each system that uses it has an **Update to**
   button, which then checks the system again. The app uses the new version at once. It also looks for new versions once

@@ -179,7 +179,7 @@ func TestASetupFileCarriesTheOwnWords(t *testing.T) {
 	if _, err := other.SetOwnWords(ctx, []string{"mei chen", "Jonas"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := applySetup(ctx, other.directory, p, false, nil); err != nil {
+	if _, err := applySetup(ctx, other.directory, p, false, false, nil); err != nil {
 		t.Fatal(err)
 	}
 	if w, err := other.OwnWords(ctx); err != nil || !slices.Equal(w.Words, []string{"mei chen", "Jonas", "Blue Heron"}) {

@@ -1,0 +1,12 @@
+name: incentru
+version: "1"
+slug: incentru
+description: Runs incentru's routines day and night, for the incentru app on your computer
+url: https://github.com/InCentru/incentru
+arch: [amd64, aarch64]
+startup: application
+boot: auto
+ports:
+  7438/tcp: 7438
+ports_description:
+  7438/tcp: The incentru app on your computer connects here

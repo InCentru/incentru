@@ -73,8 +73,8 @@ var deviceDenied = []string{
 	"GET /api/sign-in/{id}",
 	// The server's membership of InCentru Cloud and its keys.
 	"POST /api/join", "POST /api/leave", "POST /api/recover", "POST /api/trust",
-	// Everything the server keeps, at once.
-	"POST /api/data/export", "POST /api/data/import", "POST /api/data/delete",
+	// Everything the server keeps, at once. A setup file may come in: it only adds.
+	"POST /api/data/export", "POST /api/data/delete",
 }
 
 // allows reports whether a session of scope may make the API request method p.

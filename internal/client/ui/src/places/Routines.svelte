@@ -150,7 +150,7 @@
   </ul>
 </Section>
 
-<p class="quiet">{t("Routines run while incentru runs on this computer. To run them day and night, run incentru on a server.")}</p>
+<p class="quiet">{t("Routines run while incentru runs on this computer.")} <a href={to("server")}>{t("Run them day and night on a server")}</a></p>
 
 <style>
   .list{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}

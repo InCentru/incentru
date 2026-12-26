@@ -202,7 +202,7 @@ func TestEveryTextHasRomanian(t *testing.T) {
 var bareText = regexp.MustCompile(`"[A-Z][a-z']+[ ,][^"]*[a-z.?!:…]"`)
 
 // notShown are sentence-like strings in the page code that a person never reads as Client text.
-var notShown = []string{`"Bearer "`, `"Content-Type"`, `"Accept-Language"`}
+var notShown = []string{`"Home Assistant"`, `"Bearer "`, `"Content-Type"`, `"Accept-Language"`}
 
 func TestPageHasNoBareText(t *testing.T) {
 	sources := uiSources(t)

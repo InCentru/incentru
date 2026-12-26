@@ -42,6 +42,9 @@ const maxOpenAPIBody = 1 << 20
 // maxImportBody is the largest body POST /api/data/import reads: a whole setup file.
 const maxImportBody = 4 << 20
 
+// importTimeout is how long bringing a setup file in may take, with the integrations it needs.
+const importTimeout = 5 * time.Minute
+
 // joinTimeout bounds joining an organisation, retries included.
 const joinTimeout = 60 * time.Second
 
@@ -926,16 +929,19 @@ func (s *Server) routes() http.Handler {
 			File       string `json:"file"`
 			Passphrase string `json:"passphrase"`
 			Preview    bool   `json:"preview"`
+			RoutinesOn bool   `json:"routines_on"`
 		}
 		if !decode(w, r, &in) {
 			return
 		}
 		if !in.Preview {
+			// Integrations may have to come from the marketplace.
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(importTimeout))
 			s.write.Lock()
 			defer s.write.Unlock()
 		}
 		answer(w, s, call(func() (ImportResult, error) {
-			return s.ops.ImportSetup(r.Context(), in.File, in.Passphrase, in.Preview)
+			return s.ops.ImportSetup(r.Context(), in.File, in.Passphrase, in.Preview, in.RoutinesOn)
 		}))
 	})
 	mux.HandleFunc("POST /api/data/delete", func(w http.ResponseWriter, r *http.Request) {

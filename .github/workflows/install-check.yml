@@ -83,6 +83,13 @@ jobs:
           for p in linux/amd64 linux/arm64; do
             docker run --rm --platform "$p" "ghcr.io/incentru/incentru:$V" version | grep -F "incentru $V $p"
           done
+      - name: Without a command, the image is a server that shows a pairing code
+        run: |
+          for p in linux/amd64 linux/arm64; do
+            c="$(docker run -d --platform "$p" "ghcr.io/incentru/incentru:$V")"
+            timeout 60 sh -c "until docker logs $c 2>&1 | grep -F 'Pairing code for incentru:'; do sleep 1; done"
+            docker rm -f "$c"
+          done
       - name: The signatures name the release workflow
         run: |
           id=(--certificate-identity-regexp '^https://github.com/InCentru/incentru/' --certificate-oidc-issuer https://token.actions.githubusercontent.com)

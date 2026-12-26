@@ -159,6 +159,13 @@ func (s *Server) NewCode(rights string) (code string, expires time.Time, err err
 	return code, expires, nil
 }
 
+// Pending reports whether a code waits for an app: made, not yet spent and not expired.
+func (s *Server) Pending() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.code != nil && s.now().Before(s.code.expires)
+}
+
 // PairRequest is what the app sends to pair.
 type PairRequest struct {
 	Name  string `json:"name"`

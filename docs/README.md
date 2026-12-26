@@ -44,6 +44,7 @@ Let an AI tool work on your systems while it only sees placeholders.
 
 For routines that run day and night, and for teams.
 
+- [Run incentru on a NAS or a small server](home-server.md): in a container, with the pairing code in its log.
 - [Servers](servers.md): install incentru on a server and connect the app to it.
 - [Run your own relay](relay.md): let apps reach a server from other networks.
 - [InCentru Cloud](cloud.md): one place for many machines.

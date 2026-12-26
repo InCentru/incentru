@@ -102,8 +102,12 @@ func serviceSystem(stderr io.Writer) service.System {
 }
 
 // installedServerDir is the state directory of the incentru service installed on this machine,
-// when there is one and this process may change it (as an administrator).
+// when there is one and this process may change it (as an administrator). In a container it is
+// the state folder of the server the container runs.
 func installedServerDir() (string, bool) {
+	if runsInContainer() {
+		return stateDir("", os.Getenv), true
+	}
 	if !isAdmin() {
 		return "", false
 	}
@@ -141,6 +145,9 @@ func serverInstall(args []string, stdout, stderr io.Writer, getenv func(string) 
 	userName := flags.String("user", "", "macOS: the user the service runs as (default: the user who ran sudo)")
 	if code, ok := parseFlags(flags, args); !ok {
 		return code
+	}
+	if runsInContainer() {
+		return complain(stderr, 2, "incentru already runs as a server in this container")
 	}
 	if !isAdmin() {
 		return complain(stderr, 2, "run 'server install' %s", adminHow)
@@ -225,6 +232,9 @@ func serverUninstall(args []string, stdout, stderr io.Writer) int {
 	if code, ok := parseFlags(flags, args); !ok {
 		return code
 	}
+	if runsInContainer() {
+		return complain(stderr, 2, "incentru runs in a container: remove the container to remove it")
+	}
 	if !isAdmin() {
 		return complain(stderr, 2, "run 'server uninstall' %s", adminHow)
 	}
@@ -247,6 +257,11 @@ func serverRun(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		return complain(stderr, 2, "server run takes options only, not %q", positional[0])
 	}
 	dir := stateDir(*l.dir, getenv)
+	if inContainer(getenv) {
+		if err := prepareContainer(dir, getenv); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+	}
 	getenv = withSettings(dir, getenv)
 	serve := func(ctx context.Context, stdout, stderr io.Writer) int {
 		if getenv("INCENTRU_SETUP_KEY") != "" || enrolled(dir) {
@@ -288,6 +303,9 @@ func serverStatus(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	if code, ok := parseFlags(flags, args); !ok {
 		return code
 	}
+	if runsInContainer() {
+		return containerStatus(ctx, stdout)
+	}
 	sys := serviceSystem(io.Discard)
 	st, err := service.Status(sys)
 	if errors.Is(err, service.ErrUnsupported) {
@@ -316,42 +334,69 @@ func serverStatus(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		}
 	}
 	if st.Running {
-		var app client.AppState
-		if err := clientRequest(ctx, st.StateDir, "GET", "/api/app", &app); err == nil {
-			switch app.Needs.Count {
-			case 0:
-				fmt.Fprintln(stdout, "  Waiting:      nothing needs you")
-			case 1:
-				fmt.Fprintln(stdout, "  Waiting:      1 thing needs you")
-			default:
-				fmt.Fprintf(stdout, "  Waiting:      %d things need you\n", app.Needs.Count)
-			}
-			var rs []client.RoutineSummary
-			if err := clientRequest(ctx, st.StateDir, "GET", "/api/routines", &rs); err == nil {
-				if line := routinesLine(rs); line != "" {
-					fmt.Fprintf(stdout, "  Routines:     %s\n", line)
-				}
-			}
-			if apps, err := pairedApps(ctx, st.StateDir); err == nil {
-				listen := cmp.Or(withSettings(st.StateDir, os.Getenv)("INCENTRU_PAIR_LISTEN"), envFileValue("INCENTRU_PAIR_LISTEN"),
-					":"+strconv.Itoa(pairing.DefaultPort))
-				fmt.Fprintf(stdout, "  Apps:         %d paired, connecting on %s\n", len(apps), listen)
-				if discoveryOn(st.StateDir) {
-					fmt.Fprintln(stdout, "  Nearby apps:  find this server on the local network")
-				} else {
-					fmt.Fprintln(stdout, "  Nearby apps:  type this server's address")
-				}
-				var rv client.RelayView
-				if err := clientRequest(ctx, st.StateDir, "GET", "/api/server/relay", &rv); err == nil {
-					fmt.Fprintf(stdout, "  Relay:        %s\n", relayLine(rv))
-				}
-			}
-		} else if !isAdmin() {
+		if printServerState(ctx, st.StateDir, stdout) == nil {
+			return 0
+		}
+		if !isAdmin() {
 			fmt.Fprintln(stdout, "  Run it "+adminHow+" to see what waits and when routines run.")
 		}
 		return 0
 	}
 	return 3
+}
+
+// containerStatus is serverStatus in a container, where no service manager is asked.
+func containerStatus(ctx context.Context, stdout io.Writer) int {
+	dir := stateDir("", os.Getenv)
+	if enrolled(dir) {
+		fmt.Fprintln(stdout, "incentru runs in this container as a node of InCentru Cloud. 'incentru status' says more.")
+		return 0
+	}
+	fmt.Fprintln(stdout, "incentru runs in this container, on its own, with no account.")
+	fmt.Fprintf(stdout, "  Version:      %s\n", version.Version)
+	fmt.Fprintf(stdout, "  State folder: %s\n", dir)
+	if err := printServerState(ctx, dir, stdout); err != nil {
+		fmt.Fprintf(stdout, "  The server does not answer (%v): see the container's log.\n", err)
+		return 3
+	}
+	return 0
+}
+
+// printServerState prints what the server that runs on dir says of itself.
+func printServerState(ctx context.Context, dir string, stdout io.Writer) error {
+	var app client.AppState
+	err := clientRequest(ctx, dir, "GET", "/api/app", &app)
+	if err == nil {
+		switch app.Needs.Count {
+		case 0:
+			fmt.Fprintln(stdout, "  Waiting:      nothing needs you")
+		case 1:
+			fmt.Fprintln(stdout, "  Waiting:      1 thing needs you")
+		default:
+			fmt.Fprintf(stdout, "  Waiting:      %d things need you\n", app.Needs.Count)
+		}
+		var rs []client.RoutineSummary
+		if err := clientRequest(ctx, dir, "GET", "/api/routines", &rs); err == nil {
+			if line := routinesLine(rs); line != "" {
+				fmt.Fprintf(stdout, "  Routines:     %s\n", line)
+			}
+		}
+		if apps, err := pairedApps(ctx, dir); err == nil {
+			listen := cmp.Or(withSettings(dir, os.Getenv)("INCENTRU_PAIR_LISTEN"), envFileValue("INCENTRU_PAIR_LISTEN"),
+				":"+strconv.Itoa(pairing.DefaultPort))
+			fmt.Fprintf(stdout, "  Apps:         %d paired, connecting on %s\n", len(apps), listen)
+			if discoveryOn(dir) && !runsInContainer() {
+				fmt.Fprintln(stdout, "  Nearby apps:  find this server on the local network")
+			} else {
+				fmt.Fprintln(stdout, "  Nearby apps:  type this server's address")
+			}
+			var rv client.RelayView
+			if err := clientRequest(ctx, dir, "GET", "/api/server/relay", &rv); err == nil {
+				fmt.Fprintf(stdout, "  Relay:        %s\n", relayLine(rv))
+			}
+		}
+	}
+	return err
 }
 
 func serverLogs(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -364,6 +409,9 @@ func serverLogs(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	if *lines < 1 {
 		return complain(stderr, 2, "-n must be at least 1")
+	}
+	if runsInContainer() {
+		return complain(stderr, 2, "incentru runs in a container: its messages are in the container's log")
 	}
 	st, err := service.Status(serviceSystem(io.Discard))
 	if err != nil {

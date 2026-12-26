@@ -1,0 +1,17 @@
+version: "3.7"
+
+# There is no app_proxy: its sign-in page is for browsers, and the incentru app connects to the
+# server directly, with keys of its own.
+services:
+  server:
+    image: ghcr.io/incentru/incentru:latest
+    restart: on-failure
+    user: "1000:1000"
+    ports:
+      - "7438:7438"
+    environment:
+      INCENTRU_NAME: "Umbrel"
+    volumes:
+      - ${APP_DATA_DIR}/data:/var/lib/incentru
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
