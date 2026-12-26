@@ -68,7 +68,7 @@ func TestRecoverReachesTheNode(t *testing.T) {
 	done := make(chan struct{})
 	go func() { Serve(ctx, path, f, slog.New(slog.NewTextHandler(io.Discard, nil))); close(done) }()
 	for range 100 {
-		if _, err := os.Stat(path); err == nil {
+		if info, err := os.Stat(path); err == nil && info.Mode().Perm()&0o077 == 0 {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
