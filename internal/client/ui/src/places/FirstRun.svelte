@@ -21,8 +21,8 @@
   import Mark from "../parts/Mark.svelte";
   import SiteDown from "../parts/SiteDown.svelte";
   import {
-    aiOptions, doneTitle, findings, foundLines, kindOf, KINDS, NO_AI, nextLine, nextTasks, offered, OTHER, OTHER_AI, setupTool, signedLine, steps, toTurnOn,
-    type Offered, type Tool,
+    aiOptions, doneTitle, findings, foundLines, guideFor, kindOf, KINDS, NO_AI, nextLine, nextTasks, offered, OTHER, OTHER_AI, setupTool, signedLine, steps, toTurnOn,
+    type Guide, type Offered, type Tool,
   } from "./firstrun";
   import { CHECK_UP, newCheckUp } from "./checkup";
   import { looksLikeAddress } from "./recognise";
@@ -69,10 +69,13 @@
   let looking = $state(true);
   let taken = $state<string[]>([]);
   let tools = $state<Tool[]>([]);
+  let guides = $state<Guide[]>([]);
   let error = $state("");
   let busy = $state("");
 
   onMount(async () => {
+    // The questions work without the guides.
+    get<Guide[] | null>("/api/guides").then((l) => (guides = l || []), () => {});
     try {
       const [all, have, mcp] = await Promise.all([
         get<ConnectorInfo[] | null>("/api/connectors"),
@@ -99,6 +102,7 @@
   const chosen = $derived(here?.options.find((o) => o.key === option) || here?.options[0]);
   const offer = $derived(chosen && "offer" in chosen ? chosen : undefined);
   const connector = $derived(chosen && !("offer" in chosen) ? chosen : undefined);
+  const guide = $derived(here && guideFor(guides, here.kind.key));
   const options = $derived(aiOptions(tools));
 
   function go(step: number) {
@@ -325,6 +329,7 @@
               <h1>{t("Sign in to {system}", { system: t(here.kind.inSentence ?? here.kind.name) })}</h1>
               <p>{t("incentru keeps the sign-in encrypted on this computer and never sends it anywhere else.")}</p>
             {/if}
+            {#if guide}<a class="guide" href={guide.url} target="_blank" rel="noopener noreferrer">{t("Step-by-step guide: {title}", { title: guide.title })}</a>{/if}
           </div>
           {#if s.signed[here.kind.key]}
             <div class="said" role="status">
@@ -439,6 +444,7 @@
   h1{margin:0;font-size:32px;line-height:1.2;font-weight:600}
   h1.big{font-size:40px;line-height:1.15}
   .words p{margin:0;font-size:17px;line-height:1.5;color:var(--text-2)}
+  .guide{align-self:flex-start;font-size:15px;color:var(--text-2)}
   .choices{display:flex;flex-direction:column;gap:12px}
   .choice,.tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;box-sizing:border-box;font:inherit;text-align:left;cursor:pointer;color:var(--text);text-decoration:none}
   .choice{padding:20px 24px;border-radius:16px;border:1px solid var(--border-strong);background:var(--surface)}

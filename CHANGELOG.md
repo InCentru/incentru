@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Guides for a WordPress site, a small shop, an office and a helpdesk.** Each goes from installing incentru to a
+  check-up, a task and a routine, with pictures and no AI tool. Quick start links to the one for the system you are
+  connecting, and **Help** in Settings says what each guide is for. The guides on WordPress users, Google Workspace
+  accounts and sharing tickets without names no longer need an AI tool either. See [Guides](docs/guides/README.md).
 - **The Windows app says when WebView2 is missing.** Its window needs Microsoft Edge WebView2, which comes with Windows
   10 and 11. On a computer without it the app opens in the browser as before, and a notification now says what to
   install. The window then opens without restarting the app.

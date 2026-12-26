@@ -5,7 +5,7 @@ import type { ReachSettings } from "../src/lib/types";
 import { expect, test } from "vitest";
 import type { ReadyRoutine, TaskSummary } from "../src/lib/types";
 import {
-  aiOptions, doneTitle, findings, foundLines, KINDS, NO_AI, nextLine, nextTasks, offered, setupTool, signedLine, steps, toTurnOn,
+  aiOptions, doneTitle, findings, foundLines, guideFor, KINDS, NO_AI, nextLine, nextTasks, offered, setupTool, signedLine, steps, toTurnOn,
 } from "../src/places/firstrun";
 import { settingsRows } from "../src/places/settings";
 
@@ -127,4 +127,14 @@ test("a check the person turned off stays off", () => {
   const ready = [r("morning_check"), r("check_up"), r("site_down", { id: "site-down" }), r("weekly", { id: "weekly", on: true }), r("absent", { available: false }),
     r("leaving", { task: "recipe:someone_leaving" }), r("asks", { inputs: [{ key: "to", label: "To", type: "emails", required: true }] })];
   expect(toTurnOn(ready).map((x) => x.key)).toEqual(["morning_check", "check_up"]);
+});
+
+test("a tile's guide is the one that names it", () => {
+  const guides = [
+    { title: "Office", url: "https://example.org/office", kinds: ["google", "microsoft"] },
+    { title: "Accounts", url: "https://example.org/accounts" },
+  ];
+  expect(guideFor(guides, "microsoft")?.title).toBe("Office");
+  expect(guideFor(guides, "files")).toBeUndefined();
+  expect(guideFor([], "google")).toBeUndefined();
 });

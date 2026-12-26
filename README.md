@@ -230,8 +230,9 @@ them, and every request, change and refusal goes into a record that shows if any
 
 - **Using the app.** [The app](docs/client.md), [Find people and things](docs/find.md),
   [Tasks](docs/tasks.md), [Routines](docs/routines.md), [Share without names](docs/share-without-names.md)
-  and [Guides](docs/guides/README.md): step-by-step guides with no terminal, such as managing
-  WordPress users or unlocking a Google Workspace account.
+  and [Guides](docs/guides/README.md): step by step, for [a WordPress site](docs/guides/wordpress-site.md),
+  [a small shop](docs/guides/woocommerce-shop.md), [an office](docs/guides/office.md) or
+  [a helpdesk](docs/guides/helpdesk.md).
 - **AI tools.** [AI tools](docs/ai-tools.md), [Masking](docs/masking.md) and
   [Locks and local policy](docs/locks.md).
 - **Servers and Cloud.** [Servers](docs/servers.md), [Secrets and org keys](docs/secrets.md) and the
