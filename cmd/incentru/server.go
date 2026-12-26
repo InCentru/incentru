@@ -375,8 +375,8 @@ func printServerState(ctx context.Context, dir string, stdout io.Writer) error {
 		default:
 			fmt.Fprintf(stdout, "  Waiting:      %d things need you\n", app.Needs.Count)
 		}
-		var rs []client.RoutineSummary
-		if err := clientRequest(ctx, dir, "GET", "/api/routines", &rs); err == nil {
+		var rs client.ServerRoutines
+		if err := clientRequest(ctx, dir, "GET", "/api/server/routines", &rs); err == nil {
 			if line := routinesLine(rs); line != "" {
 				fmt.Fprintf(stdout, "  Routines:     %s\n", line)
 			}
@@ -524,24 +524,13 @@ func discoveryOn(stateDir string) bool {
 
 // routinesLine says how many routines are on and when the next scheduled one runs, such as
 // "2 on, next tomorrow at 08:00"; empty when none is on.
-func routinesLine(rs []client.RoutineSummary) string {
-	on := 0
-	var next *client.RoutineSummary
-	for i, r := range rs {
-		if !r.On {
-			continue
-		}
-		on++
-		if r.NextWords != "" && (next == nil || r.Next.Before(next.Next)) {
-			next = &rs[i]
-		}
-	}
-	if on == 0 {
+func routinesLine(rs client.ServerRoutines) string {
+	if rs.On == 0 {
 		return ""
 	}
-	line := fmt.Sprintf("%d on", on)
-	if next != nil {
-		line += ", next " + next.NextWords
+	line := fmt.Sprintf("%d on", rs.On)
+	if rs.Next != "" {
+		line += ", next " + rs.Next
 	}
 	return line
 }

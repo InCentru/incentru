@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **`incentru server status` shows its `Routines:` line.** The line, with how many routines are on and when the next one
+  runs, was missing on every server.
 - **`incentru tasks run` says when a lookup failed, and why.** A step that could not read what it needs, such as when a
   token may not read groups, is now marked `!` with the system's message. Before, it looked like one that worked.
 - **Newer Microsoft Entra ID, Keycloak and Okta integrations are bundled.** Undoing a created user now works in all three.

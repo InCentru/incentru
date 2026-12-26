@@ -472,7 +472,7 @@ var keyless = map[string]bool{
 	"POST /api/app/copy-safe": true, "POST /api/app/names-back": true, "POST /api/app/shortcuts": true,
 	"POST /api/server/pair-code": true, "GET /api/server/apps": true, "POST /api/server/unpair": true,
 	"GET /api/server/relay": true, "POST /api/server/relay": true, "DELETE /api/server/relay": true,
-	"POST /api/server/rights": true,
+	"POST /api/server/rights": true, "GET /api/server/routines": true,
 }
 
 // langWriter carries the language of the request it answers, so errors are written in it.

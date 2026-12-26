@@ -15,6 +15,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/pairing"
 )
 
 func TestClientTurnsOnAReadyRoutine(t *testing.T) {
@@ -93,12 +94,19 @@ func TestRoutinesRunOnceTheMachineHasAKey(t *testing.T) {
 		t.Fatalf("saved: %v %+v", err, s)
 	}
 	go ops.runRoutines(ctx, func(client.Notice) error { return nil })
+	pair, err := pairing.OpenServer(directory, "home")
+	if err != nil {
+		t.Fatal(err)
+	}
+	startClient(t, client.Config{Ops: ops, Log: quietLog(), StateDir: directory, Pair: pair, PairListen: "127.0.0.1:0"})
 	deadline := time.Now().Add(10 * time.Second)
 	for {
 		list, err := ops.Routines(ctx)
 		if err == nil && len(list) == 1 && list[0].NextWords != "" {
-			if line := routinesLine(list); !strings.HasPrefix(line, "1 on, next ") {
-				t.Fatalf("status line: %q", line)
+			// `incentru server status` asks the running server, and says the same.
+			var out bytes.Buffer
+			if err := printServerState(ctx, directory, &out); err != nil || !strings.Contains(out.String(), "  Routines:     1 on, next "+list[0].NextWords+"\n") {
+				t.Fatalf("server status: %v\n%s", err, out.String())
 			}
 			break
 		}

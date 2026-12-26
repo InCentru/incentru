@@ -34,7 +34,14 @@ func runningClient(t *testing.T, dir string) *client.Server {
 	t.Helper()
 	getenv := func(n string) string { return map[string]string{"INCENTRU_STATE_DIR": dir}[n] }
 	ops := &nodeOps{directory: dir, explicitDir: true, getenv: getenv, log: quietLog()}
-	s, err := client.Start(client.Config{Ops: ops, StateDir: dir})
+	return startClient(t, client.Config{Ops: ops, StateDir: dir})
+}
+
+// startClient starts the Client cfg describes and records it in its state folder.
+func startClient(t *testing.T, cfg client.Config) *client.Server {
+	t.Helper()
+	dir := cfg.StateDir
+	s, err := client.Start(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

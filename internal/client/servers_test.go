@@ -157,6 +157,54 @@ func TestAWrongCodeSaysSoInWords(t *testing.T) {
 	}
 }
 
+// scheduledOps has two routines on, one of them on a schedule, and one off.
+type scheduledOps struct{ fakeOps }
+
+func (scheduledOps) Routines(context.Context) ([]RoutineSummary, error) {
+	return []RoutineSummary{
+		{ID: "leaving", Name: "Someone leaves", On: true},
+		{ID: "morning-check", Name: "Morning check", On: true, Next: time.Now().Add(time.Hour), NextWords: "today at 08:00"},
+		{ID: "off", Name: "Off", Next: time.Now(), NextWords: "now"},
+	}, nil
+}
+
+// The launch key reads how many routines are on and when the next one runs, not the routines.
+func TestLaunchKeyReadsOnlyTheCountOfRoutines(t *testing.T) {
+	server := startPairServer(t, "Office server", scheduledOps{})
+	link, err := server.newLinkFor("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, ok := server.exchange(link)
+	if !ok {
+		t.Fatal("no session")
+	}
+	get := func(path, key string) (int, string) {
+		t.Helper()
+		req, _ := http.NewRequest("GET", fmt.Sprintf("http://127.0.0.1:%d%s", server.Port(), path), nil)
+		req.Header.Set("Authorization", "Bearer "+key)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, strings.TrimSpace(string(raw))
+	}
+	if code, body := get("/api/server/routines", server.Key()); code != 200 || body != `{"on":2,"next":"today at 08:00"}` {
+		t.Fatalf("with the launch key: %d %s", code, body)
+	}
+	if code, _ := get("/api/server/routines", session); code != http.StatusUnauthorized {
+		t.Fatalf("with a session: %d", code)
+	}
+	if code, _ := get("/api/routines", server.Key()); code != http.StatusUnauthorized {
+		t.Fatalf("the launch key read the routines: %d", code)
+	}
+	if allows(ScopeDevice, "GET", "/api/server/routines") {
+		t.Error("a paired app may ask as the server's own command does")
+	}
+}
+
 // Every deny-list entry names a route the Client has, so none is out of date.
 func TestEveryRouteADeviceMayNotUseExists(t *testing.T) {
 	src := routePatterns(t)

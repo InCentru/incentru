@@ -196,11 +196,7 @@ func (s *Server) appState(ctx context.Context) AppState {
 		}
 	}
 	if rs, err := s.ops.Routines(ctx); err == nil {
-		var next *RoutineSummary
-		for i, r := range rs {
-			if r.On && r.NextWords != "" && (next == nil || r.Next.Before(next.Next)) {
-				next = &rs[i]
-			}
+		for _, r := range rs {
 			// What a routine found and told of here, as Home shows it until it is marked as seen.
 			if r.Unseen != "" {
 				out.Needs.Count++
@@ -209,7 +205,7 @@ func (s *Server) appState(ctx context.Context) AppState {
 				}
 			}
 		}
-		if next != nil {
+		if next := nextRoutine(rs); next != nil {
 			out.NextRoutine = &AppItem{Text: i18n.T(lang, "Routines (next: %s)", next.NextWords), Route: "tasks"}
 		}
 	}
