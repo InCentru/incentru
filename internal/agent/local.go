@@ -91,13 +91,20 @@ func (a *Agent) readOnly(inv *agentv2.Invoke) bool {
 // RunStandalone keeps a node that has no control plane alive until ctx ends: it writes the
 // heartbeat, with StandalonePrefix, so that `health` passes.
 func (a *Agent) RunStandalone(ctx context.Context) error {
+	KeepStandaloneBeat(ctx, a.cfg.StateDir)
+	return nil
+}
+
+// KeepStandaloneBeat writes the heartbeat of a machine without a control plane to dir, with
+// StandalonePrefix, until ctx ends.
+func KeepStandaloneBeat(ctx context.Context, dir string) {
 	tick := time.NewTicker(standaloneBeat)
 	defer tick.Stop()
 	for {
-		a.writeHeartbeat(StandalonePrefix)
+		writeHeartbeat(dir, StandalonePrefix)
 		select {
 		case <-ctx.Done():
-			return nil
+			return
 		case <-tick.C:
 		}
 	}

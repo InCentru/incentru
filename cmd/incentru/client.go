@@ -164,6 +164,9 @@ func serveClient(ctx context.Context, r clientRun, stdout, stderr io.Writer, get
 		if r.headless {
 			// A server: apps on other computers pair with it and reach it over its own listener.
 			name := cmp.Or(getenv("INCENTRU_NAME"), host, "incentru")
+			if inContainer(getenv) {
+				name = cmp.Or(getenv("INCENTRU_NAME"), containerName)
+			}
 			pair, err := pairing.OpenServer(dir, name)
 			if err != nil {
 				return complain(stderr, 1, "the server's key cannot be read: %v", err)
@@ -203,6 +206,10 @@ func serveClient(ctx context.Context, r clientRun, stdout, stderr io.Writer, get
 				log.Warn("links from AI sessions may not reach this Client", "error", err)
 			}
 			defer func() { _ = client.RemoveClient(dir, s.Key()) }()
+		}
+		if r.headless {
+			go agent.KeepStandaloneBeat(ctx, dir)
+			go logPairCodes(ctx, cfg.Pair, cfg.ServerName, stdout, stderr, getenv)
 		}
 		go ops.resumeDemo(ctx)
 		// Run by the incentru app, the Client leaves notifications to it: they can carry buttons.

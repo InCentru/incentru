@@ -426,7 +426,7 @@ and how long it stays. Everything is in the state directory the page names.
 
 **Save your setup** writes `incentru-setup-<date>.incentru`, encrypted with a passphrase of at least
 12 characters that you choose. It holds the connections with their passwords, the privacy
-choices, the local model and its key, your own locks and the list of integrations the connections
+choices, the local model and its key, your own locks, the tasks and routines you made and the list of integrations the connections
 use. It doesn't hold AI sessions, the activity record, approvals, run history or an organisation's
 membership. Without the passphrase no one can open the file, not even you.
 
@@ -437,10 +437,14 @@ the file with its passphrase and shows what will change before anything does:
 - The settings and your own locks come along only when the computer has no systems yet.
 - Integrations the added systems use are installed from the marketplace. One installed from a
   folder is listed to add again by hand.
+- Tasks and routines already there stay as they are; the others are added. Routines come in turned
+  off, unless you tick **Turn its routines on here**, so that they don't run on two computers.
 - The passwords are encrypted again with the new computer's own key; keys never move.
 
 The same works from a terminal with `incentru data export <file>` and `incentru data import <file>`
-(`--preview` only shows what would change).
+(`--preview` only shows what would change, `--routines-on` turns on the routines that were on).
+To copy your setup to a server the app is connected to, use
+[**Copy my setup**](home-server.md#move-your-setup-there) instead.
 
 ### Delete everything
 

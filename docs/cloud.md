@@ -37,6 +37,9 @@ docker run -d --restart unless-stopped -v incentru:/var/lib/incentru \
   -e INCENTRU_SETUP_KEY='inc_...' ghcr.io/incentru/incentru up
 ```
 
+Without a setup key and `up`, the image is a server of its own that the app connects to: see
+[Run incentru on a NAS or a small server](home-server.md).
+
 **Kubernetes:** `helm install incentru ./deploy/helm/incentru --set setupKey='inc_...'`. The
 values, and a NetworkPolicy that limits what the pods reach, are in
 [the chart's README](../deploy/helm/incentru/README.md).

@@ -888,14 +888,14 @@ func (a *Agent) onCertificate(c *agentv2.Certificate) error {
 	return &closed{reason: agentv2.CloseReason_CLOSE_REASON_RESTARTING, msg: "reconnecting with the renewed certificate", wait: time.Millisecond}
 }
 
-func (a *Agent) heartbeat() { a.writeHeartbeat("") }
+func (a *Agent) heartbeat() { writeHeartbeat(a.cfg.StateDir, "") }
 
-// writeHeartbeat writes HealthFile: prefix, then the time.
-func (a *Agent) writeHeartbeat(prefix string) {
-	if a.cfg.StateDir == "" {
+// writeHeartbeat writes HealthFile in dir: prefix, then the time.
+func writeHeartbeat(dir, prefix string) {
+	if dir == "" {
 		return
 	}
-	path := filepath.Join(a.cfg.StateDir, HealthFile)
+	path := filepath.Join(dir, HealthFile)
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, []byte(prefix+time.Now().UTC().Format(time.RFC3339)), 0o600); err == nil {
 		_ = os.Rename(tmp, path)

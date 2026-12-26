@@ -152,6 +152,8 @@ func (o *nodeOps) CheckUpdate(ctx context.Context) (client.UpdateCheck, error) {
 		c.How = i18n.Tc(ctx, "This is the latest version.")
 	case enrolled(o.directory):
 		c.How = i18n.Tc(ctx, "Your organisation installs updates here by itself, as its update settings say.")
+	case inContainer(o.getenv):
+		c.How = i18n.Tc(ctx, "This incentru runs in a container: get the newest image where you set the container up, and start it again. Your systems and settings stay as they are.")
 	default:
 		why := applyRefusal(o.directory, o.locksFile, o.getenv, m.Version)
 		if _, ok := m.Entry(runtime.GOOS, runtime.GOARCH); why == "" && ok {

@@ -235,7 +235,7 @@ them, and every request, change and refusal goes into a record that shows if any
   [a helpdesk](docs/guides/helpdesk.md).
 - **AI tools.** [AI tools](docs/ai-tools.md), [Masking](docs/masking.md) and
   [Locks and local policy](docs/locks.md).
-- **Servers and Cloud.** [Servers](docs/servers.md), [Secrets and org keys](docs/secrets.md) and the
+- **Servers and Cloud.** [Servers](docs/servers.md), [on a NAS](docs/home-server.md), [Secrets and org keys](docs/secrets.md) and the
   [command reference](docs/commands.md).
 - **Install.** The app above, a one-line script, Homebrew (`brew install incentru/tap/incentru`),
   deb and rpm packages, the container image `ghcr.io/incentru/incentru`, or `go install`. One

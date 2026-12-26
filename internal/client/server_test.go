@@ -80,7 +80,7 @@ func (fakeOps) Recommendations(context.Context) (RecommendationsView, error) {
 func (fakeOps) DismissRecommendation(_ context.Context, id string, dismissed bool) (RecommendationsView, error) {
 	return RecommendationsView{Items: []Recommendation{{ID: id, Rule: id, Dismissed: dismissed}}}, nil
 }
-func (fakeOps) ImportSetup(_ context.Context, file, _ string, preview bool) (ImportResult, error) {
+func (fakeOps) ImportSetup(_ context.Context, file, _ string, preview, _ bool) (ImportResult, error) {
 	return ImportResult{SystemsAdded: []string{strconv.Itoa(len(file))}}, nil
 }
 func (fakeOps) SetFirstRun(_ context.Context, closed bool) (Overview, error) {

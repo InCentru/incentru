@@ -908,6 +908,44 @@ export interface RoutineSummary {
   unseen?: string;
 }
 
+/** ImportedRoutine is a routine a setup file brought in. */
+export interface ImportedRoutine {
+  id: string;
+  name: string;
+  /** It was on where the file was made. */
+  was_on: boolean;
+  on: boolean;
+}
+
+/** ServerSetUp is what the steps to put incentru on a server give to copy or open. */
+export interface ServerSetUp {
+  guide: string;
+  compose: string;
+  install: string;
+  unraid: string;
+}
+
+/** MySetup is what of this computer's setup a server could take over. */
+export interface MySetup {
+  systems: number;
+  routines: number;
+  routines_on: number;
+}
+
+/** CopiedSetup is what copying this computer's setup to a server did. */
+export interface CopiedSetup {
+  systems_added: string[] | null;
+  systems_kept: string[] | null;
+  tasks_added: string[] | null;
+  routines_added: ImportedRoutine[] | null;
+  routines_kept: string[] | null;
+  integrations_missing: string[] | null;
+  settings: boolean;
+  /** The routines turned off on this computer, and those that could not be. */
+  stopped: string[] | null;
+  not_stopped: string[] | null;
+}
+
 export interface RoutineFinding {
   system: string;
   topic?: string;

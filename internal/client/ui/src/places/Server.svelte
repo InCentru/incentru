@@ -5,26 +5,39 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, get, post } from "../lib/api";
-  import { copyText } from "../lib/copies";
   import { t, tn } from "../lib/i18n";
   import { codeComplete, formatCode, readPairLink } from "../lib/pairing";
   import { to } from "../lib/router";
+  import { isPlace, PLACE_KEYS, PLACES } from "../lib/serverplaces";
   import { app, listed, loadServers, toast, view } from "../lib/store.svelte";
   import { viewing, type PairedServer } from "../lib/target.svelte";
-  import type { NearbyServer, Overview, RoutineSummary } from "../lib/types";
+  import type { MySetup, NearbyServer, Overview, RoutineSummary } from "../lib/types";
   import { when } from "../lib/when";
   import Button from "../parts/Button.svelte";
+  import CopySetup from "../parts/CopySetup.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Facts from "../parts/Facts.svelte";
   import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import ServerSetup from "./ServerSetup.svelte";
 
-  /** The commands that make a machine a server and show a pairing code, run there by its admin. */
-  const COMMANDS = "sudo incentru server install\nsudo incentru server pair";
   const CODE_SHAPE = "XXXX-XXXX-XXXX-XXXX";
 
   const connecting = $derived(app.route.arg === "connect");
+  const place = $derived(isPlace(app.route.arg) ? app.route.arg : null);
+
+  // What this computer could copy to a server: only an app that may do everything there can.
+  let mine = $state<MySetup | null>(null);
+  let copying = $state("");
+  const canCopy = (s: PairedServer) => s.reachable && !s.rights && !!mine?.systems;
+  async function loadMine() {
+    try {
+      mine = await get<MySetup>("/api/servers/my-setup");
+    } catch {
+      mine = null; // the rest of the screen works without it
+    }
+  }
   let loaded = $state(viewing.servers.length > 0);
   let error = $state("");
   let busy = $state("");
@@ -38,7 +51,7 @@
     }
     loaded = true;
   }
-  onMount(load);
+  onMount(() => { load(); loadMine(); });
 
   const status = (s: PairedServer) =>
     s.reachable ? (s.via === "relay" ? t("Connected over the internet") : t("Connected")) : s.last_seen ? t("Can't reach it, last seen {when}", { when: when(s.last_seen) }) : t("Can't reach it");
@@ -55,11 +68,6 @@
     } finally {
       busy = "";
     }
-  }
-
-  async function copy() {
-    const copied = await copyText(COMMANDS);
-    toast((copied) ? t("Copied") : t("Select the text and copy it yourself."), !copied);
   }
 
   // The connect form.
@@ -142,7 +150,21 @@
 
 <PageHeader title={t("Server and team")} line={t("Run routines day and night on a server, and share one incentru with your team.")} />
 
-{#if connecting}
+{#snippet places()}
+  <ul class="tiles">
+    {#each PLACE_KEYS as key (key)}
+      <li><a class="tile" href={to("server", key)}>
+        <span class="name">{t(PLACES[key].name)}</span>
+        <span class="line">{t(PLACES[key].line)}</span>
+        <Icon name="start" size={18} />
+      </a></li>
+    {/each}
+  </ul>
+{/snippet}
+
+{#if place}
+  <ServerSetup {place} />
+{:else if connecting}
   <a class="back" href={to("server")}><Icon name="back" size={18} />{t("Server and team")}</a>
   {#if done}
     <section class="panel" aria-labelledby="done">
@@ -159,11 +181,15 @@
         <Button kind="primary" size="large" onclick={() => done && view(done.server)}>{t("Open {name}", { name: done.server.name })}</Button>
         <Button onclick={startOver}>{t("Connect to another server")}</Button>
       </div>
+      {#if mine && canCopy(done.server) && copying !== "no"}
+        <CopySetup server={done.server} {mine} onclose={() => (copying = "no")} oncopied={loadMine} />
+      {/if}
     </section>
   {:else}
     <form class="panel" onsubmit={(e) => { e.preventDefault(); connect(); }}>
       <h2>{t("Connect to a server")}</h2>
       <p class="quiet">{t("Whoever looks after the server gives you a pairing code, and its address if it isn't listed here. A code works once, for 10 minutes.")}</p>
+      <p class="quiet">{t("On a NAS or in a container, the code is in the container's log. The address is the one you open the NAS with, without what follows the colon.")}</p>
       <div class="field" role="group" aria-labelledby="nearby-title">
         <span class="label" id="nearby-title">{t("On this network")}</span>
         {#if looking}
@@ -225,23 +251,29 @@
             {:else}
               <Button onclick={() => view(s)}>{t("Open")}</Button>
             {/if}
+            {#if canCopy(s) && copying !== s.id}
+              <Button label={t("Copy my setup to {name}", { name: s.name })} onclick={() => (copying = s.id)}>{t("Copy my setup")}</Button>
+            {/if}
             <Button kind="quiet" disabled={busy === s.id} onclick={() => disconnect(s)}>{t("Disconnect")}</Button>
           </div>
+          {#if mine && canCopy(s) && copying === s.id}
+            <CopySetup server={s} {mine} onclose={() => (copying = "")} oncopied={loadMine} />
+          {/if}
         </li>
       {/each}
     </ul>
     <div class="buttons"><Button kind="primary" size="large" href={to("server", "connect")}>{t("Connect to a server")}</Button></div>
-  {:else}
-    <section class="panel" aria-labelledby="why">
-      <h2 id="why">{t("What a server is for")}</h2>
-      <p>{t("A server is a computer that is always on, such as one in your office or in the cloud. With incentru on it, routines keep running when your own computer is off, and everyone on your team can use the same systems without each signing in to them.")}</p>
-      <p>{t("Ask whoever looks after the server to run this, then type the code it shows here:")}</p>
-      <div class="commands">
-        <pre>{COMMANDS}</pre>
-        <Button onclick={copy}>{t("Copy")}</Button>
-      </div>
-      <div class="buttons"><Button kind="primary" size="large" href={to("server", "connect")}>{t("Connect to a server")}</Button></div>
+    <section class="another" aria-labelledby="another">
+      <h2 id="another">{t("Set up another server")}</h2>
+      {@render places()}
     </section>
+  {:else}
+    <p class="why">{t("A server is a computer that is always on. With incentru on it, routines keep running when your own computer is off, and everyone on your team can use the same systems without each signing in to them.")}</p>
+    <section class="another" aria-labelledby="where">
+      <h2 id="where">{t("Where will incentru run?")}</h2>
+      {@render places()}
+    </section>
+    <div class="buttons"><Button href={to("server", "connect")}>{t("I have a server: connect")}</Button></div>
   {/if}
 
   <a class="row" href={to("cloud")}>
@@ -289,8 +321,14 @@
   .nearby > li + li{border-top:1px solid var(--border)}
   .nearby .about{flex:1 1 200px}
   .code{font-family:var(--mono);letter-spacing:.04em}
-  .commands{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;width:100%;padding:16px 20px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2)}
-  pre{flex:1 1 280px;margin:0;font-family:var(--mono);font-size:15px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+  .why{max-width:65ch}
+  .another{display:flex;flex-direction:column;gap:14px}
+  .tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr))}
+  .tile{position:relative;display:flex;flex-direction:column;justify-content:center;gap:4px;height:100%;min-height:92px;padding:16px 48px 16px 20px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);text-decoration:none}
+  .tile:hover{border-color:var(--border-strong);background:var(--tile-over)}
+  .tile .name{font-size:17px;font-weight:600}
+  .tile .line{color:var(--text-2);font-size:15px}
+  .tile :global(svg){position:absolute;right:18px;top:50%;translate:0 -50%;color:var(--text-2)}
   .list{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
   .list > li{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;padding:18px 24px}
   .list > li + li{border-top:1px solid var(--border)}

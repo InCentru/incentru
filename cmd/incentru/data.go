@@ -5,6 +5,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -28,6 +29,7 @@ import (
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/routines"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/setupfile"
 	"github.com/InCentru/incentru/internal/statedir"
@@ -39,7 +41,7 @@ const setupVersion = 1
 
 // setupPayload is what a setup file holds once opened: the connections with their secrets, the
 // settings that belong to the person rather than to this computer, their own locks, the
-// integrations the connections use, and the tasks the person made. Run data (AI sessions, records,
+// integrations the connections use, and the tasks and routines the person made. Run data (AI sessions, records,
 // approvals, history) and an organisation's membership stay on the computer they belong to.
 type setupPayload struct {
 	Version     int                `json:"version"`
@@ -56,6 +58,19 @@ type setupPayload struct {
 	Clients []local.Customer `json:"clients,omitempty"`
 	// OwnWords are the words the person always wants replaced in copies.
 	OwnWords []string `json:"own_words,omitempty"`
+	// Routines are the routines of the state folder, made in the app or written as files.
+	Routines []setupRoutine `json:"routines,omitempty"`
+}
+
+// setupRoutine is a routine, and whether it was on.
+type setupRoutine struct {
+	Routine contract.Routine `json:"routine"`
+	On      bool             `json:"on"`
+}
+
+// setupRoutines is the engine that lists and keeps the routines of dir; it runs none.
+func setupRoutines(dir string) *routines.Engine {
+	return routines.New(routines.Config{State: dir, Files: routineFiles(dir, "")})
 }
 
 // setupIntegration is an installed integration a connection in the file uses.
@@ -153,6 +168,15 @@ func collectSetup(dir string) (setupPayload, error) {
 		}
 		p.Tasks[f.Task.ID] = f.Task
 	}
+	items, err := setupRoutines(dir).List()
+	if err != nil {
+		return setupPayload{}, err
+	}
+	for _, it := range items {
+		if it.Problem == "" {
+			p.Routines = append(p.Routines, setupRoutine{Routine: it.Routine, On: it.On})
+		}
+	}
 	return p, nil
 }
 
@@ -198,9 +222,10 @@ type installFunc func(ctx context.Context, key, version string) error
 // made for them still apply, and their secrets are sealed with this computer's local key. The
 // settings and the person's own locks are taken only on a computer that had no connections yet.
 // Integrations the added connections use are installed from the marketplace when missing. A task
-// the person made is added unless one with its id is here. With
+// the person made is added unless one with its id is here, and so is a routine: off, so that two
+// computers don't run it by surprise, or with routinesOn as it was. With
 // preview, nothing is written or installed and the result says what an import would do.
-func applySetup(ctx context.Context, dir string, p setupPayload, preview bool, install installFunc) (client.ImportResult, error) {
+func applySetup(ctx context.Context, dir string, p setupPayload, preview, routinesOn bool, install installFunc) (client.ImportResult, error) {
 	store, err := local.Open(dir)
 	if err != nil {
 		return client.ImportResult{}, err
@@ -210,7 +235,8 @@ func applySetup(ctx context.Context, dir string, p setupPayload, preview bool, i
 		return client.ImportResult{}, err
 	}
 	res := client.ImportResult{SystemsAdded: []string{}, SystemsKept: []string{}, IntegrationsAdded: []string{},
-		IntegrationsMissing: []string{}, TasksAdded: []string{}, TasksKept: []string{}}
+		IntegrationsMissing: []string{}, TasksAdded: []string{}, TasksKept: []string{},
+		RoutinesAdded: []client.ImportedRoutine{}, RoutinesKept: []string{}}
 	var add []local.Connection
 	for _, c := range p.Connections {
 		if d.FindID(c.ID) >= 0 || d.Find(c.Name) >= 0 || local.ValidName(c.Name) != nil {
@@ -257,6 +283,22 @@ func applySetup(ctx context.Context, dir string, p setupPayload, preview bool, i
 		} else if tasks.ValidOwnID(id) && contract.CheckOwnTask(t) == nil {
 			res.TasksAdded = append(res.TasksAdded, t.Name)
 			addTasks = append(addTasks, t)
+		}
+	}
+	engine := setupRoutines(dir)
+	here, err := engine.List()
+	if err != nil {
+		return client.ImportResult{}, err
+	}
+	var addRoutines []setupRoutine
+	for _, r := range p.Routines {
+		id := r.Routine.ID
+		if slices.ContainsFunc(here, func(it routines.Item) bool { return it.ID == id }) {
+			res.RoutinesKept = append(res.RoutinesKept, r.Routine.Name)
+		} else if routines.ValidID(id) && routines.Check(r.Routine) == nil {
+			res.RoutinesAdded = append(res.RoutinesAdded, client.ImportedRoutine{ID: id, Name: r.Routine.Name,
+				WasOn: r.On, On: r.On && routinesOn})
+			addRoutines = append(addRoutines, r)
 		}
 	}
 	if preview {
@@ -350,7 +392,39 @@ func applySetup(ctx context.Context, dir string, p setupPayload, preview bool, i
 			return client.ImportResult{}, err
 		}
 	}
+	// Last, when all they work with is here.
+	for _, r := range addRoutines {
+		if err := engine.Add(withClients(r.Routine, clientIDs), r.On && routinesOn); err != nil && !errors.Is(err, routines.ErrHere) {
+			return client.ImportResult{}, err
+		}
+	}
 	return res, nil
+}
+
+// withClients is r with the ids of clients it names replaced as ids says; names stay.
+func withClients(r contract.Routine, ids map[string]string) contract.Routine {
+	r.Do = slices.Clone(r.Do)
+	for i, d := range r.Do {
+		if d.Reports != nil {
+			rep := *d.Reports
+			rep.Clients = slices.Clone(rep.Clients)
+			for j, c := range rep.Clients {
+				rep.Clients[j] = cmp.Or(ids[c], c)
+			}
+			r.Do[i].Reports = &rep
+		}
+		if d.Task != nil {
+			task := *d.Task
+			task.Systems = slices.Clone(task.Systems)
+			for j, s := range task.Systems {
+				if c, ok := strings.CutPrefix(s, contract.ClientPrefix); ok {
+					task.Systems[j] = contract.ClientPrefix + cmp.Or(ids[c], c)
+				}
+			}
+			r.Do[i].Task = &task
+		}
+	}
+	return r
 }
 
 // bringClients adds the clients in list that are not in d, by name, and returns the id each has
@@ -381,13 +455,13 @@ func bringWords(have, list []string) []string {
 }
 
 // importSetup opens a setup file with passphrase and applies it to dir, as applySetup does.
-func importSetup(ctx context.Context, dir string, file, passphrase []byte, preview bool, install installFunc) (client.ImportResult, error) {
+func importSetup(ctx context.Context, dir string, file, passphrase []byte, preview, routinesOn bool, install installFunc) (client.ImportResult, error) {
 	p, created, err := openSetup(file, passphrase)
 	if err != nil {
 		return client.ImportResult{}, err
 	}
 	defer wipeSetup(&p)
-	res, err := applySetup(ctx, dir, p, preview, install)
+	res, err := applySetup(ctx, dir, p, preview, routinesOn, install)
 	res.Created = created
 	return res, err
 }
@@ -478,10 +552,11 @@ const dataUsage = `Usage:
       Show what incentru keeps on this computer, and for how long.
   incentru data export FILE [--passphrase-file F] [--state-dir DIR]
       Save this computer's setup (systems with their passwords, settings, your own locks and
-      the tasks you made) to FILE, encrypted with a passphrase you choose, to bring to another computer.
-  incentru data import FILE [--preview] [--passphrase-file F] [--state-dir DIR]
+      the tasks and routines you made) to FILE, encrypted with a passphrase you choose, to bring to another computer.
+  incentru data import FILE [--preview] [--routines-on] [--passphrase-file F] [--state-dir DIR]
       Bring a setup file in. Systems already here stay as they are. --preview only says what
-      would change.
+      would change. Its routines come in turned off, so that they don't run in two places;
+      --routines-on turns on those that were on.
   incentru data delete --yes [--state-dir DIR]
       Delete everything incentru keeps on this computer, the activity record included. Your AI
       tools' own settings stay. Not possible while the computer is in an organisation.
@@ -504,6 +579,7 @@ func runData(ctx context.Context, args []string, stdout, stderr io.Writer, geten
 	dir := flags.String("state-dir", "", stateDirHelp)
 	passFile := flags.String("passphrase-file", "", "read the passphrase from this file instead of asking")
 	preview := flags.Bool("preview", false, "only say what an import would change")
+	routinesOn := flags.Bool("routines-on", false, "turn on here the routines that were on where the file was made")
 	yes := flags.Bool("yes", false, "confirm deleting everything")
 	flags.Usage = func() {
 		fmt.Fprint(stderr, dataUsage)
@@ -566,7 +642,7 @@ func runData(ctx context.Context, args []string, stdout, stderr io.Writer, geten
 			_, err := integrations.Install(ctx, marketSource(directory, getenv), integrations.Dir(directory), key, version)
 			return err
 		}
-		res, err := importSetup(ctx, directory, raw, pass, *preview, install)
+		res, err := importSetup(ctx, directory, raw, pass, *preview, *routinesOn, install)
 		if err != nil {
 			return fail(err)
 		}
@@ -646,6 +722,23 @@ func printImport(w io.Writer, r client.ImportResult, preview bool) {
 	}
 	if len(r.TasksKept) > 0 {
 		fmt.Fprintf(w, "Tasks already here, left as they are: %s\n", strings.Join(r.TasksKept, ", "))
+	}
+	var on, off []string
+	for _, x := range r.RoutinesAdded {
+		if x.On {
+			on = append(on, x.Name)
+		} else {
+			off = append(off, x.Name)
+		}
+	}
+	if len(on) > 0 {
+		fmt.Fprintf(w, "%s your routines, turned on: %s\n", verb, strings.Join(on, ", "))
+	}
+	if len(off) > 0 {
+		fmt.Fprintf(w, "%s your routines, turned off: %s\n", verb, strings.Join(off, ", "))
+	}
+	if len(r.RoutinesKept) > 0 {
+		fmt.Fprintf(w, "Routines already here, left as they are: %s\n", strings.Join(r.RoutinesKept, ", "))
 	}
 	if r.Settings {
 		fmt.Fprintln(w, map[bool]string{true: "Would take the file's settings.", false: "Took the file's settings."}[preview])

@@ -145,7 +145,7 @@ func TestClientsMoveInASetupFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := applySetup(ctx, b.directory, p, false, nil); err != nil {
+	if _, err := applySetup(ctx, b.directory, p, false, false, nil); err != nil {
 		t.Fatal(err)
 	}
 	clients, err := b.Clients(ctx)

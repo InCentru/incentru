@@ -1,0 +1,28 @@
+# incentru on a NAS or a small server that is always on, so routines run day and night.
+#
+# Put this file in a folder of its own and start it with `docker compose up -d`, or paste it where
+# your NAS takes a compose file. Then open the container's log: it shows a pairing code for the
+# incentru app on your computer.
+name: incentru
+services:
+  incentru:
+    image: ghcr.io/incentru/incentru:latest
+    container_name: incentru
+    restart: unless-stopped
+    ports:
+      - "7438:7438"
+    environment:
+      INCENTRU_NAME: "Home server"
+      # Routines run at the times of this time zone.
+      TZ: "Etc/UTC"
+    volumes:
+      # Everything incentru keeps: your systems, their passwords, routines and the server's key.
+      - ./data:/var/lib/incentru
+    # It starts as root only to make the folder above its own, then runs as an ordinary user
+    # (65532, or the one PUID and PGID name) with none of these rights.
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: [/tmp]

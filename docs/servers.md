@@ -32,6 +32,10 @@ Options:
 - `--locks-file FILE`: a [lock file](locks.md) for the service.
 - `--setup-key KEY` or `--setup-key-file FILE`: join InCentru Cloud, as described [below](#join-incentru-cloud-instead).
 
+## In a container
+
+On a NAS, or any machine with Docker, run the container image instead: see [Run incentru on a NAS or a small server](home-server.md). It shows its pairing code in the container's log.
+
 ## See that it runs
 
 ```sh
@@ -64,7 +68,7 @@ sudo incentru server unpair "Priya's laptop"
 
 You can also choose **Disconnect** in the app. Either way, the app can no longer reach the server from its next request.
 
-A paired app can't do everything on the server. Do these on the server itself, or with `incentru apply`: update it, change its addresses, set up AI tools or a local model on it, join or leave InCentru Cloud, and export, import or delete all its data.
+A paired app can't do everything on the server. Do these on the server itself, or with `incentru apply`: update it, change its addresses, set up AI tools or a local model on it, join or leave InCentru Cloud, and export or delete all its data. An app with full rights can bring a setup in: **Copy my setup** in **Server and team** copies your systems, tasks and routines to the server, which only adds what it doesn't have. See [Move your setup there](home-server.md#move-your-setup-there).
 
 ### Apps that only approve
 

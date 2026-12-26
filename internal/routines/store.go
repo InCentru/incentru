@@ -41,8 +41,10 @@ var (
 	// ErrFromFile is the error of a change to a routine written as a file, other than turning it
 	// on or off.
 	ErrFromFile = errors.New("the routine is written in a file: change the file")
-	idPattern   = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
-	runPattern  = regexp.MustCompile(`^[a-f0-9]{16}$`)
+	// ErrHere is the error of adding a routine whose id is here already.
+	ErrHere    = errors.New("a routine with that id is here already")
+	idPattern  = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+	runPattern = regexp.MustCompile(`^[a-f0-9]{16}$`)
 )
 
 // ValidID says id may name a routine.
@@ -182,13 +184,18 @@ func (s *store) changeSaved(f func([]contract.Routine) ([]contract.Routine, erro
 		if rs, err = f(rs); err != nil {
 			return err
 		}
-		sort.Slice(rs, func(i, j int) bool { return rs[i].ID < rs[j].ID })
-		raw, err := json.MarshalIndent(rs, "", "  ")
-		if err != nil {
-			return err
-		}
-		return fileutil.WriteAtomic(s.dir, "routines.json", raw, 0o600)
+		return s.writeSaved(rs)
 	})
+}
+
+// writeSaved writes the saved routines; the caller holds the state file's lock.
+func (s *store) writeSaved(rs []contract.Routine) error {
+	sort.Slice(rs, func(i, j int) bool { return rs[i].ID < rs[j].ID })
+	raw, err := json.MarshalIndent(rs, "", "  ")
+	if err != nil {
+		return err
+	}
+	return fileutil.WriteAtomic(s.dir, "routines.json", raw, 0o600)
 }
 
 // fromFile is a routine written as a file, or why it cannot be read.
