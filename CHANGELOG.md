@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **`incentru tasks run` says when a lookup failed, and why.** A step that could not read what it needs, such as when a
+  token may not read groups, is now marked `!` with the system's message. Before, it looked like one that worked.
 - **Newer Microsoft Entra ID, Keycloak and Okta integrations are bundled.** Undoing a created user now works in all three.
 - **Turn off the automatic check for a new version.** **Check for updates automatically**, in Settings, stops the
   requests incentru makes to github.com by itself for the newest version and the right time. **Updates** still checks when you

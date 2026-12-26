@@ -45,15 +45,22 @@ const deskModule = `{"contract":1,"kind":"declarative","language":6,"key":"examp
 },
 "tasks":[{"key":"note_twice","title":"Note now and later","family":"helpdesk","steps":[
   {"key":"now","title":"Add a note","action":"add_note","input":{"text":"'Hi'"}},
-  {"key":"later","title":"Add another","action":"add_note","input":{"text":"'Again'"},"wait_days":2}]}]}`
+  {"key":"later","title":"Add another","action":"add_note","input":{"text":"'Again'"},"wait_days":2}]},
+ {"key":"note_people","title":"Note everyone","family":"helpdesk","steps":[
+  {"key":"people","title":"Look up the people","action":"list_people"},
+  {"key":"note","title":"Add their notes","action":"add_note","each":"steps.people.out.people","input":{"text":"item.name"}}]},
+ {"key":"note_anyway","title":"Note after looking","family":"helpdesk","steps":[
+  {"key":"people","title":"Look up the people","action":"list_people"},
+  {"key":"note","title":"Add a note","action":"add_note","input":{"text":"'Hi'"}}]}]}`
 
 // desk is a system that keeps what it was asked. It takes slow to add a note, and refuses it
-// when broken.
+// when broken. When closed it refuses to list people.
 type desk struct {
 	mu     sync.Mutex
 	notes  []string
 	slow   time.Duration
 	broken bool
+	closed bool
 }
 
 func (d *desk) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -75,6 +82,13 @@ func (d *desk) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		d.notes = append(d.notes, string(b))
 		d.mu.Unlock()
 		_, _ = w.Write([]byte(`{}`))
+		return
+	}
+	d.mu.Lock()
+	closed := d.closed
+	d.mu.Unlock()
+	if closed {
+		w.WriteHeader(http.StatusForbidden)
 		return
 	}
 	people := []string{"Mei Chen", "Jonas Berg", "Ana Pop", "Omar Haddad", "Lena Vogel"}

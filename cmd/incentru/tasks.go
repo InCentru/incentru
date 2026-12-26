@@ -661,6 +661,15 @@ func printPlan(w io.Writer, p *tasks.Plan) {
 		for _, s := range p.Systems {
 			if s.LeftOut != nil {
 				fmt.Fprintf(w, "\n%s\n  Left out: %s\n", s.Conn, s.LeftOut.English())
+				continue
+			}
+			head := "\n" + s.Conn + "\n"
+			for _, st := range s.Steps {
+				if st.State == tasks.StateFailed {
+					fmt.Fprint(w, head)
+					head = ""
+					printFailed(w, st)
+				}
 			}
 		}
 		return
@@ -692,6 +701,8 @@ func printPlan(w io.Writer, p *tasks.Plan) {
 				fmt.Fprintf(w, "  * %s: %s\n", st.Title, strings.Join(st.Names, ", "))
 			case st.Later:
 				fmt.Fprintf(w, "  * %s (worked out when it runs)\n", st.Title)
+			case st.State == tasks.StateFailed:
+				printFailed(w, st)
 			case !st.Changes:
 				fmt.Fprintf(w, "  = %s\n", st.Title)
 			default:
@@ -720,6 +731,39 @@ func printPlan(w io.Writer, p *tasks.Plan) {
 			}
 		}
 	}
+}
+
+// printFailed says that a step failed while the task was planned, and each reason once.
+func printFailed(w io.Writer, st *tasks.Step) {
+	var why []string
+	for _, it := range st.Items {
+		if it.State != tasks.StateFailed {
+			continue
+		}
+		if msg := itemMessage(it); !slices.Contains(why, msg) {
+			why = append(why, msg)
+		}
+	}
+	if len(why) == 1 {
+		fmt.Fprintf(w, "  ! %s (failed): %s\n", st.Title, why[0])
+		return
+	}
+	fmt.Fprintf(w, "  ! %s (failed)\n", st.Title)
+	for _, msg := range why {
+		fmt.Fprintf(w, "      %s\n", msg)
+	}
+}
+
+// itemMessage is what a step's item says about how it went. A failed item without words of its
+// own was answered, but not with what the step expects.
+func itemMessage(it *tasks.Item) string {
+	switch {
+	case it.Note != nil:
+		return it.Note.English()
+	case it.Message == "" && it.State == tasks.StateFailed:
+		return "The check did not pass."
+	}
+	return it.Message
 }
 
 // printCuts says which steps leave out a part of their list.
@@ -764,12 +808,8 @@ func printRun(w io.Writer, r *tasks.Run) {
 	for _, s := range r.Plan.Systems {
 		for _, st := range s.Steps {
 			for _, it := range st.Items {
-				msg := it.Message
-				if it.Note != nil {
-					msg = it.Note.English()
-				}
 				line := fmt.Sprintf("  %s: %s", it.ID, it.State)
-				if msg != "" {
+				if msg := itemMessage(it); msg != "" {
 					line += ": " + msg
 				}
 				if !it.Due.IsZero() {
