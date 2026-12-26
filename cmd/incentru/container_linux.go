@@ -16,6 +16,7 @@ import (
 	"syscall"
 
 	"github.com/InCentru/incentru/internal/agent"
+	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/local"
 )
 
@@ -23,13 +24,18 @@ import (
 // and PGID name others: the image's own unprivileged user.
 const containerUser = 65532
 
+// folderMark is the file that says a folder is incentru's, written before anything else, so that a
+// first start that fails halfway does not make the next one take the folder for someone else's.
+const folderMark = ".incentru"
+
 // stateMarks are files that only incentru's state folder holds: a folder with one of them is its
 // own, whatever else is in it.
-var stateMarks = []string{local.DataFile, local.KeyFile, "identity.json", agent.HealthFile, "client.json", "server/tls.json"}
+var stateMarks = []string{folderMark, local.DataFile, local.KeyFile, "identity.json", agent.HealthFile, "client.json", "server/tls.json"}
 
 // notState are what an empty volume may already hold: a file system's own folder, the file
-// that keeps an empty folder in a repository, and the options Home Assistant writes for every app.
-var notState = []string{"lost+found", "options.json", ".gitkeep"}
+// that keeps an empty folder in a repository, the options Home Assistant writes for every app, and
+// what Synology's index and a Mac's Finder leave in the folders they look at.
+var notState = []string{"lost+found", "options.json", ".gitkeep", "@eaDir", ".DS_Store"}
 
 // prepareContainer makes dir, the state folder of a server in a container, one that only the user
 // incentru runs as can open. Started as root, it gives the folder to an ordinary user, becomes that
@@ -174,14 +180,13 @@ func checkStateFolder(dir string) error {
 			}
 		}
 	}
-	f, err := os.CreateTemp(dir, ".write-check-*")
-	if err != nil {
+	if err := fileutil.WriteAtomic(dir, folderMark, nil, 0o600); err != nil && !errors.Is(err, fs.ErrPermission) {
+		return fmt.Errorf("the state folder %s cannot be written: %w", dir, err)
+	} else if err != nil {
 		return fmt.Errorf("incentru runs as user %d and cannot write to its state folder %s: start the container as root "+
 			"(user \"0:0\"), and incentru makes the folder its own and then runs as an ordinary user, or give the folder to %d:%d",
 			uid, dir, uid, gid)
 	}
-	f.Close()
-	os.Remove(f.Name())
 	if info.Mode().Perm()&0o077 != 0 {
 		return fmt.Errorf("other users can open the state folder %s (mode %04o), and it holds the keys to your systems: "+
 			"run chmod 700 on it, or keep it on a disk of this machine, not on a network share", dir, info.Mode().Perm())

@@ -103,7 +103,10 @@ func (s *Server) copySetup(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(importTimeout + 30*time.Second))
 	answer(w, s, call(func() (CopySetupResult, error) {
-		res, err := s.sendSetup(r.Context(), p, r.Header.Get("Accept-Language"))
+		// It goes on when the page that asked is gone: the server may already run the routines, and
+		// they would then run here too.
+		ctx := context.WithoutCancel(r.Context())
+		res, err := s.sendSetup(ctx, p, r.Header.Get("Accept-Language"))
 		if err != nil {
 			return CopySetupResult{}, err
 		}
@@ -111,8 +114,6 @@ func (s *Server) copySetup(w http.ResponseWriter, r *http.Request) {
 		if !in.StopHere {
 			return out, nil
 		}
-		// The server runs them from here on, also when the page that asked is gone.
-		ctx := context.WithoutCancel(r.Context())
 		s.write.Lock()
 		defer s.write.Unlock()
 		for _, x := range res.RoutinesAdded {

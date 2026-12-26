@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -23,6 +24,7 @@ type setupOps struct {
 	imports    int
 	on         bool // the import was asked to turn routines on
 	refuse     error
+	onImport   func()
 	off        []string // the routines turned off
 }
 
@@ -36,6 +38,9 @@ func (o *setupOps) ImportSetup(_ context.Context, file, passphrase string, previ
 		return ImportResult{}, o.refuse
 	}
 	o.imports++
+	if o.onImport != nil {
+		o.onImport()
+	}
 	o.file, o.passphrase, o.on = file, passphrase, routinesOn
 	return ImportResult{SystemsAdded: []string{"crm"}, RoutinesKept: []string{"Weekly"}, RoutinesAdded: []ImportedRoutine{
 		{ID: "morning", Name: "Morning", WasOn: true, On: true}, {ID: "stuck", Name: "Stuck", WasOn: true, On: true}, {ID: "monthly", Name: "Monthly"}}}, nil
@@ -80,6 +85,20 @@ func TestCopyingTheSetupToAServer(t *testing.T) {
 	if here.passphrase == last {
 		t.Fatal("two copies used one passphrase")
 	}
+
+	// The page that asked closes while the server takes the setup: the routines still stop here.
+	here.off = nil
+	ctx, gone := context.WithCancel(t.Context())
+	there.onImport = gone
+	r := httptest.NewRequestWithContext(ctx, "POST", "/api/servers/"+p.ID+"/copy-setup", strings.NewReader(`{"stop_here":true}`))
+	r.Host = app.host
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Authorization", full["Authorization"])
+	app.s.Handler().ServeHTTP(httptest.NewRecorder(), r)
+	if !slices.Equal(here.off, []string{"morning"}) {
+		t.Fatalf("the page closed during the copy: off %v", here.off)
+	}
+	there.onImport = nil
 
 	// When the server takes nothing, nothing changes here.
 	here.off = nil

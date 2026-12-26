@@ -30,7 +30,7 @@ func TestRootGivesAwayOnlyIncentrusOwnFolder(t *testing.T) {
 		ok    bool
 	}{
 		{"empty", nil, true},
-		{"what an empty volume holds", []string{"lost+found/x", "options.json"}, true},
+		{"what an empty volume holds", []string{"lost+found/x", "options.json", "@eaDir/x"}, true},
 		{"its own", []string{"local.json", "lists/people.csv"}, true},
 		{"a new server's", []string{"server/tls.json"}, true},
 		{"someone's photos", []string{"photos/1.jpg"}, false},
@@ -48,6 +48,16 @@ func TestRootGivesAwayOnlyIncentrusOwnFolder(t *testing.T) {
 			}
 		})
 	}
+	t.Run("after a first start that failed", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := checkStateFolder(dir); err != nil {
+			t.Fatal(err)
+		}
+		write(t, dir, "history/x")
+		if err := giveStateFolder(dir, uid, gid); err != nil {
+			t.Fatal(err)
+		}
+	})
 	t.Run("a link", func(t *testing.T) {
 		dir := t.TempDir()
 		link := filepath.Join(t.TempDir(), "state")
@@ -85,6 +95,7 @@ func TestTheStateFolderIsClosedToOthers(t *testing.T) {
 	if err := os.Chmod(dir, 0o500); err != nil {
 		t.Fatal(err)
 	}
+	defer os.Chmod(dir, 0o700)
 	if err := checkStateFolder(dir); err == nil || !strings.Contains(err.Error(), "0:0") {
 		t.Fatalf("a folder it cannot write: %v", err)
 	}
