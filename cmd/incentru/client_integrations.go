@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
@@ -32,6 +33,15 @@ var (
 	installFailed      = i18n.T(i18n.English, "This integration could not be installed, so nothing was changed.")
 )
 
+// indexKept is how long the app uses the marketplace index kept on this machine before it fetches
+// it again, and refreshWait how long that may take while there is a kept one to show instead.
+const (
+	indexKept   = 24 * time.Hour
+	refreshWait = 10 * time.Second
+)
+
+// Integrations lists the marketplace's integrations and what is installed. It uses the index kept
+// on this machine while that is less than a day old, unless refresh asks for a new one.
 func (o *nodeOps) Integrations(ctx context.Context, refresh bool) (client.IntegrationsView, error) {
 	src := marketSource(o.directory, o.getenv)
 	var v client.IntegrationsView
@@ -40,10 +50,16 @@ func (o *nodeOps) Integrations(ctx context.Context, refresh bool) (client.Integr
 		ix, _ = src.Cached()
 		v.Cached = ix != nil
 	}
-	if ix == nil {
+	if ix == nil || time.Since(src.KeptAt()) > indexKept {
 		var st integrations.IndexState
 		var err error
-		ix, st, err = src.Index(ctx)
+		fetch := ctx
+		if ix != nil {
+			var cancel context.CancelFunc
+			fetch, cancel = context.WithTimeout(ctx, refreshWait)
+			defer cancel()
+		}
+		ix, st, err = src.Index(fetch)
 		if err != nil {
 			v.Problem = err.Error()
 		}

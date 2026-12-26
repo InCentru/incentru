@@ -163,7 +163,9 @@ export interface Pick {
   signIn?: string;
   /** In the marketplace, not on this computer yet. */
   offer?: Offer;
-  /** A plain line about something wrong or waiting, such as an update. */
+  /** The version on offer for one on this computer. */
+  update?: string;
+  /** A plain line about something wrong or waiting. */
   note?: string;
   /** Set when it can't be added. */
   blocked?: boolean;
@@ -227,7 +229,7 @@ export function picks<C extends Omit<Connector, "name"> & { name?: string }>(con
     out.push({
       key: c.key, name: c.name || c.key, logo: c.logo || o?.logo, line: c.description || o?.description || "",
       category: c.category || o?.category || "", here: true, count: count(c.key),
-      signIn: canSignIn(c) ? c.sign_in : undefined, note,
+      signIn: canSignIn(c) ? c.sign_in : undefined, note, update: o?.update || undefined,
     });
   }
   const known = new Set(connectors.map((c) => c.key));

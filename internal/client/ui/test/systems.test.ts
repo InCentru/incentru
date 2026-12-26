@@ -48,6 +48,12 @@ test("the picker puts Any website first, and signs in where it can", () => {
   expect(families(all).map((f) => f.key)).toEqual(["web", "mail", "help", "pay"]);
 });
 
+test("the picker offers a newer version of what is here", () => {
+  const market = [{ key: "zendesk", latest: "1.2.0", update: "1.2.0" }, { key: "m365", latest: "1.0.0" }, ...offers];
+  const all = picks(connectors, market, [], () => false);
+  expect(all.filter((p) => p.update).map((p) => [p.key, p.update])).toEqual([["zendesk", "1.2.0"]]);
+});
+
 test("the picker starts with what most people have", () => {
   const more = ["bamboohr", "microsoft_365", "woocommerce"].map((key) => ({ key, name: key, latest: "1.0.0" }));
   const here = ["website", "zendesk", "google_workspace", "wordpress"].map((key) => ({ ...connectors[0], key, name: key, category: "directory" }));
