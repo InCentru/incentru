@@ -4,6 +4,7 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Newer Microsoft Entra ID, Keycloak and Okta integrations are bundled.** Undoing a created user now works in all three.
 - **Turn off the automatic check for a new version.** **Check for updates automatically**, in Settings, stops the
   requests incentru makes to github.com by itself for the newest version and the right time. **Updates** still checks when you
   open it, and Help says that the automatic check is off. See [Privacy](docs/privacy.md).

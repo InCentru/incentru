@@ -27,7 +27,7 @@ integrations from the marketplace: see [Integrations](integrations.md).
 | [Grafana](#grafana) | `grafana` | declarative | monitoring | Find and add people in Grafana, set their roles, turn off or remove accounts, and manage teams. |
 | [HTTP API](#http) | `http` | builtin | http | Call a web service's API, while the sign-in details stay on this computer. |
 | [Jira](#jira) | `jira` | declarative | issues | Create, find and read Jira issues, comment on them, assign them and move them along. |
-| [Keycloak](#keycloak) | `keycloak` | declarative | identity | Find, add, change and turn off Keycloak users, set passwords, and manage their groups and roles. |
+| [Keycloak](#keycloak) | `keycloak` | declarative | identity | Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins. |
 | [LDAP and Active Directory](#ldap) | `ldap` | builtin | directory | Look up and change people, groups and passwords in Active Directory or another LDAP directory. |
 | [The model](#llm) | `llm` | declarative | ai | Your AI can ask another language model, such as one running on this computer, and see which models it offers. |
 | [Mailbox](#mailbox) | `mailbox` | builtin | mail | Count, find and read mail in a mailbox (IMAP), and turn messages from a form or a supplier into lists. Reads only, unless you allow changes. |
@@ -37,7 +37,7 @@ integrations from the marketplace: see [Integrations](integrations.md).
 | [Nextcloud](#nextcloud) | `nextcloud` | declarative | documents | Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes. |
 | [No-op](#noop) | `noop` | builtin | utility | A step that does nothing and reports success, to stand in for a real one while you try out a flow. |
 | [ntfy](#ntfy) | `ntfy` | declarative | alerts | Send push notifications to phones and computers through ntfy. |
-| [Okta](#okta) | `okta` | declarative | identity | Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members. |
+| [Okta](#okta) | `okta` | declarative | identity | Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins. |
 | [PagerDuty](#pagerduty) | `pagerduty` | declarative | alerts | Raise PagerDuty alerts for the people on call, then acknowledge or resolve them. |
 | [Redmine](#redmine) | `redmine` | declarative | issues | Create and update Redmine issues, manage users and who is in each project, and list projects. |
 | [SCIM](#scim) | `scim` | declarative | identity | Find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API. |
@@ -209,14 +209,14 @@ Key `echo`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
-Key `entra_id`, declarative module, version 1.3.1, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.11.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
 1. Sign in to the Microsoft Entra admin center as an administrator who can register applications.
 2. Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.
 3. Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.
-4. Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences.
+4. Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps and their secrets and certificates.
 5. Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.
 6. Paste the tenant ID, the client ID and the secret value here.
 
@@ -235,6 +235,7 @@ Key `entra_id`, declarative module, version 1.3.1, published by incentru. Capabi
 
 | Action | | What it does |
 |---|---|---|
+| `app_secrets` (List app secrets and certificates) | reads | Lists the client secrets and certificates of the app registrations in the tenant, one row for each, the ones that end soonest first. With ends_before it lists only those that end on or before that day (UTC). It needs the Application.Read.All application permission. It reads at most 10000 apps. |
 | `assign_license` (Assign a licence) | changes | Gives a user a licence plan. |
 | `create_user` (Create a user) | changes | Creates a user with an initial password. |
 | `delete_user` (Delete a user) | changes | Deletes a user; Entra ID keeps it recoverable for a limited time. |
@@ -244,6 +245,8 @@ Key `entra_id`, declarative module, version 1.3.1, published by incentru. Capabi
 | `get_user` (Get a user) | reads | Reads one user's record. |
 | `group_add_member` (Add a group member) | changes | Adds a user to a group. |
 | `group_remove_member` (Remove a group member) | changes | Removes a user from a group; does nothing if they are not a member. |
+| `list_apps` (List apps) | reads | Lists the enterprise apps in the tenant, the apps people sign in to, with whether each is turned on and whether people must be assigned to it. Needs the Application.Read.All application permission. |
+| `list_group_members` (List a group's members) | reads | Lists the people and other items that belong to one group. |
 | `list_groups` (List groups) | reads | Lists groups, optionally those whose name or mail starts with a text or match an OData filter. |
 | `list_licenses` (List licences) | reads | Lists the licence plans the tenant has, with how many are in use. |
 | `list_users` (List users) | reads | Lists users, optionally those whose name or address starts with a text or match an OData filter. |
@@ -254,9 +257,9 @@ Key `entra_id`, declarative module, version 1.3.1, published by incentru. Capabi
 **Privacy defaults** on this connector's connections
 
 - credential: `next_link`
-- personal: `displayname`, `group`, `groups`, `jobtitle`, `mail`, `user`, `userprincipalname`, `users`
-- identifier: `group_id`, `id`, `sku_id`, `skuid`, `skupartnumber`, `skus`, `user_id`
-- organisational: `accountenabled`, `assigned`, `changed`, `consumed`, `deleted`, `removed`
+- personal: `displayname`, `group`, `groups`, `jobtitle`, `mail`, `members`, `user`, `userprincipalname`, `users`
+- identifier: `app_id`, `group_id`, `id`, `key_id`, `sku_id`, `skuid`, `skupartnumber`, `skus`, `user_id`
+- organisational: `accountenabled`, `app`, `assigned`, `assignment_required`, `changed`, `consumed`, `count`, `createddatetime`, `deleted`, `enabled`, `ends`, `kind`, `label`, `publisher`, `removed`, `securityenabled`
 - recommended preset for new connections: `hide-people`
 
 <a id="files"></a>
@@ -732,17 +735,18 @@ Key `jira`, declarative module, version 1.3.2, published by incentru. Capabiliti
 
 ## Keycloak
 
-Find, add, change and turn off Keycloak users, set passwords, and manage their groups and roles.
+Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.
 
-Key `keycloak`, declarative module, version 1.3.1, published by incentru. Capabilities: test, discover, classify, search.
+Key `keycloak`, declarative module, version 1.9.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
 1. Sign in to the Keycloak admin console. Choose either a client with a secret (preferred) or an admin user; fill in one of the two, not both.
 2. For a client: open Clients in the realm you want to manage and create a client for incentru. Turn on Client authentication and Service accounts roles.
 3. Open the client's Service accounts roles tab and assign the realm-management roles manage-users and view-users. Also add query-groups and view-realm if the actions need to list groups and roles.
-4. Open the client's Credentials tab and copy the Client Secret.
-5. Paste the server address, the realm name, the client ID and the client secret here. If you use an admin user instead, give its username and password and leave the client secret empty.
+4. For sessions, failed sign-ins and clients also assign view-events and view-clients; only those actions need them. Failed sign-ins are recorded only from the moment user events are on (Realm settings → Events).
+5. Open the client's Credentials tab and copy the Client Secret.
+6. Paste the server address, the realm name, the client ID and the client secret here. If you use an admin user instead, give its username and password and leave the client secret empty.
 
 **Connection fields**
 
@@ -764,28 +768,35 @@ Key `keycloak`, declarative module, version 1.3.1, published by incentru. Capabi
 | Action | | What it does |
 |---|---|---|
 | `assign_realm_role` (Assign a realm role) | changes | Gives a user a realm role. |
+| `client_users` (List who is signed in to a client) | reads | Lists the people signed in to a client (an app that signs people in through Keycloak), with their normal and offline sessions. Times are UTC. The account needs the realm-management roles view-clients and view-users. |
 | `create_user` (Create a user) | changes | Creates a user in the realm and returns its id. Extra fields are merged into the record. |
 | `delete_user` (Delete a user) | changes | Deletes a user and its data from the realm. This cannot be undone. |
 | `disable_user` (Disable a user) | changes | Stops a user from signing in, keeping the account. |
 | `enable_user` (Enable a user) | changes | Lets a user sign in again. |
+| `failed_sign_ins` (List failed sign-ins) | reads | Lists failed Keycloak sign-ins, newest first, with the user name tried (also names that do not exist), the app (client ID), the address and the reason. Keycloak records them only while user events are on, and keeps them as long as the realm's expiration says (kept_days; empty means for ever); recording says whether they are being recorded now. Dates are UTC and both bounds are included. Sign-ins with a user name that does not exist have no user id, so user_id leaves them out. The account needs the realm-management role view-events. |
 | `get_group` (Get a group) | reads | Reads one group's full record. |
 | `get_user` (Get a user) | reads | Reads one user's full record, with attributes. |
 | `group_add_member` (Add a user to a group) | changes | Makes a user a member of a group. Does nothing when the user already is one. |
 | `group_remove_member` (Remove a user from a group) | changes | Removes a user from a group. Does nothing when the user is not a member. |
+| `list_clients` (List clients) | reads | Lists the realm's clients (the apps that sign people in through Keycloak), optionally those whose client ID contains a text. Gives no secrets. The account needs the realm-management role view-clients. |
+| `list_group_members` (List the members of a group) | reads | Lists the users in one group, a page at a time. Returns a short row for each. |
 | `list_groups` (List groups) | reads | Lists the realm's top-level groups, optionally matching a search text. |
 | `list_realm_roles` (List realm roles) | reads | Lists the roles defined in the realm. |
+| `list_sessions` (List a person's sessions) | reads | Lists a person's Keycloak sessions: the normal ones, and the offline ones (refresh tokens with offline_access, which stay valid after the browser session ends). For each it gives the address, when it started and was last used, and the apps (client IDs) signed in to. Times are UTC. The account needs the realm-management role view-users. |
 | `list_user_federations` (List user federations) | reads | Lists the external user directories (such as LDAP) the realm is linked to. |
 | `list_users` (List users) | reads | Lists the realm's users, optionally matching a search text, fetching as many pages as max needs, optionally with each user's groups. Returns the full records and a short row for each. |
 | `remove_realm_role` (Remove a realm role) | changes | Takes a realm role away from a user. |
 | `set_password` (Set a password) | changes | Sets a user's password, optionally to be changed at the next sign-in. |
+| `sign_out_everywhere` (Sign someone out everywhere) | changes | Ends all of a person's Keycloak sessions, also the offline ones (refresh tokens with offline_access), which a plain logout leaves in place. Access tokens already issued work until they expire. Offline sessions that could not be ended are listed in failed. The account needs the realm-management roles manage-users and view-users. |
 | `sync_federation` (Sync a user federation) | changes | Starts a synchronisation of users from a linked directory and returns Keycloak's result. |
 | `update_user` (Update a user) | changes | Changes fields of a user. Fields not named stay as they are; attributes are merged. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `email`, `federations`, `firstname`, `group`, `groups`, `lastname`, `name`, `result`, `role_name`, `roles`, `user`, `users`
-- identifier: `federation_id`, `group_id`, `id`, `path`, `providerid`, `user_id`, `username`
-- organisational: `action`, `assigned`, `changed`, `deleted`, `removed`
+- personal: `email`, `federations`, `firstname`, `group`, `groups`, `ip`, `lastname`, `name`, `result`, `role_name`, `roles`, `user`, `users`
+- identifier: `federation_id`, `group_id`, `id`, `next_first`, `path`, `providerid`, `session_id`, `user_id`, `username`
+- text: `description`, `note`
+- organisational: `action`, `apps`, `assigned`, `changed`, `client_id`, `client`, `count`, `deleted`, `enabled`, `ended_offline`, `error`, `kept_days`, `label`, `last_used`, `offline_count`, `offline`, `protocol`, `reason`, `recording`, `removed`, `service_account`, `signed_out`, `started`, `time`, `type`
 - recommended preset for new connections: `hide-people`
 
 <a id="ldap"></a>
@@ -1213,16 +1224,17 @@ Key `ntfy`, declarative module, version 1.3.0, published by incentru. Capabiliti
 
 ## Okta
 
-Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members.
+Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.
 
-Key `okta`, declarative module, version 1.3.2, published by incentru. Capabilities: test, discover, search.
+Key `okta`, declarative module, version 1.11.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
 1. Sign in to the Okta Admin Console as an administrator.
 2. Either make an API token: Security → API → Tokens → Create token. The token acts with the rights of the administrator who made it, so that administrator needs a role that can manage users and groups, such as a group administrator for the groups concerned.
 3. Or make an app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups, then open the Okta API Scopes tab and grant okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.
-4. Paste your Okta address and either the token or the app's client ID and client secret here.
+4. Optional, only for failed sign-ins, app access and the list of apps: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps.
+5. Paste your Okta address and either the token or the app's client ID and client secret here.
 
 **Connection fields**
 
@@ -1240,26 +1252,35 @@ Key `okta`, declarative module, version 1.3.2, published by incentru. Capabiliti
 | Action | | What it does |
 |---|---|---|
 | `activate_user` (Activate a user) | changes | Activates a user without sending an email. |
+| `app_users` (List who has an app) | reads | Lists the people who have access to an Okta app, and whether each has it directly or through a group. An app signs in with the okta.apps.read scope, which must be granted on its Okta API Scopes tab. |
+| `assign_to_app` (Give someone an app) | changes | Gives a person direct access to an Okta app. Nothing changes when they already have it, directly or through a group. An app signs in with the okta.apps.read and okta.apps.manage scopes, which must be granted on its Okta API Scopes tab. |
 | `create_user` (Create a user) | changes | Creates a user, optionally with a password, and activates it unless told not to. |
 | `deactivate_user` (Deactivate a user) | changes | Deactivates a user without sending an email. |
 | `delete_user` (Delete a user) | changes | Deactivates a user if needed and deletes it permanently. |
+| `failed_sign_ins` (List failed sign-ins) | reads | Lists failed Okta sign-ins, from wrong passwords and failed MFA, newest first, from the System Log. Without since, Okta covers the 7 days before until, or before now; the System Log keeps 90 days. Dates are UTC and both bounds are included. An app signs in with the okta.logs.read scope, which must be granted on its Okta API Scopes tab. |
+| `get_app` (Get an app) | reads | Reads an Okta app and, given a person, whether they have access to it, directly or through a group. An app signs in with the okta.apps.read scope, which must be granted on its Okta API Scopes tab. |
 | `get_group` (Get a group) | reads | Reads one group's full Okta record. |
 | `get_user` (Get a user) | reads | Reads one user's full Okta record. |
-| `group_add_member` (Add a group member) | changes | Adds a user to a group. |
+| `group_add_member` (Add a group member) | changes | Adds a user to a group. Does nothing when the user already is a member. |
 | `group_remove_member` (Remove a group member) | changes | Removes a user from a group; it is not an error when the user is not a member. |
+| `list_apps` (List apps) | reads | Lists the apps in Okta, active and inactive, optionally only those whose name starts with a text. An app signs in with the okta.apps.read scope, which must be granted on its Okta API Scopes tab. |
+| `list_group_members` (List the members of a group) | reads | Lists the people in one Okta group. Returns a page and a cursor for the next one. |
 | `list_groups` (List groups) | reads | Lists Okta groups, optionally matching a search text. Returns a page and a cursor for the next one. |
 | `list_users` (List users) | reads | Lists Okta users, optionally filtered by an Okta expression or a search text, fetching as many pages as the limit needs, optionally with each user's groups. Returns the users and a cursor to continue from. |
+| `person_apps` (List a person's apps) | reads | Lists the apps on a person's Okta dashboard, including those given through a group. Apps hidden from the dashboard are not listed. |
+| `remove_from_app` (Take away someone's app) | changes | Takes away a person's direct access to an Okta app. Okta deletes their profile in the app for good; when the app has provisioning on, it may also deactivate or delete their account there. Giving the app again starts a new profile. It is not an error when they have no access; access through a group is not changed. An app signs in with the okta.apps.read and okta.apps.manage scopes, which must be granted on its Okta API Scopes tab. |
 | `set_password` (Set a password) | changes | Sets a new password for a user. |
+| `sign_out_everywhere` (Sign someone out everywhere) | changes | Ends all of a person's Okta sessions, revokes the OAuth tokens Okta issued for them and forgets their remembered devices, so Okta asks for MFA again at the next sign-in. An app that checks its own access tokens accepts them until they expire. |
 | `suspend_user` (Suspend a user) | changes | Suspends a user, who then cannot sign in until unsuspended. |
 | `unsuspend_user` (Unsuspend a user) | changes | Lets a suspended user sign in again. |
 | `update_user` (Update a user) | changes | Changes profile attributes of a user. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `email`, `firstname`, `lastname`, `name`, `user`, `users`
-- identifier: `group_id`, `id`, `login`, `next_after`, `user_id`
-- text: `group`, `groups`
-- organisational: `activated`, `changed`, `created`, `deactivated`, `deleted`, `suspended`
+- personal: `city`, `country`, `email`, `firstname`, `ip`, `lastlogin`, `lastname`, `name`, `user`, `users`
+- identifier: `app_id`, `group_id`, `id`, `login`, `next_after`, `user_id`
+- text: `client`, `group`, `groups`, `reason`
+- organisational: `activated`, `changed`, `created`, `deactivated`, `deleted`, `how`, `integration`, `kind`, `label`, `sign_on`, `signed_out`, `suspended`, `time`
 - recommended preset for new connections: `hide-people`
 
 <a id="pagerduty"></a>

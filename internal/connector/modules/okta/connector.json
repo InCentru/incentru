@@ -1,13 +1,13 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 9,
   "key": "okta",
   "name": "Okta",
-  "version": "1.3.2",
+  "version": "1.11.0",
   "publisher": "incentru",
   "category": "identity",
-  "description": "Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members.",
+  "description": "Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#okta",
   "logo": "logo.svg",
   "connection": {
@@ -72,12 +72,13 @@
       "Sign in to the Okta Admin Console as an administrator.",
       "Either make an API token: Security → API → Tokens → Create token. The token acts with the rights of the administrator who made it, so that administrator needs a role that can manage users and groups, such as a group administrator for the groups concerned.",
       "Or make an app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups, then open the Okta API Scopes tab and grant okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.",
+      "Optional, only for failed sign-ins, app access and the list of apps: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps.",
       "Paste your Okta address and either the token or the app's client ID and client secret here."
     ],
     "problems": {
       "denied": {
         "title": "Okta did not accept the token or the app, or it may not do this.",
-        "fix": "For a token: make a new one under Security → API → Tokens, and check that the administrator who made it has a role that can manage users and groups. For an app: check the client ID and secret, and that the Okta API Scopes tab lists okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage as granted. Only a super administrator can grant scopes."
+        "fix": "For a token: make a new one under Security → API → Tokens, and check that the administrator who made it has a role that can manage users and groups. For an app: check the client ID and secret, and that the Okta API Scopes tab lists okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage as granted, and for failed sign-ins and app access also okta.logs.read, okta.apps.read and okta.apps.manage. Only a super administrator can grant scopes."
       },
       "not_found": {
         "title": "This address does not answer as an Okta organisation.",
@@ -124,7 +125,13 @@
                 "firstName": {"type": "string"},
                 "lastName": {"type": "string"},
                 "status": {"type": "string"},
-                "groups": {"type": "array", "items": {"type": "string"}}
+                "groups": {"type": "array", "items": {"type": "string"}},
+                "lastLogin": {
+                  "type": "string"
+                },
+                "created": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -140,7 +147,9 @@
         "firstName": "personal",
         "lastName": "personal",
         "next_after": "identifier",
-        "groups": "text"
+        "groups": "text",
+        "lastLogin": "personal",
+        "created": "organisational"
       },
       "defaults": {"limit": 100, "after": null, "filter": null, "search": null, "with_groups": false},
       "vars": [],
@@ -173,7 +182,7 @@
           "path": "'/users/' + seg(item.id) + '/groups'"
         }
       ],
-      "output": "cel.bind(users, r.list.items, {'users': users, 'rows': input.with_groups == true ? r.groups.map(g, {'id': get(g.item, 'id'), 'login': get(g.item, 'profile.login'), 'email': get(g.item, 'profile.email'), 'firstName': get(g.item, 'profile.firstName'), 'lastName': get(g.item, 'profile.lastName'), 'status': get(g.item, 'status'), 'groups': objects(g.body).map(x, get(x, 'profile.name'))}) : users.map(u, {'id': get(u, 'id'), 'login': get(u, 'profile.login'), 'email': get(u, 'profile.email'), 'firstName': get(u, 'profile.firstName'), 'lastName': get(u, 'profile.lastName'), 'status': get(u, 'status')}), 'next_after': r.list.next, 'count': size(users)})"
+      "output": "cel.bind(users, r.list.items, {'users': users, 'rows': input.with_groups == true ? r.groups.map(g, {'id': get(g.item, 'id'), 'login': get(g.item, 'profile.login'), 'email': get(g.item, 'profile.email'), 'firstName': get(g.item, 'profile.firstName'), 'lastName': get(g.item, 'profile.lastName'), 'status': get(g.item, 'status'), 'lastLogin': text(get(g.item, 'lastLogin')), 'created': text(get(g.item, 'created')), 'groups': objects(g.body).map(x, get(x, 'profile.name'))}) : users.map(u, {'id': get(u, 'id'), 'login': get(u, 'profile.login'), 'email': get(u, 'profile.email'), 'firstName': get(u, 'profile.firstName'), 'lastName': get(u, 'profile.lastName'), 'status': get(u, 'status'), 'lastLogin': text(get(u, 'lastLogin')), 'created': text(get(u, 'created'))}), 'next_after': r.list.next, 'count': size(users)})"
     },
     "get_user": {
       "title": "Get a user",
@@ -239,7 +248,7 @@
         "target": "present(input.login) ? text(input.login) : text(input.email)",
         "rows": "[{'field': 'Name', 'before': '', 'after': (text(input.first_name) + ' ' + text(input.last_name)).trim()}, {'field': 'Email', 'before': '', 'after': text(input.email)}, {'field': 'Status', 'before': '', 'after': input.activate == false ? 'staged' : 'active'}]"
       },
-      "undo": "delete_user"
+      "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}}
     },
     "update_user": {
       "title": "Update a user",
@@ -503,9 +512,113 @@
       "requests": [{"name": "get", "method": "GET", "path": "'/groups/' + seg(input.group_id)"}],
       "output": "{'group': obj(r.get.body)}"
     },
+    "list_group_members": {
+      "title": "List the members of a group",
+      "description": "Lists the people in one Okta group. Returns a page and a cursor for the next one.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "description": "the Okta group id, as list_groups gives it"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "how many members to return, up to 1000; 100 when empty"
+          },
+          "after": {
+            "type": "string",
+            "description": "the cursor from next_after of the previous page"
+          }
+        },
+        "required": [
+          "group_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "login": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "firstName": {
+                  "type": "string"
+                },
+                "lastName": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "next_after": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "users": "personal",
+        "id": "identifier",
+        "login": "identifier",
+        "email": "personal",
+        "firstName": "personal",
+        "lastName": "personal",
+        "next_after": "identifier"
+      },
+      "defaults": {
+        "limit": 100,
+        "after": null
+      },
+      "require": [
+        "group_id"
+      ],
+      "vars": [],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group_id) + '/users'",
+          "query": {
+            "limit": "page.size",
+            "after": "page.index == 0 ? input.after : page.cursor"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(resp.body)",
+            "next": "linkNext(resp, 'after')",
+            "size": "math.least(int(input.limit), 200)",
+            "limit": "math.least(int(input.limit), 1000)"
+          }
+        }
+      ],
+      "output": "cel.bind(users, r.list.items, {'users': users, 'rows': users.map(u, {'id': get(u, 'id'), 'login': get(u, 'profile.login'), 'email': get(u, 'profile.email'), 'firstName': get(u, 'profile.firstName'), 'lastName': get(u, 'profile.lastName'), 'status': get(u, 'status')}), 'next_after': r.list.next, 'count': size(users)})"
+    },
     "group_add_member": {
       "title": "Add a group member",
-      "description": "Adds a user to a group.",
+      "description": "Adds a user to a group. Does nothing when the user already is a member.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -520,8 +633,16 @@
       },
       "classes": {"group_id": "identifier", "user_id": "identifier", "changed": "organisational"},
       "require": ["group_id", "user_id"],
-      "requests": [{"method": "PUT", "path": "'/groups/' + seg(input.group_id) + '/users/' + seg(input.user_id)"}],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': true}",
+      "requests": [
+        {"name": "groups", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/groups'"},
+        {
+          "name": "add",
+          "when": "!objects(r.groups.body).exists(g, get(g, 'id') == input.group_id)",
+          "method": "PUT",
+          "path": "'/groups/' + seg(input.group_id) + '/users/' + seg(input.user_id)"
+        }
+      ],
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': 'add' in r}",
       "preview": {
         "read": "get_group",
         "input": "{'group_id': input.group_id}",
@@ -563,6 +684,371 @@
         "rows": "[{'field': 'Group', 'before': text(get(before, 'group.profile.name', input.group_id)), 'after': ''}]"
       },
       "undo": "group_add_member"
+    },
+    "sign_out_everywhere": {
+      "title": "Sign someone out everywhere",
+      "description": "Ends all of a person's Okta sessions, revokes the OAuth tokens Okta issued for them and forgets their remembered devices, so Okta asks for MFA again at the next sign-in. An app that checks its own access tokens accepts them until they expire.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "signed_out": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "signed_out": "organisational"},
+      "require": ["user_id"],
+      "requests": [
+        {
+          "method": "DELETE",
+          "path": "'/users/' + seg(input.user_id) + '/sessions'",
+          "query": {"oauthTokens": "'true'", "forgetDevices": "'true'"}
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'signed_out': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Sessions', 'before': 'current', 'after': 'ended everywhere'}]"
+      },
+      "always_approve": true,
+      "undo": false,
+      "undo_note": "Signing out cannot be undone; the person signs in again."
+    },
+    "failed_sign_ins": {
+      "title": "List failed sign-ins",
+      "description": "Lists failed Okta sign-ins, from wrong passwords and failed MFA, newest first, from the System Log. Without since, Okta covers the 7 days before until, or before now; the System Log keeps 90 days. Dates are UTC and both bounds are included. An app signs in with the okta.logs.read scope, which must be granted on its Okta API Scopes tab.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {"type": "string", "description": "the first day, such as 2026-12-01; the 7 days before until when empty"},
+          "until": {"type": "string", "description": "the last day, such as 2026-12-31; up to now when empty"},
+          "user": {"type": "string", "description": "only the sign-ins of this login, such as ada@example.org"},
+          "after": {"type": "string", "description": "the cursor from next_after of the previous page"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "time": {"type": "string"},
+                "login": {"type": "string"},
+                "name": {"type": "string"},
+                "kind": {"type": "string"},
+                "reason": {"type": "string"},
+                "ip": {"type": "string"},
+                "city": {"type": "string"},
+                "country": {"type": "string"},
+                "client": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "next_after": {"type": "string"}
+        }
+      },
+      "classes": {
+        "time": "organisational",
+        "login": "identifier",
+        "name": "personal",
+        "kind": "organisational",
+        "ip": "personal",
+        "city": "personal",
+        "country": "personal",
+        "client": "text",
+        "reason": "text",
+        "next_after": "identifier"
+      },
+      "defaults": {"since": null, "until": null, "user": null, "after": null},
+      "checks": [
+        {
+          "if": "(present(input.since) && !text(input.since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')) || (present(input.until) && !text(input.until).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))",
+          "error": "'Give since and until as year-month-day, such as 2026-12-31.'"
+        }
+      ],
+      "vars": [{"name": "scope", "expr": "'okta.logs.read'"}],
+      "requests": [
+        {
+          "name": "logs",
+          "method": "GET",
+          "path": "'/logs'",
+          "query": {
+            "filter": "'outcome.result eq \"FAILURE\" and (eventType eq \"user.session.start\" or eventType eq \"user.authentication.auth_via_mfa\")' + (present(input.user) ? ' and actor.alternateId eq \"' + text(input.user).replace('\\\\', '\\\\\\\\').replace('\"', '\\\\\"') + '\"' : '')",
+            "since": "present(input.since) ? dyn(text(input.since) + 'T00:00:00.000Z') : null",
+            "until": "present(input.until) ? dyn(text(input.until) + 'T23:59:59.999Z') : null",
+            "limit": "'100'",
+            "sortOrder": "'DESCENDING'",
+            "after": "input.after"
+          }
+        }
+      ],
+      "output": "cel.bind(es, objects(r.logs.body), {'rows': es.map(e, {'time': get(e, 'published'), 'login': get(e, 'actor.alternateId'), 'name': get(e, 'actor.displayName'), 'kind': get(e, 'eventType') == 'user.session.start' ? 'password' : 'MFA', 'reason': get(e, 'outcome.reason'), 'ip': get(e, 'client.ipAddress'), 'city': get(e, 'client.geographicalContext.city'), 'country': get(e, 'client.geographicalContext.country'), 'client': get(e, 'client.userAgent.rawUserAgent')}), 'count': size(es), 'next_after': linkNext(r.logs, 'after')})"
+    },
+    "list_apps": {
+      "title": "List apps",
+      "description": "Lists the apps in Okta, active and inactive, optionally only those whose name starts with a text. An app signs in with the okta.apps.read scope, which must be granted on its Okta API Scopes tab.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "description": "only apps whose name starts with this text"},
+          "after": {"type": "string", "description": "the cursor from next_after of the previous page"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "app_id": {"type": "string"},
+                "label": {"type": "string"},
+                "integration": {"type": "string"},
+                "status": {"type": "string"},
+                "sign_on": {"type": "string"},
+                "created": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "next_after": {"type": "string"}
+        }
+      },
+      "classes": {"app_id": "identifier", "label": "organisational", "integration": "organisational", "sign_on": "organisational", "created": "organisational", "next_after": "identifier"},
+      "defaults": {"query": null, "after": null},
+      "vars": [{"name": "scope", "expr": "'okta.apps.read'"}],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/apps'",
+          "query": {"limit": "'200'", "includeNonDeleted": "'true'", "q": "input.query", "after": "input.after"}
+        }
+      ],
+      "output": "cel.bind(xs, objects(r.list.body), {'rows': xs.map(a, {'app_id': get(a, 'id'), 'label': get(a, 'label'), 'integration': get(a, 'name'), 'status': get(a, 'status'), 'sign_on': get(a, 'signOnMode'), 'created': get(a, 'created')}), 'count': size(xs), 'next_after': linkNext(r.list, 'after')})"
+    },
+    "get_app": {
+      "title": "Get an app",
+      "description": "Reads an Okta app and, given a person, whether they have access to it, directly or through a group. An app signs in with the okta.apps.read scope, which must be granted on its Okta API Scopes tab.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "app_id": {"type": "string", "description": "the Okta app id, as list_apps gives it"},
+          "user_id": {"type": "string", "description": "the Okta user id, as list_users gives it, to check their access"}
+        },
+        "required": ["app_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "object",
+            "properties": {
+              "app_id": {"type": "string"},
+              "label": {"type": "string"},
+              "integration": {"type": "string"},
+              "status": {"type": "string"},
+              "sign_on": {"type": "string"}
+            }
+          },
+          "assignment": {
+            "type": "object",
+            "properties": {"user_id": {"type": "string"}, "how": {"type": "string"}, "status": {"type": "string"}}
+          }
+        }
+      },
+      "classes": {"app_id": "identifier", "label": "organisational", "integration": "organisational", "sign_on": "organisational", "user_id": "identifier", "how": "organisational"},
+      "defaults": {"user_id": null},
+      "require": ["app_id"],
+      "vars": [{"name": "scope", "expr": "'okta.apps.read'"}],
+      "requests": [
+        {"name": "app", "method": "GET", "path": "'/apps/' + seg(input.app_id)"},
+        {
+          "name": "assignment",
+          "when": "present(input.user_id)",
+          "method": "GET",
+          "path": "'/apps/' + seg(input.app_id) + '/users/' + seg(input.user_id)",
+          "ok_status": [404]
+        }
+      ],
+      "output": "cel.bind(a, obj(r.app.body), {'app': {'app_id': get(a, 'id'), 'label': get(a, 'label'), 'integration': get(a, 'name'), 'status': get(a, 'status'), 'sign_on': get(a, 'signOnMode')}, 'assignment': 'assignment' in r && r.assignment.status < 400.0 ? dyn({'user_id': input.user_id, 'how': get(r.assignment.body, 'scope') == 'GROUP' ? 'through a group' : 'direct', 'status': get(r.assignment.body, 'status')}) : null})"
+    },
+    "app_users": {
+      "title": "List who has an app",
+      "description": "Lists the people who have access to an Okta app, and whether each has it directly or through a group. An app signs in with the okta.apps.read scope, which must be granted on its Okta API Scopes tab.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "app_id": {"type": "string", "description": "the Okta app id, as list_apps gives it"},
+          "after": {"type": "string", "description": "the cursor from next_after of the previous page"}
+        },
+        "required": ["app_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {"type": "string"},
+                "login": {"type": "string"},
+                "name": {"type": "string"},
+                "status": {"type": "string"},
+                "how": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "next_after": {"type": "string"}
+        }
+      },
+      "classes": {"user_id": "identifier", "login": "identifier", "name": "personal", "how": "organisational", "next_after": "identifier"},
+      "defaults": {"after": null},
+      "require": ["app_id"],
+      "vars": [{"name": "scope", "expr": "'okta.apps.read'"}],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/apps/' + seg(input.app_id) + '/users'",
+          "query": {"limit": "'500'", "expand": "'user'", "after": "input.after"}
+        }
+      ],
+      "output": "cel.bind(us, objects(r.list.body), {'rows': us.map(u, {'user_id': get(u, 'id'), 'login': first([get(u, '_embedded.user.profile.login'), get(u, 'credentials.userName')]), 'name': joinPresent([get(u, '_embedded.user.profile.firstName'), get(u, '_embedded.user.profile.lastName')], ' '), 'status': get(u, 'status'), 'how': get(u, 'scope') == 'GROUP' ? 'through a group' : 'direct'}), 'count': size(us), 'next_after': linkNext(r.list, 'after')})"
+    },
+    "person_apps": {
+      "title": "List a person's apps",
+      "description": "Lists the apps on a person's Okta dashboard, including those given through a group. Apps hidden from the dashboard are not listed.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"app_id": {"type": "string"}, "label": {"type": "string"}, "integration": {"type": "string"}}
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"app_id": "identifier", "label": "organisational", "integration": "organisational"},
+      "require": ["user_id"],
+      "requests": [{"name": "links", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/appLinks'"}],
+      "output": "cel.bind(ls, objects(r.links.body), {'rows': ls.map(l, {'app_id': get(l, 'appInstanceId'), 'label': get(l, 'label'), 'integration': get(l, 'appName')}), 'count': size(ls)})"
+    },
+    "assign_to_app": {
+      "title": "Give someone an app",
+      "description": "Gives a person direct access to an Okta app. Nothing changes when they already have it, directly or through a group. An app signs in with the okta.apps.read and okta.apps.manage scopes, which must be granted on its Okta API Scopes tab.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "app_id": {"type": "string", "description": "the Okta app id, as list_apps gives it"},
+          "user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}
+        },
+        "required": ["app_id", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "app_id": {"type": "string"},
+          "user_id": {"type": "string"},
+          "changed": {"type": "boolean"},
+          "how": {"type": "string"}
+        }
+      },
+      "classes": {"app_id": "identifier", "user_id": "identifier", "changed": "organisational", "how": "organisational"},
+      "require": ["app_id", "user_id"],
+      "vars": [{"name": "scope", "expr": "'okta.apps.read okta.apps.manage'"}],
+      "requests": [
+        {
+          "name": "current",
+          "method": "GET",
+          "path": "'/apps/' + seg(input.app_id) + '/users/' + seg(input.user_id)",
+          "ok_status": [404]
+        },
+        {
+          "name": "assign",
+          "when": "r.current.status == 404.0",
+          "method": "POST",
+          "path": "'/apps/' + seg(input.app_id) + '/users'",
+          "json": "{'id': input.user_id, 'scope': 'USER'}"
+        }
+      ],
+      "output": "{'app_id': input.app_id, 'user_id': input.user_id, 'changed': 'assign' in r, 'how': !('assign' in r) && get(r.current.body, 'scope') == 'GROUP' ? 'through a group' : 'direct'}",
+      "preview": {
+        "read": "get_app",
+        "input": "{'app_id': input.app_id, 'user_id': input.user_id}",
+        "target": "before == null ? text(input.app_id) : text(get(before, 'app.label', input.app_id))",
+        "rows": "cel.bind(h, get(before, 'assignment.how'), [{'field': 'Access', 'before': before == null ? '' : present(h) ? text(h) : 'none', 'after': present(h) ? text(h) : 'direct'}])"
+      },
+      "undo_note": "Remove the access with remove_from_app; Okta then deletes the person's profile in the app."
+    },
+    "remove_from_app": {
+      "title": "Take away someone's app",
+      "description": "Takes away a person's direct access to an Okta app. Okta deletes their profile in the app for good; when the app has provisioning on, it may also deactivate or delete their account there. Giving the app again starts a new profile. It is not an error when they have no access; access through a group is not changed. An app signs in with the okta.apps.read and okta.apps.manage scopes, which must be granted on its Okta API Scopes tab.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "app_id": {"type": "string", "description": "the Okta app id, as list_apps gives it"},
+          "user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}
+        },
+        "required": ["app_id", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"app_id": {"type": "string"}, "user_id": {"type": "string"}, "changed": {"type": "boolean"}}
+      },
+      "classes": {"app_id": "identifier", "user_id": "identifier", "changed": "organisational"},
+      "require": ["app_id", "user_id"],
+      "vars": [{"name": "scope", "expr": "'okta.apps.read okta.apps.manage'"}],
+      "requests": [
+        {
+          "name": "current",
+          "method": "GET",
+          "path": "'/apps/' + seg(input.app_id) + '/users/' + seg(input.user_id)",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.current.status < 400.0 && get(r.current.body, 'scope') == 'GROUP'",
+              "code": "conflict",
+              "error": "'This person has the app through a group. Take them out of the group, or remove the group from the app.'"
+            }
+          ]
+        },
+        {
+          "name": "remove",
+          "when": "r.current.status != 404.0",
+          "method": "DELETE",
+          "path": "'/apps/' + seg(input.app_id) + '/users/' + seg(input.user_id)"
+        }
+      ],
+      "output": "{'app_id': input.app_id, 'user_id': input.user_id, 'changed': 'remove' in r}",
+      "preview": {
+        "read": "get_app",
+        "input": "{'app_id': input.app_id, 'user_id': input.user_id}",
+        "target": "before == null ? text(input.app_id) : text(get(before, 'app.label', input.app_id))",
+        "rows": "cel.bind(h, get(before, 'assignment.how'), [{'field': 'Access', 'before': before == null ? '' : present(h) ? text(h) : 'none', 'after': before != null && h == 'through a group' ? text(h) : 'none'}])"
+      },
+      "always_approve": true,
+      "undo": false,
+      "undo_note": "Okta deletes the person's profile in the app for good; giving the app again starts a new profile."
     }
   },
   "checks": [{"if": "!present(conn.org_url)", "error": "'Okta connection requires org_url'"}],
@@ -581,7 +1067,7 @@
       "token_url": "trimRight(text(conn.org_url), '/') + '/oauth2/v1/token'",
       "client_id": "text(conn.client_id)",
       "client_secret": "text(conn.client_secret)",
-      "scope": "text(first([conn.scopes, 'okta.users.manage okta.groups.manage okta.users.read okta.groups.read']))"
+      "scope": "text(first([get(v, 'scope'), conn.scopes, 'okta.users.manage okta.groups.manage okta.users.read okta.groups.read']))"
     },
     {
       "type": "error",
@@ -625,15 +1111,64 @@
       "actions": [
         "list_users",
         "set_password"
+      ],
+      "description": "Give someone a new password to sign in with.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "password",
+          "label": "New password",
+          "help": "Give it to them in person or by phone, never by email.",
+          "type": "password",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "set",
+          "title": "Set the new password",
+          "action": "set_password",
+          "input": {
+            "user_id": "input.person.id",
+            "password": "input.password"
+          }
+        }
       ]
     },
     {
       "key": "unlock",
       "title": "Let a suspended person back in",
+      "fits": ["off"],
       "request": "In {system}, unsuspend jordan@example.org so they can sign in again.",
       "actions": [
         "list_users",
         "unsuspend_user"
+      ],
+      "description": "Unsuspend someone's account so they can sign in again.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "unsuspend",
+          "title": "Unsuspend the account",
+          "action": "unsuspend_user",
+          "input": {
+            "user_id": "input.person.id"
+          }
+        }
       ]
     },
     {
@@ -646,11 +1181,176 @@
         "group_remove_member",
         "deactivate_user"
       ]
+    },
+    {
+      "key": "lost_device",
+      "title": "Sign someone out after a lost laptop",
+      "request": "In {system}, jordan@example.org lost their laptop: sign them out everywhere.",
+      "actions": [
+        "list_users",
+        "sign_out_everywhere"
+      ]
+    },
+    {
+      "key": "app_access",
+      "title": "Check who can use an app",
+      "request": "In {system}, list who can use the Example Wiki app and how they got it. Don't change anything yet.",
+      "actions": [
+        "list_apps",
+        "app_users",
+        "remove_from_app"
+      ]
+    },
+    {
+      "key": "add_person",
+      "title": "Add a person",
+      "description": "Create an active account for a new colleague, with a first password, and add them to a group.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "first_name",
+          "label": "First name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "last_name",
+          "label": "Last name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "email",
+          "label": "Email address",
+          "help": "They also sign in with it.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "password",
+          "label": "First password",
+          "help": "Give it to them in person or by phone, never by email.",
+          "type": "password",
+          "required": true
+        },
+        {
+          "key": "group",
+          "label": "Group to add them to",
+          "type": "group"
+        }
+      ],
+      "steps": [
+        {
+          "key": "create",
+          "title": "Create the account",
+          "action": "create_user",
+          "input": {
+            "first_name": "input.first_name",
+            "last_name": "input.last_name",
+            "email": "input.email",
+            "password": "input.password",
+            "activate": "true"
+          }
+        },
+        {
+          "key": "group",
+          "title": "Add them to the group",
+          "action": "group_add_member",
+          "when": "input.group.id != ''",
+          "input": {
+            "group_id": "input.group.id",
+            "user_id": "steps.create.out.user_id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "change_groups",
+      "title": "Change someone's groups",
+      "description": "Add a person to a group, take them out of another, or both.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose groups",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "add_to",
+          "label": "Add them to",
+          "type": "group"
+        },
+        {
+          "key": "remove_from",
+          "label": "Remove them from",
+          "type": "group"
+        }
+      ],
+      "steps": [
+        {
+          "key": "add",
+          "title": "Add them to the group",
+          "action": "group_add_member",
+          "when": "input.add_to.id != ''",
+          "input": {
+            "group_id": "input.add_to.id",
+            "user_id": "input.person.id"
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Remove them from the group",
+          "action": "group_remove_member",
+          "input": {
+            "group_id": "input.remove_from.id",
+            "user_id": "input.person.id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Suspend their account",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "suspend",
+          "title": "Suspend the account",
+          "action": "suspend_user",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          }
+        },
+        {
+          "key": "sign_out",
+          "title": "Sign them out everywhere",
+          "action": "sign_out_everywhere",
+          "optional": true,
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          }
+        },
+        {
+          "key": "groups",
+          "title": "Remove them from each group",
+          "action": "group_remove_member",
+          "optional": true,
+          "when": "input.person.found",
+          "each": "input.person.groups",
+          "input": {
+            "group_id": "item",
+            "user_id": "input.person.id"
+          }
+        }
+      ]
     }
   ],
   "translations": {
     "ro": {
-      "Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members.": "Caută, adaugă, modifică, suspendă și șterge persoane în Okta, resetează parole și gestionează membrii grupurilor.",
+      "Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.": "Gestionează persoanele, grupurile și accesul la aplicații din Okta, resetează parole, deconectează persoane și citește autentificările eșuate.",
       "Okta address": "Adresa Okta",
       "The address of your Okta organisation, such as https://example.okta.com. Use the address without -admin in it.": "Adresa organizației tale Okta, de exemplu https://example.okta.com. Folosește adresa fără -admin în ea.",
       "https://example.okta.com": "https://example.okta.com",
@@ -670,9 +1370,10 @@
       "Sign in to the Okta Admin Console as an administrator.": "Conectează-te la Okta Admin Console ca administrator.",
       "Either make an API token: Security → API → Tokens → Create token. The token acts with the rights of the administrator who made it, so that administrator needs a role that can manage users and groups, such as a group administrator for the groups concerned.": "Fie creează un token API: Security → API → Tokens → Create token. Tokenul acționează cu drepturile administratorului care l-a creat, așa că acel administrator are nevoie de un rol care poate gestiona utilizatori și grupuri, cum ar fi administrator de grup pentru grupurile în cauză.",
       "Or make an app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups, then open the Okta API Scopes tab and grant okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.": "Fie creează o aplicație: Applications → Applications → Create App Integration → API Services. La Admin Roles dă-i un rol care poate gestiona utilizatori și grupuri, apoi deschide fila Okta API Scopes și acordă okta.users.read, okta.users.manage, okta.groups.read și okta.groups.manage.",
+      "Optional, only for failed sign-ins, app access and the list of apps: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps.": "Opțional, doar pentru autentificările eșuate, accesul la aplicații și lista aplicațiilor: în fila Okta API Scopes a aplicației acordă și okta.logs.read, okta.apps.read și okta.apps.manage. Celelalte acțiuni nu le cer. Un token API nu are nevoie de scope-uri, dar administratorul lui are nevoie de un rol care poate citi System Log și gestiona aplicații.",
       "Paste your Okta address and either the token or the app's client ID and client secret here.": "Lipește aici adresa ta Okta și fie tokenul, fie ID-ul și secretul clientului aplicației.",
       "Okta did not accept the token or the app, or it may not do this.": "Okta nu a acceptat tokenul sau aplicația, sau nu are voie să facă asta.",
-      "For a token: make a new one under Security → API → Tokens, and check that the administrator who made it has a role that can manage users and groups. For an app: check the client ID and secret, and that the Okta API Scopes tab lists okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage as granted. Only a super administrator can grant scopes.": "Pentru un token: creează unul nou la Security → API → Tokens și verifică dacă administratorul care l-a creat are un rol care poate gestiona utilizatori și grupuri. Pentru o aplicație: verifică ID-ul și secretul clientului și dacă fila Okta API Scopes listează okta.users.read, okta.users.manage, okta.groups.read și okta.groups.manage ca acordate. Doar un super administrator poate acorda scope-uri.",
+      "For a token: make a new one under Security → API → Tokens, and check that the administrator who made it has a role that can manage users and groups. For an app: check the client ID and secret, and that the Okta API Scopes tab lists okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage as granted, and for failed sign-ins and app access also okta.logs.read, okta.apps.read and okta.apps.manage. Only a super administrator can grant scopes.": "Pentru un token: creează unul nou la Security → API → Tokens și verifică dacă administratorul care l-a creat are un rol care poate gestiona utilizatori și grupuri. Pentru o aplicație: verifică ID-ul și secretul clientului și dacă fila Okta API Scopes listează okta.users.read, okta.users.manage, okta.groups.read și okta.groups.manage ca acordate, iar pentru autentificările eșuate și accesul la aplicații și okta.logs.read, okta.apps.read și okta.apps.manage. Doar un super administrator poate acorda scope-uri.",
       "A setting is missing.": "Lipsește o setare.",
       "Give your Okta address and either an API token or a client ID with its client secret.": "Scrie adresa ta Okta și fie un token API, fie un ID de client cu secretul lui.",
       "This address does not answer as an Okta organisation.": "Această adresă nu răspunde ca o organizație Okta.",
@@ -685,6 +1386,10 @@
       "In {system}, unsuspend jordan@example.org so they can sign in again.": "În {system}, anulează suspendarea lui jordan@example.org ca să se poată conecta din nou.",
       "Deactivate someone who left": "Dezactivează pe cineva care a plecat",
       "In {system}, deactivate sam@example.org, who has left, and remove them from their groups.": "În {system}, dezactivează-l pe sam@example.org, care a plecat, și scoate-l din grupurile lui.",
+      "Sign someone out after a lost laptop": "Deconectează pe cineva după un laptop pierdut",
+      "In {system}, jordan@example.org lost their laptop: sign them out everywhere.": "În {system}, jordan@example.org și-a pierdut laptopul: deconectează-l peste tot.",
+      "Check who can use an app": "Verifică cine poate folosi o aplicație",
+      "In {system}, list who can use the Example Wiki app and how they got it. Don't change anything yet.": "În {system}, listează cine poate folosi aplicația Example Wiki și cum a primit accesul. Nu schimba nimic încă.",
       "Activate a user": "Activează un utilizator",
       "Create a user": "Creează un utilizator",
       "Deactivate a user": "Dezactivează un utilizator",
@@ -718,7 +1423,165 @@
       "Group": "Grup",
       "Password": "Parolă",
       "changed": "schimbată",
-      "(several values)": "(mai multe valori)"
+      "(several values)": "(mai multe valori)",
+      "People": "Persoane",
+      "Groups": "Grupuri",
+      "List the members of a group": "Listează membrii unui grup",
+      "List who has an app": "Listează cine are o aplicație",
+      "Give someone an app": "Dă cuiva o aplicație",
+      "Remove the access with remove_from_app; Okta then deletes the person's profile in the app.": "Elimină accesul cu remove_from_app; Okta șterge apoi profilul persoanei din aplicație.",
+      "Access": "Acces",
+      "none": "niciunul",
+      "direct": "direct",
+      "List failed sign-ins": "Listează autentificările eșuate",
+      "Get an app": "Obține o aplicație",
+      "List apps": "Listează aplicațiile",
+      "List a person's apps": "Listează aplicațiile unei persoane",
+      "Take away someone's app": "Ia cuiva o aplicație",
+      "Okta deletes the person's profile in the app for good; giving the app again starts a new profile.": "Okta șterge definitiv profilul persoanei din aplicație; dacă dai din nou aplicația, începe un profil nou.",
+      "Sign someone out everywhere": "Deconectează pe cineva peste tot",
+      "Signing out cannot be undone; the person signs in again.": "Deconectarea nu poate fi anulată; persoana se conectează din nou.",
+      "Sessions": "Sesiuni",
+      "current": "curentă",
+      "ended everywhere": "încheiată peste tot",
+      "Change someone's groups": "Schimbă grupurile cuiva",
+      "Add a person to a group, take them out of another, or both.": "Adaugă o persoană într-un grup, scoate-o din altul sau amândouă.",
+      "Whose groups": "Grupurile cui",
+      "Add them to": "Adaugă-i în",
+      "Remove them from": "Scoate-i din",
+      "Add them to the group": "Adaugă-i în grup",
+      "Remove them from the group": "Scoate-i din grup",
+      "Group to add them to": "Grupul în care îi adaugi",
+      "Remove them from each group": "Scoate-i din fiecare grup",
+      "Whose account": "Contul cui",
+      "New password": "Parola nouă",
+      "First password": "Prima parolă",
+      "Give it to them in person or by phone, never by email.": "Dă-le-o personal sau la telefon, niciodată pe e-mail.",
+      "Set the new password": "Setează parola nouă",
+      "Add a person": "Adaugă o persoană",
+      "Create the account": "Creează contul",
+      "First name": "Prenume",
+      "Last name": "Nume",
+      "Email address": "Adresa de e-mail",
+      "Sign them out everywhere": "Deconectează-i de peste tot",
+      "Give someone a new password to sign in with.": "Dă cuiva o parolă nouă cu care să se autentifice.",
+      "Unsuspend someone's account so they can sign in again.": "Reactivează contul suspendat al cuiva, ca să se poată autentifica din nou.",
+      "Unsuspend the account": "Reactivează contul suspendat",
+      "Create an active account for a new colleague, with a first password, and add them to a group.": "Creează un cont activ pentru un coleg nou, cu o primă parolă, și adaugă-l într-un grup.",
+      "They also sign in with it.": "Se autentifică tot cu ea.",
+      "Suspend their account": "Suspendă-le contul",
+      "Suspend the account": "Suspendă contul",
+      "Apps": "Aplicații",
+      "Sign-on mode": "Mod de autentificare",
+      "Accounts unused for 90 days": "Conturi nefolosite de 90 de zile",
+      "Accounts in {system} that haven't been used for 90 days: {count}": "Conturi din {system} care nu au fost folosite de 90 de zile: {count}"
     }
-  }
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "People",
+        "action": "list_users",
+        "input": {
+          "limit": "1000"
+        },
+        "rows": "out.users",
+        "next": {
+          "input": "after",
+          "value": "out.next_after"
+        },
+        "fields": {
+          "id": "row.id",
+          "title": "joinPresent([get(row, 'profile.firstName'), get(row, 'profile.lastName')], ' ')",
+          "email": "get(row, 'profile.email')",
+          "login": "get(row, 'profile.login')",
+          "state": "row.status",
+          "off": "row.status in ['SUSPENDED', 'DEPROVISIONED']",
+          "created": "get(row, 'created')",
+          "updated": "get(row, 'lastUpdated')",
+          "last_sign_in": "get(row, 'lastLogin')"
+        },
+        "facts": [
+          {
+            "label": "Status",
+            "value": "row.status"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "label": "Groups",
+        "action": "list_groups",
+        "input": {
+          "limit": "200"
+        },
+        "rows": "out.groups",
+        "next": {
+          "input": "after",
+          "value": "out.next_after"
+        },
+        "fields": {
+          "id": "row.id",
+          "title": "text(first([get(row, 'profile.name'), row.id]))"
+        },
+        "members": {
+          "action": "list_group_members",
+          "input": {
+            "group_id": "group.id",
+            "limit": "1000"
+          },
+          "rows": "out.rows",
+          "next": {
+            "input": "after",
+            "value": "out.next_after"
+          },
+          "member": "text(first([row.email, row.login, row.id]))"
+        }
+      },
+      {
+        "kind": "other",
+        "label": "Apps",
+        "action": "list_apps",
+        "rows": "out.rows",
+        "next": {
+          "input": "after",
+          "value": "out.next_after"
+        },
+        "fields": {
+          "id": "row.app_id",
+          "title": "text(first([row.label, row.integration, row.app_id]))",
+          "state": "row.status",
+          "created": "row.created"
+        },
+        "facts": [
+          {
+            "label": "Status",
+            "value": "row.status"
+          },
+          {
+            "label": "Sign-on mode",
+            "value": "row.sign_on"
+          }
+        ]
+      }
+    ]
+  },
+  "watches": [
+    {
+      "key": "unused_accounts",
+      "title": "Accounts unused for 90 days",
+      "topic": "unused_accounts",
+      "read": {
+        "action": "list_users",
+        "input": {
+          "limit": "1000",
+          "filter": "'status eq \"ACTIVE\"'"
+        },
+        "items": "out.rows.filter(u, (text(u.lastLogin) == '' ? text(u.created) : text(u.lastLogin)) < day(now, -90)).map(u, {'id': text(u.id), 'title': text(u.login)})"
+      },
+      "says": "Accounts in {system} that haven't been used for 90 days: {count}",
+      "fix": "offboard"
+    }
+  ]
 }

@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 9,
   "key": "entra_id",
   "name": "Entra ID",
-  "version": "1.3.1",
+  "version": "1.11.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.",
@@ -74,7 +74,7 @@
       "Sign in to the Microsoft Entra admin center as an administrator who can register applications.",
       "Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.",
       "Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.",
-      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences.",
+      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps and their secrets and certificates.",
       "Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.",
       "Paste the tenant ID, the client ID and the secret value here."
     ],
@@ -103,7 +103,8 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "top": {"type": "integer", "description": "how many users to return at most; 100 by default"},
+          "top": {"type": "integer", "description": "how many users to return at most in one call; 100 by default, 999 at most"},
+          "next_link": {"type": "string", "description": "the next_link a previous call returned, to get the next users; leave empty for the first"},
           "filter": {
             "type": "string",
             "description": "an OData $filter, such as accountEnabled eq true; wins over search"
@@ -128,7 +129,8 @@
                 "userPrincipalName": {"type": "string"},
                 "mail": {"type": "string"},
                 "accountEnabled": {"type": "boolean"},
-                "jobTitle": {"type": "string"}
+                "jobTitle": {"type": "string"},
+                "createdDateTime": {"type": "string"}
               }
             }
           },
@@ -144,9 +146,11 @@
         "mail": "personal",
         "accountenabled": "organisational",
         "jobtitle": "personal",
+        "createddatetime": "organisational",
         "next_link": "credential"
       },
-      "defaults": {"top": 100, "filter": null, "search": null},
+      "defaults": {"top": 100, "filter": null, "search": null, "next_link": null},
+      "vars": [{"name": "skip", "expr": "cel.bind(l, truthy(input.next_link) ? text(input.next_link) : '', cel.bind(h, {'headers': {'link': '<' + l + '>; rel=next'}}, text(first([linkNext(h, '$skiptoken'), linkNext(h, '$skipToken'), l]))))"}],
       "requests": [
         {
           "name": "list",
@@ -154,12 +158,13 @@
           "path": "'/users'",
           "query": {
             "$top": "int(input.top)",
-            "$select": "'id,displayName,userPrincipalName,mail,accountEnabled,jobTitle'",
+            "$select": "'id,displayName,userPrincipalName,mail,accountEnabled,jobTitle,createdDateTime'",
+            "$skiptoken": "v.skip",
             "$filter": "truthy(input.filter) ? input.filter : (truthy(input.search) ? cel.bind(q, odataQuote(text(input.search)), \"startswith(displayName,'\" + q + \"') or startswith(userPrincipalName,'\" + q + \"') or startswith(mail,'\" + q + \"')\") : '')"
           }
         }
       ],
-      "output": "cel.bind(users, objects(get(r.list.body, 'value', [])), {'users': users, 'rows': users.map(u, {'id': get(u, 'id'), 'displayName': get(u, 'displayName'), 'userPrincipalName': get(u, 'userPrincipalName'), 'mail': get(u, 'mail'), 'accountEnabled': get(u, 'accountEnabled'), 'jobTitle': get(u, 'jobTitle')}), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(users)})"
+      "output": "cel.bind(users, objects(get(r.list.body, 'value', [])), {'users': users, 'rows': users.map(u, {'id': get(u, 'id'), 'displayName': get(u, 'displayName'), 'userPrincipalName': get(u, 'userPrincipalName'), 'mail': get(u, 'mail'), 'accountEnabled': get(u, 'accountEnabled'), 'jobTitle': get(u, 'jobTitle'), 'createdDateTime': get(u, 'createdDateTime')}), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(users)})"
     },
     "get_user": {
       "title": "Get a user",
@@ -218,7 +223,7 @@
         "target": "text(input.user_principal_name)",
         "rows": "[{'field': 'Name', 'before': '', 'after': text(input.display_name)}, {'field': 'Sign-in', 'before': '', 'after': input.enabled == false ? 'blocked' : 'allowed'}]"
       },
-      "undo": "delete_user"
+      "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}}
     },
     "update_user": {
       "title": "Update a user",
@@ -361,7 +366,8 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "top": {"type": "integer", "description": "how many groups to return at most; 100 by default"},
+          "top": {"type": "integer", "description": "how many groups to return at most in one call; 100 by default, 999 at most"},
+          "next_link": {"type": "string", "description": "the next_link a previous call returned, to get the next groups; leave empty for the first"},
           "filter": {"type": "string", "description": "an OData $filter; wins over search"},
           "search": {"type": "string", "description": "a text that the display name or mail starts with"}
         }
@@ -378,7 +384,9 @@
                 "id": {"type": "string"},
                 "displayName": {"type": "string"},
                 "description": {"type": "string"},
-                "mail": {"type": "string"}
+                "mail": {"type": "string"},
+                "securityEnabled": {"type": "boolean"},
+                "createdDateTime": {"type": "string"}
               }
             }
           },
@@ -391,9 +399,12 @@
         "id": "identifier",
         "displayname": "personal",
         "mail": "personal",
+        "securityenabled": "organisational",
+        "createddatetime": "organisational",
         "next_link": "credential"
       },
-      "defaults": {"top": 100, "filter": null, "search": null},
+      "defaults": {"top": 100, "filter": null, "search": null, "next_link": null},
+      "vars": [{"name": "skip", "expr": "cel.bind(l, truthy(input.next_link) ? text(input.next_link) : '', cel.bind(h, {'headers': {'link': '<' + l + '>; rel=next'}}, text(first([linkNext(h, '$skiptoken'), linkNext(h, '$skipToken'), l]))))"}],
       "requests": [
         {
           "name": "list",
@@ -401,12 +412,13 @@
           "path": "'/groups'",
           "query": {
             "$top": "int(input.top)",
-            "$select": "'id,displayName,description,mail,mailEnabled,securityEnabled'",
+            "$select": "'id,displayName,description,mail,mailEnabled,securityEnabled,createdDateTime'",
+            "$skiptoken": "v.skip",
             "$filter": "truthy(input.filter) ? input.filter : (truthy(input.search) ? cel.bind(q, odataQuote(text(input.search)), \"startswith(displayName,'\" + q + \"') or startswith(mail,'\" + q + \"')\") : '')"
           }
         }
       ],
-      "output": "cel.bind(groups, objects(get(r.list.body, 'value', [])), {'groups': groups, 'rows': groups.map(g, {'id': get(g, 'id'), 'displayName': get(g, 'displayName'), 'description': get(g, 'description'), 'mail': get(g, 'mail')}), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(groups)})"
+      "output": "cel.bind(groups, objects(get(r.list.body, 'value', [])), {'groups': groups, 'rows': groups.map(g, {'id': get(g, 'id'), 'displayName': get(g, 'displayName'), 'description': get(g, 'description'), 'mail': get(g, 'mail'), 'securityEnabled': get(g, 'securityEnabled'), 'createdDateTime': get(g, 'createdDateTime')}), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(groups)})"
     },
     "get_group": {
       "title": "Get a group",
@@ -422,6 +434,64 @@
       "require": ["group_id"],
       "requests": [{"name": "get", "method": "GET", "path": "'/groups/' + seg(input.group_id)"}],
       "output": "{'group': obj(r.get.body)}"
+    },
+    "list_group_members": {
+      "title": "List a group's members",
+      "description": "Lists the people and other items that belong to one group.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string", "description": "the group's object ID"},
+          "top": {"type": "integer", "description": "how many members to return at most in one call; 100 by default, 999 at most"},
+          "next_link": {"type": "string", "description": "the next_link a previous call returned, to get the next members; leave empty for the first"}
+        },
+        "required": ["group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "members": {"type": "array", "items": {"type": "object"}},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"},
+                "displayName": {"type": "string"},
+                "userPrincipalName": {"type": "string"},
+                "mail": {"type": "string"}
+              }
+            }
+          },
+          "next_link": {"type": "string"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "members": "personal",
+        "id": "identifier",
+        "displayname": "personal",
+        "userprincipalname": "personal",
+        "mail": "personal",
+        "next_link": "credential"
+      },
+      "defaults": {"top": 100, "next_link": null},
+      "require": ["group_id"],
+      "vars": [{"name": "skip", "expr": "cel.bind(l, truthy(input.next_link) ? text(input.next_link) : '', cel.bind(h, {'headers': {'link': '<' + l + '>; rel=next'}}, text(first([linkNext(h, '$skiptoken'), linkNext(h, '$skipToken'), l]))))"}],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group_id) + '/members'",
+          "query": {
+            "$top": "int(input.top)",
+            "$select": "'id,displayName,userPrincipalName,mail'",
+            "$skiptoken": "v.skip"
+          }
+        }
+      ],
+      "output": "cel.bind(members, objects(get(r.list.body, 'value', [])), {'members': members, 'rows': members.map(m, {'id': get(m, 'id'), 'displayName': get(m, 'displayName'), 'userPrincipalName': get(m, 'userPrincipalName'), 'mail': get(m, 'mail')}), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(members)})"
     },
     "group_add_member": {
       "title": "Add a group member",
@@ -590,6 +660,195 @@
         "rows": "[{'field': 'Licence', 'before': text(input.sku_id), 'after': ''}]"
       },
       "undo": "assign_license"
+    },
+    "list_apps": {
+      "title": "List apps",
+      "description": "Lists the enterprise apps in the tenant, the apps people sign in to, with whether each is turned on and whether people must be assigned to it. Needs the Application.Read.All application permission.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "top": {
+            "type": "integer",
+            "description": "how many apps to return at most in one call; 100 by default, 999 at most"
+          },
+          "next_link": {
+            "type": "string",
+            "description": "the next_link a previous call returned, to get the next apps; leave empty for the first"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "app_id": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "assignment_required": {
+                  "type": "boolean"
+                },
+                "publisher": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "next_link": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "app_id": "identifier",
+        "enabled": "organisational",
+        "assignment_required": "organisational",
+        "publisher": "organisational",
+        "next_link": "credential",
+        "label": "organisational"
+      },
+      "defaults": {
+        "top": 100,
+        "next_link": null
+      },
+      "vars": [
+        {
+          "name": "skip",
+          "expr": "cel.bind(l, truthy(input.next_link) ? text(input.next_link) : '', cel.bind(h, {'headers': {'link': '<' + l + '>; rel=next'}}, text(first([linkNext(h, '$skiptoken'), linkNext(h, '$skipToken'), l]))))"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/servicePrincipals'",
+          "query": {
+            "$top": "int(input.top)",
+            "$select": "'id,appId,displayName,accountEnabled,appRoleAssignmentRequired,publisherName'",
+            "$filter": "\"tags/any(t:t eq 'WindowsAzureActiveDirectoryIntegratedApp')\"",
+            "$skiptoken": "v.skip"
+          }
+        }
+      ],
+      "output": "cel.bind(apps, objects(get(r.list.body, 'value', [])), {'rows': apps.map(a, {'id': get(a, 'id'), 'app_id': get(a, 'appId'), 'label': get(a, 'displayName'), 'enabled': get(a, 'accountEnabled'), 'assignment_required': get(a, 'appRoleAssignmentRequired'), 'publisher': get(a, 'publisherName')}), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(apps)})"
+    },
+    "app_secrets": {
+      "title": "List app secrets and certificates",
+      "description": "Lists the client secrets and certificates of the app registrations in the tenant, one row for each, the ones that end soonest first. With ends_before it lists only those that end on or before that day (UTC). It needs the Application.Read.All application permission. It reads at most 10000 apps.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ends_before": {
+            "type": "string",
+            "description": "only secrets and certificates that end on or before this day, such as 2027-01-31"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "app_id": {
+                  "type": "string"
+                },
+                "app": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "secret",
+                    "certificate"
+                  ]
+                },
+                "key_id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "ends": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "app_id": "identifier",
+        "app": "organisational",
+        "kind": "organisational",
+        "key_id": "identifier",
+        "label": "organisational",
+        "ends": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {
+        "ends_before": null
+      },
+      "checks": [
+        {
+          "if": "present(input.ends_before) && !text(input.ends_before).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give ends_before as year-month-day, such as 2027-01-31.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/applications'",
+          "query": {
+            "$select": "'id,appId,displayName,passwordCredentials,keyCredentials'",
+            "$top": "'999'"
+          },
+          "ok_status": [
+            403
+          ],
+          "after": [
+            {
+              "if": "r.list.status == 403",
+              "code": "permission_denied",
+              "error": "'Reading app secrets and certificates needs the Application.Read.All application permission. Add it to the app incentru uses in Entra ID and grant admin consent.'"
+            }
+          ],
+          "paginate": {
+            "type": "next_url",
+            "items": "resp.status == 403 ? [] : objects(get(resp.body, 'value', []))",
+            "next": "resp.status == 403 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "10000"
+          }
+        }
+      ],
+      "output": "cel.bind(all, r.list.items.map(a, objects(get(a, 'passwordCredentials', [])).map(c, {'app_id': text(get(a, 'appId')), 'app': text(get(a, 'displayName')), 'kind': 'secret', 'key_id': text(get(c, 'keyId')), 'label': text(get(c, 'displayName')), 'ends': get(c, 'endDateTime')}) + objects(get(a, 'keyCredentials', [])).map(c, {'app_id': text(get(a, 'appId')), 'app': text(get(a, 'displayName')), 'kind': 'certificate', 'key_id': text(get(c, 'keyId')), 'label': text(get(c, 'displayName')), 'ends': get(c, 'endDateTime')})).flatten(), cel.bind(rs, all.filter(x, !present(input.ends_before) || (text(x.ends) != '' && text(x.ends) < text(input.ends_before) + 'T99')).sortBy(x, text(x.ends)), {'rows': rs, 'count': size(rs)}))"
     }
   },
   "checks": [{"if": "!truthy(conn.tenant_id)", "error": "'Entra ID connection requires tenant_id'"}],
@@ -691,6 +950,35 @@
       "actions": [
         "list_users",
         "set_password"
+      ],
+      "description": "Give someone a new password that they must change when they next sign in.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "password",
+          "label": "New password",
+          "help": "Give it to them in person or by phone, never by email.",
+          "type": "password",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "set",
+          "title": "Set the new password",
+          "action": "set_password",
+          "input": {
+            "user_id": "input.person.id",
+            "password": "input.password",
+            "force_change_password": "true"
+          }
+        }
       ]
     },
     {
@@ -705,10 +993,242 @@
         "group_remove_member",
         "remove_license"
       ]
+    },
+    {
+      "key": "add_person",
+      "title": "Add a person",
+      "description": "Create an account for a new colleague, with a first password they change when they first sign in.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "name",
+          "label": "Full name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "login",
+          "label": "Sign-in name",
+          "help": "Such as mei.chen@example.org. It must end with one of your organisation's domains.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "password",
+          "label": "First password",
+          "help": "Give it to them in person or by phone, never by email.",
+          "type": "password",
+          "required": true
+        },
+        {
+          "key": "group",
+          "label": "Group to add them to",
+          "type": "group"
+        }
+      ],
+      "steps": [
+        {
+          "key": "create",
+          "title": "Create the account",
+          "action": "create_user",
+          "input": {
+            "display_name": "input.name",
+            "user_principal_name": "input.login",
+            "mail_nickname": "input.login.split('@')[0]",
+            "password": "input.password",
+            "force_change_password": "true"
+          }
+        },
+        {
+          "key": "group",
+          "title": "Add them to the group",
+          "action": "group_add_member",
+          "when": "input.group.id != ''",
+          "input": {
+            "group_id": "input.group.id",
+            "user_id": "steps.create.out.user_id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "unlock",
+      "title": "Unlock an account",
+      "fits": ["off"],
+      "description": "Turn a switched-off account back on, so the person can sign in again.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "enable",
+          "title": "Turn the account back on",
+          "action": "enable_user",
+          "input": {
+            "user_id": "input.person.id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "change_groups",
+      "title": "Change someone's groups",
+      "description": "Add a person to a group, take them out of another, or both.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose groups",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "add_to",
+          "label": "Add them to",
+          "type": "group"
+        },
+        {
+          "key": "remove_from",
+          "label": "Remove them from",
+          "type": "group"
+        }
+      ],
+      "steps": [
+        {
+          "key": "add",
+          "title": "Add them to the group",
+          "action": "group_add_member",
+          "when": "input.add_to.id != ''",
+          "input": {
+            "group_id": "input.add_to.id",
+            "user_id": "input.person.id"
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Remove them from the group",
+          "action": "group_remove_member",
+          "input": {
+            "group_id": "input.remove_from.id",
+            "user_id": "input.person.id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Turn off their account",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "off",
+          "title": "Turn off the account",
+          "action": "disable_user",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          }
+        },
+        {
+          "key": "groups",
+          "title": "Remove them from each group",
+          "action": "group_remove_member",
+          "optional": true,
+          "when": "input.person.found",
+          "each": "input.person.groups",
+          "input": {
+            "group_id": "item",
+            "user_id": "input.person.id"
+          }
+        }
+      ]
     }
   ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "Users",
+        "action": "list_users",
+        "input": {"top": "999"},
+        "rows": "out.rows",
+        "next": {"input": "next_link", "value": "out.next_link"},
+        "fields": {
+          "id": "row.id",
+          "title": "row.displayName",
+          "email": "row.mail",
+          "login": "row.userPrincipalName",
+          "off": "row.accountEnabled == false",
+          "created": "row.createdDateTime"
+        },
+        "facts": [{"label": "Job title", "value": "row.jobTitle"}]
+      },
+      {
+        "kind": "group",
+        "label": "Groups",
+        "action": "list_groups",
+        "input": {"top": "999"},
+        "rows": "out.rows",
+        "next": {"input": "next_link", "value": "out.next_link"},
+        "fields": {
+          "id": "row.id",
+          "title": "row.displayName",
+          "email": "row.mail",
+          "created": "row.createdDateTime"
+        },
+        "facts": [{"label": "Security group", "value": "string(get(row, 'securityEnabled'))"}],
+        "members": {
+          "action": "list_group_members",
+          "input": {"group_id": "group.id", "top": "999"},
+          "rows": "out.rows",
+          "next": {"input": "next_link", "value": "out.next_link"},
+          "member": "first([row.mail, row.userPrincipalName, row.id])"
+        }
+      },
+      {
+        "kind": "other",
+        "label": "Apps",
+        "action": "list_apps",
+        "input": {
+          "top": "999"
+        },
+        "rows": "out.rows",
+        "next": {
+          "input": "next_link",
+          "value": "out.next_link"
+        },
+        "fields": {
+          "id": "row.id",
+          "title": "text(first([row.label, row.app_id]))",
+          "state": "row.enabled == false ? 'turned off' : 'turned on'"
+        },
+        "facts": [
+          {
+            "label": "Turned on",
+            "value": "row.enabled == false ? 'no' : 'yes'"
+          },
+          {
+            "label": "Assignment required",
+            "value": "row.assignment_required == true ? 'yes' : 'no'"
+          },
+          {
+            "label": "Publisher",
+            "value": "row.publisher"
+          }
+        ]
+      }
+    ]
+  },
   "translations": {
     "ro": {
+      "Licences nobody uses": "Licențe pe care nu le folosește nimeni",
+      "Licence plans in {system} with seats nobody uses: {count}": "Planuri de licențe din {system} cu locuri pe care nu le folosește nimeni: {count}",
       "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.": "Găsește și adaugă persoane în Microsoft Entra ID, pornește sau oprește conturi, schimbă grupurile lor și dă licențe.",
       "Directory (tenant) ID": "Directory (tenant) ID",
       "The ID of your Microsoft Entra directory. It is shown on the overview page of the app you registered.": "ID-ul directorului tău Microsoft Entra. Îl găsești pe pagina Overview a aplicației pe care ai înregistrat-o.",
@@ -730,7 +1250,6 @@
       "Sign in to the Microsoft Entra admin center as an administrator who can register applications.": "Conectează-te în Microsoft Entra admin center ca administrator care poate înregistra aplicații.",
       "Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.": "Deschide Entra ID → App registrations → New registration, dă-i numele incentru și apasă Register. Copiază Application (client) ID și Directory (tenant) ID de pe pagina Overview.",
       "Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.": "Deschide Certificates & secrets → Client secrets → New client secret, apasă Add și copiază Value.",
-      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions și adaugă User.ReadWrite.All pentru acțiunile cu utilizatori, Group.ReadWrite.All pentru grupuri și Organization.Read.All pentru licențe.",
       "Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.": "Apasă Grant admin consent for your organisation. Pentru resetarea parolelor sau dezactivarea administratorilor, aplicația are nevoie și de un rol în director, precum User Administrator.",
       "Paste the tenant ID, the client ID and the secret value here.": "Lipește aici ID-ul tenantului, ID-ul clientului și valoarea secretului.",
       "Microsoft did not accept the sign-in, or the app is not allowed to do this.": "Microsoft nu a acceptat autentificarea sau aplicația nu are voie să facă asta.",
@@ -758,6 +1277,11 @@
       "Add a group member": "Adaugă un membru într-un grup",
       "Remove a group member": "Elimină un membru dintr-un grup",
       "List groups": "Listează grupurile",
+      "List a group's members": "Listează membrii unui grup",
+      "Users": "Utilizatori",
+      "Groups": "Grupuri",
+      "Job title": "Funcție",
+      "Security group": "Grup de securitate",
       "List licences": "Listează licențele",
       "List users": "Listează utilizatorii",
       "Remove a licence": "Elimină o licență",
@@ -778,7 +1302,69 @@
       "changed": "schimbată",
       "New password at next sign-in": "Parolă nouă la următoarea autentificare",
       "asked for": "cerută",
-      "(several values)": "(mai multe valori)"
+      "(several values)": "(mai multe valori)",
+      "Change someone's groups": "Schimbă grupurile cuiva",
+      "Add a person to a group, take them out of another, or both.": "Adaugă o persoană într-un grup, scoate-o din altul sau amândouă.",
+      "Whose groups": "Grupurile cui",
+      "Add them to": "Adaugă-i în",
+      "Remove them from": "Scoate-i din",
+      "Add them to the group": "Adaugă-i în grup",
+      "Remove them from the group": "Scoate-i din grup",
+      "Group to add them to": "Grupul în care îi adaugi",
+      "Remove them from each group": "Scoate-i din fiecare grup",
+      "Whose account": "Contul cui",
+      "New password": "Parola nouă",
+      "First password": "Prima parolă",
+      "Give it to them in person or by phone, never by email.": "Dă-le-o personal sau la telefon, niciodată pe e-mail.",
+      "Set the new password": "Setează parola nouă",
+      "Add a person": "Adaugă o persoană",
+      "Create the account": "Creează contul",
+      "Unlock an account": "Deblochează un cont",
+      "Turn the account back on": "Pornește din nou contul",
+      "Turn off their account": "Oprește-le contul",
+      "Turn off the account": "Oprește contul",
+      "Give someone a new password that they must change when they next sign in.": "Dă cuiva o parolă nouă, pe care trebuie s-o schimbe la următoarea autentificare.",
+      "Create an account for a new colleague, with a first password they change when they first sign in.": "Creează un cont pentru un coleg nou, cu o primă parolă pe care o schimbă la prima autentificare.",
+      "Full name": "Numele complet",
+      "Sign-in name": "Numele de autentificare",
+      "Such as mei.chen@example.org. It must end with one of your organisation's domains.": "De exemplu mei.chen@example.org. Trebuie să se termine cu unul dintre domeniile organizației tale.",
+      "Turn a switched-off account back on, so the person can sign in again.": "Pornește din nou un cont oprit, ca persoana să se poată autentifica iar.",
+      "List apps": "Listează aplicațiile",
+      "Apps": "Aplicații",
+      "Turned on": "Pornită",
+      "Assignment required": "Atribuire necesară",
+      "Publisher": "Editor",
+      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps and their secrets and certificates.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions și adaugă User.ReadWrite.All pentru acțiunile cu utilizatori, Group.ReadWrite.All pentru grupuri și Organization.Read.All pentru licențe. Opțional adaugă Application.Read.All, doar pentru a lista aplicațiile, secretele și certificatele lor.",
+      "List app secrets and certificates": "Listează secretele și certificatele aplicațiilor",
+      "App secrets and certificates running out": "Secrete și certificate de aplicații care expiră",
+      "App secrets and certificates in {system} that stop working within 30 days: {count}": "Secrete și certificate de aplicații din {system} care nu vor mai funcționa în următoarele 30 de zile: {count}"
     }
-  }
+  },
+  "watches": [
+    {
+      "key": "unused_licences",
+      "title": "Licences nobody uses",
+      "topic": "unused_licences",
+      "read": {
+        "action": "list_licenses",
+        "input": {},
+        "items": "out.rows.filter(r, r.total != null && r.consumed != null && r.total > r.consumed && r.total < 10000 && !text(r.skuPartNumber).matches('FREE|VIRAL|TRIAL')).map(r, {'id': text(r.skuId), 'title': text(r.skuPartNumber)})"
+      },
+      "says": "Licence plans in {system} with seats nobody uses: {count}",
+      "fix": "unused_licences"
+    },
+    {
+      "key": "secrets_expiring",
+      "title": "App secrets and certificates running out",
+      "topic": "sign_in_expiring",
+      "read": {
+        "action": "app_secrets",
+        "input": {
+          "ends_before": "day(now, 30)"
+        },
+        "items": "out.rows.filter(r, text(r.ends) >= day(now)).map(r, {'id': text(r.app_id) + '/' + text(r.key_id), 'title': (text(r.app) + ' ' + text(r.label)).trim()})"
+      },
+      "says": "App secrets and certificates in {system} that stop working within 30 days: {count}"
+    }
+  ]
 }
