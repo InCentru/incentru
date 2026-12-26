@@ -389,6 +389,18 @@ type NamedAction struct {
 func (m *Module) LanguageNeeded() (int, string) {
 	if m.Index != nil {
 		for _, k := range m.Index.Kinds {
+			if k.Fields["ref"] != "" {
+				return RefLanguage, "an index entry's ref"
+			}
+		}
+	}
+	for _, op := range m.Operations() {
+		if f := refField(op.Action.InputSchema); f != "" {
+			return RefLanguage, "x-field " + f
+		}
+	}
+	if m.Index != nil {
+		for _, k := range m.Index.Kinds {
 			if k.Every != "" {
 				return EveryLanguage, "an index entry's every"
 			}

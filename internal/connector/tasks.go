@@ -15,7 +15,7 @@ import (
 )
 
 // PickFields are the values of a picked thing an input schema's x-field may name.
-var PickFields = []string{"id", "email", "login"}
+var PickFields = []string{"id", "email", "login", contract.FieldTitle, contract.FieldRef}
 
 // readsItem matches an expression that names the variable item.
 var readsItem = regexp.MustCompile(`(^|[^.\w'"])item\b`)
@@ -128,8 +128,15 @@ func (c *checker) formWords(where string, m *Module, p map[string]any) {
 		kind(v, false)
 	}
 	if v, ok := p[contract.WordField]; ok {
-		if f, _ := v.(string); !slices.Contains(PickFields, f) {
-			c.errorf(where, "x-field is one of id, email and login")
+		f, _ := v.(string)
+		switch {
+		case !slices.Contains(PickFields, f):
+			c.errorf(where, "x-field is one of id, email, login, title and ref")
+		case f != contract.FieldTitle && f != contract.FieldRef:
+		case slices.Contains(contract.PropertyKinds(p), "person"):
+			c.errorf(where, "x-field %s is for things and groups: a person has id, email and login", f)
+		case f == contract.FieldRef && kinds > 0:
+			c.refs(where, m, p)
 		}
 		if kinds == 0 {
 			c.warnf(where, "x-field says nothing without x-kind")
@@ -174,6 +181,26 @@ func (c *checker) formWords(where string, m *Module, p map[string]any) {
 	}
 	for _, in := range contract.InnerProperties(p) {
 		c.formWords(where+"."+in.Path, m, in.Schema)
+	}
+}
+
+// refs checks that every list an input with x-field ref picks from maps ref.
+func (c *checker) refs(where string, m *Module, p map[string]any) {
+	label, _ := p[contract.WordList].(string)
+	found := false
+	if m.Index != nil {
+		for _, k := range m.Index.Kinds {
+			if !slices.Contains(contract.PropertyKinds(p), k.Kind) || label != "" && k.Label != label {
+				continue
+			}
+			found = true
+			if k.Fields["ref"] == "" {
+				c.errorf(where, "x-field is ref, and the list %q does not map ref", k.Label)
+			}
+		}
+	}
+	if !found {
+		c.errorf(where, "x-field is ref, and the module has no list to pick from that maps it")
 	}
 }
 

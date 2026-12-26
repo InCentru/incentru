@@ -18,10 +18,10 @@ import (
 const sendKey = "send"
 
 // bindAction binds the checked inputs of one action's form to its connection. What a person
-// picked becomes the value the action's schema takes: an id, an email address or a login. What
-// they typed is sent as typed when the system's list does not have it, since the list can be
-// older than the thing. The message is why the action cannot run: a picked person or thing that
-// is not in this system.
+// picked becomes the value the action's schema takes: an id, an email address, a login, a title or
+// a ref. What they typed is sent as typed when the system's list does not have it, since the list
+// can be older than the thing, and always for a title or a ref. The message is why the action
+// cannot run, such as a picked person or thing that is not in this system.
 func bindAction(inputs []contract.TaskInput, checked map[string]any, c Conn, a *contract.Action, s *index.Searcher) (map[string]any, *i18n.Msg) {
 	out := make(map[string]any, len(checked))
 	for k, v := range checked {
@@ -111,6 +111,12 @@ func pickedValue(in contract.TaskInput, v any, field string, c Conn, s *index.Se
 			return "", &m
 		}
 		b, name = bindPerson(v, c, s, snap)
+	} else if byName(field) {
+		if !isPicked {
+			// A typed 12 is number 12, never the thing whose id is 12.
+			return idText(v), nil
+		}
+		return pickedName(in, picked, field, c, snap)
 	} else {
 		kind := in.Type
 		if k, _ := picked["kind"].(string); slices.Contains(in.Kinds, k) {
@@ -149,6 +155,57 @@ func pickedValue(in contract.TaskInput, v any, field string, c Conn, s *index.Se
 		m = i18n.F("%s cannot be used here.", i18n.V(name))
 	default:
 		return value, nil
+	}
+	return "", &m
+}
+
+// pickedName is the title or the ref of a picked thing, for connection c. An id is only known
+// within its kind and its list: issue 12 is not repository 12.
+func pickedName(in contract.TaskInput, picked map[string]any, field string, c Conn, snap *index.Snapshot) (string, *i18n.Msg) {
+	kind := in.Type
+	if k, _ := picked["kind"].(string); slices.Contains(in.Kinds, k) {
+		kind = k
+	}
+	id := idText(picked["id"])
+	title, _ := picked["title"].(string)
+	name := cmp.Or(title, id)
+	if sys, _ := picked["system"].(string); sys != "" && sys != c.Name && sys != c.ID {
+		m := i18n.F("%s is in another system.", i18n.V(name))
+		return "", &m
+	}
+	type thing struct{ title, ref string }
+	var things []thing
+	if snap != nil && kind == index.KindGroup {
+		for _, g := range snap.Groups {
+			if g.ID == id {
+				things = append(things, thing{g.Name, g.Ref})
+			}
+		}
+	} else if snap != nil {
+		for _, r := range snap.Records {
+			if r.ID == id && r.Kind == kind && (in.List == "" || snap.EntryLabel(r.Kind, r.Entry) == in.List) {
+				things = append(things, thing{r.Title, r.Ref})
+			}
+		}
+	}
+	if len(things) > 1 {
+		// The same id in several lists: the picked title tells which one is meant.
+		things = slices.DeleteFunc(things, func(t thing) bool { return t.title != title })
+	}
+	var m i18n.Msg
+	switch {
+	case len(things) == 0:
+		m = i18n.F("%s is not in %s.", i18n.V(name), i18n.V(c.Name))
+	case len(things) > 1 && field == contract.FieldRef:
+		m = i18n.F("%s fits more than one thing in %s, so incentru cannot tell which one you mean.", i18n.V(name), i18n.V(c.Name))
+	case field == contract.FieldTitle && things[0].title != "":
+		return things[0].title, nil
+	case field == contract.FieldRef && things[0].ref != "":
+		return things[0].ref, nil
+	case field == contract.FieldTitle:
+		m = i18n.F("%s has no name in what incentru found in %s. Refresh the system, then pick it again.", i18n.V(name), i18n.V(c.Name))
+	default:
+		m = i18n.F("%s has no number or short name in what incentru found in %s. Refresh the system, then pick it again.", i18n.V(name), i18n.V(c.Name))
 	}
 	return "", &m
 }
@@ -206,7 +263,8 @@ func idText(v any) string {
 }
 
 // namesIn finds what a person calls the thing an action's input sends the id of, in what the index
-// holds of the system. An email or a login already says who it is. An id that more than one
+// holds of the system. An email, a login or a title already says who or what it is, and a ref stays
+// as it is sent, since issue 7 of one repository is not issue 7 of another. An id that more than one
 // thing has, of the kinds and the list the input picks from, stays an id.
 func namesIn(snap *index.Snapshot) func(p map[string]any, id any) string {
 	if snap == nil {

@@ -72,8 +72,10 @@ func (a *Account) AllEmails() []string {
 // Group is a group in one system, with its members' emails, logins or ids as the system gives
 // them.
 type Group struct {
-	ID      string   `json:"id"`
-	Name    string   `json:"name,omitempty"`
+	ID   string `json:"id"`
+	Name string `json:"name,omitempty"`
+	// Ref is as in Record.
+	Ref     string   `json:"ref,omitempty"`
 	Email   string   `json:"email,omitempty"`
 	Members []string `json:"members,omitempty"`
 	// Admin says the system tells that the group gives administrator rights.
@@ -93,6 +95,9 @@ type Record struct {
 	Entry string `json:"entry,omitempty"`
 	ID    string `json:"id"`
 	Title string `json:"title,omitempty"`
+	// Ref is what the system's other calls name the thing by when that is neither its id nor its
+	// title, such as an issue's number. It is not shown, and a change of it is not noticed.
+	Ref   string `json:"ref,omitempty"`
 	State string `json:"state,omitempty"`
 	// Open is whether the thing still needs something, nil when the system does not say.
 	Open    *bool     `json:"open,omitempty"`

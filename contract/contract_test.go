@@ -35,12 +35,12 @@ func TestParseReadsEveryLanguageVersion(t *testing.T) {
 }
 
 func TestParseRefusesANewerLanguageWithAVersionError(t *testing.T) {
-	_, err := Parse([]byte(`{"key":"x","kind":"declarative","language":18,"base_url":"conn.base","stream":{"a":1}}`))
+	_, err := Parse([]byte(`{"key":"x","kind":"declarative","language":19,"base_url":"conn.base","stream":{"a":1}}`))
 	var ve *VersionError
-	if !errors.As(err, &ve) || ve.Version != 18 || ve.Min != MinLanguage || ve.Max != LanguageVersion {
+	if !errors.As(err, &ve) || ve.Version != 19 || ve.Min != MinLanguage || ve.Max != LanguageVersion {
 		t.Fatalf("err: %v", err)
 	}
-	if want := "the module is written in declarative language 18, and this incentru reads declarative languages 1 to 17: update incentru to run it"; err.Error() != want {
+	if want := "the module is written in declarative language 19, and this incentru reads declarative languages 1 to 18: update incentru to run it"; err.Error() != want {
 		t.Fatalf("message: %q", err.Error())
 	}
 	if _, err := Parse([]byte(`{"contract":2,"key":"x","new":true}`)); !errors.As(err, &ve) {
@@ -362,5 +362,32 @@ func TestAnIndexEntrysEveryNeedsLanguage17(t *testing.T) {
 		if _, err := Parse([]byte(module("17", every))); err == nil || !strings.Contains(err.Error(), "from 15m to 168h") {
 			t.Errorf("every %s: %v", every, err)
 		}
+	}
+}
+
+func TestRefAndTheFieldsThatSendANameNeedLanguage18(t *testing.T) {
+	module := func(language, kind, fields, input string) string {
+		return `{"key":"x","kind":"declarative","language":` + language + `,"base_url":"conn.base","actions":{"list":{"title":"List","read_only":true,"requests":[{"path":"'/t'"}],
+		"input_schema":{"type":"object","properties":{"f":` + input + `}}}},
+		"index":{"kinds":[{"kind":"` + kind + `","label":"Things","action":"list","rows":"out.rows","fields":{"id":"row.id","title":"row.name"` + fields + `}}]}}`
+	}
+	for _, c := range []struct{ fields, input, feature string }{
+		{`,"ref":"row.number"`, `{}`, "an index entry's ref"},
+		{``, `{"x-kind":"issue","x-field":"title"}`, "x-field title"},
+		{``, `{"x-kind":"issue","x-field":"ref"}`, "x-field ref"},
+		{``, `{"type":"array","items":{"properties":{"g":{"x-kind":"issue","x-field":"ref"}}}}`, "x-field ref"},
+	} {
+		if _, err := Parse([]byte(module("17", "issue", c.fields, c.input))); err == nil || !strings.Contains(err.Error(), c.feature+` needs "language": 18`) {
+			t.Errorf("language 17, %s: %v", c.feature, err)
+		}
+		if _, err := Parse([]byte(module("18", "issue", c.fields, c.input))); err != nil {
+			t.Errorf("language 18, %s: %v", c.feature, err)
+		}
+	}
+	if _, err := Parse([]byte(module("17", "issue", "", `{"x-kind":"issue","x-field":"id"}`))); err != nil {
+		t.Errorf("x-field id: %v", err)
+	}
+	if _, err := Parse([]byte(module("18", "person", `,"ref":"row.number"`, `{}`))); err == nil || !strings.Contains(err.Error(), `unknown field "ref"`) {
+		t.Errorf("a person's ref: %v", err)
 	}
 }

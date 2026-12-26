@@ -28,7 +28,8 @@ const (
 	// WordKind is the kind of thing the input takes, from IndexKinds, or a list of kinds other
 	// than person: the person picks it from the index.
 	WordKind = "x-kind"
-	// WordField is the value of the picked thing to send: id, email or login.
+	// WordField is the value of the picked thing to send: id, email or login or, for anything but
+	// a person, title or ref (FieldTitle, FieldRef).
 	WordField = "x-field"
 	// WordList is the label of the index list to pick from, for a module that lists several
 	// kinds of things as "other".
@@ -37,6 +38,12 @@ const (
 	WordMore = "x-more"
 	// WordLong says a text is of several lines, such as the body of an email.
 	WordLong = "x-long"
+)
+
+// The values of WordField that need RefLanguage: the thing's title, and its ref in the index.
+const (
+	FieldTitle = "title"
+	FieldRef   = "ref"
 )
 
 // ForAI says whether the property keyword is one an AI tool should see.
@@ -215,6 +222,20 @@ func InnerProperties(p map[string]any) []InnerProperty {
 		}
 	}
 	return out
+}
+
+// refField is the first x-field, of the property or of one inside it, that needs RefLanguage, or
+// "".
+func refField(p map[string]any) string {
+	if f, _ := p[WordField].(string); f == FieldTitle || f == FieldRef {
+		return f
+	}
+	for _, in := range InnerProperties(p) {
+		if f := refField(in.Schema); f != "" {
+			return f
+		}
+	}
+	return ""
 }
 
 // readOrders fills in the order in which the module's file writes each action's inputs and the

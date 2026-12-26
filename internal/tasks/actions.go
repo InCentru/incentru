@@ -341,6 +341,10 @@ func schemaType(key string, p map[string]any) string {
 	return "text"
 }
 
+// byName says whether field is one the system names a thing by rather than its id: its title or
+// its ref.
+func byName(field string) bool { return field == contract.FieldTitle || field == contract.FieldRef }
+
 // pickField is the value of a picked thing an action input takes: its schema's x-field, else
 // email for a person and id for anything else.
 func pickField(p map[string]any) string {

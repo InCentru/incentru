@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 to 17, and host API 1, and runs
+This version of incentru reads contract 1, declarative languages 1 to 18, and host API 1, and runs
 all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
 API.
 
@@ -781,7 +781,7 @@ them in. At most four inputs show at once unless more are required; the others, 
 which part of a list to read or take an object, are under "More options".
 
 These keywords in a property are for the form only. AI tools never get them, and an older incentru
-ignores them, so they need no language version:
+ignores them, so they need no language version, except where the table says so:
 
 | Keyword | What it is |
 |---|---|
@@ -790,7 +790,7 @@ ignores them, so they need no language version:
 | `x-options` | names an `enum`'s values for people, as `{"so_so": "Not sure"}`. Without it, the value in words. For a list whose `items` have an `enum`, the person ticks the values, and `x-options` names those |
 | `x-kind` | the value is picked from the index: `person` or another kind. A list of kinds, such as `["page", "post"]`, takes any of them; `person` stands on its own. With `"type": "array"` the person can pick several |
 | `x-list` | the label of the index list to pick from, for a module that has several lists of one kind |
-| `x-field` | which of the picked thing's values is sent: `id`, `email` or `login`; `email` for people, `id` for other kinds |
+| `x-field` | which of the picked thing's values is sent: `id`, `email` or `login`; `email` for people, `id` for other kinds. For anything but a person also `title`, or `ref`, which the list must map (both `"language": 18`) |
 | `x-more` | `true` puts the input under "More options", `false` keeps it out |
 | `x-long` | `true` gives a text a field of several lines |
 
@@ -811,6 +811,23 @@ A change without a `preview` of its own is shown to the person as its form is: t
                     "type": "boolean", "description": "true emails the note to the customer"}
   },
   "required": ["order_id", "note"]
+}
+```
+
+Some calls name a thing by something other than its id. `"x-field": "title"` sends the title of the
+picked thing, and `"x-field": "ref"` the `ref` of its [index entry](connector-language.md#index).
+What a person types instead of picking is sent as they typed it.
+
+```json
+"language": 18,
+"input_schema": {
+  "type": "object",
+  "properties": {
+    "repository": {"title": "Repository", "type": "string", "x-kind": "other", "x-list": "Repositories",
+                   "x-field": "title", "description": "the repository, as owner/name"},
+    "client_id": {"title": "Client", "type": "string", "x-kind": "other", "x-list": "Clients",
+                  "x-field": "ref", "description": "the client ID"}
+  }
 }
 ```
 
