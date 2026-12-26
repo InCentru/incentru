@@ -67,6 +67,10 @@ func TestSearchFindsByPrefixTypoAndAccents(t *testing.T) {
 		"ADA@EXAMPLE.ORG": "Ada Lovelace",
 		"stefan":          "Bo Ștefan",
 		"ștef":            "Bo Ștefan",
+		"Ada / Lovelace":  "Ada Lovelace",
+		"ada: lovelace":   "Ada Lovelace",
+		"ada - lovelace":  "Ada Lovelace",
+		"Lovelace:":       "Ada Lovelace",
 	} {
 		g := s.Search(q, Options{})
 		if len(g) == 0 || g[0].Kind != KindPerson || g[0].Hits[0].Person.Name != want {
@@ -82,6 +86,9 @@ func TestSearchFindsByPrefixTypoAndAccents(t *testing.T) {
 	}
 	if g := s.Search("finance", Options{Kinds: []string{KindPerson}}); len(g) != 0 {
 		t.Fatalf("kinds: %+v", g)
+	}
+	if g := s.Search(" / ", Options{}); len(g) != 0 {
+		t.Fatalf("only punctuation is an empty search: %+v", g)
 	}
 	if g := s.Search("ada printer", Options{}); len(g) != 0 {
 		t.Fatalf("every word must match: %+v", g)
