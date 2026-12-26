@@ -19,9 +19,9 @@ const sendKey = "send"
 
 // bindAction binds the checked inputs of one action's form to its connection. What a person
 // picked becomes the value the action's schema takes: an id, an email address, a login, a title or
-// a ref. What they typed is sent as typed when the system's list does not have it, since the list can be
-// older than the thing. The message is why the action cannot run: a picked person or thing that
-// is not in this system.
+// a ref. What they typed is sent as typed when the system's list does not have it, since the list
+// can be older than the thing, and always for a title or a ref. The message is why the action
+// cannot run, such as a picked person or thing that is not in this system.
 func bindAction(inputs []contract.TaskInput, checked map[string]any, c Conn, a *contract.Action, s *index.Searcher) (map[string]any, *i18n.Msg) {
 	out := make(map[string]any, len(checked))
 	for k, v := range checked {
