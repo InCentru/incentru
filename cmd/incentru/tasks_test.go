@@ -153,3 +153,47 @@ func TestARunSaysWhoAndWhatItWasGiven(t *testing.T) {
 		t.Fatalf("about: %+v", got)
 	}
 }
+
+func TestTasksCommandSaysWhyAReadFailed(t *testing.T) {
+	env, _, d := startDesk(t)
+	run := func(task string, more ...string) (int, string) {
+		t.Helper()
+		code, out, errOut := invoke(t, env, append([]string{"tasks", "run", "task:desk:" + task}, more...)...)
+		return code, out + errOut
+	}
+	if _, out := run("note_people"); !strings.Contains(out, "  = Look up the people\n") || strings.Contains(out, "failed") {
+		t.Fatalf("a read that works: %s", out)
+	}
+	d.mu.Lock()
+	d.closed = true
+	d.mu.Unlock()
+	for _, c := range []struct {
+		task string
+		more []string
+	}{{"note_people", nil}, {"note_people", []string{"--yes"}}, {"note_anyway", nil}, {"note_anyway", []string{"--yes"}}} {
+		_, out := run(c.task, c.more...)
+		_, why, found := strings.Cut(out, "  ! Look up the people (failed): ")
+		why, _, _ = strings.Cut(why, "\n")
+		if !found || !strings.Contains(why, "403") || strings.Contains(out, "= Look up the people") {
+			t.Errorf("%s %v: %s", c.task, c.more, out)
+		}
+	}
+}
+
+func TestAReportOnSeveralSystemsSaysWhichReadFailed(t *testing.T) {
+	system := func(name string, it *tasks.Item) *tasks.System {
+		return &tasks.System{Conn: name, Steps: []*tasks.Step{{Title: "Is it up?", On: true, State: it.State, Items: []*tasks.Item{it}}}}
+	}
+	var b strings.Builder
+	printPlan(&b, &tasks.Plan{Task: tasks.PrefixEvery + "website:up", Report: true, Systems: []*tasks.System{
+		system("example-org", &tasks.Item{State: tasks.StateRead, Shown: &tasks.Shown{Label: "Up", Value: "yes"}}),
+		system("example-com", &tasks.Item{State: tasks.StateFailed, Message: "no answer"}),
+		system("example-net", &tasks.Item{State: tasks.StateFailed}),
+	}})
+	out := b.String()
+	if !strings.Contains(out, "\nexample-com\n  ! Is it up? (failed): no answer\n") ||
+		!strings.Contains(out, "\nexample-net\n  ! Is it up? (failed): The check did not pass.\n") ||
+		strings.Contains(out, "\nexample-org\n") {
+		t.Fatal(out)
+	}
+}
