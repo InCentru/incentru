@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Dates and times follow the language you chose.** Activity, runs, data and approvals now write them in the app's language, even when the browser is set to another one.
+
 - **Run incentru day and night on a NAS or a small server.** The container image is now a server the app connects to,
   with a pairing code in the container's log and everything in one folder. There is a compose file for any machine with
   Docker, and steps for Synology, Unraid, Umbrel, CasaOS and Home Assistant. **Server and team** asks where incentru

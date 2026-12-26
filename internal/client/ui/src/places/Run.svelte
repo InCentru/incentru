@@ -5,7 +5,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { api, get, post } from "../lib/api";
-  import { t } from "../lib/i18n";
+  import { t, locale } from "../lib/i18n";
   import { setMade } from "../lib/draft";
   import { to } from "../lib/router";
   import { app, toast } from "../lib/store.svelte";
@@ -45,7 +45,7 @@
   onMount(read);
   onDestroy(() => clearTimeout(timer));
 
-  const at = (iso?: string) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }) : "");
+  const at = (iso?: string) => (iso ? new Date(iso).toLocaleString(locale(), { dateStyle: "long", timeStyle: "short" }) : "");
 
   async function askUndo(steps: string[] = []) {
     busy = true;

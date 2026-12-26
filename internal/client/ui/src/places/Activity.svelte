@@ -9,7 +9,7 @@
   import { onDestroy, onMount } from "svelte";
   import { api, get, put } from "../lib/api";
   import { decide, type Approval, type ApprovalList } from "../lib/approvals";
-  import { N_, t, tn } from "../lib/i18n";
+  import { N_, t, tn, locale } from "../lib/i18n";
   import { app, shownSystems, toast } from "../lib/store.svelte";
   import type { AIUsage, Noticed, RoutineRun, TaskRun } from "../lib/types";
   import { inClient } from "../lib/clients";
@@ -181,7 +181,7 @@
     }
   }
 
-  const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const clock = (iso: string) => new Date(iso).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
 
   function act(r: Row) {
     if (r.requests) opened = opened === r.key ? "" : r.key;
