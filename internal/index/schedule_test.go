@@ -167,6 +167,33 @@ func TestAListIsReadAtOnceWhenAskedOrChanged(t *testing.T) {
 	x.want("another limit", map[string]int{"other": 4})
 }
 
+func TestAnInterruptedRefreshDoesNotLeaveItsState(t *testing.T) {
+	x := newScheduled(t, list("other", "24h"))
+	x.tick()
+	x.now = x.now.Add(time.Hour)
+	ctx, cancel := context.WithCancel(context.Background())
+	read := x.r.Read
+	x.r.Read = func(ctx context.Context, _ Conn, _ string, _ map[string]any) (map[string]any, error) {
+		cancel()
+		return nil, ctx.Err()
+	}
+	if err := x.r.Refresh(ctx, "Base"); err == nil || x.status().State != StateFailed {
+		t.Fatalf("interrupted: %v, %+v", err, x.status())
+	}
+	x.r.Read = read
+	x.run(time.Hour, quarterHour)
+	x.want("after an interrupted refresh", map[string]int{"other": 1})
+	if st := x.status(); st.State != StateIdle || st.Error != "" {
+		t.Errorf("status: %+v", st)
+	}
+	// One that ended with the program leaves it refreshing.
+	x.r.setStatus(x.conn, x.status(), StateRefreshing, "")
+	x.run(quarterHour, quarterHour)
+	if st := x.status(); st.State != StateIdle {
+		t.Errorf("status after a restart: %+v", st)
+	}
+}
+
 func TestAListIsNeverReadMoreOftenThanTheSetting(t *testing.T) {
 	x := newScheduled(t, list("other", "15m"))
 	x.every = time.Hour

@@ -152,6 +152,7 @@ func (r *Refresher) refresh(ctx context.Context, name string, dueOnly bool) erro
 		case dueOnly && st.State == StateFailed && r.now().Sub(st.Tried) < r.every():
 			continue
 		case dueOnly && !r.due(c, st, r.now()):
+			r.settle(c, st)
 			continue
 		}
 		if err := r.refreshOne(ctx, c, dueOnly); err != nil {
@@ -446,6 +447,20 @@ func (r *Refresher) due(c Conn, st Status, now time.Time) bool {
 		}
 	}
 	return false
+}
+
+// settle gives a connection with no list due the state its lists are in. A refresh that was
+// interrupted leaves it refreshing or failed, and no other may run for days.
+func (r *Refresher) settle(c Conn, st Status) {
+	state, failing := StateIdle, ""
+	for _, l := range st.Lists {
+		if failing = cmp.Or(failing, l.Error); failing != "" {
+			state = StateFailed
+		}
+	}
+	if st.State != state {
+		r.setStatus(c, st, state, failing)
+	}
 }
 
 // listDue says whether the entry k is worth reading again: always when it does not say how

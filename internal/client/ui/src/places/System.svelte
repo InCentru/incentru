@@ -321,7 +321,7 @@
         <div class="words">
           <span class="what">{t("What's here, and what changes")}</span>
           <span class="note">{t("Names and titles, encrypted on this computer, so Find answers at once and you see what changed.")}</span>
-          {#each listed(list) as line (line)}<span class="note">{line}</span>{/each}
+          {#each listed(list) as line}<span class="note">{line}</span>{/each}
           {#if list && list.state !== "idle" && list.state !== "off" && list.words}<span class="note">{list.words}</span>{/if}
         </div>
         <Switch label={t("What's here, and what changes")} on={!!list && list.state !== "off"} disabled={!list || !!busy}
