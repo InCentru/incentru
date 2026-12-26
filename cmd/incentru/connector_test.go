@@ -32,7 +32,7 @@ func TestConnectorCheck(t *testing.T) {
 		t.Fatalf("language too low: %d %q", code, out)
 	}
 	code, out, _ = invoke(t, nil, "connector", "check")
-	if code != 0 || strings.Count(out, "\nok ")+1 < 38 || strings.Count(out, "warning") != strings.Count(out, "have no title") {
+	if code != 0 || strings.Count(out, "\nok ")+1 < 38 || strings.Count(out, "warning") != strings.Count(out, "have no title")+strings.Count(out, ".undo: warning: ") {
 		t.Fatalf("bundled: %d %.2000q", code, out)
 	}
 	code, out, _ = invoke(t, nil, "connector", "check", "--strict", "../../internal/connector/modules/ldap")

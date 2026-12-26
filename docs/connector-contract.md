@@ -627,7 +627,9 @@ A step that is not `undo`-able in the task can still be taken back: when its act
 action's `{"action", "input"}` undo builds from the step's `input`, `out` and `before` (language
 9). An `undo` must name an action that changes something, and a step whose action says
 `"undo": false` has none. A password the run no longer keeps is left out of the undo's input when
-the undo action's `input_schema` does not list that field, so it does not stop the undo.
+the undo action's `input_schema` does not list that field, so it does not stop the undo. A step's
+`undo` without `input` also gets the input the step sent, so `incentru connector check` refuses it
+when its action requires an input the step does not give.
 
 An action that changes something may return `"changed": false` when the system already was as
 asked, such as adding someone to a group they are already in. incentru then keeps no undo for that

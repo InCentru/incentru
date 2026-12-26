@@ -100,6 +100,9 @@ func connectorCheck(dirs []string, stdout, stderr io.Writer) int {
 	failed := false
 	for _, t := range targets {
 		problems := connector.CheckModule(t.fsys)
+		if len(dirs) == 0 {
+			problems = connector.Released(problems)
+		}
 		for _, p := range problems {
 			fmt.Fprintf(stdout, "%s: %s\n", t.name, p)
 		}
