@@ -6,6 +6,7 @@
   import { t } from "../lib/i18n";
   import { items, newQuestion, sources, suiting, takesAll, takesDate, type Model } from "../lib/owntask";
   import type { TaskInput } from "../lib/types";
+  import { placed } from "../lib/within";
   import Input from "./Input.svelte";
 
   /**
@@ -28,6 +29,19 @@
   const system = $derived(input.pick !== "person" && step.form?.steps_by_system.length === 1 ? step.form.steps_by_system[0].system : undefined);
   const chosen = $derived(detail?.kind === "from" && detail.step ? `${detail.step} ${detail.value}` : "");
   const source = $derived(from.find((s) => `${s.step} ${s.output.path}` === chosen));
+
+  // Only what is always the same: an answer or an earlier step is checked when the task runs.
+  const always = (key = "") => {
+    const d = step.details[key];
+    return d?.kind === "always" ? d.value : undefined;
+  };
+  const places = placed(() => step.form?.id || "", () => step.form?.inputs || [], {
+    get: always,
+    set: (key, v) => {
+      const kind = step.details[key]?.kind;
+      if (kind === "always" || (!kind && v !== undefined)) step.details[key] = { kind: "always", value: v };
+    },
+  });
 
   function choose(kind: string) {
     if (kind === "always") step.details[input.key] = { kind, value: undefined };
@@ -55,7 +69,7 @@
     {#if takesDate(input) || detail?.kind === "date"}<option value="date">{t("A date, counted from the day it runs")}</option>{/if}
   </select>
   {#if detail?.kind === "always"}
-    <div class="value"><Input {input} {system} {id} bind:value={detail.value} /></div>
+    <div class="value"><Input {input} {system} {id} task={step.form?.id} place={always(input.within)} onchange={() => places.changed(input.key)} bind:value={detail.value} /></div>
   {:else if detail?.kind === "ask"}
     {#if asked.length}
       <select class="in" aria-label={t("Which question")} value={detail.question}

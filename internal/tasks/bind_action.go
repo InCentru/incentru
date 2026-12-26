@@ -21,7 +21,8 @@ const sendKey = "send"
 // picked becomes the value the action's schema takes: an id, an email address, a login, a title or
 // a ref. What they typed is sent as typed when the system's list does not have it, since the list
 // can be older than the thing, and always for a title or a ref. The message is why the action
-// cannot run, such as a picked person or thing that is not in this system.
+// cannot run, such as a picked person or thing that is not in this system, or that is inside
+// something other than what the form says.
 func bindAction(inputs []contract.TaskInput, checked map[string]any, c Conn, a *contract.Action, s *index.Searcher) (map[string]any, *i18n.Msg) {
 	out := make(map[string]any, len(checked))
 	for k, v := range checked {
@@ -39,6 +40,9 @@ func bindAction(inputs []contract.TaskInput, checked map[string]any, c Conn, a *
 		p := a.InputProperty(in.Key)
 		field := pickField(p)
 		number := hasType(p, "integer") || hasType(p, "number")
+		if of, ok := p["items"].(map[string]any); ok && in.Many {
+			number = hasType(of, "integer") || hasType(of, "number")
+		}
 		one := func(v any) (any, *i18n.Msg) {
 			text, msg := pickedValue(in, v, field, c, s, snap)
 			if msg != nil || !number {
@@ -71,7 +75,7 @@ func bindAction(inputs []contract.TaskInput, checked map[string]any, c Conn, a *
 		}
 		out[in.Key] = map[string]any{sendKey: values}
 	}
-	return out, nil
+	return out, checkPlaces(inputs, checked, out, c, snap)
 }
 
 // items are the things given for an input that takes several: a list, or text with one on each
@@ -159,39 +163,14 @@ func pickedValue(in contract.TaskInput, v any, field string, c Conn, s *index.Se
 	return "", &m
 }
 
-// pickedName is the title or the ref of a picked thing, for connection c. An id is only known
-// within its kind and its list: issue 12 is not repository 12.
+// pickedName is the title or the ref of a picked thing, for connection c.
 func pickedName(in contract.TaskInput, picked map[string]any, field string, c Conn, snap *index.Snapshot) (string, *i18n.Msg) {
-	kind := in.Type
-	if k, _ := picked["kind"].(string); slices.Contains(in.Kinds, k) {
-		kind = k
-	}
-	id := idText(picked["id"])
-	title, _ := picked["title"].(string)
-	name := cmp.Or(title, id)
-	if sys, _ := picked["system"].(string); sys != "" && sys != c.Name && sys != c.ID {
+	name := pickedTitle(picked)
+	if elsewhere(picked, c) {
 		m := i18n.F("%s is in another system.", i18n.V(name))
 		return "", &m
 	}
-	type thing struct{ title, ref string }
-	var things []thing
-	if snap != nil && kind == index.KindGroup {
-		for _, g := range snap.Groups {
-			if g.ID == id {
-				things = append(things, thing{g.Name, g.Ref})
-			}
-		}
-	} else if snap != nil {
-		for _, r := range snap.Records {
-			if r.ID == id && r.Kind == kind && (in.List == "" || snap.EntryLabel(r.Kind, r.Entry) == in.List) {
-				things = append(things, thing{r.Title, r.Ref})
-			}
-		}
-	}
-	if len(things) > 1 {
-		// The same id in several lists: the picked title tells which one is meant.
-		things = slices.DeleteFunc(things, func(t thing) bool { return t.title != title })
-	}
+	things := thingsOf(in, picked, snap)
 	var m i18n.Msg
 	switch {
 	case len(things) == 0:
@@ -208,6 +187,51 @@ func pickedName(in contract.TaskInput, picked map[string]any, field string, c Co
 		m = i18n.F("%s has no number or short name in what incentru found in %s. Refresh the system, then pick it again.", i18n.V(name), i18n.V(c.Name))
 	}
 	return "", &m
+}
+
+// pickedTitle is what a person calls a picked thing.
+func pickedTitle(picked map[string]any) string {
+	title, _ := picked["title"].(string)
+	return cmp.Or(title, idText(picked["id"]))
+}
+
+// elsewhere says the picked thing is in another system than connection c.
+func elsewhere(picked map[string]any, c Conn) bool {
+	sys, _ := picked["system"].(string)
+	return sys != "" && sys != c.Name && sys != c.ID
+}
+
+// thing is what the index says of a picked thing.
+type thing struct{ title, ref, within string }
+
+// thingsOf are the things a picked value of input in can mean. An id is only known within its kind
+// and its list: issue 12 is not repository 12.
+func thingsOf(in contract.TaskInput, picked map[string]any, snap *index.Snapshot) []thing {
+	kind := in.Type
+	if k, _ := picked["kind"].(string); slices.Contains(in.Kinds, k) {
+		kind = k
+	}
+	id := idText(picked["id"])
+	var things []thing
+	if snap != nil && kind == index.KindGroup {
+		for _, g := range snap.Groups {
+			if g.ID == id {
+				things = append(things, thing{g.Name, g.Ref, g.Within})
+			}
+		}
+	} else if snap != nil {
+		for _, r := range snap.Records {
+			if r.ID == id && r.Kind == kind && (in.List == "" || snap.EntryLabel(r.Kind, r.Entry) == in.List) {
+				things = append(things, thing{r.Title, r.Ref, r.Within})
+			}
+		}
+	}
+	if len(things) > 1 {
+		// The same id in several lists: the picked title tells which one is meant.
+		title, _ := picked["title"].(string)
+		things = slices.DeleteFunc(things, func(t thing) bool { return t.title != title })
+	}
+	return things
 }
 
 // typedPerson is the field of the person someone typed, for connection c: the account of its

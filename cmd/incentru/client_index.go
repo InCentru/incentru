@@ -120,7 +120,7 @@ func recordItem(ctx context.Context, registry *connector.Registry, snap *index.S
 	return it
 }
 
-func (o *nodeOps) Find(ctx context.Context, q string, kinds, systems []string, limit int) (client.FindResult, error) {
+func (o *nodeOps) Find(ctx context.Context, q string, kinds, systems []string, limit int, in client.FindFor) (client.FindResult, error) {
 	res := client.FindResult{Groups: []client.FindGroup{}}
 	if c, err := o.index(); err == nil && c != nil {
 		for _, st := range c.Store.Statuses() {
@@ -138,6 +138,15 @@ func (o *nodeOps) Find(ctx context.Context, q string, kinds, systems []string, l
 		return res, err
 	}
 	opts := index.Options{Kinds: kinds, Systems: systems, List: true, Limit: min(cmp.Or(limit, 10), 50), SplitOther: true}
+	if in.Task != "" {
+		e, err := o.taskEngine()
+		if err != nil {
+			return res, err
+		}
+		if opts.Only, err = e.Inside(ctx, in.Task, in.Input, in.Within); err != nil {
+			return res, taskProblem(ctx, err)
+		}
+	}
 	for _, g := range s.Search(q, opts) {
 		label := kindLabel(ctx, registry, g.Hits[0].Snap, g.Kind)
 		if g.Kind != index.KindPerson && g.Kind != index.KindGroup && g.Label != "" {

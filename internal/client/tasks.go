@@ -28,6 +28,9 @@ type TaskOps interface {
 	// SuggestTask works out a login and an address for the new person in the inputs, for a form
 	// that suggests them, and says where those the person typed are taken.
 	SuggestTask(ctx context.Context, id string, inputs map[string]any) (TaskSuggestion, error)
+	// WithinTask is what the thing picked for an input is inside: the value for the input that its
+	// Within names, a picked thing or a text, or nil when that is not known.
+	WithinTask(ctx context.Context, id, input string, value any) (any, error)
 	// TaskPasswords gives the first passwords the run made, once: they are gone after it.
 	TaskPasswords(ctx context.Context, id string) ([]TaskPassword, error)
 	// TaskRuns are the recent and scheduled runs, newest first.
@@ -212,6 +215,9 @@ type TaskInput struct {
 	Kinds []string `json:"kinds,omitempty"`
 	List  string   `json:"list,omitempty"`
 	Many  bool     `json:"many,omitempty"`
+	// Within is the key of the input that holds what the picked thing is inside, such as the
+	// repository of an issue (POST /api/tasks/{id}/within).
+	Within string `json:"within,omitempty"`
 	// System is the one system to pick from, or "" when any will do.
 	System string `json:"system,omitempty"`
 	// Stages are the steps of an own task the answer goes to, each turned on or off as
@@ -464,6 +470,19 @@ func (s *Server) taskRoutes(mux *http.ServeMux) {
 			return
 		}
 		answer(w, s, call(func() (TaskSuggestion, error) { return s.ops.SuggestTask(r.Context(), r.PathValue("id"), in.Inputs) }))
+	})
+	mux.HandleFunc("POST /api/tasks/{id}/within", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Input string `json:"input"`
+			Value any    `json:"value"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (map[string]any, error) {
+			v, err := s.ops.WithinTask(r.Context(), r.PathValue("id"), in.Input, in.Value)
+			return map[string]any{"value": v}, err
+		}))
 	})
 	mux.HandleFunc("POST /api/runs/{id}/passwords", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() ([]TaskPassword, error) { return s.ops.TaskPasswords(r.Context(), r.PathValue("id")) }))

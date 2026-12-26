@@ -11,7 +11,8 @@ import type { ListChange, ListCounts, ListDraft, ListRow, ListView, TaskInput } 
 export type Fill = string;
 export const SAME = "same";
 export const column = (name: string): Fill => "=" + name;
-const columnOf = (f: Fill | undefined): string | undefined => (f?.startsWith("=") ? f.slice(1) : undefined);
+/** columnOf is the column that fills in an input, if one does. */
+export const columnOf = (f: Fill | undefined): string | undefined => (f?.startsWith("=") ? f.slice(1) : undefined);
 
 /** The whole name of a person, which fills in the first and the last name. */
 export const FULL = "@name";
@@ -52,10 +53,13 @@ export function matchOf(columns: string[], fills: Record<string, Fill>, turns = 
 export const asked = (inputs: TaskInput[], fills: Record<string, Fill>): TaskInput[] =>
   fills[FULL] ? inputs.filter((i) => !NAME_PARTS.includes(i.key)) : inputs;
 
-/** matched says every input that needs a value gets one, and at least one from a column. */
+/**
+ * matched says every input that needs a value gets one, and at least one from a column. A picked
+ * thing brings what it is inside, so that can stay empty when a column says which thing it is.
+ */
 export const matched = (inputs: TaskInput[], fills: Record<string, Fill>, values: Record<string, unknown>): boolean =>
   Object.values(fills).some((f) => columnOf(f) !== undefined) &&
-  asked(inputs, fills).every((i) => !i.required || columnOf(fills[i.key]) !== undefined || (fills[i.key] === SAME && filled(values[i.key])));
+  asked(inputs, fills).every((i) => !i.required || columnOf(fills[i.key]) !== undefined || (fills[i.key] === SAME && filled(values[i.key])) || inputs.some((x) => x.within === i.key && columnOf(fills[x.key]) !== undefined));
 
 /** samples are the first values of the column an input is filled in from. */
 export function samples(draft: Pick<ListDraft, "columns" | "first">, fill: Fill | undefined): string[] {

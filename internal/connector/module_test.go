@@ -515,3 +515,44 @@ func TestFormWordsAreChecked(t *testing.T) {
 		t.Errorf("about: %q", got)
 	}
 }
+
+func TestWhatAThingIsWithinIsChecked(t *testing.T) {
+	check := func(props string) string {
+		t.Helper()
+		m, err := contract.Parse([]byte(`{"key":"x","kind":"declarative","language":19,"base_url":"conn.base","actions":{
+			"list":{"read_only":true,"input_schema":{"type":"object","properties":{}}},
+			"a":{"input_schema":{"type":"object","properties":{` + props + `}}}},
+			"index":{"kinds":[{"kind":"other","label":"Repositories","action":"list","rows":"out.rows","fields":{"id":"row.id","title":"row.name"}},
+				{"kind":"issue","label":"Issues","action":"list","rows":"out.rows","fields":{"id":"row.id","title":"row.id","ref":"row.number","within":"row.repository"}}]}}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, p := range CheckTasks(m) {
+			out = append(out, p.String())
+		}
+		return strings.Join(out, "\n")
+	}
+	const repository = `"repository":{"title":"Repository","type":"string","x-kind":"other","x-list":"Repositories","x-field":"title"},`
+	const issue = `"title":"Issue","type":"integer","x-kind":"issue","x-field":"ref"`
+	if got := check(repository + `"issue":{` + issue + `,"x-within":"repository"}`); got != "" {
+		t.Errorf("a form that is right: %s", got)
+	}
+	for props, want := range map[string]string{
+		repository + `"issue":{` + issue + `}`:                                                                                           "name the input that holds it in x-within",
+		`"issue":{` + issue + `,"x-within":"repository"}`:                                                                                "not the key of another input",
+		`"issue":{` + issue + `,"x-within":"issue"}`:                                                                                     "not the key of another input",
+		repository + `"issue":{` + issue + `,"x-within":3}`:                                                                              "not the key of another input",
+		repository + `"issue":{"title":"Issue","type":"integer","x-within":"repository"}`:                                                "picks a thing or a group",
+		repository + `"who":{"title":"Who","type":"string","x-kind":"person","x-within":"repository"}`:                                   "picks a thing or a group",
+		repository + `"other":{"title":"Other","type":"string","x-kind":"other","x-within":"repository"}`:                                `the list "Repositories" does not map within`,
+		repository + `"page":{"title":"Page","type":"string","x-kind":"page","x-within":"repository"}`:                                   "no list to pick from that maps within",
+		`"repository":{"title":"Repositories","type":"array","items":{"type":"string"}},"issue":{` + issue + `,"x-within":"repository"}`: "one text or number",
+		repository + `"all":{"title":"All","type":"array","items":{"properties":{"issue":{` + issue + `,"x-within":"repository"}}}}`:     "not for a value inside one",
+		`"one":{` + issue + `,"x-within":"two"},"two":{` + issue + `,"x-within":"one"}`:                                                  "in a circle: one, two, one",
+	} {
+		if got := check(props); !strings.Contains(got, want) {
+			t.Errorf("%s: want %q, got %q", props, want, got)
+		}
+	}
+}

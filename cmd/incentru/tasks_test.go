@@ -70,7 +70,7 @@ func TestClientRunsSomeoneIsLeavingOnTheDemoDirectory(t *testing.T) {
 		t.Fatalf("form: %v %+v", err, form)
 	}
 
-	found, err := ops.Find(ctx, "jonas berg", []string{"person"}, nil, 0)
+	found, err := ops.Find(ctx, "jonas berg", []string{"person"}, nil, 0, client.FindFor{})
 	if err != nil || len(found.Groups) == 0 {
 		t.Fatalf("find: %v %+v", err, found)
 	}

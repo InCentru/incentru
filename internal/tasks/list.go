@@ -596,6 +596,7 @@ type rowReader struct {
 	d     Def
 	req   ListRequest
 	table *connector.Table
+	s     *index.Searcher
 	// columns are the readers, by input key, with the column each reads; full is the column with
 	// the whole name, or -1.
 	columns map[string]*rowColumn
@@ -610,7 +611,7 @@ type rowColumn struct {
 }
 
 func newRowReader(ctx context.Context, d Def, dr *ListDraft, req ListRequest, s *index.Searcher) (*rowReader, error) {
-	r := &rowReader{d: d, req: req, table: &dr.table, columns: map[string]*rowColumn{}, full: -1, seen: map[string]int{}}
+	r := &rowReader{d: d, req: req, table: &dr.table, s: s, columns: map[string]*rowColumn{}, full: -1, seen: map[string]int{}}
 	inputs := map[string]contract.TaskInput{}
 	for _, in := range d.Fillable() {
 		inputs[in.Key] = in
@@ -721,12 +722,16 @@ func (r *rowReader) row(i int) rowInputs {
 		out.inputs["first_name"], out.inputs["last_name"] = first, last
 	}
 	shown := map[string]string{}
-	for _, in := range r.d.Inputs {
+	for _, in := range placesFirst(r.d.Inputs) {
 		c := r.columns[in.Key]
 		if c == nil {
 			continue
 		}
 		delete(out.inputs, in.Key)
+		if c.find != nil && out.why == nil {
+			c.find.place, out.why = sentPlace(r.d, in, out.inputs, r.s)
+			c.find.placeName = titleOf(out.inputs[in.Within])
+		}
 		x := listCellOf(r.table, i, c.at)
 		if x.text == "" {
 			continue

@@ -341,6 +341,21 @@ func (p *Plan) Blocked() []i18n.Msg {
 	return out
 }
 
+// NothingRuns says why each system is left out, when all of those chosen are.
+func (p *Plan) NothingRuns() []i18n.Msg {
+	var out []i18n.Msg
+	for _, s := range p.Systems {
+		switch {
+		case s.Off:
+		case s.LeftOut == nil:
+			return nil
+		default:
+			out = append(out, *s.LeftOut)
+		}
+	}
+	return out
+}
+
 // Results are what the plan's reads show.
 func (p *Plan) Results() []*Shown {
 	var out []*Shown
@@ -421,6 +436,7 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 	if err != nil {
 		return nil, err
 	}
+	req.Inputs = fillPlaces(d, req.Inputs, from.searcher)
 	checked, left, err := check(d.Needed(req.Steps), req.Inputs, now)
 	if err != nil {
 		return nil, err

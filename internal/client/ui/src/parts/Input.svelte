@@ -16,7 +16,7 @@
    * An input nobody touched shows its default. A yes or no without a known default is a choice, so
    * leaving it alone never looks like a no.
    */
-  let { input, value = $bindable(), id, system, note }: {
+  let { input, value = $bindable(), id, system, note, task, place, onchange }: {
     input: TaskInput;
     value?: unknown;
     id: string;
@@ -24,7 +24,17 @@
     system?: string;
     /** Something to say about what is filled in, such as that it is already in use. */
     note?: { text: string; state: "ok" | "warn" };
+    /** The task the form is of, and what is filled in for the input that holds this one's thing. */
+    task?: string;
+    place?: unknown;
+    /** Called for what the person does, once value has it. */
+    onchange?: () => void;
   } = $props();
+
+  function set(v: unknown) {
+    value = v;
+    onchange?.();
+  }
 
   const shown = $derived(value === undefined && !input.pick ? input.default : value);
   const asks = $derived(input.type === "yes_no" && typeof input.default !== "boolean");
@@ -35,7 +45,7 @@
 
   /** Ticked choices are kept in the order they are offered. */
   function tick(option: string, on: boolean) {
-    value = (input.options || []).map((o) => o.value).filter((v) => (v === option ? on : ticked.includes(v)));
+    set((input.options || []).map((o) => o.value).filter((v) => (v === option ? on : ticked.includes(v))));
   }
 </script>
 
@@ -46,17 +56,17 @@
     {:else}<label for={id}>{@render name()}</label>{/if}
   {/if}
   {#if input.pick}
-    <Pick {id} {input} {system} bind:value />
+    <Pick {id} {input} {system} {task} {place} {onchange} bind:value />
   {:else if asks}
-    <select class="in" {id} value={str(shown)} onchange={(e) => (value = e.currentTarget.value === "" ? undefined : e.currentTarget.value === "true")}>
+    <select class="in" {id} value={str(shown)} onchange={(e) => set(e.currentTarget.value === "" ? undefined : e.currentTarget.value === "true")}>
       <option value="">{t("Choose…")}</option>
       <option value="true">{t("Yes")}</option>
       <option value="false">{t("No")}</option>
     </select>
   {:else if input.type === "yes_no"}
-    <div class="switch"><Switch label={input.label} on={shown === true} onchange={(on) => (value = on)} /><span>{input.label}</span></div>
+    <div class="switch"><Switch label={input.label} on={shown === true} onchange={set} /><span>{input.label}</span></div>
   {:else if input.type === "choice" || input.type === "period"}
-    <select class="in" {id} value={str(shown)} onchange={(e) => (value = e.currentTarget.value)}>
+    <select class="in" {id} value={str(shown)} onchange={(e) => set(e.currentTarget.value)}>
       {#if !input.required || !shown}<option value="">{t("Choose…")}</option>{/if}
       {#each input.options || [] as o (o.value)}<option value={o.value}>{o.label || o.value}</option>{/each}
     </select>
@@ -67,10 +77,10 @@
       {/each}
     </div>
   {:else if input.type === "long_text" || input.type === "list"}
-    <textarea class="in" {id} value={str(shown)} oninput={(e) => (value = e.currentTarget.value)}></textarea>
+    <textarea class="in" {id} value={str(shown)} oninput={(e) => set(e.currentTarget.value)}></textarea>
     {#if input.type === "list"}<span class="help">{t("One on each line.")}</span>{/if}
   {:else}
-    <input class="in" {id} autocomplete="off" value={input.type === "datetime" ? clock(str(shown)) : str(shown)} oninput={(e) => (value = e.currentTarget.value)}
+    <input class="in" {id} autocomplete="off" value={input.type === "datetime" ? clock(str(shown)) : str(shown)} oninput={(e) => set(e.currentTarget.value)}
       type={input.type === "number" ? "number" : input.type === "date" ? "date" : input.type === "datetime" ? "datetime-local" : input.type === "password" ? "password" : "text"} />
   {/if}
   {#if note}<span class="note" role="status"><Dot state={note.state} />{note.text}</span>

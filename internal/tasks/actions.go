@@ -229,6 +229,8 @@ func actionInputs(a *contract.Action) []contract.TaskInput {
 			in.Kinds = contract.PropertyKinds(p)
 			in.List, _ = p[contract.WordList].(string)
 			in.Many = hasType(p, "array")
+			in.Field = pickField(p)
+			in.Within, _ = p[contract.WordWithin].(string)
 		}
 		if in.Type == "choice" || in.Type == "list" {
 			for _, v := range contract.PropertyEnum(p) {

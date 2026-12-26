@@ -28,6 +28,10 @@ const EveryLanguage = 17
 // an input whose x-field is title or ref.
 const RefLanguage = 18
 
+// WithinLanguage is the declarative language version a module needs for an index entry's within,
+// and for an input's x-within.
+const WithinLanguage = 19
+
 // MinIndexEvery and MaxIndexEvery bound an index entry's every.
 const (
 	MinIndexEvery = 15 * time.Minute
@@ -133,8 +137,9 @@ var (
 	IndexFields = []string{"id", "title", "state", "open", "created", "updated", "url"}
 	// IndexThingFields are the further fields every kind but person may map. ref is what the
 	// system's other calls name the thing by when that is neither its id nor its title, such as an
-	// issue's number.
-	IndexThingFields = []string{"ref"}
+	// issue's number. within says what the thing is inside, such as an issue's repository: the
+	// value an action's input is sent for that other thing.
+	IndexThingFields = []string{"ref", "within"}
 	// IndexPersonFields are the further fields a person may map. A person needs one of title,
 	// email and login rather than a title. outside says the person is a customer, a subscriber or
 	// a contact rather than one of the organisation's own people. A field that is left out or

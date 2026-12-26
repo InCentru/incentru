@@ -4,6 +4,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A routine says why its action did not run.** When what you picked for it is no longer in the system, the routine said
+  it had started and made no changes. It now says that it did not run, and why.
+- **For connector authors:** a picked thing can bring what it is inside, such as the repository of an issue, and is refused
+  with any other. The input names the one that holds it in `x-within`, and the index says it in `within` (language 19). See
+  [The form of an action](docs/connector-contract.md#the-form-of-an-action).
+
 ## 0.4.0 — 2026-12-26
 
 - **`incentru server status` shows its `Routines:` line.** The line, with how many routines are on and when the next one

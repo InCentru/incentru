@@ -389,6 +389,18 @@ type NamedAction struct {
 func (m *Module) LanguageNeeded() (int, string) {
 	if m.Index != nil {
 		for _, k := range m.Index.Kinds {
+			if k.Fields["within"] != "" {
+				return WithinLanguage, "an index entry's within"
+			}
+		}
+	}
+	for _, op := range m.Operations() {
+		if hasWord(op.Action.InputSchema, WordWithin) {
+			return WithinLanguage, WordWithin
+		}
+	}
+	if m.Index != nil {
+		for _, k := range m.Index.Kinds {
 			if k.Fields["ref"] != "" {
 				return RefLanguage, "an index entry's ref"
 			}

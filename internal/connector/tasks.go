@@ -101,6 +101,7 @@ func CheckTasks(m *Module) []Problem {
 			}
 			where := fmt.Sprintf("actions.%s.input_schema.%s", key, name)
 			c.formWords(where, m, p)
+			c.within(where, m, m.Actions[key], name, p)
 		}
 		if about := m.Actions[key].About; about != "" && !contract.IsIndexKind(about) && m.Index.List(about) == nil {
 			c.errorf("actions."+key, "about is %q, which is neither a kind from the index nor the label of one of the module's lists", about)
@@ -189,28 +190,96 @@ func (c *checker) formWords(where string, m *Module, p map[string]any) {
 		}
 	}
 	for _, in := range contract.InnerProperties(p) {
+		if _, ok := in.Schema[contract.WordWithin]; ok {
+			c.errorf(where+"."+in.Path, "x-within is for the action's own inputs, not for a value inside one")
+		}
 		c.formWords(where+"."+in.Path, m, in.Schema)
 	}
 }
 
 // refs checks that every list an input with x-field ref picks from maps ref.
 func (c *checker) refs(where string, m *Module, p map[string]any) {
-	label, _ := p[contract.WordList].(string)
-	found := false
-	if m.Index != nil {
-		for _, k := range m.Index.Kinds {
-			if !slices.Contains(contract.PropertyKinds(p), k.Kind) || label != "" && k.Label != label {
-				continue
-			}
-			found = true
-			if k.Fields["ref"] == "" {
-				c.errorf(where, "x-field is ref, and the list %q does not map ref", k.Label)
-			}
+	lists := listsOf(m, p)
+	for _, k := range lists {
+		if k.Fields["ref"] == "" {
+			c.errorf(where, "x-field is ref, and the list %q does not map ref", k.Label)
 		}
 	}
-	if !found {
+	if len(lists) == 0 {
 		c.errorf(where, "x-field is ref, and the module has no list to pick from that maps it")
 	}
+}
+
+// listsOf are the module's lists that a property picks from.
+func listsOf(m *Module, p map[string]any) []contract.IndexKind {
+	if m.Index == nil {
+		return nil
+	}
+	label, _ := p[contract.WordList].(string)
+	kinds := contract.PropertyKinds(p)
+	var out []contract.IndexKind
+	for _, k := range m.Index.Kinds {
+		if slices.Contains(kinds, k.Kind) && (label == "" || k.Label == label) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// within checks the x-within of the action's input name, and that an input that sends a ref has
+// one when its list says what the things are inside: number 12 there is another thing in another
+// place.
+func (c *checker) within(where string, m *Module, a *contract.Action, name string, p map[string]any) {
+	lists := listsOf(m, p)
+	v, ok := p[contract.WordWithin]
+	if !ok {
+		if p[contract.WordField] == contract.FieldRef {
+			for _, k := range lists {
+				if k.Fields["within"] != "" {
+					c.errorf(where, "x-field is ref, and the list %q says what each thing is within: name the input that holds it in x-within", k.Label)
+				}
+			}
+		}
+		return
+	}
+	key, _ := v.(string)
+	in := a.InputProperty(key)
+	kinds := contract.PropertyKinds(p)
+	switch {
+	case in == nil || key == name:
+		c.errorf(where, "x-within is %q, which is not the key of another input of the action", fmt.Sprint(v))
+		return
+	case len(kinds) == 0 || slices.Contains(kinds, "person"):
+		c.errorf(where, "x-within is for an input that picks a thing or a group, with x-kind")
+		return
+	case !single(in):
+		c.errorf(where, "x-within names %s, which has to be an input of one text or number", key)
+	}
+	seen := []string{name}
+	for at := key; at != ""; at, _ = a.InputProperty(at)[contract.WordWithin].(string) {
+		if slices.Contains(seen, at) {
+			c.errorf(where, "x-within goes round in a circle: %s", strings.Join(append(seen, at), ", "))
+			break
+		}
+		seen = append(seen, at)
+	}
+	for _, k := range lists {
+		if k.Fields["within"] == "" {
+			c.errorf(where, "it has x-within, and the list %q does not map within", k.Label)
+		}
+	}
+	if len(lists) == 0 {
+		c.errorf(where, "it has x-within, and the module has no list to pick from that maps within")
+	}
+}
+
+// single says the property takes one text or number.
+func single(p map[string]any) bool {
+	types, _ := p["type"].([]any)
+	if t, ok := p["type"].(string); ok {
+		types = []any{t}
+	}
+	return !slices.ContainsFunc(types, func(t any) bool { return t == "array" || t == "object" || t == "boolean" })
 }
 
 // The longest an input's title should be.

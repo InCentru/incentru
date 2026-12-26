@@ -291,6 +291,16 @@ func (e *Engine) stepFromRun(t *contract.OwnTask, r *Run, cs []Conn, asks *asker
 			s.Input[in.Key] = contract.OwnValue{Always: v}
 		}
 	}
+	for _, in := range d.Inputs {
+		from := s.Input[in.Key].From
+		if from == nil || in.Within == "" {
+			continue
+		}
+		i := slices.IndexFunc(t.Steps, func(x contract.OwnStep) bool { return x.Key == from.Step })
+		if !samePlace(s, in, t.Steps[i].Input) {
+			s.Input[in.Key] = contract.OwnValue{Ask: asks.ask(in, p.Inputs[in.Key], nil, d.Systems(), d.Title)}
+		}
+	}
 	return s, nil
 }
 

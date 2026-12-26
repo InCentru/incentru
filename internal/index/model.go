@@ -74,8 +74,9 @@ func (a *Account) AllEmails() []string {
 type Group struct {
 	ID   string `json:"id"`
 	Name string `json:"name,omitempty"`
-	// Ref is as in Record.
+	// Ref and Within are as in Record.
 	Ref     string   `json:"ref,omitempty"`
+	Within  string   `json:"within,omitempty"`
 	Email   string   `json:"email,omitempty"`
 	Members []string `json:"members,omitempty"`
 	// Admin says the system tells that the group gives administrator rights.
@@ -97,8 +98,11 @@ type Record struct {
 	Title string `json:"title,omitempty"`
 	// Ref is what the system's other calls name the thing by when that is neither its id nor its
 	// title, such as an issue's number. It is not shown, and a change of it is not noticed.
-	Ref   string `json:"ref,omitempty"`
-	State string `json:"state,omitempty"`
+	Ref string `json:"ref,omitempty"`
+	// Within is what the thing is inside, such as an issue's repository: the value an action is sent
+	// for that other thing. Like Ref, it is not shown, and a change of it is not noticed.
+	Within string `json:"within,omitempty"`
+	State  string `json:"state,omitempty"`
 	// Open is whether the thing still needs something, nil when the system does not say.
 	Open    *bool     `json:"open,omitempty"`
 	Created time.Time `json:"created,omitzero"`

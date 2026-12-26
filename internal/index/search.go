@@ -112,6 +112,9 @@ type Options struct {
 	Systems []string
 	// List makes a search with no words list every entry wanted, by title.
 	List bool
+	// Only, when set, leaves out the groups and the things it says no to. One of the two is set.
+	// People stay in.
+	Only func(snap *Snapshot, g *Group, r *Record) bool
 }
 
 // Hit is one result.
@@ -196,6 +199,9 @@ func (s *Searcher) Search(q string, o Options) []ResultGroup {
 		}
 		en := s.entries[e]
 		if !want(en.kind) || !s.inSystems(en, o.Systems) {
+			continue
+		}
+		if o.Only != nil && en.person == nil && !o.Only(en.snap, en.group, en.record) {
 			continue
 		}
 		h := Hit{en.kind, en.person, en.snap, en.group, en.record, int(score[e]), en.key}

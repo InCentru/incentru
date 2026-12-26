@@ -84,7 +84,7 @@ func TestClientFindsAPersonWithTheirTickets(t *testing.T) {
 	getenv := func(name string) string { return env[name] }
 	ops := &nodeOps{directory: directory, explicitDir: true, getenv: getenv, log: quietLog()}
 	ctx := context.Background()
-	res, err := ops.Find(ctx, "mei", nil, nil, 0)
+	res, err := ops.Find(ctx, "mei", nil, nil, 0, client.FindFor{})
 	if err != nil || len(res.Groups) == 0 || res.Groups[0].Kind != "person" || res.Groups[0].Label != "People" {
 		t.Fatalf("find: %v %+v", err, res)
 	}
@@ -134,7 +134,7 @@ func TestClientFindsAPersonWithTheirTickets(t *testing.T) {
 			t.Fatalf("helpdesk kinds: %+v", s.Kinds)
 		}
 	}
-	tickets, err := ops.Find(ctx, "", []string{"ticket"}, []string{"helpdesk"}, 0)
+	tickets, err := ops.Find(ctx, "", []string{"ticket"}, []string{"helpdesk"}, 0, client.FindFor{})
 	if err != nil || len(tickets.Groups) != 1 || tickets.Groups[0].Items[0].System != "helpdesk" {
 		t.Fatalf("the tickets in helpdesk: %v %+v", err, tickets)
 	}

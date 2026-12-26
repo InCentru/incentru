@@ -303,7 +303,18 @@ func inputSchema(in contract.TaskInput) map[string]any {
 	case in.Type == "person":
 		p["type"], p["description"] = "string", "a person: a placeholder, an email or a login"
 	case contract.IsIndexKind(in.Type):
-		p["type"], p["description"] = "string", "the "+in.Type+"'s id in its system"
+		what := "id"
+		switch in.Field {
+		case contract.FieldTitle:
+			what = "name"
+		case contract.FieldRef:
+			what = "number or short name, not its id,"
+		}
+		text := "the " + in.Type + "'s " + what + " in its system"
+		if in.Within != "" {
+			text += "; `" + in.Within + "` says where it is"
+		}
+		p["type"], p["description"] = "string", text
 	case in.Type == "number":
 		p["type"] = "number"
 	case in.Type == "yes_no":
@@ -630,7 +641,7 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 		}
 		if sys.LeftOut != nil {
 			// The reason names the person or record: the AI tool gets it without the name.
-			m["left_out"] = "not run here: a person or record the task needs is not in this system"
+			m["left_out"] = "not run here: a person or record the task needs is not in this system, or not in the place given for it"
 			if p.Task == tasks.PrefixRecipe+contract.RecipeAdmins {
 				m["left_out"] = "this system does not say who is an administrator"
 			}

@@ -29,6 +29,15 @@ type finder struct {
 	number bool
 	// field is the value of the thing that the action is sent (pickField), "" for a task's input.
 	field string
+	// mixed says the steps of a task of one's own are sent different values of the thing, so that a
+	// number in the file can mean either.
+	mixed bool
+	// holder is the label of the input that holds what the things are inside, "" when there is none.
+	// place is what that input is sent in the row being read, "" when it is empty, and placeName
+	// what a person calls it.
+	holder    string
+	place     string
+	placeName string
 }
 
 // found is one thing a text names.
@@ -36,6 +45,10 @@ type found struct {
 	key   string // what tells it apart
 	text  string // the name, address, login or number it was found by, as the system writes it
 	value map[string]any
+	// within is what the thing is inside, and byRef says it was found by its number or short name,
+	// which another thing can have in another place.
+	within string
+	byRef  bool
 }
 
 // names says how the texts of a column are looked up.
@@ -119,11 +132,13 @@ func factLabel(d Def, in contract.TaskInput, s *index.Searcher, column string) s
 // by that code only, never by number: code 1042 can be the number of another product. The message
 // is why nothing in the column can be looked up.
 func newFinder(d Def, in contract.TaskInput, s *index.Searcher, column string, cells []listCell) (*finder, *i18n.Msg) {
-	f := &finder{in: in, conns: systemsFor(d, in)}
+	f := &finder{in: in, conns: systemsFor(d, in), field: in.Field, mixed: d.Own != nil && in.Field == ""}
 	if d.Action {
 		p := actionOf(d.Parts[0]).InputProperty(in.Key)
 		f.number = hasType(p, "integer") || hasType(p, "number")
-		f.field = pickField(p)
+	}
+	if holder, ok := inputBy(d.Inputs, in.Within); ok {
+		f.holder = holder.Label
 	}
 	how, label := byAny, factLabel(d, in, s, column)
 	switch {
@@ -186,11 +201,11 @@ func (f *finder) fill(s *index.Searcher, how names, label string) {
 		if snap == nil {
 			continue
 		}
-		thing := func(kind, entry, id, title, ref string, facts []index.Fact, more ...string) {
+		thing := func(kind, entry, id, title, ref, within string, facts []index.Fact, more ...string) {
 			if byName(f.field) && f.in.List != "" && snap.EntryLabel(kind, entry) != f.in.List {
 				return
 			}
-			x := found{key: strings.Join([]string{c.ID, kind, entry, id}, "/"),
+			x := found{key: strings.Join([]string{c.ID, kind, entry, id}, "/"), within: within,
 				value: map[string]any{"id": id, "system": c.Name, "kind": kind, "title": cmp.Or(title, id)}}
 			switch how {
 			case byFact:
@@ -198,24 +213,31 @@ func (f *finder) fill(s *index.Searcher, how names, label string) {
 			case byTitle:
 				f.add(title, x)
 			default:
-				number := id
-				if byName(f.field) {
-					number = ref // 12 in the file is number 12, not the thing whose id is 12
+				switch {
+				case f.mixed:
+				case byName(f.field):
+					y := x
+					y.byRef = true
+					f.add(ref, y) // 12 in the file is number 12, not the thing whose id is 12
+				default:
+					f.add(id, x)
 				}
-				for _, t := range append([]string{number, title}, more...) {
-					f.add(t, x)
+				for _, t := range append([]string{title}, more...) {
+					y := x
+					y.byRef = f.field == contract.FieldRef && onlyDigits.MatchString(t) // it can be meant as a number
+					f.add(t, y)
 				}
 			}
 		}
 		for i := range snap.Records {
 			if r := &snap.Records[i]; slices.Contains(kinds, r.Kind) {
-				thing(r.Kind, r.Entry, r.ID, r.Title, r.Ref, r.Facts)
+				thing(r.Kind, r.Entry, r.ID, r.Title, r.Ref, r.Within, r.Facts)
 			}
 		}
 		if slices.Contains(kinds, index.KindGroup) {
 			for i := range snap.Groups {
 				g := &snap.Groups[i]
-				thing(index.KindGroup, "", g.ID, g.Name, g.Ref, g.Facts, g.Email)
+				thing(index.KindGroup, "", g.ID, g.Name, g.Ref, g.Within, g.Facts, g.Email)
 			}
 		}
 	}
@@ -306,7 +328,14 @@ var onlyDigits = regexp.MustCompile(`^\d{1,18}$`)
 
 // one is the picked form of what text names, or why there is none.
 func (f *finder) one(text string) (value any, typed string, why *i18n.Msg) {
-	list := f.by[foldText(text)]
+	list, where := f.by[foldText(text)], f.systems()
+	switch {
+	case f.place != "":
+		where = cmp.Or(f.placeName, f.place)
+		list = slices.DeleteFunc(slices.Clone(list), func(x found) bool { return !strings.EqualFold(x.within, f.place) })
+	case f.holder != "" && (len(list) > 1 || len(list) == 1 && list[0].byRef || len(list) == 0 && f.number && onlyDigits.MatchString(text)):
+		return nil, "", bad("%s can be in more than one place: fill in %s too.", i18n.V(text), i18n.M(f.holder))
+	}
 	if len(list) > 1 {
 		// Written exactly as one of them, accents and capitals included, it is that one.
 		exact := slices.DeleteFunc(slices.Clone(list), func(x found) bool { return x.text != strings.TrimSpace(text) })
@@ -322,13 +351,13 @@ func (f *finder) one(text string) (value any, typed string, why *i18n.Msg) {
 			i18n.P(len(list), "%d account", "%d accounts"))
 	case len(list) > 1:
 		return nil, "", bad("%s fits %s in %s. Write the number of the one you mean.", i18n.V(text),
-			i18n.P(len(list), "%d thing", "%d things"), i18n.V(f.systems()))
+			i18n.P(len(list), "%d thing", "%d things"), i18n.V(where))
 	case f.number && onlyDigits.MatchString(text):
 		return text, text, nil
 	case f.in.Type == index.KindPerson:
 		return nil, "", bad("%s has no account in %s.", i18n.V(text), i18n.V(f.systems()))
 	}
-	return nil, "", bad("%s is not in %s.", i18n.V(text), i18n.V(f.systems()))
+	return nil, "", bad("%s is not in %s.", i18n.V(text), i18n.V(where))
 }
 
 // titleOf is what a person calls a picked or typed value.
