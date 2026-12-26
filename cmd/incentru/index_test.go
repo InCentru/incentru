@@ -5,10 +5,15 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
@@ -216,5 +221,75 @@ func TestFindToolAnswersWithPlaceholders(t *testing.T) {
 	}
 	if !strings.Contains(out, `staff-directory`) || !strings.Contains(out, `[email `) || !strings.Contains(out, `\"kind\":\"ticket\"`) {
 		t.Fatalf("find: %s", out)
+	}
+}
+
+func TestAListSaysWhenItWasReadAndHowOftenItIs(t *testing.T) {
+	calls := map[string]int{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls[r.URL.Path]++
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `[{"id":"1","name":"One"}]`)
+	}))
+	t.Cleanup(srv.Close)
+	env := standaloneEnv(t)
+	if code, out, errOut := invoke(t, env, "connection", "add", "http", "--name", "base", "--set", "base_url="+srv.URL); code != 0 {
+		t.Fatalf("add: %s%s", out, errOut)
+	}
+	getenv := func(name string) string { return env[name] }
+	directory := stateDir("", getenv)
+	store, err := local.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := func(kind, label, path, every string) contract.IndexKind {
+		return contract.IndexKind{Kind: kind, Label: label, Action: "request", Input: map[string]string{"method": "'GET'", "path": "'" + path + "'"}, Every: every,
+			Rows: "out.json", Fields: map[string]string{"id": "row.id", "title": "row.name"}}
+	}
+	data.Connections[data.Find("base")].Index = &local.IndexSettings{Spec: &contract.Index{Kinds: []contract.IndexKind{
+		list("other", "Tables", "/tables", "24h"), list("order", "Orders", "/orders", "")}}}
+	if err := store.Save(data); err != nil {
+		t.Fatal(err)
+	}
+	if _, out, _ := invoke(t, env, "index", "status"); !strings.Contains(out, "Tables: not read yet, at most every 24 hours") {
+		t.Errorf("before a refresh: %s", out)
+	}
+	r, err := newRefresher(directory, "", getenv, quietLog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := data.Connections[data.Find("base")].ID
+	now := time.Now().UTC()
+	r.Now = func() time.Time { return now }
+	for range 3 {
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		go func() { r.Run(ctx); close(done) }()
+		for end := time.Now().Add(5 * time.Second); !r.Store.Statuses()[id].Last.Equal(now); time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("not refreshed: %+v", r.Store.Statuses())
+			}
+		}
+		cancel()
+		<-done
+		now = now.Add(time.Hour)
+	}
+	if calls["/tables"] != 1 || calls["/orders"] != 3 {
+		t.Errorf("calls: %v", calls)
+	}
+	if _, out, _ := invoke(t, env, "index", "status"); !strings.Contains(out, "Tables: last read ") || strings.Contains(out, "Orders:") {
+		t.Errorf("after: %s", out)
+	}
+	ops := &nodeOps{directory: directory, explicitDir: true, getenv: getenv, log: quietLog()}
+	v, err := ops.IndexStatus(context.Background())
+	if err != nil || len(v.Systems) != 1 || len(v.Systems[0].Lists) != 2 {
+		t.Fatalf("%v %+v", err, v)
+	}
+	if l := v.Systems[0].Lists; l[0].EveryMinutes != 1440 || l[1].EveryMinutes != 0 || l[1].Last.Sub(l[0].Last) != 2*time.Hour {
+		t.Errorf("lists: %+v", l)
 	}
 }

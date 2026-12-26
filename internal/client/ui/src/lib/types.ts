@@ -158,6 +158,16 @@ export interface IndexSystem {
   kinds?: KindCount[];
   /** What the last refresh could not read, in plain words. */
   notes?: string[];
+  lists?: IndexList[];
+}
+
+/** IndexList is when one of a system's lists was last read. */
+export interface IndexList {
+  kind: string;
+  label: string;
+  last?: string;
+  /** How often the list is read at most, when it is read less often than the others may be. */
+  every_minutes?: number;
 }
 
 export interface IndexView {

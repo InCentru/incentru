@@ -184,6 +184,19 @@ type IndexSystem struct {
 	// Notes say, in the Client's language, what the last refresh could not read, such as a kind
 	// the connection has no permission for.
 	Notes []string `json:"notes,omitempty"`
+	// Lists are what the system is listed by, each read in its own time.
+	Lists []IndexList `json:"lists,omitempty"`
+}
+
+// IndexList is when one of a system's lists was last read. Label names it in the Client's
+// language.
+type IndexList struct {
+	Kind  string    `json:"kind"`
+	Label string    `json:"label"`
+	Last  time.Time `json:"last,omitzero"`
+	// EveryMinutes is how often the list is read at most, when its integration says how often it is
+	// worth reading.
+	EveryMinutes int `json:"every_minutes,omitempty"`
 }
 
 // KindCount is how many things of one kind a system's list holds. Label names the kind in the

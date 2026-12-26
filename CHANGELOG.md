@@ -27,6 +27,18 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   check-up, a task and a routine, with pictures and no AI tool. Quick start links to the one for the system you are
   connecting, and **Help** in Settings says what each guide is for. The guides on WordPress users, Google Workspace
   accounts and sharing tickets without names no longer need an AI tool either. See [Guides](docs/guides/README.md).
+- **A list can be read less often than every 15 minutes.** An integration can now say how often each of its lists is
+  worth reading, such as once a day, for a system that allows few calls a month. Refreshing the system yourself still
+  reads everything at once, and the system's page says when each list was last read. See
+  [How it stays current](docs/find.md#how-it-stays-current).
+- **One list that fails no longer holds back the others.** The lists of a system that were read before the failure are
+  kept, and the rest stay as they were.
+- **Fewer calls while incentru looks through a system.** It asked for the description of the system's fields again with
+  every page it read; it now asks at most once an hour.
+- **A removal you made through incentru is no longer reported as noticed elsewhere** when the list it was in is read
+  whole only every two hours.
+- **For connector authors:** an index entry takes `every`, such as `"24h"` (language 17). See
+  [Index](docs/connector-language.md#index).
 - **The Windows app says when WebView2 is missing.** Its window needs Microsoft Edge WebView2, which comes with Windows
   10 and 11. On a computer without it the app opens in the browser as before, and a notification now says what to
   install. The window then opens without restarting the app.

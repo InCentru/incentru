@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 )
 
 // IndexLanguage is the declarative language version a module with an index section needs.
@@ -19,6 +20,15 @@ const AccessLanguage = 12
 
 // PartialLanguage is the declarative language version a module needs for an index entry's partial.
 const PartialLanguage = 15
+
+// EveryLanguage is the declarative language version a module needs for an index entry's every.
+const EveryLanguage = 17
+
+// MinIndexEvery and MaxIndexEvery bound an index entry's every.
+const (
+	MinIndexEvery = 15 * time.Minute
+	MaxIndexEvery = 7 * 24 * time.Hour
+)
 
 // Index says what kinds of things a connection's system holds (people, groups, pages, orders,
 // tickets, files, devices and the like) and how incentru lists them, for the index it keeps on
@@ -51,6 +61,10 @@ type IndexKind struct {
 	// Partial is a CEL bool with out bound: whether the list leaves some things out, as one of the
 	// last 30 days does. A thing that is no longer in such a list is not taken for removed.
 	Partial string `json:"partial,omitempty"`
+	// Every is how often the list is worth reading, such as "24h", for a system that allows few
+	// calls: from MinIndexEvery to MaxIndexEvery. The list is never read more often than the
+	// setting for all systems says; without Every it is read as often as that.
+	Every string `json:"every,omitempty"`
 	// Since lists only what changed after a time, so a refresh can skip what it already has.
 	Since *IndexSince `json:"since,omitempty"`
 	// Fields map each standard field (IndexFields, and IndexPersonFields or IndexGroupFields
@@ -125,6 +139,15 @@ var (
 	// IndexSinceFormats are the ways a since input writes a time.
 	IndexSinceFormats = []string{"rfc3339", "unix", "unix_ms"}
 )
+
+// Interval is Every as a duration, 0 when the entry has none.
+func (k *IndexKind) Interval() time.Duration {
+	d, err := time.ParseDuration(k.Every)
+	if err != nil {
+		return 0
+	}
+	return d
+}
 
 // KnownFields are the fields a kind may map.
 func (k *IndexKind) KnownFields() []string {
@@ -210,6 +233,11 @@ func (m *Module) checkIndex() error {
 			}
 			if mem.Member == "" || mem.Rows == "" {
 				return fmt.Errorf("%s.members: rows and member are required", where)
+			}
+		}
+		if k.Every != "" {
+			if d, err := time.ParseDuration(k.Every); err != nil || d < MinIndexEvery || d > MaxIndexEvery {
+				return fmt.Errorf("%s: every is %q: give a time from 15m to 168h, such as 24h", where, k.Every)
 			}
 		}
 		if s := k.Since; s != nil && (s.Input == "" || (s.Format != "" && !slices.Contains(IndexSinceFormats, s.Format))) {

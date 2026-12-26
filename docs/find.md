@@ -85,6 +85,11 @@ whenever you ask (`incentru index refresh`, or the app). Where a system can say 
 since a time, incentru asks only for that, and reads everything again every two hours. Only one
 refresh runs at a time, even with the app and `incentru up` on the same computer.
 
+Some systems allow only a few calls a month. Their integration can say how often each list is worth
+reading, such as once a day, and incentru then reads it no more often than that by itself. A refresh you
+ask for reads it at once. The system's page in the app and `incentru index status` say when such a list
+was last read.
+
 Each system keeps at most 50,000 things by default. You can change the limit, or turn a system's
 list off; turning it off forgets what was kept from it:
 
@@ -115,5 +120,7 @@ for 180 days.
 
 The first look at a system notes nothing: there is nothing to compare it with yet. A
 removal is noted once the whole list it was in is read again: at the next refresh for most lists, and
-within about two hours where incentru asks only for what changed. Nothing is noted as removed from a
+within about two hours where incentru asks only for what changed. For a list that is read less often,
+such as once a day, changes and removals are noted when it is read, and where incentru asks only for what
+changed, a removal can take up to a week. Nothing is noted as removed from a
 list that holds only a part, such as the messages of the last 30 days, or that was cut at the limit.

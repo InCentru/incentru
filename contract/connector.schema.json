@@ -43,7 +43,8 @@
         13,
         14,
         15,
-        16
+        16,
+        17
       ]
     },
     "host": {
@@ -1735,6 +1736,11 @@
           "type": "string",
           "minLength": 1,
           "description": "A CEL bool with out bound (language 15): whether the list leaves some things out, as one of the last 30 days does. A thing no longer in such a list is not taken for removed. A list whose last page has more set to true counts as partial by itself."
+        },
+        "every": {
+          "type": "string",
+          "minLength": 1,
+          "description": "How often the list is worth reading (language 17), from 15m to 168h, such as 24h: for a system that allows few calls. The list is never read more often than the setting for all systems says."
         },
         "since": {
           "$ref": "#/$defs/IndexSince"

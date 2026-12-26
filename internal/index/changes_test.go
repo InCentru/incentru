@@ -40,6 +40,13 @@ func pair() (*Snapshot, *Snapshot) {
 // everything says that every list was read whole.
 func everything(string, string) bool { return true }
 
+// record gives log as the activity record, and from the same time for every event.
+func record(log []activity.Entry) func(time.Time) []activity.Entry {
+	return func(time.Time) []activity.Entry { return log }
+}
+
+func from(t time.Time) func(Event) time.Time { return func(Event) time.Time { return t } }
+
 func kinds(evs []Event) map[string]int {
 	out := map[string]int{}
 	for _, e := range evs {
@@ -74,7 +81,7 @@ func TestKeepMarksChangesIncentruMade(t *testing.T) {
 	}
 	log := []activity.Entry{{Time: time.Now(), Connection: "Shop", Action: "ship_order", Change: true, OK: true}}
 	var notOwn []Event
-	for _, e := range s.Keep(Diff(prev, next, everything, time.Now()), "Shop", log, start) {
+	for _, e := range s.Keep(Diff(prev, next, everything, time.Now()), "Shop", record(log), from(start)) {
 		if !e.Own {
 			notOwn = append(notOwn, e)
 		}
@@ -83,7 +90,7 @@ func TestKeepMarksChangesIncentruMade(t *testing.T) {
 	if kept["order state_changed"]+kept["order fact_changed"] != 0 || kept["person admin_given"] != 1 {
 		t.Fatalf("kept: %v", kept)
 	}
-	if err := s.Record(s.Keep(Diff(prev, next, everything, time.Now()), "Shop", log, start)); err != nil {
+	if err := s.Record(s.Keep(Diff(prev, next, everything, time.Now()), "Shop", record(log), from(start))); err != nil {
 		t.Fatal(err)
 	}
 	evs := s.Events(start)
@@ -114,7 +121,7 @@ func TestKeepNoticesTheSameChangeMadeOutsideIncentru(t *testing.T) {
 		t.Fatal(err)
 	}
 	log := []activity.Entry{{Time: time.Now(), Connection: "Shop", Action: "change_order_status", Change: true, OK: true}}
-	for _, e := range s.Keep(Diff(prev, next, everything, time.Now()), "Shop", log, start) {
+	for _, e := range s.Keep(Diff(prev, next, everything, time.Now()), "Shop", record(log), from(start)) {
 		if want := e.Item.ID == "1046"; e.Own != want {
 			t.Errorf("%s %s: own %v, want %v", e.Item.ID, e.Kind, e.Own, want)
 		}

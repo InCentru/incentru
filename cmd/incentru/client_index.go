@@ -546,6 +546,22 @@ func (o *nodeOps) IndexStatus(ctx context.Context) (client.IndexView, error) {
 				sys.Notes = append(sys.Notes, i18n.Tc(ctx, "incentru may not read %s in this system.", label))
 			}
 		}
+		if c.Spec != nil && !c.Off {
+			for i := range c.Spec.Kinds {
+				k := &c.Spec.Kinds[i]
+				l := client.IndexList{Kind: k.Kind, Label: moduleText(ctx, registry, snap, k.Label)}
+				if s := st.List(k); s != nil {
+					l.Last = s.Read
+				}
+				if l.Last.IsZero() && slices.ContainsFunc(st.Unread, func(u index.UnreadKind) bool { return u.Kind == k.Kind && u.Label == k.Label }) {
+					continue // a note says that incentru may not read it
+				}
+				if k.Interval() > 0 {
+					l.EveryMinutes = int(index.ListEvery(k, time.Duration(v.EveryMinutes)*time.Minute) / time.Minute)
+				}
+				sys.Lists = append(sys.Lists, l)
+			}
+		}
 		v.Systems = append(v.Systems, sys)
 	}
 	return v, nil

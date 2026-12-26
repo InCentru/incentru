@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 )
 
 func TestParseReadsEveryLanguageVersion(t *testing.T) {
@@ -34,12 +35,12 @@ func TestParseReadsEveryLanguageVersion(t *testing.T) {
 }
 
 func TestParseRefusesANewerLanguageWithAVersionError(t *testing.T) {
-	_, err := Parse([]byte(`{"key":"x","kind":"declarative","language":17,"base_url":"conn.base","stream":{"a":1}}`))
+	_, err := Parse([]byte(`{"key":"x","kind":"declarative","language":18,"base_url":"conn.base","stream":{"a":1}}`))
 	var ve *VersionError
-	if !errors.As(err, &ve) || ve.Version != 17 || ve.Min != MinLanguage || ve.Max != LanguageVersion {
+	if !errors.As(err, &ve) || ve.Version != 18 || ve.Min != MinLanguage || ve.Max != LanguageVersion {
 		t.Fatalf("err: %v", err)
 	}
-	if want := "the module is written in declarative language 17, and this incentru reads declarative languages 1 to 16: update incentru to run it"; err.Error() != want {
+	if want := "the module is written in declarative language 18, and this incentru reads declarative languages 1 to 17: update incentru to run it"; err.Error() != want {
 		t.Fatalf("message: %q", err.Error())
 	}
 	if _, err := Parse([]byte(`{"contract":2,"key":"x","new":true}`)); !errors.As(err, &ve) {
@@ -339,5 +340,27 @@ func TestAPartialIndexEntryNeedsLanguage15(t *testing.T) {
 	}
 	if need, _ := m.LanguageNeeded(); need != PartialLanguage {
 		t.Errorf("needs language %d", need)
+	}
+}
+
+func TestAnIndexEntrysEveryNeedsLanguage17(t *testing.T) {
+	module := func(language, every string) string {
+		return `{"key":"x","kind":"declarative","language":` + language + `,"base_url":"conn.base","actions":{"tables":{"title":"Tables","read_only":true,"requests":[{"path":"'/t'"}]}},
+		"index":{"kinds":[{"kind":"other","label":"Tables","action":"tables","rows":"out.rows","every":"` + every + `","fields":{"id":"row.id","title":"row.name"}}]}}`
+	}
+	m, err := Parse([]byte(module("17", "24h")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if need, _ := m.LanguageNeeded(); need != EveryLanguage || m.Index.Kinds[0].Interval() != 24*time.Hour {
+		t.Errorf("needs language %d, every %v", need, m.Index.Kinds[0].Interval())
+	}
+	if _, err := Parse([]byte(module("16", "24h"))); err == nil || !strings.Contains(err.Error(), `an index entry's every needs "language": 17`) {
+		t.Errorf("language 16: %v", err)
+	}
+	for _, every := range []string{"daily", "10m", "169h", "-24h"} {
+		if _, err := Parse([]byte(module("17", every))); err == nil || !strings.Contains(err.Error(), "from 15m to 168h") {
+			t.Errorf("every %s: %v", every, err)
+		}
 	}
 }

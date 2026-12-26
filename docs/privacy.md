@@ -18,8 +18,8 @@ While the app runs, and that includes its icon next to the clock:
   statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
   applies. There is no switch for this check. It installs nothing until you choose to update.
 - **Your own systems.** It tests that each connection still works, signing in with the details you gave.
-  It looks through each system for [Find](find.md) every 15 minutes, which you can turn off for each
-  system. It runs the [routines](routines.md) that are switched on. A website you add in the app is asked
+  It looks through each system for [Find](find.md) every 15 minutes, or less often where its integration
+  says so, which you can turn off for each system. It runs the [routines](routines.md) that are switched on. A website you add in the app is asked
   every 15 minutes whether it answers, until you switch that off.
 - **For a website you added**, its domain's name servers and the registry the domain is registered with.
   To find the registry it reads a public list at `data.iana.org`. A check of the website's links also

@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/secrets"
 )
@@ -161,6 +162,37 @@ type Status struct {
 	Limit    int       `json:"limit,omitempty"`
 	// Unread are the entries the system refused to list in the last refresh that worked.
 	Unread []UnreadKind `json:"unread,omitempty"`
+	// Lists say where each entry's list stands.
+	Lists []ListStatus `json:"lists,omitempty"`
+}
+
+// ListStatus is where the list of one index entry stands, which its Kind and Label tell.
+type ListStatus struct {
+	Kind  string `json:"kind"`
+	Label string `json:"label"`
+	// Read is when the list was last read, Whole when it was last read whole rather than only
+	// what changed, and Tried when the system was last asked for it.
+	Read  time.Time `json:"read,omitzero"`
+	Whole time.Time `json:"whole,omitzero"`
+	Tried time.Time `json:"tried,omitzero"`
+	// Of is a hash of what decides what the list holds: the entry, the connection's settings
+	// without its secrets, and the limit.
+	Of string `json:"of,omitempty"`
+	// Cut says the list was cut at the connection's limit.
+	Cut bool `json:"cut,omitempty"`
+	// Error is why the list could not be read when it was last tried, other than the system
+	// refusing it.
+	Error string `json:"error,omitempty"`
+}
+
+// List is the status of the entry k's list, or nil.
+func (st *Status) List(k *contract.IndexKind) *ListStatus {
+	for i := range st.Lists {
+		if l := &st.Lists[i]; l.Kind == k.Kind && l.Label == k.Label {
+			return l
+		}
+	}
+	return nil
 }
 
 // UnreadKind is an index entry the system refused to list: incentru may not read it there.

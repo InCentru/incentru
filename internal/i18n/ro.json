@@ -367,6 +367,18 @@
  "Turn a suspended account back on, or give someone a new password.": "Reactivează un cont suspendat sau dă-i cuiva o parolă nouă.",
  "Listed {when}": "Listat {when}",
  "Listed {when}.": "Listat {when}.",
+ "{label}: listed {when}": "{label}: listat {when}",
+ "{label}: not listed yet": "{label}: încă nelistat",
+ "{label}: listed {when}, at most every {n} hours": {
+  "one": "{label}: listat {when}, cel mult o dată pe oră",
+  "few": "{label}: listat {when}, cel mult o dată la {n} ore",
+  "other": "{label}: listat {when}, cel mult o dată la {n} de ore"
+ },
+ "{label}: listed {when}, at most every {n} minutes": {
+  "one": "{label}: listat {when}, cel mult o dată pe minut",
+  "few": "{label}: listat {when}, cel mult o dată la {n} minute",
+  "other": "{label}: listat {when}, cel mult o dată la {n} de minute"
+ },
  "Mail, files and calendars": "Poștă, fișiere și calendare",
  "Manage the people on your WordPress site": "Gestionează persoanele de pe site-ul tău WordPress",
  "Look after a WordPress site": "Ai grijă de un site WordPress",
