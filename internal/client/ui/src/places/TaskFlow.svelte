@@ -26,7 +26,7 @@
   import Steps from "../parts/Steps.svelte";
   import TaskLook from "../parts/TaskLook.svelte";
   import Welcome from "../parts/Welcome.svelte";
-  import { A_FEW, byPerson, changes, choosing, clientOf, chosen, count, csv, fillIn, leftOut, needed, over, overPeriod, ownId, permanent, perSystem, PICK, reportClient, routineFrom, routineSystems, runState, stages, systemKey, undoable } from "./tasks";
+  import { A_FEW, byPerson, changes, choosing, clientOf, chosen, count, csv, fillIn, leftOut, needed, over, overPeriod, ownId, permanent, perSystem, PICK, reportClient, routineFrom, routineSystems, runState, stages, systemKey, undoing } from "./tasks";
 
   type Stage = ReturnType<typeof stages>[number];
   type ChangeRow = ReturnType<typeof changes>[number];
@@ -610,7 +610,12 @@
         {@render stopped(plan)}
       {/if}
       {#if !plan.report && permanent(plan.systems)}<p class="problem"><Dot state="warn" />{t("Can't be undone")}</p>{/if}
-      {#if !plan.report && undoable(plan.systems)}<p class="quiet">{t("You can undo each change from Activity for 30 days.")}</p>{/if}
+      {#if !plan.report}
+        {@const undo = undoing(plan.systems)}
+        {#if undo === "all"}<p class="quiet">{t("You can undo each change from Activity for 30 days.")}</p>
+        {:else if undo === "some"}<p class="quiet">{t("You can undo some of the changes from Activity for 30 days. The others can't be undone from here.")}</p>
+        {:else if !permanent(plan.systems) && plan.changes}<p class="quiet">{t("These changes can't be undone from here.")}</p>{/if}
+      {/if}
       <div class="buttons">
         <Button onclick={() => show(chooses ? 1 : 0)}>{t("Back")}</Button>
         {#if plan.report}

@@ -2171,6 +2171,8 @@
  "When?": "Când?",
  "Once a day": "O dată pe zi",
  "You can undo each change from Activity for 30 days.": "Poți anula fiecare modificare din Activitate timp de 30 de zile.",
+ "You can undo some of the changes from Activity for 30 days. The others can't be undone from here.": "Poți anula o parte din modificări din Activitate timp de 30 de zile. Celelalte nu pot fi anulate de aici.",
+ "These changes can't be undone from here.": "Aceste modificări nu pot fi anulate de aici.",
  "When something changes": "Când se schimbă ceva",
  "Routines run by themselves: on a schedule, or when something changes in a system. A routine that changes something asks you first, unless you tell it not to.": "Rutinele rulează singure: după un program sau când se schimbă ceva într-un sistem. O rutină care schimbă ceva te întreabă mai întâi, dacă nu îi spui altfel.",
  "Move down": "Mută mai jos",
