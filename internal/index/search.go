@@ -152,12 +152,15 @@ func (s *Searcher) Search(q string, o Options) []ResultGroup {
 	var expanded []string
 	for _, w := range words {
 		if !s.hasPrefix(w) {
-			if ps := pieces(w); len(ps) > 1 {
+			if ps := pieces(w); len(ps) != 1 || ps[0] != w {
 				expanded = append(expanded, ps...)
 				continue
 			}
 		}
 		expanded = append(expanded, w)
+	}
+	if len(expanded) == 0 && !o.List {
+		return nil
 	}
 	if len(expanded) > 8 {
 		expanded = expanded[:8]

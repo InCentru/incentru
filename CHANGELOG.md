@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Search finds a thing typed as it is shown.** Text with a lone `/` or `-`, or a word ending in `:`, such as
+  "Support / General" or "Sales: Gen", found nothing. The punctuation is now ignored.
 - **A routine says why its action did not run.** When what you picked for it is no longer in the system, the routine said
   it had started and made no changes. It now says that it did not run, and why.
 - **For connector authors:** a picked thing can bring what it is inside, such as the repository of an issue, and is refused
