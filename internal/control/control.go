@@ -88,14 +88,9 @@ func Serve(ctx context.Context, path string, r Node, log *slog.Logger) {
 		}
 		_ = os.Remove(path)
 	}
-	ln, err := net.Listen("unix", path)
+	ln, err := listen(ctx, path)
 	if err != nil {
 		log.Warn("no control socket: `incentru recover` and `trust` cannot reach this node", "path", path, "error", err)
-		return
-	}
-	if err := os.Chmod(path, 0o600); err != nil {
-		_ = ln.Close()
-		log.Warn("no control socket", "path", path, "error", err)
 		return
 	}
 	go func() {
@@ -113,6 +108,20 @@ func Serve(ctx context.Context, path string, r Node, log *slog.Logger) {
 		}
 		handle(c, r)
 	}
+}
+
+// listen creates the socket at path, which only its owner can use.
+func listen(ctx context.Context, path string) (net.Listener, error) {
+	lc := net.ListenConfig{Control: ownerOnly}
+	ln, err := lc.Listen(ctx, "unix", path)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		_ = ln.Close()
+		return nil, err
+	}
+	return ln, nil
 }
 
 // handle answers one request: "recover\n<kit>\n" → "ok <key id>\n", "trust\n<fingerprint>\n" →
