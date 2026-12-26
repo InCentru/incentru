@@ -37,6 +37,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   every page it read; it now asks at most once an hour.
 - **A removal you made through incentru is no longer reported as noticed elsewhere** when the list it was in is read
   whole only every two hours.
+- **For connector authors:** a form can send the title of a picked thing, with `"x-field": "title"`, or its `ref`, a new
+  field of the index for things that other calls name by a number or a short name (language 18). See
+  [The form of an action](docs/connector-contract.md#the-form-of-an-action).
 - **For connector authors:** an index entry takes `every`, such as `"24h"` (language 17). See
   [Index](docs/connector-language.md#index).
 - **The Windows app says when WebView2 is missing.** Its window needs Microsoft Edge WebView2, which comes with Windows

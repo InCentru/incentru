@@ -24,6 +24,10 @@ const PartialLanguage = 15
 // EveryLanguage is the declarative language version a module needs for an index entry's every.
 const EveryLanguage = 17
 
+// RefLanguage is the declarative language version a module needs for an index entry's ref, and for
+// an input whose x-field is title or ref.
+const RefLanguage = 18
+
 // MinIndexEvery and MaxIndexEvery bound an index entry's every.
 const (
 	MinIndexEvery = 15 * time.Minute
@@ -67,8 +71,7 @@ type IndexKind struct {
 	Every string `json:"every,omitempty"`
 	// Since lists only what changed after a time, so a refresh can skip what it already has.
 	Since *IndexSince `json:"since,omitempty"`
-	// Fields map each standard field (IndexFields, and IndexPersonFields or IndexGroupFields
-	// for those kinds) to a CEL value with row bound.
+	// Fields map each standard field (KnownFields) to a CEL value with row bound.
 	Fields map[string]string `json:"fields"`
 	// Facts are a few key facts worth showing and comparing, such as a price or who can open a
 	// file. A change of one between refreshes is noticed.
@@ -128,6 +131,10 @@ var (
 		"task", "file", "device", "licence", "plugin", "site", "domain", "dns_record", "message", "event", "other"}
 	// IndexFields are the fields every kind may map; id and title are required.
 	IndexFields = []string{"id", "title", "state", "open", "created", "updated", "url"}
+	// IndexThingFields are the further fields every kind but person may map. ref is what the
+	// system's other calls name the thing by when that is neither its id nor its title, such as an
+	// issue's number.
+	IndexThingFields = []string{"ref"}
 	// IndexPersonFields are the further fields a person may map. A person needs one of title,
 	// email and login rather than a title. outside says the person is a customer, a subscriber or
 	// a contact rather than one of the organisation's own people. A field that is left out or
@@ -155,9 +162,9 @@ func (k *IndexKind) KnownFields() []string {
 	case "person":
 		return append(slices.Clone(IndexFields), IndexPersonFields...)
 	case "group":
-		return append(slices.Clone(IndexFields), IndexGroupFields...)
+		return slices.Concat(IndexFields, IndexThingFields, IndexGroupFields)
 	}
-	return IndexFields
+	return slices.Concat(IndexFields, IndexThingFields)
 }
 
 // checkIndex refuses an index section whose shape is wrong. It does not compile the CEL.

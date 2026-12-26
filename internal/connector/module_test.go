@@ -458,10 +458,11 @@ func TestBrokenModuleFails(t *testing.T) {
 func TestFormWordsAreChecked(t *testing.T) {
 	check := func(schema string, extra string) string {
 		t.Helper()
-		m, err := contract.Parse([]byte(`{"key":"x","kind":"declarative","language":10,"base_url":"conn.base","actions":{
+		m, err := contract.Parse([]byte(`{"key":"x","kind":"declarative","language":18,"base_url":"conn.base","actions":{
 			"list":{"read_only":true,"input_schema":{"type":"object","properties":{}}},
 			"a":{` + extra + `"input_schema":{"type":"object","properties":{"f":` + schema + `}}}},
-			"index":{"kinds":[{"kind":"other","label":"Coupons","action":"list","rows":"out.rows","fields":{"id":"row.id","title":"row.id"}}]}}`))
+			"index":{"kinds":[{"kind":"other","label":"Coupons","action":"list","rows":"out.rows","fields":{"id":"row.id","title":"row.id"}},
+				{"kind":"issue","label":"Issues","action":"list","rows":"out.rows","fields":{"id":"row.id","title":"row.id","ref":"row.number"}}]}}`))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -477,6 +478,8 @@ func TestFormWordsAreChecked(t *testing.T) {
 		`{"title":"Kind","type":"string","enum":["a","b"],"x-options":{"a":"First"}}`,
 		`{"title":"Kinds","type":"array","items":{"type":"string","enum":["a","b"]},"x-options":{"a":"First"}}`,
 		`{"title":"Text","type":"string","x-long":true}`,
+		`{"title":"Coupon","type":"string","x-kind":"other","x-list":"Coupons","x-field":"title"}`,
+		`{"title":"Issue","type":"integer","x-kind":"issue","x-field":"ref"}`,
 	} {
 		if got := check(ok, `"about":"Coupons",`); got != "" {
 			t.Errorf("%s: %s", ok, got)
@@ -490,6 +493,11 @@ func TestFormWordsAreChecked(t *testing.T) {
 		`{"title":"F","enum":["a"],"x-options":{"b":"B"}}`:                          "which is not in the enum",
 		`{"title":"F","type":"array","items":{"enum":["a"]},"x-options":{"b":"B"}}`: "which is not in the enum",
 		`{"title":"F","type":"array","items":{"properties":{"note":{"title":3}}}}`:  "items.properties.note: error: title is a text",
+		`{"title":"F","x-kind":"other","x-field":"name"}`:                           "x-field is one of id, email, login, title and ref",
+		`{"title":"F","x-kind":"person","x-field":"title"}`:                         "is for things and groups",
+		`{"title":"F","x-kind":"other","x-field":"ref"}`:                            `the list "Coupons" does not map ref`,
+		`{"title":"F","x-kind":["issue","other"],"x-field":"ref"}`:                  `the list "Coupons" does not map ref`,
+		`{"title":"F","x-kind":"page","x-field":"ref"}`:                             "no list to pick from that maps it",
 		`{"title":"F","x-more":"yes"}`:                                              "x-more is true or false",
 		`{"title":"F","x-help":3}`:                                                  "x-help is a text",
 		`{"type":"string","description":"the thing to change"}`:                     "warning: 1 inputs have no title",

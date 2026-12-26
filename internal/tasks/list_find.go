@@ -27,6 +27,8 @@ type finder struct {
 	// number says that a number the list does not have goes on as it is written, for the check to
 	// look up: the thing can be newer than the list.
 	number bool
+	// field is the value of the thing that the action is sent (pickField), "" for a task's input.
+	field string
 }
 
 // found is one thing a text names.
@@ -121,6 +123,7 @@ func newFinder(d Def, in contract.TaskInput, s *index.Searcher, column string, c
 	if d.Action {
 		p := actionOf(d.Parts[0]).InputProperty(in.Key)
 		f.number = hasType(p, "integer") || hasType(p, "number")
+		f.field = pickField(p)
 	}
 	how, label := byAny, factLabel(d, in, s, column)
 	switch {
@@ -183,7 +186,10 @@ func (f *finder) fill(s *index.Searcher, how names, label string) {
 		if snap == nil {
 			continue
 		}
-		thing := func(kind, entry, id, title string, facts []index.Fact, more ...string) {
+		thing := func(kind, entry, id, title, ref string, facts []index.Fact, more ...string) {
+			if byName(f.field) && f.in.List != "" && snap.EntryLabel(kind, entry) != f.in.List {
+				return
+			}
 			x := found{key: strings.Join([]string{c.ID, kind, entry, id}, "/"),
 				value: map[string]any{"id": id, "system": c.Name, "kind": kind, "title": cmp.Or(title, id)}}
 			switch how {
@@ -192,20 +198,24 @@ func (f *finder) fill(s *index.Searcher, how names, label string) {
 			case byTitle:
 				f.add(title, x)
 			default:
-				for _, t := range append([]string{id, title}, more...) {
+				number := id
+				if byName(f.field) {
+					number = ref // 12 in the file is number 12, not the thing whose id is 12
+				}
+				for _, t := range append([]string{number, title}, more...) {
 					f.add(t, x)
 				}
 			}
 		}
 		for i := range snap.Records {
 			if r := &snap.Records[i]; slices.Contains(kinds, r.Kind) {
-				thing(r.Kind, r.Entry, r.ID, r.Title, r.Facts)
+				thing(r.Kind, r.Entry, r.ID, r.Title, r.Ref, r.Facts)
 			}
 		}
 		if slices.Contains(kinds, index.KindGroup) {
 			for i := range snap.Groups {
 				g := &snap.Groups[i]
-				thing(index.KindGroup, "", g.ID, g.Name, g.Facts, g.Email)
+				thing(index.KindGroup, "", g.ID, g.Name, g.Ref, g.Facts, g.Email)
 			}
 		}
 	}

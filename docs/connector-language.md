@@ -28,6 +28,7 @@ contract](connector-contract.md) describes the rest of the file.
 | 15 | Language 14, plus the recipe `changing_team` (Someone changes team), see [Recipes](connector-contract.md#recipes); and `partial` in an entry of the [index](#index). |
 | 16 | Language 15, plus the request key [`sign_in_with`](#signing-in-for-one-request): a request of the connection test that signs in by itself, for example with another scope. |
 | 17 | Language 16, plus `every` in an entry of the [index](#index): how often its list is worth reading. |
+| 18 | Language 17, plus `ref` in an entry of the [index](#index), and `title` and `ref` as the `x-field` of an [action's input](connector-contract.md#the-form-of-an-action). |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:
@@ -40,7 +41,7 @@ A module written in a newer language than the incentru that reads it is refused 
 it needs:
 
 ```text
-the module is written in declarative language 18, and this incentru reads declarative languages 1 to 17: update incentru to run it (this is incentru 0.4.0)
+the module is written in declarative language 19, and this incentru reads declarative languages 1 to 18: update incentru to run it (this is incentru 0.4.0)
 ```
 
 Write a module in the lowest language that has what it needs, so that older incentru releases can
@@ -157,6 +158,9 @@ things of other kinds.
   or milliseconds since 1970) and `url`. `conn` holds every setting of the connection form but
   the secrets; one that is not set is its default or null, so `present(conn.region)` is false
   rather than an error.
+- Every kind but `person` may also map `ref` (language 18): what the system's other calls name the
+  thing by when that is neither its id nor its title, such as an issue's number or a client ID. An
+  input with `"x-field": "ref"` sends it. It is not shown, and a change of it is not noticed.
 - A `person` may also map `email`, `emails`, `login`, `off` (a bool: the account is turned off),
   `admin`, `groups`, `roles`, `two_step`, `last_sign_in` and `outside` (a bool: a customer, a
   subscriber or a contact rather than one of the organisation's own people; language 12), and needs

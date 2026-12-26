@@ -23,7 +23,7 @@ func TestRefreshIndexesAndNoticesChanges(t *testing.T) {
 		{Kind: "person", Label: "Customers", Action: "customers", Rows: "out.rows",
 			Fields: map[string]string{"id": "row.id", "title": "row.name", "email": "row.email"}},
 		{Kind: "product", Label: "Products", Action: "products", Rows: "out.rows",
-			Fields: map[string]string{"id": "row.sku", "title": "row.name"},
+			Fields: map[string]string{"id": "row.sku", "title": "row.name", "ref": "row.price"},
 			Facts:  []contract.IndexFact{{Label: "Price", Value: "row.price"}}},
 	}}
 	price := 10.0
@@ -51,6 +51,9 @@ func TestRefreshIndexesAndNoticesChanges(t *testing.T) {
 	evs := s.Events(st["c1"].Last.Add(-overlap))
 	if len(evs) != 1 || evs[0].Kind != FactChanged || evs[0].Fact != "Price" || evs[0].Before != "10" || evs[0].After != "12" {
 		t.Fatalf("events: %+v", evs)
+	}
+	if snap, err := s.Load("c1"); err != nil || snap.Records[0].Ref != "12" {
+		t.Fatalf("the ref is not kept: %+v %v", snap, err)
 	}
 	unlock, _ := s.TryLock()
 	defer unlock()
