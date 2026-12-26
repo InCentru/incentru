@@ -8,7 +8,7 @@
   import { saveFile } from "../lib/copies";
   import { setDraft, setMade } from "../lib/draft";
   import { type Chosen, filled, sent, sentEach, slotFor, takeFilled, takeGroup, takePicked } from "../lib/picked";
-  import { t, tn } from "../lib/i18n";
+  import { t, tn, locale } from "../lib/i18n";
   import { to } from "../lib/router";
   import { answers, app, ask, client, shownSystems, toast } from "../lib/store.svelte";
   import type { CopyFile, OwnTask, ReadyRoutine, TaskForm, TaskFormSystem, TaskPlan, TaskInput, TaskRun, TaskSuggestion, TaskUndo } from "../lib/types";
@@ -202,7 +202,7 @@
   const rows = $derived(plan ? byPerson(plan.systems).map((g) => ({ ...g, rows: oneLine(changes(g.systems)) })).filter((g) => g.rows.length) : []);
   const notOn = $derived((plan?.systems || []).filter((s) => s.left_out));
   const left = $derived(plan ? leftOut(plan.systems) : []);
-  const whenText = $derived(plan?.at ? new Date(plan.at).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }) : at ? new Date(at).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }) : "");
+  const whenText = $derived(plan?.at ? new Date(plan.at).toLocaleString(locale(), { dateStyle: "long", timeStyle: "short" }) : at ? new Date(at).toLocaleString(locale(), { dateStyle: "long", timeStyle: "short" }) : "");
 
   /** oneLine is a line for each system once there are more than a few. */
   function oneLine(list: ChangeRow[]): ChangeRow[] {
@@ -632,7 +632,7 @@
   {:else if step === 3 && run}
     <section class="panel">
       <h2>
-        {#if run.state === "scheduled"}{t("Planned for {when}.", { when: whenText || new Date(run.at || "").toLocaleString() })}
+        {#if run.state === "scheduled"}{t("Planned for {when}.", { when: whenText || new Date(run.at || "").toLocaleString(locale()) })}
         {:else if run.state === "running"}{t("Working on it…")}
         {:else if runState(run) === "failed"}{t("Some changes didn't work.")}
         {:else if run.state === "waiting"}{t("Some changes wait for your OK.")}

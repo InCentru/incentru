@@ -8,7 +8,7 @@
 
 import type { Approval } from "../lib/approvals";
 import { sentence, who as askedBy } from "../lib/approvals";
-import { t, tn } from "../lib/i18n";
+import { t, tn, locale } from "../lib/i18n";
 import type { Noticed, RoutineRun, TaskRun } from "../lib/types";
 import { listLine, runHref, runState, stateWords } from "./tasks";
 
@@ -334,7 +334,7 @@ export function days(list: Row[], now = new Date()): Day[] {
     const d = new Date(r.time);
     const k = dayKey(d);
     const label =
-      k === today ? t("Today") : k === yesterday ? t("Yesterday") : d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+      k === today ? t("Today") : k === yesterday ? t("Yesterday") : d.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
     const last = out[out.length - 1];
     if (last && last.label === label) last.rows.push(r);
     else out.push({ label, rows: [r] });

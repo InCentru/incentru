@@ -18,14 +18,14 @@
 </script>
 
 <script lang="ts">
-  import { t, tn } from "../lib/i18n";
+  import { t, tn, locale } from "../lib/i18n";
   import { when } from "../lib/when";
 
   /** What a set of safety rules would have done to the requests AI tools made before. */
   let { result }: { result: TrialResult } = $props();
   const title = (lock: string) => result.titles?.[lock] || lock;
   const byLock = $derived(Object.entries(result.by_lock || {}));
-  const at = (iso: string) => new Date(iso).toLocaleString();
+  const at = (iso: string) => new Date(iso).toLocaleString(locale());
 </script>
 
 <div class="result">

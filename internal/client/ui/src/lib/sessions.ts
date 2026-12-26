@@ -6,7 +6,7 @@
 // place. The request and the answer themselves appear only under Details.
 
 import { humanize } from "./approvals";
-import { N_, t, tn, tx } from "./i18n";
+import { N_, t, tn, tx, locale } from "./i18n";
 
 // ---- what the Client answers
 
@@ -213,7 +213,7 @@ const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)?$/;
 /** clock is the time of day of a timestamp. */
 export function clock(ts?: string): string {
   const d = new Date(ts || "");
-  return isNaN(d.getTime()) ? "" : d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return isNaN(d.getTime()) ? "" : d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
 }
 
 /** dayLabel names a day the way chat apps do: Today, Yesterday, else the date. */
@@ -225,7 +225,7 @@ export function dayLabel(ts: string): string {
   y.setDate(today.getDate() - 1);
   if (d.toDateString() === today.toDateString()) return t("Today");
   if (d.toDateString() === y.toDateString()) return t("Yesterday");
-  return d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  return d.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
 }
 
 function parse(text?: string): Any {
@@ -376,7 +376,7 @@ function val(s: Values, v: Any): Piece[] {
     if (ISO.test(v)) {
       const d = new Date(v);
       if (!isNaN(d.getTime()))
-        return [{ k: "date", title: v, text: d.toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) }];
+        return [{ k: "date", title: v, text: d.toLocaleString(locale(), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) }];
     }
     return rich(s, v);
   }

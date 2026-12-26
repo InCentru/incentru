@@ -7,7 +7,7 @@
   import { api, get, post } from "../lib/api";
   import { saveFile } from "../lib/copies";
   import { setSettings } from "../lib/draft";
-  import { t, tn } from "../lib/i18n";
+  import { t, tn, locale } from "../lib/i18n";
   import { to } from "../lib/router";
   import { app, toast } from "../lib/store.svelte";
   import type { CheckUpStarted, CheckUpView, CopyFile } from "../lib/types";
@@ -171,7 +171,7 @@
     {#if v.earlier.length}
       <Section id="earlier" title={t("Other check-ups")}>
         <ul class="earlier">
-          {#each v.earlier as c (c.id)}<li><a href={to("checkup", c.id)}>{new Date(c.made).toLocaleString()}</a><span class="quiet">{c.words}{#if c.change}{" · " + c.change}{/if}</span></li>{/each}
+          {#each v.earlier as c (c.id)}<li><a href={to("checkup", c.id)}>{new Date(c.made).toLocaleString(locale())}</a><span class="quiet">{c.words}{#if c.change}{" · " + c.change}{/if}</span></li>{/each}
         </ul>
       </Section>
     {/if}

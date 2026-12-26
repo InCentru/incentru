@@ -9,7 +9,7 @@
   import { onMount } from "svelte";
   import { get } from "../lib/api";
   import { decide, minutesLeft, sentence, who, type Approval, type ApprovalDetail } from "../lib/approvals";
-  import { t, tn } from "../lib/i18n";
+  import { t, tn, locale } from "../lib/i18n";
   import { toast } from "../lib/store.svelte";
 
   let { change, compact = false, ondone }: { change: Approval; compact?: boolean; ondone?: () => void } = $props();
@@ -33,7 +33,7 @@
     }
   }
 
-  const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const clock = (iso: string) => new Date(iso).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
   const name = $derived(who(change));
   const left = $derived(minutesLeft(change.expires));
   const shown = $derived(detail || change);

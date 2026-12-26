@@ -5,7 +5,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { api, apiText, get, post, put } from "../lib/api";
-  import { N_, t, tn } from "../lib/i18n";
+  import { N_, t, tn, locale } from "../lib/i18n";
   import { app, clearCache, refreshOverview, toast } from "../lib/store.svelte";
   import { onServer } from "../lib/target.svelte";
   import type { ImportedRoutine } from "../lib/types";
@@ -80,7 +80,7 @@
 
   const date = (iso?: string) => {
     const d = new Date(iso || NaN);
-    return isNaN(d.getTime()) ? "" : d.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+    return isNaN(d.getTime()) ? "" : d.toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" });
   };
 
   /** Sizes in words. */
