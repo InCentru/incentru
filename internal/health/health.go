@@ -88,9 +88,11 @@ type System struct {
 type Update struct {
 	// Managed says the organisation incentru is enrolled in installs updates.
 	Managed bool
-	Known   bool
-	Newer   bool
-	Latest  string
+	// Off says the owner turned the automatic check off.
+	Off    bool
+	Known  bool
+	Newer  bool
+	Latest string
 	// CanApply says incentru can replace itself with the newer release.
 	CanApply bool
 }
@@ -317,6 +319,8 @@ func update(s State) Area {
 	switch {
 	case u.Managed:
 		return area("update", title, i18n.T(l, "Your organisation installs updates."), nil)
+	case u.Off:
+		return area("update", title, i18n.T(l, "The automatic check is off. To look for a newer version, open Updates in Settings."), nil)
 	case !u.Known:
 		return area("update", title, i18n.T(l, "Couldn't check for updates. incentru tries again later."), nil)
 	case !u.Newer:

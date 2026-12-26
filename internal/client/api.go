@@ -732,6 +732,17 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/machine/check-update", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (UpdateCheck, error) { return s.ops.CheckUpdate(r.Context()) }))
 	})
+	mux.HandleFunc("PUT /api/machine/update-check", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			On bool `json:"on"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (MachineView, error) { return s.ops.SetUpdateCheck(r.Context(), in.On) }))
+	})
 	// The download can take minutes, so it does not hold the write lock; ApplyUpdate runs one at
 	// a time by itself.
 	mux.HandleFunc("POST /api/machine/update", func(w http.ResponseWriter, r *http.Request) {

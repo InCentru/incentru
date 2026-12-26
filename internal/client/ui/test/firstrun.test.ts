@@ -59,6 +59,10 @@ test("the last screen lists what the first checks and the health check found", (
 const quietReach: ReachSettings = { here: { urgent: false, rest: false }, ways: [], quiet_from: "", quiet_to: "", summary_at: "08:30" };
 
 test("Settings words a fresh install and a set-up one", () => {
+  const automatic = (update_check?: boolean) => settingsRows({ machine: { update_check } }).flatMap((x) => x.rows).find((r) => r.key === "update-check");
+  expect(automatic()).toBeUndefined();
+  expect(automatic(true)).toMatchObject({ on: true, value: expect.stringMatching(/^On\./) });
+  expect(automatic(false)).toMatchObject({ on: false, value: expect.stringMatching(/^Off\./) });
   const fresh = settingsRows({ tools: [], reach: { ...quietReach }, locks: { locks: [], mine: {} } });
   const row = (g: ReturnType<typeof settingsRows>, key: string) => g.flatMap((x) => x.rows).find((r) => r.key === key)!;
   expect(row(fresh, "ai-tools").value).toBe("None yet. Add one, or use incentru without AI.");

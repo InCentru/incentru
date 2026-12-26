@@ -168,6 +168,8 @@ type Ops interface {
 	FixHealth(ctx context.Context, local HealthLocal, action, subject string) (health.View, error)
 	// Diagnostics is a plain text file for a bug report, with no secrets or personal data.
 	Diagnostics(ctx context.Context, local HealthLocal) ([]byte, error)
+	// SetUpdateCheck turns the automatic check for a new version, and of the clock, on or off.
+	SetUpdateCheck(ctx context.Context, on bool) (MachineView, error)
 	// CheckUpdate fetches the latest release's signed manifest and compares it with this build.
 	// It runs only when asked.
 	CheckUpdate(ctx context.Context) (UpdateCheck, error)
@@ -494,6 +496,8 @@ type MachineView struct {
 	Node        string `json:"node"`
 	NodeRunning bool   `json:"node_running"`
 	Update      string `json:"update"`
+	// UpdateCheck says incentru looks for a new version, and checks the clock, by itself.
+	UpdateCheck bool `json:"update_check"`
 	// Background says the Client runs in the background at sign-in; BackgroundProblem says why
 	// that cannot be switched here, or is "".
 	Background        bool   `json:"background"`
