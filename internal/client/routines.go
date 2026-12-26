@@ -69,6 +69,17 @@ type RoutineSummary struct {
 	Unseen string `json:"unseen,omitempty"`
 }
 
+// nextRoutine is the routine of rs that runs next on its schedule, or nil when none does.
+func nextRoutine(rs []RoutineSummary) *RoutineSummary {
+	var next *RoutineSummary
+	for i, r := range rs {
+		if r.On && r.NextWords != "" && (next == nil || r.Next.Before(next.Next)) {
+			next = &rs[i]
+		}
+	}
+	return next
+}
+
 // RoutineDetail is a routine as it is written, and its recent runs.
 type RoutineDetail struct {
 	RoutineSummary

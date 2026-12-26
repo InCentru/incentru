@@ -34,6 +34,13 @@ type PairCode struct {
 	Name        string    `json:"name"`
 }
 
+// ServerRoutines is what `incentru server status` says of the server's routines: how many are on,
+// and when the next one runs, such as "tomorrow at 08:00", or "" when none is on a schedule.
+type ServerRoutines struct {
+	On   int    `json:"on"`
+	Next string `json:"next,omitempty"`
+}
+
 // ServerView is a server this app is paired with, as the Server and team screen shows it.
 type ServerView struct {
 	ID          string     `json:"id"`
@@ -72,8 +79,8 @@ func innerPath(p string) string {
 
 func (s *Server) serverRoutes(mux *http.ServeMux) {
 	s.relayRoutes(mux)
-	// On a server: `incentru server pair`, `server apps`, `server rights` and `server unpair` ask
-	// with the launch key.
+	// On a server: `incentru server pair`, `server apps`, `server rights`, `server unpair` and
+	// `server status` ask with the launch key.
 	mux.HandleFunc("POST /api/server/pair-code", func(w http.ResponseWriter, r *http.Request) {
 		if !s.launcher(r) || s.pair == nil {
 			fail(w, http.StatusUnauthorized, "This needs the incentru service on this machine.")
@@ -109,6 +116,29 @@ func (s *Server) serverRoutes(mux *http.ServeMux) {
 			return
 		}
 		reply(w, map[string]any{"apps": s.pair.Apps()})
+	})
+	// Only the count and the time: what the routines are and do needs a session.
+	mux.HandleFunc("GET /api/server/routines", func(w http.ResponseWriter, r *http.Request) {
+		if !s.launcher(r) || s.pair == nil {
+			fail(w, http.StatusUnauthorized, "This needs the incentru service on this machine.")
+			return
+		}
+		answer(w, s, call(func() (ServerRoutines, error) {
+			rs, err := s.ops.Routines(r.Context())
+			if err != nil {
+				return ServerRoutines{}, err
+			}
+			var out ServerRoutines
+			for _, one := range rs {
+				if one.On {
+					out.On++
+				}
+			}
+			if next := nextRoutine(rs); next != nil {
+				out.Next = next.NextWords
+			}
+			return out, nil
+		}))
 	})
 	mux.HandleFunc("POST /api/server/unpair", func(w http.ResponseWriter, r *http.Request) {
 		if !s.launcher(r) || s.pair == nil {
