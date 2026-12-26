@@ -45,7 +45,8 @@
         15,
         16,
         17,
-        18
+        18,
+        19
       ]
     },
     "host": {
@@ -1527,7 +1528,7 @@
         },
         "input_schema": {
           "type": "object",
-          "description": "A JSON Schema object describing the action's input. A form shows the properties in the order written here. For the form, a property may carry title (its label, a few words), x-help (help for people; the description otherwise), x-options (an object that names the values of an enum, its own or its items', for people), x-kind (pick the value from the index: person or another index kind, or a list of kinds other than person), x-list (the label of the index list to pick from), x-field (which value of the picked thing to use: id, email or login; email for people, id otherwise; from language 18, for anything but a person, also title or ref), x-more (true puts it under More options, false keeps it out) and x-long (true for a text of several lines). AI tools see none of these."
+          "description": "A JSON Schema object describing the action's input. A form shows the properties in the order written here. For the form, a property may carry title (its label, a few words), x-help (help for people; the description otherwise), x-options (an object that names the values of an enum, its own or its items', for people), x-kind (pick the value from the index: person or another index kind, or a list of kinds other than person), x-list (the label of the index list to pick from), x-field (which value of the picked thing to use: id, email or login; email for people, id otherwise; from language 18, for anything but a person, also title or ref), x-within (language 19: the key of another input of the action, which holds what the picked thing is inside, such as the repository of an issue), x-more (true puts it under More options, false keeps it out) and x-long (true for a text of several lines). AI tools see none of these."
         },
         "output_schema": {
           "type": "object",
@@ -1748,7 +1749,7 @@
         },
         "fields": {
           "type": "object",
-          "description": "Each standard field as a CEL value with row bound. id is required, and title too except for a person with an email or login. email, emails, login, off, admin, groups, roles, two_step, last_sign_in and outside (language 12: a customer or contact rather than one of the organisation's own people) are a person's; a field that is left out or null is not known. email and members a group's. ref (language 18), for every kind but person, is what the system's other calls name the thing by when that is neither its id nor its title, such as an issue's number.",
+          "description": "Each standard field as a CEL value with row bound. id is required, and title too except for a person with an email or login. email, emails, login, off, admin, groups, roles, two_step, last_sign_in and outside (language 12: a customer or contact rather than one of the organisation's own people) are a person's; a field that is left out or null is not known. email and members a group's. ref (language 18), for every kind but person, is what the system's other calls name the thing by when that is neither its id nor its title, such as an issue's number. within (language 19), also for every kind but person, is what the thing is inside, such as an issue's repository, as the value an input that takes that other thing is sent.",
           "properties": {
             "id": {
               "type": "string"
@@ -1769,6 +1770,9 @@
               "type": "string"
             },
             "ref": {
+              "type": "string"
+            },
+            "within": {
               "type": "string"
             },
             "url": {

@@ -11,6 +11,7 @@
   import { to } from "../lib/router";
   import { app } from "../lib/store.svelte";
   import type { ListDraft, ListView, TaskForm } from "../lib/types";
+  import { placed } from "../lib/within";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
@@ -20,7 +21,7 @@
   import ListRun from "../parts/ListRun.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Steps from "../parts/Steps.svelte";
-  import { asideLine, asked, column, type Fill, fillsFrom, FULL, give, matched, matchOf, permanentRows, SAME, samples, TURNS } from "./lists";
+  import { asideLine, asked, column, columnOf, type Fill, fillsFrom, FULL, give, matched, matchOf, permanentRows, SAME, samples, TURNS } from "./lists";
   import { needed, stages, systemKey } from "./tasks";
 
   const id = app.route.arg || "";
@@ -66,6 +67,15 @@
     clearTimeout(timer);
   });
 
+  // What is the same for all the rows; what a column fills in is looked up row by row.
+  const places = placed(() => id, () => form?.inputs || [], {
+    get: (key) => (fills[key] === SAME ? values[key] : undefined),
+    set: (key, v) => {
+      if (columnOf(fills[key]) !== undefined) return;
+      if (v !== undefined) fills = { ...fills, [key]: SAME };
+      values[key] = v;
+    },
+  });
   const inputs = $derived((form?.inputs || []).filter((i) => needed(i, stepsOn)));
   const canCheck = $derived(!!draft && matched(inputs, fills, values));
   // A step that waits some days is not done for a list.
@@ -223,7 +233,7 @@
       {#each asked(inputs, fills) as i (i.key)}
         <div class="field">
           {@render fill(i.key, i.label, i.required, i.type !== "password", true)}
-          {#if fills[i.key] === SAME}<div class="same"><Input input={{ ...i, required: true }} system={i.system || (id.startsWith("action:") ? form.steps_by_system[0]?.system : undefined)} id={"in-" + i.key} bind:value={values[i.key]} /></div>{/if}
+          {#if fills[i.key] === SAME}<div class="same"><Input input={{ ...i, required: true }} system={i.system || (id.startsWith("action:") ? form.steps_by_system[0]?.system : undefined)} id={"in-" + i.key} task={id} place={fills[i.within || ""] === SAME ? values[i.within || ""] : undefined} onchange={() => places.changed(i.key)} bind:value={values[i.key]} /></div>{/if}
         </div>
       {/each}
       {#if chooses}

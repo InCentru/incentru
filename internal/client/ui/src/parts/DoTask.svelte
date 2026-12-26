@@ -10,6 +10,7 @@
   import { answers } from "../lib/store.svelte";
   import { needed, once, ownId, stages, stepSystems, systemOn, where } from "../places/tasks";
   import type { Do, FindItem, TaskForm, TaskFormSystem, TaskInput, TaskSummary } from "../lib/types";
+  import { placed } from "../lib/within";
   import Button from "./Button.svelte";
   import Input from "./Input.svelte";
 
@@ -24,6 +25,13 @@
   let form = $state.raw<TaskForm>();
   let slots = $state<Record<string, Slot>>({});
   let error = $state("");
+  const fixed = (key = "") => (slots[key]?.mode === "value" ? slots[key].value : undefined);
+  const places = placed(() => task.id, () => form?.inputs || [], {
+    get: fixed,
+    set: (key, v) => {
+      if (slots[key]?.mode === "value") slots[key].value = v;
+    },
+  });
 
   function read(cel: string | undefined, i: TaskInput): Slot {
     if (cel === undefined || cel === "") return { mode: "value", value: undefined, raw: "" };
@@ -171,7 +179,7 @@
             </fieldset>
           {/if}
           {#if slots[i.key].mode === "value"}
-            <Input input={i} system={task.id.startsWith("action:") ? form?.steps_by_system[0]?.system : undefined} id={`do-${n}-${i.key}`} bind:value={slots[i.key].value} />
+            <Input input={i} system={task.id.startsWith("action:") ? form?.steps_by_system[0]?.system : undefined} id={`do-${n}-${i.key}`} task={task.id} place={fixed(i.within)} onchange={() => places.changed(i.key)} bind:value={slots[i.key].value} />
           {/if}
         {/if}
       {/if}

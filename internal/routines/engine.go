@@ -499,7 +499,11 @@ func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contr
 		return false
 	}
 	title := nameOf(d.ID, p.Title)
-	if blocked := p.Blocked(); len(blocked) > 0 {
+	blocked := p.Blocked()
+	if strings.HasPrefix(d.ID, tasks.PrefixAction) || strings.HasPrefix(d.ID, tasks.PrefixOwn) {
+		blocked = append(blocked, p.NothingRuns()...)
+	}
+	if len(blocked) > 0 {
 		run.State = StateBlocked
 		run.Did = append(run.Did, i18n.F("Did not run %s: %s", title, blocked[0]))
 		return false

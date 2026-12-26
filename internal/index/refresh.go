@@ -620,7 +620,7 @@ func add(s *Snapshot, k *contract.IndexKind, entry string, rows []connector.Inde
 		var got []Group
 		for _, r := range rows {
 			f := r.Fields
-			g := Group{ID: text(f["id"]), Name: text(f["title"]), Ref: text(f["ref"]), Email: text(f["email"]), Members: texts(f["members"]), Admin: truth(f["admin"]),
+			g := Group{ID: text(f["id"]), Name: text(f["title"]), Ref: text(f["ref"]), Within: text(f["within"]), Email: text(f["email"]), Members: texts(f["members"]), Admin: truth(f["admin"]),
 				URL: text(f["url"]), Facts: facts(r)}
 			if g.ID != "" {
 				got = append(got, g)
@@ -691,7 +691,7 @@ func toAccount(r connector.IndexRow) Account {
 
 func toRecord(kind string, r connector.IndexRow) Record {
 	f := r.Fields
-	rec := Record{Kind: kind, ID: text(f["id"]), Title: text(f["title"]), Ref: text(f["ref"]), State: text(f["state"]),
+	rec := Record{Kind: kind, ID: text(f["id"]), Title: text(f["title"]), Ref: text(f["ref"]), Within: text(f["within"]), State: text(f["state"]),
 		Created: when(f["created"]), Updated: when(f["updated"]), URL: text(f["url"]), Facts: facts(r)}
 	if v, ok := f["open"]; ok {
 		b := truth(v)

@@ -297,6 +297,8 @@ func (b *ownBuild) details(s contract.OwnStep, d Def) *i18n.Msg {
 		var problem *i18n.Msg
 		switch {
 		case v.Ask != "":
+			// The question about what it is inside, when the task asks that too.
+			in.Within = s.Input[in.Within].Ask
 			problem = b.ask(v.Ask, in, d.Systems())
 		case v.From != nil:
 			problem = b.from(*v.From, in, d.Systems())
@@ -313,6 +315,17 @@ func (b *ownBuild) details(s contract.OwnStep, d Def) *i18n.Msg {
 	}
 	if _, _, err := check(givenOnly(d.Inputs, always), always, b.e.cfg.Now()); err != nil {
 		return problemOf(err)
+	}
+	for _, in := range d.Inputs {
+		step := foundIn(s.Input[in.Key], s.Each)
+		if step == "" || in.Within == "" {
+			continue
+		}
+		i := slices.IndexFunc(b.stages, func(x Stage) bool { return x.Key == step })
+		if holder, _ := inputBy(d.Inputs, in.Within); !samePlace(s, in, b.stages[i].Input) {
+			return note(i18n.F("%s and %s have to come from the same thing in %s: take both from there.",
+				i18n.M(in.Label), i18n.M(holder.Label), i18n.M(b.stages[i].Def.Title)))
+		}
 	}
 	if s.Each != nil {
 		return b.eachDetails(s, d)
@@ -339,6 +352,9 @@ func (b *ownBuild) ask(key string, in contract.TaskInput, conns []string) *i18n.
 	if own.Type != in.Type {
 		return note(i18n.F("%s does not ask for what %s takes.", i18n.V(own.Label), i18n.M(in.Label)))
 	}
+	if in.Field == "" && in.Type != index.KindPerson && contract.IsIndexKind(in.Type) {
+		in.Field = "id" // what a task of a system takes of a thing
+	}
 	first, again := b.asks[key]
 	if !again {
 		first = in
@@ -350,6 +366,12 @@ func (b *ownBuild) ask(key string, in contract.TaskInput, conns []string) *i18n.
 	} else if first.Many != in.Many || !slices.Equal(first.Kinds, in.Kinds) || !slices.Equal(optionValues(first.Options), optionValues(in.Options)) ||
 		in.Type != index.KindPerson && contract.IsIndexKind(in.Type) && !slices.Equal(b.askConns[key], conns) {
 		return note(i18n.F("%s does not ask for what %s takes.", i18n.V(own.Label), i18n.M(in.Label)))
+	}
+	if first.Field != in.Field {
+		first.Field = "" // each step sends its own
+	}
+	if first.Within != in.Within {
+		first.Within = "" // each step checks its own
 	}
 	first.Required = first.Required || in.Required
 	b.asks[key] = first

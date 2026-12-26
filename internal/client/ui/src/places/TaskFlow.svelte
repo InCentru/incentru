@@ -12,6 +12,7 @@
   import { to } from "../lib/router";
   import { answers, app, ask, client, shownSystems, toast } from "../lib/store.svelte";
   import type { CopyFile, OwnTask, ReadyRoutine, TaskForm, TaskFormSystem, TaskPlan, TaskInput, TaskRun, TaskSuggestion, TaskUndo } from "../lib/types";
+  import { placed } from "../lib/within";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
@@ -47,6 +48,7 @@
 
   let values = $state<Record<string, unknown>>({});
   /** The people the task runs for, when it was started for several. */
+  const places = placed(() => id, () => form?.inputs || [], { get: (key) => values[key], set: (key, v) => (values[key] = v) });
   let group = $state.raw<Chosen[]>([]);
   let later = $state(false);
   let at = $state("");
@@ -88,6 +90,7 @@
       const shown = shownSystems();
       if (shown && !form.choose && !ownId(id) && systems.length > 1 && systems.some((s) => shown.has(s))) for (const s of systems) systemsOn[s] = shown.has(s);
       if (straight) step = 1;
+      await places.start();
       // With nothing left to ask, the answer is there at once.
       if (onePage && canGoOn && (!form.inputs.length || slot)) find(false);
     } catch (e) {
@@ -485,14 +488,14 @@
         </fieldset>
       {/if}
       {#each shownInputs as input (input.key)}
-        <Input {input} system={input.system || system} note={noteFor(input)} id={"in-" + input.key} bind:value={values[input.key]} />
+        <Input {input} system={input.system || system} note={noteFor(input)} id={"in-" + input.key} task={id} place={values[input.within || ""]} onchange={() => places.changed(input.key)} bind:value={values[input.key]} />
       {/each}
       {#if moreInputs.length}
         <details class="more" bind:open={moreOpen}>
           <summary>{t("More options")}</summary>
           <div class="inner">
             {#each moreInputs as input (input.key)}
-              <Input {input} system={input.system || system} id={"in-" + input.key} bind:value={values[input.key]} />
+              <Input {input} system={input.system || system} id={"in-" + input.key} task={id} place={values[input.within || ""]} onchange={() => places.changed(input.key)} bind:value={values[input.key]} />
             {/each}
           </div>
         </details>

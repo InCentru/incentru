@@ -17,7 +17,7 @@ func TestPersonCopyHoldsNoNameAndOpensBack(t *testing.T) {
 	getenv := func(name string) string { return env[name] }
 	ops := &nodeOps{directory: directory, explicitDir: true, getenv: getenv, log: quietLog()}
 	ctx := context.Background()
-	res, err := ops.Find(ctx, "mei", nil, nil, 0)
+	res, err := ops.Find(ctx, "mei", nil, nil, 0, client.FindFor{})
 	if err != nil || len(res.Groups) == 0 {
 		t.Fatalf("find: %v %+v", err, res)
 	}

@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 to 18, and host API 1, and runs
+This version of incentru reads contract 1, declarative languages 1 to 19, and host API 1, and runs
 all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
 API.
 
@@ -793,6 +793,7 @@ ignores them, so they need no language version, except where the table says so:
 | `x-kind` | the value is picked from the index: `person` or another kind. A list of kinds, such as `["page", "post"]`, takes any of them; `person` stands on its own. With `"type": "array"` the person can pick several |
 | `x-list` | the label of the index list to pick from, for a module that has several lists of one kind |
 | `x-field` | which of the picked thing's values is sent: `id`, `email` or `login`; `email` for people, `id` for other kinds. For anything but a person also `title`, or `ref`, which the list must map (both `"language": 18`) |
+| `x-within` | the key of the input that holds what the picked thing is inside, such as the repository of an issue. Every list the input picks from must map `within` (`"language": 19`) |
 | `x-more` | `true` puts the input under "More options", `false` keeps it out |
 | `x-long` | `true` gives a text a field of several lines |
 
@@ -832,6 +833,36 @@ What a person types instead of picking is sent as they typed it.
   }
 }
 ```
+
+A number often says which thing is meant only together with the place it is in: issue 12 of one
+repository is not issue 12 of another. Such an action takes both, and `x-within` on the issue names
+the input that holds the repository. In the index, the issue's `within` is the value that input is
+sent, here `row.repository` as `owner/name`:
+
+```json
+"language": 19,
+"input_schema": {
+  "type": "object",
+  "properties": {
+    "issue_number": {"title": "Issue", "type": "integer", "x-kind": "issue", "x-list": "Issues",
+                     "x-field": "ref", "x-within": "repository", "description": "the issue's number"},
+    "repository": {"title": "Repository", "type": "string", "x-kind": "other", "x-list": "Repositories",
+                   "x-field": "title", "description": "the repository, as owner/name"}
+  },
+  "required": ["issue_number", "repository"]
+}
+```
+
+- Picking the issue fills in the repository. With a repository filled in, only its issues are offered.
+- A picked issue that is not in the repository of the form is refused before anything is sent. So is
+  one whose `within` is empty.
+- A number a person types is sent as they typed it, for the repository in the form.
+- In a list from a file, a number needs the repository too, in a column of its own or the same for
+  all the rows. A title that only one issue has is enough on its own.
+- In a task a person makes, a number from an earlier step needs its repository from the same place.
+
+`x-within` is for the action's own inputs, not for a value inside an object or a list. `connector
+check` refuses an input that sends a `ref` from a list that maps `within` and has no `x-within`.
 
 What an action that reads returns is shown in the order of its `output_schema`, names first and ids
 last, so describe the fields a person wants to see first. A row links to the person or thing when the

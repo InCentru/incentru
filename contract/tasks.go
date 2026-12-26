@@ -119,6 +119,10 @@ type TaskInput struct {
 	Many  bool `json:"-"`
 	More  bool `json:"-"`
 	Plain bool `json:"-"`
+	// Field is the value of the picked thing that is sent. Within is the key of the input of the
+	// same form that holds what the picked thing is inside, or "".
+	Field  string `json:"-"`
+	Within string `json:"-"`
 }
 
 // Step is one action a task runs. The expressions are CEL; StepScope says what they see.

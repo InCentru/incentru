@@ -6,7 +6,7 @@
   import { tick } from "svelte";
   import { get } from "../lib/api";
   import { t } from "../lib/i18n";
-  import { inList, kindsOf } from "../lib/picked";
+  import { filled, inList, kindsOf, sent } from "../lib/picked";
   import type { FindItem, FindResult, TaskInput } from "../lib/types";
   import Button from "./Button.svelte";
   import Initials from "./Initials.svelte";
@@ -14,9 +14,24 @@
   /**
    * Picks a person or a thing from what incentru found in the systems, or several of them. With
    * system, only that system's are offered, the first of them before anything is typed. What is
-   * not in the list can be typed instead: value is then the text.
+   * not in the list can be typed instead: value is then the text. With task and place, what is
+   * filled in for the input that holds the others, only the things inside it are offered.
    */
-  let { id, input, value = $bindable(), system = "" }: { id: string; input: TaskInput; value?: unknown; system?: string } = $props();
+  let { id, input, value = $bindable(), system = "", task = "", place, onchange }: {
+    id: string;
+    input: TaskInput;
+    value?: unknown;
+    system?: string;
+    task?: string;
+    place?: unknown;
+    /** Called for what the person does, once value has it. */
+    onchange?: () => void;
+  } = $props();
+
+  function set(v: unknown) {
+    value = v;
+    onchange?.();
+  }
 
   const FIRST = 8;
   let text = $state("");
@@ -36,8 +51,15 @@
     clearTimeout(timer);
     timer = setTimeout(look, 250);
   }
+  const inside = $derived(task && input.within && filled(place) ? `&task=${encodeURIComponent(task)}&input=${encodeURIComponent(input.key)}&within=${encodeURIComponent(JSON.stringify(sent({ ...input, pick: "other" }, place)))}` : "");
+  $effect(() => {
+    void inside; // what was found is for another place
+    found = [];
+    looked = false;
+  });
   async function look() {
     const q = text.trim();
+    const at = inside;
     if (!q && !system) {
       found = [];
       looked = false;
@@ -45,8 +67,8 @@
     }
     const where = system ? `&system=${encodeURIComponent(system)}` : "";
     try {
-      const got = await get<FindResult>(`/api/find?limit=${FIRST}${where}&kinds=${encodeURIComponent(kindsOf(input).join(","))}&q=${encodeURIComponent(q)}`);
-      if (q !== text.trim()) return;
+      const got = await get<FindResult>(`/api/find?limit=${FIRST}${where}&kinds=${encodeURIComponent(kindsOf(input).join(","))}&q=${encodeURIComponent(q)}${at}`);
+      if (q !== text.trim() || at !== inside) return;
       found = (got.groups || []).filter((g) => inList(g.kind, g.label, input.list)).flatMap((g) => g.items);
       looked = !!q;
       error = "";
@@ -71,19 +93,19 @@
     open = false;
   }
   function choose(item: FindItem) {
-    value = input.many ? [...chosen, item] : item;
+    set(input.many ? [...chosen, item] : item);
     text = "";
     found = [];
     looked = false;
     settle();
   }
   function drop(item: FindItem) {
-    value = input.many ? chosen.filter((c) => !same(c, item)) : null;
+    set(input.many ? chosen.filter((c) => !same(c, item)) : null);
     settle();
   }
   function byText(on: boolean) {
     typing = on;
-    value = on ? "" : null;
+    set(on ? "" : null);
     settle();
   }
   const where = (i: FindItem) => [i.detail, system ? "" : (i.systems || (i.system ? [i.system] : [])).join(", ")].filter(Boolean).join(" · ");
@@ -118,10 +140,10 @@
 
 {#if byHand}
   {#if input.many}
-    <textarea class="in area" {id} value={String(value || "")} oninput={(e) => (value = e.currentTarget.value)}></textarea>
+    <textarea class="in area" {id} value={String(value || "")} oninput={(e) => set(e.currentTarget.value)}></textarea>
     <span class="quiet">{t("One on each line.")}</span>
   {:else}
-    <input class="in" {id} autocomplete="off" spellcheck="false" value={String(value || "")} oninput={(e) => (value = e.currentTarget.value)} />
+    <input class="in" {id} autocomplete="off" spellcheck="false" value={String(value || "")} oninput={(e) => set(e.currentTarget.value)} />
   {/if}
   <button type="button" class="other" onclick={() => byText(false)}>{t("Pick from the list instead")}</button>
 {:else}

@@ -31,6 +31,10 @@ const (
 	// WordField is the value of the picked thing to send: id, email or login or, for anything but
 	// a person, title or ref (FieldTitle, FieldRef).
 	WordField = "x-field"
+	// WordWithin is the key of the input of the same action that holds what the picked thing is
+	// inside, such as the repository of an issue. What the index says the thing is within has to
+	// be the value sent for that input.
+	WordWithin = "x-within"
 	// WordList is the label of the index list to pick from, for a module that lists several
 	// kinds of things as "other".
 	WordList = "x-list"
@@ -236,6 +240,14 @@ func refField(p map[string]any) string {
 		}
 	}
 	return ""
+}
+
+// hasWord says the property, or one inside it, has the word.
+func hasWord(p map[string]any, word string) bool {
+	if _, ok := p[word]; ok {
+		return true
+	}
+	return slices.ContainsFunc(InnerProperties(p), func(in InnerProperty) bool { return hasWord(in.Schema, word) })
 }
 
 // readOrders fills in the order in which the module's file writes each action's inputs and the

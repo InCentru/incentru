@@ -403,6 +403,8 @@ export interface TaskInput {
   list?: string;
   /** Takes several picked things. */
   many?: boolean;
+  /** The input that holds what the picked thing is inside, from /api/tasks/<id>/within. */
+  within?: string;
   /** The one system to pick from; any will do when left out. */
   system?: string;
   /** The steps of a person's own task the answer goes to: with all of them left out, it is not needed. */

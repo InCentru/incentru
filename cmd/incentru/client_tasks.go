@@ -339,7 +339,7 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 			continue // incentru makes it: nobody fills it in
 		}
 		v := client.TaskInput{Key: in.Key, Label: t.of(in.Label), Help: upperFirst(t.of(in.Help)), Type: in.Type, Required: in.Required, Default: in.Default,
-			Kinds: in.Kinds, List: t.of(in.List), Many: in.Many, More: in.More, Stages: d.AskedBy(in.Key)}
+			Kinds: in.Kinds, List: t.of(in.List), Many: in.Many, Within: in.Within, More: in.More, Stages: d.AskedBy(in.Key)}
 		if contract.IsIndexKind(in.Type) {
 			v.Pick, v.System = in.Type, d.PicksFrom(in.Key)
 		}
@@ -755,6 +755,18 @@ func (o *nodeOps) SuggestTask(ctx context.Context, id string, inputs map[string]
 	v := client.TaskSuggestion{Login: s.Login, Email: s.Email, Missing: s.Missing}
 	for _, x := range s.Taken {
 		v.Taken = append(v.Taken, client.TaskTaken{Input: x.Field, System: x.Conn})
+	}
+	return v, nil
+}
+
+func (o *nodeOps) WithinTask(ctx context.Context, id, input string, value any) (any, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return nil, err
+	}
+	v, err := e.Within(ctx, id, input, value)
+	if err != nil {
+		return nil, taskProblem(ctx, err)
 	}
 	return v, nil
 }

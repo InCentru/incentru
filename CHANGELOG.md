@@ -55,6 +55,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **For connector authors:** a form can send the title of a picked thing, with `"x-field": "title"`, or its `ref`, a new
   field of the index for things that other calls name by a number or a short name (language 18). See
   [The form of an action](docs/connector-contract.md#the-form-of-an-action).
+- **A routine says why its action did not run.** When what you picked for it is no longer in the system, the routine said
+  it had started and made no changes. It now says that it did not run, and why.
+- **For connector authors:** a picked thing can bring what it is inside, such as the repository of an issue, and is refused
+  with any other. The input names the one that holds it in `x-within`, and the index says it in `within` (language 19). See
+  [The form of an action](docs/connector-contract.md#the-form-of-an-action).
 - **For connector authors:** an index entry takes `every`, such as `"24h"` (language 17). See
   [Index](docs/connector-language.md#index).
 - **The Windows app says when WebView2 is missing.** Its window needs Microsoft Edge WebView2, which comes with Windows

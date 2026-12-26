@@ -5,6 +5,7 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -14,7 +15,7 @@ import (
 // IndexOps are what the Client asks of the index of people and things kept on this machine.
 type IndexOps interface {
 	// Find searches every kind of thing in every system, grouped by kind.
-	Find(ctx context.Context, q string, kinds, systems []string, limit int) (FindResult, error)
+	Find(ctx context.Context, q string, kinds, systems []string, limit int, in FindFor) (FindResult, error)
 	// Person is one person's accounts and things across the systems, with at most limit things
 	// of each kind; 0 means 5.
 	Person(ctx context.Context, id string, limit int) (PersonView, error)
@@ -53,6 +54,13 @@ type FindGroup struct {
 	More  int        `json:"more,omitempty"`
 	// Systems are the systems the hits are in, those not among the items included.
 	Systems []string `json:"systems,omitempty"`
+}
+
+// FindFor is the task's input that a search picks a thing for, and what is filled in for the input
+// that holds what the thing is inside. Only things inside that are found.
+type FindFor struct {
+	Task, Input string
+	Within      any
 }
 
 // FindItem is one person, group or thing.
@@ -252,7 +260,12 @@ func (s *Server) indexRoutes(mux *http.ServeMux) {
 			systems = []string{v}
 		}
 		limit, _ := strconv.Atoi(q.Get("limit"))
-		answer(w, s, call(func() (FindResult, error) { return s.ops.Find(r.Context(), q.Get("q"), kinds, systems, limit) }))
+		in := FindFor{Task: q.Get("task"), Input: q.Get("input")}
+		if v := q.Get("within"); v != "" && json.Unmarshal([]byte(v), &in.Within) != nil {
+			http.Error(w, "within is not JSON", http.StatusBadRequest)
+			return
+		}
+		answer(w, s, call(func() (FindResult, error) { return s.ops.Find(r.Context(), q.Get("q"), kinds, systems, limit, in) }))
 	})
 	mux.HandleFunc("GET /api/people/{id}", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (PersonView, error) { return s.ops.Person(r.Context(), r.PathValue("id"), itemsWanted(r)) }))
