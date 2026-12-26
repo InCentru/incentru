@@ -349,48 +349,63 @@
   },
   {
     "key": "entra_id",
-    "version": "1.3.1",
+    "version": "1.11.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "entra_id",
-      "version": "1.3.1",
+      "version": "1.11.0",
       "name": "Entra ID",
       "kind": "declarative",
       "contract": 1,
-      "language": 4,
+      "language": 9,
       "category": "identity",
       "description": "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "entra_id/v1.3.1",
-        "commit": "e766d5d9ae7423cc6736d43ee682b7f178f14fb6"
+        "tag": "entra_id/v1.11.0",
+        "commit": "84eecdc1440c6de75d73bc6e5f8c0b190fec0208"
       },
       "bundle": {
-        "name": "entra_id-1.3.1.tar.gz",
-        "sha256": "a9da60095e8cc0f2dd9fe041b5962ecef0d3cb85ac8c92b344979c376888892a",
-        "size": 13685
+        "name": "entra_id-1.11.0.tar.gz",
+        "sha256": "b0523db5121df3f90fc9465e5fcc7eb777527aa5ff097bfde255429b5a7e427c",
+        "size": 20057
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "ee9985258b0da4b1e839c4368caa09f732f5b55e8e9663e19e8265de381fcfb5",
-          "size": 946
+          "sha256": "5226b1d30a8a76e8677c5143fbebf02fd514a731668e3982940e15699436ac2f",
+          "size": 3330
         },
         {
           "path": "README.md",
-          "sha256": "66e76fbc7792f479dfa56fbe22268e8c7b7653f8b49323b21286df97da9d86c0",
-          "size": 4229
+          "sha256": "8e0ae7cf6da46b773eab03eb346ab4c6c85312d4e7bcb8f24c81ef7508613e72",
+          "size": 5192
         },
         {
           "path": "connector.json",
-          "sha256": "0f86b5b34054c31dffc75e995ce7d0e5d50822774d661579a7f77aeee23f5638",
-          "size": 46688
+          "sha256": "1820b5fa45af0bdedc44697b3048ad9f1e2db76a60cf741d5b40a80d04292ec8",
+          "size": 69381
         },
         {
           "path": "logo.svg",
           "sha256": "11946af1b94447cc33e131c4aee6e9dfd21e475e6c5fbdc775fd5e5d305c1055",
           "size": 329
+        },
+        {
+          "path": "tests/app_secrets.json",
+          "sha256": "8be5b524a5f59f48f00e5bda41b5b7bc308b1a8bdf4ca68dfc3b691183e85c39",
+          "size": 2190
+        },
+        {
+          "path": "tests/app_secrets_all_pages.json",
+          "sha256": "239de396266ce64e948743d391d7015f96a34ee9ec78ae7f9294455671fe3b9e",
+          "size": 2299
+        },
+        {
+          "path": "tests/app_secrets_no_permission.json",
+          "sha256": "cd4204d48405f1d9cd2aedf3e8b2a977cb3d7c32d6fc777833cca09fcde43c48",
+          "size": 887
         },
         {
           "path": "tests/assign_license.json",
@@ -458,9 +473,44 @@
           "size": 856
         },
         {
+          "path": "tests/index_apps.json",
+          "sha256": "0e8a140bc0fe8bb70898b73a770119cf04b5c6f15c5b7b922e54ee6d5f5df67c",
+          "size": 2008
+        },
+        {
+          "path": "tests/index_apps_refused.json",
+          "sha256": "64fc7da9cf9ef17e822d755da9316ac08f06d1767c8adee7e116170fdcad8078",
+          "size": 869
+        },
+        {
+          "path": "tests/list_apps.json",
+          "sha256": "606c22475f2aad3b6c736d9efc938635dae1a4e3309380027e2dc620886c6e78",
+          "size": 1600
+        },
+        {
+          "path": "tests/list_group_members.json",
+          "sha256": "7657db75aab5647521b59df81b76d1afbd30ddcb5921f26dfe0cd42301ef363e",
+          "size": 1311
+        },
+        {
+          "path": "tests/list_group_members_continued.json",
+          "sha256": "761b720893db608b482cd9c1423e9828980445b8cb69ca4f46ed8c897949729d",
+          "size": 1208
+        },
+        {
           "path": "tests/list_groups.json",
           "sha256": "8ca818614509da332da04d4471dd87a84d42bd4167c1b8b0ac79eac1acb1910e",
           "size": 1277
+        },
+        {
+          "path": "tests/list_groups_continued.json",
+          "sha256": "dfe4e0d5ca6f4a7dc2f86cf5d949066abe8d6b56dc7772b6f69c20fa2cab8208",
+          "size": 1139
+        },
+        {
+          "path": "tests/list_groups_next_page.json",
+          "sha256": "33f394383bb81e175b69cead5fc4702bbba08a4634bc34bd2282a0b51f9c43ee",
+          "size": 1250
         },
         {
           "path": "tests/list_licenses.json",
@@ -471,6 +521,16 @@
           "path": "tests/list_users.json",
           "sha256": "52bcd87e161b94d78845ffe013d543a69ed364b1ad39d669d21b3f06ab9d7251",
           "size": 1511
+        },
+        {
+          "path": "tests/list_users_continued.json",
+          "sha256": "b3f6b473d5ae34ea6aa2bf504c2aefb6f945d204d6ca967eec8e5af653a9169a",
+          "size": 1231
+        },
+        {
+          "path": "tests/list_users_next_page.json",
+          "sha256": "90513ab1740a86f3dd986652df003b4c0ff4810caa182551db8804d36fe26681",
+          "size": 1675
         },
         {
           "path": "tests/remove_license.json",
@@ -498,7 +558,7 @@
           "size": 832
         }
       ],
-      "digest": "0f86b5b34054c31dffc75e995ce7d0e5d50822774d661579a7f77aeee23f5638",
+      "digest": "1820b5fa45af0bdedc44697b3048ad9f1e2db76a60cf741d5b40a80d04292ec8",
       "compatibility": {
         "system": "Entra ID",
         "results": [
@@ -506,16 +566,16 @@
             "api": "Graph v1.0",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261219003215-333a4d4dec66"
           }
         ]
       },
-      "released": "2026-12-14T19:29:19Z"
+      "released": "2026-12-22T21:07:54Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "yL5G/fZzdHAgCG9BFb7o9g4Larsun9grIfE92ZVVj3Ep0UNfGCdM7jF7QO0JPIzzSmcIMBA9JLulqY6NMv2pBQ=="
+      "signature": "e8JbhWCdIrePclpIB5guo5l9XrKM5AE3DTQU6o6eVQXg1QjLZGSVV9ziEJjgK7nD02tCE2J+Bewaln4mrfUgBw=="
     }
   },
   {
@@ -1595,43 +1655,43 @@
   },
   {
     "key": "keycloak",
-    "version": "1.3.1",
+    "version": "1.9.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "keycloak",
-      "version": "1.3.1",
+      "version": "1.9.0",
       "name": "Keycloak",
       "kind": "declarative",
       "contract": 1,
-      "language": 4,
+      "language": 9,
       "category": "identity",
-      "description": "Find, add, change and turn off Keycloak users, set passwords, and manage their groups and roles.",
+      "description": "Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "keycloak/v1.3.1",
-        "commit": "e766d5d9ae7423cc6736d43ee682b7f178f14fb6"
+        "tag": "keycloak/v1.9.0",
+        "commit": "55b9eaaa03c799fa6eeb57c4f33c8104489ce928"
       },
       "bundle": {
-        "name": "keycloak-1.3.1.tar.gz",
-        "sha256": "94913d3588a74eed56156b072212a4346c343af9cfcf31e08730aa05a1664a50",
-        "size": 13734
+        "name": "keycloak-1.9.0.tar.gz",
+        "sha256": "ee91779b314b39ca7799f163ed7c04369f09eaa95900b7719e28a3bbcc04c30a",
+        "size": 23635
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "89fc0540ef89848f6d2308f21fa773326cc3e42009f756442708a7347a27de62",
-          "size": 995
+          "sha256": "8dccf161d3c04a4454bdcb30dd04de9245312aa69265bb554581f1da3ff73957",
+          "size": 3110
         },
         {
           "path": "README.md",
-          "sha256": "da95fa382779fa626bbf1682d246412bb00e1cb031878235538a7d455a5fb32e",
-          "size": 5497
+          "sha256": "44f1575cfc9f6e044884e0b18121279d9460cb35c20e9f3dca48d848c2438cb1",
+          "size": 8089
         },
         {
           "path": "connector.json",
-          "sha256": "fdd4de4751bb64aabc9d86a950d2089f1e097c5776e6c2e42abbb37ac95ba791",
-          "size": 53677
+          "sha256": "0dd7c40bb2b1e9f5f7acc799c78dccd4e01f90573d864b79f7c144b938586981",
+          "size": 91984
         },
         {
           "path": "logo.svg",
@@ -1639,9 +1699,114 @@
           "size": 519
         },
         {
+          "path": "tests/client_users.json",
+          "sha256": "299c7559eef86665de937c6f0d0e35ac25a95aa8984ce2fbb3e507f96be3cec8",
+          "size": 2474
+        },
+        {
+          "path": "tests/client_users_unknown.json",
+          "sha256": "4b660725d3173c9dd7642463fe4c964dbc65422d44e24cb43acaa69b179f3216",
+          "size": 639
+        },
+        {
+          "path": "tests/failed_sign_ins.json",
+          "sha256": "b969097da6e778f02a0d229f01bb16fb474b1ddadb76906c98274869d1cc2cc4",
+          "size": 2719
+        },
+        {
+          "path": "tests/failed_sign_ins_bad_date.json",
+          "sha256": "509b019f5ecf72e83ffb7671837fde2bf2cbf889cbee4c4619e681a8a95232c2",
+          "size": 541
+        },
+        {
+          "path": "tests/failed_sign_ins_no_role.json",
+          "sha256": "8d661654624dea1ab96dcabdd643863a5898592e55c36457918618e6af658aac",
+          "size": 758
+        },
+        {
+          "path": "tests/failed_sign_ins_not_recording.json",
+          "sha256": "49a948a2f21d53551038636ce5902f6efd8802c91bbf6d5a42d2f9c09b5bf2d9",
+          "size": 1029
+        },
+        {
           "path": "tests/get_user_not_found.json",
           "sha256": "2b8958ff5886dbd4540dce2884bc4bace536f6629a87f480634fc3357fe1fe3a",
           "size": 613
+        },
+        {
+          "path": "tests/index_clients.json",
+          "sha256": "fc168294246ff8e7b2d8d130b3401f0249ad9c37789793603e588c60c7265bfd",
+          "size": 2064
+        },
+        {
+          "path": "tests/index_clients_forbidden.json",
+          "sha256": "6b0ae9274e9b4694c877092358d00b93e1b3996f735bc17304afe8b86c24d9e8",
+          "size": 658
+        },
+        {
+          "path": "tests/list_clients.json",
+          "sha256": "00c03fe4e21fd55f7595911f19ee174bdeb6c93e779d54d03124827f363e7963",
+          "size": 2170
+        },
+        {
+          "path": "tests/list_clients_no_role.json",
+          "sha256": "2b250f17c20a7c41509b3b625630d335fb1b0de1b3318e54d3d63fad2efdc34c",
+          "size": 613
+        },
+        {
+          "path": "tests/list_group_members_last_page.json",
+          "sha256": "fecd1a6889ba0ab36baee3d49f4fb0b28cd0cd332bef325bc06e879d785a5fe6",
+          "size": 1161
+        },
+        {
+          "path": "tests/list_group_members_next_page.json",
+          "sha256": "da95d808d290fa64950412151c9e2beefa113873ce30e1848183656a8ccca20b",
+          "size": 1477
+        },
+        {
+          "path": "tests/list_groups_last_page.json",
+          "sha256": "ebf1889e7d14527e5b7c52b42094abeda4b6dc77b0c50ddc3d5060d52dce6593",
+          "size": 880
+        },
+        {
+          "path": "tests/list_groups_next_page.json",
+          "sha256": "0cff55e69159e9729bf9b15464bc6be087b222037a99111dcfa8d8a148514333",
+          "size": 1082
+        },
+        {
+          "path": "tests/list_sessions.json",
+          "sha256": "e6f83b1427a62cee86d9a26c05792c9b169ea02be8031de231452deb1c57b0e6",
+          "size": 2439
+        },
+        {
+          "path": "tests/list_sessions_unknown_user.json",
+          "sha256": "7d378fdd232bae98c8427e79e0851627984352966debe6d66e099a7b6942b52e",
+          "size": 769
+        },
+        {
+          "path": "tests/list_users_last_page.json",
+          "sha256": "e7f258f51f78a0117077eb2c2c9a02e97d30c6cc309546a7a8f74e9966ba382c",
+          "size": 1002
+        },
+        {
+          "path": "tests/list_users_next_page.json",
+          "sha256": "9b292c71831e4281ea1ed8a9a0206cf068b0415901bbe82602b7c5af0f4170ea",
+          "size": 1328
+        },
+        {
+          "path": "tests/sign_out_everywhere.json",
+          "sha256": "fa5bd9e2b8657d91aeecabf11feeae32f483221a63dbb0cbc5df83430485065c",
+          "size": 1923
+        },
+        {
+          "path": "tests/sign_out_everywhere_offline_read_fails.json",
+          "sha256": "b095a1a1734771546eb12798f8fb74b3fd34d9d25d4053b11713173df83db2b8",
+          "size": 933
+        },
+        {
+          "path": "tests/sign_out_everywhere_partial.json",
+          "sha256": "c264cce2bdd9bb475e52c40dafe66740331bc0c2bb62c471b285c27c225b1caa",
+          "size": 3054
         },
         {
           "path": "tests/sync_federation.json",
@@ -1649,7 +1814,7 @@
           "size": 867
         }
       ],
-      "digest": "fdd4de4751bb64aabc9d86a950d2089f1e097c5776e6c2e42abbb37ac95ba791",
+      "digest": "0dd7c40bb2b1e9f5f7acc799c78dccd4e01f90573d864b79f7c144b938586981",
       "compatibility": {
         "system": "Keycloak",
         "results": [
@@ -1657,37 +1822,37 @@
             "system_version": "26.8.2",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
           },
           {
             "system_version": "25.0.6",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
           },
           {
             "system_version": "24.0.5",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
           },
           {
             "api": "Admin REST",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
           }
         ]
       },
-      "released": "2026-12-14T19:29:20Z"
+      "released": "2026-12-22T19:12:18Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "ixOx6MEDNqqi36WNMHCSSupKzb7n8gOc2NCYkDLrWzrT8dWGJsZ+hoZUDkfPPEPoi/3v09SGhlZlN3LGn9QyAw=="
+      "signature": "FCSMrFlMmeQ3AAyOfglZU9T19FDemo99ic70onM32ajlwN0pcdPNYMxOQ1eyYTYRbNamjZb+0AzIMFRI2REICQ=="
     }
   },
   {
@@ -2506,43 +2671,43 @@
   },
   {
     "key": "okta",
-    "version": "1.3.2",
+    "version": "1.11.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "okta",
-      "version": "1.3.2",
+      "version": "1.11.0",
       "name": "Okta",
       "kind": "declarative",
       "contract": 1,
-      "language": 4,
+      "language": 9,
       "category": "identity",
-      "description": "Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members.",
+      "description": "Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "okta/v1.3.2",
-        "commit": "e766d5d9ae7423cc6736d43ee682b7f178f14fb6"
+        "tag": "okta/v1.11.0",
+        "commit": "84eecdc1440c6de75d73bc6e5f8c0b190fec0208"
       },
       "bundle": {
-        "name": "okta-1.3.2.tar.gz",
-        "sha256": "a2b1bc90549b60c501bb3d026e56e644d21d74570aeca9e2a88deb327ab7292e",
-        "size": 12271
+        "name": "okta-1.11.0.tar.gz",
+        "sha256": "d55852f5aed0b1d5e033dbab746b4e774240494a3fdd028501f04da19e5a7f34",
+        "size": 22045
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "49214e055f7db11aa9144950718da074e441e9e4653df10620d91c565a7733de",
-          "size": 1027
+          "sha256": "c281b1e260a784db727c8ff2e804919df8f346cd6938cae7e1e55d8f7a5bef5f",
+          "size": 3457
         },
         {
           "path": "README.md",
-          "sha256": "969980fb4c3e5673cad6458869d97a35d68c9c8a778d1d600e8d61d5599ba6cb",
-          "size": 4148
+          "sha256": "a3bfb4bcf3420a727cbad1b2bd4f8ca3f0e96bd66e015e64aeadad4b8daa589e",
+          "size": 7192
         },
         {
           "path": "connector.json",
-          "sha256": "ee7b0cb3d250de629aa8aff9431f6f6d10b31b147f7c60298fdbbc00e5b69856",
-          "size": 43643
+          "sha256": "9d42c9a20e3e2f307c96917085ff797db07d572bf574e6b3496d7015a206f7e9",
+          "size": 80016
         },
         {
           "path": "logo.svg",
@@ -2553,6 +2718,21 @@
           "path": "tests/activate_user.json",
           "sha256": "085075eff9139febc49bd47248307babad59685454e95c4ce67d09858ada1cac",
           "size": 552
+        },
+        {
+          "path": "tests/app_users.json",
+          "sha256": "1b5328b95a7c49f5a25d46c89d6ca3eaa1f8fa58ca093173eeba641409cf0b3f",
+          "size": 1085
+        },
+        {
+          "path": "tests/assign_to_app.json",
+          "sha256": "be5725f4037edd42175deae6f43120d81d8e6ce77634003ce3dcfa5213acbb89",
+          "size": 925
+        },
+        {
+          "path": "tests/assign_to_app_already.json",
+          "sha256": "ab310ca87e28b29c60aca8134d4f3c756787d13879fa80ca26dd81bd276c761c",
+          "size": 649
         },
         {
           "path": "tests/create_user.json",
@@ -2575,6 +2755,36 @@
           "size": 603
         },
         {
+          "path": "tests/failed_sign_ins.json",
+          "sha256": "d72e5aca3b10bddbcccb7d7a6074299683d20e9e776da0ed3787993a6f1ea3ae",
+          "size": 2287
+        },
+        {
+          "path": "tests/failed_sign_ins_bad_date.json",
+          "sha256": "5af2d3fbc2be916d774e537d96d546aeed1cd55dc606aaf09fad3c27314204fa",
+          "size": 251
+        },
+        {
+          "path": "tests/failed_sign_ins_oauth.json",
+          "sha256": "58abb004855a51a9699c1a115afdbdb84c87dcb4309cfecf6d2dd08084706556",
+          "size": 586
+        },
+        {
+          "path": "tests/failed_sign_ins_scope_refused.json",
+          "sha256": "c9b873525612f959b19906e9e80642ea1514663299cff24f2d79e993374fc370",
+          "size": 510
+        },
+        {
+          "path": "tests/get_app.json",
+          "sha256": "3c593e1e3795f1c2afecb722b9379e34321998020a74291c0422038850e0a7c1",
+          "size": 1213
+        },
+        {
+          "path": "tests/get_app_not_assigned.json",
+          "sha256": "c7cff43bc881852db99be953d26afd235c207cb407dc54d5286e07b43560356d",
+          "size": 1207
+        },
+        {
           "path": "tests/get_group.json",
           "sha256": "5777ec03b22042b63ed1814b76387d81160d03a7e1e41b365f2fb41738dffcd8",
           "size": 648
@@ -2591,8 +2801,13 @@
         },
         {
           "path": "tests/group_add_member.json",
-          "sha256": "41b0afbe5d37f2044b824b23aa7b33480a7d5c6bffa59703d1f5fb012bc90a56",
-          "size": 535
+          "sha256": "f3b7be473dab4602d012201a2f6f3356490d70766675d97201d10937315c7f12",
+          "size": 801
+        },
+        {
+          "path": "tests/group_add_member_already.json",
+          "sha256": "54b689a31f3b1bcbe1a52aa4f3b84141e75de6d1038e02ba3f93e85ea0d3d974",
+          "size": 796
         },
         {
           "path": "tests/group_remove_member.json",
@@ -2605,19 +2820,69 @@
           "size": 629
         },
         {
+          "path": "tests/index_apps.json",
+          "sha256": "65e1e576f5d76aea4b63a1c485b2c503a44ac9a363e12920f534420f129fd026",
+          "size": 1134
+        },
+        {
+          "path": "tests/index_apps_scope_refused.json",
+          "sha256": "4ceb69727d1ab85958e9b3dee980f181cf4c7d787c014ecf19de2a18d6c11b4b",
+          "size": 406
+        },
+        {
+          "path": "tests/list_apps.json",
+          "sha256": "96c7e9ec42db8af71b2ab3cb0fe783db6bafd4064c0d811136c7bd97a9a0feaf",
+          "size": 1878
+        },
+        {
+          "path": "tests/list_group_members.json",
+          "sha256": "31ba07a6104ba10186b52705bec519002bc371c74b546db278f0cdf8a963137c",
+          "size": 1250
+        },
+        {
+          "path": "tests/list_group_members_last_page.json",
+          "sha256": "523fbd03c2c06a71e01c50b3e91a08af74cd39d3199fbc1715f59a16aee2d54d",
+          "size": 786
+        },
+        {
           "path": "tests/list_groups.json",
           "sha256": "39da9a0e5dda28cbeae9a0f045e21d631de1615ce7e01cb09c38027fe18dadb1",
           "size": 839
         },
         {
           "path": "tests/list_users.json",
-          "sha256": "6afe760455ae068f42a164d2a7fd8dca2d7f4ab98aa201e4323ab0a2df4b10e9",
-          "size": 1412
+          "sha256": "68660504f8c842bfea29becbb8bee374a91fc80f5ec9e023e96907cd42f35264",
+          "size": 1631
+        },
+        {
+          "path": "tests/list_users_oauth.json",
+          "sha256": "d9fd502e2d07ca5bf0d9864707aa35e5941a7912e9b09a733883e7cfcc04fed8",
+          "size": 1741
         },
         {
           "path": "tests/list_users_with_groups.json",
-          "sha256": "e39f1e804993358a94aa5a392f75f2511da4d4a7de5534323d0db0ae5fc8cd96",
-          "size": 1267
+          "sha256": "f77cda2430346092b17359f285b2355bda343dbf6008bd7f2c50946758997431",
+          "size": 1426
+        },
+        {
+          "path": "tests/person_apps.json",
+          "sha256": "f9abce1f66f096ac7d4b48ab42c344aeeb1e9264fbcf58cdc2f6b4dbf964f600",
+          "size": 1185
+        },
+        {
+          "path": "tests/remove_from_app.json",
+          "sha256": "09887f504652938f64b1bdee128d1289287a70ccb2806611f7602a296f0f828e",
+          "size": 754
+        },
+        {
+          "path": "tests/remove_from_app_absent.json",
+          "sha256": "65bf08dca7e87e470ecd789b1ff040388a58c15fd103fb8f4605b8b5e6b58e8f",
+          "size": 621
+        },
+        {
+          "path": "tests/remove_from_app_group.json",
+          "sha256": "b3a14e0dc5621281b052740393b180268283e41adfbc0d6328950b9a9cfe0436",
+          "size": 603
         },
         {
           "path": "tests/search.json",
@@ -2628,6 +2893,11 @@
           "path": "tests/set_password.json",
           "sha256": "0d75f67070ed2fe2ec221c1a9f540e5f89e80d0a147e75a821f344d057fb87d6",
           "size": 881
+        },
+        {
+          "path": "tests/sign_out_everywhere.json",
+          "sha256": "747d44b9da22f4896041a3d42af7a2fd531ebad6fc1bcd583ad4831a4100fc29",
+          "size": 443
         },
         {
           "path": "tests/suspend_user.json",
@@ -2650,7 +2920,7 @@
           "size": 937
         }
       ],
-      "digest": "ee7b0cb3d250de629aa8aff9431f6f6d10b31b147f7c60298fdbbc00e5b69856",
+      "digest": "9d42c9a20e3e2f307c96917085ff797db07d572bf574e6b3496d7015a206f7e9",
       "compatibility": {
         "system": "Okta",
         "results": [
@@ -2658,16 +2928,16 @@
             "api": "REST v1",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261219003215-333a4d4dec66"
           }
         ]
       },
-      "released": "2026-12-14T19:29:20Z"
+      "released": "2026-12-22T21:07:55Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "WV0sOur4WMoYP+FBCoMisxt7Pr3XbrVUHMexbDUDvOlm4W00eqOEcz4gTfKKuWYI9WctR/rwEOeu7cMkz+PJCA=="
+      "signature": "ZfN5wgTTMoSc4UmOwIL4/Ix/faVaoVIU8RRbcs73YEZ1l6P4QQhR0u7eyZY4biVGkonq4fefyponEHgBSkauDw=="
     }
   },
   {

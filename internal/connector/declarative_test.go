@@ -134,7 +134,7 @@ func TestOktaManifestMatchesTheConnectorsOutputs(t *testing.T) {
 		t.Fatalf("list_users sent %q", f.seen[0])
 	}
 	if out["count"] != float64(2) || out["next_after"] != "00u2" ||
-		asJSON(out["rows"].([]any)[0]) != `{"email":"ann@example.org","firstName":"Ann","id":"00u1","lastName":"Lee","login":"ann@example.org","status":"ACTIVE"}` {
+		asJSON(out["rows"].([]any)[0]) != `{"created":"","email":"ann@example.org","firstName":"Ann","id":"00u1","lastLogin":"","lastName":"Lee","login":"ann@example.org","status":"ACTIVE"}` {
 		t.Fatalf("list_users: %v", out)
 	}
 
@@ -268,7 +268,7 @@ func TestEntraIDManifestEscapesFiltersAndTreatsAnExistingMemberAsNoChange(t *tes
 		t.Fatalf("token request %q", seen[0])
 	}
 	want := "GET /v1.0/users?$filter=" + url.QueryEscape("startswith(displayName,'o''n') or startswith(userPrincipalName,'o''n') or startswith(mail,'o''n')") +
-		"&$select=" + url.QueryEscape("id,displayName,userPrincipalName,mail,accountEnabled,jobTitle") + "&$top=100 "
+		"&$select=" + url.QueryEscape("id,displayName,userPrincipalName,mail,accountEnabled,jobTitle,createdDateTime") + "&$top=100 "
 	if seen[1] != want {
 		t.Fatalf("list_users sent\n%q\nwant\n%q", seen[1], want)
 	}
