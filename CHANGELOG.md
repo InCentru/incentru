@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A task's check step no longer promises an undo it can't give.** It said you could undo each change from Activity
+  for 30 days even when a step, such as handing tickets to a colleague, has no undo. It now says that all, some or none
+  of the changes can be undone.
 - **Guides for a WordPress site, a small shop, an office and a helpdesk.** Each goes from installing incentru to a
   check-up, a task and a routine, with pictures and no AI tool. Quick start links to the one for the system you are
   connecting, and **Help** in Settings says what each guide is for. The guides on WordPress users, Google Workspace

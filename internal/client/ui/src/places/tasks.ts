@@ -298,9 +298,15 @@ export function csv(results: TaskShown[]): string {
   return results.flatMap(table).join("\n\n");
 }
 
-/** undoable says some change of the plan can be undone. */
-export const undoable = (systems: TaskSystemView[] | null): boolean =>
-  (systems || []).some((s) => (s.steps || []).some((st) => changing(st) && st.undo !== "no"));
+/**
+ * undoing says how much of the plan's changes can be undone: "all" when every change can, "some"
+ * when only part can, "" when none is known to be undoable.
+ */
+export const undoing = (systems: TaskSystemView[] | null): "all" | "some" | "" => {
+  const steps = (systems || []).flatMap((s) => (s.steps || []).filter(changing));
+  const yes = steps.filter((st) => st.undo === "yes").length;
+  return !yes ? "" : yes === steps.length ? "all" : "some";
+};
 
 const STATES: Record<string, string> = {
   read: N_("Read"),
