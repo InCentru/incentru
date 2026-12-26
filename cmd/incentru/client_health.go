@@ -78,7 +78,8 @@ func (o *nodeOps) Health(ctx context.Context, here client.HealthLocal, force boo
 }
 
 // runHealthChecks tests every system, looks for a newer release and reads the clock, within
-// healthWait. A check that doesn't finish in time keeps its last result.
+// healthWait. A check that doesn't finish in time keeps its last result. With the automatic check
+// for a new version turned off, it asks the release server nothing.
 func (o *nodeOps) runHealthChecks(ctx context.Context, force bool) {
 	o.health.run.Lock()
 	defer o.health.run.Unlock()
@@ -92,7 +93,9 @@ func (o *nodeOps) runHealthChecks(ctx context.Context, force bool) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), healthWait)
 	defer cancel()
 	var wg sync.WaitGroup
+	askReleases := false
 	if _, data, err := o.open(); err == nil {
+		askReleases = !data.Settings.UpdateCheckOff
 		slots, tests := make(chan struct{}, healthTests), ctx
 		if len(data.Connections) > healthBrief {
 			tests = connector.WithoutRegistries(ctx)
@@ -116,20 +119,22 @@ func (o *nodeOps) runHealthChecks(ctx context.Context, force bool) {
 	var clock time.Duration
 	var clockKnown bool
 	var check *client.UpdateCheck
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		clock, clockKnown = clockOffset(ctx, o.getenv)
-	}()
-	go func() {
-		defer wg.Done()
-		if enrolled(o.directory) {
-			return
-		}
-		if c, err := o.CheckUpdate(ctx); err == nil {
-			check = &c
-		}
-	}()
+	if askReleases {
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			clock, clockKnown = clockOffset(ctx, o.getenv)
+		}()
+		go func() {
+			defer wg.Done()
+			if enrolled(o.directory) {
+				return
+			}
+			if c, err := o.CheckUpdate(ctx); err == nil {
+				check = &c
+			}
+		}()
+	}
 	wg.Wait()
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -172,9 +177,11 @@ func (o *nodeOps) healthState(here client.HealthLocal) (health.State, error) {
 	down, looked := o.sitesWatched()
 	o.mu.Lock()
 	s.Checked = o.health.checked
-	s.Clock, s.ClockKnown = o.health.clock, o.health.clockKnown
-	s.Update.Managed = enrolled(o.directory)
-	if u := o.health.update; u != nil {
+	s.Update.Managed, s.Update.Off = enrolled(o.directory), data.Settings.UpdateCheckOff
+	if !s.Update.Off {
+		s.Clock, s.ClockKnown = o.health.clock, o.health.clockKnown
+	}
+	if u := o.health.update; u != nil && !s.Update.Off {
 		s.Update.Known, s.Update.Newer, s.Update.Latest, s.Update.CanApply = true, u.Newer, u.Latest, u.CanApply
 	}
 	for _, c := range data.Connections {

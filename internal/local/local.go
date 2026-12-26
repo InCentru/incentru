@@ -282,6 +282,9 @@ type Settings struct {
 	// BackgroundOff is true once the owner turned the background Client off in the Client, so
 	// opening InCentru from the desktop does not turn it on again.
 	BackgroundOff bool `json:"background_off,omitempty"`
+	// UpdateCheckOff is true once the owner turned off the automatic check for a new version, which
+	// also compares the computer's clock with the release server's; it is on until then.
+	UpdateCheckOff bool `json:"update_check_off,omitempty"`
 	// IndexEveryMinutes is how often the index refreshes; 0 is every 15 minutes.
 	IndexEveryMinutes int `json:"index_every_minutes,omitempty"`
 	// Shortcuts are the keys that make what the person copied safe; nil when never set (Shortcut).

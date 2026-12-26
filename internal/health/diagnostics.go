@@ -89,6 +89,8 @@ func Diagnostics(d DiagState) []byte {
 	switch {
 	case d.Update.Managed:
 		line("  updates", "installed by the organisation")
+	case d.Update.Off:
+		line("  automatic check", "off")
 	case !d.Update.Known:
 		line("  latest", "unknown")
 	default:

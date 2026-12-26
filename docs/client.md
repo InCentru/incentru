@@ -325,7 +325,8 @@ The other pages:
   - **Server and team**: **Run on a server**, and **InCentru Cloud**.
   - **Your data**: **Back up or move**, and **What incentru keeps** (see [Your data](#your-data)).
   - **This app**: **Language** (a list in the row), **Start when I sign in** (a switch, in the
-    desktop app only), **Updates** (checks, and offers **Install the update**), **Help** (opens
+    desktop app only), **Updates** (checks, and offers **Install the update**), **Check for updates
+    automatically** (a switch), **Help** (opens
     Health and help) and **Run the first questions again**. On a machine that joined an
     organisation, also the system service (installing it needs an administrator, so the app shows
     the command). Stop and Remove for the demo show while it is kept.
@@ -469,7 +470,7 @@ exclamation mark when something needs you.
   connected yet and a tool whose settings point to an older copy of incentru.
 - **Your systems**: whether each system answers. It tells a system it can't reach (switched off, or
   another network) from one that no longer accepts the password or token.
-- **Updates**: whether a newer version is out.
+- **Updates**: whether a newer version is out, or that the automatic check is off.
 
 Problems incentru can solve itself have a button: **Fix it** or **Connect** writes the AI tool's
 settings, **Try again** checks a system again, **Turn AI access back on**, **Open clock settings**
@@ -478,7 +479,8 @@ system's page. Home and Systems show the same problems, each with its button.
 
 The checks that reach your systems and the internet run when you open Home and at most every ten
 minutes after that, and when you click **Check again**. Without internet access, the clock and
-update rows say nothing is wrong rather than guess.
+update rows say nothing is wrong rather than guess. The same goes for the clock when the automatic
+check for updates is off.
 
 Below the rows, the guides are in one list with a line on each, and **Report a problem** opens the place to report one.
 **Copy details for a bug report** puts a short text on the clipboard to paste into a report:
@@ -493,6 +495,10 @@ In Settings, **Updates** checks the latest release's signed manifest. On Linux, 
 (when incentru runs from its app) **Install the update** downloads the new version, checks that
 it is genuine and restarts InCentru. On a machine that joined an organisation, updates come from
 the organisation instead.
+
+While the app runs, it also looks for a newer version by itself, at most every ten minutes, and compares
+the computer's clock with the release server's. **Check for updates automatically**, in Settings, turns
+both off. **Updates** still checks when you open it, and **Check again** in Help then leaves both out.
 
 ## Starting at sign-in
 

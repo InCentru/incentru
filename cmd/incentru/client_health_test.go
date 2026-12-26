@@ -5,9 +5,12 @@ package main
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -104,5 +107,61 @@ func TestHealthShowsSystemsAndLeavesThemOutOfDiagnostics(t *testing.T) {
 	}
 	if !strings.Contains(string(out), "problem denied") || !strings.Contains(string(out), "540s") {
 		t.Errorf("diagnostics:\n%s", out)
+	}
+}
+
+func TestTurningOffTheUpdateCheckAsksTheReleaseServerNothing(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	var asked atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked.Add(1)
+		// A clock an hour off, so Health has a problem to show while the check is on.
+		w.Header().Set("Date", time.Now().Add(-time.Hour).UTC().Format(http.TimeFormat))
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	ops := testOps(t, map[string]string{"INCENTRU_DOWNLOAD_URL": srv.URL})
+	ctx, local := context.Background(), client.HealthLocal{Port: client.DefaultPort}
+	look := func(force bool) health.View {
+		t.Helper()
+		v, err := ops.Health(ctx, local, force)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	if m, err := ops.Machine(ctx); err != nil || !m.UpdateCheck {
+		t.Fatalf("the check should start on: %+v, %v", m, err)
+	}
+	if _, ok := healthItem(look(false), "clock"); !ok || asked.Load() < 2 {
+		t.Fatalf("on: clock problem %v, %d requests", ok, asked.Load())
+	}
+
+	if m, err := ops.SetUpdateCheck(ctx, false); err != nil || m.UpdateCheck {
+		t.Fatalf("turning it off: %+v, %v", m, err)
+	}
+	asked.Store(0)
+	v := look(true)
+	if n := asked.Load(); n != 0 {
+		t.Fatalf("off: %d requests", n)
+	}
+	if _, ok := healthItem(v, "clock"); ok {
+		t.Error("off: Health still shows the clock's last result")
+	}
+	if a := v.Areas[3]; !a.OK || !strings.Contains(a.Summary, "automatic check is off") {
+		t.Errorf("off: %+v", a)
+	}
+	if _, _ = ops.CheckUpdate(ctx); asked.Load() == 0 {
+		t.Error("off: checking by hand asked nothing")
+	}
+
+	if _, err := ops.SetUpdateCheck(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	asked.Store(0)
+	if look(false); asked.Load() < 2 {
+		t.Errorf("on again: %d requests", asked.Load())
 	}
 }

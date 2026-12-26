@@ -17,7 +17,7 @@ export interface SettingsAnswers {
     mine: { read_only?: boolean; approve_changes?: boolean };
   };
   reach?: ReachSettings;
-  machine?: { background?: boolean; background_problem?: string; desktop?: boolean; platform?: string };
+  machine?: { background?: boolean; background_problem?: string; desktop?: boolean; platform?: string; update_check?: boolean };
   shortcuts?: ShortcutsView;
   data?: { total: number };
   /** The servers this app is paired with. */
@@ -200,6 +200,18 @@ export function settingsRows(a: SettingsAnswers): SettingsGroup[] {
   }
   here.push(
     { key: "update", name: t("Updates"), href: "#settings/update", value: t("See whether a newer version is out") },
+  );
+  if (m?.update_check !== undefined) {
+    here.push({
+      key: "update-check",
+      name: t("Check for updates automatically"),
+      on: m.update_check,
+      value: m.update_check
+        ? t("On. incentru asks github.com for the newest version and the right time. It installs nothing by itself.")
+        : t("Off. incentru looks for a newer version only when you open Updates."),
+    });
+  }
+  here.push(
     { key: "help", name: t("Help"), href: "#health", value: t("Guides, and a way to report a problem") },
     { key: "again", name: t("Run the first questions again"), href: "#start/quick", value: t("Add systems and an AI tool. Nothing you have is removed.") },
   );

@@ -97,8 +97,8 @@ func (o *nodeOps) Machine(ctx context.Context) (client.MachineView, error) {
 		Version: version.Version, Platform: runtime.GOOS + "/" + runtime.GOARCH, StateDir: o.directory,
 		Enrolled: ov.Enrolled, AgentName: ov.AgentName, AgentID: ov.AgentID, OrgID: ov.OrgID,
 		Update: updateSummary(i18n.From(ctx), o.directory, o.getenv), RevealKeepHours: local.RevealKeepHours(data.Settings),
-		ClientHost: data.Settings.ClientHost,
-		Notify:     data.Settings.Reaching().Here.Urgent, NotifyAvailable: desktop.Available() || o.desktop(),
+		ClientHost: data.Settings.ClientHost, UpdateCheck: !data.Settings.UpdateCheckOff,
+		Notify: data.Settings.Reaching().Here.Urgent, NotifyAvailable: desktop.Available() || o.desktop(),
 	}
 	if v.Enrolled {
 		state, err := o.identity()
@@ -138,6 +138,25 @@ func (o *nodeOps) backgroundProblem(lang string) string {
 		return i18n.T(lang, "This Client runs as the administrator; the background Client runs as your own user.")
 	}
 	return ""
+}
+
+func (o *nodeOps) SetUpdateCheck(ctx context.Context, on bool) (client.MachineView, error) {
+	store, data, err := o.open()
+	if err != nil {
+		return client.MachineView{}, err
+	}
+	if data.Settings.UpdateCheckOff == on {
+		data.Settings.UpdateCheckOff = !on
+		if err := store.Save(data); err != nil {
+			return client.MachineView{}, err
+		}
+		if on { // Health has nothing to show until the checks run again
+			o.mu.Lock()
+			o.health.checked = time.Time{}
+			o.mu.Unlock()
+		}
+	}
+	return o.Machine(ctx)
 }
 
 func (o *nodeOps) CheckUpdate(ctx context.Context) (client.UpdateCheck, error) {

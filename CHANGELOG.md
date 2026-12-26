@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Turn off the automatic check for a new version.** **Check for updates automatically**, in Settings, stops the
+  requests incentru makes to github.com by itself for the newest version and the right time. **Updates** still checks when you
+  open it, and Help says that the automatic check is off. See [Privacy](docs/privacy.md).
 - **Dates and times follow the language you chose.** Activity, runs, data and approvals now write them in the app's language, even when the browser is set to another one.
 
 - **Run incentru day and night on a NAS or a small server.** The container image is now a server the app connects to,

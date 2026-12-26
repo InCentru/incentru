@@ -16,7 +16,8 @@ While the app runs, and that includes its icon next to the clock:
   of files, and compares your computer's clock with the server's. It sends no version and nothing that
   identifies you or your computer. GitHub's [privacy
   statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
-  applies. There is no switch for this check. It installs nothing until you choose to update.
+  applies. It installs nothing until you choose to update. To stop both requests, turn off **Check for
+  updates automatically** in Settings. **Updates** in Settings then still checks when you open it.
 - **Your own systems.** It tests that each connection still works, signing in with the details you gave.
   It looks through each system for [Find](find.md) every 15 minutes, or less often where its integration
   says so, which you can turn off for each system. It runs the [routines](routines.md) that are switched on. A website you add in the app is asked

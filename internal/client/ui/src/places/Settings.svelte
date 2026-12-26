@@ -23,6 +23,7 @@
     background_problem?: string;
     desktop?: boolean;
     platform?: string;
+    update_check?: boolean;
   }
   interface Locks {
     locks: { name: string; value: string; fixed?: string }[];
@@ -94,6 +95,8 @@
         if (machine) machine.background = r.background;
         if (r.message) toast(r.message);
         if (r.closing && on) setTimeout(() => location.reload(), 5000);
+      } else if (row.key === "update-check") {
+        machine = await put<Machine>("/api/machine/update-check", { on });
       } else if (row.key === "shortcuts" && shortcuts) {
         await saveShortcuts({ on, safe: shortcuts.safe, back: shortcuts.back });
       }
@@ -264,7 +267,7 @@
           {:else}
             <div class="row">
               <span class="words"><span class="name">{row.name}</span><span class="value">{row.fixed ? `${row.fixed}. ${row.value}` : row.value}</span></span>
-              <Switch label={row.name} on={!!row.on} disabled={!!row.fixed || busy === row.key || (row.key !== "pause" && !locks && row.key !== "background" && row.key !== "shortcuts")} onchange={(on) => flip(row, on)} />
+              <Switch label={row.name} on={!!row.on} disabled={!!row.fixed || busy === row.key || (row.key !== "pause" && !locks && row.key !== "background" && row.key !== "update-check" && row.key !== "shortcuts")} onchange={(on) => flip(row, on)} />
             </div>
           {/if}
         {/each}
