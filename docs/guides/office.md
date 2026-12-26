@@ -59,14 +59,9 @@ encrypted on your computer and is never shown again.
 
 **Microsoft 365 only: add the staff accounts.**
 
-1. Open **Systems**, click **Add a system**, find **Entra ID** and click **Set up**.
-2. Fill in the same three values and click **Add Entra ID**.
-3. The Entra ID integration that comes with the app can't take part in the task and the routine below.
-   A newer one can. To get it, open a terminal, type this line and restart incentru:
-
-   ```sh
-   incentru integrations update entra_id
-   ```
+1. Open **Systems**, click **Add a system** and find **Entra ID**. If it says **Update available**, click
+   **Update**: the version that comes with the app can't take part in the task and the routine below.
+2. Click **Set up**, fill in the same three values and click **Add Entra ID**.
 
 ## In the first week
 

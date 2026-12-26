@@ -7,6 +7,7 @@
   import { get, post } from "../lib/api";
   import { setSites } from "../lib/draft";
   import { t } from "../lib/i18n";
+  import { updateIntegration } from "../lib/integrationupdate";
   import { to } from "../lib/router";
   import { canSignIn, openWindow, signIn } from "../lib/signin";
   import { app, refreshOverview, toast } from "../lib/store.svelte";
@@ -119,6 +120,12 @@
     await post("/api/integrations/install", { key: p.key, version: "" });
     location.hash = to("connect", p.key);
   });
+
+  // update puts the marketplace's version in place of the one on this computer.
+  const update = (p: Pick) => run(p.key, async () => {
+    await updateIntegration(p.key, p.name);
+    await load();
+  });
 </script>
 
 <PageHeader title={t("Add a system")} line={t("What do you want to add?")}>
@@ -159,10 +166,12 @@
           <h2>{p.name}</h2>
           {#if p.line}<p>{p.line}</p>{/if}
           {#if p.count}<p>{p.count === 1 ? t("You have one already.") : t("You have {n} already.", { n: p.count })}</p>{/if}
+          {#if p.update}<p>{t("Update available: version {version}.", { version: p.update })}</p>{/if}
           {#if p.note}<p class="warn">{p.note}</p>{/if}
           {#if failed[p.key]}<ErrorBox text={failed[p.key]} />{/if}
         </div>
         <div class="buttons">
+          {#if p.update}<Button disabled={!!busy} onclick={() => update(p)}>{busy === p.key ? t("Working…") : t("Update")}</Button>{/if}
           {#if p.key === WEBSITE}
             <Button kind="primary" href={to("connect", WEBSITE)}>{t("Add its address")}</Button>
           {:else if p.blocked}

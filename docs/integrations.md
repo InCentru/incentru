@@ -23,12 +23,11 @@ tested against.
 newer release needs a newer incentru, it says so. A running node uses the integration once it
 restarts; AI tools use it the next time they start incentru.
 
-In the app, **Add a connection** shows the marketplace's integrations in the same gallery as
-the systems on this computer. One that is not installed is marked **Available**, with an Install
-button; one with a newer release says **Update available**, with an Update button. Install runs
-every check below and then opens the integration's settings. When an install fails, the card
-says why in plain words, with the cause under "Show details". Removing an integration, or
-installing a new one, reaches AI tools that are open after they restart.
+In the app, **Add a system** shows the marketplace's integrations in the same list as the systems on
+this computer. **Set up** on one that is not installed installs it, with every check below, and then
+opens its form. One with a newer release says **Update available**, with an **Update** button. When an
+install or update fails, its row says why in plain words. The app itself uses the new version at once;
+AI tools that are open use it after they restart.
 
 ## What incentru checks
 
@@ -79,8 +78,9 @@ incentru integrations list              # what is installed, and any update or w
 ```
 
 `list` never uses the network: it compares with the index this machine last fetched. In the
-app, a connector with an update on offer shows it in the gallery, and its page has an
-"Update to" button.
+app, an integration with an update on offer shows it under **Add a system**, and the page of each
+system that uses it has an **Update to** button, which also checks the system again with the new
+version. The app fetches the index again when the kept one is more than a day old.
 
 When a version installed here is withdrawn, incentru says so: `incentru up` logs a warning with
 the reason and the command to update, at start from the index this machine last fetched and

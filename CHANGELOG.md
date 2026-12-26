@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Update an integration from the app.** When the marketplace has a newer version of an integration, **Add a system**
+  says **Update available** with an **Update** button, and the page of each system that uses it has an **Update to**
+  button, which then checks the system again. The app uses the new version at once. It also looks for new versions once
+  the marketplace's list on your computer is a day old. See [Versions stay until you change them](docs/integrations.md#versions-stay-until-you-change-them).
 - **A task's check step no longer promises an undo it can't give.** It said you could undo each change from Activity
   for 30 days even when a step, such as handing tickets to a colleague, has no undo. It now says that all, some or none
   of the changes can be undone.

@@ -6,10 +6,11 @@
   import { untrack } from "svelte";
   import { api, get, post, put } from "../lib/api";
   import { t, tn } from "../lib/i18n";
+  import { updateIntegration } from "../lib/integrationupdate";
   import { to } from "../lib/router";
   import { canSignIn, openWindow, signIn, Stopped } from "../lib/signin";
   import { answers, app, ask, browse, keep, refreshOverview, toast } from "../lib/store.svelte";
-  import type { ConnectionDetail, ConnectorInfo, TestResult as Result } from "../lib/systemtypes";
+  import type { ConnectionDetail, ConnectorInfo, IntegrationEntry, Integrations, TestResult as Result } from "../lib/systemtypes";
   import type { CheckUpSummary, Health, IndexView, TaskSummary } from "../lib/types";
   import { when } from "../lib/when";
   import ActionGroups from "../parts/ActionGroups.svelte";
@@ -37,6 +38,8 @@
   let watches = $state.raw<SystemWatch[]>([]);
   let error = $state("");
   let checkedUp = $state.raw<CheckUpSummary>();
+  // The system's integration in the marketplace, which says when a newer version is on offer.
+  let market = $state.raw<IntegrationEntry>();
 
   async function load(who: string) {
     error = "";
@@ -48,6 +51,7 @@
       if (who !== name) return;
       detail = d;
       connector = (all || []).find((c) => c.key === d.connector) || null;
+      get<Integrations>("/api/integrations").then((m) => { if (who === name) market = m.entries.find((e) => e.key === d.connector); }, () => {});
     } catch (e) {
       error = (e as Error).message;
     }
@@ -69,6 +73,7 @@
     const who = name;
     detail = connector = null;
     checkedUp = undefined;
+    market = undefined;
     watches = [];
     untrack(() => load(who));
   });
@@ -107,6 +112,13 @@
     const r = await post<Result>(`/api/connections/${encodeURIComponent(name)}/test`, {});
     if (detail) detail = { ...detail, last_test: r };
     keep({ health: await get<Health>("/api/health") });
+  });
+
+  // update puts the marketplace's version of the integration in place, then checks the system with it.
+  const update = () => run("update", async () => {
+    await updateIntegration(market!.key, market!.name);
+    await load(name);
+    await check();
   });
 
   let waiting = $state.raw<AbortController | null>(null);
@@ -230,6 +242,17 @@
     </div>
     {#if checkedUp}<p class="note">{t("Check-up")} {when(checkedUp.made)}: <a href={to("checkup", checkedUp.id)}>{checkedUp.words}</a>{#if checkedUp.change}{" · " + checkedUp.change}{/if}</p>{/if}
   </Section>
+
+  {#if market?.update}
+    <article class="problem offer">
+      <p>{t("A newer version of the {name} integration is available. You have {version}.", { name: market.name, version: market.installed || market.bundled || "" })}</p>
+      {#if market.withdrawn}<p>{t("Its maker withdrew it: {reason}", { reason: market.withdrawn })}</p>{/if}
+      {#if failed.update}<ErrorBox text={failed.update} />{/if}
+      <div class="buttons">
+        <Button disabled={!!busy} onclick={update}>{busy === "update" ? t("Working…") : t("Update to {version}", { version: market.update })}</Button>
+      </div>
+    </article>
+  {:else if failed.update}<ErrorBox text={failed.update} />{/if}
 
   {#if toFix}
     <Section id="fix" title={t("What needs a fix")}>
@@ -412,6 +435,7 @@
   .client{display:flex;flex-wrap:wrap;align-items:center;gap:12px;color:var(--text-2);font-size:15px}
   .client a{text-underline-offset:3px}
   .problem{display:flex;flex-direction:column;gap:14px;padding:20px 24px;border:1px solid var(--bad);border-radius:16px;background:var(--surface)}
+  .offer{border-color:var(--border)}
   .buttons{display:flex;flex-wrap:wrap;gap:10px}
   .tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr))}
   .tile{display:flex;flex-direction:column;gap:4px;padding:18px 20px;border:1px solid var(--border);border-radius:14px;background:var(--surface);text-align:left;color:var(--text);font:inherit}

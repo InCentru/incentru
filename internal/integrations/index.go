@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/InCentru/incentru/internal/marketplace"
 )
@@ -76,6 +77,15 @@ func (s *Source) Cached() (*marketplace.Index, error) {
 		return nil, fmt.Errorf("the marketplace index kept on this machine: %w", err)
 	}
 	return ix, nil
+}
+
+// KeptAt is when the index kept on this machine was fetched, or the zero time when there is none.
+func (s *Source) KeptAt() time.Time {
+	fi, err := os.Stat(filepath.Join(s.CacheDir, "index.json"))
+	if err != nil {
+		return time.Time{}
+	}
+	return fi.ModTime()
 }
 
 // Index fetches the marketplace index and verifies it. When it cannot be fetched or verified,
