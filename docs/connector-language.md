@@ -27,6 +27,7 @@ contract](connector-contract.md) describes the rest of the file.
 | 14 | Language 13, plus a task's `job`: which common job it does, so the same job in several systems is shown as one task; and `now` in a task's steps. See [Tasks](connector-contract.md#tasks). |
 | 15 | Language 14, plus the recipe `changing_team` (Someone changes team), see [Recipes](connector-contract.md#recipes); and `partial` in an entry of the [index](#index). |
 | 16 | Language 15, plus the request key [`sign_in_with`](#signing-in-for-one-request): a request of the connection test that signs in by itself, for example with another scope. |
+| 17 | Language 16, plus `every` in an entry of the [index](#index): how often its list is worth reading. |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:
@@ -39,7 +40,7 @@ A module written in a newer language than the incentru that reads it is refused 
 it needs:
 
 ```text
-the module is written in declarative language 17, and this incentru reads declarative languages 1 to 16: update incentru to run it (this is incentru 0.4.0)
+the module is written in declarative language 18, and this incentru reads declarative languages 1 to 17: update incentru to run it (this is incentru 0.4.0)
 ```
 
 Write a module in the lowest language that has what it needs, so that older incentru releases can
@@ -90,9 +91,10 @@ has none.
 
 `index` says what kinds of things the system holds (people, groups, pages, posts, orders,
 products, tickets, files, devices and so on) and which read action lists each. incentru lists
-them every 15 minutes and keeps the list on the machine, encrypted, so that people and things can
-be found across every system at once, a person's accounts and things shown together, and changes
-noticed between two refreshes. See [Find people and things](find.md) for what people see.
+them every 15 minutes, or as often as an entry says, and keeps the list on the machine,
+encrypted, so that people and things can be found across every system at once, a person's accounts
+and things shown together, and changes noticed between two refreshes. See
+[Find people and things](find.md) for what people see.
 
 Every kind is described the same way: a title, its state, its dates, a few key facts and links to
 things of other kinds.
@@ -133,13 +135,22 @@ things of other kinds.
   `out` that is the next page's token. The list ends when the value is null, empty or the same as
   an earlier page's; a page with no rows does not end it.
 - `since` lets a refresh ask only for what changed: the input key that takes a time, written as
-  `rfc3339` (the default), `unix` or `unix_ms`. A full refresh still runs every two hours, and
+  `rfc3339` (the default), `unix` or `unix_ms`. The whole list is still read every two hours, and
   only then can incentru tell that something was removed from such a list. A list without `since` is
   read whole at every refresh, so a thing that is no longer in it is noticed as removed at once.
 - `partial` (language 15) is a CEL bool over `out`: whether the list leaves some things out, such as
   one of the last 30 days (`"true"`) or one where a part could not be read. Nothing that
   leaves such a list is seen as removed. One page that is partial is enough. A list that
   ends while the action's output has `more` set to true counts as partial by itself.
+- `every` (language 17) is how often the list is worth reading, from `15m` to `168h`, such as
+  `"24h"`. Use it for a system that allows few calls, say a thousand a month. The list is never
+  read more often than the setting for all systems says, and until it is read again its things stay
+  as they were: none is seen as changed or removed. It is read at once when a person refreshes the
+  system, and when the entry, the connection's settings or its limit change. After a failure it is
+  tried again within the hour. With `since`, incentru asks for the changes each time and reads the
+  whole list every seventh time, but at least once a week and at most every two hours. While it
+  reads the lists, incentru asks for the schema that says what the fields hold (`classify`) at most
+  once an hour, and no more often than the most frequent list when every entry has an `every`.
 - `fields` map each standard field to a CEL value with `row` bound. Every kind may map `id`
   (required), `title` (required), `state`, `open` (a bool: whether it still needs something),
   `created`, `updated` (times as RFC 3339 text, with or without a colon in the offset, or seconds

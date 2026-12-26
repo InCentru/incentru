@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 to 16, and host API 1, and runs
+This version of incentru reads contract 1, declarative languages 1 to 17, and host API 1, and runs
 all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
 API.
 

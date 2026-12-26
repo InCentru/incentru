@@ -138,7 +138,8 @@ type Snapshot struct {
 	Conn      string `json:"conn"`
 	ConnName  string `json:"conn_name"`
 	Connector string `json:"connector"`
-	// At is when the refresh started; LastFull when the last refresh that read everything did.
+	// At is when the refresh started; LastFull when the last one did that left every list as whole
+	// as the system gives it.
 	At       time.Time `json:"at"`
 	LastFull time.Time `json:"last_full,omitzero"`
 	// Partial is set when the refresh stopped at the connection's size limit.
@@ -161,9 +162,14 @@ type SnapshotEntry struct {
 	Kind  string `json:"kind"`
 	Label string `json:"label"`
 	// Unread is the error code, permission_denied or not_found, with which the system refused
-	// this entry's list. The entry then keeps what the previous snapshot had of it.
+	// this entry's list. The entry then keeps what the previous snapshot had of it. It is notRead
+	// for an entry that was never read.
 	Unread string `json:"unread,omitempty"`
 }
+
+// notRead is the Unread of an entry no refresh has read yet, because another list or this one
+// failed first.
+const notRead = "not_read"
 
 // EntryLabel is the label of the entry a record of kind came from: entry itself, or the kind's
 // label for the first entry of a kind.
@@ -208,13 +214,14 @@ func (s *Snapshot) GroupsWhole() bool {
 	})
 }
 
-// lists says whether the snapshot listed the entry (kind, entry).
+// lists says whether the snapshot listed the entry (kind, entry), or was refused it.
 func (s *Snapshot) lists(kind, entry string) bool {
 	if len(s.Entries) == 0 {
 		_, ok := s.Labels[kind]
 		return ok && entry == ""
 	}
-	return s.entry(kind, entry) != nil
+	e := s.entry(kind, entry)
+	return e != nil && e.Unread != notRead
 }
 
 // entry is the snapshot's entry (kind, entry), or nil.

@@ -1312,10 +1312,11 @@ func discoverConnection(ctx context.Context, directory, locksFile string, getenv
 	return r.GetSucceeded().GetOutputJson()
 }
 
-// runOnConnection runs the task task makes on c, on a local agent with the owner's locks.
+// runOnConnection runs the task task makes on c, on a local agent with the owner's locks, whose
+// configuration opts change.
 func runOnConnection(ctx context.Context, directory, locksFile string, getenv func(string) string,
 	store *local.Store, data local.Data, c local.Connection, log *slog.Logger, idPrefix string,
-	task func(*agentv2.Connection) *agentv2.Task) (*agentv2.Result, error) {
+	task func(*agentv2.Connection) *agentv2.Task, opts ...func(*agent.Config)) (*agentv2.Result, error) {
 	inForce, registry, err := nodeLocks(directory, locksFile, getenv)
 	if err != nil {
 		return nil, err
@@ -1330,12 +1331,16 @@ func runOnConnection(ctx context.Context, directory, locksFile string, getenv fu
 	if err != nil {
 		return nil, err
 	}
-	a := agent.New(agent.Config{
+	cfg := agent.Config{
 		Registry: registry, Log: log, Locks: inForce, Recorder: locks.NewRecorder(directory, quietLog()),
 		Secrets: agent.LocalSecrets(getenv, getenv("INCENTRU_SECRETS_DIR")),
 		Local:   env, LocalStore: store, Masking: data.Settings.Masking.Proto(), FieldClassesDir: directory,
 		Changed: noteIndexChange(directory, log),
-	})
+	}
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+	a := agent.New(cfg)
 	declareFieldClasses(a, data)
 	connector.SetRefusalHook(a.RecordRefusal)
 	t := task(conn)

@@ -4,7 +4,7 @@
 import { expect, test } from "vitest";
 import type { TestResult } from "../src/lib/systemtypes";
 import type { TaskSummary } from "../src/lib/types";
-import { failed, passed, todo, todoLine } from "../src/places/system";
+import { failed, listed, passed, todo, todoLine } from "../src/places/system";
 
 const task = (id: string, title: string, more: Partial<TaskSummary> = {}): TaskSummary =>
   ({ id, title, systems: ["Staff"], changes: true, report: false, steps: 1, ...more });
@@ -30,4 +30,15 @@ test("a failed check is something to fix, and the others say how it is doing", (
   expect(failed(result).map((c) => c.fix)).toEqual(["Ask for the right."]);
   // A system that does not answer says so by itself.
   expect(failed({ ...result, works: false })).toEqual([]);
+});
+
+test("a system's lists are one line when they were read together, and one each otherwise", () => {
+  const system = { system: "Base", state: "idle", people: 0, things: 0, last: new Date().toISOString() };
+  const people = { kind: "person", label: "People", last: system.last };
+  const tables = { kind: "other", label: "Tables", last: new Date(Date.now() - 3 * 3600_000).toISOString(), every_minutes: 1440 };
+  expect(listed(system)).toEqual(["Listed just now"]);
+  expect(listed({ ...system, lists: [people, { ...people, label: "Groups" }] })).toEqual(["Listed just now"]);
+  expect(listed({ ...system, lists: [people, tables] })).toEqual(["People: listed just now", "Tables: listed 3 hours ago, at most every 24 hours"]);
+  expect(listed({ ...system, lists: [people, { ...tables, last: undefined }] })[1]).toBe("Tables: not listed yet");
+  expect(listed(undefined)).toEqual([]);
 });

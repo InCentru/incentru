@@ -67,6 +67,10 @@ type Config struct {
 	// FieldClassesDir holds FieldClassesFile; empty means StateDir, and both empty keep what the
 	// schemas say in memory only.
 	FieldClassesDir string
+	// SchemaEvery is how often a connection's schema is read at most, counting the reads of every
+	// process that shares FieldClassesDir; 0 means once an hour for each Agent, whatever the others
+	// read. A run that hands data to an AI tool leaves it 0, so a new field's class is known at once.
+	SchemaEvery time.Duration
 	// Secrets resolves a secret the agent holds under a name; nil holds none.
 	Secrets func(name string) (string, bool)
 	// Locks are the settings this node's owner locked: the control plane can tighten them but
@@ -220,6 +224,7 @@ func New(cfg Config) *Agent {
 		dir = cfg.StateDir
 	}
 	a.classes = newFieldClasses(cfg.Registry, dir, log)
+	a.classes.every = cfg.SchemaEvery
 	a.classes.model = cfg.FieldModel
 	a.masking = a.maskingFrom(cfg.Masking)
 	cfg.Recorder.SetSend(func(m *agentv2.LockRefused) bool {

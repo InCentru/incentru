@@ -56,6 +56,9 @@ type LearnedClasses struct {
 	Schema map[string]connector.FieldClass `json:"schema,omitempty"`
 	// Learned is when the schema was read.
 	Learned time.Time `json:"learned"`
+	// Tried is when the system was last asked for its schema, whether it answered or not. It is
+	// kept only where Config.SchemaEvery is set.
+	Tried time.Time `json:"tried,omitzero"`
 	// Fields are every field seen, by lower-case name.
 	Fields map[string]CatalogueField `json:"fields,omitempty"`
 	// Baseline is the connection's first inventory: a field first seen more than a day after it
@@ -118,6 +121,9 @@ type fieldClasses struct {
 	// lang is the language the reasons Evidence gives are written in; "" is English.
 	lang string
 
+	// every is Config.SchemaEvery.
+	every time.Duration
+
 	mu        sync.Mutex
 	conns     map[string]LearnedClasses
 	declared  map[string]map[string]connector.FieldClass // fields a connection's settings list
@@ -173,7 +179,8 @@ func (f *fieldClasses) declare(id, key string, classes map[string]connector.Fiel
 }
 
 // learn reads connection id's schema when its connector can and it was not read in the last hour,
-// and adds the fields it lists to the catalogue. A failure is logged and keeps what was learned
+// or, with every set, by any process on the node in that time. It adds the fields the schema lists
+// to the catalogue. A failure is logged and keeps what was learned
 // before.
 func (f *fieldClasses) learn(ctx context.Context, id, key string, config map[string]any) {
 	if f == nil {
@@ -192,6 +199,16 @@ func (f *fieldClasses) learn(ctx context.Context, id, key string, config map[str
 	if time.Since(f.attempted[id]) < relearnAfter {
 		f.mu.Unlock()
 		return
+	}
+	if f.every > 0 {
+		c, now := f.conns[id], f.now().UTC()
+		if now.Sub(later(c.Learned, c.Tried)) < f.every {
+			f.mu.Unlock()
+			return
+		}
+		c.Tried = now
+		f.conns[id] = c
+		f.save(id, true)
 	}
 	f.attempted[id] = time.Now()
 	f.mu.Unlock()
@@ -322,6 +339,13 @@ func saveFieldClasses(dir, id string, c LearnedClasses) (LearnedClasses, error) 
 	return c, os.Rename(tmp, path)
 }
 
+func later(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
+}
+
 // mergeCatalogue combines two copies of one connection's catalogue: every field of either, seen
 // at the earlier time, with the larger of each count, so neither copy's findings are lost. The
 // schema read last wins.
@@ -329,6 +353,7 @@ func mergeCatalogue(a, b LearnedClasses) LearnedClasses {
 	if b.Learned.After(a.Learned) {
 		a.Schema, a.Learned = b.Schema, b.Learned
 	}
+	a.Tried = later(a.Tried, b.Tried)
 	if a.Connector == "" {
 		a.Connector = b.Connector
 	}

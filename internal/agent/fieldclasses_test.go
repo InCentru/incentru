@@ -5,6 +5,7 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -202,5 +203,43 @@ func TestLocalModelOnlyTightens(t *testing.T) {
 	// "state" is on the built-in list: the model agreeing changes nothing, and could not loosen it
 	if c := s.Class("state", "l"); c.Class != masking.Organisational || c.Source != masking.SourceBuiltIn {
 		t.Fatalf("state: %+v", c)
+	}
+}
+
+// schemaCount is listing, counting how often its schema is read.
+type schemaCount struct {
+	listing
+	n   *int
+	err error
+}
+
+func (c schemaCount) FieldClasses(ctx context.Context, config map[string]any) (map[string]connector.FieldClass, error) {
+	*c.n++
+	if c.err != nil {
+		return nil, c.err
+	}
+	return c.listing.FieldClasses(ctx, config)
+}
+
+func TestSchemaEveryCountsTheReadsOfOtherAgents(t *testing.T) {
+	for name, c := range map[string]struct {
+		every time.Duration
+		err   error
+		want  int
+	}{
+		"each agent for itself":  {0, nil, 2},
+		"shared":                 {time.Hour, nil, 1},
+		"shared, and it failed":  {time.Hour, errors.New("no more calls"), 1},
+		"shared, and it is time": {time.Nanosecond, nil, 2},
+	} {
+		n, dir := 0, t.TempDir()
+		for range 2 {
+			a := New(Config{Registry: connector.NewRegistry(schemaCount{n: &n, err: c.err}), FieldClassesDir: dir, SchemaEvery: c.every})
+			a.classes.learn(context.Background(), "l", "listing", map[string]any{})
+			time.Sleep(time.Millisecond)
+		}
+		if n != c.want {
+			t.Errorf("%s: read %d times, want %d", name, n, c.want)
+		}
 	}
 }

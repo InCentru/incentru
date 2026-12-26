@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/fileutil"
 )
@@ -45,9 +46,9 @@ const (
 	// changesMax is the size at which the changes file moves to changes.1 and starts afresh.
 	changesMax = 4 << 20
 	// KeepChanges is how long noticed changes are kept; KeepOwn how long incentru remembers the
-	// changes it made itself.
+	// changes it made itself, longer than the longest time between two reads of a list.
 	KeepChanges = 180 * 24 * time.Hour
-	KeepOwn     = 48 * time.Hour
+	KeepOwn     = contract.MaxIndexEvery + 24*time.Hour
 )
 
 // Event is a change noticed in a system between two refreshes.
@@ -106,9 +107,12 @@ func Diff(prev, next *Snapshot, whole func(kind, entry string) bool, now time.Ti
 			}
 		}
 	}
-	_, hadPeople := prev.Labels[KindPerson]
-	if hadPeople || len(prev.Accounts) > 0 {
-		pg, ng := membership(prev), membership(next)
+	hadGroups := prev.lists(KindGroup, "") || len(prev.Groups) > 0
+	if prev.lists(KindPerson, "") || len(prev.Accounts) > 0 {
+		pg, ng := map[string][]string{}, map[string][]string{}
+		if hadGroups {
+			pg, ng = membership(prev), membership(next)
+		}
 		old := map[string]*Account{}
 		for i := range prev.Accounts {
 			old[prev.Accounts[i].ID] = &prev.Accounts[i]
@@ -151,8 +155,7 @@ func Diff(prev, next *Snapshot, whole func(kind, entry string) bool, now time.Ti
 			}
 		}
 	}
-	_, hadGroups := prev.Labels[KindGroup]
-	if hadGroups || len(prev.Groups) > 0 {
+	if hadGroups {
 		old := map[string]*Group{}
 		for i := range prev.Groups {
 			old[prev.Groups[i].ID] = &prev.Groups[i]
@@ -357,39 +360,50 @@ func (s *Store) owns(since time.Time) []own {
 
 // Keep marks Own the events incentru made itself: those whose connection had a successful change
 // in the activity record from since on, and whose thing (its id, address, login or title) is
-// among the values of a change incentru noted then. A value the thing gained, lost or took on,
-// such as a status or a role, does not count: another thing may take on the same value from
-// outside incentru meanwhile, and that change is noticed.
-func (s *Store) Keep(events []Event, connName string, entries []activity.Entry, since time.Time) []Event {
-	changed := false
-	for _, e := range entries {
-		if e.Connection == connName && e.Change && e.OK && !e.DryRun && !e.Time.Before(since) {
-			changed = true
-			break
-		}
-	}
-	if !changed || len(events) == 0 {
+// among the values of a change incentru noted then. since says of each event from when on the
+// change can have been made, and record reads the activity record from a time on. A value the
+// thing gained, lost or took on, such as a status or a role, does not count: another thing may
+// take on the same value from outside incentru meanwhile, and that change is noticed.
+func (s *Store) Keep(events []Event, connName string, record func(from time.Time) []activity.Entry, since func(Event) time.Time) []Event {
+	if len(events) == 0 {
 		return events
 	}
-	hashes := map[string]bool{}
-	for _, o := range s.owns(since) {
+	from := since(events[0])
+	for _, e := range events[1:] {
+		if t := since(e); t.Before(from) {
+			from = t
+		}
+	}
+	var changed time.Time // the last change through incentru
+	for _, e := range record(from) {
+		if e.Connection == connName && e.Change && e.OK && !e.DryRun {
+			changed = later(changed, e.Time)
+		}
+	}
+	if changed.Before(from) {
+		return events
+	}
+	noted := map[string]time.Time{} // when each value was last in a change
+	for _, o := range s.owns(from) {
 		if o.Conn != events[0].Conn {
 			continue
 		}
 		for _, h := range o.Hashes {
-			hashes[h] = true
+			noted[h] = later(noted[h], o.Time)
 		}
 	}
 	out := make([]Event, 0, len(events))
 	for _, e := range events {
-		mine := false
+		at := since(e)
 		for _, v := range []string{e.Item.ID, e.Item.Email, e.Item.Login, e.Item.Title} {
-			if v != "" && hashes[hashValue(v)] {
-				mine = true
+			if v == "" || changed.Before(at) {
+				continue
+			}
+			if t, ok := noted[hashValue(v)]; ok && !t.Before(at) {
+				e.Own = true
 				break
 			}
 		}
-		e.Own = mine
 		out = append(out, e)
 	}
 	return out

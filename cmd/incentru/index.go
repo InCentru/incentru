@@ -15,6 +15,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/access"
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/connector"
@@ -30,7 +31,7 @@ const indexUsage = `Usage: incentru index <command> [flags]
 
 incentru keeps a list of the people, groups and other things (pages, orders, tickets, files...)
 in each system on this machine, encrypted, so they can be found quickly. It refreshes every
-15 minutes while the Client or 'incentru up' runs.
+15 minutes, or as often as the system's integration says, while the Client or 'incentru up' runs.
 
 Commands:
   status [--json]          where each system's list stands
@@ -138,7 +139,7 @@ func indexRead(directory, locksFile string, getenv func(string) string) func(con
 			func(conn *agentv2.Connection) *agentv2.Task {
 				return &agentv2.Task{TimeoutMs: uint64(indexReadTime.Milliseconds()), MaxOutputBytes: agent.MaxLocalOutputBytes, Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
 					Connector: c.Connector, Action: action, InputJson: raw, Connection: conn}}}
-			})
+			}, func(cfg *agent.Config) { cfg.SchemaEvery = schemaEvery(ic.Spec) })
 		if err != nil {
 			return nil, err
 		}
@@ -155,6 +156,20 @@ func indexRead(directory, locksFile string, getenv func(string) string) func(con
 		}
 		return out, nil
 	}
+}
+
+// schemaEvery is how often a system is asked for its schema while its lists are read: once an
+// hour, or as seldom as every list of it is worth reading, since that is a call too.
+func schemaEvery(spec *contract.Index) time.Duration {
+	var least time.Duration
+	if spec != nil {
+		for i := range spec.Kinds {
+			if d := spec.Kinds[i].Interval(); i == 0 || d < least {
+				least = d
+			}
+		}
+	}
+	return max(time.Hour, least)
 }
 
 // openIndex opens the index of the state directory, under the node's local key.
@@ -313,13 +328,19 @@ func indexStatus(directory, locksFile string, getenv func(string) string, asJSON
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
-	all := map[string]index.Status{}
-	if store, err := local.Open(directory); err == nil && store.HasKey() {
-		if st, err := openIndex(directory); err == nil {
-			all = st.Statuses()
+	all, every := map[string]index.Status{}, index.DefaultEvery
+	if store, err := local.Open(directory); err == nil {
+		if store.HasKey() {
+			if st, err := openIndex(directory); err == nil {
+				all = st.Statuses()
+			}
+		}
+		if data, err := store.Load(); err == nil && data.Settings.IndexEveryMinutes > 0 {
+			every = time.Duration(data.Settings.IndexEveryMinutes) * time.Minute
 		}
 	}
 	var rows []index.Status
+	slow := map[string][]string{} // by connection, a line for each list that says how often it is worth reading
 	for _, c := range conns {
 		s, ok := all[c.ID]
 		switch {
@@ -331,6 +352,20 @@ func indexStatus(directory, locksFile string, getenv func(string) string, asJSON
 			s.State = "waiting"
 		}
 		s.Conn, s.Name = c.ID, c.Name
+		if c.Spec != nil && !c.Off {
+			for i := range c.Spec.Kinds {
+				if k := &c.Spec.Kinds[i]; k.Interval() > 0 {
+					last := "not read yet"
+					if l := s.List(k); l != nil && !l.Read.IsZero() {
+						last = "last read " + l.Read.Local().Format("2006-01-02 15:04")
+					}
+					slow[c.ID] = append(slow[c.ID], k.Label+": "+last+", at most every "+hoursText(index.ListEvery(k, every)))
+				}
+			}
+		}
+		for i := range s.Lists {
+			s.Lists[i].Of = "" // says nothing to a reader
+		}
 		rows = append(rows, s)
 	}
 	if asJSON {
@@ -363,9 +398,24 @@ func indexStatus(directory, locksFile string, getenv func(string) string, asJSON
 		for _, u := range s.Unread {
 			fmt.Fprintf(w, "\t%s\t\t\t\t\n", unreadText(u))
 		}
+		for _, line := range slow[s.Conn] {
+			fmt.Fprintf(w, "\t%s\t\t\t\t\n", line)
+		}
 	}
 	w.Flush()
 	return 0
+}
+
+// hoursText writes d in hours when it is whole hours, and in minutes otherwise.
+func hoursText(d time.Duration) string {
+	n, unit := int(d/time.Hour), "hour"
+	if d%time.Hour != 0 {
+		n, unit = int(d/time.Minute), "minute"
+	}
+	if n == 1 {
+		return unit
+	}
+	return strconv.Itoa(n) + " " + unit + "s"
 }
 
 var stateWords = map[string]string{

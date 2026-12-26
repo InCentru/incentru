@@ -6,6 +6,9 @@ package index
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -25,12 +28,16 @@ const (
 	DefaultEvery = 15 * time.Minute
 	// DefaultLimit is the most things kept per connection when its settings do not say.
 	DefaultLimit = 50_000
-	// fullEvery is how old the last full refresh may be before an incremental one is not enough.
+	// fullEvery is how old the last whole read of a list may be before reading only what changed is
+	// not enough, for a list that does not say how often it is worth reading.
 	fullEvery = 2 * time.Hour
+	// retryAfter is how long after a failure a list that says how often it is worth reading is
+	// tried again, unless that is sooner.
+	retryAfter = time.Hour
 	// maxGroupsWithMembers is how many groups' members one refresh lists with a members action.
 	maxGroupsWithMembers = 500
-	// overlap is how far back an incremental refresh and the activity check reach before the
-	// previous refresh, so nothing falls between two.
+	// overlap is how far back an incremental read and the activity check reach before the
+	// previous read, so nothing falls between two.
 	overlap = 5 * time.Minute
 )
 
@@ -108,7 +115,7 @@ func (r *Refresher) Run(ctx context.Context) {
 	}
 }
 
-// Refresh refreshes the connection called name now, or every connection when name is "". It
+// Refresh reads every list of the connection called name now, or every connection when name is "". It
 // returns ErrBusy when a refresh is running already.
 func (r *Refresher) Refresh(ctx context.Context, name string) error {
 	return r.refresh(ctx, name, false)
@@ -144,8 +151,10 @@ func (r *Refresher) refresh(ctx context.Context, name string, dueOnly bool) erro
 			continue
 		case dueOnly && st.State == StateFailed && r.now().Sub(st.Tried) < r.every():
 			continue
+		case dueOnly && !r.due(c, st, r.now()):
+			continue
 		}
-		if err := r.refreshOne(ctx, c); err != nil {
+		if err := r.refreshOne(ctx, c, dueOnly); err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
@@ -183,7 +192,9 @@ func (r *Refresher) setStatus(c Conn, st Status, state, errText string) {
 	_ = r.Store.SetStatus(st)
 }
 
-func (r *Refresher) refreshOne(ctx context.Context, c Conn) error {
+// refreshOne reads the connection's lists, or with dueOnly those that are due, and keeps what the
+// previous snapshot had of the others.
+func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error {
 	start := r.now()
 	prev, err := r.Store.Load(c.ID)
 	if err != nil {
@@ -193,119 +204,208 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn) error {
 	st.Fetched, st.Tried = 0, start
 	r.setStatus(c, st, StateRefreshing, "")
 
-	full := prev == nil || prev.Format < snapFormat || start.Sub(prev.LastFull) > fullEvery
 	limit := cmp.Or(c.Limit, DefaultLimit)
 	next := &Snapshot{Format: snapFormat, Conn: c.ID, ConnName: c.Name, Connector: c.Connector, At: start, Labels: map[string]string{}}
-	if !full {
-		next.LastFull = prev.LastFull
-	}
 	read := func(ctx context.Context, action string, input map[string]any) (map[string]any, error) {
 		return r.Read(ctx, c, action, input)
 	}
-	fetched, readable := 0, 0
 	type listed struct{ kind, entry string }
-	whole := map[listed]bool{} // the entries whose list was read whole, not only what changed
-	var refused error
-	var unread []UnreadKind
-	for i := range c.Spec.Kinds {
-		k := &c.Spec.Kinds[i]
-		entry := entryOf(c.Spec.Kinds, i)
-		if _, ok := next.Labels[k.Kind]; !ok {
-			next.Labels[k.Kind] = k.Label
-		}
-		next.Entries = append(next.Entries, SnapshotEntry{Kind: k.Kind, Label: k.Label})
-		var since time.Time
-		// An entry the previous refresh did not read is listed whole, so nothing that changed
-		// meanwhile is missed.
-		incremental := !full && k.Since != nil && entryRead(prev, k.Kind, entry)
-		if incremental {
-			since = prev.At.Add(-overlap)
-		}
-		var rows []connector.IndexRow
-		before := fetched
-		all, err := connector.ListIndex(ctx, k, c.Config, since, read, func(page []connector.IndexRow) bool {
-			room := limit - fetched
-			if len(page) > room {
-				page, next.Partial = page[:max(room, 0)], true
+	var (
+		// fetched counts the things in next, asked the lists the system was asked for and gave or
+		// refused, readable the lists whose things are known.
+		fetched, asked, readable int
+		whole                    = map[listed]bool{} // the entries whose list was read whole, not only what changed
+		before                   = map[listed]*ListStatus{}
+		changesOnly              bool
+		refused, failed          error
+		unread                   []UnreadKind
+		lists                    []ListStatus
+	)
+	// keep puts what the previous snapshot had of the i-th entry into next.
+	keep := func(i int, l ListStatus) {
+		k, entry := &c.Spec.Kinds[i], entryOf(c.Spec.Kinds, i)
+		e := SnapshotEntry{Kind: k.Kind, Label: k.Label, Unread: notRead}
+		if prev != nil && prev.lists(k.Kind, entry) {
+			e.Unread = ""
+			if pe := prev.entry(k.Kind, entry); pe != nil {
+				e.Unread = pe.Unread
 			}
-			rows = append(rows, page...)
-			fetched += len(page)
-			st.Fetched = fetched
-			r.setStatus(c, st, StateRefreshing, "")
-			return !next.Partial
-		})
-		if code := refusal(err); code != "" {
-			// The connection may not read this entry, or the system does not have it: keep what
-			// the previous snapshot had of it and go on with the others.
-			fetched = before
-			refused = cmp.Or(refused, err)
-			next.Entries[len(next.Entries)-1].Unread = code
-			unread = append(unread, UnreadKind{Kind: k.Kind, Label: k.Label, Code: code})
+		}
+		next.Entries = append(next.Entries, e)
+		if e.Unread == notRead {
+			// Without a status the list is due at the next refresh; a failure says when to try again.
+			if l.Error != "" {
+				lists = append(lists, l)
+			}
+			return
+		}
+		if e.Unread != "" {
 			carry(next, prev, k.Kind, entry)
-			continue
+		} else {
+			// Its things count towards the limit as if they were read now, so the lists after it
+			// are cut at the same place in every refresh.
+			n, cut := trim(next, k.Kind, carry(next, prev, k.Kind, entry), limit-fetched)
+			fetched += n
+			l.Cut = l.Cut || cut
+			next.Partial = l.Cut
+			if l.Error == "" {
+				readable++
+			}
 		}
-		if err != nil {
-			r.setStatus(c, st, StateFailed, err.Error())
-			return err
+		if k.Kind == KindGroup && k.Members != nil {
+			next.MembersUnread = prev.MembersUnread
 		}
-		readable++
-		add(next, k, entry, rows, incremental, prev)
-		whole[listed{k.Kind, entry}] = all && !incremental
+		for _, u := range st.Unread {
+			if u.Kind == k.Kind && u.Label == k.Label {
+				unread = append(unread, u)
+			}
+		}
+		lists = append(lists, l)
+	}
+	for i := range c.Spec.Kinds {
 		if next.Partial {
 			break
 		}
-	}
-	if readable == 0 && refused != nil {
-		// Every list was refused: the connection's credentials are wrong rather than one
-		// permission missing.
-		r.setStatus(c, st, StateFailed, refused.Error())
-		return refused
-	}
-	for i := range c.Spec.Kinds {
-		k := &c.Spec.Kinds[i]
-		if k.Kind != KindGroup || k.Members == nil || unreadEntry(next, KindGroup) {
+		k, entry := &c.Spec.Kinds[i], entryOf(c.Spec.Kinds, i)
+		if _, ok := next.Labels[k.Kind]; !ok {
+			next.Labels[k.Kind] = k.Label
+		}
+		old := st.List(k)
+		before[listed{k.Kind, entry}] = old
+		l := ListStatus{Kind: k.Kind, Label: k.Label}
+		if old != nil {
+			l = *old
+		}
+		of := listOf(c, k)
+		if failed != nil || dueOnly && !r.listDue(old, k, of, prev != nil, start) {
+			keep(i, l)
 			continue
 		}
-		next.MembersUnread = next.MembersUnread || len(next.Groups) > maxGroupsWithMembers
-		var had map[string][]string
-		for gi := range next.Groups[:min(len(next.Groups), maxGroupsWithMembers)] {
-			g := &next.Groups[gi]
-			if had != nil {
-				g.Members = had[g.ID]
-				continue
-			}
-			members, err := connector.ListMembers(ctx, k.Members, c.Config,
-				map[string]any{"id": g.ID, "title": g.Name, "email": g.Email}, read)
-			if code := refusal(err); code != "" {
-				// Keep the members the previous snapshot had, for this group and the rest.
-				had, next.MembersUnread = map[string][]string{}, true
-				if prev != nil {
-					for _, pg := range prev.Groups {
-						had[pg.ID] = pg.Members
-					}
-				}
-				g.Members = had[g.ID]
-				unread = append(unread, UnreadKind{Kind: KindGroup, Label: k.Label, Code: code})
-				continue
-			}
-			if err != nil {
-				r.setStatus(c, st, StateFailed, err.Error())
-				return err
-			}
-			g.Members = members
+		// Only what changed is enough when the list was read whole not long ago. An entry the
+		// previous refresh did not read is listed whole, so nothing that changed meanwhile is missed.
+		incremental := k.Since != nil && prev != nil && entryRead(prev, k.Kind, entry) &&
+			l.Of == of && !l.Cut && start.Sub(l.Whole) < wholeEvery(k)
+		var since time.Time
+		if incremental {
+			since = l.Read.Add(-overlap)
 		}
+		var rows []connector.IndexRow
+		room, cut, n, membersRefused := limit-fetched, false, 0, ""
+		all, err := connector.ListIndex(ctx, k, c.Config, since, read, func(page []connector.IndexRow) bool {
+			if left := room - len(rows); len(page) > left {
+				page, cut = page[:max(left, 0)], true
+			}
+			rows = append(rows, page...)
+			st.Fetched = fetched + len(rows)
+			r.setStatus(c, st, StateRefreshing, "")
+			return !cut
+		})
+		if err == nil {
+			var over bool
+			n, over = trim(next, k.Kind, add(next, k, entry, rows, incremental, prev), room)
+			cut = cut || over
+			if k.Kind == KindGroup && k.Members != nil {
+				if membersRefused, err = listMembers(ctx, c, k.Members, prev, next, read); err != nil {
+					next.Groups, next.MembersUnread = nil, false
+				}
+			}
+		}
+		if err != nil && ctx.Err() != nil {
+			r.setStatus(c, st, StateFailed, err.Error())
+			return err
+		}
+		l.Tried, l.Error = start, ""
+		if l.Of != of {
+			l.Of, l.Whole = of, time.Time{}
+		}
+		if code := refusal(err); code != "" {
+			// The connection may not read this entry, or the system does not have it: keep what
+			// the previous snapshot had of it and go on with the others.
+			asked++
+			refused = cmp.Or(refused, err)
+			next.Entries = append(next.Entries, SnapshotEntry{Kind: k.Kind, Label: k.Label, Unread: code})
+			unread = append(unread, UnreadKind{Kind: k.Kind, Label: k.Label, Code: code})
+			carry(next, prev, k.Kind, entry)
+			// Once it can be read again, it is read whole.
+			l.Cut, l.Whole = false, time.Time{}
+			lists = append(lists, l)
+			continue
+		}
+		if err != nil {
+			// The system may be down or out of calls, so nothing more is asked of it now.
+			failed, l.Error = err, err.Error()
+			keep(i, l)
+			continue
+		}
+		asked++
+		readable++
+		fetched += n
+		next.Entries = append(next.Entries, SnapshotEntry{Kind: k.Kind, Label: k.Label})
+		if membersRefused != "" {
+			unread = append(unread, UnreadKind{Kind: KindGroup, Label: k.Label, Code: membersRefused})
+		}
+		l.Read, l.Cut = start, cut
+		if incremental {
+			changesOnly = true
+		} else {
+			l.Whole = start
+		}
+		whole[listed{k.Kind, entry}] = all && !incremental
+		next.Partial = cut
+		lists = append(lists, l)
 	}
-	if full && !next.Partial {
+	if readable == 0 && (refused != nil || failed != nil) || asked == 0 && failed != nil {
+		// Nothing was read. When every list was refused, the connection's credentials are wrong
+		// rather than one permission missing, so that is a failure of each list too.
+		err := cmp.Or(failed, refused)
+		for i := range lists {
+			if l := &lists[i]; l.Tried.Equal(start) && l.Error == "" {
+				l.Error = err.Error()
+			}
+		}
+		st.Lists = lists
+		r.setStatus(c, st, StateFailed, err.Error())
+		return err
+	}
+	// failing is why a list could not be read when it was last tried, now or in an earlier refresh.
+	failing := ""
+	for _, l := range lists {
+		failing = cmp.Or(failing, l.Error)
+	}
+	if !changesOnly && !next.Partial && failing == "" {
 		next.LastFull = start
+	} else if prev != nil {
+		next.LastFull = prev.LastFull
 	}
 	events := Diff(prev, next, func(kind, entry string) bool { return whole[listed{kind, entry}] }, start)
 	if err := r.Store.keepGone(c, prev, next, whole[listed{KindPerson, ""}], start); err != nil {
 		r.log().Warn("the people no longer in a system could not be saved", "connection", c.Name, "error", err)
 	}
 	if len(events) > 0 && prev != nil {
-		since := prev.At.Add(-overlap)
-		entries, _ := activity.Read(r.Activity, since)
-		events = r.Store.Keep(events, c.Name, entries, since)
+		lastRead := func(kind, entry string, removed bool) time.Time {
+			l := before[listed{kind, entry}]
+			switch {
+			case l != nil && removed && !l.Whole.IsZero():
+				return l.Whole
+			case l != nil && !l.Read.IsZero():
+				return l.Read
+			}
+			return prev.At
+		}
+		// A change can only have been made since the list that shows it was read before: whole,
+		// for a removal.
+		events = r.Store.Keep(events, c.Name, func(from time.Time) []activity.Entry {
+			entries, _ := activity.Read(r.Activity, from)
+			return entries
+		}, func(e Event) time.Time {
+			at := lastRead(e.Item.Kind, e.Item.Entry, e.Kind == Removed)
+			if e.Kind == GroupsChanged {
+				if g := lastRead(KindGroup, "", false); g.Before(at) {
+					at = g
+				}
+			}
+			return at.Add(-overlap)
+		})
 		if err := r.Store.Record(events); err != nil {
 			r.log().Warn("noticed changes could not be saved", "error", err)
 		}
@@ -315,17 +415,106 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn) error {
 		return err
 	}
 	st.People, st.Groups, st.Records = len(next.Accounts), len(next.Groups), len(next.Records)
-	st.Last, st.LastFull, st.Partial = start, next.LastFull, next.Partial
+	st.LastFull, st.Partial = next.LastFull, next.Partial
 	st.TookMS = r.now().Sub(start).Milliseconds()
-	st.Unread = unread
+	st.Unread, st.Lists = unread, lists
+	if failed != nil {
+		r.setStatus(c, st, StateFailed, failed.Error())
+		return failed
+	}
+	st.Last = start
+	if failing != "" {
+		r.setStatus(c, st, StateFailed, failing)
+		return nil
+	}
 	r.setStatus(c, st, StateIdle, "")
 	return nil
 }
 
-// unreadEntry says whether the snapshot did not read the first entry of kind.
-func unreadEntry(s *Snapshot, kind string) bool {
-	e := s.entry(kind, "")
-	return e == nil || e.Unread != ""
+// due says whether any list of the connection is due. Nothing after a list that was cut at the
+// limit is ever read, so nothing after it is due.
+func (r *Refresher) due(c Conn, st Status, now time.Time) bool {
+	_, have := r.Store.Stamps()[c.ID]
+	for i := range c.Spec.Kinds {
+		k := &c.Spec.Kinds[i]
+		l := st.List(k)
+		if r.listDue(l, k, listOf(c, k), have, now) {
+			return true
+		}
+		if l.Cut {
+			return false
+		}
+	}
+	return false
+}
+
+// listDue says whether the entry k is worth reading again: always when it does not say how
+// often, and otherwise once that time has passed since the system was last asked, when what it
+// lists changed (of, see listOf), or when there is no snapshot. l is the list's status, or nil.
+func (r *Refresher) listDue(l *ListStatus, k *contract.IndexKind, of string, have bool, now time.Time) bool {
+	every := k.Interval()
+	if every == 0 || l == nil || l.Of != of {
+		return true
+	}
+	since := now.Sub(l.Tried)
+	if l.Error != "" {
+		return since >= min(every, retryAfter)
+	}
+	return !have || since >= ListEvery(k, r.every())
+}
+
+// ListEvery is how often the entry's list is read: as often as it says, but never more often than
+// all, the setting for all systems.
+func ListEvery(k *contract.IndexKind, all time.Duration) time.Duration { return max(k.Interval(), all) }
+
+// wholeEvery is how old the last whole read of the entry may be before reading only what changed
+// is not enough: seven reads of a list that says how often it is worth reading, or as many as fit
+// in a week.
+func wholeEvery(k *contract.IndexKind) time.Duration {
+	every := k.Interval()
+	if every <= 0 {
+		return fullEvery
+	}
+	return max(fullEvery, min(7, contract.MaxIndexEvery/every)*every)
+}
+
+// listOf is a hash of all that decides what the entry's list holds: when it changes, what was
+// read before no longer counts.
+func listOf(c Conn, k *contract.IndexKind) string {
+	raw, _ := json.Marshal([]any{snapFormat, cmp.Or(c.Limit, DefaultLimit), k, c.Config})
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:8])
+}
+
+// listMembers reads the members of next's groups. When the system refuses one, that group and the
+// rest keep the members they had in prev, and code is the refusal's.
+func listMembers(ctx context.Context, c Conn, m *contract.IndexMembers, prev, next *Snapshot, read connector.IndexRead) (code string, err error) {
+	next.MembersUnread = len(next.Groups) > maxGroupsWithMembers
+	var had map[string][]string
+	for i := range next.Groups[:min(len(next.Groups), maxGroupsWithMembers)] {
+		g := &next.Groups[i]
+		if had != nil {
+			g.Members = had[g.ID]
+			continue
+		}
+		members, err := connector.ListMembers(ctx, m, c.Config,
+			map[string]any{"id": g.ID, "title": g.Name, "email": g.Email}, read)
+		if code = refusal(err); code != "" {
+			had, next.MembersUnread = map[string][]string{}, true
+			if prev != nil {
+				for _, pg := range prev.Groups {
+					had[pg.ID] = pg.Members
+				}
+			}
+			g.Members = had[g.ID]
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		g.Members = members
+	}
+	return code, nil
 }
 
 // entryOf is the Entry of the records the i-th index entry lists: "" for the first entry of its
@@ -355,12 +544,13 @@ func refusal(err error) string {
 	return ""
 }
 
-// carry copies what prev had of the entry (kind, entry) into s, for an entry this refresh could
-// not read.
-func carry(s, prev *Snapshot, kind, entry string) {
+// carry copies what prev had of the entry (kind, entry) into s, for an entry this refresh did
+// not read, and returns how many things that is.
+func carry(s, prev *Snapshot, kind, entry string) int {
 	if prev == nil {
-		return
+		return 0
 	}
+	size := s.Size()
 	switch kind {
 	case KindPerson:
 		s.Accounts = append(s.Accounts, prev.Accounts...)
@@ -373,11 +563,32 @@ func carry(s, prev *Snapshot, kind, entry string) {
 			}
 		}
 	}
+	return s.Size() - size
+}
+
+// trim cuts the n things of kind added to s last down to room. It returns how many are left, and
+// whether it cut any.
+func trim(s *Snapshot, kind string, n, room int) (int, bool) {
+	over := n - max(room, 0)
+	if over <= 0 {
+		return n, false
+	}
+	switch kind {
+	case KindPerson:
+		s.Accounts = s.Accounts[:len(s.Accounts)-over]
+	case KindGroup:
+		s.Groups = s.Groups[:len(s.Groups)-over]
+	default:
+		s.Records = s.Records[:len(s.Records)-over]
+	}
+	return n - over, true
 }
 
 // add puts an entry's rows into the snapshot. An incremental list holds only what changed, so it
-// is laid over what the previous snapshot had of that entry.
-func add(s *Snapshot, k *contract.IndexKind, entry string, rows []connector.IndexRow, incremental bool, prev *Snapshot) {
+// is laid over what the previous snapshot had of that entry. It returns how many things the entry
+// has.
+func add(s *Snapshot, k *contract.IndexKind, entry string, rows []connector.IndexRow, incremental bool, prev *Snapshot) int {
+	size := s.Size()
 	switch k.Kind {
 	case KindPerson:
 		var got []Account
@@ -423,6 +634,7 @@ func add(s *Snapshot, k *contract.IndexKind, entry string, rows []connector.Inde
 		}
 		s.Records = append(s.Records, got...)
 	}
+	return s.Size() - size
 }
 
 func overlay[T any](old, changed []T, id func(T) string) []T {
