@@ -30,7 +30,8 @@ const hubModule = `{"contract":1,"key":"hub","name":"Example Hub","kind":"builti
 "actions":{
   "list":{"title":"List issues","read_only":true,"input_schema":{"type":"object","properties":{
       "repository":{"title":"Repository","type":"string","x-kind":"other","x-list":"Repositories","x-field":"title"}}},
-    "output_schema":{"type":"object","properties":{"issues":{"type":"array","items":{"type":"object","properties":{"number":{"type":"integer"},"repository":{"type":"string"}}}}}}},
+    "output_schema":{"type":"object","properties":{"issues":{"type":"array","items":{"type":"object","properties":{"number":{"type":"integer"},"repository":{"type":"string"},
+      "parent":{"type":"object","properties":{"number":{"type":"integer"}}}}}}}}},
   "create":{"title":"Create an issue","input_schema":{"type":"object","properties":{
       "repository":{"title":"Repository","type":"string","x-kind":"other","x-list":"Repositories","x-field":"title"},"title":{"title":"Title","type":"string"}},"required":["repository"]},
     "output_schema":{"type":"object","properties":{"number":{"type":"integer"},"iid":{"type":"integer"},"repository":{"type":"string"}}}},
@@ -73,6 +74,7 @@ func hub(t *testing.T, st *Store, own map[string]string) (*Engine, *fake) {
 			{Kind: "issue", ID: "i2", Title: "Wrong price", Ref: "12", Within: "example/shop"},
 			{Kind: "issue", ID: "i3", Title: "Slow page", Ref: "13", Within: "example/website"},
 			{Kind: "issue", ID: "i4", Title: "Lost", Ref: "14"},
+			{Kind: "issue", ID: "i6", Title: "404", Ref: "16", Within: "example/website"},
 			{Kind: "issue", ID: "i5", Title: "Not listed", Ref: "15", Within: "example/new"},
 			{Kind: "ticket", ID: "k1", Title: "No email", Ref: "12", Within: "r2"},
 			{Kind: "task", ID: "a1", Title: "Call back", Ref: "3", Within: "t1"},
@@ -162,6 +164,10 @@ func TestAPickedThingBringsWhatItIsInside(t *testing.T) {
 	}
 }
 
+// firstIssue is a task of one's own that comments on the first issue it finds.
+var firstIssue = hubTask("", `{"key":"find","system":"hub","action":"list"},
+	{"key":"say","system":"hub","action":"comment","input":{"issue":{"from":{"step":"find","value":"issues.number"}},"repository":{"from":{"step":"find","value":"issues.repository"}}}}`)
+
 func hubTask(inputs, steps string) string {
 	return `{"name":"Comment","systems":{"hub":{"integration":"hub"}},"inputs":[` + inputs + `],"steps":[` + steps + `]}`
 }
@@ -180,6 +186,7 @@ func TestATaskOfOnesOwnKeepsAThingInItsPlace(t *testing.T) {
 			{"key":"say","system":"hub","action":"comment","each":{"step":"find","list":"issues"},"input":{"issue":{"item":"number"},"repository":{"item":"repository"}}}`),
 		"each_in": hubTask(askRepo, `{"key":"find","system":"hub","action":"list","input":{"repository":{"ask":"where"}}},
 			{"key":"say","system":"hub","action":"comment","each":{"step":"find","list":"issues"},"input":{"issue":{"item":"number"},"repository":{"ask":"where"}}}`),
+		"first": firstIssue,
 		"create": hubTask(askRepo, `{"key":"new","system":"hub","action":"create","input":{"repository":{"ask":"where"}}},
 			{"key":"say","system":"hub","action":"comment","input":{"issue":{"from":{"step":"new","value":"number"}},"repository":{"ask":"where"}}}`),
 		"later": hubTask(askIssue, `{"key":"new","system":"hub","action":"create","input":{"repository":{"always":"example/shop"}}},
@@ -196,6 +203,7 @@ func TestATaskOfOnesOwnKeepsAThingInItsPlace(t *testing.T) {
 		"asked, wrong":         {"asks", map[string]any{"which": link, "where": shop}, "Broken link is in example/website, not in example/shop."},
 		"a fixed repository":   {"fixed", map[string]any{"which": price}, `comment {"issue":12,"repository":"example/shop"}`},
 		"not the fixed one":    {"fixed", map[string]any{"which": link}, "Broken link is in example/website, not in example/shop."},
+		"the first of a list":  {"first", nil, `comment {"issue":12,"repository":"example/website"}`},
 		"both of one item":     {"each", nil, `comment {"issue":12,"repository":"example/website"}; comment {"issue":12,"repository":"example/shop"}`},
 		"the list's own":       {"each_in", map[string]any{"where": shop}, `comment {"issue":12,"repository":"example/shop"}`},
 		"created there":        {"create", map[string]any{"where": shop}, `create {"repository":"example/shop"}; comment {"issue":40,"repository":"example/shop"}`},
@@ -206,7 +214,21 @@ func TestATaskOfOnesOwnKeepsAThingInItsPlace(t *testing.T) {
 			t.Errorf("%s: %s, want %s", name, got, c.want)
 		}
 	}
+	// The first issue has no repository, and the next one's is not its own.
+	f.outs["list"] = map[string]any{"issues": []any{map[string]any{"number": 12}, map[string]any{"number": 13, "repository": "example/shop"}}}
+	f.mu.Lock()
+	f.calls = nil
+	f.mu.Unlock()
+	p, err := e.Plan(context.Background(), PrefixOwn+"first", Request{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if why := p.Blocked(); len(why) != 1 || why[0].English() != "The first Issue and the first Repository that came from List issues are not of the same thing." || len(f.changes()) > 0 {
+		t.Errorf("values of two issues: %v, sent %v", why, f.changes())
+	}
 	for name, file := range map[string]string{
+		"a number inside an item, the item's repository": hubTask("", `{"key":"find","system":"hub","action":"list"},
+			{"key":"say","system":"hub","action":"comment","each":{"step":"find","list":"issues"},"input":{"issue":{"item":"parent.number"},"repository":{"item":"repository"}}}`),
 		"a number of a list, a repository asked for": hubTask(askRepo, `{"key":"find","system":"hub","action":"list"},
 			{"key":"say","system":"hub","action":"comment","input":{"issue":{"from":{"step":"find","value":"issues.number"}},"repository":{"ask":"where"}}}`),
 		"an item, a repository asked for": hubTask(askRepo, `{"key":"find","system":"hub","action":"list"},
@@ -243,9 +265,10 @@ func TestANumberInAFileNeedsItsPlace(t *testing.T) {
 		"number and repository": {"action:hub:comment", "No,Repo\n12,example/website\n12,Example/Shop\n99,example/shop\nBroken link,example/shop\n",
 			map[string]string{"No": "issue", "Repo": "repository"}, nil,
 			[]string{`{"issue":12,"repository":"example/website"}`, `{"issue":12,"repository":"example/shop"}`, "99 is not in hub.", "Broken link is not in example/shop."}},
-		"without a repository": {"action:hub:comment", "No\nBroken link\n12\n13\n99\n", map[string]string{"No": "issue"}, nil,
+		"without a repository": {"action:hub:comment", "No\nBroken link\n12\n13\n99\n404\n", map[string]string{"No": "issue"}, nil,
 			[]string{`{"issue":12,"repository":"example/website"}`, "12 can be in more than one place: fill in Repository too.",
-				"13 can be in more than one place: fill in Repository too.", "99 can be in more than one place: fill in Repository too."}},
+				"13 can be in more than one place: fill in Repository too.", "99 can be in more than one place: fill in Repository too.",
+				"404 can be in more than one place: fill in Repository too."}},
 		"one repository for all": {"action:hub:comment", "No\n12\nSlow page\n", map[string]string{"No": "issue"}, map[string]any{"repository": shop},
 			[]string{`{"issue":12,"repository":"example/shop"}`, "Slow page is not in example/shop."}},
 		"a task of one's own": {"own:asks", "No,Repo\n12,example/website\n12,example/shop\n", map[string]string{"No": "which", "Repo": "where"}, nil,
@@ -351,7 +374,7 @@ func TestAFormAsksWhereAThingIs(t *testing.T) {
 	for _, c := range []struct {
 		place any
 		want  string
-	}{{website, "i1 i3"}, {"Example/Shop", "i2"}, {nil, "i1 i2 i3 i4 i5"}} {
+	}{{website, "i1 i3 i6"}, {"Example/Shop", "i2"}, {nil, "i1 i2 i3 i4 i5 i6"}} {
 		if got := found(c.place); got != c.want {
 			t.Errorf("inside %v: %s, want %s", c.place, got, c.want)
 		}

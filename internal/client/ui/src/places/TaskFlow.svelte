@@ -47,8 +47,8 @@
   let step = $state(0);
 
   let values = $state<Record<string, unknown>>({});
-  /** The people the task runs for, when it was started for several. */
   const places = placed(() => id, () => form?.inputs || [], { get: (key) => values[key], set: (key, v) => (values[key] = v) });
+  /** The people the task runs for, when it was started for several. */
   let group = $state.raw<Chosen[]>([]);
   let later = $state(false);
   let at = $state("");

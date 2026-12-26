@@ -237,10 +237,9 @@ func foundIn(v contract.OwnValue, each *contract.OwnEach) string {
 func samePlace(s contract.OwnStep, in contract.TaskInput, source map[string]contract.OwnValue) bool {
 	v, holder := s.Input[in.Key], s.Input[in.Within]
 	if v.Item != "" && holder.Item != "" {
-		return true
+		return sideBySide(v.Item, holder.Item)
 	}
-	if a, b := v.From, holder.From; a != nil && b != nil && a.Step == b.Step && a.Take != contract.TakeAll && b.Take != contract.TakeAll &&
-		a.Value[:strings.LastIndex(a.Value, ".")+1] == b.Value[:strings.LastIndex(b.Value, ".")+1] {
+	if fromOne(v.From, holder.From) && sideBySide(v.From.Value, holder.From.Value) {
 		return true
 	}
 	if holder.Item != "" || reflect.DeepEqual(holder, contract.OwnValue{}) {
@@ -252,6 +251,46 @@ func samePlace(s contract.OwnStep, in contract.TaskInput, source map[string]cont
 		}
 	}
 	return false
+}
+
+// fromOne says that a and b each take one value of the same earlier step.
+func fromOne(a, b *contract.OwnFrom) bool {
+	return a != nil && b != nil && a.Step == b.Step && a.Take != contract.TakeAll && b.Take != contract.TakeAll
+}
+
+// sideBySide says that the paths a and b name two values of the same object.
+func sideBySide(a, b string) bool {
+	return a[:strings.LastIndex(a, ".")+1] == b[:strings.LastIndex(b, ".")+1]
+}
+
+// sameRow says that the first value at the path a in what a step gave, and the first one at the
+// path b beside it, are of the same thing. Things without a value are passed over, so that the two
+// can be of different ones.
+func sameRow(out any, a, b string) bool {
+	at := strings.LastIndex(a, ".")
+	rows := bothAt(both{real: out}, splitPath(a[:max(at, 0)]))
+	first := func(path string) int {
+		return slices.IndexFunc(rows, func(r both) bool {
+			return slices.ContainsFunc(valuesAt(r.real, []string{path[at+1:]}), func(v any) bool { return !empty(v) })
+		})
+	}
+	return first(a) == first(b)
+}
+
+// strayed is why the values taken for the details from what an earlier step gave may not be sent: one
+// of them and what it is inside are of different things there. given is the path of a detail in what
+// the step gave, or "" for one that does not come from there. out is what it gave, and title the
+// step's.
+func strayed(form []contract.TaskInput, values map[string]any, given func(key string) string, out any, title string) *i18n.Msg {
+	for _, in := range form {
+		a, b := given(in.Key), given(in.Within)
+		if a == "" || b == "" || empty(values[in.Key]) || sameRow(out, a, b) {
+			continue
+		}
+		holder, _ := inputBy(form, in.Within)
+		return note(i18n.F("The first %s and the first %s that came from %s are not of the same thing.", i18n.M(in.Label), i18n.M(holder.Label), i18n.M(title)))
+	}
+	return nil
 }
 
 // fillPlaces fills in what the picked things are inside, for the inputs left empty. A place that is

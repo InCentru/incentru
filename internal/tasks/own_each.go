@@ -333,6 +333,15 @@ func (e *Engine) fillEach(p *Plan, s *System, d Def, part Part, shared map[strin
 			}
 			values[g.Key] = v
 		}
+		if s.Blocked = strayed(form, values, func(key string) string {
+			i := slices.IndexFunc(s.Given, func(g Given) bool { return g.Key == key })
+			if key == "" || i < 0 {
+				return ""
+			}
+			return s.Given[i].Item
+		}, row.real, s.Each.Title); s.Blocked != nil {
+			return nil
+		}
 		checked, none, err := check(ownForm(form, s.Given), values, e.cfg.Now())
 		if err != nil {
 			return err

@@ -722,6 +722,21 @@ func (s *System) found(p *Plan, form []contract.TaskInput, known map[string]any,
 			return false
 		}
 	}
+	for _, g := range s.Given {
+		if g.From == nil || empty(known[g.Key]) {
+			continue
+		}
+		out, _ := source(g.From.Step).output()
+		if s.Blocked = strayed(form, known, func(key string) string {
+			i := slices.IndexFunc(s.Given, func(x Given) bool { return x.Key == key })
+			if key == "" || i < 0 || !fromOne(g.From, s.Given[i].From) {
+				return ""
+			}
+			return s.Given[i].From.Value
+		}, out, g.Title); s.Blocked != nil {
+			return false
+		}
+	}
 	return later
 }
 

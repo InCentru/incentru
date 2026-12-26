@@ -223,7 +223,9 @@ func (f *finder) fill(s *index.Searcher, how names, label string) {
 					f.add(id, x)
 				}
 				for _, t := range append([]string{title}, more...) {
-					f.add(t, x)
+					y := x
+					y.byRef = f.field == contract.FieldRef && onlyDigits.MatchString(t) // it can be meant as a number
+					f.add(t, y)
 				}
 			}
 		}
