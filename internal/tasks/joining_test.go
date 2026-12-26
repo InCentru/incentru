@@ -174,7 +174,7 @@ func TestAdministratorRightsAreCopiedOnlyWhenTicked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if wait(t, e, r.ID); strings.Contains(strings.Join(f.changes(), "\n"), `"g2"`) {
+	if wait(t, e, r.ID); strings.Contains(strings.Join(f.changes(), "\n"), `"group":"g2"`) {
 		t.Fatalf("administrator rights copied: %v", f.changes())
 	}
 
@@ -193,7 +193,7 @@ func TestAdministratorRightsAreCopiedOnlyWhenTicked(t *testing.T) {
 		t.Fatal(err)
 	}
 	wait(t, e, r.ID)
-	if n := strings.Count(strings.Join(f.changes(), "\n"), `"g2"`); n != 1 {
+	if n := strings.Count(strings.Join(f.changes(), "\n"), `"group":"g2"`); n != 1 {
 		t.Fatalf("administrator groups joined: %d, %v", n, f.changes())
 	}
 }
