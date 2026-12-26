@@ -29,6 +29,9 @@ type Problem struct {
 	// Where names the part of the module, such as "actions.list_users.output_schema".
 	Where   string
 	Message string
+	// UndoOnly is set when nothing but an undo is affected: the module's actions and tasks run,
+	// and taking a change back fails.
+	UndoOnly bool
 }
 
 func (p Problem) String() string {
@@ -119,6 +122,18 @@ func (c *checker) declarativeFixtures(fsys fs.FS) {
 // Failed reports whether problems hold an error.
 func Failed(problems []Problem) bool {
 	return slices.ContainsFunc(problems, func(p Problem) bool { return p.Severity == "error" })
+}
+
+// Released are the problems of a module that is released, whose files can no longer change: an
+// error that only makes an undo fail is a warning, since everything else in the module works.
+func Released(problems []Problem) []Problem {
+	out := slices.Clone(problems)
+	for i := range out {
+		if out[i].UndoOnly {
+			out[i].Severity = "warning"
+		}
+	}
+	return out
 }
 
 type checker struct {

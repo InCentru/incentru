@@ -21,8 +21,8 @@ var PickFields = []string{"id", "email", "login", contract.FieldTitle, contract.
 var readsItem = regexp.MustCompile(`(^|[^.\w'"])item\b`)
 
 // CheckTasks checks the steps of a module's tasks beyond what Parse refuses: every expression
-// compiles, every required input of a step's action (and of an action's undo that builds its
-// input) is mapped, and what every action's input schema says for the form a person fills in is
+// compiles, every required input of a step's action is mapped, every undo gets the inputs its
+// action requires, and what every action's input schema says for the form a person fills in is
 // something incentru knows. It warns about the inputs that have no title.
 func CheckTasks(m *Module) []Problem {
 	c := &checker{}
@@ -57,9 +57,14 @@ func CheckTasks(m *Module) []Problem {
 				continue
 			}
 			c.stepInput(where, s.Action, a, s.Input)
-			if s.Undo != nil && s.Undo.Input != nil {
-				if u := m.Actions[s.Undo.Action]; u != nil {
+			if s.Undo != nil {
+				u := m.Actions[s.Undo.Action]
+				switch {
+				case u == nil:
+				case len(s.Undo.Input) > 0:
 					c.stepInput(where+".undo", s.Undo.Action, u, s.Undo.Input)
+				default:
+					c.stepUndo(where+".undo", s, u)
 				}
 			}
 		}
@@ -73,7 +78,11 @@ func CheckTasks(m *Module) []Problem {
 		}
 	}
 	for _, key := range slices.Sorted(maps.Keys(m.Actions)) {
-		if u := m.Actions[key].Undo; len(u.Input) > 0 {
+		u := m.Actions[key].Undo
+		if target := m.Actions[u.Action]; target != nil && len(u.Input) == 0 {
+			c.actionUndo("actions."+key+".undo", key, m.Actions[key], u.Action, target)
+		}
+		if len(u.Input) > 0 {
 			where := "actions." + key + ".undo"
 			for _, f := range slices.Sorted(maps.Keys(u.Input)) {
 				if _, err := program(u.Input[f]); err != nil {
@@ -244,22 +253,10 @@ func (c *checker) titles(m *Module) {
 // about mapped inputs its schema does not describe.
 func (c *checker) stepInput(where, action string, a *contract.Action, input map[string]string) {
 	props, described := a.InputSchema["properties"].(map[string]any)
-	required := slices.Clone(a.Require)
-	if r, ok := a.InputSchema["required"].([]any); ok {
-		for _, k := range r {
-			if s, ok := k.(string); ok && !slices.Contains(required, s) {
-				required = append(required, s)
-			}
+	for _, k := range needs(a) {
+		if _, ok := input[k]; !ok {
+			c.errorf(where, "the step gives the action %q no %q, which it needs", action, k)
 		}
-	}
-	for _, k := range required {
-		if _, ok := input[k]; ok {
-			continue
-		}
-		if _, ok := a.Defaults[k]; ok {
-			continue
-		}
-		c.errorf(where, "the step gives the action %q no %q, which it needs", action, k)
 	}
 	if !described {
 		return
@@ -269,6 +266,90 @@ func (c *checker) stepInput(where, action string, a *contract.Action, input map[
 			c.warnf(where+".input."+k, "the action %q does not describe an input %q", action, k)
 		}
 	}
+}
+
+// needs are the inputs an action cannot run without: those it requires and has no default for.
+func needs(a *contract.Action) []string {
+	required := slices.Clone(a.Require)
+	if r, ok := a.InputSchema["required"].([]any); ok {
+		for _, k := range r {
+			if s, ok := k.(string); ok && !slices.Contains(required, s) {
+				required = append(required, s)
+			}
+		}
+	}
+	return slices.DeleteFunc(required, func(k string) bool {
+		_, ok := a.Defaults[k]
+		return ok
+	})
+}
+
+// actionUndo checks an action's undo that has no input of its own, which gets the input the
+// action was sent. An input the undo needs and the action does not take is an error. One the
+// action can run without is a warning, also when the action has a default for it: a default is
+// not part of the input that was sent.
+func (c *checker) actionUndo(where, action string, a *contract.Action, undo string, target *contract.Action) {
+	props, _ := a.InputSchema["properties"].(map[string]any)
+	required, always := needs(target), needs(a)
+	var missing, optional []string
+	for _, k := range required {
+		if slices.Contains(always, k) {
+			continue
+		}
+		if _, ok := props[k]; ok || slices.Contains(a.Require, k) {
+			optional = append(optional, k)
+		} else {
+			missing = append(missing, k)
+		}
+	}
+	write := undoWithInput(undo, required, func(k string) bool { return slices.Contains(always, k) })
+	switch {
+	case len(missing) > 0:
+		c.errorf(where, "it gets the input of %q, which has no %s, and %q needs it: write %s, where out is what %q returns",
+			action, quoted(missing), undo, write, action)
+	case len(optional) > 0:
+		c.warnf(where, "it gets the input of %q, which can run without %s, and %q needs it: write %s, where out is what %q returns",
+			action, quoted(optional), undo, write, action)
+	default:
+		return
+	}
+	c.out[len(c.out)-1].UndoOnly = true
+}
+
+// stepUndo checks a step's undo that has no input of its own, which gets the input the step sends.
+func (c *checker) stepUndo(where string, s contract.Step, target *contract.Action) {
+	required := needs(target)
+	sends := func(k string) bool { _, ok := s.Input[k]; return ok }
+	missing := slices.DeleteFunc(slices.Clone(required), sends)
+	if len(missing) == 0 {
+		return
+	}
+	c.errorf(where, "it gets the input of the step, which has no %s, and %q needs it: write %s, where out is what %q returns",
+		quoted(missing), s.Undo.Action, undoWithInput(s.Undo.Action, required, sends), s.Action)
+	c.out[len(c.out)-1].UndoOnly = true
+}
+
+// undoWithInput is the undo to write instead of one without input: each required input is read
+// from the input that was sent when it is always there, or else from the output.
+func undoWithInput(action string, required []string, sent func(string) bool) string {
+	fields := make([]string, len(required))
+	for i, k := range required {
+		from := "out.<field>"
+		if sent(k) {
+			from = "input." + k
+		}
+		fields[i] = fmt.Sprintf("%q: %q", k, from)
+	}
+	return fmt.Sprintf(`{"action": %q, "input": {%s}}`, action, strings.Join(fields, ", "))
+}
+
+// quoted lists keys for a message: "a", "b".
+func quoted(keys []string) string {
+	out := make([]string, len(keys))
+	for i, k := range keys {
+		out[i] = fmt.Sprintf("%q", k)
+	}
+	return strings.Join(out, ", ")
 }
 
 // EvalTask evaluates a task's expression with vars bound (StepScope); names the expression

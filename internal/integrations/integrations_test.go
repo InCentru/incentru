@@ -6,10 +6,14 @@ package integrations
 import (
 	"context"
 	"crypto/ed25519"
+	"encoding/json"
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/connector"
@@ -49,6 +53,47 @@ func TestInstallVerifiesAndLoads(t *testing.T) {
 	// Loading with keys that do not include the marketplace key leaves it out.
 	if got, errs := Load(dir, map[string]ed25519.PublicKey{}); len(got) != 0 || len(errs) != 1 {
 		t.Fatalf("load with other keys: %d loaded, %v", len(got), errs)
+	}
+}
+
+// A signed release whose undo can't get its input is installed: everything but that undo works.
+// A folder someone is writing is refused, so they see it before they release.
+func TestInstallWithAnUndoThatCannotRun(t *testing.T) {
+	mod := testmarket.Module(t, helpdesk, "1.0.0")
+	var doc map[string]any
+	if err := json.Unmarshal(mod["connector.json"].Data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	doc["language"] = 3
+	actions := doc["actions"].(map[string]any)
+	reopen := maps.Clone(actions["add_comment"].(map[string]any))
+	reopen["undo"] = "add_comment"
+	reopen["require"] = []string{"ticket_id"}
+	reopen["output"] = "{'ok': true}"
+	reopen["input_schema"] = map[string]any{"type": "object", "required": []string{"ticket_id"},
+		"properties": map[string]any{"ticket_id": map[string]any{"type": "string"}}}
+	delete(reopen, "requests")
+	delete(reopen, "vars")
+	actions["reopen_ticket"] = reopen
+	b, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mod["connector.json"] = &fstest.MapFile{Data: b}
+
+	m := testmarket.New(t)
+	m.PublishIndex(1, nil, m.Publish(t, mod))
+	if res, err := Install(context.Background(), source(t, m), t.TempDir(), "example_helpdesk", ""); err != nil || res.Version != "1.0.0" {
+		t.Fatalf("install the release: %+v %v", res, err)
+	}
+
+	from := t.TempDir()
+	if err := os.CopyFS(from, mod); err != nil {
+		t.Fatal(err)
+	}
+	_, problems, err := InstallDev(t.TempDir(), from)
+	if err == nil || !strings.Contains(fmt.Sprint(problems), `has no "body"`) || connector.Failed(connector.Released(problems)) {
+		t.Fatalf("install the folder: %v %v", problems, err)
 	}
 }
 

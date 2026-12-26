@@ -33,6 +33,10 @@ func TestBundledModulesMeetTheContract(t *testing.T) {
 			if !slices.Contains(coreModules, e.Name()) && strings.Contains(p.Message, "have no title") {
 				continue
 			}
+			// So are its undos, and a release keeps working when one of them can't.
+			if !slices.Contains(coreModules, e.Name()) && p.UndoOnly {
+				continue
+			}
 			t.Errorf("%s: %s", e.Name(), p)
 		}
 	}

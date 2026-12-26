@@ -135,7 +135,7 @@ func installed(dir string, r *marketplace.Release, keys map[string]ed25519.Publi
 // installRelease writes a release's module, whose files fsys holds and match r, after checking
 // it meets the contract and is the module r describes.
 func installRelease(dir string, r *marketplace.Release, doc json.RawMessage, sig marketplace.Signature, fsys fs.FS, from string) (Result, error) {
-	problems := connector.CheckModule(fsys)
+	problems := connector.Released(connector.CheckModule(fsys))
 	if connector.Failed(problems) {
 		var msgs []string
 		for _, p := range problems {

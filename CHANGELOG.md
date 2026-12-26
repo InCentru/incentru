@@ -8,6 +8,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   requests incentru makes to github.com by itself for the newest version and the right time. **Updates** still checks when you
   open it, and Help says that the automatic check is off. See [Privacy](docs/privacy.md).
 - **Dates and times follow the language you chose.** Activity, runs, data and approvals now write them in the app's language, even when the browser is set to another one.
+- **`incentru connector check` finds an undo that can't work.** An `undo` that only names an action gets the input of the
+  change it takes back. The check now refuses one whose action requires an input that isn't there, such as the id of what
+  was just created, and says what to write instead. It warns when the input is there but can be left out. Integrations you
+  already use, and released versions you install, keep working. See
+  [Showing a change before it runs](docs/connector-language.md#showing-a-change-before-it-runs).
 
 - **Run incentru day and night on a NAS or a small server.** The container image is now a server the app connects to,
   with a pairing code in the container's log and everything in one folder. There is a compose file for any machine with

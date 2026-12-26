@@ -267,7 +267,11 @@ runs, and whether it can be undone. Language 3; all three keys are optional and 
 | `undo` | the key of another action of the module that undoes this one, or `false` when nothing does. That action gets the input the step sent; to build its input another way, give `{"action": "<key>", "input": {"<field>": "<expression>"}}`, where each expression can read `input`, `out` (what the action returned) and `before` (language 9) |
 | `undo_note` | a plain sentence for people: how to undo it, or why it cannot be. Without it, incentru says `Run "<that action's title>" to undo it.` or `This can't be undone.` |
 
-An action that creates something usually returns the new id, which its undo needs:
+With only a key, `incentru connector check` compares the two actions. It is an error when the undo's
+action requires an input, without a default, that this action does not have. It is a warning when
+this action has the input but can run without it, since the undo then fails whenever it was left out;
+a default does not help, because the undo gets only what was sent. Build the input from `out`
+instead. An action that creates something usually returns the new id, which its undo needs:
 
 ```json
 "create_user": {"undo": {"action": "delete_user", "input": {"user_id": "out.id"}}}
