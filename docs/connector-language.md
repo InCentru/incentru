@@ -42,7 +42,7 @@ A module written in a newer language than the incentru that reads it is refused 
 it needs:
 
 ```text
-the module is written in declarative language 20, and this incentru reads declarative languages 1 to 19: update incentru to run it (this is incentru 0.4.0)
+the module is written in declarative language 20, and this incentru reads declarative languages 1 to 19: update incentru to run it (this is incentru 0.5.0)
 ```
 
 Write a module in the lowest language that has what it needs, so that older incentru releases can
