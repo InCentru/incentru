@@ -72,6 +72,15 @@ jobs:
           /usr/bin/incentru version | grep -F "incentru $V "
           test -f /usr/lib/systemd/system/incentru.service
           test -f /usr/share/applications/incentru.desktop
+      - name: An ordinary user keeps their own systems, and the service can read what root sets up
+        run: |
+          useradd -m tester
+          as() { chroot --userspec="$1:$1" / env HOME="$2" incentru connection "$3" ${4:-}; }
+          as tester /home/tester add "website --name site --set addresses=example.org"
+          as tester /home/tester list | grep -F site
+          incentru connection add website --name shop --set addresses=example.org
+          incentru settings history --keep-days 7
+          as incentru /var/lib/incentru list | grep -F shop
 
   image-and-signatures:
     runs-on: ubuntu-latest

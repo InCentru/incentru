@@ -4,6 +4,22 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **On Linux, incentru from the deb and rpm packages works for every user.** The packages make a folder for a server,
+  `/var/lib/incentru`, and incentru tried to use it for you too: nothing could be saved, and the app stayed empty. Now
+  everybody has their own systems, in `~/.config/incentru`. A command typed once with `sudo` no longer hides them either.
+- **`sudo incentru update` updates a server** and starts the service again with the new version. It goes back to the one
+  before when the new one doesn't start. On Linux, a newer package, or the install script run as root, starts a running
+  service again too. See [Update it](docs/servers.md#update-it).
+- **After an update, every command runs the new version.** `incentru tasks`, `routines`, `checkup` and others ran the
+  installed program until now. `incentru version` still names the installed program, and says which version runs.
+- **What you type with `sudo` on a server no longer locks the service out.** After `sudo incentru settings`, `checkup` and
+  others, and after an AI session root started, the service couldn't open its list of systems or some of its records.
+  Now what root writes in the service's folder belongs to the service. Any command with `sudo` also repairs a folder
+  where that already happened.
+- **Safer with `sudo`.** Root runs a newer release only from a copy of its own, made after it checked the release's
+  signature. A link in the service's folder can no longer make root give away a file outside it.
+- What the website, file, mailbox and spreadsheet checks remember stays in the state folder given with `--state-dir`.
+  Where one was given, those checks start afresh once, and a file server's key is noted again.
 - **The check step says each change in one sentence, with names.** "Remove Felix Novak from sales" instead of a table of
   fields and ids. The value now and after shows only where incentru read it, and what is sent is under **Details**. An id
   shows only when incentru knows no name for it. Approvals, Activity, undo and the message on your phone say it the same way.

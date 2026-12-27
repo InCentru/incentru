@@ -16,6 +16,7 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/preview"
 	"github.com/InCentru/incentru/internal/statedir"
+	"github.com/InCentru/incentru/internal/version"
 )
 
 // The incentru app (incentru-tray) asks the Client, with the launch key, what its menu shows and
@@ -44,6 +45,8 @@ type Notice struct {
 // AppState is what the app shows: its menu, in the owner's language, and the notifications that
 // wait for it.
 type AppState struct {
+	// Version is the release that answers.
+	Version string            `json:"version"`
 	Lang    string            `json:"lang"`
 	Labels  map[string]string `json:"labels"`
 	Needs   AppNeeds          `json:"needs"`
@@ -155,7 +158,7 @@ func appLabels(lang string) map[string]string {
 func (s *Server) appState(ctx context.Context) AppState {
 	lang := s.ownerLang(ctx)
 	ctx = i18n.WithLang(ctx, lang)
-	out := AppState{Lang: lang, Labels: appLabels(lang), Needs: AppNeeds{More: []AppItem{}}}
+	out := AppState{Version: version.Version, Lang: lang, Labels: appLabels(lang), Needs: AppNeeds{More: []AppItem{}}}
 	if s.stateDir != "" {
 		out.Paused = statedir.Paused(s.stateDir)
 	}

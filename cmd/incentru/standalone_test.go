@@ -17,6 +17,8 @@ import (
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/update"
+	"github.com/InCentru/incentru/internal/version"
 )
 
 // standaloneEnv is a fresh state directory and an empty lock file, so nothing on the machine
@@ -165,6 +167,10 @@ func TestLocalHistorySettings(t *testing.T) {
 
 func TestUpWithoutAKeyRunsStandalone(t *testing.T) {
 	env := standaloneEnv(t)
+	releases := update.Open(env["INCENTRU_STATE_DIR"])
+	if _, err := releases.Update(func(st *update.State) bool { st.Current, st.Attempts = version.Version, 1; return true }); err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan int)
@@ -186,6 +192,9 @@ func TestUpWithoutAKeyRunsStandalone(t *testing.T) {
 	}
 	if code, out, _ := invoke(t, env, "status"); code != 0 || !strings.HasPrefix(out, "on its own (not enrolled)\n") {
 		t.Errorf("status: code %d, %q", code, out)
+	}
+	if st, err := releases.Load(); err != nil || !st.Confirmed {
+		t.Errorf("the staged release it runs is not confirmed: %+v, %v", st, err)
 	}
 	cancel()
 	if code := <-done; code != 0 || !strings.Contains(errOut.String(), "running on its own") {

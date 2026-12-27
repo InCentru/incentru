@@ -19,6 +19,26 @@ import (
 // What a connector remembers between checks (watch baselines, host keys) is kept in small files
 // under the state directory: <state>/<sub>/<16 hex digits>.json, readable by its owner only.
 
+// remembers is a connector that keeps such files.
+type remembers interface{ keepIn(dir string) Connector }
+
+func (w Website) keepIn(dir string) Connector     { w.Dir = dir; return w }
+func (s Spreadsheet) keepIn(dir string) Connector { s.Dir = dir; return s }
+func (f Files) keepIn(dir string) Connector       { f.Dir = dir; return f }
+func (m Mailbox) keepIn(dir string) Connector     { m.Dir = dir; return m }
+
+// KeepIn returns a registry with r's connectors, where those that remember something between
+// checks keep it in the state directory dir.
+func (r *Registry) KeepIn(dir string) *Registry {
+	out := r.clone()
+	for key, c := range out.byKey {
+		if m, ok := c.(remembers); ok {
+			out.byKey[key] = m.keepIn(dir)
+		}
+	}
+	return out
+}
+
 // memoryDir is the folder sub of the state directory dir, or of the one incentru finds from its
 // environment when dir is empty.
 func memoryDir(dir, sub string) string {

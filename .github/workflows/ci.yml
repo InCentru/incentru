@@ -46,6 +46,26 @@ jobs:
         run: go test -race -count=5 -timeout 20m -run '^(TestApproval|TestStoreAcrossProcesses)' ./cmd/incentru/ ./internal/approval/
       - name: Test the update keys of a release build
         run: go test -tags release ./internal/update/ ./tools/release/
+      - name: Test what root does in the service's folder
+        run: |
+          for p in cmd/incentru internal/fileutil; do
+            go test -c -o "$RUNNER_TEMP/root.test" "./$p"
+            (cd "$p" && sudo "$RUNNER_TEMP/root.test" -test.run '^TestRoot' -test.v)
+          done
+      # The deb and rpm packages make the service's folder on every computer they are installed on.
+      - name: An ordinary user keeps their own systems, and the service can read what root sets up
+        run: |
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/incentru" ./cmd/incentru
+          docker run --rm -v "$RUNNER_TEMP/incentru:/usr/bin/incentru:ro" -v "$PWD/packaging:/packaging:ro" debian:12-slim sh -ec '
+            install -D /packaging/incentru.env /etc/incentru/incentru.env
+            sh /packaging/postinstall.sh
+            useradd -m tester
+            su tester -c "incentru connection add website --name site --set addresses=example.org"
+            su tester -c "incentru connection list" | grep -F site
+            test -z "$(ls -A /var/lib/incentru)"
+            incentru connection add website --name shop --set addresses=example.org
+            incentru settings history --keep-days 7
+            su -s /bin/sh incentru -c "incentru connection list" | grep -F shop'
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de  # v7.3.0
         with:
           version: "~> v2"

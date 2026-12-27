@@ -12,8 +12,11 @@ import (
 // System is the state directory of the system service, and of root.
 const System = "/var/lib/incentru"
 
-// Find is the state directory: the one given, else INCENTRU_STATE_DIR, else System as root or
-// where it exists, else incentru in the user's config directory.
+// system is System, replaced in tests.
+var system = System
+
+// Find is the state directory: the one given, else INCENTRU_STATE_DIR, else System for root and
+// for the service's user, else incentru in the user's config directory.
 func Find(given string, getenv func(string) string) string {
 	if given != "" {
 		return given
@@ -21,18 +24,23 @@ func Find(given string, getenv func(string) string) string {
 	if d := getenv("INCENTRU_STATE_DIR"); d != "" {
 		return d
 	}
-	if os.Geteuid() == 0 {
-		return System
+	if os.Geteuid() == 0 || usable(system) {
+		return system
 	}
-	if _, err := os.Stat(System); err == nil {
-		return System
-	}
-	// A user who is not root, on Linux without the service or on another system: the state is
-	// kept in the user's own config directory (created owner-only when first used).
+	// Everybody else keeps their own state, in their config directory (created owner-only when
+	// first used). System can be there and closed to them: the deb and rpm packages make it for
+	// the service's user, also on a computer where the service never runs.
 	if d, err := os.UserConfigDir(); err == nil {
 		return filepath.Join(d, "incentru")
 	}
-	return System
+	return system
+}
+
+// Closed reports whether this machine has a System directory that this user cannot use, such as
+// the one of a service.
+func Closed() bool {
+	_, err := os.Stat(system)
+	return err == nil && os.Geteuid() != 0 && !usable(system)
 }
 
 // PausedFile is the marker in the state directory that pauses AI access: while it exists, AI

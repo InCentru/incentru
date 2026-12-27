@@ -46,7 +46,7 @@ whether you use an AI tool ("No, not now" is fine).
 
 - Windows: [`incentru_setup_windows_amd64.exe`](https://github.com/InCentru/incentru/releases/latest/download/incentru_setup_windows_amd64.exe), then run it.
 - macOS: [`incentru_macos.dmg`](https://github.com/InCentru/incentru/releases/latest/download/incentru_macos.dmg), then drag InCentru to Applications.
-- Linux: [`incentru_linux_amd64.deb`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.deb) or [`.rpm`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.rpm), then open InCentru from your apps.
+- Linux: [`incentru_linux_amd64.AppImage`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.AppImage), then allow it to run as a program in its properties and open it.
 
 What incentru connects to, and what it keeps: [Privacy](docs/privacy.md). Which files are signed, and by
 whom: [Code signing policy](docs/code-signing.md).

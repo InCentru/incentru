@@ -40,7 +40,7 @@ import (
 const defaultStateDir = statedir.System
 
 const stateDirHelp = "incentru's state directory (or set INCENTRU_STATE_DIR; default " + defaultStateDir +
-	" as root or where it exists, otherwise incentru in the user's config directory)"
+	" for root and the service, otherwise incentru in your own config directory)"
 
 // healthWindow is how old the heartbeat may be for `health` to pass: three times the longest
 // status interval.
@@ -180,6 +180,8 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 			a := agent.New(agentConfig(registry, inForce))
 			connector.SetRefusalHook(a.RecordRefusal)
 			log.Info("starting on its own", "version", version.Version)
+			confirmStandalone(directory, log)
+			_ = update.Open(directory).Prune()
 			go watchWithdrawn(ctx, directory, getenv, log)
 			if err := a.RunStandalone(ctx); err != nil {
 				return fail("%v", err)
@@ -309,8 +311,13 @@ func confirmAfter(ctx context.Context, u *update.Updater, d time.Duration) {
 // launchStaged execs the release this node staged when it should run instead of this build. It
 // returns when this build is the one to run, including when the staged one cannot start, which
 // it then marks bad.
-// enabled says whether this machine runs staged releases at all.
+// enabled says whether this machine runs staged releases at all. Root runs none from another
+// user's directory: a staged release is compared with the manifest beside it, and that user can
+// write both.
 func launchStaged(locksFile, directory string, enabled bool, getenv func(string) string, log *slog.Logger) {
+	if othersFolder(directory) {
+		return
+	}
 	l, err := mergedLocks(locksFile, directory, getenv)
 	if err != nil {
 		return // ownerLocks reports it next

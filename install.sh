@@ -228,6 +228,10 @@ if [ -n "$service" ]; then
 fi
 
 echo "$("${dir}/incentru" version) installed to ${dir}/incentru"
+# A server that runs already goes on with the new version.
+if [ "$(id -u)" -eq 0 ] && command -v systemctl >/dev/null && systemctl is-active --quiet incentru; then
+	systemctl restart incentru && echo "The incentru service started again to run it."
+fi
 case ":${PATH:-}:" in
 *":${dir}:"*) cmd=incentru ;;
 *)

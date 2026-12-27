@@ -18,10 +18,11 @@ opens, and asks three questions to set itself up.
   open it and drag **InCentru** to **Applications**, then open InCentru from there. If macOS says
   it can't check InCentru for malicious software, open **System Settings**, **Privacy &
   Security**, and choose **Open Anyway** next to InCentru.
-- **Linux:** download [`incentru_linux_amd64.deb`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.deb)
-  or [`incentru_linux_amd64.rpm`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.rpm)
-  (`arm64` for Arm computers), open it in your software centre and install it. Then find
-  **InCentru** among your apps.
+- **Linux:** download [`incentru_linux_amd64.AppImage`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.AppImage)
+  (or [`incentru_linux_arm64.AppImage`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_arm64.AppImage)
+  on an Arm computer). In the file's properties, allow it to run as a program, then open it. It works on
+  any distribution, needs no administrator and keeps itself up to date. **InCentru** then shows among
+  your apps. If you prefer a package, see [Linux packages](#the-app).
 
 ### The app
 
@@ -35,14 +36,15 @@ with an **Approve** button, and it opens `incentru://` links. Each system instal
 - **macOS:** `InCentru.app` in the dmg opens the app. While it is unsigned, right-click it and
   choose **Open**, or choose **Open Anyway** in **System Settings**, **Privacy & Security**. The dmg
   has a text file saying so.
-- **Linux packages:** the deb and rpm put `incentru-tray` in `/usr/bin`, with an apps-menu entry
-  that handles `incentru://` links. They recommend GTK 3 and WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`
+- **Linux packages:** [`incentru_linux_amd64.deb`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.deb)
+  and [`incentru_linux_amd64.rpm`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.rpm)
+  (`arm64` for Arm computers) open in your software centre. They put `incentru-tray` in `/usr/bin`, with
+  an apps-menu entry that handles `incentru://` links. They recommend GTK 3 and WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`
   on Debian and Ubuntu, `webkit2gtk4.1` on Fedora) but don't require them. Without WebKitGTK the
   app can't open its window, and `incentru app` opens the app in your browser instead. GNOME
   shows the tray icon only with the AppIndicator extension; the window and notifications work
   without it.
-- **Linux AppImage:** [`incentru_linux_amd64.AppImage`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.AppImage)
-  (`arm64` for Arm computers). Make it executable and run it. It copies `incentru` and
+- **Linux AppImage:** when you open it, it copies `incentru` and
   `incentru-tray` to `~/.local/bin` when they are missing or older, and opens the app. Those
   copies update themselves.
 - **Install script:** on a Linux desktop session (not as root, without a setup key) `install.sh`

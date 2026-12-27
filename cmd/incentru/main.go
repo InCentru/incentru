@@ -18,7 +18,9 @@ import (
 	"syscall"
 
 	"github.com/InCentru/incentru/internal/preflight"
+	"github.com/InCentru/incentru/internal/service"
 	"github.com/InCentru/incentru/internal/setupkey"
+	"github.com/InCentru/incentru/internal/statedir"
 	"github.com/InCentru/incentru/internal/version"
 )
 
@@ -86,33 +88,59 @@ func main() {
 	if len(args) > 0 {
 		command = args[0]
 	}
-	if inContainer(os.Getenv) && !preparesItself(args) {
-		dropToOwner(stateDir(flagValue(args, "state-dir"), os.Getenv))
+	directory := stateDir(flagValue(args, "state-dir"), os.Getenv)
+	contained := inContainer(os.Getenv)
+	if contained && !preparesItself(args) {
+		dropToOwner(directory)
+	} else if !contained && command == "mcp" && directory == service.StateDirFor(runtime.GOOS) {
+		// An AI session goes on for long, and the service's app shows what it asks for: root's runs as
+		// the service's user, who can open all it writes.
+		handOver(directory)
+		dropToOwner(directory)
 	}
-	var directory string
-	staged := runsStaged[command]
+	staged := !keepsInstalled[command]
 	if staged {
 		// A staged release runs in place of the installed build: on a machine that is not
 		// enrolled one the Client or `incentru update` staged, on a node the one `incentru up`
 		// confirmed. It returns here when there is none.
-		directory = stateDir(flagValue(args, "state-dir"), os.Getenv)
 		log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 		runStaged(flagValue(args, "locks-file"), directory, os.Getenv, log)
+		sayOwn(command, args, os.Stderr, os.Getenv)
 	}
 	code := run(ctx, args, os.Stdout, os.Stderr, os.Getenv)
 	if staged {
 		// The command ran to its end, whatever it answered: the build starts properly.
 		confirmStandalone(directory, nil)
 	}
+	if !contained {
+		handOver(directory)
+	}
 	stop()
 	os.Exit(code)
 }
 
-// runsStaged holds the commands that run a staged release.
-// The others run the installed build: `version` names the build that answers it, and the
-// commands for nodes and services follow `incentru up`.
-var runsStaged = map[string]bool{"": true, "app": true, "demo": true, "status": true, "client": true, "clients": true, "connection": true,
-	"mcp": true, "setup": true, "instructions": true, "settings": true, "activity": true, "locks": true, "update": true}
+// keepsInstalled holds the commands the installed build answers itself: `version` names it, the
+// others run a service or set one up, often as root, and `up` and `server run` choose the staged
+// release on their own. Every other command runs the staged release, one that only a newer
+// release knows included.
+var keepsInstalled = map[string]bool{"version": true, "--version": true, "up": true, "server": true, "service": true,
+	"relay": true, "preflight": true, "health": true, "recover": true, "trust": true, "admit": true}
+
+// ofTheMachine holds the commands about the systems a machine looks after, which a person who
+// looks after a server types there too.
+var ofTheMachine = map[string]bool{"status": true, "connection": true, "integrations": true, "routines": true, "tasks": true,
+	"activity": true, "apply": true, "update": true, "data": true, "settings": true, "locks": true, "index": true, "reach": true,
+	"access": true, "pause": true, "resume": true}
+
+// sayOwn says, when a user types such a command beside a service that runs, that it is about their
+// own incentru and how to ask for the service's.
+func sayOwn(command string, args []string, stderr io.Writer, getenv func(string) string) {
+	if !ofTheMachine[command] || flagValue(args, "state-dir") != "" || getenv("INCENTRU_STATE_DIR") != "" ||
+		!statedir.Closed() || !service.Runs(serviceSystem(io.Discard)) {
+		return
+	}
+	fmt.Fprintf(stderr, "This is your own incentru. For the service on this machine: %s\n", asAdmin("incentru "+command))
+}
 
 // flagValue is the value given to the flag name in args (as -name v, --name v or --name=v), or "".
 func flagValue(args []string, name string) string {
@@ -142,6 +170,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	switch args[0] {
 	case "version", "--version":
 		fmt.Fprintf(stdout, "incentru %s %s/%s\n", version.Version, runtime.GOOS, runtime.GOARCH)
+		sayStaged(stderr, getenv)
 		return 0
 	case "preflight":
 		return runPreflight(ctx, args[1:], stdout, stderr, getenv)

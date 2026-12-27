@@ -168,3 +168,18 @@ func TestInstallAsksWhetherTheUserExistsThroughCheck(t *testing.T) {
 		t.Fatalf("checked %v, ran %v", checked, r.calls)
 	}
 }
+
+func TestRestartAsksTheServiceManager(t *testing.T) {
+	for goos, want := range map[string]string{
+		"linux":  "systemctl restart incentru",
+		"darwin": "launchctl kickstart -k system/com.incentru.server",
+	} {
+		r := &recorder{}
+		if err := Restart(System{GOOS: goos, Run: r.run}); err != nil || len(r.calls) != 1 || r.calls[0] != want {
+			t.Errorf("%s: %q, %v; want %q", goos, r.calls, err, want)
+		}
+	}
+	if err := Restart(System{GOOS: "windows"}); !errors.Is(err, ErrUnsupported) {
+		t.Errorf("windows: %v", err)
+	}
+}

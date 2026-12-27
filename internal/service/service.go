@@ -181,6 +181,26 @@ func Status(s System) (State, error) {
 	return State{}, ErrUnsupported
 }
 
+// Runs says whether the service runs, on Linux with whichever unit: a package brings its own.
+func Runs(s System) bool {
+	if s.goos() == "linux" {
+		return s.check("systemctl", "is-active", "--quiet", unitName) == nil
+	}
+	st, err := Status(s)
+	return err == nil && st.Running
+}
+
+// Restart starts the service again, so that it runs the newest release it has.
+func Restart(s System) error {
+	switch s.goos() {
+	case "linux":
+		return s.Run("systemctl", "restart", unitName)
+	case "darwin":
+		return s.Run("launchctl", "kickstart", "-k", "system/"+MacLabel)
+	}
+	return ErrUnsupported
+}
+
 // InstalledMode is the mode of the service installed on Linux, read from its unit.
 func InstalledMode(s System) Mode {
 	if s.goos() != "linux" {
