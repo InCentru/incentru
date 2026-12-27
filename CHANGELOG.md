@@ -11,6 +11,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   "Support / General" or "Sales: Gen", found nothing. The punctuation is now ignored.
 - **A routine says why its action did not run.** When what you picked for it is no longer in the system, the routine said
   it had started and made no changes. It now says that it did not run, and why.
+- **Homebrew and the image's `latest` tag move when a release is published.** They used to move a little earlier, while its
+  files could not be downloaded yet.
 - **For connector authors:** a picked thing can bring what it is inside, such as the repository of an issue, and is refused
   with any other. The input names the one that holds it in `x-within`, and the index says it in `within` (language 19). See
   [The form of an action](docs/connector-contract.md#the-form-of-an-action).

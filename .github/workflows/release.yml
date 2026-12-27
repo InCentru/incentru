@@ -2,8 +2,10 @@
 #
 # A tag v* builds the release: binaries, archives, deb and rpm packages, the incentru app for every
 # system (in the Windows setups, the macOS disk image, the deb and rpm packages and the AppImages,
-# and on its own for install.sh and self-update), checksums, the multi-arch image (pushed to ghcr.io) and the Homebrew cask, and
-# creates a draft GitHub release with the files; publishing the draft makes it public. The
+# and on its own for install.sh and self-update), checksums, the multi-arch image (pushed to ghcr.io
+# under its version) and the Homebrew cask, and creates a draft GitHub release with the files.
+# Publishing the draft makes it public, and published.yml then moves the image's `latest` tag and the
+# Homebrew tap to it. The
 # checksums file and the image are signed keyless with cosign: the signature names this workflow,
 # and Sigstore's public transparency log records it. The macOS app is signed with the publisher's
 # certificate when the `release` environment holds it (APPLE_DEVELOPER_ID_P12 and the others named
@@ -237,7 +239,6 @@ jobs:
           args: release --clean --release-notes=${{ runner.temp }}/notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
           WINDOWS_PROGRAMS: required
       # Go finds a module in a subdirectory by a tag with the directory's path in front.
       - name: Tag the Go SDK

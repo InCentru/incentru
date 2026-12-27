@@ -1,0 +1,77 @@
+# Every `uses:` is pinned to a full commit SHA; the trailing comment records the version.
+#
+# Publishing a release moves what follows the newest version: the image's `latest` tag and the
+# Homebrew cask. While a release is a draft both stay on the version before it, so nobody gets a
+# version that isn't out, or a cask whose files can't be downloaded. A release candidate, or a fix
+# for an older version, moves neither.
+name: Published
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency: published
+
+env:
+  TAG: ${{ github.event.release.tag_name }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  newest:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    outputs:
+      newest: ${{ steps.newest.outputs.newest }}
+    steps:
+      - id: newest
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          echo "published $TAG, the newest release is $latest"
+          if [ "$latest" = "$TAG" ]; then echo newest=true >> "$GITHUB_OUTPUT"; fi
+
+  image:
+    needs: newest
+    if: needs.newest.outputs.newest == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write   # move the image's latest tag
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # The same bytes under a second name, so the digest that was signed is the digest of latest too.
+      - name: Move latest
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          digest() { docker buildx imagetools inspect "$1" --format '{{ .Manifest.Digest }}'; }
+          docker buildx imagetools create --tag "$image:latest" "$image:${TAG#v}"
+          test "$(digest "$image:latest")" = "$(digest "$image:${TAG#v}")"
+
+  homebrew:
+    needs: newest
+    if: needs.newest.outputs.newest == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Push the cask to the tap
+        env:
+          DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p incentru.rb
+          grep -qF "version \"${TAG#v}\"" incentru.rb
+          (umask 077; printf '%s\n' "$DEPLOY_KEY" > key)
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' > known_hosts
+          export GIT_SSH_COMMAND="ssh -i $PWD/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$PWD/known_hosts"
+          git clone -q --depth 1 git@github.com:InCentru/homebrew-tap.git tap
+          mkdir -p tap/Casks && cp incentru.rb tap/Casks/incentru.rb
+          cd tap
+          git add Casks/incentru.rb
+          if git diff --cached --quiet; then echo "the tap already has $TAG"; exit 0; fi
+          git -c user.name=SorinCR -c user.email=48986428+SorinCR@users.noreply.github.com commit -q -m "Update incentru to $TAG"
+          git push -q origin HEAD:main

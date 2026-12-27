@@ -128,8 +128,8 @@ docker_signs:
 
 dockers_v2:
   - images: ["{{ .Env.INCENTRU_IMAGE }}"]
-    # latest moves only with a final release, not with a release candidate.
-    tags: ["{{ .Version }}", "{{ if not .Prerelease }}latest{{ end }}"]
+    # published.yml moves latest here once the release is public.
+    tags: ["{{ .Version }}"]
     dockerfile: Dockerfile
     # The Dockerfile reads the module files before it looks for the supplied binary.
     extra_files: [go.mod, go.sum]
@@ -143,8 +143,9 @@ dockers_v2:
       # Proves to the MCP registry that the image belongs to the entry of this name.
       io.modelcontextprotocol.server.name: io.github.InCentru/incentru
 
-# `brew install incentru/tap/incentru`, from the tap repository InCentru/homebrew-tap. The
-# release workflow pushes the cask there with a deploy key; a release candidate leaves it alone.
+# `brew install incentru/tap/incentru`, from the tap repository InCentru/homebrew-tap. The cask is
+# written into dist/ and becomes a file of the draft release. published.yml pushes it to the tap once
+# the release is public, because the files it points at can't be downloaded before that.
 homebrew_casks:
   - name: incentru
     ids: [archive]
@@ -153,18 +154,10 @@ homebrew_casks:
     # Homebrew keeps descriptions under 80 characters.
     description: Lets AI tools work on your systems without the model seeing their data
     license: Apache-2.0
-    skip_upload: auto
+    skip_upload: true
     repository:
       owner: InCentru
       name: homebrew-tap
-      branch: main
-      git:
-        url: git@github.com:InCentru/homebrew-tap.git
-        private_key: '{{ envOrDefault "HOMEBREW_TAP_DEPLOY_KEY" "" }}'
-    commit_author:
-      name: SorinCR
-      email: 48986428+SorinCR@users.noreply.github.com
-    commit_msg_template: "Update incentru to {{ .Tag }}"
     # The binaries are not notarized, so macOS would refuse to run one carrying the quarantine
     # attribute that a download sets.
     hooks:
@@ -188,6 +181,8 @@ release:
     - glob: install.sh
     # The incentru app for Linux and macOS, built by the release workflow before goreleaser runs.
     - glob: build/desktop/incentru-tray_*
+    # The Homebrew cask, for published.yml.
+    - glob: dist/homebrew/Casks/incentru.rb
 
 # The release workflow passes this version's section of CHANGELOG.md with --release-notes, which
 # takes the place of goreleaser's own changelog. `changelog.disable` would drop those notes too.

@@ -389,6 +389,19 @@ jobs:
             packaging/desktop/build-tray.sh 0.0.0-ci darwin arm64 "$RUNNER_TEMP/release/incentru-tray_darwin_arm64"
             lipo -create -output "$RUNNER_TEMP/release/incentru-tray" "$RUNNER_TEMP/release/incentru-tray_darwin_amd64" "$RUNNER_TEMP/release/incentru-tray_darwin_arm64"
           fi
+      - name: Disk image
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
+        run: |
+          dir="$RUNNER_TEMP/release"; mnt="$RUNNER_TEMP/mnt"
+          packaging/macos/build-app.sh 0.0.0-ci "$RUNNER_TEMP/app/incentru" "$dir" "$dir/incentru-tray"
+          packaging/macos/build-dmg.sh "$dir" "$dir/incentru_macos.dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dir/incentru_macos.dmg"
+          codesign --verify --deep --strict --verbose=2 "$mnt/InCentru.app"
+          "$mnt/InCentru.app/Contents/MacOS/incentru" version
+          test "$(readlink "$mnt/Applications")" = /Applications
+          test -s "$mnt/Open incentru the first time.txt"
+          hdiutil detach "$mnt"
       - name: AppImage
         if: runner.os == 'Linux'
         run: |
