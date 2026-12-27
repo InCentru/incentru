@@ -429,7 +429,7 @@ func (o *nodeOps) lookAtStep(ctx context.Context, t contract.OwnTask, st contrac
 	case len(d.Parts) > 0:
 		v.Title, v.Known, v.Changes = tx.of(d.Title), true, d.Changes()
 		if !d.Action {
-			v.Parts = formSteps(lang, d.Parts, "")
+			v.Parts = formSteps(lang, d.Parts, "", d.Inputs)
 		}
 	default:
 		// No connection of the integration is here. Its words may be, when it is installed.

@@ -802,8 +802,8 @@
   },
   "translations": {
     "ro": {
-      "Make an account for {display_name}": "Creează un cont pentru {display_name}",
-      "Make an account for {user_name}": "Creează un cont pentru {user_name}",
+      "Make an account for {display_name}": "Face un cont pentru {display_name}",
+      "Make an account for {user_name}": "Face un cont pentru {user_name}",
       "Turn off {user_id}’s account": "Oprește contul lui {user_id}",
       "Turn on {user_id}’s account": "Pornește contul lui {user_id}",
       "Delete {user_id}’s account": "Șterge contul lui {user_id}",

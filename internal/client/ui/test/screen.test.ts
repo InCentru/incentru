@@ -299,13 +299,13 @@ const form = (more: object) => ({
   steps_by_system: [{ system: "Shop", steps: [{ id: "do", title: "Look at an order", optional: false, on: true, changes: false }] }],
   inputs: [{ key: "id", label: "Order", type: "order", pick: "order", kinds: ["order"], required: true }], ...more,
 });
-const open = async (f: ReturnType<typeof form>, from = "") => {
+const open = async (f: ReturnType<typeof form>, from = "", plan: object = {}) => {
   app.route = { name: "task", arg: f.id, hash: `#task/${f.id}` };
   app.from = from;
   const results = [{ label: f.title, columns: ["", ""], rows: [["Number", "1001"], ["Placed", "2026-01-05"]], parts: [{ label: "Items", columns: ["Name"], rows: [["Mug"]], links: ["thing/aaaabbbbccccdddd"] }] }];
   client({
     [`/api/tasks/${encodeURIComponent(f.id)}`]: f, "/api/routines/ready": [], "/api/find": { groups: [{ key: "order", kind: "order", label: "Orders", items: [{ kind: "order", id: "1001", title: "Order 1001", system: "Shop" }] }] },
-    [`/api/tasks/${encodeURIComponent(f.id)}/preview`]: { id: "p", report: true, changes: 0, expires: "2099-01-01T00:00:00Z", systems: [], results },
+    [`/api/tasks/${encodeURIComponent(f.id)}/preview`]: { id: "p", report: true, changes: 0, expires: "2099-01-01T00:00:00Z", systems: [], results, ...plan },
   });
   return show(TaskFlow);
 };
@@ -324,6 +324,29 @@ test("something that only looks has its form and its results on one page", async
   expect(page.querySelector(".results")!.textContent).toContain("Jan 5, 2026");
   expect(page.querySelector(".results td a")!.getAttribute("href")).toBe("#thing/aaaabbbbccccdddd");
   expect(page.querySelector("form")).not.toBeNull();
+});
+
+const unlock = (before: string, after: string, same: boolean) => ({ report: false, results: [], changes: same ? 0 : 1, summary: same ? "Nothing will change" : "1 change in 1 system",
+  systems: [{ system: "Staff", steps: [{ id: "Staff/u", title: "Unlock the account", changes: true, optional: false, on: true, undo: "yes", can_undo: false,
+    items: [{ id: "Staff/u", can_undo: false, same, preview: { does: "Unlock Priya Nair’s account", rows: [{ field: "Account", before, after, has_before: true }] } }] }] }] });
+
+test("the check step says each change in one line, with the value now and after", async () => {
+  const page = await open(form({ changes: true, report: false, inputs: [] }), "", unlock("locked", "unlocked", false));
+  await click(page, "Next: check the changes");
+  expect(page.querySelector("table")).toBeNull();
+  expect(page.textContent).toContain("Unlock Priya Nair’s account");
+  expect(page.querySelector(".read")!.textContent!.replace(/\s+/g, " ")).toContain("Account: locked");
+  expect(page.textContent).toContain("Make the change");
+});
+
+test("when nothing would change, the check step says so and offers no change", async () => {
+  const page = await open(form({ changes: true, report: false, inputs: [] }), "", unlock("not locked", "not locked", true));
+  await click(page, "Next: check the changes");
+  expect(page.querySelector("h2")!.textContent).toBe("Nothing to change");
+  expect(page.textContent).toContain("Account: not locked");
+  expect(page.textContent).not.toContain("Make the");
+  expect(page.textContent).not.toContain("undo");
+  expect([...page.querySelectorAll(".buttons button, .buttons a")].map((b) => b.textContent!.trim())).toEqual(["Back", "Done"]);
 });
 
 test("what is not in the list can be typed", async () => {

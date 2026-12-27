@@ -45,7 +45,7 @@
     <div class="buttons"><Button onclick={onclose}>{t("Close")}</Button></div>
   {:else if plan}
     <h3>{t("Undo will do this:")}</h3>
-    <ul>{#each plan.steps || [] as s (s.id)}<li>{s.system} · {s.preview?.summary || s.title}{#if s.message} <span class="quiet">{s.message}</span>{/if}</li>{/each}</ul>
+    <ul>{#each plan.steps || [] as s (s.id)}<li>{s.system} · {s.preview?.does || s.preview?.summary || s.title}{#if s.message} <span class="quiet">{s.message}</span>{/if}</li>{/each}</ul>
     <div class="buttons">
       <Button onclick={onclose}>{t("Keep the changes")}</Button>
       <Button kind="primary" disabled={busy} onclick={go}>{t("Undo them")}</Button>

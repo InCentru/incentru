@@ -735,6 +735,9 @@ func (e *Engine) ask(r contract.Routine, run *Run, id string, title i18n.Msg, p 
 	summary := i18n.F("%s: %s", title, p.SummaryMsg())
 	c := approval.Change{Session: Session, Tool: activity.RoutineTool, Task: title.English(), Routine: r.Name, RoutineRun: run.ID,
 		Preview: &approval.Preview{Summary: summary.English(), SummaryMsg: &summary}}
+	if !strings.HasPrefix(id, tasks.PrefixOwn) && !strings.HasPrefix(id, tasks.PrefixWritten) {
+		c.Title = title.English()
+	}
 	if m := p.AtMsg(); m != nil {
 		c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: m})
 	}
@@ -742,6 +745,9 @@ func (e *Engine) ask(r contract.Routine, run *Run, id string, title i18n.Msg, p 
 		c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: &m})
 	}
 	for _, sys := range p.Systems {
+		if sys.Off || sys.LeftOut != nil {
+			continue
+		}
 		for _, st := range sys.Steps {
 			if !st.Changes || !st.On || st.Skipped {
 				continue

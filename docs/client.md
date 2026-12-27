@@ -157,9 +157,10 @@ The other pages:
     `#approvals`, `#approvals/<id>` (one change), `#sessions` and `#sessions/<id>` (one AI
     session) open the matching part.
 
-  ![The list of changes waiting, with two selected](images/approvals-list.png)
+  ![Two changes waiting, each with its value now and after](images/approvals-list.png)
 
-  **See the details** on a change opens **What changes**: each field, its value now and its value after. To show
+  **See the details** on a change opens **What changes**: each value incentru read, now and after, and under **Details** the others the
+  change sends. To show
   the value now, incentru reads it from the system just before the change waits (for a directory:
   the entry's account state, the attributes a change sets, or whether someone is in a group),
   with the time it read it. The read is recorded in Activity under "incentru" and its result never

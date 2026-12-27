@@ -52,7 +52,7 @@
             {@const state = item.state || step.state}
             <li>
               <div class="what">
-                {#if item.preview?.summary || step.title !== sys.stage_title || !item.shown}<span>{item.preview?.summary || step.title}</span>{/if}
+                {#if item.preview || step.title !== sys.stage_title || !item.shown}<span>{item.preview?.does || item.preview?.summary || step.title}</span>{/if}
                 {#if item.message}<span class="note">{item.message}</span>{/if}
                 {#each item.problems || [] as p, i (i)}<span class="note">{p}</span>{/each}
                 {#if state === "pending" && item.due}<span class="note">{t("Runs {when}", { when: when(item.due) })}</span>{/if}

@@ -7,7 +7,7 @@ import { literal } from "../lib/cel";
 import { EVERY, NONE, type Systems } from "../lib/clients";
 import { N_, t, tn } from "../lib/i18n";
 import { to } from "../lib/router";
-import type { Customer, Routine, TaskForm, TaskFormSystem, TaskInput, TaskPlan, TaskRun, TaskShown, TaskStepView, TaskSummary, TaskSystemView } from "../lib/types";
+import type { Customer, PreviewRow, Routine, TaskForm, TaskFormStep, TaskFormSystem, TaskInput, TaskPlan, TaskRun, TaskShown, TaskStepView, TaskSummary, TaskSystemView } from "../lib/types";
 
 /** FAMILIES are the kinds of work, in the order Tasks shows them. */
 export const FAMILIES: [string, string][] = [
@@ -117,43 +117,57 @@ export function groups(tasks: TaskSummary[], system?: string | null): TaskGroup[
 
 export interface ChangeRow {
   system: string;
-  what: string;
-  now: string;
-  after: string;
+  /** What the change does and to whom, in one sentence. */
+  does: string;
+  /** What is known of when or how it is worked out. */
+  note?: string;
+  /** Each value it sets. */
+  rows: PreviewRow[];
+  /** It already is so: nothing is changed. */
+  same?: boolean;
   /** A problem with this change, in words. */
   problem?: string;
 }
 
 const changing = (s: TaskStepView) => s.changes && s.on && !s.skipped;
 
-/** changes are the rows of the table of what a task will change, system by system. */
+/** still says everything the step would change already is so. */
+const still = (s: TaskStepView) => !!s.items?.length && s.items.every((i) => i.same);
+
+/** changes are what a task will change, one row for each change, system by system. */
 export function changes(systems: TaskSystemView[] | null): ChangeRow[] {
   const rows: ChangeRow[] = [];
   for (const sys of systems || []) {
     if (sys.off || sys.left_out) continue;
     for (const step of (sys.steps || []).filter(changing)) {
       if (step.later) {
-        const what = step.wait_days ? `${step.title} · ${tn(step.wait_days, "After {n} day", "After {n} days")}` : step.title;
-        rows.push({ system: sys.system, what, now: "", after: step.names?.length ? step.names.join(", ") : sys.details?.length ? sys.details.join(" · ") : t("Worked out when it runs") });
+        const wait = step.wait_days ? tn(step.wait_days, "After {n} day", "After {n} days") : "";
+        const known = step.does?.length ? step.does : step.names?.length ? step.names.map((n) => `${step.title}: ${n}`) : [];
+        const note = [wait, ...(sys.details || []), known.length || sys.details?.length ? "" : t("Worked out when it runs")].filter(Boolean).join(" · ");
+        for (const does of known.length ? known : [step.title]) rows.push({ system: sys.system, does, rows: [], note: note || undefined });
         continue;
       }
       for (const item of step.items || []) {
         const problem = [step.blocked, ...(item.problems || [])].filter(Boolean).join(" ") || undefined;
         const p = item.preview;
-        const fields = p?.rows || [];
-        if (!fields.length) {
-          rows.push({ system: sys.system, what: p?.summary || step.title, now: "", after: "", problem });
-          continue;
-        }
-        for (const r of fields) {
-          const what = p?.target ? `${p.target} · ${r.field}` : r.field;
-          rows.push({ system: sys.system, what, now: r.has_before ? r.before || "" : "", after: r.after || "", problem });
-        }
+        rows.push({ system: sys.system, does: p?.does || p?.summary || step.title, rows: p?.rows || [], problem, same: item.same || undefined });
       }
     }
   }
   return rows;
 }
+
+/** split parts the values incentru read now, where they differ, from the others a change sends. */
+export function split(rows?: PreviewRow[] | null): { read: PreviewRow[]; sent: PreviewRow[] } {
+  const read = (rows || []).filter((r) => r.has_before && r.before !== r.after);
+  return { read, sent: (rows || []).filter((r) => !read.includes(r)) };
+}
+
+/** already says why nothing changes: the values as they are now, such as "Account: not locked". */
+export const already = (row: ChangeRow): string => row.rows.map((r) => `${r.field}: ${r.after || t("nothing")}`).join(" · ");
+
+/** MANY is how many sentences stand for a system's changes before the others are counted. */
+const MANY = 3;
 
 /**
  * perSystem is one row for each system, those with a problem first: its change, or what its
@@ -165,10 +179,15 @@ export function perSystem(rows: ChangeRow[]): (ChangeRow & { all: ChangeRow[] })
   const out = [...by.entries()].map(([system, all]) => {
     const problem = [...new Set(all.map((r) => r.problem).filter(Boolean))].join(" ") || undefined;
     if (all.length === 1) return { ...all[0], problem, all };
-    return { system, what: [...new Set(all.map((r) => r.what))].join(" · "), now: "", after: "", problem, all };
+    const says = [...new Set(all.map((r) => r.does))];
+    const more = says.length - MANY;
+    return { system, does: [...says.slice(0, MANY), ...(more > 0 ? [tn(more, "and {n} more", "and {n} more")] : [])].join(" · "), rows: [], problem, all };
   });
   return [...out.filter((r) => r.problem), ...out.filter((r) => !r.problem)];
 }
+
+/** lacking says a step is about someone or something the person did not pick, so it does not run. */
+export const lacking = (step: Pick<TaskFormStep, "needs">, has: (key: string) => boolean): boolean => (step.needs || []).some((k) => !has(k));
 
 const WORST = ["failed", "stopped", "running", "waiting", "pending", "scheduled", "undone", "cancelled", "done", "read", "skipped"];
 
@@ -244,14 +263,14 @@ export function fillIn(values: Record<string, unknown>, before: Record<string, s
 
 /** count says how many changes in how many systems, such as "5 changes in 3 systems". */
 export function count(plan: Pick<TaskPlan, "changes" | "systems">): string {
-  const systems = (plan.systems || []).filter((s) => !s.off && !s.left_out && (s.steps || []).some(changing)).length;
+  const systems = (plan.systems || []).filter((s) => !s.off && !s.left_out && (s.steps || []).some((k) => changing(k) && !still(k))).length;
   const n = tn(plan.changes, "{n} change", "{n} changes");
   return systems > 1 ? t("{changes} in {systems} systems", { changes: n, systems }) : n;
 }
 
 /** permanent says some change of the plan can't be undone. */
 export const permanent = (systems: TaskSystemView[] | null): boolean =>
-  (systems || []).some((s) => !s.off && !s.left_out && (s.steps || []).some((k) => changing(k) && k.undo === "no"));
+  (systems || []).some((s) => !s.off && !s.left_out && (s.steps || []).some((k) => changing(k) && !still(k) && k.undo === "no"));
 
 /** A step of a person's own task, or the whole of any other task, with the systems it runs on. */
 export interface Stage {
@@ -303,7 +322,7 @@ export function csv(results: TaskShown[]): string {
  * when only part can, "" when none is known to be undoable.
  */
 export const undoing = (systems: TaskSystemView[] | null): "all" | "some" | "" => {
-  const steps = (systems || []).flatMap((s) => (s.steps || []).filter(changing));
+  const steps = (systems || []).flatMap((s) => (s.steps || []).filter((k) => changing(k) && !still(k)));
   const yes = steps.filter((st) => st.undo === "yes").length;
   return !yes ? "" : yes === steps.length ? "all" : "some";
 };

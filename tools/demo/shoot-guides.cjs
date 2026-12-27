@@ -119,7 +119,7 @@ const [demoLink, freshLink, dir] = process.argv.slice(2);
         await pick(page, "Whose tickets", "Hana Sato");
         await pick(page, "Who takes them over", "Mei Chen");
         await next(page);
-        return page.locator("main table").last();
+        return button(page, /^Make the/);
       }),
     ];
     await Promise.all([...forms, ...checkUps, ...tasks]);

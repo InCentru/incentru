@@ -18,6 +18,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/demo"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -381,5 +382,239 @@ func TestDemoSendsArticlesAndHoldsBackTickets(t *testing.T) {
 				t.Errorf("ticket %s was sent with %q: %s", id, hidden, out)
 			}
 		}
+	}
+}
+
+// checkStep previews a task as the app does, in language lang.
+func (r *demoRig) checkStep(lang, task string, inputs map[string]any) client.TaskPlan {
+	r.t.Helper()
+	p, err := r.ops.PreviewTask(i18n.WithLang(context.Background(), lang), task, client.TaskRequest{Inputs: inputs})
+	if err != nil {
+		r.t.Fatal(task, err)
+	}
+	return p
+}
+
+// ids are the ids in the index that have a name, as whole words.
+func (r *demoRig) ids() []*regexp.Regexp {
+	r.t.Helper()
+	st, err := openIndex(r.ops.directory)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	var out []*regexp.Regexp
+	add := func(id, name string) {
+		// A one- or two-digit id also is a number of something.
+		if name != "" && name != id && len(id) > 2 {
+			out = append(out, regexp.MustCompile(`(^|[^\pL\pN_-])`+regexp.QuoteMeta(id)+`($|[^\pL\pN_-])`))
+		}
+	}
+	for conn := range st.Stamps() {
+		snap, err := st.Load(conn)
+		if err != nil {
+			r.t.Fatal(err)
+		}
+		for _, a := range snap.Accounts {
+			add(a.ID, a.Name)
+		}
+		for _, g := range snap.Groups {
+			add(g.ID, g.Name)
+		}
+		for _, rec := range snap.Records {
+			// An order's or a ticket's number is what people call it.
+			if !strings.Contains(rec.Title, rec.ID) {
+				add(rec.ID, rec.Title)
+			}
+		}
+	}
+	return out
+}
+
+func TestACheckStepNamesWhatItChangesAndCountsOnlyThat(t *testing.T) {
+	r := exampleOrg(t)
+	ids := r.ids()
+	noID := func(what, text string) {
+		t.Helper()
+		for _, id := range ids {
+			if id.MatchString(text) {
+				t.Errorf("%s shows an id (%s): %q", what, id, text)
+				return
+			}
+		}
+	}
+	for _, c := range []struct {
+		task   string
+		inputs map[string]any
+		en, ro []string
+	}{
+		{"recipe:someone_leaving", map[string]any{"person": "felix.novak@example.org", "successor": "priya.nair@example.org"},
+			[]string{"Turn off Felix Novak’s account", "Remove Felix Novak from sales", "Felix Novak"}, []string{"Oprește contul lui Felix Novak"}},
+		{"recipe:someone_joining", map[string]any{"first_name": "Ana", "last_name": "Pop", "login": "ana.pop", "email": "ana.pop@example.org",
+			"colleague": "felix.novak@example.org"},
+			[]string{"Make an account for Ana Pop", "Add Ana Pop to sales"}, []string{"Ana Pop"}},
+		{"task:staff-directory:unlock", map[string]any{"person": "priya.nair@example.org"},
+			[]string{"Unlock Priya Nair’s account"}, []string{"Deblochează contul lui Priya Nair"}},
+		{"recipe:refund_order", map[string]any{"order": r.order()}, nil, nil},
+	} {
+		for lang, want := range map[string][]string{"en": c.en, "ro": c.ro} {
+			p := r.checkStep(lang, c.task, c.inputs)
+			var said []string
+			n := 0
+			for _, sys := range p.Systems {
+				for _, st := range sys.Steps {
+					if !st.Changes || !st.On || st.Skipped || sys.LeftOut != "" || sys.Off {
+						continue
+					}
+					if st.Later {
+						n += max(1, len(st.Does))
+						said = append(said, st.Does...)
+						continue
+					}
+					for _, it := range st.Items {
+						differs := false
+						for _, row := range it.Preview.Rows {
+							differs = differs || !row.HasBefore || row.Before != row.After
+							noID(lang+" "+sys.System+" "+row.Field, row.Before)
+							noID(lang+" "+sys.System+" "+row.Field, row.After)
+						}
+						if it.Same {
+							continue
+						}
+						n++
+						if !differs && len(it.Preview.Rows) > 0 {
+							t.Errorf("%s: %q is counted and changes nothing", sys.System, it.Preview.Does)
+						}
+						said = append(said, it.Preview.Does)
+						noID(lang+" "+sys.System, it.Preview.Target)
+					}
+				}
+			}
+			if p.Changes != n || n == 0 {
+				t.Errorf("%s: %d changes counted, %d shown", c.task, p.Changes, n)
+			}
+			all := strings.Join(said, "\n")
+			for _, s := range said {
+				if s == "" {
+					t.Errorf("%s: a change says nothing", c.task)
+				}
+				noID(lang, s)
+			}
+			for _, w := range want {
+				if !strings.Contains(all, w) {
+					t.Errorf("%s in %s does not say %q:\n%s", c.task, lang, w, all)
+				}
+			}
+		}
+	}
+}
+
+// order is the id of an order with money left to give back.
+func (r *demoRig) order() string {
+	r.t.Helper()
+	st, err := openIndex(r.ops.directory)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	for conn := range st.Stamps() {
+		snap, err := st.Load(conn)
+		if err != nil {
+			r.t.Fatal(err)
+		}
+		for _, rec := range snap.Records {
+			if rec.Kind == "order" && strings.EqualFold(rec.State, "completed") {
+				return rec.ID
+			}
+		}
+	}
+	r.t.Fatal("no order")
+	return ""
+}
+
+func TestUndoingALeaverNamesThem(t *testing.T) {
+	r := exampleOrg(t)
+	ctx := context.Background()
+	p := r.checkStep("en", "recipe:someone_leaving", map[string]any{"person": "felix.novak@example.org", "successor": "priya.nair@example.org"})
+	run, err := r.ops.RunTask(ctx, p.ID, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run = waitRun(t, r.ops, run.ID); run.State != tasks.RunDone {
+		t.Fatalf("run: %+v", run)
+	}
+	undo, err := r.ops.UndoTaskRun(ctx, run.ID, nil, true)
+	if err != nil || len(undo.Steps) == 0 {
+		t.Fatalf("undo: %v %+v", err, undo)
+	}
+	ids := r.ids()
+	for _, s := range undo.Steps {
+		if s.Preview == nil {
+			t.Errorf("%s says nothing: %s", s.ID, s.Message)
+			continue
+		}
+		for _, id := range ids {
+			if id.MatchString(s.Preview.Does) {
+				t.Errorf("%s shows an id: %q", s.ID, s.Preview.Does)
+			}
+		}
+	}
+}
+
+func TestAPartThatIsAlreadySoIsNotCountedSentOrUndone(t *testing.T) {
+	r := exampleOrg(t)
+	ctx := context.Background()
+	leaving := map[string]any{"person": "felix.novak@example.org"}
+	before := r.checkStep("en", "recipe:someone_leaving", leaving).Changes
+	r.run("action:staff-directory:disable", "dn=uid=felix.novak,"+demo.PeopleDN)
+	p := r.checkStep("en", "recipe:someone_leaving", leaving)
+	if p.Changes != before-1 {
+		t.Fatalf("%d changes before, %d with the account off already", before, p.Changes)
+	}
+	run, err := r.ops.RunTask(ctx, p.ID, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run = waitRun(t, r.ops, run.ID); run.State != tasks.RunDone {
+		t.Fatalf("run: %+v", run)
+	}
+	r.mu.Lock()
+	sent := strings.Count(r.log.String(), "set pwdAccountLockedTime")
+	r.mu.Unlock()
+	if sent != 1 {
+		t.Errorf("the account was turned off %d times", sent)
+	}
+	undo, err := r.ops.UndoTaskRun(ctx, run.ID, nil, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range undo.Steps {
+		if s.ID == "staff-directory/off" {
+			t.Error("undo would turn on an account the task did not turn off")
+		}
+	}
+}
+
+func TestAnApprovalOfATaskSaysOnlyWhatRuns(t *testing.T) {
+	r := exampleOrg(t)
+	r.env["INCENTRU_APPROVE_CHANGES"] = "true"
+	ai := approvalRigFor(t, r.env, func() string { return "" }).mcp()
+	id := held(t, ai.call("run_task", map[string]any{"task": "recipe:someone_leaving", "inputs": map[string]any{"person": "felix.novak@example.org"}}))
+	d, err := r.ops.Approval(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var said []string
+	for _, s := range d.Steps {
+		said = append(said, s.Summary)
+	}
+	all := strings.Join(said, "\n")
+	if !strings.Contains(all, "Remove Felix Novak from sales in staff-directory") {
+		t.Errorf("the group is not named:\n%s", all)
+	}
+	// Felix Novak has no account on the website, so nothing is done there.
+	if strings.Contains(all, "editing rights") {
+		t.Errorf("a system that is left out is listed:\n%s", all)
+	}
+	if want := r.checkStep("en", "recipe:someone_leaving", map[string]any{"person": "felix.novak@example.org"}).Changes; len(said) != want {
+		t.Errorf("%d steps shown for %d changes:\n%s", len(said), want, all)
 	}
 }

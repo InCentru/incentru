@@ -1222,6 +1222,7 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 		// The user sees values the AI tool knows by a placeholder as that placeholder. When the
 		// owner keeps no values (no_reveal), nothing is read.
 		fill := func(c *approval.Change) {
+			c.Title, _ = actionText(t)
 			c.Preview = s.preview(ctx, t, filled, !s.cfg.Locks.NoReveal, s.table.HideKnown)
 			c.Why = whyText(args)
 		}

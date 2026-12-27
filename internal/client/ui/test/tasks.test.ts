@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 import type { Customer, TaskPlan, TaskSummary, TaskSystemView } from "../src/lib/types";
-import { changes, choosing, clientOf, count, csv, failedFirst, groups, nowFirst, once, perSystem, reportClient, routineFrom, routineSystems, runState, stepSystems, systemOn, systemState } from "../src/places/tasks";
+import { already, changes, choosing, clientOf, count, csv, failedFirst, groups, lacking, nowFirst, once, permanent, perSystem, reportClient, routineFrom, routineSystems, runState, split, stepSystems, systemOn, systemState } from "../src/places/tasks";
 
 const task = (id: string, family: string, systems: string[], changes = false): TaskSummary =>
   ({ id, title: id, family, systems, changes, report: !changes, steps: 1 });
@@ -38,7 +38,7 @@ const plan: TaskPlan = {
   systems: [
     { system: "Staff", steps: [
       { id: "Staff/off", title: "Turn off the account", changes: true, optional: false, on: true, can_undo: false, items: [
-        { id: "1", can_undo: false, preview: { target: "Jonas Berg", rows: [{ field: "Account", before: "On", has_before: true, after: "Off" }] } },
+        { id: "1", can_undo: false, preview: { does: "Turn off Jonas Berg’s account", target: "Jonas Berg", rows: [{ field: "Account", before: "On", has_before: true, after: "Off" }] } },
       ] },
       { id: "Staff/read", title: "Read the groups", changes: false, optional: false, on: true, can_undo: false, items: [] },
     ] },
@@ -49,10 +49,10 @@ const plan: TaskPlan = {
   ],
 };
 
-test("the table of changes and how many there are", () => {
+test("one row for each change and how many there are", () => {
   expect(changes(plan.systems)).toEqual([
-    { system: "Staff", what: "Jonas Berg · Account", now: "On", after: "Off", problem: undefined },
-    { system: "Helpdesk", what: "Give the tickets to someone", now: "", after: "Worked out when it runs" },
+    { system: "Staff", does: "Turn off Jonas Berg’s account", rows: [{ field: "Account", before: "On", has_before: true, after: "Off" }], problem: undefined, same: undefined },
+    { system: "Helpdesk", does: "Give the tickets to someone", rows: [], note: "Worked out when it runs" },
   ]);
   expect(count(plan)).toBe("3 changes in 2 systems");
   expect(count({ changes: 1, systems: [plan.systems![0]] })).toBe("1 change");
@@ -110,10 +110,28 @@ test("with many systems, each task is one row", () => {
 });
 
 test("many changes are one line for each system, with problems first", () => {
-  const row = (system: string, what: string, problem?: string) => ({ system, what, now: "1", after: "2", problem });
+  const row = (system: string, does: string, problem?: string) => ({ system, does, rows: [], problem });
   const rows = perSystem([row("a", "Plugin"), row("a", "Theme"), row("b", "Plugin"), row("c", "Plugin", "No room left")]);
-  expect(rows.map((r) => [r.system, r.what, r.after, r.problem])).toEqual([
-    ["c", "Plugin", "2", "No room left"], ["a", "Plugin · Theme", "", undefined], ["b", "Plugin", "2", undefined]]);
+  expect(rows.map((r) => [r.system, r.does, r.problem])).toEqual([
+    ["c", "Plugin", "No room left"], ["a", "Plugin · Theme", undefined], ["b", "Plugin", undefined]]);
+  expect(perSystem(["1", "2", "3", "4", "5"].map((n) => row("a", n)))[0].does).toBe("1 · 2 · 3 · and 2 more");
+});
+
+test("only a value that was read shows as now and after, and what already is so is not counted", () => {
+  const read = { field: "Account", before: "locked", has_before: true, after: "unlocked" };
+  const kept = { field: "Role", before: "agent", has_before: true, after: "agent" };
+  expect(split([read, kept, { field: "User id", after: "Felix Novak" }])).toEqual({ read: [read], sent: [kept, { field: "User id", after: "Felix Novak" }] });
+  const item = { id: "1", can_undo: false, same: true, preview: { does: "Unlock Jonas Berg’s account", rows: [{ field: "Account", before: "not locked", has_before: true, after: "not locked" }] } };
+  const systems = [{ system: "Staff", steps: [{ id: "Staff/u", title: "Unlock", changes: true, optional: false, on: true, undo: "no", can_undo: false, items: [item] }] }];
+  const [row] = changes(systems);
+  expect([row.same, already(row)]).toEqual([true, "Account: not locked"]);
+  expect(permanent(systems)).toBe(false);
+});
+
+test("a step about something that was not picked does not run", () => {
+  expect(lacking({ needs: ["device"] }, () => false)).toBe(true);
+  expect(lacking({ needs: ["device"] }, (k) => k === "device")).toBe(false);
+  expect(lacking({}, () => false)).toBe(false);
 });
 
 test("a system of a run is as its worst step, and the failed ones come first", () => {

@@ -14,6 +14,7 @@
   import type { Preview } from "../lib/types";
   import { when } from "../lib/when";
   import Button from "../parts/Button.svelte";
+  import ChangeFields from "../parts/ChangeFields.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
@@ -91,33 +92,6 @@
     [p.target, c.connection ? (p.target ? t("in {system}", { system: c.connection }) : c.connection) : ""].filter(Boolean).join(" ");
 </script>
 
-{#snippet changes(p: Preview)}
-  {@const rows = p.rows || []}
-  {@const hasBefore = rows.some((r) => r.has_before)}
-  {#if rows.length}
-    <div class="wrap">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">{t("What")}</th>
-            {#if hasBefore}<th scope="col">{t("Now")}</th>{/if}
-            <th scope="col">{t("After")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each rows as r, i (i)}
-            <tr>
-              <th scope="row">{r.field}</th>
-              {#if hasBefore}<td>{#if r.has_before}{#if r.before}{r.before}{:else}<span class="quiet">{t("nothing")}</span>{/if}{:else}<span class="quiet">—</span>{/if}</td>{/if}
-              <td>{#if r.after}{r.after}{:else}<span class="quiet">{t("nothing")}</span>{/if}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
-  {/if}
-{/snippet}
-
 {#snippet undoLine(p: Preview)}
   {#if p.undo === "yes"}
     <p><strong>{t("Can be undone.")}</strong> {p.undo_how || ""}</p>
@@ -175,7 +149,7 @@
         {#each c.steps as p, i (i)}
           <li>
             <p><strong>{p.summary || ""}</strong></p>
-            {@render changes(p)}
+            <ChangeFields rows={p.rows} />
             {#if p.read_failed}<p class="quiet">{t("incentru couldn’t read the current values, so only the new ones are shown.")}</p>{/if}
             {@render undoLine(p)}
           </li>
@@ -186,7 +160,7 @@
     {@const p = c.preview}
     <section class="panel">
       <h2>{t("What changes")}</h2>
-      {#if p.rows?.length}{@render changes(p)}{:else}<p class="quiet">{t("This change sets nothing that can be listed.")}</p>{/if}
+      {#if p.rows?.length}<ChangeFields rows={p.rows} open />{:else}<p class="quiet">{t("This change sets nothing that can be listed.")}</p>{/if}
       {#if p.read_failed}<p class="quiet">{t("incentru couldn’t read the current values, so only the new ones are shown.")}</p>{/if}
       {#if touches(c, p)}<p><span class="quiet">{t("Touches:")}</span> {touches(c, p)}</p>{/if}
       {@render undoLine(p)}
@@ -268,11 +242,6 @@
   li{display:flex;flex-direction:column;gap:8px}
   .reads{display:flex;flex-direction:column;gap:6px}
   .reads li{flex-direction:row;justify-content:space-between;gap:12px}
-  .wrap{overflow-x:auto}
-  table{border-collapse:collapse;width:100%;font-size:15px}
-  th,td{padding:8px 12px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top;overflow-wrap:anywhere}
-  thead th{color:var(--text-2);font-weight:500;font-size:14px}
-  tbody th{font-weight:500}
   .quiet{color:var(--text-2)}
   .bad{color:var(--bad, var(--text))}
   .buttons{display:flex;flex-wrap:wrap;gap:12px}

@@ -285,8 +285,9 @@ integration is not installed yet.
 ```
 
 A declarative module's actions can also carry `preview`, `undo` and `undo_note`, which say how to
-show a change before it runs and how to undo it; see [Showing a change before it
-runs](connector-language.md#showing-a-change-before-it-runs).
+show a change before it runs and how to undo it, and `says`, the change in one sentence; see
+[Showing a change before it runs](connector-language.md#showing-a-change-before-it-runs) and
+[Say the change in one sentence](connector-language.md#says-the-change-in-one-sentence).
 
 | Key | What it is |
 |---|---|

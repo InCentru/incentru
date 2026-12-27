@@ -97,6 +97,7 @@
   "few": "%s sunt conectate.",
   "other": "%s sunt conectate."
  },
+ "%s asks for your OK: %s": "%s îți cere acordul: %s",
  "%s asks to %s": "%s cere să %s",
  "%s asks to %s in %s": "%s cere să %s în %s",
  "%s asks to make a change": "%s cere să facă o modificare",
@@ -248,6 +249,8 @@
  "Allow": "Permite",
  "Allow a flow": "Permite un flux",
  "Already here, left as they are": "Există deja, lăsate cum sunt",
+ "Already so": "Deja așa",
+ "It already is as this task would make it.": "Este deja așa cum ar face această sarcină.",
  "Always": "Întotdeauna",
  "Always hide this": "Ascunde mereu asta",
  "An AI tool asks to %s": "Un instrument AI cere să %s",

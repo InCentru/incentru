@@ -11,9 +11,10 @@
   import { t, tn, locale } from "../lib/i18n";
   import { to } from "../lib/router";
   import { answers, app, ask, client, shownSystems, toast } from "../lib/store.svelte";
-  import type { CopyFile, OwnTask, ReadyRoutine, TaskForm, TaskFormSystem, TaskPlan, TaskInput, TaskRun, TaskSuggestion, TaskUndo } from "../lib/types";
+  import type { CopyFile, OwnTask, ReadyRoutine, TaskForm, TaskFormStep, TaskFormSystem, TaskPlan, TaskInput, TaskRun, TaskSuggestion, TaskUndo } from "../lib/types";
   import { placed } from "../lib/within";
   import Button from "../parts/Button.svelte";
+  import ChangeLines from "../parts/ChangeLines.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Icon from "../parts/Icon.svelte";
@@ -27,7 +28,7 @@
   import Steps from "../parts/Steps.svelte";
   import TaskLook from "../parts/TaskLook.svelte";
   import Welcome from "../parts/Welcome.svelte";
-  import { A_FEW, byPerson, changes, choosing, clientOf, chosen, count, csv, fillIn, leftOut, needed, over, overPeriod, ownId, permanent, perSystem, PICK, reportClient, routineFrom, routineSystems, runState, stages, systemKey, undoing } from "./tasks";
+  import { A_FEW, already, byPerson, changes, choosing, clientOf, chosen, count, csv, fillIn, lacking, leftOut, needed, over, overPeriod, ownId, permanent, perSystem, PICK, reportClient, routineFrom, routineSystems, runState, stages, systemKey, undoing } from "./tasks";
 
   type Stage = ReturnType<typeof stages>[number];
   type ChangeRow = ReturnType<typeof changes>[number];
@@ -180,7 +181,7 @@
   const steps = $derived.by(() => {
     const out: { title: string; final: boolean; ids: string[] }[] = [];
     for (const st of manyToPick ? form!.steps_by_system.flatMap((s) => s.steps) : []) {
-      if (!st.optional) continue;
+      if (!st.optional || isLacking(st)) continue;
       const row = out.find((x) => x.title === st.title);
       if (row) row.ids.push(st.id);
       else out.push({ title: st.title, final: st.changes && st.undo === "no", ids: [st.id] });
@@ -202,7 +203,12 @@
   const groupsOf = $derived(form ? stages(form) : []);
   /** offIn says a system's steps are left out. */
   const offIn = (g: Stage, sys: TaskFormSystem) => g.systems.length > 1 && !systemsOn[systemKey(sys)];
-  const rows = $derived(plan ? byPerson(plan.systems).map((g) => ({ ...g, rows: oneLine(changes(g.systems)) })).filter((g) => g.rows.length) : []);
+  const rows = $derived(plan ? byPerson(plan.systems).map((g) => ({ ...g, rows: oneLine(changes(g.systems).filter((r) => !r.same)) })).filter((g) => g.rows.length) : []);
+  /** What already is as the task would make it, with who it is about when it is for several. */
+  const same = $derived(plan ? byPerson(plan.systems).flatMap((g) => changes(g.systems).filter((r) => r.same).map((r) => ({ ...r, note: [g.name, already(r)].filter(Boolean).join(" · "), rows: [] }))) : []);
+  const nothing = $derived(!!plan && !plan.report && !plan.changes && same.length > 0 && !rows.length);
+  /** isLacking says a step is about someone or something left empty before, so it does not run. */
+  const isLacking = (st: TaskFormStep) => lacking(st, (k) => filled(values[k]));
   const notOn = $derived((plan?.systems || []).filter((s) => s.left_out));
   const left = $derived(plan ? leftOut(plan.systems) : []);
   const whenText = $derived(plan?.at ? new Date(plan.at).toLocaleString(locale(), { dateStyle: "long", timeStyle: "short" }) : at ? new Date(at).toLocaleString(locale(), { dateStyle: "long", timeStyle: "short" }) : "");
@@ -558,7 +564,7 @@
             <legend class="head">{sys.system}</legend>
           {/if}
           {#if several && suggestion?.missing?.includes(sys.system)}<p class="quiet">{t("The colleague has no account here.")}</p>{/if}
-          {#each sys.steps as st (st.id)}
+          {#each sys.steps.filter((s) => !isLacking(s)) as st (st.id)}
             <label class="choice" class:off={offIn(g, sys)}>
               <input type="checkbox" bind:checked={stepsOn[st.id]} disabled={!st.optional || offIn(g, sys)} />
               <span class="what">
@@ -579,33 +585,23 @@
     </section>
   {:else if step === 2 && plan}
     <section class="panel">
-      {#if !plan.report}<h2>{plan.summary || count(plan)}</h2>{/if}
+      {#if !plan.report}<h2>{nothing ? t("Nothing to change") : plan.summary || count(plan)}</h2>{/if}
       {#if checkedAgain}<p class="quiet">{t("The preview was older than 30 minutes, so incentru checked again.")}</p>{/if}
       {#if plan.report}
         {@render found(plan)}
       {:else}
-        <p class="quiet">{t("Nothing has changed yet. incentru checked each one with the system first.")}</p>
+        {#if !nothing}<p class="quiet">{t("Nothing has changed yet. incentru checked each one with the system first.")}</p>{/if}
         {#if rows.length}
-          <div class="scroll">
-            <table>
-              <thead><tr><th scope="col">{t("System")}</th><th scope="col">{t("What")}</th><th scope="col">{t("Now")}</th><th scope="col">{t("After")}</th></tr></thead>
-              <tbody>
-                {#each rows as g (g.n)}
-                {#if g.name}<tr class="who"><th scope="rowgroup" colspan="4">{g.name}</th></tr>{/if}
-                {#each g.rows as r, i (i)}
-                  <tr>
-                    <td data-label={t("System")}>{r.system}</td>
-                    <td data-label={t("What")}>{r.what}{#if r.problem}<span class="problem"><Dot state="warn" />{r.problem}</span>{/if}</td>
-                    <td data-label={t("Now")}>{r.now}</td>
-                    <td data-label={t("After")}>{r.after}</td>
-                  </tr>
-                {/each}
-                {/each}
-              </tbody>
-            </table>
-          </div>
-        {:else}
+          {#each rows as g (g.n)}
+            {#if g.name}<h3>{g.name}</h3>{/if}
+            <ChangeLines rows={g.rows} label={g.name || t("What changes")} />
+          {/each}
+        {:else if !nothing}
           <p>{t("Nothing needs to change.")}</p>
+        {/if}
+        {#if same.length}
+          {#if !nothing}<h3>{t("Already so")}</h3>{:else}<p class="quiet">{t("It already is as this task would make it.")}</p>{/if}
+          <ChangeLines rows={same} label={t("Already so")} />
         {/if}
         {#if plan.at}<p>{t("It runs on {when}, while incentru is open.", { when: whenText })}</p>{/if}
         {#each left as l, i (i)}<p class="quiet">{t("Left out in {system}: administrator rights ({names})", { system: l.system, names: l.names })}</p>{/each}
@@ -624,6 +620,8 @@
         {#if plan.report}
           {@render keepIt(plan)}
           <Button kind="primary" size="large" href={back.href}>{t("Done")}</Button>
+        {:else if nothing}
+          <Button href={back.href}>{t("Done")}</Button>
         {:else}
           <Button kind="primary" size="large" disabled={busy || !!plan.blocked?.length || !plan.changes} onclick={start}>
             {plan.at || (later && at) ? t("Schedule for {when}", { when: whenText }) : tn(plan.changes, "Make the change", "Make the {n} changes")}
@@ -651,7 +649,7 @@
       {#if undo}
         <div class="confirm" role="group" aria-label={t("Undo")}>
           <h3>{t("Undo will do this:")}</h3>
-          <ul>{#each undo.steps || [] as s (s.id)}<li>{s.for ? s.for.name + " · " : ""}{s.system} · {s.preview?.summary || s.title}{#if s.message} <span class="quiet">{s.message}</span>{/if}</li>{/each}</ul>
+          <ul>{#each undo.steps || [] as s (s.id)}<li>{s.for ? s.for.name + " · " : ""}{s.system} · {s.preview?.does || s.preview?.summary || s.title}{#if s.message} <span class="quiet">{s.message}</span>{/if}</li>{/each}</ul>
           <div class="buttons">
             <Button onclick={() => (undo = undefined)}>{t("Keep the changes")}</Button>
             <Button kind="primary" disabled={busy} onclick={() => doUndo()}>{t("Undo them")}</Button>
@@ -698,23 +696,6 @@
   .what{display:flex;flex-direction:column;gap:2px}
   .note{color:var(--text-2);font-size:14px}
   .at{max-width:320px}
-  .scroll{overflow-x:auto;border:1px solid var(--border);border-radius:12px}
-  table{width:100%;border-collapse:collapse;font-size:15px}
-  th,td{padding:12px 16px;text-align:left;vertical-align:top;border-top:1px solid var(--border);overflow-wrap:anywhere}
-  th{border-top:0;color:var(--text-2);font-weight:500;background:var(--surface-2)}
-  @media (max-width:640px){
-    .scroll{overflow:visible}
-    thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-    tr{display:block;padding:8px 0;border-top:1px solid var(--border)}
-    tbody tr:first-child{border-top:0}
-    td{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:4px 16px;border-top:0}
-    td::before{content:attr(data-label);color:var(--text-2)}
-  }
-  .who th{border-top:1px solid var(--border);color:var(--text);font-weight:600}
-  @media (max-width:640px){
-    .who{padding:0}
-    .who th{display:block;border-top:0}
-  }
   .group{display:flex;flex-direction:column;gap:8px}
   .group ul{display:flex;flex-direction:column;max-height:320px;overflow-y:auto;border:1px solid var(--border);border-radius:14px}
   .group li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:4px 16px}

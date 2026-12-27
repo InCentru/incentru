@@ -95,6 +95,9 @@ type Change struct {
 	Tool       string `json:"tool"`
 	Connection string `json:"connection,omitempty"`
 	Action     string `json:"action,omitempty"`
+	// Title is what a message about the change calls it: the title of its action or its task,
+	// which names nobody. It is empty when that is not certain.
+	Title string `json:"title,omitempty"`
 	// Input is the call's input as the AI tool sent it, with placeholders.
 	Input string `json:"input,omitempty"`
 	// Why is the reason the AI tool gave for the change, with placeholders as it sent them.
