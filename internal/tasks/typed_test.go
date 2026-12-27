@@ -1,0 +1,106 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package tasks
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/local"
+)
+
+const assetsModule = `{"contract":1,"key":"assets","name":"Example Assets","kind":"builtin","version":"1","language":18,"category":"it",
+"index":{"kinds":[{"kind":"device","label":"Devices","action":"list","rows":"out.devices","fields":{"id":"row.id","title":"row.name","ref":"row.tag"}}]},
+"actions":{"list":{"read_only":true},"hand_out":{"undo":false}},
+"tasks":[{"key":"joining","title":"Give them a device","recipe":"someone_joining","steps":[
+  {"key":"device","title":"Give them the device","action":"hand_out","when":"input.device.found","optional":true,
+   "input":{"device":"input.device.id","login":"input.login"}}]}]}`
+
+// withAssets adds a system with devices to the joining engine. With listed false, incentru has no
+// list of it yet.
+func withAssets(t *testing.T, listed bool) *Engine {
+	t.Helper()
+	e, _ := joiningEngine(t, nil, nil)
+	m, err := contract.Parse([]byte(assetsModule))
+	if err != nil {
+		t.Fatal(err)
+	}
+	conns, _ := e.cfg.Conns()
+	conns = append(conns, Conn{Connection: local.Connection{ID: "c3", Name: "assets", Connector: "assets"}, C: fakeConn{m}})
+	snaps := joiningIndex().Snaps
+	if listed {
+		snaps = append(snaps, &index.Snapshot{Conn: "c3", ConnName: "assets", Records: []index.Record{
+			{Kind: "licence", ID: "101", Title: "Example Office"},
+			{Kind: "device", ID: "101", Title: "Sales laptop 1", Ref: "LAP-0001"},
+			{Kind: "device", ID: "102", Title: "Spare laptop", Ref: "LAP-0002"},
+			{Kind: "device", ID: "103", Title: "Spare laptop", Ref: "LAP-0003"},
+			{Kind: "device", ID: "104", Title: "102", Ref: "LAP-0004"}}})
+	}
+	s := index.NewSearcher(snaps, nil)
+	e.cfg.Conns = func() ([]Conn, error) { return conns, nil }
+	e.cfg.Index = func() (*index.Searcher, error) { return s, nil }
+	return e
+}
+
+func planDevice(e *Engine, device any, systems map[string]bool) (*Plan, error) {
+	return e.Plan(context.Background(), "recipe:someone_joining", Request{Systems: systems, Inputs: map[string]any{
+		"first_name": "Lena", "last_name": "Fischer", "login": "lena.fischer", "email": "lena.fischer@example.org", "device": device}}, nil)
+}
+
+func assetsOf(p *Plan) *System {
+	return p.Systems[slices.IndexFunc(p.Systems, func(s *System) bool { return s.Conn == "assets" })]
+}
+
+func TestATypedDeviceIsFoundByItsNameTagOrID(t *testing.T) {
+	e := withAssets(t, true)
+	for given, want := range map[any]string{
+		"101": "101", 101.0: "101", "LAP-0001": "101", " lap-0003 ": "103", "sales laptop 1": "101", "104": "104",
+	} {
+		p, err := planDevice(e, given, nil)
+		if err != nil {
+			t.Errorf("%v: %v", given, err)
+			continue
+		}
+		s := assetsOf(p)
+		if b := s.Bound["device"].(map[string]any); b["found"] != true || b["id"] != want || b["kind"] != "device" {
+			t.Errorf("%v: bound %v, want %s", given, b, want)
+		}
+		if st := s.Steps[0]; st.Skipped || len(st.Items) != 1 || st.Items[0].Input["device"] != want {
+			t.Errorf("%v: the step hands out %+v, want %s", given, st.Items, want)
+		}
+	}
+}
+
+func TestATypedDeviceThatFitsNoneOrSeveralStopsTheTask(t *testing.T) {
+	e := withAssets(t, true)
+	for given, want := range map[string]string{
+		"LAP-9999":     "Laptop to hand out: nothing in assets has the name or number you gave.",
+		"Spare laptop": "Laptop to hand out: what you gave fits 2 things in assets. ",
+		"102":          "Laptop to hand out: what you gave fits 2 things in assets. ",
+	} {
+		_, err := planDevice(e, given, nil)
+		var in *InputError
+		if !errors.As(err, &in) || in.Input != "device" || !strings.HasPrefix(in.Error(), want) {
+			t.Errorf("%s: %v, want %s", given, err, want)
+		}
+	}
+	if _, err := planDevice(e, "", nil); err != nil {
+		t.Errorf("without a device: %v", err)
+	}
+}
+
+func TestATypedDeviceStaysAsGivenWithoutAList(t *testing.T) {
+	p, err := planDevice(withAssets(t, false), "101", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := assetsOf(p).Bound["device"].(map[string]any); b["found"] != true || b["id"] != "101" {
+		t.Errorf("bound %v", b)
+	}
+}

@@ -555,6 +555,17 @@ func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checke
 		}
 	}
 	if s.LeftOut == nil {
+		found, err := d.findTyped(in, p.typedIn(d, part.Conn), from.searcher)
+		switch {
+		case err == nil:
+			in = found
+		case d.Every:
+			s.LeftOut = problemOf(err)
+		default:
+			return s, err
+		}
+	}
+	if s.LeftOut == nil {
 		d.Inputs, in, left, s.LeftOut = d.form(part, in, left, e.cfg.Now())
 	}
 	if s.LeftOut == nil && d.changing() {

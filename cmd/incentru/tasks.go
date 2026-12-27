@@ -42,7 +42,7 @@ Commands:
   run <task> [flags]         show the changes, ask, then run them
       --system <name>        run it only on this system; repeat for each
       --client <name>        run it only on the systems of this client
-      --input key=value      an input; repeat for each (a person by email or login)
+      --input key=value      an input; repeat for each (a person by email or login, a thing by name, tag or id)
       --step <id>=on|off     turn an optional step on or off; repeat for each
       --at <time>            run later, such as 2026-05-31T18:00:00+02:00
       --yes                  run without asking

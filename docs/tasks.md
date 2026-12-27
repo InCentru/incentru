@@ -482,7 +482,9 @@ incentru tasks save <written task> [--name <name>]   # keep one as your own task
 ```
 
 `run` shows the changes and asks before it runs; `--yes` skips the question, `--step <id>=off` turns
-an optional step off (`--step @<key>=off` a whole step of a task you made), and `--json` prints the run as JSON. A person is given by email or login.
+an optional step off (`--step @<key>=off` a whole step of a task you made), and `--json` prints the run as JSON. A person is given by email or login,
+and a thing, such as a device or an order, by its name, tag, number or id. The task does not go on when that names nothing, or
+more than one thing.
 On a terminal, `incentru tasks run someone_joining` prints the first passwords once, when the accounts
 are ready. With `--json`, or when the output goes to a file or another program, it never prints them.
 See [Commands](commands.md).

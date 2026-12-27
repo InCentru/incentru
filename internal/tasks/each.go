@@ -167,6 +167,13 @@ func (e *Engine) planPerson(ctx context.Context, p *Plan, d Def, key string, che
 			in = filled
 		}
 		if s.LeftOut == nil {
+			found, err := d.findTyped(in, p.typedIn(d, part.Conn), searcher)
+			if err != nil {
+				s.LeftOut = problemOf(err)
+			}
+			in = found
+		}
+		if s.LeftOut == nil {
 			var inputs []contract.TaskInput
 			if inputs, in, leave, s.LeftOut = d.form(part, in, left, e.cfg.Now()); s.LeftOut == nil {
 				s.Bound, s.LeftOut = bind(inputs, in, part.Conn, searcher)

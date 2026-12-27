@@ -455,11 +455,15 @@ func bindRecord(kind string, v any, c Conn, snap *index.Snapshot) (map[string]an
 		}
 	}
 	if snap != nil {
-		for _, r := range snap.Records {
-			if r.ID == id {
-				b["found"], b["title"], b["state"], b["url"], b["kind"] = true, r.Title, r.State, r.URL, r.Kind
-				return b, r.Title
-			}
+		// Two kinds of things can share an id: the kind that is asked for goes first.
+		at := slices.IndexFunc(snap.Records, func(r index.Record) bool { return r.ID == id && r.Kind == kind })
+		if at < 0 {
+			at = slices.IndexFunc(snap.Records, func(r index.Record) bool { return r.ID == id })
+		}
+		if at >= 0 {
+			r := snap.Records[at]
+			b["found"], b["title"], b["state"], b["url"], b["kind"] = true, r.Title, r.State, r.URL, r.Kind
+			return b, r.Title
 		}
 	}
 	if snap == nil {
