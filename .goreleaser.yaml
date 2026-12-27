@@ -81,7 +81,7 @@ nfpms:
     vendor: InCentru
     homepage: https://github.com/InCentru/incentru
     maintainer: InCentru <noreply@incentru.invalid>
-    description: Lets AI tools work on your systems without the model seeing their data or credentials.
+    description: All your systems in one app, with or without AI.
     license: Apache-2.0
     bindir: /usr/bin
     contents:
@@ -137,7 +137,7 @@ dockers_v2:
     labels:
       org.opencontainers.image.source: https://github.com/InCentru/incentru
       org.opencontainers.image.title: incentru
-      org.opencontainers.image.description: Lets AI tools work on your systems without the model seeing their data or credentials.
+      org.opencontainers.image.description: All your systems in one app, with or without AI.
       org.opencontainers.image.version: "{{ .Version }}"
       org.opencontainers.image.licenses: Apache-2.0
       # Proves to the MCP registry that the image belongs to the entry of this name.
@@ -152,7 +152,7 @@ homebrew_casks:
     binaries: [incentru]
     homepage: https://github.com/InCentru/incentru
     # Homebrew keeps descriptions under 80 characters.
-    description: Lets AI tools work on your systems without the model seeing their data
+    description: All your systems in one app, with or without AI
     license: Apache-2.0
     skip_upload: true
     repository:
