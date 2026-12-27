@@ -3754,6 +3754,8 @@
  "Passwords are never kept: the task asks each time.": "Parolele nu se păstrează niciodată: sarcina întreabă de fiecare dată.",
  "There can be several: the first one is used.": "Pot fi mai multe: se folosește prima.",
  "%s or %s": "%s sau %s",
+ "%s: nothing in %s has the name or number you gave.": "%s: nimic din %s nu are numele sau numărul dat.",
+ "%s: what you gave fits %s in %s. Pick the one you mean, or give something only it has.": "%s: ce ai dat se potrivește cu %s în %s. Alege-l pe cel la care te gândești sau dă ceva ce are doar el.",
  "%s: %s of each one": "%s: %s de la fiecare",
  "For each one from %s in %s": "Pentru fiecare rezultat din %s, în %s",
  "A value from %s may not be used in %s.": "O valoare din %s nu poate fi folosită în %s.",

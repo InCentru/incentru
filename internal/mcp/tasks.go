@@ -176,6 +176,9 @@ func (s *server) listTasks(ctx context.Context, search string) (any, error) {
 				}
 				continue
 			}
+			if in.Field == "" && d.Own != nil {
+				in.Field = "id" // the user's own task takes a typed thing by its id only
+			}
 			p := inputSchema(in)
 			if h != nil {
 				text, _ := p["description"].(string)
@@ -309,6 +312,9 @@ func inputSchema(in contract.TaskInput) map[string]any {
 			what = "name"
 		case contract.FieldRef:
 			what = "number or short name, not its id,"
+		}
+		if in.Field == "" {
+			what = "id, name, tag or number"
 		}
 		text := "the " + in.Type + "'s " + what + " in its system"
 		if in.Within != "" {

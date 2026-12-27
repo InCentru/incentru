@@ -34,6 +34,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   kept there, the last sign-in.
 - **Example Org shows what Who has access can do.** Its systems now say who signed in when, with a second step or not,
   and each list has somebody in it.
+- **A device or another thing can be typed by its name or tag,** on the command line and by an AI tool, and no longer only
+  by its id. When what was typed fits nothing, or more than one thing, the task does not go on and says which input to
+  correct, also for one that may stay empty.
 - **Quick start counts only the questions it asks.**
 - **An integration that needs a newer incentru has a button for it.** **Update incentru** is on the integration itself, in
   **Add a system**. When you already have the newest incentru, it says **Comes with the next version of incentru**.

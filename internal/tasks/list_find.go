@@ -32,6 +32,8 @@ type finder struct {
 	// mixed says the steps of a task of one's own are sent different values of the thing, so that a
 	// number in the file can mean either.
 	mixed bool
+	// refs says that a thing is also found by the number or tag its system calls it by.
+	refs bool
 	// holder is the label of the input that holds what the things are inside, "" when there is none.
 	// place is what that input is sent in the row being read, "" when it is empty, and placeName
 	// what a person calls it.
@@ -221,6 +223,9 @@ func (f *finder) fill(s *index.Searcher, how names, label string) {
 					f.add(ref, y) // 12 in the file is number 12, not the thing whose id is 12
 				default:
 					f.add(id, x)
+					if f.refs {
+						f.add(ref, x)
+					}
 				}
 				for _, t := range append([]string{title}, more...) {
 					y := x
@@ -326,6 +331,18 @@ func (f *finder) person(text string, p *index.Person, here []index.Ref, is func(
 
 var onlyDigits = regexp.MustCompile(`^\d{1,18}$`)
 
+// written is the one of list that is written exactly as text, accents and capitals included, or
+// list when that is not one alone.
+func written(list []found, text string) []found {
+	if len(list) > 1 {
+		exact := slices.DeleteFunc(slices.Clone(list), func(x found) bool { return x.text != strings.TrimSpace(text) })
+		if len(exact) == 1 {
+			return exact
+		}
+	}
+	return list
+}
+
 // one is the picked form of what text names, or why there is none.
 func (f *finder) one(text string) (value any, typed string, why *i18n.Msg) {
 	list, where := f.by[foldText(text)], f.systems()
@@ -336,13 +353,7 @@ func (f *finder) one(text string) (value any, typed string, why *i18n.Msg) {
 	case f.holder != "" && (len(list) > 1 || len(list) == 1 && list[0].byRef || len(list) == 0 && f.number && onlyDigits.MatchString(text)):
 		return nil, "", bad("%s can be in more than one place: fill in %s too.", i18n.V(text), i18n.M(f.holder))
 	}
-	if len(list) > 1 {
-		// Written exactly as one of them, accents and capitals included, it is that one.
-		exact := slices.DeleteFunc(slices.Clone(list), func(x found) bool { return x.text != strings.TrimSpace(text) })
-		if len(exact) == 1 {
-			list = exact
-		}
-	}
+	list = written(list, text)
 	switch {
 	case len(list) == 1:
 		return list[0].value, "", nil
