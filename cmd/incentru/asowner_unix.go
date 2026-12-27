@@ -101,34 +101,69 @@ func folderUser(dir string) (uid, gid int, ok bool) {
 	if err != nil {
 		return 0, 0, false
 	}
-	at, rest := "/", strings.Split(abs, "/")
 	var last unix.Stat_t
+	follow(abs, func(_, _ string, st unix.Stat_t, _ []string) bool {
+		link := st.Mode&unix.S_IFMT == unix.S_IFLNK
+		if !link || st.Uid != 0 {
+			last = st
+		}
+		return !link || st.Uid == 0
+	})
+	return int(last.Uid), int(last.Gid), last.Uid != 0
+}
+
+// follow goes along the path abs from the root folder, links included. It calls see for each part
+// that is there, with the folder the part is in and the parts still to come, until see returns false.
+func follow(abs string, see func(folder, name string, st unix.Stat_t, rest []string) bool) {
+	folder, rest := "/", strings.Split(abs, "/")
 	for links := 0; len(rest) > 0; {
-		part := rest[0]
+		name := rest[0]
 		rest = rest[1:]
-		if part == "" || part == "." {
+		if name == "" || name == "." {
 			continue
 		}
-		next := filepath.Join(at, part)
+		next := filepath.Join(folder, name)
 		var st unix.Stat_t
-		if unix.Lstat(next, &st) != nil {
-			break
+		if unix.Lstat(next, &st) != nil || !see(folder, name, st, rest) {
+			return
 		}
 		if st.Mode&unix.S_IFMT != unix.S_IFLNK {
-			at, last = next, st
+			folder = next
 			continue
 		}
 		target, err := os.Readlink(next)
-		if links++; st.Uid != 0 || err != nil || links > 40 {
-			last = st
-			break
+		if links++; err != nil || links > 40 {
+			return
 		}
 		if filepath.IsAbs(target) {
-			at, last = "/", unix.Stat_t{}
+			folder = "/"
 		}
 		rest = append(strings.Split(target, "/"), rest...)
 	}
-	return int(last.Uid), int(last.Gid), last.Uid != 0
+}
+
+// splitAtOwner splits the path dir for root where another user's folder begins: that user can lead
+// what comes after base elsewhere, so root opens it with os.Root. For anybody else, and when all of
+// the path is root's, base is dir and rest is ".".
+func splitAtOwner(dir string) (base, rest string) {
+	base, rest = dir, "."
+	abs, err := filepath.Abs(dir)
+	if os.Geteuid() != 0 || err != nil {
+		return base, rest
+	}
+	follow(abs, func(folder, name string, st unix.Stat_t, more []string) bool {
+		if st.Uid == 0 {
+			return true
+		}
+		if st.Mode&unix.S_IFMT == unix.S_IFLNK {
+			base, more = folder, append([]string{name}, more...)
+		} else {
+			base = filepath.Join(folder, name)
+		}
+		rest = cmp.Or(filepath.Join(more...), ".")
+		return false
+	})
+	return base, rest
 }
 
 // becomeUser gives up root for uid, gid and groups, for good. The capabilities the process had go
@@ -359,6 +394,9 @@ func keepFiles() {
 var (
 	passedOn         = []string{"PATH", "LANG", "LANGUAGE", "TERM", "TZ", "NO_COLOR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY"}
 	passedOnPrefixes = []string{"LC_", "SSL_CERT_", "INCENTRU_"}
+	// Secrets for the command itself, which looks them up in root's environment.
+	secret         = []string{"INCENTRU_SETUP_KEY"}
+	secretPrefixes = []string{"INCENTRU_SECRET_"}
 	// Root's desktop and temporary folder, which are of no use to another user.
 	rootsOwn         = []string{"DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS", "TMPDIR"}
 	rootsOwnPrefixes = []string{"XDG_"}
@@ -377,7 +415,7 @@ func ownerEnvironment(owner folderOwner) func(string) string {
 	os.Clearenv()
 	for name, v := range all {
 		if v != "" && (name == "HOME" || name == "USER" || name == "LOGNAME" ||
-			matches(strings.ToUpper(name), passedOn, passedOnPrefixes)) {
+			matches(strings.ToUpper(name), passedOn, passedOnPrefixes) && !matches(name, secret, secretPrefixes)) {
 			_ = os.Setenv(name, v)
 		}
 	}

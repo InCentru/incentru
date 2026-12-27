@@ -65,10 +65,10 @@ func runRelay(ctx context.Context, args []string, stdout, stderr io.Writer, gete
 			return complain(stderr, 2, "--public-url must start with https:// (http:// only for this machine)")
 		}
 	}
-	base, folder := *dir, "."
-	if base == "" {
-		base, folder = stateDir("", getenv), "relay"
+	if *dir == "" {
+		*dir = filepath.Join(stateDir("", getenv), "relay")
 	}
+	base, folder := splitAtOwner(*dir)
 	if keyCommand {
 		st, err := relay.LoadStatic(base, folder, *publicURL, *renew)
 		if err != nil {
@@ -104,7 +104,7 @@ func runRelay(ctx context.Context, args []string, stdout, stderr io.Writer, gete
 			return complain(stderr, 1, "%v", err)
 		}
 		rl.Authority = st
-		fmt.Fprintf(stderr, "Servers use this relay with the key that \"incentru relay key --state-dir %s\" prints.\n", filepath.Join(base, folder))
+		fmt.Fprintf(stderr, "Servers use this relay with the key that \"incentru relay key --state-dir %s\" prints.\n", *dir)
 	}
 	ln, err := net.Listen("tcp", *listen)
 	if err != nil {

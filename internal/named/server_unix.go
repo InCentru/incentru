@@ -283,7 +283,8 @@ func (s *Server) find(abs string) (place, error) {
 		}
 		switch st.Mode & unix.S_IFMT {
 		case unix.S_IFLNK:
-			if int(st.Uid) == s.UID {
+			// In a folder like /tmp they can give anybody's file or link a second name.
+			if int(st.Uid) == s.UID || shared && st.Nlink > 1 {
 				return place{}, errYourself
 			}
 			if links++; links > maxLinks {
@@ -302,7 +303,6 @@ func (s *Server) find(abs string) (place, error) {
 			rest = append(strings.Split(target, "/"), rest...)
 			continue
 		case unix.S_IFREG:
-			// In a folder like /tmp they can give anybody's file a second name.
 			if shared && st.Nlink > 1 {
 				return place{}, errYourself
 			}

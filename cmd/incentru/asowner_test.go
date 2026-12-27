@@ -128,7 +128,7 @@ func namesIn(t *testing.T, dir string) []string {
 }
 
 // The commands TestRootPlantedLinksLeadNowhere types. OUT is a folder of root's, for the files a
-// command is told to read.
+// command is told to read, and STATE the state folder.
 var plantedCommands = []string{
 	"connection add website --name other --set addresses=127.0.0.1:1",
 	"connection set site --description new",
@@ -155,6 +155,7 @@ var plantedCommands = []string{
 	"data delete --yes",
 	"relay key --public-url https://relay.example.org",
 	"relay key --new --public-url https://relay.example.org",
+	"relay key --new --public-url https://relay.example.org --state-dir STATE/relay",
 	"update --check",
 	"status",
 	"mcp",
@@ -191,7 +192,7 @@ func TestRootPlantedLinksLeadNowhere(t *testing.T) {
 	}
 	// Commands that go on until they are stopped are stopped soon.
 	runs := func(t *testing.T, dir, out, command string) string {
-		args := strings.Fields(strings.ReplaceAll(command, "OUT", out))
+		args := strings.Fields(strings.NewReplacer("OUT", out, "STATE", dir).Replace(command))
 		if command == "up" || strings.HasPrefix(command, "client ") {
 			ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
 			defer cancel()
@@ -693,5 +694,29 @@ func TestNamedFilesAreOpenedAsNamed(t *testing.T) {
 		if !slices.Contains(found, name) {
 			t.Errorf("%s opens no file with package os any more: take it off the list", name)
 		}
+	}
+}
+
+// Programs the command starts, whose environment their user can read, get none of root's secrets.
+func TestOwnerEnvironmentHoldsNoSecrets(t *testing.T) {
+	before := os.Environ()
+	t.Cleanup(func() {
+		os.Clearenv()
+		for _, kv := range before {
+			name, v, _ := strings.Cut(kv, "=")
+			_ = os.Setenv(name, v)
+		}
+	})
+	for _, name := range []string{"ROOTS_TOKEN", "INCENTRU_SETUP_KEY", "INCENTRU_SECRET_MAIL", "INCENTRU_NAME"} {
+		_ = os.Setenv(name, "value")
+	}
+	getenv := ownerEnvironment(folderOwner{Home: "/srv/state", Name: "service"})
+	for _, name := range []string{"ROOTS_TOKEN", "INCENTRU_SETUP_KEY", "INCENTRU_SECRET_MAIL"} {
+		if os.Getenv(name) != "" || getenv(name) != "value" {
+			t.Errorf("%s: programs get %q, the command %q", name, os.Getenv(name), getenv(name))
+		}
+	}
+	if os.Getenv("INCENTRU_NAME") != "value" || os.Getenv("HOME") != "/srv/state" {
+		t.Errorf("programs get the name %q and the home %q", os.Getenv("INCENTRU_NAME"), os.Getenv("HOME"))
 	}
 }

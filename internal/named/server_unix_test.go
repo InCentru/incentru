@@ -243,7 +243,11 @@ func TestRootOpensNothingTheUserSteers(t *testing.T) {
 	if err := os.Link(put(t, filepath.Join(roots, "linked"), "linked"), second); err != nil {
 		t.Fatal(err)
 	}
-	refused := []string{filepath.Join(theirs, "file"), filepath.Join(theirs, "none"), filepath.Join(group, "file"),
+	secondLink := filepath.Join(shared, "second-link")
+	if err := os.Link(link(secret, filepath.Join(roots, "linked-link"), 0), secondLink); err != nil {
+		t.Fatal(err)
+	}
+	refused := []string{secondLink, filepath.Join(theirs, "file"), filepath.Join(theirs, "none"), filepath.Join(group, "file"),
 		filepath.Join(everyone, "file"), filepath.Join(everyone, "none"), second,
 		link(secret, filepath.Join(shared, "their-link"), theUser), link(roots, filepath.Join(shared, "their-way"), theUser) + "/secret",
 		link(filepath.Join(theirs, "file"), filepath.Join(roots, "into-theirs"), 0)}
