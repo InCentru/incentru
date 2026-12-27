@@ -317,6 +317,31 @@ func TestDemoSomeoneIsLeavingEverywhere(t *testing.T) {
 	}
 }
 
+// An undo says beforehand and afterwards what it can't take back, such as a laptop handed in.
+func TestDemoUndoSaysWhatStays(t *testing.T) {
+	r := exampleOrg(t)
+	r.run("recipe:someone_leaving", "person=priya.nair@example.org")
+	ctx := context.Background()
+	runs, err := r.ops.TaskRuns(ctx)
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("runs: %v %+v", err, runs)
+	}
+	for _, preview := range []bool{true, false} {
+		undo, err := r.ops.UndoTaskRun(ctx, runs[0].ID, nil, preview)
+		if err != nil || len(undo.Steps) == 0 {
+			t.Fatalf("undo: %v %+v", err, undo)
+		}
+		if len(undo.Stays) != 1 || undo.Stays[0].System != "devices" || undo.Stays[0].Title != "Take each one back" {
+			t.Errorf("preview %v, what stays: %+v", preview, undo.Stays)
+		}
+		for _, s := range undo.Steps {
+			if !s.OK || s.Title == "Take each one back" {
+				t.Errorf("preview %v, a step: %+v", preview, s)
+			}
+		}
+	}
+}
+
 // A helpdesk that an earlier version added through the generic http connector becomes one the
 // integration knows, and keeps its id, name and choices.
 func TestDemoConvertsAnEarlierHelpdesk(t *testing.T) {

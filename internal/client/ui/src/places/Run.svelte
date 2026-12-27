@@ -19,6 +19,8 @@
   import MadePasswords from "../parts/MadePasswords.svelte";
   import RunSteps from "../parts/RunSteps.svelte";
   import Shown from "../parts/Shown.svelte";
+  import UndoLeft from "../parts/UndoLeft.svelte";
+  import UndoPlan from "../parts/UndoPlan.svelte";
   import Welcome from "../parts/Welcome.svelte";
   import { dot, over, ownId, runState, stateWords } from "./tasks";
 
@@ -120,18 +122,15 @@
 
   {#if undo}
     <div class="confirm" role="group" aria-label={t("Undo")}>
-      <h2>{t("Undo will do this:")}</h2>
-      <ul>{#each undo.answer.steps || [] as s (s.id)}<li>{s.for ? s.for.name + " · " : ""}{s.system} · {s.preview?.summary || s.title}{#if s.message} <span class="quiet">{s.message}</span>{/if}</li>{/each}</ul>
+      <UndoPlan undo={undo.answer} />
       <div class="buttons">
         <Button onclick={() => (undo = undefined)}>{t("Keep the changes")}</Button>
         <Button kind="primary" disabled={busy} onclick={doUndo}>{t("Undo them")}</Button>
       </div>
     </div>
   {/if}
-  <!-- The steps above already say which were undone: only what could not be undone is repeated here. -->
-  {#if undone?.steps?.some((s) => !s.ok)}
-    <ul class="undone">{#each undone.steps.filter((s) => !s.ok) as s (s.id)}<li><Dot state="bad" />{s.for ? s.for.name + " · " : ""}{s.system} · {s.title}: {s.message || t("Couldn't undo it")}</li>{/each}</ul>
-  {/if}
+  <!-- The steps above already say which were undone: only what was not is repeated here. -->
+  <UndoLeft {undone} />
 
   <div class="buttons">
     {#if run.can_undo && !undo}<Button disabled={busy} onclick={() => askUndo()}>{t("Undo all")}</Button>{/if}
@@ -153,9 +152,5 @@
   .facts div{display:flex;flex-direction:column;gap:2px}
   dt{color:var(--text-2);font-size:14px}
   dd{display:flex;align-items:center;gap:8px;margin:0}
-  h2{font-size:17px;font-weight:600}
   .confirm{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2)}
-  .confirm ul{display:flex;flex-direction:column;gap:6px}
-  .undone{display:flex;flex-direction:column;gap:8px}
-  .undone li{display:flex;align-items:center;gap:8px}
 </style>

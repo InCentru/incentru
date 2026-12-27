@@ -293,3 +293,38 @@ func TestAListSaysWhenItWasReadAndHowOftenItIs(t *testing.T) {
 		t.Errorf("lists: %+v", l)
 	}
 }
+
+// Until the first lists are there, a search says that they are still being read.
+func TestFindSaysTheFirstListsAreStillRead(t *testing.T) {
+	env := standaloneEnv(t)
+	getenv := func(name string) string { return env[name] }
+	directory := stateDir("", getenv)
+	ops := &nodeOps{directory: directory, explicitDir: true, getenv: getenv, log: quietLog()}
+	filling := func() bool {
+		t.Helper()
+		res, err := ops.Find(t.Context(), "priya", []string{"person"}, nil, 0, client.FindFor{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Filling
+	}
+	if filling() {
+		t.Error("with no system, a search says there are lists to wait for")
+	}
+	store, err := local.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := startPlainDemo(t.Context(), store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	if !filling() {
+		t.Error("right after the systems were added, a search does not say that their lists are still read")
+	}
+	if code, out, errOut := invoke(t, env, "index", "refresh"); code != 0 {
+		t.Fatalf("index refresh: %d %s%s", code, out, errOut)
+	}
+	if filling() {
+		t.Error("with the lists there, a search still says to wait")
+	}
+}

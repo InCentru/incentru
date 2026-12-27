@@ -9,7 +9,9 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/InCentru/incentru/contract"
@@ -60,6 +62,44 @@ func TestRefreshIndexesAndNoticesChanges(t *testing.T) {
 	if err := r.Refresh(context.Background(), ""); !errors.Is(err, ErrBusy) {
 		t.Fatalf("a second refresh at once: %v", err)
 	}
+}
+
+func TestASystemJustAddedIsReadWithinSeconds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var mu sync.Mutex
+		var conns []Conn
+		var saved time.Time
+		s := testStore(t)
+		r := &Refresher{Store: s, Activity: t.TempDir(),
+			Changed: func() time.Time {
+				mu.Lock()
+				defer mu.Unlock()
+				return saved
+			},
+			Conns: func() ([]Conn, error) {
+				mu.Lock()
+				defer mu.Unlock()
+				return conns, nil
+			},
+			Read: func(context.Context, Conn, string, map[string]any) (map[string]any, error) {
+				return map[string]any{"rows": []any{map[string]any{"id": "1", "name": "Ada Example"}}}, nil
+			}}
+		ctx, cancel := context.WithCancel(t.Context())
+		go r.Run(ctx)
+		time.Sleep(10*time.Second + time.Millisecond)
+		mu.Lock()
+		saved = time.Now()
+		conns = []Conn{{ID: "c1", Name: "Shop", Connector: "shop", Spec: &contract.Index{Kinds: []contract.IndexKind{
+			{Kind: "person", Label: "Customers", Action: "customers", Rows: "out.rows", Fields: map[string]string{"id": "row.id", "title": "row.name"}}}}}}
+		mu.Unlock()
+		time.Sleep(lookEvery)
+		synctest.Wait()
+		if st := s.Statuses()["c1"]; st.State != StateIdle || st.People != 1 {
+			t.Errorf("after %s: %+v", lookEvery, st)
+		}
+		cancel()
+		synctest.Wait()
+	})
 }
 
 func TestRefreshListsAKindTwiceAndKeepsWhatItMayNotRead(t *testing.T) {

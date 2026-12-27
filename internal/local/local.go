@@ -504,6 +504,15 @@ func Open(dir string) (*Store, error) {
 // Path returns the file the data is kept in.
 func (s *Store) Path() string { return filepath.Join(s.dir, DataFile) }
 
+// Changed is when the data was last saved, or the zero time with nothing saved yet.
+func (s *Store) Changed() time.Time {
+	info, err := os.Stat(s.Path())
+	if err != nil {
+		return time.Time{}
+	}
+	return info.ModTime()
+}
+
 // FirstRunOpen is Settings.FirstRun while the Client's first-run setup is still to be done.
 const FirstRunOpen = "open"
 

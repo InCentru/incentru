@@ -836,13 +836,9 @@ func (e *Engine) undoRun(ctx context.Context, r *Run, ids []string, previewOnly 
 	for _, s := range r.Plan.Systems {
 		for _, st := range s.Steps {
 			for _, it := range st.Items {
-				if it.State != StateDone || it.UndoAction == "" {
-					continue
+				if it.State == StateDone && it.UndoAction != "" && named(ids, st, it) {
+					list = append(list, todo{s, st, it})
 				}
-				if len(ids) > 0 && !slices.ContainsFunc(ids, func(x string) bool { return x == it.ID || x == st.ID }) {
-					continue
-				}
-				list = append(list, todo{s, st, it})
 			}
 		}
 	}
@@ -918,6 +914,27 @@ func (e *Engine) undoRun(ctx context.Context, r *Run, ids []string, previewOnly 
 		}
 	}
 	return out, r, e.save(r)
+}
+
+// Stays lists the changes the run made that an undo leaves in place, because nothing undoes them:
+// those of the steps or items named in ids, or all of them.
+func (r *Run) Stays(ids []string) []UndoStep {
+	var out []UndoStep
+	for _, s := range r.Plan.Systems {
+		for _, st := range s.Steps {
+			for _, it := range st.Items {
+				if st.Changes && it.State == StateDone && !it.Unchanged && it.UndoAction == "" && named(ids, st, it) {
+					out = append(out, UndoStep{ID: it.ID, For: s.For, Conn: s.Conn, Title: st.Title, Preview: it.Preview})
+				}
+			}
+		}
+	}
+	return out
+}
+
+// named says ids names the step or its item, or is empty and so means every one.
+func named(ids []string, st *Step, it *Item) bool {
+	return len(ids) == 0 || slices.Contains(ids, it.ID) || slices.Contains(ids, st.ID)
 }
 
 // CanUndo says the item ran and can be undone.

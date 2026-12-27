@@ -552,6 +552,8 @@ export interface TaskItemView {
   shown?: TaskShown;
   due?: string;
   can_undo: boolean;
+  /** It was already so, and nothing changed. */
+  unchanged?: boolean;
 }
 
 export interface TaskStepView {
@@ -855,6 +857,8 @@ export interface TaskUndoStep {
 
 export interface TaskUndo {
   steps: TaskUndoStep[] | null;
+  /** The changes the undo leaves in place, because nothing undoes them. */
+  stays?: TaskUndoStep[];
   run: TaskRun;
 }
 

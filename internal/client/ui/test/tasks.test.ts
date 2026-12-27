@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 import type { Customer, TaskPlan, TaskSummary, TaskSystemView } from "../src/lib/types";
-import { changes, choosing, clientOf, count, csv, failedFirst, groups, nowFirst, once, perSystem, reportClient, routineFrom, routineSystems, runState, stepSystems, systemOn, systemState } from "../src/places/tasks";
+import { changes, choosing, clientOf, count, csv, failedFirst, groups, nowFirst, once, perSystem, reportClient, routineFrom, routineSystems, runState, stepSystems, systemOn, systemState, undoable } from "../src/places/tasks";
 
 const task = (id: string, family: string, systems: string[], changes = false): TaskSummary =>
   ({ id, title: id, family, systems, changes, report: !changes, steps: 1 });
@@ -122,6 +122,22 @@ test("a system of a run is as its worst step, and the failed ones come first", (
   const list = [sys("a", "done", "done"), sys("b", "done", "failed"), sys("c", "read", "waiting")];
   expect(list.map(systemState)).toEqual(["done", "failed", "waiting"]);
   expect(failedFirst(list).map((s) => s.system)).toEqual(["b", "a", "c"]);
+});
+
+test("a system is partly undone while a change of its stays", () => {
+  const step = (state: string, more: { changes?: boolean; unchanged?: boolean } = {}) => ({
+    id: state, title: "x", changes: more.changes ?? true, optional: false, on: true, can_undo: false, state,
+    items: [{ id: state, state, can_undo: state === "done" && !more.unchanged, unchanged: more.unchanged }] });
+  const sys = (...steps: ReturnType<typeof step>[]): TaskSystemView => ({ system: "devices", steps });
+  expect(systemState(sys(step("undone"), step("done")))).toBe("partly");
+  expect(systemState(sys(step("undone"), step("done", { unchanged: true })))).toBe("undone");
+  expect(systemState(sys(step("undone"), step("read", { changes: false })))).toBe("undone");
+  expect(systemState(sys(step("done"), step("done")))).toBe("done");
+  const run = { id: "r", task: "t", title: "T", state: "done", summary: "", by: "You", by_kind: "you" as const, can_undo: true };
+  expect(runState({ ...run, systems: [sys(step("done")), sys(step("undone"))] })).toBe("partly");
+  expect(runState({ ...run, systems: [sys(step("done")), sys(step("done"))] })).toBe("done");
+  expect(runState({ ...run, state: "undone", systems: [sys(step("undone"))] })).toBe("undone");
+  expect(undoable({ ...run, systems: [sys(step("done"), step("undone")), sys(step("done"), step("done", { unchanged: true }))] })).toBe(2);
 });
 
 test("ticking just the systems of a client is choosing the client", () => {
