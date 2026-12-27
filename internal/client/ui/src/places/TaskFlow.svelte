@@ -29,7 +29,7 @@
   import UndoLeft from "../parts/UndoLeft.svelte";
   import UndoPlan from "../parts/UndoPlan.svelte";
   import Welcome from "../parts/Welcome.svelte";
-  import { A_FEW, byPerson, changes, choosing, clientOf, chosen, count, csv, fillIn, leftOut, made, needed, over, overPeriod, ownId, permanent, perSystem, PICK, reportClient, routineFrom, routineSystems, runState, stages, systemKey, undoable, undoing } from "./tasks";
+  import { A_FEW, byPerson, changes, choosing, clientOf, chosen, count, csv, fillIn, foundAfter, leftOut, made, needed, over, overPeriod, ownId, permanent, perSystem, PICK, reportClient, routineFrom, routineSystems, runState, stages, systemKey, undoable, undoing } from "./tasks";
 
   type Stage = ReturnType<typeof stages>[number];
   type ChangeRow = ReturnType<typeof changes>[number];
@@ -650,7 +650,7 @@
       {#each run.cut || [] as c, i (i)}<p class="problem"><Dot state="warn" />{c}</p>{/each}
       <RunSteps systems={run.systems} />
       {#if run.welcome}<Welcome welcome={run.welcome} id={run.id} />{/if}
-      {#each (!form.own && run.results) || [] as r, i (i)}<Shown shown={r} />{/each}
+      {#each form.own ? [] : foundAfter(run) as r, i (i)}<Shown shown={r} />{/each}
       {#if undo}
         <div class="confirm" role="group" aria-label={t("Undo")}>
           <UndoPlan {undo} />

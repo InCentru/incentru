@@ -46,6 +46,9 @@ time. [Install](docs/install.md) shows what to press.
 - **A waiting change shows by itself.** While the app is open, Home, **Activity** and the number in the menu show a change
   an AI tool or a routine asks for within seconds. Home kept saying "Nothing needs you right now." until you opened
   another screen.
+- **A routine's page says what it found.** The page starts with everything the last run found, the names of a few of them,
+  such as "Order 1042", and a link to where you deal with each. Home and Activity lead to it. It showed only the first
+  thing and how many more there were.
 - **A task an AI tool asks for says who it is for.** The card you approve, Home and the page with the details name the person
   or the thing the request names. Before, the card read "Someone is leaving: 7 changes in 5 systems" and no more.
 - **Newer bundled integrations.** All 26 integrations that come with incentru are at their newest releases.

@@ -10,6 +10,7 @@ import Find from "../src/places/Find.svelte";
 import FirstRun from "../src/places/FirstRun.svelte";
 import Home from "../src/places/Home.svelte";
 import Person from "../src/places/Person.svelte";
+import Routine from "../src/places/Routine.svelte";
 import System from "../src/places/System.svelte";
 import TaskFlow from "../src/places/TaskFlow.svelte";
 import Settings from "../src/places/Settings.svelte";
@@ -370,4 +371,21 @@ test("a change with nothing to choose goes from its form to the check, with rare
   expect(page.querySelector("details.more #in-note")).not.toBeNull();
   await click(page, "Next: check the changes");
   expect(asked.some((x) => x.startsWith("POST") && x.endsWith("/preview"))).toBe(true);
+});
+
+test("a routine's page starts with what its last run found, each with a link to it", async () => {
+  const run = (id: string, found: object[]) => ({ id, routine: "morning-check", name: "Morning check", trigger: "schedule", started: "2026-01-05T08:00:00Z", headline: "Paid orders", state: "found", state_words: "Done", found });
+  const orders = { system: "Shop", topic: "orders_not_shipped", says: "Paid orders that haven't shipped in 2 days: 7", count: 7, items: ["Order 1042", "Order 1043"] };
+  const left = { system: "Staff", topic: "left_with_access", says: "People who left and still have an account in Staff: 1", count: 1, items: ["[person 1]"] };
+  const routine = { name: "Morning check", when: { schedule: { every: "day", at: "08:00" } }, do: [{ tell: { here: true } }], ask_first: true };
+  client({ "/api/routines/morning-check": { id: "morning-check", name: "Morning check", on: true, routine, runs: [run("b", [orders, left]), run("a", [orders])] }, "/api/watches": [] });
+  app.route = { name: "routine", arg: "morning-check", hash: "#routine/morning-check" };
+  const page = await show(Routine);
+  const [last, older] = [...page.querySelectorAll("ul.runs")].filter((u) => u.querySelector("a.run[href^='#connections']"));
+  expect([...last.querySelectorAll("a")].map((a) => [a.getAttribute("href"), a.textContent])).toEqual([
+    ["#connections/Shop", "Paid orders that haven't shipped in 2 days: 7Order 1042, Order 1043, and 5 more"],
+    ["#people/left", "People who left and still have an account in Staff: 1"],
+  ]);
+  expect(last.compareDocumentPosition(page.querySelector("fieldset.editor")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(older.querySelectorAll("details").length).toBe(1);
 });

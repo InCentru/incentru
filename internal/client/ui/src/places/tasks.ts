@@ -260,6 +260,13 @@ export function count(plan: Pick<TaskPlan, "changes" | "systems">): string {
   return systems > 1 ? t("{changes} in {systems} systems", { changes: n, systems }) : n;
 }
 
+/**
+ * foundAfter is what a run found, for below its steps. A run that changed something looked first, so
+ * what it found is from before the change: only the steps show it, in the order they ran.
+ */
+export const foundAfter = (run: Pick<TaskRun, "systems" | "results">): TaskShown[] =>
+  (run.systems || []).some((s) => !s.off && !s.left_out && (s.steps || []).some(changing)) ? [] : run.results || [];
+
 /** permanent says some change of the plan can't be undone. */
 export const permanent = (systems: TaskSystemView[] | null): boolean =>
   (systems || []).some((s) => !s.off && !s.left_out && (s.steps || []).some((k) => changing(k) && k.undo === "no"));

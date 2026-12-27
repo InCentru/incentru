@@ -4379,5 +4379,6 @@
  "A small computer": "Un computer mic",
  "Connect to it": "Conectează-te la el",
  "One thing is left: choose how {name} reaches you when a routine finds something.": "A mai rămas un lucru: alege cum te anunță {name} când o rutină găsește ceva.",
- "The routines that were already there were not changed in either place. If one does the same job in both, turn it off in one of them.": "Rutinele care erau deja acolo nu au fost schimbate în niciun loc. Dacă una face același lucru în ambele, oprește-o într-unul din ele."
+ "The routines that were already there were not changed in either place. If one does the same job in both, turn it off in one of them.": "Rutinele care erau deja acolo nu au fost schimbate în niciun loc. Dacă una face același lucru în ambele, oprește-o într-unul din ele.",
+ "What it found": "Ce a găsit"
 }

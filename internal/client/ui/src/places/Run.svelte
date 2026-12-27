@@ -22,7 +22,7 @@
   import UndoLeft from "../parts/UndoLeft.svelte";
   import UndoPlan from "../parts/UndoPlan.svelte";
   import Welcome from "../parts/Welcome.svelte";
-  import { dot, over, ownId, runState, stateWords } from "./tasks";
+  import { dot, foundAfter, over, ownId, runState, stateWords } from "./tasks";
 
   const id = app.route.arg || "";
   const path = `/api/runs/${encodeURIComponent(id)}`;
@@ -116,7 +116,7 @@
   {#each run.cut || [] as c, i (i)}<p class="problem"><Dot state="warn" />{c}</p>{/each}
   <RunSteps systems={run.systems} onundo={run.can_undo ? (s) => askUndo([s]) : undefined} />
   <!-- A task made of steps shows what each step found with the step. -->
-  {#each (!/^(own|written):/.test(run.task || "") && run.results) || [] as r, i (i)}<section class="panel"><Shown shown={r} /></section>{/each}
+  {#each /^(own|written):/.test(run.task || "") ? [] : foundAfter(run) as r, i (i)}<section class="panel"><Shown shown={r} /></section>{/each}
 
   {#if run.welcome}<Welcome welcome={run.welcome} id={run.id} />{/if}
 

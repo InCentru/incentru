@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, test } from "vitest";
-import type { Customer, TaskPlan, TaskSummary, TaskSystemView } from "../src/lib/types";
-import { changes, choosing, clientOf, count, csv, failedFirst, groups, made, nowFirst, once, perSystem, reportClient, routineFrom, routineSystems, runState, stepSystems, systemOn, systemState, undoable } from "../src/places/tasks";
+import type { Customer, TaskPlan, TaskShown, TaskSummary, TaskSystemView } from "../src/lib/types";
+import { changes, choosing, clientOf, count, csv, failedFirst, foundAfter, groups, made, nowFirst, once, perSystem, reportClient, routineFrom, routineSystems, runState, stepSystems, systemOn, systemState, undoable } from "../src/places/tasks";
 
 const task = (id: string, family: string, systems: string[], changes = false): TaskSummary =>
   ({ id, title: id, family, systems, changes, report: !changes, steps: 1 });
@@ -182,4 +182,14 @@ test("a client's report is never about another client's systems", () => {
   expect(reportClient(["c", "d"], ["c", "d"], "", "k1", theirs)).toBe("k1");
   expect(reportClient(["a", "c"], ["a", "b", "c"], "", "k1", theirs)).toBe("");
   expect(reportClient(["c"], ["c"], "", "", null)).toBe("");
+});
+
+test("after a change, what the run looked up before it is not shown as how things are now", () => {
+  const step = (changes: boolean, skipped = false) => ({ id: "s", title: "s", changes, skipped, optional: false, on: true, items: [], can_undo: false });
+  const results = [{ label: "The order", fields: [], rows: [], count: 1 }] as unknown as TaskShown[];
+  const run = (...steps: ReturnType<typeof step>[]) => ({ systems: [{ system: "Example Shop", steps }] as TaskSystemView[], results });
+  expect(foundAfter(run(step(false), step(true)))).toEqual([]);
+  expect(foundAfter(run(step(false)))).toBe(results);
+  expect(foundAfter(run(step(false), step(true, true)))).toBe(results);
+  expect(foundAfter({ systems: null })).toEqual([]);
 });
