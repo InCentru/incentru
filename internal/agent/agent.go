@@ -14,8 +14,6 @@ import (
 	"log/slog"
 	"math/big"
 	"net"
-	"os"
-	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -27,6 +25,7 @@ import (
 	"google.golang.org/grpc/keepalive"
 
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/history"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/local"
@@ -900,11 +899,7 @@ func writeHeartbeat(dir, prefix string) {
 	if dir == "" {
 		return
 	}
-	path := filepath.Join(dir, HealthFile)
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(prefix+time.Now().UTC().Format(time.RFC3339)), 0o600); err == nil {
-		_ = os.Rename(tmp, path)
-	}
+	_ = fileutil.WriteAtomic(dir, HealthFile, []byte(prefix+time.Now().UTC().Format(time.RFC3339)), 0o600)
 }
 
 func (a *Agent) waitTasks(limit time.Duration) {

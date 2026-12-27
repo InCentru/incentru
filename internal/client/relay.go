@@ -17,6 +17,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/pairing"
 	"github.com/InCentru/incentru/internal/relay"
@@ -242,11 +243,7 @@ func writeSecret(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	tmp := path + ".new"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return fileutil.WriteAtomic(filepath.Dir(path), filepath.Base(path), data, 0o600)
 }
 
 // sentence starts an error's words with a capital letter.

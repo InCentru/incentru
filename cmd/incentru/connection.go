@@ -29,6 +29,7 @@ import (
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/named"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/routines"
 	"github.com/InCentru/incentru/internal/secrets"
@@ -377,7 +378,7 @@ func (f *fieldFlags) changes(stderr io.Writer) (fieldChanges, error) {
 		if err := once("secret-file", field); err != nil {
 			return ch, err
 		}
-		raw, err := os.ReadFile(path)
+		raw, err := named.ReadFile(path)
 		if err != nil {
 			return ch, fmt.Errorf("the secret file for %s cannot be read: %w", field, err)
 		}
@@ -686,7 +687,7 @@ func (a *aboutFlags) value(flags *flag.FlagSet) (string, bool, map[string]local.
 	if path == "-" {
 		raw, err = io.ReadAll(stdinReader())
 	} else {
-		raw, err = os.ReadFile(path)
+		raw, err = named.ReadFile(path)
 	}
 	if err != nil {
 		return "", false, nil, err

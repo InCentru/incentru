@@ -18,6 +18,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/named"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -40,29 +41,30 @@ func tasksRunList(ctx context.Context, e *tasks.Engine, id string, req tasks.Req
 		}
 		return complain(stderr, 1, "%v", err)
 	}
-	b, err := os.ReadFile(f.file)
+	b, err := named.ReadFile(f.file)
 	if err != nil {
 		return fail(err)
 	}
 	format := strings.TrimPrefix(strings.ToLower(filepath.Ext(f.save)), ".")
+	var out *os.File
 	if f.save != "" {
 		if format != "csv" && format != "xlsx" {
 			return complain(stderr, 2, "--save is a file that ends in .xlsx or .csv")
 		}
 		// The passwords are given once: the file must be there to take them.
-		out, err := os.OpenFile(f.save, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		out, err = named.OpenFile(f.save, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 		if errors.Is(err, os.ErrExist) {
 			return complain(stderr, 1, "%s is there already: choose another name for --save", f.save)
 		}
 		if err != nil {
 			return fail(err)
 		}
-		_ = out.Close()
+		defer out.Close()
 	}
 	saved := false
 	defer func() {
 		if f.save != "" && !saved {
-			_ = os.Remove(f.save)
+			_ = named.Remove(f.save)
 		}
 	}()
 	d, err := e.ReadList(ctx, id, f.file, b, "")
@@ -130,7 +132,10 @@ func tasksRunList(ctx context.Context, e *tasks.Engine, id string, req tasks.Req
 	if f.save != "" {
 		res, err := e.ListResult(l.ID, format, i18n.Msg.English)
 		if err == nil {
-			err = os.WriteFile(f.save, res, 0o600)
+			_, err = out.Write(res)
+		}
+		if err == nil {
+			err = out.Close()
 		}
 		if err != nil {
 			return fail(err)

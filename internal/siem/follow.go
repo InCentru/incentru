@@ -10,11 +10,10 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/InCentru/incentru/internal/chain"
-	"github.com/InCentru/incentru/internal/fileutil"
+	"github.com/InCentru/incentru/internal/named"
 )
 
 // Cursor is the last entry sent. A follower that starts from a cursor sends what came after it,
@@ -31,7 +30,7 @@ type Cursor struct {
 // ReadCursor reads a cursor file. A missing file is the zero cursor: send everything.
 func ReadCursor(path string) (Cursor, error) {
 	var c Cursor
-	b, err := os.ReadFile(path)
+	b, err := named.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return c, nil
 	}
@@ -47,7 +46,7 @@ func ReadCursor(path string) (Cursor, error) {
 // WriteCursor replaces the cursor file.
 func WriteCursor(path string, c Cursor) error {
 	b, _ := json.Marshal(c)
-	return fileutil.WriteAtomic(filepath.Dir(path), filepath.Base(path), append(b, '\n'), 0o600)
+	return named.ReplaceFile(path, append(b, '\n'), 0o600)
 }
 
 // Follower sends the entries of an activity log to a sink, each once, in order.

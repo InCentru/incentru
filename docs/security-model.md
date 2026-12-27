@@ -92,6 +92,34 @@ The encryption protects copies of single files. Whoever controls the account tha
 root, holds `local.key` beside what it encrypts, and so holds every secret and every revealed value. A
 copied `history/` without the org key reveals nothing.
 
+### Commands typed as root
+
+On a server the state directory belongs to the service's user. If somebody takes over that account, an
+administrator's next `sudo incentru ...` must not give them more. So on Linux and macOS a command that
+root types on another user's state directory runs as that user, with their groups:
+
+- Root starts the program again, and the new process gives up root before it reads anything in the
+  directory. If it can't, the command ends. The user's other processes can't trace it, and it can't type
+  in the administrator's terminal.
+- A small process stays root's. It opens the files named on the command line, each only for its use, such
+  as the file `apply -f` reads or the one `data export` writes. The settings of a system never count as
+  such a file.
+- Before it opens a file it follows the path itself. When the service's user can lead that path
+  elsewhere, because a folder or a link on the way is theirs to change, the command has to open the file
+  with that user's own rights.
+- `apply` takes secrets from files its own file names. Root's process opens those only when the service's
+  user could not have written the applied file.
+- For `update`, root's process also starts the service again. A downloaded build is tried as the
+  service's user, with an empty environment.
+
+These stay root's: `server install`, `server uninstall`, `server logs`, `service`, `relay`, `setup` and
+the commands that write nothing. `relay` keeps its key in the state directory and follows no link out of
+it. Before a command starts, root gives the service what root's earlier commands left in the directory,
+also without following links.
+
+Two limits: rights given with access control lists are not looked at when a path is followed, only
+owners, groups and modes. And a state directory that root owns is used as root.
+
 ### The person at the machine
 
 The app shows the real values behind what AI sessions received, so a person can check what the AI
