@@ -41,6 +41,8 @@ time. [Install](docs/install.md) shows what to press.
 - **A task counts only the changes it needs.** **Someone is joining** listed and counted a laptop even when you picked
   none. A step that your answers leave out is no longer among the changes you check, and once a task has run it says
   how many changes it made.
+- **Home and Your data count what you do without an AI tool.** Home said "Nothing has happened yet today." after you had
+  run a task yourself, and **Your data** described the activity record and the changes to approve as your AI tool's only.
 - **Newer bundled integrations.** All 26 integrations that come with incentru are at their newest releases.
   - **Someone is joining** now also makes accounts in Entra ID, Gitea, Google Workspace, Grafana, Keycloak, Matrix,
     Mattermost, Nextcloud, Okta, Redmine, ServiceNow, Snipe-IT, WordPress and Zendesk. In GitHub it sends an

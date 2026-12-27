@@ -29,6 +29,9 @@ test("each system in words", () => {
 test("today's line leaves out incentru's own requests", () => {
   expect(homeView(example(), morning).today).toBe("Today your AI tools made 5 requests. 1 of them asked for a change.");
   expect(homeView({ activity: { today: { tools: null } } }, morning).today).toBe("Nothing has happened yet today.");
+  const own = (changes: number) => homeView({ activity: { today: { tools: [{ tool: "incentru Client", requests: 4, changes }] } } }, morning).today;
+  expect(own(0)).toBe("Nothing has happened yet today.");
+  expect(own(3)).toBe("You or a routine made changes today.");
 });
 
 test("nothing is claimed before it is known", () => {

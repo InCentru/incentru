@@ -159,10 +159,11 @@ function greeting(now: Date, n: number | null): string {
 
 function today(a: Answers): string {
   if (!a.activity) return "";
-  const tools = (a.activity.today.tools || []).filter((x) => !isOwn(x.tool));
+  const all = a.activity.today.tools || [];
+  const tools = all.filter((x) => !isOwn(x.tool));
   const requests = tools.reduce((n, x) => n + x.requests, 0);
   const changes = tools.reduce((n, x) => n + x.changes, 0);
-  if (!requests) return t("Nothing has happened yet today.");
+  if (!requests) return all.some((x) => x.changes) ? t("You or a routine made changes today.") : t("Nothing has happened yet today.");
   const made = tn(requests, "Today your AI tools made {n} request.", "Today your AI tools made {n} requests.");
   return changes ? `${made} ${tn(changes, "{n} of them asked for a change.", "{n} of them asked for a change.")}` : made;
 }
