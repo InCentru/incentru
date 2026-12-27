@@ -97,6 +97,9 @@
   });
 
   const plan = $derived(steps<ConnectorInfo | Offered>(s.picked, [...connectors, ...offers]));
+  // The question about signing in is asked only when there is something to sign in to.
+  const signsIn = $derived(plan.length > 0 || s.picked.includes(OTHER));
+  const total = $derived(signsIn || (s.step === 1 && !s.picked.length && !s.added.length) ? 3 : 2);
   const here = $derived(plan[Math.min(s.at, plan.length - 1)]);
   let option = $state("");
   const chosen = $derived(here?.options.find((o) => o.key === option) || here?.options[0]);
@@ -117,7 +120,7 @@
     option = "";
     if (s.step === 1) {
       s.at = 0;
-      go(plan.length || s.picked.includes(OTHER) ? 2 : 3);
+      go(signsIn ? 2 : 3);
     } else if (s.at < plan.length - 1) {
       s.at++;
       window.scrollTo(0, 0);
@@ -126,7 +129,7 @@
   function back() {
     option = "";
     if (s.step === 2 && s.at > 0) s.at--;
-    else if (s.step === 3 && (plan.length || s.picked.includes(OTHER))) go(2);
+    else if (s.step === 3 && signsIn) go(2);
     else go(s.step - 1);
   }
   function signedIn(name: string, result?: TestResult) {
@@ -268,7 +271,7 @@
   <div class="column">
     <div class="top">
       <span class="brand"><Logo size={34} />{"incentru"}</span>
-      {#if s.step >= 1 && s.step <= 3}<span class="count">{t("Question {n} of 3", { n: s.step })}</span>{/if}
+      {#if s.step >= 1 && s.step <= 3}<span class="count">{t("Question {n} of {total}", { n: s.step === 3 ? total : s.step, total })}</span>{/if}
     </div>
 
     {#if s.step === 0}

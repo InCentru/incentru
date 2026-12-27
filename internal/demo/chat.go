@@ -54,6 +54,7 @@ type chatUser struct {
 	Created  int64  `json:"create_at"`
 	Updated  int64  `json:"update_at"`
 	Deleted  int64  `json:"delete_at"`
+	TwoStep  bool   `json:"mfa_active,omitempty"` // left out when off, as Mattermost does
 }
 
 type chatChannel struct {
@@ -86,8 +87,11 @@ var chatTeam = map[string]any{"id": ChatTeam, "name": "example-org", "display_na
 func NewChat(now time.Time) *Chat {
 	c := &Chat{now: now, outside: map[string]bool{}}
 	for i, p := range people {
-		c.addUser(p.uid, p.given, p.family, now.Add(-days(400-10*i)))
+		c.addUser(p.uid, p.given, p.family, now.Add(-days(400-10*i))).TwoStep = true
 	}
+	off := c.user(contractEnded)
+	off.Deleted = now.Add(-days(12)).UnixMilli()
+	off.Updated = off.Deleted
 	c.user("hana.sato").Roles += " system_admin"
 	for _, ch := range []struct {
 		name, title, kind, purpose, department string
@@ -126,6 +130,7 @@ func (c *Chat) addBusy() {
 	for i := range busyPeople - len(people) {
 		given, family := busyName(i)
 		u := c.addUser(busyUID(i), given, family, c.now.Add(-days(100+i)))
+		u.TwoStep = true
 		c.channels[0].members = append(c.channels[0].members, u.ID)
 	}
 }

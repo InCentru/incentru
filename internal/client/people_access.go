@@ -70,6 +70,8 @@ type PeopleSystem struct {
 	People    int    `json:"people"`
 	// Own is how many of them are not a customer's, a subscriber's or a contact's.
 	Own int `json:"own"`
+	// Unsaid is what the system says of none of its accounts: on, admin, two_step or last_sign_in.
+	Unsaid []string `json:"unsaid,omitempty"`
 }
 
 // AccessFilter is a filter and how many people it finds. Ready is false when it needs a main
@@ -112,6 +114,8 @@ type AccessCell struct {
 	Outside    bool      `json:"outside,omitempty"`
 	Left       bool      `json:"left,omitempty"`
 	Fine       bool      `json:"fine,omitempty"`
+	// Found says the account is why the filter shows the person.
+	Found bool `json:"found,omitempty"`
 }
 
 // AccessNotSaid is a system that does not say something of Count of its Of accounts.

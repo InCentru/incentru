@@ -42,6 +42,7 @@ type helpdeskUser struct {
 	Created   string `json:"created_at"`
 	Updated   string `json:"updated_at"`
 	LastLogin string `json:"last_login_at"`
+	TwoStep   bool   `json:"two_factor_auth_enabled"`
 }
 
 // rating is what someone thought of the help they got with a ticket.
@@ -85,13 +86,17 @@ func (a *API) seedHelpdesk() {
 	for i, p := range people {
 		role := "end-user"
 		switch p.uid {
-		case "hana.sato":
+		case "hana.sato", noSecondStep:
 			role = "admin"
 		case "mei.chen", "daniel.mensah":
 			role = "agent"
 		}
 		u := a.addUser(p.given+" "+p.family, Email(p.uid), role, a.now.Add(-days(400-10*i)))
-		if role != "end-user" {
+		u.TwoStep = role != "end-user" && p.uid != noSecondStep
+		if p.uid == unusedAgent {
+			u.LastLogin = a.now.Add(-days(130)).Format(time.RFC3339)
+		}
+		if role != "end-user" && p.uid != noSecondStep {
 			a.members = append(a.members, membership{5001 + i, u.ID, groupSupport})
 		}
 	}

@@ -5,8 +5,9 @@
 **Find**, then **Who has access**, shows everyone's accounts side by side: a row for each person, a
 column for each system. In each place it says whether the account is on, whether it is an
 administrator and through which group or role, whether it signs in with a second step, and the
-last sign-in. What a system does not say is shown as **not known**, never as "no", and each filter
-says for how many accounts that is so.
+last sign-in. What a system does not say is shown as **not known**, never as "no". What it says of
+none of its accounts is told once, under the table: "website-admin
+doesn't say: whether an account is on". Each filter says for how many other accounts it is not known.
 
 The buttons above the table show only:
 
@@ -18,6 +19,10 @@ The buttons above the table show only:
 - **Off in one, not in another**: turned off in one system, with an account in another that is on, or
   may be.
 - **Not in** your main list of people.
+
+**Take access away** beside a person opens **Someone is leaving** for only the accounts the button above
+the table found, such as the one without a second step. Their other accounts are left alone, and nothing
+changes before you have seen every change and said OK.
 
 Customers, subscribers and contacts are left out, unless you tick **Customers and contacts too**.
 

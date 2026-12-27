@@ -70,7 +70,7 @@ func (d *Directory) AddBusy() {
 		if i%36 != 0 { // a few have no manager
 			attrs = append(attrs, "manager", personDN(dep.manager))
 		}
-		d.Add(personDN(uid), attrs...)
+		d.Add(personDN(uid), append(attrs, kept(time.Now(), i)...)...)
 		d.mu.Lock()
 		if g := d.find("cn=" + strings.ToLower(dep.name) + ",ou=groups," + BaseDN); g >= 0 {
 			m := d.entries[g].get("member")

@@ -109,7 +109,7 @@ func (o *nodeOps) PeopleAccess(ctx context.Context, q client.PeopleAccessQuery) 
 	}
 	aq.Offset, aq.Limit = max(q.Offset, 0), min(cmp.Or(max(q.Limit, 0), accessRows), maxAccessRows)
 	for _, x := range t.Systems {
-		v.Systems = append(v.Systems, client.PeopleSystem{System: x.Name, Connector: x.Connector, People: x.People, Own: x.Own})
+		v.Systems = append(v.Systems, client.PeopleSystem{System: x.Name, Connector: x.Connector, People: x.People, Own: x.Own, Unsaid: x.Unsaid})
 	}
 	main := ""
 	if t.Main != nil {
@@ -145,7 +145,7 @@ func (o *nodeOps) PeopleAccess(ctx context.Context, q client.PeopleAccessQuery) 
 			}
 			row.Cells = append(row.Cells, client.AccessCell{System: c.Snap.ConnName, Account: c.Key(), Login: cmp.Or(c.Account.Login, c.Account.Email),
 				On: c.On, Admin: c.Admin, AdminBy: c.AdminBy, TwoStep: c.Account.TwoStep, LastSignIn: c.Account.LastSignIn,
-				Outside: c.Outside, Left: c.Left, Fine: c.Fine})
+				Outside: c.Outside, Left: c.Left, Fine: c.Fine, Found: t.Found(q.Filter, r, c, aq.Now)})
 		}
 		if r.Left == access.LeftMissing {
 			for _, id := range r.Person.Maybe {

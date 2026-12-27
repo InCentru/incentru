@@ -41,6 +41,21 @@ var people = []person{
 	{"ines.duarte", "Ines", "Duarte", "Recruiter", "People", "sofia.lindqvist", "+1 555 0130", ""},
 }
 
+// People whose accounts are worth a look, so that each list of who has access has somebody in it. The
+// website says neither whether an account is on, nor its second step or last sign-in, as WordPress
+// doesn't.
+const (
+	// noSecondStep set the helpdesk up, and is still an administrator there, without a second step.
+	noSecondStep = "lena.hartmann"
+	// unusedAgent was given a helpdesk account and stopped using it. FormerUser's account in the
+	// equipment list is unused too.
+	unusedAgent = "mei.chen"
+	// contractEnded had the chat account turned off, and the others not.
+	contractEnded = "daniel.mensah"
+	// devicesAdmin looks after the equipment list.
+	devicesAdmin = "hana.sato"
+)
+
 // lockedOut typed a wrong password too many times on a new phone, so there is an account to unlock.
 const lockedOut = "priya.nair"
 
@@ -57,6 +72,15 @@ People in a department: (&(objectClass=inetOrgPerson)(departmentNumber=Engineeri
 // Email is the address of the person with uid.
 func Email(uid string) string { return uid + "@example.org" }
 
+// ldapTime is a time as a directory writes it.
+func ldapTime(t time.Time) string { return t.UTC().Format("20060102150405Z") }
+
+// kept are the attributes the directory writes itself for the person at place i: when their password
+// was last changed, and when they last signed in.
+func kept(now time.Time, i int) []string {
+	return []string{"pwdChangedTime", ldapTime(now.Add(-days(30 + i%60))), "authTimestamp", ldapTime(now.Add(-days(i%6) - 3*time.Hour))}
+}
+
 func personDN(uid string) string { return "uid=" + uid + "," + PeopleDN }
 
 // NewDirectory returns the demo directory, filled with Example Org, whose administrator binds
@@ -70,7 +94,8 @@ func NewDirectory(password string) *Directory {
 	d.Add("ou=groups,"+BaseDN, "objectClass", "organizationalUnit", "ou", "groups")
 	departments := map[string][]string{}
 	var order []string
-	for _, p := range people {
+	now := time.Now()
+	for i, p := range people {
 		attrs := []string{"objectClass", "top", "objectClass", "person", "objectClass", "organizationalPerson",
 			"objectClass", "inetOrgPerson", "uid", p.uid, "cn", p.given + " " + p.family, "givenName", p.given,
 			"sn", p.family, "displayName", p.given + " " + p.family, "mail", Email(p.uid), "title", p.title,
@@ -81,8 +106,9 @@ func NewDirectory(password string) *Directory {
 		if p.note != "" {
 			attrs = append(attrs, "description", p.note)
 		}
+		attrs = append(attrs, kept(now, i)...)
 		if p.uid == lockedOut {
-			attrs = append(attrs, "pwdAccountLockedTime", time.Now().Add(-20*time.Minute).UTC().Format("20060102150405Z"))
+			attrs = append(attrs, "pwdAccountLockedTime", ldapTime(now.Add(-20*time.Minute)))
 		}
 		d.Add(personDN(p.uid), attrs...)
 		if _, ok := departments[p.department]; !ok {

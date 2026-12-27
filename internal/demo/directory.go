@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	ber "github.com/go-asn1-ber/asn1-ber"
 	"github.com/go-ldap/ldap/v3"
@@ -308,6 +309,10 @@ func (d *Directory) search(op *ber.Packet, bound bool) []*ber.Packet {
 	return append(out, done(ldap.LDAPResultSuccess, ""))
 }
 
+// keptByDirectory are the attributes the directory writes itself. As in OpenLDAP, they are returned
+// only when asked for by name or with "+".
+var keptByDirectory = []string{"pwdChangedTime", "authTimestamp"}
+
 // entryPacket is a SearchResultEntry with the attributes asked for: all user attributes for none
 // or "*", none for "1.1". userPassword is never returned.
 func entryPacket(e *entry, wanted []string) *ber.Packet {
@@ -317,6 +322,10 @@ func entryPacket(e *entry, wanted []string) *ber.Packet {
 	attrs := ber.Encode(ber.ClassUniversal, ber.TypeConstructed, ber.TagSequence, nil, "attributes")
 	for _, a := range e.attrs {
 		if strings.EqualFold(a.name, "userPassword") {
+			continue
+		}
+		named := slices.ContainsFunc(wanted, func(w string) bool { return w == "+" || strings.EqualFold(w, a.name) })
+		if all && !named && slices.Contains(keptByDirectory, a.name) {
 			continue
 		}
 		if !all && !slices.ContainsFunc(wanted, func(w string) bool { return strings.EqualFold(w, a.name) }) {
@@ -434,6 +443,9 @@ func (d *Directory) add(op *ber.Packet) (uint16, string) {
 		if !strings.EqualFold(name, "userPassword") && !strings.EqualFold(name, "objectClass") {
 			shown = append(shown, name+"="+strings.Join(vals, "|"))
 		}
+	}
+	if e.get("userPassword") != nil {
+		e.set("pwdChangedTime", []string{ldapTime(time.Now())})
 	}
 	d.entries = append(d.entries, e)
 	d.log("directory: added %s (%s)", dn, strings.Join(shown, ", "))

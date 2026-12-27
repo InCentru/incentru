@@ -58,6 +58,37 @@ func TestExampleOrgShowsWhoLeftAndEveryAdministrator(t *testing.T) {
 			t.Errorf("why Omar is an administrator: %+v", r.Cells)
 		}
 	}
+	// Every list has somebody in it, and says for which of their accounts.
+	for _, c := range []struct{ filter, people, found string }{
+		{"no_two_step", "Lena Hartmann", "helpdesk"},
+		{"unused", "Mei Chen, Viktor Olsen", "helpdesk devices"},
+		{"off_elsewhere", "Daniel Mensah", "devices helpdesk staff-directory"},
+		{"not_in_main", "Viktor Olsen", "devices website-admin"},
+	} {
+		v := look(client.PeopleAccessQuery{Filter: c.filter})
+		var found []string
+		for _, r := range v.Rows {
+			var in []string
+			for _, x := range r.Cells {
+				if x.Found {
+					in = append(in, x.System)
+				}
+			}
+			slices.Sort(in)
+			found = append(found, in...)
+		}
+		if accessNames(v) != c.people || strings.Join(found, " ") != c.found {
+			t.Errorf("%s: %s in %v", c.filter, accessNames(v), found)
+		}
+	}
+	unsaid := map[string]string{}
+	for _, s := range left.Systems {
+		unsaid[s.System] = strings.Join(s.Unsaid, " ")
+	}
+	if unsaid[demoWordPressName] != "on two_step last_sign_in" || unsaid[demoDirectoryName] != "admin two_step" ||
+		unsaid[demoDevicesName] != "" || unsaid[demoAPIName] != "" || unsaid[demoChatName] != "last_sign_in" {
+		t.Errorf("what the systems don't say: %v", unsaid)
+	}
 	if v := look(client.PeopleAccessQuery{Text: "clara weiss"}); v.Total != 0 {
 		t.Errorf("a subscriber is among the staff: %s", accessNames(v))
 	}

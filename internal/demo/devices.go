@@ -47,7 +47,7 @@ type asset struct {
 type deviceUser struct {
 	id                   int
 	name, username, mail string
-	signIn               bool
+	signIn, twoStep      bool
 	created, lastLogin   time.Time // lastLogin may be zero
 }
 
@@ -82,12 +82,13 @@ func NewDevices(now time.Time) *Devices {
 	d := &Devices{now: now, lastUser: 10}
 	for i, p := range people {
 		u := d.addUser(p.given+" "+p.family, p.uid, now.Add(-days(400-10*i)))
+		u.twoStep = true
 		if p.uid != "jonas.berg" {
 			d.addLaptop(p.department, u)
 		}
 	}
 	left := d.addUser("Viktor Olsen", FormerUser, now.Add(-days(760)))
-	left.lastLogin = now.Add(-days(210))
+	left.lastLogin, left.twoStep = now.Add(-days(210)), true
 	d.addLaptop("Sales", left)
 	d.addLaptop("Spare", nil)
 	d.addLaptop("Spare", nil)
@@ -140,7 +141,9 @@ func (d *Devices) addBusy() {
 	defer d.mu.Unlock()
 	for i := range busyPeople - len(people) {
 		given, family := busyName(i)
-		d.addLaptop("Office", d.addUser(given+" "+family, busyUID(i), d.now.Add(-days(100+i))))
+		u := d.addUser(given+" "+family, busyUID(i), d.now.Add(-days(100+i)))
+		u.twoStep = true
+		d.addLaptop("Office", u)
 	}
 }
 
@@ -218,7 +221,12 @@ func (d *Devices) showUser(u *deviceUser) map[string]any {
 			n++
 		}
 	}
+	superuser := "0"
+	if u.username == devicesAdmin {
+		superuser = "1"
+	}
 	return map[string]any{"id": u.id, "name": u.name, "username": u.username, "email": u.mail, "activated": u.signIn,
+		"two_factor_enrolled": u.twoStep, "permissions": map[string]any{"superuser": superuser}, "groups": nil,
 		"assets_count": n, "created_at": snipeTime(u.created), "last_login": snipeTime(u.lastLogin)}
 }
 
