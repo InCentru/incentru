@@ -669,9 +669,13 @@ func (o *nodeOps) shownViews(ctx context.Context, p *tasks.Plan) []client.TaskSh
 }
 
 func (o *nodeOps) runView(ctx context.Context, r *tasks.Run) client.TaskRun {
-	changes, systems := r.Plan.Changes()
+	changes, systems := r.Changes()
+	summary := changesSummary(ctx, changes, systems)
+	if changes == 0 && r.Over() {
+		summary = i18n.Tc(ctx, "Nothing changed")
+	}
 	v := client.TaskRun{ID: r.ID, Task: r.Plan.Task, Title: o.taskTitle(ctx, r.Plan), State: r.State, Failed: r.Failed(),
-		Summary: changesSummary(ctx, changes, systems), At: r.At, Started: r.Started, Finished: r.Finished,
+		Summary: summary, At: r.At, Started: r.Started, Finished: r.Finished,
 		Late: r.Late, Systems: o.systemViews(ctx, r.Plan), Cut: o.cutViews(ctx, r.Plan), Results: o.shownViews(ctx, r.Plan), About: about(r.Plan)}
 	if e, err := o.taskEngine(); err == nil {
 		v.Passwords = e.PasswordsState(r)

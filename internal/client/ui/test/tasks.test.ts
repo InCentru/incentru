@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 import type { Customer, TaskPlan, TaskSummary, TaskSystemView } from "../src/lib/types";
-import { changes, choosing, clientOf, count, csv, failedFirst, groups, nowFirst, once, perSystem, reportClient, routineFrom, routineSystems, runState, stepSystems, systemOn, systemState, undoable } from "../src/places/tasks";
+import { changes, choosing, clientOf, count, csv, failedFirst, groups, made, nowFirst, once, perSystem, reportClient, routineFrom, routineSystems, runState, stepSystems, systemOn, systemState, undoable } from "../src/places/tasks";
 
 const task = (id: string, family: string, systems: string[], changes = false): TaskSummary =>
   ({ id, title: id, family, systems, changes, report: !changes, steps: 1 });
@@ -137,7 +137,9 @@ test("a system is partly undone while a change of its stays", () => {
   expect(runState({ ...run, systems: [sys(step("done")), sys(step("undone"))] })).toBe("partly");
   expect(runState({ ...run, systems: [sys(step("done")), sys(step("done"))] })).toBe("done");
   expect(runState({ ...run, state: "undone", systems: [sys(step("undone"))] })).toBe("undone");
-  expect(undoable({ ...run, systems: [sys(step("done"), step("undone")), sys(step("done"), step("done", { unchanged: true }))] })).toBe(2);
+  const systems = [sys(step("done"), step("undone")), sys(step("done"), step("done", { unchanged: true }), step("skipped"), step("done", { changes: false }))];
+  expect(made({ ...run, systems })).toBe(2);
+  expect(undoable({ ...run, systems: systems.slice(0, 1) })).toBe(1);
 });
 
 test("ticking just the systems of a client is choosing the client", () => {

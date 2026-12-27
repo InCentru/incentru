@@ -181,6 +181,10 @@ export function systemState(sys: TaskSystemView): string {
   return worst === "undone" && stays ? "partly" : worst;
 }
 
+/** made is how many changes a run made that still stand. What was already so is not one. */
+export const made = (run: TaskRun): number =>
+  (run.systems || []).flatMap((s) => (s.steps || []).filter((st) => st.changes).flatMap((st) => (st.items || []).filter((i) => (i.state || st.state) === "done" && !i.unchanged))).length;
+
 /** undoable is how many of a run's changes can be undone. */
 export const undoable = (run: TaskRun): number =>
   (run.systems || []).flatMap((s) => s.steps || []).flatMap((s) => s.items || []).filter((i) => i.can_undo).length;

@@ -118,6 +118,27 @@ func (r *Run) Over() bool {
 	return !slices.Contains([]string{RunScheduled, RunRunning, RunWaiting}, r.State)
 }
 
+// Changes counts the changes of the run and the systems they are in: what the plan makes, and once
+// the run is over what it made. A step that turned out not to be needed is not one of them, nor is
+// one that found everything already so.
+func (r *Run) Changes() (changes, systems int) {
+	if !r.Over() {
+		return r.Plan.Changes()
+	}
+	in := map[string]bool{}
+	for _, s := range r.Plan.Systems {
+		for _, st := range s.Steps {
+			for _, it := range st.Items {
+				if st.Changes && !it.Unchanged && (it.State == StateDone || it.State == StateUndone) {
+					changes++
+					in[s.Conn] = true
+				}
+			}
+		}
+	}
+	return changes, len(in)
+}
+
 // Failed says a step of the run failed, also while other steps still wait for their day.
 func (r *Run) Failed() bool {
 	return r.State == RunFailed || r.State == RunWaiting && r.Lost

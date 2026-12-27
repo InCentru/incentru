@@ -29,7 +29,7 @@
   import UndoLeft from "../parts/UndoLeft.svelte";
   import UndoPlan from "../parts/UndoPlan.svelte";
   import Welcome from "../parts/Welcome.svelte";
-  import { A_FEW, byPerson, changes, choosing, clientOf, chosen, count, csv, fillIn, leftOut, needed, over, overPeriod, ownId, permanent, perSystem, PICK, reportClient, routineFrom, routineSystems, runState, stages, systemKey, undoable, undoing } from "./tasks";
+  import { A_FEW, byPerson, changes, choosing, clientOf, chosen, count, csv, fillIn, leftOut, made, needed, over, overPeriod, ownId, permanent, perSystem, PICK, reportClient, routineFrom, routineSystems, runState, stages, systemKey, undoable, undoing } from "./tasks";
 
   type Stage = ReturnType<typeof stages>[number];
   type ChangeRow = ReturnType<typeof changes>[number];
@@ -671,8 +671,9 @@
         {#if !form.own && !group.length && !form.alone && over(run) && run.state !== "undone"}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
         {#if run.can_undo && !undo}
           {@const some = undoable(run)}
-          <Button disabled={busy} onclick={askUndo}>{plan && some < plan.changes
-            ? tn(plan.changes, "Undo the change", "Undo {some} of the {n} changes", { some })
+          {@const all = made(run)}
+          <Button disabled={busy} onclick={askUndo}>{some < all
+            ? tn(all, "Undo the change", "Undo {some} of the {n} changes", { some })
             : tn(some, "Undo the change", "Undo the {n} changes")}</Button>
         {/if}
         {#if run.state === "scheduled"}<Button href={to("run", run.id)}>{t("See or cancel it")}</Button>{/if}

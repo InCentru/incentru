@@ -406,6 +406,28 @@ func TestDemoSomeoneIsJoiningEverywhere(t *testing.T) {
 	}
 }
 
+// Without a laptop picked, the task does not count one, and all it did can be undone.
+func TestDemoSomeoneIsJoiningWithoutALaptop(t *testing.T) {
+	r := exampleOrg(t)
+	ctx := context.Background()
+	plan, err := r.ops.PreviewTask(ctx, joiningTask, client.TaskRequest{Inputs: map[string]any{
+		"first_name": "Ana", "last_name": "Pop", "colleague": "mei.chen@example.org"}})
+	if err != nil || len(plan.Blocked) > 0 {
+		t.Fatalf("plan: %v %+v", err, plan.Blocked)
+	}
+	run, err := r.ops.RunTask(ctx, plan.ID, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run = waitRun(t, r.ops, run.ID); run.State != tasks.RunDone || run.Summary != plan.Summary {
+		t.Errorf("run: %s, %q for a plan of %q", run.State, run.Summary, plan.Summary)
+	}
+	undo, err := r.ops.UndoTaskRun(ctx, run.ID, nil, false)
+	if err != nil || len(undo.Steps) != plan.Changes || len(undo.Stays) != 0 {
+		t.Errorf("undo of %d changes: %v %+v, what stays: %+v", plan.Changes, err, undo.Steps, undo.Stays)
+	}
+}
+
 // A helpdesk that an earlier version added through the generic http connector becomes one the
 // integration knows, and keeps its id, name and choices.
 func TestDemoConvertsAnEarlierHelpdesk(t *testing.T) {
