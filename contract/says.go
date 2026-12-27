@@ -31,7 +31,7 @@ type Saying struct {
 	Text string `json:"text"`
 }
 
-var saysHole = regexp.MustCompile(`\{([a-z_]+)\}`)
+var saysHole = regexp.MustCompile(`\{([A-Za-z0-9_]+)\}`)
 
 // Holes are the names in the sentence's {name} parts, each once.
 func (s Saying) Holes() []string {

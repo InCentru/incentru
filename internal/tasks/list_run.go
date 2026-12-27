@@ -333,10 +333,36 @@ func showsAll(c connector.Connector, action string, in map[string]any) bool {
 		return false
 	}
 	for k, v := range in {
-		// A row for a value left empty may be left out.
-		if empty(v) || !regexp.MustCompile(`\binput\.`+regexp.QuoteMeta(k)+`\b`).MatchString(a.Preview.Rows+" "+a.Preview.Input) {
+		// A row for a value left empty may be left out, and one for a value with parts of its own
+		// may only say that there are several.
+		if empty(v) || !flat(v, 2) {
 			return false
 		}
+		shown := a.Preview.Rows
+		if _, many := v.([]any); !many {
+			// What the read looks up is what the change is about. A read of a list may not find
+			// all of it.
+			shown += " " + a.Preview.Input
+		}
+		if !regexp.MustCompile(`\binput\.` + regexp.QuoteMeta(k) + `\b`).MatchString(shown) {
+			return false
+		}
+	}
+	return true
+}
+
+// flat says v is one value, a list of them, or an object of those at most depth objects deep.
+func flat(v any, depth int) bool {
+	switch x := v.(type) {
+	case []any:
+		return !slices.ContainsFunc(x, func(v any) bool { return !flat(v, 0) })
+	case map[string]any:
+		for _, v := range x {
+			if depth == 0 || !flat(v, depth-1) {
+				return false
+			}
+		}
+		return depth > 0
 	}
 	return true
 }

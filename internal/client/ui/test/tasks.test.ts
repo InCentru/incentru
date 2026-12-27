@@ -121,6 +121,7 @@ test("only a value that was read shows as now and after, and what already is so 
   const read = { field: "Account", before: "locked", has_before: true, after: "unlocked" };
   const kept = { field: "Role", before: "agent", has_before: true, after: "agent" };
   expect(split([read, kept, { field: "User id", after: "Felix Novak" }])).toEqual({ read: [read], sent: [kept, { field: "User id", after: "Felix Novak" }] });
+  expect(split([{ field: "Reason", has_before: true, before: "", after: "" }])).toEqual({ read: [], sent: [] });
   const item = { id: "1", can_undo: false, same: true, preview: { does: "Unlock Jonas Berg’s account", rows: [{ field: "Account", before: "not locked", has_before: true, after: "not locked" }] } };
   const systems = [{ system: "Staff", steps: [{ id: "Staff/u", title: "Unlock", changes: true, optional: false, on: true, undo: "no", can_undo: false, items: [item] }] }];
   const [row] = changes(systems);

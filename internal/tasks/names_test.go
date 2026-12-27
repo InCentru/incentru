@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/index"
 )
 
@@ -32,6 +33,7 @@ func TestNamesForAStepsInputs(t *testing.T) {
 		{"an item without one", "item.id", map[string]any{"id": "g1"}, "g1", ""},
 		{"what an earlier step made", "steps.create.out.user_id", nil, "77", "Ana Pop"},
 		{"a value that tells nothing apart", "item.quantity", map[string]any{"quantity": 5.0, "name": "Vase"}, 5.0, ""},
+		{"someone else the person has", "input.person.manager_id", nil, "88", ""},
 		{"a quantity like the order's number", "input.quantity", nil, 5.0, ""},
 	} {
 		got := e.namesFor(p, s, contract.Step{Key: "x", Action: "none", Input: map[string]string{"k": c.expr}}, c.item, map[string]any{"k": c.v})
@@ -61,5 +63,36 @@ func TestUndoNamesWhatTheStepNamedOrMade(t *testing.T) {
 	got := e.undoNames(&Plan{}, s, contract.Step{}, it, map[string]any{"user_id": "u1", "group": "g1", "id": "n9", "amount": 5.0})
 	if got["user_id"] != "Felix Novak" || got["group"] != "Sales" || got["id"] != "Spring sale" || got["amount"] != "" {
 		t.Errorf("undo names: %v", got)
+	}
+}
+
+func TestOnlyAPreviewThatShowsEverythingTellsThatNothingChanges(t *testing.T) {
+	phones := []any{map[string]any{"type": "work", "value": "555-0100"}}
+	for _, c := range []struct {
+		module, action string
+		in             map[string]any
+		want           bool
+	}{
+		{"keycloak", "disable_user", map[string]any{"user_id": "u1"}, true},
+		{"keycloak", "update_user", map[string]any{"user_id": "u1", "changes": map[string]any{"firstName": "Ana", "attributes": map[string]any{"team": []any{"sales"}}}}, true},
+		{"google_workspace", "update_user", map[string]any{"user_key": "u1", "changes": map[string]any{"phones": phones}}, false},
+		{"jira", "assign_issues", map[string]any{"issue_keys": []any{"A-1", "A-2"}, "account_id": "u1"}, false},
+		{"gitlab", "add_to_group", map[string]any{"user_id": "1", "group_id": "2", "access_level": "guest", "expires_at": "2030-01-01"}, false},
+	} {
+		conn, ok := connector.Builtin().Get(c.module)
+		if !ok {
+			t.Fatalf("no %s", c.module)
+		}
+		if got := showsAll(conn, c.action, c.in); got != c.want {
+			t.Errorf("%s %s %v: %v", c.module, c.action, c.in, got)
+		}
+	}
+}
+
+func TestWhatALaterStepTakesIsStillAskedFor(t *testing.T) {
+	first, other := &System{Stage: "first"}, &System{Stage: "other"}
+	p := &Plan{Systems: []*System{first, other, {Stage: "last", Given: []Given{{OwnValue: contract.OwnValue{From: &contract.OwnFrom{Step: "first"}}}}}}}
+	if !p.takesOut(first) || p.takesOut(other) {
+		t.Errorf("first: %v, other: %v", p.takesOut(first), p.takesOut(other))
 	}
 }

@@ -21,6 +21,7 @@ const maxSubjects = 3
 var (
 	idKey     = regexp.MustCompile(`(?i)(^|_)(ids?|dn|key|tag|number|ref|login|sys_ids?)$`)
 	personKey = regexp.MustCompile(`(?i)(^|_)(user|member|person|people|assignee|owner|agent|email|login|account)(_|$)`)
+	number    = regexp.MustCompile(`^[0-9]+$`)
 	idSuffix  = regexp.MustCompile(`(?i)[ _-]+(ids?|dn)$`)
 )
 
@@ -80,7 +81,9 @@ func (c Change) name(k string) string {
 	return strings.Join(names, ", ")
 }
 
-// byID are the names of the ids the change sends. An id two inputs name differently is left out.
+// byID are the names of the ids the change sends. An id two inputs name differently is left out,
+// and so is a number that is also the id of something whose name is not known: order 5 is not
+// customer 5.
 func (c Change) byID() map[string]string {
 	out := map[string]string{}
 	for k, v := range c.Input {
@@ -89,7 +92,7 @@ func (c Change) byID() map[string]string {
 			continue
 		}
 		n := c.name(k)
-		if n == "" {
+		if n == "" && !(number.MatchString(id) && HoldsID(k, c.action().InputProperty(k))) {
 			continue
 		}
 		if old, ok := out[id]; ok && old != n {
@@ -98,6 +101,21 @@ func (c Change) byID() map[string]string {
 		out[id] = n
 	}
 	return out
+}
+
+// inRow is the name of the thing whose id is the value of the row called field, or "". A number
+// is only an id in a row that is called what the id is of: a stock of 5 is not product 5.
+func (c Change) inRow(field, value string, byID map[string]string) string {
+	n := byID[value]
+	if n == "" || !number.MatchString(value) {
+		return n
+	}
+	for k, v := range c.Input {
+		if Text(v) == value && c.name(k) == n && strings.EqualFold(field, Humanize(idSuffix.ReplaceAllString(k, ""))) {
+			return n
+		}
+	}
+	return ""
 }
 
 // named is a target with an id in it, "<id>" or "<word> <id>", replaced by its name.

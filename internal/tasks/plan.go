@@ -976,11 +976,9 @@ func stepResult(cs contract.Step, ok, ran bool, outs []any) map[string]any {
 	return map[string]any{"ok": ok, "ran": ran, "out": out}
 }
 
-// previewItem shows one change: what its preview read finds now and what it sets, and the
-// problems a dry run finds.
-func (e *Engine) previewItem(ctx context.Context, p *Plan, s *System, st *Step, cs contract.Step, it *Item) {
-	title := st.Title
-	plan := preview.For(e.change(p, s, cs, title, it.Input, it.Names))
+// look reads the values now that the item's change is about, and makes its preview of them.
+func (e *Engine) look(ctx context.Context, p *Plan, s *System, st *Step, cs contract.Step, it *Item) {
+	plan := preview.For(e.change(p, s, cs, st.Title, it.Input, it.Names))
 	var before map[string]any
 	failed := false
 	if plan.Read != "" {
@@ -988,6 +986,12 @@ func (e *Engine) previewItem(ctx context.Context, p *Plan, s *System, st *Step, 
 		e.record(callInfo{step: it.ID}, s, plan.Read, false, !failed, true)
 	}
 	it.Preview, it.Before = plan.Make(before, failed, e.cfg.Now(), nil), before
+}
+
+// previewItem shows one change: what its preview read finds now and what it sets, and the
+// problems a dry run finds.
+func (e *Engine) previewItem(ctx context.Context, p *Plan, s *System, st *Step, cs contract.Step, it *Item) {
+	e.look(ctx, p, s, st, cs, it)
 	if st.Blocked != nil {
 		return
 	}

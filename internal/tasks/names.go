@@ -24,8 +24,10 @@ var (
 	fromInput = regexp.MustCompile(`^input\.([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)$`)
 	fromItem  = regexp.MustCompile(`^item(?:\.([A-Za-z0-9_]+))?$`)
 	fromStep  = regexp.MustCompile(`^steps\.([A-Za-z0-9_]+)\.out\.([A-Za-z0-9_.]+)$`)
+	// itself matches the fields of a picked person or thing that tell which one it is.
+	itself = regexp.MustCompile(`^(id|login|email|send)$`)
 	// tellsApart matches the fields that tell which one something is.
-	tellsApart = regexp.MustCompile(`(?i)(^|_|\.)(id|dn|key|tag|ref|number|login|email|username|slug|sys_id|primaryEmail|send)$`)
+	tellsApart = regexp.MustCompile(`(?i)(^|_|\.)(id|dn|key|tag|ref|number|login|email|username|slug|sys_id|primaryEmail)$`)
 )
 
 // source is expr without the conversion around it.
@@ -52,7 +54,7 @@ func (e *Engine) namesFor(p *Plan, s *System, cs contract.Step, item any, in map
 		id := preview.Text(in[k])
 		name := ""
 		expr = source(expr)
-		if m := fromInput.FindStringSubmatch(expr); m != nil && tellsApart.MatchString(m[2]) {
+		if m := fromInput.FindStringSubmatch(expr); m != nil && itself.MatchString(m[2]) {
 			name = s.boundName(p, m[1], searcher)
 		} else if m := fromItem.FindStringSubmatch(expr); m != nil && (m[1] == "" || tellsApart.MatchString(m[1])) {
 			name = nameOfItem(item, snap)

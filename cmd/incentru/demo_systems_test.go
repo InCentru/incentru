@@ -729,3 +729,24 @@ func TestAnApprovalOfATaskSaysOnlyWhatRuns(t *testing.T) {
 		t.Errorf("%d steps shown for %d changes:\n%s", len(said), want, all)
 	}
 }
+
+func TestAPartThatIsNoLongerSoWhenTheTaskRunsIsMade(t *testing.T) {
+	r := exampleOrg(t)
+	dn := "dn=uid=felix.novak," + demo.PeopleDN
+	r.run("action:staff-directory:disable", dn)
+	p := r.checkStep("en", "recipe:someone_leaving", map[string]any{"person": "felix.novak@example.org"})
+	r.run("action:staff-directory:enable", dn)
+	run, err := r.ops.RunTask(context.Background(), p.ID, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run = waitRun(t, r.ops, run.ID); run.State != tasks.RunDone {
+		t.Fatalf("run: %+v", run)
+	}
+	r.mu.Lock()
+	sent := strings.Count(r.log.String(), "set pwdAccountLockedTime")
+	r.mu.Unlock()
+	if sent != 2 {
+		t.Errorf("the account was turned off %d times, want once before the task and once by it", sent)
+	}
+}

@@ -634,7 +634,12 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 		if it.State != StatePending {
 			continue
 		}
-		if it.Same && !readsOut(s.steps(), st.Key) {
+		if it.Same {
+			// An earlier step, or someone else, may have changed it since the plan was made.
+			e.look(ctx, r.Plan, s, st, cs, it)
+			it.Same = already(it)
+		}
+		if it.Same && !readsOut(s.steps(), st.Key) && !r.Plan.takesOut(s) {
 			it.State, it.Ended = StateDone, e.cfg.Now()
 			it.Unchanged, it.Note = true, note(i18n.F("Nothing changed: it was already so."))
 			continue
@@ -703,6 +708,14 @@ func readsOut(specs []contract.Step, key string) bool {
 			}
 		}
 		return false
+	})
+}
+
+// takesOut says a later step of an own task takes a detail or a list from what s gives.
+func (p *Plan) takesOut(s *System) bool {
+	return s.Stage != "" && slices.ContainsFunc(p.Systems, func(x *System) bool {
+		return x.Each != nil && x.Each.Step == s.Stage ||
+			slices.ContainsFunc(x.Given, func(g Given) bool { return g.From != nil && g.From.Step == s.Stage })
 	})
 }
 

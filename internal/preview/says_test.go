@@ -59,3 +59,17 @@ func TestTheFirstSentenceThatFitsIsUsed(t *testing.T) {
 		}
 	}
 }
+
+func TestANumberIsOnlyNamedWhereItIsTheId(t *testing.T) {
+	c := Change{Action: "change", Input: map[string]any{"product_id": 5.0, "quantity": 5.0}, Names: map[string]string{"product_id": "Blue vase"}}
+	byID := c.byID()
+	for field, want := range map[string]string{"Product": "Blue vase", "In stock": "", "Quantity": ""} {
+		if got := c.inRow(field, "5", byID); got != want {
+			t.Errorf("%s: %q, want %q", field, got, want)
+		}
+	}
+	c.Input["order_id"] = 5.0
+	if got := named("Order 5", c.byID()); got != "Order 5" {
+		t.Errorf("the order is called %q", got)
+	}
+}

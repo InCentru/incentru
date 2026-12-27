@@ -15,8 +15,9 @@ Each change is one sentence with the names of who and what it is about, such as 
 from sales". An id shows only when incentru knows no name for it. Under the sentence is the value
 now and after, where incentru read it from the system; **Details** lists what else is sent. What
 already is so, such as unlocking someone who isn't locked, is listed under **Already so**: it is not
-counted and not sent. When everything already is so, the step says **Nothing to change** and has no
-button to run it.
+counted and not sent. incentru looks again when the task runs, and makes the change after all if it no
+longer is so. When everything already is so, the step says **Nothing to change** and has no button to
+run it.
 
 A step that repeats for each item of a list, such as each group of a person, does so for at most 200.
 When the list is longer, the check and the result say how many are included, such as "only the first

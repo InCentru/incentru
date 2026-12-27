@@ -157,10 +157,10 @@ export function changes(systems: TaskSystemView[] | null): ChangeRow[] {
   return rows;
 }
 
-/** split parts the values incentru read now, where they differ, from the others a change sends. */
+/** split parts the values incentru read now, where they differ, from the others a change sends. A value that is empty now and stays so says nothing. */
 export function split(rows?: PreviewRow[] | null): { read: PreviewRow[]; sent: PreviewRow[] } {
   const read = (rows || []).filter((r) => r.has_before && r.before !== r.after);
-  return { read, sent: (rows || []).filter((r) => !read.includes(r)) };
+  return { read, sent: (rows || []).filter((r) => !read.includes(r) && !(r.has_before && !r.before && !r.after)) };
 }
 
 /** already says why nothing changes: the values as they are now, such as "Account: not locked". */
