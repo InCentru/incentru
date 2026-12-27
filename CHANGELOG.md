@@ -4,6 +4,40 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+## 0.4.1 — 2026-12-27
+
+incentru is now an app with a window of its own, on Windows, macOS and Linux. It starts with three
+questions and looks after your systems from one place, with or without an AI tool. There was no 0.4.0
+release: everything meant for it is here.
+
+- **Find** a person, an order or a file in all your systems at once, and see who has access to what.
+- **Tasks** do a whole job from one form: a colleague who joins or leaves, a refund, an announcement.
+  You see each change before it is made.
+- **Check-up** tells you what to fix on a website from its address alone.
+- **Routines** tell you when your website is down or somebody becomes an administrator, and send the
+  monthly report by email.
+- **Copy safely** takes people's details out of a text before you paste it into a chat or an email, and
+  puts them back in the answer.
+- **More systems** come with incentru: any website by its address, WordPress, WooCommerce,
+  spreadsheets, file servers and mailboxes. The others are on https://marketplace.incentru.com.
+- **Your AI tool** gets what you choose to show, and you can pause it. Approve its changes in the app,
+  from a notification or on your phone.
+- **On a server or a NAS**, incentru runs day and night, and the app connects to it with a code.
+- The app speaks English and Romanian.
+
+Updating from 0.3.0 keeps everything you set up. Three things work differently:
+
+- incentru opens in its own window, not in a browser tab, and starts when you sign in. **Settings** turns
+  that off.
+- The container image starts as a server for the app. To run it as before without a setup key, give it
+  the command `up`.
+- The names of the packages and setups no longer carry the version, such as `incentru_linux_amd64.deb`.
+
+The apps for Windows and macOS are not signed yet, so your system asks before it opens them the first
+time. [Install](docs/install.md) shows what to press.
+
+### Everything that changed
+
 - **Newer bundled integrations.** Entra ID, Google Workspace, Keycloak, Okta, Nextcloud, Slack, WooCommerce and
   WordPress are bundled at their newest releases, so undoing a created user, room, share link, scheduled message or
   coupon works.
@@ -16,9 +50,6 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **For connector authors:** a picked thing can bring what it is inside, such as the repository of an issue, and is refused
   with any other. The input names the one that holds it in `x-within`, and the index says it in `within` (language 19). See
   [The form of an action](docs/connector-contract.md#the-form-of-an-action).
-
-## 0.4.0 — 2026-12-26
-
 - **`incentru server status` shows its `Routines:` line.** The line, with how many routines are on and when the next one
   runs, was missing on every server.
 - **`incentru tasks run` says when a lookup failed, and why.** A step that could not read what it needs, such as when a
@@ -367,8 +398,6 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **A link to the app works from webmail or a chat in the browser.** It showed "Requests from other
   websites are refused." Other sites still can't read or change anything, and a link that no longer
   works doesn't sign you out.
-- The ready-made routine "Update the website safely" is gone, because no integration can update or back
-  up a website.
 - **Add a system** starts with what most people have: any website, WordPress, WooCommerce, Google
   Workspace and Microsoft 365.
 - **AI tools read much less through incentru.** Existing setups keep working, and every lock and
@@ -704,10 +733,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - Routines: incentru watches your systems and tells you, or acts after your OK, without anyone
   asking. A routine runs on a schedule, when incentru notices a change in a system, or when a
   check finds something new; it checks, tells you, runs a task or saves a list with people's
-  details replaced. Five are ready-made and turn on with one switch: the morning check (website
-  up and certificate valid, orders shipping, no new admins, no files open to anyone), "Update the
-  website safely" on Mondays, "Big orders to Slack", "When someone leaves" and the monthly report
-  by email. A routine that would change something waits for your OK in the app, the tray, a
+  details replaced. The ready-made ones turn on with one switch, such as the morning check (website
+  up and certificate valid, orders shipping, no new admins, no files open to anyone), "Big orders to
+  Slack", "When someone leaves" and the monthly report by email. A routine that would change
+  something waits for your OK in the app, the tray, a
   notification or your phone, unless you turn that off for it; locks always apply. A run missed
   while the computer slept runs once, with a note. Every run shows in Activity, the app's menu
   says when the next one runs, and Settings has a morning summary by email with names replaced.
@@ -720,8 +749,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   [Watches](docs/connector-contract.md#watches).
 
 - You can run tasks without an AI tool. A task is a job done in your systems in a few steps, such
-  as "Someone is leaving", "Refund an order", "Update the website safely", "Send an announcement"
-  or "Make a report", or any single action of a connection. You fill in a short form, see a preview
+  as "Someone is leaving", "Refund an order", "Send an announcement" or "Make a report", or any
+  single action of a connection. You fill in a short form, see a preview
   of every change, say OK, and incentru runs it step by step. Each step that can be undone can be
   undone for 30 days. A run can be scheduled for later and steps can wait some days; these run
   while the Client or `incentru up` is running. AI tools can run the same tasks under the same
