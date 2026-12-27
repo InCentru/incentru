@@ -598,12 +598,14 @@ type ApprovalsView struct {
 // ApprovalSummary is one change an AI tool asked for. State is pending, approved, rejected or
 // used; Expires is when a pending change can no longer be decided, or an approved one used.
 type ApprovalSummary struct {
-	ID         string    `json:"id"`
-	AITool     string    `json:"ai_tool"`
-	Tool       string    `json:"tool"`
-	Connection string    `json:"connection,omitempty"`
-	Action     string    `json:"action,omitempty"`
-	Requested  time.Time `json:"requested"`
+	ID         string `json:"id"`
+	AITool     string `json:"ai_tool"`
+	Tool       string `json:"tool"`
+	Connection string `json:"connection,omitempty"`
+	Action     string `json:"action,omitempty"`
+	// Title is the title of the change's action or task, which names nobody.
+	Title     string    `json:"title,omitempty"`
+	Requested time.Time `json:"requested"`
 	// AIToolName is AITool as people know it.
 	AIToolName string `json:"ai_tool_name,omitempty"`
 	// Routine is the name of the routine that asks, when a routine does.

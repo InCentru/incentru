@@ -15,8 +15,8 @@
 
 {#if failed.length || stays.length}
   <ul>
-    {#each failed as s (s.id)}<li><Dot state="bad" />{s.for ? s.for.name + " · " : ""}{s.system} · {s.title}: {s.message || t("Couldn't undo it")}</li>{/each}
-    {#each stays as s (s.id)}<li><Dot state="warn" />{s.for ? s.for.name + " · " : ""}{s.system} · {s.title}: {t("Can't be undone")}</li>{/each}
+    {#each failed as s (s.id)}<li><Dot state="bad" />{s.for ? s.for.name + " · " : ""}{s.system} · {s.preview?.does || s.title}: {s.message || t("Couldn't undo it")}</li>{/each}
+    {#each stays as s (s.id)}<li><Dot state="warn" />{s.for ? s.for.name + " · " : ""}{s.system} · {s.preview?.does || s.title}: {t("Can't be undone")}</li>{/each}
   </ul>
 {/if}
 

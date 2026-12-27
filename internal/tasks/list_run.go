@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/preview"
 )
 
 // check works out the rows' plans, a few at a time.
@@ -293,7 +295,7 @@ func judge(p *Plan, err error, in rowInputs) ListRow {
 					r.Why = bad("%s is not in %s.", i18n.V(strings.Join(in.typed, ", ")), i18n.V(s.Conn))
 					return r
 				}
-				changed = changed || !already(it)
+				changed = changed || !it.Same
 			}
 		}
 	}
@@ -304,20 +306,81 @@ func judge(p *Plan, err error, in rowInputs) ListRow {
 	case readFailure != "":
 		r.Text = redactString(readFailure, values)
 	default:
-		r.State, r.Why = RowNothing, bad("Nothing to change: it is already so.")
+		r.State, r.Why = RowNothing, note(NothingMsg())
 	}
 	return r
 }
 
+// shownBy are the changes of the LDAP connector whose previews show everything they set.
+var shownBy = []string{"unlock", "enable", "disable", "modify", "group_add_member", "group_remove_member"}
+
+// showsAll says the preview of a change shows every value the input sets, so when none of those
+// differs the change changes nothing.
+func showsAll(c connector.Connector, action string, in map[string]any) bool {
+	m := connector.ModuleOf(c)
+	if m == nil {
+		return false
+	}
+	if m.Key == "ldap" {
+		return slices.Contains(shownBy, action)
+	}
+	a := m.Actions[action]
+	_, written := c.(*connector.Declarative)
+	if _, ok := c.(connector.Previewer); ok && !written {
+		return true // a connector written in Go shows all it sets
+	}
+	if a == nil || a.Preview == nil || a.Preview.Read == "" {
+		return false
+	}
+	for k, v := range in {
+		// A row for a value left empty may be left out, and one for a value with parts of its own
+		// may only say that there are several.
+		if empty(v) || !flat(v, 2) {
+			return false
+		}
+		shown := a.Preview.Rows
+		if _, many := v.([]any); !many {
+			// What the read looks up is what the change is about. A read of a list may not find
+			// all of it.
+			shown += " " + a.Preview.Input
+		}
+		if !regexp.MustCompile(`\binput\.` + regexp.QuoteMeta(k) + `\b`).MatchString(shown) {
+			return false
+		}
+	}
+	return true
+}
+
+// flat says v is one value, a list of them, or an object of those at most depth objects deep.
+func flat(v any, depth int) bool {
+	switch x := v.(type) {
+	case []any:
+		return !slices.ContainsFunc(x, func(v any) bool { return !flat(v, 0) })
+	case map[string]any:
+		for _, v := range x {
+			if depth == 0 || !flat(v, depth-1) {
+				return false
+			}
+		}
+		return depth > 0
+	}
+	return true
+}
+
+// sends says the input holds one of the passwords.
+func sends(in map[string]any, passwords []string) bool {
+	return slices.ContainsFunc(passwords, func(pw string) bool { return holds(in, pw) })
+}
+
 // already says the item's preview read the values now and each of them is what the change sets.
 func already(it *Item) bool {
-	if it.Preview == nil || len(it.Preview.Rows) == 0 || it.Preview.ReadFailed {
+	if it.Preview == nil || len(it.Preview.Rows) == 0 || it.Preview.ReadFailed || it.Preview.ReadAt.IsZero() || len(it.Preview.Rows) >= preview.MaxRows {
 		return false
 	}
 	for _, row := range it.Preview.Rows {
 		// A value that was cut short can differ further on, and one that hides a password does not
 		// say whether it is the same.
-		if !row.HasBefore || row.Before != row.After || strings.HasSuffix(row.After, "…") || strings.Contains(row.After, Redacted) {
+		if !row.HasBefore || row.Before != row.After || row.After == "" || strings.HasSuffix(row.After, "…") || strings.Contains(row.After, Redacted) {
 			return false
 		}
 	}
@@ -341,6 +404,9 @@ func rowChanges(p *Plan) []RowChange {
 				continue
 			}
 			for _, it := range st.Items {
+				if it.Same {
+					continue
+				}
 				c.Preview = it.Preview
 				out = append(out, c)
 			}

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -128,6 +129,15 @@ var ofEach = map[string][]string{
 	"k2": {"South Garage", "south@example.com", "south-site", "south.example.com", "222", "Sven", "Sara"},
 }
 
+// holdsWord says text holds word. A number only counts by itself: a plan's random id can have the
+// same digits in it.
+func holdsWord(text, word string) bool {
+	if strings.Trim(word, "0123456789") == "" {
+		return regexp.MustCompile(`\b` + word + `\b`).MatchString(text)
+	}
+	return strings.Contains(strings.ToLower(text), strings.ToLower(word))
+}
+
 func TestAClientsReportHoldsNothingOfAnother(t *testing.T) {
 	w, sent, _ := twoClients(t)
 	run := runReports(t, w)
@@ -153,7 +163,7 @@ func TestAClientsReportHoldsNothingOfAnother(t *testing.T) {
 		for id, words := range ofEach {
 			for _, word := range words {
 				for where, text := range places {
-					if id != rep.Client && strings.Contains(strings.ToLower(text), strings.ToLower(word)) {
+					if id != rep.Client && holdsWord(text, word) {
 						t.Errorf("the %s of %s holds %q of another client: %s", where, rep.Name, word, text)
 					}
 				}

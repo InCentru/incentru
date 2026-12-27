@@ -11,7 +11,7 @@
 </script>
 
 {#snippet line(s: TaskUndoStep)}
-  {@const what = s.preview?.summary || s.title}
+  {@const what = s.preview?.does || s.preview?.summary || s.title}
   <li>{s.for ? s.for.name + " · " : ""}{what.includes(s.system) ? "" : s.system + " · "}{what}{#if s.message} <span class="quiet">{s.message}</span>{/if}</li>
 {/snippet}
 

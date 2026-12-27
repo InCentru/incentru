@@ -582,6 +582,9 @@ func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request
 		return complain(stderr, 1, "%s", b[0].English())
 	}
 	changes, _ := p.Changes()
+	if p.Nothing() {
+		fmt.Fprintf(stdout, "\n%s\n", tasks.NothingMsg().English())
+	}
 	if p.Report || changes == 0 {
 		return 0
 	}
@@ -700,8 +703,11 @@ func printPlan(w io.Writer, p *tasks.Plan) {
 				fmt.Fprintf(w, "  - %s (not needed)\n", st.Title)
 			case st.Blocked != nil:
 				fmt.Fprintf(w, "  ! %s: %s\n", st.Title, st.Blocked.English())
-			case st.Later && len(st.Names) > 0:
-				fmt.Fprintf(w, "  * %s: %s\n", st.Title, strings.Join(st.Names, ", "))
+			case st.Later && len(st.Does) > 0:
+				fmt.Fprintf(w, "  * %s (worked out when it runs)\n", st.Title)
+				for _, m := range st.Does {
+					fmt.Fprintf(w, "      %s\n", m.English())
+				}
 			case st.Later:
 				fmt.Fprintf(w, "  * %s (worked out when it runs)\n", st.Title)
 			case st.State == tasks.StateFailed:
@@ -713,7 +719,11 @@ func printPlan(w io.Writer, p *tasks.Plan) {
 			}
 			for _, it := range st.Items {
 				if pr := it.Preview; pr != nil && st.Changes {
-					fmt.Fprintf(w, "      %s\n", pr.Summary)
+					same := ""
+					if it.Same {
+						same = " (already so)"
+					}
+					fmt.Fprintf(w, "      %s%s\n", cmp.Or(pr.Does, pr.Summary), same)
 					for _, r := range pr.Rows {
 						if r.HasBefore {
 							fmt.Fprintf(w, "        %s: %s -> %s\n", r.Field, r.Before, r.After)

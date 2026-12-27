@@ -145,6 +145,9 @@ type Action struct {
 	Undo     Undo     `json:"undo,omitzero"`
 	UndoNote string   `json:"undo_note,omitempty"`
 	Preview  *Preview `json:"preview,omitempty"`
+	// Says is the change in one sentence for a person, with the names of what the inputs hold.
+	// Language 20, and only for actions that change something.
+	Says Says `json:"says,omitempty"`
 	// AlwaysApprove says every change the action makes waits for a person's approval before it
 	// runs, whatever the owner's locks say: for changes that cannot be taken back, such as a
 	// payment or a refund. Any kind of module may set it; a declarative one needs language 3.
@@ -387,6 +390,11 @@ type NamedAction struct {
 // LanguageNeeded is the oldest language version the module's keys are in, and the first key
 // that needs it ("" when language 1 is enough).
 func (m *Module) LanguageNeeded() (int, string) {
+	for _, op := range m.Operations() {
+		if len(op.Action.Says) > 0 {
+			return SaysLanguage, "says"
+		}
+	}
 	if m.Index != nil {
 		for _, k := range m.Index.Kinds {
 			if k.Fields["within"] != "" {
@@ -707,6 +715,14 @@ func (m *Module) checkPreviews() error {
 				return fmt.Errorf("action %q: undo names the action itself", k)
 			case target == nil:
 				return fmt.Errorf("action %q: undo names %q, which is not an action of the module", k, u)
+			}
+		}
+		if len(a.Says) > 0 {
+			if a.ReadOnly {
+				return fmt.Errorf("action %q: says is for actions that change something, not read_only ones", k)
+			}
+			if err := a.Says.check(a); err != nil {
+				return fmt.Errorf("action %q: %w", k, err)
 			}
 		}
 		p := a.Preview

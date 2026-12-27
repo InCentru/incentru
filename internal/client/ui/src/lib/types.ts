@@ -447,6 +447,8 @@ export interface TaskFormStep {
   admin?: boolean;
   undo?: string;
   wait_days?: number;
+  /** The optional inputs that pick what the step is about: without them it does not run. */
+  needs?: string[];
 }
 
 export interface TaskFormSystem {
@@ -524,6 +526,8 @@ export interface PreviewRow {
 /** Preview is what one change does: what it touches, each value now and after, and its undo. */
 export interface Preview {
   summary?: string;
+  /** The summary without the system. */
+  does?: string;
   target?: string;
   rows?: PreviewRow[];
   read_failed?: boolean;
@@ -555,6 +559,8 @@ export interface TaskItemView {
   shown?: TaskShown;
   due?: string;
   can_undo: boolean;
+  /** It already is so: the change is not counted and not made. */
+  same?: boolean;
   /** It was already so, and nothing changed. */
   unchanged?: boolean;
 }
@@ -569,6 +575,8 @@ export interface TaskStepView {
   later?: boolean;
   /** What a later step goes through, such as the groups it adds someone to. */
   names?: string[];
+  /** The changes a later step is known to make, one sentence each. */
+  does?: string[];
   /** The administrator rights this step would give, left out because it is off. */
   left?: string[];
   skipped?: boolean;

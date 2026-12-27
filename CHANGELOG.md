@@ -4,6 +4,17 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **The check step says each change in one sentence, with names.** "Remove Felix Novak from sales" instead of a table of
+  fields and ids. The value now and after shows only where incentru read it, and what is sent is under **Details**. An id
+  shows only when incentru knows no name for it. Approvals, Activity, undo and the message on your phone say it the same way.
+- **What already is so is not counted or sent.** Unlock someone who isn't locked, and the check step says **Nothing to
+  change** and offers no button. When only a part already is so, it is listed under **Already so**, and undo leaves it alone.
+- **A step about something you didn't pick is not offered.** "Give them the device" no longer shows as ticked when no
+  device was picked.
+- **For connector authors:** `says` gives an action its sentence, such as "Add {user_id} to {group_id}", which incentru
+  fills in with names (language 20). See
+  [Say the change in one sentence](docs/connector-language.md#says-the-change-in-one-sentence).
+
 ## 0.4.1 — 2026-12-27
 
 incentru is now an app with a window of its own, on Windows, macOS and Linux. It starts with three

@@ -258,6 +258,9 @@ type TaskFormStep struct {
 	// Undo is "yes" when the step can be undone, "no" when it cannot, "" when not known.
 	Undo     string `json:"undo,omitempty"`
 	WaitDays int    `json:"wait_days,omitempty"`
+	// Needs are the optional inputs that pick a person or a thing the step is about: without
+	// them it does not run.
+	Needs []string `json:"needs,omitempty"`
 }
 
 // TaskRequest is what the person filled in and chose. Steps and Systems turn steps and systems
@@ -333,6 +336,8 @@ type TaskStepView struct {
 	Later bool `json:"later,omitempty"`
 	// Names are what a later step goes through, such as the groups it adds someone to.
 	Names []string `json:"names,omitempty"`
+	// Does are the changes a later step is known to make, one sentence each.
+	Does []string `json:"does,omitempty"`
 	// Left names the administrator rights a step that is off leaves out.
 	Left     []string       `json:"left,omitempty"`
 	Skipped  bool           `json:"skipped,omitempty"`
@@ -353,6 +358,8 @@ type TaskItemView struct {
 	Shown    *TaskShown        `json:"shown,omitempty"`
 	Due      time.Time         `json:"due,omitzero"`
 	CanUndo  bool              `json:"can_undo"`
+	// Same says it already is so: the change is not counted and not made.
+	Same bool `json:"same,omitempty"`
 	// Unchanged is set when it was already so, and nothing changed.
 	Unchanged bool `json:"unchanged,omitempty"`
 }

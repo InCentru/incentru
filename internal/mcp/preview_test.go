@@ -11,7 +11,10 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/local"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/secrets"
 )
 
 // previewing is the people connector with a preview for remove: it reads the person first.
@@ -97,5 +100,29 @@ func TestRejectionReasonReachesTheAIToolWithPlaceholders(t *testing.T) {
 	text, isErr := resultText(t, got[4])
 	if !isErr || !strings.Contains(text, "Their reason: [email 1] is on leave") || strings.Contains(text, "ann@example.com") {
 		t.Fatalf("answer: %s", text)
+	}
+}
+
+// A name comes from the systems like a value read from them: a change InCentru Cloud receives as
+// the AI tool sent it is described without one.
+func TestAPreviewWithoutReadsHasNoNames(t *testing.T) {
+	env, err := secrets.NewEnvelope(secrets.NewOrgKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const id = "3gqws4rbdmet2edrixi343q6uu"
+	store := index.NewStore(t.TempDir(), env)
+	if err := store.Save(&index.Snapshot{Conn: "c1", ConnName: "crm", Connector: "people",
+		Accounts: []index.Account{{ID: id, Name: "Ann Example"}}}); err != nil {
+		t.Fatal(err)
+	}
+	s := &server{cfg: Config{Index: &index.Cache{Store: store}}}
+	on := tool{c: &people{}, conn: &local.Connection{ID: "c1", Name: "crm"}, action: connector.Action{Key: "remove"}}
+	in := map[string]any{"user_id": id}
+	if got := s.plan(on, in, true).Does().English(); got != "Remove: Ann Example" {
+		t.Errorf("for the owner: %q", got)
+	}
+	if got := s.plan(on, in, false).Does().English(); got != "Remove: User "+id {
+		t.Errorf("without reads: %q", got)
 	}
 }

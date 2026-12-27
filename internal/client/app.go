@@ -318,6 +318,16 @@ func AskText(c ApprovalSummary, lang string) string {
 	if c.Routine != "" {
 		who = c.Routine
 	}
+	if c.Title != "" {
+		what := c.Title
+		if c.Connection != "" {
+			what = i18n.T(lang, "%s in %s", what, c.Connection)
+		}
+		if who == "" {
+			who = i18n.T(lang, "Your AI tool")
+		}
+		return CleanText(i18n.T(lang, "%s asks for your OK: %s", who, what))
+	}
 	what := strings.ToLower(preview.Humanize(c.Action))
 	var body string
 	switch {

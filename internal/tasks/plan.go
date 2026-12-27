@@ -166,6 +166,8 @@ type Step struct {
 	// Names are what the step goes through, such as the groups it adds someone to, when that is
 	// known although the rest of its input is worked out when it runs.
 	Names []string `json:"names,omitempty"`
+	// Does says what each of those runs will do, one sentence for each change counted.
+	Does []i18n.Msg `json:"does,omitempty"`
 	// CutFrom is how many items the list the step goes through had, when that is more than
 	// contract.MaxStepItems: the step runs for the first of them only.
 	CutFrom int `json:"cut_from,omitempty"`
@@ -191,11 +193,15 @@ type Step struct {
 // Item is one run of a step: the step itself, or one item of its each.
 type Item struct {
 	// ID is the step's id, with "/<n>" for an item of each.
-	ID       string            `json:"id"`
-	Item     any               `json:"item,omitempty"`
-	Input    map[string]any    `json:"input,omitempty"`
-	Preview  *approval.Preview `json:"preview,omitempty"`
-	Problems []string          `json:"problems,omitempty"`
+	ID      string            `json:"id"`
+	Item    any               `json:"item,omitempty"`
+	Input   map[string]any    `json:"input,omitempty"`
+	Preview *approval.Preview `json:"preview,omitempty"`
+	// Names are what a person calls the things the input holds by an id, by input.
+	Names map[string]string `json:"names,omitempty"`
+	// Same says the system already is as the change would make it, so it is not made.
+	Same     bool     `json:"same,omitempty"`
+	Problems []string `json:"problems,omitempty"`
 	// Warnings are what the person should know before they say OK; the item runs all the same.
 	Warnings []i18n.Msg `json:"warnings,omitempty"`
 	// What a run did.
@@ -255,7 +261,7 @@ const (
 )
 
 // Changes counts the changes the plan makes: the items of steps that change something and
-// run, and the steps worked out when they run.
+// run, without those that are already so, and the steps worked out when they run.
 func (p *Plan) Changes() (changes, systems int) {
 	in := map[string]bool{}
 	for _, s := range p.Systems {
@@ -267,7 +273,11 @@ func (p *Plan) Changes() (changes, systems int) {
 			if st.Later {
 				n += max(1, len(st.Names))
 			} else {
-				n += len(st.Items)
+				for _, it := range st.Items {
+					if !it.Same {
+						n++
+					}
+				}
 			}
 		}
 		if n > 0 {
@@ -277,6 +287,22 @@ func (p *Plan) Changes() (changes, systems int) {
 	}
 	return changes, len(in)
 }
+
+// Nothing says there is nothing left to change, because the systems already are as the plan
+// would make them.
+func (p *Plan) Nothing() bool {
+	if n, _ := p.Changes(); n > 0 {
+		return false
+	}
+	return slices.ContainsFunc(p.Systems, func(s *System) bool {
+		return s.LeftOut == nil && !s.Off && slices.ContainsFunc(s.Steps, func(st *Step) bool {
+			return st.On && !st.Skipped && slices.ContainsFunc(st.Items, func(it *Item) bool { return it.Same })
+		})
+	})
+}
+
+// NothingMsg is what a person is told when Nothing holds.
+func NothingMsg() i18n.Msg { return i18n.F("Nothing to change: it is already so.") }
 
 // Cuts says which steps go through only the first items of a longer list, once per message.
 func (p *Plan) Cuts() []i18n.Msg {
@@ -649,6 +675,9 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 					}
 				}
 			}
+			if st.Changes && st.Later {
+				st.Does = e.laterDoes(p, s, st, cs, results)
+			}
 			unknown[cs.Key] = true
 			continue
 		}
@@ -681,6 +710,7 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 			changed = true
 			unknown[cs.Key] = true
 			for _, it := range items {
+				it.Names = e.namesFor(p, s, cs, it.Item, it.Input)
 				jobs.add(func(ctx context.Context) { e.previewItem(ctx, p, s, st, cs, it) })
 			}
 			continue
@@ -759,22 +789,15 @@ func (e *Engine) each(s *System, cs contract.Step, unknown map[string]bool, resu
 // itemName is what a person calls an item of a step's each: a group by its name, a thing by its
 // title.
 func itemName(x any, snap *index.Snapshot) string {
+	if n := nameOfItem(x, snap); n != "" {
+		return n
+	}
 	if m, ok := x.(map[string]any); ok {
-		for _, k := range []string{"name", "title", "label", "id"} {
-			if s, _ := m[k].(string); s != "" {
-				return s
-			}
+		if s, _ := m["id"].(string); s != "" {
+			return s
 		}
 	}
-	id := preview.Words(x)
-	if snap != nil {
-		for _, g := range snap.Groups {
-			if g.ID == id && g.Name != "" {
-				return g.Name
-			}
-		}
-	}
-	return id
+	return preview.Words(x)
 }
 
 // items are the step's runs: one, or one per item of its each, with the input worked out.
@@ -953,12 +976,9 @@ func stepResult(cs contract.Step, ok, ran bool, outs []any) map[string]any {
 	return map[string]any{"ok": ok, "ran": ran, "out": out}
 }
 
-// previewItem shows one change: what its preview read finds now and what it sets, and the
-// problems a dry run finds.
-func (e *Engine) previewItem(ctx context.Context, p *Plan, s *System, st *Step, cs contract.Step, it *Item) {
-	title := st.Title
-	plan := preview.For(preview.Change{Connector: s.conn.C, Connection: s.Conn, Action: st.Action, Title: title, Input: it.Input,
-		Name: namesIn(snapOf(e.searcher(), s.conn))})
+// look reads the values now that the item's change is about, and makes its preview of them.
+func (e *Engine) look(ctx context.Context, p *Plan, s *System, st *Step, cs contract.Step, it *Item) {
+	plan := preview.For(e.change(p, s, cs, st.Title, it.Input, it.Names))
 	var before map[string]any
 	failed := false
 	if plan.Read != "" {
@@ -966,6 +986,12 @@ func (e *Engine) previewItem(ctx context.Context, p *Plan, s *System, st *Step, 
 		e.record(callInfo{step: it.ID}, s, plan.Read, false, !failed, true)
 	}
 	it.Preview, it.Before = plan.Make(before, failed, e.cfg.Now(), nil), before
+}
+
+// previewItem shows one change: what its preview read finds now and what it sets, and the
+// problems a dry run finds.
+func (e *Engine) previewItem(ctx context.Context, p *Plan, s *System, st *Step, cs contract.Step, it *Item) {
+	e.look(ctx, p, s, st, cs, it)
 	if st.Blocked != nil {
 		return
 	}
@@ -986,6 +1012,8 @@ func (e *Engine) previewItem(ctx context.Context, p *Plan, s *System, st *Step, 
 			}
 		}
 	}
+	it.Same = len(it.Problems) == 0 && p.At.IsZero() && !made && !sends(it.Input, p.passwordValues()) &&
+		showsAll(s.conn.C, st.Action, it.Input) && already(it)
 }
 
 // previews runs the preview jobs, a few at a time, within a time limit.
@@ -1232,7 +1260,12 @@ func (p *Plan) Binding() []any {
 				if it.bind != nil {
 					in = it.bind
 				}
-				items = append(items, map[string]any{"id": it.ID, "input": in})
+				b := map[string]any{"id": it.ID, "input": in}
+				if it.Same {
+					// It is not made: when it no longer is so, the plan makes one more change.
+					b["same"] = true
+				}
+				items = append(items, b)
 			}
 			b := map[string]any{"id": st.ID, "later": st.Later, "items": items}
 			if len(st.each) > 0 {

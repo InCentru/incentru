@@ -25,7 +25,7 @@ test("a step worked out later names what it goes through", () => {
     step({ later: true, names: ["Engineering", "Everyone"] }),
     step({ id: "Staff/admin", on: false, left: ["Administrators"] }),
   ] }, { system: "Site", off: true, steps: [step({ id: "Site/admin", on: false, left: ["Owners"] })] }];
-  expect(changes(systems).map((r) => r.after)).toEqual(["Engineering, Everyone"]);
+  expect(changes(systems).map((r) => r.does)).toEqual(["Add them to the same groups: Engineering", "Add them to the same groups: Everyone"]);
   expect(leftOut(systems)).toEqual([{ system: "Staff", names: "Administrators" }]);
 });
 

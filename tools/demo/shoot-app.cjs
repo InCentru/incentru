@@ -43,9 +43,10 @@ const [link, dir] = process.argv.slice(2);
     await page.waitForTimeout(1500);
     await shot("app-person", { fullPage: true });
 
-    // From the person's page a task starts with the person already chosen; go on to its check step.
-    await page.getByRole("link", { name: "Unlock an account" }).or(page.getByRole("button", { name: "Unlock an account" })).first().click();
-    await page.waitForTimeout(1000);
+    // Unlock someone who is locked out, up to its check step.
+    await open("task/" + encodeURIComponent("task:staff-directory:unlock"), "form");
+    await page.locator("form input").first().fill("Priya Nair");
+    await page.locator("main button", { hasText: "Priya Nair" }).first().click();
     await page.locator("main button", { hasText: /^Next/ }).first().click();
     await page.waitForTimeout(1500);
     await shot("app-task-preview");
@@ -57,7 +58,7 @@ const [link, dir] = process.argv.slice(2);
     // A review of everyone's access, with one account to remove.
     await open("people", "main table");
     await page.getByRole("button", { name: "Start an access review" }).click();
-    await page.getByRole("group", { name: /^Viktor Olsen/ }).getByRole("button", { name: "Remove" }).click();
+    await page.getByRole("group", { name: /^Viktor Olsen/ }).getByRole("button", { name: "Remove" }).first().click();
     await page.waitForTimeout(300);
     await page.getByRole("button", { name: "Keep all shown" }).click();
     await page.waitForTimeout(500);

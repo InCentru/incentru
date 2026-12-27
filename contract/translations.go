@@ -83,6 +83,9 @@ func (m *Module) Texts() []string {
 	}
 	for _, op := range m.Operations() {
 		add(op.Action.Title, op.Action.UndoNote)
+		for _, s := range op.Action.Says {
+			add(s.Text)
+		}
 		add(op.Action.PropertyTexts()...)
 		if op.Action.Preview != nil {
 			add(previewWords(op.Action.Preview.Rows)...)

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -257,6 +258,9 @@ func (e *Engine) Start(ctx context.Context, planID string, by By, at time.Time) 
 			for _, it := range st.Items {
 				if it.State == "" {
 					it.State = StatePending
+				}
+				if later {
+					it.Same = false // the system may have changed by then
 				}
 			}
 		}
@@ -617,6 +621,7 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 		}
 		for _, it := range items {
 			it.State = StatePending
+			it.Names = e.namesFor(r.Plan, s, cs, it.Item, it.Input)
 		}
 		st.Items = items
 	}
@@ -627,6 +632,16 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 	failed := false
 	for _, it := range st.Items {
 		if it.State != StatePending {
+			continue
+		}
+		if it.Same {
+			// An earlier step, or someone else, may have changed it since the plan was made.
+			e.look(ctx, r.Plan, s, st, cs, it)
+			it.Same = already(it)
+		}
+		if it.Same && !readsOut(s.steps(), st.Key) && !r.Plan.takesOut(s) {
+			it.State, it.Ended = StateDone, e.cfg.Now()
+			it.Unchanged, it.Note = true, note(i18n.F("Nothing changed: it was already so."))
 			continue
 		}
 		if hasRedacted(it.Input) {
@@ -659,7 +674,7 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 			}
 		}
 		if st.Changes {
-			if it.State == StateDone && saysUnchanged(out) {
+			if it.State == StateDone && (it.Same || saysUnchanged(out)) {
 				// The system already was as asked: there is nothing to undo, and undoing the
 				// task must leave it as it was before.
 				it.Unchanged, it.Note = true, note(i18n.F("Nothing changed: it was already so."))
@@ -678,6 +693,30 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 		st.State = StateFailed
 	}
 	return failed
+}
+
+// readsOut says a step's expression reads what step key gave.
+func readsOut(specs []contract.Step, key string) bool {
+	reads := regexp.MustCompile(`steps\.` + regexp.QuoteMeta(key) + `\b(\.out\b|[^.])|steps\.` + regexp.QuoteMeta(key) + `$`)
+	return slices.ContainsFunc(specs, func(cs contract.Step) bool {
+		if cs.Key == key {
+			return false
+		}
+		for _, expr := range cs.Exprs() {
+			if reads.MatchString(expr) {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+// takesOut says a later step of an own task takes a detail or a list from what s gives.
+func (p *Plan) takesOut(s *System) bool {
+	return s.Stage != "" && slices.ContainsFunc(p.Systems, func(x *System) bool {
+		return x.Each != nil && x.Each.Step == s.Stage ||
+			slices.ContainsFunc(x.Given, func(g Given) bool { return g.From != nil && g.From.Step == s.Stage })
+	})
 }
 
 // saysUnchanged says an action's output reports that it changed nothing: "changed" is false.
@@ -883,8 +922,14 @@ func (e *Engine) undoRun(ctx context.Context, r *Run, ids []string, previewOnly 
 			continue
 		}
 		if previewOnly {
-			plan := preview.For(preview.Change{Connector: t.s.conn.C, Connection: t.s.Conn, Action: t.it.UndoAction, Input: in,
-				Name: namesIn(snapOf(e.searcher(), t.s.conn))})
+			cs, _ := specOf(t.s.steps(), t.st.Key)
+			names := e.undoNames(r.Plan, t.s, cs, t.it, in)
+			title := ""
+			if a := t.s.action(t.it.UndoAction); a != nil {
+				title = a.Title
+			}
+			plan := preview.For(preview.Change{Connector: t.s.conn.C, Connection: t.s.Conn, Action: t.it.UndoAction, Title: title,
+				Input: in, Names: names, Name: namesIn(snapOf(e.searcher(), t.s.conn))})
 			var before map[string]any
 			failed := false
 			if plan.Read != "" {

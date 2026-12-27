@@ -524,6 +524,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		}
 		return s.planResult(ctx, plan), nil
 	}
+	if d.Written == nil && plan.Nothing() {
+		return textResult("Not run: everything is already the way this task would leave it, so there is nothing to change.", false), nil
+	}
 	approvalID := ""
 	// The approval is bound to the call and to the changes its plan makes, so a plan that came out
 	// different when the call is made again (a list a step goes through grew, say) asks anew.
@@ -538,6 +541,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		}
 		fill := func(c *approval.Change) {
 			c.Task = d.Title
+			if d.Own == nil && d.Written == nil {
+				c.Title = d.Title // a title a person or an AI tool wrote can hold a name
+			}
 			c.Preview = &approval.Preview{Summary: s.table.HideKnown(d.Title + ": " + plan.Summary())}
 			if m := plan.AtMsg(); m != nil {
 				c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
@@ -546,21 +552,25 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 				c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
 			}
 			for _, sys := range plan.Systems {
+				if sys.Off || sys.LeftOut != nil {
+					continue
+				}
 				for _, st := range sys.Steps {
 					if !st.Changes || !st.On || st.Skipped {
 						continue
 					}
 					if len(st.Items) == 0 {
-						what := "worked out when it runs"
-						if len(st.Names) > 0 {
-							what = strings.Join(st.Names, ", ")
+						for _, m := range tasks.LaterMsgs(sys, st) {
+							c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
 						}
-						c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(st.Title + ": " + what)})
 						for _, m := range plan.Details(sys) {
 							c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
 						}
 					}
 					for _, it := range st.Items {
+						if it.Same {
+							continue
+						}
 						if it.Preview != nil {
 							c.Steps = append(c.Steps, s.hidden(*it.Preview))
 						} else {
@@ -616,7 +626,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 // become that placeholder, and the forms for other languages, which hold values, are left out.
 func (s *server) hidden(p approval.Preview) approval.Preview {
 	h := s.table.HideKnown
-	out := approval.Preview{Summary: h(p.Summary), Target: h(p.Target), ReadAt: p.ReadAt, ReadFailed: p.ReadFailed,
+	out := approval.Preview{Summary: h(p.Summary), Does: h(p.Does), Target: h(p.Target), ReadAt: p.ReadAt, ReadFailed: p.ReadFailed,
 		Undo: p.Undo, UndoHow: h(p.UndoHow)}
 	for _, r := range p.Rows {
 		out.Rows = append(out.Rows, approval.PreviewRow{Field: r.Field, Before: h(r.Before), After: h(r.After), HasBefore: r.HasBefore})

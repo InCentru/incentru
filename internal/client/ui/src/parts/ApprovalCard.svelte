@@ -10,6 +10,8 @@
   import { get } from "../lib/api";
   import { decide, forWhom, minutesLeft, sentence, who, type Approval, type ApprovalDetail } from "../lib/approvals";
   import { t, tn, locale } from "../lib/i18n";
+  import { split } from "../places/tasks";
+  import ChangeFields from "./ChangeFields.svelte";
   import { toast } from "../lib/store.svelte";
 
   let { change, compact = false, ondone }: { change: Approval; compact?: boolean; ondone?: () => void } = $props();
@@ -37,7 +39,8 @@
   const name = $derived(who(change));
   const left = $derived(minutesLeft(change.expires));
   const shown = $derived(detail || change);
-  const rows = $derived(detail?.preview?.rows || []);
+  const fields = $derived(split(detail?.preview?.rows));
+  const read = $derived(fields.read);
   const why = $derived(detail?.why || change.why || "");
   const undo = $derived(detail?.preview?.undo_how || "");
 
@@ -75,11 +78,11 @@
   {#if compact && !open}
     <div class="buttons"><button type="button" class="second" onclick={() => ((open = true), load())}>{t("Review")}</button></div>
   {:else}
-    {#if rows.length || why || detail?.steps?.length}
+    {#if read.length || why || detail?.steps?.length}
       <div class="boxes">
-        {#each rows.slice(0, SHOWN) as r, i (i)}
-          {#if r.has_before}<div class="box"><span class="label">{t("{field} now", { field: r.field })}</span><span class="value">{r.before || t("nothing")}</span></div>{/if}
-          <div class="box"><span class="label">{r.has_before ? t("After the change") : r.field}</span><span class="value">{r.after || t("nothing")}</span></div>
+        {#each read.slice(0, SHOWN) as r, i (i)}
+          <div class="box"><span class="label">{t("{field} now", { field: r.field })}</span><span class="value">{r.before || t("nothing")}</span></div>
+          <div class="box"><span class="label">{t("After the change")}</span><span class="value">{r.after || t("nothing")}</span></div>
         {/each}
         {#each (detail?.steps || []).slice(0, SHOWN) as s, i (i)}
           <div class="box"><span class="label">{detail?.task ? t("Step {n}", { n: i + 1 }) : t("Change {n}", { n: i + 1 })}</span><span class="value">{s.summary}</span></div>
@@ -87,8 +90,9 @@
         {#if why}<div class="box"><span class="label">{change.routine ? t("Why the routine asked") : t("Why your AI tool asked")}</span><span class="why">{why}</span></div>{/if}
       </div>
     {/if}
-    {#if rows.length > SHOWN || (detail?.steps?.length || 0) > SHOWN}
-      <a class="quiet" href={"#approvals/" + encodeURIComponent(change.id)}>{tn(Math.max(rows.length, detail?.steps?.length || 0) - SHOWN, "and {n} more", "and {n} more")}</a>
+    <ChangeFields rows={fields.sent} />
+    {#if read.length > SHOWN || (detail?.steps?.length || 0) > SHOWN}
+      <a class="quiet" href={"#approvals/" + encodeURIComponent(change.id)}>{tn(Math.max(read.length, detail?.steps?.length || 0) - SHOWN, "and {n} more", "and {n} more")}</a>
     {/if}
     {#if undo}<p class="quiet">{undo}</p>{/if}
 

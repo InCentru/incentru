@@ -3,6 +3,8 @@
 
 package i18n
 
+import "regexp"
+
 // Msg is a text kept in a form any language can be made from. It is one of three things:
 //   - with Key empty, Value: text shown as it is, such as a name or a value read from a system;
 //   - with Module, Key: a text of a connection's module, which the module's own translations
@@ -18,6 +20,8 @@ type Msg struct {
 	Args   []Msg  `json:"args,omitempty"`
 	One    string `json:"one,omitempty"`
 	Count  int    `json:"count,omitempty"`
+	// Holes fill the {name} parts of a module's text.
+	Holes map[string]Msg `json:"holes,omitempty"`
 }
 
 // V is text shown as it is.
@@ -39,10 +43,11 @@ func (m Msg) In(lang string, module func(string) string) string {
 	case m.Key == "":
 		return m.Value
 	case m.Module:
-		if module == nil {
-			return m.Key
+		text := m.Key
+		if module != nil {
+			text = module(m.Key)
 		}
-		return module(m.Key)
+		return m.filled(text, lang, module)
 	case m.One != "":
 		return N(lang, m.Count, m.One, m.Key, m.Count)
 	}
@@ -68,6 +73,13 @@ func (m Msg) Map(f func(string) string) Msg {
 	switch {
 	case m.Key == "":
 		return Msg{Value: f(m.Value)}
+	case m.Module && len(m.Holes) > 0:
+		// The text is the module's own: only what fills it may hold data.
+		out := Msg{Key: m.Key, Module: true, Holes: make(map[string]Msg, len(m.Holes))}
+		for k, h := range m.Holes {
+			out.Holes[k] = h.Map(f)
+		}
+		return out
 	case m.Module:
 		return Msg{Key: f(m.Key), Module: true}
 	}
@@ -79,4 +91,21 @@ func (m Msg) Map(f func(string) string) Msg {
 		}
 	}
 	return out
+}
+
+// Hole matches a {name} part of a module's text.
+var Hole = regexp.MustCompile(`\{([A-Za-z0-9_]+)\}`)
+
+// filled is text with its {name} parts replaced by m.Holes. A part without one stays as it is.
+func (m Msg) filled(text, lang string, module func(string) string) string {
+	if len(m.Holes) == 0 {
+		return text
+	}
+	return Hole.ReplaceAllStringFunc(text, func(part string) string {
+		h, ok := m.Holes[part[1:len(part)-1]]
+		if !ok {
+			return part
+		}
+		return h.In(lang, module)
+	})
 }

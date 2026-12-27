@@ -1,7 +1,7 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 15,
+  "language": 20,
   "key": "scim",
   "name": "SCIM",
   "version": "1.0.0",
@@ -213,6 +213,10 @@
     },
     "create_user": {
       "title": "Create a user",
+      "says": [
+        {"if": "text(get(input, 'display_name', '')) != ''", "text": "Make an account for {display_name}"},
+        {"text": "Make an account for {user_name}"}
+      ],
       "description": "Creates a user, active unless told otherwise.",
       "input_schema": {
         "type": "object",
@@ -274,6 +278,7 @@
     },
     "deactivate_user": {
       "title": "Deactivate a user",
+      "says": "Turn off {user_id}’s account",
       "description": "Marks a user inactive, so the user can no longer sign in.",
       "input_schema": {
         "type": "object",
@@ -304,6 +309,7 @@
     },
     "activate_user": {
       "title": "Activate a user",
+      "says": "Turn on {user_id}’s account",
       "description": "Marks a user active again.",
       "input_schema": {
         "type": "object",
@@ -334,6 +340,7 @@
     },
     "delete_user": {
       "title": "Delete a user",
+      "says": "Delete {user_id}’s account",
       "description": "Deletes a user; it is not an error when the user does not exist.",
       "input_schema": {
         "type": "object",
@@ -608,6 +615,7 @@
     },
     "add_to_group": {
       "title": "Add to a group",
+      "says": "Add {user_id} to {group_id}",
       "description": "Adds a user to a group. Nothing changes when they are already a member.",
       "input_schema": {
         "type": "object",
@@ -659,6 +667,7 @@
     },
     "remove_from_group": {
       "title": "Remove from a group",
+      "says": "Remove {user_id} from {group_id}",
       "description": "Removes a user from a group. Nothing changes when they are not a member.",
       "input_schema": {
         "type": "object",
@@ -793,6 +802,13 @@
   },
   "translations": {
     "ro": {
+      "Make an account for {display_name}": "Face un cont pentru {display_name}",
+      "Make an account for {user_name}": "Face un cont pentru {user_name}",
+      "Turn off {user_id}’s account": "Oprește contul lui {user_id}",
+      "Turn on {user_id}’s account": "Pornește contul lui {user_id}",
+      "Delete {user_id}’s account": "Șterge contul lui {user_id}",
+      "Add {user_id} to {group_id}": "Adaugă {user_id} în {group_id}",
+      "Remove {user_id} from {group_id}": "Scoate {user_id} din {group_id}",
       "Change their groups": "Schimbă-i grupurile",
       "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
       "Take away their administrator rights": "Ia-i drepturile de administrator",

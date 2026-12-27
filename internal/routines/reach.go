@@ -452,6 +452,16 @@ func (e *Engine) askLine(lang string, c approval.Change) string {
 	if who == "" {
 		who = plainName(c.AITool)
 	}
+	if what := plainName(c.Title); what != "" {
+		if who == "" {
+			who = i18n.T(lang, "Your AI tool")
+		}
+		what = i18n.T(lang, what)
+		if c.Connection != "" {
+			what = i18n.T(lang, "%s in %s", what, c.Connection)
+		}
+		return i18n.T(lang, "%s asks for your OK: %s", who, what)
+	}
 	switch {
 	case who == "" && c.Connection == "":
 		return i18n.T(lang, "An AI tool asks to make a change")

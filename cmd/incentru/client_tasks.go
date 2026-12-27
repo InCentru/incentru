@@ -8,6 +8,7 @@ import (
 	"errors"
 	"maps"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -362,7 +363,7 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 	if d.Own != nil {
 		f.StepsBySystem = stageSteps(lang, d)
 	} else {
-		f.StepsBySystem = formSteps(lang, d.Parts, "")
+		f.StepsBySystem = formSteps(lang, d.Parts, "", d.Inputs)
 	}
 	for _, out := range tasks.Outputs(d.ActionOf()) {
 		f.Outputs = append(f.Outputs, taskOutput(t, out))
@@ -383,7 +384,7 @@ func stageSteps(lang string, d tasks.Def) []client.TaskFormSystem {
 	out := []client.TaskFormSystem{}
 	for _, st := range d.Stages {
 		title := texts{lang: lang, module: st.Def.Module()}.of(st.Def.Title)
-		for _, sys := range formSteps(lang, st.Def.Parts, "@"+st.Key) {
+		for _, sys := range formSteps(lang, st.Def.Parts, "@"+st.Key, nil) {
 			sys.Stage, sys.StageTitle, sys.StageOptional, sys.StageOn = st.Key, title, st.Optional, !st.Off
 			out = append(out, sys)
 		}
@@ -391,9 +392,30 @@ func stageSteps(lang string, d tasks.Def) []client.TaskFormSystem {
 	return out
 }
 
+// found matches a condition's look at whether an input picks something.
+var found = regexp.MustCompile(`(!\s*)?\binput\.([A-Za-z0-9_]+)\.found\b`)
+
+// needs are the optional inputs that pick a person or a thing without which a step with this
+// condition never runs.
+func needs(when string, inputs []contract.TaskInput) []string {
+	if strings.Contains(when, "||") || strings.Contains(when, "?") {
+		return nil
+	}
+	var out []string
+	for _, m := range found.FindAllStringSubmatch(when, -1) {
+		if m[1] == "" && !slices.Contains(out, m[2]) && slices.ContainsFunc(inputs, func(in contract.TaskInput) bool {
+			return in.Key == m[2] && !in.Required && contract.IsIndexKind(in.Type)
+		}) {
+			out = append(out, m[2])
+		}
+	}
+	return out
+}
+
 // formSteps are the steps on each system. A step's id is the one a request turns it on or off
-// by; stage is "@" and the key of the own task's step they are part of, or "".
-func formSteps(lang string, parts []tasks.Part, stage string) []client.TaskFormSystem {
+// by; stage is "@" and the key of the own task's step they are part of, or "". inputs are what the
+// form asks for.
+func formSteps(lang string, parts []tasks.Part, stage string, inputs []contract.TaskInput) []client.TaskFormSystem {
 	out := []client.TaskFormSystem{}
 	for _, p := range parts {
 		mt := texts{lang: lang, module: p.Conn.Module()}
@@ -402,7 +424,7 @@ func formSteps(lang string, parts []tasks.Part, stage string) []client.TaskFormS
 		for _, s := range p.Task.Steps {
 			a := m.Actions[s.Action]
 			step := client.TaskFormStep{ID: p.Conn.Name + stage + "/" + s.Key, Title: mt.of(s.Title), Optional: s.Optional || s.Off,
-				On: !s.Off, Admin: s.Admin, Changes: a == nil || !a.ReadOnly, WaitDays: s.WaitDays}
+				On: !s.Off, Admin: s.Admin, Changes: a == nil || !a.ReadOnly, WaitDays: s.WaitDays, Needs: needs(s.When, inputs)}
 			if a != nil && !a.ReadOnly {
 				switch {
 				case s.Undo != nil || a.Undo.Action != "":
@@ -587,6 +609,9 @@ func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskS
 				Optional: st.Optional, On: st.On, Later: st.Later, Skipped: st.Skipped, Undo: st.Undo,
 				WaitDays: st.WaitDays, Items: []client.TaskItemView{}}
 			step.Names = st.Names
+			for _, m := range st.Does {
+				step.Does = append(step.Does, m.In(lang, t.fn()))
+			}
 			for _, l := range st.Left {
 				step.Left = append(step.Left, t.of(l))
 			}
@@ -595,7 +620,7 @@ func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskS
 			}
 			for _, it := range st.Items {
 				iv := client.TaskItemView{ID: it.ID, State: it.State, Preview: translatePreview(it.Preview, lang, t.fn()),
-					Problems: it.Problems, Message: it.Message, Due: it.Due, CanUndo: it.CanUndo(), Unchanged: it.Unchanged}
+					Problems: it.Problems, Message: it.Message, Due: it.Due, CanUndo: it.CanUndo(), Unchanged: it.Unchanged, Same: it.Same}
 				for _, w := range it.Warnings {
 					iv.Problems = append(slices.Clone(iv.Problems), w.In(lang, words))
 				}

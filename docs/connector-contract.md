@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 to 19, and host API 1, and runs
+This version of incentru reads contract 1, declarative languages 1 to 20, and host API 1, and runs
 all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
 API.
 
@@ -285,8 +285,9 @@ integration is not installed yet.
 ```
 
 A declarative module's actions can also carry `preview`, `undo` and `undo_note`, which say how to
-show a change before it runs and how to undo it; see [Showing a change before it
-runs](connector-language.md#showing-a-change-before-it-runs).
+show a change before it runs and how to undo it, and `says`, the change in one sentence; see
+[Showing a change before it runs](connector-language.md#showing-a-change-before-it-runs) and
+[Say the change in one sentence](connector-language.md#says-the-change-in-one-sentence).
 
 | Key | What it is |
 |---|---|

@@ -67,7 +67,7 @@ func (o *nodeOps) recordActivity(e activity.Entry) {
 // previewIn).
 func approvalSummary(c approval.Change, lang string) client.ApprovalSummary {
 	s := client.ApprovalSummary{ID: c.ID, AITool: c.AITool, Tool: c.Tool, Connection: c.Connection,
-		Action: c.Action, Requested: c.Requested, Expires: c.Expires, Decided: c.Decided, State: c.State, DecidedBy: c.DecidedBy,
+		Action: c.Action, Title: c.Title, Requested: c.Requested, Expires: c.Expires, Decided: c.Decided, State: c.State, DecidedBy: c.DecidedBy,
 		AIToolName: aitools.DisplayName(c.AITool), Routine: c.Routine, Why: c.Why}
 	if p := c.Preview; p != nil {
 		s.Summary, s.Undo = p.Summary, p.Undo
@@ -117,6 +117,9 @@ func filledPreview(p *approval.Preview, values map[string]any) (*approval.Previe
 		return masking.ShowInvisible(f)
 	}
 	out.Summary, out.Target = fill(p.Summary, short), fill(p.Target, short)
+	filled := total
+	out.Does = fill(p.Does, short)
+	total = filled // Does repeats what the summary says
 	out.Rows = make([]approval.PreviewRow, len(p.Rows))
 	for i, r := range p.Rows {
 		r.Before, r.After = fill(r.Before, values), fill(r.After, values)
@@ -170,6 +173,10 @@ func (o *nodeOps) previewIn(ctx context.Context, inForce locks.Locks) func(appro
 	}
 	return func(c approval.Change) approval.Change {
 		m := module(c.Connection)
+		if m != nil && c.Task == "" {
+			c.Title = m(c.Title)
+		}
+		c.Title = i18n.T(lang, c.Title)
 		c.Preview = translatePreview(c.Preview, lang, m)
 		if len(c.Steps) > 0 {
 			steps := make([]approval.Preview, len(c.Steps))
@@ -197,6 +204,7 @@ func translatePreview(p *approval.Preview, lang string, module func(string) stri
 	}
 	out := *p
 	out.Summary = in(p.SummaryMsg, p.Summary)
+	out.Does = in(p.DoesMsg, p.Does)
 	out.UndoHow = in(p.UndoMsg, p.UndoHow)
 	if p.UndoMsg == nil && p.UndoHow != "" && module != nil {
 		out.UndoHow = module(p.UndoHow)
@@ -207,7 +215,7 @@ func translatePreview(p *approval.Preview, lang string, module func(string) stri
 		r.FieldMsg, r.BeforeMsg, r.AfterMsg = nil, nil, nil
 		out.Rows[i] = r
 	}
-	out.SummaryMsg, out.UndoMsg = nil, nil
+	out.SummaryMsg, out.DoesMsg, out.UndoMsg = nil, nil, nil
 	return &out
 }
 
