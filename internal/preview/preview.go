@@ -36,12 +36,19 @@ type Change struct {
 	// Name is what a person calls the thing with the id that an input picks from the index, given
 	// the input's property, or "" when it is not known. It may be nil.
 	Name func(p map[string]any, id any) string
+	// Names are what a person calls the things the inputs hold by an id, by input. They come
+	// before Name.
+	Names map[string]string
+	// Who is what a person calls what the change makes, when neither the module nor Names says.
+	Who string
 }
 
 // Plan is how to describe one change.
 type Plan struct {
 	*connector.PreviewPlan
-	summary func(target i18n.Msg) i18n.Msg
+	change Change
+	// says says what the change does to the target, without the system.
+	says func(target i18n.Msg) i18n.Msg
 	// sent are the rows of what the change sends.
 	sent func() []connector.PreviewRow
 }
@@ -51,23 +58,24 @@ func For(c Change) *Plan {
 	// An action's title is a text of its module, which the module's translations may translate.
 	title := i18n.M(c.Title)
 	if c.Title == "" {
-		title = i18n.V(Humanize(c.Action))
+		title = i18n.M(Humanize(c.Action))
 	}
-	in := func(s i18n.Msg) i18n.Msg {
-		if c.Connection == "" {
-			return s
+	plain := func(target i18n.Msg) i18n.Msg {
+		subject := c.subject(target.English())
+		if subject.English() == "" {
+			return title
 		}
-		return i18n.F("%s in %s", s, i18n.V(c.Connection))
+		return i18n.F("%s: %s", title, subject)
 	}
 	generic := func(target i18n.Msg) i18n.Msg {
-		if target.English() == "" {
-			return in(title)
+		if s, ok := c.sentence(target.English()); ok {
+			return s
 		}
-		return in(i18n.F("%s: %s", title, target))
+		return plain(target)
 	}
 	if p, ok := c.Connector.(connector.Previewer); ok {
 		if plan := p.PreviewPlan(c.Action, c.Input); plan != nil {
-			return &Plan{PreviewPlan: plan, summary: generic, sent: c.sent}
+			return &Plan{PreviewPlan: plan, change: c, says: generic, sent: c.sent}
 		}
 	}
 	key := ""
@@ -76,21 +84,21 @@ func For(c Change) *Plan {
 	}
 	switch key {
 	case "ldap":
-		if plan, sum := ldapPlan(c.Action, c.Input); plan != nil {
-			return &Plan{PreviewPlan: plan, summary: func(target i18n.Msg) i18n.Msg {
+		if plan, sum := ldapPlan(c.Action, c.Input, c.Names); plan != nil {
+			return &Plan{PreviewPlan: plan, change: c, says: func(target i18n.Msg) i18n.Msg {
 				if target.English() == "" {
 					target = i18n.F("an entry")
 				}
-				return in(sum(target))
+				return sum(target)
 			}, sent: c.sent}
 		}
 	case "http":
-		return &Plan{PreviewPlan: httpPlan(c.Input), summary: generic, sent: c.sent}
+		return &Plan{PreviewPlan: httpPlan(c.Input), change: c, says: generic, sent: c.sent}
 	}
 	plan := &connector.PreviewPlan{Undo: connector.UndoUnknown, Build: func(map[string]any) (string, []connector.PreviewRow, error) {
 		return "", c.sent(), nil
 	}}
-	return &Plan{PreviewPlan: plan, summary: generic, sent: c.sent}
+	return &Plan{PreviewPlan: plan, change: c, says: generic, sent: c.sent}
 }
 
 // Make is the preview of a change planned by p. before is what the plan's read returned, nil when
@@ -125,23 +133,66 @@ func (p *Plan) Make(before map[string]any, failed bool, now time.Time, hide func
 			// Without the values now the plan has nothing to show: list what the change sends.
 			rows = p.sent()
 		}
+	} else {
+		rows = p.sent()
 	}
+	byID := p.change.byID()
+	target = named(target, byID)
 	out.Target = hide(cut(target))
 	shown := func(s string) string { return hide(cut(s)) }
 	for _, r := range rows {
+		if n := byID[r.Before]; n != "" {
+			r.Before, r.BeforeMsg = n, nil
+		}
+		if n := byID[r.After]; n != "" {
+			r.After, r.AfterMsg = n, nil
+		}
 		row := approval.PreviewRow{Field: cut(r.Field), Before: shown(r.Before), After: shown(r.After), HasBefore: r.HasBefore}
 		row.FieldMsg = kept(r.FieldMsg, cut, row.Field)
 		row.BeforeMsg = kept(r.BeforeMsg, shown, row.Before)
 		row.AfterMsg = kept(r.AfterMsg, shown, row.After)
 		out.Rows = append(out.Rows, row)
-		if len(out.Rows) == maxRows {
+		if len(out.Rows) == MaxRows {
 			break
 		}
 	}
-	sum := p.summary(i18n.V(out.Target))
+	// Each value is hidden by itself: the words around them are not data.
+	does := mapValues(p.says(i18n.V(target)), func(s string) string { return hide(cut(s)) })
+	out.Does = does.English()
+	out.DoesMsg = kept(&does, nil, out.Does)
+	sum := does
+	if p.change.Connection != "" {
+		sum = i18n.F("%s in %s", does, i18n.V(p.change.Connection))
+	}
 	out.Summary = sum.English()
 	out.SummaryMsg = kept(&sum, nil, out.Summary)
 	return out
+}
+
+// Does says what the change does, as far as that is known without reading anything.
+func (p *Plan) Does() i18n.Msg {
+	target := ""
+	if p.Build != nil {
+		target, _, _ = p.Build(nil)
+	}
+	return mapValues(p.says(i18n.V(named(target, p.change.byID()))), cut)
+}
+
+// mapValues is m with f applied to the values in it, and not to the words around them.
+func mapValues(m i18n.Msg, f func(string) string) i18n.Msg {
+	if m.Module && len(m.Holes) == 0 {
+		return m
+	}
+	if m.Plain() {
+		return i18n.V(f(m.Value))
+	}
+	if m.Module {
+		return m.Map(f)
+	}
+	for i := range m.Args {
+		m.Args[i] = mapValues(m.Args[i], f)
+	}
+	return m
 }
 
 // kept is m with f applied to the texts in it that may hold data, so that it shows text, the
@@ -161,8 +212,8 @@ func kept(m *i18n.Msg, f func(string) string, text string) *i18n.Msg {
 	return &x
 }
 
-// maxRows caps the rows of one preview.
-const maxRows = 40
+// MaxRows caps the rows of one preview.
+const MaxRows = 40
 
 // maxText caps one value of a preview, in characters.
 const maxText = 80
@@ -270,22 +321,28 @@ func sortedKeys(m map[string]any) []string {
 // sent shows each input of the change and the value it sets, as the action's form has them: in
 // its order, by their labels, with the names of choices and of picked things.
 func (c Change) sent() []connector.PreviewRow {
-	a := &contract.Action{}
-	if m := connector.ModuleOf(c.Connector); m != nil && m.Actions[c.Action] != nil {
-		a = m.Actions[c.Action]
+	a, keys := c.action(), c.keys()
+	var rows []connector.PreviewRow
+	for _, k := range keys {
+		p := a.InputProperty(k)
+		v := c.value(p, c.Input[k])
+		if n := c.Names[k]; n != "" {
+			v = i18n.V(n)
+		}
+		rows = append(rows, connector.Row(label(k, p), v))
 	}
-	keys := slices.DeleteFunc(a.InputKeys(), func(k string) bool { _, ok := c.Input[k]; return !ok })
+	return rows
+}
+
+// keys are the change's inputs in the order of the action's form, then any it does not know.
+func (c Change) keys() []string {
+	keys := slices.DeleteFunc(c.action().InputKeys(), func(k string) bool { _, ok := c.Input[k]; return !ok })
 	for _, k := range sortedKeys(c.Input) {
 		if !slices.Contains(keys, k) {
 			keys = append(keys, k)
 		}
 	}
-	var rows []connector.PreviewRow
-	for _, k := range keys {
-		p := a.InputProperty(k)
-		rows = append(rows, connector.Row(label(k, p), c.value(p, c.Input[k])))
-	}
-	return rows
+	return keys
 }
 
 // label is what a form calls the property: its title, else its key in words.

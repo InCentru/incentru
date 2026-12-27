@@ -14,6 +14,7 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/preview"
+	"github.com/InCentru/incentru/internal/tasks"
 )
 
 // preview describes the change tool t makes with input for the person who approves it. When read
@@ -38,12 +39,28 @@ func (s *server) plan(t tool, input map[string]any, read bool) *preview.Plan {
 			title = a.Title
 		}
 	}
-	plan := preview.For(preview.Change{Connector: t.c, Connection: t.conn.Name, Action: t.action.Key,
-		Title: title, Input: input})
+	c := preview.Change{Connector: t.c, Connection: t.conn.Name, Action: t.action.Key, Title: title, Input: input}
+	if read {
+		// A name is something the systems hold, like a value read from them.
+		c.Names = s.namesOf(t, input)
+	}
+	plan := preview.For(c)
 	if !read {
 		plan.Read = ""
 	}
 	return plan
+}
+
+// namesOf are the names in the index of what the inputs of a call of t hold by an id.
+func (s *server) namesOf(t tool, input map[string]any) map[string]string {
+	if s.cfg.Index == nil || s.cfg.Index.Store == nil {
+		return nil
+	}
+	searcher, err := s.cfg.Index.Searcher(func(id string) bool { return id == t.conn.ID })
+	if err != nil {
+		return nil
+	}
+	return tasks.NamesOf(searcher, tasks.Conn{Connection: *t.conn, C: t.c}, t.action.Key, input)
 }
 
 // readBefore runs the read-only action of t's connection with input and returns its output. It

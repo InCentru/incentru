@@ -46,7 +46,8 @@
         16,
         17,
         18,
-        19
+        19,
+        20
       ]
     },
     "host": {
@@ -1587,6 +1588,22 @@
         "undo": {
           "$ref": "#/$defs/Undo"
         },
+        "says": {
+          "description": "The change in one sentence, such as \"Turn off {user_id}'s account\". A {name} in it is what a person calls what that input holds, or the preview's target for {target}. A list gives several sentences: the first whose if holds is used. Language 20; not for read_only actions.",
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/Saying"
+              }
+            }
+          ]
+        },
         "undo_note": {
           "type": "string",
           "description": "A plain sentence for people: how to undo the action, or why it cannot be undone. Language 3."
@@ -1609,6 +1626,25 @@
         }
       },
       "additionalProperties": false
+    },
+    "Saying": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text"
+      ],
+      "description": "One sentence for a change, used when its if holds or is not there.",
+      "properties": {
+        "if": {
+          "type": "string",
+          "description": "When the sentence is used. A CEL expression over input."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The sentence, with the inputs it names in braces."
+        }
+      }
     },
     "Undo": {
       "description": "Which action undoes this one: the key of another action of the module, an object {action, input} whose input maps each field of the undo action to a CEL expression over the step's input, out and before (language 9), or false when nothing does. Language 3; not for read_only actions.",

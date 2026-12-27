@@ -30,6 +30,7 @@ contract](connector-contract.md) describes the rest of the file.
 | 17 | Language 16, plus `every` in an entry of the [index](#index): how often its list is worth reading. |
 | 18 | Language 17, plus `ref` in an entry of the [index](#index), and `title` and `ref` as the `x-field` of an [action's input](connector-contract.md#the-form-of-an-action). |
 | 19 | Language 18, plus `within` in an entry of the [index](#index), and `x-within` in an [action's input](connector-contract.md#the-form-of-an-action). |
+| 20 | Language 19, plus [`says`](#says-the-change-in-one-sentence) on actions: the change in one sentence for the person who decides. |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:
@@ -42,7 +43,7 @@ A module written in a newer language than the incentru that reads it is refused 
 it needs:
 
 ```text
-the module is written in declarative language 20, and this incentru reads declarative languages 1 to 19: update incentru to run it (this is incentru 0.5.0)
+the module is written in declarative language 21, and this incentru reads declarative languages 1 to 20: update incentru to run it (this is incentru 0.5.0)
 ```
 
 Write a module in the lowest language that has what it needs, so that older incentru releases can
@@ -262,9 +263,35 @@ connector contract, so a wasm module's action can carry it too.
 
 ## Showing a change before it runs
 
+### Says: the change in one sentence
+
+`says` tells the change the way a colleague would, with names in place of ids. It is what a person
+reads where they decide, in an approval and in the activity. Without it, incentru joins the action's
+title with the names it knows: "Remove from a group: Felix Novak, sales".
+
+```json
+"set_sign_in": {
+  "title": "Let someone sign in, or stop them",
+  "says": [
+    {"if": "input.can_sign_in", "text": "Let {user_id} sign in again"},
+    {"text": "Stop {user_id} from signing in"}
+  ]
+}
+```
+
+- A string is one sentence. A list has several: the first whose `if`, a CEL expression over `input`,
+  holds is used.
+- `{<input>}` is what a person calls what that input holds: the name of the person or thing with that
+  id, or else its value in words. `{target}` is the target of the action's `preview`.
+- A sentence is not used when one of its parts is empty, or is an id incentru has no name for.
+- Start with a verb, leave the system out (it is shown beside the sentence), and keep every `{…}` in
+  the translations.
+
+### Preview and undo
+
 An action that changes something can say how incentru describes the change to a person before it
-runs, and whether it can be undone. Language 3; all three keys are optional and none is for a
-`read_only` action.
+runs, and whether it can be undone. The keys are optional and none is
+for a `read_only` action. `says` is language 20, the others language 3.
 
 | Key | What it is |
 |---|---|

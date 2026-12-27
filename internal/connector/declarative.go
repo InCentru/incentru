@@ -197,6 +197,9 @@ func expressions(m *Module) []string {
 		if p := op.Preview; p != nil {
 			add(p.Input, p.Target, p.Rows)
 		}
+		for _, s := range op.Says {
+			add(s.If)
+		}
 		for _, v := range op.Vars {
 			add(v.Expr)
 		}

@@ -6,7 +6,10 @@
 // WooCommerce shop, all held in memory.
 package demo
 
-import "strings"
+import (
+	"strings"
+	"time"
+)
 
 // BaseDN is the demo directory's naming context.
 const BaseDN = "dc=example,dc=org"
@@ -37,6 +40,9 @@ var people = []person{
 	{"daniel.mensah", "Daniel", "Mensah", "Support Specialist", "Sales", "", "+1 555 0122", "Contractor"},
 	{"ines.duarte", "Ines", "Duarte", "Recruiter", "People", "sofia.lindqvist", "+1 555 0130", ""},
 }
+
+// lockedOut typed a wrong password too many times on a new phone, so there is an account to unlock.
+const lockedOut = "priya.nair"
 
 // DirectoryDescription says what the directory offers, for the demo connection's description.
 const DirectoryDescription = `Example Org's staff directory (LDAP), base ` + BaseDN + `.
@@ -74,6 +80,9 @@ func NewDirectory(password string) *Directory {
 		}
 		if p.note != "" {
 			attrs = append(attrs, "description", p.note)
+		}
+		if p.uid == lockedOut {
+			attrs = append(attrs, "pwdAccountLockedTime", time.Now().Add(-20*time.Minute).UTC().Format("20060102150405Z"))
 		}
 		d.Add(personDN(p.uid), attrs...)
 		if _, ok := departments[p.department]; !ok {

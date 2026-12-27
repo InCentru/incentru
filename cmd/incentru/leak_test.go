@@ -652,6 +652,7 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 	// Tasks of several steps: listed, shown, run with the marked person, and read back.
 	ai.tool("tasks", nil)
 	unlock := map[string]any{"task": "task:" + dir + ":unlock", "inputs": map[string]any{"person": aDN}}
+	ai.change(ldap("disable"), map[string]any{"dn": aDN}) // else there is nothing to unlock
 	ai.tool("run_task", map[string]any{"task": unlock["task"], "inputs": unlock["inputs"], "dry_run": true})
 	text, _ = ai.tool("run_task", unlock)
 	ai.tool("task_result", map[string]any{"run": field(parsed(text), "run")})

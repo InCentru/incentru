@@ -56,6 +56,7 @@
  "%s %s is removed, and the version that comes with incentru (%s) is used again.": "%s %s a fost eliminat, iar versiunea care vine cu incentru (%s) este folosită din nou.",
  "%s %s was withdrawn: %s.": "%s %s a fost retras: %s.",
  "%s and %d more": "%s și încă %d",
+ "%s and %s more": "%s și încă %s",
  "%s and %s": "%s și %s",
  "%s answers.": "%s răspunde.",
  "%s doesn't say what incentru may change there. You find out when you try.": "%s nu spune ce are voie incentru să schimbe acolo. Afli când încerci.",

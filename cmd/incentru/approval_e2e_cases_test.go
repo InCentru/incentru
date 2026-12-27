@@ -451,7 +451,7 @@ func TestApprovalGatesEveryChange(t *testing.T) {
 		{dir("delete"), in(map[string]any{"dn": person("jonas.berg")}), 1},
 		{requestTool, ticketInput("Checked"), 1},
 		{"run_workflow", workflowInput(), 0},
-		{"run_task", map[string]any{"task": "task:" + demoDirectoryName + ":unlock", "inputs": map[string]any{"person": person("mei.chen")}}, 1},
+		{"run_task", map[string]any{"task": "task:" + demoDirectoryName + ":unlock", "inputs": map[string]any{"person": person("priya.nair")}}, 1},
 	}
 	reads := map[string]map[string]any{
 		"tasks":                         {},

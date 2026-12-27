@@ -147,7 +147,7 @@ func TestTasksCommandShowsMadePasswordsOnATerminalOnly(t *testing.T) {
 		t.Helper()
 		code, out, errOut := invoke(t, env, "tasks", "run", joiningTask, "--input", "first_name=Ana", "--input", "last_name=Pop",
 			"--input", "login="+login, "--input", "email="+login+"@example.org", "--input", "colleague=omar.haddad@example.org", "--yes")
-		if code != 0 || !strings.Contains(out, "Add them to the same groups: engineering") ||
+		if code != 0 || !strings.Contains(out, "Add Ana Pop to engineering") ||
 			!strings.Contains(out, "Left out: administrator rights (administrators)") {
 			t.Fatalf("run: %d %s%s", code, out, errOut)
 		}

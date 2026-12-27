@@ -134,6 +134,8 @@ type Change struct {
 type Preview struct {
 	// Summary is one sentence, such as "Unlock Priya Nair's account in Example Directory".
 	Summary string `json:"summary,omitempty"`
+	// Does is the summary without the system: "Unlock Priya Nair's account".
+	Does string `json:"does,omitempty"`
 	// Target names what the change touches, such as a person's name; empty when unknown.
 	Target string       `json:"target,omitempty"`
 	Rows   []PreviewRow `json:"rows,omitempty"`
@@ -143,9 +145,10 @@ type Preview struct {
 	// Undo is "yes", "no" or "" (unknown); UndoHow says how, or why not, in a sentence.
 	Undo    string `json:"undo,omitempty"`
 	UndoHow string `json:"undo_how,omitempty"`
-	// SummaryMsg and UndoMsg are Summary and UndoHow in a form other languages can be made from,
+	// SummaryMsg, DoesMsg and UndoMsg are Summary, Does and UndoHow in a form other languages can be made from,
 	// when there is one. They show the same text, with the same placeholders.
 	SummaryMsg *i18n.Msg `json:"summary_msg,omitempty"`
+	DoesMsg    *i18n.Msg `json:"does_msg,omitempty"`
 	UndoMsg    *i18n.Msg `json:"undo_msg,omitempty"`
 }
 

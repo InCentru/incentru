@@ -4,6 +4,7 @@
 package preview
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -171,13 +172,18 @@ func turnedOff(attrs map[string][]string) (i18n.Msg, bool) {
 	return i18n.F("turned on"), true
 }
 
-// ldapPlan is the plan for an LDAP change, and the summary it gives with the entry's name.
-func ldapPlan(action string, in map[string]any) (*connector.PreviewPlan, func(i18n.Msg) i18n.Msg) {
+// ldapPlan is the plan for an LDAP change, and what it says it does with the entry's name. names
+// are the names of what the inputs hold, by input.
+func ldapPlan(action string, in map[string]any, names map[string]string) (*connector.PreviewPlan, func(i18n.Msg) i18n.Msg) {
 	dn := str(in["dn"])
 	named := func(build func(attrs map[string][]string, before map[string]any) []connector.PreviewRow, dn string) func(map[string]any) (string, []connector.PreviewRow, error) {
 		return func(before map[string]any) (string, []connector.PreviewRow, error) {
 			attrs := entryAttrs(before)
-			return nameOf(attrs, dn), build(attrs, before), nil
+			name := nameOf(attrs, dn)
+			if attrs == nil && names["dn"] != "" {
+				name = names["dn"]
+			}
+			return name, build(attrs, before), nil
 		}
 	}
 	switch action {
@@ -207,9 +213,9 @@ func ldapPlan(action string, in map[string]any) (*connector.PreviewPlan, func(i1
 			verb
 	case "modify":
 		changes, _ := in["changes"].(map[string]any)
-		names := sortedKeys(changes)
+		attrNames := sortedKeys(changes)
 		var readable []string
-		for _, n := range names {
+		for _, n := range attrNames {
 			if !isCredential(n) {
 				readable = append(readable, n)
 			}
@@ -218,7 +224,7 @@ func ldapPlan(action string, in map[string]any) (*connector.PreviewPlan, func(i1
 		return withUndo(&connector.PreviewPlan{Read: read, ReadInput: input, Undo: connector.UndoYes,
 				Build: named(func(attrs map[string][]string, _ map[string]any) []connector.PreviewRow {
 					var rows []connector.PreviewRow
-					for _, n := range names {
+					for _, n := range attrNames {
 						spec, _ := changes[n].(map[string]any)
 						rows = append(rows, modifyRow(n, spec, attrs))
 					}
@@ -227,17 +233,18 @@ func ldapPlan(action string, in map[string]any) (*connector.PreviewPlan, func(i1
 			func(t i18n.Msg) i18n.Msg { return i18n.F("Change %s", t) }
 	case "group_add_member", "group_remove_member":
 		group, member := str(in["group_dn"]), str(in["member_dn"])
+		groupName := i18n.V(cmp.Or(names["group_dn"], firstValue(group)))
 		after, back := i18n.F("yes"), i18n.F("Remove them from the group again.")
-		verb := func(t i18n.Msg) i18n.Msg { return i18n.F("Add %s to %s", t, i18n.V(firstValue(group))) }
+		verb := func(t i18n.Msg) i18n.Msg { return i18n.F("Add %s to %s", t, groupName) }
 		if action == "group_remove_member" {
 			after, back = i18n.F("no"), i18n.F("Add them to the group again.")
-			verb = func(t i18n.Msg) i18n.Msg { return i18n.F("Remove %s from %s", t, i18n.V(firstValue(group))) }
+			verb = func(t i18n.Msg) i18n.Msg { return i18n.F("Remove %s from %s", t, groupName) }
 		}
 		input := map[string]any{"base_dn": group, "scope": "base",
 			"filter": memberFilter(member), "attributes": []any{"cn"}, "size_limit": 1}
 		return withUndo(&connector.PreviewPlan{Read: "search", ReadInput: input, Undo: connector.UndoYes,
 				Build: func(before map[string]any) (string, []connector.PreviewRow, error) {
-					row := connector.Row(i18n.F("Member of %s", i18n.V(firstValue(group))), after)
+					row := connector.Row(i18n.F("Member of %s", groupName), after)
 					if before != nil {
 						now := i18n.F("no")
 						if entryAttrs(before) != nil {
@@ -245,7 +252,7 @@ func ldapPlan(action string, in map[string]any) (*connector.PreviewPlan, func(i1
 						}
 						row = row.WithBefore(now)
 					}
-					return firstValue(member), []connector.PreviewRow{row}, nil
+					return cmp.Or(names["member_dn"], firstValue(member)), []connector.PreviewRow{row}, nil
 				}}, back),
 			verb
 	case "move":
@@ -260,7 +267,7 @@ func ldapPlan(action string, in map[string]any) (*connector.PreviewPlan, func(i1
 					if old != "" {
 						row = row.WithBefore(i18n.V(old))
 					}
-					return firstValue(dn), []connector.PreviewRow{row}, nil
+					return cmp.Or(names["dn"], firstValue(dn)), []connector.PreviewRow{row}, nil
 				}}, i18n.F("Move it back.")),
 			func(t i18n.Msg) i18n.Msg { return i18n.F("Move %s", t) }
 	case "add":
