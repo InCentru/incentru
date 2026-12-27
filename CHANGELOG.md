@@ -5,10 +5,13 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 ## Unreleased
 
 - **Newer bundled integrations.** All 26 integrations that come with incentru are at their newest releases.
-  - **Someone is joining** now also makes accounts in Gitea, GitHub, Grafana, Matrix, Mattermost, Redmine, ServiceNow,
-    Snipe-IT, WordPress and Zendesk.
-  - **Someone is leaving** now also covers Freshdesk, Gitea, GitHub, GitLab, Grafana, Matrix and Redmine.
-  - **Someone changes team** now also covers Gitea, GitHub, GitLab, Grafana, Redmine, ServiceNow and Zendesk.
+  - **Someone is joining** now also makes accounts in Entra ID, Gitea, Google Workspace, Grafana, Keycloak, Matrix,
+    Mattermost, Nextcloud, Okta, Redmine, ServiceNow, Snipe-IT, WordPress and Zendesk. In GitHub it sends an
+    invitation, and in Slack it adds the person to a colleague's channels once they are there.
+  - **Someone is leaving** now also covers Freshdesk, Gitea, GitHub, GitLab, Grafana, Matrix, Nextcloud, Redmine and
+    Slack.
+  - **Someone changes team** now also covers Entra ID, Gitea, GitHub, GitLab, Google Workspace, Grafana, Keycloak,
+    Nextcloud, Okta, Redmine, ServiceNow and Zendesk.
   - BambooHR says who is about to start, so the routine **When someone joins** can prepare their accounts.
   - Undoing a created user, room, share link, scheduled message or coupon works in Entra ID, Google Workspace,
     Keycloak, Okta, Nextcloud, Slack, WooCommerce and WordPress.
