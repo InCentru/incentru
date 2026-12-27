@@ -39,12 +39,12 @@ jobs:
         include:
           - { os: ubuntu-latest, goos: linux, goarch: amd64 }
           - { os: ubuntu-latest, goos: linux, goarch: arm64 }
-          - { os: macos-latest, goos: darwin, goarch: amd64 }
-          - { os: macos-latest, goos: darwin, goarch: arm64 }
+          # One machine builds both, because there is often a queue for macOS machines.
+          - { os: macos-latest, goos: darwin, goarch: amd64 arm64 }
     runs-on: ${{ matrix.os }}
     env:
       GOOS_: ${{ matrix.goos }}
-      GOARCH_: ${{ matrix.goarch }}
+      ARCHS: ${{ matrix.goarch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - if: matrix.goos == 'darwin'
@@ -55,15 +55,17 @@ jobs:
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1  # v4.4.0
       - name: Build the app
         run: |
-          out="$RUNNER_TEMP/desktop/incentru-tray_${GOOS_}_${GOARCH_}"
-          if [ "$GOOS_" = linux ]; then
-            packaging/desktop/build-tray-linux.sh "${GITHUB_REF_NAME#v}" "$GOARCH_" "$out"
-          else
-            packaging/desktop/build-tray.sh "${GITHUB_REF_NAME#v}" "$GOOS_" "$GOARCH_" "$out"
-          fi
+          for arch in $ARCHS; do
+            out="$RUNNER_TEMP/desktop/incentru-tray_${GOOS_}_$arch"
+            if [ "$GOOS_" = linux ]; then
+              packaging/desktop/build-tray-linux.sh "${GITHUB_REF_NAME#v}" "$arch" "$out"
+            else
+              packaging/desktop/build-tray.sh "${GITHUB_REF_NAME#v}" "$GOOS_" "$arch" "$out"
+            fi
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: desktop-${{ matrix.goos }}-${{ matrix.goarch }}
+          name: desktop-${{ matrix.goos }}-${{ strategy.job-index }}
           path: ${{ runner.temp }}/desktop
           if-no-files-found: error
 
