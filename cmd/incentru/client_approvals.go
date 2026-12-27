@@ -23,6 +23,7 @@ import (
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/mcp"
 	"github.com/InCentru/incentru/internal/reveal"
+	"github.com/InCentru/incentru/internal/tasks"
 )
 
 // approvals opens the changes kept for approval, after deleting (and logging) the ones that
@@ -246,6 +247,9 @@ func approvalDetail(c approval.Change, inForce locks.Locks, lang string) client.
 		}
 	}
 	d.Task = c.Task
+	if d.Task == tasks.WrittenTitle {
+		d.Task = tasks.WrittenMsg().In(lang, nil)
+	}
 	for i := range c.Steps {
 		step, n := filledPreview(&c.Steps[i], values)
 		d.Filled += n
@@ -337,8 +341,9 @@ func (o *nodeOps) firstListed(id string) bool {
 	return true
 }
 
-// changeNames takes names from the steps of a task, since the request may
-// include labels for people the steps never touch.
+// changeNames are the first distinct real values change c names, in the order its input names
+// them. A directory name (uid=ada,ou=people,…) is shortened to its first value. For a task they
+// come from its steps, since the call can name people the steps never touch.
 func changeNames(c approval.Change) []string {
 	var out []string
 	text := c.Input

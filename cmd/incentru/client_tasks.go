@@ -60,7 +60,7 @@ func (o *nodeOps) taskFinished(r *tasks.Run) {
 	if len(r.Made) > 0 {
 		body += " " + i18n.Tc(ctx, "The first passwords are ready: open incentru to see them.")
 	}
-	_ = desktop.Notify(r.Plan.Title, body, "")
+	_ = desktop.Notify(o.taskTitle(ctx, r.Plan), body, "")
 }
 
 // runDue starts the tasks whose time has come while the Client runs.
@@ -549,8 +549,8 @@ func (o *nodeOps) cutViews(ctx context.Context, p *tasks.Plan) []string {
 
 // taskTitle is the plan's task's title in the person's language.
 func (o *nodeOps) taskTitle(ctx context.Context, p *tasks.Plan) string {
-	t := texts{lang: i18n.From(ctx), own: strings.HasPrefix(p.Task, tasks.PrefixOwn) || strings.HasPrefix(p.Task, tasks.PrefixWritten)}
-	if !t.own && !strings.HasPrefix(p.Task, tasks.PrefixRecipe) && len(p.Systems) > 0 {
+	t := texts{lang: i18n.From(ctx), own: strings.HasPrefix(p.Task, tasks.PrefixOwn)}
+	if !t.own && !strings.HasPrefix(p.Task, tasks.PrefixRecipe) && !strings.HasPrefix(p.Task, tasks.PrefixWritten) && len(p.Systems) > 0 {
 		t.module = o.moduleOf(p.Systems[0].Connector)
 	}
 	return t.of(p.Title)
@@ -613,7 +613,7 @@ func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskS
 			}
 			for _, it := range st.Items {
 				iv := client.TaskItemView{ID: it.ID, State: it.State, Preview: translatePreview(it.Preview, lang, t.fn()),
-					Problems: it.Problems, Message: it.Message, Due: it.Due, CanUndo: it.CanUndo(), Unchanged: it.Unchanged, Same: it.Same}
+					Problems: it.Problems, Message: it.Message, Due: it.Due, CanUndo: it.CanUndo(), Unchanged: it.Unchanged, Same: it.Idle()}
 				for _, w := range it.Warnings {
 					iv.Problems = append(slices.Clone(iv.Problems), w.In(lang, words))
 				}

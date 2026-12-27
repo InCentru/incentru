@@ -43,6 +43,8 @@ type jobSite struct {
 	calls       []string
 	fail        string
 	previewPost bool
+	// moves says somebody changes the post right after its preview read it.
+	moves bool
 }
 
 func (j *jobSite) Manifest() connector.Manifest {
@@ -506,7 +508,9 @@ func (j *jobSite) PreviewPlan(action string, in map[string]any) *connector.Previ
 		row := connector.PreviewRow{Field: "Title", After: fmt.Sprint(in["title"])}
 		if before != nil {
 			row.Before, row.HasBefore = fmt.Sprint(before["title"]), true
-			j.title = "Changed"
+			if j.moves {
+				j.title = "Changed"
+			}
 		}
 		return "", []connector.PreviewRow{row}, nil
 	}}
@@ -514,12 +518,40 @@ func (j *jobSite) PreviewPlan(action string, in map[string]any) *connector.Previ
 
 func TestAJobWithNoApprovedChangesReturnsItsRead(t *testing.T) {
 	cfg, _, j, _ := jobConfig(t)
-	j.previewPost = true
+	j.previewPost, j.moves = true, true
 	job := `{"job":{"steps":[{"key":"read","system":"site","action":"read_post"},{"key":"write","system":"site","action":"write_post","input":{"title":{"from":{"step":"read","value":"title"}}}}],"results":{"read":["title"]}}}`
 	got := stepSession(t, cfg, initialize, call(2, "run_task", job))
 	text, failed := resultText(t, got[2])
 	if !failed || !strings.Contains(text, "Hello") || !strings.Contains(text, "Run the job again") || len(j.changes()) != 0 {
 		t.Errorf("%s, calls %v", text, j.calls)
+	}
+}
+
+// A later step needs what the write gives, so the write is sent, and approved, although the
+// system already is so.
+func TestAJobAsksForAWriteThatALaterStepReads(t *testing.T) {
+	cfg, st, j, _ := jobConfig(t)
+	j.previewPost = true
+	job := `{"job":{"steps":[{"key":"post","system":"site","action":"write_post","input":{"title":{"always":"Hello"}}},
+	 {"key":"list","system":"site","action":"list_users","input":{"since":{"from":{"step":"post","value":"title"}}}}]}}`
+	got := stepSession(t, cfg, initialize, call(2, "run_task", job), func() {
+		list, _ := st.List()
+		if len(list) != 1 || len(list[0].Steps) != 1 || !strings.Contains(list[0].Preview.Summary, "1 change in 1 system") || len(j.changes()) != 0 {
+			t.Errorf("approval %+v, calls %q", list, j.calls)
+		}
+	}, decide(t, st, true), call(3, "run_task", job))
+	if text, failed := resultText(t, got[3]); failed || strings.Contains(text, "Run the job again") {
+		t.Errorf("run: %s", text)
+	}
+	if want := []string{`site write_post {"title":"Hello"}`}; !slices.Equal(j.changes(), want) || !slices.Contains(j.calls, `site list_users {"since":"Hello"}`) {
+		t.Errorf("calls %q", j.calls)
+	}
+	runs, err := cfg.Tasks.Runs()
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("%v %v", runs, err)
+	}
+	if it := runs[0].Plan.Systems[0].Steps[0].Items[0]; !it.Unchanged || it.CanUndo() {
+		t.Errorf("a write that changed nothing can be undone: %+v", it)
 	}
 }
 
@@ -532,8 +564,11 @@ func TestJobApprovalDescribesTheChangeWithoutTheSuggestedName(t *testing.T) {
 		t.Fatalf("%v %v", list, err)
 	}
 	c := list[0]
-	if strings.Contains(c.Preview.Summary+c.Task+c.Title, "Only read") {
-		t.Errorf("approval %q", c.Preview.Summary)
+	if c.Preview.Summary != "A job from your AI tool: 1 change in 1 system" || c.Task != tasks.WrittenTitle || c.Title != tasks.WrittenTitle {
+		t.Errorf("approval %q, task %q, title %q", c.Preview.Summary, c.Task, c.Title)
+	}
+	if ro := c.Preview.SummaryMsg.In("ro", nil); ro != "O sarcină de la instrumentul tău AI: 1 modificare în 1 sistem" {
+		t.Errorf("in Romanian %q", ro)
 	}
 
 	p, err := cfg.Tasks.Plan(t.Context(), c.Action, tasks.Request{}, nil)

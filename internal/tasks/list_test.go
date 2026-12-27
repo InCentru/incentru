@@ -518,7 +518,7 @@ func TestAnUndoWhoseProcessEndedIsSettledFromTheRuns(t *testing.T) {
 }
 
 func TestWritesAlreadySoAtPlanning(t *testing.T) {
-	for _, mode := range []string{"changed", "output", "scheduled"} {
+	for _, mode := range []string{"changed", "scheduled"} {
 		t.Run(mode, func(t *testing.T) {
 			store, _, _ := joiningStore(t)
 			e, room := stockEngine(t, 1, store)
@@ -533,16 +533,11 @@ func TestWritesAlreadySoAtPlanning(t *testing.T) {
 				t.Fatal("expected unchanged stock")
 			}
 			var at time.Time
-			s := p.Systems[0]
 			if mode == "scheduled" {
 				at = now.Add(time.Hour)
 			} else {
 				p.Task = PrefixWritten + "stock"
-				if mode == "changed" {
-					room.stock["1"] = 9
-				} else {
-					s.Spec.Steps = append(s.Spec.Steps, contract.Step{Key: "next", When: "steps." + s.Steps[0].Key + ".out != null"})
-				}
+				room.stock["1"] = 9
 			}
 			r, err := e.Start(ctx, p.ID, By{}, at)
 			if err != nil {

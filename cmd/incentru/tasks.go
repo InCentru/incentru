@@ -720,7 +720,7 @@ func printPlan(w io.Writer, p *tasks.Plan) {
 			for _, it := range st.Items {
 				if pr := it.Preview; pr != nil && st.Changes {
 					same := ""
-					if it.Same {
+					if it.Idle() {
 						same = " (already so)"
 					}
 					fmt.Fprintf(w, "      %s%s\n", cmp.Or(pr.Does, pr.Summary), same)

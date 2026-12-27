@@ -762,7 +762,7 @@ func (e *Engine) ask(r contract.Routine, run *Run, id string, title i18n.Msg, p 
 				}
 			}
 			for _, it := range st.Items {
-				if it.Same {
+				if it.Idle() {
 					continue
 				}
 				if it.Preview != nil {

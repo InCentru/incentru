@@ -80,6 +80,8 @@ func TestOnlyAPreviewThatShowsEverythingTellsThatNothingChanges(t *testing.T) {
 		{"google_workspace", "update_user", map[string]any{"user_key": "u1", "changes": map[string]any{"phones": phones}}, false},
 		{"jira", "assign_issue", map[string]any{"issue_key": "A-1", "account_id": "u1"}, false},
 		{"jira", "assign_issues", map[string]any{"issue_keys": []any{"A-1", "A-2"}, "account_id": "u1"}, false},
+		{"jira", "assign_issues", map[string]any{"issue_keys": "A-1", "account_id": "u1"}, false},
+		{"redmine", "update_issues", map[string]any{"issue_ids": "7", "assigned_to_id": "3"}, false},
 		{"gitlab", "add_to_group", map[string]any{"user_id": "1", "group_id": "2", "access_level": "guest", "expires_at": "2030-01-01"}, false},
 	} {
 		conn, ok := connector.Builtin().Get(c.module)

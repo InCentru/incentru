@@ -426,9 +426,10 @@ one call. That is for a job no task does, above all one that goes through a list
 
 - **A job that changes something always waits for you**, also when you turned approvals off. The approval
   shows the whole job in words, then every change it makes now. A job that only reads runs at once.
-  If every change looks unnecessary, the job can also start without approval. It still gives you the
-  results of its reads. If a step turns out to need a change, incentru leaves it unsent and asks you
-  to run the job again.
+  If everything already is as the job would make it, the job also runs at once. If a step turns out to
+  need a change after all, incentru doesn't make it: you get what the job read up to there, and a message
+  to run the job again. A step whose result a later step needs counts as a change, even if it changes
+  nothing.
 - **You can keep it.** Under **Written by your AI tool** on the Tasks page, **Save** opens the job in the
   editor, and then it is a task of your own: run it, change it or make it a routine, without the AI tool and
   without using AI. **No thanks** takes it off the list. A job you don't save is deleted after 30 days, and

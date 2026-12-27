@@ -365,8 +365,10 @@ func evalOne(expr string, vars map[string]any) (any, error) {
 
 // namePicks replaces display text on picked inputs with names from the index.
 // A title can distinguish records with the same id in different lists, but
-// only a matching record can supply the name shown to the person.
-func namePicks(inputs []contract.TaskInput, values map[string]any, parts []Part, searcher *index.Searcher) {
+// only a matching record can supply the name shown to the person. A pick that says its system is
+// also looked up in all, the systems the task could run on: a group is then found by its name in
+// the systems it does run on.
+func namePicks(inputs []contract.TaskInput, values map[string]any, parts, all []Part, searcher *index.Searcher) {
 	for _, in := range inputs {
 		if !contract.IsIndexKind(in.Type) {
 			continue
@@ -385,10 +387,15 @@ func namePicks(inputs []contract.TaskInput, values map[string]any, parts []Part,
 				}
 				return clean
 			}
-			if system, _ := picked["system"].(string); len(parts) > 1 && system == "" {
+			system, _ := picked["system"].(string)
+			if len(parts) > 1 && system == "" {
 				return clean
 			}
-			for _, part := range parts {
+			look := parts
+			if system != "" && len(all) > 0 {
+				look = all
+			}
+			for _, part := range look {
 				if elsewhere(picked, part.Conn) {
 					continue
 				}
