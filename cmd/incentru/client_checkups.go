@@ -273,12 +273,12 @@ func (o *nodeOps) StartCheckUp(ctx context.Context, ask client.CheckUpAsk) (clie
 		c := data.Connections[i]
 		page = &checkup.Page{ID: checkup.NewID(), Made: time.Now().UTC(), Website: c.Connector == "website",
 			Subject: checkup.Subject{Conn: c.ID, Name: c.Name}}
-		check = func(ctx context.Context, _ func(checkup.Result)) (*checkup.Page, error) {
+		check = func(ctx context.Context, progress func(checkup.Result)) (*checkup.Page, error) {
 			e, err := o.routineEngine()
 			if err != nil {
 				return nil, err
 			}
-			return e.CheckUp(ctx, c.ID, tasks.By{Tool: activity.ClientTool})
+			return e.CheckUp(checkup.WithProgress(ctx, progress), c.ID, tasks.By{Tool: activity.ClientTool})
 		}
 	} else {
 		name, err := connector.WebsiteAddress(ask.Address)

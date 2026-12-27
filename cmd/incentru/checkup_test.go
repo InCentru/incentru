@@ -21,6 +21,13 @@ import (
 // waitCheckUp starts a check-up and waits for its result.
 func waitCheckUp(t *testing.T, ops *nodeOps, ask client.CheckUpAsk) client.CheckUpView {
 	t.Helper()
+	v, _ := followCheckUp(t, ops, ask)
+	return v
+}
+
+// followCheckUp also says whether findings showed while the check-up was still being made.
+func followCheckUp(t *testing.T, ops *nodeOps, ask client.CheckUpAsk) (v client.CheckUpView, soFar bool) {
+	t.Helper()
 	ctx := context.Background()
 	started, err := ops.StartCheckUp(ctx, ask)
 	if err != nil {
@@ -32,11 +39,12 @@ func waitCheckUp(t *testing.T, ops *nodeOps, ask client.CheckUpAsk) client.Check
 			t.Fatal(err)
 		}
 		if v.State != client.CheckUpRunning {
-			return v
+			return v, soFar
 		}
+		soFar = soFar || v.FixNow+v.Worth+v.Fine > 0
 	}
 	t.Fatal("the check-up did not end within a minute")
-	return client.CheckUpView{}
+	return client.CheckUpView{}, false
 }
 
 func TestCheckUpOfTheDemo(t *testing.T) {
@@ -50,9 +58,12 @@ func TestCheckUpOfTheDemo(t *testing.T) {
 	defer ops.demo.stop()
 
 	t.Run("a website", func(t *testing.T) {
-		v := waitCheckUp(t, ops, client.CheckUpAsk{System: demoSiteName})
+		v, soFar := followCheckUp(t, ops, client.CheckUpAsk{System: demoSiteName})
 		if v.State != client.CheckUpDone || !v.Website || v.FixNow == 0 || v.Worth == 0 || v.Fine == 0 || v.Pages == 0 {
 			t.Fatalf("%+v", v)
+		}
+		if !soFar {
+			t.Error("nothing showed until the whole check-up had ended")
 		}
 		for _, g := range v.Groups {
 			for _, f := range g.Findings {
