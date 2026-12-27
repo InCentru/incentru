@@ -407,7 +407,7 @@ func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTas
 	for _, in := range t.Inputs {
 		q := client.OwnTaskQuestion{Label: in.Label, Type: in.Type, Required: in.Required}
 		if in.Default != nil {
-			q.Preset = sayValue(lang, in.Default)
+			q.Preset = sayInput(lang, in.Type, in.Default)
 		}
 		look.Questions = append(look.Questions, q)
 	}
@@ -535,7 +535,7 @@ func (o *nodeOps) lookAtDetail(lang string, tx texts, t contract.OwnTask, key st
 					return tx.of(op.Label)
 				}
 			}
-			return sayValue(lang, value)
+			return sayInput(lang, in.Type, value)
 		}
 		v.Says = name(from.Always)
 		if list, ok := from.Always.([]any); ok && len(in.Options) > 0 {
@@ -591,6 +591,28 @@ func outputLabel(t texts, out tasks.Output) string {
 		labels[i] = t.of(l)
 	}
 	return strings.Join(labels, " · ")
+}
+
+// sayInput describes a stored answer before the step has bound it to a system.
+// For a pick only its identifier is known at this point.
+func sayInput(lang, kind string, v any) string {
+	if contract.IsIndexKind(kind) {
+		switch x := v.(type) {
+		case map[string]any:
+			if kind == "person" {
+				v = x["person"]
+			} else {
+				v = x["id"]
+			}
+		case []any:
+			names := make([]string, len(x))
+			for i, y := range x {
+				names[i] = sayInput(lang, kind, y)
+			}
+			return strings.Join(names, ", ")
+		}
+	}
+	return sayValue(lang, v)
 }
 
 // sayValue is a value a file holds, whole, as a person reads it. What is not plain is shown as

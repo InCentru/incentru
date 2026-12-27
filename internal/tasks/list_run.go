@@ -321,6 +321,10 @@ func showsAll(c connector.Connector, action string, in map[string]any) bool {
 	if m == nil {
 		return false
 	}
+	// The assignee row compares display names. Equal names can belong to different accounts.
+	if m.Key == "jira" && action == "assign_issue" {
+		return false
+	}
 	if m.Key == "ldap" {
 		return slices.Contains(shownBy, action)
 	}

@@ -430,9 +430,6 @@ func bindRecord(kind string, v any, c Conn, snap *index.Snapshot) (map[string]an
 		id = fmt.Sprint(x["id"])
 		if sys, _ := x["system"].(string); sys != "" && sys != c.Name && sys != c.ID {
 			b["id"], b["system"], b["elsewhere"] = id, sys, true
-			if t, _ := x["title"].(string); t != "" {
-				return b, t
-			}
 			return b, id
 		}
 	case float64:

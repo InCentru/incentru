@@ -472,8 +472,14 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 			delete(checked, k)
 		}
 	}
+	namePicks(d.Inputs, checked, d.Parts, from.searcher)
 	if d.Every {
 		d.byName(checked)
+	}
+	// Keep the suggested name in the job description. A run or notification
+	// should not describe a change using a title supplied by the caller.
+	if d.Written != nil {
+		d.Title = "Job"
 	}
 	searcher := from.searcher
 	p := &Plan{ID: newID(), Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,

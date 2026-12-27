@@ -542,7 +542,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		otherwise = writtenWaits
 	}
 	if changes > 0 && (s.mustHold() || alwaysApprove || d.Written != nil) {
-		if d.Own != nil {
+		if d.Written != nil {
+			d.Title = plan.Title
+		} else if d.Own != nil {
 			d = hiddenDef(d, s.ownWords())
 		}
 		fill := func(c *approval.Change) {

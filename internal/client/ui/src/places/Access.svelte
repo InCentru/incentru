@@ -205,11 +205,6 @@
         </tbody>
       </table>
     </div>
-    {#if silent.length}
-      <ul class="quiet plain">
-        {#each silent as s (s.system)}<li>{t("{system} doesn't say: {things}", { system: s.system, things: unsaidWords(s.unsaid || []) })}</li>{/each}
-      </ul>
-    {/if}
     {#if view.rows.length < view.total}
       <div class="more">
         <span class="quiet">{t("Showing {shown} of {total}", { shown: view.rows.length, total: view.total })}</span>
@@ -218,6 +213,11 @@
     {/if}
   {:else}
     <p class="note">{looking.text ? t("Nobody matches “{text}” here.", { text: looking.text }) : !canTell ? t("incentru can't tell yet: it needs your main list of people, read to its end.") : filter === "left" ? t("Nobody who left still has access, as far as your systems say.") : t("Nobody here.")}</p>
+  {/if}
+  {#if silent.length}
+    <ul class="quiet plain">
+      {#each silent as s (s.system)}<li>{t("{system} doesn't say: {things}", { system: s.system, things: unsaidWords(s.unsaid || []) })}</li>{/each}
+    </ul>
   {/if}
 
   {#if view.rows.length}

@@ -8,7 +8,6 @@ import (
 	"errors"
 	"maps"
 	"net/http"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -19,6 +18,7 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/desktop"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
@@ -392,21 +392,14 @@ func stageSteps(lang string, d tasks.Def) []client.TaskFormSystem {
 	return out
 }
 
-// found matches a condition's look at whether an input picks something.
-var found = regexp.MustCompile(`(!\s*)?\binput\.([A-Za-z0-9_]+)\.found\b`)
-
-// needs are the optional inputs that pick a person or a thing without which a step with this
-// condition never runs.
+// needs lists the optional picks without which the step cannot run.
 func needs(when string, inputs []contract.TaskInput) []string {
-	if strings.Contains(when, "||") || strings.Contains(when, "?") {
-		return nil
-	}
 	var out []string
-	for _, m := range found.FindAllStringSubmatch(when, -1) {
-		if m[1] == "" && !slices.Contains(out, m[2]) && slices.ContainsFunc(inputs, func(in contract.TaskInput) bool {
-			return in.Key == m[2] && !in.Required && contract.IsIndexKind(in.Type)
+	for _, key := range connector.RequiredPicks(when) {
+		if slices.ContainsFunc(inputs, func(in contract.TaskInput) bool {
+			return in.Key == key && !in.Required && contract.IsIndexKind(in.Type)
 		}) {
-			out = append(out, m[2])
+			out = append(out, key)
 		}
 	}
 	return out

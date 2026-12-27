@@ -584,6 +584,7 @@ func (e *Engine) planStage(ctx context.Context, p *Plan, s *System, d Def, part 
 			}
 		}
 	}
+	namePicks(d.Inputs, known, []Part{part}, searcher)
 	source := func(step string) *System { return done[step] }
 	later := s.found(p, d.Inputs, known, part, source)
 	var rows []both

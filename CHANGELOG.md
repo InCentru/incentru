@@ -4,6 +4,13 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A job that started without approval only reads.** If it turns out to need a change, incentru
+  asks you to run it again. Scheduled tasks check again before making a change that looked unnecessary.
+- **Check the right account.** Task steps and undo use names from the system they act on.
+  Reassigning a Jira issue counts as a change even if both people have the same name. Passwords
+  stay out of step descriptions, and steps for an empty selection keep their tick boxes.
+- **Who has access** ticks accounts only on the systems you chose. Even an empty list tells you
+  which systems cannot report a last sign-in.
 - **On Linux, incentru from the deb and rpm packages works for every user.** The packages make a folder for a server,
   `/var/lib/incentru`, and incentru tried to use it for you too: nothing could be saved, and the app stayed empty. Now
   everybody has their own systems, in `~/.config/incentru`. A command typed once with `sudo` no longer hides them either.

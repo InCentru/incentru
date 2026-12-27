@@ -337,11 +337,20 @@ func (o *nodeOps) firstListed(id string) bool {
 	return true
 }
 
-// changeNames are the first distinct real values change c names, in the order its input names
-// them. A directory name (uid=ada,ou=people,…) is shortened to its first value.
+// changeNames takes names from the steps of a task, since the request may
+// include labels for people the steps never touch.
 func changeNames(c approval.Change) []string {
 	var out []string
-	for _, tok := range masking.Tokens(c.Input) {
+	text := c.Input
+	if c.Tool == "run_task" {
+		var steps strings.Builder
+		for _, step := range c.Steps {
+			steps.WriteString(step.Summary)
+			steps.WriteByte('\n')
+		}
+		text = steps.String()
+	}
+	for _, tok := range masking.Tokens(text) {
 		v, ok := c.Values[tok]
 		if !ok {
 			continue

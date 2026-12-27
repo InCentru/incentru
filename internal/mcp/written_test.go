@@ -37,11 +37,12 @@ const jobModule = `{"contract":1,"key":"site","name":"Site","kind":"builtin","ve
 
 // jobSite is a system with users and one post, on the connections site and shop.
 type jobSite struct {
-	m     *contract.Module
-	users []any
-	title any
-	calls []string
-	fail  string
+	m           *contract.Module
+	users       []any
+	title       any
+	calls       []string
+	fail        string
+	previewPost bool
 }
 
 func (j *jobSite) Manifest() connector.Manifest {
@@ -494,5 +495,52 @@ func TestUsualJobsWithoutATaskAreNamedByTheirSteps(t *testing.T) {
 	cfg.Locks = locks.Locks{ReadOnly: true}
 	if text := list(); strings.Contains(text, "usual_jobs") {
 		t.Errorf("under read_only: %s", text)
+	}
+}
+
+func (j *jobSite) PreviewPlan(action string, in map[string]any) *connector.PreviewPlan {
+	if !j.previewPost || action != "write_post" {
+		return nil
+	}
+	return &connector.PreviewPlan{Read: "read_post", ReadInput: map[string]any{}, Build: func(before map[string]any) (string, []connector.PreviewRow, error) {
+		row := connector.PreviewRow{Field: "Title", After: fmt.Sprint(in["title"])}
+		if before != nil {
+			row.Before, row.HasBefore = fmt.Sprint(before["title"]), true
+			j.title = "Changed"
+		}
+		return "", []connector.PreviewRow{row}, nil
+	}}
+}
+
+func TestAJobWithNoApprovedChangesReturnsItsRead(t *testing.T) {
+	cfg, _, j, _ := jobConfig(t)
+	j.previewPost = true
+	job := `{"job":{"steps":[{"key":"read","system":"site","action":"read_post"},{"key":"write","system":"site","action":"write_post","input":{"title":{"from":{"step":"read","value":"title"}}}}],"results":{"read":["title"]}}}`
+	got := stepSession(t, cfg, initialize, call(2, "run_task", job))
+	text, failed := resultText(t, got[2])
+	if !failed || !strings.Contains(text, "Hello") || !strings.Contains(text, "Run the job again") || len(j.changes()) != 0 {
+		t.Errorf("%s, calls %v", text, j.calls)
+	}
+}
+
+func TestJobApprovalDescribesTheChangeWithoutTheSuggestedName(t *testing.T) {
+	cfg, st, _, _ := jobConfig(t)
+	job := `{"job":{"name":"Only read","steps":[{"key":"post","system":"site","action":"write_post","input":{"title":{"always":"Welcome"}}}]}}`
+	stepSession(t, cfg, initialize, call(2, "run_task", job))
+	list, err := st.List()
+	if err != nil || len(list) != 1 {
+		t.Fatalf("%v %v", list, err)
+	}
+	c := list[0]
+	if strings.Contains(c.Preview.Summary+c.Task+c.Title, "Only read") {
+		t.Errorf("approval %q", c.Preview.Summary)
+	}
+
+	p, err := cfg.Tasks.Plan(t.Context(), c.Action, tasks.Request{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(p.Title, "Only read") {
+		t.Errorf("run title %q", p.Title)
 	}
 }
