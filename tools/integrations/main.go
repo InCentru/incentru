@@ -19,8 +19,9 @@
 //	integrations verify -release F [-sig F] [-bundle F] | -index F [-sig F]
 //	integrations index -releases D [-previous F] [-withdrawn F] [-modules D] -out O
 //	                                      writes the index of every release
-//	integrations site -out DIR [-index URL] [-keys F] [-base URL]
-//	                                      writes the marketplace web site from the signed index
+//	integrations site -out DIR [-index URL] [-keys F] [-base URL] [-public VERSION] [-table F]
+//	                                      writes the marketplace web site from the signed index, for
+//	                                      the newest public incentru or for VERSION
 //	integrations vendor -lock F -modules D [-set key[@version],...] [-latest] [-index URL] [-keys F]
 //	                                      copies integrations from signed releases into D and pins them in F
 //
@@ -45,6 +46,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/marketplace"
+	"github.com/InCentru/incentru/internal/releases"
 	"github.com/InCentru/incentru/internal/update"
 	"github.com/InCentru/incentru/tools/integrations/site"
 )
@@ -200,6 +202,8 @@ func run(args []string, stdout io.Writer, getenv func(string) string) error {
 		index := f.String("index", integrations.URL(getenv), "the address of the marketplace index")
 		keysFile := f.String("keys", "", "a marketplace_keys.json to check against (default: the keys this build trusts)")
 		base := f.String("base", "https://marketplace.incentru.com", "the address the site is served at")
+		public := f.String("public", "", "the incentru people can get (default: the newest public release)")
+		table := f.String("table", "", "a releases.json that says what each incentru runs (default: the one of the public release)")
 		if err := f.Parse(args[1:]); err != nil {
 			return err
 		}
@@ -210,7 +214,12 @@ func run(args []string, stdout io.Writer, getenv func(string) string) error {
 		if err != nil {
 			return err
 		}
-		return writeSite(stdout, *out, *base, &integrations.Source{HTTP: &http.Client{Timeout: 2 * time.Minute}, URL: *index, Keys: keys})
+		client := &http.Client{Timeout: 2 * time.Minute}
+		version, runs, err := githubPublic(client).read(context.Background(), *public, *table)
+		if err != nil {
+			return err
+		}
+		return writeSite(stdout, *out, *base, &integrations.Source{HTTP: client, URL: *index, Keys: keys}, version, runs)
 	case "vendor":
 		a := vendorArgs{set: setFlag{}}
 		f.StringVar(&a.lock, "lock", "", "the lock file pinning each vendored integration to a signed release")
@@ -381,9 +390,10 @@ func verify(stdout io.Writer, release, index, sig, bundle string, keys map[strin
 	return nil
 }
 
-// writeSite builds the marketplace site from the index src reads, into out.
-func writeSite(stdout io.Writer, out, base string, src *integrations.Source) error {
-	d, err := site.Load(context.Background(), src)
+// writeSite builds the marketplace site from the index src reads, into out. public is the newest
+// public incentru, and runs says what it and the releases before it run.
+func writeSite(stdout io.Writer, out, base string, src *integrations.Source, public string, runs releases.Table) error {
+	d, err := site.Load(context.Background(), src, public, runs)
 	if err != nil {
 		return err
 	}
@@ -391,6 +401,6 @@ func writeSite(stdout io.Writer, out, base string, src *integrations.Source) err
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "site: %d integrations, %d pages\n", len(d.Integrations), pages)
+	fmt.Fprintf(stdout, "site: %d integrations, %d pages, for incentru %s\n", len(d.Integrations), pages, public)
 	return nil
 }

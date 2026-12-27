@@ -29,6 +29,7 @@ import (
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/marketplace"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/releases"
 )
 
 //go:embed templates/*.html
@@ -82,10 +83,17 @@ type Data struct {
 // Integration is one integration's page.
 type Integration struct {
 	Key, Name, Category, Description, Publisher string
-	// Shown is the release the page describes: the latest, or the newest when every release
-	// was withdrawn.
+	// Shown is the release the page describes: the newest one the public incentru runs, or the
+	// newest when it runs none or every release was withdrawn.
 	Shown        *Version
 	AllWithdrawn bool
+	// Public is the newest public version of incentru, and Installable says that it runs Shown.
+	Public      string
+	Installable bool
+	// Newer is a release newer than Shown that no public incentru runs yet, and Brings its part
+	// of the changelog.
+	Newer  *Version
+	Brings template.HTML
 	// Versions are every release, newest first.
 	Versions []*Version
 	// Logo is a data: URI of the shown release's logo, or empty.
@@ -93,7 +101,7 @@ type Integration struct {
 	// Initial stands in for a missing logo.
 	Initial   string
 	Changelog template.HTML
-	// Builtin is true when incentru ships a connector with the same key.
+	// Builtin is true when the public incentru ships a connector with the same key.
 	Builtin bool
 	// Jobs are what a person can do in the system without an AI tool, and Shared the parts it
 	// has in tasks across several systems.
@@ -119,6 +127,19 @@ type Version struct {
 	Withdrawn                     *marketplace.Withdrawn
 	System                        string
 	Compat                        []Compat
+	// Needs is the oldest public incentru that runs it, or empty when none does.
+	Needs string
+}
+
+// Soon says that nobody can have the integration yet: it comes with the next incentru.
+func (in *Integration) Soon() bool { return !in.AllWithdrawn && !in.Installable && !in.Builtin }
+
+// updated is when the page last had something new.
+func (in *Integration) updated() string {
+	if in.Newer != nil {
+		return in.Newer.Date
+	}
+	return in.Shown.Date
 }
 
 // Compat is one row of a compatibility table.
@@ -146,8 +167,9 @@ type Field struct {
 }
 
 // Load reads the index from src, verifies it and every release it lists, and downloads the
-// bundle of each integration's shown release.
-func Load(ctx context.Context, src *integrations.Source) (*Data, error) {
+// bundle of each integration's shown release. public is the newest public version of incentru,
+// and runs says what it and the releases before it run.
+func Load(ctx context.Context, src *integrations.Source, public string, runs releases.Table) (*Data, error) {
 	tmp, err := os.MkdirTemp("", "incentru-site-")
 	if err != nil {
 		return nil, err
@@ -174,7 +196,7 @@ func Load(ctx context.Context, src *integrations.Source) (*Data, error) {
 			return nil, fmt.Errorf("the integration key %q names a page of the site", e.Key)
 		}
 		seen[e.Key] = true
-		in, err := load(ctx, &s, e)
+		in, err := load(ctx, &s, e, public, runs)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", e.Key, err)
 		}
@@ -191,14 +213,22 @@ func Load(ctx context.Context, src *integrations.Source) (*Data, error) {
 	return d, nil
 }
 
-func load(ctx context.Context, s *integrations.Source, e *marketplace.IndexEntry) (*Integration, error) {
+// listed is a release as the index lists it, and as the site shows it.
+type listed struct {
+	ir *marketplace.IndexRelease
+	r  *marketplace.Release
+	v  *Version
+}
+
+func load(ctx context.Context, s *integrations.Source, e *marketplace.IndexEntry, public string, runs releases.Table) (*Integration, error) {
 	base, err := url.Parse(s.URL)
 	if err != nil {
 		return nil, err
 	}
-	in := &Integration{Key: e.Key, AllWithdrawn: true, Builtin: builtin(e.Key)}
-	var shownRel *marketplace.Release
-	var shownIR *marketplace.IndexRelease
+	in := &Integration{Key: e.Key, AllWithdrawn: true, Public: public, Builtin: runs.Has(e.Key)}
+	// newest is the newest release that is not withdrawn, and shown the newest of those that the
+	// public incentru runs.
+	var first, newest, shown *listed
 	for _, ir := range integrations.Releases(e) {
 		sig, err := json.Marshal(ir.Signature)
 		if err != nil {
@@ -211,26 +241,37 @@ func load(ctx context.Context, s *integrations.Source, e *marketplace.IndexEntry
 		if r.Key != e.Key || r.Version != ir.Version {
 			return nil, fmt.Errorf("the release listed as %s is %s %s", ir.Version, r.Key, r.Version)
 		}
-		v := version(r, &ir, base)
-		in.Versions = append(in.Versions, v)
-		if ir.Withdrawn == nil {
-			in.AllWithdrawn = false
+		l := &listed{&ir, r, version(r, &ir, base)}
+		l.v.Needs, _ = runs.Since(r)
+		in.Versions = append(in.Versions, l.v)
+		if first == nil {
+			first = l
 		}
-		if shownRel == nil && (ir.Version == e.Latest || e.Latest == "") {
-			ir := ir
-			shownRel, shownIR, in.Shown = r, &ir, v
+		if ir.Withdrawn != nil {
+			continue
+		}
+		in.AllWithdrawn = false
+		if newest == nil {
+			newest = l
+		}
+		if shown == nil && l.v.Needs != "" {
+			shown = l
 		}
 	}
-	if shownRel == nil && len(in.Versions) > 0 {
-		// The index names a latest version it does not list: show the newest release.
-		ir := integrations.Releases(e)[0]
-		sig, _ := json.Marshal(ir.Signature)
-		shownRel, _ = marketplace.VerifyRelease(ir.Release, sig, s.Keys)
-		shownIR, in.Shown = &ir, in.Versions[0]
-	}
-	if shownRel == nil {
+	if first == nil {
 		return nil, nil
 	}
+	in.Installable = shown != nil
+	switch {
+	case shown == nil && newest == nil:
+		shown = first
+	case shown == nil:
+		shown = newest
+	case shown != newest:
+		in.Newer = newest.v
+	}
+	in.Shown = shown.v
+	shownRel := shown.r
 	in.Name, in.Category, in.Description, in.Publisher = shownRel.Name, shownRel.Category, shownRel.Description, shownRel.Publisher
 	if in.Name == "" {
 		in.Name = in.Key
@@ -239,7 +280,7 @@ func load(ctx context.Context, s *integrations.Source, e *marketplace.IndexEntry
 		// The site has a page only for the categories it knows.
 		in.Category = ""
 	}
-	fsys, err := s.Bundle(ctx, shownIR, shownRel)
+	fsys, err := s.Bundle(ctx, shown.ir, shownRel)
 	if err != nil {
 		return nil, err
 	}
@@ -250,15 +291,20 @@ func load(ctx context.Context, s *integrations.Source, e *marketplace.IndexEntry
 	describe(in, m)
 	in.Logo = logo(fsys, m)
 	in.Initial = strings.ToUpper(string([]rune(in.Name)[:1]))
+	if in.Newer != nil {
+		// The changelog of the newest release also tells what is coming.
+		if fsys, err = s.Bundle(ctx, newest.ir, newest.r); err != nil {
+			return nil, err
+		}
+	}
 	if b, err := fs.ReadFile(fsys, "CHANGELOG.md"); err == nil {
-		in.Changelog = Markdown(string(b))
+		text := sayNeeded(string(b), runs)
+		in.Changelog = Markdown(text)
+		if in.Newer != nil {
+			in.Brings = Markdown(since(text, in.Shown.Version))
+		}
 	}
 	return in, nil
-}
-
-func builtin(key string) bool {
-	_, ok := connector.Builtin().Get(key)
-	return ok
 }
 
 func version(r *marketplace.Release, ir *marketplace.IndexRelease, base *url.URL) *Version {

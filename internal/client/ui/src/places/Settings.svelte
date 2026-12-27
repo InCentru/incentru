@@ -4,11 +4,12 @@
 -->
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
-  import { api, get, post, put } from "../lib/api";
+  import { get, put } from "../lib/api";
   import { languages, t } from "../lib/i18n";
   import { app, overview, refreshOverview, setPaused, toast } from "../lib/store.svelte";
   import { keysOf } from "../lib/shortcuts";
   import { viewing } from "../lib/target.svelte";
+  import { ask, install, update as shared } from "../lib/update.svelte";
   import type { ShortcutsView } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
@@ -155,53 +156,14 @@
   }
 
   // Updates: checked only when asked, then installed with one button.
-  interface UpdateCheck {
-    newer: boolean;
-    latest: string;
-    current: string;
-    how?: string;
-    can_apply?: boolean;
-  }
-  let update = $state<{ state: "checking" | "found" | "installing" | "restarting" | "installed" | "failed"; check?: UpdateCheck; text?: string } | null>(null);
+  let asked = $state(false);
+  const update = $derived(asked ? shared.now : null);
   let updateBox = $state<HTMLElement>();
 
   async function checkUpdate() {
-    update = { state: "checking" };
+    asked = true;
     updateBox?.scrollIntoView({ block: "nearest" });
-    try {
-      update = { state: "found", check: await post<UpdateCheck>("/api/machine/check-update") };
-    } catch (e) {
-      update = { state: "failed", text: (e as Error).message };
-    }
-  }
-
-  async function installUpdate() {
-    update = { ...update, state: "installing" };
-    let r: { version: string; restarting?: boolean; note?: string };
-    try {
-      r = await post("/api/machine/update");
-    } catch (e) {
-      update = { state: "failed", text: (e as Error).message };
-      return;
-    }
-    if (!r.restarting) {
-      update = { state: "installed", text: r.note };
-      return;
-    }
-    update = { state: "restarting", text: r.note };
-    for (let i = 0; i < 60; i++) {
-      await new Promise((done) => setTimeout(done, 1000));
-      try {
-        const m = await api<Machine>("GET", "/api/machine");
-        if (m.version === r.version) {
-          location.reload();
-          return;
-        }
-      } catch {
-        /* incentru is restarting */
-      }
-    }
-    update = { state: "failed", text: t("incentru did not start again. Open it again from your apps.") };
+    await ask();
   }
 </script>
 
@@ -217,7 +179,7 @@
         <h2>{t("A newer version is out: {version}", { version: update.check.latest })}</h2>
         {#if update.check.can_apply}
           <p>{t("It installs in a minute, and incentru starts again by itself.")}</p>
-          <Button kind="primary" size="large" onclick={installUpdate}>{t("Install the update")}</Button>
+          <Button kind="primary" size="large" onclick={install}>{t("Install the update")}</Button>
         {:else if update.check.how}
           <p>{update.check.how}</p>
         {/if}
@@ -233,6 +195,8 @@
       {#if update.text}<p class="dim">{update.text}</p>{/if}
     {:else if update.state === "failed"}
       <ErrorBox text={update.text || ""} />
+    {:else if update.state === "lost"}
+      <ErrorBox text={t("incentru did not start again. Open it again from your apps.")} />
     {/if}
   </section>
 {/if}

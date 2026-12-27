@@ -376,6 +376,8 @@ type IntegrationEntry struct {
 	// says when a newer release needs a newer incentru or none can be installed.
 	Latest     string `json:"latest,omitempty"`
 	LatestNote string `json:"latest_note,omitempty"`
+	// NeedsNewer is set when no release can be installed because this incentru is too old.
+	NeedsNewer bool `json:"needs_newer,omitempty"`
 	// Installed is the version installed on this machine, and Source where it came from:
 	// marketplace or dev. Problem says why an installed one is left out.
 	Installed string `json:"installed,omitempty"`

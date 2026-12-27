@@ -110,8 +110,10 @@ func TestSite(t *testing.T) {
 		m.Publish(t, a2), m.Publish(t, a1), m.PublishWith(t, b, fixtures))
 	keys := keysFile(t, "keys.json", m.Keys)
 	out := filepath.Join(t.TempDir(), "site")
+	table := filepath.Join(t.TempDir(), "releases.json")
+	write(t, table, `[{"version": "0.9.0", "contract": 1, "language": 14, "host": 1, "connectors": []}]`)
 
-	res, err := tool(t, nil, "site", "-out", out, "-index", m.URL(), "-keys", keys, "-base", "https://marketplace.example.org")
+	res, err := tool(t, nil, "site", "-public", "0.9.0", "-table", table, "-out", out, "-index", m.URL(), "-keys", keys, "-base", "https://marketplace.example.org")
 	if err != nil || !strings.HasPrefix(res, "site: 2 integrations,") {
 		t.Fatalf("site: %q %v", res, err)
 	}
@@ -172,7 +174,7 @@ func TestSite(t *testing.T) {
 	})
 
 	again := filepath.Join(t.TempDir(), "site")
-	if _, err := tool(t, nil, "site", "-out", again, "-index", m.URL(), "-keys", keys, "-base", "https://marketplace.example.org"); err != nil {
+	if _, err := tool(t, nil, "site", "-public", "0.9.0", "-table", table, "-out", again, "-index", m.URL(), "-keys", keys, "-base", "https://marketplace.example.org"); err != nil {
 		t.Fatal(err)
 	}
 	if diff := sh(t, "diff", "-r", out, again); diff != "" {
@@ -181,10 +183,107 @@ func TestSite(t *testing.T) {
 
 	pub, _, _ := ed25519.GenerateKey(rand.Reader)
 	other := keysFile(t, "other.json", map[string]ed25519.PublicKey{update.KeyID(pub): pub})
-	if _, err := tool(t, nil, "site", "-out", out, "-index", m.URL(), "-keys", other); err == nil {
+	if _, err := tool(t, nil, "site", "-public", "0.9.0", "-table", table, "-out", out, "-index", m.URL(), "-keys", other); err == nil {
 		t.Fatal("a site was built from an index signed with a key not trusted")
 	}
 	if read(t, out+"/index.html") != home {
 		t.Fatal("a failed build changed the site")
+	}
+}
+
+// The pages of three integrations: one no public incentru runs, one it runs an older version of,
+// and one it runs.
+func TestSiteSaysWhichIncentru(t *testing.T) {
+	m := testmarket.New(t)
+	module := func(key, name, version, changelog string) fstest.MapFS {
+		fsys := testmarket.Module(t, "../../internal/connector/testdata/modules/example_helpdesk", version)
+		b := strings.Replace(string(fsys["connector.json"].Data), `"key": "example_helpdesk"`, `"key": "`+key+`"`, 1)
+		fsys["connector.json"].Data = []byte(strings.Replace(b, `"name": "Example Helpdesk"`, `"name": "`+name+`"`, 1))
+		fsys["CHANGELOG.md"] = &fstest.MapFile{Data: []byte("# Changelog\n\n" + changelog)}
+		return fsys
+	}
+	in := func(language int) func(*marketplace.Release) {
+		return func(r *marketplace.Release) { r.Language = language }
+	}
+	const first = "## 1.0.0\n\n- The first version. Needs an incentru release that reads declarative language 2.\n"
+	m.PublishIndex(1, nil,
+		m.PublishWith(t, module("example_new", "Example New", "1.0.0",
+			"## 1.0.0\n\n- Needs an incentru release that reads\n  declarative language 14.\n"), in(14)),
+		m.PublishWith(t, module("example_both", "Example Both", "1.1.0", "## 1.1.0\n\n- Closes tickets.\n\n"+first), in(14)),
+		m.PublishWith(t, module("example_both", "Example Both", "1.0.0", first), in(2)),
+		m.PublishWith(t, module("example_old", "Example Old", "1.0.0",
+			"## 1.0.0\n\n- Needs an incentru release that reads declarative language 13.\n"), in(13)))
+	keys := keysFile(t, "keys.json", m.Keys)
+	table := filepath.Join(t.TempDir(), "releases.json")
+	write(t, table, `[
+		{"version": "1.0.0", "contract": 1, "language": 14, "host": 1, "connectors": ["example_old"]},
+		{"version": "0.9.0", "contract": 1, "language": 13, "host": 1, "connectors": ["example_both"]},
+		{"version": "0.3.0", "contract": 1, "language": 2, "host": 1, "connectors": []}]`)
+	build := func(public string) func(string) string {
+		out := filepath.Join(t.TempDir(), "site")
+		if _, err := tool(t, nil, "site", "-out", out, "-index", m.URL(), "-keys", keys, "-public", public, "-table", table); err != nil {
+			t.Fatal(err)
+		}
+		return func(p string) string { return read(t, out+"/"+p+"index.html") }
+	}
+	check := func(page string, has, not []string) {
+		t.Helper()
+		for _, s := range has {
+			if !strings.Contains(page, s) {
+				t.Errorf("the page lacks %q", s)
+			}
+		}
+		for _, s := range not {
+			if strings.Contains(page, s) {
+				t.Errorf("the page has %q", s)
+			}
+		}
+	}
+	const soon, button, command = "Comes with the next version of incentru.", "incentru://connect/", "incentru integrations install"
+
+	page := build("0.9.0")
+	check(page("example_new/"), []string{soon, "The newest incentru today is 0.9.0", "Needs the next version of incentru.", "List tickets"},
+		[]string{button, command, "Nothing opened?", "or newer", "declarative language", "Also ships"})
+	check(page("example_both/"), []string{button, command, "Needs incentru 0.3.0 or newer.", "Also ships with incentru.",
+		"You get 1.0.0 today. 1.1.0 comes with the next version of incentru.", "Version 1.0.0, tested against"},
+		[]string{soon, "declarative language"})
+	inOrder(t, page("example_both/"), "What 1.1.0 brings", "Closes tickets.", "</details>", `id="versions"`,
+		"Comes with the next version of incentru</span>", "Needs incentru 0.3.0 or newer</span>", `id="changelog"`, "Closes tickets.", "The first version.")
+	if brings, _, _ := strings.Cut(page("example_both/"), `id="actions"`); strings.Contains(brings, "The first version.") {
+		t.Error("what the newer version brings has the changelog of the one people get")
+	}
+	check(page("example_old/"), []string{button, command, "Needs incentru 0.9.0 or newer."},
+		[]string{soon, "Also ships", "next version of incentru", "You get"})
+	if n := strings.Count(page("category/helpdesk/"), `<span class="tag">Next version</span>`); n != 1 {
+		t.Errorf("%d cards say Next version, want 1", n)
+	}
+
+	page = build("1.0.0")
+	check(page("example_new/"), []string{button, command, "Needs incentru 1.0.0 or newer."}, []string{"next version of incentru"})
+	check(page("example_both/"), []string{button, "Needs incentru 1.0.0 or newer."}, []string{"You get"})
+	check(page("example_old/"), []string{"Also ships with incentru."}, nil)
+
+	// 0.3.0 runs only the older version of one of them.
+	page = build("0.3.0")
+	check(page("example_old/"), []string{soon}, []string{button, command, "Also ships"})
+	check(page("example_both/"), []string{button, "You get 1.0.0 today."}, []string{"Also ships"})
+}
+
+// An integration that came with the public incentru can be set up, also when none of its releases
+// can be installed.
+func TestSiteOfABundledIntegration(t *testing.T) {
+	m := testmarket.New(t)
+	m.PublishIndex(1, nil, m.PublishWith(t, testmarket.Module(t, "../../internal/connector/testdata/modules/example_helpdesk", "2.0.0"),
+		func(r *marketplace.Release) { r.Language = 14 }))
+	table := filepath.Join(t.TempDir(), "releases.json")
+	write(t, table, `[{"version": "0.9.0", "contract": 1, "language": 13, "host": 1, "connectors": ["example_helpdesk"]}]`)
+	out := filepath.Join(t.TempDir(), "site")
+	if _, err := tool(t, nil, "site", "-out", out, "-index", m.URL(), "-keys", keysFile(t, "keys.json", m.Keys), "-public", "0.9.0", "-table", table); err != nil {
+		t.Fatal(err)
+	}
+	page := read(t, out+"/example_helpdesk/index.html")
+	inOrder(t, page, `href="incentru://connect/example_helpdesk"`, "Ships with incentru 0.9.0. Version 2.0.0 comes with the next version of incentru.")
+	if strings.Contains(page, "incentru integrations install") || strings.Contains(read(t, out+"/index.html"), "Next version") {
+		t.Error("the site offers a release nobody can install, or hides the connector people have")
 	}
 }

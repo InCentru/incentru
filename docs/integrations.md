@@ -20,7 +20,8 @@ what is installed. Searching for one key also lists its releases and the system 
 tested against.
 
 `install` takes the newest release that is not withdrawn and that this incentru can run; when a
-newer release needs a newer incentru, it says so. A running node uses the integration once it
+newer release needs a newer incentru, it says so. In the app, an integration that needs a newer
+incentru has a button that updates incentru, or says that it comes with the next version. A running node uses the integration once it
 restarts; AI tools use it the next time they start incentru.
 
 In the app, **Add a system** shows the marketplace's integrations in the same list as the systems on

@@ -8,6 +8,7 @@
   import { copyText } from "../lib/copies";
   import { t, tn } from "../lib/i18n";
   import { refreshOverview, toast } from "../lib/store.svelte";
+  import { install, update } from "../lib/update.svelte";
   import { when } from "../lib/when";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
@@ -27,7 +28,13 @@
   let checking = $state(false);
   let working = $state("");
   let problems = $state<Record<string, string>>({});
-  let progress = $state("");
+  const progress = $derived.by(() => {
+    switch (update.now.state) {
+      case "installing": return t("Downloading and checking the update…");
+      case "restarting": return t("Restarting InCentru…");
+      default: return "";
+    }
+  });
 
   const areas = $derived(check?.areas ?? []);
   const count = $derived(areas.reduce((n, a) => n + (a.items ?? []).filter((i) => i.problem).length, 0));
@@ -53,23 +60,13 @@
     }
   }
 
-  /** Installs the newer release and waits for incentru to come back when it restarts. */
+  /** Installs the newer release and says how that went. */
   async function installUpdate() {
-    progress = t("Downloading and checking the update…");
-    const r = await post<{ restarting?: boolean; version?: string; note?: string }>("/api/machine/update");
-    if (!r.restarting) {
-      progress = t("InCentru {version} is installed.", { version: r.version ?? "" });
-      return;
-    }
-    progress = t("Restarting InCentru…");
-    for (let i = 0; i < 60; i++) {
-      await new Promise((done) => setTimeout(done, 1000));
-      try {
-        const m = await get<{ version: string }>("/api/machine");
-        if (m.version === r.version) { location.reload(); return; }
-      } catch { /* incentru is restarting */ }
-    }
-    throw new Error(t("InCentru did not restart. Open it again from your apps."));
+    await install();
+    const u = update.now;
+    if (u.state === "failed") throw new Error(u.text);
+    if (u.state === "lost") throw new Error(t("InCentru did not restart. Open it again from your apps."));
+    if (u.state === "installed") toast(t("InCentru {version} is installed.", { version: u.version ?? "" }));
   }
 
   /** Carries out one fix: an action incentru runs, or a link to another page. */

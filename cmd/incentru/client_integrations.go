@@ -29,7 +29,7 @@ var integrationsNote = i18n.T(i18n.English, "AI tools that are open see the chan
 var (
 	installUnreachable = i18n.T(i18n.English, "The marketplace can't be reached. Check this computer's internet connection and try again.")
 	installNotVerified = i18n.T(i18n.English, "This download did not pass incentru's safety checks, so nothing was installed. Try again later; if it keeps happening, report it.")
-	installNeedsNewer  = i18n.T(i18n.English, "This integration needs a newer incentru. Update incentru on the Computer page first.")
+	installNeedsNewer  = i18n.T(i18n.English, "This integration needs a newer incentru. Update incentru under Settings, or wait for its next version if you have the newest.")
 	installFailed      = i18n.T(i18n.English, "This integration could not be installed, so nothing was changed.")
 )
 
@@ -113,7 +113,7 @@ func integrationEntry(ix *marketplace.Index, e *marketplace.IndexEntry, installe
 		out.Latest, out.LatestNote = r.Version, note
 		out.System, out.Tested = r.Compatibility.System, integrations.Tested(r)
 	} else {
-		out.LatestNote = err.Error()
+		out.LatestNote, out.NeedsNewer = err.Error(), errors.Is(err, integrations.ErrNeedsNewer)
 	}
 	for _, rel := range integrations.Releases(e) {
 		ir := client.IntegrationRelease{Version: rel.Version}

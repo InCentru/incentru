@@ -15,6 +15,7 @@
   import EmailSetup from "../parts/EmailSetup.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Mark from "../parts/Mark.svelte";
+  import NeedsNewer from "../parts/NeedsNewer.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import SetupSteps from "../parts/SetupSteps.svelte";
   import { newCheckUp } from "./checkup";
@@ -98,7 +99,11 @@
     <div><Button kind="primary" disabled={working} onclick={install}>{working ? t("Working…") : t("Set up")}</Button></div>
   </section>
 {:else if loaded && !connector && found?.at === "blocked"}
-  <ErrorBox text={pick?.note || ""} />
+  {#if pick?.needsNewer}
+    <section class="panel offer"><NeedsNewer /></section>
+  {:else}
+    <ErrorBox text={pick?.note || ""} />
+  {/if}
 {:else if loaded && !connector && found}
   {#if unreachable}<p>{t("The marketplace can't be reached. Check this computer's internet connection and try again.")}</p>{/if}
   <ErrorBox text={t("There is no system called {name} on this computer.", { name: key })} />
