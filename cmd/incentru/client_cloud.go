@@ -93,7 +93,7 @@ func (o *nodeOps) Node(ctx context.Context) (client.NodeView, error) {
 	case o.explicitDir:
 		v.Problem = i18n.Tc(ctx, "The background incentru serves the default folder; this Client serves %s.", o.directory)
 		v.Command = "incentru up --state-dir " + o.directory
-	case os.Geteuid() == 0:
+	case forRoot():
 		v.Problem = i18n.Tc(ctx, "This Client runs as the administrator. Install the system service instead.")
 		v.Command = "sudo incentru server install"
 	case !enrolled(o.directory):

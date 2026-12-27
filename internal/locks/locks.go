@@ -20,6 +20,7 @@ import (
 	"strings"
 
 	"github.com/InCentru/incentru/internal/fileutil"
+	"github.com/InCentru/incentru/internal/named"
 
 	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
@@ -189,8 +190,15 @@ func validEntry(e string) error {
 
 // Load reads the lock file at path. A missing file means no locks unless required, when the
 // owner named the file and it must exist.
-func Load(path string, required bool) (Locks, error) {
-	raw, err := os.ReadFile(path)
+func Load(path string, required bool) (Locks, error) { return load(os.ReadFile, path, required) }
+
+// LoadNamed is Load for a lock file somebody named on the command line or in the environment.
+func LoadNamed(path string, required bool) (Locks, error) {
+	return load(named.ReadFile, path, required)
+}
+
+func load(read func(string) ([]byte, error), path string, required bool) (Locks, error) {
+	raw, err := read(path)
 	if errors.Is(err, os.ErrNotExist) && !required {
 		return Locks{}, nil
 	}

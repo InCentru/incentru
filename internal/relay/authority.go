@@ -53,13 +53,23 @@ type keysFileBody struct {
 	Key string `json:"key"`
 }
 
-// LoadStatic reads the relay's key from dir/keys.json. When there is none, or renew is set, it
-// makes a new one for publicURL and saves it. A new key takes effect for servers already
-// connected within ten minutes.
-func LoadStatic(dir, publicURL string, renew bool) (*Static, error) {
-	path := filepath.Join(dir, keysFile)
-	if !renew {
-		raw, err := os.ReadFile(path)
+// LoadStatic reads the relay's key from keys.json in folder, a folder in stateDir, or stateDir
+// itself when folder is ".". When there is none, or renew is set, it makes a new one for publicURL
+// and saves it. A new key takes effect for servers already connected within ten minutes.
+//
+// The relay can run as root in a state folder of another user's, so no link or second name that is
+// in stateDir leads it to write outside.
+func LoadStatic(stateDir, folder, publicURL string, renew bool) (*Static, error) {
+	name := filepath.Join(folder, keysFile)
+	path := filepath.Join(stateDir, name)
+	root, err := os.OpenRoot(stateDir)
+	if err == nil {
+		defer root.Close()
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	if !renew && root != nil {
+		raw, err := root.ReadFile(name)
 		if err == nil {
 			var f keysFileBody
 			if err := json.Unmarshal(raw, &f); err != nil {
@@ -87,14 +97,31 @@ func LoadStatic(dir, publicURL string, renew bool) (*Static, error) {
 		return nil, err
 	}
 	raw, _ := json.MarshalIndent(keysFileBody{Key: k.String()}, "", "  ")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if root == nil {
+		if err := os.MkdirAll(stateDir, 0o700); err != nil {
+			return nil, err
+		}
+		if root, err = os.OpenRoot(stateDir); err != nil {
+			return nil, err
+		}
+		defer root.Close()
+	}
+	if err := root.MkdirAll(folder, 0o700); err != nil {
 		return nil, err
 	}
-	tmp := path + ".new"
-	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
+	tmp := name + ".new"
+	if err := root.Remove(tmp); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	f, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	_, err = f.Write(raw)
+	if err := errors.Join(err, f.Close()); err != nil {
+		return nil, err
+	}
+	if err := root.Rename(tmp, name); err != nil {
 		return nil, err
 	}
 	return &Static{key: k}, nil

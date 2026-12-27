@@ -26,8 +26,15 @@ func openLocalStore(dir string) (fileStore, error) {
 			return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_NOT_FOUND, NoSideEffects: true,
 				Message: fmt.Sprintf("there is no folder at %s", dir)}
 		}
+		why := err
+		var p *fs.PathError
+		if errors.Is(err, fs.ErrPermission) {
+			why = fs.ErrPermission
+		} else if errors.As(err, &p) {
+			why = p.Err
+		}
 		return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED, NoSideEffects: true,
-			Message: fmt.Sprintf("incentru can't open the folder %s", dir)}
+			Message: fmt.Sprintf("incentru can't open the folder %s: %v", dir, why)}
 	}
 	return localStore{root}, nil
 }

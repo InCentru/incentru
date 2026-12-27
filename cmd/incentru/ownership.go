@@ -6,10 +6,8 @@
 package main
 
 import (
-	"context"
 	"io/fs"
 	"os"
-	"os/exec"
 	"runtime"
 	"syscall"
 	"time"
@@ -91,26 +89,8 @@ func otherOwner(dir string) (uid, gid int, ok bool) {
 	return int(st.Uid), int(st.Gid), true
 }
 
-// ownerRunsVersion returns what runs a downloaded build's `version` command as the user who owns
-// dir, when this is root and dir is not root's: the build lies in dir, where its owner could put
-// another one in its place. Otherwise it returns nil, and the build runs as this user.
-func ownerRunsVersion(dir string) func(ctx context.Context, path string) (string, error) {
-	uid, gid, ok := otherOwner(dir)
-	if !ok {
-		return nil
-	}
-	return func(ctx context.Context, path string) (string, error) {
-		handOver(dir) // the build is root's until now, in a folder only root can open
-		cmd := exec.CommandContext(ctx, path, "version")
-		cmd.Dir, cmd.Env = "/", []string{}
-		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid)}}
-		out, err := cmd.Output()
-		return string(out), err
-	}
-}
-
-// othersFolder reports whether this is root working in another user's state directory.
+// othersFolder reports whether this is root, and dir another user's to change or to lead elsewhere.
 func othersFolder(dir string) bool {
-	_, _, ok := otherOwner(dir)
+	_, _, ok := folderUser(dir)
 	return ok
 }

@@ -17,13 +17,14 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/encoding/protojson"
+
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/demo"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/local"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
-	"google.golang.org/protobuf/encoding/protojson"
 )
 
 // A change is held until the person approves it, and nothing reaches the system meanwhile.

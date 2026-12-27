@@ -289,7 +289,7 @@ func restartClient(stderr io.Writer, getenv func(string) string) int {
 // installBackground sets the Client up to run in the background for this user, then opens it.
 func installBackground(ctx context.Context, dir string, browse bool, stdout, stderr io.Writer,
 	getenv func(string) string) int {
-	if os.Geteuid() == 0 {
+	if forRoot() {
 		return complain(stderr, 2, "run it as your own user, not as root")
 	}
 	started, err := installClient(ctx, dir, stderr)

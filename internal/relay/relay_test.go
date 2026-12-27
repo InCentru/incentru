@@ -42,7 +42,7 @@ func newFixture(t *testing.T) *fixture {
 	rl := &Relay{AcceptTimeout: 2 * time.Second}
 	hs := httptest.NewServer(rl)
 	t.Cleanup(hs.Close)
-	st, err := LoadStatic(t.TempDir(), hs.URL, false)
+	st, err := LoadStatic(t.TempDir(), ".", hs.URL, false)
 	if err != nil {
 		t.Fatal(err)
 	}

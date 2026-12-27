@@ -11,6 +11,7 @@ import (
 
 	"google.golang.org/protobuf/encoding/protojson"
 
+	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
@@ -40,12 +41,7 @@ func saveMaskingInForce(dir string, m *agentv2.Masking) error {
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(dir, MaskingInForceFile)
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, append(raw, '\n'), 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return fileutil.WriteAtomic(dir, MaskingInForceFile, append(raw, '\n'), 0o600)
 }
 
 // Masking returns the masking the agent runs with.

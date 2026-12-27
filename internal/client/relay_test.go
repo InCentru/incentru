@@ -24,7 +24,7 @@ func startRelay(t *testing.T) (string, relay.Key) {
 	rl := &relay.Relay{AcceptTimeout: 2 * time.Second}
 	hs := httptest.NewServer(rl)
 	t.Cleanup(hs.Close)
-	st, err := relay.LoadStatic(t.TempDir(), hs.URL, false)
+	st, err := relay.LoadStatic(t.TempDir(), ".", hs.URL, false)
 	if err != nil {
 		t.Fatal(err)
 	}

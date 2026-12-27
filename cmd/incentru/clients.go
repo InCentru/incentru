@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -20,6 +19,7 @@ import (
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/named"
 	"github.com/InCentru/incentru/internal/routines"
 )
 
@@ -171,7 +171,7 @@ func clientsReport(ctx context.Context, directory, locksFile, name, pdf string, 
 	if len(file) == 0 {
 		return complain(stderr, 1, "there is no PDF without the local key of this computer")
 	}
-	if err := os.WriteFile(pdf, file, 0o600); err != nil {
+	if err := named.WriteFile(pdf, file, 0o600); err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
 	fmt.Fprintf(stdout, "\nSaved %s\n", pdf)
@@ -253,7 +253,7 @@ there yet are added, and Email is where a client's reports go.
 		name = "sites.csv"
 		b, err = io.ReadAll(io.LimitReader(stdin, 11<<20))
 	} else {
-		b, err = os.ReadFile(files[0])
+		b, err = named.ReadFile(files[0])
 	}
 	if err != nil {
 		return complain(stderr, 1, "%v", err)

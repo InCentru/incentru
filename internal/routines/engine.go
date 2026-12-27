@@ -26,6 +26,7 @@ import (
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/named"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -1155,7 +1156,7 @@ func (e *Engine) Decide(ctx context.Context, runID string, approve bool) (*Run, 
 
 // CheckFile reads a routine written as a file and says what is wrong with it, if anything.
 func CheckFile(path string) (contract.Routine, error) {
-	b, err := os.ReadFile(path)
+	b, err := named.ReadFile(path)
 	if err != nil {
 		return contract.Routine{}, err
 	}

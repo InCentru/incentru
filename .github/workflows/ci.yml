@@ -48,7 +48,7 @@ jobs:
         run: go test -tags release ./internal/update/ ./tools/release/
       - name: Test what root does in the service's folder
         run: |
-          for p in cmd/incentru internal/fileutil; do
+          for p in cmd/incentru internal/fileutil internal/named; do
             go test -c -o "$RUNNER_TEMP/root.test" "./$p"
             (cd "$p" && sudo "$RUNNER_TEMP/root.test" -test.run '^TestRoot' -test.v)
           done
@@ -88,6 +88,20 @@ jobs:
           export INCENTRU_DOWNLOAD_URL="file://$dl" INCENTRU_INSTALL_DIR="$bin" INCENTRU_REQUIRE_SIGNATURE=1
           INCENTRU_RELEASE_KEY="$(cat "$key/public.pem")" sh install.sh
           "$bin/incentru" version | grep -q '0.0.0-ci'
+          # Run as root, it starts a service again only when the service runs the program it installed.
+          fake="$RUNNER_TEMP/fake-systemctl"; rm -rf "$fake"; mkdir -p "$fake"
+          printf '%s\n' '#!/bin/sh' 'case "$1" in' \
+            'show) echo "ExecStart={ path=$UNIT_RUNS ; argv[]=$UNIT_RUNS server run ; ignore_errors=no ; }" ;;' \
+            'restart) echo restarted >> "$RESTARTS" ;;' 'esac' > "$fake/systemctl"
+          chmod +x "$fake/systemctl"
+          as_root() {
+            sudo env "PATH=$fake:$PATH" "UNIT_RUNS=$1" "RESTARTS=$fake/restarts" "INCENTRU_DOWNLOAD_URL=$INCENTRU_DOWNLOAD_URL" \
+              "INCENTRU_INSTALL_DIR=$fake/bin" INCENTRU_REQUIRE_SIGNATURE=1 "INCENTRU_RELEASE_KEY=$(cat "$key/public.pem")" sh install.sh
+          }
+          as_root /usr/bin/incentru | grep -F 'it runs /usr/bin/incentru.'
+          test ! -e "$fake/restarts"
+          as_root "$fake/bin/incentru" | grep -F 'started again to run it'
+          test -s "$fake/restarts"
           # A changed binary, even with a checksums.txt to match, is not installed.
           rm -rf "$bin"
           printf x >> "$dl/incentru_linux_amd64"

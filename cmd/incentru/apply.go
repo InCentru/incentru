@@ -21,6 +21,7 @@ import (
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/named"
 	"github.com/InCentru/incentru/internal/routines"
 )
 
@@ -60,7 +61,7 @@ func (a applied) save(dir string) error {
 // machineDir is the state directory `apply` and `update` work in: the one given, or the one the
 // installed service uses when there is one, or the usual default.
 func machineDir(given string, getenv func(string) string) string {
-	if given == "" && getenv("INCENTRU_STATE_DIR") == "" {
+	if asOwner == nil && given == "" && getenv("INCENTRU_STATE_DIR") == "" {
 		if d, ok := installedServerDir(); ok {
 			return d
 		}
@@ -291,7 +292,7 @@ func readSecrets(s applyfile.System, getenv func(string) string) (map[string]str
 				return nil, fmt.Errorf("system %s: the secret %s is read from the environment variable %s, which is not set", s.Name, field, src.Env)
 			}
 		} else {
-			raw, err := os.ReadFile(src.File)
+			raw, err := named.ReadFile(src.File)
 			if err != nil {
 				return nil, fmt.Errorf("system %s: the secret %s cannot be read from %s: %w", s.Name, field, src.File, err)
 			}

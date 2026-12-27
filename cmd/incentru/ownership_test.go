@@ -6,7 +6,6 @@
 package main
 
 import (
-	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
@@ -32,7 +31,7 @@ var testKey, testSigner, _ = ed25519.GenerateKey(nil)
 // build is a script that prints "staged" and its arguments.
 func stagedScript(t *testing.T) string {
 	t.Helper()
-	dir := filepath.Join(t.TempDir(), "state")
+	dir := filepath.Join(openTempDir(t), "state")
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -117,10 +116,8 @@ func ownerOf(t *testing.T, path string) int {
 // What root writes in the service's folder becomes the service's. Links the service's user put
 // there give away nothing outside it.
 func TestRootHandsOverOnlyTheFolder(t *testing.T) {
-	if os.Geteuid() != 0 {
-		t.Skip("needs root")
-	}
-	const user = 4321
+	needsRoot(t)
+	const user = folderUserID
 	dir, outside := stagedScript(t), t.TempDir()
 	write := func(path string) string {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -167,17 +164,9 @@ func TestRootHandsOverOnlyTheFolder(t *testing.T) {
 
 // The service can use its folder after any command typed as root, whether it worked or not.
 func TestRootsCommandsLeaveTheFolderToItsOwner(t *testing.T) {
-	if os.Geteuid() != 0 {
-		t.Skip("needs root")
-	}
-	const user = 4321
-	dir := filepath.Join(t.TempDir(), "state")
-	if err := os.Mkdir(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chown(dir, user, user); err != nil {
-		t.Fatal(err)
-	}
+	needsRoot(t)
+	const user = folderUserID
+	dir := usersFolder(t)
 	for _, command := range []string{"connection add website --name site --set addresses=127.0.0.1:1", "settings history --keep-days 7",
 		"tasks list", "checkup site", "index refresh", "pause", "connection test site", "connection remove site"} {
 		out, errOut := asInstalled(t, dir, strings.Fields(command)...)
@@ -203,10 +192,8 @@ func TestRootsCommandsLeaveTheFolderToItsOwner(t *testing.T) {
 // The service's user can write a release and the manifest beside it. Root runs a release from
 // their folder only when it is signed, from a copy of its own.
 func TestRootRunsOnlySignedReleases(t *testing.T) {
-	if os.Geteuid() != 0 {
-		t.Skip("needs root")
-	}
-	const user = 4321
+	needsRoot(t)
+	const user = folderUserID
 	dir := stagedScript(t)
 	copied := filepath.Join(filepath.Dir(dir), "roots", "999.0.0", "incentru")
 	if err := os.Chown(dir, user, user); err != nil {
@@ -248,38 +235,5 @@ func TestRootRunsOnlySignedReleases(t *testing.T) {
 	}
 	if _, err := os.Stat(copied); err == nil {
 		t.Error("root copied a release nobody signed")
-	}
-}
-
-// A downloaded build is tried with the rights of the folder's owner.
-func TestRootTriesADownloadAsTheOwner(t *testing.T) {
-	if os.Geteuid() != 0 {
-		t.Skip("needs root")
-	}
-	const user = 4321
-	dir := filepath.Join(t.TempDir(), "state")
-	if err := os.Mkdir(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if ownerRunsVersion(dir) != nil {
-		t.Error("a build in root's own folder has another user")
-	}
-	for _, d := range []string{filepath.Dir(filepath.Dir(dir)), filepath.Dir(dir)} { // for the user to reach dir
-		if err := os.Chmod(d, 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.Chown(dir, user, user); err != nil {
-		t.Fatal(err)
-	}
-	f, err := update.Open(dir).TempFile()
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, _ = f.WriteString("#!/bin/sh\n/usr/bin/id -u\n")
-	f.Close()
-	out, err := ownerRunsVersion(dir)(context.Background(), f.Name())
-	if err != nil || strings.TrimSpace(out) != "4321" {
-		t.Errorf("ran as %q, %v", out, err)
 	}
 }

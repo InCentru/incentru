@@ -10,13 +10,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
+	"io/fs"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/InCentru/incentru/internal/named"
 )
 
 // File is what one or more files describe.
@@ -63,12 +65,18 @@ func ReadPath(path string, stdin io.Reader) (File, error) {
 		}
 		return Parse(raw)
 	}
-	info, err := os.Stat(path)
+	// The path is opened once, as it can be a pipe.
+	at, err := named.Open(path)
+	if err != nil {
+		return File{}, err
+	}
+	defer at.Close()
+	info, err := at.Stat()
 	if err != nil {
 		return File{}, err
 	}
 	if !info.IsDir() {
-		raw, err := os.ReadFile(path)
+		raw, err := io.ReadAll(at)
 		if err != nil {
 			return File{}, err
 		}
@@ -78,16 +86,15 @@ func ReadPath(path string, stdin io.Reader) (File, error) {
 		}
 		return f, nil
 	}
-	entries, err := os.ReadDir(path)
+	entries, err := at.ReadDir(-1)
 	if err != nil {
 		return File{}, err
 	}
+	slices.SortFunc(entries, func(a, b fs.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
 	var all File
 	found := false
 	for _, e := range entries {
-		switch strings.ToLower(filepath.Ext(e.Name())) {
-		case ".yaml", ".yml", ".json":
-		default:
+		if !Reads(e.Name()) {
 			continue
 		}
 		if e.IsDir() {
@@ -95,7 +102,7 @@ func ReadPath(path string, stdin io.Reader) (File, error) {
 		}
 		found = true
 		name := filepath.Join(path, e.Name())
-		raw, err := os.ReadFile(name)
+		raw, err := named.ReadFile(name)
 		if err != nil {
 			return File{}, err
 		}
@@ -110,6 +117,15 @@ func ReadPath(path string, stdin io.Reader) (File, error) {
 		return File{}, fmt.Errorf("%s holds no .yaml, .yml or .json file", path)
 	}
 	return all, check(all)
+}
+
+// Reads reports whether ReadPath reads a file called name when it is given the folder it is in.
+func Reads(name string) bool {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".yaml", ".yml", ".json":
+		return true
+	}
+	return false
 }
 
 // Parse reads one YAML or JSON document and checks it.

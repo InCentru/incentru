@@ -18,6 +18,7 @@ import (
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/fileutil"
+	"github.com/InCentru/incentru/internal/named"
 )
 
 // FilesDir is the folder, in the state folder and next to the locks file, of the own tasks
@@ -101,7 +102,7 @@ func readOwn(path, id string) OwnFile {
 
 // ReadOwnFile reads the own task in the file at path.
 func ReadOwnFile(path string) (contract.OwnTask, error) {
-	h, err := os.Open(path)
+	h, err := named.Open(path)
 	if err != nil {
 		return contract.OwnTask{}, err
 	}
