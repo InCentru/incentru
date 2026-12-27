@@ -57,7 +57,7 @@ func TestKeycloakAgainstAServer(t *testing.T) {
 		if out["realm"] != kcRealm {
 			t.Fatalf("realm: %v", out)
 		}
-		if c := checkByKey(t, checks, "sign_in"); c["title"] != "Signed in as "+kcClient {
+		if c := checkByKey(t, checks, "sign_in"); c["detail"] != kcClient {
 			t.Fatalf("sign_in: %v", c)
 		}
 		for _, key := range []string{"allow.accounts", "allow.password", "allow.groups"} {
