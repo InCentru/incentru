@@ -29,6 +29,7 @@ import (
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/named"
 	"github.com/InCentru/incentru/internal/routines"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/setupfile"
@@ -628,13 +629,13 @@ func runData(ctx context.Context, args []string, stdout, stderr io.Writer, geten
 			if err != nil {
 				return fail(err)
 			}
-			if err := os.WriteFile(file, out, 0o600); err != nil {
+			if err := named.WriteFile(file, out, 0o600); err != nil {
 				return fail(err)
 			}
 			fmt.Fprintf(stdout, "Saved your setup to %s. Keep the passphrase: without it no one can open the file, not even you.\n", file)
 			return 0
 		}
-		raw, err := os.ReadFile(file)
+		raw, err := named.ReadFile(file)
 		if err != nil {
 			return fail(err)
 		}
@@ -670,7 +671,7 @@ func runData(ctx context.Context, args []string, stdout, stderr io.Writer, geten
 // readPassphrase reads a passphrase from file, or asks for it (twice when twice is set).
 func readPassphrase(stderr io.Writer, file string, twice bool) ([]byte, error) {
 	if file != "" {
-		raw, err := os.ReadFile(file)
+		raw, err := named.ReadFile(file)
 		if err != nil {
 			return nil, err
 		}

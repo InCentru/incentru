@@ -32,7 +32,7 @@ type lockSources struct {
 
 func (o *nodeOps) lockSources() (lockSources, error) {
 	path, required := lockFile(o.locksFile, o.getenv)
-	machine, err := locks.Load(path, required)
+	machine, err := locks.LoadNamed(path, required)
 	if err != nil {
 		return lockSources{}, err
 	}

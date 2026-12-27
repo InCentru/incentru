@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/InCentru/incentru/internal/fileutil"
 )
 
 // TrialFile holds the locks the user is trying, in the state directory. A trial never changes
@@ -58,12 +60,7 @@ func SaveTrial(stateDir string, t Trial) error {
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(stateDir, TrialFile)
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, append(raw, '\n'), 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return fileutil.WriteAtomic(stateDir, TrialFile, append(raw, '\n'), 0o600)
 }
 
 // DropTrial stops the running trial, if any.

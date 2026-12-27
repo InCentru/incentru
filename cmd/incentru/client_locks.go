@@ -77,7 +77,7 @@ var lockInfos = []lockInfo{
 func (o *nodeOps) Locks(ctx context.Context) (client.LocksView, error) {
 	// Each source is read on its own, so the view says who set what.
 	path, required := lockFile(o.locksFile, o.getenv)
-	machine, err := locks.Load(path, required)
+	machine, err := locks.LoadNamed(path, required)
 	if err != nil {
 		return client.LocksView{}, err
 	}

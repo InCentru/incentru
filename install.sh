@@ -228,9 +228,16 @@ if [ -n "$service" ]; then
 fi
 
 echo "$("${dir}/incentru" version) installed to ${dir}/incentru"
-# A server that runs already goes on with the new version.
+# A server that runs already goes on with the new version, when this is the program it runs. The deb
+# and rpm packages bring a program of their own, /usr/bin/incentru.
 if [ "$(id -u)" -eq 0 ] && command -v systemctl >/dev/null && systemctl is-active --quiet incentru; then
-	systemctl restart incentru && echo "The incentru service started again to run it."
+	runs="$(systemctl show --property=ExecStart incentru | sed -n 's/^ExecStart={ path=\([^;]*[^; ]\) *;.*/\1/p' | head -n 1)"
+	if [ -n "$runs" ] && [ "$(readlink -f "$runs")" = "$(readlink -f "${dir}/incentru")" ]; then
+		systemctl restart incentru && echo "The incentru service started again to run it."
+	else
+		echo "The incentru service was not updated: it runs ${runs:-another program}. To update it, run"
+		echo "'sudo incentru update', or install the newer deb or rpm package if it came from one."
+	fi
 fi
 case ":${PATH:-}:" in
 *":${dir}:"*) cmd=incentru ;;

@@ -17,6 +17,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/InCentru/incentru/internal/named"
 	"github.com/InCentru/incentru/internal/preflight"
 	"github.com/InCentru/incentru/internal/service"
 	"github.com/InCentru/incentru/internal/setupkey"
@@ -82,32 +83,40 @@ Run "incentru <command> -h" for a command's options.
 `
 
 func main() {
+	resumeAsOwner()
+	getenv := os.Getenv
+	if asOwner != nil {
+		getenv = asOwner.getenv
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	args := appArgs(os.Args[1:])
 	command := ""
 	if len(args) > 0 {
 		command = args[0]
 	}
-	directory := stateDir(flagValue(args, "state-dir"), os.Getenv)
-	contained := inContainer(os.Getenv)
+	directory := folderOf(args, getenv)
+	contained := inContainer(getenv)
 	if contained && !preparesItself(args) {
 		dropToOwner(directory)
-	} else if !contained && command == "mcp" && directory == service.StateDirFor(runtime.GOOS) {
-		// An AI session goes on for long, and the service's app shows what it asks for: root's runs as
-		// the service's user, who can open all it writes.
-		handOver(directory)
-		dropToOwner(directory)
+	}
+	others := !contained && othersFolder(directory)
+	apart := others && !keepsRoot(args)
+	if apart {
+		handOver(directory) // what root left there before, for the owner to open
 	}
 	staged := !keepsInstalled[command]
-	if staged {
+	if staged && asOwner == nil {
 		// A staged release runs in place of the installed build: on a machine that is not
 		// enrolled one the Client or `incentru update` staged, on a node the one `incentru up`
 		// confirmed. It returns here when there is none.
 		log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
-		runStaged(flagValue(args, "locks-file"), directory, os.Getenv, log)
-		sayOwn(command, args, os.Stderr, os.Getenv)
+		runStaged(flagValue(args, "locks-file"), directory, getenv, log)
+		sayOwn(command, args, os.Stderr, getenv)
 	}
-	code := run(ctx, args, os.Stdout, os.Stderr, os.Getenv)
+	if apart {
+		os.Exit(runAsOwner(directory, args, getenv))
+	}
+	code := run(ctx, args, os.Stdout, os.Stderr, getenv)
 	if staged {
 		// The command ran to its end, whatever it answered: the build starts properly.
 		confirmStandalone(directory, nil)
@@ -143,7 +152,17 @@ func sayOwn(command string, args []string, stderr io.Writer, getenv func(string)
 }
 
 // flagValue is the value given to the flag name in args (as -name v, --name v or --name=v), or "".
+// Given several times, the last one counts.
 func flagValue(args []string, name string) string {
+	if all := flagValues(args, name); len(all) > 0 {
+		return all[len(all)-1]
+	}
+	return ""
+}
+
+// flagValues are all the values given to the flag name in args.
+func flagValues(args []string, name string) []string {
+	var all []string
 	for i, a := range args {
 		if a == "--" {
 			break
@@ -153,13 +172,12 @@ func flagValue(args []string, name string) string {
 		}
 		a = strings.TrimPrefix(strings.TrimPrefix(a, "-"), "-")
 		if a == name && i+1 < len(args) {
-			return args[i+1]
-		}
-		if v, ok := strings.CutPrefix(a, name+"="); ok {
-			return v
+			all = append(all, args[i+1])
+		} else if v, ok := strings.CutPrefix(a, name+"="); ok {
+			all = append(all, v)
 		}
 	}
-	return ""
+	return all
 }
 
 // run is main without the process: it returns the exit code.
@@ -301,7 +319,7 @@ func setupKeyText(fromFlag, file string, getenv func(string) string) (string, er
 		return fromFlag, nil
 	}
 	if file != "" {
-		raw, err := os.ReadFile(file)
+		raw, err := named.ReadFile(file)
 		if err != nil {
 			return "", fmt.Errorf("the setup key file cannot be read: %w", err)
 		}

@@ -17,6 +17,7 @@ import (
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/copies"
+	"github.com/InCentru/incentru/internal/named"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -85,7 +86,7 @@ func runCheckUp(ctx context.Context, args []string, stdout, stderr io.Writer, ge
 	if *pdf != "" {
 		b, err := checkUpFile(ctx, p, module, copies.PDF)
 		if err == nil {
-			err = os.WriteFile(*pdf, b, 0o600)
+			err = named.WriteFile(*pdf, b, 0o600)
 		}
 		if err != nil {
 			return complain(stderr, 1, "the PDF could not be saved: %v", err)

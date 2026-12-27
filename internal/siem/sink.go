@@ -14,6 +14,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/InCentru/incentru/internal/named"
 )
 
 // Sink is where events go.
@@ -31,7 +33,7 @@ type Writer struct {
 
 // OpenFile opens path for appending events to, creating it readable by its owner only.
 func OpenFile(path string) (*Writer, error) {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
+	f, err := named.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +120,7 @@ func NewSyslog(raw string, cfg *tls.Config, host string) (*Syslog, error) {
 func TLSConfig(ca, cert, key, serverName string) (*tls.Config, error) {
 	cfg := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: serverName}
 	if ca != "" {
-		pem, err := os.ReadFile(ca)
+		pem, err := named.ReadFile(ca)
 		if err != nil {
 			return nil, err
 		}
@@ -132,7 +134,15 @@ func TLSConfig(ca, cert, key, serverName string) (*tls.Config, error) {
 		return nil, errors.New("give the client certificate and its key together")
 	}
 	if cert != "" {
-		pair, err := tls.LoadX509KeyPair(cert, key)
+		certPEM, err := named.ReadFile(cert)
+		if err != nil {
+			return nil, err
+		}
+		keyPEM, err := named.ReadFile(key)
+		if err != nil {
+			return nil, err
+		}
+		pair, err := tls.X509KeyPair(certPEM, keyPEM)
 		if err != nil {
 			return nil, err
 		}

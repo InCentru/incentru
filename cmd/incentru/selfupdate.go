@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -22,6 +23,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/named"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/service"
 	"github.com/InCentru/incentru/internal/update"
@@ -185,8 +187,8 @@ func stageVersion(ctx context.Context, rel *latest, directory, locksFile string,
 	l, _ := mergedLocks(locksFile, directory, getenv) // applyRefusal read them
 	l.ApproveUpdates = false
 	run := updateRunVersion
-	if run == nil {
-		run = ownerRunsVersion(directory)
+	if run == nil && asOwner != nil {
+		run = runApart
 	}
 	u := &update.Updater{Store: update.Open(directory), Keys: updateKeys(), Version: version.Version,
 		Locks: l, RunVersion: run, Log: log}
@@ -215,6 +217,16 @@ func stageVersion(ctx context.Context, rel *latest, directory, locksFile string,
 		return "", client.Problemf(http.StatusBadGateway, "%s", out.Report.GetMessage())
 	}
 	return "", client.Problemf(http.StatusConflict, "Version %s can't be installed now.", v)
+}
+
+// runApart runs a downloaded build's `version` command with nothing of root's: no environment and no
+// folder. This process gave up root for the user who owns the state directory, so the build runs as
+// that user, who could put another one in its place.
+func runApart(ctx context.Context, path string) (string, error) {
+	cmd := exec.CommandContext(ctx, path, "version")
+	cmd.Dir, cmd.Env = "/", []string{}
+	out, err := cmd.Output()
+	return string(out), err
 }
 
 // runStaged runs a staged release in place of this process. On a machine that is not enrolled
@@ -306,8 +318,11 @@ func runConfirmed(locksFile, directory string, getenv func(string) string, log *
 
 // confirmStandalone marks the running build good on a machine that is not enrolled, once it has
 // started properly, so it is not rolled back.
+//
+// A command that root types beside a service says nothing about a release: only the service, which
+// goes back to the release before when a new one does not start, may confirm it.
 func confirmStandalone(directory string, log *slog.Logger) {
-	if enrolled(directory) {
+	if asOwner != nil || othersFolder(directory) || enrolled(directory) {
 		return
 	}
 	if err := update.Open(directory).ConfirmRunning(version.Version, time.Now()); err != nil && log != nil {
@@ -395,9 +410,16 @@ func hasState(directory string) bool {
 	return err == nil || enrolled(directory)
 }
 
+// restartAction is what `update` may ask root's process to do.
+const restartAction = "restart"
+
 // restartService starts the service that works in directory again, so that it runs the release
-// just staged. It reports false when no such service runs on this machine.
+// just staged. It reports false when no such service runs on this machine. It takes root, so a
+// command that gave up root asks the process that kept it.
 func restartService(directory string, stderr io.Writer) (bool, error) {
+	if asOwner != nil {
+		return named.Ask(restartAction)
+	}
 	if !isAdmin() {
 		return false, nil
 	}

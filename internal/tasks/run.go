@@ -909,7 +909,7 @@ func (e *Engine) undoRun(ctx context.Context, r *Run, ids []string, previewOnly 
 	for _, s := range r.Plan.Systems {
 		for _, st := range s.Steps {
 			for _, it := range st.Items {
-				if it.State == StateDone && it.UndoAction != "" && named(ids, st, it) {
+				if it.State == StateDone && it.UndoAction != "" && isNamed(ids, st, it) {
 					list = append(list, todo{s, st, it})
 				}
 			}
@@ -1002,7 +1002,7 @@ func (r *Run) Stays(ids []string) []UndoStep {
 	for _, s := range r.Plan.Systems {
 		for _, st := range s.Steps {
 			for _, it := range st.Items {
-				if st.Changes && it.State == StateDone && !it.Unchanged && it.UndoAction == "" && named(ids, st, it) {
+				if st.Changes && it.State == StateDone && !it.Unchanged && it.UndoAction == "" && isNamed(ids, st, it) {
 					out = append(out, UndoStep{ID: it.ID, For: s.For, Conn: s.Conn, Title: st.Title, Preview: it.Preview})
 				}
 			}
@@ -1011,8 +1011,8 @@ func (r *Run) Stays(ids []string) []UndoStep {
 	return out
 }
 
-// named says ids names the step or its item, or is empty and so means every one.
-func named(ids []string, st *Step, it *Item) bool {
+// isNamed says ids names the step or its item, or is empty and so means every one.
+func isNamed(ids []string, st *Step, it *Item) bool {
 	return len(ids) == 0 || slices.Contains(ids, it.ID) || slices.Contains(ids, st.ID)
 }
 

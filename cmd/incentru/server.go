@@ -22,6 +22,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/named"
 	"github.com/InCentru/incentru/internal/pairing"
 	"github.com/InCentru/incentru/internal/service"
 	"github.com/InCentru/incentru/internal/update"
@@ -516,7 +517,7 @@ func serverInstalledHere() bool {
 
 // envFileValue is a setting from the service's environment file on Linux, or "".
 func envFileValue(key string) string {
-	b, err := os.ReadFile(service.EnvPath)
+	b, err := named.ReadFile(service.EnvPath)
 	if err != nil {
 		return ""
 	}

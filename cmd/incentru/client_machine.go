@@ -135,7 +135,7 @@ func (o *nodeOps) backgroundProblem(lang string) string {
 	switch {
 	case o.explicitDir:
 		return i18n.T(lang, "The background Client serves the default folder; this Client serves %s.", o.directory)
-	case os.Geteuid() == 0:
+	case forRoot():
 		return i18n.T(lang, "This Client runs as the administrator; the background Client runs as your own user.")
 	}
 	return ""

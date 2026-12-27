@@ -11,6 +11,7 @@ import (
 
 	"google.golang.org/protobuf/encoding/protojson"
 
+	"github.com/InCentru/incentru/internal/fileutil"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
@@ -39,10 +40,5 @@ func saveAIChangesInForce(dir string, r *agentv2.AiChanges) error {
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(dir, AIChangesInForceFile)
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, append(raw, '\n'), 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return fileutil.WriteAtomic(dir, AIChangesInForceFile, append(raw, '\n'), 0o600)
 }

@@ -60,7 +60,7 @@ func prepareContainer(dir string, getenv func(string) string) error {
 	if err := giveStateFolder(dir, uid, gid); err != nil {
 		return err
 	}
-	if err := becomeUser(uid, gid); err != nil {
+	if err := becomeUser(uid, gid, []int{}); err != nil {
 		return fmt.Errorf("cannot run as user %d, group %d: %w (the container needs the SETUID and SETGID capabilities)", uid, gid, err)
 	}
 	exe, err := os.Executable()
@@ -82,23 +82,6 @@ func containerID(getenv func(string) string, name string) (int, error) {
 		return 0, fmt.Errorf("%s must be the number of an ordinary user or group, not %q", name, v)
 	}
 	return int(n), nil
-}
-
-// becomeUser gives up root for uid and gid. The capabilities the process had go with it.
-func becomeUser(uid, gid int) error {
-	if err := syscall.Setgroups([]int{}); err != nil {
-		return err
-	}
-	if err := syscall.Setgid(gid); err != nil {
-		return err
-	}
-	if err := syscall.Setuid(uid); err != nil {
-		return err
-	}
-	if os.Getuid() != uid || os.Geteuid() != uid || os.Getgid() != gid || os.Getegid() != gid {
-		return errors.New("the system kept another user")
-	}
-	return nil
 }
 
 // giveStateFolder gives dir and what is in it to uid and gid and closes it to everyone else. It changes
@@ -194,7 +177,7 @@ func checkStateFolder(dir string) error {
 	return nil
 }
 
-// dropToOwner makes a command that root runs go on as the state folder's owner, so that the files
+// dropToOwner makes a command that root runs in a container go on as the state folder's owner, so that the files
 // it writes stay the server's.
 func dropToOwner(dir string) {
 	if os.Geteuid() != 0 {
@@ -208,7 +191,7 @@ func dropToOwner(dir string) {
 	if !ok || st.Uid == 0 || st.Gid == 0 {
 		return
 	}
-	if err := becomeUser(int(st.Uid), int(st.Gid)); err == nil {
+	if err := becomeUser(int(st.Uid), int(st.Gid), []int{}); err == nil {
 		_ = os.Setenv("HOME", dir)
 	}
 }

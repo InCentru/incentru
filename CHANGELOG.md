@@ -16,7 +16,7 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   everybody has their own systems, in `~/.config/incentru`. A command typed once with `sudo` no longer hides them either.
 - **`sudo incentru update` updates a server** and starts the service again with the new version. It goes back to the one
   before when the new one doesn't start. On Linux, a newer package, or the install script run as root, starts a running
-  service again too. See [Update it](docs/servers.md#update-it).
+  service again too, when it replaced the program the service runs. See [Update it](docs/servers.md#update-it).
 - **After an update, every command runs the new version.** `incentru tasks`, `routines`, `checkup` and others ran the
   installed program until now. `incentru version` still names the installed program, and says which version runs.
 - **What you type with `sudo` on a server no longer locks the service out.** After `sudo incentru settings`, `checkup` and
@@ -25,6 +25,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   where that already happened.
 - **Safer with `sudo`.** Root runs a newer release only from a copy of its own, made after it checked the release's
   signature. A link in the service's folder can no longer make root give away a file outside it.
+- **Only the server decides that a new version works.** An AI session root started on a server could confirm a version
+  that was still being tried, and the server then couldn't go back to the one before.
+- **What you type with `sudo` runs as the service's user,** on Linux and macOS, and no longer as root. Somebody who takes
+  over the service's account can't use your next command to become root or to read root's files. Files you name, as in
+  `sudo incentru apply -f` or `data export`, are still opened with your rights. A folder or spreadsheet system that only
+  root can open now says "permission denied": give the service's user access. If a command with `--state-dir` says so
+  about its own files, root made them before: `sudo chown -R USER FOLDER`. See
+  [Your own incentru on the same machine](docs/servers.md#your-own-incentru-on-the-same-machine).
 - What the website, file, mailbox and spreadsheet checks remember stays in the state folder given with `--state-dir`.
   Where one was given, those checks start afresh once, and a file server's key is noted again.
 - **The check step says each change in one sentence, with names.** "Remove Felix Novak from sales" instead of a table of
