@@ -70,21 +70,26 @@ export function look(): Promise<void> {
 
 /** install installs the newer version, waits for incentru to start again and loads the page anew. */
 export async function install(): Promise<void> {
+  if (update.now.state === "checking") await looking;
   if (busy()) return;
-  const check = update.now.check;
-  update.now = { state: "installing", check };
+  const from = (about = place());
+  // Once another server is shown, what happens here is not about it.
+  const say = (now: Update) => {
+    if (about === from) update.now = now;
+  };
+  say({ state: "installing", check: update.now.check });
   let r: { version: string; restarting?: boolean; note?: string };
   try {
     r = await post("/api/machine/update");
   } catch (e) {
-    update.now = { state: "failed", text: (e as Error).message };
+    say({ state: "failed", text: (e as Error).message });
     return;
   }
   if (!r.restarting) {
-    update.now = { state: "installed", version: r.version, text: r.note };
+    say({ state: "installed", version: r.version, text: r.note });
     return;
   }
-  update.now = { state: "restarting", text: r.note };
+  say({ state: "restarting", text: r.note });
   for (let i = 0; i < 60; i++) {
     await new Promise((done) => setTimeout(done, 1000));
     try {
@@ -97,7 +102,7 @@ export async function install(): Promise<void> {
       /* incentru is restarting */
     }
   }
-  update.now = { state: "lost" };
+  say({ state: "lost" });
 }
 
 /** Needed is what to say of an integration this incentru can't run yet, and what its button does. */

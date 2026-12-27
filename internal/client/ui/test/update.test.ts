@@ -5,7 +5,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
 import { go } from "../src/lib/store.svelte";
 import { viewing } from "../src/lib/target.svelte";
-import { needsNewer, update } from "../src/lib/update.svelte";
+import { ask, install, look, needsNewer, update } from "../src/lib/update.svelte";
 import AddSystem from "../src/places/AddSystem.svelte";
 import SetUp from "../src/places/SetUp.svelte";
 
@@ -91,4 +91,20 @@ test("a list of them asks once", async () => {
   expect(asked.filter((a) => a.includes("check-update"))).toHaveLength(1);
   expect([...page.querySelectorAll("a")].filter((a) => a.textContent?.trim() === "How to update")).toHaveLength(2);
   expect(page.textContent).not.toContain("get incentru");
+});
+
+test("installing waits for a check that is under way", async () => {
+  await open(SetUp, newer, { update_check: false });
+  void ask();
+  await install();
+  expect(asked.slice(-2)).toEqual(["POST /api/machine/check-update", "POST /api/machine/update"]);
+  expect(update.now.state).toBe("installed");
+});
+
+test("an update of this computer says nothing about a server shown since", async () => {
+  await open(SetUp, newest);
+  const installing = install();
+  viewing.server = { id: "s", name: "Server" };
+  await Promise.all([look(), installing]);
+  expect(update.now.state).not.toBe("installed");
 });
