@@ -248,6 +248,9 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 				fmt.Fprintf(stdout, "Not undone: %s (%s): %s\n", u.Title, u.Conn, undoWhy(u))
 			}
 		}
+		for _, u := range r.Stays(steps) {
+			fmt.Fprintf(stdout, "Can't be undone: %s (%s)\n", u.Title, u.Conn)
+		}
 		if len(done) == 0 {
 			fmt.Fprintln(stdout, "Nothing to undo.")
 		}

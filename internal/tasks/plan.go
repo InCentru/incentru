@@ -638,10 +638,12 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 		}
 		if dependsOn(cs, unknown) || cs.WaitDays > 0 {
 			st.Later = true
-			if cs.Each != "" && cs.WaitDays == 0 {
+			if cs.WaitDays == 0 {
 				if items, names, ok := e.each(s, cs, unknown, results); ok {
-					st.each = st.cut(items)
-					st.Names = names[:len(st.each)]
+					if cs.Each != "" {
+						st.each = st.cut(items)
+						st.Names = names[:len(st.each)]
+					}
 					if len(names) == 0 {
 						st.Later, st.Skipped = false, true
 					}

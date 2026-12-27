@@ -36,6 +36,8 @@ const (
 	retryAfter = time.Hour
 	// maxGroupsWithMembers is how many groups' members one refresh lists with a members action.
 	maxGroupsWithMembers = 500
+	// lookEvery is how often Wait looks whether the connections changed.
+	lookEvery = 2 * time.Second
 	// overlap is how far back an incremental read and the activity check reach before the
 	// previous read, so nothing falls between two.
 	overlap = 5 * time.Minute
@@ -71,8 +73,11 @@ type Refresher struct {
 	Read func(ctx context.Context, c Conn, action string, input map[string]any) (map[string]any, error)
 	// Every is how often to refresh; 0 means DefaultEvery. It is read at each tick.
 	Every func() time.Duration
-	Log   *slog.Logger
-	Now   func() time.Time
+	// Changed is when the connections last changed, so that one just added is read within
+	// seconds. Without it, that is seen at the next minute.
+	Changed func() time.Time
+	Log     *slog.Logger
+	Now     func() time.Time
 }
 
 func (r *Refresher) now() time.Time {
@@ -98,19 +103,40 @@ func (r *Refresher) log() *slog.Logger {
 	return slog.New(slog.DiscardHandler)
 }
 
-// Run refreshes every connection that is due, now and then every minute, until ctx ends. A
-// refresh another process is running is left to it.
+// Run refreshes every connection that is due, now, every minute and when the connections change,
+// until ctx ends. A refresh another process is running is left to it.
 func (r *Refresher) Run(ctx context.Context) {
-	t := time.NewTicker(time.Minute)
-	defer t.Stop()
+	changed := r.Changed
+	if changed == nil {
+		changed = func() time.Time { return time.Time{} }
+	}
 	for {
+		seen := changed()
 		if err := r.refresh(ctx, "", true); err != nil && !errors.Is(err, ErrBusy) && ctx.Err() == nil {
 			r.log().Warn("the index could not refresh", "error", err)
 		}
+		if !Wait(ctx, changed, seen) {
+			return
+		}
+	}
+}
+
+// Wait returns true once changed no longer answers seen, or after a minute, and false when ctx
+// ends before that.
+func Wait(ctx context.Context, changed func() time.Time, seen time.Time) bool {
+	look := time.NewTicker(lookEvery)
+	defer look.Stop()
+	minute := time.After(time.Minute)
+	for {
 		select {
 		case <-ctx.Done():
-			return
-		case <-t.C:
+			return false
+		case <-minute:
+			return true
+		case <-look.C:
+			if !changed().Equal(seen) {
+				return true
+			}
 		}
 	}
 }

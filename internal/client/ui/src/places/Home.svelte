@@ -10,7 +10,7 @@
   import { setDraft, setSteps } from "../lib/draft";
   import { locale, t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
-  import { answers, app, ask, find, keep, redraw, refreshOverview, shownSystems, toast, tryCompany as startCompany } from "../lib/store.svelte";
+  import { answers, app, ask, find, keep, redraw, refreshOverview, shownSystems, toast, tryCompany as startCompany, whileOpen } from "../lib/store.svelte";
   import type { Fix, Health, HealthItem, Routine } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import ClientPick from "../parts/ClientPick.svelte";
@@ -51,6 +51,14 @@
       errors.overview = (e as Error).message;
     }
   }
+  /** lookAgain asks for what may wait for the person by now. A failure shows when Home loads in full. */
+  async function lookAgain() {
+    now = new Date();
+    const o = await refreshOverview();
+    if (o.approvals_pending) await ask("approvals", "/api/approvals?names=1");
+    else keep({ approvals: undefined });
+    await Promise.all([ask("findings", "/api/routine-findings"), ask("activity", "/api/activity?days=1")]);
+  }
   function loadAll() {
     now = new Date();
     loadOverview();
@@ -72,7 +80,11 @@
       if (document.visibilityState === "visible") loadAll();
     };
     document.addEventListener("visibilitychange", back);
-    return () => document.removeEventListener("visibilitychange", back);
+    const stop = whileOpen(() => lookAgain().catch(() => {}));
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", back);
+    };
   });
 
   let marked = false;

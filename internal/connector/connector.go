@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/InCentru/incentru/contract"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
@@ -234,7 +235,9 @@ func NewRegistry(connectors ...Connector) *Registry {
 	return r
 }
 
-// Builtin returns the connectors of the modules bundled with incentru.
+// Builtin returns the connectors of the modules bundled with incentru. An expression of theirs is
+// compiled when it is first used: a process uses few of them, and compiling all of them would take
+// most of the time incentru needs to start.
 func Builtin() *Registry {
 	ms, err := bundled()
 	if err != nil {
@@ -247,6 +250,10 @@ func Builtin() *Registry {
 	slices.Sort(keys)
 	cs := make([]Connector, 0, len(keys))
 	for _, k := range keys {
+		if ms[k].TheKind() == contract.KindDeclarative {
+			cs = append(cs, declarativeOf(ms[k])) // a test compiles every expression
+			continue
+		}
 		c, err := FromModule(ms[k])
 		if err != nil {
 			panic(err)

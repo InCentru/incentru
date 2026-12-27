@@ -29,6 +29,9 @@ test("each system in words", () => {
 test("today's line leaves out incentru's own requests", () => {
   expect(homeView(example(), morning).today).toBe("Today your AI tools made 5 requests. 1 of them asked for a change.");
   expect(homeView({ activity: { today: { tools: null } } }, morning).today).toBe("Nothing has happened yet today.");
+  const own = (changes: number) => homeView({ activity: { today: { tools: [{ tool: "incentru Client", requests: 4, changes }] } } }, morning).today;
+  expect(own(0)).toBe("Nothing has happened yet today.");
+  expect(own(3)).toBe("You or a routine made changes today.");
 });
 
 test("nothing is claimed before it is known", () => {
@@ -43,6 +46,15 @@ test("the systems' tasks come first, with or without an AI tool", () => {
   a.overview.ai_used = false;
   expect(homeView(a, morning).jobs.map((j) => j.href)).toEqual(["#task/recipe%3Asomeone_leaving", "#copy", "#connect", "#systems"]);
   expect(homeView({ ...a, tasks: undefined }, morning).jobs.map((j) => j.key)).toEqual(["copy", "add", "check"]);
+});
+
+test("a task an AI tool asks for says who it is for", () => {
+  const a = example();
+  a.approvals.changes = [{
+    id: "t1", ai_tool: "example", ai_tool_name: "Example AI", tool: "run_task", state: "pending",
+    summary: "Someone is leaving: 7 changes in 5 systems", names: ["priya.nair@example.org"],
+  }];
+  expect(homeView(a, morning).needs[0].lines).toEqual(["Someone is leaving: 7 changes in 5 systems · For priya.nair@example.org · Example AI asked"]);
 });
 
 test("a change a routine asks for names the routine", () => {

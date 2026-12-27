@@ -432,7 +432,7 @@
  "Changed {what}": "Am modificat {what}",
  "Changes an AI tool asks for run without a person approving them. Turn on Approve every change to check each one first.": "Modificările cerute de un instrument AI se fac fără ca un om să le aprobe. Pornește Aprobă fiecare modificare ca să le verifici pe rând.",
  "Changes to approve": "Modificări de aprobat",
- "Changes your AI tool asked for. Each one waits {minutes} for you; decided ones are kept a day.": "Modificările cerute de instrumentul tău AI. Fiecare te așteaptă {minutes}; cele hotărâte se păstrează o zi.",
+ "Changes your AI tool or a routine asked for. Each one waits {minutes} for you; decided ones are kept a day.": "Modificările cerute de instrumentul tău AI sau de o rutină. Fiecare te așteaptă {minutes}; cele hotărâte se păstrează o zi.",
  "Check again": "Verifică din nou",
  "Check the address and port, and that the system is running.": "Verifică adresa și portul, și că sistemul rulează.",
  "Check the settings above against the help under each one.": "Verifică setările de mai sus după ajutorul de sub fiecare.",
@@ -526,7 +526,7 @@
  "Downloading {model}: {done} of {total} GB": "Se descarcă {model}: {done} din {total} GB",
  "Downloads": "Descărcări",
  "Each field": "Fiecare câmp",
- "Each request your AI tool made, never the values.": "Fiecare cerere făcută de instrumentul tău AI, niciodată valorile.",
+ "Each request made here by you, a routine or your AI tool, never the values.": "Fiecare cerere făcută aici de tine, de o rutină sau de instrumentul tău AI, niciodată valorile.",
  "Each system gets the same choice; a field never goes out more openly. A system added afterwards starts from the settings for every system.": "Fiecare sistem primește aceeași alegere; un câmp nu devine niciodată mai vizibil. Un sistem adăugat ulterior pornește de la setările pentru toate sistemele.",
  "Each system now has these settings as its own.": "Acum fiecare sistem are aceste setări ca ale sale.",
  "Email": "E-mail",
@@ -1945,6 +1945,7 @@
   "other": "{n} dintre ele au cerut o modificare."
  },
  "Nothing has happened yet today.": "Astăzi nu s-a întâmplat încă nimic.",
+ "You or a routine made changes today.": "Astăzi ai făcut modificări, tu sau o rutină.",
  "Review it": "Vezi modificarea",
  "Review them": "Vezi modificările",
  "{summary} · {tool} asked": "{summary} · cerută de {tool}",
@@ -2111,12 +2112,14 @@
  "You said no: nothing was changed.": "Ai spus nu: nu s-a modificat nimic.",
  "What should happen?": "Ce ar trebui să se întâmple?",
  "Undo will do this:": "Anularea va face asta:",
+ "What can't be undone from here:": "Ce nu poate fi anulat de aici:",
  "Task": "Sarcină",
  "Some changes didn't work.": "Unele modificări nu au mers.",
  "It may have been deleted.": "Poate a fost ștearsă.",
  "Which checks": "Ce verificări",
  "See or cancel it": "Vezi-o sau anuleaz-o",
  "Undone": "Anulat",
+ "Partly undone": "Anulat parțial",
  "Add at least one thing to do.": "Adaugă cel puțin un lucru de făcut.",
  "This task needs nothing from you. Go on to see what it will do.": "Sarcina asta nu are nevoie de nimic de la tine. Continuă ca să vezi ce va face.",
  "Next: see the results": "Urmează: vezi rezultatele",
@@ -2257,6 +2260,7 @@
  "Check": "Verifică",
  "Type a name to search": "Scrie un nume ca să cauți",
  "Undone.": "Anulat.",
+ "Partly undone.": "Anulat parțial.",
  "Every 4 hours": "La fiecare 4 ore",
  "Someone becomes an admin": "Cineva devine administrator",
  "To-dos": "De făcut",
@@ -2279,6 +2283,7 @@
  "Something in a system": "Ceva dintr-un sistem",
  "Routine": "Rutină",
  "Nothing found. Try another name.": "Nu s-a găsit nimic. Încearcă alt nume.",
+ "incentru is still listing what is in your systems. What it finds shows up here by itself.": "incentru încă face lista cu ce este în sistemele tale. Ce găsește apare aici de la sine.",
  "Tue": "Mar",
  "Pick at least one day.": "Alege cel puțin o zi.",
  "Something is turned on": "Se pornește ceva",
@@ -2744,6 +2749,11 @@
   "few": "Anulează cele {n} modificări",
   "other": "Anulează cele {n} de modificări"
  },
+ "Undo {some} of the {n} changes": {
+  "one": "Anulează {some} din cele {n} modificări",
+  "few": "Anulează {some} din cele {n} modificări",
+  "other": "Anulează {some} din cele {n} de modificări"
+ },
  "Last week": "Săptămâna trecută",
  "No AI tool is connected, so there is nothing to pause.": "Niciun instrument AI nu este conectat, deci nu ai ce pune pe pauză.",
  "%s doesn't accept incentru's sign-in. Sign in again and everything that waited carries on.": "%s nu acceptă conectarea incentru. Conectează-te din nou și tot ce aștepta continuă.",
@@ -3083,6 +3093,7 @@
  "Finished on {day} by {name}": "Terminată pe {day} de {name}",
  "Finished {when}": "Terminată pe {when}",
  "Finish the review": "Termină verificarea",
+ "For {names}": "Pentru {names}",
  "For {n} people": {
   "one": "Pentru {n} persoană",
   "few": "Pentru {n} persoane",
@@ -4368,5 +4379,6 @@
  "A small computer": "Un computer mic",
  "Connect to it": "Conectează-te la el",
  "One thing is left: choose how {name} reaches you when a routine finds something.": "A mai rămas un lucru: alege cum te anunță {name} când o rutină găsește ceva.",
- "The routines that were already there were not changed in either place. If one does the same job in both, turn it off in one of them.": "Rutinele care erau deja acolo nu au fost schimbate în niciun loc. Dacă una face același lucru în ambele, oprește-o într-unul din ele."
+ "The routines that were already there were not changed in either place. If one does the same job in both, turn it off in one of them.": "Rutinele care erau deja acolo nu au fost schimbate în niciun loc. Dacă una face același lucru în ambele, oprește-o într-unul din ele.",
+ "What it found": "Ce a găsit"
 }

@@ -10,6 +10,7 @@ import hashlib
 import json
 import pathlib
 import sys
+import time
 import urllib.request
 
 import jsonschema
@@ -31,8 +32,15 @@ SCHEMAS = {
 
 def schema(kind):
     url, want = SCHEMAS[kind]
-    with urllib.request.urlopen(url, timeout=30) as r:
-        body = r.read()
+    for wait in (2, 5, 10, None):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as r:
+                body = r.read()
+            break
+        except OSError:  # the server is busy or can't be reached
+            if wait is None:
+                raise
+            time.sleep(wait)
     got = hashlib.sha256(body).hexdigest()
     if got != want:
         sys.exit(f"{url} has changed: its SHA-256 is {got}")

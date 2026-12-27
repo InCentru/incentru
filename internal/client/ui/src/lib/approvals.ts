@@ -25,6 +25,7 @@ export interface Approval {
   decided_by?: string;
   /** pending, approved, rejected, used or expired. */
   state: string;
+  /** Up to three of the real values the change names. */
   names?: string[];
   summary?: string;
   first?: string;
@@ -93,6 +94,11 @@ export function sentence(c: Pick<Approval, "summary" | "action" | "connection">)
   if (c.summary) return c.summary;
   const what = humanize(c.action) || t("A change");
   return c.connection ? t("{what} in {system}", { what, system: c.connection }) : what;
+}
+
+/** forWhom says who or what a task was asked for, with the real values its request names: its sentence only counts changes. */
+export function forWhom(c: { tool?: string; names?: string[] }): string {
+  return c.tool === "run_task" && c.names?.length ? t("For {names}", { names: c.names.join(", ") }) : "";
 }
 
 /** minutesLeft is how many whole minutes a waiting change can still be decided, 0 once it can't. */

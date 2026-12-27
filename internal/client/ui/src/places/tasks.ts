@@ -172,11 +172,22 @@ export function perSystem(rows: ChangeRow[]): (ChangeRow & { all: ChangeRow[] })
 
 const WORST = ["failed", "stopped", "running", "waiting", "pending", "scheduled", "undone", "cancelled", "done", "read", "skipped"];
 
-/** systemState is how one system of a run is: the state of its step that matters most. */
+/** systemState is how one system of a run is: the state of its step that matters most, or "partly" when only some of its changes are undone. */
 export function systemState(sys: TaskSystemView): string {
-  const states = (sys.steps || []).filter((s) => s.on && !s.skipped).flatMap((s) => (s.items?.length ? s.items.map((i) => i.state || s.state) : [s.state]));
-  return WORST.find((w) => states.includes(w)) || "";
+  const steps = (sys.steps || []).filter((s) => s.on && !s.skipped);
+  const states = steps.flatMap((s) => (s.items?.length ? s.items.map((i) => i.state || s.state) : [s.state]));
+  const worst = WORST.find((w) => states.includes(w)) || "";
+  const stays = steps.some((s) => s.changes && s.items?.some((i) => (i.state || s.state) === "done" && !i.unchanged));
+  return worst === "undone" && stays ? "partly" : worst;
 }
+
+/** made is how many changes a run made that still stand. What was already so is not one. */
+export const made = (run: TaskRun): number =>
+  (run.systems || []).flatMap((s) => (s.steps || []).filter((st) => st.changes).flatMap((st) => (st.items || []).filter((i) => (i.state || st.state) === "done" && !i.unchanged))).length;
+
+/** undoable is how many of a run's changes can be undone. */
+export const undoable = (run: TaskRun): number =>
+  (run.systems || []).flatMap((s) => s.steps || []).flatMap((s) => s.items || []).filter((i) => i.can_undo).length;
 
 /** failedFirst puts the systems where something failed before the others. */
 export const failedFirst = (systems: TaskSystemView[]): TaskSystemView[] => {
@@ -249,6 +260,13 @@ export function count(plan: Pick<TaskPlan, "changes" | "systems">): string {
   return systems > 1 ? t("{changes} in {systems} systems", { changes: n, systems }) : n;
 }
 
+/**
+ * foundAfter is what a run found, for below its steps. A run that changed something looked first, so
+ * what it found is from before the change: only the steps show it, in the order they ran.
+ */
+export const foundAfter = (run: Pick<TaskRun, "systems" | "results">): TaskShown[] =>
+  (run.systems || []).some((s) => !s.off && !s.left_out && (s.steps || []).some(changing)) ? [] : run.results || [];
+
 /** permanent says some change of the plan can't be undone. */
 export const permanent = (systems: TaskSystemView[] | null): boolean =>
   (systems || []).some((s) => !s.off && !s.left_out && (s.steps || []).some((k) => changing(k) && k.undo === "no"));
@@ -318,6 +336,7 @@ const STATES: Record<string, string> = {
   skipped: N_("Skipped"),
   stopped: N_("Stopped"),
   undone: N_("Undone"),
+  partly: N_("Partly undone"),
   cancelled: N_("Cancelled"),
   scheduled: N_("Planned"),
 };
@@ -329,7 +348,7 @@ export const stateWords = (state?: string): string => (state && STATES[state] ? 
 export function dot(state?: string): "ok" | "warn" | "bad" | "none" {
   if (state === "done" || state === "read") return "ok";
   if (state === "failed" || state === "stopped") return "bad";
-  if (state === "waiting" || state === "running" || state === "pending" || state === "scheduled") return "warn";
+  if (state === "waiting" || state === "running" || state === "pending" || state === "scheduled" || state === "partly") return "warn";
   return "none";
 }
 
@@ -343,8 +362,8 @@ export function listLine(run: Pick<TaskRun, "list" | "state">): string {
   return t("{done} of {n} done", { done: run.list.done + run.list.undone, n: run.list.total });
 }
 
-/** runState is the state to show for a run: one with a failed step shows as failed while it waits. */
-export const runState = (run: TaskRun): string => (run.failed ? "failed" : run.state);
+/** runState is the state to show for a run: one with a failed step shows as failed while it waits, and one with some changes undone and others not as partly undone. */
+export const runState = (run: TaskRun): string => (run.failed ? "failed" : run.state === "done" && run.systems?.some((s) => ["undone", "partly"].includes(systemState(s))) ? "partly" : run.state);
 
 /** over says a run will run no more steps. */
 export const over = (run: TaskRun): boolean => !["scheduled", "running", "waiting"].includes(run.state);

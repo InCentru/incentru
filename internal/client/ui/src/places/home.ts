@@ -3,6 +3,7 @@
 
 // What Home shows, worked out from the Client's answers. Nothing here draws or asks for anything.
 
+import { forWhom } from "../lib/approvals";
 import { isOwn, type Answers } from "../lib/cache";
 import { narrow, type Systems } from "../lib/clients";
 import { t, tn } from "../lib/i18n";
@@ -74,7 +75,7 @@ function waiting(a: Answers): { count: number; need: Need | null } {
   const count = a.overview?.approvals_pending ? (a.approvals ? changes.length : a.overview.approvals_pending) : 0;
   if (!count) return { count, need: null };
   const lines = changes.slice(0, SHOWN_CHANGES).map((c) => {
-    const summary = c.summary || t("A change in {system}", { system: c.connection || "incentru" });
+    const summary = [c.summary || t("A change in {system}", { system: c.connection || "incentru" }), forWhom(c)].filter(Boolean).join(" · ");
     return t("{summary} · {tool} asked", { summary, tool: c.routine || toolName(c.ai_tool_name || c.ai_tool) });
   });
   if (changes.length > SHOWN_CHANGES) lines.push(tn(changes.length - SHOWN_CHANGES, "and {n} more", "and {n} more"));
@@ -159,10 +160,11 @@ function greeting(now: Date, n: number | null): string {
 
 function today(a: Answers): string {
   if (!a.activity) return "";
-  const tools = (a.activity.today.tools || []).filter((x) => !isOwn(x.tool));
+  const all = a.activity.today.tools || [];
+  const tools = all.filter((x) => !isOwn(x.tool));
   const requests = tools.reduce((n, x) => n + x.requests, 0);
   const changes = tools.reduce((n, x) => n + x.changes, 0);
-  if (!requests) return t("Nothing has happened yet today.");
+  if (!requests) return all.some((x) => x.changes) ? t("You or a routine made changes today.") : t("Nothing has happened yet today.");
   const made = tn(requests, "Today your AI tools made {n} request.", "Today your AI tools made {n} requests.");
   return changes ? `${made} ${tn(changes, "{n} of them asked for a change.", "{n} of them asked for a change.")}` : made;
 }

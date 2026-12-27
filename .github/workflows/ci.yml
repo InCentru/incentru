@@ -389,6 +389,19 @@ jobs:
             packaging/desktop/build-tray.sh 0.0.0-ci darwin arm64 "$RUNNER_TEMP/release/incentru-tray_darwin_arm64"
             lipo -create -output "$RUNNER_TEMP/release/incentru-tray" "$RUNNER_TEMP/release/incentru-tray_darwin_amd64" "$RUNNER_TEMP/release/incentru-tray_darwin_arm64"
           fi
+      - name: Disk image
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
+        run: |
+          dir="$RUNNER_TEMP/release"; mnt="$RUNNER_TEMP/mnt"
+          packaging/macos/build-app.sh 0.0.0-ci "$RUNNER_TEMP/app/incentru" "$dir" "$dir/incentru-tray"
+          packaging/macos/build-dmg.sh "$dir" "$dir/incentru_macos.dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dir/incentru_macos.dmg"
+          codesign --verify --deep --strict --verbose=2 "$mnt/InCentru.app"
+          "$mnt/InCentru.app/Contents/MacOS/incentru" version
+          test "$(readlink "$mnt/Applications")" = /Applications
+          test -s "$mnt/Open incentru the first time.txt"
+          hdiutil detach "$mnt"
       - name: AppImage
         if: runner.os == 'Linux'
         run: |
@@ -401,6 +414,11 @@ jobs:
           test -x "$home/.local/bin/incentru" && test -x "$home/.local/bin/incentru-tray"
           "$RUNNER_TEMP/incentru_linux_amd64.AppImage" --appimage-extract >/dev/null
           desktop-file-validate squashfs-root/incentru.desktop
+          # The arm64 image can't start here, so this only checks that it is made, for the right
+          # processor. incentru stands in for the app, which is built on an arm64 machine.
+          CGO_ENABLED=0 GOARCH=arm64 go build -o "$RUNNER_TEMP/app/incentru_arm64" ./cmd/incentru
+          packaging/linux/build-appimage.sh 0.0.0-ci arm64 "$RUNNER_TEMP/app/incentru_arm64" "$RUNNER_TEMP/app/incentru_arm64" "$RUNNER_TEMP/incentru_linux_arm64.AppImage"
+          file "$RUNNER_TEMP/incentru_linux_arm64.AppImage" | grep "ARM aarch64"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:

@@ -1,13 +1,13 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 19,
   "key": "gitea",
   "name": "Gitea",
-  "version": "1.2.0",
+  "version": "1.19.0",
   "publisher": "incentru",
   "category": "code",
-  "description": "Find, add and suspend Gitea users, manage teams and organisation members, and open issues.",
+  "description": "Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#gitea",
   "logo": "logo.svg",
   "connection": {
@@ -29,7 +29,7 @@
         "group": "simple",
         "secret": true,
         "help": "An access token of the Gitea user incentru acts as. You can delete it at any time on the same page.",
-        "where": "Your avatar → Settings → Applications → Manage Access Tokens → Generate New Token: type incentru as the name, choose the permissions and click Generate Token.",
+        "where": "Your avatar → Settings → Applications → Manage Access Tokens → Generate New Token.",
         "link": {
           "label": "Open Applications in Gitea",
           "url": "{base_url}/user/settings/applications"
@@ -71,15 +71,14 @@
       }
     ],
     "setup": [
-      "Sign in to Gitea as the user incentru acts as: an account made for incentru. Make it a site administrator if it should create, suspend or delete users; otherwise an owner of the organisation is enough for teams.",
-      "Open your avatar → Settings → Applications.",
-      "Under Manage Access Tokens, type incentru as the token name and choose the permissions: user and organization for managing users and organisations, issue for opening issues. Choose Read and Write for each; for managing users also choose admin.",
-      "Click Generate Token and copy it: Gitea shows it only once. Paste it here with the address of your server."
+      "Sign in to Gitea as an account made for incentru. Managing teams needs an owner of the organisation, and creating, suspending or deleting users a site administrator.",
+      "Open Applications with the link by the token field and type incentru as the token name. Choose Read for user, and Read and Write for organization (teams and members), issue (issues and pull requests) and repository (repositories, branches, releases and workflow runs). Add Read and Write for admin only to manage users.",
+      "Click Generate Token and copy it: Gitea shows it only once."
     ],
     "problems": {
       "denied": {
         "title": "Gitea did not accept the token, or it lacks a permission.",
-        "fix": "Check that the token has not been deleted under Settings → Applications, and make a new one if needed. Check it has the permissions for what you ask of it (user, organization, issue, and admin for managing users); a user who is not a site administrator cannot create, suspend or delete users."
+        "fix": "Check that the token has not been deleted under Settings → Applications, and make a new one if needed. Check it has the permissions for what you ask of it (user, organization, repository, issue, and admin for managing users); a user who is not a site administrator cannot create, suspend or delete users. Changing who can see a repository or how its branches are protected needs an administrator of that repository."
       },
       "not_found": {
         "title": "This address does not answer as a Gitea server.",
@@ -91,6 +90,10 @@
       }
     }
   },
+  "recognise": {
+    "is": "a Gitea server",
+    "home": "(get(headers, 'set-cookie', '').contains('i_like_gitea') || text.contains('Powered by Gitea')) && !text.lowerAscii().contains('forgejo')"
+  },
   "capabilities": ["test"],
   "privacy": {"outside_content": true, "preset": "hide-personal"},
   "actions": {
@@ -100,7 +103,16 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"username": {"type": "string", "description": "the username, such as ada"}},
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Person",
+            "description": "the username, such as ada",
+            "x-help": "The user to look up.",
+            "x-kind": "person",
+            "x-field": "login"
+          }
+        },
         "required": ["username"]
       },
       "output_schema": {
@@ -135,9 +147,24 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "query": {"type": "string", "description": "the text to search for; all users when empty"},
-          "limit": {"type": "integer", "description": "how many to return; 50 when not given"},
-          "page": {"type": "integer", "description": "the page number, from 1; 1 when not given"}
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "the text to search for; all users when empty",
+            "x-help": "Part of a name, username or email; leave empty to list everyone."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many to return; 50 when not given",
+            "x-help": "How many to show on a page; 50 when left empty."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; 1 when not given",
+            "x-help": "Only for a long list: the next page to show."
+          }
         }
       },
       "output_schema": {
@@ -180,23 +207,60 @@
     "create_user": {
       "title": "Create a user",
       "description": "Creates a user. Needs a token of a site administrator.",
+      "undo": {"action": "delete_user", "input": {"username": "out.username"}},
+      "undo_note": "Undoing it deletes the user.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "username": {"type": "string", "description": "the username, such as ada"},
-          "email": {"type": "string", "description": "the email address, such as ada@example.org"},
-          "password": {"type": "string", "description": "the initial password"},
-          "full_name": {"type": "string", "description": "the full name, such as Ada Example"},
-          "must_change_password": {"type": "boolean", "description": "require a new password at first sign-in; true when not given"},
-          "send_notify": {"type": "boolean", "description": "email the user about the account; false when not given"}
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "the username, such as ada",
+            "x-help": "The name they will sign in with, such as ada."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "the email address, such as ada@example.org",
+            "x-help": "The new account's email address, such as ada@example.org."
+          },
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "the initial password",
+            "x-help": "The first password of the account."
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full name",
+            "description": "the full name, such as Ada Example",
+            "x-help": "Their first and last name, such as Ada Example."
+          },
+          "must_change_password": {
+            "type": "boolean",
+            "title": "New password required",
+            "description": "require a new password at first sign-in; true when not given",
+            "x-help": "Asks for a new password at first sign-in; on when left empty."
+          },
+          "send_notify": {
+            "type": "boolean",
+            "title": "Email the user",
+            "description": "email the user about the account; false when not given",
+            "x-help": "Sends them an email about the new account."
+          }
         },
         "required": ["username", "email", "password"]
       },
       "output_schema": {
         "type": "object",
-        "properties": {"id": {"type": "integer"}, "username": {"type": "string"}, "created": {"type": "boolean"}}
+        "properties": {
+          "id": {"type": "integer"},
+          "username": {"type": "string"},
+          "created": {"type": "boolean"},
+          "must_change": {"type": "boolean", "description": "whether Gitea asks for a new password at the first sign-in"}
+        }
       },
-      "classes": {"id": "identifier", "username": "identifier"},
+      "classes": {"id": "identifier", "username": "identifier", "must_change": "organisational"},
       "defaults": {"full_name": null, "must_change_password": true, "send_notify": false},
       "require": ["username", "email", "password"],
       "requests": [
@@ -207,47 +271,87 @@
           "json": "compact({'username': input.username, 'email': input.email, 'full_name': input.full_name, 'password': input.password, 'must_change_password': input.must_change_password == true, 'send_notify': input.send_notify == true})"
         }
       ],
-      "output": "{'id': get(r.create.body, 'id'), 'username': get(r.create.body, 'login'), 'created': true}"
+      "output": "{'id': get(r.create.body, 'id'), 'username': get(r.create.body, 'login'), 'created': true, 'must_change': input.must_change_password == true}"
     },
     "suspend_user": {
       "title": "Suspend a user",
       "description": "Stops a user from signing in. Needs a token of a site administrator.",
+      "undo": {"action": "unsuspend_user", "input": {"username": "input.username"}},
       "input_schema": {
         "type": "object",
-        "properties": {"username": {"type": "string", "description": "the username"}},
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Person",
+            "description": "the username",
+            "x-help": "Who to stop from signing in.",
+            "x-kind": "person",
+            "x-field": "login"
+          }
+        },
         "required": ["username"]
       },
-      "output_schema": {"type": "object", "properties": {"username": {"type": "string"}, "suspended": {"type": "boolean"}}},
-      "classes": {"username": "identifier", "suspended": "organisational"},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "username": {"type": "string"},
+          "suspended": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when they already were suspended"}
+        }
+      },
+      "classes": {"username": "identifier", "suspended": "organisational", "changed": "organisational"},
       "require": ["username"],
       "requests": [
-        {
-          "method": "PATCH",
-          "path": "'/admin/users/' + seg(input.username)",
-          "json": "{'prohibit_login': true}"
-        }
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.username)", "ok_status": [404]},
+        {"method": "PATCH", "path": "'/admin/users/' + seg(input.username)", "json": "{'prohibit_login': true}"}
       ],
-      "output": "{'username': input.username, 'suspended': true}"
+      "output": "{'username': input.username, 'suspended': true, 'changed': get(r.now.body, 'prohibit_login') != true}",
+      "preview": {
+        "read": "find_user",
+        "input": "{'username': input.username}",
+        "target": "before != null && text(before.full_name) != '' ? text(before.full_name) + ' (' + input.username + ')' : input.username",
+        "rows": "[{'field': 'Sign-in', 'before': before == null || before.found != true ? '' : (before.suspended == true ? 'blocked' : 'allowed'), 'after': 'blocked'}]"
+      }
     },
     "unsuspend_user": {
       "title": "Unsuspend a user",
       "description": "Lets a suspended user sign in again. Needs a token of a site administrator.",
+      "undo": {"action": "suspend_user", "input": {"username": "input.username"}},
       "input_schema": {
         "type": "object",
-        "properties": {"username": {"type": "string", "description": "the username"}},
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Person",
+            "description": "the username",
+            "x-help": "Who to let sign in again.",
+            "x-kind": "person",
+            "x-field": "login"
+          }
+        },
         "required": ["username"]
       },
-      "output_schema": {"type": "object", "properties": {"username": {"type": "string"}, "suspended": {"type": "boolean"}}},
-      "classes": {"username": "identifier", "suspended": "organisational"},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "username": {"type": "string"},
+          "suspended": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when they were not suspended"}
+        }
+      },
+      "classes": {"username": "identifier", "suspended": "organisational", "changed": "organisational"},
       "require": ["username"],
       "requests": [
-        {
-          "method": "PATCH",
-          "path": "'/admin/users/' + seg(input.username)",
-          "json": "{'prohibit_login': false}"
-        }
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.username)", "ok_status": [404]},
+        {"method": "PATCH", "path": "'/admin/users/' + seg(input.username)", "json": "{'prohibit_login': false}"}
       ],
-      "output": "{'username': input.username, 'suspended': false}"
+      "output": "{'username': input.username, 'suspended': false, 'changed': get(r.now.body, 'prohibit_login') != false}",
+      "preview": {
+        "read": "find_user",
+        "input": "{'username': input.username}",
+        "target": "before != null && text(before.full_name) != '' ? text(before.full_name) + ' (' + input.username + ')' : input.username",
+        "rows": "[{'field': 'Sign-in', 'before': before == null || before.found != true ? '' : (before.suspended == true ? 'blocked' : 'allowed'), 'after': 'allowed'}]"
+      }
     },
     "delete_user": {
       "title": "Delete a user",
@@ -255,10 +359,19 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "username": {"type": "string", "description": "the username"},
+          "username": {
+            "type": "string",
+            "title": "Person",
+            "description": "the username",
+            "x-help": "Whose account to delete.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
           "purge": {
             "type": "boolean",
-            "description": "also delete the user's repositories and other data; false when not given"
+            "title": "Delete their data",
+            "description": "also delete the user's repositories and other data; false when not given",
+            "x-help": "Also deletes their repositories and other data."
           }
         },
         "required": ["username"]
@@ -283,9 +396,24 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "organisation": {"type": "string", "description": "the organisation; the connection's default when not given"},
-          "limit": {"type": "integer", "description": "how many to return; 50 when not given"},
-          "page": {"type": "integer", "description": "the page number, from 1; 1 when not given"}
+          "organisation": {
+            "type": "string",
+            "title": "Organisation",
+            "description": "the organisation; the connection's default when not given",
+            "x-help": "Leave empty to use the one set on the connection."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many to return; 50 when not given",
+            "x-help": "How many to show on a page; 50 when left empty."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; 1 when not given",
+            "x-help": "Only for a long list: the next page to show."
+          }
         }
       },
       "output_schema": {
@@ -328,9 +456,31 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "organisation": {"type": "string", "description": "the organisation; the connection's default when not given"},
-          "limit": {"type": "integer", "description": "how many to return; 50 when not given"},
-          "page": {"type": "integer", "description": "the page number, from 1; 1 when not given"}
+          "organisation": {
+            "type": "string",
+            "title": "Organisation",
+            "description": "the organisation; the connection's default when not given",
+            "x-help": "Leave empty to use the one set on the connection."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many to return; 50 when not given",
+            "x-help": "How many to show on a page; 50 when left empty."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; 1 when not given",
+            "x-help": "Only for a long list: the next page to show."
+          },
+          "empty_without_organisation": {
+            "type": "boolean",
+            "title": "Empty without organisation",
+            "description": "return no teams, instead of failing, when there is no organisation; false when not given",
+            "x-help": "Shows no teams instead of an error when no organisation is set.",
+            "x-more": true
+          }
         }
       },
       "output_schema": {
@@ -353,46 +503,482 @@
         }
       },
       "classes": {"id": "identifier", "name": "personal", "permission": "organisational", "next_page": "identifier"},
-      "defaults": {"organisation": null, "limit": 50, "page": 1},
+      "defaults": {"organisation": null, "limit": 50, "page": 1, "empty_without_organisation": false},
       "checks": [
         {
-          "if": "!present(input.organisation) && !present(conn.organisation)",
+          "if": "!present(input.organisation) && !present(conn.organisation) && input.empty_without_organisation != true",
           "error": "'give the organisation, or set one on the connection'"
         }
       ],
-      "vars": [{"name": "org", "expr": "text(first([input.organisation, conn.organisation]))"}],
+      "vars": [{"name": "org", "expr": "present(input.organisation) || present(conn.organisation) ? text(first([input.organisation, conn.organisation])) : ''"}],
       "requests": [
         {
           "name": "list",
+          "when": "v.org != ''",
           "method": "GET",
           "path": "'/orgs/' + seg(v.org) + '/teams'",
           "query": {"limit": "int(input.limit)", "page": "int(input.page)"}
         }
       ],
-      "output": "cel.bind(ts, objects(r.list.body), {'teams': ts.map(t, {'id': get(t, 'id'), 'name': get(t, 'name'), 'description': get(t, 'description'), 'permission': get(t, 'permission')}), 'next_page': size(ts) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(ts)})"
+      "output": "v.org == '' ? {'teams': [], 'next_page': null, 'count': 0} : cel.bind(ts, objects(r.list.body), {'teams': ts.map(t, {'id': get(t, 'id'), 'name': get(t, 'name'), 'description': get(t, 'description'), 'permission': get(t, 'permission')}), 'next_page': size(ts) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(ts)})"
+    },
+    "list_people": {
+      "title": "List people",
+      "description": "Lists the organisation's people, a page at a time; with none set, all users for a site administrator, else only the account.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many to return; 50 when not given",
+            "x-help": "How many to show on a page; 50 when left empty."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; 1 when not given",
+            "x-help": "Only for a long list: the next page to show."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "integer"},
+                "username": {"type": "string"},
+                "full_name": {"type": "string"},
+                "email": {"type": "string"},
+                "is_admin": {
+                  "type": ["boolean", "null"],
+                  "description": "empty when the token's account may not see it: only a site administrator sees it for others"
+                },
+                "suspended": {
+                  "type": ["boolean", "null"],
+                  "description": "empty when the token's account may not see it"
+                },
+                "created": {"type": "string"},
+                "last_sign_in": {
+                  "type": ["string", "null"],
+                  "description": "empty when never, or when the token's account may not see it"
+                }
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "username": "identifier",
+        "full_name": "personal",
+        "email": "personal",
+        "is_admin": "organisational",
+        "suspended": "organisational",
+        "created": "organisational",
+        "next_page": "identifier",
+        "last_sign_in": "organisational"
+      },
+      "defaults": {"limit": 50, "page": 1},
+      "vars": [{"name": "org", "expr": "present(conn.organisation) ? text(conn.organisation) : ''"}],
+      "requests": [
+        {"name": "me", "when": "v.org == ''", "method": "GET", "path": "'/user'"},
+        {
+          "name": "members",
+          "when": "v.org != ''",
+          "method": "GET",
+          "path": "'/orgs/' + seg(v.org) + '/members'",
+          "query": {"limit": "int(input.limit)", "page": "int(input.page)"}
+        },
+        {
+          "name": "all",
+          "when": "v.org == '' && get(r.me.body, 'is_admin', false) == true",
+          "method": "GET",
+          "path": "'/users/search'",
+          "query": {"limit": "int(input.limit)", "page": "int(input.page)"}
+        },
+        {
+          "name": "who",
+          "when": "v.org != ''",
+          "method": "GET",
+          "path": "'/user'",
+          "ok_status": [401, 403]
+        }
+      ],
+      "output": "cel.bind(us, v.org != '' ? objects(r.members.body) : (get(r.me.body, 'is_admin', false) == true ? objects(get(r.all.body, 'data')) : (int(input.page) > 1 ? [] : [r.me.body])), cel.bind(me, v.org == '' ? obj(r.me.body) : r.who.status == 200 ? obj(r.who.body) : {}, {'users': us.map(u, cel.bind(told, get(me, 'is_admin') == true || (get(me, 'id') != null && get(me, 'id') == get(u, 'id')), {'id': get(u, 'id'), 'username': get(u, 'login'), 'full_name': get(u, 'full_name'), 'email': get(u, 'email'), 'is_admin': told ? get(u, 'is_admin') : null, 'suspended': told ? get(u, 'prohibit_login') : null, 'created': get(u, 'created'), 'last_sign_in': cel.bind(t, text(get(u, 'last_login')), !told || t == '' || t.startsWith('0001-') || t.startsWith('1970-') ? null : dyn(t))})), 'next_page': (v.org != '' || get(r.me.body, 'is_admin', false) == true) && size(us) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(us)}))"
+    },
+    "list_team_members": {
+      "title": "List a team's members",
+      "description": "Lists the members of a team, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "integer",
+            "title": "Team",
+            "description": "the team's id, as List teams shows it",
+            "x-help": "The team whose members you want.",
+            "x-kind": "group"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many to return; 50 when not given",
+            "x-help": "How many to show on a page; 50 when left empty."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; 1 when not given",
+            "x-help": "Only for a long list: the next page to show."
+          }
+        },
+        "required": ["team_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"id": {"type": "integer"}, "username": {"type": "string"}}
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"id": "identifier", "username": "identifier", "next_page": "identifier"},
+      "defaults": {"limit": 50, "page": 1},
+      "require": ["team_id"],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/teams/' + seg(text(input.team_id)) + '/members'",
+          "query": {"limit": "int(input.limit)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(m, {'id': get(m, 'id'), 'username': get(m, 'login')}), 'next_page': size(ms) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(ms)})"
+    },
+    "get_team_member": {
+      "title": "See if someone is in a team",
+      "description": "Says whether a user is in a team, with the names of both.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team name, such as developers; or give team_id",
+            "x-help": "Pick it, or type its name.",
+            "x-kind": "group",
+            "x-field": "title"
+          },
+          "team_id": {
+            "type": "string",
+            "title": "Team ID",
+            "description": "the team id, as list_teams gives it; or give team",
+            "x-help": "Only if you know the ID and not the name.",
+            "x-more": true
+          },
+          "username": {
+            "type": "string",
+            "title": "Person",
+            "description": "the username",
+            "x-help": "Who to look for in the team.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "organisation": {
+            "type": "string",
+            "title": "Organisation",
+            "description": "the organisation; the connection's default when not given",
+            "x-help": "Leave empty to use the one set on the connection.",
+            "x-more": true
+          }
+        },
+        "required": ["username"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string"},
+          "team": {"type": "string"},
+          "username": {"type": "string"},
+          "full_name": {"type": "string"},
+          "member": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "team_id": "identifier",
+        "team": "identifier",
+        "username": "identifier",
+        "full_name": "personal",
+        "member": "organisational"
+      },
+      "require": ["username"],
+      "defaults": {"team_id": null, "team": null, "organisation": null},
+      "checks": [
+        {"if": "!present(input.team_id) && !present(input.team)", "error": "'give the team, or its name'"},
+        {
+          "if": "!present(input.team_id) && !present(input.organisation) && !present(conn.organisation)",
+          "error": "'give the organisation, or set one on the connection'"
+        }
+      ],
+      "vars": [{"name": "org", "expr": "text(first([input.organisation, conn.organisation]))"}],
+      "requests": [
+        {
+          "name": "team",
+          "when": "!present(input.team_id)",
+          "method": "GET",
+          "path": "'/orgs/' + seg(v.org) + '/teams/search'",
+          "query": {"q": "input.team"},
+          "after": [
+            {
+              "if": "!objects(get(r.team.body, 'data')).exists(t, get(t, 'name') == input.team)",
+              "error": "'there is no team ' + input.team + ' in ' + v.org",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "found",
+          "method": "GET",
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id))"
+        },
+        {"name": "user", "method": "GET", "path": "'/users/' + seg(input.username)", "ok_status": [404]},
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id)) + '/members/' + seg(input.username)",
+          "ok_status": [404]
+        }
+      ],
+      "output": "{'team_id': text(r.found.body.id), 'team': text(get(r.found.body, 'name')), 'username': text(first([get(r.user.body, 'login'), input.username])), 'full_name': text(get(r.user.body, 'full_name')), 'member': r.now.status != 404.0}"
+    },
+    "list_issues": {
+      "title": "List issues and pull requests",
+      "description": "Lists open and closed issues and pull requests in the organisation's repositories, or the account's, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "title": "Since",
+            "description": "only those updated since this ISO 8601 time, such as 2026-01-31T00:00:00Z",
+            "x-help": "Only those changed since this time, such as 2026-01-31T00:00:00Z."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many to return; 50 when not given",
+            "x-help": "How many to show on a page; 50 when left empty."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; 1 when not given",
+            "x-help": "Only for a long list: the next page to show."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "integer"},
+                "number": {"type": "integer"},
+                "title": {"type": "string"},
+                "state": {"type": "string"},
+                "type": {"type": "string"},
+                "repository": {"type": "string"},
+                "url": {"type": "string"},
+                "author": {"type": "string"},
+                "assignees": {"type": "array", "items": {"type": "string"}},
+                "created": {"type": "string"},
+                "updated": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "number": "identifier",
+        "title": "text",
+        "state": "organisational",
+        "type": "organisational",
+        "repository": "identifier",
+        "url": "identifier",
+        "author": "identifier",
+        "assignees": "identifier",
+        "created": "organisational",
+        "updated": "organisational",
+        "next_page": "identifier"
+      },
+      "defaults": {"since": null, "limit": 50, "page": 1},
+      "vars": [{"name": "org", "expr": "present(conn.organisation) ? text(conn.organisation) : ''"}],
+      "requests": [
+        {"name": "me", "when": "v.org == ''", "method": "GET", "path": "'/user'"},
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/repos/issues/search'",
+          "query": {
+            "owner": "v.org != '' ? v.org : text(r.me.body.login)",
+            "state": "'all'",
+            "since": "input.since",
+            "limit": "int(input.limit)",
+            "page": "int(input.page)"
+          }
+        }
+      ],
+      "output": "cel.bind(iss, objects(r.list.body), {'issues': iss.map(i, {'id': get(i, 'id'), 'number': get(i, 'number'), 'title': get(i, 'title'), 'state': get(i, 'state'), 'type': 'pull_request' in i && i.pull_request != null ? 'pull request' : 'issue', 'repository': get(get(i, 'repository'), 'full_name'), 'url': get(i, 'html_url'), 'author': get(get(i, 'user'), 'login'), 'assignees': objects(get(i, 'assignees')).map(a, get(a, 'login')), 'created': get(i, 'created_at'), 'updated': get(i, 'updated_at')}), 'next_page': size(iss) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(iss)})"
+    },
+    "list_repositories": {
+      "title": "List repositories",
+      "description": "Lists the repositories of the organisation, or of the account when no organisation is set, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many to return; 50 when not given",
+            "x-help": "How many to show on a page; 50 when left empty."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; 1 when not given",
+            "x-help": "Only for a long list: the next page to show."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "repositories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "integer"},
+                "repository": {"type": "string"},
+                "visibility": {"type": "string"},
+                "archived": {"type": "boolean"},
+                "url": {"type": "string"},
+                "updated": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "repository": "identifier",
+        "visibility": "organisational",
+        "archived": "organisational",
+        "url": "identifier",
+        "updated": "organisational",
+        "next_page": "identifier"
+      },
+      "defaults": {"limit": 50, "page": 1},
+      "vars": [{"name": "org", "expr": "present(conn.organisation) ? text(conn.organisation) : ''"}],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "v.org != '' ? '/orgs/' + seg(v.org) + '/repos' : '/user/repos'",
+          "query": {"limit": "int(input.limit)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(rs, objects(r.list.body), {'repositories': rs.map(x, {'id': get(x, 'id'), 'repository': get(x, 'full_name'), 'visibility': get(x, 'private', false) ? 'private' : 'public', 'archived': get(x, 'archived', false), 'url': get(x, 'html_url'), 'updated': get(x, 'updated_at')}), 'next_page': size(rs) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(rs)})"
     },
     "add_to_team": {
       "title": "Add a user to a team",
       "description": "Adds a user to a team of an organisation.",
+      "undo": {"action": "remove_from_team", "input": {"team_id": "out.team_id", "username": "input.username"}},
       "input_schema": {
         "type": "object",
         "properties": {
-          "team": {"type": "string", "description": "the team name, such as developers"},
-          "username": {"type": "string", "description": "the username"},
-          "organisation": {"type": "string", "description": "the organisation; the connection's default when not given"}
+          "team": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team name, such as developers; or give team_id",
+            "x-help": "Pick it, or type its name.",
+            "x-kind": "group",
+            "x-field": "title"
+          },
+          "team_id": {
+            "type": "string",
+            "title": "Team ID",
+            "description": "the team id, as list_teams gives it; or give team",
+            "x-help": "Only if you know the ID and not the name.",
+            "x-more": true
+          },
+          "username": {
+            "type": "string",
+            "title": "Person",
+            "description": "the username",
+            "x-help": "Who to add to the team.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "organisation": {
+            "type": "string",
+            "title": "Organisation",
+            "description": "the organisation; the connection's default when not given",
+            "x-help": "Leave empty to use the one set on the connection.",
+            "x-more": true
+          }
         },
-        "required": ["team", "username"]
+        "required": ["username"]
       },
       "output_schema": {
         "type": "object",
-        "properties": {"team": {"type": "string"}, "username": {"type": "string"}, "added": {"type": "boolean"}}
+        "properties": {
+          "team_id": {"type": "string"},
+          "team": {"type": "string"},
+          "username": {"type": "string"},
+          "added": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when they already were in the team"}
+        }
       },
-      "classes": {"team": "identifier", "username": "identifier", "added": "organisational"},
-      "defaults": {"organisation": null},
-      "require": ["team", "username"],
+      "classes": {
+        "team_id": "identifier",
+        "team": "identifier",
+        "username": "identifier",
+        "added": "organisational",
+        "changed": "organisational"
+      },
+      "defaults": {"team_id": null, "team": null, "organisation": null},
+      "require": ["username"],
       "checks": [
+        {"if": "!present(input.team_id) && !present(input.team)", "error": "'give the team, or its name'"},
         {
-          "if": "!present(input.organisation) && !present(conn.organisation)",
+          "if": "!present(input.team_id) && !present(input.organisation) && !present(conn.organisation)",
           "error": "'give the organisation, or set one on the connection'"
         }
       ],
@@ -400,6 +986,7 @@
       "requests": [
         {
           "name": "team",
+          "when": "!present(input.team_id)",
           "method": "GET",
           "path": "'/orgs/' + seg(v.org) + '/teams/search'",
           "query": {"q": "input.team"},
@@ -412,34 +999,89 @@
           ]
         },
         {
+          "name": "now",
+          "method": "GET",
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id)) + '/members/' + seg(input.username)",
+          "ok_status": [404]
+        },
+        {
+          "name": "add",
+          "when": "r.now.status == 404.0",
           "method": "PUT",
-          "path": "'/teams/' + seg(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id) + '/members/' + seg(input.username)"
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id)) + '/members/' + seg(input.username)"
         }
       ],
-      "output": "{'team': input.team, 'username': input.username, 'added': true}"
+      "output": "{'team_id': present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id), 'team': input.team, 'username': input.username, 'added': true, 'changed': 'add' in r}",
+      "preview": {
+        "read": "get_team_member",
+        "input": "{'team_id': input.team_id, 'team': input.team, 'username': input.username, 'organisation': input.organisation}",
+        "target": "before != null && text(before.full_name) != '' ? text(before.full_name) + ' (' + input.username + ')' : input.username",
+        "rows": "[{'field': 'Team', 'before': before != null && before.member == true ? text(first([before == null ? '' : text(before.team), input.team, input.team_id])) : '', 'after': text(first([before == null ? '' : text(before.team), input.team, input.team_id]))}]"
+      }
     },
     "remove_from_team": {
       "title": "Remove a user from a team",
       "description": "Removes a user from a team of an organisation. Nothing changes if they are not a member.",
+      "undo": {"action": "add_to_team", "input": {"team_id": "out.team_id", "username": "input.username"}},
       "input_schema": {
         "type": "object",
         "properties": {
-          "team": {"type": "string", "description": "the team name, such as developers"},
-          "username": {"type": "string", "description": "the username"},
-          "organisation": {"type": "string", "description": "the organisation; the connection's default when not given"}
+          "team": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team name, such as developers; or give team_id",
+            "x-help": "Pick it, or type its name.",
+            "x-kind": "group",
+            "x-field": "title"
+          },
+          "team_id": {
+            "type": "string",
+            "title": "Team ID",
+            "description": "the team id, as list_teams gives it; or give team",
+            "x-help": "Only if you know the ID and not the name.",
+            "x-more": true
+          },
+          "username": {
+            "type": "string",
+            "title": "Person",
+            "description": "the username",
+            "x-help": "Who to take out of the team.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "organisation": {
+            "type": "string",
+            "title": "Organisation",
+            "description": "the organisation; the connection's default when not given",
+            "x-help": "Leave empty to use the one set on the connection.",
+            "x-more": true
+          }
         },
-        "required": ["team", "username"]
+        "required": ["username"]
       },
       "output_schema": {
         "type": "object",
-        "properties": {"team": {"type": "string"}, "username": {"type": "string"}, "removed": {"type": "boolean"}}
+        "properties": {
+          "team_id": {"type": "string"},
+          "team": {"type": "string"},
+          "username": {"type": "string"},
+          "removed": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when they were not in the team"}
+        }
       },
-      "classes": {"team": "identifier", "username": "identifier", "removed": "organisational"},
-      "defaults": {"organisation": null},
-      "require": ["team", "username"],
+      "classes": {
+        "team_id": "identifier",
+        "team": "identifier",
+        "username": "identifier",
+        "removed": "organisational",
+        "changed": "organisational"
+      },
+      "defaults": {"team_id": null, "team": null, "organisation": null},
+      "require": ["username"],
       "checks": [
+        {"if": "!present(input.team_id) && !present(input.team)", "error": "'give the team, or its name'"},
         {
-          "if": "!present(input.organisation) && !present(conn.organisation)",
+          "if": "!present(input.team_id) && !present(input.organisation) && !present(conn.organisation)",
           "error": "'give the organisation, or set one on the connection'"
         }
       ],
@@ -447,6 +1089,7 @@
       "requests": [
         {
           "name": "team",
+          "when": "!present(input.team_id)",
           "method": "GET",
           "path": "'/orgs/' + seg(v.org) + '/teams/search'",
           "query": {"q": "input.team"},
@@ -459,26 +1102,63 @@
           ]
         },
         {
+          "name": "now",
+          "method": "GET",
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id)) + '/members/' + seg(input.username)",
+          "ok_status": [404]
+        },
+        {
+          "name": "remove",
+          "when": "r.now.status != 404.0",
           "method": "DELETE",
-          "path": "'/teams/' + seg(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id) + '/members/' + seg(input.username)",
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id)) + '/members/' + seg(input.username)",
           "ok_status": [404]
         }
       ],
-      "output": "{'team': input.team, 'username': input.username, 'removed': true}"
+      "output": "{'team_id': present(input.team_id) ? text(input.team_id) : text(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id), 'team': input.team, 'username': input.username, 'removed': true, 'changed': 'remove' in r && r.remove.status != 404.0}",
+      "preview": {
+        "read": "get_team_member",
+        "input": "{'team_id': input.team_id, 'team': input.team, 'username': input.username, 'organisation': input.organisation}",
+        "target": "before != null && text(before.full_name) != '' ? text(before.full_name) + ' (' + input.username + ')' : input.username",
+        "rows": "[{'field': 'Team', 'before': before != null && before.member != true ? '' : text(first([before == null ? '' : text(before.team), input.team, input.team_id])), 'after': ''}]"
+      }
     },
     "create_issue": {
       "title": "Create an issue",
+      "about": "Issues and pull requests",
       "description": "Opens an issue in a repository.",
       "input_schema": {
         "type": "object",
         "properties": {
           "repository": {
             "type": "string",
-            "description": "the repository as owner/name, such as example-org/example-repo; just the name when the organisation is set"
+            "title": "Repository",
+            "description": "the repository as owner/name, such as example-org/example-repo; just the name when the organisation is set",
+            "x-help": "Pick it, or type owner/name; the name is enough when an organisation is set.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
           },
-          "title": {"type": "string", "description": "the issue title"},
-          "body": {"type": "string", "description": "the issue text"},
-          "organisation": {"type": "string", "description": "the owner of the repository when it is given without one"}
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "the issue title",
+            "x-help": "A short line saying what the issue is about."
+          },
+          "body": {
+            "type": "string",
+            "title": "Description",
+            "description": "the issue text",
+            "x-help": "The details of the issue.",
+            "x-long": true
+          },
+          "organisation": {
+            "type": "string",
+            "title": "Organisation",
+            "description": "the owner of the repository when it is given without one",
+            "x-help": "The owner of the repository, if you gave only its name.",
+            "x-more": true
+          }
         },
         "required": ["repository", "title"]
       },
@@ -514,6 +1194,981 @@
         }
       ],
       "output": "{'number': get(r.create.body, 'number'), 'url': get(r.create.body, 'html_url'), 'created': true}"
+    },
+    "get_repository": {
+      "title": "Get a repository",
+      "description": "Reads a repository: public or private, default branch, archived, stars and forks. In a private organisation, even a public one is seen only by members.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "the repository: a name in the connection's organisation, or owner/name, such as example-org/website",
+            "x-help": "Pick it, or type owner/name; the name is enough when an organisation is set.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
+          }
+        },
+        "required": ["repository"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {"type": "string"},
+          "id": {"type": "string"},
+          "url": {"type": "string"},
+          "visibility": {"type": "string"},
+          "organisation_private": {"type": "boolean"},
+          "default_branch": {"type": "string"},
+          "archived": {"type": "boolean"},
+          "description": {"type": "string"},
+          "stars": {"type": "integer"},
+          "forks": {"type": "integer"},
+          "updated": {"type": "string"}
+        }
+      },
+      "classes": {
+        "repository": "identifier",
+        "id": "identifier",
+        "url": "identifier",
+        "default_branch": "identifier",
+        "visibility": "organisational",
+        "organisation_private": "organisational",
+        "archived": "organisational",
+        "stars": "organisational",
+        "forks": "organisational",
+        "updated": "organisational",
+        "description": "text"
+      },
+      "require": ["repository"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "!text(input.repository).contains('/') && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [{"name": "get", "method": "GET", "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo)"}],
+      "output": "cel.bind(x, r.get.body, {'repository': get(x, 'full_name'), 'id': get(x, 'id'), 'url': get(x, 'html_url'), 'visibility': get(x, 'private', false) ? 'private' : 'public', 'organisation_private': get(x, 'internal', false), 'default_branch': get(x, 'default_branch'), 'archived': get(x, 'archived', false), 'description': get(x, 'description'), 'stars': get(x, 'stars_count'), 'forks': get(x, 'forks_count'), 'updated': get(x, 'updated_at')})"
+    },
+    "list_pull_requests": {
+      "title": "List open pull requests",
+      "about": "Issues and pull requests",
+      "description": "Lists open pull requests of the organisation (else the account) or one repository, newest first. Days are in UTC.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "only this repository: a name in the connection's organisation, or owner/name; all when empty",
+            "x-help": "Pick it, or type its name; leave empty to look in all of them.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
+          },
+          "not_updated_since": {
+            "type": "string",
+            "title": "Unchanged since",
+            "description": "only those with no change since the start of this day",
+            "x-help": "Only those with no change since this day.",
+            "format": "date"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; next_page of the previous page",
+            "x-help": "Only for a long list: the next page to show."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "pull_requests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "repository": {"type": "string"},
+                "number": {"type": "integer"},
+                "title": {"type": "string"},
+                "url": {"type": "string"},
+                "author": {"type": "string"},
+                "draft": {"type": "boolean"},
+                "created": {"type": "string"},
+                "updated": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "repository": "identifier",
+        "number": "identifier",
+        "url": "identifier",
+        "author": "identifier",
+        "next_page": "identifier",
+        "title": "text",
+        "draft": "organisational",
+        "created": "organisational",
+        "updated": "organisational"
+      },
+      "defaults": {"repository": null, "not_updated_since": null, "page": 1},
+      "checks": [
+        {
+          "if": "present(input.repository) && !text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "present(input.repository) && !text(input.repository).contains('/') && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        },
+        {
+          "if": "present(input.not_updated_since) && !text(input.not_updated_since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give not_updated_since as year-month-day, such as 2026-11-01.'"
+        }
+      ],
+      "vars": [
+        {"name": "org", "expr": "present(conn.organisation) ? text(conn.organisation) : ''"},
+        {
+          "name": "owner",
+          "expr": "!present(input.repository) ? '' : text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "!present(input.repository) ? '' : text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {"name": "me", "when": "!present(input.repository) && v.org == ''", "method": "GET", "path": "'/user'"},
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "present(input.repository) ? '/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/issues' : '/repos/issues/search'",
+          "query": {
+            "owner": "present(input.repository) ? null : dyn(v.org != '' ? v.org : text(r.me.body.login))",
+            "type": "'pulls'",
+            "state": "'open'",
+            "before": "present(input.not_updated_since) ? dyn(input.not_updated_since + 'T00:00:00Z') : null",
+            "limit": "50",
+            "page": "int(input.page)"
+          },
+          "ok_status": [400],
+          "after": [
+            {
+              "if": "r.list.status == 400 && text(get(r.list.body, 'message')).contains('does not exist')",
+              "code": "not_found",
+              "error": "'Gitea has no such organisation or user. ' + text(get(r.list.body, 'message'))"
+            },
+            {
+              "if": "r.list.status == 400",
+              "code": "invalid_input",
+              "error": "'Gitea refused the request. ' + text(get(r.list.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(ps, objects(r.list.body), {'pull_requests': ps.map(p, {'repository': get(p, 'repository.full_name'), 'number': get(p, 'number'), 'title': get(p, 'title'), 'url': get(p, 'html_url'), 'author': get(p, 'user.login'), 'draft': get(p, 'pull_request.draft', false), 'created': get(p, 'created_at'), 'updated': get(p, 'updated_at')}), 'next_page': cel.bind(n, linkNext(r.list, 'page'), n == null ? null : dyn(int(text(n)))), 'count': size(ps)})"
+    },
+    "failing_workflow_runs": {
+      "title": "List failed workflow runs",
+      "description": "Lists Actions runs failed since a UTC day, newest first, for the organisation, account or one repository. A page may be empty and not the last.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "title": "Since",
+            "description": "the first day to look at",
+            "x-help": "The first day to look at.",
+            "format": "date"
+          },
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "only this repository: a name in the connection's organisation, or owner/name; all when empty",
+            "x-help": "Pick it, or type its name; leave empty to look in all of them.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; next_page of the previous page",
+            "x-help": "Only for a long list: the next page to show."
+          }
+        },
+        "required": ["since"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "repository": {"type": "string"},
+                "workflow": {"type": "string"},
+                "run_id": {"type": "integer"},
+                "title": {"type": "string"},
+                "branch": {"type": "string"},
+                "event": {"type": "string"},
+                "started_by": {"type": "string"},
+                "started": {"type": "string"},
+                "url": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "runs": "organisational",
+        "workflow": "organisational",
+        "event": "organisational",
+        "started": "organisational",
+        "repository": "identifier",
+        "run_id": "identifier",
+        "branch": "identifier",
+        "started_by": "identifier",
+        "url": "identifier",
+        "next_page": "identifier",
+        "title": "text"
+      },
+      "defaults": {"repository": null, "page": 1},
+      "require": ["since"],
+      "checks": [
+        {
+          "if": "!text(input.since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give since as year-month-day, such as 2026-12-01.'"
+        },
+        {
+          "if": "present(input.repository) && !text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "present(input.repository) && !text(input.repository).contains('/') && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        }
+      ],
+      "vars": [
+        {"name": "org", "expr": "present(conn.organisation) ? text(conn.organisation) : ''"},
+        {
+          "name": "owner",
+          "expr": "!present(input.repository) ? '' : text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "!present(input.repository) ? '' : text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "present(input.repository) ? '/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/actions/runs' : (v.org != '' ? '/orgs/' + seg(v.org) + '/actions/runs' : '/user/actions/runs')",
+          "query": {"status": "'failure'", "limit": "50", "page": "int(input.page)"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.list.status == 404",
+              "code": "not_found",
+              "error": "'Gitea has no runs to list here: the repository or organisation does not exist, the account cannot see it, Actions are off, or this version of Gitea is too old to list them.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(all, objects(get(r.list.body, 'workflow_runs', [])), cel.bind(ws, all.filter(w, ((text(get(w, 'started_at', '')) == '' || text(get(w, 'started_at')).startsWith('0001') ? text(first([get(w, 'created_at'), get(w, 'completed_at'), ''])) : text(get(w, 'started_at'))) == '' || timestamp((text(get(w, 'started_at', '')) == '' || text(get(w, 'started_at')).startsWith('0001') ? text(first([get(w, 'created_at'), get(w, 'completed_at'), ''])) : text(get(w, 'started_at')))) >= timestamp(input.since + 'T00:00:00Z'))), {'runs': ws.map(w, {'repository': get(w, 'repository.full_name'), 'workflow': text(get(w, 'path', '')).split('@')[0], 'run_id': get(w, 'id'), 'title': get(w, 'display_title'), 'branch': get(w, 'head_branch'), 'event': get(w, 'event'), 'started_by': first([get(w, 'trigger_actor.login'), get(w, 'actor.login')]), 'started': (text(get(w, 'started_at', '')) == '' || text(get(w, 'started_at')).startsWith('0001') ? text(first([get(w, 'created_at'), get(w, 'completed_at'), ''])) : text(get(w, 'started_at'))), 'url': get(w, 'html_url')}), 'next_page': size(all) > 0 && int(get(r.list.body, 'total_count', 0)) > size(all) * int(input.page) && [all[size(all) - 1]].all(w, ((text(get(w, 'started_at', '')) == '' || text(get(w, 'started_at')).startsWith('0001') ? text(first([get(w, 'created_at'), get(w, 'completed_at'), ''])) : text(get(w, 'started_at'))) == '' || timestamp((text(get(w, 'started_at', '')) == '' || text(get(w, 'started_at')).startsWith('0001') ? text(first([get(w, 'created_at'), get(w, 'completed_at'), ''])) : text(get(w, 'started_at')))) >= timestamp(input.since + 'T00:00:00Z'))) ? dyn(int(input.page) + 1) : null, 'count': size(ws)}))"
+    },
+    "make_repository_public": {
+      "title": "Make a repository public",
+      "description": "Makes a repository and its forks, others' too, public to all who reach the server; a non-public organisation still limits this. First check history for secrets.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "the repository: a name in the connection's organisation, or owner/name, such as example-org/website",
+            "x-help": "Pick it, or type owner/name; the name is enough when an organisation is set.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
+          }
+        },
+        "required": ["repository"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"repository": {"type": "string"}, "visibility": {"type": "string"}}
+      },
+      "classes": {"repository": "identifier", "visibility": "organisational"},
+      "require": ["repository"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "!text(input.repository).contains('/') && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "set",
+          "method": "PATCH",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo)",
+          "json": "{'private': false}",
+          "ok_status": [422],
+          "after": [
+            {
+              "if": "r.set.status == 422",
+              "code": "permission_denied",
+              "error": "'Gitea did not allow it: the organisation may let only its owners change who can see its repositories, or the server may keep all repositories private. ' + text(get(r.set.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(x, r.set.body, {'repository': get(x, 'full_name'), 'visibility': get(x, 'private', false) ? 'private' : 'public'})",
+      "preview": {
+        "read": "get_repository",
+        "input": "{'repository': input.repository}",
+        "target": "before == null ? text(input.repository) : text(get(before, 'repository', input.repository))",
+        "rows": "[{'field': 'Visibility', 'before': get(before, 'visibility') == 'public' ? 'public' : get(before, 'visibility') == 'private' ? 'private' : '', 'after': 'public'}] + (int(get(before, 'forks', 0)) > 0 ? [{'field': 'Forks of it', 'before': text(get(before, 'forks')), 'after': 'become public too'}] : [])"
+      },
+      "always_approve": true,
+      "undo_note": "You can make the repository private again, but anyone may have copied it while it was public."
+    },
+    "make_repository_private": {
+      "title": "Make a repository private",
+      "description": "Makes a repository and its forks private, seen only by the owner, collaborators and teams with access; stars and watches are removed.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "the repository: a name in the connection's organisation, or owner/name, such as example-org/website",
+            "x-help": "Pick it, or type owner/name; the name is enough when an organisation is set.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
+          }
+        },
+        "required": ["repository"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"repository": {"type": "string"}, "visibility": {"type": "string"}}
+      },
+      "classes": {"repository": "identifier", "visibility": "organisational"},
+      "require": ["repository"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "!text(input.repository).contains('/') && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "set",
+          "method": "PATCH",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo)",
+          "json": "{'private': true}",
+          "ok_status": [422],
+          "after": [
+            {
+              "if": "r.set.status == 422",
+              "code": "permission_denied",
+              "error": "'Gitea did not allow it: the organisation may let only its owners change who can see its repositories, or the server may keep all repositories private. ' + text(get(r.set.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(x, r.set.body, {'repository': get(x, 'full_name'), 'visibility': get(x, 'private', false) ? 'private' : 'public'})",
+      "preview": {
+        "read": "get_repository",
+        "input": "{'repository': input.repository}",
+        "target": "before == null ? text(input.repository) : text(get(before, 'repository', input.repository))",
+        "rows": "[{'field': 'Visibility', 'before': get(before, 'visibility') == 'public' ? 'public' : get(before, 'visibility') == 'private' ? 'private' : '', 'after': 'private'}] + (int(get(before, 'forks', 0)) > 0 ? [{'field': 'Forks of it', 'before': text(get(before, 'forks')), 'after': 'become private too'}] : [])"
+      },
+      "undo_note": "You can make the repository public again, and its forks with it, but the stars and watches are gone."
+    },
+    "get_branch_protection": {
+      "title": "Show a branch's protection",
+      "description": "Shows a branch's protection rule: approvals, checks, direct and force pushes, and if it covers several branches. Needs repository administrator.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "the repository: a name in the connection's organisation, or owner/name, such as example-org/website",
+            "x-help": "Pick it, or type owner/name; the name is enough when an organisation is set.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
+          },
+          "branch": {
+            "type": "string",
+            "title": "Branch",
+            "description": "the branch, such as main",
+            "x-help": "The name of the branch, such as main."
+          }
+        },
+        "required": ["repository", "branch"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {"type": "string"},
+          "branch": {"type": "string"},
+          "protected": {"type": "boolean"},
+          "rule": {"type": "string"},
+          "by_wildcard": {"type": "boolean"},
+          "required_reviews": {"type": "integer"},
+          "required_checks": {"type": "array", "items": {"type": "string"}},
+          "pushes_allowed": {
+            "type": "boolean",
+            "description": "whether people who can write to the repository may push directly"
+          },
+          "push_limited": {"type": "boolean", "description": "only some people or teams may push directly"},
+          "force_pushes_allowed": {"type": "boolean"},
+          "admins_included": {
+            "type": "boolean",
+            "description": "whether administrators are bound by the rule when they merge"
+          }
+        }
+      },
+      "classes": {
+        "repository": "identifier",
+        "branch": "identifier",
+        "rule": "identifier",
+        "protected": "organisational",
+        "by_wildcard": "organisational",
+        "required_reviews": "organisational",
+        "required_checks": "organisational",
+        "pushes_allowed": "organisational",
+        "push_limited": "organisational",
+        "force_pushes_allowed": "organisational",
+        "admins_included": "organisational"
+      },
+      "require": ["repository", "branch"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "!text(input.repository).contains('/') && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "branch",
+          "method": "GET",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/branches/' + seg(input.branch)",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.branch.status == 404",
+              "code": "not_found",
+              "error": "'there is no such repository or branch, or the account cannot see it. ' + text(get(r.branch.body, 'message'))"
+            }
+          ]
+        },
+        {
+          "name": "rule",
+          "when": "present(get(r.branch.body, 'effective_branch_protection_name'))",
+          "method": "GET",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/branch_protections/' + seg(text(get(r.branch.body, 'effective_branch_protection_name')))",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.rule.status == 403",
+              "code": "permission_denied",
+              "error": "'Gitea did not allow it: the account must be an administrator of the repository, and the token needs the repository permission. ' + text(get(r.rule.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(on, 'rule' in r, cel.bind(x, on ? obj(r.rule.body) : {}, {'repository': v.owner + '/' + v.repo, 'branch': input.branch, 'protected': on, 'rule': on ? get(x, 'rule_name') : null, 'by_wildcard': on && text(get(x, 'rule_name')) != text(input.branch), 'required_reviews': get(x, 'required_approvals', 0), 'required_checks': get(x, 'enable_status_check', false) == true ? asList(get(x, 'status_check_contexts')) : [], 'pushes_allowed': !on || get(x, 'enable_push', false) == true, 'push_limited': get(x, 'enable_push_whitelist', false), 'force_pushes_allowed': !on || get(x, 'enable_force_push', false) == true, 'admins_included': get(x, 'block_admin_merge_override', false)}))"
+    },
+    "protect_branch": {
+      "title": "Protect a branch",
+      "description": "Protects an unprotected branch: pull requests with approvals (admins can skip them), no direct or force push, no deletion. Refuses if a rule covers it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "the repository: a name in the connection's organisation, or owner/name, such as example-org/website",
+            "x-help": "Pick it, or type owner/name; the name is enough when an organisation is set.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
+          },
+          "branch": {
+            "type": "string",
+            "title": "Branch",
+            "description": "the branch, such as main",
+            "x-help": "The name of the branch, such as main."
+          },
+          "reviews": {
+            "type": "integer",
+            "title": "Approvals",
+            "description": "how many approvals a pull request needs, 0 or more; 1 when empty",
+            "x-help": "How many approvals a pull request needs; 1 when left empty.",
+            "minimum": 0
+          }
+        },
+        "required": ["repository", "branch"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {"type": "string"},
+          "branch": {"type": "string"},
+          "protected": {"type": "boolean"},
+          "required_reviews": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "repository": "identifier",
+        "branch": "identifier",
+        "protected": "organisational",
+        "required_reviews": "organisational"
+      },
+      "defaults": {"reviews": 1},
+      "require": ["repository", "branch"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "!text(input.repository).contains('/') && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        },
+        {"if": "text(input.branch).matches('[*?{\\\\[]')", "error": "'Give the name of one branch, not a pattern.'"},
+        {"if": "int(input.reviews) < 0", "error": "'Give 0 or more approvals.'"}
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "branch",
+          "method": "GET",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/branches/' + seg(input.branch)",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.branch.status == 404",
+              "code": "not_found",
+              "error": "'there is no such repository or branch, or the account cannot see it. ' + text(get(r.branch.body, 'message'))"
+            },
+            {
+              "if": "get(r.branch.body, 'protected') == true",
+              "code": "conflict",
+              "error": "'the branch is already protected by the rule ' + text(get(r.branch.body, 'effective_branch_protection_name')) + '. Change it in Gitea, under the repository\\'s Settings → Branches'"
+            }
+          ]
+        },
+        {
+          "name": "protect",
+          "method": "POST",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/branch_protections'",
+          "json": "{'rule_name': input.branch, 'enable_push': false, 'required_approvals': int(input.reviews)}",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.protect.status == 403 && text(get(r.protect.body, 'message')).contains('already exist')",
+              "code": "conflict",
+              "error": "'the branch already has a protection rule. Change it in Gitea, under the repository\\'s Settings → Branches'"
+            },
+            {
+              "if": "r.protect.status == 403",
+              "code": "permission_denied",
+              "error": "'Gitea did not allow it: the account must be an administrator of the repository, and the token needs the repository permission. ' + text(get(r.protect.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "{'repository': v.owner + '/' + v.repo, 'branch': input.branch, 'protected': true, 'required_reviews': get(r.protect.body, 'required_approvals')}",
+      "preview": {
+        "read": "get_branch_protection",
+        "input": "{'repository': input.repository, 'branch': input.branch}",
+        "target": "text(input.repository) + ': ' + text(input.branch)",
+        "rows": "[{'field': 'Protection', 'before': before == null ? '' : (get(before, 'protected') == true ? 'on' : 'off'), 'after': 'on'}, {'field': 'Approvals needed', 'before': '', 'after': text(input.reviews)}]"
+      },
+      "undo": "unprotect_branch"
+    },
+    "unprotect_branch": {
+      "title": "Remove a branch's protection",
+      "description": "Removes the rule with exactly this name, so writers can push, force push or delete the branch. A wildcard rule, such as release/*, still protects it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "the repository: a name in the connection's organisation, or owner/name, such as example-org/website",
+            "x-help": "Pick it, or type owner/name; the name is enough when an organisation is set.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
+          },
+          "branch": {
+            "type": "string",
+            "title": "Branch",
+            "description": "the branch, such as main",
+            "x-help": "The name of the branch, such as main."
+          }
+        },
+        "required": ["repository", "branch"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {"type": "string"},
+          "branch": {"type": "string"},
+          "rule_removed": {"type": "boolean"}
+        }
+      },
+      "classes": {"repository": "identifier", "branch": "identifier", "rule_removed": "organisational"},
+      "require": ["repository", "branch"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "!text(input.repository).contains('/') && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        },
+        {"if": "text(input.branch).matches('[*?{\\\\[]')", "error": "'Give the name of one branch, not a pattern.'"}
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "del",
+          "method": "DELETE",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/branch_protections/' + seg(input.branch)",
+          "ok_status": [403, 404],
+          "after": [
+            {
+              "if": "r.del.status == 403",
+              "code": "permission_denied",
+              "error": "'Gitea did not allow it: the account must be an administrator of the repository, and the token needs the repository permission. ' + text(get(r.del.body, 'message'))"
+            },
+            {
+              "if": "r.del.status == 404",
+              "code": "not_found",
+              "error": "'Gitea has no protection rule with exactly this name in this repository. If the branch is protected, a rule with a wildcard covers it: change that rule in Gitea, under the repository\\'s Settings → Branches.'"
+            }
+          ]
+        }
+      ],
+      "output": "{'repository': v.owner + '/' + v.repo, 'branch': input.branch, 'rule_removed': true}",
+      "preview": {
+        "read": "get_branch_protection",
+        "input": "{'repository': input.repository, 'branch': input.branch}",
+        "target": "text(input.repository) + ': ' + text(input.branch)",
+        "rows": "[{'field': 'Protection', 'before': before == null ? '' : (get(before, 'protected') == true ? 'on' : 'off'), 'after': 'off'}] + (get(before, 'protected') != true ? [] : [{'field': 'Approvals needed', 'before': text(get(before, 'required_reviews')), 'after': ''}] + (size(asList(get(before, 'required_checks'))) > 0 ? [{'field': 'Checks that must pass', 'before': joinPresent(asList(get(before, 'required_checks')), ', '), 'after': ''}] : []) + (get(before, 'push_limited') == true ? [{'field': 'Who can push', 'before': 'only some people or teams', 'after': 'everyone with write access'}] : []))"
+      },
+      "undo": false,
+      "always_approve": true,
+      "undo_note": "The rule is deleted and cannot be brought back. Protect a branch sets a basic rule again; set the rest in Gitea, under the repository's Settings → Branches."
+    },
+    "list_releases": {
+      "title": "List releases",
+      "description": "Lists the releases of a repository, newest first, a page at a time. Drafts are included when the account can write to the repository.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "the repository: a name in the connection's organisation, or owner/name, such as example-org/website",
+            "x-help": "Pick it, or type owner/name; the name is enough when an organisation is set.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many results per page, at most 50; 30 when empty",
+            "x-help": "How many to show on a page, at most 50; 30 when left empty."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; next_page of the previous page",
+            "x-help": "Only for a long list: the next page to show."
+          }
+        },
+        "required": ["repository"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "releases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "release_id": {"type": "integer"},
+                "tag": {"type": "string"},
+                "title": {"type": "string"},
+                "draft": {"type": "boolean"},
+                "prerelease": {"type": "boolean"},
+                "author": {"type": "string"},
+                "created": {"type": "string"},
+                "published": {"type": "string"},
+                "url": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "release_id": "identifier",
+        "tag": "identifier",
+        "author": "identifier",
+        "url": "identifier",
+        "next_page": "identifier",
+        "title": "text",
+        "draft": "organisational",
+        "prerelease": "organisational",
+        "created": "organisational",
+        "published": "organisational"
+      },
+      "defaults": {"limit": 30, "page": 1},
+      "require": ["repository"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "!text(input.repository).contains('/') && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        },
+        {"if": "int(input.limit) < 1 || int(input.limit) > 50", "error": "'Give limit between 1 and 50.'"}
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/releases'",
+          "query": {"limit": "int(input.limit)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(rs, objects(r.list.body), {'releases': rs.map(x, {'release_id': get(x, 'id'), 'tag': get(x, 'tag_name'), 'title': get(x, 'name'), 'draft': get(x, 'draft'), 'prerelease': get(x, 'prerelease'), 'author': get(x, 'author.login'), 'created': get(x, 'created_at'), 'published': get(x, 'draft') == true ? null : get(x, 'published_at'), 'url': get(x, 'html_url')}), 'next_page': size(rs) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(rs)})"
+    },
+    "create_release": {
+      "title": "Create a release",
+      "description": "Creates a release, by default a draft only people with write access see. Publishing it notifies repository watchers and creates the tag if missing.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "the repository: a name in the connection's organisation, or owner/name, such as example-org/website",
+            "x-help": "Pick it, or type owner/name; the name is enough when an organisation is set.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
+          },
+          "tag": {
+            "type": "string",
+            "title": "Tag",
+            "description": "the tag of the release, such as v2.4.0",
+            "x-help": "The tag of the release, such as v2.4.0."
+          },
+          "target": {
+            "type": "string",
+            "title": "Create tag from",
+            "description": "the branch or commit to create the tag from when it does not exist; the default branch when empty",
+            "x-help": "A branch or commit, used when the tag does not exist; the default branch when left empty."
+          },
+          "name": {
+            "type": "string",
+            "title": "Title",
+            "description": "the title of the release; the tag when empty",
+            "x-help": "Leave empty to use the tag as the title."
+          },
+          "notes": {
+            "type": "string",
+            "title": "Release notes",
+            "description": "the release notes, in Markdown",
+            "x-help": "What is new in this release; Markdown works.",
+            "x-long": true
+          },
+          "draft": {
+            "type": "boolean",
+            "title": "Draft",
+            "description": "false to publish it at once; true when empty",
+            "x-help": "Turn off to publish at once; on when left empty."
+          },
+          "prerelease": {
+            "type": "boolean",
+            "title": "Pre-release",
+            "description": "mark it as not ready for production; false when empty",
+            "x-help": "Marks it as not ready for production."
+          }
+        },
+        "required": ["repository", "tag"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "release_id": {"type": "integer"},
+          "tag": {"type": "string"},
+          "draft": {"type": "boolean"},
+          "url": {"type": "string"},
+          "created": {"type": "boolean"}
+        }
+      },
+      "classes": {"release_id": "identifier", "tag": "identifier", "url": "identifier", "draft": "organisational"},
+      "defaults": {"target": null, "name": null, "notes": null, "draft": true, "prerelease": false},
+      "require": ["repository", "tag"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "!text(input.repository).contains('/') && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/releases'",
+          "json": "compact({'tag_name': input.tag, 'target_commitish': present(input.target) ? input.target : null, 'name': present(input.name) ? input.name : input.tag, 'body': present(input.notes) ? input.notes : null, 'draft': input.draft != false, 'prerelease': input.prerelease == true})",
+          "ok_status": [409],
+          "after": [
+            {
+              "if": "r.create.status == 409",
+              "code": "conflict",
+              "error": "'a release for this tag already exists, perhaps as a draft'"
+            }
+          ]
+        }
+      ],
+      "output": "{'release_id': get(r.create.body, 'id'), 'tag': get(r.create.body, 'tag_name'), 'draft': get(r.create.body, 'draft'), 'url': get(r.create.body, 'html_url'), 'created': true}",
+      "preview": {
+        "target": "text(input.repository) + ': ' + text(input.tag)",
+        "rows": "[{'field': 'Release', 'before': '', 'after': input.draft == false ? 'published' : 'draft'}] + (present(input.target) ? [{'field': 'Made from', 'before': '', 'after': text(input.target)}] : []) + (present(input.notes) ? [{'field': 'Notes', 'before': '', 'after': text(input.notes)}] : [])"
+      },
+      "undo_note": "Delete the release in Gitea to undo it. Once published, the people watching may have been notified, and its tag stays until you delete it too."
     }
   },
   "checks": [
@@ -530,8 +2185,20 @@
   "auth": [{"type": "header", "header": "Authorization", "value": "'token ' + text(conn.token)"}],
   "error_message": "type(get(body, 'message')) == string ? body.message : ''",
   "test": {
-    "requests": [{"name": "me", "method": "GET", "path": "'/user'"}],
-    "output": "{'ok': true, 'username': get(r.me.body, 'login'), 'is_admin': get(r.me.body, 'is_admin', false)}"
+    "requests": [
+      {
+        "name": "me",
+        "method": "GET",
+        "path": "'/user'"
+      },
+      {
+        "name": "scopes",
+        "method": "GET",
+        "path": "'/notifications/new'",
+        "optional": true
+      }
+    ],
+    "output": "cel.bind(msg, has(r.scopes) && r.scopes.status == 403 ? text(get(r.scopes.body, 'message')) : '', cel.bind(sc, msg.contains('token scope=') ? msg.split('token scope=')[1].split(',').map(x, x.trim()) : [], cel.bind(admin, get(r.me.body, 'is_admin', false) == true, {'ok': true, 'username': get(r.me.body, 'login'), 'is_admin': get(r.me.body, 'is_admin', false), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Gitea', 'detail': host(text(conn.base_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in', 'detail': text(get(r.me.body, 'login'))}, probe('allow.accounts', admin && (size(sc) == 0 || ('write:admin' in sc || 'all' in sc)), 'Can manage users', admin ? \"Can't manage users: the token lacks the admin permission\" : \"Can't manage users: the account is not a site administrator\", admin ? 'Make a new token under Settings → Applications, with Read and Write for admin.' : 'Make the account a site administrator, or leave it if incentru should not manage users.', ['create_user', 'suspend_user', 'unsuspend_user', 'delete_user'])] + (size(sc) == 0 ? [] : [probe('allow.groups', ('write:organization' in sc || 'all' in sc), 'Can manage teams', \"Can't manage teams: the token lacks the organization permission\", 'Make a new token under Settings → Applications, with Read and Write for organization.', ['add_to_team', 'remove_from_team']), probe('allow.issues', ('write:issue' in sc || 'all' in sc), 'Can create issues', \"Can't create issues: the token lacks the issue permission\", 'Make a new token under Settings → Applications, with Read and Write for issue.', ['create_issue']), probe('allow.repositories', ('write:repository' in sc || 'all' in sc), 'Can change repositories', \"Can't change repositories: the token lacks the repository permission\", 'Make a new token under Settings → Applications, with Read and Write for repository.', ['make_repository_public', 'make_repository_private', 'protect_branch', 'unprotect_branch', 'create_release'])])})))"
   },
   "tasks": [
     {
@@ -541,6 +2208,40 @@
       "actions": [
         "list_teams",
         "list_org_members"
+      ],
+      "description": "List the teams of your organisation and who is in each one.",
+      "family": "people",
+      "steps": [
+        {
+          "key": "teams",
+          "title": "List the teams",
+          "action": "list_teams",
+          "input": {"limit": "50"},
+          "show": {
+            "label": "Teams (at most 50)",
+            "rows": "out.teams",
+            "columns": [
+              {"label": "Team", "value": "row.name"},
+              {"label": "Permission", "value": "row.permission"}
+            ]
+          }
+        },
+        {
+          "key": "members",
+          "title": "List who is in each team",
+          "action": "list_team_members",
+          "when": "steps.teams.ok",
+          "each": "steps.teams.out.teams",
+          "input": {"team_id": "int(item.id)", "limit": "50"},
+          "show": {
+            "label": "Members (at most 50 a team)",
+            "rows": "out.members",
+            "columns": [
+              {"label": "Team", "value": "item.name"},
+              {"label": "Username", "value": "row.username"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -551,6 +2252,34 @@
         "find_user",
         "list_teams",
         "add_to_team"
+      ],
+      "description": "Put a person in a team of the organisation, so they get the team's access to its repositories.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who to add",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "team",
+          "label": "Team name",
+          "help": "As Gitea shows it, such as developers.",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "add",
+          "title": "Add them to the team",
+          "action": "add_to_team",
+          "input": {
+            "team": "input.team",
+            "username": "input.person.login"
+          }
+        }
       ]
     },
     {
@@ -560,18 +2289,468 @@
       "actions": [
         "find_user",
         "suspend_user"
+      ],
+      "description": "Block the sign-in of someone who left and take them out of their teams. It can be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who left", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "account",
+          "title": "Find their account",
+          "action": "find_user",
+          "input": {"username": "input.person.login"},
+          "expect": "out.found",
+          "show": {
+            "label": "Account",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Name", "value": "text(get(row, 'full_name', ''))"},
+              {"label": "Username", "value": "text(get(row, 'username', ''))"},
+              {
+                "label": "Sign-in",
+                "value": "row.found != true ? 'no account' : (row.suspended == true ? 'blocked' : 'allowed')"
+              },
+              {"label": "Site administrator", "value": "get(row, 'is_admin', false) == true ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "teams",
+          "title": "Find their teams",
+          "action": "list_teams",
+          "when": "steps.account.ok && steps.account.ran",
+          "input": {"limit": "50", "empty_without_organisation": "true"},
+          "show": {
+            "label": "Their teams",
+            "rows": "out.teams.filter(t, text(t.id) in input.person.groups)",
+            "columns": [
+              {"label": "Team", "value": "row.name"},
+              {"label": "Permission", "value": "row.permission"}
+            ]
+          }
+        },
+        {
+          "key": "suspend",
+          "title": "Block their sign-in",
+          "action": "suspend_user",
+          "when": "steps.account.ok && steps.account.ran && !(steps.account.out.suspended == true)",
+          "input": {"username": "input.person.login"}
+        },
+        {
+          "key": "remove",
+          "title": "Take them out of each team",
+          "action": "remove_from_team",
+          "optional": true,
+          "when": "steps.account.ok && steps.account.ran && steps.teams.ok",
+          "each": "steps.teams.out.teams.filter(t, text(t.id) in input.person.groups)",
+          "input": {"team": "item.name", "username": "input.person.login"}
+        }
+      ]
+    },
+    {
+      "key": "old_pull_requests",
+      "title": "Find forgotten pull requests",
+      "request": "In {system}, list the open pull requests nobody has touched in the last month, with their repository and author. Suggest what to do with each.",
+      "actions": [
+        "list_pull_requests"
+      ],
+      "description": "List the open pull requests with no change since a date you choose, with their repository and author.",
+      "inputs": [{"key": "since", "label": "No change since", "type": "date", "required": true}],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the pull requests",
+          "action": "list_pull_requests",
+          "input": {"not_updated_since": "input.since"},
+          "show": {
+            "label": "Open pull requests with no change since then (at most 50)",
+            "rows": "out.pull_requests",
+            "columns": [
+              {"label": "Repository", "value": "row.repository"},
+              {"label": "Number", "value": "'#' + text(row.number)"},
+              {"label": "Title", "value": "row.title"},
+              {"label": "Author", "value": "row.author"},
+              {"label": "Last change", "value": "text(row.updated).substring(0, 10)"}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "failed_runs",
+      "title": "See what failed in the builds",
+      "request": "In {system}, list the workflow runs that failed in the last week, grouped by repository, and point out the workflows that keep failing.",
+      "actions": [
+        "failing_workflow_runs"
+      ],
+      "description": "List the workflow runs that failed, with their repository, workflow and branch.",
+      "inputs": [{"key": "since", "label": "Since", "type": "date", "required": true}],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the failed runs",
+          "action": "failing_workflow_runs",
+          "input": {"since": "input.since"},
+          "show": {
+            "label": "Failed runs, newest first (at most 50)",
+            "rows": "out.runs",
+            "columns": [
+              {"label": "Repository", "value": "row.repository"},
+              {"label": "Workflow", "value": "row.workflow"},
+              {"label": "Run", "value": "row.title"},
+              {"label": "Branch", "value": "row.branch"},
+              {"label": "Started (UTC)", "value": "text(row.started).substring(0, 16).replace('T', ' ')"}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "remove_from_team",
+      "title": "Take someone out of a team",
+      "description": "Remove a person from a team of the organisation. Their account stays as it is.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who to take out",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "team",
+          "label": "Team name",
+          "help": "As Gitea shows it, such as developers.",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "remove",
+          "title": "Take them out of the team",
+          "action": "remove_from_team",
+          "input": {
+            "team": "input.team",
+            "username": "input.person.login"
+          }
+        }
+      ]
+    },
+    {
+      "key": "add_person",
+      "title": "Create an account for someone",
+      "description": "Make a Gitea account for a new colleague, with a first password they change when they first sign in.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "username",
+          "label": "Username",
+          "help": "What they type to sign in, such as ada.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "name",
+          "label": "Full name",
+          "type": "text"
+        },
+        {
+          "key": "email",
+          "label": "Email address",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "password",
+          "label": "First password",
+          "help": "Give it to them in person or by phone, never by email. Gitea asks them to change it when they first sign in.",
+          "type": "password",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "create",
+          "title": "Create the account",
+          "action": "create_user",
+          "input": {
+            "username": "input.username",
+            "full_name": "input.name",
+            "email": "input.email",
+            "password": "input.password",
+            "must_change_password": "true",
+            "send_notify": "false"
+          },
+          "undo": {
+            "action": "delete_user",
+            "input": {
+              "username": "input.username"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "unlock",
+      "title": "Let someone sign in again",
+      "fits": ["off"],
+      "description": "Lift the suspension of an account, so the person can sign in again.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "unsuspend",
+          "title": "Let them sign in again",
+          "action": "unsuspend_user",
+          "input": {
+            "username": "input.person.login"
+          }
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Suspend their account and take them out of teams",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "teams",
+          "title": "Find their teams",
+          "action": "list_teams",
+          "when": "input.person.found",
+          "input": {
+            "limit": "50",
+            "empty_without_organisation": "true"
+          },
+          "show": {
+            "label": "Their teams",
+            "rows": "out.teams.filter(t, text(t.id) in input.person.groups)",
+            "columns": [
+              {
+                "label": "Team",
+                "value": "row.name"
+              },
+              {
+                "label": "Permission",
+                "value": "row.permission"
+              }
+            ]
+          }
+        },
+        {
+          "key": "suspend",
+          "title": "Block their sign-in",
+          "action": "suspend_user",
+          "when": "input.person.found",
+          "input": {
+            "username": "input.person.login"
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Take them out of each team",
+          "action": "remove_from_team",
+          "optional": true,
+          "when": "input.person.found && steps.teams.ok",
+          "each": "steps.teams.out.teams.filter(t, text(t.id) in input.person.groups)",
+          "input": {
+            "team": "item.name",
+            "username": "input.person.login"
+          }
+        }
+      ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Gitea account",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.base_url, '/')",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "find_user",
+          "input": {"username": "input.login"},
+          "taken": "out.found ? input.login : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "search_users",
+          "input": {"query": "input.email"},
+          "taken": "out.users.exists(u, text(u.email).lowerAscii() == input.email.lowerAscii()) ? input.email : ''"
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_user",
+          "input": {
+            "username": "input.login",
+            "email": "input.email",
+            "full_name": "(input.first_name + ' ' + input.last_name).trim()",
+            "password": "input.password"
+          },
+          "undo": {"action": "delete_user", "input": {"username": "out.username"}}
+        },
+        {
+          "key": "groups",
+          "title": "Add them to the same groups",
+          "action": "add_to_team",
+          "input": {"team_id": "item", "username": "steps.create.out.username"},
+          "each": "input.colleague.groups",
+          "optional": true
+        },
+        {
+          "key": "admin",
+          "title": "Give them administrator rights",
+          "action": "add_to_team",
+          "input": {"team_id": "item", "username": "steps.create.out.username"},
+          "each": "input.colleague.admin_groups",
+          "optional": true,
+          "off": true,
+          "admin": true
+        }
+      ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their teams",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "leave",
+          "title": "Take them out of the old teams",
+          "action": "remove_from_team",
+          "each": "input.person.old_groups",
+          "optional": true,
+          "input": {"team_id": "item", "username": "input.person.login"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "remove_from_team",
+          "each": "input.person.old_admin_groups",
+          "optional": true,
+          "after_failure": true,
+          "input": {"team_id": "item", "username": "input.person.login"}
+        },
+        {
+          "key": "join",
+          "title": "Add them to the new teams",
+          "action": "add_to_team",
+          "each": "input.person.new_groups",
+          "optional": true,
+          "after_failure": true,
+          "input": {"team_id": "item", "username": "input.person.login"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "add_to_team",
+          "each": "input.person.new_admin_groups",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"team_id": "item", "username": "input.person.login"}
+        }
       ]
     }
   ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "Users",
+        "action": "list_people",
+        "rows": "out.users",
+        "next": {"input": "page", "value": "out.next_page"},
+        "fields": {
+          "id": "row.id",
+          "title": "present(row.full_name) ? row.full_name : row.username",
+          "login": "row.username",
+          "email": "text(row.email).contains('@noreply.') ? '' : text(row.email)",
+          "off": "row.suspended",
+          "admin": "row.is_admin",
+          "created": "row.created",
+          "last_sign_in": "row.last_sign_in"
+        }
+      },
+      {
+        "kind": "group",
+        "label": "Teams",
+        "action": "list_teams",
+        "input": {"empty_without_organisation": "true"},
+        "rows": "out.teams",
+        "next": {"input": "page", "value": "out.next_page"},
+        "fields": {"id": "row.id", "title": "row.name", "admin": "row.permission in ['owner', 'admin']"},
+        "facts": [{"label": "Permission", "value": "row.permission"}],
+        "members": {
+          "action": "list_team_members",
+          "input": {"team_id": "int(group.id)"},
+          "rows": "out.members",
+          "next": {"input": "page", "value": "out.next_page"},
+          "member": "row.username"
+        }
+      },
+      {
+        "kind": "issue",
+        "label": "Issues and pull requests",
+        "action": "list_issues",
+        "rows": "out.issues",
+        "next": {"input": "page", "value": "out.next_page"},
+        "since": {"input": "since", "format": "rfc3339"},
+        "fields": {
+          "id": "row.id",
+          "title": "row.title",
+          "ref": "row.number",
+          "within": "row.repository",
+          "state": "row.state",
+          "open": "row.state == 'open'",
+          "created": "row.created",
+          "updated": "row.updated",
+          "url": "row.url"
+        },
+        "facts": [
+          {"label": "Type", "value": "row.type"},
+          {"label": "Repository", "value": "row.repository"}
+        ],
+        "links": [
+          {"label": "Author", "kind": "person", "value": "row.author"},
+          {"label": "Assignees", "kind": "person", "value": "row.assignees"}
+        ]
+      },
+      {
+        "kind": "other",
+        "label": "Repositories",
+        "action": "list_repositories",
+        "rows": "out.repositories",
+        "next": {"input": "page", "value": "out.next_page"},
+        "fields": {"id": "row.id", "title": "row.repository", "url": "row.url", "updated": "row.updated"},
+        "facts": [
+          {"label": "Visibility", "value": "row.visibility"},
+          {"label": "Archived", "value": "row.archived ? 'yes' : 'no'"}
+        ]
+      }
+    ]
+  },
   "translations": {
     "ro": {
-      "Find, add and suspend Gitea users, manage teams and organisation members, and open issues.": "Găsește, adaugă și suspendă utilizatori Gitea, gestionează echipe și membri ai organizației și deschide probleme.",
+      "New admins": "Administratori noi",
+      "People made admins in {system}: {count}": "Persoane care au primit drepturi de administrator în {system}: {count}",
       "Server address": "Adresa serverului",
       "The address of your Gitea server, as you open it in your browser. Leave out /api/v1.": "Adresa serverului tău Gitea, așa cum o deschizi în browser. Nu scrie /api/v1.",
       "https://git.example.org": "https://git.example.org",
       "Access token": "Token de acces",
       "An access token of the Gitea user incentru acts as. You can delete it at any time on the same page.": "Un token de acces al utilizatorului Gitea în numele căruia acționează incentru. Îl poți șterge oricând, pe aceeași pagină.",
-      "Your avatar → Settings → Applications → Manage Access Tokens → Generate New Token: type incentru as the name, choose the permissions and click Generate Token.": "Avatarul tău → Settings → Applications → Manage Access Tokens → Generate New Token: scrie incentru ca nume, alege permisiunile și apasă Generate Token.",
       "Open Applications in Gitea": "Deschide Applications în Gitea",
       "Default organisation": "Organizația implicită",
       "The organisation the team and member actions use when none is named. It is the name in the organisation's address on your server.": "Organizația folosită de acțiunile cu echipe și membri când nu este numită alta. Este numele din adresa organizației pe serverul tău.",
@@ -583,12 +2762,7 @@
       "CA certificate": "Certificat CA",
       "A PEM certificate authority to trust, when the server certificate is signed by a private authority.": "O autoritate de certificare PEM în care să ai încredere, când certificatul serverului este semnat de o autoritate privată.",
       "-----BEGIN CERTIFICATE-----": "-----BEGIN CERTIFICATE-----",
-      "Sign in to Gitea as the user incentru acts as: an account made for incentru. Make it a site administrator if it should create, suspend or delete users; otherwise an owner of the organisation is enough for teams.": "Conectează-te în Gitea ca utilizatorul în numele căruia acționează incentru: un cont creat pentru incentru. Fă-l administrator de site dacă trebuie să creeze, să suspende sau să șteargă utilizatori; altfel, pentru echipe este de ajuns să fie proprietar al organizației.",
-      "Open your avatar → Settings → Applications.": "Deschide avatarul tău → Settings → Applications.",
-      "Under Manage Access Tokens, type incentru as the token name and choose the permissions: user and organization for managing users and organisations, issue for opening issues. Choose Read and Write for each; for managing users also choose admin.": "Sub Manage Access Tokens, scrie incentru ca nume al tokenului și alege permisiunile: user și organization pentru gestionarea utilizatorilor și organizațiilor, issue pentru deschiderea problemelor. Alege Read and Write pentru fiecare; pentru gestionarea utilizatorilor alege și admin.",
-      "Click Generate Token and copy it: Gitea shows it only once. Paste it here with the address of your server.": "Apasă Generate Token și copiază tokenul: Gitea îl arată o singură dată. Lipește-l aici împreună cu adresa serverului tău.",
       "Gitea did not accept the token, or it lacks a permission.": "Gitea nu a acceptat tokenul sau îi lipsește o permisiune.",
-      "Check that the token has not been deleted under Settings → Applications, and make a new one if needed. Check it has the permissions for what you ask of it (user, organization, issue, and admin for managing users); a user who is not a site administrator cannot create, suspend or delete users.": "Verifică dacă tokenul nu a fost șters în Settings → Applications și fă unul nou dacă e nevoie. Verifică dacă are permisiunile pentru ce îi ceri (user, organization, issue și admin pentru gestionarea utilizatorilor); un utilizator care nu este administrator de site nu poate crea, suspenda sau șterge utilizatori.",
       "A setting is missing.": "Lipsește o setare.",
       "Give the address of your Gitea server and an access token.": "Scrie adresa serverului tău Gitea și un token de acces.",
       "This address does not answer as a Gitea server.": "Această adresă nu răspunde ca un server Gitea.",
@@ -609,7 +2783,281 @@
       "Remove a user from a team": "Scoate un utilizator dintr-o echipă",
       "Search users": "Caută utilizatori",
       "Suspend a user": "Suspendă un utilizator",
-      "Unsuspend a user": "Reactivează un utilizator suspendat"
+      "Unsuspend a user": "Reactivează un utilizator suspendat",
+      "List a team's members": "Listează membrii unei echipe",
+      "List people": "Listează persoanele",
+      "List issues and pull requests": "Listează problemele și cererile de îmbinare",
+      "List repositories": "Listează depozitele",
+      "Users": "Utilizatori",
+      "Teams": "Echipe",
+      "Permission": "Permisiune",
+      "Issues and pull requests": "Probleme și cereri de îmbinare",
+      "Type": "Tip",
+      "Repository": "Depozit",
+      "Author": "Autor",
+      "Assignees": "Persoane asignate",
+      "Repositories": "Depozite",
+      "Visibility": "Vizibilitate",
+      "Archived": "Arhivat",
+      "Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs.": "Gestionează utilizatorii, echipele, depozitele, ramurile protejate și lansările din Gitea și urmărește problemele, cererile de îmbinare și rulările eșuate.",
+      "Check that the token has not been deleted under Settings → Applications, and make a new one if needed. Check it has the permissions for what you ask of it (user, organization, repository, issue, and admin for managing users); a user who is not a site administrator cannot create, suspend or delete users. Changing who can see a repository or how its branches are protected needs an administrator of that repository.": "Verifică dacă tokenul nu a fost șters în Settings → Applications și fă unul nou dacă e nevoie. Verifică dacă are permisiunile pentru ce îi ceri (user, organization, repository, issue și admin pentru gestionarea utilizatorilor); un utilizator care nu este administrator de site nu poate crea, suspenda sau șterge utilizatori. Pentru a schimba cine vede un depozit sau cum îi sunt protejate ramurile ai nevoie de un administrator al acelui depozit.",
+      "You can make the repository public again, and its forks with it, but the stars and watches are gone.": "Poți face depozitul din nou public, împreună cu copiile lui (fork-uri), dar stelele și urmăritorii s-au pierdut.",
+      "The rule is deleted and cannot be brought back. Protect a branch sets a basic rule again; set the rest in Gitea, under the repository's Settings → Branches.": "Regula este ștearsă și nu poate fi adusă înapoi. „Protejează o ramură” pune din nou o regulă de bază; restul se setează în Gitea, în depozit, la Settings → Branches.",
+      "Delete the release in Gitea to undo it. Once published, the people watching may have been notified, and its tag stays until you delete it too.": "Ca să anulezi, șterge lansarea în Gitea. Odată publicată, cei care urmăresc depozitul pot fi fost deja anunțați, iar tagul rămâne până îl ștergi și pe el.",
+      "Get a repository": "Obține un depozit",
+      "List open pull requests": "Listează cererile de îmbinare deschise",
+      "List failed workflow runs": "Listează rulările eșuate",
+      "Make a repository public": "Fă public un depozit",
+      "You can make the repository private again, but anyone may have copied it while it was public.": "Poți face depozitul din nou privat, dar oricine l-ar fi putut copia cât a fost public.",
+      "Make a repository private": "Fă privat un depozit",
+      "Show a branch's protection": "Arată protecția unei ramuri",
+      "Protect a branch": "Protejează o ramură",
+      "Remove a branch's protection": "Elimină protecția unei ramuri",
+      "List releases": "Listează lansările",
+      "Create a release": "Creează o lansare",
+      "public": "public",
+      "private": "privat",
+      "Forks of it": "Copii ale lui (fork-uri)",
+      "become public too": "devin și ele publice",
+      "become private too": "devin și ele private",
+      "Protection": "Protecție",
+      "on": "activată",
+      "off": "dezactivată",
+      "Approvals needed": "Aprobări necesare",
+      "Checks that must pass": "Verificări obligatorii",
+      "Who can push": "Cine poate trimite modificări",
+      "only some people or teams": "doar unele persoane sau echipe",
+      "everyone with write access": "oricine are drept de scriere",
+      "Release": "Lansare",
+      "published": "publicată",
+      "draft": "ciornă",
+      "Made from": "Creată din",
+      "Notes": "Note",
+      "Find forgotten pull requests": "Găsește cererile de îmbinare uitate",
+      "In {system}, list the open pull requests nobody has touched in the last month, with their repository and author. Suggest what to do with each.": "În {system}, listează cererile de îmbinare deschise pe care nu le-a atins nimeni în ultima lună, cu depozitul și autorul lor. Propune ce să facem cu fiecare.",
+      "See what failed in the builds": "Vezi ce a eșuat în rulări",
+      "In {system}, list the workflow runs that failed in the last week, grouped by repository, and point out the workflows that keep failing.": "În {system}, listează rulările eșuate din ultima săptămână, grupate pe depozite, și arată-mi fluxurile care eșuează mereu.",
+      "Put a person in a team of the organisation, so they get the team's access to its repositories.": "Pune o persoană într-o echipă a organizației, ca să primească accesul echipei la depozitele ei.",
+      "Who to add": "Pe cine adaugi",
+      "Team name": "Numele echipei",
+      "As Gitea shows it, such as developers.": "Așa cum îl arată Gitea, de exemplu developers.",
+      "Add them to the team": "Adaugă persoana în echipă",
+      "Take someone out of a team": "Scoate pe cineva dintr-o echipă",
+      "Remove a person from a team of the organisation. Their account stays as it is.": "Scoate o persoană dintr-o echipă a organizației. Contul ei rămâne neschimbat.",
+      "Who to take out": "Pe cine scoți",
+      "Take them out of the team": "Scoate persoana din echipă",
+      "Create an account for someone": "Creează un cont pentru cineva",
+      "Make a Gitea account for a new colleague, with a first password they change when they first sign in.": "Creează un cont Gitea pentru un coleg nou, cu o primă parolă pe care o schimbă când se conectează prima dată.",
+      "Username": "Nume de utilizator",
+      "What they type to sign in, such as ada.": "Ce scrie ca să se conecteze, de exemplu ada.",
+      "Full name": "Nume complet",
+      "Email address": "Adresă de email",
+      "First password": "Prima parolă",
+      "Give it to them in person or by phone, never by email. Gitea asks them to change it when they first sign in.": "Spune-i-o personal sau la telefon, niciodată pe email. Gitea îi cere s-o schimbe la prima conectare.",
+      "Create the account": "Creează contul",
+      "Let someone sign in again": "Permite cuiva să se conecteze din nou",
+      "Lift the suspension of an account, so the person can sign in again.": "Ridică suspendarea unui cont, ca persoana să se poată conecta din nou.",
+      "Whose account": "Contul cui",
+      "Let them sign in again": "Permite din nou conectarea",
+      "Suspend their account and take them out of teams": "Suspendă contul și scoate persoana din echipe",
+      "Find their teams": "Găsește echipele persoanei",
+      "Their teams": "Echipele persoanei",
+      "Team": "Echipa",
+      "Block their sign-in": "Blochează conectarea",
+      "Take them out of each team": "Scoate persoana din fiecare echipă",
+      "Failing workflow runs": "Rulări de workflow eșuate",
+      "Workflow runs in {system} that failed since yesterday: {count}": "Rulări de workflow din {system} care au eșuat de ieri încoace: {count}",
+      "Pull requests untouched for a month": "Pull request-uri neatinse de o lună",
+      "Pull requests in {system} that haven't changed for a month: {count}": "Pull request-uri din {system} care nu s-au schimbat de o lună: {count}",
+      "List the teams of your organisation and who is in each one.": "Listează echipele organizației și cine face parte din fiecare.",
+      "List the teams": "Listează echipele",
+      "Teams (at most 50)": "Echipe (cel mult 50)",
+      "List who is in each team": "Listează membrii fiecărei echipe",
+      "Members (at most 50 a team)": "Membri (cel mult 50 pe echipă)",
+      "Block the sign-in of someone who left and take them out of their teams. It can be undone.": "Blochează conectarea cuiva care a plecat și îl scoate din echipe. Se poate anula.",
+      "Who left": "Cine a plecat",
+      "Find their account": "Găsește contul",
+      "Account": "Cont",
+      "Name": "Nume",
+      "Sign-in": "Autentificare",
+      "Site administrator": "Administrator al serverului",
+      "List the open pull requests with no change since a date you choose, with their repository and author.": "Listează pull request-urile deschise, neschimbate de la o dată aleasă, cu depozitul și autorul.",
+      "No change since": "Neschimbate din",
+      "List the pull requests": "Listează pull request-urile",
+      "Open pull requests with no change since then (at most 50)": "Pull request-uri deschise, neschimbate de atunci (cel mult 50)",
+      "Number": "Număr",
+      "Title": "Titlul",
+      "Last change": "Ultima modificare",
+      "List the workflow runs that failed, with their repository, workflow and branch.": "Listează rulările de workflow eșuate, cu depozitul, workflow-ul și ramura.",
+      "Since": "Din",
+      "List the failed runs": "Listează rulările eșuate",
+      "Failed runs, newest first (at most 50)": "Rulări eșuate, cele mai noi primele (cel mult 50)",
+      "Workflow": "Workflow",
+      "Run": "Rulare",
+      "Branch": "Ramură",
+      "Started (UTC)": "Început (UTC)",
+      "blocked": "blocată",
+      "allowed": "permisă",
+      "Page": "Pagina",
+      "Only for a long list: the next page to show.": "Doar pentru o listă lungă: pagina următoare de afișat.",
+      "Person": "Persoana",
+      "The user to look up.": "Utilizatorul pe care îl cauți.",
+      "Search": "Caută",
+      "Part of a name, username or email; leave empty to list everyone.": "O parte din nume, numele de utilizator sau e-mail; lasă gol ca să-i vezi pe toți.",
+      "How many": "Câte",
+      "How many to show on a page; 50 when left empty.": "Câte se afișează pe o pagină; 50 dacă lași gol.",
+      "The name they will sign in with, such as ada.": "Numele cu care se va conecta, de exemplu ada.",
+      "Email": "E-mail",
+      "The new account's email address, such as ada@example.org.": "Adresa de e-mail a contului nou, de exemplu ada@example.org.",
+      "Password": "Parola",
+      "The first password of the account.": "Prima parolă a contului.",
+      "Their first and last name, such as Ada Example.": "Prenumele și numele de familie, de exemplu Ada Example.",
+      "New password required": "Cere parolă nouă",
+      "Asks for a new password at first sign-in; on when left empty.": "Cere o parolă nouă la prima conectare; activ dacă lași gol.",
+      "Email the user": "Anunță prin e-mail",
+      "Sends them an email about the new account.": "Îi trimite un e-mail despre contul nou.",
+      "Who to stop from signing in.": "Cui îi oprești conectarea.",
+      "Who to let sign in again.": "Cui îi permiți din nou conectarea.",
+      "Whose account to delete.": "Al cui cont îl ștergi.",
+      "Delete their data": "Șterge și datele",
+      "Also deletes their repositories and other data.": "Șterge și depozitele și celelalte date ale utilizatorului.",
+      "Organisation": "Organizația",
+      "Leave empty to use the one set on the connection.": "Lasă gol ca să folosești organizația setată la conexiune.",
+      "Empty without organisation": "Goală fără organizație",
+      "Shows no teams instead of an error when no organisation is set.": "Arată o listă goală în loc de eroare când nu e setată nicio organizație.",
+      "Lists the organisation's people, a page at a time; with none set, all users for a site administrator, else only the account.": "Listează persoanele organizației, pagină cu pagină; fără organizație, toți utilizatorii pentru un administrator al serverului, altfel doar contul.",
+      "The team whose members you want.": "Echipa ai cărei membri îi vrei.",
+      "Only those changed since this time, such as 2026-01-31T00:00:00Z.": "Doar cele modificate din acest moment, de exemplu 2026-01-31T00:00:00Z.",
+      "Lists open and closed issues and pull requests in the organisation's repositories, or the account's, a page at a time.": "Listează problemele și cererile de îmbinare, deschise și închise, din depozitele organizației sau ale contului, pagină cu pagină.",
+      "Who to add to the team.": "Pe cine adaugi în echipă.",
+      "Who to take out of the team.": "Pe cine scoți din echipă.",
+      "A short line saying what the issue is about.": "Un rând scurt care spune despre ce este problema.",
+      "Description": "Descrierea",
+      "The details of the issue.": "Detaliile problemei.",
+      "The owner of the repository, if you gave only its name.": "Proprietarul depozitului, dacă ai dat doar numele lui.",
+      "Unchanged since": "Neschimbate din",
+      "Only those with no change since this day.": "Doar cele fără nicio modificare din această zi.",
+      "Lists open pull requests of the organisation (else the account) or one repository, newest first. Days are in UTC.": "Listează cererile de îmbinare deschise ale organizației (sau ale contului) ori ale unui depozit, cele mai noi primele. Zilele sunt în UTC.",
+      "The first day to look at.": "Prima zi verificată.",
+      "Makes a repository and its forks, others' too, public to all who reach the server; a non-public organisation still limits this. First check history for secrets.": "Face publice depozitul și copiile lui (fork), și pe ale altora, pentru oricine ajunge la server; o organizație nepublică limitează în continuare. Caută întâi parole în istoric.",
+      "Makes a repository and its forks private, seen only by the owner, collaborators and teams with access; stars and watches are removed.": "Face private depozitul și copiile lui (fork), văzute doar de proprietar, colaboratori și echipele cu acces; stelele și urmăririle sunt șterse.",
+      "The name of the branch, such as main.": "Numele ramurii, de exemplu main.",
+      "Approvals": "Aprobări",
+      "How many approvals a pull request needs; 1 when left empty.": "De câte aprobări are nevoie o cerere de îmbinare; 1 dacă lași gol.",
+      "Protects an unprotected branch: pull requests with approvals (admins can skip them), no direct or force push, no deletion. Refuses if a rule covers it.": "Protejează o ramură neprotejată: cere cereri de îmbinare cu aprobări (administratorii le pot sări) și blochează trimiterile directe și ștergerea. Refuză dacă o regulă o acoperă.",
+      "Removes the rule with exactly this name, so writers can push, force push or delete the branch. A wildcard rule, such as release/*, still protects it.": "Elimină regula cu exact acest nume: cine poate scrie în depozit poate trimite în ramură, face force push sau o poate șterge. O regulă ca release/* o protejează în continuare.",
+      "How many to show on a page, at most 50; 30 when left empty.": "Câte se afișează pe o pagină, cel mult 50; 30 dacă lași gol.",
+      "Tag": "Tag",
+      "The tag of the release, such as v2.4.0.": "Tagul lansării, de exemplu v2.4.0.",
+      "Create tag from": "Creează tagul din",
+      "A branch or commit, used when the tag does not exist; the default branch when left empty.": "O ramură sau un commit, folosit când tagul nu există; ramura implicită dacă lași gol.",
+      "Leave empty to use the tag as the title.": "Lasă gol ca titlul să fie tagul.",
+      "Release notes": "Notele lansării",
+      "What is new in this release; Markdown works.": "Ce aduce nou lansarea; poți folosi Markdown.",
+      "Draft": "Ciornă",
+      "Turn off to publish at once; on when left empty.": "Dezactivează ca să publici imediat; activ dacă lași gol.",
+      "Pre-release": "Versiune preliminară",
+      "Marks it as not ready for production.": "O marchează ca nepregătită pentru producție.",
+      "Creates a release, by default a draft only people with write access see. Publishing it notifies repository watchers and creates the tag if missing.": "Creează o lansare, implicit ca ciornă, văzută doar de cine poate scrie. La publicare sunt anunțați cei care urmăresc depozitul și se creează tagul dacă lipsește.",
+      "Finds a user by username.": "Găsește un utilizator după numele de utilizator.",
+      "Searches users by name, username or email, a page at a time.": "Caută utilizatori după nume, nume de utilizator sau e-mail, pagină cu pagină.",
+      "Creates a user. Needs a token of a site administrator.": "Creează un utilizator. Necesită un token de administrator al serverului.",
+      "Stops a user from signing in. Needs a token of a site administrator.": "Oprește conectarea unui utilizator. Necesită un token de administrator al serverului.",
+      "Lets a suspended user sign in again. Needs a token of a site administrator.": "Permite unui utilizator suspendat să se conecteze din nou. Necesită un token de administrator al serverului.",
+      "Deletes a user. Needs a token of a site administrator.": "Șterge un utilizator. Necesită un token de administrator al serverului.",
+      "Lists the members of an organisation, a page at a time.": "Listează membrii unei organizații, pagină cu pagină.",
+      "Lists the teams of an organisation, a page at a time.": "Listează echipele unei organizații, pagină cu pagină.",
+      "Lists the members of a team, a page at a time.": "Listează membrii unei echipe, pagină cu pagină.",
+      "Lists the repositories of the organisation, or of the account when no organisation is set, a page at a time.": "Listează depozitele organizației sau, dacă nu e setată una, ale contului, pagină cu pagină.",
+      "Adds a user to a team of an organisation.": "Adaugă un utilizator într-o echipă a unei organizații.",
+      "Removes a user from a team of an organisation. Nothing changes if they are not a member.": "Scoate un utilizator dintr-o echipă a unei organizații. Dacă nu e membru, nu se schimbă nimic.",
+      "Opens an issue in a repository.": "Deschide o problemă într-un depozit.",
+      "Lists the releases of a repository, newest first, a page at a time. Drafts are included when the account can write to the repository.": "Listează lansările unui depozit, cele mai noi primele, pagină cu pagină. Ciornele apar dacă contul poate scrie în depozit.",
+      "Reads a repository: public or private, default branch, archived, stars and forks. In a private organisation, even a public one is seen only by members.": "Citește un depozit: public sau privat, ramura implicită, dacă e arhivat, stele și copii (fork). Într-o organizație privată, și un depozit public e văzut doar de membri.",
+      "Lists Actions runs failed since a UTC day, newest first, for the organisation, account or one repository. A page may be empty and not the last.": "Listează rulările Actions eșuate dintr-o zi (UTC) încoace, cele mai noi primele, din organizație, cont sau un depozit. O pagină poate fi goală, deși urmează altele.",
+      "Shows a branch's protection rule: approvals, checks, direct and force pushes, and if it covers several branches. Needs repository administrator.": "Arată regula de protecție a unei ramuri: aprobări, verificări, trimiteri directe și force push, și dacă acoperă mai multe ramuri. Contul trebuie să administreze depozitul.",
+      "Undoing it deletes the user.": "Anularea șterge utilizatorul.",
+      "Make their Gitea account": "Fă-i contul Gitea",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Add them to the same groups": "Adaugă-l în aceleași grupuri",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "See if someone is in a team": "Vezi dacă cineva este într-o echipă",
+      "Says whether a user is in a team, with the names of both.": "Spune dacă un utilizator este într-o echipă și arată numele persoanei și al echipei.",
+      "Who to look for in the team.": "Pe cine să cauți în echipă.",
+      "Your avatar → Settings → Applications → Manage Access Tokens → Generate New Token.": "Avatarul tău → Settings → Applications → Manage Access Tokens → Generate New Token.",
+      "Sign in to Gitea as an account made for incentru. Managing teams needs an owner of the organisation, and creating, suspending or deleting users a site administrator.": "Conectează-te în Gitea cu un cont creat pentru incentru. Pentru gestionarea echipelor trebuie să fie proprietar al organizației, iar pentru crearea, suspendarea sau ștergerea utilizatorilor, administrator de site.",
+      "Open Applications with the link by the token field and type incentru as the token name. Choose Read for user, and Read and Write for organization (teams and members), issue (issues and pull requests) and repository (repositories, branches, releases and workflow runs). Add Read and Write for admin only to manage users.": "Deschide Applications cu linkul de lângă câmpul tokenului și scrie incentru ca nume al tokenului. Alege Read pentru user și Read and Write pentru organization (echipe și membri), issue (probleme și cereri de îmbinare) și repository (depozite, ramuri, lansări și rulări ale fluxurilor). Adaugă Read and Write pentru admin doar ca să gestionezi utilizatori.",
+      "Click Generate Token and copy it: Gitea shows it only once.": "Apasă Generate Token și copiază tokenul: Gitea îl arată o singură dată.",
+      "a Gitea server": "un server Gitea",
+      "Change their teams": "Schimbă-i echipele",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Take them out of the old teams": "Scoate-l din echipele vechi",
+      "Add them to the new teams": "Adaugă-l în echipele noi",
+      "Can change repositories": "Poate modifica depozitele",
+      "Can create issues": "Poate crea probleme",
+      "Can manage teams": "Poate gestiona echipele",
+      "Can manage users": "Poate gestiona utilizatorii",
+      "Can't change repositories: the token lacks the repository permission": "Nu poate modifica depozitele: tokenului îi lipsește permisiunea repository",
+      "Can't create issues: the token lacks the issue permission": "Nu poate crea probleme: tokenului îi lipsește permisiunea issue",
+      "Can't manage teams: the token lacks the organization permission": "Nu poate gestiona echipele: tokenului îi lipsește permisiunea organization",
+      "Can't manage users: the account is not a site administrator": "Nu poate gestiona utilizatorii: contul nu este administrator al serverului",
+      "Can't manage users: the token lacks the admin permission": "Nu poate gestiona utilizatorii: tokenului îi lipsește permisiunea admin",
+      "Make a new token under Settings → Applications, with Read and Write for admin.": "Creează un token nou în Settings → Applications, cu Read and Write pentru admin.",
+      "Make a new token under Settings → Applications, with Read and Write for issue.": "Creează un token nou în Settings → Applications, cu Read and Write pentru issue.",
+      "Make a new token under Settings → Applications, with Read and Write for organization.": "Creează un token nou în Settings → Applications, cu Read and Write pentru organization.",
+      "Make a new token under Settings → Applications, with Read and Write for repository.": "Creează un token nou în Settings → Applications, cu Read and Write pentru repository.",
+      "Make the account a site administrator, or leave it if incentru should not manage users.": "Fă contul administrator al serverului sau lasă-l așa dacă incentru nu trebuie să gestioneze utilizatorii.",
+      "Reached Gitea": "S-a conectat la Gitea",
+      "Signed in": "Autentificat",
+      "Pick it, or type owner/name; the name is enough when an organisation is set.": "Alege-l sau scrie proprietar/nume; numele ajunge când e setată o organizație.",
+      "Pick it, or type its name; leave empty to look in all of them.": "Alege-l sau scrie numele lui; lasă gol ca să cauți în toate.",
+      "Pick it, or type its name.": "Alege-o sau scrie numele ei.",
+      "Only if you know the ID and not the name.": "Doar dacă știi ID-ul, nu și numele.",
+      "Team ID": "ID-ul echipei"
     }
-  }
+  },
+  "watches": [
+    {
+      "key": "new_admin",
+      "title": "New admins",
+      "topic": "new_admin",
+      "index": {
+        "kind": "person",
+        "changes": [
+          "admin_given"
+        ]
+      },
+      "says": "People made admins in {system}: {count}"
+    },
+    {
+      "key": "failed_runs",
+      "title": "Failing workflow runs",
+      "topic": "runs_failing",
+      "read": {
+        "action": "failing_workflow_runs",
+        "input": {
+          "since": "day(now, -1)"
+        },
+        "items": "out.runs.map(r, {'id': text(r.repository) + '/' + text(r.run_id), 'title': text(r.repository) + ': ' + text(r.workflow)})"
+      },
+      "says": "Workflow runs in {system} that failed since yesterday: {count}",
+      "fix": "failed_runs"
+    },
+    {
+      "key": "old_pull_requests",
+      "title": "Pull requests untouched for a month",
+      "topic": "stale_changes",
+      "read": {
+        "action": "list_pull_requests",
+        "input": {
+          "not_updated_since": "day(now, -30)"
+        },
+        "items": "out.pull_requests.map(p, {'id': text(p.repository) + '#' + text(p.number), 'title': text(p.title)})"
+      },
+      "says": "Pull requests in {system} that haven't changed for a month: {count}",
+      "fix": "old_pull_requests"
+    }
+  ]
 }

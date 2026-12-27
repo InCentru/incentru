@@ -105,9 +105,12 @@ export interface Change {
   ai_tool_name?: string;
   /** The routine that asks, when a routine does. */
   routine?: string;
+  tool?: string;
   connection?: string;
   state: string;
   summary?: string;
+  /** Up to three of the real values the change names. */
+  names?: string[];
 }
 
 export interface Approvals {
@@ -552,6 +555,8 @@ export interface TaskItemView {
   shown?: TaskShown;
   due?: string;
   can_undo: boolean;
+  /** It was already so, and nothing changed. */
+  unchanged?: boolean;
 }
 
 export interface TaskStepView {
@@ -855,6 +860,8 @@ export interface TaskUndoStep {
 
 export interface TaskUndo {
   steps: TaskUndoStep[] | null;
+  /** The changes the undo leaves in place, because nothing undoes them. */
+  stays?: TaskUndoStep[];
   run: TaskRun;
 }
 

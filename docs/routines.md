@@ -103,8 +103,9 @@ once.
 
 ## What you are told
 
-Every run lands in Activity: which routine, and what it found or did, in a sentence. What a routine
-that tells you found also waits on Home, under **Needs you**, and counts in the app's menu, until you
+Every run lands in Activity: which routine, and what it found or did, in a sentence. The routine's own
+page starts with everything its last run found, the names of a few of them, and a link to each. What a
+routine that tells you found also waits on Home, under **Needs you**, and counts in the app's menu, until you
 press **Got it**. A later run that finds nothing takes it off by itself. A routine that also tells
 you when it's over takes each thing off once it is, and says nothing about a check that could not
 run, such as when this computer is offline. While **Tell me when the website is down** is on, its card is

@@ -610,6 +610,8 @@ func TestMattermostManifestPostsFindsAndDeactivates(t *testing.T) {
 			_, _ = w.Write([]byte(`{"message":"Unable to find the user."}`))
 		case "GET /api/v4/teams/t1/channels":
 			_, _ = w.Write([]byte(`[{"id":"c1","name":"town-square","display_name":"Town Square","type":"O"}]`))
+		case "GET /api/v4/users/u1":
+			_, _ = w.Write([]byte(`{"id":"u1","username":"ada","delete_at":0}`))
 		case "DELETE /api/v4/users/u1":
 			_, _ = w.Write([]byte(`{"status":"OK"}`))
 		case "POST /api/v4/channels/c1/members":
@@ -650,6 +652,10 @@ func TestGitHubManifestSendsItsHeadersAndEscapesPathValues(t *testing.T) {
 	f := newFakeService(t, func(w http.ResponseWriter, r *http.Request, body string) {
 		switch r.Method + " " + r.URL.Path {
 		case "GET /orgs/example-org/members":
+			if r.URL.Query().Get("role") == "admin" {
+				_, _ = w.Write([]byte(`[{"login":"grace","id":2,"type":"User"}]`))
+				return
+			}
 			w.Header().Set("Link", `<`+"http://"+r.Host+`/orgs/example-org/members?per_page=1&page=2>; rel="next"`)
 			_, _ = w.Write([]byte(`[{"login":"ada","id":1,"type":"User"}]`))
 		case "POST /orgs/example-org/invitations":
@@ -658,6 +664,8 @@ func TestGitHubManifestSendsItsHeadersAndEscapesPathValues(t *testing.T) {
 		case "POST /repos/example-org/tools/issues":
 			w.WriteHeader(201)
 			_, _ = w.Write([]byte(`{"id":77,"number":12,"html_url":"https://github.example/example-org/tools/issues/12"}`))
+		case "GET /orgs/example-org/teams/core/memberships/ada":
+			_, _ = w.Write([]byte(`{"role":"member","state":"active"}`))
 		case "DELETE /orgs/example-org/teams/core/memberships/ada":
 			w.WriteHeader(204)
 		case "PUT /orgs/example-org/teams/core/memberships/ada":
@@ -670,12 +678,16 @@ func TestGitHubManifestSendsItsHeadersAndEscapesPathValues(t *testing.T) {
 	conn := map[string]any{"base_url": f.srv.URL, "organisation": "example-org", "token": "ghp_1"}
 
 	out := f.must(t, "github", "list_members", conn, map[string]any{"per_page": 1})
-	f.last(t, "GET /orgs/example-org/members?page=1&per_page=1&role=all | Bearer ghp_1 | ")
+	if want := "GET /orgs/example-org/members?page=1&per_page=1&role=all | Bearer ghp_1 | "; f.seen[0] != want {
+		t.Fatalf("sent %q, want %q", f.seen[0], want)
+	}
+	// Who is an owner is asked for apart.
+	f.last(t, "GET /orgs/example-org/members?page=1&per_page=100&role=admin | Bearer ghp_1 | ")
 	h := f.hdr[len(f.hdr)-1]
 	if h.Get("Accept") != "application/vnd.github+json" || h.Get("X-GitHub-Api-Version") != "2022-11-28" {
 		t.Fatalf("headers: %v", h)
 	}
-	if out["next_page"] != "2" || asJSON(out["members"]) != `[{"id":1,"login":"ada"}]` {
+	if out["next_page"] != "2" || asJSON(out["members"]) != `[{"admin":false,"id":1,"login":"ada","two_step":null}]` {
 		t.Fatalf("members: %v", out)
 	}
 	f.must(t, "github", "invite_member", conn, map[string]any{"email": "ada@example.org"})
@@ -713,6 +725,8 @@ func TestGitLabManifestUsesAPrivateTokenAndEncodedGroupPaths(t *testing.T) {
 		case "POST /api/v4/groups/my-group%2Fsub/members":
 			w.WriteHeader(201)
 			_, _ = w.Write([]byte(`{"id":5,"access_level":30}`))
+		case "GET /api/v4/users/5", "GET /api/v4/users/6":
+			_, _ = w.Write([]byte(`{"id":5,"state":"active"}`))
 		case "POST /api/v4/users/5/block":
 			w.WriteHeader(201)
 			_, _ = w.Write([]byte(`true`))
@@ -737,7 +751,7 @@ func TestGitLabManifestUsesAPrivateTokenAndEncodedGroupPaths(t *testing.T) {
 	}
 	// A group's path goes in as one segment, and the access level is named, not numbered.
 	f.must(t, "gitlab", "add_to_group", conn, map[string]any{"group_id": "my-group/sub", "user_id": "5"})
-	f.last(t, `POST /api/v4/groups/my-group%2Fsub/members |  | {"access_level":30,"user_id":"5"}`)
+	f.last(t, `POST /api/v4/groups/my-group%2Fsub/members |  | {"access_level":30,"expires_at":null,"user_id":"5"}`)
 	if _, err := f.run(t, "gitlab", "add_to_group", conn, map[string]any{"group_id": "g", "user_id": "5", "access_level": "god"}); err == nil {
 		t.Fatal("an unknown access level was sent")
 	}
@@ -792,7 +806,9 @@ func TestJiraManifestSignsInWithBasicAuthAndTransitionsByName(t *testing.T) {
 		t.Fatalf("unknown transition: %v", err)
 	}
 	out = f.must(t, "jira", "search_issues", conn, map[string]any{"jql": "project = EX AND status = Done"})
-	if out["next_page_token"] != "tok2" || asJSON(out["issues"]) != `[{"assignee":"Ada Example","id":"10001","issue_type":null,"key":"EX-7","status":"Done","summary":"Fix it"}]` {
+	if out["next_page_token"] != "tok2" || asJSON(out["issues"]) != `[{"assignee":"Ada Example","assignee_account_id":null,"assignee_email":null,"created":null,"due_date":null,"fix_versions":[],`+
+		`"id":"10001","issue_type":null,"key":"EX-7","priority":null,"project":null,"reporter":null,"reporter_account_id":null,"reporter_email":null,`+
+		`"status":"Done","status_category":null,"summary":"Fix it","updated":null}]` {
 		t.Fatalf("search: %v", out)
 	}
 	if !strings.Contains(f.seen[len(f.seen)-1], "jql=project+%3D+EX+AND+status+%3D+Done") {
@@ -812,6 +828,8 @@ func TestZendeskManifestUsesTheTokenFormOfBasicAuth(t *testing.T) {
 		case "POST /api/v2/tickets":
 			w.WriteHeader(201)
 			_, _ = w.Write([]byte(`{"ticket":{"id":35436,"status":"new"}}`))
+		case "GET /api/v2/users/42":
+			_, _ = w.Write([]byte(`{"user":{"id":42,"suspended":false}}`))
 		case "PUT /api/v2/users/42":
 			_, _ = w.Write([]byte(`{"user":{"id":42,"suspended":true}}`))
 		case "GET /api/v2/users/search":

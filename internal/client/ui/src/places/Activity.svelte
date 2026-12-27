@@ -6,11 +6,11 @@
   // Activity: the changes that wait for you, then everything incentru did and noticed, newest
   // first, with chips to show one kind. On a paired phone it shows only the changes that wait.
   import { approvalsOnly } from "../lib/target.svelte";
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
   import { api, get, put } from "../lib/api";
   import { decide, type Approval, type ApprovalList } from "../lib/approvals";
   import { N_, t, tn, locale } from "../lib/i18n";
-  import { app, shownSystems, toast } from "../lib/store.svelte";
+  import { app, overview, shownSystems, toast } from "../lib/store.svelte";
   import type { AIUsage, Noticed, RoutineRun, TaskRun } from "../lib/types";
   import { inClient } from "../lib/clients";
   import ClientPick from "../parts/ClientPick.svelte";
@@ -154,6 +154,14 @@
     }, 30000);
   });
   onDestroy(() => clearInterval(timer));
+  // The menu asks how many changes wait more often than this list does: with another number, the
+  // list is asked for at once.
+  let known: number | undefined;
+  $effect(() => {
+    const pending = overview()?.approvals_pending;
+    if (known !== undefined && pending !== known) untrack(load);
+    known = pending;
+  });
 
   function choose(c: Chip) {
     chip = c;

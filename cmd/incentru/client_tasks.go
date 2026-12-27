@@ -595,7 +595,7 @@ func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskS
 			}
 			for _, it := range st.Items {
 				iv := client.TaskItemView{ID: it.ID, State: it.State, Preview: translatePreview(it.Preview, lang, t.fn()),
-					Problems: it.Problems, Message: it.Message, Due: it.Due, CanUndo: it.CanUndo()}
+					Problems: it.Problems, Message: it.Message, Due: it.Due, CanUndo: it.CanUndo(), Unchanged: it.Unchanged}
 				for _, w := range it.Warnings {
 					iv.Problems = append(slices.Clone(iv.Problems), w.In(lang, words))
 				}
@@ -669,9 +669,13 @@ func (o *nodeOps) shownViews(ctx context.Context, p *tasks.Plan) []client.TaskSh
 }
 
 func (o *nodeOps) runView(ctx context.Context, r *tasks.Run) client.TaskRun {
-	changes, systems := r.Plan.Changes()
+	changes, systems := r.Changes()
+	summary := changesSummary(ctx, changes, systems)
+	if changes == 0 && r.Over() {
+		summary = i18n.Tc(ctx, "Nothing changed")
+	}
 	v := client.TaskRun{ID: r.ID, Task: r.Plan.Task, Title: o.taskTitle(ctx, r.Plan), State: r.State, Failed: r.Failed(),
-		Summary: changesSummary(ctx, changes, systems), At: r.At, Started: r.Started, Finished: r.Finished,
+		Summary: summary, At: r.At, Started: r.Started, Finished: r.Finished,
 		Late: r.Late, Systems: o.systemViews(ctx, r.Plan), Cut: o.cutViews(ctx, r.Plan), Results: o.shownViews(ctx, r.Plan), About: about(r.Plan)}
 	if e, err := o.taskEngine(); err == nil {
 		v.Passwords = e.PasswordsState(r)
@@ -842,8 +846,7 @@ func (o *nodeOps) UndoTaskRun(ctx context.Context, id string, steps []string, pr
 		return client.TaskUndo{}, taskProblem(ctx, err)
 	}
 	lang := i18n.From(ctx)
-	out := client.TaskUndo{Steps: []client.TaskUndoStep{}, Run: o.runView(ctx, r)}
-	for _, u := range done {
+	view := func(u tasks.UndoStep) client.TaskUndoStep {
 		var conn string
 		for _, s := range r.Plan.Systems {
 			if s.Conn == u.Conn {
@@ -856,7 +859,14 @@ func (o *nodeOps) UndoTaskRun(ctx context.Context, id string, steps []string, pr
 		if u.Note != nil {
 			us.Message = u.Note.In(lang, t.fn())
 		}
-		out.Steps = append(out.Steps, us)
+		return us
+	}
+	out := client.TaskUndo{Steps: []client.TaskUndoStep{}, Run: o.runView(ctx, r)}
+	for _, u := range done {
+		out.Steps = append(out.Steps, view(u))
+	}
+	for _, u := range r.Stays(steps) {
+		out.Stays = append(out.Stays, view(u))
 	}
 	return out, nil
 }

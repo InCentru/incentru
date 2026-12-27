@@ -191,7 +191,7 @@ func newRefresher(directory, locksFile string, getenv func(string) string, log *
 	if err != nil {
 		return nil, err
 	}
-	return &index.Refresher{Store: st, Activity: directory, Log: log,
+	return &index.Refresher{Store: st, Activity: directory, Log: log, Changed: dataChanged(directory),
 		Conns: indexConns(directory, locksFile, getenv), Read: indexRead(directory, locksFile, getenv),
 		Every: func() time.Duration {
 			store, err := local.Open(directory)
@@ -206,11 +206,23 @@ func newRefresher(directory, locksFile string, getenv func(string) string, log *
 		}}, nil
 }
 
+// dataChanged is when the connections of the state directory were last saved.
+func dataChanged(directory string) func() time.Time {
+	return func() time.Time {
+		store, err := local.Open(directory)
+		if err != nil {
+			return time.Time{}
+		}
+		return store.Changed()
+	}
+}
+
 // runIndex keeps the index current until ctx ends. It waits until a system can be indexed, so
 // a node without one never makes a key for it.
 func runIndex(ctx context.Context, directory, locksFile string, getenv func(string) string, log *slog.Logger) {
-	conns := indexConns(directory, locksFile, getenv)
+	conns, changed := indexConns(directory, locksFile, getenv), dataChanged(directory)
 	for {
+		seen := changed()
 		cs, err := conns()
 		if err == nil && slices.ContainsFunc(cs, func(c index.Conn) bool { return c.Spec != nil && !c.Off }) {
 			r, err := newRefresher(directory, locksFile, getenv, log)
@@ -220,10 +232,8 @@ func runIndex(ctx context.Context, directory, locksFile string, getenv func(stri
 			}
 			log.Warn("the index cannot open", "error", err)
 		}
-		select {
-		case <-ctx.Done():
+		if !index.Wait(ctx, changed, seen) {
 			return
-		case <-time.After(time.Minute):
 		}
 	}
 }

@@ -217,7 +217,7 @@ func approvalDetail(c approval.Change, inForce locks.Locks, lang string) client.
 	d := client.ApprovalDetail{ApprovalSummary: approvalSummary(c, lang), Input: c.Input, InputAI: c.Input,
 		ValuesKept: !inForce.NoReveal}
 	if d.ValuesKept {
-		d.Values = c.Values
+		d.Values, d.Names = c.Values, changeNames(c)
 		d.Input, d.Filled, _ = reveal.Fill(c.Input, c.Values)
 		d.Why, _, _ = reveal.Fill(c.Why, c.Values)
 	} else {

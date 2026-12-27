@@ -235,14 +235,14 @@
 
     <div class="part">
       <div class="what"><strong>{t("Changes to approve")}</strong>
-        <span class="quiet">{t("Changes your AI tool asked for. Each one waits {minutes} for you; decided ones are kept a day.", { minutes: tn(v.approvals.expiry_minutes, "{n} minute", "{n} minutes") })}
+        <span class="quiet">{t("Changes your AI tool or a routine asked for. Each one waits {minutes} for you; decided ones are kept a day.", { minutes: tn(v.approvals.expiry_minutes, "{n} minute", "{n} minutes") })}
           {v.approvals.pending ? tn(v.approvals.pending, "{n} change waiting now.", "{n} changes waiting now.") : ""}</span></div>
       <span class="size">{size(v.approvals.size)}</span>
     </div>
 
     <div class="part">
       <div class="what"><strong>{t("Activity record")}</strong>
-        <span class="quiet">{t("Each request your AI tool made, never the values.")}
+        <span class="quiet">{t("Each request made here by you, a routine or your AI tool, never the values.")}
           {v.activity.count ? (v.activity.since ? tn(v.activity.count, "{n} entry since {date}.", "{n} entries since {date}.", { date: date(v.activity.since) }) : tn(v.activity.count, "{n} entry.", "{n} entries.")) : ""}
           {t("It keeps the latest {size} and can't be shortened or edited, so you can always check what happened.", { size: size(v.activity.max_size) })}</span>
         <div class="buttons"><Button disabled={!!busy || !v.activity.count} onclick={saveActivity}>{t("Save a copy")}</Button></div>

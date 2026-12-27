@@ -3,7 +3,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
-  import { tick } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import { get } from "../lib/api";
   import { t } from "../lib/i18n";
   import { filled, inList, kindsOf, sent } from "../lib/picked";
@@ -37,10 +37,12 @@
   let text = $state("");
   let found = $state.raw<FindItem[]>([]);
   let looked = $state(false);
+  let filling = $state(false); // a system is listed for the first time, so more may turn up
   let error = $state("");
   let open = $state(false);
   let typing = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  onDestroy(() => clearTimeout(timer));
 
   const byHand = $derived(typing || (typeof value === "string" && value !== ""));
   const chosen = $derived((Array.isArray(value) ? value : value && typeof value === "object" ? [value] : []) as FindItem[]);
@@ -71,14 +73,19 @@
       if (q !== text.trim() || at !== inside) return;
       found = (got.groups || []).filter((g) => inList(g.kind, g.label, input.list)).flatMap((g) => g.items);
       looked = !!q;
+      filling = got.filling;
       error = "";
+      if (filling && looked && open && !offered.length) {
+        clearTimeout(timer);
+        timer = setTimeout(look, 2000);
+      }
     } catch (e) {
       error = (e as Error).message;
     }
   }
   function enter() {
     open = true;
-    if (system && !text && !found.length) look();
+    if ((system && !text && !found.length) || (filling && text.trim() && !found.length)) look();
   }
   /** leave closes the list once the keyboard moves on from the field and what it found. */
   function leave(e: FocusEvent) {
@@ -168,7 +175,7 @@
           {/each}
         </ul>
       {:else if looked}
-        <p class="quiet">{t("Nothing found. Try another name.")}</p>
+        <p class="quiet">{filling ? t("incentru is still listing what is in your systems. What it finds shows up here by itself.") : t("Nothing found. Try another name.")}</p>
       {/if}
       {#if error}<p class="bad">{error}</p>{/if}
     {/if}

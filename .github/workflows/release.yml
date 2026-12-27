@@ -2,8 +2,10 @@
 #
 # A tag v* builds the release: binaries, archives, deb and rpm packages, the incentru app for every
 # system (in the Windows setups, the macOS disk image, the deb and rpm packages and the AppImages,
-# and on its own for install.sh and self-update), checksums, the multi-arch image (pushed to ghcr.io) and the Homebrew cask, and
-# creates a draft GitHub release with the files; publishing the draft makes it public. The
+# and on its own for install.sh and self-update), checksums, the multi-arch image (pushed to ghcr.io
+# under its version) and the Homebrew cask, and creates a draft GitHub release with the files.
+# Publishing the draft makes it public, and published.yml then moves the image's `latest` tag and the
+# Homebrew tap to it. The
 # checksums file and the image are signed keyless with cosign: the signature names this workflow,
 # and Sigstore's public transparency log records it. The macOS app is signed with the publisher's
 # certificate when the `release` environment holds it (APPLE_DEVELOPER_ID_P12 and the others named
@@ -237,13 +239,7 @@ jobs:
           args: release --clean --release-notes=${{ runner.temp }}/notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
           WINDOWS_PROGRAMS: required
-      # Go finds a module in a subdirectory by a tag with the directory's path in front.
-      - name: Tag the Go SDK
-        run: |
-          git tag "sdk/go/$GITHUB_REF_NAME" "$GITHUB_SHA"
-          git push origin "sdk/go/$GITHUB_REF_NAME"
       # The manifest nodes check before they update themselves: every incentru_<os>_<arch> file,
       # signed with the release key and checked against release_keys.json before it is uploaded.
       - name: Sign the self-update manifest
@@ -284,6 +280,14 @@ jobs:
             packaging/linux/build-appimage.sh "${GITHUB_REF_NAME#v}" "$arch" "$path" "build/desktop/incentru-tray_linux_$arch" "dist/incentru_linux_$arch.AppImage"
           done
           gh release upload "$GITHUB_REF_NAME" dist/incentru_linux_amd64.AppImage dist/incentru_linux_arm64.AppImage --clobber
+      # Go finds a module in a subdirectory by a tag with the directory's path in front. The tag can't
+      # be taken back, so it comes last. When the job runs again, the tag may be there already.
+      - name: Tag the Go SDK
+        run: |
+          tag="sdk/go/$GITHUB_REF_NAME"
+          if [ "$(git rev-parse -q --verify "refs/tags/$tag^{commit}")" = "$GITHUB_SHA" ]; then echo "$tag is there already"; exit 0; fi
+          git tag "$tag" "$GITHUB_SHA"
+          git push origin "$tag"
 
   # The macOS app, for both Apple silicon and Intel, in a disk image: incentru and the incentru app
   # in InCentru.app, which opens the app.

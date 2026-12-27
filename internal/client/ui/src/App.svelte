@@ -3,9 +3,10 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
+  import { onMount } from "svelte";
   import { t } from "./lib/i18n";
   import { PARTS, SCREENS } from "./lib/router";
-  import { app, overview, search } from "./lib/store.svelte";
+  import { app, overview, refreshOverview, search, whileOpen } from "./lib/store.svelte";
   import { approvalsOnly, onServer, serverApprovesOnly } from "./lib/target.svelte";
   import Chip from "./parts/Chip.svelte";
   import Gate from "./parts/Gate.svelte";
@@ -58,6 +59,14 @@
   const parts = $derived(approvalsOnly() ? undefined : PARTS[screen.place]);
   const waiting = $derived(approvalsOnly() ? 0 : overview()?.approvals_pending || 0);
   let main = $state<HTMLElement>();
+
+  // An AI tool or a routine can ask for a change while any screen is open, and the menu says so.
+  // Home asks for itself.
+  onMount(() =>
+    whileOpen(() => {
+      if (app.route.name !== "home" && !approvalsOnly()) refreshOverview().catch(() => {});
+    }),
+  );
 
   // On a narrow screen the chips scroll sideways: the one for this screen must be in sight.
   let chips = $state<HTMLElement>();

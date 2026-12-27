@@ -118,6 +118,27 @@ func (r *Run) Over() bool {
 	return !slices.Contains([]string{RunScheduled, RunRunning, RunWaiting}, r.State)
 }
 
+// Changes counts the changes of the run and the systems they are in: what the plan makes, and once
+// the run is over what it made. A step that turned out not to be needed is not one of them, nor is
+// one that found everything already so.
+func (r *Run) Changes() (changes, systems int) {
+	if !r.Over() {
+		return r.Plan.Changes()
+	}
+	in := map[string]bool{}
+	for _, s := range r.Plan.Systems {
+		for _, st := range s.Steps {
+			for _, it := range st.Items {
+				if st.Changes && !it.Unchanged && (it.State == StateDone || it.State == StateUndone) {
+					changes++
+					in[s.Conn] = true
+				}
+			}
+		}
+	}
+	return changes, len(in)
+}
+
 // Failed says a step of the run failed, also while other steps still wait for their day.
 func (r *Run) Failed() bool {
 	return r.State == RunFailed || r.State == RunWaiting && r.Lost
@@ -836,13 +857,9 @@ func (e *Engine) undoRun(ctx context.Context, r *Run, ids []string, previewOnly 
 	for _, s := range r.Plan.Systems {
 		for _, st := range s.Steps {
 			for _, it := range st.Items {
-				if it.State != StateDone || it.UndoAction == "" {
-					continue
+				if it.State == StateDone && it.UndoAction != "" && named(ids, st, it) {
+					list = append(list, todo{s, st, it})
 				}
-				if len(ids) > 0 && !slices.ContainsFunc(ids, func(x string) bool { return x == it.ID || x == st.ID }) {
-					continue
-				}
-				list = append(list, todo{s, st, it})
 			}
 		}
 	}
@@ -918,6 +935,27 @@ func (e *Engine) undoRun(ctx context.Context, r *Run, ids []string, previewOnly 
 		}
 	}
 	return out, r, e.save(r)
+}
+
+// Stays lists the changes the run made that an undo leaves in place, because nothing undoes them:
+// those of the steps or items named in ids, or all of them.
+func (r *Run) Stays(ids []string) []UndoStep {
+	var out []UndoStep
+	for _, s := range r.Plan.Systems {
+		for _, st := range s.Steps {
+			for _, it := range st.Items {
+				if st.Changes && it.State == StateDone && !it.Unchanged && it.UndoAction == "" && named(ids, st, it) {
+					out = append(out, UndoStep{ID: it.ID, For: s.For, Conn: s.Conn, Title: st.Title, Preview: it.Preview})
+				}
+			}
+		}
+	}
+	return out
+}
+
+// named says ids names the step or its item, or is empty and so means every one.
+func named(ids []string, st *Step, it *Item) bool {
+	return len(ids) == 0 || slices.Contains(ids, it.ID) || slices.Contains(ids, st.ID)
 }
 
 // CanUndo says the item ran and can be undone.

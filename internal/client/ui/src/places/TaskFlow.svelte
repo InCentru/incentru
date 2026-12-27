@@ -26,8 +26,10 @@
   import Shown from "../parts/Shown.svelte";
   import Steps from "../parts/Steps.svelte";
   import TaskLook from "../parts/TaskLook.svelte";
+  import UndoLeft from "../parts/UndoLeft.svelte";
+  import UndoPlan from "../parts/UndoPlan.svelte";
   import Welcome from "../parts/Welcome.svelte";
-  import { A_FEW, byPerson, changes, choosing, clientOf, chosen, count, csv, fillIn, leftOut, needed, over, overPeriod, ownId, permanent, perSystem, PICK, reportClient, routineFrom, routineSystems, runState, stages, systemKey, undoing } from "./tasks";
+  import { A_FEW, byPerson, changes, choosing, clientOf, chosen, count, csv, fillIn, foundAfter, leftOut, made, needed, over, overPeriod, ownId, permanent, perSystem, PICK, reportClient, routineFrom, routineSystems, runState, stages, systemKey, undoable, undoing } from "./tasks";
 
   type Stage = ReturnType<typeof stages>[number];
   type ChangeRow = ReturnType<typeof changes>[number];
@@ -640,6 +642,7 @@
         {:else if runState(run) === "failed"}{t("Some changes didn't work.")}
         {:else if run.state === "waiting"}{t("Some changes wait for your OK.")}
         {:else if run.state === "undone"}{t("Undone.")}
+        {:else if undone?.steps?.some((s) => s.ok)}{t("Partly undone.")}
         {:else}{t("Done.")} {run.summary}{/if}
       </h2>
       {#if run.state === "waiting"}<p><a href="#approvals">{t("See what waits for your OK")}</a></p>{/if}
@@ -647,29 +650,32 @@
       {#each run.cut || [] as c, i (i)}<p class="problem"><Dot state="warn" />{c}</p>{/each}
       <RunSteps systems={run.systems} />
       {#if run.welcome}<Welcome welcome={run.welcome} id={run.id} />{/if}
-      {#each (!form.own && run.results) || [] as r, i (i)}<Shown shown={r} />{/each}
+      {#each form.own ? [] : foundAfter(run) as r, i (i)}<Shown shown={r} />{/each}
       {#if undo}
         <div class="confirm" role="group" aria-label={t("Undo")}>
-          <h3>{t("Undo will do this:")}</h3>
-          <ul>{#each undo.steps || [] as s (s.id)}<li>{s.for ? s.for.name + " · " : ""}{s.system} · {s.preview?.summary || s.title}{#if s.message} <span class="quiet">{s.message}</span>{/if}</li>{/each}</ul>
+          <UndoPlan {undo} />
           <div class="buttons">
             <Button onclick={() => (undo = undefined)}>{t("Keep the changes")}</Button>
             <Button kind="primary" disabled={busy} onclick={() => doUndo()}>{t("Undo them")}</Button>
           </div>
         </div>
       {/if}
-      <!-- The steps above already say which were undone: only what could not be undone is repeated here. -->
-  {#if undone?.steps?.some((s) => !s.ok)}
-        <ul class="undone">{#each undone.steps.filter((s) => !s.ok) as s (s.id)}<li><Dot state="bad" />{s.for ? s.for.name + " · " : ""}{s.system} · {s.title}: {s.message || t("Couldn't undo it")}</li>{/each}</ul>
-      {/if}
-      {#if repeats && over(run) && run.state !== "undone"}
+      <!-- The steps above already say which were undone: only what was not is repeated here. -->
+      <UndoLeft {undone} />
+      {#if repeats && over(run) && run.state !== "undone" && !undone}
         <p class="quiet">{ready && !ready.on ? t("Next time, should incentru prepare this by itself? It will still ask you first.") : t("Should incentru do this by itself next time? It will still ask you first.")}</p>
       {/if}
       <div class="buttons">
-        {#if repeats && over(run) && run.state !== "undone"}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
+        {#if repeats && over(run) && run.state !== "undone" && !undone}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
         {#if form.written}<Button href={to("own-task", id)}>{t("Save it as your task")}</Button>{/if}
         {#if !form.own && !group.length && !form.alone && over(run) && run.state !== "undone"}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
-        {#if run.can_undo && !undo}<Button disabled={busy} onclick={askUndo}>{tn(plan?.changes || 0, "Undo the change", "Undo the {n} changes")}</Button>{/if}
+        {#if run.can_undo && !undo}
+          {@const some = undoable(run)}
+          {@const all = made(run)}
+          <Button disabled={busy} onclick={askUndo}>{some < all
+            ? tn(all, "Undo the change", "Undo {some} of the {n} changes", { some })
+            : tn(some, "Undo the change", "Undo the {n} changes")}</Button>
+        {/if}
         {#if run.state === "scheduled"}<Button href={to("run", run.id)}>{t("See or cancel it")}</Button>{/if}
         <Button kind="primary" size="large" href="#home">{t("Back to Home")}</Button>
       </div>
@@ -722,7 +728,4 @@
   .group .note{display:block}
   .problem{display:flex;align-items:center;gap:8px;margin-top:4px;color:var(--text-2);font-size:14px}
   .confirm{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2)}
-  .confirm ul{display:flex;flex-direction:column;gap:6px;padding-left:4px}
-  .undone{display:flex;flex-direction:column;gap:8px}
-  .undone li{display:flex;align-items:center;gap:8px}
 </style>

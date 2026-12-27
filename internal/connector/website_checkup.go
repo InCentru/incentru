@@ -50,7 +50,7 @@ func (w Website) CheckUp(ctx context.Context, conn map[string]any, progress func
 }
 
 func (w Website) checkUpAction(ctx context.Context, ss []site) (map[string]any, error) {
-	r, err := w.checkUp(ctx, ss, true, nil)
+	r, err := w.checkUp(ctx, ss, true, checkup.Progress(ctx))
 	if err != nil {
 		return nil, err
 	}

@@ -56,8 +56,10 @@ func desktopEntry(tray string) string {
 	return `[Desktop Entry]
 Type=Application
 Name=incentru
-GenericName=AI access to your systems
-Comment=Lets your AI tool work with your systems without seeing their data
+GenericName=All your systems in one app
+GenericName[ro]=Toate sistemele tale într-o singură aplicație
+Comment=Find anyone, do everyday jobs and get told when something needs you
+Comment[ro]=Găsește pe oricine, fă treburile de zi cu zi și află când e nevoie de tine
 Exec=` + exec + ` %u
 Icon=incentru
 Terminal=false

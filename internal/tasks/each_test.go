@@ -89,6 +89,13 @@ func TestOnePlanForSeveralPeople(t *testing.T) {
 	if r.Plan.Systems[1].Steps[0].State != StateUndone || r.Plan.Systems[1].Steps[1].State != StateDone {
 		t.Fatalf("after the undo: %+v", r.Plan.Systems[1].Steps)
 	}
+	// Nothing brings the deleted account back.
+	if stays := r.Stays(nil); len(stays) != 1 || stays[0].ID != r.Plan.Systems[1].Steps[2].Items[0].ID || stays[0].For.Name != "omar" {
+		t.Fatalf("what stays: %+v", stays)
+	}
+	if stays := r.Stays([]string{"directory@2/off"}); len(stays) != 0 {
+		t.Fatalf("what stays of a step that is undone: %+v", stays)
+	}
 }
 
 func TestSeveralPeopleOnlyWhereTheTaskAllowsIt(t *testing.T) {
