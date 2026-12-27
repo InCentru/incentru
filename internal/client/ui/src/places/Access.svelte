@@ -18,7 +18,7 @@
   import PageHeader from "../parts/PageHeader.svelte";
   import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
-  import { askedOf, cellFacts, filterName, forMany, leaving, MAX_PEOPLE, pickLeaver, startFor, stateWords } from "./access";
+  import { askedOf, cellFacts, filterName, forMany, foundIn, leaving, MAX_PEOPLE, pickLeaver, saidOf, startFor, stateWords, takeFound, unsaidWords } from "./access";
   import { single } from "./tasks";
 
   let view = $state.raw<AccessView | null>(null);
@@ -33,6 +33,10 @@
   // Without a main list, or with only a part of it, nobody found does not mean there is nobody.
   const canTell = $derived((filter !== "left" && filter !== "not_in_main") || !!main?.whole);
   const columns = $derived((view?.systems || []).filter((s) => looking.system ? s.system === looking.system : s.own > 0 || looking.outside));
+
+  // What a system says of no account is told once, below the table, and not again for each filter.
+  const silent = $derived(columns.filter((s) => s.unsaid?.length));
+  const notSaid = $derived((view?.not_said || []).filter((n) => !silent.some((s) => s.system === n.system && s.unsaid?.includes(saidOf(filter)))));
 
   const ticks = $derived(new Set(looking.ticked.map((r) => r.id)));
   const canTick = $derived(tasks.some((k) => k.many));
@@ -152,9 +156,9 @@
     </div>
   </div>
 
-  {#if filter && view.not_said.length}
+  {#if filter && notSaid.length}
     <ul class="note plain">
-      {#each view.not_said as n (n.system)}<li>{tn(n.of, "{what}: not known for {count} of {n} account in {system}.", "{what}: not known for {count} of {n} accounts in {system}.", { what: askedOf(filter), count: n.count, system: n.system })}</li>{/each}
+      {#each notSaid as n (n.system)}<li>{tn(n.of, "{what}: not known for {count} of {n} account in {system}.", "{what}: not known for {count} of {n} accounts in {system}.", { what: askedOf(filter), count: n.count, system: n.system })}</li>{/each}
     </ul>
   {/if}
 
@@ -181,6 +185,8 @@
                     {#if leaving(tasks, row)}<Button onclick={() => (location.hash = pickLeaver(row))}>{t("Someone is leaving")}</Button>{/if}
                     <Button kind="quiet" disabled={busy} onclick={() => fine(row)}>{t("This is fine")}</Button>
                   </span>
+                {:else if filter && filter !== "left" && foundIn(tasks, row).length}
+                  <span class="do"><Button onclick={() => (location.hash = takeFound(tasks, row))}>{t("Take access away")}</Button></span>
                 {/if}
               </th>
               {#each columns as s (s.system)}
@@ -188,8 +194,8 @@
                 <td data-system={s.system} class:none={!cells.length}>
                   {#each cells as c (c.account)}
                     <div class="cell">
-                      <span class="state"><Dot state={c.on ? "ok" : "none"} />{stateWords(c)}</span>
-                      {#each cellFacts(c) as f, i (i)}<span class="quiet">{f}</span>{/each}
+                      <span class="state"><Dot state={c.on ? "ok" : "none"} />{stateWords(c, s.unsaid)}</span>
+                      {#each cellFacts(c, s.unsaid) as f, i (i)}<span class="quiet">{f}</span>{/each}
                     </div>
                   {:else}<span class="quiet">{t("No account")}</span>{/each}
                 </td>
@@ -199,6 +205,11 @@
         </tbody>
       </table>
     </div>
+    {#if silent.length}
+      <ul class="quiet plain">
+        {#each silent as s (s.system)}<li>{t("{system} doesn't say: {things}", { system: s.system, things: unsaidWords(s.unsaid || []) })}</li>{/each}
+      </ul>
+    {/if}
     {#if view.rows.length < view.total}
       <div class="more">
         <span class="quiet">{t("Showing {shown} of {total}", { shown: view.rows.length, total: view.total })}</span>
@@ -267,7 +278,7 @@
   tbody th > a,.tick > a{display:block;font-weight:600;overflow-wrap:anywhere}
   tbody th > .quiet{display:block;overflow-wrap:anywhere}
   a{color:var(--text);text-underline-offset:3px}
-  td{min-width:190px}
+  td{min-width:160px}
   .why,.state{display:flex;align-items:center;gap:8px}
   .why{margin-top:8px;font-size:14px}
   .do{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}

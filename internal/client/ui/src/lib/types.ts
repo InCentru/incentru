@@ -259,6 +259,8 @@ export interface AccessCell {
   outside?: boolean;
   left?: boolean;
   fine?: boolean;
+  /** The account is why the filter shows the person. */
+  found?: boolean;
 }
 
 export interface AccessRow {
@@ -273,7 +275,8 @@ export interface AccessRow {
 
 export interface AccessView {
   main: { system: string; chosen: boolean; whole: boolean } | null;
-  systems: { system: string; connector: string; people: number; own: number }[];
+  /** unsaid is what a system says of none of its accounts: on, admin, two_step or last_sign_in. */
+  systems: { system: string; connector: string; people: number; own: number; unsaid?: string[] }[];
   filters: { key: string; count: number; ready: boolean; known: boolean }[];
   rows: AccessRow[];
   total: number;

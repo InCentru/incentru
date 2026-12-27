@@ -115,9 +115,8 @@
     if (!same(a.email, who.email)) add(t("Email"), a.email);
     if (!same(a.login, a.email)) add(t("Login"), a.login);
     if (typeof a.two_step === "boolean") add(t("2-step sign-in"), a.two_step ? t("On") : t("Off"), a.two_step ? "ok" : "warn");
-    else add(t("2-step sign-in"), t("Not known"));
-    add(t("Last sign-in"), when(a.last_sign_in) || t("Not known"));
-    if (a.admin !== false) add(t("Administrator"), a.admin ? t("Yes") : t("Not known"));
+    add(t("Last sign-in"), when(a.last_sign_in));
+    if (a.admin) add(t("Administrator"), t("Yes"));
     add(t("Groups"), some(a.groups));
     add(t("Roles"), some(a.roles));
     for (const f of a.facts) if (!out.some((o) => same(o.label, f.label))) add(f.label, f.value);
@@ -129,6 +128,12 @@
         add(label, g.open ? tn(g.open, "{count}, {n} open", "{count}, {n} open", { count: g.count }) : String(g.count));
       }
     }
+    const unknown = [
+      typeof a.two_step !== "boolean" && t("second step"),
+      !a.last_sign_in && t("last sign-in"),
+      a.admin !== false && !a.admin && t("administrator"),
+    ].filter(Boolean);
+    if (unknown.length) add(t("Not known"), unknown.join(", "));
     return out;
   }
   const logoOf = (a: Account) => answers().connections?.find((c) => c.name === a.system)?.logo;

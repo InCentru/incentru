@@ -129,6 +129,11 @@ func (r *Row) offSomewhere() bool {
 	return slices.ContainsFunc(r.Cells, func(c Cell) bool { return !c.Outside && !c.usable() })
 }
 
+// Found says the account is one that puts its person under the filter.
+func (t *Table) Found(filter string, r *Row, c *Cell, now time.Time) bool {
+	return filter != "" && c.usable() && t.hit(filter, r, c, r.offSomewhere(), now.Add(-UnusedAfter))
+}
+
 // hit says the account, which works or may, is one the filter looks for.
 func (t *Table) hit(filter string, r *Row, c *Cell, offSomewhere bool, unusedSince time.Time) bool {
 	a := c.Account

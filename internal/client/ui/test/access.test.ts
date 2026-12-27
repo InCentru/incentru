@@ -58,6 +58,10 @@ test("what a system does not say is never a no", () => {
   expect(cellFacts({ ...website, admin: true, admin_by: "administrators", two_step: false, last_sign_in: "2026-01-05T08:00:00Z" })[0])
     .toBe("Administrator, through administrators");
   expect(cellFacts({ ...website, two_step: false })).toContain("No second step");
+  const unsaid = ["on", "two_step", "last_sign_in"];
+  expect(stateWords(website, unsaid)).toBe("Has an account");
+  expect(cellFacts(website, unsaid)).toEqual([]);
+  expect(cellFacts({ ...website, admin: null }, unsaid)).toEqual(["Not known: administrator"]);
 });
 
 test("someone who left goes to the task that takes their access away", async () => {
@@ -76,6 +80,23 @@ test("someone who left goes to the task that takes their access away", async () 
   [...page.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Someone is leaving")!.click();
   expect(location.hash).toBe("#task/recipe%3Asomeone_leaving");
   expect(takePicked(LEAVING)).toMatchObject({ kind: "person", id: "ab12", title: "Viktor Olsen" });
+});
+
+test("what a system says of no account is told once, and a filter leads to taking away what it found", async () => {
+  const mia: AccessRow = { id: "cd34", name: "Mia Berg", email: "mia.berg@example.org", cells: [
+    { system: "Staff", account: "c1/4", on: true, admin: false, two_step: true, last_sign_in: "2026-12-20T08:00:00Z" },
+    { system: "Website", account: "c2/7", on: null, admin: true, two_step: null, found: true },
+  ] } as AccessRow;
+  const systems = view().systems.map((s) => (s.system === "Website" ? { ...s, unsaid: ["on", "two_step", "last_sign_in"] } : s));
+  client(view({ systems, rows: [mia, { ...mia, id: "ef56" }], total: 2 }));
+  keep({ tasks: [task] });
+  const page = await show("#people/off_elsewhere");
+  expect(page.textContent!.split("Website doesn't say: whether an account is on, second step, last sign-in").length).toBe(2);
+  expect(page.textContent).not.toContain("ot known for 5 of 5");
+  expect(page.textContent).not.toContain("Not known:");
+  [...page.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Take access away")!.click();
+  expect(location.hash).toBe("#task/recipe%3Asomeone_leaving");
+  expect(takeGroup(LEAVING)).toEqual([{ item: { kind: "person", id: "cd34", title: "Mia Berg", detail: "mia.berg@example.org", accounts: ["c2/7"] }, systems: ["Website"] }]);
 });
 
 test("an account can be fine as it is, and the search stays out of the address", async () => {

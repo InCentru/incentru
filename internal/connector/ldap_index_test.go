@@ -17,13 +17,17 @@ func TestLDAPIndexTellsNotKnownFromNo(t *testing.T) {
 		name, kind string
 		attributes map[string]any
 		off, admin any
+		signedIn   any
 	}{
-		{"nothing said", "openldap", map[string]any{"cn": "Ada"}, nil, nil},
-		{"turned off", "openldap", map[string]any{"cn": "Ada", "pwdAccountLockedTime": "000001010000Z"}, true, nil},
-		{"locked for a while", "openldap", map[string]any{"cn": "Ada", "pwdAccountLockedTime": "20261224080000Z"}, false, nil},
-		{"on in Active Directory", "active_directory", map[string]any{"cn": "Ada", "userAccountControl": "512"}, false, false},
-		{"off in Active Directory", "active_directory", map[string]any{"cn": "Ada", "userAccountControl": "514", "adminCount": "1"}, true, true},
-		{"not readable in Active Directory", "active_directory", map[string]any{"cn": "Ada"}, nil, false},
+		{"nothing said", "openldap", map[string]any{"cn": "Ada"}, nil, nil, nil},
+		{"turned off", "openldap", map[string]any{"cn": "Ada", "pwdAccountLockedTime": "000001010000Z"}, true, nil, nil},
+		{"locked for a while", "openldap", map[string]any{"cn": "Ada", "pwdAccountLockedTime": "20261224080000Z"}, false, nil, nil},
+		{"a password policy and no lock", "openldap", map[string]any{"cn": "Ada", "pwdChangedTime": "20261101080000Z"}, false, nil, nil},
+		{"last sign-in", "openldap", map[string]any{"cn": "Ada", "authTimestamp": "20261224081502Z"}, nil, nil, "2026-12-24T08:15:02Z"},
+		{"last sign-in with fractions", "openldap", map[string]any{"cn": "Ada", "pwdLastSuccess": "20261224081502.123456Z"}, nil, nil, "2026-12-24T08:15:02Z"},
+		{"on in Active Directory", "active_directory", map[string]any{"cn": "Ada", "userAccountControl": "512"}, false, false, nil},
+		{"off in Active Directory", "active_directory", map[string]any{"cn": "Ada", "userAccountControl": "514", "adminCount": "1"}, true, true, nil},
+		{"not readable in Active Directory", "active_directory", map[string]any{"cn": "Ada"}, nil, false, nil},
 	} {
 		read := func(context.Context, string, map[string]any) (map[string]any, error) {
 			return map[string]any{"entries": []any{map[string]any{"dn": "uid=ada", "attributes": c.attributes}}}, nil
@@ -35,8 +39,8 @@ func TestLDAPIndexTellsNotKnownFromNo(t *testing.T) {
 		}); err != nil || len(rows) != 1 {
 			t.Fatalf("%s: %d rows, %v", c.name, len(rows), err)
 		}
-		if f := rows[0].Fields; f["off"] != c.off || f["admin"] != c.admin {
-			t.Errorf("%s: off %v, admin %v, want %v and %v", c.name, f["off"], f["admin"], c.off, c.admin)
+		if f := rows[0].Fields; f["off"] != c.off || f["admin"] != c.admin || f["last_sign_in"] != c.signedIn {
+			t.Errorf("%s: off %v, admin %v, last sign-in %v, want %v, %v and %v", c.name, f["off"], f["admin"], f["last_sign_in"], c.off, c.admin, c.signedIn)
 		}
 	}
 }

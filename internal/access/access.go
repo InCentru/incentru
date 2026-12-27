@@ -58,6 +58,36 @@ type System struct {
 	// People is how many accounts it has, and Own how many of them are not a customer's, a
 	// subscriber's or a contact's.
 	People, Own int
+	// Unsaid is what the system tells of none of its accounts: SaysOn and the like. An account may
+	// still be an administrator's by a group.
+	Unsaid []string
+}
+
+// What a system may tell of an account.
+const (
+	SaysOn         = "on"
+	SaysAdmin      = "admin"
+	SaysTwoStep    = "two_step"
+	SaysLastSignIn = "last_sign_in"
+)
+
+// unsaid is what the snapshot tells of none of its accounts.
+func unsaid(s *index.Snapshot) []string {
+	var out []string
+	for _, x := range []struct {
+		key  string
+		says func(a *index.Account) bool
+	}{
+		{SaysOn, func(a *index.Account) bool { return a.On() != nil }},
+		{SaysAdmin, func(a *index.Account) bool { return a.AdminFlag() != nil }},
+		{SaysTwoStep, func(a *index.Account) bool { return a.TwoStep != nil }},
+		{SaysLastSignIn, func(a *index.Account) bool { return !a.LastSignIn.IsZero() }},
+	} {
+		if !slices.ContainsFunc(s.Accounts, func(a index.Account) bool { return x.says(&a) }) {
+			out = append(out, x.key)
+		}
+	}
+	return out
 }
 
 // PeopleSystem says a system of the category is where an organisation keeps its own people, so
@@ -162,7 +192,7 @@ func Build(people *index.People, snaps []*index.Snapshot, systems []System, kept
 	category := map[string]string{}
 	for _, s := range systems {
 		if snap := bySnap[s.ID]; snap != nil && len(snap.Accounts) > 0 {
-			s.People = len(snap.Accounts)
+			s.People, s.Unsaid = len(snap.Accounts), unsaid(snap)
 			t.Systems = append(t.Systems, s)
 			category[s.ID] = s.Category
 		}

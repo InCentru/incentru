@@ -37,20 +37,43 @@ export function askedOf(filter: string): string {
   return t("On or off");
 }
 
-/** stateWords say whether an account is on, and never guess. */
-export const stateWords = (c: AccessCell): string => (c.on ? t("On") : c.on === false ? t("Turned off") : t("On or off: not known"));
+/** saidOf is what a filter asks of each account, as a system's unsaid names it. */
+export function saidOf(filter: string): string {
+  switch (filter) {
+    case "admins": return "admin";
+    case "no_two_step": return "two_step";
+    case "unused": return "last_sign_in";
+  }
+  return "on";
+}
 
-/** cellFacts are what is known of an account; the last one names what is not. */
-export function cellFacts(c: AccessCell): string[] {
+/** unsaidWords name what a system says of none of its accounts. */
+export function unsaidWords(unsaid: string[]): string {
+  const words: Record<string, string> = {
+    on: t("whether an account is on"), admin: t("administrator"), two_step: t("second step"), last_sign_in: t("last sign-in"),
+  };
+  return unsaid.map((u) => words[u]).filter(Boolean).join(", ");
+}
+
+/** stateWords say whether an account is on, and never guess. */
+export const stateWords = (c: AccessCell, unsaid: string[] = []): string =>
+  c.on ? t("On") : c.on === false ? t("Turned off") : unsaid.includes("on") ? t("Has an account") : t("On or off: not known");
+
+/**
+ * cellFacts are what is known of an account; the last one names what is not. What the system says of
+ * no account is left out: the page says that once.
+ */
+export function cellFacts(c: AccessCell, unsaid: string[] = []): string[] {
   const out: string[] = [];
   const unknown: string[] = [];
   if (c.outside) out.push(t("Customer or contact"));
   if (c.admin) out.push(c.admin_by ? t("Administrator, through {group}", { group: c.admin_by }) : t("Administrator"));
-  else if (c.admin === null) unknown.push(t("administrator"));
-  if (c.two_step === null) unknown.push(t("second step"));
-  else out.push(c.two_step ? t("Second step on") : t("No second step"));
+  else if (c.admin === null && !unsaid.includes("admin")) unknown.push(t("administrator"));
+  if (c.two_step === null) {
+    if (!unsaid.includes("two_step")) unknown.push(t("second step"));
+  } else out.push(c.two_step ? t("Second step on") : t("No second step"));
   if (c.last_sign_in) out.push(t("Last sign-in {when}", { when: when(c.last_sign_in) }));
-  else unknown.push(t("last sign-in"));
+  else if (!unsaid.includes("last_sign_in")) unknown.push(t("last sign-in"));
   if (unknown.length) out.push(t("Not known: {things}", { things: unknown.join(", ") }));
   return out;
 }
@@ -70,6 +93,20 @@ function personOf(row: AccessRow): FindItem {
 /** pickLeaver fills the task in for the person and gives its address. The name stays in memory. */
 export function pickLeaver(row: AccessRow): string {
   setPicked(LEAVING, personOf(row));
+  return to("task", LEAVING);
+}
+
+/** foundIn are the systems with an account the filter found, where the task can take it away. */
+export function foundIn(tasks: TaskSummary[], row: AccessRow): string[] {
+  const can = new Set(tasks.filter((k) => k.id === LEAVING).flatMap((k) => k.systems || []));
+  return [...new Set(row.cells.filter((c) => c.found && can.has(c.system)).map((c) => c.system))];
+}
+
+/** takeFound fills the task in for the accounts the filter found, and leaves the person's others alone. */
+export function takeFound(tasks: TaskSummary[], row: AccessRow): string {
+  const systems = foundIn(tasks, row);
+  const accounts = row.cells.filter((c) => c.found && systems.includes(c.system)).map((c) => c.account);
+  setGroup(LEAVING, [{ item: { kind: "person", id: row.id, title: row.name, detail: row.email, accounts }, systems }]);
   return to("task", LEAVING);
 }
 
