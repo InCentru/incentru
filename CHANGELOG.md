@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Check a task’s values in one click per system.** Open **Details** to see all the values the task sends.
+  The check also shows what the system says undoing the change will do, even with **Details** closed.
+
 - **On Linux, incentru from the deb and rpm packages works for every user.** The packages make a folder for a server,
   `/var/lib/incentru`, and incentru tried to use it for you too: nothing could be saved, and the app stayed empty. Now
   everybody has their own systems, in `~/.config/incentru`. A command typed once with `sudo` no longer hides them either.

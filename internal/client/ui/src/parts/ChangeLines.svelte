@@ -18,12 +18,22 @@
       <div class="what">
         <span class="does">{r.does}</span>
         {#if r.note}<span class="quiet">{r.note}</span>{/if}
+        {#if r.undoHow}<span class="quiet">{r.undoHow}</span>{/if}
         {#if r.problem}<span class="problem"><Dot state="warn" />{r.problem}</span>{/if}
         {#if (r.all?.length || 0) > 1}
           <details>
             <summary>{t("Details")}</summary>
             <ul class="inner">
-              {#each r.all || [] as x, n (n)}<li><div class="what"><span>{x.does}</span>{#if x.problem}<span class="problem"><Dot state="warn" />{x.problem}</span>{/if}<ChangeFields rows={x.rows} /></div></li>{/each}
+              {#each r.all || [] as x, n (n)}
+                <li>
+                  <div class="what">
+                    <span>{x.does}</span>
+                    {#if x.note}<span class="quiet">{x.note}</span>{/if}
+                    {#if x.problem}<span class="problem"><Dot state="warn" />{x.problem}</span>{/if}
+                    <ChangeFields rows={x.rows} inline />
+                  </div>
+                </li>
+              {/each}
             </ul>
           </details>
         {:else}
