@@ -3093,6 +3093,7 @@
  "Finished on {day} by {name}": "Terminată pe {day} de {name}",
  "Finished {when}": "Terminată pe {when}",
  "Finish the review": "Termină verificarea",
+ "For {names}": "Pentru {names}",
  "For {n} people": {
   "one": "Pentru {n} persoană",
   "few": "Pentru {n} persoane",

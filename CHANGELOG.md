@@ -43,6 +43,11 @@ time. [Install](docs/install.md) shows what to press.
   how many changes it made.
 - **Home and Your data count what you do without an AI tool.** Home said "Nothing has happened yet today." after you had
   run a task yourself, and **Your data** described the activity record and the changes to approve as your AI tool's only.
+- **A waiting change shows by itself.** While the app is open, Home, **Activity** and the number in the menu show a change
+  an AI tool or a routine asks for within seconds. Home kept saying "Nothing needs you right now." until you opened
+  another screen.
+- **A task an AI tool asks for says who it is for.** The card you approve, Home and the page with the details name the person
+  or the thing the request names. Before, the card read "Someone is leaving: 7 changes in 5 systems" and no more.
 - **Newer bundled integrations.** All 26 integrations that come with incentru are at their newest releases.
   - **Someone is joining** now also makes accounts in Entra ID, Gitea, Google Workspace, Grafana, Keycloak, Matrix,
     Mattermost, Nextcloud, Okta, Redmine, ServiceNow, Snipe-IT, WordPress and Zendesk. In GitHub it sends an

@@ -48,6 +48,15 @@ test("the systems' tasks come first, with or without an AI tool", () => {
   expect(homeView({ ...a, tasks: undefined }, morning).jobs.map((j) => j.key)).toEqual(["copy", "add", "check"]);
 });
 
+test("a task an AI tool asks for says who it is for", () => {
+  const a = example();
+  a.approvals.changes = [{
+    id: "t1", ai_tool: "example", ai_tool_name: "Example AI", tool: "run_task", state: "pending",
+    summary: "Someone is leaving: 7 changes in 5 systems", names: ["priya.nair@example.org"],
+  }];
+  expect(homeView(a, morning).needs[0].lines).toEqual(["Someone is leaving: 7 changes in 5 systems · For priya.nair@example.org · Example AI asked"]);
+});
+
 test("a change a routine asks for names the routine", () => {
   const a = example();
   a.approvals.changes = [{ id: "r1", ai_tool: "", routine: "Nightly cleanup", state: "pending", summary: "Remove old accounts: 2 changes in 1 system" }];

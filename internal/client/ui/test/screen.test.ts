@@ -108,6 +108,31 @@ test("Home shows each part, and one that fails keeps the others", async () => {
   expect([...page.querySelectorAll("[role=alert]")].map((e) => e.textContent)).toEqual(["That part is broken."]);
 });
 
+test("a change asked for while Home is open shows by itself", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const a = example();
+  const answers = {
+    "/api/connections": a.connections, "/api/health": { areas: [] }, "/api/index": a.index, "/api/connectors": a.connectors,
+    "/api/routine-findings": [], "/api/activity": { today: { tools: [] } }, "/api/tasks": [], "/api/ai-job-offer": null, "/api/clients": [],
+  };
+  client({ ...answers, "/api/overview": { ...a.overview, approvals_pending: 0 } });
+  app.phase = "in";
+  try {
+    const page = await show();
+    expect(page.querySelector("h1")!.textContent).toContain("Nothing needs you right now.");
+    client({ ...answers, "/api/overview": { ...a.overview, approvals_pending: 1 }, "/api/approvals": a.approvals });
+    vi.advanceTimersByTime(10000);
+    await new Promise((ok) => setTimeout(ok, 20));
+    flushSync();
+    expect(page.querySelector("h1")!.textContent).toContain("1 thing needs you.");
+    expect(page.textContent).toContain("Turn off Priya Nair in Staff");
+    expect(asked).not.toContain("GET /api/health");
+  } finally {
+    app.phase = "";
+    vi.useRealTimers();
+  }
+});
+
 test("with no system, Home shows how to start", async () => {
   client({ "/api/overview": { ...example().overview, connections: 0, approvals_pending: 0 }, "/api/connections": [], "/api/health": { areas: [] }, "/api/index": { systems: [] }, "/api/activity": { today: { tools: [] } }, "/api/connectors": [], "/api/demo/start": {} });
   const page = await show();

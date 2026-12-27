@@ -8,7 +8,7 @@
   import { approvalsOnly } from "../lib/target.svelte";
   import { onMount } from "svelte";
   import { get } from "../lib/api";
-  import { decide, minutesLeft, sentence, who, type Approval, type ApprovalDetail } from "../lib/approvals";
+  import { decide, forWhom, minutesLeft, sentence, who, type Approval, type ApprovalDetail } from "../lib/approvals";
   import { t, tn, locale } from "../lib/i18n";
   import { toast } from "../lib/store.svelte";
 
@@ -70,6 +70,7 @@
     </span>
   </div>
   <h2 id={"ap-" + change.id}>{sentence(shown)}</h2>
+  {#if forWhom(change)}<p class="whom">{forWhom(change)}</p>{/if}
 
   {#if compact && !open}
     <div class="buttons"><button type="button" class="second" onclick={() => ((open = true), load())}>{t("Review")}</button></div>
@@ -121,6 +122,7 @@
   .quiet{font-size:14px;color:var(--text-2)}
   h2{margin:0;font-size:21px;font-weight:600}
   .compact h2{font-size:18px}
+  .whom{margin:0;font-size:17px;font-weight:600;overflow-wrap:anywhere}
   .boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
   .box{padding:14px 16px;background:var(--ground);border-radius:12px;display:flex;flex-direction:column;gap:4px;min-width:0}
   .label{font-size:13px;color:var(--text-2)}
