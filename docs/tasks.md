@@ -279,8 +279,8 @@ first sign-in. A system that adds the person without letting them sign in shows 
 in with and where, and no password. Change it, copy it, or send it through an email connection.
 
 Undoing the task deletes the new accounts, with whatever is in them by then. Some systems, such as
-Mattermost, Matrix and ServiceNow, turn the account off instead, and its login stays taken. The check says
-which of the two each system does.
+Mattermost, Matrix and ServiceNow, turn the account off instead, and its login stays taken. When you
+choose **Undo**, the app lists what it will do in each system before anything happens.
 
 Because only the app and a terminal can show the passwords, a task an AI tool, a routine or a script
 starts is handed to the app, which runs it and keeps the passwords for you. If the app doesn't start it
