@@ -349,43 +349,43 @@
   },
   {
     "key": "entra_id",
-    "version": "1.11.0",
+    "version": "1.21.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "entra_id",
-      "version": "1.11.0",
+      "version": "1.21.0",
       "name": "Entra ID",
       "kind": "declarative",
       "contract": 1,
-      "language": 9,
+      "language": 15,
       "category": "identity",
       "description": "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "entra_id/v1.11.0",
-        "commit": "84eecdc1440c6de75d73bc6e5f8c0b190fec0208"
+        "tag": "entra_id/v1.21.0",
+        "commit": "aa7293d5ed76f3cf95356cb6792a1376774eb05b"
       },
       "bundle": {
-        "name": "entra_id-1.11.0.tar.gz",
-        "sha256": "b0523db5121df3f90fc9465e5fcc7eb777527aa5ff097bfde255429b5a7e427c",
-        "size": 20057
+        "name": "entra_id-1.21.0.tar.gz",
+        "sha256": "b811a67edf0bea4c539ccb7f05684c3dea306f18a7e4b4f19e099e9db87f3fb7",
+        "size": 34033
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "5226b1d30a8a76e8677c5143fbebf02fd514a731668e3982940e15699436ac2f",
-          "size": 3330
+          "sha256": "711217a2ef390e3d23275c2b23aa15356fc3f4dca7259467bf6a26e28c5d0a51",
+          "size": 6718
         },
         {
           "path": "README.md",
-          "sha256": "8e0ae7cf6da46b773eab03eb346ab4c6c85312d4e7bcb8f24c81ef7508613e72",
-          "size": 5192
+          "sha256": "7f265553bd4821dc787af3428141fc1f3c8a4769b5f0f3b77b28e805004e841e",
+          "size": 9369
         },
         {
           "path": "connector.json",
-          "sha256": "1820b5fa45af0bdedc44697b3048ad9f1e2db76a60cf741d5b40a80d04292ec8",
-          "size": 69381
+          "sha256": "9b9b3f35c0b0d36104a08ab5f1679c3b63927ad5d2f7017c6cf36f6e55b36565",
+          "size": 121724
         },
         {
           "path": "logo.svg",
@@ -413,6 +413,11 @@
           "size": 937
         },
         {
+          "path": "tests/assign_license_disabled_plans.json",
+          "sha256": "6748a3ca83190937dd0d7d5e4bf5d6209af8001a55532ae9aec1bb466ca92a0c",
+          "size": 1013
+        },
+        {
           "path": "tests/classify.json",
           "sha256": "1890b90193f30f248c5dfad05b78ff017fbc4564d3d71ab1c3da9c175dcde8a8",
           "size": 1209
@@ -423,14 +428,24 @@
           "size": 1122
         },
         {
+          "path": "tests/create_user_must_change.json",
+          "sha256": "ea656dc44c5141d314e4afd539633746e75d937198474bd48c0724a8bf56a4dd",
+          "size": 799
+        },
+        {
           "path": "tests/delete_user.json",
           "sha256": "dbe0d405800ba65f9436f24d529657ce9cf63a54baf311d6f28c861c92072963",
           "size": 773
         },
         {
           "path": "tests/disable_user.json",
-          "sha256": "6704cbc992610f222f8369b399877a0fa3a6d99635f13d7788b0e38fb3b7b77f",
-          "size": 774
+          "sha256": "9e78a97792601ada23803e3d4c6b9b721356cb7748bd8c91759ec0f5dc27c4fc",
+          "size": 986
+        },
+        {
+          "path": "tests/disable_user_already_off.json",
+          "sha256": "9b0ebb6b7a94075ea04a09e00802736b115b82d21bdc1b0ea71b7204b96a73dd",
+          "size": 988
         },
         {
           "path": "tests/discover.json",
@@ -439,8 +454,18 @@
         },
         {
           "path": "tests/enable_user.json",
-          "sha256": "b852c674a56b185121013e331dffbda4338b016f639eaf20d21786cd6332fbd1",
-          "size": 772
+          "sha256": "dcae78a71ba36d7da1fcb0631c2647e8b40ec7e8724f541c9d0fb4f866998622",
+          "size": 743
+        },
+        {
+          "path": "tests/enable_user_already.json",
+          "sha256": "d0bfb58a9c5b22d759366f7717f7b638a86296ba121b03df2fb5e411d65f6d64",
+          "size": 743
+        },
+        {
+          "path": "tests/enable_user_not_found.json",
+          "sha256": "d19d7aa16e71ae2fa62a7d1dfbb53f236c2a2ec3821c049aee6224b990e87c57",
+          "size": 846
         },
         {
           "path": "tests/get_group.json",
@@ -448,9 +473,34 @@
           "size": 1031
         },
         {
+          "path": "tests/get_group_member.json",
+          "sha256": "5454ab0521d20ad1ca7fa3fd2e1c6fdf9ca92dbc58f8135a101c5bfd7ceeafe6",
+          "size": 1185
+        },
+        {
+          "path": "tests/get_group_member_groups_hidden.json",
+          "sha256": "62b859b421a756c25246b1b7f913df018a1f67ed64e3e02d435fcb434074d489",
+          "size": 1137
+        },
+        {
+          "path": "tests/get_group_member_more_pages.json",
+          "sha256": "4cf1ac22ae1fa5a724e2fe07c74c64633c88ef912a9c007c172ed4f7d32e24cf",
+          "size": 1191
+        },
+        {
+          "path": "tests/get_group_member_not_in_it.json",
+          "sha256": "43494b2728ec4fae4d0a96599e17138c4845f1fcbdb204d6bf7d652a23bf7e80",
+          "size": 1102
+        },
+        {
+          "path": "tests/get_group_member_unknown_group.json",
+          "sha256": "d1e5f7c0d8a37ffbbfda050242f8fe56e96d1b3d7855b15aba9a2be2ea06cf5b",
+          "size": 887
+        },
+        {
           "path": "tests/get_user.json",
-          "sha256": "31603cffc3e04eac50c782d5b721381e6e5b2c7adc5c3fe5300dd4a877565719",
-          "size": 1111
+          "sha256": "0569ffef16483b323f0c4575005b6abd0df1d720e16334cf5e3322f0c34df8a6",
+          "size": 1824
         },
         {
           "path": "tests/get_user_not_found.json",
@@ -483,6 +533,21 @@
           "size": 869
         },
         {
+          "path": "tests/index_people.json",
+          "sha256": "c179341596deaefbb285fc67cecc7cb6d8a5f2ded9593cdc0554096ae6be8416",
+          "size": 3314
+        },
+        {
+          "path": "tests/index_people_admins_refused.json",
+          "sha256": "eaefbfb1aad2ab2890d888cb204cb506debd203d05e81deac3cc6f80de546e52",
+          "size": 1914
+        },
+        {
+          "path": "tests/index_people_group_with_role.json",
+          "sha256": "11053ae2a93f671b2908832f9eb9d9871046c473b0efb36e80a68c2753c256c9",
+          "size": 3944
+        },
+        {
           "path": "tests/list_apps.json",
           "sha256": "606c22475f2aad3b6c736d9efc938635dae1a4e3309380027e2dc620886c6e78",
           "size": 1600
@@ -513,9 +578,34 @@
           "size": 1250
         },
         {
+          "path": "tests/list_groups_role_assignable.json",
+          "sha256": "e2e528a264130b4d7d3b5fa8f1cdbc7759baf706fc96d0842f7549dd1e01bd95",
+          "size": 753
+        },
+        {
           "path": "tests/list_licenses.json",
           "sha256": "dc661ed6b5f93984debf65ba9fc531a99746abd9e43a13cde75cc9a23bddb537",
           "size": 1183
+        },
+        {
+          "path": "tests/list_user_groups.json",
+          "sha256": "309e23847340615cff2bbd279f5f8507a14db9301fc60f9f8391c39f8bdcf6ff",
+          "size": 1804
+        },
+        {
+          "path": "tests/list_user_groups_details_hidden.json",
+          "sha256": "c75774487024e1fdf099e3a7b7b65697d3875f991fd5dec513d000bfa7722538",
+          "size": 776
+        },
+        {
+          "path": "tests/list_user_groups_not_found.json",
+          "sha256": "6ce0fd698d69bb74dd1154d24d99cae5917609e4ab0b8ff046d8556b598eb518",
+          "size": 708
+        },
+        {
+          "path": "tests/list_user_groups_pages.json",
+          "sha256": "0816951a5e2be79d335e3682f56b3e11211a1bd7dad5ed69b426dc15e586c299",
+          "size": 1415
         },
         {
           "path": "tests/list_users.json",
@@ -553,12 +643,37 @@
           "size": 1376
         },
         {
+          "path": "tests/test_every_permission.json",
+          "sha256": "c1b2b6b4d663f87a9be930fb0e4e6f2f9f2aac0651ef97a95be28a36176cdc12",
+          "size": 2952
+        },
+        {
+          "path": "tests/test_no_permissions.json",
+          "sha256": "ea8d58529f97ddacfd764b377dde530a31d1f51e76730d9aa5ca20fa0e9a62cb",
+          "size": 2768
+        },
+        {
+          "path": "tests/test_only_look.json",
+          "sha256": "bdef0f7631abcd4f1de0f115ad1b3023cd805eb663abc9d925a96d6c93f3cb65",
+          "size": 2849
+        },
+        {
+          "path": "tests/test_roles_hidden.json",
+          "sha256": "4e8cfc1e557f1ff46f75dfceb5531d08004823a3e7bd0ad846995644ca1cd88e",
+          "size": 1328
+        },
+        {
+          "path": "tests/test_user_administrator.json",
+          "sha256": "4344993ffca1f9eef3930b7cef4fe5f9ccc8b8f9389e8ff8b6fe6ea7c2ace98d",
+          "size": 2726
+        },
+        {
           "path": "tests/update_user.json",
           "sha256": "30824d22e1535c42e1d86fa9b5b0033ea635fbcedd56d1e2ec304239ba20b386",
           "size": 832
         }
       ],
-      "digest": "1820b5fa45af0bdedc44697b3048ad9f1e2db76a60cf741d5b40a80d04292ec8",
+      "digest": "9b9b3f35c0b0d36104a08ab5f1679c3b63927ad5d2f7017c6cf36f6e55b36565",
       "compatibility": {
         "system": "Entra ID",
         "results": [
@@ -566,16 +681,16 @@
             "api": "Graph v1.0",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-22",
-            "incentru": "v0.3.1-0.20261219003215-333a4d4dec66"
+            "date": "2026-12-27",
+            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
           }
         ]
       },
-      "released": "2026-12-22T21:07:54Z"
+      "released": "2026-12-27T12:59:56Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "e8JbhWCdIrePclpIB5guo5l9XrKM5AE3DTQU6o6eVQXg1QjLZGSVV9ziEJjgK7nD02tCE2J+Bewaln4mrfUgBw=="
+      "signature": "HWZykq8fO+lkLh7laSpLjyttYQMFZTsiC4K0vxecvpDonK5jEHyv4Zsbzpv2BH3EeM7PHsmT4fKj4XoP5/e3Dg=="
     }
   },
   {
@@ -1110,43 +1225,43 @@
   },
   {
     "key": "google_workspace",
-    "version": "1.14.0",
+    "version": "1.25.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "google_workspace",
-      "version": "1.14.0",
+      "version": "1.25.0",
       "name": "Google Workspace",
       "kind": "declarative",
       "contract": 1,
-      "language": 8,
+      "language": 16,
       "category": "directory",
       "description": "Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "google_workspace/v1.14.0",
-        "commit": "84eecdc1440c6de75d73bc6e5f8c0b190fec0208"
+        "tag": "google_workspace/v1.25.0",
+        "commit": "aa7293d5ed76f3cf95356cb6792a1376774eb05b"
       },
       "bundle": {
-        "name": "google_workspace-1.14.0.tar.gz",
-        "sha256": "571ad16692222973c2508de9059ad2c4041629f233129e43f2270a26ff37b01e",
-        "size": 43645
+        "name": "google_workspace-1.25.0.tar.gz",
+        "sha256": "cabd7170b0f002eae9bc24a2981081a5ca466b3976cddb709497e388a2e00b18",
+        "size": 70288
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "785a80adc9357560592d382e712544a07fbfd2f51440ad888f136046ab0d75d9",
-          "size": 4374
+          "sha256": "174f0c7ebb5f653018480a9e05adf64732b08eb63c1787b0690de0648b2deddb",
+          "size": 8762
         },
         {
           "path": "README.md",
-          "sha256": "efdbadf209762514c255cf88748218ffd5b251cbc5f6a98d94ab189cb50bc5f3",
-          "size": 13821
+          "sha256": "cc49cf60a041571718884101259840ce86654ff6212c4868c89344e47567e074",
+          "size": 19089
         },
         {
           "path": "connector.json",
-          "sha256": "bc511bf34394a6d9e76bee076d975309cfa8cfe4bfe5f07b2bd7377727605544",
-          "size": 166827
+          "sha256": "b62e7a2e370b2d61b5989b8e1616fa3b2daae3d785868841a3b6bdae53c13187",
+          "size": 273177
         },
         {
           "path": "logo.svg",
@@ -1165,13 +1280,43 @@
         },
         {
           "path": "tests/add_shared_drive_member.json",
-          "sha256": "4c1071099823371e7706a90cf49760e1ac95e7e4b2b1a3c0445d46e7fe662acd",
-          "size": 2808
+          "sha256": "744d3d23a976329856ae6ecad1032520a779752bbbc5a5d4bab5839ed05f6323",
+          "size": 3024
+        },
+        {
+          "path": "tests/add_shared_drive_member_alias.json",
+          "sha256": "c2c958becd2c6ecfb8f60c3406ee9d1aade7aa5964145e1c57c742d8faa02af1",
+          "size": 3053
+        },
+        {
+          "path": "tests/add_shared_drive_member_already.json",
+          "sha256": "a97e93e4534eaa4f4f04564e63f14dd48f1fb461a0d37d81493c7eca88769de5",
+          "size": 2933
         },
         {
           "path": "tests/add_shared_drive_member_bad_role.json",
           "sha256": "773326626b5addc3a4620e592e4f2559367ba662b27f78ab75ee931ecb929513",
           "size": 2582
+        },
+        {
+          "path": "tests/add_shared_drive_member_end_date.json",
+          "sha256": "f96f1b75398970527fb30ddb5c2660e1d44b021b2d051c29de1ad162154fe6be",
+          "size": 3121
+        },
+        {
+          "path": "tests/add_shared_drive_member_other_role.json",
+          "sha256": "27c700002ad84a6f262628757aa2fd4d6eecf3066b134c86f19a534337cc10f9",
+          "size": 3101
+        },
+        {
+          "path": "tests/add_shared_drive_member_same_end_date.json",
+          "sha256": "ec58d52da7fc7172bda15b9b817be73d6f22663ae8c319ad67a86db37549a268",
+          "size": 2971
+        },
+        {
+          "path": "tests/add_shared_drive_member_second_page.json",
+          "sha256": "6efd61a0760c698a638014d4707d74552d22a7422a2c5d84a674fbf028742d01",
+          "size": 2964
         },
         {
           "path": "tests/change_file_share.json",
@@ -1240,8 +1385,8 @@
         },
         {
           "path": "tests/get_mail_settings.json",
-          "sha256": "eb05b38640453bbaf3b3a6745a0dd50fc115f075e8439b716ff2a2c47c6e7a0a",
-          "size": 3879
+          "sha256": "d3311acaa25f20a2eed682b6d64ebfcf287a8eef657c310973b4d90806e16ee1",
+          "size": 3936
         },
         {
           "path": "tests/get_room.json",
@@ -1269,14 +1414,29 @@
           "size": 2884
         },
         {
+          "path": "tests/group_add_member_delivery.json",
+          "sha256": "aeb56ba77f4881aa2fdb3021820cd1d46855220e53a369f85d17bc16f5f6e2b8",
+          "size": 2704
+        },
+        {
           "path": "tests/group_add_member_exists.json",
           "sha256": "119756f1006b9cad337374809c12e0bab7cc8f76ed0baeb0ea52d4d567e50781",
           "size": 2994
         },
         {
           "path": "tests/group_remove_member.json",
-          "sha256": "ec650cfb96188dab47eeb0849849a092d9e3a2baa6a024023bd2dc58e22249c5",
-          "size": 2707
+          "sha256": "fda46e023dc767bdd07336d90f837c087d7b9205a73efe0f00d307684df977a3",
+          "size": 2953
+        },
+        {
+          "path": "tests/group_remove_member_delivery.json",
+          "sha256": "5f20d6dc6f07e617b682af93e6703d732d3c65fd5e36d9fa7e8ff1ce87de1430",
+          "size": 2925
+        },
+        {
+          "path": "tests/index_people.json",
+          "sha256": "eadb318198653d5f16db66e611d5b9a60c4059cfe66a11aed6c4e915feaf15d6",
+          "size": 4909
         },
         {
           "path": "tests/index_shared_drives.json",
@@ -1365,8 +1525,13 @@
         },
         {
           "path": "tests/remove_shared_drive_member.json",
-          "sha256": "e8eb39b2da7b982b836a6c95cbe27992cec9ab53478bce6697f063104c69bcb2",
-          "size": 3145
+          "sha256": "17b8b23a95ddd32b4d2fd0a49aed4c85b998656fda20ba3587189f22fd8d9043",
+          "size": 3075
+        },
+        {
+          "path": "tests/remove_shared_drive_member_group.json",
+          "sha256": "e13f04afc439525cbdeafd58e9a7da88af845f70d69ed85faeb9af8c1c356d2d",
+          "size": 3023
         },
         {
           "path": "tests/remove_shared_drive_member_not_found.json",
@@ -1374,9 +1539,79 @@
           "size": 3015
         },
         {
+          "path": "tests/restore_out_of_office.json",
+          "sha256": "14df42249bf06a9a3d228c042d08675fe77c3850498de248a75fc40d8448e1ce",
+          "size": 2857
+        },
+        {
+          "path": "tests/send.json",
+          "sha256": "a0f7020f5ed1d20da87f4cbff04ebe45eb03612d448a24c52082d2eeaba9c9be",
+          "size": 2909
+        },
+        {
+          "path": "tests/send_attachment.json",
+          "sha256": "4a8403b3d7602c7edfd3b5f5f8e63ef10749047e432fdb2453ac2b630991053b",
+          "size": 3056
+        },
+        {
+          "path": "tests/send_bad_address.json",
+          "sha256": "6689a89be886c97cd3e5c4c82c6c4b9964782bea920c3626e33c352c38d85fae",
+          "size": 2444
+        },
+        {
+          "path": "tests/send_bad_file_name.json",
+          "sha256": "dfaecb8986b57d990b617217518b98dc5f4bd0675a75dd9fd03f25e77909d1b0",
+          "size": 2586
+        },
+        {
+          "path": "tests/send_bad_file_type.json",
+          "sha256": "d827af4eafffe45737b6ca181c11f3c55a27170425c80e89848185e14bf0ec90",
+          "size": 2586
+        },
+        {
+          "path": "tests/send_bad_sender.json",
+          "sha256": "0723833f944f94e20bed45dbcc36e9342adc5ae10119505e9f0daa494abdd6a8",
+          "size": 2463
+        },
+        {
+          "path": "tests/send_list_of_addresses.json",
+          "sha256": "199299156f9adc57a82209eb78ff7eac603ac96cedb8db9b7c5b1b380fbad9f3",
+          "size": 3025
+        },
+        {
+          "path": "tests/send_no_recipient.json",
+          "sha256": "7f06b00229de629e88cc7834ff423cc62263663a122c0ce340747db0e6c5a5ce",
+          "size": 2427
+        },
+        {
+          "path": "tests/send_no_sender.json",
+          "sha256": "11b989cee993fad1f89084d7e3e6c56dc4ff68a179c7c7150dc3c608aff29716",
+          "size": 2399
+        },
+        {
+          "path": "tests/send_not_base64.json",
+          "sha256": "0eb9e5eb1e5499aaa33f356c5a9cb9dd157ba641ebc140925339bc0766fdec9b",
+          "size": 2586
+        },
+        {
+          "path": "tests/send_subject_two_lines.json",
+          "sha256": "1ef15dda3b5c221c7e6b8301cac0035802afc9fc8c7784eb2709d8af27e17729",
+          "size": 2448
+        },
+        {
+          "path": "tests/send_too_many_files.json",
+          "sha256": "97c8848663a322b1b2c5e58c6ec35286495b91bb06a6000b28e45cca555a2da2",
+          "size": 3168
+        },
+        {
           "path": "tests/set_out_of_office.json",
           "sha256": "038b3cf6df577ce5a22313c3ed0abc9b14e6446442462f23a446d6b73a7fabd9",
           "size": 2803
+        },
+        {
+          "path": "tests/set_out_of_office_days.json",
+          "sha256": "7706d1e452862ed5e8f287bab571cd3bf7a09aab5114366544f05571d9af7b8f",
+          "size": 2652
         },
         {
           "path": "tests/set_out_of_office_off.json",
@@ -1389,19 +1624,99 @@
           "size": 3146
         },
         {
+          "path": "tests/set_shared_drive_role.json",
+          "sha256": "cf9e081bf49a3f058bca9bc1a98df0a6df79aabce3860f57849527b402e39737",
+          "size": 2856
+        },
+        {
+          "path": "tests/set_shared_drive_role_already.json",
+          "sha256": "032d2caf5dc008e1a96ae4b0d9eedb5a2120987f9d02287b779637fefaea834e",
+          "size": 2720
+        },
+        {
+          "path": "tests/set_shared_drive_role_bad_role.json",
+          "sha256": "2d76c3bfef735d3ff5be91d61a7674a393a35ef288af6e4dc90838c48c420301",
+          "size": 2464
+        },
+        {
+          "path": "tests/set_shared_drive_role_gone.json",
+          "sha256": "19ed5328aa13ab479415caab24098c136a0371d80a3b264c51cbc15da7d23711",
+          "size": 2626
+        },
+        {
+          "path": "tests/set_shared_drive_role_none.json",
+          "sha256": "beb3aace0fbb81d4414ee061e24dfce8cc9b5350dd3294856745e90d0e98ba9b",
+          "size": 2795
+        },
+        {
+          "path": "tests/set_shared_drive_role_none_already.json",
+          "sha256": "4635ab26ccae51a01c532be73a8a14baccb96af3137fcfd103561572fc2fb9f9",
+          "size": 2654
+        },
+        {
           "path": "tests/storage_per_person.json",
           "sha256": "cf7f97dfd4bc3d488d9cc0bb362a51db1d5e7172cb1dab5af987a11dc3dd05f2",
           "size": 4091
         },
         {
           "path": "tests/suspend_user.json",
-          "sha256": "2e039e2505c332a8e57e56fffc4c17ba3ad4eec1e6b40dcb654813a706d5238c",
-          "size": 3018
+          "sha256": "c237d17cddc66a0ccde204c1ef4e90929040aa96acee63fc3e2864db6f2ab03f",
+          "size": 3254
+        },
+        {
+          "path": "tests/suspend_user_already_suspended.json",
+          "sha256": "72a5e531e842fefa82857b823104ddbaddbd00aa333fa27faa795170d3a0fd4c",
+          "size": 3254
         },
         {
           "path": "tests/test.json",
           "sha256": "19d5d9108cbfcb253c22b6ab9a51df289a79f0d085c29b2c6e8b9c814c66b5fb",
           "size": 3983
+        },
+        {
+          "path": "tests/test_every_scope.json",
+          "sha256": "2678032eaf7b374980c2a1d2bfae7492c79816f29228e5d657c90e7d1dca0f1f",
+          "size": 6157
+        },
+        {
+          "path": "tests/test_key_refused.json",
+          "sha256": "41e81d1b64ae0065824a025c45daa031ced44da3171046deaea1c15492bb0150",
+          "size": 4028
+        },
+        {
+          "path": "tests/test_missing_scope_delegated.json",
+          "sha256": "7a0abb9172e4a53639243708ef40c3f0c0ab67a35ba207c5699d15475ac8a40b",
+          "size": 8024
+        },
+        {
+          "path": "tests/test_only_look.json",
+          "sha256": "609f19e5f271cb8926a9055bcd275c45fa725b688e21b63b4685f9339180f6d9",
+          "size": 8372
+        },
+        {
+          "path": "tests/test_people_scope_refused.json",
+          "sha256": "e5165d8eb38f5fdd44eda3c0a42c70ff0e17fd4ed36b1cdb39f7678ab0aeadd0",
+          "size": 5774
+        },
+        {
+          "path": "tests/test_readonly_scope_refused.json",
+          "sha256": "0a438a6702f1536a06d9926ca4acc0126f715b54ad91055dd9bf3028e92ef25e",
+          "size": 5677
+        },
+        {
+          "path": "tests/test_scope_refused.json",
+          "sha256": "6ff8bcc54c0939bf60840f2d89e6160329d6a7d54e23327bba1208e47337a4e1",
+          "size": 6896
+        },
+        {
+          "path": "tests/test_send_allowed.json",
+          "sha256": "cbb47d8e701d76e716e5b0fb8bc1603598a05c91b86d6cd3728e232b0c66e423",
+          "size": 4932
+        },
+        {
+          "path": "tests/test_send_missing_scope.json",
+          "sha256": "adc725462b8f933fb8f3a5f6027faa8d3daf662f1b9c2f3dbdb6438cefed6257",
+          "size": 5318
         },
         {
           "path": "tests/transfer_files.json",
@@ -1415,8 +1730,13 @@
         },
         {
           "path": "tests/unsuspend_user.json",
-          "sha256": "d969f833075afb8a62072d3925678eda7226e3fb0424a32ef3b59349fa0562d3",
-          "size": 3022
+          "sha256": "abc3d5970cb658e9cce2ed468d9d1b21e80a2a6b057338e9b316b68dc629a2bc",
+          "size": 2626
+        },
+        {
+          "path": "tests/unsuspend_user_already.json",
+          "sha256": "6c46973fe5e9911b42b9706feb527fb03f1c05a1073725a7692c56b0dd78e969",
+          "size": 2607
         },
         {
           "path": "tests/update_group_settings.json",
@@ -1439,7 +1759,7 @@
           "size": 3182
         }
       ],
-      "digest": "bc511bf34394a6d9e76bee076d975309cfa8cfe4bfe5f07b2bd7377727605544",
+      "digest": "b62e7a2e370b2d61b5989b8e1616fa3b2daae3d785868841a3b6bdae53c13187",
       "compatibility": {
         "system": "Google Workspace",
         "results": [
@@ -1447,16 +1767,16 @@
             "api": "Directory v1, Drive v3, Gmail v1, Reports v1, Data Transfer v1, Groups Settings v1",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-22",
-            "incentru": "v0.3.1-0.20261219003215-333a4d4dec66"
+            "date": "2026-12-27",
+            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
           }
         ]
       },
-      "released": "2026-12-22T21:07:54Z"
+      "released": "2026-12-27T12:59:57Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "4QXas8xss4I1yR6MrM3fa8OaR925upUpI50sDPe1YtuXQqaHNE5OWfkmeQC2+WN0v/6oauCVBtmuAMg9wdwkBg=="
+      "signature": "HMVsaXbcyM46Fc9Vx/hP6oJAmKcAu/54lSWnOthZqQgp4FR50kOUnHBqRi4Vk4c0GJl6xreVzX72UgjXu4CmCg=="
     }
   },
   {
@@ -1655,48 +1975,63 @@
   },
   {
     "key": "keycloak",
-    "version": "1.9.0",
+    "version": "1.19.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "keycloak",
-      "version": "1.9.0",
+      "version": "1.19.0",
       "name": "Keycloak",
       "kind": "declarative",
       "contract": 1,
-      "language": 9,
+      "language": 18,
       "category": "identity",
       "description": "Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "keycloak/v1.9.0",
-        "commit": "55b9eaaa03c799fa6eeb57c4f33c8104489ce928"
+        "tag": "keycloak/v1.19.0",
+        "commit": "aa7293d5ed76f3cf95356cb6792a1376774eb05b"
       },
       "bundle": {
-        "name": "keycloak-1.9.0.tar.gz",
-        "sha256": "ee91779b314b39ca7799f163ed7c04369f09eaa95900b7719e28a3bbcc04c30a",
-        "size": 23635
+        "name": "keycloak-1.19.0.tar.gz",
+        "sha256": "c628594940c2fa77b735c2c5c0657ef9da40d7ac699dda4581af4798ef1777d7",
+        "size": 37482
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "8dccf161d3c04a4454bdcb30dd04de9245312aa69265bb554581f1da3ff73957",
-          "size": 3110
+          "sha256": "596dfbc4907bf4777fefaf39d7e24fe1906fb4533948b82434d67b3493797cf6",
+          "size": 6186
         },
         {
           "path": "README.md",
-          "sha256": "44f1575cfc9f6e044884e0b18121279d9460cb35c20e9f3dca48d848c2438cb1",
-          "size": 8089
+          "sha256": "89a67f2a91cc8676080fe0997fa655ab28222d74da5005053a6bf8e8d98c822e",
+          "size": 8246
         },
         {
           "path": "connector.json",
-          "sha256": "0dd7c40bb2b1e9f5f7acc799c78dccd4e01f90573d864b79f7c144b938586981",
-          "size": 91984
+          "sha256": "150cb24ae1a935437efa7d4dcfb5b2c64ee7bcf9d82fd34f782b5da1f44bcd8d",
+          "size": 149798
         },
         {
           "path": "logo.svg",
           "sha256": "25689c18d14bb9d1fb555fd4c25d7995ec413568332656b6f4c35773e4ad69d8",
           "size": 519
+        },
+        {
+          "path": "tests/assign_realm_role.json",
+          "sha256": "212943e81ede184db1be1a8682fb8c0419dfc253aeca284a1a6cbcd482c7b498",
+          "size": 959
+        },
+        {
+          "path": "tests/assign_realm_role_already.json",
+          "sha256": "60edca03deb293aad416ab1288929f9441a6c0e0919d77802c4f47504dfbdc26",
+          "size": 867
+        },
+        {
+          "path": "tests/assign_realm_role_no_user.json",
+          "sha256": "efeaca7f613ddb77831321fb3b86753b94b0ed67d5b12b777f30f9c1145f1cfa",
+          "size": 804
         },
         {
           "path": "tests/client_users.json",
@@ -1707,6 +2042,36 @@
           "path": "tests/client_users_unknown.json",
           "sha256": "4b660725d3173c9dd7642463fe4c964dbc65422d44e24cb43acaa69b179f3216",
           "size": 639
+        },
+        {
+          "path": "tests/create_user_with_password.json",
+          "sha256": "b622fa9e173f44c237396cf89408ffd48b0bec65aa16c573d92383b3fecaa964",
+          "size": 668
+        },
+        {
+          "path": "tests/disable_user.json",
+          "sha256": "20cab2b6e9d037db7b1c1daeebf8585b4c657fcc19912e7a81467ad71ea91b6e",
+          "size": 893
+        },
+        {
+          "path": "tests/disable_user_already.json",
+          "sha256": "350d5e5069509ba1fce5b16f1f48a11cde6923c0b1c94c032a5f5ac33b8f9b7a",
+          "size": 781
+        },
+        {
+          "path": "tests/disable_user_not_found.json",
+          "sha256": "80e4863d63aeb29cb591a0785faf69ddbcd460c3622367cd10fa5b14c87c136b",
+          "size": 617
+        },
+        {
+          "path": "tests/enable_user.json",
+          "sha256": "b5983ca602c2a091553b267b077bd5ec92a7c76ea89bbd013f660246b2793d8d",
+          "size": 892
+        },
+        {
+          "path": "tests/enable_user_already.json",
+          "sha256": "4e9f4dcff18f1559c7797864901ded9069cfe14669e88b4169974f2d1d38a69a",
+          "size": 778
         },
         {
           "path": "tests/failed_sign_ins.json",
@@ -1729,19 +2094,54 @@
           "size": 1029
         },
         {
+          "path": "tests/get_group_member.json",
+          "sha256": "39708c848130682bb56c36cd7846d08ee5ee8252e156536025c483fdc2f62c68",
+          "size": 1340
+        },
+        {
+          "path": "tests/get_group_member_not_in_it.json",
+          "sha256": "a810dc44198287e40834950b7742dd077d8a0614a234593a6d9ca69e7a7a1827",
+          "size": 1270
+        },
+        {
+          "path": "tests/get_group_member_unknown_group.json",
+          "sha256": "e4c120b515abe941d917969d3f1bf4f159bc8b0456644ef391a0216f58b2faa0",
+          "size": 928
+        },
+        {
           "path": "tests/get_user_not_found.json",
           "sha256": "2b8958ff5886dbd4540dce2884bc4bace536f6629a87f480634fc3357fe1fe3a",
           "size": 613
         },
         {
+          "path": "tests/get_user_realm_role.json",
+          "sha256": "2c5747d2aa301029010badaec9b0242345bad3b6d491af5654dba9331ebe5569",
+          "size": 1337
+        },
+        {
           "path": "tests/index_clients.json",
-          "sha256": "fc168294246ff8e7b2d8d130b3401f0249ad9c37789793603e588c60c7265bfd",
-          "size": 2064
+          "sha256": "235d504395f06d43ccbfbec58bb2172d3d278c2cf80a2cab3b77656bf132ceab",
+          "size": 2128
         },
         {
           "path": "tests/index_clients_forbidden.json",
           "sha256": "6b0ae9274e9b4694c877092358d00b93e1b3996f735bc17304afe8b86c24d9e8",
           "size": 658
+        },
+        {
+          "path": "tests/index_people.json",
+          "sha256": "5a5359cf9cfec42724cf9c0a022019e66359a992ff5f1fab9c0803189f8ca851",
+          "size": 2749
+        },
+        {
+          "path": "tests/index_people_admins_refused.json",
+          "sha256": "035ec733260d824a5f48e160da6cc5a0adb1b27a8a0f980856c08964cfd68469",
+          "size": 2124
+        },
+        {
+          "path": "tests/index_people_master_realm.json",
+          "sha256": "3a74cc34233e2c27387308fb82497e5a2a0a36c80155d8065071be7bf801c430",
+          "size": 2435
         },
         {
           "path": "tests/list_clients.json",
@@ -1774,14 +2174,64 @@
           "size": 1082
         },
         {
+          "path": "tests/list_groups_subgroups.json",
+          "sha256": "b7e671147bccdd3003cb9f7b10523cec389479125b3a9f0ba5a1dfe0c3ec5317",
+          "size": 1646
+        },
+        {
+          "path": "tests/list_groups_too_deep.json",
+          "sha256": "2b42607d7c3c7410aaf9cf33af74c53a7c551385bf7b6107d8dc22a4eef3b7bb",
+          "size": 1429
+        },
+        {
           "path": "tests/list_sessions.json",
-          "sha256": "e6f83b1427a62cee86d9a26c05792c9b169ea02be8031de231452deb1c57b0e6",
-          "size": 2439
+          "sha256": "e16452890f8c0f5337b571a1f9cb95d3c69ba52ed21ac7ab7a08b8fb4388c7d9",
+          "size": 2815
         },
         {
           "path": "tests/list_sessions_unknown_user.json",
           "sha256": "7d378fdd232bae98c8427e79e0851627984352966debe6d66e099a7b6942b52e",
           "size": 769
+        },
+        {
+          "path": "tests/list_user_groups.json",
+          "sha256": "4f805af3d250c38428f9626723aa14342c65e86703bddfa974843768794bbcb3",
+          "size": 2969
+        },
+        {
+          "path": "tests/list_user_groups_clients_hidden.json",
+          "sha256": "a5d9903fab39df5bfbc9f1a743f6c0a62bfc78f1c5336965183bf2304e9fb0a6",
+          "size": 651
+        },
+        {
+          "path": "tests/list_user_groups_clients_refused.json",
+          "sha256": "27a3a22e5cc2b0b9ab27e8294413bc1c84be1825624d3c2e3a44462aae519627",
+          "size": 695
+        },
+        {
+          "path": "tests/list_user_groups_master.json",
+          "sha256": "79c9fa33c3b7bb2a1559e42b5ba1c6423fd821de51deee946b16d05de4f7ea3c",
+          "size": 1942
+        },
+        {
+          "path": "tests/list_user_groups_name_with_slash.json",
+          "sha256": "cc03fef6ab5ce77b4e797c895397ad293ebf2de50eaff7bdb76bbbf2f9bc79f6",
+          "size": 1843
+        },
+        {
+          "path": "tests/list_user_groups_none.json",
+          "sha256": "5a2bfa670ca0d5bc15534bd4b4fa6f5fff6ba8a0644409f1a9c16dbc984d3d46",
+          "size": 533
+        },
+        {
+          "path": "tests/list_user_groups_other_client_only.json",
+          "sha256": "0b5a68f844c3c0bb97eb7f24e109c3412d896080e753f43c2c348247110350d8",
+          "size": 689
+        },
+        {
+          "path": "tests/list_user_groups_parent_missing.json",
+          "sha256": "9b6127607c454fb26a8a8868965a1ddb8f46e173acd46b8c20e14a07f6b776bc",
+          "size": 1099
         },
         {
           "path": "tests/list_users_last_page.json",
@@ -1792,6 +2242,21 @@
           "path": "tests/list_users_next_page.json",
           "sha256": "9b292c71831e4281ea1ed8a9a0206cf068b0415901bbe82602b7c5af0f4170ea",
           "size": 1328
+        },
+        {
+          "path": "tests/remove_realm_role.json",
+          "sha256": "ed5e28607ccba92a018a75d3364b682de6f082d1723d5813adecc7e2f2f1f251",
+          "size": 1002
+        },
+        {
+          "path": "tests/remove_realm_role_already.json",
+          "sha256": "aad1fecc307cebcbb6c0dc5270c2d1193b23a27c4ad1b51c4fa88de66ef5990f",
+          "size": 824
+        },
+        {
+          "path": "tests/remove_realm_role_no_role.json",
+          "sha256": "8a5ba79d5c3185f4bbe4bdfd2f43aae76d886067a99745da029757dd9bbcc197",
+          "size": 640
         },
         {
           "path": "tests/sign_out_everywhere.json",
@@ -1812,9 +2277,19 @@
           "path": "tests/sync_federation.json",
           "sha256": "140cd8bd9e672e719721b633dff1283d97a8bacb63d75f48893b5cf237183665",
           "size": 867
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "7420cae64426abcac3b6d17c26ea788d50c0200a04875f3d9337a61fb111e240",
+          "size": 1505
+        },
+        {
+          "path": "tests/test_missing_roles.json",
+          "sha256": "6354e0346a1577e6266e62d6e12307b3c5ad3eb9b43e0b33c91ef12e15f975a1",
+          "size": 1552
         }
       ],
-      "digest": "0dd7c40bb2b1e9f5f7acc799c78dccd4e01f90573d864b79f7c144b938586981",
+      "digest": "150cb24ae1a935437efa7d4dcfb5b2c64ee7bcf9d82fd34f782b5da1f44bcd8d",
       "compatibility": {
         "system": "Keycloak",
         "results": [
@@ -1822,37 +2297,37 @@
             "system_version": "26.8.2",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-22",
-            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
+            "date": "2026-12-27",
+            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
           },
           {
             "system_version": "25.0.6",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-22",
-            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
+            "date": "2026-12-27",
+            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
           },
           {
             "system_version": "24.0.5",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-22",
-            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
+            "date": "2026-12-27",
+            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
           },
           {
             "api": "Admin REST",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-22",
-            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
+            "date": "2026-12-27",
+            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
           }
         ]
       },
-      "released": "2026-12-22T19:12:18Z"
+      "released": "2026-12-27T12:59:57Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "FCSMrFlMmeQ3AAyOfglZU9T19FDemo99ic70onM32ajlwN0pcdPNYMxOQ1eyYTYRbNamjZb+0AzIMFRI2REICQ=="
+      "signature": "s8FgnNa9ZF7zESwGWUKwzy0UbmBYrQxm/Y4Y7Qpr8LqKg7nRLLDYfwRE8inMeLw6Jgnz/7SPGH8oD0UFkITQDQ=="
     }
   },
   {
@@ -2363,43 +2838,43 @@
   },
   {
     "key": "nextcloud",
-    "version": "1.3.0",
+    "version": "1.17.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "nextcloud",
-      "version": "1.3.0",
+      "version": "1.17.0",
       "name": "Nextcloud",
       "kind": "declarative",
       "contract": 1,
-      "language": 4,
+      "language": 15,
       "category": "documents",
       "description": "Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "nextcloud/v1.3.0",
-        "commit": "245fc1731386c15d1263eaebb1405af782493192"
+        "tag": "nextcloud/v1.17.0",
+        "commit": "aa7293d5ed76f3cf95356cb6792a1376774eb05b"
       },
       "bundle": {
-        "name": "nextcloud-1.3.0.tar.gz",
-        "sha256": "34edd09044baac7978b2304e9ffbc28a36e15ec7586d170ab9ba3a91f7a4f3ba",
-        "size": 17643
+        "name": "nextcloud-1.17.0.tar.gz",
+        "sha256": "739f8666f72135fe1c0a34996bb3ae3998593fb0ad93f71e59e60f9c3bc425e1",
+        "size": 32280
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "b6bc1af9d898f501009862284af96a4a156edfca594947f679cc95a166cb9e6b",
-          "size": 1418
+          "sha256": "8811ea9888bc6d73abfc36574820e90c9e33dbdd64156a55591163f6563afb31",
+          "size": 5645
         },
         {
           "path": "README.md",
-          "sha256": "15e09c172aa6fbcab1167e2f7f5e732c88e80facf95f740b750ff368d91e072e",
-          "size": 6983
+          "sha256": "5d56cd2bb776c6c1b7d4b6f2ef782a4e6d67e7221fed56492eacd2f766d008a4",
+          "size": 7858
         },
         {
           "path": "connector.json",
-          "sha256": "0106eb6b3a9375bef797b701631b30715c62c7fc9c1e7c7d361644b809b79ad0",
-          "size": 65046
+          "sha256": "4f347c0dfb448ff002de16139a306bfa0da5f3138712b59f6a81f9bd4f49edf7",
+          "size": 126090
         },
         {
           "path": "logo.svg",
@@ -2408,13 +2883,23 @@
         },
         {
           "path": "tests/add_to_group.json",
-          "sha256": "28e21b3be075b4fb1f590fe0d645e647bcb51c323debd1a4b410e739b9de87ac",
-          "size": 459
+          "sha256": "5af16c66f8d96dbc36433f7a7840f98a49efbdeb7141cfbaeb75a35cf8c1ba64",
+          "size": 654
+        },
+        {
+          "path": "tests/add_to_group_nothing_to_do.json",
+          "sha256": "9074820246c1001217d9cf594de44f76f2ad289941d781cd0ed7ebb35f5f8d8d",
+          "size": 664
         },
         {
           "path": "tests/create_group.json",
           "sha256": "23124c306dc97e14b045de89f2602709a8d295b41de4182cb91e753c5eac7a97",
           "size": 445
+        },
+        {
+          "path": "tests/create_group_app_password.json",
+          "sha256": "65037e0d7930750518863e5856ef359dbdb0f045459e910a16b920835b6a8a62",
+          "size": 608
         },
         {
           "path": "tests/create_share_link.json",
@@ -2438,23 +2923,63 @@
         },
         {
           "path": "tests/disable_app.json",
-          "sha256": "29aa184fbffbf660f9fbc36278540219eb466bbad77ca961117bef21b1292878",
-          "size": 599
+          "sha256": "c268739e731fe128bb64a28dbe1d4add2c590b21544ca019f8db43d08e3080fe",
+          "size": 680
+        },
+        {
+          "path": "tests/disable_app_already.json",
+          "sha256": "02827c7fa0340d87e4d3cd3b16a223144c2383e5cf5265e78f529e495dfcc332",
+          "size": 674
+        },
+        {
+          "path": "tests/disable_app_limited.json",
+          "sha256": "145577e5be8e81cb4dae5cc0bad164a639451e5be0c8f75dcb35b26ccd54a5f4",
+          "size": 695
+        },
+        {
+          "path": "tests/disable_app_not_found.json",
+          "sha256": "2e05f6254c4c9375ec2ed31fcd93e831e98a14f5a9f12dde6984877c09440e9c",
+          "size": 654
         },
         {
           "path": "tests/disable_user.json",
-          "sha256": "32f442684dd25976d010ad37f8cf702cc04f96ff1bd744ec3bf57f409811ad1a",
-          "size": 425
+          "sha256": "612fd8c872aa1b0af1cc39c08e2c48675459339b5bd440153b483418e67828a9",
+          "size": 658
+        },
+        {
+          "path": "tests/disable_user_already.json",
+          "sha256": "891814b91df72e8ff21fce7409e3e59eb3908a2cb83d83d12181e8c4b2289d91",
+          "size": 495
+        },
+        {
+          "path": "tests/disable_user_not_found.json",
+          "sha256": "e4dc4d412084829aabfae9429bcf504da5934e9e6a3d1bd1ecbb94736b79a9f3",
+          "size": 431
         },
         {
           "path": "tests/enable_app.json",
-          "sha256": "0cd5651d4a30e6293b252829a9dfdb599aec38ee41852088703a4cff7ba9fac7",
-          "size": 595
+          "sha256": "f292b98c7d7d3a5f071380a1def70d386dffdc65ddfb2d47fd7a318e6306cdaf",
+          "size": 676
+        },
+        {
+          "path": "tests/enable_app_already.json",
+          "sha256": "526d2bd741cfc06d49c231ce7a98b06ba3f04214d2ecb6d2fcca09fe3d449ca2",
+          "size": 497
+        },
+        {
+          "path": "tests/enable_app_limited.json",
+          "sha256": "c9948d485ed9e3ae897913f85c7764977f09e84565992e63d5bf52073982da98",
+          "size": 741
         },
         {
           "path": "tests/enable_user.json",
-          "sha256": "197770fb2e799eafacd19f30bba820240f95ef0b7713cd93ce1d2d9e82efa4b5",
-          "size": 422
+          "sha256": "36fd8931036bb02d899f6a1c73f95ea76c83a8b089db7f1e9ff3d39b182273a9",
+          "size": 656
+        },
+        {
+          "path": "tests/enable_user_already.json",
+          "sha256": "7b59972aa3202fec83eba272ce0756c552a75d7d7055143b54d76a67d5483bc0",
+          "size": 492
         },
         {
           "path": "tests/find_users.json",
@@ -2462,9 +2987,49 @@
           "size": 1030
         },
         {
+          "path": "tests/find_users_last.json",
+          "sha256": "35c9442b24c7cb090d25aed3d0a0ac47299550c0a180c3f7da2f8fb8518f9f4a",
+          "size": 1185
+        },
+        {
+          "path": "tests/find_users_more.json",
+          "sha256": "2d7a9c4bf919c828eb645a5dcb351416a8065a09f1e90917067d139fb8c81e34",
+          "size": 1226
+        },
+        {
           "path": "tests/find_users_sorted.json",
           "sha256": "4bce1ccd3302e36e3b4c9c828060b99424ab129068e51320bce58901fd1a6a41",
           "size": 1492
+        },
+        {
+          "path": "tests/get_app.json",
+          "sha256": "a5b2a62812b8e686480dc4c76d3bef16ae3db9106c0b8ca838ff48d5c1152c59",
+          "size": 663
+        },
+        {
+          "path": "tests/get_app_limited.json",
+          "sha256": "120aadcbbbdc2304c3dd3b09ba6e040176a320ca40dd88ae8b4188441a99bbef",
+          "size": 720
+        },
+        {
+          "path": "tests/get_app_not_installed.json",
+          "sha256": "4aabf699685a907ef2f4236104ecaf0490a5258ec9928656db91ad8a9e4bdfa7",
+          "size": 673
+        },
+        {
+          "path": "tests/get_group_member.json",
+          "sha256": "ccbb8abd041e5da04bb2208d1d93682a95358de9f89ecae33cb28a09772025de",
+          "size": 555
+        },
+        {
+          "path": "tests/get_group_member_not_in_it.json",
+          "sha256": "0730e60829a2abbf1492bad2983e921b07946b14f672815e0fbd664ac122d88a",
+          "size": 547
+        },
+        {
+          "path": "tests/get_group_member_unknown_person.json",
+          "sha256": "b21499808f8d78d793edd3dab1086f8e814e55693ae5a104bcf5c7b6e097b1d5",
+          "size": 450
         },
         {
           "path": "tests/get_share.json",
@@ -2487,9 +3052,24 @@
           "size": 454
         },
         {
+          "path": "tests/index_people.json",
+          "sha256": "81ab143ebc97b1ec2a879770e135677b9fd16b4b1dfbcee4fbad4d1e9822dfc0",
+          "size": 1481
+        },
+        {
           "path": "tests/list_apps.json",
           "sha256": "b8202a4cbddc0fa23ec0d107f23491a35e5f0e7ba6ce82c8ed12e9ae3c683539",
           "size": 753
+        },
+        {
+          "path": "tests/list_changeable_groups.json",
+          "sha256": "e15842b30e391e8c521d5e33540cf6ee474161fe3744bf1362322ce2342bdee5",
+          "size": 771
+        },
+        {
+          "path": "tests/list_changeable_groups_group_administrator.json",
+          "sha256": "3bc31efe3f340ec8e1cc3a9943198cb4e89f90207c2d11ae4065c7d60da5a97d",
+          "size": 695
         },
         {
           "path": "tests/list_folder.json",
@@ -2512,6 +3092,16 @@
           "size": 427
         },
         {
+          "path": "tests/list_groups_last.json",
+          "sha256": "f517b43af69353ac8bdac76042aaaad56aacf9d55ac89cc3f629f83efb339711",
+          "size": 681
+        },
+        {
+          "path": "tests/list_groups_more.json",
+          "sha256": "88bb1673c55fc745d80be44a6cd41980c6329be50aa89573c41ad7068549dcc0",
+          "size": 660
+        },
+        {
           "path": "tests/list_shares.json",
           "sha256": "b1b6f78b10befb5f0b0df1a42b29fad2e274b852c34d50734593f75c3d112af6",
           "size": 1919
@@ -2523,13 +3113,48 @@
         },
         {
           "path": "tests/remove_from_group.json",
-          "sha256": "4f18830a6be1d7858e234e0a857a33f0ed216de3eaa867df6d16a5633ca0d4f9",
-          "size": 468
+          "sha256": "ec081cce283a1bbacbcafc4bb5e33d0a936e5e0d4f294b9b579aef810c5fe6f5",
+          "size": 672
+        },
+        {
+          "path": "tests/remove_from_group_nothing_to_do.json",
+          "sha256": "356ba7cd917908d29a53b6cb9c0a47ee395de629a5a9e9cb529e0812f22db40e",
+          "size": 664
+        },
+        {
+          "path": "tests/remove_from_group_unknown_group.json",
+          "sha256": "7c812da6acdde01af4919012282b92be3d35f1658c5ff6d7d640d5450e4a90f8",
+          "size": 649
         },
         {
           "path": "tests/remove_share.json",
           "sha256": "2e0b2103730bec70c3a07ce77f9f1410e9813572218abff38afd0fec6c460a18",
           "size": 613
+        },
+        {
+          "path": "tests/restore_app_already.json",
+          "sha256": "f787dbe4e70faf47298bf13e623d19d6481e1b18d3eef77bee95b5b185ccd07b",
+          "size": 664
+        },
+        {
+          "path": "tests/restore_app_limited.json",
+          "sha256": "f4b440d770f2bedefc04c8d9dc9ea761bdae187cea5bca4771fbc4b806d66b71",
+          "size": 263
+        },
+        {
+          "path": "tests/restore_app_not_found.json",
+          "sha256": "38dd416e4f391a651810f33e9a1f629213976c186489d3f8615c3cf323addcb7",
+          "size": 670
+        },
+        {
+          "path": "tests/restore_app_off.json",
+          "sha256": "68da76c0a0fcfc36b012dfc4bbe0a6ef53f15294f781e3163dace9c2e1e4a45c",
+          "size": 676
+        },
+        {
+          "path": "tests/restore_app_on.json",
+          "sha256": "215ae1e369abbaceb6227d93e216333b7a9f3aea35b387408863d75209df9b39",
+          "size": 670
         },
         {
           "path": "tests/server_status.json",
@@ -2553,8 +3178,18 @@
         },
         {
           "path": "tests/test.json",
-          "sha256": "4bef89a35324f0d3d30e425963143f925c2b09a8058821627e5bde8f4c9db7f0",
-          "size": 416
+          "sha256": "dc57b9ddf9f81e4a973ebbcc8de0ca3563befec44af8f537985874ef7b007474",
+          "size": 1147
+        },
+        {
+          "path": "tests/test_app_password.json",
+          "sha256": "0082c9ae50621ecff7381e00ce3a288dd82465736a9f5ae392998289d4f70f0b",
+          "size": 1085
+        },
+        {
+          "path": "tests/test_subadmin.json",
+          "sha256": "9e8d3b6f8eda14485e7cbfb15567ee4a8ca55f1cc3ba6d4f4725af4f8e1133c3",
+          "size": 1069
         },
         {
           "path": "tests/update_user.json",
@@ -2562,7 +3197,7 @@
           "size": 443
         }
       ],
-      "digest": "0106eb6b3a9375bef797b701631b30715c62c7fc9c1e7c7d361644b809b79ad0",
+      "digest": "4f347c0dfb448ff002de16139a306bfa0da5f3138712b59f6a81f9bd4f49edf7",
       "compatibility": {
         "system": "Nextcloud",
         "results": [
@@ -2570,30 +3205,30 @@
             "system_version": "35.0.3",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-27",
+            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
           },
           {
             "system_version": "34.0.6",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-27",
+            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
           },
           {
             "api": "OCS Provisioning v2",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-27",
+            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
           }
         ]
       },
-      "released": "2026-12-16T19:17:12Z"
+      "released": "2026-12-27T12:59:58Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "9ECk/YDSp1/nXrQOYCNE7goEffm1TPMsA/VXeqwu3olzuvd1BGwA7+8NTr8iaANRRo8DAC+fjDNCE56Wh2GyDg=="
+      "signature": "laJF9MgYjO5obob298fYunlNwoAZ0ccFF61Py2uDKKfl6S7Zoek5gIMBg05Bh7tEDNhvSfWbTnvczm6hUR70Cw=="
     }
   },
   {
@@ -2671,43 +3306,43 @@
   },
   {
     "key": "okta",
-    "version": "1.11.0",
+    "version": "1.20.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "okta",
-      "version": "1.11.0",
+      "version": "1.20.0",
       "name": "Okta",
       "kind": "declarative",
       "contract": 1,
-      "language": 9,
+      "language": 15,
       "category": "identity",
       "description": "Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "okta/v1.11.0",
-        "commit": "84eecdc1440c6de75d73bc6e5f8c0b190fec0208"
+        "tag": "okta/v1.20.0",
+        "commit": "aa7293d5ed76f3cf95356cb6792a1376774eb05b"
       },
       "bundle": {
-        "name": "okta-1.11.0.tar.gz",
-        "sha256": "d55852f5aed0b1d5e033dbab746b4e774240494a3fdd028501f04da19e5a7f34",
-        "size": 22045
+        "name": "okta-1.20.0.tar.gz",
+        "sha256": "410aa1f5027f982d2dc2c1bea4131cc78273615eaf1e47c79f8fd9caeeca6f5c",
+        "size": 35142
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "c281b1e260a784db727c8ff2e804919df8f346cd6938cae7e1e55d8f7a5bef5f",
-          "size": 3457
+          "sha256": "da8593fa4344bc2a83ba4cb532ac2073399780b4b6e39248214b4a25cf2193fa",
+          "size": 6843
         },
         {
           "path": "README.md",
-          "sha256": "a3bfb4bcf3420a727cbad1b2bd4f8ca3f0e96bd66e015e64aeadad4b8daa589e",
-          "size": 7192
+          "sha256": "ec686d7ca9e225d57ca00bbe6a8da654ef8fb5c3b1f10960ecf669e77a453e37",
+          "size": 7334
         },
         {
           "path": "connector.json",
-          "sha256": "9d42c9a20e3e2f307c96917085ff797db07d572bf574e6b3496d7015a206f7e9",
-          "size": 80016
+          "sha256": "5fd2499b888b9b834dca7379dc4868e39e469789abf907046c9f5d805b1f668d",
+          "size": 134383
         },
         {
           "path": "logo.svg",
@@ -2716,13 +3351,33 @@
         },
         {
           "path": "tests/activate_user.json",
-          "sha256": "085075eff9139febc49bd47248307babad59685454e95c4ce67d09858ada1cac",
-          "size": 552
+          "sha256": "269352f71cf8f079a3bf5966053fd1a9adfbe8518661312c35ac211c6615370a",
+          "size": 538
+        },
+        {
+          "path": "tests/activate_user_activating.json",
+          "sha256": "937c25275e763dab33a458a85db281514796415c03854c66a2f36bd16b8a8760",
+          "size": 438
+        },
+        {
+          "path": "tests/activate_user_already.json",
+          "sha256": "5e40cc6c00f07f58b0f37be4a230b03a814e6352a52941a197ea2bcda5c53797",
+          "size": 447
+        },
+        {
+          "path": "tests/activate_user_deactivating.json",
+          "sha256": "f0054d9ca8a3e84a1644f453eac6fc773f99e3aa6b386087a36927aed9873548",
+          "size": 522
+        },
+        {
+          "path": "tests/activate_user_not_found.json",
+          "sha256": "f9d12d8e8d6b45d673d00d7bd76454700a169db39b4e2a15225b3f651e9e9f23",
+          "size": 351
         },
         {
           "path": "tests/app_users.json",
-          "sha256": "1b5328b95a7c49f5a25d46c89d6ca3eaa1f8fa58ca093173eeba641409cf0b3f",
-          "size": 1085
+          "sha256": "336b4dd5d6bf6e8d1b9e91c3e41aede44f4279009e5eeefd6329b85cfc4e99b4",
+          "size": 1198
         },
         {
           "path": "tests/assign_to_app.json",
@@ -2740,9 +3395,29 @@
           "size": 958
         },
         {
+          "path": "tests/create_user_must_change.json",
+          "sha256": "f87c928b81466042d216e617ae9d41fd0d6bd2270e2d51c902b878c5f8739d59",
+          "size": 561
+        },
+        {
           "path": "tests/deactivate_user.json",
-          "sha256": "a58aa5ceb57a9907796e1ef6cb6f0cf38bb244e996a4611bb0f769d818c83d60",
-          "size": 447
+          "sha256": "ac47ef07646c0b2ce06731f7e590b51f3b3615ae7c0fefb35d53032fa818d4d2",
+          "size": 573
+        },
+        {
+          "path": "tests/deactivate_user_activating.json",
+          "sha256": "170c8ce77fa1149ea45740a29b558d5fa95081408418eec05ce85b02901a3d91",
+          "size": 556
+        },
+        {
+          "path": "tests/deactivate_user_already.json",
+          "sha256": "3aace7ba5f99264de7e4a8ecb6f6a24ef8fe22d6c46b538cb8a32325d956f1c1",
+          "size": 473
+        },
+        {
+          "path": "tests/deactivate_user_deactivating.json",
+          "sha256": "9c26b50ad58e419c072dd2e4597b2a60c19602e416426e78bc78c8d318d04e8f",
+          "size": 440
         },
         {
           "path": "tests/delete_user.json",
@@ -2790,6 +3465,21 @@
           "size": 648
         },
         {
+          "path": "tests/get_group_member.json",
+          "sha256": "442ee4f1e3cff3858946f3ec7251e7f0c75eb758144f72cf1fd01b7711aac1f7",
+          "size": 973
+        },
+        {
+          "path": "tests/get_group_member_not_in_it.json",
+          "sha256": "68a7e40d5e81888cc0ef48123695462f89250dd3cbf6eba8a5f0b7b1aabec0ca",
+          "size": 886
+        },
+        {
+          "path": "tests/get_group_member_unknown_group.json",
+          "sha256": "8b6e5d4584567dd28cc8ac946620353d28fc7706075d692bf32ed69321ace21b",
+          "size": 696
+        },
+        {
           "path": "tests/get_user.json",
           "sha256": "1986dca5b9f71acf0a98648125bb1110c0dba74afff1c018a68137e56034ffc1",
           "size": 900
@@ -2811,13 +3501,23 @@
         },
         {
           "path": "tests/group_remove_member.json",
-          "sha256": "0d4ed5944eb089a7b6b6d946096a8f618c680e77d19d8a12ac88769e10a6c900",
-          "size": 541
+          "sha256": "baa1b907e7dbc5993ddf5a9ed65c29f9577f8b472e50c0574222ce0179696597",
+          "size": 724
         },
         {
           "path": "tests/group_remove_member_absent.json",
-          "sha256": "dc52f38fd211656dd7fe5c6b89bd79c0ab358a15d7be1f9679261539c9f10d12",
-          "size": 629
+          "sha256": "fb5137b454c3bc0a8c895117deaf0c7a4f329885dba2e81479900a8c45baea59",
+          "size": 520
+        },
+        {
+          "path": "tests/group_remove_member_second_page.json",
+          "sha256": "d986cd9b419f93c8573e17e15abff83b52d4ea84cf8f3e65fd5dcf836668dd6c",
+          "size": 994
+        },
+        {
+          "path": "tests/group_remove_member_unknown_user.json",
+          "sha256": "312b05fe42a312dbbe725726069ada637782c56ead8c6d048929be503b0e7420",
+          "size": 566
         },
         {
           "path": "tests/index_apps.json",
@@ -2828,6 +3528,16 @@
           "path": "tests/index_apps_scope_refused.json",
           "sha256": "4ceb69727d1ab85958e9b3dee980f181cf4c7d787c014ecf19de2a18d6c11b4b",
           "size": 406
+        },
+        {
+          "path": "tests/index_people.json",
+          "sha256": "d5022cded6a61e9674148d301f6ea06f2b3d3d35ddb920f145e16b7e0821a39a",
+          "size": 2141
+        },
+        {
+          "path": "tests/index_people_admins_refused.json",
+          "sha256": "91eb9bc6e86368e54e7a9c87228c5ebb6bd34b706e040bef607380ddd0c2a3bd",
+          "size": 1753
         },
         {
           "path": "tests/list_apps.json",
@@ -2850,9 +3560,34 @@
           "size": 839
         },
         {
+          "path": "tests/list_user_groups.json",
+          "sha256": "6bd3c4875e42000afd9ea50130cd2c69f729582e5a43358c2e0aa1c37715b1ed",
+          "size": 1093
+        },
+        {
+          "path": "tests/list_user_groups_roles_refused.json",
+          "sha256": "9998c72ac63547204280485ac881664d0d49d545b7b0545f05bdb75015937ba8",
+          "size": 933
+        },
+        {
+          "path": "tests/list_user_groups_rules_refused.json",
+          "sha256": "b094ff94c96a09235e25bd6068e107247cca8399ba23debed135363d549dbb47",
+          "size": 906
+        },
+        {
+          "path": "tests/list_user_groups_with_rules.json",
+          "sha256": "f8439118b221d72b3ce772d14b752b45b614f55c0ed3383ebba23ad296b5c637",
+          "size": 1559
+        },
+        {
           "path": "tests/list_users.json",
           "sha256": "68660504f8c842bfea29becbb8bee374a91fc80f5ec9e023e96907cd42f35264",
           "size": 1631
+        },
+        {
+          "path": "tests/list_users_expression.json",
+          "sha256": "b2d7b2d36d364d720548d3c164d379486025428f88376c441295a45850335398",
+          "size": 542
         },
         {
           "path": "tests/list_users_oauth.json",
@@ -2885,6 +3620,41 @@
           "size": 603
         },
         {
+          "path": "tests/restore_user_status.json",
+          "sha256": "9257b1533fd7a07d451be57597dfd582e8b2c532eb8ff17d6387c8b3b8f0a0dc",
+          "size": 569
+        },
+        {
+          "path": "tests/restore_user_status_activating.json",
+          "sha256": "bd6531d7e12ad7a6db6bf47e78dfc8bdc957934dcc8213323ba2aa556829f3d1",
+          "size": 485
+        },
+        {
+          "path": "tests/restore_user_status_already.json",
+          "sha256": "525b3bc1392064eff4d3f7a728065a213cea18721ca8b37f052d62cd1fa9202b",
+          "size": 483
+        },
+        {
+          "path": "tests/restore_user_status_no_password.json",
+          "sha256": "dbae4eb93fb53ee743bd1c627000e047818d455ea7bd5d55e711a48d6e3ebd73",
+          "size": 582
+        },
+        {
+          "path": "tests/restore_user_status_staged.json",
+          "sha256": "07496c591cff6668f2f1f5e36ebc9a8eaa67b35015a7d5172c31463c1da5d0c1",
+          "size": 239
+        },
+        {
+          "path": "tests/restore_user_status_suspended.json",
+          "sha256": "9bcbbd529868a3681803f2c2ddb293a337f3fdc757e564ca752f4b783fccef73",
+          "size": 659
+        },
+        {
+          "path": "tests/restore_user_status_unfinished.json",
+          "sha256": "24a022d3c4e94b0b74cb4650eb2383eeb6d4188c8788e1c23b3ce1e0e4d912d2",
+          "size": 462
+        },
+        {
           "path": "tests/search.json",
           "sha256": "9aca8df1173172936bdf94f34430764acd5586abc4f6e176481fd6bf4f9e9edb",
           "size": 868
@@ -2901,18 +3671,43 @@
         },
         {
           "path": "tests/suspend_user.json",
-          "sha256": "7f32db648c0680414042b083a6b37b966d36ef60e849a21b06b38bf629bdf3f3",
-          "size": 439
+          "sha256": "405526819ffe234c92b4cfa6f1ca7e529ebf3d6a212216c4b20d65a0f00bf5d6",
+          "size": 595
+        },
+        {
+          "path": "tests/suspend_user_already.json",
+          "sha256": "b51d052135affb98bbc9f9ed7b0e29335bca8500bb143945a56d018b3e3858ea",
+          "size": 499
+        },
+        {
+          "path": "tests/suspend_user_not_found.json",
+          "sha256": "86422b589268de62c15df3cebeb0ba6165a111c87d4b255a0153c638abfd61bd",
+          "size": 442
         },
         {
           "path": "tests/test.json",
-          "sha256": "e8a2e76542549d26a9f7772e853c766cc761f0b9cff7b79401fddfed4b93b786",
-          "size": 852
+          "sha256": "d46267aee6b946f79f6a8fa506ef101f3687cb540ec222060b4a6fae38716517",
+          "size": 893
+        },
+        {
+          "path": "tests/test_app.json",
+          "sha256": "b84548025fa6a1a4b6080377893e6e5a5ffa26eef3aa41f519b42320bd98831e",
+          "size": 922
         },
         {
           "path": "tests/unsuspend_user.json",
-          "sha256": "803bbf400b4eee63e627a8447a5ba3ccacec4a9f80d4c8bd7a18bf1e91765601",
-          "size": 444
+          "sha256": "39de580a89d114e68c44fe99b981ce4c8ec73242df83490cac0ef668c14806d4",
+          "size": 537
+        },
+        {
+          "path": "tests/unsuspend_user_already.json",
+          "sha256": "ba96da0404342f059dcd183a9e41f04e1ec976d8d66e7bcb24a8b121effe99bd",
+          "size": 449
+        },
+        {
+          "path": "tests/unsuspend_user_deactivated.json",
+          "sha256": "16dbc0ec0550f965de600601d4f5a6566904ca55a5628a02c2de199ac35f8611",
+          "size": 613
         },
         {
           "path": "tests/update_user.json",
@@ -2920,7 +3715,7 @@
           "size": 937
         }
       ],
-      "digest": "9d42c9a20e3e2f307c96917085ff797db07d572bf574e6b3496d7015a206f7e9",
+      "digest": "5fd2499b888b9b834dca7379dc4868e39e469789abf907046c9f5d805b1f668d",
       "compatibility": {
         "system": "Okta",
         "results": [
@@ -2928,16 +3723,16 @@
             "api": "REST v1",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-22",
-            "incentru": "v0.3.1-0.20261219003215-333a4d4dec66"
+            "date": "2026-12-27",
+            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
           }
         ]
       },
-      "released": "2026-12-22T21:07:55Z"
+      "released": "2026-12-27T12:59:59Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "ZfN5wgTTMoSc4UmOwIL4/Ix/faVaoVIU8RRbcs73YEZ1l6P4QQhR0u7eyZY4biVGkonq4fefyponEHgBSkauDw=="
+      "signature": "AQyWzzLB5pmcgt56Qmx2Bcj00ZhscfLs1QcloQX8uFXBsIu41Y1d2rpNP8THbAxNftetzOmFzDVpsAgMQQA3BA=="
     }
   },
   {
@@ -3344,43 +4139,43 @@
   },
   {
     "key": "slack",
-    "version": "1.6.0",
+    "version": "1.13.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "slack",
-      "version": "1.6.0",
+      "version": "1.13.0",
       "name": "Slack",
       "kind": "declarative",
       "contract": 1,
-      "language": 6,
+      "language": 14,
       "category": "chat",
       "description": "Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "slack/v1.6.0",
-        "commit": "55b9eaaa03c799fa6eeb57c4f33c8104489ce928"
+        "tag": "slack/v1.13.0",
+        "commit": "aa7293d5ed76f3cf95356cb6792a1376774eb05b"
       },
       "bundle": {
-        "name": "slack-1.6.0.tar.gz",
-        "sha256": "2dec155fa4ff99e9f5a6cd41a85479ed715a20d9ba7218ad24d1056732a3b297",
-        "size": 17353
+        "name": "slack-1.13.0.tar.gz",
+        "sha256": "56b6d6abb5effad2dd03e2cbaf7909b8fe4e017d064a5113afac68f85ec4d12d",
+        "size": 26363
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "4878e29f56e1f96e74555fedf74a7f6c65f043b0b3bad723e9e8c7f934cde1fa",
-          "size": 2501
+          "sha256": "48aca6310ca736febff168754dc82eaeb4ed500fab2244e5228d54e27f677a52",
+          "size": 4346
         },
         {
           "path": "README.md",
-          "sha256": "69d66e5c00a830e36903e679e10a27913ef14417e764330753f16c5d4c4a21a9",
-          "size": 5937
+          "sha256": "aa99f30198c807691fe2de5fde64d010a43008bb1d2ccbe4ab16505f2a20aec6",
+          "size": 5637
         },
         {
           "path": "connector.json",
-          "sha256": "7cc94d2dc8d78427731074f2d2fca1636cfb776fa98e8db660acc46e6dce5717",
-          "size": 66721
+          "sha256": "66821162c86316a6070c7e06e55eed18e61038b6a487026a7db9b34d01391701",
+          "size": 104416
         },
         {
           "path": "logo.svg",
@@ -3434,8 +4229,8 @@
         },
         {
           "path": "tests/index_people.json",
-          "sha256": "89cd9efd96351c9a06bf72fcbcf24643cf141d26cb653316d10e968440682817",
-          "size": 2201
+          "sha256": "c107012b6e9279682390296607573ca2573f9d1c274c2e80098e8ca73f985116",
+          "size": 2667
         },
         {
           "path": "tests/index_private_channels.json",
@@ -3478,14 +4273,39 @@
           "size": 493
         },
         {
+          "path": "tests/list_person_channels.json",
+          "sha256": "9e69c19dfcbef31ba1a9838933cdcb2928a65589e5b4f5ac94b7b564b7777061",
+          "size": 1629
+        },
+        {
+          "path": "tests/list_person_channels_no_private.json",
+          "sha256": "dd72e07bad263eb80772f85fb585a69cb4a2de20588e25b8a1a8fe06d3b165b3",
+          "size": 1366
+        },
+        {
+          "path": "tests/list_person_channels_no_scope.json",
+          "sha256": "63772bf15d735bc5d0f39caca678f6ed4d48c5fd2d6b83abc25f8d56b6b67956",
+          "size": 950
+        },
+        {
+          "path": "tests/list_person_channels_unknown.json",
+          "sha256": "b2bcf0c1b2329f1f99a57087832556e9ce5479b64b1f8efce618858fb9617cd5",
+          "size": 1123
+        },
+        {
           "path": "tests/list_scheduled_messages.json",
           "sha256": "458dc491577b3f6925bf3ea89c5c2896ff67bb90df63780c54ca493a8e0b1367",
           "size": 830
         },
         {
+          "path": "tests/list_scheduled_messages_channel.json",
+          "sha256": "7ae1bd513bdfea7a128f3100b68d8b9279cdbee0851d75bc75d4dcebc450457d",
+          "size": 1211
+        },
+        {
           "path": "tests/list_users.json",
-          "sha256": "16cffe0ea3d5efc8e26849e22421f1443d6d483f5733767da1d6fc5bfff598c8",
-          "size": 1858
+          "sha256": "be8cd2751ca0b9bd79b8eab892cabe1a26cde3e7b8a074f1e6fd87432006b496",
+          "size": 1856
         },
         {
           "path": "tests/list_users_missing_scope.json",
@@ -3574,11 +4394,16 @@
         },
         {
           "path": "tests/test.json",
-          "sha256": "f3025b60b07d3ed69b5033e9d852624288bca08890a570811d8e820999a503e3",
-          "size": 541
+          "sha256": "42902b361fab895bb927a3d9812d4c6f7a32e12f62cd574d26356b9f5bba711f",
+          "size": 1066
+        },
+        {
+          "path": "tests/test_missing_scopes.json",
+          "sha256": "a7c0a2d7b19696ecfc38267217914ebfb1f9396fd79d4ea2cb2ae8627bef166f",
+          "size": 838
         }
       ],
-      "digest": "7cc94d2dc8d78427731074f2d2fca1636cfb776fa98e8db660acc46e6dce5717",
+      "digest": "66821162c86316a6070c7e06e55eed18e61038b6a487026a7db9b34d01391701",
       "compatibility": {
         "system": "Slack",
         "results": [
@@ -3586,16 +4411,16 @@
             "api": "Web API",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-22",
-            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
+            "date": "2026-12-27",
+            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
           }
         ]
       },
-      "released": "2026-12-22T19:12:19Z"
+      "released": "2026-12-27T13:00:01Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "MYPuJXGXwG+1iA7vvMkjSdK67nC73lGwn40QYsJ6h74r2xEA7K548MNYuqzMgCmQcFclGv1t2tV4eiWTZ23ZDg=="
+      "signature": "N382iq0ojMOXT6nysBP9EIc7KVNngz88vlteMQAd+bv5pjnn+DIAPLEaHWMRYB6cFeWwkubTVvW2bOAHGQFzCQ=="
     }
   },
   {
@@ -3840,43 +4665,43 @@
   },
   {
     "key": "woocommerce",
-    "version": "1.6.0",
+    "version": "1.14.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "woocommerce",
-      "version": "1.6.0",
+      "version": "1.14.0",
       "name": "WooCommerce",
       "kind": "declarative",
       "contract": 1,
-      "language": 7,
+      "language": 13,
       "category": "shop",
       "description": "Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "woocommerce/v1.6.0",
-        "commit": "55b9eaaa03c799fa6eeb57c4f33c8104489ce928"
+        "tag": "woocommerce/v1.14.0",
+        "commit": "aa7293d5ed76f3cf95356cb6792a1376774eb05b"
       },
       "bundle": {
-        "name": "woocommerce-1.6.0.tar.gz",
-        "sha256": "c2b749848e1df897d2b2f9a1605618b11d7553b46cb66d431239b98c102fcda3",
-        "size": 43889
+        "name": "woocommerce-1.14.0.tar.gz",
+        "sha256": "756b96cfc469b15080e87e2c2a31ed89f5b530356734d8f770e4189278798416",
+        "size": 64368
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "01c89fc340825f21cc3658eaf706bde7c41119bff894df5ff19ca8203e436c0b",
-          "size": 2643
+          "sha256": "d28f1182e99ce96e2ee75b6448365e137ae958b9d8f4012c0b1f995b4e6a64cc",
+          "size": 5386
         },
         {
           "path": "README.md",
-          "sha256": "f062e94fffba512f3cfc61e750e63bc2306a4bb564abe6a3d9c3d69ef0f02367",
-          "size": 9156
+          "sha256": "ce991762fbc71861c4b5dccaa8966c3c10d115a40d84c32d564a5dd6f0b66200",
+          "size": 9867
         },
         {
           "path": "connector.json",
-          "sha256": "00ea39644dcef86b19cbc4ba497b003fa6f7fce8a99dc32c916dfd6edddcee38",
-          "size": 153934
+          "sha256": "4e5067e0204039d7a9e64dd353be022477c6c62cf91dbd7d1785f92c8c490064",
+          "size": 240101
         },
         {
           "path": "logo.svg",
@@ -3897,6 +4722,41 @@
           "path": "tests/change_order_status_not_found.json",
           "sha256": "5f559c99ceccefe24287b61efbf24152475425c0a3d3cb5e13ec453ef74f046b",
           "size": 651
+        },
+        {
+          "path": "tests/change_stock.json",
+          "sha256": "69068a6ca422440c5d04ddd9e563328543a004dd24c093bcb5dadb8979810c2d",
+          "size": 5129
+        },
+        {
+          "path": "tests/change_stock_needs_variation.json",
+          "sha256": "6949785ba82cf87d2b6d71e8addfff3e5b973d22e37ddf78e277cf8aea7e736b",
+          "size": 3024
+        },
+        {
+          "path": "tests/change_stock_not_tracked.json",
+          "sha256": "483a111b247062060f33c03ac911da40eaf1fce9aac65037bf6b310b4dfa69c0",
+          "size": 2704
+        },
+        {
+          "path": "tests/change_stock_option.json",
+          "sha256": "7a5ce685e2b25e2af096f7b6c3e21cd184721551d5fc0a9117fc7557f620fb02",
+          "size": 5569
+        },
+        {
+          "path": "tests/change_stock_shared_with_product.json",
+          "sha256": "206ed778fdb6c03e9035fd8d8af46699e781b6570b795a5f5f7b2d6b6fa4f5e5",
+          "size": 4752
+        },
+        {
+          "path": "tests/change_stock_variation.json",
+          "sha256": "25d0a1fe6052805cfeb8a58d82b1177ad14af46195fd16e966b78a461afae7a8",
+          "size": 6522
+        },
+        {
+          "path": "tests/change_stock_zero.json",
+          "sha256": "6171b6e5f18d54b3a91d03dbae8c0dae0ce6cd8349607f353159000dfb26cf3a",
+          "size": 363
         },
         {
           "path": "tests/count_orders.json",
@@ -3974,6 +4834,11 @@
           "size": 1213
         },
         {
+          "path": "tests/find_products_option_sku.json",
+          "sha256": "16ea79ff3c9d535f8f6e147729b73b8c16ef389913da7649de19ded7f9933143",
+          "size": 2235
+        },
+        {
           "path": "tests/get_coupon.json",
           "sha256": "78db270ab39d8d138a9f97fb5b9f4d814b7fd4110012f9fa7a3d626430b238ce",
           "size": 1820
@@ -4009,6 +4874,11 @@
           "size": 626
         },
         {
+          "path": "tests/get_product_option.json",
+          "sha256": "4d1681660634cf7767ba5b10aca93ce0957296b5fa63345963d75cd328a0e932",
+          "size": 6591
+        },
+        {
           "path": "tests/get_product_variable.json",
           "sha256": "392d091a91e4e61792a26dc57319bc37d937d6d66abba273bb0ac2e2a64d7ba8",
           "size": 6743
@@ -4024,6 +4894,11 @@
           "size": 1284
         },
         {
+          "path": "tests/index_customers.json",
+          "sha256": "f85994726cdb8e4a0c13214281fae096ae279c48eb32646e52bab39560201da9",
+          "size": 3010
+        },
+        {
           "path": "tests/list_coupons.json",
           "sha256": "34ad0126d171bf856e7661fea78797fe7b1d1d4ad1d3ea5c3dfe98dd23bdb103",
           "size": 3630
@@ -4037,6 +4912,21 @@
           "path": "tests/list_coupons_next_page.json",
           "sha256": "b41f6d199f32936aa27b49c29afa7803374809db8968217cad5eb7ba3c4febc5",
           "size": 954
+        },
+        {
+          "path": "tests/list_options.json",
+          "sha256": "61829531ad693703f6c4dedc300dbbbe31d430efa60d2998f8e9e7fef1b2879c",
+          "size": 6307
+        },
+        {
+          "path": "tests/list_options_empty.json",
+          "sha256": "72cddf5cf23b66e22f55bb6b86932596b6808da31c9dc6b025b83074d1461ca5",
+          "size": 597
+        },
+        {
+          "path": "tests/list_options_last_page.json",
+          "sha256": "e35597fac4e7e2055d4e92b85891e18b0278b40c1090089e7aaf4b7a9e1a2efb",
+          "size": 2331
         },
         {
           "path": "tests/list_reviews.json",
@@ -4104,6 +4994,36 @@
           "size": 3262
         },
         {
+          "path": "tests/restore_product.json",
+          "sha256": "fc1d2cf5d9d7f60b289a8359dfdc07864b0f792041f6cfe9cd141d21960196d3",
+          "size": 5444
+        },
+        {
+          "path": "tests/restore_product_bad_date.json",
+          "sha256": "7c9fd718a26b3fd22702dffab53f0c31f5d7465a955f16a0207663ac66079df4",
+          "size": 381
+        },
+        {
+          "path": "tests/restore_product_nothing.json",
+          "sha256": "29ad69987907549d50288380aae0cc34b9ab448fe21d5daa004a7950af0dc3f3",
+          "size": 353
+        },
+        {
+          "path": "tests/restore_product_option.json",
+          "sha256": "1c85d32d66d592275e64c244c8d1e47662578870f272d6223231851ad1893aab",
+          "size": 5720
+        },
+        {
+          "path": "tests/restore_product_option_status.json",
+          "sha256": "3e5b340c64498c9e28a090d23123ff60fdc41634a1b54b9280acfcf329b9df86",
+          "size": 2110
+        },
+        {
+          "path": "tests/restore_product_sale_too_high.json",
+          "sha256": "c384623154a7e7b9c70db908b6bd541166f4efa3ab6a3226e28bd6ed4fe4444f",
+          "size": 2727
+        },
+        {
           "path": "tests/sales_report.json",
           "sha256": "b1157e6e32448d97ed63175781f95c2fd5d362677112d420febdc7fcf8145cf6",
           "size": 2524
@@ -4120,8 +5040,8 @@
         },
         {
           "path": "tests/set_stock.json",
-          "sha256": "f8e47556ff3bc86a03697c0e9f8036c1658e79ee99c055835af906a55125134a",
-          "size": 5128
+          "sha256": "1f296a860ac51faddb1f09e00be783194197fcec8a9c94ad3508ac3bfe5b6d25",
+          "size": 5198
         },
         {
           "path": "tests/set_stock_needs_variation.json",
@@ -4129,9 +5049,34 @@
           "size": 3027
         },
         {
+          "path": "tests/set_stock_not_tracked.json",
+          "sha256": "90f74261add17c7a0bbece98ad814ec0f0c913ea898fd12ae65fdb79d0da2ead",
+          "size": 5125
+        },
+        {
+          "path": "tests/set_stock_option.json",
+          "sha256": "ec9aa464d7e797d1c44f72a868f5ba1ecaca5b6a27c609c839ab08a837eb8fc0",
+          "size": 5605
+        },
+        {
+          "path": "tests/set_stock_option_twice.json",
+          "sha256": "e844884658387799679f679f886b4dc8583f1300e41487e91e027049529a62e0",
+          "size": 2122
+        },
+        {
+          "path": "tests/set_stock_same.json",
+          "sha256": "04c701d8a976ddd206fb4210e044f47cff32f1c5c49e0cb7f06c10b839edb8b6",
+          "size": 5090
+        },
+        {
+          "path": "tests/set_stock_shared_with_product.json",
+          "sha256": "099685cce8905c2d0535afa379b05e56da730e6c2ca0771813b72b3e3b83cb63",
+          "size": 6502
+        },
+        {
           "path": "tests/set_stock_variation.json",
-          "sha256": "5fa0c32b2524138c31638140cf4d9cc51ccccbbfd070de6b9496312badcc4b85",
-          "size": 6512
+          "sha256": "2c05546d9b909594ff6a618ec02f47bef528fcfa639ec2f1fd7b747c85855a8d",
+          "size": 6558
         },
         {
           "path": "tests/test.json",
@@ -4139,9 +5084,19 @@
           "size": 9765
         },
         {
+          "path": "tests/test_application_password.json",
+          "sha256": "9075a8616ca69286ee6eee430a0cafa1a94b0f98235b1d189a05cfc08fbc91f0",
+          "size": 480
+        },
+        {
           "path": "tests/test_denied.json",
           "sha256": "4d7829452edd73b8b4af7ba94fd67f9b05d9935e4c570a29945be613d171f518",
           "size": 612
+        },
+        {
+          "path": "tests/test_key_without_secret.json",
+          "sha256": "e6bec1539b4bfbd28438bc6fd7d374ddd22f306ca67a2fb17cdce87963e2330a",
+          "size": 285
         },
         {
           "path": "tests/test_keys_swapped.json",
@@ -4152,6 +5107,11 @@
           "path": "tests/test_not_shop.json",
           "sha256": "d09d2bb22e1e73598144c6033445bd28d5a2e290a1ded4db60b8ff8f831326c3",
           "size": 611
+        },
+        {
+          "path": "tests/test_secret_without_key.json",
+          "sha256": "a28edc7f2545ac34b2ea812a44f65ce4c90e65022ac1e6207c95ad0fdd5ffd2b",
+          "size": 269
         },
         {
           "path": "tests/update_coupon.json",
@@ -4165,8 +5125,13 @@
         },
         {
           "path": "tests/update_product.json",
-          "sha256": "4ec60f26f7ad3ec78853a684b7ed4ff3af5e9ec60ca5d9d592145cea4f56c18b",
-          "size": 5191
+          "sha256": "577337c52d1c16c92d96dcdc1a4400d90636ff33defd47dd64b9334b0201fc24",
+          "size": 5287
+        },
+        {
+          "path": "tests/update_product_below_sale_price.json",
+          "sha256": "0e5c3ff4ad3403c8000a9835304ee3e5cf364561e4dfc73c0d7638425ec79dc6",
+          "size": 5377
         },
         {
           "path": "tests/update_product_nothing.json",
@@ -4174,12 +5139,27 @@
           "size": 352
         },
         {
+          "path": "tests/update_product_option.json",
+          "sha256": "33d0c582b6176556fc5533fcc21c85c91a341bbb8c0123d5f3461b18def6b7b5",
+          "size": 5923
+        },
+        {
+          "path": "tests/update_product_option_status.json",
+          "sha256": "93c8ffa9406bb4d476e706fac6dfc64f88918bfce3b1ebc10da0c8411a6572c9",
+          "size": 2109
+        },
+        {
           "path": "tests/update_product_sale_too_high.json",
           "sha256": "32901cba13316e1b86da39ed202e218a71ce89d547b6a3e0bc47386a6c8325e2",
           "size": 2726
+        },
+        {
+          "path": "tests/update_product_same.json",
+          "sha256": "a832167ad91e5f21ae1b21da2293d09f095894cbfdf2ba91c2b5d9c2f7efbe7b",
+          "size": 5117
         }
       ],
-      "digest": "00ea39644dcef86b19cbc4ba497b003fa6f7fce8a99dc32c916dfd6edddcee38",
+      "digest": "4e5067e0204039d7a9e64dd353be022477c6c62cf91dbd7d1785f92c8c490064",
       "compatibility": {
         "system": "WooCommerce",
         "results": [
@@ -4187,71 +5167,71 @@
             "system_version": "11.3.1",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-22",
-            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
+            "date": "2026-12-27",
+            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
           },
           {
             "system_version": "11.2.2",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-22",
-            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
+            "date": "2026-12-27",
+            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
           },
           {
             "api": "WooCommerce REST API v3",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-22",
-            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
+            "date": "2026-12-27",
+            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
           }
         ]
       },
-      "released": "2026-12-22T19:12:20Z"
+      "released": "2026-12-27T13:00:17Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "40cNJC/o1Y59gUjYRddRMUQLpe2MBVeNrQA5DOfal5ndAAUSQcaF528lyHTsX7Rt+Wmc2lj/BshXchs58vb2Ag=="
+      "signature": "CmimJcvRGG6SZtwKiClmuqHLR0SZa31r4MdS9PV/Y+c5Hi9P4BorBIbntdDMP4kEYEL1tc9+WHWVRps1BnyyCw=="
     }
   },
   {
     "key": "wordpress",
-    "version": "1.7.0",
+    "version": "1.14.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "wordpress",
-      "version": "1.7.0",
+      "version": "1.14.0",
       "name": "WordPress",
       "kind": "declarative",
       "contract": 1,
-      "language": 7,
+      "language": 13,
       "category": "website",
       "description": "Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "wordpress/v1.7.0",
-        "commit": "55b9eaaa03c799fa6eeb57c4f33c8104489ce928"
+        "tag": "wordpress/v1.14.0",
+        "commit": "aa7293d5ed76f3cf95356cb6792a1376774eb05b"
       },
       "bundle": {
-        "name": "wordpress-1.7.0.tar.gz",
-        "sha256": "008721e47c0484bed20b0a3a9b6c5f116bd6917f668781ce12061c72b603922e",
-        "size": 26969
+        "name": "wordpress-1.14.0.tar.gz",
+        "sha256": "f784e0bad6c17bb0da7fc8ffaa0db7e1d65ce949863a30c64134baed05426164",
+        "size": 36370
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "e6d0fc0aa895b759f4b33302fea647779a7f18178718bdd0ff37a7a6bf84ea4a",
-          "size": 2734
+          "sha256": "defccf7038788ecc1cc907eb85f7e62077e9525fc315307ee133045806177f03",
+          "size": 4731
         },
         {
           "path": "README.md",
-          "sha256": "7b5392accdca62e150748ca90e78c32313c09ded2a0fb74ec62f2bf9242c3a88",
-          "size": 8132
+          "sha256": "a4b9b3877842ec4f3ad7336b34c210dfd32be30177554d1049f655af546cd216",
+          "size": 7882
         },
         {
           "path": "connector.json",
-          "sha256": "576f528f7640a1f5c870c2f387878911f5b2eed81df27c38bd90705353d57d89",
-          "size": 111197
+          "sha256": "1f8b0cde34fa74b76a708265aac67fdf421b0b29908444bde15d3b1c5edee7b9",
+          "size": 147419
         },
         {
           "path": "logo.svg",
@@ -4265,8 +5245,23 @@
         },
         {
           "path": "tests/change_role.json",
-          "sha256": "bdda2d2d1f34d2178ae448a0a9cf99d3f0237d8a1c7b646fcc232efc8ea97fbb",
-          "size": 1007
+          "sha256": "ac9ef4a1ea8521e702b04bf009b14695bdd42d523fb3feed01d99890f0d72480",
+          "size": 1041
+        },
+        {
+          "path": "tests/change_role_already.json",
+          "sha256": "7466d2f18714a40fa6e5e683ccefa4de4a796a438a337c78c3dd0ab9fbc80b35",
+          "size": 794
+        },
+        {
+          "path": "tests/change_role_not_found.json",
+          "sha256": "5a2c12dfdfcfb697401f5d495108590a2667f16a46c6b7b4356067e6aad57ea9",
+          "size": 681
+        },
+        {
+          "path": "tests/change_role_one_of_two.json",
+          "sha256": "6a7483a50073cea375501dff18e2d85217dedcc03b1cec4b637d75b5d870a8b3",
+          "size": 1027
         },
         {
           "path": "tests/change_role_own_account.json",
@@ -4290,8 +5285,8 @@
         },
         {
           "path": "tests/create_user.json",
-          "sha256": "d0fb260cdff9435517e06e3328ae0e6af27a1b320dc167c256c91cb55d7997f3",
-          "size": 835
+          "sha256": "577e525b1dd47cadb5fefb87197dd35462a51e7838a3f329a14cf10a66554ef4",
+          "size": 1007
         },
         {
           "path": "tests/delete_comment.json",
@@ -4352,6 +5347,11 @@
           "path": "tests/get_user_not_found.json",
           "sha256": "a49ca611db80f76856f997f988f0d6a403b32f996aa4060324791766b21d8551",
           "size": 579
+        },
+        {
+          "path": "tests/index_people.json",
+          "sha256": "4617f52983c06d35fe83a9d4b7c97b7744717003e1ea1cc71299eb92adaf809f",
+          "size": 2260
         },
         {
           "path": "tests/list_comments.json",
@@ -4459,6 +5459,36 @@
           "size": 328
         },
         {
+          "path": "tests/set_roles.json",
+          "sha256": "579e561ae35777b3794308555c61dc4831a11515b813bd5e61ea4a0ceb993934",
+          "size": 1058
+        },
+        {
+          "path": "tests/set_roles_already.json",
+          "sha256": "98d1e9e17d0015a0981783a7db9d61643a385db3ac5a054de47b0b103b1390d1",
+          "size": 799
+        },
+        {
+          "path": "tests/set_roles_no_list.json",
+          "sha256": "743d743f2d6ee794e24e216a3acf3c9dc178dac1dcd7ca02932c1cec4d9e6aa5",
+          "size": 256
+        },
+        {
+          "path": "tests/set_roles_none.json",
+          "sha256": "57ff8069065371fb0c0381b05a7b58a032a33a9cad4f835643ea5d2219d5fce1",
+          "size": 972
+        },
+        {
+          "path": "tests/set_roles_own_account.json",
+          "sha256": "df3e2c2cb1bf4262ccdae882cb61786ee1af924d0fc389c85cdbb84da4dfbf79",
+          "size": 516
+        },
+        {
+          "path": "tests/set_roles_repeated_role.json",
+          "sha256": "b8e05cba45435c7a138e330645dd128b447dbc0e95a3a9ac33e1904ee9f4b4cc",
+          "size": 1040
+        },
+        {
           "path": "tests/site_activity.json",
           "sha256": "fd81c07356c906343dadd7d33c0c12fc9d6ade0470a32164df61e1d4e5d5bfaa",
           "size": 792
@@ -4494,7 +5524,7 @@
           "size": 294
         }
       ],
-      "digest": "576f528f7640a1f5c870c2f387878911f5b2eed81df27c38bd90705353d57d89",
+      "digest": "1f8b0cde34fa74b76a708265aac67fdf421b0b29908444bde15d3b1c5edee7b9",
       "compatibility": {
         "system": "WordPress",
         "results": [
@@ -4502,30 +5532,30 @@
             "system_version": "7.2.0",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-22",
-            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
+            "date": "2026-12-27",
+            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
           },
           {
             "system_version": "7.1.5",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-22",
-            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
+            "date": "2026-12-27",
+            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
           },
           {
             "api": "WordPress REST API v2",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-22",
-            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
+            "date": "2026-12-27",
+            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
           }
         ]
       },
-      "released": "2026-12-22T19:12:20Z"
+      "released": "2026-12-27T13:00:18Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "uoYXH2gD2NyGbaPhbh6tdtrMSomMPPhTnsDlMC2A+BGbmjjDsyKZWFuh92ItbzYLlkm1hFJTBl+eeEIsfOrdDA=="
+      "signature": "NxYb3OULXMXBCRDAV4p1PjyQWE12gmPpUmMyeITnLqAWqTt1NYZRKM2uNJRZasjm6ZvTv+ENyIfTJVrKXFlHBA=="
     }
   },
   {

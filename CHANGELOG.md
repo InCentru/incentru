@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Newer bundled integrations.** Entra ID, Google Workspace, Keycloak, Okta, Nextcloud, Slack, WooCommerce and
+  WordPress are bundled at their newest releases, so undoing a created user, room, share link, scheduled message or
+  coupon works.
 - **Search finds a thing typed as it is shown.** Text with a lone `/` or `-`, or a word ending in `:`, such as
   "Support / General" or "Sales: Gen", found nothing. The punctuation is now ignored.
 - **A routine says why its action did not run.** When what you picked for it is no longer in the system, the routine said

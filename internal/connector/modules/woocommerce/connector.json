@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 7,
+  "language": 13,
   "key": "woocommerce",
   "name": "WooCommerce",
-  "version": "1.6.0",
+  "version": "1.14.0",
   "publisher": "incentru",
   "category": "shop",
   "description": "Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.",
@@ -27,12 +27,12 @@
       },
       {
         "key": "consumer_key",
-        "label": "Consumer key",
+        "label": "Consumer key or username",
         "type": "string",
         "required": true,
         "group": "simple",
         "secret": true,
-        "help": "Starts with ck_. WooCommerce makes it for incentru, and you can take it back at any time on the same page.",
+        "help": "A consumer key starts with ck_, and WooCommerce makes it for incentru. With an application password, give your WordPress username here. You can take either back at any time.",
         "where": "WooCommerce → Settings → Advanced → REST API → Add key",
         "link": {
           "label": "Make a key in WooCommerce",
@@ -41,12 +41,12 @@
       },
       {
         "key": "consumer_secret",
-        "label": "Consumer secret",
+        "label": "Consumer secret or password",
         "type": "string",
         "required": true,
         "group": "simple",
         "secret": true,
-        "help": "Starts with cs_. WooCommerce shows it only once, next to the consumer key, right after you make the key.",
+        "help": "The consumer secret starts with cs_, and WooCommerce shows it only once, right after you make the key. With a username, give an application password WordPress made for incentru.",
         "where": "WooCommerce → Settings → Advanced → REST API, right after you click Generate API key"
       },
       {
@@ -75,18 +75,24 @@
         "help": "A PEM certificate authority to trust, for a site whose certificate a private authority signed. Empty uses the usual authorities."
       }
     ],
+    "sign_in": {
+      "type": "wordpress",
+      "address": "{base_url}",
+      "note": "It can do what your own account can do on the site, so approve it as an administrator or a shop manager.",
+      "store": {
+        "username": "consumer_key",
+        "password": "consumer_secret"
+      }
+    },
     "setup": [
-      "Sign in to WordPress as an administrator or a shop manager.",
-      "Open Settings → Permalinks and choose any setting except Plain, then click Save Changes.",
-      "Open WooCommerce → Settings → Advanced → REST API and click Add key.",
-      "Type incentru as the description, choose your own account as the user, set Permissions to Read/Write, then click Generate API key.",
-      "Copy the consumer key and the consumer secret and paste them here with your shop's address. The secret is shown only once.",
-      "Your shop's address must start with https:// for WooCommerce to accept the key."
+      "Sign in to WordPress as an administrator or a shop manager and approve incentru. WordPress makes a password for incentru alone.",
+      "In WordPress, Settings → Permalinks must be set to anything except Plain, and the shop's address must start with https://.",
+      "On a WordPress older than 7.0, make a key with the link by the first field instead: type incentru as the description, choose your own account as the user, set Permissions to Read/Write and click Generate API key. Copy the consumer key and the consumer secret; the secret is shown only once."
     ],
     "problems": {
       "denied": {
-        "title": "WooCommerce did not accept the key, or the account it belongs to can't manage the shop.",
-        "fix": "Check that you copied the whole consumer key (it starts with ck_) and the whole consumer secret (it starts with cs_), and that they are not the wrong way round. If they still don't work, make a new key under WooCommerce → Settings → Advanced → REST API. The key's user must be an administrator or a shop manager. Some hosting companies remove the information incentru signs in with; if yours does, ask them to pass on the Authorization header."
+        "title": "WooCommerce did not accept this sign-in, or the account it belongs to can't manage the shop.",
+        "fix": "Connect again with the button, or check that you copied the whole consumer key (it starts with ck_) and the whole consumer secret (it starts with cs_). With an application password, check the username. The account must be an administrator or a shop manager. Some hosting companies remove the information incentru signs in with; if yours does, ask them to pass on the Authorization header."
       },
       "not_found": {
         "title": "This address doesn't answer as a WooCommerce shop.",
@@ -94,9 +100,17 @@
       },
       "invalid": {
         "title": "A setting is missing.",
-        "fix": "Give your shop's address, and the consumer key and consumer secret of a WooCommerce key."
+        "fix": "Give your shop's address, and either the consumer key and consumer secret of a WooCommerce key, or your WordPress username and an application password."
       }
     }
+  },
+  "recognise": {
+    "is": "a WooCommerce shop",
+    "with": "a shop",
+    "on": "wordpress",
+    "home": "text.contains('/plugins/woocommerce/')",
+    "path": "/wp-json/?_fields=namespaces",
+    "if": "'wc/v3' in get(body, 'namespaces', [])"
   },
   "checks": [
     {
@@ -105,23 +119,23 @@
     },
     {
       "if": "!present(conn.consumer_key)",
-      "error": "'Give the consumer key, made under WooCommerce → Settings → Advanced → REST API.'"
+      "error": "'Give the consumer key, made under WooCommerce → Settings → Advanced → REST API, or your WordPress username.'"
     },
     {
       "if": "!present(conn.consumer_secret)",
-      "error": "'Give the consumer secret, shown next to the consumer key when you made it.'"
+      "error": "'Give the consumer secret, shown next to the consumer key when you made it, or the application password of your WordPress account.'"
     },
     {
       "if": "text(conn.consumer_key).trim().startsWith('cs_') && text(conn.consumer_secret).trim().startsWith('ck_')",
       "error": "'The consumer key and the consumer secret look the wrong way round: the key starts with ck_ and the secret with cs_.'"
     },
     {
-      "if": "!text(conn.consumer_key).trim().startsWith('ck_')",
-      "error": "'The consumer key starts with ck_. Copy the whole key from WooCommerce → Settings → Advanced → REST API.'"
+      "if": "text(conn.consumer_key).trim().startsWith('ck_') && !text(conn.consumer_secret).trim().startsWith('cs_')",
+      "error": "'The first field holds a consumer key, so the second needs its consumer secret, which starts with cs_. Copy the whole secret WooCommerce showed when you made the key, or make a new key.'"
     },
     {
-      "if": "!text(conn.consumer_secret).trim().startsWith('cs_')",
-      "error": "'The consumer secret starts with cs_. Copy the whole secret WooCommerce showed when you made the key, or make a new key.'"
+      "if": "!text(conn.consumer_key).trim().startsWith('ck_') && text(conn.consumer_secret).trim().startsWith('cs_')",
+      "error": "'The second field holds a consumer secret, so the first needs its consumer key, which starts with ck_. Copy the whole key from WooCommerce → Settings → Advanced → REST API.'"
     }
   ],
   "base_url": "trimRight(text(conn.base_url), '/') + '/wp-json'",
@@ -191,60 +205,81 @@
     },
     "find_orders": {
       "title": "Find orders",
-      "description": "Lists orders, newest first or oldest first, by status, customer, a search text or when they were placed. Give dates yourself: for orders placed more than 3 days ago, give placed_before as the date 3 days back.",
+      "description": "Lists orders, newest or oldest first, by status, customer, text or date placed. For orders over 3 days old, ask for those placed before the day 3 days ago.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "status": {
             "type": "string",
+            "title": "Status",
             "description": "only orders in this status; every status when empty",
-            "enum": [
-              "",
-              "pending",
-              "processing",
-              "on-hold",
-              "completed",
-              "cancelled",
-              "refunded",
-              "failed"
-            ]
+            "x-help": "Only orders in this status.",
+            "enum": ["", "pending", "processing", "on-hold", "completed", "cancelled", "refunded", "failed"],
+            "x-options": {
+              "": "Every status",
+              "pending": "Pending payment",
+              "processing": "Processing",
+              "on-hold": "On hold",
+              "completed": "Completed",
+              "cancelled": "Cancelled",
+              "refunded": "Refunded",
+              "failed": "Failed"
+            }
           },
           "search": {
             "type": "string",
-            "description": "text to look for in the order: a number, a name, an email or a product"
+            "title": "Search",
+            "description": "text to look for in the order: a number, a name, an email or a product",
+            "x-help": "An order number, a name, an email or a product."
           },
           "customer_id": {
             "type": "integer",
+            "title": "Customer",
             "description": "only this customer's orders, from Find customers or an order; 0 or empty for everyone",
-            "minimum": 0
+            "x-help": "Only this customer's orders.",
+            "minimum": 0,
+            "x-kind": "person",
+            "x-field": "id"
           },
           "placed_after": {
             "type": "string",
-            "description": "only orders placed after this date, such as 2026-12-01 or 2026-12-01T09:00:00"
+            "title": "Placed after",
+            "description": "only orders placed after this date, such as 2026-12-01 or 2026-12-01T09:00:00",
+            "x-help": "A day or time, such as 2026-12-01 or 2026-12-01T09:00:00."
           },
           "placed_before": {
             "type": "string",
-            "description": "only orders placed before this date, such as 2026-12-07"
+            "title": "Placed before",
+            "description": "only orders placed before this date, such as 2026-12-07",
+            "x-help": "A day or time, such as 2026-12-07."
           },
           "oldest_first": {
             "type": "boolean",
-            "description": "list the oldest orders first; newest first when false or empty"
+            "title": "Oldest first",
+            "description": "list the oldest orders first; newest first when false or empty",
+            "x-help": "Otherwise the newest come first."
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 50 when empty",
+            "x-help": "The most to show. Empty means 50.",
             "minimum": 1,
             "maximum": 1000
           },
           "page": {
             "type": "integer",
-            "minimum": 0,
-            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+            "title": "Page",
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 0
           },
           "modified_after": {
             "type": "string",
-            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z"
+            "title": "Changed after",
+            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z",
+            "x-help": "Only what changed after this day or time, such as 2026-03-01 or 2026-03-01T09:00:00Z."
           }
         }
       },
@@ -368,20 +403,21 @@
     },
     "get_order": {
       "title": "Look at an order",
-      "description": "Shows one order: what was bought, the totals, what was refunded and what is left to refund, the payment method, the customer and their addresses, and the order's notes.",
+      "description": "Shows one order: items, totals, amounts refunded and still refundable, payment method, the customer and their addresses, and the order's notes.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "order_id": {
             "type": "integer",
+            "title": "Order",
             "description": "the order's id, from Find orders; on most shops the same as its number",
-            "minimum": 1
+            "x-help": "The order to look at.",
+            "minimum": 1,
+            "x-kind": "order"
           }
         },
-        "required": [
-          "order_id"
-        ]
+        "required": ["order_id"]
       },
       "output_schema": {
         "type": "object",
@@ -555,31 +591,34 @@
     },
     "change_order_status": {
       "title": "Change an order's status",
-      "description": "Moves an order to another status: pending payment, processing, on hold, completed or cancelled. WooCommerce may email the customer about it, as it does when you change the status yourself, and cancelling an order puts its items back in stock. To refund an order, use Refund an order.",
+      "description": "Sets an order to pending payment, processing, on hold, completed or cancelled. May email the customer; cancelling restocks the items. To refund, use Refund an order.",
       "input_schema": {
         "type": "object",
         "properties": {
           "order_id": {
             "type": "integer",
+            "title": "Order",
             "description": "the order's id, from Find orders; on most shops the same as its number",
-            "minimum": 1
+            "x-help": "The order to change.",
+            "minimum": 1,
+            "x-kind": "order"
           },
           "status": {
             "type": "string",
+            "title": "New status",
             "description": "the new status",
-            "enum": [
-              "pending",
-              "processing",
-              "on-hold",
-              "completed",
-              "cancelled"
-            ]
+            "x-help": "The customer may get an email about the change.",
+            "enum": ["pending", "processing", "on-hold", "completed", "cancelled"],
+            "x-options": {
+              "pending": "Pending payment",
+              "processing": "Processing",
+              "on-hold": "On hold",
+              "completed": "Completed",
+              "cancelled": "Cancelled"
+            }
           }
         },
-        "required": [
-          "order_id",
-          "status"
-        ]
+        "required": ["order_id", "status"]
       },
       "output_schema": {
         "type": "object",
@@ -639,22 +678,27 @@
         "properties": {
           "order_id": {
             "type": "integer",
+            "title": "Order",
             "description": "the order's id, from Find orders; on most shops the same as its number",
-            "minimum": 1
+            "x-help": "The order this is about.",
+            "minimum": 1,
+            "x-kind": "order"
           },
           "note": {
             "type": "string",
-            "description": "the note"
+            "title": "Note",
+            "description": "the note",
+            "x-help": "What to write on the order.",
+            "x-long": true
           },
           "to_customer": {
             "type": "boolean",
-            "description": "email the note to the customer as well; a private note when false or empty"
+            "title": "Email the customer",
+            "description": "email the note to the customer as well; a private note when false or empty",
+            "x-help": "Sends the note to the customer too. Otherwise only the shop's staff see it."
           }
         },
-        "required": [
-          "order_id",
-          "note"
-        ]
+        "required": ["order_id", "note"]
       },
       "output_schema": {
         "type": "object",
@@ -701,33 +745,40 @@
     "refund_order": {
       "title": "Refund an order",
       "always_approve": true,
-      "description": "Refunds part or all of an order. With return_money true, the payment provider the customer paid with (such as Stripe or PayPal) sends the money back; with false, the refund is only recorded, for money you returned another way. Items are not put back in stock.",
+      "description": "Refunds part or all of an order: sends the money back through the payment provider, or only records the refund. Items are not restocked.",
       "input_schema": {
         "type": "object",
         "properties": {
           "order_id": {
             "type": "integer",
+            "title": "Order",
             "description": "the order's id, from Find orders; on most shops the same as its number",
-            "minimum": 1
+            "x-help": "The order to refund.",
+            "minimum": 1,
+            "x-kind": "order"
           },
           "amount": {
             "type": "number",
+            "title": "Amount",
             "description": "how much to refund, in the order's currency, such as 12.50; at most what is left to refund",
+            "x-help": "In the order's currency, such as 12.50; at most what is left to refund.",
             "exclusiveMinimum": 0
-          },
-          "reason": {
-            "type": "string",
-            "description": "why, kept on the order"
           },
           "return_money": {
             "type": "boolean",
-            "description": "always give it: true sends the money back through the payment provider; false only records the refund"
+            "title": "Send the money back",
+            "description": "always give it: true sends the money back through the payment provider; false only records the refund",
+            "x-help": "Turn on to pay the customer back the way they paid. Off only records a refund you made another way.",
+            "x-more": false
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "why, kept on the order",
+            "x-help": "Why; it is kept on the order."
           }
         },
-        "required": [
-          "order_id",
-          "amount"
-        ]
+        "required": ["order_id", "amount"]
       },
       "output_schema": {
         "type": "object",
@@ -831,29 +882,38 @@
     },
     "find_customers": {
       "title": "Find customers",
-      "description": "Lists the customers with an account in the shop, newest first, by a search text or an email. People who bought as guests have no account: find them with Find orders.",
+      "description": "Lists customers with a shop account, newest first, by search text or email. Guest buyers have no account: find them with Find orders.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "search": {
             "type": "string",
-            "description": "text to look for in names, usernames and emails; everyone when empty"
+            "title": "Search",
+            "description": "text to look for in names, usernames and emails; everyone when empty",
+            "x-help": "Part of a name, username or email. Leave empty for everyone."
           },
           "email": {
             "type": "string",
-            "description": "only the customer with this email"
+            "title": "Email",
+            "description": "only the customer with this email",
+            "x-help": "Only the customer with this email.",
+            "x-kind": "person"
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 50 when empty",
+            "x-help": "The most to show. Empty means 50.",
             "minimum": 1,
             "maximum": 1000
           },
           "page": {
             "type": "integer",
-            "minimum": 0,
-            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+            "title": "Page",
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 0
           }
         }
       },
@@ -891,6 +951,10 @@
                 },
                 "registered_gmt": {
                   "type": "string"
+                },
+                "role": {
+                  "type": ["string", "null"],
+                  "description": "the role on the site, such as customer or shop_manager"
                 }
               }
             }
@@ -939,7 +1003,7 @@
           }
         }
       ],
-      "output": "{'customers': r.list.items.map(c, {'customer_id': c.id, 'username': get(c, 'username'), 'customer_name': first([joinPresent([get(c, 'first_name'), get(c, 'last_name')], ' '), joinPresent([get(c.billing, 'first_name'), get(c.billing, 'last_name')], ' ')]), 'email': first([get(c, 'email')]), 'phone': first([get(c, 'billing.phone')]), 'country': get(c, 'billing.country'), 'registered': get(c, 'date_created'), 'registered_gmt': get(c, 'date_created_gmt'), 'paying': get(c, 'is_paying_customer') == true}), 'count': size(r.list.items), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null}"
+      "output": "{'customers': r.list.items.map(c, {'customer_id': c.id, 'username': get(c, 'username'), 'customer_name': first([joinPresent([get(c, 'first_name'), get(c, 'last_name')], ' '), joinPresent([get(c.billing, 'first_name'), get(c.billing, 'last_name')], ' ')]), 'email': first([get(c, 'email')]), 'phone': first([get(c, 'billing.phone')]), 'country': get(c, 'billing.country'), 'registered': get(c, 'date_created'), 'registered_gmt': get(c, 'date_created_gmt'), 'paying': get(c, 'is_paying_customer') == true, 'role': get(c, 'role')}), 'count': size(r.list.items), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null}"
     },
     "get_customer": {
       "title": "Look at a customer",
@@ -950,13 +1014,15 @@
         "properties": {
           "customer_id": {
             "type": "integer",
+            "title": "Customer",
             "description": "the customer's id, from Find customers or an order",
-            "minimum": 1
+            "x-help": "The customer to look at.",
+            "minimum": 1,
+            "x-kind": "person",
+            "x-field": "id"
           }
         },
-        "required": [
-          "customer_id"
-        ]
+        "required": ["customer_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1064,47 +1130,63 @@
         "properties": {
           "search": {
             "type": "string",
-            "description": "text to look for in product names; every product when empty"
+            "title": "Search",
+            "description": "text to look for in product names; every product when empty",
+            "x-help": "Words from the product name. Leave empty for every product."
           },
           "sku": {
             "type": "string",
-            "description": "only the product with this SKU"
+            "title": "SKU",
+            "description": "only the product with this SKU",
+            "x-help": "Only the product with this stock code."
           },
           "status": {
             "type": "string",
+            "title": "Status",
             "description": "only products with this status; every status when empty",
-            "enum": [
-              "",
-              "publish",
-              "draft",
-              "pending",
-              "private"
-            ]
+            "x-help": "Only products with this status.",
+            "enum": ["", "publish", "draft", "pending", "private"],
+            "x-options": {
+              "": "Every status",
+              "publish": "Published",
+              "draft": "Draft",
+              "pending": "Waiting for review",
+              "private": "Private"
+            }
           },
           "stock_status": {
             "type": "string",
+            "title": "Stock",
             "description": "only products in stock, out of stock or on backorder; all when empty",
-            "enum": [
-              "",
-              "instock",
-              "outofstock",
-              "onbackorder"
-            ]
+            "x-help": "Only products in this stock situation.",
+            "enum": ["", "instock", "outofstock", "onbackorder"],
+            "x-options": {
+              "": "All",
+              "instock": "In stock",
+              "outofstock": "Out of stock",
+              "onbackorder": "On backorder"
+            }
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 50 when empty",
+            "x-help": "The most to show. Empty means 50.",
             "minimum": 1,
             "maximum": 1000
           },
           "page": {
             "type": "integer",
-            "minimum": 0,
-            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+            "title": "Page",
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 0
           },
           "modified_after": {
             "type": "string",
-            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z"
+            "title": "Changed after",
+            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z",
+            "x-help": "Only what changed after this day or time, such as 2026-03-01 or 2026-03-01T09:00:00Z."
           }
         }
       },
@@ -1118,6 +1200,10 @@
               "properties": {
                 "product_id": {
                   "type": "integer"
+                },
+                "variation_id": {
+                  "type": "integer",
+                  "description": "the option's id when the SKU is that of one size, colour or other option; otherwise 0"
                 },
                 "product": {
                   "type": "string"
@@ -1217,29 +1303,125 @@
           }
         }
       ],
-      "output": "{'products': r.list.items.map(p, {'product_id': p.id, 'product': htmlText(text(get(p, 'name'))), 'type': get(p, 'type'), 'status': get(p, 'status'), 'sku': get(p, 'sku'), 'price': get(p, 'price'), 'regular_price': get(p, 'regular_price'), 'sale_price': get(p, 'sale_price'), 'on_sale': get(p, 'on_sale') == true, 'stock_status': get(p, 'stock_status'), 'manages_stock': get(p, 'manage_stock') == true, 'stock': get(p, 'stock_quantity'), 'total_sales': get(p, 'total_sales'), 'link': get(p, 'permalink'), 'created_gmt': get(p, 'date_created_gmt'), 'modified_gmt': get(p, 'date_modified_gmt')}), 'count': size(r.list.items), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null}"
+      "output": "{'products': r.list.items.map(p, {'product_id': get(p, 'type') == 'variation' ? get(p, 'parent_id') : p.id, 'variation_id': get(p, 'type') == 'variation' ? p.id : 0, 'product': htmlText(text(get(p, 'name'))), 'type': get(p, 'type'), 'status': get(p, 'status'), 'sku': get(p, 'sku'), 'price': get(p, 'price'), 'regular_price': get(p, 'regular_price'), 'sale_price': get(p, 'sale_price'), 'on_sale': get(p, 'on_sale') == true, 'stock_status': get(p, 'stock_status'), 'manages_stock': get(p, 'manage_stock') == true, 'stock': get(p, 'stock_quantity'), 'total_sales': get(p, 'total_sales'), 'link': get(p, 'permalink'), 'created_gmt': get(p, 'date_created_gmt'), 'modified_gmt': get(p, 'date_modified_gmt')}), 'count': size(r.list.items), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null}"
+    },
+    "list_options": {
+      "title": "List product options",
+      "description": "Lists the sizes, colours and other options of every product, 100 at a time, each with its own SKU, price and stock. For one product use Look at a product; for one SKU use Find products.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page to read, 100 at a time; the first when empty",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 1
+          },
+          "modified_after": {
+            "type": "string",
+            "title": "Changed after",
+            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z",
+            "x-help": "Only what changed after this day or time, such as 2026-03-01 or 2026-03-01T09:00:00Z."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "product_id": {"type": "integer", "description": "the product the option belongs to"},
+                "variation_id": {"type": "integer", "description": "the option's own id"},
+                "product": {"type": "string", "description": "the product's name"},
+                "variation": {"type": "string", "description": "which option it is, such as Size: S"},
+                "sku": {"type": "string", "description": "the option's own SKU; empty when it has none and sells under its product's"},
+                "price": {"type": "string"},
+                "regular_price": {"type": "string"},
+                "sale_price": {"type": "string"},
+                "on_sale": {"type": "boolean"},
+                "status": {"type": "string"},
+                "stock_status": {"type": "string"},
+                "manages_stock": {"type": "boolean", "description": "whether the option has a stock of its own"},
+                "stock": {"type": ["integer", "null"], "description": "how many are in stock, shared with the product when the option has no stock of its own; null when not tracked"},
+                "link": {"type": "string"},
+                "created_gmt": {"type": "string"},
+                "modified_gmt": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "next_page": {"type": ["integer", "null"], "description": "the next page to read, null on the last page"}
+        }
+      },
+      "classes": {"options": "organisational"},
+      "defaults": {"page": 1, "modified_after": ""},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/wc/v3/variations'",
+          "query": {
+            "per_page": "100",
+            "page": "int(input.page)",
+            "orderby": "'id'",
+            "order": "'asc'",
+            "modified_after": "size(text(input.modified_after)) == 10 ? text(input.modified_after) + 'T00:00:00Z' : text(input.modified_after)",
+            "dates_are_gmt": "text(input.modified_after) != '' ? 'true' : ''",
+            "_fields": "'id,parent_id,sku,price,regular_price,sale_price,on_sale,status,stock_status,manage_stock,stock_quantity,permalink,attributes,date_created_gmt,date_modified_gmt'"
+          }
+        },
+        {
+          "name": "parents",
+          "method": "GET",
+          "path": "'/wc/v3/products'",
+          "when": "size(objects(r.list.body)) > 0",
+          "query": {
+            "include": "objects(r.list.body).map(o, string(int(o.parent_id))).distinct().join(',')",
+            "status": "'any'",
+            "per_page": "100",
+            "_fields": "'id,name,sku'"
+          }
+        }
+      ],
+      "output": "cel.bind(all, objects(r.list.body), cel.bind(ps, size(all) > 0 ? objects(r.parents.body) : [], {'options': all.map(o, cel.bind(p, first(ps.filter(x, x.id == o.parent_id)), {'product_id': o.parent_id, 'variation_id': o.id, 'product': htmlText(text(get(p, 'name'))), 'variation': get(o, 'attributes', []).map(a, text(a.name) + ': ' + text(a.option)).join(', '), 'sku': text(get(o, 'sku')) == text(get(p, 'sku')) ? '' : text(get(o, 'sku')), 'price': get(o, 'price'), 'regular_price': get(o, 'regular_price'), 'sale_price': get(o, 'sale_price'), 'on_sale': get(o, 'on_sale') == true, 'status': get(o, 'status'), 'stock_status': get(o, 'stock_status'), 'manages_stock': get(o, 'manage_stock') == true, 'stock': get(o, 'stock_quantity'), 'link': get(o, 'permalink'), 'created_gmt': get(o, 'date_created_gmt'), 'modified_gmt': get(o, 'date_modified_gmt')})), 'count': size(all), 'next_page': int(input.page) < int(text(get(r.list.headers, 'x-wp-totalpages', '0'))) ? dyn(int(input.page) + 1) : null}))"
     },
     "get_product": {
       "title": "Look at a product",
-      "description": "Shows one product: its prices, stock and categories. For a product with sizes, colours or other options it lists each option with its own price and stock; give variation_id to look at one option.",
+      "description": "Shows one product's prices, stock and categories, and each option (size, colour) with its price and stock, or only one option.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "product_id": {
             "type": "integer",
-            "description": "the product's id, from Find products",
-            "minimum": 1
+            "title": "Product",
+            "description": "the product's id, from Find products, or an option's id, from List product options",
+            "x-help": "The product, or one of its options, to look at.",
+            "minimum": 1,
+            "x-kind": "product"
           },
           "variation_id": {
             "type": "integer",
-            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product",
-            "minimum": 0
+            "title": "Product option",
+            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product, or when product_id is the option's id",
+            "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Leave empty for the whole product, or when you already picked the option as the product.",
+            "minimum": 0,
+            "x-more": true
+          },
+          "needs_option": {
+            "type": "boolean",
+            "title": "Needs an option",
+            "description": "true to refuse a product with sizes, colours or other options when no option is given, instead of showing them all",
+            "x-help": "Turn on to stop with a message when the product has sizes, colours or other options and none is picked.",
+            "x-more": true
           }
         },
-        "required": [
-          "product_id"
-        ]
+        "required": ["product_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1270,6 +1452,14 @@
           },
           "sale_price": {
             "type": "string"
+          },
+          "sale_from": {
+            "type": "string",
+            "description": "when the sale price starts, in the shop's time; empty when it has no start"
+          },
+          "sale_to": {
+            "type": "string",
+            "description": "when the sale price ends, in the shop's time; empty when it has no end"
           },
           "on_sale": {
             "type": "boolean"
@@ -1345,7 +1535,8 @@
         }
       },
       "defaults": {
-        "variation_id": 0
+        "variation_id": 0,
+        "needs_option": false
       },
       "require": [
         "product_id"
@@ -1357,13 +1548,29 @@
           "path": "'/wc/v3/products/' + seg(string(int(input.product_id)))",
           "ok_status": [
             404
+          ],
+          "after": [
+            {
+              "if": "get(r.product.body, 'type') == 'variation' && int(input.variation_id) > 0 && int(input.variation_id) != int(r.product.body.id)",
+              "error": "'Product ' + string(input.product_id) + ' is itself an option of a product: leave variation_id empty.'"
+            },
+            {
+              "if": "input.needs_option == true && get(r.product.body, 'type') == 'variable' && int(input.variation_id) == 0",
+              "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options: say which one, by its SKU or its name.'"
+            }
           ]
+        },
+        {
+          "name": "parent",
+          "method": "GET",
+          "path": "'/wc/v3/products/' + seg(string(int(r.product.body.parent_id)))",
+          "when": "get(r.product.body, 'type') == 'variation'"
         },
         {
           "name": "variation",
           "method": "GET",
-          "path": "'/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id)))",
-          "when": "r.product.status == 200 && int(input.variation_id) > 0",
+          "path": "'/wc/v3/products/' + seg(string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)))) + '/variations/' + seg(string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0))))",
+          "when": "r.product.status == 200 && (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0",
           "ok_status": [
             404
           ]
@@ -1380,18 +1587,20 @@
           }
         }
       ],
-      "output": "r.product.status == 404 || (int(input.variation_id) > 0 && r.variation.status == 404) ? {'found': false, 'product_id': int(input.product_id), 'variation_id': int(input.variation_id)} : cel.bind(p, r.product.body, cel.bind(v, int(input.variation_id) > 0 ? r.variation.body : null, cel.bind(s, v == null ? p : v, merge(merge({'found': true}, {'product_id': p.id, 'product': htmlText(text(get(p, 'name'))), 'type': get(p, 'type'), 'status': get(p, 'status'), 'sku': get(p, 'sku'), 'price': get(p, 'price'), 'regular_price': get(p, 'regular_price'), 'sale_price': get(p, 'sale_price'), 'on_sale': get(p, 'on_sale') == true, 'stock_status': get(p, 'stock_status'), 'manages_stock': get(p, 'manage_stock') == true, 'stock': get(p, 'stock_quantity'), 'total_sales': get(p, 'total_sales'), 'link': get(p, 'permalink')}), {'variation_id': v == null ? 0 : v.id, 'variation': v == null ? '' : get(v, 'attributes', []).map(a, text(a.name) + ': ' + text(a.option)).join(', '), 'sku': first([get(s, 'sku'), get(p, 'sku')]), 'price': get(s, 'price'), 'regular_price': get(s, 'regular_price'), 'sale_price': get(s, 'sale_price'), 'on_sale': get(s, 'on_sale') == true, 'stock_status': get(s, 'stock_status'), 'manages_stock': get(s, 'manage_stock') == true, 'stock': get(s, 'manage_stock') == true ? get(s, 'stock_quantity') : get(p, 'stock_quantity'), 'categories': get(p, 'categories', []).map(c, htmlText(text(get(c, 'name')))), 'low_stock_at': first([get(s, 'low_stock_amount'), get(p, 'low_stock_amount')]), 'variations': v == null && p.type == 'variable' ? objects(r.variations.body).map(x, {'variation_id': x.id, 'variation': get(x, 'attributes', []).map(a, text(a.name) + ': ' + text(a.option)).join(', '), 'sku': get(x, 'sku'), 'price': get(x, 'price'), 'regular_price': get(x, 'regular_price'), 'sale_price': get(x, 'sale_price'), 'on_sale': get(x, 'on_sale') == true, 'stock_status': get(x, 'stock_status'), 'manages_stock': get(x, 'manage_stock') == true, 'stock': get(x, 'stock_quantity')}) : []}))))"
+      "output": "r.product.status == 404 || ((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 && r.variation.status == 404) ? {'found': false, 'product_id': (get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)), 'variation_id': (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0))} : cel.bind(p, get(r.product.body, 'type') == 'variation' ? r.parent.body : r.product.body, cel.bind(v, (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 ? r.variation.body : null, cel.bind(s, v == null ? p : v, merge(merge({'found': true}, {'product_id': p.id, 'product': htmlText(text(get(p, 'name'))), 'type': get(p, 'type'), 'status': get(p, 'status'), 'sku': get(p, 'sku'), 'price': get(p, 'price'), 'regular_price': get(p, 'regular_price'), 'sale_price': get(p, 'sale_price'), 'on_sale': get(p, 'on_sale') == true, 'stock_status': get(p, 'stock_status'), 'manages_stock': get(p, 'manage_stock') == true, 'stock': get(p, 'stock_quantity'), 'total_sales': get(p, 'total_sales'), 'link': get(p, 'permalink')}), {'variation_id': v == null ? 0 : v.id, 'variation': v == null ? '' : get(v, 'attributes', []).map(a, text(a.name) + ': ' + text(a.option)).join(', '), 'sku': first([get(s, 'sku'), get(p, 'sku')]), 'price': get(s, 'price'), 'regular_price': get(s, 'regular_price'), 'sale_price': get(s, 'sale_price'), 'sale_from': get(s, 'date_on_sale_from'), 'sale_to': get(s, 'date_on_sale_to'), 'on_sale': get(s, 'on_sale') == true, 'stock_status': get(s, 'stock_status'), 'manages_stock': get(s, 'manage_stock') == true, 'stock': get(s, 'manage_stock') == true ? get(s, 'stock_quantity') : get(p, 'stock_quantity'), 'categories': get(p, 'categories', []).map(c, htmlText(text(get(c, 'name')))), 'low_stock_at': first([get(s, 'low_stock_amount'), get(p, 'low_stock_amount')]), 'variations': v == null && p.type == 'variable' ? objects(r.variations.body).map(x, {'variation_id': x.id, 'variation': get(x, 'attributes', []).map(a, text(a.name) + ': ' + text(a.option)).join(', '), 'sku': get(x, 'sku'), 'price': get(x, 'price'), 'regular_price': get(x, 'regular_price'), 'sale_price': get(x, 'sale_price'), 'on_sale': get(x, 'on_sale') == true, 'stock_status': get(x, 'stock_status'), 'manages_stock': get(x, 'manage_stock') == true, 'stock': get(x, 'stock_quantity')}) : []}))))"
     },
     "low_stock": {
       "title": "List what is running low",
-      "description": "Lists the published products, and the sizes, colours or other options of products that have them, that are sold out or whose stock is at or below the shop's low-stock amount.",
+      "description": "Lists published products, and their options (sizes, colours), that are sold out or at or below the shop's low-stock amount.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "max_products": {
             "type": "integer",
+            "title": "Products to check",
             "description": "the most products to check; 500 when empty",
+            "x-help": "The most products to check. Empty means 500.",
             "minimum": 1,
             "maximum": 5000
           }
@@ -1497,24 +1706,29 @@
         "properties": {
           "product_id": {
             "type": "integer",
-            "description": "the product's id, from Find products",
-            "minimum": 1
+            "title": "Product",
+            "description": "the product's id, from Find products, or an option's id, from List product options",
+            "x-help": "The product, or one of its options, whose stock you set.",
+            "minimum": 1,
+            "x-kind": "product"
           },
           "variation_id": {
             "type": "integer",
-            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product",
-            "minimum": 0
+            "title": "Product option",
+            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product, or when product_id is the option's id",
+            "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Leave empty for the whole product, or when you already picked the option as the product.",
+            "minimum": 0,
+            "x-more": true
           },
           "quantity": {
             "type": "integer",
+            "title": "In stock",
             "description": "how many are in stock now",
+            "x-help": "How many are in stock now.",
             "minimum": 0
           }
         },
-        "required": [
-          "product_id",
-          "quantity"
-        ]
+        "required": ["product_id", "quantity"]
       },
       "output_schema": {
         "type": "object",
@@ -1530,9 +1744,13 @@
           },
           "stock_status": {
             "type": "string"
-          }
+          },
+          "previous_stock": {"type": "integer", "description": "how many were in stock before; null when the stock was not tracked"},
+          "change": {"type": "integer", "description": "by how many the stock changed; null when it was not tracked before"},
+          "changed": {"type": "boolean", "description": "false when the stock already was this number"}
         }
       },
+      "classes": {"changed": "organisational"},
       "defaults": {
         "variation_id": 0
       },
@@ -1561,85 +1779,207 @@
               "error": "'There is no product ' + string(input.product_id) + ' in the shop.'"
             },
             {
+              "if": "get(r.product.body, 'type') == 'variation' && int(input.variation_id) > 0 && int(input.variation_id) != int(r.product.body.id)",
+              "error": "'Product ' + string(input.product_id) + ' is itself an option of a product: leave variation_id empty.'"
+            },
+            {
               "if": "r.product.body.type == 'variable' && int(input.variation_id) == 0",
-              "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own stock: say which one with variation_id. Look at the product to see them.'"
+              "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own stock: say which one, by its SKU or its name. Look at the product to see them.'"
             }
           ]
         },
         {
           "name": "variation",
           "method": "GET",
-          "path": "'/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id)))",
-          "when": "r.product.status == 200 && int(input.variation_id) > 0",
+          "path": "'/wc/v3/products/' + seg(string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)))) + '/variations/' + seg(string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0))))",
+          "when": "r.product.status == 200 && (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0",
           "ok_status": [
             404
           ],
           "after": [
             {
-              "if": "int(input.variation_id) > 0 && r.variation.status == 404",
+              "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 && r.variation.status == 404",
               "code": "not_found",
-              "error": "'Product ' + string(input.product_id) + ' has no option ' + string(input.variation_id) + '. Look at the product to see its options.'"
+              "error": "'Product ' + string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id))) + ' has no option ' + string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0))) + '. Look at the product to see its options.'"
             }
           ]
         },
         {
           "name": "set",
           "method": "PUT",
-          "path": "int(input.variation_id) > 0 ? '/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id))) : '/wc/v3/products/' + seg(string(int(input.product_id)))",
+          "path": "'/wc/v3/products/' + seg(string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)))) + ((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 ? '/variations/' + seg(string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)))) : '')",
           "json": "{'manage_stock': true, 'stock_quantity': int(input.quantity)}"
         }
       ],
-      "output": "{'product_id': int(input.product_id), 'variation_id': int(input.variation_id), 'stock': get(r.set.body, 'stock_quantity'), 'stock_status': get(r.set.body, 'stock_status')}",
+      "output": "cel.bind(t, (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 ? r.variation.body : r.product.body, cel.bind(was, get(t, 'manage_stock') == true ? dyn(int(first([get(t, 'stock_quantity'), 0]))) : null, cel.bind(now, int(first([get(r.set.body, 'stock_quantity'), 0])), {'product_id': (get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)), 'variation_id': (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)), 'stock': now, 'stock_status': get(r.set.body, 'stock_status'), 'previous_stock': was, 'change': was == null ? null : dyn(now - int(was)), 'changed': was == null || now != int(was)})))",
       "preview": {
         "read": "get_product",
         "input": "{'product_id': input.product_id, 'variation_id': input.variation_id}",
         "target": "before == null ? 'Product ' + string(input.product_id) : text(before.product) + (text(before.variation) != '' ? ' (' + text(before.variation) + ')' : '')",
         "rows": "[{'field': 'In stock', 'before': before == null || before.found != true || before.manages_stock != true ? 'not tracked' : string(before.stock), 'after': string(int(input.quantity))}]"
       },
-      "undo_note": "Set the stock back to the number it had to undo it."
+      "undo_note": "Undo takes the difference back, so sales made meanwhile still count. It can't be undone when the stock was not tracked before.",
+      "undo": {
+        "action": "change_stock",
+        "input": {"product_id": "int(out.product_id)", "variation_id": "int(out.variation_id)", "by": "-int(out.change)"}
+      }
     },
-    "update_product": {
-      "title": "Change a product's price or status",
-      "description": "Changes the regular price or the sale price of a product, or of one size, colour or other option, ends a sale, or publishes a product, makes it a draft or makes it private.",
+    "change_stock": {
+      "title": "Add to or take from the stock",
+      "description": "Changes the number in stock of a product, or of one of its options, by a number, on top of sales made meanwhile. Its stock must be tracked.",
       "input_schema": {
         "type": "object",
         "properties": {
           "product_id": {
             "type": "integer",
-            "description": "the product's id, from Find products",
-            "minimum": 1
+            "title": "Product",
+            "description": "the product's id, from Find products, or an option's id, from List product options",
+            "x-help": "The product, or one of its options, whose stock you change.",
+            "minimum": 1,
+            "x-kind": "product"
           },
           "variation_id": {
             "type": "integer",
-            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product",
-            "minimum": 0
+            "title": "Product option",
+            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product, or when product_id is the option's id",
+            "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Leave empty for the whole product, or when you already picked the option as the product.",
+            "minimum": 0,
+            "x-more": true
+          },
+          "by": {
+            "type": "integer",
+            "title": "By how many",
+            "description": "how many to add, such as 12; a minus takes them out, such as -3",
+            "x-help": "How many to add, such as 12. Put a minus to take out, such as -3."
+          }
+        },
+        "required": ["product_id", "by"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "product_id": {"type": "integer"},
+          "variation_id": {"type": "integer"},
+          "stock": {"type": "integer"},
+          "stock_status": {"type": "string"},
+          "previous_stock": {"type": "integer"},
+          "change": {"type": "integer"}
+        }
+      },
+      "defaults": {"variation_id": 0},
+      "require": ["product_id", "by"],
+      "checks": [{"if": "int(input.by) == 0", "error": "'Give how many to add, or with a minus, how many to take out.'"}],
+      "requests": [
+        {
+          "name": "product",
+          "method": "GET",
+          "path": "'/wc/v3/products/' + seg(string(int(input.product_id)))",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.product.status == 404",
+              "code": "not_found",
+              "error": "'There is no product ' + string(input.product_id) + ' in the shop.'"
+            },
+            {
+              "if": "get(r.product.body, 'type') == 'variation' && int(input.variation_id) > 0 && int(input.variation_id) != int(r.product.body.id)",
+              "error": "'Product ' + string(input.product_id) + ' is itself an option of a product: leave variation_id empty.'"
+            },
+            {
+              "if": "r.product.body.type == 'variable' && int(input.variation_id) == 0",
+              "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own stock: say which one, by its SKU or its name. Look at the product to see them.'"
+            },
+            {
+              "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) == 0 && get(r.product.body, 'manage_stock') != true",
+              "error": "text(get(r.product.body, 'name')) + ' does not track how many are in stock. Set the number in stock first.'"
+            }
+          ]
+        },
+        {
+          "name": "variation",
+          "method": "GET",
+          "path": "'/wc/v3/products/' + seg(string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)))) + '/variations/' + seg(string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0))))",
+          "when": "r.product.status == 200 && (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 && r.variation.status == 404",
+              "code": "not_found",
+              "error": "'Product ' + string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id))) + ' has no option ' + string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0))) + '. Look at the product to see its options.'"
+            },
+            {
+              "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 && get(r.variation.body, 'manage_stock') != true",
+              "error": "(get(r.product.body, 'type') == 'variation' ? '' : 'This option of ') + text(get(r.product.body, 'name')) + ' has no stock of its own. Set its number in stock first.'"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "'/wc/v3/products/' + seg(string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)))) + ((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 ? '/variations/' + seg(string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)))) : '')",
+          "json": "{'inventory_delta': int(input.by)}"
+        }
+      ],
+      "output": "cel.bind(now, int(first([get(r.set.body, 'stock_quantity'), 0])), {'product_id': (get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)), 'variation_id': (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)), 'stock': now, 'stock_status': get(r.set.body, 'stock_status'), 'previous_stock': now - int(input.by), 'change': int(input.by)})",
+      "preview": {
+        "read": "get_product",
+        "input": "{'product_id': input.product_id, 'variation_id': input.variation_id}",
+        "target": "before == null ? 'Product ' + string(input.product_id) : text(before.product) + (text(before.variation) != '' ? ' (' + text(before.variation) + ')' : '')",
+        "rows": "cel.bind(on, before != null && before.found == true && before.manages_stock == true, [{'field': 'In stock', 'before': on ? string(int(first([before.stock, 0]))) : 'not tracked', 'after': on ? string(int(first([before.stock, 0])) + int(input.by)) : (int(input.by) > 0 ? '+' : '') + string(int(input.by))}])"
+      },
+      "undo_note": "To undo it, change the stock by the opposite number."
+    },
+    "update_product": {
+      "title": "Change a product's price or status",
+      "description": "Changes the regular or sale price of a product or one of its options, ends a sale, or sets it published, draft or private.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "title": "Product",
+            "description": "the product's id, from Find products, or an option's id, from List product options",
+            "x-help": "The product, or one of its options, to change.",
+            "minimum": 1,
+            "x-kind": "product"
+          },
+          "variation_id": {
+            "type": "integer",
+            "title": "Product option",
+            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product, or when product_id is the option's id",
+            "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Leave empty for the whole product, or when you already picked the option as the product.",
+            "minimum": 0,
+            "x-more": true
           },
           "regular_price": {
             "type": "string",
-            "description": "the new regular price, such as 19.90; unchanged when empty"
+            "title": "Regular price",
+            "description": "the new regular price, such as 19.90; unchanged when empty",
+            "x-help": "Such as 19.90. Leave empty to keep it."
           },
           "sale_price": {
             "type": "string",
-            "description": "the new sale price, below the regular price, such as 14.90; unchanged when empty"
+            "title": "Sale price",
+            "description": "the new sale price, below the regular price, such as 14.90; unchanged when empty",
+            "x-help": "Below the regular price, such as 14.90. Leave empty to keep it."
           },
           "end_sale": {
             "type": "boolean",
-            "description": "end the sale, so the product sells at its regular price"
+            "title": "End the sale",
+            "description": "end the sale, so the product sells at its regular price",
+            "x-help": "The product sells at its regular price again."
           },
           "status": {
             "type": "string",
+            "title": "Status",
             "description": "publish (in the shop), draft (hidden while you work on it) or private (seen only by staff); unchanged when empty",
-            "enum": [
-              "",
-              "publish",
-              "draft",
-              "private"
-            ]
+            "x-help": "Published shows it in the shop, draft hides it, private shows it only to staff.",
+            "enum": ["", "publish", "draft", "private"],
+            "x-more": false,
+            "x-options": {"": "No change", "publish": "Published", "draft": "Draft", "private": "Private"}
           }
         },
-        "required": [
-          "product_id"
-        ]
+        "required": ["product_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1664,9 +2004,24 @@
           },
           "status": {
             "type": "string"
-          }
+          },
+          "sale_from": {
+            "type": "string",
+            "description": "when the sale price starts, in the shop's time; empty when it has no start"
+          },
+          "sale_to": {
+            "type": "string",
+            "description": "when the sale price ends, in the shop's time; empty when it has no end"
+          },
+          "previous_regular_price": {"type": "string"},
+          "previous_sale_price": {"type": "string"},
+          "previous_sale_from": {"type": "string"},
+          "previous_sale_to": {"type": "string"},
+          "previous_status": {"type": "string"},
+          "changed": {"type": "boolean", "description": "false when the product already had this price and status"}
         }
       },
+      "classes": {"changed": "organisational"},
       "defaults": {
         "variation_id": 0,
         "regular_price": "",
@@ -1714,11 +2069,19 @@
               "error": "'There is no product ' + string(input.product_id) + ' in the shop.'"
             },
             {
-              "if": "r.product.body.type == 'variable' && int(input.variation_id) == 0 && ((text(input.regular_price) != '') || (text(input.sale_price) != '') || input.end_sale == true)",
-              "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own price: say which one with variation_id. Look at the product to see them.'"
+              "if": "get(r.product.body, 'type') == 'variation' && int(input.variation_id) > 0 && int(input.variation_id) != int(r.product.body.id)",
+              "error": "'Product ' + string(input.product_id) + ' is itself an option of a product: leave variation_id empty.'"
             },
             {
-              "if": "int(input.variation_id) == 0 && (text(input.sale_price) != '') && double(text(input.sale_price)) >= double(first([text(input.regular_price), text(get(r.product.body, 'regular_price')), '0']))",
+              "if": "get(r.product.body, 'type') == 'variation' && text(input.status) != ''",
+              "error": "'The status belongs to the whole product: choose the product itself to change it.'"
+            },
+            {
+              "if": "r.product.body.type == 'variable' && int(input.variation_id) == 0 && ((text(input.regular_price) != '') || (text(input.sale_price) != '') || input.end_sale == true)",
+              "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own price: say which one, by its SKU or its name. Look at the product to see them.'"
+            },
+            {
+              "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) == 0 && (text(input.sale_price) != '') && double(text(input.sale_price)) >= double(first([text(input.regular_price), text(get(r.product.body, 'regular_price')), '0']))",
               "error": "'The sale price must be below the regular price.'"
             }
           ]
@@ -1726,19 +2089,19 @@
         {
           "name": "variation",
           "method": "GET",
-          "path": "'/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id)))",
-          "when": "r.product.status == 200 && int(input.variation_id) > 0",
+          "path": "'/wc/v3/products/' + seg(string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)))) + '/variations/' + seg(string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0))))",
+          "when": "r.product.status == 200 && (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0",
           "ok_status": [
             404
           ],
           "after": [
             {
-              "if": "int(input.variation_id) > 0 && r.variation.status == 404",
+              "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 && r.variation.status == 404",
               "code": "not_found",
-              "error": "'Product ' + string(input.product_id) + ' has no option ' + string(input.variation_id) + '. Look at the product to see its options.'"
+              "error": "'Product ' + string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id))) + ' has no option ' + string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0))) + '. Look at the product to see its options.'"
             },
             {
-              "if": "int(input.variation_id) > 0 && (text(input.sale_price) != '') && double(text(input.sale_price)) >= double(first([text(input.regular_price), text(get(r.variation.body, 'regular_price')), '0']))",
+              "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 && (text(input.sale_price) != '') && double(text(input.sale_price)) >= double(first([text(input.regular_price), text(get(r.variation.body, 'regular_price')), '0']))",
               "error": "'The sale price must be below the regular price.'"
             }
           ]
@@ -1746,18 +2109,210 @@
         {
           "name": "set",
           "method": "PUT",
-          "path": "int(input.variation_id) > 0 ? '/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id))) : '/wc/v3/products/' + seg(string(int(input.product_id)))",
+          "path": "'/wc/v3/products/' + seg(string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)))) + ((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 ? '/variations/' + seg(string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)))) : '')",
           "json": "compact({'regular_price': (text(input.regular_price) != '') ? dyn(text(input.regular_price)) : null, 'sale_price': input.end_sale == true ? dyn('') : ((text(input.sale_price) != '') ? dyn(text(input.sale_price)) : null), 'date_on_sale_from': input.end_sale == true ? dyn('') : null, 'date_on_sale_to': input.end_sale == true ? dyn('') : null, 'status': (text(input.status) != '') ? dyn(text(input.status)) : null})"
         }
       ],
-      "output": "{'product_id': int(input.product_id), 'variation_id': int(input.variation_id), 'price': get(r.set.body, 'price'), 'regular_price': get(r.set.body, 'regular_price'), 'sale_price': get(r.set.body, 'sale_price'), 'on_sale': get(r.set.body, 'on_sale') == true, 'status': get(r.set.body, 'status')}",
+      "output": "cel.bind(t, (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 ? r.variation.body : r.product.body, cel.bind(n, r.set.body, {'product_id': (get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)), 'variation_id': (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)), 'price': get(n, 'price'), 'regular_price': text(get(n, 'regular_price')), 'sale_price': text(get(n, 'sale_price')), 'sale_from': text(get(n, 'date_on_sale_from')), 'sale_to': text(get(n, 'date_on_sale_to')), 'status': text(get(n, 'status')), 'on_sale': get(n, 'on_sale') == true, 'previous_regular_price': text(get(t, 'regular_price')), 'previous_sale_price': text(get(t, 'sale_price')), 'previous_sale_from': text(get(t, 'date_on_sale_from')), 'previous_sale_to': text(get(t, 'date_on_sale_to')), 'previous_status': text(get(t, 'status')), 'changed': text(get(t, 'regular_price')) != text(get(n, 'regular_price')) || text(get(t, 'sale_price')) != text(get(n, 'sale_price')) || text(get(t, 'date_on_sale_from')) != text(get(n, 'date_on_sale_from')) || text(get(t, 'date_on_sale_to')) != text(get(n, 'date_on_sale_to')) || text(get(t, 'status')) != text(get(n, 'status'))}))",
       "preview": {
         "read": "get_product",
         "input": "{'product_id': input.product_id, 'variation_id': input.variation_id}",
         "target": "before == null ? 'Product ' + string(input.product_id) : text(before.product) + (text(before.variation) != '' ? ' (' + text(before.variation) + ')' : '')",
         "rows": "[(text(input.regular_price) != '') ? [{'field': 'Regular price', 'before': before == null ? '' : before.regular_price, 'after': text(input.regular_price)}] : [], (text(input.sale_price) != '') ? [{'field': 'Sale price', 'before': before == null ? '' : before.sale_price, 'after': text(input.sale_price)}] : [], input.end_sale == true ? [{'field': 'Sale price', 'before': before == null ? '' : before.sale_price, 'after': 'no sale'}] : [], (text(input.status) != '') ? [{'field': 'Status', 'before': before == null ? '' : first([get({'publish': 'Published', 'draft': 'Draft', 'private': 'Private', 'pending': 'Pending review'}, text(before.status)), text(before.status)]), 'after': first([get({'publish': 'Published', 'draft': 'Draft', 'private': 'Private', 'pending': 'Pending review'}, text(input.status)), text(input.status)])}] : []].flatten()"
       },
-      "undo_note": "Change the price or status back to undo it."
+      "undo_note": "Undo puts the earlier prices, sale dates and status back.",
+      "undo": {
+        "action": "restore_product",
+        "input": {
+          "product_id": "int(out.product_id)",
+          "variation_id": "int(out.variation_id)",
+          "regular_price": "out.previous_regular_price == out.regular_price ? '' : (out.previous_regular_price == '' ? 'none' : out.previous_regular_price)",
+          "sale_price": "out.previous_sale_price == out.sale_price ? '' : (out.previous_sale_price == '' ? 'none' : out.previous_sale_price)",
+          "sale_from": "out.previous_sale_from == out.sale_from ? '' : (out.previous_sale_from == '' ? 'none' : out.previous_sale_from)",
+          "sale_to": "out.previous_sale_to == out.sale_to ? '' : (out.previous_sale_to == '' ? 'none' : out.previous_sale_to)",
+          "status": "out.previous_status == out.status ? '' : out.previous_status"
+        }
+      }
+    },
+    "restore_product": {
+      "title": "Put a product's prices and status back",
+      "description": "Puts back the prices, sale dates and status a product or option had. What is empty stays as it is; none clears a price or a date.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "title": "Product",
+            "description": "the product's id, from Find products, or an option's id, from List product options",
+            "x-help": "The product, or one of its options, to put back as it was.",
+            "minimum": 1,
+            "x-kind": "product"
+          },
+          "variation_id": {
+            "type": "integer",
+            "title": "Product option",
+            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product, or when product_id is the option's id",
+            "x-help": "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Leave empty for the whole product, or when you already picked the option as the product.",
+            "minimum": 0,
+            "x-more": true
+          },
+          "regular_price": {
+            "type": "string",
+            "title": "Regular price",
+            "description": "the regular price it had, such as 19.90; none for no price; unchanged when empty",
+            "x-help": "The regular price it had, such as 19.90. Write none for no price. Leave empty to keep it."
+          },
+          "sale_price": {
+            "type": "string",
+            "title": "Sale price",
+            "description": "the sale price it had, such as 14.90; none for no sale; unchanged when empty",
+            "x-help": "The sale price it had, such as 14.90. Write none for no sale. Leave empty to keep it."
+          },
+          "sale_from": {
+            "type": "string",
+            "title": "Sale starts",
+            "description": "when the sale price starts, in the shop's time, such as 2026-12-01T00:00:00; none for no start; unchanged when empty",
+            "x-help": "The shop's date and time, such as 2026-12-01T00:00:00. Write none for no start. Leave empty to keep it."
+          },
+          "sale_to": {
+            "type": "string",
+            "title": "Sale ends",
+            "description": "when the sale price ends, in the shop's time, such as 2026-12-31T23:59:59; none for no end; unchanged when empty",
+            "x-help": "The shop's date and time, such as 2026-12-31T23:59:59. Write none for no end. Leave empty to keep it."
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "publish, draft, private, pending (waiting for review) or future (published on its date); unchanged when empty",
+            "x-help": "The status it had. Leave as it is to keep it.",
+            "enum": ["", "publish", "draft", "private", "pending", "future"],
+            "x-options": {
+              "": "No change",
+              "publish": "Published",
+              "draft": "Draft",
+              "private": "Private",
+              "pending": "Pending review",
+              "future": "Scheduled"
+            }
+          }
+        },
+        "required": ["product_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "product_id": {"type": "integer"},
+          "variation_id": {"type": "integer"},
+          "price": {"type": "string"},
+          "regular_price": {"type": "string"},
+          "sale_price": {"type": "string"},
+          "on_sale": {"type": "boolean"},
+          "status": {"type": "string"},
+          "sale_from": {
+            "type": "string",
+            "description": "when the sale price starts, in the shop's time; empty when it has no start"
+          },
+          "sale_to": {
+            "type": "string",
+            "description": "when the sale price ends, in the shop's time; empty when it has no end"
+          }
+        }
+      },
+      "defaults": {"variation_id": 0, "regular_price": "", "sale_price": "", "sale_from": "", "sale_to": "", "status": ""},
+      "require": ["product_id"],
+      "checks": [
+        {
+          "if": "text(input.regular_price).trim() == '' && text(input.sale_price).trim() == '' && text(input.sale_from).trim() == '' && text(input.sale_to).trim() == '' && text(input.status).trim() == ''",
+          "error": "'Say what to put back: a price, a sale date or the status.'"
+        },
+        {
+          "if": "text(input.regular_price).trim() != '' && !text(input.regular_price).trim().matches('^([0-9]+([.][0-9]+)?|none)$')",
+          "error": "'Give the regular price as a number, such as 19.90, or none.'"
+        },
+        {
+          "if": "text(input.sale_price).trim() != '' && !text(input.sale_price).trim().matches('^([0-9]+([.][0-9]+)?|none)$')",
+          "error": "'Give the sale price as a number, such as 19.90, or none.'"
+        },
+        {
+          "if": "text(input.sale_from).trim() != '' && !text(input.sale_from).trim().matches('^([0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}:[0-9]{2})?|none)$')",
+          "error": "'Give the start of the sale as a date and time, such as 2026-12-31T23:59:59, or none.'"
+        },
+        {
+          "if": "text(input.sale_to).trim() != '' && !text(input.sale_to).trim().matches('^([0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}:[0-9]{2})?|none)$')",
+          "error": "'Give the end of the sale as a date and time, such as 2026-12-31T23:59:59, or none.'"
+        },
+        {
+          "if": "!(text(input.status).trim() in ['', 'publish', 'draft', 'private', 'pending', 'future'])",
+          "error": "'Give the status as publish, draft, private, pending or future.'"
+        },
+        {
+          "if": "int(input.variation_id) > 0 && text(input.status).trim() != ''",
+          "error": "'The status belongs to the whole product: leave variation_id empty to change it.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "product",
+          "method": "GET",
+          "path": "'/wc/v3/products/' + seg(string(int(input.product_id)))",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.product.status == 404",
+              "code": "not_found",
+              "error": "'There is no product ' + string(input.product_id) + ' in the shop.'"
+            },
+            {
+              "if": "get(r.product.body, 'type') == 'variation' && int(input.variation_id) > 0 && int(input.variation_id) != int(r.product.body.id)",
+              "error": "'Product ' + string(input.product_id) + ' is itself an option of a product: leave variation_id empty.'"
+            },
+            {
+              "if": "get(r.product.body, 'type') == 'variation' && text(input.status).trim() != ''",
+              "error": "'The status belongs to the whole product: choose the product itself to change it.'"
+            },
+            {
+              "if": "r.product.body.type == 'variable' && int(input.variation_id) == 0 && (text(input.regular_price).trim() != '' || text(input.sale_price).trim() != '' || text(input.sale_from).trim() != '' || text(input.sale_to).trim() != '')",
+              "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own price: say which one, by its SKU or its name. Look at the product to see them.'"
+            },
+            {
+              "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) == 0 && !(text(input.sale_price).trim() in ['', 'none']) && double(text(input.sale_price).trim()) >= double(first([text(input.regular_price).trim() == 'none' ? '0' : text(input.regular_price).trim(), text(get(r.product.body, 'regular_price')), '0']))",
+              "error": "'The sale price must be below the regular price.'"
+            }
+          ]
+        },
+        {
+          "name": "variation",
+          "method": "GET",
+          "path": "'/wc/v3/products/' + seg(string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)))) + '/variations/' + seg(string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0))))",
+          "when": "r.product.status == 200 && (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 && r.variation.status == 404",
+              "code": "not_found",
+              "error": "'Product ' + string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id))) + ' has no option ' + string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0))) + '. Look at the product to see its options.'"
+            },
+            {
+              "if": "(int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 && !(text(input.sale_price).trim() in ['', 'none']) && double(text(input.sale_price).trim()) >= double(first([text(input.regular_price).trim() == 'none' ? '0' : text(input.regular_price).trim(), text(get(r.variation.body, 'regular_price')), '0']))",
+              "error": "'The sale price must be below the regular price.'"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "'/wc/v3/products/' + seg(string((get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)))) + ((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)) > 0 ? '/variations/' + seg(string((int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)))) : '')",
+          "json": "compact({'regular_price': text(input.regular_price).trim() == '' ? null : dyn(text(input.regular_price).trim() == 'none' ? '' : text(input.regular_price).trim()), 'sale_price': text(input.sale_price).trim() == '' ? null : dyn(text(input.sale_price).trim() == 'none' ? '' : text(input.sale_price).trim()), 'date_on_sale_from': text(input.sale_from).trim() == '' ? null : dyn(text(input.sale_from).trim() == 'none' ? '' : text(input.sale_from).trim()), 'date_on_sale_to': text(input.sale_to).trim() == '' ? null : dyn(text(input.sale_to).trim() == 'none' ? '' : text(input.sale_to).trim()), 'status': text(input.status).trim() == '' ? null : dyn(text(input.status).trim())})"
+        }
+      ],
+      "output": "cel.bind(n, r.set.body, {'product_id': (get(r.product.body, 'type') == 'variation' ? int(r.product.body.parent_id) : int(input.product_id)), 'variation_id': (int(input.variation_id) > 0 ? int(input.variation_id) : (get(r.product.body, 'type') == 'variation' ? int(r.product.body.id) : 0)), 'price': get(n, 'price'), 'regular_price': text(get(n, 'regular_price')), 'sale_price': text(get(n, 'sale_price')), 'sale_from': text(get(n, 'date_on_sale_from')), 'sale_to': text(get(n, 'date_on_sale_to')), 'status': text(get(n, 'status')), 'on_sale': get(n, 'on_sale') == true})",
+      "preview": {
+        "read": "get_product",
+        "input": "{'product_id': input.product_id, 'variation_id': input.variation_id}",
+        "target": "before == null ? 'Product ' + string(input.product_id) : text(before.product) + (text(before.variation) != '' ? ' (' + text(before.variation) + ')' : '')",
+        "rows": "[text(input.regular_price).trim() != '' ? [{'field': 'Regular price', 'before': before == null ? '' : text(get(before, 'regular_price')), 'after': text(input.regular_price).trim() == 'none' ? 'no price' : text(input.regular_price).trim()}] : [], text(input.sale_price).trim() != '' ? [{'field': 'Sale price', 'before': before == null ? '' : text(get(before, 'sale_price')), 'after': text(input.sale_price).trim() == 'none' ? 'no sale' : text(input.sale_price).trim()}] : [], text(input.sale_from).trim() != '' ? [{'field': 'Sale starts', 'before': before == null ? '' : text(get(before, 'sale_from')), 'after': text(input.sale_from).trim() == 'none' ? 'not set' : text(input.sale_from).trim()}] : [], text(input.sale_to).trim() != '' ? [{'field': 'Sale ends', 'before': before == null ? '' : text(get(before, 'sale_to')), 'after': text(input.sale_to).trim() == 'none' ? 'not set' : text(input.sale_to).trim()}] : [], text(input.status).trim() != '' ? [{'field': 'Status', 'before': before == null ? '' : first([get({'publish': 'Published', 'draft': 'Draft', 'private': 'Private', 'pending': 'Pending review', 'future': 'Scheduled'}, text(before.status)), text(before.status)]), 'after': first([get({'publish': 'Published', 'draft': 'Draft', 'private': 'Private', 'pending': 'Pending review', 'future': 'Scheduled'}, text(input.status).trim()), text(input.status).trim()])}] : []].flatten()"
+      },
+      "undo_note": "To undo it, change the price or status again."
     },
     "list_coupons": {
       "title": "List coupons",
@@ -1768,22 +2323,30 @@
         "properties": {
           "search": {
             "type": "string",
-            "description": "text to look for in the code; all when empty"
+            "title": "Search",
+            "description": "text to look for in the code; all when empty",
+            "x-help": "Part of a coupon code. Leave empty for all."
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 50 when empty",
+            "x-help": "The most to show. Empty means 50.",
             "minimum": 1,
             "maximum": 1000
           },
           "page": {
             "type": "integer",
-            "minimum": 0,
-            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+            "title": "Page",
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 0
           },
           "modified_after": {
             "type": "string",
-            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z"
+            "title": "Changed after",
+            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z",
+            "x-help": "Only what changed after this day or time, such as 2026-03-01 or 2026-03-01T09:00:00Z."
           }
         }
       },
@@ -1902,13 +2465,15 @@
         "properties": {
           "coupon_id": {
             "type": "integer",
+            "title": "Coupon",
             "description": "the coupon's id, from List coupons",
-            "minimum": 1
+            "x-help": "The coupon to look at.",
+            "minimum": 1,
+            "x-kind": "other",
+            "x-list": "Coupons"
           }
         },
-        "required": [
-          "coupon_id"
-        ]
+        "required": ["coupon_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1986,56 +2551,76 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "the code customers type, such as SPRING10"
+            "title": "Code",
+            "description": "the code customers type, such as SPRING10",
+            "x-help": "What customers type, such as SPRING10."
           },
           "discount_type": {
             "type": "string",
-            "enum": [
-              "percent",
-              "fixed_cart",
-              "fixed_product"
-            ],
-            "description": "percent (a percentage off the cart), fixed_cart (an amount off the cart) or fixed_product (an amount off each product); percent when empty"
+            "title": "Kind of discount",
+            "description": "percent (a percentage off the cart), fixed_cart (an amount off the cart) or fixed_product (an amount off each product); percent when empty",
+            "x-help": "Empty means a percentage off the cart.",
+            "enum": ["percent", "fixed_cart", "fixed_product"],
+            "x-options": {
+              "percent": "Percentage off the cart",
+              "fixed_cart": "Amount off the cart",
+              "fixed_product": "Amount off each product"
+            }
           },
           "amount": {
             "type": "string",
-            "description": "the discount: a percentage such as 10 for percent, otherwise an amount in the shop's currency such as 5.00"
+            "title": "Discount",
+            "description": "the discount: a percentage such as 10 for percent, otherwise an amount in the shop's currency such as 5.00",
+            "x-help": "A percentage such as 10, or an amount in the shop's currency such as 5.00."
           },
           "expires": {
             "type": "string",
-            "description": "the last day it can be used, a date such as 2026-12-31; never expires when empty"
+            "title": "Last day",
+            "description": "the last day it can be used; never expires when empty",
+            "x-help": "Leave empty for a coupon that never expires.",
+            "format": "date"
           },
           "usage_limit": {
             "type": "integer",
+            "title": "Total uses",
             "description": "how many times it can be used in all; no limit when 0 or empty",
+            "x-help": "How many times it can be used in all. Empty or 0 means no limit.",
             "minimum": 0
           },
           "usage_limit_per_person": {
             "type": "integer",
+            "title": "Uses per customer",
             "description": "how many times one customer can use it; no limit when 0 or empty",
+            "x-help": "Empty or 0 means no limit.",
             "minimum": 0
           },
           "minimum_spend": {
             "type": "string",
-            "description": "the smallest cart total it works for, such as 50.00; none when empty"
+            "title": "Minimum spend",
+            "description": "the smallest cart total it works for, such as 50.00; none when empty",
+            "x-help": "The smallest cart total it works for, such as 50.00."
           },
           "free_shipping": {
             "type": "boolean",
-            "description": "true also gives free shipping, where a free shipping method allows coupons"
+            "title": "Free shipping",
+            "description": "true also gives free shipping, where a free shipping method allows coupons",
+            "x-help": "Needs a free shipping method that allows coupons."
           },
           "individual_use": {
             "type": "boolean",
-            "description": "true means it can't be combined with other coupons"
+            "title": "No other coupons",
+            "description": "true means it can't be combined with other coupons",
+            "x-help": "It cannot be combined with other coupons."
           },
           "description": {
             "type": "string",
-            "description": "a note for the shop's staff; customers don't see it"
+            "title": "Description",
+            "description": "a note for the shop's staff; customers don't see it",
+            "x-help": "A note for the shop's staff; customers don't see it.",
+            "x-long": true
           }
         },
-        "required": [
-          "code",
-          "amount"
-        ]
+        "required": ["code", "amount"]
       },
       "output_schema": {
         "type": "object",
@@ -2127,7 +2712,7 @@
         "target": "text(input.code)",
         "rows": "[[{'field': 'Discount', 'before': '', 'after': text(input.discount_type) == 'percent' ? text(input.amount) + '%' : text(input.amount)}, {'field': 'Type', 'before': '', 'after': first([get({'percent': 'Percentage discount', 'fixed_cart': 'Fixed cart discount', 'fixed_product': 'Fixed product discount'}, text(input.discount_type)), text(input.discount_type)])}], text(input.expires) != '' ? [{'field': 'Expires', 'before': '', 'after': text(input.expires)}] : [], int(input.usage_limit) > 0 ? [{'field': 'Usage limit', 'before': '', 'after': string(int(input.usage_limit))}] : []].flatten()"
       },
-      "undo": "delete_coupon"
+      "undo": {"action": "delete_coupon", "input": {"coupon_id": "out.coupon_id"}}
     },
     "update_coupon": {
       "title": "Change a coupon",
@@ -2137,30 +2722,41 @@
         "properties": {
           "coupon_id": {
             "type": "integer",
+            "title": "Coupon",
             "description": "the coupon's id, from List coupons",
-            "minimum": 1
+            "x-help": "The coupon to change.",
+            "minimum": 1,
+            "x-kind": "other",
+            "x-list": "Coupons"
           },
           "amount": {
             "type": "string",
-            "description": "the new discount: a percentage such as 10 for percent, otherwise an amount in the shop's currency such as 5.00; unchanged when empty"
+            "title": "Discount",
+            "description": "the new discount: a percentage such as 10 for percent, otherwise an amount in the shop's currency such as 5.00; unchanged when empty",
+            "x-help": "The new percentage or amount, such as 10 or 5.00. Leave empty to keep it."
           },
           "expires": {
             "type": "string",
-            "description": "the new last day it can be used, a date such as 2026-12-31; unchanged when empty, and no_expiry removes it"
-          },
-          "usage_limit": {
-            "type": "integer",
-            "description": "how many times it can be used in all; 0 removes the limit, and it is unchanged when empty",
-            "minimum": 0
+            "title": "Last day",
+            "description": "the new last day it can be used; unchanged when empty, and no_expiry removes it",
+            "x-help": "Leave empty to keep the date.",
+            "format": "date"
           },
           "no_expiry": {
             "type": "boolean",
-            "description": "true removes the expiry date"
+            "title": "Never expires",
+            "description": "true removes the expiry date",
+            "x-help": "Removes the expiry date."
+          },
+          "usage_limit": {
+            "type": "integer",
+            "title": "Total uses",
+            "description": "how many times it can be used in all; 0 removes the limit, and it is unchanged when empty",
+            "x-help": "0 removes the limit. Leave empty to keep it.",
+            "minimum": 0
           }
         },
-        "required": [
-          "coupon_id"
-        ]
+        "required": ["coupon_id"]
       },
       "output_schema": {
         "type": "object",
@@ -2263,13 +2859,15 @@
         "properties": {
           "coupon_id": {
             "type": "integer",
+            "title": "Coupon",
             "description": "the coupon's id, from List coupons",
-            "minimum": 1
+            "x-help": "The coupon to delete for good.",
+            "minimum": 1,
+            "x-kind": "other",
+            "x-list": "Coupons"
           }
         },
-        "required": [
-          "coupon_id"
-        ]
+        "required": ["coupon_id"]
       },
       "output_schema": {
         "type": "object",
@@ -2317,23 +2915,32 @@
         "properties": {
           "status": {
             "type": "string",
-            "enum": [
-              "",
-              "approved",
-              "hold",
-              "spam",
-              "trash"
-            ],
-            "description": "approved, hold (waiting for approval), spam or trash; approved and waiting when empty"
+            "title": "Status",
+            "description": "approved, hold (waiting for approval), spam or trash; approved and waiting when empty",
+            "x-help": "Empty means approved and waiting ones.",
+            "enum": ["", "approved", "hold", "spam", "trash"],
+            "x-options": {
+              "": "Approved and waiting",
+              "approved": "Approved",
+              "hold": "Waiting for approval",
+              "spam": "Spam",
+              "trash": "Trash"
+            }
           },
           "product_id": {
             "type": "integer",
+            "title": "Product",
             "description": "only this product's reviews, from Find products; all when 0 or empty",
-            "minimum": 0
+            "x-help": "Only this product's reviews.",
+            "minimum": 0,
+            "x-kind": "product",
+            "x-list": "Products"
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 50 when empty",
+            "x-help": "The most to show. Empty means 50.",
             "minimum": 1,
             "maximum": 1000
           }
@@ -2424,13 +3031,13 @@
         "properties": {
           "review_id": {
             "type": "integer",
+            "title": "Review number",
             "description": "the review's id, from List product reviews",
+            "x-help": "The number shown for the review in List product reviews.",
             "minimum": 1
           }
         },
-        "required": [
-          "review_id"
-        ]
+        "required": ["review_id"]
       },
       "output_schema": {
         "type": "object",
@@ -2493,24 +3100,26 @@
         "properties": {
           "review_id": {
             "type": "integer",
+            "title": "Review number",
             "description": "the review's id, from List product reviews",
+            "x-help": "The number shown for the review in List product reviews.",
             "minimum": 1
           },
           "status": {
             "type": "string",
-            "enum": [
-              "approved",
-              "hold",
-              "spam",
-              "trash"
-            ],
-            "description": "approved shows it, hold hides it until approved, spam marks it as spam, trash moves it to the trash"
+            "title": "New status",
+            "description": "approved shows it, hold hides it until approved, spam marks it as spam, trash moves it to the trash",
+            "x-help": "Approved shows the review in the shop; waiting hides it until you approve it.",
+            "enum": ["approved", "hold", "spam", "trash"],
+            "x-options": {
+              "approved": "Approved",
+              "hold": "Waiting for approval",
+              "spam": "Spam",
+              "trash": "Trash"
+            }
           }
         },
-        "required": [
-          "review_id",
-          "status"
-        ]
+        "required": ["review_id", "status"]
       },
       "output_schema": {
         "type": "object",
@@ -2546,22 +3155,25 @@
     },
     "orders_to_ship": {
       "title": "List orders to ship",
-      "description": "Lists the orders waiting to be shipped (status processing), oldest first, with the shipping name, address and items, how many days each has waited since it was paid, and a packing list that adds up each product across them.",
+      "description": "Lists orders in processing, oldest first: shipping name and address, items, days waited since payment, and a packing list totalling each product.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "order_ids": {
             "type": "array",
-            "items": {
-              "type": "integer"
-            },
+            "title": "Orders",
             "description": "only these orders; all orders in processing when empty",
-            "maxItems": 100
+            "x-help": "Only these orders. Leave empty for all orders waiting to be shipped.",
+            "items": {"type": "integer"},
+            "maxItems": 100,
+            "x-kind": "order"
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most orders to list; 100 when empty",
+            "x-help": "The most to show. Empty means 100.",
             "minimum": 1,
             "maximum": 1000
           }
@@ -2679,22 +3291,26 @@
     },
     "mark_orders_shipped": {
       "title": "Mark orders as shipped",
-      "description": "Completes up to 100 orders that are waiting to be shipped (status processing); orders in another status are skipped and listed. WooCommerce emails each customer that the order is complete. An optional note is added to each completed order for the shop's staff only, such as a tracking number.",
+      "description": "Completes up to 100 orders in processing; others are skipped and listed. Customers are emailed. An optional note, for staff only, goes on each.",
       "input_schema": {
         "type": "object",
         "properties": {
           "order_ids": {
             "type": "array",
-            "items": {
-              "type": "integer"
-            },
+            "title": "Orders",
             "description": "the orders' ids, from List orders to ship",
+            "x-help": "The orders you have shipped. Each customer gets an email.",
+            "items": {"type": "integer"},
             "minItems": 1,
-            "maxItems": 100
+            "maxItems": 100,
+            "x-kind": "order"
           },
           "note": {
             "type": "string",
-            "description": "a private note to add to each order, such as the carrier and tracking number; none when empty"
+            "title": "Note",
+            "description": "a private note to add to each order, such as the carrier and tracking number; none when empty",
+            "x-help": "Only staff see it, such as the carrier and tracking number.",
+            "x-long": true
           }
         }
       },
@@ -2801,17 +3417,20 @@
         "properties": {
           "from": {
             "type": "string",
-            "description": "the first day, a date such as 2026-12-01"
+            "title": "From",
+            "description": "the first day",
+            "x-help": "The first day to count.",
+            "format": "date"
           },
           "to": {
             "type": "string",
-            "description": "the last day, a date such as 2026-12-31"
+            "title": "To",
+            "description": "the last day",
+            "x-help": "The last day to count.",
+            "format": "date"
           }
         },
-        "required": [
-          "from",
-          "to"
-        ]
+        "required": ["from", "to"]
       },
       "output_schema": {
         "type": "object",
@@ -2989,7 +3608,17 @@
       "modified_gmt": "organisational",
       "created_gmt": "organisational",
       "registered_gmt": "organisational",
-      "next_page": "organisational"
+      "next_page": "organisational",
+      "sale_from": "organisational",
+      "sale_to": "organisational",
+      "previous_stock": "organisational",
+      "change": "organisational",
+      "previous_regular_price": "organisational",
+      "previous_sale_price": "organisational",
+      "previous_sale_from": "organisational",
+      "previous_sale_to": "organisational",
+      "previous_status": "organisational",
+      "role": "organisational"
     },
     "kinds": {
       "customer_name": "name",
@@ -3031,6 +3660,31 @@
       "actions": [
         "find_orders",
         "get_order"
+      ],
+      "description": "List the paid orders that have been in processing for some days, oldest first, with what is in each.",
+      "family": "shop",
+      "inputs": [{"key": "days", "label": "Waiting for at least this many days", "type": "number", "default": 3}],
+      "steps": [
+        {
+          "key": "orders",
+          "title": "Find the orders",
+          "action": "orders_to_ship",
+          "input": {"max": "200"},
+          "show": {
+            "label": "Orders waiting, among the oldest 200",
+            "rows": "out.orders.filter(o, present(o.waiting_days) && int(o.waiting_days) >= int(input.days))",
+            "columns": [
+              {"label": "Order", "value": "row.number"},
+              {"label": "Days waiting", "value": "row.waiting_days"},
+              {"label": "Ship to", "value": "row.shipping_name"},
+              {
+                "label": "Items",
+                "value": "row.items.map(i, string(int(i.quantity)) + ' × ' + text(i.product)).join(', ')"
+              },
+              {"label": "Customer's note", "value": "row.customer_note"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -3075,10 +3729,57 @@
     },
     {
       "key": "todays_orders",
-      "title": "Sum up today's orders",
+      "title": "Sum up the orders since a day",
       "request": "In {system}, sum up today's orders: how many there are, what they add up to, and which still need to be paid or shipped.",
       "actions": [
         "find_orders"
+      ],
+      "description": "Count the orders placed since a day, what they add up to, and which still need to be paid or shipped.",
+      "family": "shop",
+      "inputs": [{"key": "since", "label": "Since", "type": "date", "required": true}],
+      "steps": [
+        {
+          "key": "total",
+          "title": "Add up the orders",
+          "action": "find_orders",
+          "input": {"placed_after": "input.since", "max": "250"},
+          "show": {
+            "label": "Orders, without cancelled, failed and refunded ones",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Orders",
+                "value": "string(size(row.orders.filter(o, !(o.status in ['cancelled', 'failed', 'refunded', 'checkout-draft', 'trash'])))) + (row.more ? '+' : '')"
+              },
+              {
+                "label": "Total",
+                "value": "'%.2f'.format([cel.bind(f0, row.orders.filter(o, !(o.status in ['cancelled', 'failed', 'refunded', 'checkout-draft', 'trash'])).map(o, double(text(o.total))), cel.bind(f1, lists.range((size(f0) + 1) / 2).map(i, f0[2 * i] + (2 * i + 1 < size(f0) ? f0[2 * i + 1] : 0.0)), cel.bind(f2, lists.range((size(f1) + 1) / 2).map(i, f1[2 * i] + (2 * i + 1 < size(f1) ? f1[2 * i + 1] : 0.0)), cel.bind(f3, lists.range((size(f2) + 1) / 2).map(i, f2[2 * i] + (2 * i + 1 < size(f2) ? f2[2 * i + 1] : 0.0)), cel.bind(f4, lists.range((size(f3) + 1) / 2).map(i, f3[2 * i] + (2 * i + 1 < size(f3) ? f3[2 * i + 1] : 0.0)), cel.bind(f5, lists.range((size(f4) + 1) / 2).map(i, f4[2 * i] + (2 * i + 1 < size(f4) ? f4[2 * i + 1] : 0.0)), cel.bind(f6, lists.range((size(f5) + 1) / 2).map(i, f5[2 * i] + (2 * i + 1 < size(f5) ? f5[2 * i + 1] : 0.0)), cel.bind(f7, lists.range((size(f6) + 1) / 2).map(i, f6[2 * i] + (2 * i + 1 < size(f6) ? f6[2 * i + 1] : 0.0)), cel.bind(f8, lists.range((size(f7) + 1) / 2).map(i, f7[2 * i] + (2 * i + 1 < size(f7) ? f7[2 * i + 1] : 0.0)), (size(f8) > 0 ? f8[0] : 0.0))))))))))]) + (row.more ? '+' : '') + (size(row.orders) > 0 ? ' ' + text(row.orders[0].currency) : '')"
+              },
+              {
+                "label": "Not paid yet",
+                "value": "size(row.orders.filter(o, o.status in ['pending', 'on-hold']))"
+              },
+              {"label": "To ship", "value": "size(row.orders.filter(o, o.status == 'processing'))"}
+            ]
+          }
+        },
+        {
+          "key": "list",
+          "title": "List the orders",
+          "action": "find_orders",
+          "input": {"placed_after": "input.since", "max": "100"},
+          "show": {
+            "label": "Orders (at most 100, newest first)",
+            "rows": "out.orders",
+            "columns": [
+              {"label": "Order", "value": "row.number"},
+              {"label": "Placed", "value": "text(row.placed) != '' ? text(row.placed).substring(0, 10) : ''"},
+              {"label": "Customer", "value": "row.customer_name"},
+              {"label": "Total", "value": "text(row.total) + ' ' + text(row.currency)"},
+              {"label": "Status", "value": "row.status"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -3088,6 +3789,58 @@
       "actions": [
         "get_order",
         "refund_order"
+      ],
+      "description": "Give part of the money of an order back. It cannot be undone.",
+      "family": "shop",
+      "inputs": [
+        {"key": "order", "label": "Which order", "type": "order", "required": true},
+        {
+          "key": "amount",
+          "label": "Amount",
+          "help": "In the order's currency, such as 12.50. It cannot be more than what is left to refund.",
+          "type": "number",
+          "required": true
+        },
+        {"key": "reason", "label": "Reason", "type": "text"},
+        {
+          "key": "return_money",
+          "label": "Send the money back",
+          "help": "Through the way the customer paid. Turn it off when you give the money back yourself: the refund is then only recorded.",
+          "type": "yes_no",
+          "default": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "order",
+          "title": "Look up the order",
+          "action": "get_order",
+          "input": {"order_id": "int(input.order.id)"},
+          "expect": "out.found && double(input.amount) > 0.0 && double(input.amount) <= double(text(out.left_to_refund))",
+          "show": {
+            "label": "The order",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Order", "value": "row.number"},
+              {"label": "Customer", "value": "row.customer_name"},
+              {"label": "Total", "value": "row.total + ' ' + row.currency"},
+              {"label": "Left to refund", "value": "row.left_to_refund + ' ' + row.currency"},
+              {"label": "Paid with", "value": "row.payment_method"}
+            ]
+          }
+        },
+        {
+          "key": "refund",
+          "title": "Refund the order",
+          "action": "refund_order",
+          "when": "steps.order.ok",
+          "input": {
+            "order_id": "int(input.order.id)",
+            "amount": "double(input.amount)",
+            "reason": "input.reason",
+            "return_money": "input.return_money"
+          }
+        }
       ]
     },
     {
@@ -3097,6 +3850,44 @@
       "actions": [
         "get_order",
         "change_order_status"
+      ],
+      "description": "Mark orders that have shipped as completed. The shop emails each customer, which cannot be undone.",
+      "family": "shop",
+      "inputs": [
+        {
+          "key": "orders",
+          "label": "Order numbers",
+          "help": "Such as 1001 and 1002, at most 100. Only orders in processing are completed. If a number is not an order, nothing is changed.",
+          "type": "list",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Look up each order",
+          "action": "get_order",
+          "each": "input.orders.filter(i, present(i)).map(i, text(i).trim()).map(i, regexReplace(i, '^#', '')).distinct()",
+          "input": {"order_id": "item.matches('^[0-9]{1,15}$') ? int(item) : 0"},
+          "expect": "out.found",
+          "show": {
+            "label": "Orders",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Order", "value": "out.found ? text(row.number) : item + ' was not found'"},
+              {"label": "Customer", "value": "row.customer_name"},
+              {"label": "Status", "value": "row.status"},
+              {"label": "Ship to", "value": "row.shipping_name"}
+            ]
+          }
+        },
+        {
+          "key": "complete",
+          "title": "Complete the orders in processing",
+          "action": "mark_orders_shipped",
+          "when": "steps.find.ok && steps.find.out.exists(o, o.status == 'processing')",
+          "input": {"order_ids": "steps.find.out.filter(o, o.status == 'processing').map(o, int(o.order_id))"}
+        }
       ]
     },
     {
@@ -3125,20 +3916,17 @@
       ],
       "steps": [
         {
+          "key": "product",
+          "title": "Look at the product",
+          "action": "get_product",
+          "input": {"product_id": "int(input.product.id)", "needs_option": "true"}
+        },
+        {
           "key": "stock",
           "title": "Set the number in stock",
           "action": "set_stock",
-          "input": {
-            "product_id": "int(input.product.id)",
-            "quantity": "int(input.quantity)"
-          },
-          "undo": {
-            "action": "set_stock",
-            "input": {
-              "product_id": "input.product_id",
-              "quantity": "int(before.stock)"
-            }
-          }
+          "when": "steps.product.ok",
+          "input": {"product_id": "int(input.product.id)", "quantity": "int(input.quantity)"}
         }
       ]
     },
@@ -3149,6 +3937,101 @@
       "actions": [
         "find_products",
         "update_product"
+      ],
+      "description": "Sell a product below its regular price until you end the sale. It can be undone.",
+      "family": "shop",
+      "inputs": [
+        {"key": "product", "label": "Product", "type": "product", "required": true},
+        {
+          "key": "option",
+          "label": "Which option",
+          "help": "The size, colour or SKU, when the product has several, such as Large. Leave empty when it has only one.",
+          "type": "text"
+        },
+        {
+          "key": "price",
+          "label": "Sale price",
+          "help": "In the shop's currency, such as 6.50. It must be lower than the regular price.",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "product",
+          "title": "Look at the product",
+          "action": "get_product",
+          "input": {"product_id": "int(input.product.id)", "needs_option": "input.option.trim() == ''"},
+          "expect": "cel.bind(vs, cel.bind(q, input.option.trim().lowerAscii(), cel.bind(all, size(out.variations) > 0 ? out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': text(out.variation), 'sku': text(out.sku), 'regular': text(out.regular_price), 'sale': text(out.sale_price)}], all.filter(v, q == '' || v.name.lowerAscii() == q || regexReplace(v.name, '[^,:]+: ', '').lowerAscii() == q || v.sku.lowerAscii() == q))), size(vs) == 1 && double(input.price) > 0.0 && vs[0].regular != '' && double(input.price) < double(vs[0].regular))",
+          "show": {
+            "label": "Options of the product",
+            "rows": "cel.bind(all, size(out.variations) > 0 ? out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': text(out.variation), 'sku': text(out.sku), 'regular': text(out.regular_price), 'sale': text(out.sale_price)}], all)",
+            "columns": [
+              {"label": "Product", "value": "out.product"},
+              {"label": "Option", "value": "row.name"},
+              {"label": "SKU", "value": "row.sku"},
+              {"label": "Regular price", "value": "row.regular"},
+              {"label": "Sale price", "value": "row.sale"}
+            ]
+          }
+        },
+        {
+          "key": "price",
+          "title": "Set the sale price",
+          "action": "update_product",
+          "when": "steps.product.ok",
+          "input": {
+            "product_id": "int(input.product.id)",
+            "variation_id": "cel.bind(q, input.option.trim().lowerAscii(), cel.bind(all, size(steps.product.out.variations) > 0 ? steps.product.out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': text(steps.product.out.variation), 'sku': text(steps.product.out.sku), 'regular': text(steps.product.out.regular_price), 'sale': text(steps.product.out.sale_price)}], all.filter(v, q == '' || v.name.lowerAscii() == q || regexReplace(v.name, '[^,:]+: ', '').lowerAscii() == q || v.sku.lowerAscii() == q)))[0].id",
+            "sale_price": "'%.2f'.format([double(input.price)])"
+          }
+        }
+      ]
+    },
+    {
+      "key": "end_sale",
+      "title": "End a sale",
+      "description": "Sell a product at its regular price again. Undoing brings the sale price and the sale's dates back.",
+      "family": "shop",
+      "inputs": [
+        {"key": "product", "label": "Product", "type": "product", "required": true},
+        {
+          "key": "option",
+          "label": "Which option",
+          "help": "The size, colour or SKU, when the product has several, such as Large. Leave empty when it has only one.",
+          "type": "text"
+        }
+      ],
+      "steps": [
+        {
+          "key": "product",
+          "title": "Look at the product",
+          "action": "get_product",
+          "input": {"product_id": "int(input.product.id)"},
+          "expect": "cel.bind(vs, cel.bind(q, input.option.trim().lowerAscii(), cel.bind(all, size(out.variations) > 0 ? out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': text(out.variation), 'sku': text(out.sku), 'regular': text(out.regular_price), 'sale': text(out.sale_price)}], all.filter(v, q == '' || v.name.lowerAscii() == q || regexReplace(v.name, '[^,:]+: ', '').lowerAscii() == q || v.sku.lowerAscii() == q))), size(vs) == 1 && vs[0].sale != '')",
+          "show": {
+            "label": "Options of the product",
+            "rows": "cel.bind(all, size(out.variations) > 0 ? out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': text(out.variation), 'sku': text(out.sku), 'regular': text(out.regular_price), 'sale': text(out.sale_price)}], all)",
+            "columns": [
+              {"label": "Product", "value": "out.product"},
+              {"label": "Option", "value": "row.name"},
+              {"label": "SKU", "value": "row.sku"},
+              {"label": "Regular price", "value": "row.regular"},
+              {"label": "Sale price", "value": "row.sale"}
+            ]
+          }
+        },
+        {
+          "key": "price",
+          "title": "End the sale",
+          "action": "update_product",
+          "when": "steps.product.ok",
+          "input": {
+            "product_id": "int(input.product.id)",
+            "variation_id": "cel.bind(q, input.option.trim().lowerAscii(), cel.bind(all, size(steps.product.out.variations) > 0 ? steps.product.out.variations.map(v, {'id': int(v.variation_id), 'name': text(v.variation), 'sku': text(v.sku), 'regular': text(v.regular_price), 'sale': text(v.sale_price)}) : [{'id': 0, 'name': text(steps.product.out.variation), 'sku': text(steps.product.out.sku), 'regular': text(steps.product.out.regular_price), 'sale': text(steps.product.out.sale_price)}], all.filter(v, q == '' || v.name.lowerAscii() == q || regexReplace(v.name, '[^,:]+: ', '').lowerAscii() == q || v.sku.lowerAscii() == q)))[0].id",
+            "end_sale": "true"
+          }
+        }
       ]
     },
     {
@@ -3158,6 +4041,51 @@
       "actions": [
         "get_order",
         "find_orders"
+      ],
+      "description": "Look at an order and list the orders of the same customer, with their status and total.",
+      "family": "shop",
+      "inputs": [{"key": "order", "label": "Which order", "type": "order", "required": true}],
+      "steps": [
+        {
+          "key": "order",
+          "title": "Look up the order",
+          "action": "get_order",
+          "input": {"order_id": "int(input.order.id)"},
+          "expect": "out.found",
+          "show": {
+            "label": "The order",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Order", "value": "row.number"},
+              {"label": "Customer", "value": "row.customer_name"},
+              {"label": "Email", "value": "row.email"},
+              {"label": "Status", "value": "row.status"},
+              {"label": "Total", "value": "row.total + ' ' + row.currency"}
+            ]
+          }
+        },
+        {
+          "key": "others",
+          "title": "Find the customer's orders",
+          "action": "find_orders",
+          "when": "steps.order.ok && (int(steps.order.out.customer_id) > 0 || text(steps.order.out.email) != '')",
+          "input": {
+            "customer_id": "int(steps.order.out.customer_id)",
+            "search": "int(steps.order.out.customer_id) > 0 ? '' : text(steps.order.out.email)",
+            "max": "100"
+          },
+          "show": {
+            "label": "Orders of this customer (at most 100)",
+            "rows": "out.orders.filter(o, int(steps.order.out.customer_id) > 0 || text(o.email).lowerAscii() == text(steps.order.out.email).lowerAscii())",
+            "columns": [
+              {"label": "Order", "value": "row.number"},
+              {"label": "Placed", "value": "text(row.placed) != '' ? text(row.placed).substring(0, 10) : ''"},
+              {"label": "Status", "value": "row.status"},
+              {"label": "Total", "value": "text(row.total) + ' ' + text(row.currency)"},
+              {"label": "Items", "value": "row.items_count"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -3383,12 +4311,8 @@
       "The address of your shop's website, as visitors see it.": "Adresa site-ului magazinului tău, așa cum o văd vizitatorii.",
       "WordPress → Settings → General → Site Address (URL)": "WordPress → Settings → General → Site Address (URL)",
       "https://shop.example.org": "https://shop.example.org",
-      "Consumer key": "Consumer key",
-      "Starts with ck_. WooCommerce makes it for incentru, and you can take it back at any time on the same page.": "Începe cu ck_. WooCommerce o creează pentru incentru, iar tu o poți retrage oricând pe aceeași pagină.",
       "WooCommerce → Settings → Advanced → REST API → Add key": "WooCommerce → Settings → Advanced → REST API → Add key",
       "Make a key in WooCommerce": "Creează o cheie în WooCommerce",
-      "Consumer secret": "Consumer secret",
-      "Starts with cs_. WooCommerce shows it only once, next to the consumer key, right after you make the key.": "Începe cu cs_. WooCommerce o arată o singură dată, lângă consumer key, imediat după ce creezi cheia.",
       "WooCommerce → Settings → Advanced → REST API, right after you click Generate API key": "WooCommerce → Settings → Advanced → REST API, imediat după ce faci clic pe Generate API key",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
@@ -3396,16 +4320,7 @@
       "Leave on. Turn off only for a test system that uses a certificate it made itself.": "Lasă pornit. Oprește doar pentru un sistem de test care folosește un certificat creat de el însuși.",
       "Certificate authority": "Autoritate de certificare",
       "A PEM certificate authority to trust, for a site whose certificate a private authority signed. Empty uses the usual authorities.": "O autoritate de certificare PEM în care să ai încredere, pentru un site al cărui certificat a fost semnat de o autoritate privată. Dacă o lași goală, se folosesc autoritățile obișnuite.",
-      "Sign in to WordPress as an administrator or a shop manager.": "Conectează-te în WordPress ca administrator sau ca manager de magazin.",
-      "Open Settings → Permalinks and choose any setting except Plain, then click Save Changes.": "Deschide Settings → Permalinks și alege orice setare în afară de Plain, apoi apasă Save Changes.",
-      "Open WooCommerce → Settings → Advanced → REST API and click Add key.": "Deschide WooCommerce → Settings → Advanced → REST API și fă clic pe Add key.",
-      "Type incentru as the description, choose your own account as the user, set Permissions to Read/Write, then click Generate API key.": "Scrie incentru ca descriere, alege propriul cont ca utilizator, setează Permissions la Read/Write, apoi fă clic pe Generate API key.",
-      "Copy the consumer key and the consumer secret and paste them here with your shop's address. The secret is shown only once.": "Copiază consumer key și consumer secret și lipește-le aici, împreună cu adresa magazinului. Secretul este afișat o singură dată.",
-      "Your shop's address must start with https:// for WooCommerce to accept the key.": "Adresa magazinului trebuie să înceapă cu https:// ca WooCommerce să accepte cheia.",
-      "WooCommerce did not accept the key, or the account it belongs to can't manage the shop.": "WooCommerce nu a acceptat cheia sau contul căruia îi aparține nu poate administra magazinul.",
-      "Check that you copied the whole consumer key (it starts with ck_) and the whole consumer secret (it starts with cs_), and that they are not the wrong way round. If they still don't work, make a new key under WooCommerce → Settings → Advanced → REST API. The key's user must be an administrator or a shop manager. Some hosting companies remove the information incentru signs in with; if yours does, ask them to pass on the Authorization header.": "Verifică dacă ai copiat întregul consumer key (începe cu ck_) și întregul consumer secret (începe cu cs_) și dacă nu sunt puse invers. Dacă tot nu merg, creează o cheie nouă în WooCommerce → Settings → Advanced → REST API. Utilizatorul cheii trebuie să fie administrator sau manager de magazin. Unele companii de hosting elimină informațiile cu care se conectează incentru; dacă a ta o face, roagă-o să transmită antetul Authorization.",
       "A setting is missing.": "Lipsește o setare.",
-      "Give your shop's address, and the consumer key and consumer secret of a WooCommerce key.": "Dă adresa magazinului, precum și consumer key și consumer secret ale unei chei WooCommerce.",
       "This address doesn't answer as a WooCommerce shop.": "Această adresă nu răspunde ca un magazin WooCommerce.",
       "Check the shop's address, that WooCommerce is turned on under Plugins, and that Settings → Permalinks is set to anything except Plain.": "Verifică adresa magazinului, că WooCommerce este pornit la Plugins și că Settings → Permalinks este setat la orice în afară de Plain.",
       "Order notes and customer messages": "Notițele comenzilor și mesajele clienților",
@@ -3414,7 +4329,6 @@
       "In {system}, find the orders that have been in processing for more than 3 days, oldest first, and tell me what is in each one and whether the customer left a note. Don't change anything yet.": "În {system}, găsește comenzile care sunt în procesare de mai mult de 3 zile, începând cu cele mai vechi, și spune-mi ce conține fiecare și dacă clientul a lăsat o notiță. Nu modifica nimic deocamdată.",
       "See what is running low": "Vezi ce se epuizează",
       "In {system}, list the products that are running low or sold out, with how many are left, so I know what to reorder.": "În {system}, listează produsele care se epuizează sau sunt epuizate, cu câte au mai rămas, ca să știu ce să comand din nou.",
-      "Sum up today's orders": "Rezumă comenzile de azi",
       "In {system}, sum up today's orders: how many there are, what they add up to, and which still need to be paid or shipped.": "În {system}, rezumă comenzile de azi: câte sunt, la ce sumă ajung și care mai trebuie plătite sau expediate.",
       "Refund part of an order": "Rambursează o parte dintr-o comandă",
       "In {system}, refund 12.50 on order 1001 because an item arrived damaged, and send the money back through the payment method the customer used.": "În {system}, rambursează 12.50 din comanda 1001 pentru că un articol a ajuns deteriorat și trimite banii înapoi prin metoda de plată folosită de client.",
@@ -3437,16 +4351,16 @@
       "Look at a customer": "Uită-te la un client",
       "Look at an order": "Uită-te la o comandă",
       "Look at a product": "Uită-te la un produs",
+      "List product options": "Listează variantele de produse",
+      "Product options": "Variante de produse",
       "List what is running low": "Listează ce se epuizează",
       "Refund an order": "Rambursează o comandă",
       "A refund can't be taken back.": "O rambursare nu poate fi anulată.",
       "Set how many are in stock": "Setează câte sunt în stoc",
-      "Set the stock back to the number it had to undo it.": "Setează stocul înapoi la numărul pe care îl avea, ca să anulezi modificarea.",
       "Change a product's price or status": "Schimbă prețul sau starea unui produs",
-      "Change the price or status back to undo it.": "Schimbă prețul sau starea înapoi ca să anulezi modificarea.",
       "Note emailed to the customer": "Notiță trimisă clientului pe e-mail",
       "Private note": "Notă privată",
-      "Status": "Stare",
+      "Status": "Starea",
       "Pending payment": "Plată în așteptare",
       "Processing": "În procesare",
       "On hold": "În așteptare",
@@ -3544,14 +4458,217 @@
       "Net sales": "Vânzări nete",
       "Refunds": "Rambursări",
       "Paid orders not shipped": "Comenzi plătite neexpediate",
-      "{count} paid orders haven't shipped in 2 days": "{count} comenzi plătite nu au fost expediate de 2 zile",
+      "Paid orders that haven't shipped in 2 days: {count}": "Comenzi plătite care nu au fost expediate de 2 zile: {count}",
       "Paid orders": "Comenzi plătite",
-      "{count} new paid orders": "{count} comenzi plătite noi",
+      "New paid orders: {count}": "Comenzi plătite noi: {count}",
       "Products running low": "Produse pe terminate",
-      "{count} products are sold out or running low": "{count} produse sunt epuizate sau pe terminate",
+      "Products that are sold out or running low: {count}": "Produse epuizate sau pe terminate: {count}",
       "Sold": "Vândute",
       "Best-selling products": "Cele mai vândute produse",
-      "Find the best-selling products": "Găsește cele mai vândute produse"
+      "Find the best-selling products": "Găsește cele mai vândute produse",
+      "List the paid orders that have been in processing for some days, oldest first, with what is in each.": "Listează comenzile plătite care sunt de câteva zile în procesare, întâi cele mai vechi, cu ce conține fiecare.",
+      "Waiting for at least this many days": "În așteptare de cel puțin atâtea zile",
+      "Find the orders": "Găsește comenzile",
+      "Orders waiting, among the oldest 200": "Comenzi în așteptare, dintre cele mai vechi 200",
+      "Days waiting": "Zile de așteptare",
+      "Items": "Produse",
+      "Sum up the orders since a day": "Însumează comenzile de la o anumită dată",
+      "Count the orders placed since a day, what they add up to, and which still need to be paid or shipped.": "Numără comenzile plasate începând cu o zi, totalul lor și câte mai sunt de plătit sau de expediat.",
+      "Since": "Din",
+      "Add up the orders": "Adună comenzile",
+      "Orders, without cancelled, failed and refunded ones": "Comenzi, fără cele anulate, eșuate și rambursate",
+      "Not paid yet": "Încă neplătite",
+      "To ship": "De expediat",
+      "List the orders": "Listează comenzile",
+      "Orders (at most 100, newest first)": "Comenzi (cel mult 100, întâi cele noi)",
+      "Placed": "Plasată",
+      "Give part of the money of an order back. It cannot be undone.": "Returnează o parte din banii unei comenzi. Nu se poate anula.",
+      "Which order": "Ce comandă",
+      "Amount": "Sumă",
+      "In the order's currency, such as 12.50. It cannot be more than what is left to refund.": "În moneda comenzii, de exemplu 12.50. Nu poate depăși suma rămasă de rambursat.",
+      "Through the way the customer paid. Turn it off when you give the money back yourself: the refund is then only recorded.": "Pe calea prin care a plătit clientul. Dezactivează dacă returnezi tu banii: atunci rambursarea este doar înregistrată.",
+      "Paid with": "Plătită cu",
+      "Refund the order": "Rambursează comanda",
+      "Mark orders that have shipped as completed. The shop emails each customer, which cannot be undone.": "Marchează comenzile expediate ca finalizate. Magazinul trimite un email fiecărui client, ceea ce nu se poate anula.",
+      "Order numbers": "Numerele comenzilor",
+      "Such as 1001 and 1002, at most 100. Only orders in processing are completed. If a number is not an order, nothing is changed.": "De exemplu 1001 și 1002, cel mult 100. Se finalizează doar comenzile în procesare. Dacă un număr nu este o comandă, nu se schimbă nimic.",
+      "Look up each order": "Caută fiecare comandă",
+      "Complete the orders in processing": "Finalizează comenzile în procesare",
+      "Sell a product below its regular price until you end the sale. It can be undone.": "Vinde un produs sub prețul normal până închei reducerea. Se poate anula.",
+      "Which option": "Ce variantă",
+      "Needs an option": "Cere o variantă",
+      "Turn on to stop with a message when the product has sizes, colours or other options and none is picked.": "Activează pentru a opri cu un mesaj când produsul are mărimi, culori sau alte variante și niciuna nu e aleasă.",
+      "The size, colour or SKU, when the product has several, such as Large. Leave empty when it has only one.": "Mărimea, culoarea sau SKU-ul, când produsul are mai multe variante, de exemplu Large. Lasă gol când are una singură.",
+      "In the shop's currency, such as 6.50. It must be lower than the regular price.": "În moneda magazinului, de exemplu 6.50. Trebuie să fie mai mic decât prețul normal.",
+      "Look at the product": "Vezi produsul",
+      "Options of the product": "Variantele produsului",
+      "Set the sale price": "Setează prețul redus",
+      "End a sale": "Încheie o reducere",
+      "End the sale": "Încheie reducerea",
+      "Look at an order and list the orders of the same customer, with their status and total.": "Vezi o comandă și listează comenzile aceluiași client, cu starea și totalul lor.",
+      "Email": "Email",
+      "Find the customer's orders": "Găsește comenzile clientului",
+      "Orders of this customer (at most 100)": "Comenzile acestui client (cel mult 100)",
+      "Only orders in this status.": "Doar comenzile în această stare.",
+      "Every status": "Orice stare",
+      "Search": "Caută",
+      "An order number, a name, an email or a product.": "Un număr de comandă, un nume, un email sau un produs.",
+      "Only this customer's orders.": "Doar comenzile acestui client.",
+      "Placed after": "Plasate după",
+      "A day or time, such as 2026-12-01 or 2026-12-01T09:00:00.": "O zi sau o oră, de exemplu 2026-12-01 sau 2026-12-01T09:00:00.",
+      "Placed before": "Plasate înainte de",
+      "A day or time, such as 2026-12-07.": "O zi sau o oră, de exemplu 2026-12-07.",
+      "Oldest first": "Cele mai vechi întâi",
+      "Otherwise the newest come first.": "Altfel apar întâi cele mai noi.",
+      "The most to show. Empty means 50.": "Numărul maxim de afișat. Dacă lași gol: 50.",
+      "Page": "Pagina",
+      "Only for a long list: the next page to show.": "Doar pentru o listă lungă: următoarea pagină de afișat.",
+      "Changed after": "Modificate după",
+      "Only what changed after this day or time, such as 2026-03-01 or 2026-03-01T09:00:00Z.": "Doar ce s-a modificat după această zi sau oră, de exemplu 2026-03-01 sau 2026-03-01T09:00:00Z.",
+      "The order to look at.": "Comanda pe care vrei s-o vezi.",
+      "Shows one order: items, totals, amounts refunded and still refundable, payment method, the customer and their addresses, and the order's notes.": "Arată o comandă: produsele, totalurile, cât s-a rambursat și cât se mai poate, metoda de plată, clientul cu adresele lui și notițele comenzii.",
+      "The order to change.": "Comanda pe care o schimbi.",
+      "New status": "Starea nouă",
+      "The customer may get an email about the change.": "Clientul poate primi un email despre schimbare.",
+      "Sets an order to pending payment, processing, on hold, completed or cancelled. May email the customer; cancelling restocks the items. To refund, use Refund an order.": "Schimbă starea unei comenzi. Clientul poate primi un email, iar anularea pune produsele înapoi în stoc. Pentru bani înapoi, folosește „Rambursează o comandă”.",
+      "The order this is about.": "Comanda despre care e vorba.",
+      "Note": "Nota",
+      "What to write on the order.": "Ce vrei să scrii pe comandă.",
+      "Email the customer": "Trimite un email clientului",
+      "Sends the note to the customer too. Otherwise only the shop's staff see it.": "Clientul primește și el nota. Altfel o vede doar personalul magazinului.",
+      "The order to refund.": "Comanda pe care o rambursezi.",
+      "In the order's currency, such as 12.50; at most what is left to refund.": "În moneda comenzii, de exemplu 12.50; cel mult cât a mai rămas de rambursat.",
+      "Why; it is kept on the order.": "De ce; rămâne notat pe comandă.",
+      "Turn on to pay the customer back the way they paid. Off only records a refund you made another way.": "Activează ca să returnezi banii pe unde a plătit clientul. Dezactivat, doar notezi o rambursare făcută altfel.",
+      "Part of a name, username or email. Leave empty for everyone.": "O parte din nume, numele de utilizator sau email. Lasă gol pentru toți.",
+      "Only the customer with this email.": "Doar clientul cu acest email.",
+      "Lists customers with a shop account, newest first, by search text or email. Guest buyers have no account: find them with Find orders.": "Listează clienții cu cont, cei mai noi întâi, după un text sau un email. Cei care au cumpărat fără cont se găsesc prin „Găsește comenzi”.",
+      "The customer to look at.": "Clientul pe care vrei să-l vezi.",
+      "Words from the product name. Leave empty for every product.": "Cuvinte din numele produsului. Lasă gol pentru toate produsele.",
+      "Only the product with this stock code.": "Doar produsul cu acest cod de stoc.",
+      "Only products with this status.": "Doar produsele cu această stare.",
+      "Waiting for review": "În așteptarea verificării",
+      "Stock": "Stoc",
+      "Only products in this stock situation.": "Doar produsele cu această situație a stocului.",
+      "All": "Toate",
+      "Out of stock": "Stoc epuizat",
+      "On backorder": "La precomandă",
+      "The product, or one of its options, to look at.": "Produsul sau varianta la care te uiți.",
+      "Product option": "Varianta produsului",
+      "Only for a product with sizes, colours or other options: the number shown for the option in Look at a product. Leave empty for the whole product, or when you already picked the option as the product.": "Doar pentru un produs cu mărimi, culori sau alte variante: numărul afișat pentru variantă în „Uită-te la un produs”. Lasă gol pentru tot produsul sau când ai ales deja varianta ca produs.",
+      "Products to check": "Produse de verificat",
+      "The most products to check. Empty means 500.": "Numărul maxim de produse verificate. Dacă lași gol: 500.",
+      "Lists published products, and their options (sizes, colours), that are sold out or at or below the shop's low-stock amount.": "Listează produsele publicate și variantele lor (mărimi, culori) care sunt epuizate sau au stocul sub pragul stabilit în magazin.",
+      "The product, or one of its options, whose stock you set.": "Produsul sau varianta căreia îi setezi stocul.",
+      "How many are in stock now.": "Câte bucăți sunt acum în stoc.",
+      "The product, or one of its options, to change.": "Produsul sau varianta pe care o schimbi.",
+      "Such as 19.90. Leave empty to keep it.": "De exemplu 19.90. Lasă gol ca să-l păstrezi.",
+      "Below the regular price, such as 14.90. Leave empty to keep it.": "Mai mic decât prețul obișnuit, de exemplu 14.90. Lasă gol ca să-l păstrezi.",
+      "The product sells at its regular price again.": "Produsul se vinde iar la prețul obișnuit.",
+      "Published shows it in the shop, draft hides it, private shows it only to staff.": "Publicat îl arată în magazin, ciorna îl ascunde, privat îl arată doar personalului.",
+      "No change": "Fără schimbare",
+      "Changes the regular or sale price of a product or one of its options, ends a sale, or sets it published, draft or private.": "Schimbă prețul obișnuit sau redus al unui produs ori al unei variante, încheie o reducere sau îl face publicat, ciornă ori privat.",
+      "Part of a coupon code. Leave empty for all.": "O parte din codul cuponului. Lasă gol pentru toate.",
+      "The coupon to look at.": "Cuponul pe care vrei să-l vezi.",
+      "Code": "Codul",
+      "What customers type, such as SPRING10.": "Ce scriu clienții, de exemplu SPRING10.",
+      "Kind of discount": "Tipul reducerii",
+      "Empty means a percentage off the cart.": "Dacă lași gol, e un procent din coș.",
+      "Percentage off the cart": "Procent din coș",
+      "Amount off the cart": "Sumă fixă din coș",
+      "Amount off each product": "Sumă fixă din fiecare produs",
+      "A percentage such as 10, or an amount in the shop's currency such as 5.00.": "Un procent, de exemplu 10, sau o sumă în moneda magazinului, de exemplu 5.00.",
+      "Last day": "Ultima zi",
+      "Leave empty for a coupon that never expires.": "Lasă gol pentru un cupon care nu expiră.",
+      "Total uses": "Utilizări în total",
+      "How many times it can be used in all. Empty or 0 means no limit.": "De câte ori poate fi folosit în total. Gol sau 0 înseamnă fără limită.",
+      "Uses per customer": "Utilizări per client",
+      "Empty or 0 means no limit.": "Gol sau 0 înseamnă fără limită.",
+      "Minimum spend": "Comanda minimă",
+      "The smallest cart total it works for, such as 50.00.": "Totalul minim al coșului pentru care merge, de exemplu 50.00.",
+      "Free shipping": "Livrare gratuită",
+      "Needs a free shipping method that allows coupons.": "E nevoie de o metodă de livrare gratuită care acceptă cupoane.",
+      "No other coupons": "Fără alte cupoane",
+      "It cannot be combined with other coupons.": "Nu poate fi combinat cu alte cupoane.",
+      "Description": "Descrierea",
+      "A note for the shop's staff; customers don't see it.": "O notiță pentru personalul magazinului; clienții n-o văd.",
+      "The coupon to change.": "Cuponul pe care îl schimbi.",
+      "The new percentage or amount, such as 10 or 5.00. Leave empty to keep it.": "Noul procent sau noua sumă, de exemplu 10 sau 5.00. Lasă gol ca să păstrezi reducerea.",
+      "Leave empty to keep the date.": "Lasă gol ca să păstrezi data.",
+      "0 removes the limit. Leave empty to keep it.": "0 elimină limita. Lasă gol ca s-o păstrezi.",
+      "Never expires": "Nu expiră",
+      "Removes the expiry date.": "Elimină data de expirare.",
+      "The coupon to delete for good.": "Cuponul pe care îl ștergi definitiv.",
+      "Empty means approved and waiting ones.": "Dacă lași gol, sunt cele aprobate și cele în așteptare.",
+      "Approved and waiting": "Aprobate și în așteptare",
+      "Trash": "Coșul de gunoi",
+      "Only this product's reviews.": "Doar recenziile acestui produs.",
+      "Review number": "Numărul recenziei",
+      "The number shown for the review in List product reviews.": "Numărul recenziei din „Listează recenziile produselor”.",
+      "Approved shows the review in the shop; waiting hides it until you approve it.": "Aprobată apare în magazin; în așteptare rămâne ascunsă până o aprobi.",
+      "Only these orders. Leave empty for all orders waiting to be shipped.": "Doar aceste comenzi. Lasă gol pentru toate comenzile de expediat.",
+      "The most to show. Empty means 100.": "Numărul maxim de afișat. Dacă lași gol: 100.",
+      "Lists orders in processing, oldest first: shipping name and address, items, days waited since payment, and a packing list totalling each product.": "Listează comenzile de expediat, cele mai vechi întâi: numele și adresa de livrare, produsele, zilele de la plată și totalul de împachetat din fiecare produs.",
+      "The orders you have shipped. Each customer gets an email.": "Comenzile pe care le-ai expediat. Fiecare client primește un email.",
+      "Only staff see it, such as the carrier and tracking number.": "O vede doar personalul, de exemplu curierul și numărul de urmărire.",
+      "Completes up to 100 orders in processing; others are skipped and listed. Customers are emailed. An optional note, for staff only, goes on each.": "Finalizează până la 100 de comenzi în procesare și le listează pe cele sărite. Clienții primesc email. Poți adăuga pe fiecare o notiță văzută doar de personal.",
+      "From": "De la",
+      "The first day to count.": "Prima zi numărată.",
+      "To": "Până la",
+      "The last day to count.": "Ultima zi numărată.",
+      "Counts the shop's orders in each status: pending payment, processing, on hold, completed, cancelled, refunded and failed.": "Numără comenzile magazinului pe fiecare stare: plată în așteptare, în procesare, în așteptare, finalizate, anulate, rambursate și eșuate.",
+      "Adds a note to an order. A private note is seen only by the shop's staff; a note to the customer is also emailed to them.": "Adaugă o notă la o comandă. O notă privată e văzută doar de personal; una pentru client îi este trimisă și pe email.",
+      "Shows one customer: their details and addresses, and their 10 latest orders.": "Arată un client: datele și adresele lui și ultimele 10 comenzi.",
+      "Lists the shop's products, by a search text, a SKU, a status or whether they are in stock, with their prices and stock.": "Listează produsele după un text, un cod SKU, stare sau stoc, cu prețurile și stocul lor.",
+      "Sets the number in stock of a product, or of one size, colour or other option of a product, and turns on stock tracking for it.": "Setează câte bucăți sunt în stoc dintr-un produs sau dintr-o variantă și pornește urmărirea stocului pentru el.",
+      "Lists the shop's coupons with their discount, expiry date and how often each was used.": "Listează cupoanele magazinului, cu reducerea, data de expirare și de câte ori au fost folosite.",
+      "Gives one coupon with its discount, limits and expiry date.": "Arată un cupon, cu reducerea, limitele și data de expirare.",
+      "Creates a coupon code customers type at checkout. It works as soon as it is created.": "Creează un cod de cupon pe care clienții îl scriu la finalizarea comenzii. Funcționează imediat.",
+      "Changes a coupon's discount, expiry date or usage limit; what is not given stays as it is.": "Schimbă reducerea, data de expirare sau limita de utilizare a unui cupon; ce nu completezi rămâne la fel.",
+      "Deletes a coupon for good; customers can no longer use its code.": "Șterge definitiv un cupon; clienții nu-i mai pot folosi codul.",
+      "Lists product reviews, newest first, by status or product.": "Listează recenziile produselor, cele mai noi întâi, după stare sau produs.",
+      "Gives one product review with its text, rating and status.": "Arată o recenzie de produs, cu textul, nota și starea ei.",
+      "Approves a product review so it shows on the shop, holds it for approval, marks it as spam or moves it to the trash.": "Aprobă o recenzie ca să apară în magazin, o ține în așteptare, o marchează ca spam sau o mută în coșul de gunoi.",
+      "Adds up the shop's sales between two dates: totals, each day's sales and orders, and the best-selling products.": "Adună vânzările dintre două date: totaluri, vânzările și comenzile pe zile și cele mai vândute produse.",
+      "Lists orders, newest or oldest first, by status, customer, text or date placed. For orders over 3 days old, ask for those placed before the day 3 days ago.": "Listează comenzile, cele mai noi sau cele mai vechi întâi, după stare, client, un text sau data plasării.",
+      "Refunds part or all of an order: sends the money back through the payment provider, or only records the refund. Items are not restocked.": "Rambursează o parte sau toată comanda: fie trimite banii înapoi prin procesatorul de plăți, fie doar notează rambursarea. Produsele nu revin în stoc.",
+      "Shows one product's prices, stock and categories, and each option (size, colour) with its price and stock, or only one option.": "Arată prețurile, stocul și categoriile unui produs, plus fiecare variantă (mărime, culoare) cu prețul și stocul ei.",
+      "Consumer key or username": "Consumer key sau utilizator",
+      "Consumer secret or password": "Consumer secret sau parolă",
+      "A consumer key starts with ck_, and WooCommerce makes it for incentru. With an application password, give your WordPress username here. You can take either back at any time.": "Consumer key începe cu ck_ și este creată de WooCommerce pentru incentru. Cu o parolă de aplicație, scrie aici numele tău de utilizator WordPress. Le poți retrage oricând.",
+      "The consumer secret starts with cs_, and WooCommerce shows it only once, right after you make the key. With a username, give an application password WordPress made for incentru.": "Consumer secret începe cu cs_, iar WooCommerce îl arată o singură dată, imediat după ce creezi cheia. Cu un nume de utilizator, dă o parolă de aplicație creată de WordPress pentru incentru.",
+      "Sign in to WordPress as an administrator or a shop manager and approve incentru. WordPress makes a password for incentru alone.": "Conectează-te în WordPress ca administrator sau ca manager de magazin și aprobă incentru. WordPress creează o parolă doar pentru incentru.",
+      "In WordPress, Settings → Permalinks must be set to anything except Plain, and the shop's address must start with https://.": "În WordPress, Settings → Permalinks trebuie setat la orice în afară de Plain, iar adresa magazinului trebuie să înceapă cu https://.",
+      "On a WordPress older than 7.0, make a key with the link by the first field instead: type incentru as the description, choose your own account as the user, set Permissions to Read/Write and click Generate API key. Copy the consumer key and the consumer secret; the secret is shown only once.": "Pe un WordPress mai vechi de 7.0, creează o cheie cu linkul de lângă primul câmp: scrie incentru ca descriere, alege propriul cont ca utilizator, setează Permissions la Read/Write și apasă Generate API key. Copiază consumer key și consumer secret; secretul este afișat o singură dată.",
+      "WooCommerce did not accept this sign-in, or the account it belongs to can't manage the shop.": "WooCommerce nu a acceptat această conectare sau contul căruia îi aparține nu poate administra magazinul.",
+      "Connect again with the button, or check that you copied the whole consumer key (it starts with ck_) and the whole consumer secret (it starts with cs_). With an application password, check the username. The account must be an administrator or a shop manager. Some hosting companies remove the information incentru signs in with; if yours does, ask them to pass on the Authorization header.": "Conectează-te din nou cu butonul sau verifică dacă ai copiat întregul consumer key (începe cu ck_) și întregul consumer secret (începe cu cs_). Cu o parolă de aplicație, verifică numele de utilizator. Contul trebuie să fie de administrator sau de manager de magazin. Unele companii de hosting elimină informațiile cu care se conectează incentru; dacă a ta o face, roagă-o să transmită antetul Authorization.",
+      "Give your shop's address, and either the consumer key and consumer secret of a WooCommerce key, or your WordPress username and an application password.": "Dă adresa magazinului și fie consumer key și consumer secret ale unei chei WooCommerce, fie numele tău de utilizator WordPress și o parolă de aplicație.",
+      "It can do what your own account can do on the site, so approve it as an administrator or a shop manager.": "Poate face ce poate face contul tău pe site, așa că aprobă ca administrator sau ca manager de magazin.",
+      "a WooCommerce shop": "un magazin WooCommerce",
+      "a shop": "un magazin",
+      "Undo takes the difference back, so sales made meanwhile still count. It can't be undone when the stock was not tracked before.": "Anularea ia înapoi diferența, așa că vânzările făcute între timp rămân socotite. Nu se poate anula dacă stocul nu era urmărit înainte.",
+      "Add to or take from the stock": "Adaugă în stoc sau scoate din stoc",
+      "Changes the number in stock of a product, or of one of its options, by a number, on top of sales made meanwhile. Its stock must be tracked.": "Schimbă cu un număr câte bucăți sunt în stoc dintr-un produs sau dintr-o variantă, peste vânzările făcute între timp. Stocul trebuie să fie urmărit.",
+      "The product, or one of its options, whose stock you change.": "Produsul sau varianta căreia îi schimbi stocul.",
+      "By how many": "Cu câte",
+      "How many to add, such as 12. Put a minus to take out, such as -3.": "Câte adaugi, de exemplu 12. Pune minus ca să scoți, de exemplu -3.",
+      "To undo it, change the stock by the opposite number.": "Ca să anulezi, schimbă stocul cu numărul opus.",
+      "Undo puts the earlier prices, sale dates and status back.": "Anularea pune la loc prețurile, datele reducerii și starea de dinainte.",
+      "Put a product's prices and status back": "Pune la loc prețurile și starea unui produs",
+      "Puts back the prices, sale dates and status a product or option had. What is empty stays as it is; none clears a price or a date.": "Pune la loc prețurile, datele reducerii și starea pe care le avea un produs sau o variantă. Ce lași gol rămâne cum e; none șterge un preț sau o dată.",
+      "The product, or one of its options, to put back as it was.": "Produsul sau varianta pe care o pui la loc cum era.",
+      "The regular price it had, such as 19.90. Write none for no price. Leave empty to keep it.": "Prețul obișnuit pe care îl avea, de exemplu 19.90. Scrie none pentru niciun preț. Lasă gol ca să-l păstrezi.",
+      "The sale price it had, such as 14.90. Write none for no sale. Leave empty to keep it.": "Prețul redus pe care îl avea, de exemplu 14.90. Scrie none pentru nicio reducere. Lasă gol ca să-l păstrezi.",
+      "Sale starts": "Începutul reducerii",
+      "Sale ends": "Sfârșitul reducerii",
+      "The shop's date and time, such as 2026-12-01T00:00:00. Write none for no start. Leave empty to keep it.": "Data și ora magazinului, de exemplu 2026-12-01T00:00:00. Scrie none pentru niciun început. Lasă gol ca să o păstrezi.",
+      "The shop's date and time, such as 2026-12-31T23:59:59. Write none for no end. Leave empty to keep it.": "Data și ora magazinului, de exemplu 2026-12-31T23:59:59. Scrie none pentru niciun sfârșit. Lasă gol ca să o păstrezi.",
+      "The status it had. Leave as it is to keep it.": "Starea pe care o avea. Lasă așa ca să o păstrezi.",
+      "Scheduled": "Programat",
+      "no price": "fără preț",
+      "not set": "nesetat",
+      "To undo it, change the price or status again.": "Ca să anulezi, schimbă din nou prețul sau starea.",
+      "Sell a product at its regular price again. Undoing brings the sale price and the sale's dates back.": "Vinde din nou un produs la prețul normal. Anularea readuce prețul redus și datele reducerii."
     }
   },
   "index": {
@@ -3572,8 +4689,11 @@
           "id": "string(row.customer_id)",
           "title": "row.customer_name != '' ? row.customer_name : (row.email != '' ? row.email : row.username)",
           "email": "row.email",
+          "outside": "text(row.role) == '' ? null : dyn(row.role in ['customer', 'subscriber'])",
           "login": "row.username",
-          "created": "row.registered_gmt + 'Z'"
+          "created": "row.registered_gmt + 'Z'",
+          "admin": "text(row.role) == '' ? null : dyn(row.role == 'administrator')",
+          "roles": "text(row.role) == '' ? [] : [text(row.role)]"
         }
       },
       {
@@ -3643,18 +4763,10 @@
           "url": "row.link"
         },
         "facts": [
-          {
-            "label": "Price",
-            "value": "row.price"
-          },
-          {
-            "label": "Stock status",
-            "value": "row.stock_status"
-          },
-          {
-            "label": "Stock quantity",
-            "value": "row.manages_stock ? string(row.stock) : 'not tracked'"
-          }
+          {"label": "SKU", "value": "row.sku"},
+          {"label": "Price", "value": "row.price"},
+          {"label": "Stock status", "value": "row.stock_status"},
+          {"label": "Stock quantity", "value": "row.manages_stock ? string(row.stock) : 'not tracked'"}
         ]
       },
       {
@@ -3693,6 +4805,37 @@
             "value": "row.expires != null ? row.expires : 'never'"
           }
         ]
+      },
+      {
+        "kind": "product",
+        "label": "Product options",
+        "action": "list_options",
+        "input": {
+          "page": "1"
+        },
+        "rows": "out.options",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "since": {
+          "input": "modified_after",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "string(row.variation_id)",
+          "title": "(row.product != '' ? row.product : '(no name)') + ' (' + (row.variation != '' ? row.variation : '#' + string(row.variation_id)) + ')'",
+          "state": "row.status",
+          "created": "row.created_gmt + 'Z'",
+          "updated": "row.modified_gmt + 'Z'",
+          "url": "row.link"
+        },
+        "facts": [
+          {"label": "SKU", "value": "row.sku"},
+          {"label": "Price", "value": "row.price"},
+          {"label": "Stock status", "value": "row.stock_status"},
+          {"label": "Stock quantity", "value": "row.stock != null ? string(int(row.stock)) : 'not tracked'"}
+        ]
       }
     ]
   },
@@ -3708,7 +4851,7 @@
         },
         "items": "out.orders.filter(o, o.waiting_days != null && o.waiting_days >= 2).map(o, {'id': string(o.order_id), 'title': 'Order ' + o.number})"
       },
-      "says": "{count} paid orders haven't shipped in 2 days",
+      "says": "Paid orders that haven't shipped in 2 days: {count}",
       "fix": "orders_to_ship"
     },
     {
@@ -3723,7 +4866,7 @@
         ],
         "if": "item.state == 'processing'"
       },
-      "says": "{count} new paid orders"
+      "says": "New paid orders: {count}"
     },
     {
       "key": "low_stock",
@@ -3734,7 +4877,7 @@
         "input": {},
         "items": "out.items.map(i, {'id': string(i.product_id) + '/' + string(i.variation_id), 'title': i.variation != '' ? i.product + ' - ' + i.variation : i.product})"
       },
-      "says": "{count} products are sold out or running low",
+      "says": "Products that are sold out or running low: {count}",
       "fix": "restock"
     }
   ]

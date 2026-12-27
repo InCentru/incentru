@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 9,
+  "language": 15,
   "key": "entra_id",
   "name": "Entra ID",
-  "version": "1.11.0",
+  "version": "1.21.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.",
@@ -28,7 +28,11 @@
         "group": "simple",
         "help": "The ID of the app you registered for incentru to sign in as.",
         "placeholder": "00000000-0000-0000-0000-000000000000",
-        "where": "Microsoft Entra admin center → Entra ID → App registrations → your app → Overview → Application (client) ID"
+        "where": "Microsoft Entra admin center → Entra ID → App registrations → your app → Overview → Application (client) ID",
+        "link": {
+          "label": "Open App registrations",
+          "url": "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade"
+        }
       },
       {
         "key": "client_secret",
@@ -71,12 +75,13 @@
       }
     ],
     "setup": [
-      "Sign in to the Microsoft Entra admin center as an administrator who can register applications.",
-      "Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.",
+      "The quickest way is a script that you run yourself in Azure Cloud Shell, which needs an Azure subscription. It asks what incentru may do, makes the app registration and its client secret, and shows the page where the permissions are accepted. Accepting them takes a Global Administrator or a Privileged Role Administrator. One run also covers Microsoft 365, with the same app. What it makes, and how to remove it: https://github.com/InCentru/integrations/blob/main/setup/README.md",
+      "Open https://shell.azure.com, choose Bash and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/39fca28c6b3dffb34b8d21efad75c4003d3ab50c/setup/microsoft.sh -o incentru.sh && bash incentru.sh",
+      "Copy the whole block the script ends with and paste it into the Client secret field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: tenant_id is the Directory (tenant) ID, client_id the Application (client) ID, and client_secret the Client secret.",
+      "Without the script, or without an Azure subscription: open the page with the link by the Application (client) ID field as an administrator who can register applications. Click New registration, type incentru as the name and click Register. Copy the Application (client) ID and the Directory (tenant) ID.",
       "Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.",
-      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps and their secrets and certificates.",
-      "Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.",
-      "Paste the tenant ID, the client ID and the secret value here."
+      "Open API permissions → Add a permission → Microsoft Graph → Application permissions. To look, add User.Read.All (people), GroupMember.Read.All (groups and their members), Directory.Read.All (the groups of a person, also to give a new person the groups of a colleague), LicenseAssignment.Read.All (licences) and Application.Read.All (apps, and when their secrets end). To change things, also add User.ReadWrite.All (people and their licences), User-PasswordProfile.ReadWrite.All (passwords) and GroupMember.ReadWrite.All (group members). Only to add people to groups that can hold administrator roles: RoleManagement.ReadWrite.Directory.",
+      "Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator."
     ],
     "problems": {
       "denied": {
@@ -103,15 +108,36 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "top": {"type": "integer", "description": "how many users to return at most in one call; 100 by default, 999 at most"},
-          "next_link": {"type": "string", "description": "the next_link a previous call returned, to get the next users; leave empty for the first"},
-          "filter": {
-            "type": "string",
-            "description": "an OData $filter, such as accountEnabled eq true; wins over search"
-          },
           "search": {
             "type": "string",
-            "description": "a text that the display name, user principal name or mail starts with"
+            "title": "Search",
+            "description": "a text that the display name, user principal name or mail starts with",
+            "x-help": "Shows users whose name, sign-in name or email starts with this."
+          },
+          "filter": {
+            "type": "string",
+            "title": "Filter",
+            "description": "an OData $filter, such as accountEnabled eq true; wins over search",
+            "x-help": "An OData filter, such as accountEnabled eq true; if filled in, the search is ignored.",
+            "x-more": true
+          },
+          "top": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many users to return at most in one call; 100 by default, 999 at most",
+            "x-help": "The most to show at once, up to 999; 100 if left empty."
+          },
+          "next_link": {
+            "type": "string",
+            "title": "Next part",
+            "description": "next_link from the previous call; empty for the first",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          },
+          "with_admins": {
+            "type": "boolean",
+            "title": "Show administrators",
+            "description": "also say who has an administrator role, when the app may see it",
+            "x-help": "Also say who has administrator rights, when the account may see it."
           }
         }
       },
@@ -128,9 +154,15 @@
                 "displayName": {"type": "string"},
                 "userPrincipalName": {"type": "string"},
                 "mail": {"type": "string"},
-                "accountEnabled": {"type": "boolean"},
+                "accountEnabled": {
+                  "type": ["boolean", "null"]
+                },
                 "jobTitle": {"type": "string"},
-                "createdDateTime": {"type": "string"}
+                "createdDateTime": {"type": "string"},
+                "admin": {
+                  "type": ["boolean", "null"],
+                  "description": "has an administrator role; empty when not asked for, when the app may not see it, or when a group gives such a role and the person may be in it"
+                }
               }
             }
           },
@@ -147,9 +179,11 @@
         "accountenabled": "organisational",
         "jobtitle": "personal",
         "createddatetime": "organisational",
-        "next_link": "credential"
+        "next_link": "credential",
+        "admin": "organisational"
       },
-      "defaults": {"top": 100, "filter": null, "search": null, "next_link": null},
+      "defaults": {"top": 100, "filter": null, "search": null, "next_link": null,
+      "with_admins": false},
       "vars": [{"name": "skip", "expr": "cel.bind(l, truthy(input.next_link) ? text(input.next_link) : '', cel.bind(h, {'headers': {'link': '<' + l + '>; rel=next'}}, text(first([linkNext(h, '$skiptoken'), linkNext(h, '$skipToken'), l]))))"}],
       "requests": [
         {
@@ -162,24 +196,94 @@
             "$skiptoken": "v.skip",
             "$filter": "truthy(input.filter) ? input.filter : (truthy(input.search) ? cel.bind(q, odataQuote(text(input.search)), \"startswith(displayName,'\" + q + \"') or startswith(userPrincipalName,'\" + q + \"') or startswith(mail,'\" + q + \"')\") : '')"
           }
+        },
+        {
+          "name": "roles",
+          "when": "input.with_admins == true",
+          "method": "GET",
+          "path": "'/roleManagement/directory/roleAssignments'",
+          "query": {
+            "$expand": "'roleDefinition'"
+          },
+          "ok_status": [403],
+          "paginate": {
+            "type": "next_url",
+            "items": "resp.status == 403 ? [] : objects(get(resp.body, 'value', []))",
+            "next": "resp.status == 403 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "10000"
+          }
+        },
+        {
+          "name": "holders",
+          "when": "input.with_admins == true",
+          "method": "GET",
+          "path": "'/roleManagement/directory/roleAssignments'",
+          "query": {
+            "$expand": "'principal'"
+          },
+          "ok_status": [403],
+          "paginate": {
+            "type": "next_url",
+            "items": "resp.status == 403 ? [] : objects(get(resp.body, 'value', []))",
+            "next": "resp.status == 403 ? null : obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "10000"
+          }
         }
       ],
-      "output": "cel.bind(users, objects(get(r.list.body, 'value', [])), {'users': users, 'rows': users.map(u, {'id': get(u, 'id'), 'displayName': get(u, 'displayName'), 'userPrincipalName': get(u, 'userPrincipalName'), 'mail': get(u, 'mail'), 'accountEnabled': get(u, 'accountEnabled'), 'jobTitle': get(u, 'jobTitle'), 'createdDateTime': get(u, 'createdDateTime')}), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(users)})"
+      "output": "cel.bind(adm, 'roles' in r ? uniqueBy(r.roles.items.filter(x, text(get(x, 'roleDefinition.displayName')).endsWith('Administrator')).map(x, dyn({'id': get(x, 'principalId'), 'admin': true})), 'id') : [], cel.bind(sure, 'roles' in r && 'holders' in r && r.roles.status == 200 && r.holders.status == 200 && !r.roles.more && !r.holders.more && !r.holders.items.exists(x, !(text(obj(get(x, 'principal'))[?'@odata.type'].orValue('')) in ['#microsoft.graph.user', '#microsoft.graph.servicePrincipal']) && adm.exists(a, a.id == get(x, 'principalId'))), cel.bind(users, objects(get(r.list.body, 'value', [])), cel.bind(rows, users.map(u, {'id': get(u, 'id'), 'displayName': get(u, 'displayName'), 'userPrincipalName': get(u, 'userPrincipalName'), 'mail': get(u, 'mail'), 'accountEnabled': get(u, 'accountEnabled'), 'admin': sure ? dyn(false) : null, 'jobTitle': get(u, 'jobTitle'), 'createdDateTime': get(u, 'createdDateTime')}), {'users': users, 'rows': size(adm) == 0 ? rows : uniqueBy(uniqueBy(adm + rows, 'id').filter(u, get(u, 'admin') != true) + rows.map(u, merge(u, {'admin': true})), 'id'), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(users)}))))"
     },
     "get_user": {
       "title": "Get a user",
-      "description": "Reads one user's record.",
+      "description": "Reads one user's record, with whether they can sign in and the licence plans they have.",
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user's object ID or user principal name"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's object ID or user principal name",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user": {"type": "object"}}},
-      "classes": {"user": "personal"},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "object"},
+          "licences": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"sku_id": {"type": "string"}, "plan": {"type": "string"}}
+            },
+            "description": "the names of the user's licence plans"
+          }
+        }
+      },
+      "classes": {"user": "personal", "licences": "organisational", "sku_id": "identifier", "plan": "organisational"},
       "require": ["user_id"],
-      "requests": [{"name": "get", "method": "GET", "path": "'/users/' + seg(input.user_id)"}],
-      "output": "{'user': obj(r.get.body)}"
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id)",
+          "query": {
+            "$select": "'businessPhones,displayName,givenName,id,jobTitle,mail,mobilePhone,officeLocation,preferredLanguage,surname,userPrincipalName,accountEnabled,createdDateTime,userType,department,companyName,employeeId,usageLocation,assignedLicenses,licenseAssignmentStates'"
+          }
+        },
+        {
+          "name": "details",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/licenseDetails'",
+          "ok_if": "true",
+          "optional": true
+        }
+      ],
+      "output": "{'user': obj(r.get.body), 'licences': 'details' in r && r.details.status < 300 ? objects(get(r.details.body, 'value', [])).map(l, {'sku_id': get(l, 'skuId'), 'plan': get(l, 'skuPartNumber')}) : []}"
     },
     "create_user": {
       "title": "Create a user",
@@ -187,21 +291,64 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "display_name": {"type": "string", "description": "the full name, such as Ada Example"},
-          "user_principal_name": {"type": "string", "description": "the sign-in name, such as ada@example.org"},
-          "mail_nickname": {"type": "string", "description": "the mail alias, such as ada"},
-          "password": {"type": "string", "description": "the initial password"},
-          "enabled": {"type": "boolean", "description": "whether the account can sign in; true by default"},
-          "force_change_password": {"type": "boolean", "description": "ask for a new password at first sign-in; true by default"},
-          "fields": {"type": "object", "description": "more user fields, as Microsoft Graph names them"}
+          "display_name": {
+            "type": "string",
+            "title": "Full name",
+            "description": "such as Ada Example",
+            "x-help": "The name people see, such as Ada Example."
+          },
+          "user_principal_name": {
+            "type": "string",
+            "title": "Sign-in name",
+            "description": "the sign-in name, such as ada@example.org",
+            "x-help": "The address the person signs in with, such as ada@example.org."
+          },
+          "mail_nickname": {
+            "type": "string",
+            "title": "Mail alias",
+            "description": "such as ada",
+            "x-help": "The short name used for their email, such as ada."
+          },
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "the initial password",
+            "x-help": "The first password; Entra ID needs one to create the account."
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Can sign in",
+            "description": "whether the account can sign in; true by default",
+            "x-help": "Lets the person sign in right away; on unless you turn it off.",
+            "x-more": true
+          },
+          "force_change_password": {
+            "type": "boolean",
+            "title": "Change password at sign-in",
+            "description": "ask for a new password at first sign-in; true by default",
+            "x-help": "Asks for a new password at the first sign-in; on unless you turn it off.",
+            "x-more": true
+          },
+          "fields": {
+            "type": "object",
+            "title": "More details",
+            "description": "more user fields, as Microsoft Graph names them",
+            "x-help": "Other details in JSON, with the field names Microsoft Graph uses.",
+            "x-more": true
+          }
         },
         "required": ["display_name", "user_principal_name", "mail_nickname"]
       },
       "output_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string"}, "user": {"type": "object"}, "created": {"type": "boolean"}}
+        "properties": {
+          "user_id": {"type": "string"},
+          "user": {"type": "object"},
+          "created": {"type": "boolean"},
+          "must_change": {"type": "boolean"}
+        }
       },
-      "classes": {"user_id": "identifier", "user": "personal"},
+      "classes": {"user_id": "identifier", "user": "personal", "must_change": "organisational"},
       "defaults": {"password": null, "enabled": true, "force_change_password": true, "fields": null},
       "require": ["display_name", "user_principal_name", "mail_nickname"],
       "checks": [
@@ -218,7 +365,7 @@
           "json": "merge({'accountEnabled': truthy(input.enabled), 'displayName': input.display_name, 'userPrincipalName': input.user_principal_name, 'mailNickname': input.mail_nickname, 'passwordProfile': {'password': input.password, 'forceChangePasswordNextSignIn': truthy(input.force_change_password)}}, obj(input.fields))"
         }
       ],
-      "output": "{'user_id': text(get(obj(r.create.body), 'id', '')), 'user': obj(r.create.body), 'created': true}",
+      "output": "{'user_id': text(get(obj(r.create.body), 'id', '')), 'user': obj(r.create.body), 'created': true, 'must_change': truthy(input.force_change_password)}",
       "preview": {
         "target": "text(input.user_principal_name)",
         "rows": "[{'field': 'Name', 'before': '', 'after': text(input.display_name)}, {'field': 'Sign-in', 'before': '', 'after': input.enabled == false ? 'blocked' : 'allowed'}]"
@@ -231,8 +378,20 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the user's object ID or user principal name"},
-          "changes": {"type": "object", "description": "the fields to change, as Microsoft Graph names them"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's object ID or user principal name",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "changes": {
+            "type": "object",
+            "title": "Changes",
+            "description": "the fields to change, as Microsoft Graph names them",
+            "x-help": "What to change, in JSON, with the field names Microsoft Graph uses."
+          }
         },
         "required": ["user_id"]
       },
@@ -258,17 +417,36 @@
     },
     "enable_user": {
       "title": "Enable a user",
-      "description": "Lets a user sign in.",
+      "description": "Lets a user sign in. An account that is already turned on is left as it is.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user's object ID or user principal name"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's object ID or user principal name",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier"},
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}, "changed": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_id)", "json": "{'accountEnabled': true}"}],
-      "output": "{'user_id': input.user_id, 'enabled': true}",
+      "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id)",
+          "query": {"$select": "'accountEnabled'"},
+          "ok_if": "true",
+          "optional": true
+        },
+        {"method": "PATCH", "path": "'/users/' + seg(input.user_id)", "json": "{'accountEnabled': true}"}
+      ],
+      "output": "{'user_id': input.user_id, 'enabled': true, 'changed': !('now' in r && r.now.status < 300 && get(r.now.body, 'accountEnabled', false) == true)}",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
@@ -279,17 +457,39 @@
     },
     "disable_user": {
       "title": "Disable a user",
-      "description": "Stops a user from signing in.",
+      "description": "Stops a user from signing in. An account that is already turned off is left as it is.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user's object ID or user principal name"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's object ID or user principal name",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier"},
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}, "changed": {"type": "boolean"}}
+      },
+      "classes": {"user_id": "identifier", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_id)", "json": "{'accountEnabled': false}"}],
-      "output": "{'user_id': input.user_id, 'enabled': false}",
+      "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id)",
+          "query": {"$select": "'accountEnabled'"},
+          "ok_if": "true",
+          "optional": true
+        },
+        {"method": "PATCH", "path": "'/users/' + seg(input.user_id)", "json": "{'accountEnabled': false}"}
+      ],
+      "output": "{'user_id': input.user_id, 'enabled': false, 'changed': !('now' in r && r.now.status < 300 && get(r.now.body, 'accountEnabled', true) == false)}",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
@@ -303,7 +503,16 @@
       "description": "Deletes a user; Entra ID keeps it recoverable for a limited time.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user's object ID or user principal name"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's object ID or user principal name",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
@@ -326,9 +535,26 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the user's object ID or user principal name"},
-          "password": {"type": "string", "description": "the new password"},
-          "force_change_password": {"type": "boolean", "description": "ask for a new password at next sign-in; true by default"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's object ID or user principal name",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "the new password",
+            "x-help": "The new password."
+          },
+          "force_change_password": {
+            "type": "boolean",
+            "title": "Change password at sign-in",
+            "description": "ask for a new password at next sign-in; true by default",
+            "x-help": "Asks for a new password at the next sign-in; on unless you turn it off."
+          }
         },
         "required": ["user_id"]
       },
@@ -366,10 +592,31 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "top": {"type": "integer", "description": "how many groups to return at most in one call; 100 by default, 999 at most"},
-          "next_link": {"type": "string", "description": "the next_link a previous call returned, to get the next groups; leave empty for the first"},
-          "filter": {"type": "string", "description": "an OData $filter; wins over search"},
-          "search": {"type": "string", "description": "a text that the display name or mail starts with"}
+          "search": {
+            "type": "string",
+            "title": "Search",
+            "description": "a text that the display name or mail starts with",
+            "x-help": "Shows groups whose name or email starts with this."
+          },
+          "filter": {
+            "type": "string",
+            "title": "Filter",
+            "description": "an OData $filter; wins over search",
+            "x-help": "An OData filter; if filled in, the search is ignored.",
+            "x-more": true
+          },
+          "top": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many groups to return at most in one call; 100 by default, 999 at most",
+            "x-help": "The most to show at once, up to 999; 100 if left empty."
+          },
+          "next_link": {
+            "type": "string",
+            "title": "Next part",
+            "description": "next_link from the previous call; empty for the first",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          }
         }
       },
       "output_schema": {
@@ -386,7 +633,8 @@
                 "description": {"type": "string"},
                 "mail": {"type": "string"},
                 "securityEnabled": {"type": "boolean"},
-                "createdDateTime": {"type": "string"}
+                "createdDateTime": {"type": "string"},
+                "isAssignableToRole": {"type": "boolean", "description": "whether the group can hold administrator roles"}
               }
             }
           },
@@ -401,7 +649,8 @@
         "mail": "personal",
         "securityenabled": "organisational",
         "createddatetime": "organisational",
-        "next_link": "credential"
+        "next_link": "credential",
+        "isassignabletorole": "organisational"
       },
       "defaults": {"top": 100, "filter": null, "search": null, "next_link": null},
       "vars": [{"name": "skip", "expr": "cel.bind(l, truthy(input.next_link) ? text(input.next_link) : '', cel.bind(h, {'headers': {'link': '<' + l + '>; rel=next'}}, text(first([linkNext(h, '$skiptoken'), linkNext(h, '$skipToken'), l]))))"}],
@@ -412,13 +661,13 @@
           "path": "'/groups'",
           "query": {
             "$top": "int(input.top)",
-            "$select": "'id,displayName,description,mail,mailEnabled,securityEnabled,createdDateTime'",
+            "$select": "'id,displayName,description,mail,mailEnabled,securityEnabled,isAssignableToRole,createdDateTime'",
             "$skiptoken": "v.skip",
             "$filter": "truthy(input.filter) ? input.filter : (truthy(input.search) ? cel.bind(q, odataQuote(text(input.search)), \"startswith(displayName,'\" + q + \"') or startswith(mail,'\" + q + \"')\") : '')"
           }
         }
       ],
-      "output": "cel.bind(groups, objects(get(r.list.body, 'value', [])), {'groups': groups, 'rows': groups.map(g, {'id': get(g, 'id'), 'displayName': get(g, 'displayName'), 'description': get(g, 'description'), 'mail': get(g, 'mail'), 'securityEnabled': get(g, 'securityEnabled'), 'createdDateTime': get(g, 'createdDateTime')}), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(groups)})"
+      "output": "cel.bind(groups, objects(get(r.list.body, 'value', [])), {'groups': groups, 'rows': groups.map(g, {'id': get(g, 'id'), 'displayName': get(g, 'displayName'), 'description': get(g, 'description'), 'mail': get(g, 'mail'), 'securityEnabled': get(g, 'securityEnabled'), 'isAssignableToRole': get(g, 'isAssignableToRole') == true, 'createdDateTime': get(g, 'createdDateTime')}), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(groups)})"
     },
     "get_group": {
       "title": "Get a group",
@@ -426,7 +675,15 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"group_id": {"type": "string", "description": "the group's object ID"}},
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group's object ID",
+            "x-help": "The group to read.",
+            "x-kind": "group"
+          }
+        },
         "required": ["group_id"]
       },
       "output_schema": {"type": "object", "properties": {"group": {"type": "object"}}},
@@ -442,9 +699,25 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "group_id": {"type": "string", "description": "the group's object ID"},
-          "top": {"type": "integer", "description": "how many members to return at most in one call; 100 by default, 999 at most"},
-          "next_link": {"type": "string", "description": "the next_link a previous call returned, to get the next members; leave empty for the first"}
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group's object ID",
+            "x-help": "The group whose members to list.",
+            "x-kind": "group"
+          },
+          "top": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many members to return at most in one call; 100 by default, 999 at most",
+            "x-help": "The most to show at once, up to 999; 100 if left empty."
+          },
+          "next_link": {
+            "type": "string",
+            "title": "Next part",
+            "description": "next_link from the previous call; empty for the first",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          }
         },
         "required": ["group_id"]
       },
@@ -493,14 +766,164 @@
       ],
       "output": "cel.bind(members, objects(get(r.list.body, 'value', [])), {'members': members, 'rows': members.map(m, {'id': get(m, 'id'), 'displayName': get(m, 'displayName'), 'userPrincipalName': get(m, 'userPrincipalName'), 'mail': get(m, 'mail')}), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(members)})"
     },
+    "list_user_groups": {
+      "title": "List a user's groups",
+      "description": "Lists the groups a user is a direct member of. can_add is false for groups whose members cannot be changed here: dynamic ones, ones synced from a local directory, and mail groups that are not Microsoft 365 groups. admin says that the group can hold administrator roles.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's object ID or user principal name",
+            "x-help": "Whose groups to list.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {"type": "string"},
+                "can_add": {"type": "boolean"},
+                "admin": {"type": "boolean"},
+                "id": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "more": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "name": "personal",
+        "can_add": "organisational",
+        "admin": "organisational",
+        "id": "identifier",
+        "more": "organisational"
+      },
+      "require": ["user_id"],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/memberOf'",
+          "query": {"$top": "999"},
+          "after": [
+            {
+              "if": "r.list.items.exists(g, g[?'@odata.type'].orValue('') == '#microsoft.graph.group' && !present(get(g, 'displayName')))",
+              "error": "'Microsoft does not show the details of the groups, so incentru cannot see which can hold administrator roles: the app needs the permission Directory.Read.All'",
+              "code": "permission_denied"
+            }
+          ],
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'value', []))",
+            "next": "obj(resp.body)[?'@odata.nextLink'].orValue(null)",
+            "limit": "10000"
+          }
+        }
+      ],
+      "output": "{'groups': r.list.items.filter(g, g[?'@odata.type'].orValue('') == '#microsoft.graph.group').map(g, {'name': get(g, 'displayName'), 'can_add': !('DynamicMembership' in get(g, 'groupTypes', [])) && get(g, 'onPremisesSyncEnabled') != true && (get(g, 'mailEnabled') != true || 'Unified' in get(g, 'groupTypes', [])), 'admin': get(g, 'isAssignableToRole') == true, 'id': get(g, 'id')}), 'count': size(r.list.items.filter(g, g[?'@odata.type'].orValue('') == '#microsoft.graph.group')), 'more': r.list.more}"
+    },
+    "get_group_member": {
+      "title": "See if someone is in a group",
+      "description": "Says whether a user was added to a group directly, with the names of both.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group's object ID",
+            "x-help": "The group to look in.",
+            "x-kind": "group"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's object ID",
+            "x-help": "Who to look for in the group.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["group_id", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string"},
+          "group": {"type": "string"},
+          "user_id": {"type": "string"},
+          "username": {"type": "string"},
+          "name": {"type": "string"},
+          "member": {"type": ["boolean", "null"], "description": "empty when Microsoft did not show all their groups"}
+        }
+      },
+      "classes": {
+        "group_id": "identifier",
+        "group": "personal",
+        "user_id": "identifier",
+        "username": "personal",
+        "name": "personal",
+        "member": "organisational"
+      },
+      "require": ["group_id", "user_id"],
+      "requests": [
+        {
+          "name": "user",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id)",
+          "query": {"$select": "'id,displayName,userPrincipalName'"}
+        },
+        {
+          "name": "group",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group_id)",
+          "query": {"$select": "'id,displayName'"}
+        },
+        {
+          "name": "groups",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/memberOf'",
+          "query": {"$top": "999"},
+          "ok_if": "true",
+          "optional": true
+        }
+      ],
+      "output": "cel.bind(ok, 'groups' in r && r.groups.status < 300.0, cel.bind(on, ok && objects(get(r.groups.body, 'value', [])).exists(g, text(get(g, 'id')).lowerAscii() == text(input.group_id).lowerAscii()), {'group_id': input.group_id, 'group': text(get(r.group.body, 'displayName')), 'user_id': input.user_id, 'username': text(get(r.user.body, 'userPrincipalName')), 'name': text(get(r.user.body, 'displayName')), 'member': on ? dyn(true) : (ok && !('@odata.nextLink' in r.groups.body) ? dyn(false) : null)}))"
+    },
     "group_add_member": {
       "title": "Add a group member",
       "description": "Adds a user to a group.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "group_id": {"type": "string", "description": "the group's object ID"},
-          "user_id": {"type": "string", "description": "the user's object ID or user principal name"}
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group's object ID",
+            "x-help": "The group to add the person to.",
+            "x-kind": "group"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's object ID",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
         },
         "required": ["group_id", "user_id"]
       },
@@ -521,10 +944,10 @@
       ],
       "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.add.status < 300.0}",
       "preview": {
-        "read": "get_group",
-        "input": "{'group_id': input.group_id}",
-        "target": "text(input.user_id)",
-        "rows": "[{'field': 'Group', 'before': '', 'after': text(get(before, 'group.displayName', input.group_id))}]"
+        "read": "get_group_member",
+        "input": "{'group_id': input.group_id, 'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.name), cel.bind(e, text(first([before.username, input.user_id])), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Group', 'before': before != null && get(before, 'member') == true ? text(first([before == null ? '' : text(before.group), input.group_id])) : '', 'after': text(first([before == null ? '' : text(before.group), input.group_id]))}]"
       },
       "undo": "group_remove_member"
     },
@@ -534,8 +957,21 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "group_id": {"type": "string", "description": "the group's object ID"},
-          "user_id": {"type": "string", "description": "the user's object ID or user principal name"}
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group's object ID",
+            "x-help": "The group to remove the person from.",
+            "x-kind": "group"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's object ID",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
         },
         "required": ["group_id", "user_id"]
       },
@@ -555,10 +991,10 @@
       ],
       "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.remove.status != 404.0}",
       "preview": {
-        "read": "get_group",
-        "input": "{'group_id': input.group_id}",
-        "target": "text(input.user_id)",
-        "rows": "[{'field': 'Group', 'before': text(get(before, 'group.displayName', input.group_id)), 'after': ''}]"
+        "read": "get_group_member",
+        "input": "{'group_id': input.group_id, 'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.name), cel.bind(e, text(first([before.username, input.user_id])), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Group', 'before': before != null && get(before, 'member') == false ? '' : text(first([before == null ? '' : text(before.group), input.group_id])), 'after': ''}]"
       },
       "undo": "group_add_member"
     },
@@ -601,8 +1037,28 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the user's object ID or user principal name"},
-          "sku_id": {"type": "string", "description": "the licence plan ID, as list_licenses gives it as skuId"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's object ID or user principal name",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "sku_id": {
+            "type": "string",
+            "title": "Licence plan",
+            "description": "the licence plan ID, as list_licenses gives it as skuId",
+            "x-help": "The plan's ID, shown as skuId by “List licences”."
+          },
+          "disabled_plans": {
+            "type": "array",
+            "title": "Services to turn off",
+            "description": "the IDs of the services in the plan to leave turned off; none by default",
+            "x-help": "IDs of services in the plan to leave turned off; none if left empty.",
+            "items": {"type": "string"},
+            "x-more": true
+          }
         },
         "required": ["user_id", "sku_id"]
       },
@@ -616,7 +1072,7 @@
         {
           "method": "POST",
           "path": "'/users/' + seg(input.user_id) + '/assignLicense'",
-          "json": "{'addLicenses': [{'skuId': input.sku_id, 'disabledPlans': []}], 'removeLicenses': []}"
+          "json": "{'addLicenses': [{'skuId': input.sku_id, 'disabledPlans': asList(input.disabled_plans)}], 'removeLicenses': []}"
         }
       ],
       "output": "{'user_id': input.user_id, 'sku_id': input.sku_id, 'assigned': true}",
@@ -626,7 +1082,8 @@
         "target": "before == null ? text(input.user_id) : cel.bind(n, text(get(before, 'user.displayName')), cel.bind(e, text(get(before, 'user.userPrincipalName', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
         "rows": "[{'field': 'Licence', 'before': '', 'after': text(input.sku_id)}]"
       },
-      "undo": "remove_license"
+      "undo": "remove_license",
+      "defaults": {"disabled_plans": []}
     },
     "remove_license": {
       "title": "Remove a licence",
@@ -634,8 +1091,20 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the user's object ID or user principal name"},
-          "sku_id": {"type": "string", "description": "the licence plan ID, as list_licenses gives it as skuId"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user's object ID or user principal name",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "sku_id": {
+            "type": "string",
+            "title": "Licence plan",
+            "description": "the licence plan ID, as list_licenses gives it as skuId",
+            "x-help": "The plan's ID, shown as skuId by “List licences”."
+          }
         },
         "required": ["user_id", "sku_id"]
       },
@@ -657,24 +1126,35 @@
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
         "target": "before == null ? text(input.user_id) : cel.bind(n, text(get(before, 'user.displayName')), cel.bind(e, text(get(before, 'user.userPrincipalName', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
-        "rows": "[{'field': 'Licence', 'before': text(input.sku_id), 'after': ''}]"
+        "rows": "[{'field': 'Licence', 'before': cel.bind(n, (before == null ? [] : objects(get(before, 'licences', []))).filter(l, text(get(l, 'sku_id')) == text(input.sku_id)), size(n) > 0 ? text(get(n[0], 'plan')) : text(input.sku_id)), 'after': ''}]"
       },
-      "undo": "assign_license"
+      "undo": {
+        "action": "assign_license",
+        "input": {
+          "user_id": "input.user_id",
+          "sku_id": "input.sku_id",
+          "disabled_plans": "cel.bind(d, (before == null ? [] : objects(get(before, 'user.licenseAssignmentStates', []))).filter(s, text(get(s, 'skuId')) == text(input.sku_id) && get(s, 'assignedByGroup', null) == null), size(d) > 0 ? asList(get(d[0], 'disabledPlans', [])) : [])"
+        }
+      }
     },
     "list_apps": {
       "title": "List apps",
-      "description": "Lists the enterprise apps in the tenant, the apps people sign in to, with whether each is turned on and whether people must be assigned to it. Needs the Application.Read.All application permission.",
+      "description": "Lists the apps people sign in to, whether each is on and whether people must be assigned to it. Needs Application.Read.All.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "top": {
             "type": "integer",
-            "description": "how many apps to return at most in one call; 100 by default, 999 at most"
+            "title": "How many",
+            "description": "how many apps to return at most in one call; 100 by default, 999 at most",
+            "x-help": "The most to show at once, up to 999; 100 if left empty."
           },
           "next_link": {
             "type": "string",
-            "description": "the next_link a previous call returned, to get the next apps; leave empty for the first"
+            "title": "Next part",
+            "description": "next_link from the previous call; empty for the first",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
           }
         }
       },
@@ -751,14 +1231,17 @@
     },
     "app_secrets": {
       "title": "List app secrets and certificates",
-      "description": "Lists the client secrets and certificates of the app registrations in the tenant, one row for each, the ones that end soonest first. With ends_before it lists only those that end on or before that day (UTC). It needs the Application.Read.All application permission. It reads at most 10000 apps.",
+      "description": "Lists app registrations' client secrets and certificates, soonest to end first, from up to 10000 apps. Needs Application.Read.All.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "ends_before": {
             "type": "string",
-            "description": "only secrets and certificates that end on or before this day, such as 2027-01-31"
+            "title": "Ends by",
+            "description": "only those that end on or before this day (UTC)",
+            "x-help": "Shows only what ends on or before this day.",
+            "format": "date"
           }
         }
       },
@@ -884,7 +1367,7 @@
         "optional": true
       }
     ],
-    "output": "cel.bind(roles, 'roles' in token ? token.roles : [], cel.bind(wids, 'wids' in token ? token.wids : [], {'ok': true, 'tenant': text(conn.tenant_id), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Microsoft Graph', 'detail': host(text(first([conn.graph_base, 'https://graph.microsoft.com/v1.0'])))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in as ' + ('app_displayname' in token ? text(token.app_displayname) : 'the app ' + text(conn.client_id)), 'detail': 'Tenant ' + text(conn.tenant_id)}] + ('roles' in token || 'wids' in token ? [probe('allow.accounts', roles.exists(p, p in ['User.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can create, change and disable accounts', \"Can't create, change or disable accounts\", 'Grant the app the \"User.ReadWrite.All\" application permission in Microsoft Entra and give admin consent.', ['create_user', 'update_user', 'enable_user', 'disable_user', 'delete_user']), probe('allow.password', roles.exists(p, p in ['User-PasswordProfile.ReadWrite.All']) || wids.exists(w, w in ['fe930be7-5e62-47db-91af-98c3a49a38b1', '729827e3-9c14-49f7-bb1b-9608f156bbb8', '966707d0-3269-4727-9be2-8c3a10f19b9d', '7be44c8a-adaf-4e2a-84d6-ab2649e08a13', '62e90394-69f5-4237-9190-012177145e10']), 'Can reset passwords', \"Can't reset passwords\", 'Grant the app the \"User-PasswordProfile.ReadWrite.All\" application permission in Microsoft Entra and give admin consent, or assign it the User Administrator role.', ['set_password']), probe('allow.groups', roles.exists(p, p in ['GroupMember.ReadWrite.All', 'Group.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can change group members', \"Can't change group members\", 'Grant the app the \"GroupMember.ReadWrite.All\" application permission in Microsoft Entra and give admin consent.', ['group_add_member', 'group_remove_member']), probe('allow.licenses', roles.exists(p, p in ['User.ReadWrite.All', 'Directory.ReadWrite.All', 'LicenseAssignment.ReadWrite.All']), 'Can assign licences', \"Can't assign licences\", 'Grant the app the \"LicenseAssignment.ReadWrite.All\" application permission in Microsoft Entra and give admin consent.', ['assign_license', 'remove_license'])] : []), 'counts': {?'people': has(r.users_count) && r.users_count.status == 200.0 ? optional.of(r.users_count.body) : optional.none(), ?'groups': has(r.groups_count) && r.groups_count.status == 200.0 ? optional.of(r.groups_count.body) : optional.none()}}))"
+    "output": "cel.bind(roles, 'roles' in token ? token.roles : [], cel.bind(wids, 'wids' in token ? token.wids : [], {'ok': true, 'tenant': text(conn.tenant_id), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Microsoft Graph', 'detail': host(text(first([conn.graph_base, 'https://graph.microsoft.com/v1.0'])))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in', 'detail': ('app_displayname' in token ? text(token.app_displayname) : text(conn.client_id)) + ' · ' + text(conn.tenant_id)}] + ('roles' in token || 'wids' in token ? [probe('allow.people', roles.exists(p, p in ['User.Read.All', 'User.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All']) || wids.exists(w, w in ['fe930be7-5e62-47db-91af-98c3a49a38b1', '729827e3-9c14-49f7-bb1b-9608f156bbb8', '966707d0-3269-4727-9be2-8c3a10f19b9d', '7be44c8a-adaf-4e2a-84d6-ab2649e08a13', '62e90394-69f5-4237-9190-012177145e10']), 'Can list people', \"Can't list people: the permission User.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission User.Read.All and click Grant admin consent.', ['list_users', 'get_user']), probe('allow.accounts', roles.exists(p, p in ['User.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can create, change and disable accounts', \"Can't create, change or disable accounts: the permission User.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission User.ReadWrite.All and click Grant admin consent.', ['create_user', 'update_user', 'enable_user', 'disable_user', 'delete_user']), probe('allow.password', roles.exists(p, p in ['User-PasswordProfile.ReadWrite.All']) || wids.exists(w, w in ['fe930be7-5e62-47db-91af-98c3a49a38b1', '729827e3-9c14-49f7-bb1b-9608f156bbb8', '966707d0-3269-4727-9be2-8c3a10f19b9d', '7be44c8a-adaf-4e2a-84d6-ab2649e08a13', '62e90394-69f5-4237-9190-012177145e10']), 'Can reset passwords', \"Can't reset passwords: the permission User-PasswordProfile.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission User-PasswordProfile.ReadWrite.All and click Grant admin consent. Or give the app the User Administrator role.', ['set_password']), probe('allow.groups_read', roles.exists(p, p in ['GroupMember.Read.All', 'GroupMember.ReadWrite.All', 'Group.Read.All', 'Group.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All']), 'Can list groups and their members', \"Can't list groups and their members: the permission GroupMember.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission GroupMember.Read.All and click Grant admin consent.', ['list_groups', 'get_group', 'list_group_members']), probe('allow.user_groups', roles.exists(p, p in ['Directory.Read.All', 'Directory.ReadWrite.All']), \"Can list a person's groups\", \"Can't list a person's groups: the permission Directory.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Directory.Read.All and click Grant admin consent.', ['list_user_groups', 'get_group_member']), probe('allow.groups', roles.exists(p, p in ['GroupMember.ReadWrite.All', 'Group.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can change group members', \"Can't change group members: the permission GroupMember.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission GroupMember.ReadWrite.All and click Grant admin consent.', ['group_add_member', 'group_remove_member']), probe('allow.licenses_read', roles.exists(p, p in ['LicenseAssignment.Read.All', 'LicenseAssignment.ReadWrite.All', 'Organization.Read.All', 'Organization.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All']), 'Can list licences', \"Can't list licences: the permission LicenseAssignment.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission LicenseAssignment.Read.All and click Grant admin consent.', ['list_licenses']), probe('allow.licenses', roles.exists(p, p in ['LicenseAssignment.ReadWrite.All', 'User.ReadWrite.All', 'Directory.ReadWrite.All']), 'Can assign licences', \"Can't assign licences: the permission LicenseAssignment.ReadWrite.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission LicenseAssignment.ReadWrite.All and click Grant admin consent.', ['assign_license', 'remove_license']), probe('allow.apps', roles.exists(p, p in ['Application.Read.All', 'Application.ReadWrite.All', 'Directory.Read.All', 'Directory.ReadWrite.All']), 'Can list apps and when their secrets end', \"Can't list apps and when their secrets end: the permission Application.Read.All is missing\", 'In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Application.Read.All and click Grant admin consent.', ['list_apps', 'app_secrets'])] : []), 'counts': {?'people': has(r.users_count) && r.users_count.status == 200.0 ? optional.of(r.users_count.body) : optional.none(), ?'groups': has(r.groups_count) && r.groups_count.status == 200.0 ? optional.of(r.groups_count.body) : optional.none()}}))"
   },
   "discover": {
     "requests": [
@@ -933,6 +1416,25 @@
       "request": "In {system}, list the accounts that can't sign in, with their job title. Don't change anything yet.",
       "actions": [
         "list_users"
+      ],
+      "description": "List the accounts that can't sign in, with their job title.",
+      "family": "people",
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the accounts that are turned off",
+          "action": "list_users",
+          "input": {"filter": "'accountEnabled eq false'", "top": "999"},
+          "show": {
+            "label": "Accounts that are turned off (at most 999)",
+            "rows": "out.rows",
+            "columns": [
+              {"label": "Name", "value": "row.displayName"},
+              {"label": "Sign-in name", "value": "row.userPrincipalName"},
+              {"label": "Job title", "value": "row.jobTitle"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -941,6 +1443,29 @@
       "request": "In {system}, show each licence plan we pay for, how many are in use and how many are free.",
       "actions": [
         "list_licenses"
+      ],
+      "description": "Show each licence plan, how many are in use and how many are free.",
+      "family": "people",
+      "steps": [
+        {
+          "key": "plans",
+          "title": "Count the licences",
+          "action": "list_licenses",
+          "input": {},
+          "show": {
+            "label": "Licence plans",
+            "rows": "out.rows",
+            "columns": [
+              {"label": "Licence plan", "value": "row.skuPartNumber"},
+              {"label": "In use", "value": "row.consumed"},
+              {"label": "Bought", "value": "row.total"},
+              {
+                "label": "Free",
+                "value": "present(row.total) && present(row.consumed) ? string(int(row.total) - int(row.consumed)) : ''"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -992,6 +1517,54 @@
         "list_groups",
         "group_remove_member",
         "remove_license"
+      ],
+      "description": "Turn off someone's account and remove them from their groups; taking back licences is optional. It can be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who is leaving", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "licences",
+          "title": "See their licences",
+          "action": "get_user",
+          "when": "input.person.found",
+          "input": {"user_id": "input.person.id"},
+          "show": {
+            "label": "Their licences (one that comes from a group goes only when they leave the group)",
+            "rows": "objects(get(out.user, 'licenseAssignmentStates', [])).map(s, cel.bind(n, out.licences.filter(l, l.sku_id == get(s, 'skuId', '')), {'plan': size(n) > 0 ? n[0].plan : get(s, 'skuId', ''), 'group': get(s, 'assignedByGroup', null) != null}))",
+            "columns": [
+              {"label": "Licence plan", "value": "row.plan"},
+              {"label": "From a group", "value": "row.group"}
+            ]
+          }
+        },
+        {
+          "key": "off",
+          "title": "Turn off the account",
+          "action": "disable_user",
+          "when": "input.person.found && !(steps.licences.ok && get(steps.licences.out.user, 'accountEnabled', true) == false)",
+          "input": {"user_id": "input.person.id"},
+          "after_failure": true
+        },
+        {
+          "key": "groups",
+          "title": "Remove them from each group",
+          "action": "group_remove_member",
+          "optional": true,
+          "when": "input.person.found",
+          "each": "input.person.groups",
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "licences_out",
+          "title": "Take back the licences given to them directly",
+          "action": "remove_license",
+          "optional": true,
+          "off": true,
+          "after_failure": true,
+          "when": "input.person.found && steps.licences.ok",
+          "each": "steps.licences.ok ? objects(get(steps.licences.out.user, 'licenseAssignmentStates', [])).filter(s, get(s, 'assignedByGroup', null) == null).map(s, get(s, 'skuId', '')) : []",
+          "input": {"user_id": "input.person.id", "sku_id": "item"}
+        }
       ]
     },
     {
@@ -1148,6 +1721,153 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Microsoft account",
+      "recipe": "someone_joining",
+      "sign_in": "'https://myapps.microsoft.com'",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "list_users",
+          "input": {
+            "filter": "\"userPrincipalName eq '\" + (input.login.contains('@') ? input.login : input.email).replace(\"'\", \"''\") + \"'\""
+          },
+          "taken": "out.count > 0 ? (input.login.contains('@') ? input.login : input.email) : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "list_users",
+          "input": {
+            "filter": "\"mail eq '\" + input.email.replace(\"'\", \"''\") + \"' or userPrincipalName eq '\" + input.email.replace(\"'\", \"''\") + \"'\""
+          },
+          "taken": "out.count > 0 ? input.email : ''"
+        },
+        {
+          "key": "access",
+          "title": "Look up the groups of the colleague",
+          "action": "list_user_groups",
+          "input": {"user_id": "input.colleague.id"},
+          "when": "input.colleague.found",
+          "optional": true,
+          "show": {
+            "label": "Groups of the colleague",
+            "rows": "out.groups",
+            "columns": [
+              {"label": "Group", "value": "row.name"},
+              {"label": "incentru can add people", "value": "row.can_add ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_user",
+          "input": {
+            "display_name": "(input.first_name + ' ' + input.last_name).trim()",
+            "user_principal_name": "(input.login.contains('@') ? input.login : input.email)",
+            "mail_nickname": "(input.login.contains('@') ? input.login : input.email).split('@')[0]",
+            "password": "input.password",
+            "force_change_password": "true",
+            "fields": "present(input.last_name) ? {'givenName': input.first_name, 'surname': input.last_name} : {'givenName': input.first_name}"
+          }
+        },
+        {
+          "key": "groups",
+          "title": "Add them to the same groups",
+          "action": "group_add_member",
+          "input": {"group_id": "item.id", "user_id": "steps.create.out.user_id"},
+          "each": "get(steps.access, 'out.groups', []).filter(g, g.can_add && !g.admin && g.id in input.colleague.groups)",
+          "optional": true
+        },
+        {
+          "key": "admin",
+          "title": "Give them administrator rights",
+          "action": "group_add_member",
+          "input": {"group_id": "item.id", "user_id": "steps.create.out.user_id"},
+          "each": "get(steps.access, 'out.groups', []).filter(g, g.can_add && (g.admin || g.id in input.colleague.admin_groups))",
+          "optional": true,
+          "off": true,
+          "admin": true
+        }
+      ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their groups",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "mine",
+          "title": "Look up their groups",
+          "action": "list_user_groups",
+          "input": {"user_id": "input.person.id"},
+          "show": {
+            "label": "Their groups",
+            "rows": "out.groups",
+            "columns": [
+              {"label": "Group", "value": "row.name"},
+              {"label": "incentru can change it", "value": "row.can_add ? 'yes' : 'no'"},
+              {"label": "Administrator rights", "value": "row.admin ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "theirs",
+          "title": "Look up the groups of the colleague",
+          "action": "list_user_groups",
+          "input": {"user_id": "input.colleague.id"},
+          "show": {
+            "label": "Groups of the colleague",
+            "rows": "out.groups",
+            "columns": [
+              {"label": "Group", "value": "row.name"},
+              {"label": "incentru can change it", "value": "row.can_add ? 'yes' : 'no'"},
+              {"label": "Administrator rights", "value": "row.admin ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "leave",
+          "title": "Take them out of the old team's groups",
+          "action": "group_remove_member",
+          "each": "get(steps.mine, 'out.groups', []).filter(g, g.can_add && g.admin == false && g.id in input.person.old_groups).map(g, g.id)",
+          "optional": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "group_remove_member",
+          "each": "get(steps.mine, 'out.groups', []).filter(g, g.can_add && (g.id in input.person.old_admin_groups || g.admin == true && g.id in input.person.old_groups)).map(g, g.id)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "join",
+          "title": "Add them to the new team's groups",
+          "action": "group_add_member",
+          "each": "get(steps.theirs, 'out.groups', []).filter(g, g.can_add && g.admin == false && g.id in input.person.new_groups).map(g, g.id)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "group_add_member",
+          "each": "get(steps.theirs, 'out.groups', []).filter(g, g.can_add && (g.id in input.person.new_admin_groups || g.admin == true && g.id in input.person.new_groups)).map(g, g.id)",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        }
+      ]
     }
   ],
   "index": {
@@ -1156,7 +1876,8 @@
         "kind": "person",
         "label": "Users",
         "action": "list_users",
-        "input": {"top": "999"},
+        "input": {"top": "999",
+        "with_admins": "true"},
         "rows": "out.rows",
         "next": {"input": "next_link", "value": "out.next_link"},
         "fields": {
@@ -1164,8 +1885,9 @@
           "title": "row.displayName",
           "email": "row.mail",
           "login": "row.userPrincipalName",
-          "off": "row.accountEnabled == false",
-          "created": "row.createdDateTime"
+          "off": "row.accountEnabled == null ? null : dyn(row.accountEnabled == false)",
+          "created": "row.createdDateTime",
+          "admin": "row.admin"
         },
         "facts": [{"label": "Job title", "value": "row.jobTitle"}]
       },
@@ -1180,7 +1902,8 @@
           "id": "row.id",
           "title": "row.displayName",
           "email": "row.mail",
-          "created": "row.createdDateTime"
+          "created": "row.createdDateTime",
+          "admin": "row.isAssignableToRole"
         },
         "facts": [{"label": "Security group", "value": "string(get(row, 'securityEnabled'))"}],
         "members": {
@@ -1247,11 +1970,8 @@
       "https://graph.microsoft.com/v1.0": "https://graph.microsoft.com/v1.0",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
-      "Sign in to the Microsoft Entra admin center as an administrator who can register applications.": "Conectează-te în Microsoft Entra admin center ca administrator care poate înregistra aplicații.",
-      "Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.": "Deschide Entra ID → App registrations → New registration, dă-i numele incentru și apasă Register. Copiază Application (client) ID și Directory (tenant) ID de pe pagina Overview.",
       "Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.": "Deschide Certificates & secrets → Client secrets → New client secret, apasă Add și copiază Value.",
       "Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.": "Apasă Grant admin consent for your organisation. Pentru resetarea parolelor sau dezactivarea administratorilor, aplicația are nevoie și de un rol în director, precum User Administrator.",
-      "Paste the tenant ID, the client ID and the secret value here.": "Lipește aici ID-ul tenantului, ID-ul clientului și valoarea secretului.",
       "Microsoft did not accept the sign-in, or the app is not allowed to do this.": "Microsoft nu a acceptat autentificarea sau aplicația nu are voie să facă asta.",
       "Check that the client secret has not expired, and that you pasted its Value and not its Secret ID (App registrations → your app → Certificates & secrets). Then open API permissions and click Grant admin consent for your organisation; every permission should show Granted.": "Verifică dacă secretul clientului nu a expirat și dacă ai lipit Value, nu Secret ID (App registrations → aplicația ta → Certificates & secrets). Apoi deschide API permissions și apasă Grant admin consent for your organisation; fiecare permisiune trebuie să arate Granted.",
       "A setting is missing.": "Lipsește o setare.",
@@ -1297,8 +2017,8 @@
       "Account": "Cont",
       "exists": "există",
       "deleted": "șters",
-      "Group": "Grup",
-      "Password": "Parolă",
+      "Group": "Grupul",
+      "Password": "Parola",
       "changed": "schimbată",
       "New password at next sign-in": "Parolă nouă la următoarea autentificare",
       "asked for": "cerută",
@@ -1334,10 +2054,140 @@
       "Turned on": "Pornită",
       "Assignment required": "Atribuire necesară",
       "Publisher": "Editor",
-      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps and their secrets and certificates.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions și adaugă User.ReadWrite.All pentru acțiunile cu utilizatori, Group.ReadWrite.All pentru grupuri și Organization.Read.All pentru licențe. Opțional adaugă Application.Read.All, doar pentru a lista aplicațiile, secretele și certificatele lor.",
       "List app secrets and certificates": "Listează secretele și certificatele aplicațiilor",
       "App secrets and certificates running out": "Secrete și certificate de aplicații care expiră",
-      "App secrets and certificates in {system} that stop working within 30 days: {count}": "Secrete și certificate de aplicații din {system} care nu vor mai funcționa în următoarele 30 de zile: {count}"
+      "App secrets and certificates in {system} that stop working within 30 days: {count}": "Secrete și certificate de aplicații din {system} care nu vor mai funcționa în următoarele 30 de zile: {count}",
+      "List the accounts that can't sign in, with their job title.": "Listează conturile care nu se pot autentifica, cu funcția fiecăruia.",
+      "Find the accounts that are turned off": "Găsește conturile dezactivate",
+      "Accounts that are turned off (at most 999)": "Conturi dezactivate (cel mult 999)",
+      "Show each licence plan, how many are in use and how many are free.": "Arată fiecare plan de licențe, câte sunt folosite și câte sunt libere.",
+      "Count the licences": "Numără licențele",
+      "Licence plans": "Planuri de licențe",
+      "Licence plan": "Planul de licență",
+      "In use": "Folosite",
+      "Bought": "Cumpărate",
+      "Free": "Libere",
+      "Turn off someone's account and remove them from their groups; taking back licences is optional. It can be undone.": "Dezactivează contul cuiva și îl scoate din grupuri; retragerea licențelor este opțională. Se poate anula.",
+      "Who is leaving": "Cine pleacă",
+      "See their licences": "Vezi licențele persoanei",
+      "Their licences (one that comes from a group goes only when they leave the group)": "Licențele persoanei (cele primite printr-un grup dispar doar la ieșirea din grup)",
+      "From a group": "Printr-un grup",
+      "Take back the licences given to them directly": "Retrage licențele atribuite direct",
+      "Lists users, optionally those whose name or address starts with a text or match an OData filter.": "Listează utilizatorii, opțional doar pe cei al căror nume sau adresă începe cu un text ori care se potrivesc cu un filtru OData.",
+      "Reads one user's record, with whether they can sign in and the licence plans they have.": "Citește fișa unui utilizator: dacă se poate conecta și ce planuri de licențe are.",
+      "Creates a user with an initial password.": "Creează un utilizator cu o parolă inițială.",
+      "Changes fields of a user.": "Modifică datele unui utilizator.",
+      "Stops a user from signing in. An account that is already turned off is left as it is.": "Blochează conectarea unui utilizator. Un cont deja oprit rămâne neschimbat.",
+      "Deletes a user; Entra ID keeps it recoverable for a limited time.": "Șterge un utilizator; Entra ID îl mai păstrează o perioadă limitată, în care poate fi recuperat.",
+      "Sets a new password for a user.": "Setează o parolă nouă pentru un utilizator.",
+      "Lists groups, optionally those whose name or mail starts with a text or match an OData filter.": "Listează grupurile, opțional doar pe cele al căror nume sau e-mail începe cu un text ori care se potrivesc cu un filtru OData.",
+      "Reads one group's record.": "Citește fișa unui grup.",
+      "Lists the people and other items that belong to one group.": "Listează persoanele și celelalte elemente dintr-un grup.",
+      "Adds a user to a group.": "Adaugă un utilizator într-un grup.",
+      "Removes a user from a group; does nothing if they are not a member.": "Scoate un utilizator dintr-un grup; nu face nimic dacă nu e membru.",
+      "Lists the licence plans the tenant has, with how many are in use.": "Listează planurile de licențe ale organizației și câte sunt folosite din fiecare.",
+      "Gives a user a licence plan.": "Dă unui utilizator un plan de licență.",
+      "Takes a licence plan from a user.": "Ia unui utilizator un plan de licență.",
+      "Search": "Caută",
+      "Shows users whose name, sign-in name or email starts with this.": "Arată utilizatorii al căror nume, nume de conectare sau e-mail începe cu acest text.",
+      "Filter": "Filtru",
+      "An OData filter, such as accountEnabled eq true; if filled in, the search is ignored.": "Un filtru OData, de exemplu accountEnabled eq true; dacă îl completezi, căutarea e ignorată.",
+      "How many": "Câte",
+      "The most to show at once, up to 999; 100 if left empty.": "Câte să arate cel mult odată, până la 999; 100, dacă lași gol.",
+      "Next part": "Partea următoare",
+      "Only for a long list: paste what the answer before gave as the next part.": "Doar pentru o listă lungă: lipește ce a dat răspunsul anterior ca parte următoare.",
+      "Shows groups whose name or email starts with this.": "Arată grupurile al căror nume sau e-mail începe cu acest text.",
+      "An OData filter; if filled in, the search is ignored.": "Un filtru OData; dacă îl completezi, căutarea e ignorată.",
+      "Person": "Persoana",
+      "The account of the person.": "Contul persoanei.",
+      "The name people see, such as Ada Example.": "Numele pe care îl văd ceilalți, de exemplu Ada Example.",
+      "The address the person signs in with, such as ada@example.org.": "Adresa cu care se conectează persoana, de exemplu ada@example.org.",
+      "Mail alias": "Aliasul de e-mail",
+      "The short name used for their email, such as ada.": "Numele scurt folosit pentru e-mailul persoanei, de exemplu ada.",
+      "The first password; Entra ID needs one to create the account.": "Prima parolă; Entra ID cere una ca să creeze contul.",
+      "Can sign in": "Se poate conecta",
+      "Lets the person sign in right away; on unless you turn it off.": "Permite conectarea de la început; e pornit dacă nu îl oprești.",
+      "Change password at sign-in": "Parolă nouă la conectare",
+      "Asks for a new password at the first sign-in; on unless you turn it off.": "Cere o parolă nouă la prima conectare; e pornit dacă nu îl oprești.",
+      "More details": "Alte date",
+      "Other details in JSON, with the field names Microsoft Graph uses.": "Alte date în JSON, cu numele de câmpuri folosite de Microsoft Graph.",
+      "Changes": "Modificări",
+      "What to change, in JSON, with the field names Microsoft Graph uses.": "Ce să schimbe, în JSON, cu numele de câmpuri folosite de Microsoft Graph.",
+      "The new password.": "Parola nouă.",
+      "Asks for a new password at the next sign-in; on unless you turn it off.": "Cere o parolă nouă la următoarea conectare; e pornit dacă nu îl oprești.",
+      "Ends by": "Expiră până la",
+      "Shows only what ends on or before this day.": "Arată doar ce expiră până în această zi inclusiv.",
+      "The plan's ID, shown as skuId by “List licences”.": "ID-ul planului, apărut ca skuId în „Listează licențele”.",
+      "Services to turn off": "Servicii de oprit",
+      "IDs of services in the plan to leave turned off; none if left empty.": "ID-urile serviciilor din plan care rămân oprite; niciunul, dacă lași gol.",
+      "Lists the apps people sign in to, whether each is on and whether people must be assigned to it. Needs Application.Read.All.": "Listează aplicațiile în care se conectează oamenii: dacă fiecare e pornită și dacă accesul trebuie atribuit. Are nevoie de Application.Read.All.",
+      "Lists app registrations' client secrets and certificates, soonest to end first, from up to 10000 apps. Needs Application.Read.All.": "Listează secretele client și certificatele din înregistrările de aplicații, întâi cele care expiră cel mai curând, din cel mult 10000 de aplicații. Are nevoie de Application.Read.All.",
+      "The group to read.": "Grupul de citit.",
+      "The group whose members to list.": "Grupul ai cărui membri să-i listeze.",
+      "The group to add the person to.": "Grupul în care adaugi persoana.",
+      "The group to remove the person from.": "Grupul din care scoți persoana.",
+      "List a user's groups": "Listează grupurile unui utilizator",
+      "Make their Microsoft account": "Fă-i contul Microsoft",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Add them to the same groups": "Adaugă-l în aceleași grupuri",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Look up the groups of the colleague": "Caută grupurile colegului",
+      "Groups of the colleague": "Grupurile colegului",
+      "Whose groups to list.": "Grupurile cui să fie listate.",
+      "incentru can add people": "incentru poate adăuga persoane",
+      "Lists the groups a user is a direct member of. can_add is false for groups whose members cannot be changed here: dynamic ones, ones synced from a local directory, and mail groups that are not Microsoft 365 groups. admin says that the group can hold administrator roles.": "Listează grupurile în care un utilizator este membru direct. can_add este false la grupurile ai căror membri nu pot fi schimbați aici: cele dinamice, cele sincronizate dintr-un director local și grupurile de e-mail care nu sunt grupuri Microsoft 365. admin arată că grupul poate avea roluri de administrator.",
+      "See if someone is in a group": "Vezi dacă cineva este într-un grup",
+      "Says whether a user was added to a group directly, with the names of both.": "Spune dacă un utilizator a fost adăugat direct într-un grup, cu numele amândurora.",
+      "Who to look for in the group.": "Pe cine să cauți în grup.",
+      "The group to look in.": "Grupul în care cauți.",
+      "Lets a user sign in. An account that is already turned on is left as it is.": "Lasă un utilizator să se conecteze. Un cont deja pornit rămâne cum este.",
+      "Open App registrations": "Deschide App registrations",
+      "The quickest way is a script that you run yourself in Azure Cloud Shell, which needs an Azure subscription. It asks what incentru may do, makes the app registration and its client secret, and shows the page where the permissions are accepted. Accepting them takes a Global Administrator or a Privileged Role Administrator. One run also covers Microsoft 365, with the same app. What it makes, and how to remove it: https://github.com/InCentru/integrations/blob/main/setup/README.md": "Cel mai rapid este un script pe care îl rulezi chiar tu în Azure Cloud Shell, care are nevoie de un abonament Azure. Te întreabă ce are voie să facă incentru, înregistrează aplicația, îi creează secretul și îți arată pagina pe care se acceptă permisiunile. Le poate accepta un Global Administrator sau un Privileged Role Administrator. O singură rulare acoperă și Microsoft 365, cu aceeași aplicație. Ce creează și cum îl ștergi: https://github.com/InCentru/integrations/blob/main/setup/README.md",
+      "Open https://shell.azure.com, choose Bash and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/39fca28c6b3dffb34b8d21efad75c4003d3ab50c/setup/microsoft.sh -o incentru.sh && bash incentru.sh": "Deschide https://shell.azure.com, alege Bash și lipește linia asta: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/39fca28c6b3dffb34b8d21efad75c4003d3ab50c/setup/microsoft.sh -o incentru.sh && bash incentru.sh",
+      "Copy the whole block the script ends with and paste it into the Client secret field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: tenant_id is the Directory (tenant) ID, client_id the Application (client) ID, and client_secret the Client secret.": "Copiază tot blocul cu care se încheie scriptul și lipește-l în câmpul Client secret: aplicația completează celelalte câmpuri. Dacă a ta nu face asta, copiază valoarea fiecărei linii în câmpul ei: tenant_id este Directory (tenant) ID, client_id este Application (client) ID, iar client_secret este Client secret.",
+      "Without the script, or without an Azure subscription: open the page with the link by the Application (client) ID field as an administrator who can register applications. Click New registration, type incentru as the name and click Register. Copy the Application (client) ID and the Directory (tenant) ID.": "Fără script sau fără abonament Azure: deschide pagina cu linkul de lângă câmpul Application (client) ID, ca administrator care poate înregistra aplicații. Apasă New registration, scrie incentru ca nume și apasă Register. Copiază Application (client) ID și Directory (tenant) ID.",
+      "Open API permissions → Add a permission → Microsoft Graph → Application permissions. To look, add User.Read.All (people), GroupMember.Read.All (groups and their members), Directory.Read.All (the groups of a person, also to give a new person the groups of a colleague), LicenseAssignment.Read.All (licences) and Application.Read.All (apps, and when their secrets end). To change things, also add User.ReadWrite.All (people and their licences), User-PasswordProfile.ReadWrite.All (passwords) and GroupMember.ReadWrite.All (group members). Only to add people to groups that can hold administrator roles: RoleManagement.ReadWrite.Directory.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions. Ca să te uiți, adaugă User.Read.All (persoane), GroupMember.Read.All (grupuri și membrii lor), Directory.Read.All (grupurile unei persoane, și ca să dea unei persoane noi grupurile unui coleg), LicenseAssignment.Read.All (licențe) și Application.Read.All (aplicații și când li se termină secretele). Ca să faci schimbări, adaugă și User.ReadWrite.All (persoane și licențele lor), User-PasswordProfile.ReadWrite.All (parole) și GroupMember.ReadWrite.All (membrii grupurilor). Doar ca să adauge persoane în grupuri care pot avea roluri de administrator: RoleManagement.ReadWrite.Directory.",
+      "Change their groups": "Schimbă-i grupurile",
+      "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Add them to the new team's groups": "Adaugă-l în grupurile echipei noi",
+      "Look up their groups": "Caută grupurile lor",
+      "Their groups": "Grupurile lor",
+      "Administrator rights": "Drepturi de administrator",
+      "incentru can change it": "incentru îl poate schimba",
+      "Show administrators": "Arată administratorii",
+      "Also say who has administrator rights, when the account may see it.": "Spune și cine are drepturi de administrator, dacă există dreptul de a vedea asta.",
+      "Can assign licences": "Poate atribui licențe",
+      "Can change group members": "Poate modifica membrii grupurilor",
+      "Can create, change and disable accounts": "Poate crea, modifica și dezactiva conturi",
+      "Can list a person's groups": "Poate lista grupurile unei persoane",
+      "Can list apps and when their secrets end": "Poate lista aplicațiile și când expiră secretele lor",
+      "Can list groups and their members": "Poate lista grupurile și membrii lor",
+      "Can list licences": "Poate lista licențele",
+      "Can list people": "Poate lista persoanele",
+      "Can reset passwords": "Poate reseta parole",
+      "Can't assign licences: the permission LicenseAssignment.ReadWrite.All is missing": "Nu poate atribui licențe: lipsește permisiunea LicenseAssignment.ReadWrite.All",
+      "Can't change group members: the permission GroupMember.ReadWrite.All is missing": "Nu poate modifica membrii grupurilor: lipsește permisiunea GroupMember.ReadWrite.All",
+      "Can't create, change or disable accounts: the permission User.ReadWrite.All is missing": "Nu poate crea, modifica sau dezactiva conturi: lipsește permisiunea User.ReadWrite.All",
+      "Can't list a person's groups: the permission Directory.Read.All is missing": "Nu poate lista grupurile unei persoane: lipsește permisiunea Directory.Read.All",
+      "Can't list apps and when their secrets end: the permission Application.Read.All is missing": "Nu poate lista aplicațiile și când expiră secretele lor: lipsește permisiunea Application.Read.All",
+      "Can't list groups and their members: the permission GroupMember.Read.All is missing": "Nu poate lista grupurile și membrii lor: lipsește permisiunea GroupMember.Read.All",
+      "Can't list licences: the permission LicenseAssignment.Read.All is missing": "Nu poate lista licențele: lipsește permisiunea LicenseAssignment.Read.All",
+      "Can't list people: the permission User.Read.All is missing": "Nu poate lista persoanele: lipsește permisiunea User.Read.All",
+      "Can't reset passwords: the permission User-PasswordProfile.ReadWrite.All is missing": "Nu poate reseta parole: lipsește permisiunea User-PasswordProfile.ReadWrite.All",
+      "In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Application.Read.All and click Grant admin consent.": "În centrul de administrare Microsoft Entra (entra.microsoft.com), deschide App registrations → aplicația ta → API permissions, adaugă permisiunea de aplicație Application.Read.All și apasă Grant admin consent.",
+      "In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission Directory.Read.All and click Grant admin consent.": "În centrul de administrare Microsoft Entra (entra.microsoft.com), deschide App registrations → aplicația ta → API permissions, adaugă permisiunea de aplicație Directory.Read.All și apasă Grant admin consent.",
+      "In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission GroupMember.Read.All and click Grant admin consent.": "În centrul de administrare Microsoft Entra (entra.microsoft.com), deschide App registrations → aplicația ta → API permissions, adaugă permisiunea de aplicație GroupMember.Read.All și apasă Grant admin consent.",
+      "In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission GroupMember.ReadWrite.All and click Grant admin consent.": "În centrul de administrare Microsoft Entra (entra.microsoft.com), deschide App registrations → aplicația ta → API permissions, adaugă permisiunea de aplicație GroupMember.ReadWrite.All și apasă Grant admin consent.",
+      "In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission LicenseAssignment.Read.All and click Grant admin consent.": "În centrul de administrare Microsoft Entra (entra.microsoft.com), deschide App registrations → aplicația ta → API permissions, adaugă permisiunea de aplicație LicenseAssignment.Read.All și apasă Grant admin consent.",
+      "In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission LicenseAssignment.ReadWrite.All and click Grant admin consent.": "În centrul de administrare Microsoft Entra (entra.microsoft.com), deschide App registrations → aplicația ta → API permissions, adaugă permisiunea de aplicație LicenseAssignment.ReadWrite.All și apasă Grant admin consent.",
+      "In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission User-PasswordProfile.ReadWrite.All and click Grant admin consent. Or give the app the User Administrator role.": "În centrul de administrare Microsoft Entra (entra.microsoft.com), deschide App registrations → aplicația ta → API permissions, adaugă permisiunea de aplicație User-PasswordProfile.ReadWrite.All și apasă Grant admin consent. Sau dă-i aplicației rolul User Administrator.",
+      "In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission User.Read.All and click Grant admin consent.": "În centrul de administrare Microsoft Entra (entra.microsoft.com), deschide App registrations → aplicația ta → API permissions, adaugă permisiunea de aplicație User.Read.All și apasă Grant admin consent.",
+      "In the Microsoft Entra admin center (entra.microsoft.com), open App registrations → your app → API permissions, add the application permission User.ReadWrite.All and click Grant admin consent.": "În centrul de administrare Microsoft Entra (entra.microsoft.com), deschide App registrations → aplicația ta → API permissions, adaugă permisiunea de aplicație User.ReadWrite.All și apasă Grant admin consent.",
+      "Reached Microsoft Graph": "S-a conectat la Microsoft Graph",
+      "Signed in": "Autentificat"
     }
   },
   "watches": [

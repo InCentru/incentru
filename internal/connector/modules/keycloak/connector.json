@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 9,
+  "language": 18,
   "key": "keycloak",
   "name": "Keycloak",
-  "version": "1.9.0",
+  "version": "1.19.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.",
@@ -43,7 +43,11 @@
         "type": "string",
         "group": "simple",
         "help": "The client incentru signs in with. Use the client you made for incentru when you give a client secret; otherwise a public client such as admin-cli. Empty means admin-cli.",
-        "placeholder": "incentru"
+        "placeholder": "incentru",
+        "link": {
+          "label": "Create a client in Keycloak",
+          "url": "{server_url}/admin/master/console/#/{realm}/clients/add-client"
+        }
       },
       {
         "key": "client_secret",
@@ -98,12 +102,12 @@
       }
     ],
     "setup": [
-      "Sign in to the Keycloak admin console. Choose either a client with a secret (preferred) or an admin user; fill in one of the two, not both.",
-      "For a client: open Clients in the realm you want to manage and create a client for incentru. Turn on Client authentication and Service accounts roles.",
-      "Open the client's Service accounts roles tab and assign the realm-management roles manage-users and view-users. Also add query-groups and view-realm if the actions need to list groups and roles.",
-      "For sessions, failed sign-ins and clients also assign view-events and view-clients; only those actions need them. Failed sign-ins are recorded only from the moment user events are on (Realm settings → Events).",
+      "Fill in the server address and the realm, sign in to Keycloak as an administrator and open the page with the link by the Client ID field.",
+      "Type incentru as the Client ID and click Next. Turn on Client authentication and Service accounts roles, turn the other flows off, then click Next and Save.",
+      "Open the client's Service accounts roles tab and assign these realm-management roles: manage-users (accounts, passwords and groups), view-users, query-groups and view-realm (groups and roles), view-clients (clients, and which groups give administrator rights), view-events (failed sign-ins). Add manage-realm only to sync user federations.",
       "Open the client's Credentials tab and copy the Client Secret.",
-      "Paste the server address, the realm name, the client ID and the client secret here. If you use an admin user instead, give its username and password and leave the client secret empty."
+      "Failed sign-ins are recorded only from the moment user events are on: Realm settings → Events.",
+      "Instead of a client you can give an admin user's username and password; then leave the client secret empty."
     ],
     "problems": {
       "denied": {
@@ -120,20 +124,55 @@
       }
     }
   },
+  "recognise": {
+    "is": "a Keycloak server",
+    "home": "text.contains('Keycloak Administration Console')",
+    "path": "/realms/master",
+    "if": "get(body, 'realm') == 'master' && present(get(body, 'public_key'))",
+    "set": {
+      "server_url": "address"
+    }
+  },
   "capabilities": ["test", "discover", "classify", "search"],
   "privacy": {"preset": "hide-people"},
   "actions": {
     "list_users": {
       "title": "List users",
-      "description": "Lists the realm's users, optionally matching a search text, fetching as many pages as max needs, optionally with each user's groups. Returns the full records and a short row for each.",
+      "description": "Lists the realm's users, optionally matching a search text or with their groups. Returns the full records and a short row for each.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "search": {"type": "string", "description": "only users or groups matching this text"},
-          "first": {"type": "integer", "description": "how many to skip, for paging; 0 starts at the beginning"},
-          "max": {"type": "integer", "description": "the most to return, up to 1000; 100 by default"},
-          "with_groups": {"type": "boolean", "description": "also list each user's groups, by name"}
+          "search": {
+            "type": "string",
+            "title": "Search",
+            "description": "only users matching this text",
+            "x-help": "Shows only users matching this text."
+          },
+          "with_groups": {
+            "type": "boolean",
+            "title": "Show groups",
+            "description": "also list each user's groups, by name",
+            "x-help": "Also list each person's groups."
+          },
+          "max": {
+            "type": "integer",
+            "title": "How many",
+            "description": "the most to return, up to 1000; 100 by default",
+            "x-help": "The most to show, up to 1000; 100 if left empty."
+          },
+          "first": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many to skip; 0 by default",
+            "x-help": "Only for a long list: how many results to skip, such as 100 for the second part."
+          },
+          "with_admins": {
+            "type": "boolean",
+            "title": "Show administrators",
+            "description": "also say who has the realm's administrator role, when the client may see it",
+            "x-help": "Also say who has administrator rights, when the account may see it."
+          }
         }
       },
       "output_schema": {
@@ -150,8 +189,14 @@
                 "email": {"type": "string"},
                 "firstName": {"type": "string"},
                 "lastName": {"type": "string"},
-                "enabled": {"type": "boolean"},
-                "groups": {"type": "array", "items": {"type": "string"}}
+                "enabled": {
+                  "type": ["boolean", "null"]
+                },
+                "groups": {"type": "array", "items": {"type": "string"}},
+                "admin": {
+                  "type": ["boolean", "null"],
+                  "description": "true for someone with the realm's administrator role; otherwise empty, because rights given through a group don't show"
+                }
               }
             }
           },
@@ -167,9 +212,11 @@
         "email": "personal",
         "firstname": "personal",
         "lastname": "personal",
-        "groups": "personal"
+        "groups": "personal",
+        "admin": "organisational"
       },
-      "defaults": {"search": null, "first": 0, "max": 100, "with_groups": false},
+      "defaults": {"search": null, "first": 0, "max": 100, "with_groups": false,
+      "with_admins": false},
       "requests": [
         {
           "name": "list",
@@ -197,9 +244,53 @@
           "method": "GET",
           "path": "'/users/' + seg(item.id) + '/groups'",
           "query": {"briefRepresentation": "true"}
+        },
+        {
+          "name": "console",
+          "when": "input.with_admins == true && text(conn.realm) != 'master'",
+          "method": "GET",
+          "path": "'/clients'",
+          "query": {
+            "clientId": "'realm-management'"
+          },
+          "ok_status": [403]
+        },
+        {
+          "name": "admins",
+          "when": "'console' in r && r.console.status == 200 && size(objects(r.console.body)) > 0",
+          "path": "'/clients/' + seg(objects(r.console.body)[0].id) + '/roles/realm-admin/users'",
+          "method": "GET",
+          "query": {
+            "first": "page.offset",
+            "max": "page.size"
+          },
+          "ok_status": [403, 404],
+          "paginate": {
+            "type": "offset",
+            "items": "resp.status == 200 ? objects(resp.body) : []",
+            "size": "100",
+            "limit": "10000"
+          }
+        },
+        {
+          "name": "master_admins",
+          "when": "input.with_admins == true && text(conn.realm) == 'master'",
+          "path": "'/roles/admin/users'",
+          "method": "GET",
+          "query": {
+            "first": "page.offset",
+            "max": "page.size"
+          },
+          "ok_status": [403, 404],
+          "paginate": {
+            "type": "offset",
+            "items": "resp.status == 200 ? objects(resp.body) : []",
+            "size": "100",
+            "limit": "10000"
+          }
         }
       ],
-      "output": "cel.bind(users, r.list.items, {'users': users, 'rows': input.with_groups == true ? r.groups.map(g, {'id': get(g.item, 'id'), 'username': get(g.item, 'username'), 'email': get(g.item, 'email'), 'firstName': get(g.item, 'firstName'), 'lastName': get(g.item, 'lastName'), 'enabled': 'enabled' in g.item ? g.item.enabled : true, 'groups': objects(g.body).map(x, get(x, 'name'))}) : users.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email'), 'firstName': get(u, 'firstName'), 'lastName': get(u, 'lastName'), 'enabled': 'enabled' in u ? u.enabled : true}), 'count': size(users), 'next_first': size(users) >= math.least(int(input.max), 1000) ? dyn(int(input.first) + size(users)) : null})"
+      "output": "cel.bind(adm, ('admins' in r ? r.admins.items : 'master_admins' in r ? r.master_admins.items : []).map(x, get(x, 'id')), cel.bind(users, input.with_admins == true ? uniqueBy(uniqueBy(adm.map(i, dyn({'id': i, 'admin': true})) + r.list.items, 'id').filter(u, get(u, 'admin') != true).map(u, merge(u, {'admin': null})) + r.list.items.map(u, merge(u, {'admin': true})), 'id') : r.list.items, {'users': users, 'rows': input.with_groups == true ? r.groups.map(g, {'id': get(g.item, 'id'), 'username': get(g.item, 'username'), 'email': get(g.item, 'email'), 'firstName': get(g.item, 'firstName'), 'lastName': get(g.item, 'lastName'), 'enabled': get(g.item, 'enabled'), 'admin': get(g.item, 'id') in adm ? dyn(true) : null, 'groups': objects(g.body).map(x, get(x, 'name'))}) : users.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email'), 'firstName': get(u, 'firstName'), 'lastName': get(u, 'lastName'), 'enabled': get(u, 'enabled'), 'admin': get(u, 'admin')}), 'count': size(users), 'next_first': size(users) >= math.least(int(input.max), 1000) ? dyn(int(input.first) + size(users)) : null}))"
     },
     "get_user": {
       "title": "Get a user",
@@ -207,7 +298,16 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {"type": "object", "properties": {"user": {"type": "object"}}},
@@ -222,19 +322,73 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "username": {"type": "string", "description": "the login name, such as ada.example"},
-          "enabled": {"type": "boolean", "description": "whether the user may sign in; true by default"},
-          "email": {"type": "string", "description": "the email address, such as ada@example.org"},
-          "first_name": {"type": "string", "description": "the given name"},
-          "last_name": {"type": "string", "description": "the family name"},
-          "email_verified": {"type": "boolean", "description": "whether the email address counts as verified"},
-          "attributes": {"type": "object", "description": "custom attributes, each name with a list of values"},
-          "fields": {"type": "object", "description": "other fields of the user record to set, as Keycloak names them"}
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "such as ada.example",
+            "x-help": "The name the person signs in with, such as ada.example."
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Can sign in",
+            "description": "whether the user may sign in; true by default",
+            "x-help": "Lets the person sign in; on unless you turn it off.",
+            "x-more": true
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "such as ada@example.org",
+            "x-help": "The person's email address, such as ada@example.org."
+          },
+          "first_name": {"type": "string", "title": "First name"},
+          "last_name": {"type": "string", "title": "Last name"},
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "the first password; without one the user cannot sign in until one is set",
+            "x-help": "The first password; leave empty to set one later."
+          },
+          "temporary_password": {
+            "type": "boolean",
+            "title": "Ask for new password",
+            "description": "whether Keycloak asks for a new password at the first sign-in; true by default",
+            "x-help": "Has the person choose their own password when they first sign in.",
+            "x-more": true
+          },
+          "email_verified": {
+            "type": "boolean",
+            "title": "Email is verified",
+            "description": "whether the email address counts as verified",
+            "x-help": "Marks the email address as already checked.",
+            "x-more": true
+          },
+          "attributes": {
+            "type": "object",
+            "title": "Custom attributes",
+            "description": "custom attributes, each name with a list of values",
+            "x-help": "Your own attributes in JSON, each with a list of values.",
+            "x-more": true
+          },
+          "fields": {
+            "type": "object",
+            "title": "More details",
+            "description": "other fields of the user record to set, as Keycloak names them",
+            "x-help": "Other details in JSON, with the field names Keycloak uses.",
+            "x-more": true
+          }
         },
         "required": ["username"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "created": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier"},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "created": {"type": "boolean"},
+          "must_change": {"type": "boolean", "description": "whether Keycloak asks for a new password at the first sign-in"}
+        }
+      },
+      "classes": {"user_id": "identifier", "must_change": "organisational"},
       "defaults": {
         "enabled": true,
         "email": null,
@@ -242,17 +396,23 @@
         "last_name": null,
         "email_verified": null,
         "attributes": null,
-        "fields": null
+        "fields": null,
+        "password": null,
+        "temporary_password": true
       },
       "require": ["username"],
       "vars": [
         {
           "name": "rep",
           "expr": "merge(merge(merge({'username': input.username, 'enabled': truthy(input.enabled)}, compact({'email': input.email, 'firstName': input.first_name, 'lastName': input.last_name, 'emailVerified': input.email_verified})), type(input.attributes) == map ? {'attributes': input.attributes} : {}), obj(input.fields))"
+        },
+        {
+          "name": "login",
+          "expr": "present(input.password) ? {'credentials': [{'type': 'password', 'value': input.password, 'temporary': input.temporary_password != false}]} : {}"
         }
       ],
       "requests": [
-        {"name": "create", "method": "POST", "path": "'/users'", "json": "v.rep"},
+        {"name": "create", "method": "POST", "path": "'/users'", "json": "merge(v.rep, v.login)"},
         {
           "name": "lookup",
           "when": "!truthy(get(r.create, 'headers.location'))",
@@ -261,7 +421,7 @@
           "query": {"username": "v.rep.username", "exact": "true"}
         }
       ],
-      "output": "{'user_id': truthy(get(r.create, 'headers.location')) ? cel.bind(parts, trimRight(r.create.headers.location, '/').split('/'), parts[size(parts) - 1]) : ('lookup' in r && size(objects(r.lookup.body)) > 0 ? text(get(objects(r.lookup.body)[0], 'id', '')) : ''), 'created': true}",
+      "output": "{'user_id': truthy(get(r.create, 'headers.location')) ? cel.bind(parts, trimRight(r.create.headers.location, '/').split('/'), parts[size(parts) - 1]) : ('lookup' in r && size(objects(r.lookup.body)) > 0 ? text(get(objects(r.lookup.body)[0], 'id', '')) : ''), 'created': true, 'must_change': present(input.password) && input.temporary_password != false}",
       "preview": {
         "target": "text(input.username)",
         "rows": "[{'field': 'Name', 'before': '', 'after': (text(input.first_name) + ' ' + text(input.last_name)).trim()}, {'field': 'Email', 'before': '', 'after': text(input.email)}, {'field': 'Sign-in', 'before': '', 'after': input.enabled == false ? 'blocked' : 'allowed'}]"
@@ -274,10 +434,19 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"},
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
           "changes": {
             "type": "object",
-            "description": "the fields to change, as Keycloak names them, such as {\"email\": \"ada@example.org\"}"
+            "title": "Changes",
+            "description": "the fields to change, as Keycloak names them, such as {\"email\": \"ada@example.org\"}",
+            "x-help": "What to change, in JSON, such as {\"email\": \"ada@example.org\"}."
           }
         },
         "required": ["user_id"]
@@ -325,11 +494,27 @@
       "description": "Lets a user sign in again.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier"},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "enabled": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when the account already was on"}
+        }
+      },
+      "classes": {"user_id": "identifier", "changed": "organisational"},
       "require": ["user_id"],
       "requests": [
         {
@@ -345,12 +530,14 @@
           ]
         },
         {
+          "name": "set",
+          "when": "get(r.get.body, 'enabled') != true",
           "method": "PUT",
           "path": "'/users/' + seg(input.user_id)",
           "json": "merge(obj(r.get.body), {'enabled': true})"
         }
       ],
-      "output": "{'user_id': input.user_id, 'enabled': true}",
+      "output": "{'user_id': input.user_id, 'enabled': true, 'changed': 'set' in r}",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
@@ -364,11 +551,27 @@
       "description": "Stops a user from signing in, keeping the account.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier"},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "enabled": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when the account already was off"}
+        }
+      },
+      "classes": {"user_id": "identifier", "changed": "organisational"},
       "require": ["user_id"],
       "requests": [
         {
@@ -384,12 +587,14 @@
           ]
         },
         {
+          "name": "set",
+          "when": "get(r.get.body, 'enabled') != false",
           "method": "PUT",
           "path": "'/users/' + seg(input.user_id)",
           "json": "merge(obj(r.get.body), {'enabled': false})"
         }
       ],
-      "output": "{'user_id': input.user_id, 'enabled': false}",
+      "output": "{'user_id': input.user_id, 'enabled': false, 'changed': 'set' in r}",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
@@ -403,7 +608,16 @@
       "description": "Deletes a user and its data from the realm. This cannot be undone.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
@@ -426,11 +640,25 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"},
-          "password": {"type": "string", "description": "the new password"},
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "the new password",
+            "x-help": "The new password."
+          },
           "temporary": {
             "type": "boolean",
-            "description": "whether the user must change it at the next sign-in; false by default"
+            "title": "Change at next sign-in",
+            "description": "whether the user must change it at the next sign-in; false by default",
+            "x-help": "Makes the person choose a new password at the next sign-in."
           }
         },
         "required": ["user_id"]
@@ -464,14 +692,35 @@
     },
     "list_groups": {
       "title": "List groups",
-      "description": "Lists the realm's top-level groups, optionally matching a search text.",
+      "description": "Lists the realm's top-level groups, optionally matching a search text, and their subgroups when you ask for them.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "search": {"type": "string", "description": "only users or groups matching this text"},
-          "first": {"type": "integer", "description": "how many to skip, for paging; 0 starts at the beginning"},
-          "max": {"type": "integer", "description": "the most to return; 100 by default"}
+          "search": {
+            "type": "string",
+            "title": "Search",
+            "description": "only groups matching this text",
+            "x-help": "Shows only groups matching this text."
+          },
+          "max": {
+            "type": "integer",
+            "title": "How many",
+            "description": "the most to return; 100 by default",
+            "x-help": "The most to show; 100 if left empty."
+          },
+          "first": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many to skip; 0 by default",
+            "x-help": "Only for a long list: how many results to skip, such as 100 for the second part."
+          },
+          "subgroups": {
+            "type": "boolean",
+            "title": "With subgroups",
+            "description": "true to also list the groups inside each group, at every level",
+            "x-help": "Turn on to also list the groups inside each group."
+          }
         }
       },
       "output_schema": {
@@ -490,16 +739,106 @@
         }
       },
       "classes": {"groups": "personal", "id": "identifier", "name": "personal", "path": "identifier", "next_first": "identifier"},
-      "defaults": {"search": null, "first": 0, "max": 100},
+      "defaults": {"search": null, "first": 0, "max": 100, "subgroups": false},
       "requests": [
         {
           "name": "list",
           "method": "GET",
           "path": "'/groups'",
           "query": {"search": "input.search", "first": "int(input.first)", "max": "int(input.max)"}
+        },
+        {
+          "name": "level2",
+          "when": "input.subgroups == true",
+          "for_each": "objects(r.list.body).filter(g, int(get(g, 'subGroupCount', 0)) > 0)",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/groups/' + seg(item.id) + '/children'",
+          "query": {"first": "0", "max": "1001", "briefRepresentation": "'true'"},
+          "after": [
+            {
+              "if": "r.level2.exists(x, size(objects(x.body)) > 1000)",
+              "error": "'a group has more than 1000 subgroups, too many to list'",
+              "code": "permanent"
+            }
+          ]
+        },
+        {
+          "name": "level3",
+          "when": "'level2' in r",
+          "for_each": "r.level2.map(x, objects(x.body)).flatten().filter(g, int(get(g, 'subGroupCount', 0)) > 0)",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/groups/' + seg(item.id) + '/children'",
+          "query": {"first": "0", "max": "1001", "briefRepresentation": "'true'"},
+          "after": [
+            {
+              "if": "r.level3.exists(x, size(objects(x.body)) > 1000)",
+              "error": "'a group has more than 1000 subgroups, too many to list'",
+              "code": "permanent"
+            }
+          ]
+        },
+        {
+          "name": "level4",
+          "when": "'level3' in r",
+          "for_each": "r.level3.map(x, objects(x.body)).flatten().filter(g, int(get(g, 'subGroupCount', 0)) > 0)",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/groups/' + seg(item.id) + '/children'",
+          "query": {"first": "0", "max": "1001", "briefRepresentation": "'true'"},
+          "after": [
+            {
+              "if": "r.level4.exists(x, size(objects(x.body)) > 1000)",
+              "error": "'a group has more than 1000 subgroups, too many to list'",
+              "code": "permanent"
+            }
+          ]
+        },
+        {
+          "name": "level5",
+          "when": "'level4' in r",
+          "for_each": "r.level4.map(x, objects(x.body)).flatten().filter(g, int(get(g, 'subGroupCount', 0)) > 0)",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/groups/' + seg(item.id) + '/children'",
+          "query": {"first": "0", "max": "1001", "briefRepresentation": "'true'"},
+          "after": [
+            {
+              "if": "r.level5.exists(x, size(objects(x.body)) > 1000)",
+              "error": "'a group has more than 1000 subgroups, too many to list'",
+              "code": "permanent"
+            }
+          ]
+        },
+        {
+          "name": "level6",
+          "when": "'level5' in r",
+          "for_each": "r.level5.map(x, objects(x.body)).flatten().filter(g, int(get(g, 'subGroupCount', 0)) > 0)",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/groups/' + seg(item.id) + '/children'",
+          "query": {"first": "0", "max": "1001", "briefRepresentation": "'true'"},
+          "after": [
+            {
+              "if": "r.level6.exists(x, size(objects(x.body)) > 1000)",
+              "error": "'a group has more than 1000 subgroups, too many to list'",
+              "code": "permanent"
+            },
+            {
+              "if": "r.level6.map(x, objects(x.body)).flatten().exists(g, int(get(g, 'subGroupCount', 0)) > 0)",
+              "error": "'there are groups more than six levels deep, too deep to list'",
+              "code": "permanent"
+            }
+          ]
         }
       ],
-      "output": "cel.bind(groups, objects(r.list.body), {'groups': groups, 'rows': groups.map(g, {'id': get(g, 'id'), 'name': get(g, 'name'), 'path': get(g, 'path')}), 'count': size(groups), 'next_first': size(groups) >= int(input.max) ? dyn(int(input.first) + size(groups)) : null})"
+      "output": "cel.bind(top, size(objects(r.list.body)), cel.bind(groups, objects(r.list.body) + (input.subgroups == true ? ('level2' in r ? r.level2.map(x, objects(x.body)).flatten() : []) + ('level3' in r ? r.level3.map(x, objects(x.body)).flatten() : []) + ('level4' in r ? r.level4.map(x, objects(x.body)).flatten() : []) + ('level5' in r ? r.level5.map(x, objects(x.body)).flatten() : []) + ('level6' in r ? r.level6.map(x, objects(x.body)).flatten() : []) : []), {'groups': groups, 'rows': groups.map(g, {'id': get(g, 'id'), 'name': get(g, 'name'), 'path': get(g, 'path')}), 'count': size(groups), 'next_first': top >= int(input.max) ? dyn(int(input.first) + top) : null}))"
     },
     "get_group": {
       "title": "Get a group",
@@ -507,7 +846,15 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"group_id": {"type": "string", "description": "the group id, as list_groups gives it"}},
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, as list_groups gives it",
+            "x-help": "The group to read.",
+            "x-kind": "group"
+          }
+        },
         "required": ["group_id"]
       },
       "output_schema": {"type": "object", "properties": {"group": {"type": "object"}}},
@@ -516,6 +863,63 @@
       "requests": [{"name": "get", "method": "GET", "path": "'/groups/' + seg(input.group_id)"}],
       "output": "{'group': obj(r.get.body)}"
     },
+    "get_group_member": {
+      "title": "See if someone is in a group",
+      "description": "Says whether a user is in a group, with the names of both.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "Who to look for in the group.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, as list_groups gives it",
+            "x-help": "The group to look in.",
+            "x-kind": "group"
+          }
+        },
+        "required": ["user_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "username": {"type": "string"},
+          "name": {"type": "string"},
+          "group_id": {"type": "string"},
+          "group": {"type": "string"},
+          "member": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "username": "identifier",
+        "name": "personal",
+        "group_id": "identifier",
+        "group": "personal",
+        "member": "organisational"
+      },
+      "require": ["user_id", "group_id"],
+      "requests": [
+        {"name": "user", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {"name": "group", "method": "GET", "path": "'/groups/' + seg(input.group_id)"},
+        {
+          "name": "groups",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/groups'",
+          "query": {"briefRepresentation": "'true'"}
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'username': text(get(r.user.body, 'username')), 'name': (text(get(r.user.body, 'firstName')) + ' ' + text(get(r.user.body, 'lastName'))).trim(), 'group_id': input.group_id, 'group': text(get(r.group.body, 'name')), 'member': objects(r.groups.body).exists(g, get(g, 'id') == input.group_id)}"
+    },
     "list_group_members": {
       "title": "List the members of a group",
       "description": "Lists the users in one group, a page at a time. Returns a short row for each.",
@@ -523,9 +927,25 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "group_id": {"type": "string", "description": "the group id, as list_groups gives it"},
-          "first": {"type": "integer", "description": "how many to skip, for paging; 0 starts at the beginning"},
-          "max": {"type": "integer", "description": "the most to return; 100 by default"}
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, as list_groups gives it",
+            "x-help": "The group whose members to list.",
+            "x-kind": "group"
+          },
+          "max": {
+            "type": "integer",
+            "title": "How many",
+            "description": "the most to return; 100 by default",
+            "x-help": "The most to show; 100 if left empty."
+          },
+          "first": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many to skip; 0 by default",
+            "x-help": "Only for a long list: how many results to skip, such as 100 for the second part."
+          }
         },
         "required": ["group_id"]
       },
@@ -556,14 +976,124 @@
       ],
       "output": "cel.bind(users, objects(r.list.body), {'rows': users.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email')}), 'count': size(users), 'next_first': size(users) >= int(input.max) ? dyn(int(input.first) + size(users)) : null})"
     },
+    "list_user_groups": {
+      "title": "List a user's groups",
+      "description": "Lists the groups a user is a direct member of, subgroups included, and whether each gives administrator rights through its own roles, its parent groups or its name.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {"type": "string"},
+                "path": {"type": "string"},
+                "admin": {
+                  "type": "boolean",
+                  "description": "whether being in the group gives administrator rights in Keycloak"
+                },
+                "id": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"name": "personal", "path": "identifier", "admin": "organisational", "id": "identifier"},
+      "require": ["user_id"],
+      "vars": [{"name": "rights", "expr": "conn.realm == 'master' ? '-realm' : 'realm-management'"}],
+      "requests": [
+        {
+          "name": "groups",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/groups'",
+          "query": {"briefRepresentation": "'true'", "max": "201"}
+        },
+        {
+          "name": "clients",
+          "when": "size(objects(r.groups.body)) > 0",
+          "method": "GET",
+          "path": "'/clients'",
+          "query": {"clientId": "v.rights", "search": "'true'", "max": "201"},
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.clients.status == 403.0 || !objects(r.clients.body).exists(c, get(c, 'clientId') == (conn.realm == 'master' ? 'master-realm' : 'realm-management'))",
+              "error": "'to see which groups give administrator rights, incentru needs the realm-management role view-clients in Keycloak'",
+              "code": "permission_denied"
+            },
+            {
+              "if": "size(objects(r.groups.body)) > 200 || size(objects(r.clients.body)) > 200 || cel.bind(above, size(objects(r.groups.body).map(g, cel.bind(ps, g.path.split('/'), lists.range(size(ps)).filter(i, i > 1).map(i, ps.slice(0, i).join('/')))).flatten().distinct()), above > 200 || (size(objects(r.groups.body)) + above) * size(objects(r.clients.body).filter(c, text(get(c, 'clientId')).endsWith(v.rights))) > 1000)",
+              "error": "'there are too many groups to see which of them give administrator rights'",
+              "code": "permanent"
+            }
+          ]
+        },
+        {
+          "name": "parents",
+          "for_each": "objects(r.groups.body).map(g, cel.bind(ps, g.path.split('/'), lists.range(size(ps)).filter(i, i > 1).map(i, ps.slice(0, i).join('/')))).flatten().distinct()",
+          "max_items": 200,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/group-by-path/' + item.split('/').filter(p, p != '').map(p, seg(p)).join('/')",
+          "ok_status": [404]
+        },
+        {
+          "name": "realm",
+          "for_each": "(objects(r.groups.body) + r.parents.filter(p, p.status != 404.0).map(p, obj(p.body))).map(g, {'id': g.id, 'path': g.path}).distinct()",
+          "max_items": 400,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/groups/' + seg(item.id) + '/role-mappings/realm/composite'"
+        },
+        {
+          "name": "client",
+          "for_each": "'clients' in r ? (objects(r.groups.body) + r.parents.filter(p, p.status != 404.0).map(p, obj(p.body))).map(g, {'id': g.id, 'path': g.path}).distinct().map(g, objects(r.clients.body).filter(c, text(get(c, 'clientId')).endsWith(v.rights)).map(c, {'id': g.id, 'path': g.path, 'client': c.id})).flatten() : []",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/groups/' + seg(item.id) + '/role-mappings/clients/' + seg(item.client) + '/composite'"
+        }
+      ],
+      "output": "cel.bind(known, r.parents.filter(p, p.status != 404.0).map(p, {'path': text(p.body.path), 'name': text(p.body.name)}), cel.bind(paths, known.map(p, p.path), cel.bind(admin, (r.realm.filter(x, objects(x.body).exists(o, get(o, 'name') in ['admin', 'create-realm'])).map(x, text(x.item.path)) + r.client.filter(x, size(objects(x.body)) > 0).map(x, text(x.item.path)) + (objects(r.groups.body).map(g, {'path': text(g.path), 'name': text(g.name)}) + known).filter(g, cel.bind(end, '/' + (g.path.endsWith('/' + g.name) ? g.name : g.name.replace('/', '~/')), g.path != end && !(g.path.endsWith(end) && g.path.substring(0, size(g.path) - size(end)) in paths))).map(g, g.path)).distinct(), {'groups': objects(r.groups.body).map(g, {'name': get(g, 'name'), 'path': get(g, 'path'), 'admin': admin.exists(a, (g.path + '/').startsWith(a + '/')) || text(get(g, 'path')).matches(r'(?i)(^|[^\\p{L}\\p{N}])([\\p{L}\\p{N}]*admins?\\p{N}*|admin[a-hj-z][\\p{L}\\p{N}]*|[\\p{L}\\p{N}]*administra(t[eo]|do)[\\p{L}\\p{N}]*|owners?|root|wheel|sudo|sudoers|superusers?)($|[^\\p{L}\\p{N}])'), 'id': get(g, 'id')}), 'count': size(objects(r.groups.body))})))"
+    },
     "group_add_member": {
       "title": "Add a user to a group",
       "description": "Makes a user a member of a group. Does nothing when the user already is one.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"},
-          "group_id": {"type": "string", "description": "the group id, as list_groups gives it"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, as list_groups gives it",
+            "x-help": "The group to add the person to.",
+            "x-kind": "group"
+          }
         },
         "required": ["user_id", "group_id"]
       },
@@ -589,10 +1119,10 @@
       ],
       "output": "{'user_id': input.user_id, 'group_id': input.group_id, 'changed': 'add' in r}",
       "preview": {
-        "read": "get_group",
-        "input": "{'group_id': input.group_id}",
-        "target": "text(input.user_id)",
-        "rows": "[{'field': 'Group', 'before': '', 'after': text(get(before, 'group.name', input.group_id))}]"
+        "read": "get_group_member",
+        "input": "{'user_id': input.user_id, 'group_id': input.group_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.name), cel.bind(e, text(first([before.username, input.user_id])), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Group', 'before': before != null && before.member == true ? text(first([before == null ? '' : text(before.group), input.group_id])) : '', 'after': text(first([before == null ? '' : text(before.group), input.group_id]))}]"
       },
       "undo": "group_remove_member"
     },
@@ -602,8 +1132,21 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"},
-          "group_id": {"type": "string", "description": "the group id, as list_groups gives it"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, as list_groups gives it",
+            "x-help": "The group to remove the person from.",
+            "x-kind": "group"
+          }
         },
         "required": ["user_id", "group_id"]
       },
@@ -630,10 +1173,10 @@
       ],
       "output": "{'user_id': input.user_id, 'group_id': input.group_id, 'changed': 'remove' in r && r.remove.status != 404.0}",
       "preview": {
-        "read": "get_group",
-        "input": "{'group_id': input.group_id}",
-        "target": "text(input.user_id)",
-        "rows": "[{'field': 'Group', 'before': text(get(before, 'group.name', input.group_id)), 'after': ''}]"
+        "read": "get_group_member",
+        "input": "{'user_id': input.user_id, 'group_id': input.group_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.name), cel.bind(e, text(first([before.username, input.user_id])), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Group', 'before': before != null && before.member != true ? '' : text(first([before == null ? '' : text(before.group), input.group_id])), 'after': ''}]"
       },
       "undo": "group_add_member"
     },
@@ -666,16 +1209,33 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"},
-          "role_name": {"type": "string", "description": "the realm role name, as list_realm_roles gives it"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "role_name": {
+            "type": "string",
+            "title": "Role",
+            "description": "the realm role name, as list_realm_roles gives it",
+            "x-help": "The role's name, as “List realm roles” shows it."
+          }
         },
         "required": ["user_id", "role_name"]
       },
       "output_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string"}, "role_name": {"type": "string"}, "assigned": {"type": "boolean"}}
+        "properties": {
+          "user_id": {"type": "string"},
+          "role_name": {"type": "string"},
+          "assigned": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when the role already was given to them directly"}
+        }
       },
-      "classes": {"user_id": "identifier", "role_name": "personal", "assigned": "organisational"},
+      "classes": {"user_id": "identifier", "role_name": "personal", "assigned": "organisational", "changed": "organisational"},
       "require": ["user_id", "role_name"],
       "requests": [
         {
@@ -690,37 +1250,57 @@
             }
           ]
         },
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/role-mappings/realm'"},
         {
+          "name": "add",
+          "when": "!objects(r.now.body).exists(x, get(x, 'id') == r.role.body.id)",
           "method": "POST",
           "path": "'/users/' + seg(input.user_id) + '/role-mappings/realm'",
           "json": "[{'id': r.role.body.id, 'name': first([get(r.role.body, 'name'), input.role_name])}]"
         }
       ],
-      "output": "{'user_id': input.user_id, 'role_name': input.role_name, 'assigned': true}",
+      "output": "{'user_id': input.user_id, 'role_name': input.role_name, 'assigned': true, 'changed': 'add' in r}",
       "preview": {
-        "read": "get_user",
-        "input": "{'user_id': input.user_id}",
-        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.firstName')) + ' ' + text(get(before, 'user.lastName'))).trim()), cel.bind(e, text(get(before, 'user.username', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
-        "rows": "[{'field': 'Realm role', 'before': '', 'after': text(input.role_name)}]"
+        "read": "get_user_realm_role",
+        "input": "{'user_id': input.user_id, 'role_name': input.role_name}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.name), cel.bind(e, text(first([before.username, input.user_id])), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': text(input.role_name), 'before': before == null ? '' : before.direct == true ? 'given directly' : before.has == true ? 'through another role or a group' : 'no', 'after': 'given directly'}]"
       },
       "undo": "remove_realm_role"
     },
     "remove_realm_role": {
       "title": "Remove a realm role",
-      "description": "Takes a realm role away from a user.",
+      "description": "Takes away a realm role that was given to a user directly. They keep it if they also have it through another role or a group.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"},
-          "role_name": {"type": "string", "description": "the realm role name, as list_realm_roles gives it"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "role_name": {
+            "type": "string",
+            "title": "Role",
+            "description": "the realm role name, as list_realm_roles gives it",
+            "x-help": "The role's name, as “List realm roles” shows it."
+          }
         },
         "required": ["user_id", "role_name"]
       },
       "output_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string"}, "role_name": {"type": "string"}, "removed": {"type": "boolean"}}
+        "properties": {
+          "user_id": {"type": "string"},
+          "role_name": {"type": "string"},
+          "removed": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when the role was not given to them directly"}
+        }
       },
-      "classes": {"user_id": "identifier", "role_name": "personal", "removed": "organisational"},
+      "classes": {"user_id": "identifier", "role_name": "personal", "removed": "organisational", "changed": "organisational"},
       "require": ["user_id", "role_name"],
       "requests": [
         {
@@ -735,20 +1315,93 @@
             }
           ]
         },
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/role-mappings/realm'"},
         {
+          "name": "remove",
+          "when": "objects(r.now.body).exists(x, get(x, 'id') == r.role.body.id)",
           "method": "DELETE",
           "path": "'/users/' + seg(input.user_id) + '/role-mappings/realm'",
           "json": "[{'id': r.role.body.id, 'name': first([get(r.role.body, 'name'), input.role_name])}]"
         }
       ],
-      "output": "{'user_id': input.user_id, 'role_name': input.role_name, 'removed': true}",
+      "output": "{'user_id': input.user_id, 'role_name': input.role_name, 'removed': true, 'changed': 'remove' in r}",
       "preview": {
-        "read": "get_user",
-        "input": "{'user_id': input.user_id}",
-        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.firstName')) + ' ' + text(get(before, 'user.lastName'))).trim()), cel.bind(e, text(get(before, 'user.username', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
-        "rows": "[{'field': 'Realm role', 'before': text(input.role_name), 'after': ''}]"
+        "read": "get_user_realm_role",
+        "input": "{'user_id': input.user_id, 'role_name': input.role_name}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.name), cel.bind(e, text(first([before.username, input.user_id])), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': text(input.role_name), 'before': before == null ? '' : before.direct == true ? 'given directly' : before.has == true ? 'through another role or a group' : 'no', 'after': before != null && before.direct != true ? (before.has == true ? 'through another role or a group' : 'no') : 'not given directly'}]"
       },
       "undo": "assign_realm_role"
+    },
+    "get_user_realm_role": {
+      "title": "See if someone has a realm role",
+      "description": "Says whether a user has a realm role, given directly or through another role or a group.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id (a UUID), as list_users gives it",
+            "x-help": "Whose role to look for.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "role_name": {
+            "type": "string",
+            "title": "Role",
+            "description": "the realm role name, as list_realm_roles gives it",
+            "x-help": "The role's name, as “List realm roles” shows it."
+          }
+        },
+        "required": ["user_id", "role_name"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "username": {"type": "string"},
+          "name": {"type": "string"},
+          "role_name": {"type": "string"},
+          "direct": {"type": "boolean", "description": "true when the role is given to the user directly"},
+          "has": {
+            "type": "boolean",
+            "description": "true when the user has the role in any way, also through another role or a group"
+          }
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "username": "identifier",
+        "name": "personal",
+        "role_name": "personal",
+        "direct": "organisational",
+        "has": "organisational"
+      },
+      "require": ["user_id", "role_name"],
+      "requests": [
+        {"name": "user", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "role",
+          "method": "GET",
+          "path": "'/roles/' + seg(input.role_name)",
+          "after": [
+            {
+              "if": "!truthy(get(r.role.body, 'id'))",
+              "error": "\"realm role '\" + input.role_name + \"' not found\"",
+              "code": "not_found"
+            }
+          ]
+        },
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/role-mappings/realm'"},
+        {
+          "name": "all",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/role-mappings/realm/composite'"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'username': text(get(r.user.body, 'username')), 'name': (text(get(r.user.body, 'firstName')) + ' ' + text(get(r.user.body, 'lastName'))).trim(), 'role_name': input.role_name, 'direct': objects(r.now.body).exists(x, get(x, 'id') == r.role.body.id), 'has': objects(r.all.body).exists(x, get(x, 'id') == r.role.body.id)}"
     },
     "list_user_federations": {
       "title": "List user federations",
@@ -786,11 +1439,19 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "federation_id": {"type": "string", "description": "the id of the federation, as list_user_federations gives it"},
+          "federation_id": {
+            "type": "string",
+            "title": "Directory",
+            "description": "the id of the federation, as list_user_federations gives it",
+            "x-help": "The ID of the linked directory, shown by “List user federations”."
+          },
           "action": {
             "type": "string",
+            "title": "What to sync",
+            "description": "full by default; changed: only users changed since the last sync",
+            "x-help": "All users, if left empty.",
             "enum": ["full", "changed"],
-            "description": "full syncs every user; changed only those changed since the last sync. full by default"
+            "x-options": {"full": "All users", "changed": "Changed since last sync"}
           }
         },
         "required": ["federation_id"]
@@ -820,11 +1481,20 @@
     },
     "list_sessions": {
       "title": "List a person's sessions",
-      "description": "Lists a person's Keycloak sessions: the normal ones, and the offline ones (refresh tokens with offline_access, which stay valid after the browser session ends). For each it gives the address, when it started and was last used, and the apps (client IDs) signed in to. Times are UTC. The account needs the realm-management role view-users.",
+      "description": "Lists a person's sessions, normal and offline (which outlive the browser), with address, start and last use in UTC, and the apps (client IDs).",
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user id, as list_users gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id, as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {
@@ -845,7 +1515,9 @@
             }
           },
           "count": {"type": "integer"},
-          "offline_count": {"type": "integer"}
+          "offline_count": {"type": "integer"},
+          "username": {"type": "string"},
+          "name": {"type": "string"}
         }
       },
       "classes": {
@@ -856,7 +1528,9 @@
         "apps": "organisational",
         "offline": "organisational",
         "count": "organisational",
-        "offline_count": "organisational"
+        "offline_count": "organisational",
+        "username": "identifier",
+        "name": "personal"
       },
       "require": ["user_id"],
       "requests": [
@@ -869,16 +1543,26 @@
           "method": "GET",
           "path": "'/users/' + seg(input.user_id) + '/offline-sessions/' + seg(item)",
           "optional": true
-        }
+        },
+        {"name": "user", "method": "GET", "path": "'/users/' + seg(input.user_id)", "ok_if": "true"}
       ],
-      "output": "cel.bind(ns, objects(r.sessions.body).map(s, {'session_id': get(s, 'id'), 'ip': get(s, 'ipAddress'), 'started': (present(get(s, 'start')) ? dyn(string(timestamp(int(get(s, 'start')) / 1000))) : null), 'last_used': (present(get(s, 'lastAccess')) ? dyn(string(timestamp(int(get(s, 'lastAccess')) / 1000))) : null), 'apps': obj(get(s, 'clients')).map(k, obj(get(s, 'clients'))[k]), 'offline': false}), cel.bind(os, uniqueBy(('offline' in r ? r.offline : []).map(x, objects(x.body)).flatten(), 'id').map(s, {'session_id': get(s, 'id'), 'ip': get(s, 'ipAddress'), 'started': (present(get(s, 'start')) ? dyn(string(timestamp(int(get(s, 'start')) / 1000))) : null), 'last_used': (present(get(s, 'lastAccess')) ? dyn(string(timestamp(int(get(s, 'lastAccess')) / 1000))) : null), 'apps': obj(get(s, 'clients')).map(k, obj(get(s, 'clients'))[k]), 'offline': true}), {'sessions': ns + os, 'count': size(ns) + size(os), 'offline_count': size(os)}))"
+      "output": "cel.bind(ns, objects(r.sessions.body).map(s, {'session_id': get(s, 'id'), 'ip': get(s, 'ipAddress'), 'started': (present(get(s, 'start')) ? dyn(string(timestamp(int(get(s, 'start')) / 1000))) : null), 'last_used': (present(get(s, 'lastAccess')) ? dyn(string(timestamp(int(get(s, 'lastAccess')) / 1000))) : null), 'apps': obj(get(s, 'clients')).map(k, obj(get(s, 'clients'))[k]), 'offline': false}), cel.bind(os, uniqueBy(('offline' in r ? r.offline : []).map(x, objects(x.body)).flatten(), 'id').map(s, {'session_id': get(s, 'id'), 'ip': get(s, 'ipAddress'), 'started': (present(get(s, 'start')) ? dyn(string(timestamp(int(get(s, 'start')) / 1000))) : null), 'last_used': (present(get(s, 'lastAccess')) ? dyn(string(timestamp(int(get(s, 'lastAccess')) / 1000))) : null), 'apps': obj(get(s, 'clients')).map(k, obj(get(s, 'clients'))[k]), 'offline': true}), {'sessions': ns + os, 'count': size(ns) + size(os), 'offline_count': size(os), 'username': text(get(r.user.body, 'username')), 'name': (text(get(r.user.body, 'firstName')) + ' ' + text(get(r.user.body, 'lastName'))).trim()}))"
     },
     "sign_out_everywhere": {
       "title": "Sign someone out everywhere",
-      "description": "Ends all of a person's Keycloak sessions, also the offline ones (refresh tokens with offline_access), which a plain logout leaves in place. Access tokens already issued work until they expire. Offline sessions that could not be ended are listed in failed. The account needs the realm-management roles manage-users and view-users.",
+      "description": "Ends all of a person's sessions, offline ones too; issued access tokens work until they expire. Reports offline sessions it could not end.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user id, as list_users gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id, as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {
@@ -970,7 +1654,7 @@
       "preview": {
         "read": "list_sessions",
         "input": "{'user_id': input.user_id}",
-        "target": "text(input.user_id)",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.name), cel.bind(e, text(first([before.username, input.user_id])), n == '' ? e : n + ' (' + e + ')'))",
         "rows": "before == null ? [{'field': 'Sessions', 'after': 'none'}, {'field': 'Offline sessions', 'after': 'none'}] : [{'field': 'Sessions', 'before': string(int(get(before, 'count', 0)) - int(get(before, 'offline_count', 0))), 'after': 'none'}, {'field': 'Offline sessions', 'before': string(int(get(before, 'offline_count', 0))), 'after': 'none'}, {'field': 'Apps', 'before': objects(get(before, 'sessions', [])).map(s, get(s, 'apps', [])).flatten().distinct().join(', '), 'after': ''}]"
       },
       "always_approve": true,
@@ -979,16 +1663,45 @@
     },
     "failed_sign_ins": {
       "title": "List failed sign-ins",
-      "description": "Lists failed Keycloak sign-ins, newest first, with the user name tried (also names that do not exist), the app (client ID), the address and the reason. Keycloak records them only while user events are on, and keeps them as long as the realm's expiration says (kept_days; empty means for ever); recording says whether they are being recorded now. Dates are UTC and both bounds are included. Sign-ins with a user name that does not exist have no user id, so user_id leaves them out. The account needs the realm-management role view-events.",
+      "description": "Lists failed sign-ins, newest first, in UTC. Recorded only with user events on; says if they are and for how long kept (none: for ever). Needs view-events.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "since": {"type": "string", "description": "the first day, such as 2026-12-01"},
-          "until": {"type": "string", "description": "the last day, such as 2026-12-31"},
-          "user_id": {"type": "string", "description": "only the sign-ins of this user id, as list_users gives it"},
-          "first": {"type": "integer", "description": "how many to skip, for paging; 0 starts at the beginning"},
-          "max": {"type": "integer", "description": "the most to return; 100 by default"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "only this user id; tries with unknown names have none",
+            "x-help": "Shows only this person's failed sign-ins; tries with unknown names are then left out.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "since": {
+            "type": "string",
+            "title": "From",
+            "description": "the first day",
+            "x-help": "The first day to look at.",
+            "format": "date"
+          },
+          "until": {
+            "type": "string",
+            "title": "To",
+            "description": "the last day, included",
+            "x-help": "The last day to look at, included.",
+            "format": "date"
+          },
+          "max": {
+            "type": "integer",
+            "title": "How many",
+            "description": "the most to return; 100 by default",
+            "x-help": "The most to show; 100 if left empty."
+          },
+          "first": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many to skip; 0 by default",
+            "x-help": "Only for a long list: how many results to skip, such as 100 for the second part."
+          }
         }
       },
       "output_schema": {
@@ -1067,14 +1780,29 @@
     },
     "list_clients": {
       "title": "List clients",
-      "description": "Lists the realm's clients (the apps that sign people in through Keycloak), optionally those whose client ID contains a text. Gives no secrets. The account needs the realm-management role view-clients.",
+      "description": "Lists the apps (clients) that sign people in through Keycloak, optionally by part of their client ID. Gives no secrets. Needs view-clients.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "query": {"type": "string", "description": "only clients whose client ID contains this text"},
-          "first": {"type": "integer", "description": "how many to skip, for paging; 0 starts at the beginning"},
-          "max": {"type": "integer", "description": "the most to return; 100 by default"}
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "only clients whose client ID contains this text",
+            "x-help": "Shows only clients whose client ID contains this."
+          },
+          "max": {
+            "type": "integer",
+            "title": "How many",
+            "description": "the most to return; 100 by default",
+            "x-help": "The most to show; 100 if left empty."
+          },
+          "first": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many to skip; 0 by default",
+            "x-help": "Only for a long list: how many results to skip, such as 100 for the second part."
+          }
         }
       },
       "output_schema": {
@@ -1141,14 +1869,32 @@
     },
     "client_users": {
       "title": "List who is signed in to a client",
-      "description": "Lists the people signed in to a client (an app that signs people in through Keycloak), with their normal and offline sessions. Times are UTC. The account needs the realm-management roles view-clients and view-users.",
+      "description": "Lists who is signed in to a client (an app using Keycloak), with normal and offline sessions, in UTC. Needs view-clients.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "client_id": {"type": "string", "description": "the client ID, such as example-app, as list_clients gives it"},
-          "first": {"type": "integer", "description": "how many to skip, for paging; 0 starts at the beginning"},
-          "max": {"type": "integer", "description": "the most to return; 100 by default"}
+          "client_id": {
+            "type": "string",
+            "title": "Client",
+            "description": "the client ID, such as example-app, as list_clients gives it",
+            "x-help": "Pick it, or type its client ID, such as example-app.",
+            "x-kind": "other",
+            "x-list": "Clients",
+            "x-field": "ref"
+          },
+          "max": {
+            "type": "integer",
+            "title": "How many",
+            "description": "the most to return; 100 by default",
+            "x-help": "The most to show; 100 if left empty."
+          },
+          "first": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many to skip; 0 by default",
+            "x-help": "Only for a long list: how many results to skip, such as 100 for the second part."
+          }
         },
         "required": ["client_id"]
       },
@@ -1287,7 +2033,7 @@
         "optional": true
       }
     ],
-    "output": "cel.bind(who, text(first([conn.username, conn.client_id, 'admin-cli'])), cel.bind(ra, 'resource_access' in token ? token.resource_access : {}, cel.bind(roles, (text(conn.realm) + '-realm') in ra && 'roles' in ra[text(conn.realm) + '-realm'] ? ra[text(conn.realm) + '-realm'].roles : ('realm-management' in ra && 'roles' in ra['realm-management'] ? ra['realm-management'].roles : null), cel.bind(admin, text(first([conn.auth_realm, conn.realm])) == 'master' && 'realm_access' in token && 'roles' in token.realm_access && 'admin' in token.realm_access.roles, cel.bind(acc, roles == null && !admin && has(r.access) && r.access.status == 200.0 && size(objects(r.access.body)) > 0 ? obj(get(objects(r.access.body)[0], 'access')) : {}, cel.bind(can, admin || (roles != null ? ('manage-users' in roles || 'realm-admin' in roles) : get(acc, 'manage') == true), cel.bind(groups, admin || (roles != null ? ('manage-users' in roles || 'realm-admin' in roles) : ('manageGroupMembership' in acc ? acc.manageGroupMembership == true : get(acc, 'manage') == true)), {'ok': true, 'realm': 'realm' in obj(r.realm.body) ? r.realm.body.realm : conn.realm, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached the ' + text(conn.realm) + ' realm', 'detail': host(text(conn.server_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in as ' + who}] + (admin || roles != null || size(acc) > 0 ? [probe('allow.accounts', can, 'Can create, change and disable accounts', \"Can't create, change or disable accounts\", 'Give ' + who + ' the \"manage-users\" role of realm-management in ' + text(conn.realm) + '.', ['create_user', 'update_user', 'enable_user', 'disable_user', 'delete_user']), probe('allow.password', can, 'Can reset passwords', \"Can't reset passwords\", 'Give ' + who + ' the \"manage-users\" role of realm-management in ' + text(conn.realm) + '.', ['set_password']), probe('allow.groups', groups, 'Can change group members', \"Can't change group members\", 'Give ' + who + ' the \"manage-users\" role of realm-management in ' + text(conn.realm) + '.', ['group_add_member', 'group_remove_member'])] : []), 'counts': {?'people': has(r.users_count) && r.users_count.status == 200.0 ? optional.of(r.users_count.body) : optional.none(), ?'groups': has(r.groups_count) && r.groups_count.status == 200.0 ? optional.of(r.groups_count.body.count) : optional.none()}})))))))"
+    "output": "cel.bind(who, text(first([conn.username, conn.client_id, 'admin-cli'])), cel.bind(ra, 'resource_access' in token ? token.resource_access : {}, cel.bind(roles, (text(conn.realm) + '-realm') in ra && 'roles' in ra[text(conn.realm) + '-realm'] ? ra[text(conn.realm) + '-realm'].roles : ('realm-management' in ra && 'roles' in ra['realm-management'] ? ra['realm-management'].roles : null), cel.bind(admin, text(first([conn.auth_realm, conn.realm])) == 'master' && 'realm_access' in token && 'roles' in token.realm_access && 'admin' in token.realm_access.roles, cel.bind(acc, roles == null && !admin && has(r.access) && r.access.status == 200.0 && size(objects(r.access.body)) > 0 ? obj(get(objects(r.access.body)[0], 'access')) : {}, cel.bind(can, admin || (roles != null ? ('manage-users' in roles || 'realm-admin' in roles) : get(acc, 'manage') == true), cel.bind(groups, admin || (roles != null ? ('manage-users' in roles || 'realm-admin' in roles) : ('manageGroupMembership' in acc ? acc.manageGroupMembership == true : get(acc, 'manage') == true)), {'ok': true, 'realm': 'realm' in obj(r.realm.body) ? r.realm.body.realm : conn.realm, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Keycloak', 'detail': text(conn.realm) + ' · ' + host(text(conn.server_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in', 'detail': who}] + (admin || roles != null || size(acc) > 0 ? [probe('allow.accounts', can, 'Can create, change and disable accounts', \"Can't create, change or disable accounts: the role manage-users is missing\", 'Give the account the \"manage-users\" role of realm-management in the realm.', ['create_user', 'update_user', 'enable_user', 'disable_user', 'delete_user']), probe('allow.password', can, 'Can reset passwords', \"Can't reset passwords: the role manage-users is missing\", 'Give the account the \"manage-users\" role of realm-management in the realm.', ['set_password']), probe('allow.groups', groups, 'Can change group members', \"Can't change group members: the role manage-users is missing\", 'Give the account the \"manage-users\" role of realm-management in the realm.', ['group_add_member', 'group_remove_member'])] : []) + (admin || roles != null ? cel.bind(roles, roles == null ? [] : roles, [probe('allow.roles', admin || roles.exists(x, x in ['view-realm', 'manage-realm', 'realm-admin']), 'Can see realm roles', \"Can't see realm roles: the role view-realm is missing\", 'Give the account the \"view-realm\" role of realm-management in the realm.', ['list_realm_roles', 'get_user_realm_role', 'assign_realm_role', 'remove_realm_role']), probe('allow.clients', admin || roles.exists(x, x in ['view-clients', 'manage-clients', 'realm-admin']), 'Can see clients', \"Can't see clients: the role view-clients is missing\", 'Give the account the \"view-clients\" role of realm-management in the realm.', ['list_clients', 'client_users']), probe('allow.events', admin || roles.exists(x, x in ['view-events', 'manage-events', 'realm-admin']), 'Can see failed sign-ins', \"Can't see failed sign-ins: the role view-events is missing\", 'Give the account the \"view-events\" role of realm-management in the realm.', ['failed_sign_ins'])]) : []), 'counts': {?'people': has(r.users_count) && r.users_count.status == 200.0 ? optional.of(r.users_count.body) : optional.none(), ?'groups': has(r.groups_count) && r.groups_count.status == 200.0 ? optional.of(r.groups_count.body.count) : optional.none()}})))))))"
   },
   "discover": {
     "requests": [
@@ -1330,6 +2076,28 @@
       "request": "In {system}, list the users who can't sign in. Don't change anything yet.",
       "actions": [
         "list_users"
+      ],
+      "description": "List the accounts that are turned off, so their owners cannot sign in.",
+      "family": "people",
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the accounts that are turned off",
+          "action": "list_users",
+          "input": {"max": "1000"},
+          "show": {
+            "label": "Turned off (of the first 1000 accounts)",
+            "rows": "out.rows.filter(u, u.enabled == false)",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "joinPresent([get(row, 'firstName', ''), get(row, 'lastName', '')], ' ')"
+              },
+              {"label": "Username", "value": "row.username"},
+              {"label": "Email", "value": "get(row, 'email', '')"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -1380,6 +2148,55 @@
         "disable_user",
         "list_groups",
         "group_remove_member"
+      ],
+      "description": "Turn off the account of someone who left, sign them out and take them out of their groups. Signing out cannot be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who left", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "account",
+          "title": "Find their account",
+          "action": "get_user",
+          "input": {"user_id": "input.person.id"},
+          "show": {
+            "label": "Account",
+            "rows": "[out.user]",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "joinPresent([get(row, 'firstName', ''), get(row, 'lastName', '')], ' ')"
+              },
+              {"label": "Username", "value": "row.username"},
+              {"label": "Email", "value": "get(row, 'email', '')"},
+              {"label": "Sign-in", "value": "get(row, 'enabled', true) == false ? 'blocked' : 'allowed'"}
+            ]
+          }
+        },
+        {
+          "key": "off",
+          "title": "Turn off the account",
+          "action": "disable_user",
+          "when": "steps.account.ok && steps.account.ran && get(steps.account.out.user, 'enabled', true) != false",
+          "input": {"user_id": "input.person.id"}
+        },
+        {
+          "key": "sign_out",
+          "title": "Sign them out everywhere",
+          "action": "sign_out_everywhere",
+          "optional": true,
+          "when": "steps.account.ok && steps.account.ran",
+          "input": {"user_id": "input.person.id"},
+          "expect": "size(out.failed) == 0"
+        },
+        {
+          "key": "groups",
+          "title": "Remove them from each group",
+          "action": "group_remove_member",
+          "optional": true,
+          "when": "steps.account.ok && steps.account.ran",
+          "each": "input.person.groups",
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        }
       ]
     },
     {
@@ -1389,6 +2206,44 @@
       "actions": [
         "failed_sign_ins",
         "list_users"
+      ],
+      "description": "List the sign-ins that failed, with the user name tried, the reason and the address.",
+      "family": "people",
+      "inputs": [{"key": "since", "label": "Since", "type": "date", "required": true}],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the failed sign-ins",
+          "action": "failed_sign_ins",
+          "input": {"since": "input.since", "max": "200"},
+          "show": {
+            "label": "Failed sign-ins, newest first (at most 200)",
+            "rows": "out.rows",
+            "columns": [
+              {"label": "When (UTC)", "value": "text(row.time).substring(0, 16).replace('T', ' ')"},
+              {"label": "Username", "value": "row.username"},
+              {
+                "label": "Tries with this name",
+                "value": "string(size(out.rows.filter(x, text(x.username) == text(row.username))))"
+              },
+              {"label": "Why", "value": "text(first([row.reason, row.error]))"},
+              {"label": "App", "value": "row.client"},
+              {"label": "Address", "value": "row.ip"}
+            ]
+          }
+        },
+        {
+          "key": "recording",
+          "title": "Check that sign-ins are being recorded",
+          "action": "failed_sign_ins",
+          "when": "steps.list.ok && !steps.list.out.recording",
+          "input": {"max": "1"},
+          "show": {
+            "label": "Failed sign-ins are not being recorded",
+            "rows": "[out]",
+            "columns": [{"label": "Why the list may be empty", "value": "row.note"}]
+          }
+        }
       ]
     },
     {
@@ -1399,6 +2254,42 @@
         "list_users",
         "list_sessions",
         "sign_out_everywhere"
+      ],
+      "description": "Show where someone is signed in, then sign them out everywhere, for example after a lost laptop. It cannot be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "sessions",
+          "title": "See where they are signed in",
+          "action": "list_sessions",
+          "input": {"user_id": "input.person.id"},
+          "show": {
+            "label": "Signed in now",
+            "rows": "out.sessions",
+            "columns": [
+              {
+                "label": "Started (UTC)",
+                "value": "present(row.started) ? text(row.started).substring(0, 16).replace('T', ' ') : ''"
+              },
+              {
+                "label": "Last used (UTC)",
+                "value": "present(row.last_used) ? text(row.last_used).substring(0, 16).replace('T', ' ') : ''"
+              },
+              {"label": "Address", "value": "row.ip"},
+              {"label": "Apps", "value": "row.apps.join(', ')"},
+              {"label": "Stays signed in", "value": "row.offline ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "sign_out",
+          "title": "Sign them out everywhere",
+          "action": "sign_out_everywhere",
+          "when": "steps.sessions.ok && steps.sessions.ran && size(steps.sessions.out.sessions) > 0",
+          "input": {"user_id": "input.person.id"},
+          "expect": "size(out.failed) == 0"
+        }
       ]
     },
     {
@@ -1586,30 +2477,190 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Keycloak account",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.server_url, '/') + '/realms/' + conn.realm + '/account'",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "list_users",
+          "input": {"search": "'\"' + input.login + '\"'", "max": "1000"},
+          "taken": "out.users.exists(u, text(get(u, 'username')).lowerAscii() == input.login.lowerAscii()) ? input.login : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "list_users",
+          "input": {"search": "'\"' + input.email + '\"'", "max": "1000"},
+          "taken": "out.users.exists(u, text(get(u, 'email')).lowerAscii() == input.email.lowerAscii() || text(get(u, 'username')).lowerAscii() == input.email.lowerAscii()) ? input.email : ''"
+        },
+        {
+          "key": "access",
+          "title": "Look up the groups of the colleague",
+          "action": "list_user_groups",
+          "input": {"user_id": "input.colleague.id"},
+          "when": "input.colleague.found",
+          "optional": true,
+          "show": {
+            "label": "Groups of the colleague",
+            "rows": "out.groups",
+            "columns": [
+              {"label": "Group", "value": "row.path"},
+              {"label": "Administrator rights", "value": "row.admin ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_user",
+          "input": {
+            "username": "input.login",
+            "email": "input.email",
+            "first_name": "input.first_name",
+            "last_name": "present(input.last_name) ? input.last_name : null",
+            "password": "input.password"
+          },
+          "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}}
+        },
+        {
+          "key": "groups",
+          "title": "Add them to the same groups",
+          "action": "group_add_member",
+          "input": {"group_id": "item.id", "user_id": "steps.create.out.user_id"},
+          "each": "get(steps.access, 'out.groups', []).filter(g, !g.admin)",
+          "optional": true,
+          "undo": {"action": "group_remove_member", "input": {"group_id": "input.group_id", "user_id": "input.user_id"}}
+        },
+        {
+          "key": "admin",
+          "title": "Give them administrator rights",
+          "action": "group_add_member",
+          "input": {"group_id": "item.id", "user_id": "steps.create.out.user_id"},
+          "each": "get(steps.access, 'out.groups', []).filter(g, g.admin)",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "undo": {"action": "group_remove_member", "input": {"group_id": "input.group_id", "user_id": "input.user_id"}}
+        }
+      ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their groups",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "mine",
+          "title": "Look up their groups",
+          "action": "list_user_groups",
+          "input": {"user_id": "input.person.id"},
+          "show": {
+            "label": "Their groups",
+            "rows": "out.groups",
+            "columns": [
+              {"label": "Group", "value": "row.path"},
+              {"label": "Administrator rights", "value": "row.admin ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "theirs",
+          "title": "Look up the groups of the colleague",
+          "action": "list_user_groups",
+          "input": {"user_id": "input.colleague.id"},
+          "show": {
+            "label": "Groups of the colleague",
+            "rows": "out.groups",
+            "columns": [
+              {"label": "Group", "value": "row.path"},
+              {"label": "Administrator rights", "value": "row.admin ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "leave",
+          "title": "Take them out of the old team's groups",
+          "action": "group_remove_member",
+          "each": "get(steps.mine, 'out.groups', []).filter(g, g.admin == false && g.id in input.person.old_groups).map(g, g.id)",
+          "optional": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "group_remove_member",
+          "each": "get(steps.mine, 'out.groups', []).filter(g, (g.id in input.person.old_admin_groups || g.admin == true && g.id in input.person.old_groups)).map(g, g.id)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "join",
+          "title": "Add them to the new team's groups",
+          "action": "group_add_member",
+          "each": "get(steps.theirs, 'out.groups', []).filter(g, g.admin == false && g.id in input.person.new_groups).map(g, g.id)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "group_add_member",
+          "each": "get(steps.theirs, 'out.groups', []).filter(g, (g.id in input.person.new_admin_groups || g.admin == true && g.id in input.person.new_groups)).map(g, g.id)",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        }
+      ]
+    }
+  ],
+  "watches": [
+    {
+      "key": "failed_sign_ins",
+      "title": "Many failed sign-ins",
+      "read": {
+        "action": "failed_sign_ins",
+        "input": {"since": "day(now, -1)", "max": "100"},
+        "items": "out.rows",
+        "when": "size(items) >= 20"
+      },
+      "says": "20 or more failed sign-ins since yesterday: {count}",
+      "fix": "failed_sign_ins"
     }
   ],
   "index": {
     "kinds": [
       {
         "kind": "person", "label": "Users", "action": "list_users",
-        "input": {"max": "1000"},
+        "input": {"max": "1000",
+        "with_admins": "true"},
         "rows": "out.users",
         "next": {"input": "first", "value": "out.next_first"},
         "fields": {
           "id": "row.id",
           "title": "(text(get(row, 'firstName')) + ' ' + text(get(row, 'lastName'))).trim() != '' ? (text(get(row, 'firstName')) + ' ' + text(get(row, 'lastName'))).trim() : row.username",
           "email": "row.email", "login": "row.username",
-          "off": "get(row, 'enabled') == false",
-          "created": "row.createdTimestamp"
+          "off": "get(row, 'enabled') == null ? null : dyn(row.enabled == false)",
+          "created": "row.createdTimestamp",
+          "admin": "get(row, 'admin')",
+          "two_step": "get(row, 'totp') == true ? dyn(true) : null"
         },
         "facts": [{"label": "Email verified", "value": "get(row, 'emailVerified') == true ? 'yes' : 'no'"}]
       },
       {
         "kind": "group", "label": "Groups", "action": "list_groups",
-        "input": {"max": "1000"},
+        "input": {"max": "200", "subgroups": "true"},
         "rows": "out.groups",
         "next": {"input": "first", "value": "out.next_first"},
-        "fields": {"id": "row.id", "title": "row.name"},
+        "fields": {"id": "row.id", "title": "text(get(row, 'path')).startsWith('/') ? text(row.path).substring(1) : row.name"},
         "facts": [{"label": "Path", "value": "row.path"}],
         "members": {
           "action": "list_group_members",
@@ -1634,6 +2685,7 @@
         "fields": {
           "id": "row.id",
           "title": "text(first([row.label, row.client_id]))",
+          "ref": "row.client_id",
           "state": "row.enabled ? 'turned on' : 'turned off'"
         },
         "facts": [
@@ -1687,11 +2739,7 @@
       "-----BEGIN CERTIFICATE-----": "-----BEGIN CERTIFICATE-----",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
-      "Sign in to the Keycloak admin console. Choose either a client with a secret (preferred) or an admin user; fill in one of the two, not both.": "Conectează-te la consola de administrare Keycloak. Alege fie un client cu secret (recomandat), fie un utilizator admin; completează una dintre cele două, nu ambele.",
-      "For a client: open Clients in the realm you want to manage and create a client for incentru. Turn on Client authentication and Service accounts roles.": "Pentru un client: deschide Clients în realm-ul pe care vrei să-l gestionezi și creează un client pentru incentru. Pornește Client authentication și Service accounts roles.",
-      "Open the client's Service accounts roles tab and assign the realm-management roles manage-users and view-users. Also add query-groups and view-realm if the actions need to list groups and roles.": "Deschide fila Service accounts roles a clientului și atribuie rolurile realm-management manage-users și view-users. Adaugă și query-groups și view-realm dacă acțiunile trebuie să listeze grupuri și roluri.",
       "Open the client's Credentials tab and copy the Client Secret.": "Deschide fila Credentials a clientului și copiază Client Secret.",
-      "Paste the server address, the realm name, the client ID and the client secret here. If you use an admin user instead, give its username and password and leave the client secret empty.": "Lipește aici adresa serverului, numele realm-ului, ID-ul clientului și secretul clientului. Dacă folosești în schimb un utilizator admin, scrie numele de utilizator și parola lui și lasă secretul clientului gol.",
       "Keycloak did not accept the sign-in, or the account may not manage this realm.": "Keycloak nu a acceptat autentificarea sau contul nu are voie să gestioneze acest realm.",
       "Check the client ID and secret (or the admin username and password). Then open Clients → your client → Service accounts roles and make sure it has the realm-management role manage-users. If the realm has a client scope called kc-admin-api, add it to the client as a default scope.": "Verifică ID-ul și secretul clientului (sau numele de utilizator și parola adminului). Apoi deschide Clients → clientul tău → Service accounts roles și asigură-te că are rolul realm-management manage-users. Dacă realm-ul are un client scope numit kc-admin-api, adaugă-l la client ca default scope.",
       "A setting is missing.": "Lipsește o setare.",
@@ -1725,7 +2773,6 @@
       "A sync can't be undone: the users it imported or updated stay as they are.": "O sincronizare nu poate fi anulată: utilizatorii importați sau actualizați de ea rămân așa cum sunt.",
       "Update a user": "Actualizează un utilizator",
       "Update the user again with the earlier values to undo it.": "Actualizează din nou utilizatorul cu valorile anterioare ca să anulezi modificarea.",
-      "Realm role": "Rol de realm",
       "Name": "Nume",
       "Email": "E-mail",
       "Sign-in": "Autentificare",
@@ -1734,8 +2781,8 @@
       "Account": "Cont",
       "exists": "există",
       "deleted": "șters",
-      "Group": "Grup",
-      "Password": "Parolă",
+      "Group": "Grupul",
+      "Password": "Parola",
       "changed (temporary)": "schimbată (temporară)",
       "changed": "schimbată",
       "Sync": "Sincronizare",
@@ -1747,7 +2794,6 @@
       "Email verified": "E-mail verificat",
       "Path": "Cale",
       "List the members of a group": "Listează membrii unui grup",
-      "For sessions, failed sign-ins and clients also assign view-events and view-clients; only those actions need them. Failed sign-ins are recorded only from the moment user events are on (Realm settings → Events).": "Pentru sesiuni, autentificări eșuate și clienți atribuie și view-events și view-clients; doar acele acțiuni le necesită. Autentificările eșuate sunt înregistrate doar din momentul în care evenimentele utilizatorilor sunt pornite (Realm settings → Events).",
       "See who failed to sign in": "Vezi cine nu a reușit să se conecteze",
       "In {system}, list the failed sign-ins of the last week and tell me which user names failed most often. Don't change anything.": "În {system}, listează autentificările eșuate din ultima săptămână și spune-mi ce nume de utilizator au eșuat cel mai des. Nu schimba nimic.",
       "Sign someone out everywhere": "Deconectează pe cineva de peste tot",
@@ -1778,7 +2824,7 @@
       "Add a person": "Adaugă o persoană",
       "Create the account": "Creează contul",
       "First name": "Prenume",
-      "Last name": "Nume",
+      "Last name": "Nume de familie",
       "Email address": "Adresa de e-mail",
       "Sign them out everywhere": "Deconectează-i de peste tot",
       "Unlock an account": "Deblochează un cont",
@@ -1787,14 +2833,171 @@
       "Turn off the account": "Oprește contul",
       "Give someone a temporary password that they must change when they next sign in.": "Dă cuiva o parolă temporară, pe care trebuie s-o schimbe la următoarea autentificare.",
       "Create an account for a new colleague, with a first password they change when they first sign in.": "Creează un cont pentru un coleg nou, cu o primă parolă pe care o schimbă la prima autentificare.",
-      "Username": "Nume de utilizator",
+      "Username": "Numele de utilizator",
       "What they type to sign in, such as mei.chen.": "Ce scriu ca să se autentifice, de exemplu mei.chen.",
       "Set their first password": "Setează-le prima parolă",
       "Turn a switched-off account back on, so the person can sign in again.": "Pornește din nou un cont oprit, ca persoana să se poată autentifica iar.",
       "Clients": "Clienți",
       "Turned on": "Pornit",
       "Type": "Tip",
-      "Protocol": "Protocol"
+      "Protocol": "Protocol",
+      "List the accounts that are turned off, so their owners cannot sign in.": "Listează conturile dezactivate, ai căror proprietari nu se pot conecta.",
+      "List the accounts that are turned off": "Listează conturile dezactivate",
+      "Turned off (of the first 1000 accounts)": "Dezactivate (din primele 1000 de conturi)",
+      "Turn off the account of someone who left, sign them out and take them out of their groups. Signing out cannot be undone.": "Dezactivează contul cuiva care a plecat, îl deconectează și îl scoate din grupuri. Deconectarea nu se poate anula.",
+      "Who left": "Cine a plecat",
+      "Find their account": "Găsește contul",
+      "List the sign-ins that failed, with the user name tried, the reason and the address.": "Listează conectările eșuate, cu numele de utilizator încercat, motivul și adresa.",
+      "Since": "Începând cu",
+      "List the failed sign-ins": "Listează conectările eșuate",
+      "Failed sign-ins, newest first (at most 200)": "Conectări eșuate, cele mai noi primele (cel mult 200)",
+      "When (UTC)": "Când (UTC)",
+      "Tries with this name": "Încercări cu acest nume",
+      "Why": "Motivul",
+      "App": "Aplicație",
+      "Address": "Adresă",
+      "Check that sign-ins are being recorded": "Verifică dacă se înregistrează conectările",
+      "Failed sign-ins are not being recorded": "Conectările eșuate nu se înregistrează",
+      "Why the list may be empty": "De ce poate fi goală lista",
+      "Show where someone is signed in, then sign them out everywhere, for example after a lost laptop. It cannot be undone.": "Arată unde este conectată o persoană, apoi o deconectează peste tot, de exemplu după un laptop pierdut. Nu se poate anula.",
+      "Who": "Cine",
+      "See where they are signed in": "Vezi unde este conectată persoana",
+      "Signed in now": "Conectări active",
+      "Started (UTC)": "Început (UTC)",
+      "Last used (UTC)": "Ultima folosire (UTC)",
+      "Stays signed in": "Rămâne conectat",
+      "Many failed sign-ins": "Multe conectări eșuate",
+      "20 or more failed sign-ins since yesterday: {count}": "20 sau mai multe conectări eșuate de ieri: {count}",
+      "Search": "Caută",
+      "Shows only users matching this text.": "Arată doar utilizatorii care se potrivesc cu textul.",
+      "Show groups": "Arată grupurile",
+      "Also list each person's groups.": "Listează și grupurile fiecărei persoane.",
+      "How many": "Câte",
+      "The most to show, up to 1000; 100 if left empty.": "Câte să arate cel mult, până la 1000; 100, dacă lași gol.",
+      "Next part": "Partea următoare",
+      "Only for a long list: how many results to skip, such as 100 for the second part.": "Doar pentru o listă lungă: câte rezultate să sară, de exemplu 100 pentru partea a doua.",
+      "Lists the realm's users, optionally matching a search text or with their groups. Returns the full records and a short row for each.": "Listează utilizatorii din realm, opțional după un text căutat sau cu grupurile lor. Returnează fișele complete și un rând scurt pentru fiecare.",
+      "Shows only groups matching this text.": "Arată doar grupurile care se potrivesc cu textul.",
+      "The most to show; 100 if left empty.": "Câte să arate cel mult; 100, dacă lași gol.",
+      "Reads one user's full record, with attributes.": "Citește fișa completă a unui utilizator, cu atributele.",
+      "Person": "Persoana",
+      "The account of the person.": "Contul persoanei.",
+      "Creates a user in the realm and returns its id. Extra fields are merged into the record.": "Creează un utilizator în realm și returnează ID-ul lui. Câmpurile suplimentare se adaugă în fișă.",
+      "The name the person signs in with, such as ada.example.": "Numele cu care se conectează persoana, de exemplu ada.example.",
+      "Can sign in": "Se poate conecta",
+      "Lets the person sign in; on unless you turn it off.": "Permite persoanei să se conecteze; e pornit dacă nu îl oprești.",
+      "The person's email address, such as ada@example.org.": "Adresa de e-mail a persoanei, de exemplu ada@example.org.",
+      "Email is verified": "E-mail verificat",
+      "Marks the email address as already checked.": "Marchează adresa de e-mail ca deja verificată.",
+      "Custom attributes": "Atribute personalizate",
+      "Your own attributes in JSON, each with a list of values.": "Atributele tale în JSON, fiecare cu o listă de valori.",
+      "More details": "Alte date",
+      "Other details in JSON, with the field names Keycloak uses.": "Alte date în JSON, cu numele de câmpuri folosite de Keycloak.",
+      "Changes fields of a user. Fields not named stay as they are; attributes are merged.": "Modifică datele unui utilizator. Câmpurile nemenționate rămân cum sunt; atributele se combină.",
+      "Changes": "Modificări",
+      "What to change, in JSON, such as {\"email\": \"ada@example.org\"}.": "Ce să schimbe, în JSON, de exemplu {\"email\": \"ada@example.org\"}.",
+      "Lets a user sign in again.": "Permite din nou unui utilizator să se conecteze.",
+      "Stops a user from signing in, keeping the account.": "Blochează conectarea unui utilizator, fără să șteargă contul.",
+      "Deletes a user and its data from the realm. This cannot be undone.": "Șterge un utilizator și datele lui din realm. Nu se poate anula.",
+      "The new password.": "Parola nouă.",
+      "Change at next sign-in": "De schimbat la conectare",
+      "Makes the person choose a new password at the next sign-in.": "Obligă persoana să își aleagă altă parolă la următoarea conectare.",
+      "Reads one group's full record.": "Citește fișa completă a unui grup.",
+      "Lists the users in one group, a page at a time. Returns a short row for each.": "Listează utilizatorii dintr-un grup, pe pagini. Returnează un rând scurt pentru fiecare.",
+      "Makes a user a member of a group. Does nothing when the user already is one.": "Face un utilizator membru al unui grup. Nu face nimic dacă este deja.",
+      "Removes a user from a group. Does nothing when the user is not a member.": "Scoate un utilizator dintr-un grup. Nu face nimic dacă nu e membru.",
+      "Lists the roles defined in the realm.": "Listează rolurile definite în realm.",
+      "Gives a user a realm role.": "Dă unui utilizator un rol de realm.",
+      "Role": "Rolul",
+      "The role's name, as “List realm roles” shows it.": "Numele rolului, așa cum apare în „Listează rolurile de realm”.",
+      "Lists the external user directories (such as LDAP) the realm is linked to.": "Listează directoarele externe de utilizatori (de exemplu LDAP) legate de realm.",
+      "Starts a synchronisation of users from a linked directory and returns Keycloak's result.": "Pornește sincronizarea utilizatorilor dintr-un director legat și returnează rezultatul dat de Keycloak.",
+      "Directory": "Directorul",
+      "The ID of the linked directory, shown by “List user federations”.": "ID-ul directorului legat, afișat de „Listează federațiile de utilizatori”.",
+      "What to sync": "Ce se sincronizează",
+      "All users, if left empty.": "Toți utilizatorii, dacă lași gol.",
+      "All users": "Toți utilizatorii",
+      "Changed since last sync": "Doar cei schimbați",
+      "Lists a person's sessions, normal and offline (which outlive the browser), with address, start and last use in UTC, and the apps (client IDs).": "Listează sesiunile unei persoane, normale și offline (rămân după închiderea browserului), cu adresa, începutul și ultima folosire (UTC) și aplicațiile (client ID).",
+      "From": "De la",
+      "The first day to look at.": "Prima zi din perioadă.",
+      "To": "Până la",
+      "The last day to look at, included.": "Ultima zi din perioadă, inclusiv.",
+      "Shows only this person's failed sign-ins; tries with unknown names are then left out.": "Arată doar eșecurile acestei persoane; încercările cu nume necunoscute nu apar atunci.",
+      "Shows only clients whose client ID contains this.": "Arată doar clienții al căror client ID conține acest text.",
+      "Client": "Clientul",
+      "Sets a user's password, optionally to be changed at the next sign-in.": "Setează parola unui utilizator; opțional, cu schimbarea ei la următoarea conectare.",
+      "Lists failed sign-ins, newest first, in UTC. Recorded only with user events on; says if they are and for how long kept (none: for ever). Needs view-events.": "Listează autentificările eșuate, întâi cele noi, în UTC. Se înregistrează doar cu user events pornite; arată dacă sunt și cât se păstrează (nimic: mereu). Cere view-events.",
+      "Ends all of a person's sessions, offline ones too; issued access tokens work until they expire. Reports offline sessions it could not end.": "Încheie toate sesiunile unei persoane, și pe cele offline. Tokenurile de acces deja emise merg până expiră. Raportează sesiunile offline pe care nu le-a putut încheia.",
+      "Lists the apps (clients) that sign people in through Keycloak, optionally by part of their client ID. Gives no secrets. Needs view-clients.": "Listează aplicațiile (clienții) care conectează oameni prin Keycloak, opțional după o parte din client ID. Nu arată secrete. Cere view-clients.",
+      "Lists who is signed in to a client (an app using Keycloak), with normal and offline sessions, in UTC. Needs view-clients.": "Listează cine este conectat la un client (o aplicație care folosește Keycloak), cu sesiunile normale și offline, în UTC. Cere view-clients.",
+      "The group to read.": "Grupul de citit.",
+      "The group whose members to list.": "Grupul ai cărui membri să-i listeze.",
+      "The group to add the person to.": "Grupul în care adaugi persoana.",
+      "The group to remove the person from.": "Grupul din care scoți persoana.",
+      "List a user's groups": "Listează grupurile unui utilizator",
+      "The first password; leave empty to set one later.": "Prima parolă; lasă gol ca să o setezi mai târziu.",
+      "Ask for new password": "Cere o parolă nouă",
+      "Has the person choose their own password when they first sign in.": "Persoana își alege propria parolă la prima conectare.",
+      "Make their Keycloak account": "Fă-i contul Keycloak",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Add them to the same groups": "Adaugă-l în aceleași grupuri",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Look up the groups of the colleague": "Caută grupurile colegului",
+      "Groups of the colleague": "Grupurile colegului",
+      "Administrator rights": "Drepturi de administrator",
+      "Lists the groups a user is a direct member of, subgroups included, and whether each gives administrator rights through its own roles, its parent groups or its name.": "Listează grupurile în care un utilizator este membru direct, inclusiv subgrupuri, și arată dacă fiecare dă drepturi de administrator prin rolurile lui, prin grupurile părinte sau prin nume.",
+      "See if someone is in a group": "Vezi dacă cineva este într-un grup",
+      "Says whether a user is in a group, with the names of both.": "Spune dacă un utilizator este într-un grup și arată numele persoanei și al grupului.",
+      "Who to look for in the group.": "Pe cine să cauți în grup.",
+      "The group to look in.": "Grupul în care cauți.",
+      "See if someone has a realm role": "Vezi dacă cineva are un rol de realm",
+      "Says whether a user has a realm role, given directly or through another role or a group.": "Spune dacă un utilizator are un rol de realm, dat direct sau prin alt rol ori printr-un grup.",
+      "Whose role to look for.": "Al cui rol îl cauți.",
+      "Takes away a realm role that was given to a user directly. They keep it if they also have it through another role or a group.": "Ia unui utilizator un rol de realm care i-a fost dat direct. Îl păstrează dacă îl are și prin alt rol sau printr-un grup.",
+      "given directly": "dat direct",
+      "not given directly": "nu este dat direct",
+      "through another role or a group": "prin alt rol sau printr-un grup",
+      "no": "nu",
+      "a Keycloak server": "un server Keycloak",
+      "Create a client in Keycloak": "Creează un client în Keycloak",
+      "Fill in the server address and the realm, sign in to Keycloak as an administrator and open the page with the link by the Client ID field.": "Completează adresa serverului și realm-ul, conectează-te în Keycloak ca administrator și deschide pagina cu linkul de lângă câmpul Client ID.",
+      "Type incentru as the Client ID and click Next. Turn on Client authentication and Service accounts roles, turn the other flows off, then click Next and Save.": "Scrie incentru la Client ID și apasă Next. Pornește Client authentication și Service accounts roles, oprește celelalte fluxuri, apoi apasă Next și Save.",
+      "Open the client's Service accounts roles tab and assign these realm-management roles: manage-users (accounts, passwords and groups), view-users, query-groups and view-realm (groups and roles), view-clients (clients, and which groups give administrator rights), view-events (failed sign-ins). Add manage-realm only to sync user federations.": "Deschide fila Service accounts roles a clientului și atribuie aceste roluri realm-management: manage-users (conturi, parole și grupuri), view-users, query-groups și view-realm (grupuri și roluri), view-clients (clienți și care grupuri dau drepturi de administrator), view-events (autentificări eșuate). Adaugă manage-realm doar ca să sincronizezi federații de utilizatori.",
+      "Failed sign-ins are recorded only from the moment user events are on: Realm settings → Events.": "Autentificările eșuate sunt înregistrate doar din momentul în care evenimentele utilizatorilor sunt pornite: Realm settings → Events.",
+      "Instead of a client you can give an admin user's username and password; then leave the client secret empty.": "În locul unui client poți da numele de utilizator și parola unui utilizator admin; atunci lasă secretul clientului gol.",
+      "Lists the realm's top-level groups, optionally matching a search text, and their subgroups when you ask for them.": "Listează grupurile de nivel superior ale realmului, opțional filtrate după un text, și subgrupurile lor, dacă le ceri.",
+      "Change their groups": "Schimbă-i grupurile",
+      "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Add them to the new team's groups": "Adaugă-l în grupurile echipei noi",
+      "Look up their groups": "Caută grupurile lor",
+      "Their groups": "Grupurile lor",
+      "With subgroups": "Cu subgrupuri",
+      "Turn on to also list the groups inside each group.": "Pornește ca să listezi și grupurile din fiecare grup.",
+      "Show administrators": "Arată administratorii",
+      "Also say who has administrator rights, when the account may see it.": "Spune și cine are drepturi de administrator, dacă există dreptul de a vedea asta.",
+      "Can change group members": "Poate modifica membrii grupurilor",
+      "Can create, change and disable accounts": "Poate crea, modifica și dezactiva conturi",
+      "Can reset passwords": "Poate reseta parole",
+      "Can see clients": "Poate vedea clienții",
+      "Can see failed sign-ins": "Poate vedea autentificările eșuate",
+      "Can see realm roles": "Poate vedea rolurile de realm",
+      "Can't change group members: the role manage-users is missing": "Nu poate modifica membrii grupurilor: lipsește rolul manage-users",
+      "Can't create, change or disable accounts: the role manage-users is missing": "Nu poate crea, modifica sau dezactiva conturi: lipsește rolul manage-users",
+      "Can't reset passwords: the role manage-users is missing": "Nu poate reseta parole: lipsește rolul manage-users",
+      "Can't see clients: the role view-clients is missing": "Nu poate vedea clienții: lipsește rolul view-clients",
+      "Can't see failed sign-ins: the role view-events is missing": "Nu poate vedea autentificările eșuate: lipsește rolul view-events",
+      "Can't see realm roles: the role view-realm is missing": "Nu poate vedea rolurile de realm: lipsește rolul view-realm",
+      "Give the account the \"manage-users\" role of realm-management in the realm.": "Dă-i contului rolul „manage-users” din realm-management în acest realm.",
+      "Give the account the \"view-clients\" role of realm-management in the realm.": "Dă-i contului rolul „view-clients” din realm-management în acest realm.",
+      "Give the account the \"view-events\" role of realm-management in the realm.": "Dă-i contului rolul „view-events” din realm-management în acest realm.",
+      "Give the account the \"view-realm\" role of realm-management in the realm.": "Dă-i contului rolul „view-realm” din realm-management în acest realm.",
+      "Reached Keycloak": "S-a conectat la Keycloak",
+      "Signed in": "Autentificat",
+      "Pick it, or type its client ID, such as example-app.": "Alege-l sau scrie Client ID-ul lui, de exemplu example-app."
     }
   }
 }

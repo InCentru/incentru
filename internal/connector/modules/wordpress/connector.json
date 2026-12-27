@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 7,
+  "language": 13,
   "key": "wordpress",
   "name": "WordPress",
-  "version": "1.7.0",
+  "version": "1.14.0",
   "publisher": "incentru",
   "category": "website",
   "description": "Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.",
@@ -40,7 +40,7 @@
         "group": "simple",
         "secret": true,
         "help": "A password WordPress makes for incentru, separate from the one you sign in with. You can take it back at any time on the same page.",
-        "where": "Users → Profile → Application Passwords, near the bottom of the page: type incentru as the name and click Add Application Password.",
+        "where": "Users → Profile → Application Passwords, near the bottom of the page. The link opens a page that makes one for incentru when you approve.",
         "link": {
           "label": "Make one in WordPress",
           "url": "{base_url}/wp-admin/authorize-application.php?app_name=incentru"
@@ -72,17 +72,24 @@
         "help": "A PEM certificate authority to trust, for a site whose certificate a private authority signed. Empty uses the usual authorities."
       }
     ],
+    "sign_in": {
+      "type": "wordpress",
+      "address": "{base_url}",
+      "note": "It can do what your own account can do on the site, so approve it as an administrator.",
+      "store": {
+        "username": "username",
+        "password": "app_password"
+      }
+    },
     "setup": [
-      "Sign in to WordPress as an administrator.",
-      "Open Settings → Permalinks and choose any setting except Plain, then click Save Changes.",
-      "Open Users → Profile, scroll to Application Passwords, type incentru as the name and click Add Application Password.",
-      "Copy the password WordPress shows: it is shown only once. Paste it here with your username and your site's address.",
-      "Your site must use an address that starts with https:// for WordPress to offer application passwords."
+      "Sign in to WordPress as an administrator and approve incentru. WordPress makes a password for incentru alone.",
+      "In WordPress, Settings → Permalinks must be set to anything except Plain, and the site's address must start with https://.",
+      "On a WordPress older than 7.0, use the link by the Application password field instead: approve incentru there and copy the password. It is shown only once."
     ],
     "problems": {
       "denied": {
         "title": "WordPress did not accept the application password, or the account is not an administrator.",
-        "fix": "Check the username, and make a new application password under Users → Profile. Some security plugins and hosting companies turn application passwords off; if yours does, ask them to allow them. If the password is right, the account needs the Administrator role: change it under Users → All Users → Edit → Role, or use an administrator's account."
+        "fix": "Check the username, and make a new application password. Some security plugins and hosting companies turn application passwords off; if yours does, ask them to allow them. If the password is right, the account needs the Administrator role: change it under Users → All Users → Edit → Role, or use an administrator's account."
       },
       "not_found": {
         "title": "This address doesn't answer as a WordPress site.",
@@ -93,6 +100,12 @@
         "fix": "Give your site's address, your WordPress username and an application password."
       }
     }
+  },
+  "recognise": {
+    "is": "a WordPress site",
+    "home": "get(headers, 'link', '').contains('api.w.org') || text.contains('api.w.org') || text.contains('/wp-includes/')",
+    "path": "/wp-json/?_fields=namespaces",
+    "if": "'wp/v2' in get(body, 'namespaces', [])"
   },
   "capabilities": [
     "test"
@@ -261,30 +274,39 @@
         "properties": {
           "search": {
             "type": "string",
-            "description": "text to look for in usernames, names and emails; everyone when empty"
+            "title": "Search",
+            "description": "text to look for in usernames, names and emails; everyone when empty",
+            "x-help": "Part of a username, name or email. Leave empty for everyone."
           },
           "role": {
             "type": "string",
-            "enum": [
-              "",
-              "administrator",
-              "editor",
-              "author",
-              "contributor",
-              "subscriber"
-            ],
-            "description": "only people with this role; every role when empty"
+            "title": "Role",
+            "description": "only people with this role; every role when empty",
+            "x-help": "Only people with this role.",
+            "enum": ["", "administrator", "editor", "author", "contributor", "subscriber"],
+            "x-options": {
+              "": "Every role",
+              "administrator": "Administrator",
+              "editor": "Editor",
+              "author": "Author",
+              "contributor": "Contributor",
+              "subscriber": "Subscriber"
+            }
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most people to list; 50 when empty",
+            "x-help": "The most to show. Empty means 50.",
             "minimum": 1,
             "maximum": 1000
           },
           "page": {
             "type": "integer",
-            "minimum": 0,
-            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+            "title": "Page",
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 0
           }
         }
       },
@@ -375,12 +397,14 @@
         "properties": {
           "user_id": {
             "type": "integer",
-            "description": "the person's user id, from Find people"
+            "title": "Person",
+            "description": "the person's user id, from Find people",
+            "x-help": "The person to look up.",
+            "x-kind": "person",
+            "x-field": "id"
           }
         },
-        "required": [
-          "user_id"
-        ]
+        "required": ["user_id"]
       },
       "output_schema": {
         "type": "object",
@@ -431,43 +455,50 @@
     },
     "create_user": {
       "title": "Add a person",
-      "description": "Creates an account with a role (subscriber when not given). WordPress needs a first password; the person can choose their own with \"Lost your password?\" on the login page.",
+      "description": "Creates an account with a role (subscriber if not given) and a first password; the person can set their own with \"Lost your password?\" at login.",
       "input_schema": {
         "type": "object",
         "properties": {
           "username": {
             "type": "string",
-            "description": "the login name; it can't be changed later"
+            "title": "Username",
+            "description": "the login name; it can't be changed later",
+            "x-help": "The name they sign in with. It cannot be changed later."
           },
           "email": {
             "type": "string",
-            "description": "the person's email address"
+            "title": "Email",
+            "description": "the person's email address",
+            "x-help": "The new person's email address."
           },
           "password": {
             "type": "string",
-            "description": "a first password for the account"
+            "title": "Password",
+            "description": "a first password for the account",
+            "x-help": "A first password for the account."
           },
           "role": {
             "type": "string",
-            "enum": [
-              "administrator",
-              "editor",
-              "author",
-              "contributor",
-              "subscriber"
-            ],
-            "description": "subscriber when empty"
+            "title": "Role",
+            "description": "subscriber when empty",
+            "x-help": "Empty means subscriber.",
+            "enum": ["administrator", "editor", "author", "contributor", "subscriber"],
+            "x-options": {
+              "administrator": "Administrator",
+              "editor": "Editor",
+              "author": "Author",
+              "contributor": "Contributor",
+              "subscriber": "Subscriber"
+            }
           },
           "name": {
             "type": "string",
-            "description": "the name shown on the site; the username when empty"
+            "title": "Name",
+            "description": "the name shown on the site; the username when empty",
+            "x-help": "The name shown on the site. Empty means the username."
           }
         },
-        "required": [
-          "username",
-          "email",
-          "password"
-        ]
+        "required": ["username", "email", "password"]
       },
       "output_schema": {
         "type": "object",
@@ -495,7 +526,8 @@
           },
           "registered": {
             "type": "string"
-          }
+          },
+          "added_by": {"type": "integer", "description": "the user id of this connection's account"}
         }
       },
       "require": [
@@ -516,14 +548,20 @@
             "context": "'edit'"
           },
           "json": "compact({'username': text(input.username), 'email': text(input.email), 'password': text(input.password), 'roles': [text(input.role)], 'name': text(input.name) != '' ? dyn(text(input.name)) : null})"
-        }
+        },
+        {"name": "me", "method": "GET", "path": "'/wp/v2/users/me'", "optional": true, "ok_if": "true"}
       ],
-      "output": "cel.bind(u, r.create.body, merge({'created': true}, {'user_id': u.id, 'username': get(u, 'username'), 'name': get(u, 'name'), 'email': get(u, 'email'), 'roles': get(u, 'roles', []), 'registered': get(u, 'registered_date')}))",
+      "output": "cel.bind(u, r.create.body, merge({'created': true, 'added_by': 'me' in r ? get(r.me.body, 'id') : null}, {'user_id': u.id, 'username': get(u, 'username'), 'name': get(u, 'name'), 'email': get(u, 'email'), 'roles': get(u, 'roles', []), 'registered': get(u, 'registered_date')}))",
       "preview": {
         "target": "text(input.username)",
         "rows": "[{'field': 'Email', 'before': '', 'after': text(input.email)}, {'field': 'Role', 'before': '', 'after': text(input.role)}]"
       },
-      "undo": "remove_user"
+      "undo": {
+        "action": "remove_user",
+        "input": {"user_id": "out.user_id", "reassign_to": "int(first([out.added_by, 0]))"}
+      },
+      "classes": {"added_by": "identifier"},
+      "undo_note": "Undoing it removes the account. Posts the person wrote by then go to the account incentru signs in with."
     },
     "change_role": {
       "title": "Change someone's role",
@@ -533,24 +571,28 @@
         "properties": {
           "user_id": {
             "type": "integer",
-            "description": "the person's user id, from Find people"
+            "title": "Person",
+            "description": "the person's user id, from Find people",
+            "x-help": "The person whose role changes.",
+            "x-kind": "person",
+            "x-field": "id"
           },
           "role": {
             "type": "string",
-            "enum": [
-              "administrator",
-              "editor",
-              "author",
-              "contributor",
-              "subscriber"
-            ],
-            "description": "the new role"
+            "title": "New role",
+            "description": "the new role",
+            "x-help": "It replaces the role they have now.",
+            "enum": ["administrator", "editor", "author", "contributor", "subscriber"],
+            "x-options": {
+              "administrator": "Administrator",
+              "editor": "Editor",
+              "author": "Author",
+              "contributor": "Contributor",
+              "subscriber": "Subscriber"
+            }
           }
         },
-        "required": [
-          "user_id",
-          "role"
-        ]
+        "required": ["user_id", "role"]
       },
       "output_schema": {
         "type": "object",
@@ -563,9 +605,12 @@
             "items": {
               "type": "string"
             }
-          }
+          },
+          "previous_roles": {"type": "array", "items": {"type": "string"}, "description": "the roles they had before"},
+          "changed": {"type": "boolean", "description": "false when this already was their only role"}
         }
       },
+      "classes": {"previous_roles": "organisational"},
       "require": [
         "user_id",
         "role"
@@ -575,9 +620,7 @@
           "name": "me",
           "method": "GET",
           "path": "'/wp/v2/users/me'",
-          "query": {
-            "context": "'edit'"
-          },
+          "query": {"context": "'edit'"},
           "after": [
             {
               "if": "int(r.me.body.id) == int(input.user_id) && text(input.role) != 'administrator'",
@@ -587,23 +630,107 @@
           ]
         },
         {
+          "name": "person",
+          "method": "GET",
+          "path": "'/wp/v2/users/' + seg(string(int(input.user_id)))",
+          "query": {"context": "'edit'"}
+        },
+        {
           "name": "set",
+          "when": "get(r.person.body, 'roles', []) != [text(input.role)]",
           "method": "POST",
           "path": "'/wp/v2/users/' + seg(string(int(input.user_id)))",
-          "query": {
-            "context": "'edit'"
-          },
+          "query": {"context": "'edit'"},
           "json": "{'roles': [text(input.role)]}"
         }
       ],
-      "output": "{'user_id': r.set.body.id, 'roles': get(r.set.body, 'roles', [])}",
+      "output": "{'user_id': int(input.user_id), 'roles': get(('set' in r ? r.set : r.person).body, 'roles', []), 'previous_roles': get(r.person.body, 'roles', []), 'changed': 'set' in r}",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
         "target": "before == null ? string(input.user_id) : text(before.name)",
         "rows": "[{'field': 'Role', 'before': before == null ? '' : before.roles, 'after': text(input.role)}]"
       },
-      "undo_note": "Change the role back to undo it."
+      "undo": {"action": "set_roles", "input": {"user_id": "input.user_id", "roles": "out.previous_roles"}}
+    },
+    "set_roles": {
+      "title": "Set someone's roles",
+      "description": "Gives a person exactly these roles, in place of the ones they have. An empty list leaves them with no role, so they can only sign in.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "title": "Person",
+            "description": "the person's user id, from Find people",
+            "x-help": "The person whose role changes.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "roles": {
+            "type": "array",
+            "items": {"type": "string"},
+            "title": "Roles",
+            "description": "role names, such as editor or shop_manager; an empty list for no role",
+            "x-help": "All the roles they should have, such as editor."
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "integer"},
+          "roles": {"type": "array", "items": {"type": "string"}},
+          "previous_roles": {"type": "array", "items": {"type": "string"}, "description": "the roles they had before"},
+          "changed": {"type": "boolean", "description": "false when they already had exactly these roles"}
+        }
+      },
+      "classes": {"previous_roles": "organisational"},
+      "require": ["user_id"],
+      "checks": [
+        {
+          "if": "type(get(input, 'roles')) != list",
+          "error": "\"give 'roles' as a list of role names, or an empty list for no role\""
+        }
+      ],
+      "requests": [
+        {
+          "name": "me",
+          "method": "GET",
+          "path": "'/wp/v2/users/me'",
+          "query": {"context": "'edit'"},
+          "after": [
+            {
+              "if": "int(r.me.body.id) == int(input.user_id) && !input.roles.exists(x, text(x) == 'administrator')",
+              "code": "invalid_input",
+              "error": "'This would take the administrator role away from the account this connection signs in with.'"
+            }
+          ]
+        },
+        {
+          "name": "person",
+          "method": "GET",
+          "path": "'/wp/v2/users/' + seg(string(int(input.user_id)))",
+          "query": {"context": "'edit'"}
+        },
+        {
+          "name": "set",
+          "when": "cel.bind(old, get(r.person.body, 'roles', []), !old.all(x, input.roles.exists(y, text(y) == x)) || !input.roles.all(x, text(x) in old))",
+          "method": "POST",
+          "path": "'/wp/v2/users/' + seg(string(int(input.user_id)))",
+          "query": {"context": "'edit'"},
+          "json": "{'roles': input.roles.map(x, text(x))}"
+        }
+      ],
+      "output": "{'user_id': int(input.user_id), 'roles': get(('set' in r ? r.set : r.person).body, 'roles', []), 'previous_roles': get(r.person.body, 'roles', []), 'changed': 'set' in r}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? string(input.user_id) : text(before.name)",
+        "rows": "[{'field': 'Role', 'before': before == null ? '' : before.roles, 'after': input.roles}]"
+      },
+      "undo_note": "Set the roles they had before to undo it."
     },
     "reset_password": {
       "title": "Set a new password",
@@ -613,17 +740,20 @@
         "properties": {
           "user_id": {
             "type": "integer",
-            "description": "the person's user id, from Find people"
+            "title": "Person",
+            "description": "the person's user id, from Find people",
+            "x-help": "The person who gets a new password.",
+            "x-kind": "person",
+            "x-field": "id"
           },
           "password": {
             "type": "string",
-            "description": "the new password"
+            "title": "New password",
+            "description": "the new password",
+            "x-help": "The old password stops working."
           }
         },
-        "required": [
-          "user_id",
-          "password"
-        ]
+        "required": ["user_id", "password"]
       },
       "output_schema": {
         "type": "object",
@@ -660,26 +790,34 @@
     },
     "remove_user": {
       "title": "Remove a person",
-      "description": "Deletes a person's account. Their posts and pages go to another person (reassign_to), or are deleted with the account when delete_their_content is true; one of the two is needed.",
+      "description": "Deletes a person's account. Their posts and pages go to another person or are deleted too; one of the two must be chosen.",
       "input_schema": {
         "type": "object",
         "properties": {
           "user_id": {
             "type": "integer",
-            "description": "the user id of the person to remove, from Find people"
+            "title": "Person",
+            "description": "the user id of the person to remove, from Find people",
+            "x-help": "The person to remove.",
+            "x-kind": "person",
+            "x-field": "id"
           },
           "reassign_to": {
             "type": "integer",
-            "description": "the user id of the person who gets their posts and pages"
+            "title": "Content goes to",
+            "description": "the user id of the person who gets their posts and pages",
+            "x-help": "Who gets their posts and pages. Choose this or delete the content.",
+            "x-kind": "person",
+            "x-field": "id"
           },
           "delete_their_content": {
             "type": "boolean",
-            "description": "true deletes their posts and pages with the account; false when empty"
+            "title": "Delete their content",
+            "description": "true deletes their posts and pages with the account; false when empty",
+            "x-help": "Their posts and pages are deleted with the account."
           }
         },
-        "required": [
-          "user_id"
-        ]
+        "required": ["user_id"]
       },
       "output_schema": {
         "type": "object",
@@ -767,42 +905,53 @@
         "properties": {
           "type": {
             "type": "string",
-            "enum": [
-              "post",
-              "page"
-            ],
-            "description": "post or page; post when empty"
+            "title": "Type",
+            "description": "post or page; post when empty",
+            "x-help": "Empty means post.",
+            "enum": ["post", "page"],
+            "x-options": {"post": "Post", "page": "Page"}
           },
           "status": {
             "type": "string",
-            "enum": [
-              "any",
-              "publish",
-              "draft",
-              "pending",
-              "private",
-              "future"
-            ],
-            "description": "publish, draft, pending (waiting for review), private or future (scheduled); any when empty"
+            "title": "Status",
+            "description": "publish, draft, pending (waiting for review), private or future (scheduled); any when empty",
+            "x-help": "Only those with this status. Empty means any.",
+            "enum": ["any", "publish", "draft", "pending", "private", "future"],
+            "x-options": {
+              "any": "Any status",
+              "publish": "Published",
+              "draft": "Draft",
+              "pending": "Waiting for review",
+              "private": "Private",
+              "future": "Scheduled"
+            }
           },
           "search": {
             "type": "string",
-            "description": "text to look for in titles and text; all when empty"
+            "title": "Search",
+            "description": "text to look for in titles and text; all when empty",
+            "x-help": "Words from the title or text. Leave empty for all."
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 20 when empty",
+            "x-help": "The most to show. Empty means 20.",
             "minimum": 1,
             "maximum": 1000
           },
           "page": {
             "type": "integer",
-            "minimum": 0,
-            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+            "title": "Page",
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 0
           },
           "modified_after": {
             "type": "string",
-            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z"
+            "title": "Changed after",
+            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z",
+            "x-help": "Only what changed after this day or time, such as 2026-03-01 or 2026-03-01T09:00:00Z."
           }
         }
       },
@@ -903,20 +1052,21 @@
         "properties": {
           "post_id": {
             "type": "integer",
-            "description": "the post or page id, from List posts or pages"
+            "title": "Post or page",
+            "description": "the post or page id, from List posts or pages",
+            "x-help": "For a page, also set Type to Page.",
+            "x-kind": ["page", "post"]
           },
           "type": {
             "type": "string",
-            "enum": [
-              "post",
-              "page"
-            ],
-            "description": "post or page; post when empty"
+            "title": "Type",
+            "description": "post or page; post when empty",
+            "x-help": "Choose Page if you pick a page. Empty means post.",
+            "enum": ["post", "page"],
+            "x-options": {"post": "Post", "page": "Page"}
           }
         },
-        "required": [
-          "post_id"
-        ]
+        "required": ["post_id"]
       },
       "output_schema": {
         "type": "object",
@@ -982,28 +1132,34 @@
         "properties": {
           "type": {
             "type": "string",
-            "enum": [
-              "post",
-              "page"
-            ],
-            "description": "post or page; post when empty"
+            "title": "Type",
+            "description": "post or page; post when empty",
+            "x-help": "Empty means post.",
+            "enum": ["post", "page"],
+            "x-options": {"post": "Post", "page": "Page"}
           },
           "title": {
             "type": "string",
-            "description": "the title"
+            "title": "Title",
+            "description": "the title",
+            "x-help": "The title of the post or page."
           },
           "content": {
             "type": "string",
-            "description": "the text; HTML or plain paragraphs"
+            "title": "Text",
+            "description": "the text; HTML or plain paragraphs",
+            "x-help": "Plain paragraphs or HTML.",
+            "x-long": true
           },
           "excerpt": {
             "type": "string",
-            "description": "a short summary, for posts"
+            "title": "Summary",
+            "description": "a short summary, for posts",
+            "x-help": "A short summary, for posts.",
+            "x-long": true
           }
         },
-        "required": [
-          "title"
-        ]
+        "required": ["title"]
       },
       "output_schema": {
         "type": "object",
@@ -1071,43 +1227,56 @@
         "properties": {
           "post_id": {
             "type": "integer",
-            "description": "the post or page id, from List posts or pages"
+            "title": "Post or page",
+            "description": "the post or page id, from List posts or pages",
+            "x-help": "For a page, also set Type to Page.",
+            "x-kind": ["page", "post"]
           },
           "type": {
             "type": "string",
-            "enum": [
-              "post",
-              "page"
-            ],
-            "description": "post or page; post when empty"
+            "title": "Type",
+            "description": "post or page; post when empty",
+            "x-help": "Choose Page if you pick a page. Empty means post.",
+            "enum": ["post", "page"],
+            "x-options": {"post": "Post", "page": "Page"}
           },
           "title": {
             "type": "string",
-            "description": "the new title"
+            "title": "New title",
+            "description": "the new title",
+            "x-help": "Leave empty to keep the title."
           },
           "content": {
             "type": "string",
-            "description": "the new text"
+            "title": "New text",
+            "description": "the new text",
+            "x-help": "It replaces the whole text. Leave empty to keep it.",
+            "x-long": true
           },
           "excerpt": {
             "type": "string",
-            "description": "the new summary"
+            "title": "New summary",
+            "description": "the new summary",
+            "x-help": "Leave empty to keep the summary.",
+            "x-long": true
           },
           "status": {
             "type": "string",
-            "enum": [
-              "",
-              "draft",
-              "pending",
-              "publish",
-              "private"
-            ],
-            "description": "the new status"
+            "title": "New status",
+            "description": "the new status",
+            "x-help": "Published puts it on the site.",
+            "enum": ["", "draft", "pending", "publish", "private"],
+            "x-more": false,
+            "x-options": {
+              "": "No change",
+              "draft": "Draft",
+              "pending": "Waiting for review",
+              "publish": "Published",
+              "private": "Private"
+            }
           }
         },
-        "required": [
-          "post_id"
-        ]
+        "required": ["post_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1186,37 +1355,51 @@
         "properties": {
           "status": {
             "type": "string",
-            "enum": [
-              "hold",
-              "approve",
-              "spam",
-              "trash",
-              "all"
-            ],
-            "description": "hold (waiting for approval), approve (shown on the site), spam, trash or all (every comment except spam and trash); hold when empty"
+            "title": "Status",
+            "description": "hold (waiting for approval), approve (shown on the site), spam, trash or all (every comment except spam and trash); hold when empty",
+            "x-help": "Empty means those waiting for approval.",
+            "enum": ["hold", "approve", "spam", "trash", "all"],
+            "x-options": {
+              "hold": "Waiting for approval",
+              "approve": "Approved",
+              "spam": "Spam",
+              "trash": "Trash",
+              "all": "All but spam and trash"
+            }
           },
           "after": {
             "type": "string",
-            "description": "only comments written after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00, in the site's time zone"
+            "title": "Since",
+            "description": "only comments written after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00, in the site's time zone",
+            "x-help": "Only comments written after this, in the site's time, such as 2026-03-01 or 2026-03-01T09:00:00."
           },
           "post_id": {
             "type": "integer",
-            "description": "only comments on this post or page"
+            "title": "Post or page",
+            "description": "only comments on this post or page",
+            "x-help": "Only the comments on this one.",
+            "x-kind": ["page", "post"]
           },
           "search": {
             "type": "string",
-            "description": "text to look for in the comments"
+            "title": "Search",
+            "description": "text to look for in the comments",
+            "x-help": "Words to look for in the comments."
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 50 when empty",
+            "x-help": "The most to show. Empty means 50.",
             "minimum": 1,
             "maximum": 1000
           },
           "page": {
             "type": "integer",
-            "minimum": 0,
-            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+            "title": "Page",
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 0
           }
         }
       },
@@ -1318,12 +1501,13 @@
         "properties": {
           "comment_id": {
             "type": "integer",
-            "description": "the comment id, from List comments"
+            "title": "Comment",
+            "description": "the comment id, from List comments",
+            "x-help": "The comment this is about.",
+            "x-kind": "comment"
           }
         },
-        "required": [
-          "comment_id"
-        ]
+        "required": ["comment_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1386,12 +1570,13 @@
         "properties": {
           "comment_id": {
             "type": "integer",
-            "description": "the comment id, from List comments"
+            "title": "Comment",
+            "description": "the comment id, from List comments",
+            "x-help": "The comment this is about.",
+            "x-kind": "comment"
           }
         },
-        "required": [
-          "comment_id"
-        ]
+        "required": ["comment_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1435,12 +1620,13 @@
         "properties": {
           "comment_id": {
             "type": "integer",
-            "description": "the comment id, from List comments"
+            "title": "Comment",
+            "description": "the comment id, from List comments",
+            "x-help": "The comment this is about.",
+            "x-kind": "comment"
           }
         },
-        "required": [
-          "comment_id"
-        ]
+        "required": ["comment_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1478,22 +1664,25 @@
     },
     "delete_comment": {
       "title": "Delete a comment",
-      "description": "Moves a comment to the trash, where WordPress keeps it for 30 days; permanently true deletes it for good.",
+      "description": "Moves a comment to the trash, where WordPress keeps it for 30 days, or deletes it for good.",
       "input_schema": {
         "type": "object",
         "properties": {
           "comment_id": {
             "type": "integer",
-            "description": "the comment id, from List comments"
+            "title": "Comment",
+            "description": "the comment id, from List comments",
+            "x-help": "The comment this is about.",
+            "x-kind": "comment"
           },
           "permanently": {
             "type": "boolean",
-            "description": "true deletes it for good instead of moving it to the trash; false when empty"
+            "title": "Delete for good",
+            "description": "true deletes it for good instead of moving it to the trash; false when empty",
+            "x-help": "Otherwise it stays in the trash for 30 days."
           }
         },
-        "required": [
-          "comment_id"
-        ]
+        "required": ["comment_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1543,12 +1732,11 @@
         "properties": {
           "status": {
             "type": "string",
-            "enum": [
-              "",
-              "active",
-              "inactive"
-            ],
-            "description": "active (turned on) or inactive (turned off); all when empty"
+            "title": "Status",
+            "description": "active (turned on) or inactive (turned off); all when empty",
+            "x-help": "Only plugins that are on, or only those that are off.",
+            "enum": ["", "active", "inactive"],
+            "x-options": {"": "All", "active": "Turned on", "inactive": "Turned off"}
           }
         }
       },
@@ -1660,7 +1848,7 @@
     },
     "site_health": {
       "title": "Check the site's health",
-      "description": "Runs WordPress's site health checks (automatic updates, HTTPS, reaching WordPress.org, page cache and more) and gives each result: good, recommended or critical.",
+      "description": "Runs WordPress's site health checks (updates, HTTPS, reaching WordPress.org, page cache and more) and rates each good, recommended or critical.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -1711,31 +1899,33 @@
     },
     "schedule_post": {
       "title": "Schedule a post or page",
-      "description": "Sets a post or page to go live by itself at a date and time, in the site's time zone. One already published goes offline until then; a date in the past publishes it now.",
+      "description": "Sets a post or page to go live at a date and time (site's time zone). A published one goes offline until then; a past date publishes it now.",
       "input_schema": {
         "type": "object",
         "properties": {
           "post_id": {
             "type": "integer",
-            "description": "the post or page id, from List posts or pages"
+            "title": "Post or page",
+            "description": "the post or page id, from List posts or pages",
+            "x-help": "For a page, also set Type to Page.",
+            "x-kind": ["page", "post"]
           },
           "type": {
             "type": "string",
-            "enum": [
-              "post",
-              "page"
-            ],
-            "description": "post or page; post when empty"
+            "title": "Type",
+            "description": "post or page; post when empty",
+            "x-help": "Choose Page if you pick a page. Empty means post.",
+            "enum": ["post", "page"],
+            "x-options": {"post": "Post", "page": "Page"}
           },
           "date": {
             "type": "string",
-            "description": "when it goes live, a date and time such as 2026-12-20T09:00:00, in the site's time zone"
+            "title": "Goes live on",
+            "description": "when it goes live, a date and time such as 2026-12-20T09:00:00, in the site's time zone",
+            "x-help": "A date and time in the site's time zone, such as 2026-12-20T09:00:00."
           }
         },
-        "required": [
-          "post_id",
-          "date"
-        ]
+        "required": ["post_id", "date"]
       },
       "output_schema": {
         "type": "object",
@@ -1781,10 +1971,8 @@
           "name": "update",
           "method": "POST",
           "path": "'/wp/v2/' + (input.type == 'page' ? 'pages' : 'posts') + '/' + seg(string(int(input.post_id)))",
-          "query": {
-            "context": "'edit'"
-          },
-          "json": "{'status': 'future', 'date': text(input.date)}"
+          "query": {"context": "'edit'"},
+          "json": "{'status': 'future', 'date': text(input.date) + (size(text(input.date)) == 16 ? ':00' : '')}"
         }
       ],
       "output": "cel.bind(p, r.update.body, {'scheduled': get(p, 'status') == 'future', 'post_id': p.id, 'type': get(p, 'type'), 'title': text(get(p, 'title.raw')), 'status': get(p, 'status'), 'date': get(p, 'date'), 'link': get(p, 'link')})",
@@ -1798,45 +1986,58 @@
     },
     "list_media": {
       "title": "List media files",
-      "description": "Lists the files in the media library, newest first, with their size and the post or page each is attached to (0 when none). Not being attached does not prove a file is unused: a page can show a file it is not attached to. The size is null for files uploaded before WordPress 6.0.",
+      "description": "Lists media files, newest first, with size (empty if uploaded before WordPress 6.0) and attached post (0 if none). Unattached does not prove a file is unused.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "unattached_only": {
             "type": "boolean",
-            "description": "true lists only files not attached to any post or page"
+            "title": "Only unattached files",
+            "description": "true lists only files not attached to any post or page",
+            "x-help": "Only files not attached to any post or page."
           },
           "media_type": {
             "type": "string",
-            "enum": [
-              "",
-              "image",
-              "video",
-              "audio",
-              "application"
-            ],
-            "description": "image, video, audio or application (documents and other files); all when empty"
+            "title": "Kind of file",
+            "description": "image, video, audio or application (documents and other files); all when empty",
+            "x-help": "Empty means all kinds.",
+            "enum": ["", "image", "video", "audio", "application"],
+            "x-options": {
+              "": "All",
+              "image": "Images",
+              "video": "Video",
+              "audio": "Audio",
+              "application": "Documents and other files"
+            }
           },
           "min_size_mb": {
             "type": "number",
+            "title": "At least (MB)",
             "description": "list only files at least this many megabytes; all when empty",
+            "x-help": "Only files at least this big.",
             "minimum": 0
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "how many of the newest files to look at; 100 when empty",
+            "x-help": "How many of the newest files to look at. Empty means 100.",
             "minimum": 1,
             "maximum": 1000
           },
           "page": {
             "type": "integer",
-            "minimum": 0,
-            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+            "title": "Page",
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed",
+            "x-help": "Only for a long list: the next page to show.",
+            "minimum": 0
           },
           "modified_after": {
             "type": "string",
-            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z"
+            "title": "Changed after",
+            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z",
+            "x-help": "Only what changed after this day or time, such as 2026-03-01 or 2026-03-01T09:00:00Z."
           }
         }
       },
@@ -1936,12 +2137,13 @@
         "properties": {
           "media_id": {
             "type": "integer",
-            "description": "the file's id, from List media files"
+            "title": "File",
+            "description": "the file's id, from List media files",
+            "x-help": "The file to look at.",
+            "x-kind": "file"
           }
         },
-        "required": [
-          "media_id"
-        ]
+        "required": ["media_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1992,18 +2194,19 @@
     },
     "delete_media": {
       "title": "Delete a media file",
-      "description": "Deletes a file from the media library for good, with its resized copies; WordPress keeps no trash for media. Pages that still show it will show a broken image or link.",
+      "description": "Deletes a media file and its resized copies for good (media has no trash). Pages that still show it get a broken image or link.",
       "input_schema": {
         "type": "object",
         "properties": {
           "media_id": {
             "type": "integer",
-            "description": "the file's id, from List media files"
+            "title": "File",
+            "description": "the file's id, from List media files",
+            "x-help": "The file to delete for good.",
+            "x-kind": "file"
           }
         },
-        "required": [
-          "media_id"
-        ]
+        "required": ["media_id"]
       },
       "output_schema": {
         "type": "object",
@@ -2048,21 +2251,21 @@
         "properties": {
           "plugin": {
             "type": "string",
-            "description": "the plugin, as List plugins gives it, such as akismet/akismet"
+            "title": "Plugin",
+            "description": "the plugin, as List plugins gives it, such as akismet/akismet",
+            "x-help": "The plugin to turn on or off.",
+            "x-kind": "plugin"
           },
           "status": {
             "type": "string",
-            "enum": [
-              "active",
-              "inactive"
-            ],
-            "description": "active turns it on, inactive turns it off"
+            "title": "On or off",
+            "description": "active turns it on, inactive turns it off",
+            "x-help": "Turning a plugin off keeps its settings.",
+            "enum": ["active", "inactive"],
+            "x-options": {"active": "Turned on", "inactive": "Turned off"}
           }
         },
-        "required": [
-          "plugin",
-          "status"
-        ]
+        "required": ["plugin", "status"]
       },
       "output_schema": {
         "type": "object",
@@ -2110,7 +2313,7 @@
     },
     "core_version": {
       "title": "Check the WordPress version",
-      "description": "Gives the WordPress version the site runs, read from its news feed. It is null when the site hides it, which some security plugins do; compare it with the latest release listed at wordpress.org/download/releases.",
+      "description": "Gives the WordPress version, read from the news feed; empty if hidden (some security plugins do). Latest: wordpress.org/download/releases.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -2159,17 +2362,20 @@
         "properties": {
           "from": {
             "type": "string",
-            "description": "the first day, a date such as 2026-12-01"
+            "title": "From",
+            "description": "the first day",
+            "x-help": "The first day to count.",
+            "format": "date"
           },
           "to": {
             "type": "string",
-            "description": "the last day, included, a date such as 2026-12-31"
+            "title": "To",
+            "description": "the last day, included",
+            "x-help": "The last day to count, included.",
+            "format": "date"
           }
         },
-        "required": [
-          "from",
-          "to"
-        ]
+        "required": ["from", "to"]
       },
       "output_schema": {
         "type": "object",
@@ -2386,6 +2592,45 @@
       "actions": [
         "list_plugins",
         "list_themes"
+      ],
+      "description": "List the plugins and themes with their versions; those turned off, which may not be needed, come first.",
+      "family": "website",
+      "steps": [
+        {
+          "key": "plugins",
+          "title": "List the plugins",
+          "action": "list_plugins",
+          "input": {},
+          "show": {
+            "label": "Plugins",
+            "rows": "out.plugins.filter(p, !(p.status in ['active', 'network-active'])) + out.plugins.filter(p, p.status in ['active', 'network-active'])",
+            "columns": [
+              {"label": "Plugin", "value": "row.plugin_title"},
+              {"label": "Version", "value": "row.version"},
+              {
+                "label": "Turned on",
+                "value": "row.status == 'active' || row.status == 'network-active' ? 'yes' : 'no'"
+              },
+              {"label": "Made by", "value": "row.made_by"}
+            ]
+          }
+        },
+        {
+          "key": "themes",
+          "title": "List the themes",
+          "action": "list_themes",
+          "input": {},
+          "show": {
+            "label": "Themes",
+            "rows": "out.themes.filter(p, p.status != 'active') + out.themes.filter(p, p.status == 'active')",
+            "columns": [
+              {"label": "Theme", "value": "row.theme_title"},
+              {"label": "Version", "value": "row.version"},
+              {"label": "In use", "value": "row.status == 'active' ? 'yes' : 'no'"},
+              {"label": "Made by", "value": "row.made_by"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -2394,6 +2639,21 @@
       "request": "In {system}, run the site health checks and explain in plain words anything that needs my attention.",
       "actions": [
         "site_health"
+      ],
+      "description": "Run WordPress's own health checks and list the results, the most serious first.",
+      "family": "website",
+      "steps": [
+        {
+          "key": "checks",
+          "title": "Run the health checks",
+          "action": "site_health",
+          "input": {},
+          "show": {
+            "label": "Health checks",
+            "rows": "out.checks.filter(x, x.status == 'critical') + out.checks.filter(x, x.status == 'recommended') + out.checks.filter(x, !(x.status in ['critical', 'recommended']))",
+            "columns": [{"label": "Result", "value": "row.status"}, {"label": "Check", "value": "row.label"}]
+          }
+        }
       ]
     },
     {
@@ -2459,13 +2719,7 @@
             "user_id": "int(input.person.id)",
             "role": "input.role"
           },
-          "undo": {
-            "action": "change_role",
-            "input": {
-              "user_id": "input.user_id",
-              "role": "size(before.roles) > 0 ? before.roles[0] : 'subscriber'"
-            }
-          }
+          "undo": {"action": "set_roles", "input": {"user_id": "input.user_id", "roles": "out.previous_roles"}}
         }
       ]
     },
@@ -2513,6 +2767,55 @@
       "actions": [
         "find_users",
         "remove_user"
+      ],
+      "description": "Delete a person's account and give their posts and pages to someone else. It cannot be undone.",
+      "family": "people",
+      "inputs": [
+        {"key": "person", "label": "Who to remove", "type": "person", "required": true},
+        {"key": "successor", "label": "Who gets their posts and pages", "type": "person", "required": true}
+      ],
+      "steps": [
+        {
+          "key": "person",
+          "title": "Look at the account",
+          "action": "get_user",
+          "input": {"user_id": "int(input.person.id)"},
+          "expect": "out.found && input.person.id != input.successor.id",
+          "show": {
+            "label": "Account to remove",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Username", "value": "row.username"},
+              {"label": "Email", "value": "row.email"},
+              {"label": "Roles", "value": "row.roles.join(', ')"}
+            ]
+          }
+        },
+        {
+          "key": "successor",
+          "title": "Look at who takes over",
+          "action": "get_user",
+          "input": {"user_id": "int(input.successor.id)"},
+          "expect": "out.found",
+          "show": {
+            "label": "Gets their posts and pages",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Username", "value": "row.username"},
+              {"label": "Email", "value": "row.email"},
+              {"label": "Roles", "value": "row.roles.join(', ')"}
+            ]
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Remove the account",
+          "action": "remove_user",
+          "when": "steps.person.ok && steps.successor.ok",
+          "input": {"user_id": "int(input.person.id)", "reassign_to": "int(input.successor.id)"}
+        }
       ]
     },
     {
@@ -2529,13 +2832,7 @@
             "user_id": "int(input.person.id)",
             "role": "'subscriber'"
           },
-          "undo": {
-            "action": "change_role",
-            "input": {
-              "user_id": "input.user_id",
-              "role": "size(before.roles) > 0 ? before.roles[0] : 'subscriber'"
-            }
-          }
+          "undo": {"action": "set_roles", "input": {"user_id": "input.user_id", "roles": "out.previous_roles"}}
         },
         {
           "key": "remove",
@@ -2582,6 +2879,83 @@
               "type": "'page'",
               "status": "before.status"
             }
+          }
+        }
+      ]
+    },
+    {
+      "key": "schedule_post",
+      "title": "Schedule a post",
+      "description": "Set a post that is not published yet to go live by itself. Undoing it makes it a draft again.",
+      "family": "website",
+      "inputs": [
+        {"key": "post", "label": "Post", "type": "post", "required": true},
+        {
+          "key": "at",
+          "label": "When",
+          "help": "In the site's own time zone, as set in WordPress. A time that has passed publishes the post at once.",
+          "type": "datetime",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "post",
+          "title": "Look at the post",
+          "action": "get_post",
+          "input": {"post_id": "int(input.post.id)", "type": "'post'"},
+          "expect": "out.found && out.status in ['draft', 'pending', 'private', 'future']",
+          "show": {
+            "label": "Post",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Title", "value": "row.title"},
+              {"label": "Status", "value": "row.status"},
+              {
+                "label": "Date",
+                "value": "present(row.date) ? text(row.date).substring(0, 16).replace('T', ' ') : ''"
+              },
+              {"label": "Address", "value": "row.link"}
+            ]
+          }
+        },
+        {
+          "key": "schedule",
+          "title": "Schedule the post",
+          "action": "schedule_post",
+          "when": "steps.post.ok",
+          "input": {
+            "post_id": "int(input.post.id)",
+            "type": "'post'",
+            "date": "text(input.at).substring(0, 16)"
+          },
+          "undo": {
+            "action": "update_post",
+            "input": {
+              "post_id": "input.post_id",
+              "type": "input.type",
+              "status": "text(before.status) == 'future' ? 'draft' : text(before.status)"
+            }
+          }
+        },
+        {
+          "key": "check",
+          "title": "Check when it goes live",
+          "action": "get_post",
+          "when": "steps.schedule.ran && steps.schedule.ok",
+          "input": {"post_id": "int(input.post.id)", "type": "'post'"},
+          "show": {
+            "label": "Post now",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Title", "value": "row.title"},
+              {"label": "Status", "value": "row.status"},
+              {
+                "label": "Date",
+                "value": "present(row.date) ? text(row.date).substring(0, 16).replace('T', ' ') : ''"
+              },
+              {"label": "Address", "value": "row.link"}
+            ]
           }
         }
       ]
@@ -2669,12 +3043,57 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Add them to the website",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.base_url, '/') + '/wp-login.php'",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "find_users",
+          "input": {"search": "input.login", "max": "500"},
+          "taken": "out.users.exists(u, text(u.username).lowerAscii() == input.login.lowerAscii()) ? input.login : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "find_users",
+          "input": {"search": "input.email", "max": "500"},
+          "taken": "out.users.exists(u, text(u.email).lowerAscii() == input.email.lowerAscii()) ? input.email : ''"
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_user",
+          "input": {
+            "username": "input.login",
+            "email": "input.email",
+            "password": "input.password",
+            "name": "(input.first_name + ' ' + input.last_name).trim()",
+            "role": "cel.bind(rs, input.colleague.roles.filter(x, x in ['editor', 'author', 'contributor', 'subscriber']), size(rs) > 0 ? rs[0] : 'subscriber')"
+          }
+        },
+        {
+          "key": "admin",
+          "title": "Give them administrator rights",
+          "action": "change_role",
+          "input": {"user_id": "steps.create.out.user_id", "role": "'administrator'"},
+          "when": "input.colleague.admin",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "undo": {"action": "set_roles", "input": {"user_id": "input.user_id", "roles": "out.previous_roles"}}
+        }
+      ]
     }
   ],
   "translations": {
     "ro": {
       "New admins": "Administratori noi",
-      "{count} people were made admins in {system}": "{count} persoane au primit drepturi de administrator în {system}",
+      "People made admins in {system}: {count}": "Persoane care au primit drepturi de administrator în {system}: {count}",
       "Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.": "Administrează persoanele, articolele, paginile, comentariile, fișierele media și pluginurile de pe site-ul tău WordPress și verifică-i versiunea și starea de sănătate.",
       "Site address": "Adresa site-ului",
       "The address of your site, as visitors see it.": "Adresa site-ului tău, așa cum o văd vizitatorii.",
@@ -2686,7 +3105,6 @@
       "example-admin": "example-admin",
       "Application password": "Parolă de aplicație",
       "A password WordPress makes for incentru, separate from the one you sign in with. You can take it back at any time on the same page.": "O parolă pe care WordPress o creează pentru incentru, separată de cea cu care te conectezi. O poți retrage oricând pe aceeași pagină.",
-      "Users → Profile → Application Passwords, near the bottom of the page: type incentru as the name and click Add Application Password.": "Users → Profile → Application Passwords, aproape de finalul paginii: scrie incentru ca nume și fă clic pe Add Application Password.",
       "Make one in WordPress": "Creează una în WordPress",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
@@ -2694,13 +3112,7 @@
       "Leave on. Turn off only for a test system that uses a certificate it made itself.": "Lasă pornit. Oprește doar pentru un sistem de test care folosește un certificat creat de el însuși.",
       "Certificate authority": "Autoritate de certificare",
       "A PEM certificate authority to trust, for a site whose certificate a private authority signed. Empty uses the usual authorities.": "O autoritate de certificare PEM în care să ai încredere, pentru un site al cărui certificat a fost semnat de o autoritate privată. Dacă o lași goală, se folosesc autoritățile obișnuite.",
-      "Sign in to WordPress as an administrator.": "Conectează-te în WordPress ca administrator.",
-      "Open Settings → Permalinks and choose any setting except Plain, then click Save Changes.": "Deschide Settings → Permalinks și alege orice setare în afară de Plain, apoi apasă Save Changes.",
-      "Open Users → Profile, scroll to Application Passwords, type incentru as the name and click Add Application Password.": "Deschide Users → Profile, derulează până la Application Passwords, scrie incentru ca nume și fă clic pe Add Application Password.",
-      "Copy the password WordPress shows: it is shown only once. Paste it here with your username and your site's address.": "Copiază parola afișată de WordPress: apare o singură dată. Lipește-o aici, împreună cu numele tău de utilizator și adresa site-ului.",
-      "Your site must use an address that starts with https:// for WordPress to offer application passwords.": "Site-ul tău trebuie să folosească o adresă care începe cu https:// ca WordPress să ofere parole de aplicație.",
       "WordPress did not accept the application password, or the account is not an administrator.": "WordPress nu a acceptat parola de aplicație sau contul nu este de administrator.",
-      "Check the username, and make a new application password under Users → Profile. Some security plugins and hosting companies turn application passwords off; if yours does, ask them to allow them. If the password is right, the account needs the Administrator role: change it under Users → All Users → Edit → Role, or use an administrator's account.": "Verifică numele de utilizator și creează o parolă de aplicație nouă în Users → Profile. Unele pluginuri de securitate și companii de hosting dezactivează parolele de aplicație; dacă a ta o face, roag-o să le permită. Dacă parola este corectă, contul are nevoie de rolul Administrator: schimbă-l în Users → All Users → Edit → Role sau folosește contul unui administrator.",
       "A setting is missing.": "Lipsește o setare.",
       "Give your site's address, your WordPress username and an application password.": "Dă adresa site-ului, numele tău de utilizator WordPress și o parolă de aplicație.",
       "This address doesn't answer as a WordPress site.": "Această adresă nu răspunde ca un site WordPress.",
@@ -2728,7 +3140,6 @@
       "Approve a comment": "Aprobă un comentariu",
       "Move it back to Pending under Comments in WordPress to undo it.": "Mută-l înapoi la Pending în Comments din WordPress ca să anulezi modificarea.",
       "Change someone's role": "Schimbă rolul cuiva",
-      "Change the role back to undo it.": "Schimbă rolul înapoi ca să anulezi modificarea.",
       "Write a draft": "Scrie o ciornă",
       "Move the draft to the trash in WordPress to undo it.": "Mută ciorna în coșul de gunoi din WordPress ca să anulezi modificarea.",
       "Add a person": "Adaugă o persoană",
@@ -2753,9 +3164,9 @@
       "Comment": "Comentariu",
       "approved": "aprobat",
       "Role": "Rol",
-      "Status": "Stare",
+      "Status": "Starea",
       "draft": "ciornă",
-      "Email": "E-mail",
+      "Email": "Email",
       "deleted for good": "șters definitiv",
       "in the trash": "în coșul de gunoi",
       "Account": "Cont",
@@ -2764,11 +3175,11 @@
       "Their posts and pages": "Articolele și paginile lor",
       "theirs": "ale lor",
       "deleted": "șterse",
-      "Password": "Parolă",
+      "Password": "Parola",
       "current password": "parola actuală",
       "new password": "parolă nouă",
       "spam": "spam",
-      "Title": "Titlu",
+      "Title": "Titlul",
       "Text": "Text",
       "Summary": "Rezumat",
       "Schedule a post or page": "Programează un articol sau o pagină",
@@ -2848,7 +3259,175 @@
       "Website": "Site",
       "Count the posts and comments": "Numără articolele și comentariile",
       "Posts and comments": "Articole și comentarii",
-      "Count posts and comments": "Numără articolele și comentariile"
+      "Count posts and comments": "Numără articolele și comentariile",
+      "List the plugins and themes with their versions; those turned off, which may not be needed, come first.": "Listează modulele și temele cu versiunile lor; cele dezactivate, de care poate nu e nevoie, apar primele.",
+      "List the plugins": "Listează modulele",
+      "Turned on": "Activat",
+      "Made by": "Făcut de",
+      "List the themes": "Listează temele",
+      "Themes": "Teme",
+      "Theme": "Temă",
+      "In use": "Folosite",
+      "Run WordPress's own health checks and list the results, the most serious first.": "Rulează verificările de sănătate ale WordPress și listează rezultatele, întâi cele mai grave.",
+      "Run the health checks": "Rulează verificările",
+      "Health checks": "Verificări",
+      "Result": "Rezultat",
+      "Check": "Verificare",
+      "Delete a person's account and give their posts and pages to someone else. It cannot be undone.": "Șterge contul unei persoane și dă altcuiva articolele și paginile ei. Nu se poate anula.",
+      "Who to remove": "Pe cine elimini",
+      "Who gets their posts and pages": "Cine primește articolele și paginile",
+      "Look at the account": "Vezi contul",
+      "Account to remove": "Cont de eliminat",
+      "Name": "Nume",
+      "Look at who takes over": "Vezi cine preia",
+      "Gets their posts and pages": "Primește articolele și paginile",
+      "Remove the account": "Elimină contul",
+      "Schedule a post": "Programează un articol",
+      "Set a post that is not published yet to go live by itself. Undoing it makes it a draft again.": "Programează un articol nepublicat să apară singur. Anularea îl face din nou ciornă.",
+      "Post": "Articol",
+      "When": "Când",
+      "In the site's own time zone, as set in WordPress. A time that has passed publishes the post at once.": "În fusul orar al site-ului, setat în WordPress. O oră care a trecut publică articolul imediat.",
+      "Look at the post": "Vezi articolul",
+      "Address": "Adresă",
+      "Schedule the post": "Programează articolul",
+      "Check when it goes live": "Verifică când apare",
+      "Post now": "Articolul acum",
+      "Undoing it removes the account. Posts the person wrote by then go to the account incentru signs in with.": "Anularea elimină contul. Articolele scrise între timp de persoană trec la contul cu care se conectează incentru.",
+      "Search": "Caută",
+      "Part of a username, name or email. Leave empty for everyone.": "O parte din numele de utilizator, nume sau email. Lasă gol pentru toată lumea.",
+      "Only people with this role.": "Doar persoanele cu acest rol.",
+      "Every role": "Orice rol",
+      "Administrator": "Administrator",
+      "Editor": "Editor",
+      "Author": "Autor",
+      "Contributor": "Colaborator",
+      "Subscriber": "Abonat",
+      "How many": "Câte",
+      "The most to show. Empty means 50.": "Numărul maxim de afișat. Dacă lași gol: 50.",
+      "Page": "Pagina",
+      "Only for a long list: the next page to show.": "Doar pentru o listă lungă: următoarea pagină de afișat.",
+      "Person": "Persoana",
+      "The person to look up.": "Persoana pe care o cauți.",
+      "The name they sign in with. It cannot be changed later.": "Numele cu care se autentifică. Nu poate fi schimbat mai târziu.",
+      "The new person's email address.": "Adresa de email a persoanei noi.",
+      "A first password for the account.": "Prima parolă a contului.",
+      "Empty means subscriber.": "Dacă lași gol, rolul este abonat.",
+      "The name shown on the site. Empty means the username.": "Numele afișat pe site. Dacă lași gol, se folosește numele de utilizator.",
+      "Creates an account with a role (subscriber if not given) and a first password; the person can set their own with \"Lost your password?\" at login.": "Creează un cont cu un rol (abonat, dacă nu alegi altul) și o primă parolă; persoana își poate pune alta prin „Ți-ai uitat parola?” la autentificare.",
+      "The person whose role changes.": "Persoana căreia îi schimbi rolul.",
+      "It replaces the role they have now.": "Înlocuiește rolul pe care îl are acum.",
+      "The person who gets a new password.": "Persoana care primește o parolă nouă.",
+      "The old password stops working.": "Parola veche nu va mai funcționa.",
+      "The person to remove.": "Persoana pe care o elimini.",
+      "Content goes to": "Conținutul trece la",
+      "Who gets their posts and pages. Choose this or delete the content.": "Cine primește articolele și paginile. Alege asta sau șterge conținutul.",
+      "Delete their content": "Șterge și conținutul",
+      "Their posts and pages are deleted with the account.": "Articolele și paginile se șterg odată cu contul.",
+      "Empty means post.": "Dacă lași gol, se consideră articol.",
+      "Only those with this status. Empty means any.": "Doar cele cu această stare. Dacă lași gol, sunt toate.",
+      "Any status": "Orice stare",
+      "Published": "Publicat",
+      "Draft": "Ciornă",
+      "Waiting for review": "În așteptarea verificării",
+      "Private": "Privat",
+      "Scheduled": "Programat",
+      "Words from the title or text. Leave empty for all.": "Cuvinte din titlu sau din text. Lasă gol pentru toate.",
+      "The most to show. Empty means 20.": "Numărul maxim de afișat. Dacă lași gol: 20.",
+      "Changed after": "Modificate după",
+      "Only what changed after this day or time, such as 2026-03-01 or 2026-03-01T09:00:00Z.": "Doar ce s-a modificat după această zi sau oră, de exemplu 2026-03-01 sau 2026-03-01T09:00:00Z.",
+      "Post or page": "Articolul sau pagina",
+      "For a page, also set Type to Page.": "Pentru o pagină, alege și Tipul: Pagină.",
+      "Choose Page if you pick a page. Empty means post.": "Alege Pagină dacă selectezi o pagină. Dacă lași gol, se consideră articol.",
+      "The title of the post or page.": "Titlul articolului sau al paginii.",
+      "Plain paragraphs or HTML.": "Paragrafe simple sau HTML.",
+      "A short summary, for posts.": "Un scurt rezumat, pentru articole.",
+      "New title": "Titlul nou",
+      "Leave empty to keep the title.": "Lasă gol ca să păstrezi titlul.",
+      "New text": "Textul nou",
+      "It replaces the whole text. Leave empty to keep it.": "Înlocuiește tot textul. Lasă gol ca să-l păstrezi.",
+      "New summary": "Rezumatul nou",
+      "Leave empty to keep the summary.": "Lasă gol ca să păstrezi rezumatul.",
+      "New status": "Starea nouă",
+      "Published puts it on the site.": "Publicat îl pune pe site.",
+      "No change": "Fără schimbare",
+      "Empty means those waiting for approval.": "Dacă lași gol, sunt cele în așteptarea aprobării.",
+      "Waiting for approval": "În așteptarea aprobării",
+      "Approved": "Aprobate",
+      "Spam": "Spam",
+      "Trash": "Coșul de gunoi",
+      "All but spam and trash": "Toate, fără spam și coș",
+      "Since": "Începând cu",
+      "Only comments written after this, in the site's time, such as 2026-03-01 or 2026-03-01T09:00:00.": "Doar comentariile scrise după acest moment, în ora site-ului, de exemplu 2026-03-01 sau 2026-03-01T09:00:00.",
+      "Only the comments on this one.": "Doar comentariile de aici.",
+      "Words to look for in the comments.": "Cuvinte de căutat în comentarii.",
+      "The comment this is about.": "Comentariul despre care e vorba.",
+      "Delete for good": "Șterge definitiv",
+      "Otherwise it stays in the trash for 30 days.": "Altfel rămâne 30 de zile în coșul de gunoi.",
+      "Only plugins that are on, or only those that are off.": "Doar pluginurile pornite sau doar cele oprite.",
+      "All": "Toate",
+      "Turned off": "Dezactivat",
+      "Runs WordPress's site health checks (updates, HTTPS, reaching WordPress.org, page cache and more) and rates each good, recommended or critical.": "Rulează verificările de sănătate ale WordPress (actualizări, HTTPS, legătura cu WordPress.org, memoria cache și altele) și notează fiecare: bine, recomandat sau critic.",
+      "Goes live on": "Se publică la",
+      "A date and time in the site's time zone, such as 2026-12-20T09:00:00.": "Data și ora, în fusul orar al site-ului, de exemplu 2026-12-20T09:00:00.",
+      "Sets a post or page to go live at a date and time (site's time zone). A published one goes offline until then; a past date publishes it now.": "Programează publicarea unui articol sau a unei pagini (ora site-ului). Unul deja publicat dispare de pe site până atunci; o dată din trecut îl publică pe loc.",
+      "Only unattached files": "Doar fișierele neatașate",
+      "Only files not attached to any post or page.": "Doar fișierele neatașate de vreun articol sau vreo pagină.",
+      "Kind of file": "Felul fișierului",
+      "Empty means all kinds.": "Dacă lași gol, sunt toate felurile.",
+      "Images": "Imagini",
+      "Video": "Video",
+      "Audio": "Audio",
+      "Documents and other files": "Documente și alte fișiere",
+      "At least (MB)": "Cel puțin (MB)",
+      "Only files at least this big.": "Doar fișierele cel puțin atât de mari.",
+      "How many of the newest files to look at. Empty means 100.": "Câte dintre cele mai noi fișiere să fie verificate. Dacă lași gol: 100.",
+      "The file to look at.": "Fișierul pe care vrei să-l vezi.",
+      "The file to delete for good.": "Fișierul pe care îl ștergi definitiv.",
+      "Deletes a media file and its resized copies for good (media has no trash). Pages that still show it get a broken image or link.": "Șterge definitiv un fișier media și copiile lui redimensionate (nu există coș de gunoi). Paginile care îl afișează vor avea o imagine sau un link stricat.",
+      "The plugin to turn on or off.": "Pluginul pe care îl pornești sau îl oprești.",
+      "On or off": "Activat sau dezactivat",
+      "Turning a plugin off keeps its settings.": "Un plugin oprit își păstrează setările.",
+      "From": "De la",
+      "The first day to count.": "Prima zi numărată.",
+      "To": "Până la",
+      "The last day to count, included.": "Ultima zi numărată, inclusiv.",
+      "Lists the people with an account on the site, newest first, by a search text or a role.": "Listează persoanele cu cont pe site, cele mai noi întâi, după un text sau un rol.",
+      "Gives one person's account: username, name, email, roles and when they signed up.": "Arată contul unei persoane: numele de utilizator, numele, emailul, rolurile și data înscrierii.",
+      "Gives a person a new role, which replaces the one they have: administrator, editor, author, contributor or subscriber.": "Dă unei persoane un rol nou, care îl înlocuiește pe cel de acum: administrator, editor, autor, colaborator sau abonat.",
+      "Gives a person's account a new password. Their old password stops working; application passwords keep working.": "Pune o parolă nouă pe contul unei persoane. Cea veche nu mai merge; parolele de aplicație rămân valabile.",
+      "Lists posts or pages, newest first, by status or a search text.": "Listează articole sau pagini, cele mai noi întâi, după stare sau un text.",
+      "Gives one post or page with its full text.": "Arată un articol sau o pagină cu tot textul.",
+      "Saves a new post or page as a draft, which nobody sees on the site until it is published.": "Salvează un articol sau o pagină nouă ca ciornă, pe care nimeni nu o vede pe site până la publicare.",
+      "Changes the title, text, summary or status of a post or page; what is not given stays as it is. Status publish puts it on the site.": "Schimbă titlul, textul, rezumatul sau starea unui articol ori a unei pagini; ce nu completezi rămâne la fel. Publicat îl pune pe site.",
+      "Lists comments, newest first: those waiting for approval unless another status is asked for.": "Listează comentariile, cele mai noi întâi: cele în așteptarea aprobării, dacă nu ceri altă stare.",
+      "Gives one comment with who wrote it and its status.": "Arată un comentariu, cine l-a scris și starea lui.",
+      "Approves a comment, so it shows on the site.": "Aprobă un comentariu, ca să apară pe site.",
+      "Marks a comment as spam, which takes it off the site and helps spot similar ones.": "Marchează un comentariu ca spam: dispare de pe site și ajută la recunoașterea altora asemănătoare.",
+      "Lists the installed plugins with their versions, whether each is turned on, and the WordPress and PHP versions each needs.": "Listează pluginurile instalate, cu versiunea, dacă sunt activate și ce versiuni de WordPress și PHP cer.",
+      "Lists the installed themes with their versions, which one is in use, and the WordPress and PHP versions each needs.": "Listează temele instalate, cu versiunea, care e folosită și ce versiuni de WordPress și PHP cer.",
+      "Gives one file of the media library with its size and the post or page it is attached to (0 when none).": "Arată un fișier media, cu mărimea și articolul sau pagina de care e atașat.",
+      "Turns an installed plugin on (active) or off (inactive). Turning one off keeps its settings.": "Activează sau dezactivează un plugin instalat. Un plugin dezactivat își păstrează setările.",
+      "Counts the posts published and the approved comments written in a period, by the site's time.": "Numără articolele publicate și comentariile aprobate dintr-o perioadă, în ora site-ului.",
+      "Deletes a person's account. Their posts and pages go to another person or are deleted too; one of the two must be chosen.": "Șterge contul unei persoane. Articolele și paginile ei trec la altă persoană sau se șterg odată cu contul; trebuie ales unul dintre cele două.",
+      "Moves a comment to the trash, where WordPress keeps it for 30 days, or deletes it for good.": "Mută un comentariu în coșul de gunoi, unde WordPress îl păstrează 30 de zile, sau îl șterge definitiv.",
+      "Lists media files, newest first, with size (empty if uploaded before WordPress 6.0) and attached post (0 if none). Unattached does not prove a file is unused.": "Listează fișierele media, cele mai noi întâi, cu mărimea și articolul de care sunt atașate. Un fișier neatașat poate fi totuși folosit pe site.",
+      "Gives the WordPress version, read from the news feed; empty if hidden (some security plugins do). Latest: wordpress.org/download/releases.": "Arată versiunea de WordPress a site-ului; lipsește dacă site-ul o ascunde. Ultima versiune: wordpress.org/download/releases.",
+      "Add them to the website": "Adaugă-l pe site",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Set someone's roles": "Stabilește rolurile cuiva",
+      "Gives a person exactly these roles, in place of the ones they have. An empty list leaves them with no role, so they can only sign in.": "Dă unei persoane exact aceste roluri, în locul celor pe care le are. O listă goală o lasă fără rol, deci doar se poate conecta.",
+      "Set the roles they had before to undo it.": "Ca să anulezi, pune rolurile pe care le avea înainte.",
+      "All the roles they should have, such as editor.": "Toate rolurile pe care trebuie să le aibă, de exemplu editor.",
+      "Users → Profile → Application Passwords, near the bottom of the page. The link opens a page that makes one for incentru when you approve.": "Users → Profile → Application Passwords, aproape de finalul paginii. Linkul deschide o pagină care creează una pentru incentru când aprobi.",
+      "Sign in to WordPress as an administrator and approve incentru. WordPress makes a password for incentru alone.": "Conectează-te în WordPress ca administrator și aprobă incentru. WordPress creează o parolă doar pentru incentru.",
+      "In WordPress, Settings → Permalinks must be set to anything except Plain, and the site's address must start with https://.": "În WordPress, Settings → Permalinks trebuie setat la orice în afară de Plain, iar adresa site-ului trebuie să înceapă cu https://.",
+      "On a WordPress older than 7.0, use the link by the Application password field instead: approve incentru there and copy the password. It is shown only once.": "Pe un WordPress mai vechi de 7.0, folosește linkul de lângă câmpul Parolă de aplicație: aprobă incentru acolo și copiază parola. Este afișată o singură dată.",
+      "Check the username, and make a new application password. Some security plugins and hosting companies turn application passwords off; if yours does, ask them to allow them. If the password is right, the account needs the Administrator role: change it under Users → All Users → Edit → Role, or use an administrator's account.": "Verifică numele de utilizator și creează o parolă de aplicație nouă. Unele pluginuri de securitate și companii de hosting dezactivează parolele de aplicație; dacă a ta o face, roag-o să le permită. Dacă parola este corectă, contul are nevoie de rolul Administrator: schimbă-l în Users → All Users → Edit → Role sau folosește contul unui administrator.",
+      "It can do what your own account can do on the site, so approve it as an administrator.": "Poate face ce poate face contul tău pe site, așa că aprobă ca administrator.",
+      "a WordPress site": "un site WordPress"
     }
   },
   "index": {
@@ -2869,10 +3448,11 @@
           "id": "string(row.user_id)",
           "title": "row.name != '' ? row.name : row.username",
           "email": "row.email",
+          "outside": "size(row.roles) == 0 ? null : dyn(row.roles.all(x, x in ['subscriber', 'customer']))",
           "login": "row.username",
           "created": "row.registered",
           "roles": "row.roles",
-          "admin": "'administrator' in row.roles"
+          "admin": "size(row.roles) == 0 ? null : dyn('administrator' in row.roles)"
         },
         "facts": [
           {
@@ -3066,7 +3646,7 @@
           "admin_given"
         ]
       },
-      "says": "{count} people were made admins in {system}"
+      "says": "People made admins in {system}: {count}"
     }
   ]
 }

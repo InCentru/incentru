@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 9,
+  "language": 15,
   "key": "okta",
   "name": "Okta",
-  "version": "1.11.0",
+  "version": "1.20.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.",
@@ -28,7 +28,7 @@
         "type": "string",
         "group": "simple",
         "secret": true,
-        "help": "A token made in the Okta Admin Console. It acts with the rights of the administrator who made it. Use it, or the app client ID and secret below.",
+        "help": "A token made in the Okta Admin Console. It acts with the rights of the administrator who made it.",
         "where": "Admin Console → Security → API → Tokens → Create token: give it a name, click Create token and copy the value, which is shown only once."
       },
       {
@@ -36,7 +36,7 @@
         "label": "Client ID",
         "type": "string",
         "group": "simple",
-        "help": "The client ID of an API Services app in Okta. Use it with the client secret instead of an API token.",
+        "help": "The client ID of an API Services app, used with the client secret when there is no API token. Okta refuses a client secret for its own API scopes, so use an API token.",
         "where": "Applications → Applications → your app → General → Client Credentials"
       },
       {
@@ -69,16 +69,14 @@
       }
     ],
     "setup": [
-      "Sign in to the Okta Admin Console as an administrator.",
-      "Either make an API token: Security → API → Tokens → Create token. The token acts with the rights of the administrator who made it, so that administrator needs a role that can manage users and groups, such as a group administrator for the groups concerned.",
-      "Or make an app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups, then open the Okta API Scopes tab and grant okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.",
-      "Optional, only for failed sign-ins, app access and the list of apps: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps.",
-      "Paste your Okta address and either the token or the app's client ID and client secret here."
+      "Sign in to the Okta Admin Console as an administrator made for incentru, with only the roles it needs. The token can do everything that administrator can: managing people and groups needs a role for that, failed sign-ins one that can read the System Log, and app access one that can manage apps.",
+      "Open Security → API → Tokens, click Create token, type incentru as the name and copy the token: Okta shows it only once.",
+      "Leave the Client ID and Client secret empty. Okta gives its own API scopes only to apps that sign in with a key pair, and refuses a client secret."
     ],
     "problems": {
       "denied": {
         "title": "Okta did not accept the token or the app, or it may not do this.",
-        "fix": "For a token: make a new one under Security → API → Tokens, and check that the administrator who made it has a role that can manage users and groups. For an app: check the client ID and secret, and that the Okta API Scopes tab lists okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage as granted, and for failed sign-ins and app access also okta.logs.read, okta.apps.read and okta.apps.manage. Only a super administrator can grant scopes."
+        "fix": "Make a new API token under Security → API → Tokens, and check that the administrator who made it has a role that can manage users and groups, and for failed sign-ins and app access one that can read the System Log and manage apps. If you gave a client ID and secret, use an API token instead: Okta refuses a client secret for its own API scopes."
       },
       "not_found": {
         "title": "This address does not answer as an Okta organisation.",
@@ -86,7 +84,7 @@
       },
       "invalid": {
         "title": "A setting is missing.",
-        "fix": "Give your Okta address and either an API token or a client ID with its client secret."
+        "fix": "Give your Okta address and an API token."
       }
     }
   },
@@ -95,19 +93,55 @@
   "actions": {
     "list_users": {
       "title": "List users",
-      "description": "Lists Okta users, optionally filtered by an Okta expression or a search text, fetching as many pages as the limit needs, optionally with each user's groups. Returns the users and a cursor to continue from.",
+      "description": "Lists users, found by search text or an Okta filter, optionally with their groups. Returns the users and a cursor to continue from.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "limit": {"type": "integer", "description": "how many users to return, up to 1000; 100 when empty"},
-          "after": {"type": "string", "description": "the cursor from next_after of the previous page"},
-          "filter": {"type": "string", "description": "an Okta filter expression, such as status eq \"ACTIVE\""},
           "search": {
             "type": "string",
-            "description": "text matched against name, login and email; ignored when a filter is given"
+            "title": "Search",
+            "description": "text matched against name, login and email; ignored when a filter is given",
+            "x-help": "Looks in name, sign-in name and email; ignored when a filter is filled in."
           },
-          "with_groups": {"type": "boolean", "description": "also list each user's groups, by name"}
+          "filter": {
+            "type": "string",
+            "title": "Filter",
+            "description": "an Okta filter expression, such as status eq \"ACTIVE\"",
+            "x-help": "An Okta filter, such as status eq \"ACTIVE\".",
+            "x-more": true
+          },
+          "expression": {
+            "type": "string",
+            "title": "Search expression",
+            "description": "an Okta search expression, such as profile.login eq \"ada@example.org\"; unlike filter it takes capital and small letters as the same; used instead of filter and search",
+            "x-help": "An Okta search that ignores capitals, such as profile.login eq \"ada@example.org\".",
+            "x-more": true
+          },
+          "with_groups": {
+            "type": "boolean",
+            "title": "Show groups",
+            "description": "also list each user's groups, by name",
+            "x-help": "Also list each person's groups."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many users to return, up to 1000; 100 when empty",
+            "x-help": "The most to show, up to 1000; 100 if left empty."
+          },
+          "after": {
+            "type": "string",
+            "title": "Next part",
+            "description": "next_after from the previous page",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          },
+          "with_admins": {
+            "type": "boolean",
+            "title": "Show administrators",
+            "description": "also say who has an administrator role, when the connection may see it",
+            "x-help": "Also say who has administrator rights, when the account may see it."
+          }
         }
       },
       "output_schema": {
@@ -131,6 +165,10 @@
                 },
                 "created": {
                   "type": "string"
+                },
+                "admin": {
+                  "type": ["boolean", "null"],
+                  "description": "true for someone with an administrator role; otherwise empty, because a role given through a group may not show"
                 }
               }
             }
@@ -149,9 +187,11 @@
         "next_after": "identifier",
         "groups": "text",
         "lastLogin": "personal",
-        "created": "organisational"
+        "created": "organisational",
+        "admin": "organisational"
       },
-      "defaults": {"limit": 100, "after": null, "filter": null, "search": null, "with_groups": false},
+      "defaults": {"limit": 100, "after": null, "filter": null, "search": null, "with_groups": false, "expression": null,
+      "with_admins": false},
       "vars": [],
       "requests": [
         {
@@ -161,8 +201,9 @@
           "query": {
             "limit": "page.size",
             "after": "page.index == 0 ? input.after : page.cursor",
-            "filter": "present(input.filter) ? input.filter : null",
-            "q": "!present(input.filter) && present(input.search) ? input.search : null"
+            "search": "present(input.expression) ? input.expression : null",
+            "filter": "!present(input.expression) && present(input.filter) ? input.filter : null",
+            "q": "!present(input.expression) && !present(input.filter) && present(input.search) ? input.search : null"
           },
           "paginate": {
             "type": "cursor",
@@ -180,9 +221,27 @@
           "concurrency": 4,
           "method": "GET",
           "path": "'/users/' + seg(item.id) + '/groups'"
+        },
+        {
+          "name": "admins",
+          "when": "input.with_admins == true",
+          "method": "GET",
+          "path": "'/iam/assignees/users'",
+          "query": {
+            "limit": "page.size",
+            "after": "page.cursor"
+          },
+          "ok_status": [401, 403],
+          "paginate": {
+            "type": "cursor",
+            "items": "resp.status == 200 ? objects(get(resp.body, 'value')) : []",
+            "next": "resp.status == 200 ? cel.bind(l, text(get(resp.body, '_links.next.href')), l == '' ? linkNext(resp, 'after') : linkNext({'headers': {'link': '<' + l + '>; rel=\"next\"'}}, 'after')) : null",
+            "size": "100",
+            "limit": "10000"
+          }
         }
       ],
-      "output": "cel.bind(users, r.list.items, {'users': users, 'rows': input.with_groups == true ? r.groups.map(g, {'id': get(g.item, 'id'), 'login': get(g.item, 'profile.login'), 'email': get(g.item, 'profile.email'), 'firstName': get(g.item, 'profile.firstName'), 'lastName': get(g.item, 'profile.lastName'), 'status': get(g.item, 'status'), 'lastLogin': text(get(g.item, 'lastLogin')), 'created': text(get(g.item, 'created')), 'groups': objects(g.body).map(x, get(x, 'profile.name'))}) : users.map(u, {'id': get(u, 'id'), 'login': get(u, 'profile.login'), 'email': get(u, 'profile.email'), 'firstName': get(u, 'profile.firstName'), 'lastName': get(u, 'profile.lastName'), 'status': get(u, 'status'), 'lastLogin': text(get(u, 'lastLogin')), 'created': text(get(u, 'created'))}), 'next_after': r.list.next, 'count': size(users)})"
+      "output": "cel.bind(adm, 'admins' in r ? r.admins.items.map(x, get(x, 'id')) : [], cel.bind(users, input.with_admins == true ? uniqueBy(uniqueBy(adm.map(i, dyn({'id': i, 'admin': true})) + r.list.items, 'id').filter(u, get(u, 'admin') != true).map(u, merge(u, {'admin': null})) + r.list.items.map(u, merge(u, {'admin': true})), 'id') : r.list.items, {'users': users, 'rows': input.with_groups == true ? r.groups.map(g, {'id': get(g.item, 'id'), 'login': get(g.item, 'profile.login'), 'email': get(g.item, 'profile.email'), 'firstName': get(g.item, 'profile.firstName'), 'lastName': get(g.item, 'profile.lastName'), 'status': get(g.item, 'status'), 'lastLogin': text(get(g.item, 'lastLogin')), 'created': text(get(g.item, 'created')), 'admin': get(g.item, 'id') in adm ? dyn(true) : null, 'groups': objects(g.body).map(x, get(x, 'profile.name'))}) : users.map(u, {'id': get(u, 'id'), 'login': get(u, 'profile.login'), 'email': get(u, 'profile.email'), 'firstName': get(u, 'profile.firstName'), 'lastName': get(u, 'profile.lastName'), 'status': get(u, 'status'), 'lastLogin': text(get(u, 'lastLogin')), 'created': text(get(u, 'created')), 'admin': get(u, 'admin')}), 'next_after': r.list.next, 'count': size(users)}))"
     },
     "get_user": {
       "title": "Get a user",
@@ -190,7 +249,16 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the Okta user id, as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {"type": "object", "properties": {"user": {"type": "object"}}},
@@ -205,22 +273,61 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "email": {"type": "string", "description": "the email address, such as ada@example.org"},
-          "first_name": {"type": "string", "description": "the first name"},
-          "last_name": {"type": "string", "description": "the last name"},
-          "login": {"type": "string", "description": "the login; the email address when empty"},
-          "password": {"type": "string", "description": "an initial password"},
-          "activate": {"type": "boolean", "description": "whether to activate the user at once; true when empty"},
-          "profile": {"type": "object", "description": "more profile attributes, such as title or department"}
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "such as ada@example.org",
+            "x-help": "The person's email address, such as ada@example.org."
+          },
+          "first_name": {"type": "string", "title": "First name"},
+          "last_name": {"type": "string", "title": "Last name"},
+          "login": {
+            "type": "string",
+            "title": "Sign-in name",
+            "description": "the email address when empty",
+            "x-help": "What the person signs in with; the email address if left empty."
+          },
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "an initial password",
+            "x-help": "The first password; you can leave it empty.",
+            "x-more": true
+          },
+          "must_change_password": {
+            "type": "boolean",
+            "title": "Ask for new password",
+            "description": "whether Okta asks for a new password at the first sign-in; needs a password and an active user; false by default",
+            "x-help": "Has the person choose their own password when they first sign in.",
+            "x-more": true
+          },
+          "activate": {
+            "type": "boolean",
+            "title": "Activate now",
+            "description": "true when empty",
+            "x-help": "Turns the account on right away; on unless you turn it off."
+          },
+          "profile": {
+            "type": "object",
+            "title": "More details",
+            "description": "more profile attributes, such as title or department",
+            "x-help": "Other profile details in JSON, such as title or department.",
+            "x-more": true
+          }
         },
         "required": ["email", "first_name", "last_name"]
       },
       "output_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string"}, "user": {"type": "object"}, "created": {"type": "boolean"}}
+        "properties": {
+          "user_id": {"type": "string"},
+          "user": {"type": "object"},
+          "created": {"type": "boolean"},
+          "must_change": {"type": "boolean"}
+        }
       },
-      "classes": {"user_id": "identifier", "user": "personal", "created": "organisational"},
-      "defaults": {"login": null, "password": null, "activate": true, "profile": null},
+      "classes": {"user_id": "identifier", "user": "personal", "created": "organisational", "must_change": "organisational"},
+      "defaults": {"login": null, "password": null, "activate": true, "profile": null, "must_change_password": false},
       "require": ["email", "first_name", "last_name"],
       "checks": [
         {
@@ -239,11 +346,14 @@
           "name": "create",
           "method": "POST",
           "path": "'/users'",
-          "query": {"activate": "truthy(input.activate) ? 'true' : 'false'"},
+          "query": {
+            "activate": "truthy(input.activate) ? 'true' : 'false'",
+            "nextLogin": "present(input.password) && truthy(input.activate) && input.must_change_password == true ? dyn('changePassword') : null"
+          },
           "json": "present(input.password) ? {'profile': v.profile, 'credentials': {'password': {'value': input.password}}} : {'profile': v.profile}"
         }
       ],
-      "output": "{'user_id': text(get(obj(r.create.body), 'id', '')), 'user': obj(r.create.body), 'created': true}",
+      "output": "{'user_id': text(get(obj(r.create.body), 'id', '')), 'user': obj(r.create.body), 'created': true, 'must_change': present(input.password) && truthy(input.activate) && input.must_change_password == true}",
       "preview": {
         "target": "present(input.login) ? text(input.login) : text(input.email)",
         "rows": "[{'field': 'Name', 'before': '', 'after': (text(input.first_name) + ' ' + text(input.last_name)).trim()}, {'field': 'Email', 'before': '', 'after': text(input.email)}, {'field': 'Status', 'before': '', 'after': input.activate == false ? 'staged' : 'active'}]"
@@ -256,10 +366,19 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"},
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the Okta user id, as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
           "changes": {
             "type": "object",
-            "description": "the attributes to change, as Okta takes them, such as {\"profile\": {\"title\": \"Engineer\"}}"
+            "title": "Changes",
+            "description": "the attributes to change, as Okta takes them, such as {\"profile\": {\"title\": \"Engineer\"}}",
+            "x-help": "What to change, in JSON, such as {\"profile\": {\"title\": \"Engineer\"}}."
           }
         },
         "required": ["user_id"]
@@ -289,41 +408,82 @@
       "description": "Activates a user without sending an email.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the Okta user id, as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "activated": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier", "activated": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "activated": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the user already was active"}
+      }},
+      "classes": {"user_id": "identifier", "activated": "organisational", "changed": "organisational"},
       "require": ["user_id"],
       "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
         {
+          "name": "activate",
+          "when": "text(first([get(r.now.body, 'transitioningToStatus'), get(r.now.body, 'status')])) != 'ACTIVE'",
           "method": "POST",
           "path": "'/users/' + seg(input.user_id) + '/lifecycle/activate'",
           "query": {"sendEmail": "'false'"}
         }
       ],
-      "output": "{'user_id': input.user_id, 'activated': true}",
+      "output": "{'user_id': input.user_id, 'activated': true, 'changed': 'activate' in r}",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
         "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
         "rows": "[{'field': 'Status', 'before': before == null ? '' : cel.bind(s, text(get(before, 'user.status')), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii())), 'after': 'active'}]"
       },
-      "undo": "deactivate_user"
+      "undo": "deactivate_user",
+      "undo_note": "Undoing deactivates them, also someone who was staged before: Okta cannot make an account staged again."
     },
     "suspend_user": {
       "title": "Suspend a user",
       "description": "Suspends a user, who then cannot sign in until unsuspended.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the Okta user id, as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "suspended": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier", "suspended": "organisational"},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "suspended": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when the user already was suspended"}
+        }
+      },
+      "classes": {"user_id": "identifier", "suspended": "organisational", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/lifecycle/suspend'"}],
-      "output": "{'user_id': input.user_id, 'suspended': true}",
+      "requests": [
+        {"name": "get", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "suspend",
+          "when": "get(r.get.body, 'status') != 'SUSPENDED'",
+          "method": "POST",
+          "path": "'/users/' + seg(input.user_id) + '/lifecycle/suspend'"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'suspended': true, 'changed': 'suspend' in r}",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
@@ -337,14 +497,35 @@
       "description": "Lets a suspended user sign in again.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the Okta user id, as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "suspended": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier", "suspended": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "suspended": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the user already was active"}
+      }},
+      "classes": {"user_id": "identifier", "suspended": "organisational", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/lifecycle/unsuspend'"}],
-      "output": "{'user_id': input.user_id, 'suspended': false}",
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "unsuspend",
+          "when": "text(get(r.now.body, 'status')) != 'ACTIVE'",
+          "method": "POST",
+          "path": "'/users/' + seg(input.user_id) + '/lifecycle/unsuspend'"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'suspended': false, 'changed': 'unsuspend' in r}",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
@@ -358,35 +539,149 @@
       "description": "Deactivates a user without sending an email.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the Okta user id, as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deactivated": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier", "deactivated": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "deactivated": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the user already was deactivated"},
+        "previous_status": {"type": "string", "description": "the Okta status before, such as ACTIVE, SUSPENDED or STAGED"}
+      }},
+      "classes": {
+        "user_id": "identifier",
+        "deactivated": "organisational",
+        "changed": "organisational",
+        "previous_status": "organisational"
+      },
       "require": ["user_id"],
       "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
         {
+          "name": "deactivate",
+          "when": "text(first([get(r.now.body, 'transitioningToStatus'), get(r.now.body, 'status')])) != 'DEPROVISIONED'",
           "method": "POST",
           "path": "'/users/' + seg(input.user_id) + '/lifecycle/deactivate'",
           "query": {"sendEmail": "'false'"}
         }
       ],
-      "output": "{'user_id': input.user_id, 'deactivated': true}",
+      "output": "{'user_id': input.user_id, 'deactivated': true, 'previous_status': text(first([get(r.now.body, 'transitioningToStatus'), get(r.now.body, 'status')])), 'changed': 'deactivate' in r}",
       "preview": {
         "read": "get_user",
         "input": "{'user_id': input.user_id}",
         "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
         "rows": "[{'field': 'Status', 'before': before == null ? '' : cel.bind(s, text(get(before, 'user.status')), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii())), 'after': 'deactivated'}]"
       },
-      "undo": "activate_user",
-      "undo_note": "Run \"Activate a user\" to bring them back; app assignments Okta removed when deactivating are not given back."
+      "undo": {"action": "restore_user_status", "input": {"user_id": "input.user_id", "status": "out.previous_status"}},
+      "undo_note": "Undoing activates them again, and suspends them again if they were suspended. Apps that Okta took away are not given back. Someone who was staged is not put back, because Okta cannot make an account staged again."
+    },
+    "restore_user_status": {
+      "title": "Bring back a deactivated user",
+      "description": "Activates a deactivated user without sending an email, and suspends them again if they were suspended before. Without a password, Okta may leave them waiting for activation; the answer gives the status they ended with.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the Okta user id, as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status before",
+            "description": "the status they had before they were deactivated, as deactivate_user gives it: SUSPENDED to suspend them again, ACTIVE otherwise",
+            "x-help": "Suspended also suspends them again.",
+            "enum": ["ACTIVE", "SUSPENDED"],
+            "x-options": {"ACTIVE": "Active", "SUSPENDED": "Suspended"}
+          }
+        },
+        "required": ["user_id", "status"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "status": {"type": "string", "description": "the Okta status they ended with"},
+          "changed": {"type": "boolean", "description": "false when they were not deactivated and already had this status"}
+        }
+      },
+      "classes": {"user_id": "identifier", "status": "organisational", "changed": "organisational"},
+      "require": ["user_id", "status"],
+      "checks": [
+        {
+          "if": "text(input.status) == 'STAGED'",
+          "error": "'They were staged before, and Okta cannot make an account staged again. Activate the user if they should sign in.'"
+        },
+        {
+          "if": "!(text(input.status) in ['ACTIVE', 'SUSPENDED', 'PROVISIONED', 'RECOVERY', 'LOCKED_OUT', 'PASSWORD_EXPIRED'])",
+          "error": "\"'status' must be ACTIVE or SUSPENDED\""
+        }
+      ],
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "activate",
+          "when": "text(first([get(r.now.body, 'transitioningToStatus'), get(r.now.body, 'status')])) == 'DEPROVISIONED'",
+          "method": "POST",
+          "path": "'/users/' + seg(input.user_id) + '/lifecycle/activate'",
+          "query": {"sendEmail": "'false'"}
+        },
+        {
+          "name": "after",
+          "when": "'activate' in r || present(get(r.now.body, 'transitioningToStatus'))",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id)",
+          "after": [
+            {
+              "if": "input.status == 'SUSPENDED' && get(r.after.body, 'status') != 'ACTIVE' && (get(r.after.body, 'status') == 'DEPROVISIONED' || get(r.after.body, 'transitioningToStatus') == 'ACTIVE')",
+              "error": "'Okta has not finished activating them, so they are not suspended yet. Suspend the user in a moment.'",
+              "code": "conflict"
+            }
+          ]
+        },
+        {
+          "name": "suspend",
+          "when": "input.status == 'SUSPENDED' && text(get(('after' in r ? r.after : r.now).body, 'status')) == 'ACTIVE'",
+          "method": "POST",
+          "path": "'/users/' + seg(input.user_id) + '/lifecycle/suspend'"
+        }
+      ],
+      "output": "cel.bind(u, ('after' in r ? r.after : r.now).body, {'user_id': input.user_id, 'status': 'suspend' in r ? 'SUSPENDED' : get(u, 'transitioningToStatus') == 'ACTIVE' ? 'ACTIVE' : text(get(u, 'status')), 'changed': 'activate' in r || 'suspend' in r})",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Status', 'before': before == null ? '' : cel.bind(s, text(get(before, 'user.status')), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii())), 'after': input.status == 'SUSPENDED' ? 'suspended' : before != null && get(before, 'user.status') == 'SUSPENDED' ? 'suspended' : 'active'}]"
+      },
+      "undo_note": "Deactivate the user again to undo it."
     },
     "delete_user": {
       "title": "Delete a user",
       "description": "Deactivates a user if needed and deletes it permanently.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the Okta user id, as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
@@ -417,8 +712,20 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"},
-          "password": {"type": "string", "description": "the new password"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the Okta user id, as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "the new password",
+            "x-help": "The new password."
+          }
         },
         "required": ["user_id"]
       },
@@ -456,9 +763,24 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "limit": {"type": "integer", "description": "how many groups to return, up to 200; 100 when empty"},
-          "after": {"type": "string", "description": "the cursor from next_after of the previous page"},
-          "search": {"type": "string", "description": "text matched against the start of the group name"}
+          "search": {
+            "type": "string",
+            "title": "Search",
+            "description": "text matched against the start of the group name",
+            "x-help": "Shows groups whose name starts with this."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many groups to return, up to 200; 100 when empty",
+            "x-help": "The most to show, up to 200; 100 if left empty."
+          },
+          "after": {
+            "type": "string",
+            "title": "Next part",
+            "description": "next_after from the previous page",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          }
         }
       },
       "output_schema": {
@@ -503,7 +825,15 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"group_id": {"type": "string", "description": "the Okta group id, as list_groups gives it"}},
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the Okta group id, as list_groups gives it",
+            "x-help": "The group to read.",
+            "x-kind": "group"
+          }
+        },
         "required": ["group_id"]
       },
       "output_schema": {"type": "object", "properties": {"group": {"type": "object"}}},
@@ -511,6 +841,70 @@
       "require": ["group_id"],
       "requests": [{"name": "get", "method": "GET", "path": "'/groups/' + seg(input.group_id)"}],
       "output": "{'group': obj(r.get.body)}"
+    },
+    "get_group_member": {
+      "title": "See if someone is in a group",
+      "description": "Says whether a user is in a group, with the names of both.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the Okta user id, as list_users gives it",
+            "x-help": "Who to look for in the group.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the Okta group id, as list_groups gives it",
+            "x-help": "The group to look in.",
+            "x-kind": "group"
+          }
+        },
+        "required": ["user_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "username": {"type": "string"},
+          "name": {"type": "string"},
+          "group_id": {"type": "string"},
+          "group": {"type": "string"},
+          "member": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "username": "identifier",
+        "name": "personal",
+        "group_id": "identifier",
+        "group": "text",
+        "member": "organisational"
+      },
+      "require": ["user_id", "group_id"],
+      "requests": [
+        {"name": "user", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {"name": "group", "method": "GET", "path": "'/groups/' + seg(input.group_id)"},
+        {
+          "name": "groups",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/groups'",
+          "query": {"limit": "page.size", "after": "page.cursor"},
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(resp.body)",
+            "next": "linkNext(resp, 'after')",
+            "size": "200",
+            "limit": "10000"
+          }
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'username': text(get(r.user.body, 'profile.login')), 'name': (text(get(r.user.body, 'profile.firstName')) + ' ' + text(get(r.user.body, 'profile.lastName'))).trim(), 'group_id': input.group_id, 'group': text(get(r.group.body, 'profile.name')), 'member': objects(r.groups.items).exists(g, get(g, 'id') == input.group_id)}"
     },
     "list_group_members": {
       "title": "List the members of a group",
@@ -521,20 +915,25 @@
         "properties": {
           "group_id": {
             "type": "string",
-            "description": "the Okta group id, as list_groups gives it"
+            "title": "Group",
+            "description": "the Okta group id, as list_groups gives it",
+            "x-help": "The group whose members to list.",
+            "x-kind": "group"
           },
           "limit": {
             "type": "integer",
-            "description": "how many members to return, up to 1000; 100 when empty"
+            "title": "How many",
+            "description": "how many members to return, up to 1000; 100 when empty",
+            "x-help": "The most to show, up to 1000; 100 if left empty."
           },
           "after": {
             "type": "string",
-            "description": "the cursor from next_after of the previous page"
+            "title": "Next part",
+            "description": "next_after from the previous page",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
           }
         },
-        "required": [
-          "group_id"
-        ]
+        "required": ["group_id"]
       },
       "output_schema": {
         "type": "object",
@@ -616,14 +1015,143 @@
       ],
       "output": "cel.bind(users, r.list.items, {'users': users, 'rows': users.map(u, {'id': get(u, 'id'), 'login': get(u, 'profile.login'), 'email': get(u, 'profile.email'), 'firstName': get(u, 'profile.firstName'), 'lastName': get(u, 'profile.lastName'), 'status': get(u, 'status')}), 'next_after': r.list.next, 'count': size(users)})"
     },
+    "list_user_groups": {
+      "title": "List a user's groups",
+      "description": "Lists the groups a user is in. can_add is false for groups Okta or an app fills. admin says that the group holds administrator roles; it is empty for groups Okta or an app fills, which are not looked up. It needs the scope okta.roles.read, or a token of an administrator who can see roles.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the Okta user id, as list_users gives it",
+            "x-help": "Whose groups to list.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "with_rules": {
+            "type": "boolean",
+            "title": "Check group rules",
+            "description": "true to also say which groups an active group rule fills; it needs a token of an administrator who can see group rules",
+            "x-help": "Turn on to see which groups an active group rule fills."
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {"type": "string"},
+                "can_add": {"type": "boolean"},
+                "admin": {"type": "boolean"},
+                "id": {"type": "string"},
+                "by_rule": {
+                  "type": "boolean",
+                  "description": "true when an active group rule fills the group; empty when with_rules was not asked for"
+                }
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "name": "personal",
+        "can_add": "organisational",
+        "admin": "organisational",
+        "id": "identifier",
+        "by_rule": "organisational"
+      },
+      "require": ["user_id"],
+      "defaults": {"with_rules": false},
+      "vars": [{"name": "scope", "expr": "'okta.users.read okta.groups.read okta.roles.read'"}],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/groups'",
+          "query": {"limit": "page.size", "after": "page.cursor"},
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(resp.body)",
+            "next": "linkNext(resp, 'after')",
+            "size": "200",
+            "limit": "10000"
+          }
+        },
+        {
+          "name": "roles",
+          "for_each": "objects(r.list.items).filter(g, get(g, 'type') == 'OKTA_GROUP')",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/groups/' + seg(item.id) + '/roles'",
+          "ok_status": [401, 403],
+          "after": [
+            {
+              "if": "r.roles.exists(x, x.status >= 400.0)",
+              "error": "'to see which groups give administrator rights, incentru needs the scope okta.roles.read, or a token of an administrator who can see roles'",
+              "code": "permission_denied"
+            },
+            {
+              "if": "size(objects(r.list.items).filter(g, get(g, 'type') == 'OKTA_GROUP')) > 1000",
+              "error": "'this person is in more than 1000 groups, too many to check for administrator rights'"
+            }
+          ]
+        },
+        {
+          "name": "rules",
+          "when": "input.with_rules == true",
+          "method": "GET",
+          "path": "'/groups/rules'",
+          "query": {"limit": "page.size", "after": "page.cursor"},
+          "ok_status": [401, 403],
+          "paginate": {
+            "type": "cursor",
+            "items": "resp.status >= 400.0 ? [] : objects(resp.body)",
+            "next": "resp.status >= 400.0 ? null : linkNext(resp, 'after')",
+            "size": "200",
+            "limit": "10000"
+          },
+          "after": [
+            {
+              "if": "r.rules.status >= 400.0",
+              "error": "'to see which groups a group rule fills, incentru needs a token of an administrator who can see group rules'",
+              "code": "permission_denied"
+            },
+            {"if": "r.rules.more", "error": "'there are too many group rules to check'", "code": "permanent"}
+          ]
+        }
+      ],
+      "output": "cel.bind(ruled, 'rules' in r ? r.rules.items.filter(x, get(x, 'status') == 'ACTIVE').map(x, get(x, 'actions.assignUserToGroups.groupIds', [])).flatten() : [], cel.bind(admins, r.roles.filter(x, size(objects(x.body)) > 0).map(x, x.item.id), {'groups': objects(r.list.items).map(g, {'name': get(g, 'profile.name'), 'can_add': get(g, 'type') == 'OKTA_GROUP', 'admin': get(g, 'type') == 'OKTA_GROUP' ? dyn(g.id in admins) : null, 'id': get(g, 'id'), 'by_rule': 'rules' in r ? dyn(g.id in ruled) : null}), 'count': size(objects(r.list.items))}))"
+    },
     "group_add_member": {
       "title": "Add a group member",
       "description": "Adds a user to a group. Does nothing when the user already is a member.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "group_id": {"type": "string", "description": "the Okta group id, as list_groups gives it"},
-          "user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the Okta group id, as list_groups gives it",
+            "x-help": "The group to add the person to.",
+            "x-kind": "group"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the Okta user id, as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
         },
         "required": ["group_id", "user_id"]
       },
@@ -634,31 +1162,56 @@
       "classes": {"group_id": "identifier", "user_id": "identifier", "changed": "organisational"},
       "require": ["group_id", "user_id"],
       "requests": [
-        {"name": "groups", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/groups'"},
+        {
+          "name": "groups",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/groups'",
+          "query": {"limit": "page.size", "after": "page.cursor"},
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(resp.body)",
+            "next": "linkNext(resp, 'after')",
+            "size": "200",
+            "limit": "10000"
+          }
+        },
         {
           "name": "add",
-          "when": "!objects(r.groups.body).exists(g, get(g, 'id') == input.group_id)",
+          "when": "!objects(r.groups.items).exists(g, get(g, 'id') == input.group_id)",
           "method": "PUT",
           "path": "'/groups/' + seg(input.group_id) + '/users/' + seg(input.user_id)"
         }
       ],
       "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': 'add' in r}",
       "preview": {
-        "read": "get_group",
-        "input": "{'group_id': input.group_id}",
-        "target": "text(input.user_id)",
-        "rows": "[{'field': 'Group', 'before': '', 'after': text(get(before, 'group.profile.name', input.group_id))}]"
+        "read": "get_group_member",
+        "input": "{'user_id': input.user_id, 'group_id': input.group_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.name), cel.bind(e, text(first([before.username, input.user_id])), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Group', 'before': before != null && before.member == true ? text(first([before == null ? '' : text(before.group), input.group_id])) : '', 'after': text(first([before == null ? '' : text(before.group), input.group_id]))}]"
       },
       "undo": "group_remove_member"
     },
     "group_remove_member": {
       "title": "Remove a group member",
-      "description": "Removes a user from a group; it is not an error when the user is not a member.",
+      "description": "Removes a user from a group; it is not an error when the user is not a member. If a group rule added them, the rule leaves them out from then on.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "group_id": {"type": "string", "description": "the Okta group id, as list_groups gives it"},
-          "user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the Okta group id, as list_groups gives it",
+            "x-help": "The group to remove the person from.",
+            "x-kind": "group"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the Okta user id, as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
         },
         "required": ["group_id", "user_id"]
       },
@@ -670,27 +1223,52 @@
       "require": ["group_id", "user_id"],
       "requests": [
         {
+          "name": "groups",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/groups'",
+          "ok_status": [404],
+          "query": {"limit": "page.size", "after": "page.cursor"},
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(resp.body)",
+            "next": "linkNext(resp, 'after')",
+            "size": "200",
+            "limit": "10000"
+          }
+        },
+        {
           "name": "remove",
+          "when": "objects(r.groups.items).exists(g, get(g, 'id') == input.group_id)",
           "method": "DELETE",
           "path": "'/groups/' + seg(input.group_id) + '/users/' + seg(input.user_id)",
           "ok_status": [404]
         }
       ],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.remove.status != 404.0}",
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': 'remove' in r && r.remove.status != 404.0}",
       "preview": {
-        "read": "get_group",
-        "input": "{'group_id': input.group_id}",
-        "target": "text(input.user_id)",
-        "rows": "[{'field': 'Group', 'before': text(get(before, 'group.profile.name', input.group_id)), 'after': ''}]"
+        "read": "get_group_member",
+        "input": "{'user_id': input.user_id, 'group_id': input.group_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.name), cel.bind(e, text(first([before.username, input.user_id])), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Group', 'before': before != null && before.member != true ? '' : text(first([before == null ? '' : text(before.group), input.group_id])), 'after': ''}]"
       },
-      "undo": "group_add_member"
+      "undo": "group_add_member",
+      "undo_note": "Undoing adds them back directly. If a group rule had added them, the rule keeps leaving them out until you take them off its list of exceptions in Okta."
     },
     "sign_out_everywhere": {
       "title": "Sign someone out everywhere",
-      "description": "Ends all of a person's Okta sessions, revokes the OAuth tokens Okta issued for them and forgets their remembered devices, so Okta asks for MFA again at the next sign-in. An app that checks its own access tokens accepts them until they expire.",
+      "description": "Ends all of a person's sessions, revokes their tokens and forgets devices, so MFA is asked again. Apps checking tokens themselves accept them until expiry.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the Okta user id, as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "signed_out": {"type": "boolean"}}},
@@ -716,15 +1294,39 @@
     },
     "failed_sign_ins": {
       "title": "List failed sign-ins",
-      "description": "Lists failed Okta sign-ins, from wrong passwords and failed MFA, newest first, from the System Log. Without since, Okta covers the 7 days before until, or before now; the System Log keeps 90 days. Dates are UTC and both bounds are included. An app signs in with the okta.logs.read scope, which must be granted on its Okta API Scopes tab.",
+      "description": "Lists failed sign-ins (wrong password or MFA), newest first, from Okta's 90-day log. Dates are UTC. Needs okta.logs.read.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "since": {"type": "string", "description": "the first day, such as 2026-12-01; the 7 days before until when empty"},
-          "until": {"type": "string", "description": "the last day, such as 2026-12-31; up to now when empty"},
-          "user": {"type": "string", "description": "only the sign-ins of this login, such as ada@example.org"},
-          "after": {"type": "string", "description": "the cursor from next_after of the previous page"}
+          "user": {
+            "type": "string",
+            "title": "Person",
+            "description": "only the sign-ins of this login",
+            "x-help": "Shows only this person's failed sign-ins.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "since": {
+            "type": "string",
+            "title": "From",
+            "description": "the first day; the 7 days before until when empty",
+            "x-help": "The first day; 7 days before the last day if left empty.",
+            "format": "date"
+          },
+          "until": {
+            "type": "string",
+            "title": "To",
+            "description": "the last day, included; up to now when empty",
+            "x-help": "The last day, included; up to now if left empty.",
+            "format": "date"
+          },
+          "after": {
+            "type": "string",
+            "title": "Next part",
+            "description": "next_after from the previous page",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          }
         }
       },
       "output_schema": {
@@ -790,13 +1392,23 @@
     },
     "list_apps": {
       "title": "List apps",
-      "description": "Lists the apps in Okta, active and inactive, optionally only those whose name starts with a text. An app signs in with the okta.apps.read scope, which must be granted on its Okta API Scopes tab.",
+      "description": "Lists the apps in Okta, active and inactive, optionally only those whose name starts with a text. Needs okta.apps.read.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "query": {"type": "string", "description": "only apps whose name starts with this text"},
-          "after": {"type": "string", "description": "the cursor from next_after of the previous page"}
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "only apps whose name starts with this text",
+            "x-help": "Shows apps whose name starts with this."
+          },
+          "after": {
+            "type": "string",
+            "title": "Next part",
+            "description": "next_after from the previous page",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          }
         }
       },
       "output_schema": {
@@ -835,13 +1447,26 @@
     },
     "get_app": {
       "title": "Get an app",
-      "description": "Reads an Okta app and, given a person, whether they have access to it, directly or through a group. An app signs in with the okta.apps.read scope, which must be granted on its Okta API Scopes tab.",
+      "description": "Reads an app and, given a person, whether they have access to it, directly or through a group. Needs okta.apps.read.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "app_id": {"type": "string", "description": "the Okta app id, as list_apps gives it"},
-          "user_id": {"type": "string", "description": "the Okta user id, as list_users gives it, to check their access"}
+          "app_id": {
+            "type": "string",
+            "title": "App",
+            "description": "the Okta app id, as list_apps gives it",
+            "x-help": "The app to read.",
+            "x-kind": "other"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the Okta user id, as list_users gives it, to check their access",
+            "x-help": "Also check whether this person has access to the app.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
         },
         "required": ["app_id"]
       },
@@ -882,13 +1507,24 @@
     },
     "app_users": {
       "title": "List who has an app",
-      "description": "Lists the people who have access to an Okta app, and whether each has it directly or through a group. An app signs in with the okta.apps.read scope, which must be granted on its Okta API Scopes tab.",
+      "description": "Lists the people who have access to an app, and whether each has it directly or through a group. Needs okta.apps.read.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "app_id": {"type": "string", "description": "the Okta app id, as list_apps gives it"},
-          "after": {"type": "string", "description": "the cursor from next_after of the previous page"}
+          "app_id": {
+            "type": "string",
+            "title": "App",
+            "description": "the Okta app id, as list_apps gives it",
+            "x-help": "The app whose people to list.",
+            "x-kind": "other"
+          },
+          "after": {
+            "type": "string",
+            "title": "Next part",
+            "description": "next_after from the previous page",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          }
         },
         "required": ["app_id"]
       },
@@ -924,7 +1560,7 @@
           "query": {"limit": "'500'", "expand": "'user'", "after": "input.after"}
         }
       ],
-      "output": "cel.bind(us, objects(r.list.body), {'rows': us.map(u, {'user_id': get(u, 'id'), 'login': first([get(u, '_embedded.user.profile.login'), get(u, 'credentials.userName')]), 'name': joinPresent([get(u, '_embedded.user.profile.firstName'), get(u, '_embedded.user.profile.lastName')], ' '), 'status': get(u, 'status'), 'how': get(u, 'scope') == 'GROUP' ? 'through a group' : 'direct'}), 'count': size(us), 'next_after': linkNext(r.list, 'after')})"
+      "output": "cel.bind(us, objects(r.list.body), {'rows': us.map(u, {'user_id': get(u, 'id'), 'login': first([get(u, '_embedded.user.profile.login'), get(u, 'credentials.userName')]), 'name': joinPresent([get(u, '_embedded.user.profile.firstName'), get(u, '_embedded.user.profile.lastName')], ' '), 'status': first([get(u, '_embedded.user.status'), get(u, 'status')]), 'how': get(u, 'scope') == 'GROUP' ? 'through a group' : 'direct'}), 'count': size(us), 'next_after': linkNext(r.list, 'after')})"
     },
     "person_apps": {
       "title": "List a person's apps",
@@ -932,7 +1568,16 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the Okta user id, as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {
@@ -955,12 +1600,25 @@
     },
     "assign_to_app": {
       "title": "Give someone an app",
-      "description": "Gives a person direct access to an Okta app. Nothing changes when they already have it, directly or through a group. An app signs in with the okta.apps.read and okta.apps.manage scopes, which must be granted on its Okta API Scopes tab.",
+      "description": "Gives a person direct access to an app. Nothing changes when they already have it, directly or through a group. Needs okta.apps.manage.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "app_id": {"type": "string", "description": "the Okta app id, as list_apps gives it"},
-          "user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the Okta user id, as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "app_id": {
+            "type": "string",
+            "title": "App",
+            "description": "the Okta app id, as list_apps gives it",
+            "x-help": "The app to give the person.",
+            "x-kind": "other"
+          }
         },
         "required": ["app_id", "user_id"]
       },
@@ -1002,12 +1660,25 @@
     },
     "remove_from_app": {
       "title": "Take away someone's app",
-      "description": "Takes away a person's direct access to an Okta app. Okta deletes their profile in the app for good; when the app has provisioning on, it may also deactivate or delete their account there. Giving the app again starts a new profile. It is not an error when they have no access; access through a group is not changed. An app signs in with the okta.apps.read and okta.apps.manage scopes, which must be granted on its Okta API Scopes tab.",
+      "description": "Removes direct access to an app and deletes the person's profile in it for good (with provisioning, maybe the account too). Needs okta.apps.manage.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "app_id": {"type": "string", "description": "the Okta app id, as list_apps gives it"},
-          "user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the Okta user id, as list_users gives it",
+            "x-help": "The account of the person.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "app_id": {
+            "type": "string",
+            "title": "App",
+            "description": "the Okta app id, as list_apps gives it",
+            "x-help": "The app to take away from the person.",
+            "x-kind": "other"
+          }
         },
         "required": ["app_id", "user_id"]
       },
@@ -1077,7 +1748,7 @@
   "error_message": "type(get(body, 'errorSummary')) == string && body.errorSummary != '' ? body.errorSummary + cel.bind(c, objects(get(body, 'errorCauses', [])).filter(x, type(get(x, 'errorSummary')) == string).map(x, x.errorSummary), size(c) > 0 ? ': ' + c.join('; ') : '') : ''",
   "test": {
     "requests": [{"method": "GET", "path": "'/users'", "query": {"limit": "1"}}],
-    "output": "cel.bind(scp, 'scp' in token ? token.scp : [], {'ok': true, 'org': trimRight(text(conn.org_url), '/'), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached ' + host(trimRight(text(conn.org_url), '/'))}, {'key': 'sign_in', 'ok': true, 'title': present(conn.api_token) ? 'Signed in with an API token' : 'Signed in as the app ' + text(conn.client_id)}] + ('scp' in token ? [probe('allow.accounts', 'okta.users.manage' in scp, 'Can create, change and deactivate accounts', \"Can't create, change or deactivate accounts\", 'Grant the \"okta.users.manage\" scope to the app in Okta.', ['create_user', 'update_user', 'activate_user', 'deactivate_user', 'suspend_user', 'unsuspend_user', 'delete_user']), probe('allow.password', 'okta.users.manage' in scp, 'Can reset passwords', \"Can't reset passwords\", 'Grant the \"okta.users.manage\" scope to the app in Okta.', ['set_password']), probe('allow.groups', 'okta.groups.manage' in scp, 'Can change group members', \"Can't change group members\", 'Grant the \"okta.groups.manage\" scope to the app in Okta.', ['group_add_member', 'group_remove_member'])] : [])})"
+    "output": "cel.bind(scp, 'scp' in token ? token.scp : [], {'ok': true, 'org': trimRight(text(conn.org_url), '/'), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Okta', 'detail': host(trimRight(text(conn.org_url), '/'))}, {'key': 'sign_in', 'ok': true, 'title': present(conn.api_token) ? 'Signed in with an API token' : 'Signed in as an app', ?'detail': present(conn.api_token) ? optional.none() : optional.of(text(conn.client_id))}] + ('scp' in token ? [probe('allow.accounts', 'okta.users.manage' in scp, 'Can create, change and deactivate accounts', \"Can't create, change or deactivate accounts: the scope okta.users.manage is missing\", 'Grant the \"okta.users.manage\" scope to the app in Okta.', ['create_user', 'update_user', 'activate_user', 'deactivate_user', 'suspend_user', 'unsuspend_user', 'delete_user']), probe('allow.password', 'okta.users.manage' in scp, 'Can reset passwords', \"Can't reset passwords: the scope okta.users.manage is missing\", 'Grant the \"okta.users.manage\" scope to the app in Okta.', ['set_password']), probe('allow.groups', 'okta.groups.manage' in scp, 'Can change group members', \"Can't change group members: the scope okta.groups.manage is missing\", 'Grant the \"okta.groups.manage\" scope to the app in Okta.', ['group_add_member', 'group_remove_member'])] : [])})"
   },
   "discover": {
     "requests": [{"name": "groups", "method": "GET", "path": "'/groups'", "query": {"limit": "200"}, "optional": true}],
@@ -1102,6 +1773,32 @@
       "request": "In {system}, list the users whose account was never activated or is still waiting for them to set it up. Don't change anything yet.",
       "actions": [
         "list_users"
+      ],
+      "description": "List the accounts that were never activated or still wait for their owner to set them up.",
+      "family": "people",
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the accounts not activated",
+          "action": "list_users",
+          "input": {"limit": "1000", "filter": "'status eq \"STAGED\" or status eq \"PROVISIONED\"'"},
+          "show": {
+            "label": "Not activated (at most 1000)",
+            "rows": "out.rows",
+            "columns": [
+              {"label": "Name", "value": "joinPresent([row.firstName, row.lastName], ' ')"},
+              {"label": "Sign-in name", "value": "row.login"},
+              {
+                "label": "Status",
+                "value": "cel.bind(s, text(row.status), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii()))"
+              },
+              {
+                "label": "Account made",
+                "value": "text(row.created) == '' ? '' : text(row.created).substring(0, 10)"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -1173,13 +1870,86 @@
     },
     {
       "key": "offboard",
-      "title": "Deactivate someone who left",
-      "request": "In {system}, deactivate sam@example.org, who has left, and remove them from their groups.",
+      "title": "Turn off the account of someone who left",
+      "request": "In {system}, suspend the account of sam@example.org, who has left, sign them out everywhere and remove them from their groups.",
       "actions": [
         "list_users",
         "list_groups",
-        "group_remove_member",
-        "deactivate_user"
+        "suspend_user",
+        "sign_out_everywhere",
+        "group_remove_member"
+      ],
+      "description": "Suspend the account of someone who left, sign them out and take them out of their groups. Signing out cannot be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who left", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "account",
+          "title": "Find their account",
+          "action": "get_user",
+          "input": {"user_id": "input.person.id"},
+          "show": {
+            "label": "Account",
+            "rows": "[out.user]",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "joinPresent([get(row, 'profile.firstName'), get(row, 'profile.lastName')], ' ')"
+              },
+              {"label": "Sign-in name", "value": "get(row, 'profile.login', '')"},
+              {
+                "label": "Status",
+                "value": "cel.bind(s, text(row.status), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii()))"
+              },
+              {
+                "label": "Last signed in (UTC)",
+                "value": "text(get(row, 'lastLogin', '')) == '' ? 'never' : text(row.lastLogin).substring(0, 10)"
+              }
+            ]
+          }
+        },
+        {
+          "key": "memberships",
+          "title": "Look at their groups",
+          "action": "list_groups",
+          "when": "steps.account.ok && steps.account.ran",
+          "input": {"limit": "200"},
+          "show": {
+            "label": "Their groups",
+            "rows": "out.rows.filter(g, g.id in input.person.groups)",
+            "columns": [
+              {"label": "Group", "value": "row.name"},
+              {"label": "Members can be removed here", "value": "row.type == 'OKTA_GROUP' ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "suspend",
+          "title": "Suspend the account",
+          "action": "suspend_user",
+          "when": "steps.account.ok && steps.account.ran && !(steps.account.out.user.status in ['SUSPENDED', 'DEPROVISIONED'])",
+          "input": {"user_id": "input.person.id"},
+          "after_failure": true
+        },
+        {
+          "key": "sign_out",
+          "title": "Sign them out everywhere",
+          "action": "sign_out_everywhere",
+          "optional": true,
+          "when": "steps.account.ok && steps.account.ran",
+          "input": {"user_id": "input.person.id"},
+          "after_failure": true
+        },
+        {
+          "key": "groups",
+          "title": "Remove them from each group",
+          "action": "group_remove_member",
+          "optional": true,
+          "when": "steps.account.ok && steps.account.ran && steps.memberships.ok && steps.memberships.ran",
+          "after_failure": true,
+          "each": "input.person.groups.filter(g, !steps.memberships.out.rows.exists(x, x.id == g && x.type != 'OKTA_GROUP'))",
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        }
       ]
     },
     {
@@ -1189,6 +1959,43 @@
       "actions": [
         "list_users",
         "sign_out_everywhere"
+      ],
+      "description": "Sign someone out everywhere and forget their remembered devices, for example after a lost laptop. It cannot be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "account",
+          "title": "Find their account",
+          "action": "get_user",
+          "input": {"user_id": "input.person.id"},
+          "show": {
+            "label": "Account",
+            "rows": "[out.user]",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "joinPresent([get(row, 'profile.firstName'), get(row, 'profile.lastName')], ' ')"
+              },
+              {"label": "Sign-in name", "value": "get(row, 'profile.login', '')"},
+              {
+                "label": "Status",
+                "value": "cel.bind(s, text(row.status), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii()))"
+              },
+              {
+                "label": "Last signed in (UTC)",
+                "value": "text(get(row, 'lastLogin', '')) == '' ? 'never' : text(row.lastLogin).substring(0, 10)"
+              }
+            ]
+          }
+        },
+        {
+          "key": "sign_out",
+          "title": "Sign them out everywhere",
+          "action": "sign_out_everywhere",
+          "when": "steps.account.ok && steps.account.ran",
+          "input": {"user_id": "input.person.id"}
+        }
       ]
     },
     {
@@ -1199,6 +2006,30 @@
         "list_apps",
         "app_users",
         "remove_from_app"
+      ],
+      "description": "List who can use an app, and whether each has it directly or through a group.",
+      "family": "people",
+      "inputs": [{"key": "app", "label": "App", "type": "other", "required": true}],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List who can use the app",
+          "action": "app_users",
+          "input": {"app_id": "input.app.id"},
+          "show": {
+            "label": "People with access (at most 500)",
+            "rows": "out.rows",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Sign-in name", "value": "row.login"},
+              {"label": "How", "value": "row.how"},
+              {
+                "label": "Status",
+                "value": "cel.bind(s, text(row.status), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii()))"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -1315,13 +2146,29 @@
       "recipe": "someone_leaving",
       "steps": [
         {
+          "key": "memberships",
+          "title": "Look at their groups",
+          "action": "list_groups",
+          "when": "input.person.found",
+          "input": {"limit": "200"},
+          "show": {
+            "label": "Their groups",
+            "rows": "out.rows.filter(g, g.id in input.person.groups)",
+            "columns": [
+              {"label": "Group", "value": "row.name"},
+              {"label": "Members can be removed here", "value": "row.type == 'OKTA_GROUP' ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
           "key": "suspend",
           "title": "Suspend the account",
           "action": "suspend_user",
           "when": "input.person.found",
           "input": {
             "user_id": "input.person.id"
-          }
+          },
+          "after_failure": true
         },
         {
           "key": "sign_out",
@@ -1331,19 +2178,170 @@
           "when": "input.person.found",
           "input": {
             "user_id": "input.person.id"
-          }
+          },
+          "after_failure": true
         },
         {
           "key": "groups",
           "title": "Remove them from each group",
           "action": "group_remove_member",
           "optional": true,
-          "when": "input.person.found",
-          "each": "input.person.groups",
+          "when": "input.person.found && steps.memberships.ok",
+          "after_failure": true,
+          "each": "input.person.groups.filter(g, !steps.memberships.out.rows.exists(x, x.id == g && x.type != 'OKTA_GROUP'))",
           "input": {
             "group_id": "item",
             "user_id": "input.person.id"
           }
+        }
+      ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Okta account",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.org_url, '/')",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "list_users",
+          "input": {
+            "expression": "'profile.login eq \"' + (input.login.contains('@') ? input.login : input.email).replace('\"', '') + '\"'"
+          },
+          "taken": "out.count > 0 ? (input.login.contains('@') ? input.login : input.email) : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "list_users",
+          "input": {"expression": "'profile.email eq \"' + input.email.replace('\"', '') + '\"'"},
+          "taken": "out.count > 0 ? input.email : ''"
+        },
+        {
+          "key": "access",
+          "title": "Look up the groups of the colleague",
+          "action": "list_user_groups",
+          "input": {"user_id": "input.colleague.id"},
+          "when": "input.colleague.found",
+          "optional": true,
+          "show": {
+            "label": "Groups of the colleague",
+            "rows": "out.groups",
+            "columns": [
+              {"label": "Group", "value": "row.name"},
+              {"label": "incentru can add people", "value": "row.can_add ? 'yes' : 'no'"},
+              {
+                "label": "Administrator rights",
+                "value": "row.can_add ? (row.admin || row.id in input.colleague.admin_groups ? 'yes' : 'no') : ''"
+              }
+            ]
+          }
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_user",
+          "input": {
+            "email": "input.email",
+            "login": "(input.login.contains('@') ? input.login : input.email)",
+            "first_name": "input.first_name",
+            "last_name": "present(input.last_name) ? input.last_name : '-'",
+            "password": "input.password",
+            "must_change_password": "true"
+          }
+        },
+        {
+          "key": "groups",
+          "title": "Add them to the same groups",
+          "action": "group_add_member",
+          "input": {"group_id": "item.id", "user_id": "steps.create.out.user_id"},
+          "each": "get(steps.access, 'out.groups', []).filter(g, g.can_add && g.admin == false && g.id in input.colleague.groups)",
+          "optional": true
+        },
+        {
+          "key": "admin",
+          "title": "Give them administrator rights",
+          "action": "group_add_member",
+          "input": {"group_id": "item.id", "user_id": "steps.create.out.user_id"},
+          "each": "get(steps.access, 'out.groups', []).filter(g, g.can_add && (g.admin == true || g.id in input.colleague.admin_groups))",
+          "optional": true,
+          "off": true,
+          "admin": true
+        }
+      ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their groups",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "mine",
+          "title": "Look up their groups",
+          "action": "list_user_groups",
+          "input": {"user_id": "input.person.id", "with_rules": "true"},
+          "show": {
+            "label": "Their groups",
+            "rows": "out.groups",
+            "columns": [
+              {"label": "Group", "value": "row.name"},
+              {"label": "incentru can change it", "value": "row.can_add && row.by_rule == false ? 'yes' : 'no'"},
+              {"label": "Administrator rights", "value": "row.can_add ? (row.admin == true ? 'yes' : 'no') : ''"}
+            ]
+          }
+        },
+        {
+          "key": "theirs",
+          "title": "Look up the groups of the colleague",
+          "action": "list_user_groups",
+          "input": {"user_id": "input.colleague.id", "with_rules": "true"},
+          "show": {
+            "label": "Groups of the colleague",
+            "rows": "out.groups",
+            "columns": [
+              {"label": "Group", "value": "row.name"},
+              {"label": "incentru can change it", "value": "row.can_add && row.by_rule == false ? 'yes' : 'no'"},
+              {"label": "Administrator rights", "value": "row.can_add ? (row.admin == true ? 'yes' : 'no') : ''"}
+            ]
+          }
+        },
+        {
+          "key": "leave",
+          "title": "Take them out of the old team's groups",
+          "action": "group_remove_member",
+          "each": "get(steps.mine, 'out.groups', []).filter(g, g.can_add && g.by_rule == false && g.admin == false && g.id in input.person.old_groups).map(g, g.id)",
+          "optional": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "group_remove_member",
+          "each": "get(steps.mine, 'out.groups', []).filter(g, g.can_add && g.by_rule == false && (g.id in input.person.old_admin_groups || g.admin == true && g.id in input.person.old_groups)).map(g, g.id)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "join",
+          "title": "Add them to the new team's groups",
+          "action": "group_add_member",
+          "each": "get(steps.theirs, 'out.groups', []).filter(g, g.can_add && g.by_rule == false && g.admin == false && g.id in input.person.new_groups).map(g, g.id)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "group_add_member",
+          "each": "get(steps.theirs, 'out.groups', []).filter(g, g.can_add && g.by_rule == false && (g.id in input.person.new_admin_groups || g.admin == true && g.id in input.person.new_groups)).map(g, g.id)",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"group_id": "item", "user_id": "input.person.id"}
         }
       ]
     }
@@ -1355,10 +2353,10 @@
       "The address of your Okta organisation, such as https://example.okta.com. Use the address without -admin in it.": "Adresa organizației tale Okta, de exemplu https://example.okta.com. Folosește adresa fără -admin în ea.",
       "https://example.okta.com": "https://example.okta.com",
       "API token": "Token API",
-      "A token made in the Okta Admin Console. It acts with the rights of the administrator who made it. Use it, or the app client ID and secret below.": "Un token creat în Okta Admin Console. Acționează cu drepturile administratorului care l-a creat. Folosește-l pe el sau ID-ul și secretul clientului aplicației de mai jos.",
+      "A token made in the Okta Admin Console. It acts with the rights of the administrator who made it.": "Un token creat în Okta Admin Console. Acționează cu drepturile administratorului care l-a creat.",
       "Admin Console → Security → API → Tokens → Create token: give it a name, click Create token and copy the value, which is shown only once.": "Admin Console → Security → API → Tokens → Create token: dă-i un nume, apasă Create token și copiază valoarea, care se arată o singură dată.",
       "Client ID": "Client ID",
-      "The client ID of an API Services app in Okta. Use it with the client secret instead of an API token.": "ID-ul clientului unei aplicații API Services din Okta. Folosește-l împreună cu secretul clientului, în locul unui token API.",
+      "The client ID of an API Services app, used with the client secret when there is no API token. Okta refuses a client secret for its own API scopes, so use an API token.": "ID-ul clientului unei aplicații API Services, folosit împreună cu secretul clientului când nu există un token API. Okta refuză un secret de client pentru scope-urile propriului API, așa că folosește un token API.",
       "Applications → Applications → your app → General → Client Credentials": "Applications → Applications → aplicația ta → General → Client Credentials",
       "Client secret": "Client secret",
       "The client secret of the same app.": "Secretul clientului aceleiași aplicații.",
@@ -1367,15 +2365,10 @@
       "okta.users.manage okta.groups.manage okta.users.read okta.groups.read": "okta.users.manage okta.groups.manage okta.users.read okta.groups.read",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
-      "Sign in to the Okta Admin Console as an administrator.": "Conectează-te la Okta Admin Console ca administrator.",
-      "Either make an API token: Security → API → Tokens → Create token. The token acts with the rights of the administrator who made it, so that administrator needs a role that can manage users and groups, such as a group administrator for the groups concerned.": "Fie creează un token API: Security → API → Tokens → Create token. Tokenul acționează cu drepturile administratorului care l-a creat, așa că acel administrator are nevoie de un rol care poate gestiona utilizatori și grupuri, cum ar fi administrator de grup pentru grupurile în cauză.",
-      "Or make an app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups, then open the Okta API Scopes tab and grant okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.": "Fie creează o aplicație: Applications → Applications → Create App Integration → API Services. La Admin Roles dă-i un rol care poate gestiona utilizatori și grupuri, apoi deschide fila Okta API Scopes și acordă okta.users.read, okta.users.manage, okta.groups.read și okta.groups.manage.",
-      "Optional, only for failed sign-ins, app access and the list of apps: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps.": "Opțional, doar pentru autentificările eșuate, accesul la aplicații și lista aplicațiilor: în fila Okta API Scopes a aplicației acordă și okta.logs.read, okta.apps.read și okta.apps.manage. Celelalte acțiuni nu le cer. Un token API nu are nevoie de scope-uri, dar administratorul lui are nevoie de un rol care poate citi System Log și gestiona aplicații.",
-      "Paste your Okta address and either the token or the app's client ID and client secret here.": "Lipește aici adresa ta Okta și fie tokenul, fie ID-ul și secretul clientului aplicației.",
       "Okta did not accept the token or the app, or it may not do this.": "Okta nu a acceptat tokenul sau aplicația, sau nu are voie să facă asta.",
-      "For a token: make a new one under Security → API → Tokens, and check that the administrator who made it has a role that can manage users and groups. For an app: check the client ID and secret, and that the Okta API Scopes tab lists okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage as granted, and for failed sign-ins and app access also okta.logs.read, okta.apps.read and okta.apps.manage. Only a super administrator can grant scopes.": "Pentru un token: creează unul nou la Security → API → Tokens și verifică dacă administratorul care l-a creat are un rol care poate gestiona utilizatori și grupuri. Pentru o aplicație: verifică ID-ul și secretul clientului și dacă fila Okta API Scopes listează okta.users.read, okta.users.manage, okta.groups.read și okta.groups.manage ca acordate, iar pentru autentificările eșuate și accesul la aplicații și okta.logs.read, okta.apps.read și okta.apps.manage. Doar un super administrator poate acorda scope-uri.",
+      "Make a new API token under Security → API → Tokens, and check that the administrator who made it has a role that can manage users and groups, and for failed sign-ins and app access one that can read the System Log and manage apps. If you gave a client ID and secret, use an API token instead: Okta refuses a client secret for its own API scopes.": "Creează un token API nou la Security → API → Tokens și verifică dacă administratorul care l-a creat are un rol care poate gestiona utilizatori și grupuri, iar pentru autentificările eșuate și accesul la aplicații unul care poate citi System Log și gestiona aplicații. Dacă ai dat un ID și un secret de client, folosește în schimb un token API: Okta refuză un secret de client pentru scope-urile propriului API.",
       "A setting is missing.": "Lipsește o setare.",
-      "Give your Okta address and either an API token or a client ID with its client secret.": "Scrie adresa ta Okta și fie un token API, fie un ID de client cu secretul lui.",
+      "Give your Okta address and an API token.": "Scrie adresa ta Okta și un token API.",
       "This address does not answer as an Okta organisation.": "Această adresă nu răspunde ca o organizație Okta.",
       "Check the Okta address. It looks like https://example.okta.com, without -admin and without a path.": "Verifică adresa Okta. Arată ca https://example.okta.com, fără -admin și fără cale.",
       "Find accounts never activated": "Găsește conturile care nu au fost niciodată activate",
@@ -1384,8 +2377,6 @@
       "In {system}, give jordan@example.org a new temporary password and tell me what it is.": "În {system}, dă-i lui jordan@example.org o parolă temporară nouă și spune-mi care este.",
       "Let a suspended person back in": "Lasă din nou înăuntru o persoană suspendată",
       "In {system}, unsuspend jordan@example.org so they can sign in again.": "În {system}, anulează suspendarea lui jordan@example.org ca să se poată conecta din nou.",
-      "Deactivate someone who left": "Dezactivează pe cineva care a plecat",
-      "In {system}, deactivate sam@example.org, who has left, and remove them from their groups.": "În {system}, dezactivează-l pe sam@example.org, care a plecat, și scoate-l din grupurile lui.",
       "Sign someone out after a lost laptop": "Deconectează pe cineva după un laptop pierdut",
       "In {system}, jordan@example.org lost their laptop: sign them out everywhere.": "În {system}, jordan@example.org și-a pierdut laptopul: deconectează-l peste tot.",
       "Check who can use an app": "Verifică cine poate folosi o aplicație",
@@ -1393,7 +2384,6 @@
       "Activate a user": "Activează un utilizator",
       "Create a user": "Creează un utilizator",
       "Deactivate a user": "Dezactivează un utilizator",
-      "Run \"Activate a user\" to bring them back; app assignments Okta removed when deactivating are not given back.": "Rulează \"Activează un utilizator\" ca să-l aduci înapoi; atribuirile de aplicații pe care Okta le-a eliminat la dezactivare nu se restabilesc.",
       "Delete a user": "Șterge un utilizator",
       "Okta removes a deleted user for good.": "Okta elimină definitiv un utilizator șters.",
       "Get a group": "Obține un grup",
@@ -1420,8 +2410,8 @@
       "Name": "Nume",
       "Email": "E-mail",
       "deleted": "șters",
-      "Group": "Grup",
-      "Password": "Parolă",
+      "Group": "Grupul",
+      "Password": "Parola",
       "changed": "schimbată",
       "(several values)": "(mai multe valori)",
       "People": "Persoane",
@@ -1461,7 +2451,7 @@
       "Add a person": "Adaugă o persoană",
       "Create the account": "Creează contul",
       "First name": "Prenume",
-      "Last name": "Nume",
+      "Last name": "Nume de familie",
       "Email address": "Adresa de e-mail",
       "Sign them out everywhere": "Deconectează-i de peste tot",
       "Give someone a new password to sign in with.": "Dă cuiva o parolă nouă cu care să se autentifice.",
@@ -1474,7 +2464,146 @@
       "Apps": "Aplicații",
       "Sign-on mode": "Mod de autentificare",
       "Accounts unused for 90 days": "Conturi nefolosite de 90 de zile",
-      "Accounts in {system} that haven't been used for 90 days: {count}": "Conturi din {system} care nu au fost folosite de 90 de zile: {count}"
+      "Accounts in {system} that haven't been used for 90 days: {count}": "Conturi din {system} care nu au fost folosite de 90 de zile: {count}",
+      "List the accounts that were never activated or still wait for their owner to set them up.": "Listează conturile care nu au fost activate niciodată sau pe care proprietarii nu le-au configurat încă.",
+      "List the accounts not activated": "Listează conturile neactivate",
+      "Not activated (at most 1000)": "Neactivate (cel mult 1000)",
+      "Sign-in name": "Numele de autentificare",
+      "Account made": "Cont creat la",
+      "Turn off the account of someone who left": "Oprește contul cuiva care a plecat",
+      "Suspend the account of someone who left, sign them out and take them out of their groups. Signing out cannot be undone.": "Suspendă contul cuiva care a plecat, îl deconectează și îl scoate din grupuri. Deconectarea nu se poate anula.",
+      "In {system}, suspend the account of sam@example.org, who has left, sign them out everywhere and remove them from their groups.": "În {system}, suspendă contul lui sam@example.org, care a plecat, deconectează-l de peste tot și scoate-l din grupurile lui.",
+      "Who left": "Cine a plecat",
+      "Find their account": "Găsește contul",
+      "Account": "Cont",
+      "Last signed in (UTC)": "Ultima conectare (UTC)",
+      "Look at their groups": "Vezi grupurile persoanei",
+      "Their groups": "Grupurile persoanei",
+      "Members can be removed here": "Membrii pot fi scoși de aici",
+      "Sign someone out everywhere and forget their remembered devices, for example after a lost laptop. It cannot be undone.": "Deconectează o persoană peste tot și uită dispozitivele memorate, de exemplu după un laptop pierdut. Nu se poate anula.",
+      "Who": "Cine",
+      "List who can use an app, and whether each has it directly or through a group.": "Listează cine poate folosi o aplicație și dacă are acces direct sau printr-un grup.",
+      "App": "Aplicația",
+      "List who can use the app": "Listează cine poate folosi aplicația",
+      "People with access (at most 500)": "Persoane cu acces (cel mult 500)",
+      "How": "Cum",
+      "Search": "Caută",
+      "Looks in name, sign-in name and email; ignored when a filter is filled in.": "Caută în nume, numele de conectare și e-mail; ignorat când completezi un filtru.",
+      "Filter": "Filtru",
+      "An Okta filter, such as status eq \"ACTIVE\".": "Un filtru Okta, de exemplu status eq \"ACTIVE\".",
+      "Show groups": "Arată grupurile",
+      "Also list each person's groups.": "Listează și grupurile fiecărei persoane.",
+      "How many": "Câte",
+      "The most to show, up to 1000; 100 if left empty.": "Câte să arate cel mult, până la 1000; 100, dacă lași gol.",
+      "Next part": "Partea următoare",
+      "Only for a long list: paste what the answer before gave as the next part.": "Doar pentru o listă lungă: lipește ce a dat răspunsul anterior ca parte următoare.",
+      "Lists users, found by search text or an Okta filter, optionally with their groups. Returns the users and a cursor to continue from.": "Listează utilizatorii găsiți după un text sau un filtru Okta, opțional cu grupurile lor. Returnează utilizatorii și un cursor pentru continuare.",
+      "Reads one user's full Okta record.": "Citește fișa Okta completă a unui utilizator.",
+      "Creates a user, optionally with a password, and activates it unless told not to.": "Creează un utilizator, opțional cu o parolă, și îl activează dacă nu ceri altfel.",
+      "The person's email address, such as ada@example.org.": "Adresa de e-mail a persoanei, de exemplu ada@example.org.",
+      "What the person signs in with; the email address if left empty.": "Cu ce se conectează persoana; adresa de e-mail, dacă lași gol.",
+      "The first password; you can leave it empty.": "Prima parolă; poți lăsa gol.",
+      "Activate now": "Activează acum",
+      "Turns the account on right away; on unless you turn it off.": "Activează contul imediat; e pornit dacă nu îl oprești.",
+      "More details": "Alte date",
+      "Other profile details in JSON, such as title or department.": "Alte date de profil în JSON, de exemplu title sau department.",
+      "Changes profile attributes of a user.": "Modifică atributele din profilul unui utilizator.",
+      "Person": "Persoana",
+      "The account of the person.": "Contul persoanei.",
+      "Changes": "Modificări",
+      "What to change, in JSON, such as {\"profile\": {\"title\": \"Engineer\"}}.": "Ce să schimbe, în JSON, de exemplu {\"profile\": {\"title\": \"Engineer\"}}.",
+      "Activates a user without sending an email.": "Activează un utilizator fără să trimită e-mail.",
+      "Suspends a user, who then cannot sign in until unsuspended.": "Suspendă un utilizator, care nu se mai poate conecta până la reactivare.",
+      "Lets a suspended user sign in again.": "Permite din nou conectarea unui utilizator suspendat.",
+      "Deactivates a user without sending an email.": "Dezactivează un utilizator fără să trimită e-mail.",
+      "Deactivates a user if needed and deletes it permanently.": "Dezactivează un utilizator, dacă e nevoie, și îl șterge definitiv.",
+      "Sets a new password for a user.": "Setează o parolă nouă pentru un utilizator.",
+      "The new password.": "Parola nouă.",
+      "Lists Okta groups, optionally matching a search text. Returns a page and a cursor for the next one.": "Listează grupurile Okta, opțional după un text căutat. Returnează o pagină și un cursor pentru următoarea.",
+      "Shows groups whose name starts with this.": "Arată grupurile al căror nume începe cu acest text.",
+      "The most to show, up to 200; 100 if left empty.": "Câte să arate cel mult, până la 200; 100, dacă lași gol.",
+      "Reads one group's full Okta record.": "Citește fișa Okta completă a unui grup.",
+      "Lists the people in one Okta group. Returns a page and a cursor for the next one.": "Listează persoanele dintr-un grup Okta. Returnează o pagină și un cursor pentru următoarea.",
+      "Adds a user to a group. Does nothing when the user already is a member.": "Adaugă un utilizator într-un grup. Nu face nimic dacă este deja membru.",
+      "From": "De la",
+      "To": "Până la",
+      "The last day, included; up to now if left empty.": "Ultima zi, inclusiv; până acum, dacă lași gol.",
+      "Shows only this person's failed sign-ins.": "Arată doar autentificările eșuate ale acestei persoane.",
+      "Shows apps whose name starts with this.": "Arată aplicațiile al căror nume începe cu acest text.",
+      "Also check whether this person has access to the app.": "Verifică și dacă această persoană are acces la aplicație.",
+      "Lists the apps on a person's Okta dashboard, including those given through a group. Apps hidden from the dashboard are not listed.": "Listează aplicațiile din tabloul Okta al unei persoane, și pe cele primite printr-un grup. Cele ascunse din tablou nu apar.",
+      "The group to read.": "Grupul de citit.",
+      "The group whose members to list.": "Grupul ai cărui membri să-i listeze.",
+      "The group to add the person to.": "Grupul în care adaugi persoana.",
+      "The group to remove the person from.": "Grupul din care scoți persoana.",
+      "The app to read.": "Aplicația de citit.",
+      "The app whose people to list.": "Aplicația ale cărei persoane să le listeze.",
+      "The app to give the person.": "Aplicația pe care i-o dai persoanei.",
+      "The app to take away from the person.": "Aplicația pe care i-o iei persoanei.",
+      "Lists failed sign-ins (wrong password or MFA), newest first, from Okta's 90-day log. Dates are UTC. Needs okta.logs.read.": "Listează autentificările eșuate (parolă greșită sau MFA), cele mai noi primele, din jurnalul Okta pe 90 de zile. Datele sunt UTC. Cere okta.logs.read.",
+      "Lists the apps in Okta, active and inactive, optionally only those whose name starts with a text. Needs okta.apps.read.": "Listează aplicațiile din Okta, active și inactive, opțional doar cele al căror nume începe cu un text. Cere okta.apps.read.",
+      "Reads an app and, given a person, whether they have access to it, directly or through a group. Needs okta.apps.read.": "Citește o aplicație și, dacă alegi o persoană, dacă are acces la ea, direct sau printr-un grup. Cere okta.apps.read.",
+      "Lists the people who have access to an app, and whether each has it directly or through a group. Needs okta.apps.read.": "Listează persoanele care au acces la o aplicație și dacă fiecare îl are direct sau printr-un grup. Cere okta.apps.read.",
+      "Gives a person direct access to an app. Nothing changes when they already have it, directly or through a group. Needs okta.apps.manage.": "Dă unei persoane acces direct la o aplicație. Nu schimbă nimic dacă îl are deja, direct sau printr-un grup. Cere okta.apps.manage.",
+      "Removes direct access to an app and deletes the person's profile in it for good (with provisioning, maybe the account too). Needs okta.apps.manage.": "Ia accesul direct la o aplicație și șterge definitiv profilul persoanei din ea (cu provisioning, poate și contul). Cere okta.apps.manage.",
+      "The first day; 7 days before the last day if left empty.": "Prima zi; cu 7 zile înaintea ultimei, dacă lași gol.",
+      "Ends all of a person's sessions, revokes their tokens and forgets devices, so MFA is asked again. Apps checking tokens themselves accept them until expiry.": "Încheie toate sesiunile unei persoane, îi revocă tokenurile și îi uită dispozitivele (cere iar MFA). Aplicațiile care verifică singure tokenurile le acceptă până expiră.",
+      "List a user's groups": "Listează grupurile unui utilizator",
+      "Make their Okta account": "Fă-i contul Okta",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Add them to the same groups": "Adaugă-l în aceleași grupuri",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Look up the groups of the colleague": "Caută grupurile colegului",
+      "Groups of the colleague": "Grupurile colegului",
+      "Administrator rights": "Drepturi de administrator",
+      "Whose groups to list.": "Grupurile cui să fie listate.",
+      "incentru can add people": "incentru poate adăuga persoane",
+      "Ask for new password": "Cere o parolă nouă",
+      "Has the person choose their own password when they first sign in.": "Persoana își alege propria parolă la prima conectare.",
+      "Search expression": "Expresie de căutare",
+      "An Okta search that ignores capitals, such as profile.login eq \"ada@example.org\".": "O căutare Okta care nu ține cont de majuscule, de exemplu profile.login eq \"ada@example.org\".",
+      "Lists the groups a user is in. can_add is false for groups Okta or an app fills. admin says that the group holds administrator roles; it is empty for groups Okta or an app fills, which are not looked up. It needs the scope okta.roles.read, or a token of an administrator who can see roles.": "Listează grupurile unui utilizator. can_add este false la grupurile completate de Okta sau de o aplicație. admin arată că grupul are roluri de administrator; este gol la grupurile completate de Okta sau de o aplicație, care nu sunt verificate. Necesită scope-ul okta.roles.read sau un token al unui administrator care poate vedea rolurile.",
+      "Removes a user from a group; it is not an error when the user is not a member. If a group rule added them, the rule leaves them out from then on.": "Scoate un utilizator dintr-un grup; nu e eroare dacă nu e membru. Dacă îl adăugase o regulă de grup, regula îl lasă pe dinafară de atunci înainte.",
+      "See if someone is in a group": "Vezi dacă cineva este într-un grup",
+      "Says whether a user is in a group, with the names of both.": "Spune dacă un utilizator este într-un grup și arată numele persoanei și al grupului.",
+      "Who to look for in the group.": "Pe cine să cauți în grup.",
+      "The group to look in.": "Grupul în care cauți.",
+      "Undoing adds them back directly. If a group rule had added them, the rule keeps leaving them out until you take them off its list of exceptions in Okta.": "Anularea îl adaugă înapoi direct. Dacă îl adăugase o regulă de grup, regula îl lasă în continuare pe dinafară până îl scoți din lista ei de excepții, în Okta.",
+      "Undoing deactivates them, also someone who was staged before: Okta cannot make an account staged again.": "Anularea îl dezactivează, chiar dacă înainte era doar pregătit (staged): Okta nu poate readuce un cont în starea aceea.",
+      "Undoing activates them again, and suspends them again if they were suspended. Apps that Okta took away are not given back. Someone who was staged is not put back, because Okta cannot make an account staged again.": "Anularea îl activează din nou și îl suspendă la loc dacă era suspendat. Aplicațiile luate de Okta nu sunt date înapoi. Un cont care era doar pregătit (staged) nu este pus la loc, pentru că Okta nu îl poate readuce în starea aceea.",
+      "Bring back a deactivated user": "Readu un utilizator dezactivat",
+      "Activates a deactivated user without sending an email, and suspends them again if they were suspended before. Without a password, Okta may leave them waiting for activation; the answer gives the status they ended with.": "Activează un utilizator dezactivat fără să trimită e-mail și îl suspendă din nou dacă era suspendat înainte. Fără parolă, Okta îl poate lăsa în așteptarea activării; răspunsul spune cu ce stare a rămas.",
+      "Deactivate the user again to undo it.": "Dezactivează din nou utilizatorul ca să anulezi.",
+      "Status before": "Starea dinainte",
+      "Suspended also suspends them again.": "Suspendat îl și suspendă din nou.",
+      "Active": "Activ",
+      "Suspended": "Suspendat",
+      "Sign in to the Okta Admin Console as an administrator made for incentru, with only the roles it needs. The token can do everything that administrator can: managing people and groups needs a role for that, failed sign-ins one that can read the System Log, and app access one that can manage apps.": "Conectează-te la Okta Admin Console cu un administrator creat pentru incentru, doar cu rolurile de care are nevoie. Tokenul poate face tot ce poate acel administrator: gestionarea persoanelor și a grupurilor cere un rol pentru asta, autentificările eșuate unul care poate citi System Log, iar accesul la aplicații unul care poate gestiona aplicații.",
+      "Open Security → API → Tokens, click Create token, type incentru as the name and copy the token: Okta shows it only once.": "Deschide Security → API → Tokens, apasă Create token, scrie incentru ca nume și copiază tokenul: Okta îl arată o singură dată.",
+      "Leave the Client ID and Client secret empty. Okta gives its own API scopes only to apps that sign in with a key pair, and refuses a client secret.": "Lasă goale Client ID și Client secret. Okta acordă scope-urile propriului API doar aplicațiilor care se conectează cu o pereche de chei și refuză un secret de client.",
+      "Change their groups": "Schimbă-i grupurile",
+      "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Add them to the new team's groups": "Adaugă-l în grupurile echipei noi",
+      "Look up their groups": "Caută grupurile lor",
+      "incentru can change it": "incentru îl poate schimba",
+      "Check group rules": "Verifică regulile de grup",
+      "Turn on to see which groups an active group rule fills.": "Pornește ca să vezi ce grupuri completează o regulă de grup activă.",
+      "Show administrators": "Arată administratorii",
+      "Also say who has administrator rights, when the account may see it.": "Spune și cine are drepturi de administrator, dacă există dreptul de a vedea asta.",
+      "Can change group members": "Poate modifica membrii grupurilor",
+      "Can create, change and deactivate accounts": "Poate crea, modifica și dezactiva conturi",
+      "Can reset passwords": "Poate reseta parole",
+      "Can't change group members: the scope okta.groups.manage is missing": "Nu poate modifica membrii grupurilor: lipsește scope-ul okta.groups.manage",
+      "Can't create, change or deactivate accounts: the scope okta.users.manage is missing": "Nu poate crea, modifica sau dezactiva conturi: lipsește scope-ul okta.users.manage",
+      "Can't reset passwords: the scope okta.users.manage is missing": "Nu poate reseta parole: lipsește scope-ul okta.users.manage",
+      "Grant the \"okta.groups.manage\" scope to the app in Okta.": "Acordă-i aplicației scope-ul „okta.groups.manage” în Okta.",
+      "Grant the \"okta.users.manage\" scope to the app in Okta.": "Acordă-i aplicației scope-ul „okta.users.manage” în Okta.",
+      "Reached Okta": "S-a conectat la Okta",
+      "Signed in as an app": "Autentificat ca aplicație",
+      "Signed in with an API token": "Autentificat cu un token API"
     }
   },
   "index": {
@@ -1484,7 +2613,8 @@
         "label": "People",
         "action": "list_users",
         "input": {
-          "limit": "1000"
+          "limit": "1000",
+          "with_admins": "!present(conn.client_id) || text(conn.scopes).contains('okta.roles.read')"
         },
         "rows": "out.users",
         "next": {
@@ -1500,7 +2630,8 @@
           "off": "row.status in ['SUSPENDED', 'DEPROVISIONED']",
           "created": "get(row, 'created')",
           "updated": "get(row, 'lastUpdated')",
-          "last_sign_in": "get(row, 'lastLogin')"
+          "last_sign_in": "get(row, 'lastLogin')",
+          "admin": "get(row, 'admin')"
         },
         "facts": [
           {

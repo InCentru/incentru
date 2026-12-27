@@ -209,16 +209,17 @@ Key `echo`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
-Key `entra_id`, declarative module, version 1.11.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.21.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
-1. Sign in to the Microsoft Entra admin center as an administrator who can register applications.
-2. Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.
-3. Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.
-4. Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences. Optionally add Application.Read.All, only to list apps and their secrets and certificates.
-5. Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.
-6. Paste the tenant ID, the client ID and the secret value here.
+1. The quickest way is a script that you run yourself in Azure Cloud Shell, which needs an Azure subscription. It asks what incentru may do, makes the app registration and its client secret, and shows the page where the permissions are accepted. Accepting them takes a Global Administrator or a Privileged Role Administrator. One run also covers Microsoft 365, with the same app. What it makes, and how to remove it: https://github.com/InCentru/integrations/blob/main/setup/README.md
+2. Open https://shell.azure.com, choose Bash and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/39fca28c6b3dffb34b8d21efad75c4003d3ab50c/setup/microsoft.sh -o incentru.sh && bash incentru.sh
+3. Copy the whole block the script ends with and paste it into the Client secret field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: tenant_id is the Directory (tenant) ID, client_id the Application (client) ID, and client_secret the Client secret.
+4. Without the script, or without an Azure subscription: open the page with the link by the Application (client) ID field as an administrator who can register applications. Click New registration, type incentru as the name and click Register. Copy the Application (client) ID and the Directory (tenant) ID.
+5. Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.
+6. Open API permissions → Add a permission → Microsoft Graph → Application permissions. To look, add User.Read.All (people), GroupMember.Read.All (groups and their members), Directory.Read.All (the groups of a person, also to give a new person the groups of a colleague), LicenseAssignment.Read.All (licences) and Application.Read.All (apps, and when their secrets end). To change things, also add User.ReadWrite.All (people and their licences), User-PasswordProfile.ReadWrite.All (passwords) and GroupMember.ReadWrite.All (group members). Only to add people to groups that can hold administrator roles: RoleManagement.ReadWrite.Directory.
+7. Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.
 
 **Connection fields**
 
@@ -235,20 +236,22 @@ Key `entra_id`, declarative module, version 1.11.0, published by incentru. Capab
 
 | Action | | What it does |
 |---|---|---|
-| `app_secrets` (List app secrets and certificates) | reads | Lists the client secrets and certificates of the app registrations in the tenant, one row for each, the ones that end soonest first. With ends_before it lists only those that end on or before that day (UTC). It needs the Application.Read.All application permission. It reads at most 10000 apps. |
+| `app_secrets` (List app secrets and certificates) | reads | Lists app registrations' client secrets and certificates, soonest to end first, from up to 10000 apps. Needs Application.Read.All. |
 | `assign_license` (Assign a licence) | changes | Gives a user a licence plan. |
 | `create_user` (Create a user) | changes | Creates a user with an initial password. |
 | `delete_user` (Delete a user) | changes | Deletes a user; Entra ID keeps it recoverable for a limited time. |
-| `disable_user` (Disable a user) | changes | Stops a user from signing in. |
-| `enable_user` (Enable a user) | changes | Lets a user sign in. |
+| `disable_user` (Disable a user) | changes | Stops a user from signing in. An account that is already turned off is left as it is. |
+| `enable_user` (Enable a user) | changes | Lets a user sign in. An account that is already turned on is left as it is. |
 | `get_group` (Get a group) | reads | Reads one group's record. |
-| `get_user` (Get a user) | reads | Reads one user's record. |
+| `get_group_member` (See if someone is in a group) | reads | Says whether a user was added to a group directly, with the names of both. |
+| `get_user` (Get a user) | reads | Reads one user's record, with whether they can sign in and the licence plans they have. |
 | `group_add_member` (Add a group member) | changes | Adds a user to a group. |
 | `group_remove_member` (Remove a group member) | changes | Removes a user from a group; does nothing if they are not a member. |
-| `list_apps` (List apps) | reads | Lists the enterprise apps in the tenant, the apps people sign in to, with whether each is turned on and whether people must be assigned to it. Needs the Application.Read.All application permission. |
+| `list_apps` (List apps) | reads | Lists the apps people sign in to, whether each is on and whether people must be assigned to it. Needs Application.Read.All. |
 | `list_group_members` (List a group's members) | reads | Lists the people and other items that belong to one group. |
 | `list_groups` (List groups) | reads | Lists groups, optionally those whose name or mail starts with a text or match an OData filter. |
 | `list_licenses` (List licences) | reads | Lists the licence plans the tenant has, with how many are in use. |
+| `list_user_groups` (List a user's groups) | reads | Lists the groups a user is a direct member of. can_add is false for groups whose members cannot be changed here: dynamic ones, ones synced from a local directory, and mail groups that are not Microsoft 365 groups. admin says that the group can hold administrator roles. |
 | `list_users` (List users) | reads | Lists users, optionally those whose name or address starts with a text or match an OData filter. |
 | `remove_license` (Remove a licence) | changes | Takes a licence plan from a user. |
 | `set_password` (Set a password) | changes | Sets a new password for a user. |
@@ -257,9 +260,9 @@ Key `entra_id`, declarative module, version 1.11.0, published by incentru. Capab
 **Privacy defaults** on this connector's connections
 
 - credential: `next_link`
-- personal: `displayname`, `group`, `groups`, `jobtitle`, `mail`, `members`, `user`, `userprincipalname`, `users`
+- personal: `displayname`, `group`, `groups`, `jobtitle`, `mail`, `members`, `name`, `user`, `username`, `userprincipalname`, `users`
 - identifier: `app_id`, `group_id`, `id`, `key_id`, `sku_id`, `skuid`, `skupartnumber`, `skus`, `user_id`
-- organisational: `accountenabled`, `app`, `assigned`, `assignment_required`, `changed`, `consumed`, `count`, `createddatetime`, `deleted`, `enabled`, `ends`, `kind`, `label`, `publisher`, `removed`, `securityenabled`
+- organisational: `accountenabled`, `admin`, `app`, `assigned`, `assignment_required`, `can_add`, `changed`, `consumed`, `count`, `createddatetime`, `deleted`, `enabled`, `ends`, `isassignabletorole`, `kind`, `label`, `licences`, `member`, `more`, `must_change`, `plan`, `publisher`, `removed`, `securityenabled`
 - recommended preset for new connections: `hide-people`
 
 <a id="files"></a>
@@ -518,17 +521,19 @@ Key `gitlab`, declarative module, version 1.2.0, published by incentru. Capabili
 
 Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.
 
-Key `google_workspace`, declarative module, version 1.14.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.25.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
-1. In the Google Cloud console, choose or create a project, then open IAM & Admin → Service Accounts → Create service account.
-2. Open the service account, go to Keys → Add key → Create new key → JSON, and save the file. Turn on the Admin SDK API for the project.
-3. On the service account, find its client ID (under Show advanced settings, Domain-wide delegation) and note it.
-4. Sign in to the Google Admin console as a super administrator. Open Security → Access and data control → API controls → Manage Domain Wide Delegation → Add new. Paste the client ID and the Directory API scopes for users, groups, group members and organisational units.
-5. For files, mail settings, rooms and group settings, add these scopes to the same client ID, only those you need: https://www.googleapis.com/auth/drive (files and shared drives), https://www.googleapis.com/auth/admin.reports.audit.readonly (files shared outside), https://www.googleapis.com/auth/admin.reports.usage.readonly (storage), https://www.googleapis.com/auth/admin.datatransfer (giving files to someone), https://www.googleapis.com/auth/gmail.settings.basic and https://www.googleapis.com/auth/gmail.settings.sharing (forwarding, delegates, out-of-office), https://www.googleapis.com/auth/admin.directory.resource.calendar (rooms) and https://www.googleapis.com/auth/apps.groups.settings (group settings). Turn on the Drive, Gmail, Admin SDK and Groups Settings APIs for the project.
-6. Choose an administrator account for incentru to act as. It needs the user and group management privileges for the actions you use.
-7. Paste the key and the administrator's email address here.
+1. The quickest way is a script that you run yourself in Google Cloud Shell, as a super administrator. It asks what incentru may do, makes the service account and its key, and shows what to allow in the Admin console. What it makes, and how to remove it: https://github.com/InCentru/integrations/blob/main/setup/README.md
+2. Open https://shell.cloud.google.com and paste this line: curl -fsSL https://raw.githubusercontent.com/InCentru/integrations/7d3465a2ab2a685c14a66904b1dec23cee3a28d9/setup/google_workspace.sh -o incentru.sh && bash incentru.sh
+3. Copy the whole block the script ends with and paste it into the Service account key field: the app fills in the other fields. If yours doesn't, copy the value of each line into its field: service_account_json is the Service account key, subject the Administrator to act as, scopes the Allowed scopes, and mail_from, if you chose to send email, Send email as.
+4. Without the script: choose or create a project in the Google Cloud console and turn on the four APIs incentru uses at once: https://console.cloud.google.com/flows/enableapi?apiid=admin.googleapis.com,drive.googleapis.com,gmail.googleapis.com,groupssettings.googleapis.com
+5. Open the page with the link by the Service account key field and click Create service account. Open the account, choose Keys → Add key → Create new key → JSON and save the file. If Google says that making keys is not allowed, an organisation administrator has to lift the policy iam.disableServiceAccountKeyCreation for this project.
+6. As a super administrator, open the page with the link by the Administrator to act as field and click Add new. The client ID is the number after client_id in the JSON file. Paste this as the scopes: https://www.googleapis.com/auth/admin.directory.user,https://www.googleapis.com/auth/admin.directory.group,https://www.googleapis.com/auth/admin.directory.group.member,https://www.googleapis.com/auth/admin.directory.orgunit,https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/admin.reports.audit.readonly,https://www.googleapis.com/auth/admin.reports.usage.readonly,https://www.googleapis.com/auth/admin.datatransfer,https://www.googleapis.com/auth/gmail.settings.basic,https://www.googleapis.com/auth/gmail.settings.sharing,https://www.googleapis.com/auth/admin.directory.resource.calendar,https://www.googleapis.com/auth/apps.groups.settings
+7. You can allow less. The first four scopes are people, groups, their members and organisational units, which incentru always needs; with .readonly after each of them it can only look. The others are files and shared drives, files shared outside, storage, giving files to someone, mail settings (two), rooms, and group settings. If you allow less than the whole line, put the same list in Allowed scopes.
+8. Only if incentru should send email, such as reports and alerts: add https://www.googleapis.com/auth/gmail.send to the scopes too, and fill in Send email as with the address of the mailbox it comes from. Google can't limit this to one mailbox: whoever has the key can send as anyone in your organisation. What else you can do: https://github.com/InCentru/integrations/blob/main/setup/README.md#send-email
+9. Choose an administrator account for incentru to act as. It needs the user and group management privileges for the actions you use.
 
 **Connection fields**
 
@@ -538,6 +543,8 @@ Key `google_workspace`, declarative module, version 1.14.0, published by incentr
 | `subject` (Administrator to act as) | string |  | The email address of the Google Workspace administrator the service account acts for. |
 | `customer_id` (Customer ID) | string |  | The ID of your Google Workspace account. Leave it as my_customer to use the account of the administrator above. |
 | `domain` (Domain) | string |  | Limits user and group lists to one domain of the account. Empty means all domains. |
+| `scopes` (Allowed scopes) | string |  | Only if you allowed fewer scopes than the setup steps list: the same list here, with commas or spaces between. Leave it empty otherwise. |
+| `mail_from` (Send email as) | string |  | Only if incentru should send email, such as reports and alerts: the address of the mailbox it comes from. It needs the scope gmail.send, which the setup steps explain. |
 | `base_url` (Directory address) | url | advanced | Only to reach the Google Workspace directory through a proxy or a test server. Leave as it is otherwise. |
 | `auth_url` (Token address) | url | advanced | Only for a key that names no token address (token_uri), to get tokens through a proxy or a test server. Leave as it is otherwise. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
@@ -546,53 +553,56 @@ Key `google_workspace`, declarative module, version 1.14.0, published by incentr
 
 | Action | | What it does |
 |---|---|---|
-| `add_mail_delegate` (Give someone access to a person's mailbox) | changes | Makes delegate able to read, send and delete mail in user's Gmail mailbox. Both must be in the organisation. |
-| `add_shared_drive_member` (Add someone to a shared drive) | changes | Adds a person or group to a shared drive with a role: organizer (manager), fileOrganizer (content manager), writer (contributor), commenter or reader. Does not send them an email. |
-| `change_file_share` (Change what someone can do with a file) | changes | Changes one share of a Drive file to view, comment or edit. With domain_only, replaces a link that anyone can open with a link that only people in the domain can open, keeping its role. Get the permission_id from list_file_shares. Opens the file as owner. |
+| `add_mail_delegate` (Give someone access to a person's mailbox) | changes | Lets one person read, send and delete mail in another's Gmail mailbox. Both must be in the organisation. |
+| `add_shared_drive_member` (Add someone to a shared drive) | changes | Adds a person or group to a shared drive with a role, or changes the role of someone already in it. Sends no email. |
+| `change_file_share` (Change what someone can do with a file) | changes | Changes one share of a Drive file to view, comment or edit. With “Organisation only”, a link anyone can open becomes a domain-only one with the same role. |
 | `create_room` (Add a room) | changes | Adds a room people can book in Google Calendar. |
 | `create_user` (Create a user) | changes | Creates a user with a name and an optional initial password. |
 | `delete_room` (Delete a room) | changes | Deletes a room or other calendar resource. Bookings of it are lost. |
 | `delete_user` (Delete a user) | changes | Deletes a user; Google keeps the account recoverable for a limited time. |
 | `find_outside_members` (Find group members from outside the organisation) | reads | Lists a group's members whose email address is not in the organisation's domains. |
-| `find_shared_files` (Find files shared outside the organisation) | reads | Lists files whose sharing was changed to anyone with the link, public on the web, or people outside the organisation, from Google's Drive audit log (it keeps about six months). Shows the latest such change per file; check a file's current shares with list_file_shares. Needs the admin.reports.audit.readonly scope delegated. |
+| `find_shared_files` (Find files shared outside the organisation) | reads | Finds files shared by link, publicly or outside, in about six months of Drive's audit log: each file's latest change, not current shares. Needs the audit scope. |
 | `get_group` (Get a group) | reads | Reads one group's record. |
-| `get_group_settings` (Show a group's settings) | reads | Shows who may post to a group, who may join it, who can see its members and posts, and whether people outside the organisation may be members. Needs the apps.groups.settings scope delegated. |
-| `get_mail_settings` (Show a person's mail forwarding, delegates and out-of-office) | reads | Shows a person's Gmail automatic forwarding, the forwarding addresses they added, who has access to their mailbox (delegates) and their out-of-office reply. Needs the gmail.settings.basic and gmail.settings.sharing scopes delegated. |
+| `get_group_settings` (Show a group's settings) | reads | Shows who may post to a group, join it and see its members and posts, and whether outsiders may be members. |
+| `get_mail_settings` (Show a person's mail forwarding, delegates and out-of-office) | reads | Shows a person's mail forwarding and forwarding addresses, mailbox delegates and out-of-office reply. Needs the Gmail settings scopes. |
 | `get_room` (Show a room) | reads | Shows one room or other calendar resource. |
-| `get_transfer` (Check a file transfer) | reads | Shows how far a data transfer started by transfer_files has got. |
+| `get_transfer` (Check a file transfer) | reads | Shows how far a file transfer has got. |
 | `get_user` (Get a user) | reads | Reads one user's full record. |
 | `group_add_member` (Add a group member) | changes | Adds a user to a group; does nothing if they are already a member. |
 | `group_remove_member` (Remove a group member) | changes | Removes a user from a group; does nothing if they are not a member. |
-| `list_file_shares` (Show who can open a file) | reads | Shows a Drive file's name and owner and everyone it is shared with: people, groups, the whole domain, or anyone with the link. Opens the file as owner. Needs the drive scope delegated. |
-| `list_group_members` (List who is in a group) | reads | Lists the members of a group with their role (owner, manager or member). Long lists come in pages: pass next_page_token as page_token to get the next page. |
+| `list_file_shares` (Show who can open a file) | reads | Shows a Drive file's name and owner and everyone it is shared with: people, groups, the whole domain, or anyone with the link. |
+| `list_group_members` (List who is in a group) | reads | Lists a group's members and their role (owner, manager or member). Long lists come in pages. |
 | `list_groups` (List groups) | reads | Lists the groups of the account or domain, or the groups one user belongs to. |
 | `list_org_units` (List organisational units) | reads | Lists the organisational units of the account. |
-| `list_rooms` (List rooms and other bookable resources) | reads | Lists the rooms and other calendar resources people can book, with their capacity, building and floor. Needs the admin.directory.resource.calendar scope delegated. |
+| `list_rooms` (List rooms and other bookable resources) | reads | Lists the rooms and other calendar resources people can book, with their capacity, building and floor. |
 | `list_shared_drive_members` (List who is in a shared drive) | reads | Lists the members of a shared drive and their roles: organizer (manager), fileOrganizer (content manager), writer, commenter, reader. |
-| `list_shared_drives` (List shared drives) | reads | Lists the organisation's shared drives, with their IDs and who may open their files. Needs the drive scope delegated. |
+| `list_shared_drives` (List shared drives) | reads | Lists the organisation's shared drives, with their IDs and who may open their files. Needs the drive scope. |
 | `list_users` (List users) | reads | Lists the users of the account or domain, optionally narrowed by a search query or an organisational unit. |
 | `move_user` (Move a user) | changes | Moves a user to another organisational unit. |
-| `remove_file_share` (Stop sharing a file with someone) | changes | Removes one share of a Drive file: a person, a group, the domain, or the link anyone can open. Get the permission_id from list_file_shares. Opens the file as owner. |
+| `remove_file_share` (Stop sharing a file with someone) | changes | Removes one share of a Drive file: a person, a group, the domain, or the link anyone can open. |
 | `remove_mail_delegate` (Take away someone's access to a person's mailbox) | changes | Removes a delegate from a person's Gmail mailbox. |
 | `remove_shared_drive_member` (Remove someone from a shared drive) | changes | Removes a person or group from a shared drive. They lose access to its files unless they are shared with them another way. |
+| `restore_out_of_office` (Put back a person's out-of-office reply) | changes | Puts a person's out-of-office reply back as it was: its text, days, who gets it and whether it was on. |
+| `send` (Send an email) | changes | Sends one plain-text email to the recipients given, with up to 5 files of 3 MB in all. It comes from the address in the connection's Send email as. |
 | `set_out_of_office` (Turn a person's out-of-office reply on or off) | changes | Turns a person's Gmail out-of-office reply on, with a subject, a message and optional first and last days, or off. |
 | `set_password` (Set a password) | changes | Sets a new password for a user. |
-| `storage_per_person` (Show how much storage each person uses) | reads | Shows, for each person (or one person), the storage used in all, in Drive and in Gmail, in MB, on a given day. Google fills in a day's figures two to three days later; an empty result with a warning means the day is not ready yet, so try an earlier day. Needs the admin.reports.usage.readonly scope delegated. |
+| `set_shared_drive_role` (Set a role in a shared drive) | changes | Gives a member of a shared drive exactly this role and end date, or takes them out of it. Sends no email. |
+| `storage_per_person` (Show how much storage each person uses) | reads | Shows storage per person (total, Drive, Gmail; MB) on a day. Figures come 2-3 days late; if empty with a warning, try an earlier day. Needs the usage scope. |
 | `suspend_user` (Suspend a user) | changes | Suspends a user so they can no longer sign in. |
-| `transfer_files` (Give a person's files to someone else) | changes | Moves the ownership of every Drive file one person owns to another person, through Google's data transfer (as when someone leaves). Google does the transfer in the background; follow it with get_transfer. Needs the admin.datatransfer scope delegated. |
+| `transfer_files` (Give a person's files to someone else) | changes | Gives all of one person's Drive files to another, e.g. when they leave. Runs in background; see “Check a file transfer”. Needs the admin.datatransfer scope. |
 | `turn_off_forwarding` (Turn off a person's mail forwarding) | changes | Stops Gmail from forwarding a person's new mail automatically to another address. The forwarding address stays in their settings. |
 | `unsuspend_user` (Unsuspend a user) | changes | Lets a suspended user sign in again. |
-| `update_group_settings` (Change who can post to or join a group) | changes | Changes who may post to a group, who may join it, who can see its members and posts, and whether people outside the organisation may be members. Only the values given change. |
+| `update_group_settings` (Change who can post to or join a group) | changes | Changes who may post to a group, join it and see its members and posts, and whether outsiders may be members. Only the values given change. |
 | `update_room` (Change a room) | changes | Changes a room's name, capacity, building, floor, kind or description. Only the values given change. |
 | `update_user` (Update a user) | changes | Changes fields of a user. |
 
 **Privacy defaults** on this connector's connections
 
 - credential: `next_page_token`
-- personal: `changed_by`, `creationtime`, `delegate`, `delegates`, `email`, `familyname`, `files`, `forwarding_addresses`, `forwarding`, `from_user`, `fullname`, `givenname`, `group`, `groups`, `lastlogintime`, `members`, `name`, `outside`, `owner`, `owners`, `people`, `primaryemail`, `shared_with`, `shares`, `to_user`, `to`, `user`, `users`, `who`
-- identifier: `drive_id`, `file_id`, `group_key`, `id`, `link`, `member_key`, `org_unit_path`, `org_units`, `orgunitpath`, `permission_id`, `room_id`, `transfer_id`, `user_key`
-- text: `description`, `file_name`, `message`, `out_of_office`, `subject`, `title`, `warnings`
-- organisational: `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `copy_needs_writer`, `count`, `created`, `date`, `deleted`, `directmemberscount`, `discoverable`, `domain_only`, `domain`, `drive_mb`, `drive_title`, `drives`, `enabled`, `end`, `expires`, `floor`, `forwarding_on`, `hidden`, `isadmin`, `isenrolledin2sv`, `keep`, `member_count`, `members_only`, `messages_mb`, `more`, `moved`, `on`, `only_domain`, `organisation_only`, `outside_members_allowed`, `quota_mb`, `removed`, `requested`, `role`, `room_title`, `room`, `rooms`, `start`, `status`, `suspended`, `type`, `used_mb`, `visibility`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
+- personal: `changed_by`, `creationtime`, `delegate`, `delegates`, `email`, `familyname`, `files`, `forwarding_addresses`, `forwarding`, `from_user`, `fullname`, `givenname`, `group`, `groups`, `lastlogintime`, `members`, `name`, `outside`, `owner`, `owners`, `people`, `primaryemail`, `recipients`, `shared_with`, `shares`, `to_user`, `to`, `user`, `users`, `who`
+- identifier: `drive_id`, `file_id`, `group_key`, `id`, `link`, `login`, `member_key`, `org_unit_path`, `org_units`, `orgunitpath`, `permission_id`, `room_id`, `transfer_id`, `user_key`
+- text: `description`, `file_name`, `message`, `out_of_office`, `settings`, `subject`, `title`, `warnings`
+- organisational: `building_id`, `calendar`, `capacity`, `category`, `changed_at`, `changed`, `copy_needs_writer`, `count`, `created`, `date`, `deleted`, `delivery_settings`, `directmemberscount`, `discoverable`, `domain_only`, `domain`, `drive_mb`, `drive_title`, `drives`, `enabled`, `end`, `expires`, `floor`, `forwarding_on`, `hidden`, `isadmin`, `isdelegatedadmin`, `isenrolledin2sv`, `keep`, `member_count`, `members_only`, `messages_mb`, `more`, `moved`, `must_change`, `on`, `only_domain`, `organisation_only`, `outside_members_allowed`, `previous_expires_at`, `previous_role`, `quota_mb`, `removed`, `requested`, `role`, `room_title`, `room`, `rooms`, `sent`, `start`, `status`, `suspended`, `type`, `used_mb`, `visibility`, `was_group`, `who_can_join`, `who_can_post`, `who_can_view_members`, `who_can_view_posts`
 - recommended preset for new connections: `hide-people`
 
 <a id="grafana"></a>
@@ -737,16 +747,16 @@ Key `jira`, declarative module, version 1.3.2, published by incentru. Capabiliti
 
 Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.
 
-Key `keycloak`, declarative module, version 1.9.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `keycloak`, declarative module, version 1.19.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
-1. Sign in to the Keycloak admin console. Choose either a client with a secret (preferred) or an admin user; fill in one of the two, not both.
-2. For a client: open Clients in the realm you want to manage and create a client for incentru. Turn on Client authentication and Service accounts roles.
-3. Open the client's Service accounts roles tab and assign the realm-management roles manage-users and view-users. Also add query-groups and view-realm if the actions need to list groups and roles.
-4. For sessions, failed sign-ins and clients also assign view-events and view-clients; only those actions need them. Failed sign-ins are recorded only from the moment user events are on (Realm settings → Events).
-5. Open the client's Credentials tab and copy the Client Secret.
-6. Paste the server address, the realm name, the client ID and the client secret here. If you use an admin user instead, give its username and password and leave the client secret empty.
+1. Fill in the server address and the realm, sign in to Keycloak as an administrator and open the page with the link by the Client ID field.
+2. Type incentru as the Client ID and click Next. Turn on Client authentication and Service accounts roles, turn the other flows off, then click Next and Save.
+3. Open the client's Service accounts roles tab and assign these realm-management roles: manage-users (accounts, passwords and groups), view-users, query-groups and view-realm (groups and roles), view-clients (clients, and which groups give administrator rights), view-events (failed sign-ins). Add manage-realm only to sync user federations.
+4. Open the client's Credentials tab and copy the Client Secret.
+5. Failed sign-ins are recorded only from the moment user events are on: Realm settings → Events.
+6. Instead of a client you can give an admin user's username and password; then leave the client secret empty.
 
 **Connection fields**
 
@@ -768,26 +778,29 @@ Key `keycloak`, declarative module, version 1.9.0, published by incentru. Capabi
 | Action | | What it does |
 |---|---|---|
 | `assign_realm_role` (Assign a realm role) | changes | Gives a user a realm role. |
-| `client_users` (List who is signed in to a client) | reads | Lists the people signed in to a client (an app that signs people in through Keycloak), with their normal and offline sessions. Times are UTC. The account needs the realm-management roles view-clients and view-users. |
+| `client_users` (List who is signed in to a client) | reads | Lists who is signed in to a client (an app using Keycloak), with normal and offline sessions, in UTC. Needs view-clients. |
 | `create_user` (Create a user) | changes | Creates a user in the realm and returns its id. Extra fields are merged into the record. |
 | `delete_user` (Delete a user) | changes | Deletes a user and its data from the realm. This cannot be undone. |
 | `disable_user` (Disable a user) | changes | Stops a user from signing in, keeping the account. |
 | `enable_user` (Enable a user) | changes | Lets a user sign in again. |
-| `failed_sign_ins` (List failed sign-ins) | reads | Lists failed Keycloak sign-ins, newest first, with the user name tried (also names that do not exist), the app (client ID), the address and the reason. Keycloak records them only while user events are on, and keeps them as long as the realm's expiration says (kept_days; empty means for ever); recording says whether they are being recorded now. Dates are UTC and both bounds are included. Sign-ins with a user name that does not exist have no user id, so user_id leaves them out. The account needs the realm-management role view-events. |
+| `failed_sign_ins` (List failed sign-ins) | reads | Lists failed sign-ins, newest first, in UTC. Recorded only with user events on; says if they are and for how long kept (none: for ever). Needs view-events. |
 | `get_group` (Get a group) | reads | Reads one group's full record. |
+| `get_group_member` (See if someone is in a group) | reads | Says whether a user is in a group, with the names of both. |
 | `get_user` (Get a user) | reads | Reads one user's full record, with attributes. |
+| `get_user_realm_role` (See if someone has a realm role) | reads | Says whether a user has a realm role, given directly or through another role or a group. |
 | `group_add_member` (Add a user to a group) | changes | Makes a user a member of a group. Does nothing when the user already is one. |
 | `group_remove_member` (Remove a user from a group) | changes | Removes a user from a group. Does nothing when the user is not a member. |
-| `list_clients` (List clients) | reads | Lists the realm's clients (the apps that sign people in through Keycloak), optionally those whose client ID contains a text. Gives no secrets. The account needs the realm-management role view-clients. |
+| `list_clients` (List clients) | reads | Lists the apps (clients) that sign people in through Keycloak, optionally by part of their client ID. Gives no secrets. Needs view-clients. |
 | `list_group_members` (List the members of a group) | reads | Lists the users in one group, a page at a time. Returns a short row for each. |
-| `list_groups` (List groups) | reads | Lists the realm's top-level groups, optionally matching a search text. |
+| `list_groups` (List groups) | reads | Lists the realm's top-level groups, optionally matching a search text, and their subgroups when you ask for them. |
 | `list_realm_roles` (List realm roles) | reads | Lists the roles defined in the realm. |
-| `list_sessions` (List a person's sessions) | reads | Lists a person's Keycloak sessions: the normal ones, and the offline ones (refresh tokens with offline_access, which stay valid after the browser session ends). For each it gives the address, when it started and was last used, and the apps (client IDs) signed in to. Times are UTC. The account needs the realm-management role view-users. |
+| `list_sessions` (List a person's sessions) | reads | Lists a person's sessions, normal and offline (which outlive the browser), with address, start and last use in UTC, and the apps (client IDs). |
 | `list_user_federations` (List user federations) | reads | Lists the external user directories (such as LDAP) the realm is linked to. |
-| `list_users` (List users) | reads | Lists the realm's users, optionally matching a search text, fetching as many pages as max needs, optionally with each user's groups. Returns the full records and a short row for each. |
-| `remove_realm_role` (Remove a realm role) | changes | Takes a realm role away from a user. |
+| `list_user_groups` (List a user's groups) | reads | Lists the groups a user is a direct member of, subgroups included, and whether each gives administrator rights through its own roles, its parent groups or its name. |
+| `list_users` (List users) | reads | Lists the realm's users, optionally matching a search text or with their groups. Returns the full records and a short row for each. |
+| `remove_realm_role` (Remove a realm role) | changes | Takes away a realm role that was given to a user directly. They keep it if they also have it through another role or a group. |
 | `set_password` (Set a password) | changes | Sets a user's password, optionally to be changed at the next sign-in. |
-| `sign_out_everywhere` (Sign someone out everywhere) | changes | Ends all of a person's Keycloak sessions, also the offline ones (refresh tokens with offline_access), which a plain logout leaves in place. Access tokens already issued work until they expire. Offline sessions that could not be ended are listed in failed. The account needs the realm-management roles manage-users and view-users. |
+| `sign_out_everywhere` (Sign someone out everywhere) | changes | Ends all of a person's sessions, offline ones too; issued access tokens work until they expire. Reports offline sessions it could not end. |
 | `sync_federation` (Sync a user federation) | changes | Starts a synchronisation of users from a linked directory and returns Keycloak's result. |
 | `update_user` (Update a user) | changes | Changes fields of a user. Fields not named stay as they are; attributes are merged. |
 
@@ -796,7 +809,7 @@ Key `keycloak`, declarative module, version 1.9.0, published by incentru. Capabi
 - personal: `email`, `federations`, `firstname`, `group`, `groups`, `ip`, `lastname`, `name`, `result`, `role_name`, `roles`, `user`, `users`
 - identifier: `federation_id`, `group_id`, `id`, `next_first`, `path`, `providerid`, `session_id`, `user_id`, `username`
 - text: `description`, `note`
-- organisational: `action`, `apps`, `assigned`, `changed`, `client_id`, `client`, `count`, `deleted`, `enabled`, `ended_offline`, `error`, `kept_days`, `label`, `last_used`, `offline_count`, `offline`, `protocol`, `reason`, `recording`, `removed`, `service_account`, `signed_out`, `started`, `time`, `type`
+- organisational: `action`, `admin`, `apps`, `assigned`, `changed`, `client_id`, `client`, `count`, `deleted`, `direct`, `enabled`, `ended_offline`, `error`, `has`, `kept_days`, `label`, `last_used`, `member`, `must_change`, `offline_count`, `offline`, `protocol`, `reason`, `recording`, `removed`, `service_account`, `signed_out`, `started`, `time`, `type`
 - recommended preset for new connections: `hide-people`
 
 <a id="ldap"></a>
@@ -1104,14 +1117,13 @@ Key `microsoft_teams`, declarative module, version 1.4.0, published by incentru.
 
 Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.
 
-Key `nextcloud`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
+Key `nextcloud`, declarative module, version 1.17.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create a Nextcloud account for incentru and add it to the admin group, or make it a subadmin of the groups it should manage.
-2. Sign in as that account, click the profile picture at the top right and open Personal settings → Security.
-3. At the bottom of the list of devices and sessions, type incentru as the app name and click Create new app password.
-4. Copy the password straight away, because Nextcloud shows it only once. Paste it here with the username and your server's address.
+1. To read, check and share files: sign in to Nextcloud with the button and approve incentru.
+2. To also change people, groups and apps: make a Nextcloud account for incentru with a long password and without two-factor sign-in, then type its username and password. Nextcloud doesn't let an app password make these changes.
+3. The account must be in the admin group. A subadmin can manage only the people of its own groups.
 
 **Connection fields**
 
@@ -1119,7 +1131,7 @@ Key `nextcloud`, declarative module, version 1.3.0, published by incentru. Capab
 |---|---|---|---|
 | `base_url` (Server address) | url | required | The address you open Nextcloud at in your browser, without anything after the host name. |
 | `username` (Username) | string |  | The username of an administrator account, or of a subadmin for the groups it manages. incentru acts as this account. |
-| `password` (App password) | string | secret | A password Nextcloud makes for incentru, separate from the account password. You can remove it later under the same Security page. The account password also works, but does not if two-factor sign-in is on. |
+| `password` (Password) | string | secret | The account's own password lets incentru do everything the account may do, but Nextcloud refuses it when two-factor sign-in is on. An app password works with two-factor sign-in too, and can read everything and share files, but Nextcloud doesn't let it change people, groups or apps. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 | `verify_tls` (Verify TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities. |
@@ -1138,18 +1150,22 @@ Key `nextcloud`, declarative module, version 1.3.0, published by incentru. Capab
 | `enable_app` (Turn an app on) | changes | Turns an installed app on for everyone. An app that is not installed is downloaded from the Nextcloud app store first. |
 | `enable_user` (Enable a person) | changes | Enables a disabled account. |
 | `find_users` (Find people) | reads | Lists the accounts matching a search text, a page at a time. |
+| `get_app` (See if an app is on) | reads | Says whether an app is installed and on, and for which groups when it is not on for everyone. |
+| `get_group_member` (See if someone is in a group) | reads | Says whether a person is in a group, with their name. |
 | `get_share` (Read a share) | reads | Gives one share of the connection's account. |
 | `get_user` (Get a person) | reads | Reads one person's account: name, email, state, groups and last login. |
-| `list_apps` (List apps) | reads | Lists the installed apps and whether each is turned on. Updating apps is not in Nextcloud's API: Check the server says which have updates, and an administrator installs them under Apps. |
+| `list_apps` (List apps) | reads | Lists installed apps and whether each is on. Nextcloud's API cannot update apps: "Check the server" shows which have updates; an administrator installs them. |
+| `list_changeable_groups` (See which groups can be changed) | reads | Lists every group and says whether people can be added to it and taken out. A group that comes from a directory, such as LDAP, is changed only there. |
 | `list_folder` (List a folder) | reads | Lists the files and folders in a folder of the connection's account, with their sizes (a folder's size includes everything in it). |
 | `list_group_members` (List the members of a group) | reads | Lists the account ids in a group. |
 | `list_groups` (List groups) | reads | Lists the groups matching a search text, a page at a time. |
-| `list_shares` (List my shares) | reads | Lists what the connection's account shares, or what is shared with it: with people, groups, by email or as public links. Nextcloud shows nobody else's shares, even to an administrator; Check the server counts everyone's shares and public links. |
-| `quota_usage` (Check storage per person) | reads | Gives how much storage each person uses and their quota (null when they have none), largest first. It looks at the first max accounts in Nextcloud's order; more is true when there are others it did not look at. |
+| `list_shares` (List my shares) | reads | Lists what the connection's account shares, or what is shared with it. Nextcloud shows nobody else's shares, even to an admin; "Check the server" counts them. |
+| `quota_usage` (Check storage per person) | reads | Gives each person's storage use and quota, if any, largest first. Looks at the first accounts in Nextcloud's order (200 by default) and says if there are more. |
 | `remove_from_group` (Remove a person from a group) | changes | Removes an account from a group. |
 | `remove_share` (Stop sharing) | changes | Removes a share: the people or the link lose access. The file or folder itself stays. |
-| `server_status` (Check the server) | reads | Gives the Nextcloud version and whether an update is out, free disk space, how many people have accounts and were active, how many files and shares there are (public links included, for everyone), and which apps have updates. Needs the Monitoring app (serverinfo), which Nextcloud turns on by default. |
-| `set_share_expiry` (Change when a share ends) | changes | Sets the last day a share works, or removes it when never is true. Nextcloud's sharing settings may require a last day for public links. |
+| `restore_app` (Set an app on or off) | changes | Turns an installed app on for everyone, or off. Nextcloud lets no program limit an app to groups. |
+| `server_status` (Check the server) | reads | Gives version and available update, free disk space, accounts and activity, files and shares (public links included), and app updates. Needs the Monitoring app. |
+| `set_share_expiry` (Change when a share ends) | changes | Sets or removes the last day a share works. Nextcloud's sharing settings may require a last day for public links. |
 | `update_user` (Change a person) | changes | Changes an account's display name, email address or storage quota. |
 
 **Privacy defaults** on this connector's connections
@@ -1157,7 +1173,7 @@ Key `nextcloud`, declarative module, version 1.3.0, published by incentru. Capab
 - personal: `display_name`, `email`, `last_login`, `shared_with_name`
 - identifier: `group_id`, `groups`, `link`, `members`, `owner`, `share_id`, `shared_with`, `user_id`
 - text: `name`, `path`
-- organisational: `accounts`, `active_last_day`, `active_last_month`, `added`, `app`, `apps_installed`, `apps_with_updates`, `apps`, `can_edit`, `content_type`, `count`, `created`, `database`, `deleted`, `disabled_accounts`, `disabled_count`, `enabled_count`, `enabled`, `entries`, `expires`, `files`, `folder_size_mb`, `found`, `free_space_gb`, `is_folder`, `item_type`, `kind`, `link_protected`, `modified`, `more`, `next_offset`, `people`, `percent`, `php_version`, `public_links`, `quota_gb`, `removed`, `shares`, `size_mb`, `unprotected_public_links`, `update_available`, `updated`, `used_gb`, `version`
+- organisational: `accounts`, `active_last_day`, `active_last_month`, `added`, `app`, `apps_installed`, `apps_with_updates`, `apps`, `can_add`, `can_edit`, `can_remove`, `changed`, `content_type`, `count`, `created`, `database`, `deleted`, `disabled_accounts`, `disabled_count`, `enabled_count`, `enabled`, `entries`, `expires`, `files`, `folder_size_mb`, `found`, `free_space_gb`, `installed`, `is_folder`, `item_type`, `kind`, `known`, `link_protected`, `member`, `modified`, `more`, `next_offset`, `only_groups`, `people`, `percent`, `php_version`, `previous_groups`, `previous_state`, `public_links`, `quota_gb`, `removed`, `shares`, `size_mb`, `state`, `unprotected_public_links`, `update_available`, `updated`, `used_gb`, `version`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 
@@ -1226,23 +1242,21 @@ Key `ntfy`, declarative module, version 1.3.0, published by incentru. Capabiliti
 
 Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.
 
-Key `okta`, declarative module, version 1.11.0, published by incentru. Capabilities: test, discover, search.
+Key `okta`, declarative module, version 1.20.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
-1. Sign in to the Okta Admin Console as an administrator.
-2. Either make an API token: Security → API → Tokens → Create token. The token acts with the rights of the administrator who made it, so that administrator needs a role that can manage users and groups, such as a group administrator for the groups concerned.
-3. Or make an app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups, then open the Okta API Scopes tab and grant okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.
-4. Optional, only for failed sign-ins, app access and the list of apps: on the app's Okta API Scopes tab also grant okta.logs.read, okta.apps.read and okta.apps.manage. The other actions do not ask for them. An API token needs no scopes, but its administrator needs a role that can read the System Log and manage apps.
-5. Paste your Okta address and either the token or the app's client ID and client secret here.
+1. Sign in to the Okta Admin Console as an administrator made for incentru, with only the roles it needs. The token can do everything that administrator can: managing people and groups needs a role for that, failed sign-ins one that can read the System Log, and app access one that can manage apps.
+2. Open Security → API → Tokens, click Create token, type incentru as the name and copy the token: Okta shows it only once.
+3. Leave the Client ID and Client secret empty. Okta gives its own API scopes only to apps that sign in with a key pair, and refuses a client secret.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
 | `org_url` (Okta address) | url | required | The address of your Okta organisation, such as https://example.okta.com. Use the address without -admin in it. |
-| `api_token` (API token) | string | secret | A token made in the Okta Admin Console. It acts with the rights of the administrator who made it. Use it, or the app client ID and secret below. |
-| `client_id` (Client ID) | string |  | The client ID of an API Services app in Okta. Use it with the client secret instead of an API token. |
+| `api_token` (API token) | string | secret | A token made in the Okta Admin Console. It acts with the rights of the administrator who made it. |
+| `client_id` (Client ID) | string |  | The client ID of an API Services app, used with the client secret when there is no API token. Okta refuses a client secret for its own API scopes, so use an API token. |
 | `client_secret` (Client secret) | string | secret | The client secret of the same app. |
 | `scopes` (Scopes) | string | advanced | The permissions requested for the app, separated by spaces. Leave as it is unless you granted the app different Okta API scopes. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
@@ -1252,25 +1266,28 @@ Key `okta`, declarative module, version 1.11.0, published by incentru. Capabilit
 | Action | | What it does |
 |---|---|---|
 | `activate_user` (Activate a user) | changes | Activates a user without sending an email. |
-| `app_users` (List who has an app) | reads | Lists the people who have access to an Okta app, and whether each has it directly or through a group. An app signs in with the okta.apps.read scope, which must be granted on its Okta API Scopes tab. |
-| `assign_to_app` (Give someone an app) | changes | Gives a person direct access to an Okta app. Nothing changes when they already have it, directly or through a group. An app signs in with the okta.apps.read and okta.apps.manage scopes, which must be granted on its Okta API Scopes tab. |
+| `app_users` (List who has an app) | reads | Lists the people who have access to an app, and whether each has it directly or through a group. Needs okta.apps.read. |
+| `assign_to_app` (Give someone an app) | changes | Gives a person direct access to an app. Nothing changes when they already have it, directly or through a group. Needs okta.apps.manage. |
 | `create_user` (Create a user) | changes | Creates a user, optionally with a password, and activates it unless told not to. |
 | `deactivate_user` (Deactivate a user) | changes | Deactivates a user without sending an email. |
 | `delete_user` (Delete a user) | changes | Deactivates a user if needed and deletes it permanently. |
-| `failed_sign_ins` (List failed sign-ins) | reads | Lists failed Okta sign-ins, from wrong passwords and failed MFA, newest first, from the System Log. Without since, Okta covers the 7 days before until, or before now; the System Log keeps 90 days. Dates are UTC and both bounds are included. An app signs in with the okta.logs.read scope, which must be granted on its Okta API Scopes tab. |
-| `get_app` (Get an app) | reads | Reads an Okta app and, given a person, whether they have access to it, directly or through a group. An app signs in with the okta.apps.read scope, which must be granted on its Okta API Scopes tab. |
+| `failed_sign_ins` (List failed sign-ins) | reads | Lists failed sign-ins (wrong password or MFA), newest first, from Okta's 90-day log. Dates are UTC. Needs okta.logs.read. |
+| `get_app` (Get an app) | reads | Reads an app and, given a person, whether they have access to it, directly or through a group. Needs okta.apps.read. |
 | `get_group` (Get a group) | reads | Reads one group's full Okta record. |
+| `get_group_member` (See if someone is in a group) | reads | Says whether a user is in a group, with the names of both. |
 | `get_user` (Get a user) | reads | Reads one user's full Okta record. |
 | `group_add_member` (Add a group member) | changes | Adds a user to a group. Does nothing when the user already is a member. |
-| `group_remove_member` (Remove a group member) | changes | Removes a user from a group; it is not an error when the user is not a member. |
-| `list_apps` (List apps) | reads | Lists the apps in Okta, active and inactive, optionally only those whose name starts with a text. An app signs in with the okta.apps.read scope, which must be granted on its Okta API Scopes tab. |
+| `group_remove_member` (Remove a group member) | changes | Removes a user from a group; it is not an error when the user is not a member. If a group rule added them, the rule leaves them out from then on. |
+| `list_apps` (List apps) | reads | Lists the apps in Okta, active and inactive, optionally only those whose name starts with a text. Needs okta.apps.read. |
 | `list_group_members` (List the members of a group) | reads | Lists the people in one Okta group. Returns a page and a cursor for the next one. |
 | `list_groups` (List groups) | reads | Lists Okta groups, optionally matching a search text. Returns a page and a cursor for the next one. |
-| `list_users` (List users) | reads | Lists Okta users, optionally filtered by an Okta expression or a search text, fetching as many pages as the limit needs, optionally with each user's groups. Returns the users and a cursor to continue from. |
+| `list_user_groups` (List a user's groups) | reads | Lists the groups a user is in. can_add is false for groups Okta or an app fills. admin says that the group holds administrator roles; it is empty for groups Okta or an app fills, which are not looked up. It needs the scope okta.roles.read, or a token of an administrator who can see roles. |
+| `list_users` (List users) | reads | Lists users, found by search text or an Okta filter, optionally with their groups. Returns the users and a cursor to continue from. |
 | `person_apps` (List a person's apps) | reads | Lists the apps on a person's Okta dashboard, including those given through a group. Apps hidden from the dashboard are not listed. |
-| `remove_from_app` (Take away someone's app) | changes | Takes away a person's direct access to an Okta app. Okta deletes their profile in the app for good; when the app has provisioning on, it may also deactivate or delete their account there. Giving the app again starts a new profile. It is not an error when they have no access; access through a group is not changed. An app signs in with the okta.apps.read and okta.apps.manage scopes, which must be granted on its Okta API Scopes tab. |
+| `remove_from_app` (Take away someone's app) | changes | Removes direct access to an app and deletes the person's profile in it for good (with provisioning, maybe the account too). Needs okta.apps.manage. |
+| `restore_user_status` (Bring back a deactivated user) | changes | Activates a deactivated user without sending an email, and suspends them again if they were suspended before. Without a password, Okta may leave them waiting for activation; the answer gives the status they ended with. |
 | `set_password` (Set a password) | changes | Sets a new password for a user. |
-| `sign_out_everywhere` (Sign someone out everywhere) | changes | Ends all of a person's Okta sessions, revokes the OAuth tokens Okta issued for them and forgets their remembered devices, so Okta asks for MFA again at the next sign-in. An app that checks its own access tokens accepts them until they expire. |
+| `sign_out_everywhere` (Sign someone out everywhere) | changes | Ends all of a person's sessions, revokes their tokens and forgets devices, so MFA is asked again. Apps checking tokens themselves accept them until expiry. |
 | `suspend_user` (Suspend a user) | changes | Suspends a user, who then cannot sign in until unsuspended. |
 | `unsuspend_user` (Unsuspend a user) | changes | Lets a suspended user sign in again. |
 | `update_user` (Update a user) | changes | Changes profile attributes of a user. |
@@ -1278,9 +1295,9 @@ Key `okta`, declarative module, version 1.11.0, published by incentru. Capabilit
 **Privacy defaults** on this connector's connections
 
 - personal: `city`, `country`, `email`, `firstname`, `ip`, `lastlogin`, `lastname`, `name`, `user`, `users`
-- identifier: `app_id`, `group_id`, `id`, `login`, `next_after`, `user_id`
+- identifier: `app_id`, `group_id`, `id`, `login`, `next_after`, `user_id`, `username`
 - text: `client`, `group`, `groups`, `reason`
-- organisational: `activated`, `changed`, `created`, `deactivated`, `deleted`, `how`, `integration`, `kind`, `label`, `sign_on`, `signed_out`, `suspended`, `time`
+- organisational: `activated`, `admin`, `by_rule`, `can_add`, `changed`, `created`, `deactivated`, `deleted`, `how`, `integration`, `kind`, `label`, `member`, `must_change`, `previous_status`, `sign_on`, `signed_out`, `status`, `suspended`, `time`
 - recommended preset for new connections: `hide-people`
 
 <a id="pagerduty"></a>
@@ -1502,14 +1519,14 @@ Key `servicenow`, declarative module, version 1.9.0, published by incentru. Capa
 
 Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.
 
-Key `slack`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
+Key `slack`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Open your Slack apps and create an app for your workspace (Create New App → From scratch).
-2. Open OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Add chat:write to send and schedule messages, users:read.email to find people, users:read to show who is in a channel by name and to list people, channels:read (and groups:read for private channels) to list channels, channels:history (groups:history for private channels) to find quiet channels, and channels:manage (groups:write for private channels) to create, archive and describe channels and change members.
-3. Click Install to Workspace (Reinstall after any change to the scopes) and allow it.
-4. Copy the Bot User OAuth Token from OAuth & Permissions and paste it here.
+1. Open the page with the link by the token field and sign in to Slack. An app called incentru, with every permission it needs, is filled in: choose your workspace, click Next, then Create.
+2. Click Install to Workspace and allow it. In some workspaces an administrator has to approve this first.
+3. Open OAuth & Permissions and copy the Bot User OAuth Token.
+4. What the permissions are for: chat:write sends and schedules messages; users:read and users:read.email find and list people; channels:read lists channels, channels:history finds quiet ones, and channels:manage creates, archives and describes channels and changes their members. groups:read, groups:history and groups:write do the same for private channels.
 5. In Slack, invite the bot to the channels it should post in or manage.
 
 **Connection fields**
@@ -1525,19 +1542,20 @@ Key `slack`, declarative module, version 1.6.0, published by incentru. Capabilit
 
 | Action | | What it does |
 |---|---|---|
-| `archive_channel` (Archive a channel) | changes | Archives a channel: nobody can post in it any more, and its messages stay readable and searchable. incentru cannot bring it back: Slack lets only people unarchive a channel. |
+| `archive_channel` (Archive a channel) | changes | Archives a channel: nobody can post in it, and its messages stay readable. incentru cannot undo this: only a person can unarchive it, in Slack. |
 | `create_channel` (Create a channel) | changes | Creates a public or private channel. |
 | `delete_scheduled_message` (Cancel a scheduled message) | changes | Deletes a message this app scheduled, so it is not sent. Slack refuses when it was already sent or goes out within a minute. |
 | `find_user_by_email` (Find a user by email) | reads | Finds the workspace member with an email address. |
 | `get_channel` (Get a channel) | reads | Reads one channel: its name, topic and description, whether it is private or archived, how many members it has and whether the bot is in it. |
 | `invite_to_channel` (Invite to a channel) | changes | Adds a user to a channel. |
-| `list_channel_members` (List a channel's members) | reads | Lists the people and bots in a channel with their names, 100 a page. Without the users:read scope it gives only their IDs, and incomplete is true. |
+| `list_channel_members` (List a channel's members) | reads | Lists the people and bots in a channel, 100 a page. Without the users:read scope it gives only IDs and marks the list incomplete. |
 | `list_channels` (List channels) | reads | Lists channels of the workspace, a page at a time. |
-| `list_scheduled_messages` (List scheduled messages) | reads | Lists the messages waiting to be sent that this app scheduled, a page at a time. Messages people scheduled themselves in Slack are not shown. |
-| `list_users` (List people) | reads | Lists the workspace's people, with their email addresses when the app has the users:read.email scope, a page at a time. Needs the users:read scope. |
-| `quiet_channels` (Find quiet channels) | reads | Shows when somebody last wrote in each channel the bot is in, the longest silent first, 50 channels a page. The bot can read only channels it is in: invite it to the others first. With quiet_since it lists only channels without a message since that day (UTC). last_message leaves out notices such as people joining; it is null when the last 15 entries are all notices or the channel is empty, and last_activity then gives the newest notice. Replies in threads do not count. A new channel can look quiet: created tells when it was made. Channels it could not read are listed under failed. |
+| `list_person_channels` (List a person's channels) | reads | Lists the channels a person and the bot are both in, up to 200, without the general channel: the ones the bot can add someone to or take someone out of. |
+| `list_scheduled_messages` (List scheduled messages) | reads | Lists messages this app scheduled that are not sent yet, a page at a time. Not those people scheduled in Slack themselves. |
+| `list_users` (List people) | reads | Lists the workspace's people, a page at a time. Needs the users:read scope; email addresses come only with users:read.email. |
+| `quiet_channels` (Find quiet channels) | reads | Shows when someone last wrote in each channel the bot is in (invite it to others first), longest silent first, 50 a page. Thread replies and join notices do not count. No last message means only notices, or none; a new channel can look quiet. |
 | `remove_from_channel` (Remove from a channel) | changes | Removes a user from a channel. |
-| `schedule_message` (Schedule a message) | changes | Schedules a message to be posted to a channel later, or as a reply in a thread. Slack accepts times up to 120 days ahead. Until it is sent, people do not see it in the channel; delete_scheduled_message cancels it. |
+| `schedule_message` (Schedule a message) | changes | Schedules a message or thread reply, up to 120 days ahead. People do not see it until it is sent, and you can cancel it until then. |
 | `send_message` (Send a message) | changes | Posts a message to a channel, or as a reply in a thread. |
 | `set_channel_topic` (Change a channel's topic or description) | changes | Changes the topic of a channel, its description, or both. What is left empty stays as it is. The bot must be in the channel. |
 
@@ -1547,7 +1565,7 @@ Key `slack`, declarative module, version 1.6.0, published by incentru. Capabilit
 - personal: `email`, `name`, `real_name`
 - identifier: `channel_id`, `channel`, `id`, `scheduled_message_id`, `ts`, `user_id`
 - text: `description`, `error`, `text`, `topic`
-- organisational: `archived`, `changed`, `checked`, `created`, `deleted`, `description_changed`, `failed`, `found`, `has_2fa`, `incomplete`, `is_admin`, `is_archived`, `is_bot`, `is_member`, `is_owner`, `is_private`, `last_activity`, `last_message`, `num_members`, `scheduled`, `send_at`, `sent`, `topic_changed`, `updated`
+- organisational: `archived`, `changed`, `checked`, `count`, `created`, `deleted`, `description_changed`, `failed`, `found`, `has_2fa`, `incomplete`, `is_admin`, `is_archived`, `is_bot`, `is_member`, `is_owner`, `is_private`, `last_activity`, `last_message`, `more`, `num_members`, `private_hidden`, `scheduled`, `send_at`, `sent`, `topic_changed`, `updated`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 
@@ -1789,24 +1807,21 @@ Key `website`, builtin module, version 1.0.0, published by incentru. Capabilitie
 
 Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.
 
-Key `woocommerce`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
+Key `woocommerce`, declarative module, version 1.14.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to WordPress as an administrator or a shop manager.
-2. Open Settings → Permalinks and choose any setting except Plain, then click Save Changes.
-3. Open WooCommerce → Settings → Advanced → REST API and click Add key.
-4. Type incentru as the description, choose your own account as the user, set Permissions to Read/Write, then click Generate API key.
-5. Copy the consumer key and the consumer secret and paste them here with your shop's address. The secret is shown only once.
-6. Your shop's address must start with https:// for WooCommerce to accept the key.
+1. Sign in to WordPress as an administrator or a shop manager and approve incentru. WordPress makes a password for incentru alone.
+2. In WordPress, Settings → Permalinks must be set to anything except Plain, and the shop's address must start with https://.
+3. On a WordPress older than 7.0, make a key with the link by the first field instead: type incentru as the description, choose your own account as the user, set Permissions to Read/Write and click Generate API key. Copy the consumer key and the consumer secret; the secret is shown only once.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
 | `base_url` (Shop address) | url | required | The address of your shop's website, as visitors see it. |
-| `consumer_key` (Consumer key) | string | required, secret | Starts with ck_. WooCommerce makes it for incentru, and you can take it back at any time on the same page. |
-| `consumer_secret` (Consumer secret) | string | required, secret | Starts with cs_. WooCommerce shows it only once, next to the consumer key, right after you make the key. |
+| `consumer_key` (Consumer key or username) | string | required, secret | A consumer key starts with ck_, and WooCommerce makes it for incentru. With an application password, give your WordPress username here. You can take either back at any time. |
+| `consumer_secret` (Consumer secret or password) | string | required, secret | The consumer secret starts with cs_, and WooCommerce shows it only once, right after you make the key. With a username, give an application password WordPress made for incentru. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 | `verify_tls` (Check the site's certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (Certificate authority) | text | advanced | A PEM certificate authority to trust, for a site whose certificate a private authority signed. Empty uses the usual authorities. |
@@ -1816,36 +1831,39 @@ Key `woocommerce`, declarative module, version 1.6.0, published by incentru. Cap
 | Action | | What it does |
 |---|---|---|
 | `add_order_note` (Add a note to an order) | changes | Adds a note to an order. A private note is seen only by the shop's staff; a note to the customer is also emailed to them. |
-| `change_order_status` (Change an order's status) | changes | Moves an order to another status: pending payment, processing, on hold, completed or cancelled. WooCommerce may email the customer about it, as it does when you change the status yourself, and cancelling an order puts its items back in stock. To refund an order, use Refund an order. |
+| `change_order_status` (Change an order's status) | changes | Sets an order to pending payment, processing, on hold, completed or cancelled. May email the customer; cancelling restocks the items. To refund, use Refund an order. |
+| `change_stock` (Add to or take from the stock) | changes | Changes the number in stock of a product, or of one of its options, by a number, on top of sales made meanwhile. Its stock must be tracked. |
 | `count_orders` (Count orders by status) | reads | Counts the shop's orders in each status: pending payment, processing, on hold, completed, cancelled, refunded and failed. |
 | `create_coupon` (Create a coupon) | changes | Creates a coupon code customers type at checkout. It works as soon as it is created. |
 | `delete_coupon` (Delete a coupon) | changes | Deletes a coupon for good; customers can no longer use its code. |
-| `find_customers` (Find customers) | reads | Lists the customers with an account in the shop, newest first, by a search text or an email. People who bought as guests have no account: find them with Find orders. |
-| `find_orders` (Find orders) | reads | Lists orders, newest first or oldest first, by status, customer, a search text or when they were placed. Give dates yourself: for orders placed more than 3 days ago, give placed_before as the date 3 days back. |
+| `find_customers` (Find customers) | reads | Lists customers with a shop account, newest first, by search text or email. Guest buyers have no account: find them with Find orders. |
+| `find_orders` (Find orders) | reads | Lists orders, newest or oldest first, by status, customer, text or date placed. For orders over 3 days old, ask for those placed before the day 3 days ago. |
 | `find_products` (Find products) | reads | Lists the shop's products, by a search text, a SKU, a status or whether they are in stock, with their prices and stock. |
 | `get_coupon` (Read a coupon) | reads | Gives one coupon with its discount, limits and expiry date. |
 | `get_customer` (Look at a customer) | reads | Shows one customer: their details and addresses, and their 10 latest orders. |
-| `get_order` (Look at an order) | reads | Shows one order: what was bought, the totals, what was refunded and what is left to refund, the payment method, the customer and their addresses, and the order's notes. |
-| `get_product` (Look at a product) | reads | Shows one product: its prices, stock and categories. For a product with sizes, colours or other options it lists each option with its own price and stock; give variation_id to look at one option. |
+| `get_order` (Look at an order) | reads | Shows one order: items, totals, amounts refunded and still refundable, payment method, the customer and their addresses, and the order's notes. |
+| `get_product` (Look at a product) | reads | Shows one product's prices, stock and categories, and each option (size, colour) with its price and stock, or only one option. |
 | `get_review` (Read a product review) | reads | Gives one product review with its text, rating and status. |
 | `list_coupons` (List coupons) | reads | Lists the shop's coupons with their discount, expiry date and how often each was used. |
+| `list_options` (List product options) | reads | Lists the sizes, colours and other options of every product, 100 at a time, each with its own SKU, price and stock. For one product use Look at a product; for one SKU use Find products. |
 | `list_reviews` (List product reviews) | reads | Lists product reviews, newest first, by status or product. |
-| `low_stock` (List what is running low) | reads | Lists the published products, and the sizes, colours or other options of products that have them, that are sold out or whose stock is at or below the shop's low-stock amount. |
-| `mark_orders_shipped` (Mark orders as shipped) | changes | Completes up to 100 orders that are waiting to be shipped (status processing); orders in another status are skipped and listed. WooCommerce emails each customer that the order is complete. An optional note is added to each completed order for the shop's staff only, such as a tracking number. |
-| `orders_to_ship` (List orders to ship) | reads | Lists the orders waiting to be shipped (status processing), oldest first, with the shipping name, address and items, how many days each has waited since it was paid, and a packing list that adds up each product across them. |
-| `refund_order` (Refund an order) | changes | Refunds part or all of an order. With return_money true, the payment provider the customer paid with (such as Stripe or PayPal) sends the money back; with false, the refund is only recorded, for money you returned another way. Items are not put back in stock. |
+| `low_stock` (List what is running low) | reads | Lists published products, and their options (sizes, colours), that are sold out or at or below the shop's low-stock amount. |
+| `mark_orders_shipped` (Mark orders as shipped) | changes | Completes up to 100 orders in processing; others are skipped and listed. Customers are emailed. An optional note, for staff only, goes on each. |
+| `orders_to_ship` (List orders to ship) | reads | Lists orders in processing, oldest first: shipping name and address, items, days waited since payment, and a packing list totalling each product. |
+| `refund_order` (Refund an order) | changes | Refunds part or all of an order: sends the money back through the payment provider, or only records the refund. Items are not restocked. |
+| `restore_product` (Put a product's prices and status back) | changes | Puts back the prices, sale dates and status a product or option had. What is empty stays as it is; none clears a price or a date. |
 | `sales_report` (Report sales) | reads | Adds up the shop's sales between two dates: totals, each day's sales and orders, and the best-selling products. |
 | `set_review_status` (Approve, hold or mark a review as spam) | changes | Approves a product review so it shows on the shop, holds it for approval, marks it as spam or moves it to the trash. |
 | `set_stock` (Set how many are in stock) | changes | Sets the number in stock of a product, or of one size, colour or other option of a product, and turns on stock tracking for it. |
 | `update_coupon` (Change a coupon) | changes | Changes a coupon's discount, expiry date or usage limit; what is not given stays as it is. |
-| `update_product` (Change a product's price or status) | changes | Changes the regular price or the sale price of a product, or of one size, colour or other option, ends a sale, or publishes a product, makes it a draft or makes it private. |
+| `update_product` (Change a product's price or status) | changes | Changes the regular or sale price of a product or one of its options, ends a sale, or sets it published, draft or private. |
 
 **Privacy defaults** on this connector's connections
 
 - personal: `author`, `billing_address`, `company`, `customer_name`, `email`, `phone`, `reviewer_email`, `reviewer`, `shipping_address`, `shipping_name`
 - identifier: `customer_id`, `username`
 - text: `customer_note`, `description`, `note`, `reason`, `review`
-- organisational: `amount`, `categories`, `checked`, `code`, `completed`, `count`, `country`, `coupon_id`, `coupons`, `created_gmt`, `created`, `currency`, `date`, `days`, `deleted`, `discount_total`, `discount_type`, `discounts`, `expires`, `found`, `free_shipping`, `individual_use`, `items_count`, `items`, `label`, `left_to_refund`, `line_id`, `link`, `low_stock_at`, `low`, `manages_stock`, `minimum_spend`, `modified_gmt`, `money_returned`, `more`, `net_sales`, `next_page`, `note_id`, `number`, `ok`, `on_sale`, `order_id`, `orders_count`, `orders`, `packing_list`, `paid`, `paying`, `payment_method`, `placed_gmt`, `placed`, `price`, `product_id`, `product`, `quantity`, `rating`, `refund_id`, `refunded`, `refunds`, `registered_gmt`, `registered`, `regular_price`, `review_id`, `reviews`, `sale_price`, `sales`, `shipped`, `shipping_method`, `shipping_total`, `shipping`, `skipped`, `sku`, `sold_out`, `status`, `stock_status`, `stock`, `tax`, `to_customer`, `top_products`, `total_sales`, `total_tax`, `total`, `type`, `updated`, `usage_limit_per_person`, `usage_limit`, `used`, `variation_id`, `variation`, `verified`, `waiting_days`
+- organisational: `amount`, `categories`, `change`, `changed`, `checked`, `code`, `completed`, `count`, `country`, `coupon_id`, `coupons`, `created_gmt`, `created`, `currency`, `date`, `days`, `deleted`, `discount_total`, `discount_type`, `discounts`, `expires`, `found`, `free_shipping`, `individual_use`, `items_count`, `items`, `label`, `left_to_refund`, `line_id`, `link`, `low_stock_at`, `low`, `manages_stock`, `minimum_spend`, `modified_gmt`, `money_returned`, `more`, `net_sales`, `next_page`, `note_id`, `number`, `ok`, `on_sale`, `options`, `order_id`, `orders_count`, `orders`, `packing_list`, `paid`, `paying`, `payment_method`, `placed_gmt`, `placed`, `previous_regular_price`, `previous_sale_from`, `previous_sale_price`, `previous_sale_to`, `previous_status`, `previous_stock`, `price`, `product_id`, `product`, `quantity`, `rating`, `refund_id`, `refunded`, `refunds`, `registered_gmt`, `registered`, `regular_price`, `review_id`, `reviews`, `role`, `sale_from`, `sale_price`, `sale_to`, `sales`, `shipped`, `shipping_method`, `shipping_total`, `shipping`, `skipped`, `sku`, `sold_out`, `status`, `stock_status`, `stock`, `tax`, `to_customer`, `top_products`, `total_sales`, `total_tax`, `total`, `type`, `updated`, `usage_limit_per_person`, `usage_limit`, `used`, `variation_id`, `variation`, `verified`, `waiting_days`
 - `author` hides behind a `name` placeholder
 - `billing_address` hides behind a `value` placeholder
 - `company` hides behind a `value` placeholder
@@ -1864,15 +1882,13 @@ Key `woocommerce`, declarative module, version 1.6.0, published by incentru. Cap
 
 Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.
 
-Key `wordpress`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
+Key `wordpress`, declarative module, version 1.14.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to WordPress as an administrator.
-2. Open Settings → Permalinks and choose any setting except Plain, then click Save Changes.
-3. Open Users → Profile, scroll to Application Passwords, type incentru as the name and click Add Application Password.
-4. Copy the password WordPress shows: it is shown only once. Paste it here with your username and your site's address.
-5. Your site must use an address that starts with https:// for WordPress to offer application passwords.
+1. Sign in to WordPress as an administrator and approve incentru. WordPress makes a password for incentru alone.
+2. In WordPress, Settings → Permalinks must be set to anything except Plain, and the site's address must start with https://.
+3. On a WordPress older than 7.0, use the link by the Application password field instead: approve incentru there and copy the password. It is shown only once.
 
 **Connection fields**
 
@@ -1891,36 +1907,37 @@ Key `wordpress`, declarative module, version 1.7.0, published by incentru. Capab
 |---|---|---|
 | `approve_comment` (Approve a comment) | changes | Approves a comment, so it shows on the site. |
 | `change_role` (Change someone's role) | changes | Gives a person a new role, which replaces the one they have: administrator, editor, author, contributor or subscriber. |
-| `core_version` (Check the WordPress version) | reads | Gives the WordPress version the site runs, read from its news feed. It is null when the site hides it, which some security plugins do; compare it with the latest release listed at wordpress.org/download/releases. |
+| `core_version` (Check the WordPress version) | reads | Gives the WordPress version, read from the news feed; empty if hidden (some security plugins do). Latest: wordpress.org/download/releases. |
 | `create_draft` (Write a draft) | changes | Saves a new post or page as a draft, which nobody sees on the site until it is published. |
-| `create_user` (Add a person) | changes | Creates an account with a role (subscriber when not given). WordPress needs a first password; the person can choose their own with "Lost your password?" on the login page. |
-| `delete_comment` (Delete a comment) | changes | Moves a comment to the trash, where WordPress keeps it for 30 days; permanently true deletes it for good. |
-| `delete_media` (Delete a media file) | changes | Deletes a file from the media library for good, with its resized copies; WordPress keeps no trash for media. Pages that still show it will show a broken image or link. |
+| `create_user` (Add a person) | changes | Creates an account with a role (subscriber if not given) and a first password; the person can set their own with "Lost your password?" at login. |
+| `delete_comment` (Delete a comment) | changes | Moves a comment to the trash, where WordPress keeps it for 30 days, or deletes it for good. |
+| `delete_media` (Delete a media file) | changes | Deletes a media file and its resized copies for good (media has no trash). Pages that still show it get a broken image or link. |
 | `find_users` (Find people) | reads | Lists the people with an account on the site, newest first, by a search text or a role. |
 | `get_comment` (Read a comment) | reads | Gives one comment with who wrote it and its status. |
 | `get_media` (Read a media file) | reads | Gives one file of the media library with its size and the post or page it is attached to (0 when none). |
 | `get_post` (Read a post or page) | reads | Gives one post or page with its full text. |
 | `get_user` (Look up a person) | reads | Gives one person's account: username, name, email, roles and when they signed up. |
 | `list_comments` (List comments) | reads | Lists comments, newest first: those waiting for approval unless another status is asked for. |
-| `list_media` (List media files) | reads | Lists the files in the media library, newest first, with their size and the post or page each is attached to (0 when none). Not being attached does not prove a file is unused: a page can show a file it is not attached to. The size is null for files uploaded before WordPress 6.0. |
+| `list_media` (List media files) | reads | Lists media files, newest first, with size (empty if uploaded before WordPress 6.0) and attached post (0 if none). Unattached does not prove a file is unused. |
 | `list_plugins` (List plugins) | reads | Lists the installed plugins with their versions, whether each is turned on, and the WordPress and PHP versions each needs. |
 | `list_posts` (List posts or pages) | reads | Lists posts or pages, newest first, by status or a search text. |
 | `list_themes` (List themes) | reads | Lists the installed themes with their versions, which one is in use, and the WordPress and PHP versions each needs. |
-| `remove_user` (Remove a person) | changes | Deletes a person's account. Their posts and pages go to another person (reassign_to), or are deleted with the account when delete_their_content is true; one of the two is needed. |
+| `remove_user` (Remove a person) | changes | Deletes a person's account. Their posts and pages go to another person or are deleted too; one of the two must be chosen. |
 | `reset_password` (Set a new password) | changes | Gives a person's account a new password. Their old password stops working; application passwords keep working. |
-| `schedule_post` (Schedule a post or page) | changes | Sets a post or page to go live by itself at a date and time, in the site's time zone. One already published goes offline until then; a date in the past publishes it now. |
+| `schedule_post` (Schedule a post or page) | changes | Sets a post or page to go live at a date and time (site's time zone). A published one goes offline until then; a past date publishes it now. |
 | `set_plugin_status` (Turn a plugin on or off) | changes | Turns an installed plugin on (active) or off (inactive). Turning one off keeps its settings. |
+| `set_roles` (Set someone's roles) | changes | Gives a person exactly these roles, in place of the ones they have. An empty list leaves them with no role, so they can only sign in. |
 | `site_activity` (Count posts and comments) | reads | Counts the posts published and the approved comments written in a period, by the site's time. |
-| `site_health` (Check the site's health) | reads | Runs WordPress's site health checks (automatic updates, HTTPS, reaching WordPress.org, page cache and more) and gives each result: good, recommended or critical. |
+| `site_health` (Check the site's health) | reads | Runs WordPress's site health checks (updates, HTTPS, reaching WordPress.org, page cache and more) and rates each good, recommended or critical. |
 | `spam_comment` (Mark a comment as spam) | changes | Marks a comment as spam, which takes it off the site and helps spot similar ones. |
 | `update_post` (Change a post or page) | changes | Changes the title, text, summary or status of a post or page; what is not given stays as it is. Status publish puts it on the site. |
 
 **Privacy defaults** on this connector's connections
 
 - personal: `author_email`, `author_ip`, `author_name`, `email`, `name`
-- identifier: `reassigned_to`, `user_id`, `username`
+- identifier: `added_by`, `reassigned_to`, `user_id`, `username`
 - text: `comment_text`, `content`, `excerpt`, `note`, `title`
-- organisational: `attached_to`, `changed`, `comment_id`, `comments`, `count`, `created`, `critical`, `date_gmt`, `date`, `deleted`, `file_url`, `found`, `good`, `label`, `link`, `made_by`, `media_id`, `mime_type`, `modified_gmt`, `modified`, `more`, `next_page`, `ok`, `permanently`, `plugin_title`, `plugin`, `post_id`, `posts`, `recommended`, `registered`, `removed`, `requires_php`, `requires_wp`, `roles`, `scheduled`, `size_mb`, `status`, `test`, `theme_title`, `theme`, `type`, `updated`, `version`
+- organisational: `attached_to`, `changed`, `comment_id`, `comments`, `count`, `created`, `critical`, `date_gmt`, `date`, `deleted`, `file_url`, `found`, `good`, `label`, `link`, `made_by`, `media_id`, `mime_type`, `modified_gmt`, `modified`, `more`, `next_page`, `ok`, `permanently`, `plugin_title`, `plugin`, `post_id`, `posts`, `previous_roles`, `recommended`, `registered`, `removed`, `requires_php`, `requires_wp`, `roles`, `scheduled`, `size_mb`, `status`, `test`, `theme_title`, `theme`, `type`, `updated`, `version`
 - `author_email` hides behind a `email` placeholder
 - `author_ip` hides behind a `value` placeholder
 - `author_name` hides behind a `name` placeholder

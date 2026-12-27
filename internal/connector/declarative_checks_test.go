@@ -63,7 +63,7 @@ func TestKeycloakTestReportsRolesAndCounts(t *testing.T) {
 	})
 	out, checks := testChecks(t, declarative(t, "keycloak"), map[string]any{
 		"server_url": srv.URL, "realm": "staff", "client_id": "incentru", "client_secret": "s3cret"})
-	if checkByKey(t, checks, "sign_in")["title"] != "Signed in as incentru" {
+	if checkByKey(t, checks, "sign_in")["detail"] != "incentru" {
 		t.Fatalf("sign_in: %v", checks)
 	}
 	for _, key := range []string{"allow.accounts", "allow.password", "allow.groups"} {
@@ -87,7 +87,7 @@ func TestKeycloakTestWithoutTheRoleSaysHowToFixIt(t *testing.T) {
 	out, checks := testChecks(t, declarative(t, "keycloak"), map[string]any{
 		"server_url": srv.URL, "realm": "staff", "client_id": "incentru", "client_secret": "s3cret"})
 	pw := checkByKey(t, checks, "allow.password")
-	if pw["ok"] != false || pw["fix"] != `Give incentru the "manage-users" role of realm-management in staff.` {
+	if pw["ok"] != false || pw["fix"] != `Give the account the "manage-users" role of realm-management in the realm.` {
 		t.Fatalf("password: %v", pw)
 	}
 	if counts, ok := out["counts"].(map[string]any); ok && len(counts) > 0 {
@@ -104,7 +104,7 @@ func TestEntraIDTestReportsAppPermissionsAndCounts(t *testing.T) {
 	})
 	out, checks := testChecks(t, declarative(t, "entra_id"), map[string]any{"tenant_id": "example.org",
 		"client_id": "app", "client_secret": "s", "authority_host": srv.URL, "graph_base": srv.URL + "/v1.0"})
-	if checkByKey(t, checks, "sign_in")["title"] != "Signed in as Example Org sync" {
+	if checkByKey(t, checks, "sign_in")["detail"] != "Example Org sync · example.org" {
 		t.Fatalf("sign_in: %v", checks)
 	}
 	if c := checkByKey(t, checks, "allow.accounts"); c["ok"] != true {
@@ -168,7 +168,7 @@ func TestGoogleWorkspaceTestReportsASuperAdministrator(t *testing.T) {
 	out, checks := testChecks(t, &gw, map[string]any{"subject": "admin@example.org", "service_account_json": map[string]any{
 		"client_email": "sa@project.iam.gserviceaccount.com", "token_uri": srv.URL + "/token",
 		"private_key": string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))}})
-	if c := checkByKey(t, checks, "sign_in"); c["detail"] != "A super administrator" {
+	if c := checkByKey(t, checks, "sign_in"); c["title"] != "Signed in as a super administrator" || c["detail"] != "admin@example.org" {
 		t.Fatalf("sign_in: %v", c)
 	}
 	for _, key := range []string{"allow.accounts", "allow.password", "allow.groups"} {
