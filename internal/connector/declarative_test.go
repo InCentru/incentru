@@ -134,7 +134,7 @@ func TestOktaManifestMatchesTheConnectorsOutputs(t *testing.T) {
 		t.Fatalf("list_users sent %q", f.seen[0])
 	}
 	if out["count"] != float64(2) || out["next_after"] != "00u2" ||
-		asJSON(out["rows"].([]any)[0]) != `{"created":"","email":"ann@example.org","firstName":"Ann","id":"00u1","lastLogin":"","lastName":"Lee","login":"ann@example.org","status":"ACTIVE"}` {
+		asJSON(out["rows"].([]any)[0]) != `{"admin":null,"created":"","email":"ann@example.org","firstName":"Ann","id":"00u1","lastLogin":"","lastName":"Lee","login":"ann@example.org","status":"ACTIVE"}` {
 		t.Fatalf("list_users: %v", out)
 	}
 

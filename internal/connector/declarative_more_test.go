@@ -57,6 +57,8 @@ func TestNextcloudManifestSendsTheOCSHeaderAndReadsItsMessages(t *testing.T) {
 			_, _ = w.Write([]byte(`{"ocs":{"meta":{"status":"failure","statuscode":102,"message":"User already exists"},"data":[]}}`))
 		case "DELETE /ocs/v2.php/cloud/users/ada/groups":
 			_, _ = w.Write([]byte(`{"ocs":{"meta":{"status":"ok","statuscode":200},"data":[]}}`))
+		case "GET /ocs/v2.php/cloud/users/ada/groups":
+			_, _ = w.Write([]byte(`{"ocs":{"meta":{"statuscode":200},"data":{"groups":["staff"]}}}`))
 		case "GET /ocs/v2.php/cloud/users/details":
 			_, _ = w.Write([]byte(`{"ocs":{"meta":{"statuscode":200},"data":{"users":{"ada":{"id":"ada","displayname":"Ada","email":"ada@example.org","enabled":true,"groups":["staff"]}}}}}`))
 		default:
@@ -71,7 +73,7 @@ func TestNextcloudManifestSendsTheOCSHeaderAndReadsItsMessages(t *testing.T) {
 	f.must(t, "nextcloud", "remove_from_group", conn, map[string]any{"user_id": "ada", "group_id": "staff"})
 	f.last(t, `DELETE /ocs/v2.php/cloud/users/ada/groups | Basic c3ZjOnB3 | {"groupid":"staff"}`)
 	out := f.must(t, "nextcloud", "find_users", conn, map[string]any{"query": "ad"})
-	if asJSON(out["users"]) != `[{"display_name":"Ada","email":"ada@example.org","enabled":true,"groups":["staff"],"user_id":"ada"}]` {
+	if asJSON(out["users"]) != `[{"display_name":"Ada","email":"ada@example.org","enabled":true,"groups":["staff"],"last_login":null,"user_id":"ada"}]` {
 		t.Fatalf("find: %v", out)
 	}
 }

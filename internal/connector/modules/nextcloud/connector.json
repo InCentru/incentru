@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 15,
   "key": "nextcloud",
   "name": "Nextcloud",
-  "version": "1.3.0",
+  "version": "1.17.0",
   "publisher": "incentru",
   "category": "documents",
   "description": "Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.",
@@ -32,15 +32,14 @@
       },
       {
         "key": "password",
-        "label": "App password",
+        "label": "Password",
         "type": "string",
         "group": "simple",
         "secret": true,
-        "help": "A password Nextcloud makes for incentru, separate from the account password. You can remove it later under the same Security page. The account password also works, but does not if two-factor sign-in is on.",
-        "placeholder": "xxxxx-xxxxx-xxxxx-xxxxx-xxxxx",
-        "where": "Profile picture (top right) → Personal settings → Security: at the bottom, type incentru as the app name and click Create new app password.",
+        "help": "The account's own password lets incentru do everything the account may do, but Nextcloud refuses it when two-factor sign-in is on. An app password works with two-factor sign-in too, and can read everything and share files, but Nextcloud doesn't let it change people, groups or apps.",
+        "where": "For an app password: profile picture (top right) → Personal settings → Security. At the bottom, type incentru as the app name and click Create new app password.",
         "link": {
-          "label": "Make one in Nextcloud",
+          "label": "Make an app password",
           "url": "{base_url}/index.php/settings/user/security"
         }
       },
@@ -70,22 +69,35 @@
         "help": "A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities."
       }
     ],
+    "sign_in": {
+      "type": "nextcloud",
+      "address": "{base_url}",
+      "note": "The password this makes can't change people, groups or apps. For that, type the account's own password instead.",
+      "store": {
+        "username": "username",
+        "password": "password"
+      }
+    },
     "setup": [
-      "Create a Nextcloud account for incentru and add it to the admin group, or make it a subadmin of the groups it should manage.",
-      "Sign in as that account, click the profile picture at the top right and open Personal settings → Security.",
-      "At the bottom of the list of devices and sessions, type incentru as the app name and click Create new app password.",
-      "Copy the password straight away, because Nextcloud shows it only once. Paste it here with the username and your server's address."
+      "To read, check and share files: sign in to Nextcloud with the button and approve incentru.",
+      "To also change people, groups and apps: make a Nextcloud account for incentru with a long password and without two-factor sign-in, then type its username and password. Nextcloud doesn't let an app password make these changes.",
+      "The account must be in the admin group. A subadmin can manage only the people of its own groups."
     ],
     "problems": {
       "denied": {
         "title": "Nextcloud did not accept the username and password, or the account may not do this.",
-        "fix": "Make a new app password under Personal settings → Security and paste it here with the account's username. For managing users or groups the account must be an administrator, or a subadmin of those groups."
+        "fix": "Check the username and password. If two-factor sign-in is on, only an app password works: make one under Personal settings → Security. To change people, groups or apps, use the account's own password: Nextcloud doesn't let an app password do that. The account must also be an administrator, or a subadmin of those groups."
       },
       "not_found": {
         "title": "This address doesn't answer as a Nextcloud server.",
         "fix": "Use the address you open Nextcloud at, such as https://files.example.org. If Nextcloud lives in a sub-folder, include it in the address."
       }
     }
+  },
+  "recognise": {
+    "is": "a Nextcloud server",
+    "path": "/status.php",
+    "if": "get(body, 'installed', false) == true && 'extendedSupport' in body"
   },
   "capabilities": ["test"],
   "privacy": {"outside_content": true, "preset": "hide-people"},
@@ -96,7 +108,16 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the account id (the login name), such as ada"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the account id (the login name), such as ada",
+            "x-help": "The person to look at.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {
@@ -130,9 +151,24 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "query": {"type": "string", "description": "text to search for in names and emails; all accounts when empty"},
-          "limit": {"type": "integer", "description": "how many accounts to return; 50 when empty"},
-          "offset": {"type": "integer", "description": "how many accounts to skip; 0 when empty"}
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "text to search for in names and emails; all accounts when empty",
+            "x-help": "Text to look for in names and emails; all accounts when empty."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many accounts to return; 50 when empty",
+            "x-help": "How many accounts to show; 50 when empty."
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many accounts to skip; 0 when empty",
+            "x-help": "Only for a long list: how many to skip, as the answer before gave it."
+          }
         }
       },
       "output_schema": {
@@ -146,8 +182,17 @@
                 "user_id": {"type": "string"},
                 "display_name": {"type": "string"},
                 "email": {"type": "string"},
-                "enabled": {"type": "boolean"},
-                "groups": {"type": "array", "items": {"type": "string"}}
+                "enabled": {
+                  "type": ["boolean", "null"]
+                },
+                "groups": {
+                  "type": ["array", "null"],
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "empty when the account may not see this person's details"
+                },
+                "last_login": {"type": "integer"}
               }
             }
           },
@@ -172,20 +217,54 @@
           "query": {"search": "text(input.query)", "limit": "int(input.limit)", "offset": "int(input.offset)"}
         }
       ],
-      "output": "cel.bind(m, obj(get(r.list.body, 'ocs.data.users')), {'users': m.map(k, k).sort().map(k, cel.bind(u, obj(m[k]), {'user_id': get(u, 'id', k), 'display_name': get(u, 'displayname'), 'email': get(u, 'email'), 'enabled': get(u, 'enabled'), 'groups': get(u, 'groups', [])})), 'next_offset': size(m) >= int(input.limit) ? dyn(int(input.offset) + size(m)) : null, 'count': size(m)})"
+      "output": "cel.bind(m, obj(get(r.list.body, 'ocs.data.users')), {'users': m.map(k, k).sort().map(k, cel.bind(u, obj(m[k]), {'user_id': get(u, 'id', k), 'display_name': get(u, 'displayname'), 'email': get(u, 'email'), 'enabled': get(u, 'enabled'), 'groups': get(u, 'groups'), 'last_login': get(u, 'lastLogin')})), 'next_offset': size(m) >= int(input.limit) ? dyn(int(input.offset) + size(m)) : null, 'count': size(m)})"
     },
     "create_user": {
       "title": "Create a person",
       "description": "Creates an account. Give a password, or an email address for Nextcloud to send a link to set one.",
+      "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}},
+      "undo_note": "Undoing it deletes the account and its files.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the account id (the login name), such as ada"},
-          "password": {"type": "string", "description": "the initial password"},
-          "display_name": {"type": "string", "description": "the name shown, such as Ada Example"},
-          "email": {"type": "string", "description": "the email address, such as ada@example.org"},
-          "groups": {"type": "array", "items": {"type": "string"}, "description": "the groups to add the account to"},
-          "quota": {"type": "string", "description": "the storage quota, such as 5 GB or none"}
+          "user_id": {
+            "type": "string",
+            "title": "Login name",
+            "description": "the account id (the login name), such as ada",
+            "x-help": "The name they sign in with, such as ada; it is also the account id."
+          },
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "the initial password",
+            "x-help": "The first password; leave empty to have a link sent to their email."
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display name",
+            "description": "the name shown, such as Ada Example",
+            "x-help": "The name shown, such as Ada Example."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "the email address, such as ada@example.org",
+            "x-help": "Their email address, such as ada@example.org."
+          },
+          "groups": {
+            "type": "array",
+            "title": "Groups",
+            "description": "the groups to add the account to",
+            "x-help": "The groups to add the account to.",
+            "items": {"type": "string"},
+            "x-kind": "group"
+          },
+          "quota": {
+            "type": "string",
+            "title": "Storage quota",
+            "description": "the storage quota, such as 5 GB or none",
+            "x-help": "How much space they get, such as 5 GB, or none for no limit."
+          }
         },
         "required": ["user_id"]
       },
@@ -215,10 +294,32 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the account id (the login name), such as ada"},
-          "display_name": {"type": "string", "description": "the new name shown"},
-          "email": {"type": "string", "description": "the new email address"},
-          "quota": {"type": "string", "description": "the new storage quota, such as 5 GB or none"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the account id (the login name), such as ada",
+            "x-help": "The person to change.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display name",
+            "description": "the new name shown",
+            "x-help": "The new name shown."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "the new email address",
+            "x-help": "The new email address."
+          },
+          "quota": {
+            "type": "string",
+            "title": "Storage quota",
+            "description": "the new storage quota, such as 5 GB or none",
+            "x-help": "The new limit, such as 5 GB, or none for no limit."
+          }
         },
         "required": ["user_id"]
       },
@@ -259,35 +360,88 @@
       "description": "Disables an account so the person cannot sign in. Their files are kept.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the account id (the login name), such as ada"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the account id (the login name), such as ada",
+            "x-help": "The person to disable.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "enabled": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the account already was off"}
+      }},
+      "classes": {"user_id": "identifier", "enabled": "organisational", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "PUT", "path": "'/users/' + seg(input.user_id) + '/disable'"}],
-      "output": "{'user_id': input.user_id, 'enabled': false}"
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "set",
+          "when": "get(r.now.body, 'ocs.data.enabled') != false",
+          "method": "PUT",
+          "path": "'/users/' + seg(input.user_id) + '/disable'"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'enabled': false, 'changed': 'set' in r}",
+      "undo": "enable_user"
     },
     "enable_user": {
       "title": "Enable a person",
       "description": "Enables a disabled account.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the account id (the login name), such as ada"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the account id (the login name), such as ada",
+            "x-help": "The person to enable again.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "enabled": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the account already was on"}
+      }},
+      "classes": {"user_id": "identifier", "enabled": "organisational", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "PUT", "path": "'/users/' + seg(input.user_id) + '/enable'"}],
-      "output": "{'user_id': input.user_id, 'enabled': true}"
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "set",
+          "when": "get(r.now.body, 'ocs.data.enabled') != true",
+          "method": "PUT",
+          "path": "'/users/' + seg(input.user_id) + '/enable'"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'enabled': true, 'changed': 'set' in r}",
+      "undo": "disable_user"
     },
     "delete_user": {
       "title": "Delete a person",
       "description": "Deletes an account and its files.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the account id (the login name), such as ada"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the account id (the login name), such as ada",
+            "x-help": "The person to delete, with their files.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
@@ -302,25 +456,52 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the account id (the login name), such as ada"},
-          "group_id": {"type": "string", "description": "the group id, such as staff"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the account id (the login name), such as ada",
+            "x-help": "The person to add.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, such as staff",
+            "x-help": "The group to add them to.",
+            "x-kind": "group"
+          }
         },
         "required": ["user_id", "group_id"]
       },
       "output_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string"}, "group_id": {"type": "string"}, "added": {"type": "boolean"}}
+        "properties": {
+          "user_id": {"type": "string"},
+          "group_id": {"type": "string"},
+          "added": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when they already were in the group"}
+        }
       },
-      "classes": {"user_id": "identifier", "group_id": "identifier", "added": "organisational"},
+      "classes": {"user_id": "identifier", "group_id": "identifier", "added": "organisational", "changed": "organisational"},
       "require": ["user_id", "group_id"],
       "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/groups'"},
         {
+          "name": "set",
           "method": "POST",
           "path": "'/users/' + seg(input.user_id) + '/groups'",
           "json": "{'groupid': input.group_id}"
         }
       ],
-      "output": "{'user_id': input.user_id, 'group_id': input.group_id, 'added': true}"
+      "output": "{'user_id': input.user_id, 'group_id': input.group_id, 'added': true, 'changed': !(input.group_id in get(r.now.body, 'ocs.data.groups', []))}",
+      "undo": "remove_from_group",
+      "preview": {
+        "read": "get_group_member",
+        "input": "{'user_id': input.user_id, 'group_id': input.group_id}",
+        "target": "before != null && before.display_name != '' ? before.display_name + ' (' + input.user_id + ')' : text(input.user_id)",
+        "rows": "[{'field': 'Group', 'before': before != null && before.member ? input.group_id : '', 'after': input.group_id}]"
+      }
     },
     "remove_from_group": {
       "title": "Remove a person from a group",
@@ -328,25 +509,52 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the account id (the login name), such as ada"},
-          "group_id": {"type": "string", "description": "the group id, such as staff"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the account id (the login name), such as ada",
+            "x-help": "The person to remove.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, such as staff",
+            "x-help": "The group to remove them from.",
+            "x-kind": "group"
+          }
         },
         "required": ["user_id", "group_id"]
       },
       "output_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string"}, "group_id": {"type": "string"}, "removed": {"type": "boolean"}}
+        "properties": {
+          "user_id": {"type": "string"},
+          "group_id": {"type": "string"},
+          "removed": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when they were not in the group"}
+        }
       },
-      "classes": {"user_id": "identifier", "group_id": "identifier", "removed": "organisational"},
+      "classes": {"user_id": "identifier", "group_id": "identifier", "removed": "organisational", "changed": "organisational"},
       "require": ["user_id", "group_id"],
       "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/groups'"},
         {
+          "name": "set",
           "method": "DELETE",
           "path": "'/users/' + seg(input.user_id) + '/groups'",
           "json": "{'groupid': input.group_id}"
         }
       ],
-      "output": "{'user_id': input.user_id, 'group_id': input.group_id, 'removed': true}"
+      "output": "{'user_id': input.user_id, 'group_id': input.group_id, 'removed': true, 'changed': (input.group_id in get(r.now.body, 'ocs.data.groups', []))}",
+      "undo": "add_to_group",
+      "preview": {
+        "read": "get_group_member",
+        "input": "{'user_id': input.user_id, 'group_id': input.group_id}",
+        "target": "before != null && before.display_name != '' ? before.display_name + ' (' + input.user_id + ')' : text(input.user_id)",
+        "rows": "[{'field': 'Group', 'before': before != null && !before.member ? '' : input.group_id, 'after': ''}]"
+      }
     },
     "list_groups": {
       "title": "List groups",
@@ -355,9 +563,24 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "query": {"type": "string", "description": "text to search for in group ids; all groups when empty"},
-          "limit": {"type": "integer", "description": "how many groups to return; 100 when empty"},
-          "offset": {"type": "integer", "description": "how many groups to skip; 0 when empty"}
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "text to search for in group ids; all groups when empty",
+            "x-help": "Text to look for in group names; all groups when empty."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many groups to return; 100 when empty",
+            "x-help": "How many groups to show; 100 when empty."
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many groups to skip; 0 when empty",
+            "x-help": "Only for a long list: how many to skip, as the answer before gave it."
+          }
         }
       },
       "output_schema": {
@@ -380,13 +603,61 @@
       ],
       "output": "cel.bind(gs, get(r.list.body, 'ocs.data.groups', []), {'groups': gs, 'next_offset': size(gs) >= int(input.limit) ? dyn(int(input.offset) + size(gs)) : null, 'count': size(gs)})"
     },
+    "list_changeable_groups": {
+      "title": "See which groups can be changed",
+      "description": "Lists every group and says whether people can be added to it and taken out. A group that comes from a directory, such as LDAP, is changed only there.",
+      "read_only": true,
+      "input_schema": {"type": "object", "properties": {}},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "group_id": {"type": "string"},
+                "can_add": {"type": "boolean", "description": "false when nobody can be added in Nextcloud"},
+                "can_remove": {"type": "boolean", "description": "false when nobody can be taken out in Nextcloud"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "known": {
+            "type": "boolean",
+            "description": "false when Nextcloud does not tell this account which groups can be changed; every group is then listed as one that can"
+          }
+        }
+      },
+      "classes": {
+        "group_id": "identifier",
+        "can_add": "organisational",
+        "can_remove": "organisational",
+        "groups": "identifier",
+        "count": "organisational",
+        "known": "organisational"
+      },
+      "requests": [
+        {"name": "details", "method": "GET", "path": "'/groups/details'", "ok_status": [403]},
+        {"name": "names", "when": "r.details.status == 403.0", "method": "GET", "path": "'/groups'"}
+      ],
+      "output": "cel.bind(gs, 'names' in r ? get(r.names.body, 'ocs.data.groups', []).map(g, {'group_id': text(g), 'can_add': true, 'can_remove': true}) : objects(get(r.details.body, 'ocs.data.groups')).map(g, {'group_id': text(g.id), 'can_add': get(g, 'canAdd') == true, 'can_remove': get(g, 'canRemove') == true}), {'groups': gs, 'count': size(gs), 'known': !('names' in r)})"
+    },
     "list_group_members": {
       "title": "List the members of a group",
       "description": "Lists the account ids in a group.",
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"group_id": {"type": "string", "description": "the group id, such as staff"}},
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, such as staff",
+            "x-help": "The group whose members to list.",
+            "x-kind": "group"
+          }
+        },
         "required": ["group_id"]
       },
       "output_schema": {
@@ -402,14 +673,63 @@
       "requests": [{"name": "list", "method": "GET", "path": "'/groups/' + seg(input.group_id) + '/users'"}],
       "output": "cel.bind(us, get(r.list.body, 'ocs.data.users', []), {'group_id': input.group_id, 'members': us, 'count': size(us)})"
     },
+    "get_group_member": {
+      "title": "See if someone is in a group",
+      "description": "Says whether a person is in a group, with their name.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the account id (the login name), such as ada",
+            "x-help": "The person to look for.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, such as staff",
+            "x-help": "The group to look in.",
+            "x-kind": "group"
+          }
+        },
+        "required": ["user_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "display_name": {"type": "string"},
+          "group_id": {"type": "string"},
+          "member": {"type": "boolean", "description": "true when they are in the group"}
+        }
+      },
+      "classes": {"user_id": "identifier", "display_name": "personal", "group_id": "identifier", "member": "organisational"},
+      "require": ["user_id", "group_id"],
+      "requests": [{"name": "get", "method": "GET", "path": "'/users/' + seg(input.user_id)"}],
+      "output": "cel.bind(u, obj(get(r.get.body, 'ocs.data')), {'user_id': text(get(u, 'id', input.user_id)), 'display_name': text(get(u, 'displayname')), 'group_id': input.group_id, 'member': input.group_id in get(u, 'groups', [])})"
+    },
     "create_group": {
       "title": "Create a group",
       "description": "Creates a group.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "group_id": {"type": "string", "description": "the group id, such as staff"},
-          "display_name": {"type": "string", "description": "the name shown, such as Staff"}
+          "group_id": {
+            "type": "string",
+            "title": "Group name",
+            "description": "the group id, such as staff",
+            "x-help": "The name that identifies the group, such as staff."
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display name",
+            "description": "the name shown, such as Staff",
+            "x-help": "The name shown, such as Staff."
+          }
         },
         "required": ["group_id"]
       },
@@ -428,7 +748,7 @@
     },
     "server_status": {
       "title": "Check the server",
-      "description": "Gives the Nextcloud version and whether an update is out, free disk space, how many people have accounts and were active, how many files and shares there are (public links included, for everyone), and which apps have updates. Needs the Monitoring app (serverinfo), which Nextcloud turns on by default.",
+      "description": "Gives version and available update, free disk space, accounts and activity, files and shares (public links included), and app updates. Needs the Monitoring app.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -538,7 +858,7 @@
     },
     "list_apps": {
       "title": "List apps",
-      "description": "Lists the installed apps and whether each is turned on. Updating apps is not in Nextcloud's API: Check the server says which have updates, and an administrator installs them under Apps.",
+      "description": "Lists installed apps and whether each is on. Nextcloud's API cannot update apps: \"Check the server\" shows which have updates; an administrator installs them.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -596,6 +916,59 @@
       ],
       "output": "cel.bind(on, get(r.on.body, 'ocs.data.apps', []), cel.bind(off, get(r.off.body, 'ocs.data.apps', []), {'apps': on.map(a, {'app': a, 'enabled': true}) + off.map(a, {'app': a, 'enabled': false}), 'enabled_count': size(on), 'disabled_count': size(off)}))"
     },
+    "get_app": {
+      "title": "See if an app is on",
+      "description": "Says whether an app is installed and on, and for which groups when it is not on for everyone.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "title": "App",
+            "description": "the app's id, from List apps, such as calendar",
+            "x-help": "The app's short name, as \"List apps\" shows it, such as calendar."
+          }
+        },
+        "required": ["app"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "app": {"type": "string"},
+          "installed": {"type": "boolean"},
+          "state": {"type": "string", "description": "on, off, or limited (on only for some groups)"},
+          "only_groups": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "the groups it is on for, when it is limited"
+          }
+        }
+      },
+      "classes": {
+        "app": "organisational",
+        "installed": "organisational",
+        "state": "organisational",
+        "only_groups": "organisational"
+      },
+      "require": ["app"],
+      "checks": [
+        {
+          "if": "!text(input.app).matches('^[a-z0-9_]+$')",
+          "error": "'Give the app id as List apps gives it, such as calendar.'"
+        }
+      ],
+      "vars": [{"name": "root", "expr": "'/ocs/v2.php'"}],
+      "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/apps/provisioning_api/api/v1/config/apps/' + seg(text(input.app)) + '/enabled'"
+        },
+        {"name": "info", "method": "GET", "path": "'/cloud/apps/' + seg(text(input.app))", "ok_status": [404]}
+      ],
+      "output": "{'app': text(input.app), 'installed': r.info.status != 404.0, 'state': text(get(r.now.body, 'ocs.data.data')) == 'yes' ? 'on' : text(get(r.now.body, 'ocs.data.data')).startsWith('[') ? 'limited' : 'off', 'only_groups': cel.bind(g, text(get(r.now.body, 'ocs.data.data')), g.startsWith('[\"') ? g.substring(2, size(g) - 2).replace('\\\\/', '/').split('\",\"') : [])}"
+    },
     "enable_app": {
       "title": "Turn an app on",
       "description": "Turns an installed app on for everyone. An app that is not installed is downloaded from the Nextcloud app store first.",
@@ -604,12 +977,12 @@
         "properties": {
           "app": {
             "type": "string",
-            "description": "the app's id, from List apps, such as calendar"
+            "title": "App",
+            "description": "the app's id, from List apps, such as calendar",
+            "x-help": "The app's short name, as \"List apps\" shows it, such as calendar."
           }
         },
-        "required": [
-          "app"
-        ]
+        "required": ["app"]
       },
       "output_schema": {
         "type": "object",
@@ -619,12 +992,22 @@
           },
           "enabled": {
             "type": "boolean"
-          }
+          },
+          "previous_state": {"type": "string", "description": "what it was before: on, off, or limited (on only for some groups)"},
+          "previous_groups": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "the groups it was on for, when it was limited"
+          },
+          "changed": {"type": "boolean", "description": "false when it already was on for everyone"}
         }
       },
       "classes": {
         "app": "organisational",
-        "enabled": "organisational"
+        "enabled": "organisational",
+        "previous_state": "organisational",
+        "previous_groups": "organisational",
+        "changed": "organisational"
       },
       "require": [
         "app"
@@ -635,21 +1018,29 @@
           "error": "'Give the app id as List apps gives it, such as calendar.'"
         }
       ],
+      "vars": [{"name": "root", "expr": "'/ocs/v2.php'"}],
       "requests": [
         {
+          "name": "now",
+          "method": "GET",
+          "path": "'/apps/provisioning_api/api/v1/config/apps/' + seg(text(input.app)) + '/enabled'"
+        },
+        {
           "name": "change",
+          "when": "text(get(r.now.body, 'ocs.data.data')) != 'yes'",
           "method": "POST",
-          "path": "'/apps/' + seg(text(input.app))"
+          "path": "'/cloud/apps/' + seg(text(input.app))"
         }
       ],
-      "output": "{'app': text(input.app), 'enabled': true}",
+      "output": "{'app': text(input.app), 'enabled': true, 'previous_state': text(get(r.now.body, 'ocs.data.data')) == 'yes' ? 'on' : text(get(r.now.body, 'ocs.data.data')).startsWith('[') ? 'limited' : 'off', 'previous_groups': cel.bind(g, text(get(r.now.body, 'ocs.data.data')), g.startsWith('[\"') ? g.substring(2, size(g) - 2).replace('\\\\/', '/').split('\",\"') : []), 'changed': 'change' in r}",
       "preview": {
-        "read": "list_apps",
-        "input": "{}",
+        "read": "get_app",
+        "input": "{'app': input.app}",
         "target": "text(input.app)",
-        "rows": "cel.bind(a, before == null ? [] : before.apps.filter(x, x.app == input.app), [{'field': 'App', 'before': size(a) == 0 ? 'not installed' : (a[0].enabled ? 'on' : 'off'), 'after': 'on'}])"
+        "rows": "[{'field': 'App', 'before': before == null ? '' : before.state == 'limited' ? 'on, only for some groups' : before.state == 'on' ? 'on' : before.installed ? 'off' : 'not installed', 'after': 'on'}] + (before != null && before.state == 'limited' ? [{'field': 'Groups', 'before': before.only_groups, 'after': 'everyone'}] : [])"
       },
-      "undo": "disable_app"
+      "undo": {"action": "restore_app", "input": {"app": "input.app", "state": "out.previous_state"}},
+      "undo_note": "An app that was on only for some groups is not put back: Nextcloud lets no program limit an app to groups, so set it under Apps in Nextcloud. An app that was downloaded stays installed, turned off."
     },
     "disable_app": {
       "title": "Turn an app off",
@@ -659,12 +1050,12 @@
         "properties": {
           "app": {
             "type": "string",
-            "description": "the app's id, from List apps, such as calendar"
+            "title": "App",
+            "description": "the app's id, from List apps, such as calendar",
+            "x-help": "The app's short name, as \"List apps\" shows it, such as calendar."
           }
         },
-        "required": [
-          "app"
-        ]
+        "required": ["app"]
       },
       "output_schema": {
         "type": "object",
@@ -674,12 +1065,22 @@
           },
           "enabled": {
             "type": "boolean"
-          }
+          },
+          "previous_state": {"type": "string", "description": "what it was before: on, off, or limited (on only for some groups)"},
+          "previous_groups": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "the groups it was on for, when it was limited"
+          },
+          "changed": {"type": "boolean", "description": "false when it already was off"}
         }
       },
       "classes": {
         "app": "organisational",
-        "enabled": "organisational"
+        "enabled": "organisational",
+        "previous_state": "organisational",
+        "previous_groups": "organisational",
+        "changed": "organisational"
       },
       "require": [
         "app"
@@ -690,38 +1091,163 @@
           "error": "'Give the app id as List apps gives it, such as calendar.'"
         }
       ],
+      "vars": [{"name": "root", "expr": "'/ocs/v2.php'"}],
       "requests": [
         {
+          "name": "now",
+          "method": "GET",
+          "path": "'/apps/provisioning_api/api/v1/config/apps/' + seg(text(input.app)) + '/enabled'"
+        },
+        {
           "name": "change",
+          "when": "text(get(r.now.body, 'ocs.data.data')) == 'yes' || text(get(r.now.body, 'ocs.data.data')).startsWith('[')",
           "method": "DELETE",
-          "path": "'/apps/' + seg(text(input.app))"
+          "path": "'/cloud/apps/' + seg(text(input.app))"
+        },
+        {
+          "name": "info",
+          "method": "GET",
+          "path": "'/cloud/apps/' + seg(text(input.app))",
+          "ok_status": [404],
+          "when": "!('change' in r)",
+          "after": [
+            {
+              "if": "r.info.status == 404.0",
+              "error": "'There is no app ' + text(input.app) + ' in Nextcloud.'",
+              "code": "not_found"
+            }
+          ]
         }
       ],
-      "output": "{'app': text(input.app), 'enabled': false}",
+      "output": "{'app': text(input.app), 'enabled': false, 'previous_state': text(get(r.now.body, 'ocs.data.data')) == 'yes' ? 'on' : text(get(r.now.body, 'ocs.data.data')).startsWith('[') ? 'limited' : 'off', 'previous_groups': cel.bind(g, text(get(r.now.body, 'ocs.data.data')), g.startsWith('[\"') ? g.substring(2, size(g) - 2).replace('\\\\/', '/').split('\",\"') : []), 'changed': 'change' in r}",
       "preview": {
-        "read": "list_apps",
-        "input": "{}",
+        "read": "get_app",
+        "input": "{'app': input.app}",
         "target": "text(input.app)",
-        "rows": "cel.bind(a, before == null ? [] : before.apps.filter(x, x.app == input.app), [{'field': 'App', 'before': size(a) == 0 ? 'not installed' : (a[0].enabled ? 'on' : 'off'), 'after': 'off'}])"
+        "rows": "[{'field': 'App', 'before': before == null ? '' : before.state == 'limited' ? 'on, only for some groups' : before.state == 'on' ? 'on' : before.installed ? 'off' : 'not installed', 'after': 'off'}] + (before != null && before.state == 'limited' ? [{'field': 'Groups', 'before': before.only_groups, 'after': ''}] : [])"
       },
-      "undo": "enable_app"
+      "undo": {"action": "restore_app", "input": {"app": "input.app", "state": "out.previous_state"}},
+      "undo_note": "An app that was on only for some groups is not put back: Nextcloud lets no program limit an app to groups, so set it under Apps in Nextcloud."
+    },
+    "restore_app": {
+      "title": "Set an app on or off",
+      "description": "Turns an installed app on for everyone, or off. Nextcloud lets no program limit an app to groups.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "title": "App",
+            "description": "the app's id, from List apps, such as calendar",
+            "x-help": "The app's short name, as \"List apps\" shows it, such as calendar."
+          },
+          "state": {
+            "type": "string",
+            "title": "App state",
+            "description": "on (for everyone) or off",
+            "x-help": "On is for everyone.",
+            "enum": ["on", "off"],
+            "x-options": {"on": "On", "off": "Off"}
+          }
+        },
+        "required": ["app", "state"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "app": {"type": "string"},
+          "enabled": {"type": "boolean"},
+          "previous_state": {"type": "string", "description": "what it was before: on, off, or limited (on only for some groups)"},
+          "previous_groups": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "the groups it was on for, when it was limited"
+          },
+          "changed": {"type": "boolean", "description": "false when it already was so"}
+        }
+      },
+      "classes": {
+        "app": "organisational",
+        "enabled": "organisational",
+        "previous_state": "organisational",
+        "previous_groups": "organisational",
+        "changed": "organisational"
+      },
+      "require": ["app", "state"],
+      "checks": [
+        {
+          "if": "!text(input.app).matches('^[a-z0-9_]+$')",
+          "error": "'Give the app id as List apps gives it, such as calendar.'"
+        },
+        {
+          "if": "text(input.state) == 'limited'",
+          "error": "'The app ' + text(input.app) + ' was on only for some groups. Nextcloud lets no program limit an app to groups, so set it under Apps in Nextcloud.'"
+        },
+        {"if": "!(text(input.state) in ['on', 'off'])", "error": "\"'state' must be on or off\""}
+      ],
+      "vars": [{"name": "root", "expr": "'/ocs/v2.php'"}],
+      "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/apps/provisioning_api/api/v1/config/apps/' + seg(text(input.app)) + '/enabled'"
+        },
+        {
+          "name": "on",
+          "when": "input.state == 'on' && text(get(r.now.body, 'ocs.data.data')) != 'yes'",
+          "method": "POST",
+          "path": "'/cloud/apps/' + seg(text(input.app))"
+        },
+        {
+          "name": "off",
+          "when": "input.state == 'off' && (text(get(r.now.body, 'ocs.data.data')) == 'yes' || text(get(r.now.body, 'ocs.data.data')).startsWith('['))",
+          "method": "DELETE",
+          "path": "'/cloud/apps/' + seg(text(input.app))"
+        },
+        {
+          "name": "info",
+          "method": "GET",
+          "path": "'/cloud/apps/' + seg(text(input.app))",
+          "ok_status": [404],
+          "when": "!('on' in r) && !('off' in r)",
+          "after": [
+            {
+              "if": "r.info.status == 404.0",
+              "error": "'There is no app ' + text(input.app) + ' in Nextcloud.'",
+              "code": "not_found"
+            }
+          ]
+        }
+      ],
+      "output": "{'app': text(input.app), 'enabled': input.state == 'on', 'previous_state': text(get(r.now.body, 'ocs.data.data')) == 'yes' ? 'on' : text(get(r.now.body, 'ocs.data.data')).startsWith('[') ? 'limited' : 'off', 'previous_groups': cel.bind(g, text(get(r.now.body, 'ocs.data.data')), g.startsWith('[\"') ? g.substring(2, size(g) - 2).replace('\\\\/', '/').split('\",\"') : []), 'changed': 'on' in r || 'off' in r}",
+      "preview": {
+        "read": "get_app",
+        "input": "{'app': input.app}",
+        "target": "text(input.app)",
+        "rows": "[{'field': 'App', 'before': before == null ? '' : before.state == 'limited' ? 'on, only for some groups' : before.state == 'on' ? 'on' : before.installed ? 'off' : 'not installed', 'after': input.state == 'on' ? 'on' : 'off'}] + (before != null && before.state == 'limited' ? [{'field': 'Groups', 'before': before.only_groups, 'after': input.state == 'on' ? 'everyone' : ''}] : [])"
+      },
+      "undo_note": "Set the state it had before to undo it."
     },
     "quota_usage": {
       "title": "Check storage per person",
-      "description": "Gives how much storage each person uses and their quota (null when they have none), largest first. It looks at the first max accounts in Nextcloud's order; more is true when there are others it did not look at.",
+      "description": "Gives each person's storage use and quota, if any, largest first. Looks at the first accounts in Nextcloud's order (200 by default) and says if there are more.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "min_percent": {
             "type": "integer",
+            "title": "Minimum percent full",
             "description": "only people using at least this percentage of their quota; everyone when 0 or empty",
+            "x-help": "Only people using at least this share of their quota; everyone when 0 or empty.",
             "minimum": 0,
             "maximum": 100
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "how many people to look at; 200 when empty",
+            "x-help": "How many people to look at; 200 when empty.",
             "minimum": 1,
             "maximum": 1000
           }
@@ -804,18 +1330,22 @@
     },
     "list_shares": {
       "title": "List my shares",
-      "description": "Lists what the connection's account shares, or what is shared with it: with people, groups, by email or as public links. Nextcloud shows nobody else's shares, even to an administrator; Check the server counts everyone's shares and public links.",
+      "description": "Lists what the connection's account shares, or what is shared with it. Nextcloud shows nobody else's shares, even to an admin; \"Check the server\" counts them.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "path": {
             "type": "string",
-            "description": "only the shares of this file or folder, such as /Documents/plan.odt; all when empty"
+            "title": "File or folder",
+            "description": "only the shares of this file or folder, such as /Documents/plan.odt; all when empty",
+            "x-help": "Only the shares of this one, such as /Documents/plan.odt; all when empty."
           },
           "shared_with_me": {
             "type": "boolean",
-            "description": "true lists what others share with the account instead"
+            "title": "Shared with me",
+            "description": "true lists what others share with the account instead",
+            "x-help": "List what others share with the account instead."
           }
         }
       },
@@ -949,12 +1479,13 @@
         "properties": {
           "share_id": {
             "type": "string",
-            "description": "the share's id, from List my shares"
+            "title": "Share",
+            "description": "the share's id, from List my shares",
+            "x-help": "The share to look at.",
+            "x-kind": "file"
           }
         },
-        "required": [
-          "share_id"
-        ]
+        "required": ["share_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1059,20 +1590,25 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "the file or folder, such as /Documents/plan.odt"
+            "title": "File or folder",
+            "description": "the file or folder, such as /Documents/plan.odt",
+            "x-help": "What to share, such as /Documents/plan.odt."
           },
           "password": {
             "type": "string",
-            "description": "a password people must type to open the link; none when empty"
+            "title": "Password",
+            "description": "a password people must type to open the link; none when empty",
+            "x-help": "People must type it to open the link; no password when empty."
           },
           "expires": {
             "type": "string",
-            "description": "the last day the link works, a date such as 2026-12-31; never when empty, unless Nextcloud's sharing settings set one"
+            "title": "Last day",
+            "description": "the last day the link works; never when empty, unless Nextcloud's sharing settings set one",
+            "x-help": "The last day the link works; if empty, it never ends unless Nextcloud's sharing settings set a day.",
+            "format": "date"
           }
         },
-        "required": [
-          "path"
-        ]
+        "required": ["path"]
       },
       "output_schema": {
         "type": "object",
@@ -1176,30 +1712,36 @@
         "target": "text(input.path)",
         "rows": "[[{'field': 'Public link', 'before': '', 'after': 'read only'}], text(input.password) != '' ? [{'field': 'Password', 'before': '', 'after': 'yes'}] : [], text(input.expires) != '' ? [{'field': 'Last day', 'before': '', 'after': text(input.expires)}] : []].flatten()"
       },
-      "undo": "remove_share"
+      "undo": {"action": "remove_share", "input": {"share_id": "out.share_id"}}
     },
     "set_share_expiry": {
       "title": "Change when a share ends",
-      "description": "Sets the last day a share works, or removes it when never is true. Nextcloud's sharing settings may require a last day for public links.",
+      "description": "Sets or removes the last day a share works. Nextcloud's sharing settings may require a last day for public links.",
       "input_schema": {
         "type": "object",
         "properties": {
           "share_id": {
             "type": "string",
-            "description": "the share's id, from List my shares"
+            "title": "Share",
+            "description": "the share's id, from List my shares",
+            "x-help": "The share to change.",
+            "x-kind": "file"
           },
           "expires": {
             "type": "string",
-            "description": "the last day, a date such as 2026-12-31"
+            "title": "Last day",
+            "description": "the last day",
+            "x-help": "The new last day; leave empty when removing it.",
+            "format": "date"
           },
           "never": {
             "type": "boolean",
-            "description": "true removes the last day"
+            "title": "No last day",
+            "description": "true removes the last day",
+            "x-help": "Remove the last day, so the share does not end."
           }
         },
-        "required": [
-          "share_id"
-        ]
+        "required": ["share_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1323,12 +1865,13 @@
         "properties": {
           "share_id": {
             "type": "string",
-            "description": "the share's id, from List my shares"
+            "title": "Share",
+            "description": "the share's id, from List my shares",
+            "x-help": "The share to remove.",
+            "x-kind": "file"
           }
         },
-        "required": [
-          "share_id"
-        ]
+        "required": ["share_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1391,7 +1934,9 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "the folder, such as /Documents; the top folder when empty"
+            "title": "Folder",
+            "description": "the folder, such as /Documents; the top folder when empty",
+            "x-help": "The folder to open, such as /Documents; the top folder when empty."
           }
         }
       },
@@ -1495,11 +2040,28 @@
   "verify_tls": "conn.verify_tls != false",
   "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
   "auth": [{"type": "basic", "username": "text(conn.username)", "password": "text(conn.password)"}],
-  "error_message": "cel.bind(m, get(body, 'ocs.meta.message'), type(m) == string && m != '' ? m : (get(body, 'ocs.meta.statuscode') != null ? 'status ' + text(get(body, 'ocs.meta.statuscode')) + ' (for groups: 102 means the group does not exist, 103 the person does not)' : ''))",
+  "error_message": "cel.bind(m, get(body, 'ocs.meta.message'), type(m) == string && m != '' ? (m == 'Password confirmation is required' ? 'Nextcloud does not let an app password change people, groups or apps. Put the password of the account itself in the connection; it needs two-factor sign-in turned off.' : m) : (get(body, 'ocs.meta.statuscode') != null ? 'status ' + text(get(body, 'ocs.meta.statuscode')) + ' (for groups: 102 means the group does not exist, 103 the person does not)' : ''))",
   "headers": {"OCS-APIRequest": "'true'"},
   "test": {
-    "requests": [{"name": "me", "method": "GET", "path": "'/user'"}],
-    "output": "{'ok': true, 'username': get(r.me.body, 'ocs.data.id'), 'groups': get(r.me.body, 'ocs.data.groups', [])}"
+    "requests": [
+      {
+        "name": "me",
+        "method": "GET",
+        "path": "'/user'"
+      },
+      {
+        "name": "confirm",
+        "method": "PUT",
+        "path": "'/users/' + seg(text(get(r.me.body, 'ocs.data.id')))",
+        "form": {
+          "key": "'incentru-check'",
+          "value": "''"
+        },
+        "ok_status": [400, 403],
+        "optional": true
+      }
+    ],
+    "output": "cel.bind(who, text(get(r.me.body, 'ocs.data.id')), cel.bind(groups, asList(get(r.me.body, 'ocs.data.groups', [])), cel.bind(admin, 'admin' in groups, cel.bind(sub, size(asList(get(r.me.body, 'ocs.data.subadmin', []))) > 0, cel.bind(st, has(r.confirm) ? int(r.confirm.status) : 0, cel.bind(app, st == 403 && get(r.confirm.body, 'ocs.meta.message') == 'Password confirmation is required', {'ok': true, 'username': get(r.me.body, 'ocs.data.id'), 'groups': get(r.me.body, 'ocs.data.groups', []), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Nextcloud', 'detail': host(text(conn.base_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in', 'detail': who}] + (app || st == 400 ? [probe('allow.accounts', !app && (admin || sub), 'Can change people', app ? \"Can't change people: this is an app password\" : \"Can't change people: the account is not an administrator or a subadmin\", app ? 'This is an app password, and Nextcloud does not let one change people. Put the password of the account itself in the connection; it needs two-factor sign-in turned off.' : 'Add the account to the admin group, or make it a subadmin of the groups it should manage.', ['create_user', 'update_user', 'enable_user', 'disable_user', 'delete_user', 'add_to_group', 'remove_from_group']), probe('allow.server', !app && admin, 'Can create groups and turn apps on and off', app ? \"Can't create groups or turn apps on and off: this is an app password\" : \"Can't create groups or turn apps on and off: the account is not an administrator\", app ? 'This is an app password, and Nextcloud does not let one change groups or apps. Put the password of the account itself in the connection; it needs two-factor sign-in turned off.' : 'Add the account to the admin group.', ['create_group', 'enable_app', 'disable_app', 'restore_app'])] : [])}))))))"
   },
   "tasks": [
     {
@@ -1509,6 +2071,36 @@
       "actions": [
         "list_groups",
         "list_group_members"
+      ],
+      "description": "List the people in one group.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "group",
+          "label": "Which group",
+          "type": "group"
+        }
+      ],
+      "steps": [
+        {
+          "key": "members",
+          "title": "List the members",
+          "action": "list_group_members",
+          "when": "input.group.id != ''",
+          "input": {
+            "group_id": "input.group.id"
+          },
+          "show": {
+            "label": "Members",
+            "rows": "out.members",
+            "columns": [
+              {
+                "label": "Account",
+                "value": "row"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -1518,6 +2110,74 @@
       "actions": [
         "create_user",
         "add_to_group"
+      ],
+      "description": "Make a Nextcloud account for someone, with a password or an email link, and put it in a group.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "user_id",
+          "label": "Username",
+          "help": "What they type to sign in, such as jordan.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "name",
+          "label": "Full name",
+          "type": "text"
+        },
+        {
+          "key": "email",
+          "label": "Email",
+          "type": "text"
+        },
+        {
+          "key": "password",
+          "label": "Password",
+          "help": "Leave it empty to have Nextcloud email them a link to set one. Otherwise give it to them in person or by phone, never by email.",
+          "type": "password"
+        },
+        {
+          "key": "group",
+          "label": "Group to put them in",
+          "type": "group"
+        }
+      ],
+      "steps": [
+        {
+          "key": "create",
+          "title": "Create the account",
+          "action": "create_user",
+          "input": {
+            "user_id": "input.user_id",
+            "display_name": "input.name",
+            "email": "input.email",
+            "password": "input.password"
+          },
+          "undo": {
+            "action": "delete_user",
+            "input": {
+              "user_id": "input.user_id"
+            }
+          }
+        },
+        {
+          "key": "group",
+          "title": "Put it in the group",
+          "action": "add_to_group",
+          "when": "input.group.id != ''",
+          "input": {
+            "user_id": "input.user_id",
+            "group_id": "input.group.id"
+          },
+          "undo": {
+            "action": "remove_from_group",
+            "input": {
+              "user_id": "input.user_id",
+              "group_id": "input.group_id"
+            }
+          }
+        }
       ]
     },
     {
@@ -1527,11 +2187,380 @@
       "actions": [
         "find_users",
         "disable_user"
+      ],
+      "description": "Disable the account of someone who left. Their files stay.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who left",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "off",
+          "title": "Disable the account",
+          "action": "disable_user",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          },
+          "undo": {
+            "action": "enable_user",
+            "input": {
+              "user_id": "input.user_id"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "change_groups",
+      "title": "Change someone's groups",
+      "description": "Add a person to a group, take them out of another, or both.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "add",
+          "label": "Group to add them to",
+          "type": "group"
+        },
+        {
+          "key": "remove",
+          "label": "Group to take them out of",
+          "type": "group"
+        }
+      ],
+      "steps": [
+        {
+          "key": "add",
+          "title": "Add them to the group",
+          "action": "add_to_group",
+          "when": "input.add.id != ''",
+          "input": {
+            "user_id": "input.person.id",
+            "group_id": "input.add.id"
+          },
+          "undo": {
+            "action": "remove_from_group",
+            "input": {
+              "user_id": "input.user_id",
+              "group_id": "input.group_id"
+            }
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Take them out of the group",
+          "action": "remove_from_group",
+          "when": "input.remove.id != ''",
+          "input": {
+            "user_id": "input.person.id",
+            "group_id": "input.remove.id"
+          },
+          "undo": {
+            "action": "add_to_group",
+            "input": {
+              "user_id": "input.user_id",
+              "group_id": "input.group_id"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "storage",
+      "title": "See who uses the most storage",
+      "description": "List the people closest to their storage limit, with how much they use.",
+      "family": "files",
+      "inputs": [
+        {
+          "key": "min_percent",
+          "label": "Using at least (% of their limit)",
+          "help": "0 lists everyone.",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "steps": [
+        {
+          "key": "usage",
+          "title": "Check the storage of each person",
+          "action": "quota_usage",
+          "input": {
+            "min_percent": "int(input.min_percent)"
+          },
+          "show": {
+            "label": "Storage per person",
+            "rows": "out.people",
+            "columns": [
+              {
+                "label": "Name",
+                "value": "row.display_name"
+              },
+              {
+                "label": "Account",
+                "value": "row.user_id"
+              },
+              {
+                "label": "Used (GB)",
+                "value": "row.used_gb"
+              },
+              {
+                "label": "Limit (GB)",
+                "value": "row.quota_gb"
+              },
+              {
+                "label": "Used (%)",
+                "value": "row.percent"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "shared_links",
+      "title": "Files anyone can open",
+      "description": "List the public links of the connection's account and, if you choose, remove them.",
+      "family": "files",
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the public links",
+          "action": "list_shares",
+          "input": {},
+          "show": {
+            "label": "Public links",
+            "rows": "out.shares.filter(s, s.kind == 'public link')",
+            "columns": [
+              {
+                "label": "File or folder",
+                "value": "row.path"
+              },
+              {
+                "label": "Link",
+                "value": "row.link"
+              },
+              {
+                "label": "Expires",
+                "value": "row.expires"
+              }
+            ]
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Remove these links",
+          "action": "remove_share",
+          "optional": true,
+          "off": true,
+          "when": "steps.find.ok",
+          "each": "steps.find.out.shares.filter(s, s.kind == 'public link')",
+          "input": {
+            "share_id": "item.share_id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Turn off their Nextcloud account",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "off",
+          "title": "Disable the account",
+          "action": "disable_user",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          },
+          "undo": {
+            "action": "enable_user",
+            "input": {
+              "user_id": "input.user_id"
+            }
+          }
+        },
+        {
+          "key": "groups",
+          "title": "Remove them from their groups",
+          "action": "remove_from_group",
+          "optional": true,
+          "when": "input.person.found",
+          "each": "input.person.groups",
+          "input": {
+            "user_id": "input.person.id",
+            "group_id": "item"
+          },
+          "undo": {
+            "action": "add_to_group",
+            "input": {
+              "user_id": "input.user_id",
+              "group_id": "input.group_id"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Nextcloud account",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.base_url, '/')",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "get_user",
+          "input": {"user_id": "input.login"},
+          "taken": "out.found ? input.login : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "find_users",
+          "input": {"query": "input.email"},
+          "taken": "out.users.exists(u, text(u.email).lowerAscii() == input.email.lowerAscii()) ? input.email : ''"
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_user",
+          "input": {
+            "user_id": "input.login",
+            "password": "input.password",
+            "display_name": "(input.first_name + ' ' + input.last_name).trim()",
+            "email": "input.email"
+          },
+          "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}}
+        },
+        {
+          "key": "groups",
+          "title": "Add them to the same groups",
+          "action": "add_to_group",
+          "input": {"user_id": "steps.create.out.user_id", "group_id": "item"},
+          "each": "input.colleague.groups",
+          "optional": true,
+          "undo": {"action": "remove_from_group", "input": {"user_id": "input.user_id", "group_id": "input.group_id"}}
+        },
+        {
+          "key": "admin",
+          "title": "Give them administrator rights",
+          "action": "add_to_group",
+          "input": {"user_id": "steps.create.out.user_id", "group_id": "item"},
+          "each": "input.colleague.admin_groups",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "undo": {"action": "remove_from_group", "input": {"user_id": "input.user_id", "group_id": "input.group_id"}}
+        }
+      ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their groups",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "check",
+          "title": "Check which groups can be changed",
+          "action": "list_changeable_groups",
+          "input": {},
+          "show": {
+            "label": "Groups that only the directory changes",
+            "rows": "cel.bind(old, input.person.old_groups + input.person.old_admin_groups, cel.bind(new, input.person.new_groups + input.person.new_admin_groups, out.groups.filter(g, !g.can_remove && g.group_id in old || !g.can_add && g.group_id in new)))",
+            "columns": [{"label": "Group", "value": "row.group_id"}]
+          }
+        },
+        {
+          "key": "leave",
+          "title": "Take them out of the old team's groups",
+          "action": "remove_from_group",
+          "each": "get(steps.check, 'out.groups', []).filter(g, g.can_remove && g.group_id in input.person.old_groups).map(g, g.group_id)",
+          "optional": true,
+          "input": {"user_id": "input.person.id", "group_id": "item"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "remove_from_group",
+          "each": "get(steps.check, 'out.groups', []).filter(g, g.can_remove && g.group_id in input.person.old_admin_groups).map(g, g.group_id)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"user_id": "input.person.id", "group_id": "item"}
+        },
+        {
+          "key": "join",
+          "title": "Add them to the new team's groups",
+          "action": "add_to_group",
+          "each": "get(steps.check, 'out.groups', []).filter(g, g.can_add && g.group_id in input.person.new_groups).map(g, g.group_id)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"user_id": "input.person.id", "group_id": "item"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "add_to_group",
+          "each": "get(steps.check, 'out.groups', []).filter(g, g.can_add && g.group_id in input.person.new_admin_groups).map(g, g.group_id)",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"user_id": "input.person.id", "group_id": "item"}
+        }
       ]
     }
   ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "person", "label": "People", "action": "find_users",
+        "input": {"limit": "100"},
+        "rows": "out.users",
+        "next": {"input": "offset", "value": "out.next_offset"},
+        "fields": {"id": "row.user_id", "title": "first([row.display_name, row.user_id])", "email": "row.email",
+                   "login": "row.user_id", "off": "row.enabled == null ? null : dyn(row.enabled == false)", "admin": "row.groups == null ? null : dyn('admin' in row.groups)",
+                   "groups": "row.groups", "last_sign_in": "row.last_login > 0 ? row.last_login : null"}
+      },
+      {
+        "kind": "group", "label": "Groups", "action": "list_groups",
+        "input": {"limit": "100"},
+        "rows": "out.groups",
+        "next": {"input": "offset", "value": "out.next_offset"},
+        "fields": {"id": "row", "title": "row"}
+      },
+      {
+        "kind": "file", "label": "Shared files", "action": "list_shares",
+        "rows": "out.shares",
+        "fields": {"id": "row.share_id", "title": "first([row.path, row.share_id])", "created": "row.created", "url": "row.link"},
+        "facts": [
+          {"label": "Shared with", "value": "first([row.shared_with_name, row.shared_with, 'anyone with the link'])"},
+          {"label": "Share type", "value": "row.kind"},
+          {"label": "Permissions", "value": "row.can_edit ? 'can edit' : 'read only'"},
+          {"label": "Expires", "value": "first([row.expires, 'never'])"}
+        ],
+        "links": [{"label": "Owner", "kind": "person", "value": "row.owner"}]
+      }
+    ]
+  },
   "translations": {
     "ro": {
+      "Storage nearly full": "Spațiu aproape plin",
+      "People in {system} who have used at least 90% of their storage: {count}": "Persoane din {system} care au folosit cel puțin 90% din spațiul lor: {count}",
+      "New public links in {system}: {count}": "Linkuri publice noi în {system}: {count}",
+      "New admins": "Administratori noi",
+      "People made admins in {system}: {count}": "Persoane care au primit drepturi de administrator în {system}: {count}",
       "Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.": "Administrează conturile, grupurile, aplicațiile și partajările tale din Nextcloud și verifică serverul, spațiul folosit de fiecare persoană și dimensiunile dosarelor.",
       "Server address": "Adresa serverului",
       "The address you open Nextcloud at in your browser, without anything after the host name.": "Adresa la care deschizi Nextcloud în browser, fără nimic după numele gazdei.",
@@ -1539,23 +2568,13 @@
       "Username": "Nume de utilizator",
       "The username of an administrator account, or of a subadmin for the groups it manages. incentru acts as this account.": "Numele de utilizator al unui cont de administrator sau al unui subadmin pentru grupurile pe care le gestionează. incentru acționează ca acest cont.",
       "incentru": "incentru",
-      "App password": "Parolă de aplicație",
-      "A password Nextcloud makes for incentru, separate from the account password. You can remove it later under the same Security page. The account password also works, but does not if two-factor sign-in is on.": "O parolă pe care Nextcloud o creează pentru incentru, separată de parola contului. O poți elimina mai târziu din aceeași pagină Security. Merge și parola contului, dar nu dacă autentificarea în doi pași este activată.",
-      "Profile picture (top right) → Personal settings → Security: at the bottom, type incentru as the app name and click Create new app password.": "Profile picture (top right) → Personal settings → Security: jos, scrie incentru ca nume de aplicație și apasă Create new app password.",
-      "xxxxx-xxxxx-xxxxx-xxxxx-xxxxx": "xxxxx-xxxxx-xxxxx-xxxxx-xxxxx",
-      "Make one in Nextcloud": "Creează una în Nextcloud",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
       "Verify TLS certificate": "Verifică certificatul TLS",
       "Leave on. Turn off only for a test system that uses a certificate it made itself.": "Lasă pornit. Oprește doar pentru un sistem de test care folosește un certificat creat de el însuși.",
       "CA certificate": "Certificat CA",
       "A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities.": "O autoritate de certificare PEM în care să ai încredere, pentru un server al cărui certificat a fost semnat de o autoritate privată. Dacă o lași goală, se folosesc autoritățile din sistem.",
-      "Create a Nextcloud account for incentru and add it to the admin group, or make it a subadmin of the groups it should manage.": "Creează un cont Nextcloud pentru incentru și adaugă-l în grupul admin sau fă-l subadmin al grupurilor pe care trebuie să le gestioneze.",
-      "Sign in as that account, click the profile picture at the top right and open Personal settings → Security.": "Autentifică-te cu acel cont, apasă poza de profil din dreapta sus și deschide Personal settings → Security.",
-      "At the bottom of the list of devices and sessions, type incentru as the app name and click Create new app password.": "Jos, sub lista de dispozitive și sesiuni, scrie incentru ca nume de aplicație și apasă Create new app password.",
-      "Copy the password straight away, because Nextcloud shows it only once. Paste it here with the username and your server's address.": "Copiază parola imediat, pentru că Nextcloud o arată o singură dată. Lipește-o aici împreună cu numele de utilizator și adresa serverului tău.",
       "Nextcloud did not accept the username and password, or the account may not do this.": "Nextcloud nu a acceptat numele de utilizator și parola sau este posibil ca contul să nu aibă voie să facă asta.",
-      "Make a new app password under Personal settings → Security and paste it here with the account's username. For managing users or groups the account must be an administrator, or a subadmin of those groups.": "Creează o nouă parolă de aplicație în Personal settings → Security și lipește-o aici împreună cu numele de utilizator al contului. Pentru gestionarea utilizatorilor sau a grupurilor, contul trebuie să fie administrator sau subadmin al acelor grupuri.",
       "This address doesn't answer as a Nextcloud server.": "Această adresă nu răspunde ca un server Nextcloud.",
       "Use the address you open Nextcloud at, such as https://files.example.org. If Nextcloud lives in a sub-folder, include it in the address.": "Folosește adresa la care deschizi Nextcloud, de exemplu https://files.example.org. Dacă Nextcloud se află într-un subfolder, include-l în adresă.",
       "See who is in a group": "Vezi cine face parte dintr-un grup",
@@ -1579,11 +2598,11 @@
       "Make a public link": "Creează un link public",
       "Public link": "Link public",
       "read only": "doar citire",
-      "Password": "Parolă",
+      "Password": "Parola",
       "yes": "da",
       "Last day": "Ultima zi",
       "Turn an app off": "Oprește o aplicație",
-      "App": "Aplicație",
+      "App": "Aplicația",
       "not installed": "neinstalată",
       "on": "pornită",
       "off": "oprită",
@@ -1595,12 +2614,249 @@
       "Check storage per person": "Verifică spațiul folosit de fiecare persoană",
       "Stop sharing": "Oprește partajarea",
       "A link can't be brought back: a new one has a new address. Share the file again to give access back.": "Un link nu poate fi readus: unul nou are altă adresă. Partajează din nou fișierul pentru a reda accesul.",
-      "Share": "Partajare",
+      "Share": "Partajarea",
       "removed": "eliminată",
       "Check the server": "Verifică serverul",
       "Change when a share ends": "Schimbă când se încheie o partajare",
       "To undo it, set the share's last day back to what it was.": "Pentru a anula, pune la loc ultima zi a partajării, cea de dinainte.",
-      "never": "niciodată"
+      "never": "niciodată",
+      "People": "Persoane",
+      "Groups": "Grupurile",
+      "Shared files": "Fișiere partajate",
+      "Shared with": "Partajat cu",
+      "Share type": "Tipul partajării",
+      "Permissions": "Permisiuni",
+      "Expires": "Expiră",
+      "Owner": "Proprietar",
+      "List the people in one group.": "Listează persoanele dintr-un grup.",
+      "Which group": "Ce grup",
+      "List the members": "Listează membrii",
+      "Members": "Membri",
+      "Account": "Cont",
+      "Make a Nextcloud account for someone, with a password or an email link, and put it in a group.": "Creează cuiva un cont Nextcloud, cu o parolă sau cu un link prin e-mail, și pune-l într-un grup.",
+      "What they type to sign in, such as jordan.": "Ce scrie persoana ca să se autentifice, de exemplu jordan.",
+      "Full name": "Nume complet",
+      "Email": "Email",
+      "Leave it empty to have Nextcloud email them a link to set one. Otherwise give it to them in person or by phone, never by email.": "Lasă gol ca Nextcloud să-i trimită prin e-mail un link pentru setarea parolei. Altfel, dă-i-o personal sau la telefon, niciodată prin e-mail.",
+      "Group to put them in": "Grupul în care să fie pus",
+      "Create the account": "Creează contul",
+      "Put it in the group": "Pune-l în grup",
+      "Disable the account of someone who left. Their files stay.": "Dezactivează contul cuiva care a plecat. Fișierele rămân.",
+      "Who left": "Cine a plecat",
+      "Disable the account": "Dezactivează contul",
+      "Change someone's groups": "Schimbă grupurile cuiva",
+      "Add a person to a group, take them out of another, or both.": "Adaugă o persoană într-un grup, scoate-o din altul sau amândouă.",
+      "Whose account": "Contul cui",
+      "Group to add them to": "Grupul în care o adaugi",
+      "Group to take them out of": "Grupul din care o scoți",
+      "Add them to the group": "Adaugă persoana în grup",
+      "Take them out of the group": "Scoate persoana din grup",
+      "See who uses the most storage": "Vezi cine folosește cel mai mult spațiu",
+      "List the people closest to their storage limit, with how much they use.": "Listează persoanele cele mai apropiate de limita de spațiu, cu cât folosesc.",
+      "Using at least (% of their limit)": "Folosesc cel puțin (% din limită)",
+      "0 lists everyone.": "0 îi listează pe toți.",
+      "Check the storage of each person": "Verifică spațiul fiecărei persoane",
+      "Storage per person": "Spațiu per persoană",
+      "Name": "Nume",
+      "Used (GB)": "Folosit (GB)",
+      "Limit (GB)": "Limită (GB)",
+      "Used (%)": "Folosit (%)",
+      "Files anyone can open": "Fișiere pe care le poate deschide oricine",
+      "List the public links of the connection's account and, if you choose, remove them.": "Listează linkurile publice ale contului conexiunii și, dacă vrei, elimină-le.",
+      "Find the public links": "Găsește linkurile publice",
+      "Public links": "Linkuri publice",
+      "File or folder": "Fișierul sau dosarul",
+      "Link": "Link",
+      "Remove these links": "Elimină aceste linkuri",
+      "Turn off their Nextcloud account": "Oprește-le contul Nextcloud",
+      "Remove them from their groups": "Scoate-i din grupurile lor",
+      "Accounts unused for 90 days": "Conturi nefolosite de 90 de zile",
+      "Accounts in {system} that haven't been used for 90 days: {count}": "Conturi din {system} care nu au fost folosite de 90 de zile: {count}",
+      "Person": "Persoana",
+      "The person to look at.": "Persoana pe care vrei s-o vezi.",
+      "Reads one person's account: name, email, state, groups and last login.": "Arată contul unei persoane: nume, email, stare, grupuri și ultima autentificare.",
+      "Search": "Caută",
+      "Text to look for in names and emails; all accounts when empty.": "Text căutat în nume și emailuri; toate conturile dacă lași gol.",
+      "How many": "Câte",
+      "How many accounts to show; 50 when empty.": "Câte conturi să fie afișate; 50 dacă lași gol.",
+      "Next part": "Partea următoare",
+      "Only for a long list: how many to skip, as the answer before gave it.": "Doar pentru o listă lungă: câte să fie sărite, cum a dat răspunsul anterior.",
+      "Lists the accounts matching a search text, a page at a time.": "Listează conturile care se potrivesc cu textul căutat, pagină cu pagină.",
+      "Login name": "Numele de utilizator",
+      "The name they sign in with, such as ada; it is also the account id.": "Numele cu care se autentifică, de exemplu ada; e și identificatorul contului.",
+      "The first password; leave empty to have a link sent to their email.": "Prima parolă; lasă gol ca să primească un link pe email.",
+      "Display name": "Numele afișat",
+      "The name shown, such as Ada Example.": "Numele afișat, de exemplu Ada Example.",
+      "Their email address, such as ada@example.org.": "Adresa de email, de exemplu ada@example.org.",
+      "The groups to add the account to.": "Grupurile în care să fie adăugat contul.",
+      "Storage quota": "Spațiul alocat",
+      "How much space they get, such as 5 GB, or none for no limit.": "Cât spațiu primește, de exemplu 5 GB, sau none pentru nelimitat.",
+      "Creates an account. Give a password, or an email address for Nextcloud to send a link to set one.": "Creează un cont. Dă o parolă sau un email, ca Nextcloud să trimită un link pentru setarea ei.",
+      "The person to change.": "Persoana pe care o modifici.",
+      "The new name shown.": "Noul nume afișat.",
+      "The new email address.": "Noua adresă de email.",
+      "The new limit, such as 5 GB, or none for no limit.": "Noua limită, de exemplu 5 GB, sau none pentru nelimitat.",
+      "Changes an account's display name, email address or storage quota.": "Modifică numele afișat, emailul sau spațiul alocat unui cont.",
+      "The person to disable.": "Persoana pe care o dezactivezi.",
+      "Disables an account so the person cannot sign in. Their files are kept.": "Dezactivează un cont, ca persoana să nu se mai poată autentifica. Fișierele ei rămân.",
+      "The person to enable again.": "Persoana pe care o reactivezi.",
+      "Enables a disabled account.": "Reactivează un cont dezactivat.",
+      "The person to delete, with their files.": "Persoana pe care o ștergi, cu tot cu fișiere.",
+      "Deletes an account and its files.": "Șterge un cont împreună cu fișierele lui.",
+      "The person to add.": "Persoana pe care o adaugi.",
+      "Group": "Grupul",
+      "The group to add them to.": "Grupul în care o adaugi.",
+      "Adds an account to a group.": "Adaugă un cont într-un grup.",
+      "The person to remove.": "Persoana pe care o scoți.",
+      "The group to remove them from.": "Grupul din care o scoți.",
+      "Removes an account from a group.": "Scoate un cont dintr-un grup.",
+      "Text to look for in group names; all groups when empty.": "Text căutat în numele grupurilor; toate grupurile dacă lași gol.",
+      "How many groups to show; 100 when empty.": "Câte grupuri să fie afișate; 100 dacă lași gol.",
+      "Lists the groups matching a search text, a page at a time.": "Listează grupurile care se potrivesc cu textul căutat, pagină cu pagină.",
+      "The group whose members to list.": "Grupul ai cărui membri să fie listați.",
+      "Lists the account ids in a group.": "Listează conturile dintr-un grup.",
+      "Group name": "Numele grupului",
+      "The name that identifies the group, such as staff.": "Numele care identifică grupul, de exemplu staff.",
+      "The name shown, such as Staff.": "Numele afișat, de exemplu Staff.",
+      "Creates a group.": "Creează un grup.",
+      "Gives version and available update, free disk space, accounts and activity, files and shares (public links included), and app updates. Needs the Monitoring app.": "Arată versiunea și actualizarea disponibilă, spațiul liber, conturile și activitatea, fișierele, partajările (și linkurile publice) și actualizările de aplicații. Necesită aplicația Monitoring.",
+      "Turns an installed app on for everyone. An app that is not installed is downloaded from the Nextcloud app store first.": "Pornește o aplicație pentru toată lumea. Dacă nu e instalată, se descarcă întâi din magazinul de aplicații Nextcloud.",
+      "Turns an app off for everyone; its data and settings stay.": "Oprește o aplicație pentru toată lumea; datele și setările ei rămân.",
+      "Only people using at least this share of their quota; everyone when 0 or empty.": "Doar cei care folosesc cel puțin atât din spațiul alocat; toți dacă e 0 sau gol.",
+      "How many people to look at; 200 when empty.": "La câte persoane să se uite; 200 dacă lași gol.",
+      "Only the shares of this one, such as /Documents/plan.odt; all when empty.": "Doar partajările acestuia, de exemplu /Documents/plan.odt; toate dacă lași gol.",
+      "Shared with me": "Partajate cu mine",
+      "List what others share with the account instead.": "Listează în schimb ce partajează alții cu acest cont.",
+      "The share to look at.": "Partajarea pe care vrei s-o vezi.",
+      "Gives one share of the connection's account.": "Arată o partajare a contului conexiunii.",
+      "What to share, such as /Documents/plan.odt.": "Ce să partajezi, de exemplu /Documents/plan.odt.",
+      "People must type it to open the link; no password when empty.": "Trebuie introdusă ca să deschizi linkul; fără parolă dacă lași gol.",
+      "The last day the link works; if empty, it never ends unless Nextcloud's sharing settings set a day.": "Ultima zi în care merge linkul; dacă lași gol, nu expiră decât dacă setările de partajare din Nextcloud pun o zi.",
+      "Makes a read-only public link to a file or folder of the connection's account, optionally with a password and a last day. Anyone with the link can open it.": "Creează un link public, doar pentru citire, la un fișier sau dosar, opțional cu parolă și ultima zi. Oricine are linkul îl poate deschide.",
+      "The share to change.": "Partajarea pe care o modifici.",
+      "The new last day; leave empty when removing it.": "Noua ultimă zi; lasă gol când o scoți.",
+      "No last day": "Fără ultimă zi",
+      "Remove the last day, so the share does not end.": "Scoate ultima zi, ca partajarea să nu expire.",
+      "The share to remove.": "Partajarea pe care o elimini.",
+      "Removes a share: the people or the link lose access. The file or folder itself stays.": "Elimină o partajare: persoanele sau linkul pierd accesul. Fișierul sau dosarul rămâne.",
+      "Folder": "Dosarul",
+      "The folder to open, such as /Documents; the top folder when empty.": "Dosarul de deschis, de exemplu /Documents; dosarul principal dacă lași gol.",
+      "Lists the files and folders in a folder of the connection's account, with their sizes (a folder's size includes everything in it).": "Listează fișierele și dosarele dintr-un dosar al contului conexiunii, cu mărimea lor (a unui dosar include tot ce e în el).",
+      "Gives each person's storage use and quota, if any, largest first. Looks at the first accounts in Nextcloud's order (200 by default) and says if there are more.": "Arată cât spațiu folosește fiecare persoană și cât are alocat, începând cu cel mai mare consum. Se uită la primele conturi (implicit 200) și spune dacă mai sunt.",
+      "Sets or removes the last day a share works. Nextcloud's sharing settings may require a last day for public links.": "Stabilește ultima zi în care merge o partajare sau o scoate. Setările Nextcloud pot cere o ultimă zi pentru linkurile publice.",
+      "Lists what the connection's account shares, or what is shared with it. Nextcloud shows nobody else's shares, even to an admin; \"Check the server\" counts them.": "Listează ce partajează contul conexiunii sau ce i se partajează. Nextcloud nu arată partajările altora, nici unui administrator; „Verifică serverul” le numără.",
+      "Lists installed apps and whether each is on. Nextcloud's API cannot update apps: \"Check the server\" shows which have updates; an administrator installs them.": "Listează aplicațiile instalate și dacă sunt pornite. Actualizările le instalează un administrator; „Verifică serverul” arată care au.",
+      "The app's short name, as \"List apps\" shows it, such as calendar.": "Numele scurt al aplicației, cum apare în „Listează aplicațiile”, de exemplu calendar.",
+      "Minimum percent full": "Ocupare minimă (%)",
+      "Undoing it deletes the account and its files.": "Anularea șterge contul și fișierele lui.",
+      "Make their Nextcloud account": "Fă-i contul Nextcloud",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Add them to the same groups": "Adaugă-l în aceleași grupuri",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "See if an app is on": "Vezi dacă o aplicație este pornită",
+      "Set an app on or off": "Pornește sau oprește o aplicație",
+      "Says whether an app is installed and on, and for which groups when it is not on for everyone.": "Spune dacă o aplicație este instalată și pornită și pentru ce grupuri, când nu e pornită pentru toată lumea.",
+      "Turns an installed app on for everyone, or off. Nextcloud lets no program limit an app to groups.": "Pornește o aplicație instalată pentru toată lumea sau o oprește. Nextcloud nu lasă niciun program să limiteze o aplicație la anumite grupuri.",
+      "App state": "Starea aplicației",
+      "On is for everyone.": "Pornită înseamnă pentru toată lumea.",
+      "On": "Pornită",
+      "Off": "Oprită",
+      "on, only for some groups": "pornită, doar pentru unele grupuri",
+      "everyone": "toată lumea",
+      "Set the state it had before to undo it.": "Ca să anulezi, pune starea pe care o avea înainte.",
+      "An app that was on only for some groups is not put back: Nextcloud lets no program limit an app to groups, so set it under Apps in Nextcloud.": "O aplicație pornită doar pentru unele grupuri nu este pusă la loc: Nextcloud nu lasă niciun program să limiteze o aplicație la grupuri, așa că setează asta la Aplicații, în Nextcloud.",
+      "An app that was on only for some groups is not put back: Nextcloud lets no program limit an app to groups, so set it under Apps in Nextcloud. An app that was downloaded stays installed, turned off.": "O aplicație pornită doar pentru unele grupuri nu este pusă la loc: Nextcloud nu lasă niciun program să limiteze o aplicație la grupuri, așa că setează asta la Aplicații, în Nextcloud. O aplicație descărcată rămâne instalată, oprită.",
+      "The account's own password lets incentru do everything the account may do, but Nextcloud refuses it when two-factor sign-in is on. An app password works with two-factor sign-in too, and can read everything and share files, but Nextcloud doesn't let it change people, groups or apps.": "Parola contului îi permite lui incentru să facă tot ce are voie contul, dar Nextcloud o refuză când autentificarea în doi pași este activată. O parolă de aplicație merge și cu autentificarea în doi pași și poate citi tot și partaja fișiere, dar Nextcloud nu îi permite să modifice persoane, grupuri sau aplicații.",
+      "For an app password: profile picture (top right) → Personal settings → Security. At the bottom, type incentru as the app name and click Create new app password.": "Pentru o parolă de aplicație: profile picture (top right) → Personal settings → Security. Jos, scrie incentru ca nume de aplicație și apasă Create new app password.",
+      "Make an app password": "Creează o parolă de aplicație",
+      "The password this makes can't change people, groups or apps. For that, type the account's own password instead.": "Parola creată astfel nu poate modifica persoane, grupuri sau aplicații. Pentru asta, scrie în schimb parola contului.",
+      "a Nextcloud server": "un server Nextcloud",
+      "To read, check and share files: sign in to Nextcloud with the button and approve incentru.": "Ca să citești, să verifici și să partajezi fișiere: conectează-te la Nextcloud cu butonul și aprobă incentru.",
+      "To also change people, groups and apps: make a Nextcloud account for incentru with a long password and without two-factor sign-in, then type its username and password. Nextcloud doesn't let an app password make these changes.": "Ca să modifici și persoane, grupuri și aplicații: creează un cont Nextcloud pentru incentru, cu o parolă lungă și fără autentificare în doi pași, apoi scrie numele lui de utilizator și parola. Nextcloud nu îi permite unei parole de aplicație să facă aceste modificări.",
+      "The account must be in the admin group. A subadmin can manage only the people of its own groups.": "Contul trebuie să fie în grupul admin. Un subadmin poate gestiona doar persoanele din grupurile lui.",
+      "Check the username and password. If two-factor sign-in is on, only an app password works: make one under Personal settings → Security. To change people, groups or apps, use the account's own password: Nextcloud doesn't let an app password do that. The account must also be an administrator, or a subadmin of those groups.": "Verifică numele de utilizator și parola. Dacă autentificarea în doi pași este activată, merge doar o parolă de aplicație: creează una în Personal settings → Security. Ca să modifici persoane, grupuri sau aplicații, folosește parola contului: Nextcloud nu îi permite unei parole de aplicație să facă asta. Contul trebuie să fie și administrator sau subadmin al acelor grupuri.",
+      "Change their groups": "Schimbă-i grupurile",
+      "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Add them to the new team's groups": "Adaugă-l în grupurile echipei noi",
+      "See if someone is in a group": "Vezi dacă cineva este într-un grup",
+      "Says whether a person is in a group, with their name.": "Spune dacă o persoană este într-un grup, cu numele ei.",
+      "The person to look for.": "Persoana de căutat.",
+      "The group to look in.": "Grupul în care să caute.",
+      "See which groups can be changed": "Vezi ce grupuri pot fi schimbate",
+      "Lists every group and says whether people can be added to it and taken out. A group that comes from a directory, such as LDAP, is changed only there.": "Listează toate grupurile și spune dacă se pot adăuga sau scoate persoane. Un grup care vine dintr-un director, cum ar fi LDAP, se schimbă numai acolo.",
+      "Check which groups can be changed": "Verifică ce grupuri pot fi schimbate",
+      "Groups that only the directory changes": "Grupuri pe care le schimbă numai directorul",
+      "Reached Nextcloud": "S-a conectat la Nextcloud",
+      "Signed in": "Autentificat",
+      "Can change people": "Poate modifica persoane",
+      "Can't change people: this is an app password": "Nu poate modifica persoane: aceasta este o parolă de aplicație",
+      "Can't change people: the account is not an administrator or a subadmin": "Nu poate modifica persoane: contul nu este administrator sau subadmin",
+      "Can create groups and turn apps on and off": "Poate crea grupuri și poate activa sau dezactiva aplicații",
+      "Can't create groups or turn apps on and off: this is an app password": "Nu poate crea grupuri și nici activa sau dezactiva aplicații: aceasta este o parolă de aplicație",
+      "Can't create groups or turn apps on and off: the account is not an administrator": "Nu poate crea grupuri și nici activa sau dezactiva aplicații: contul nu este administrator",
+      "This is an app password, and Nextcloud does not let one change people. Put the password of the account itself in the connection; it needs two-factor sign-in turned off.": "Aceasta este o parolă de aplicație, iar Nextcloud nu îi permite să modifice persoane. Pune în conexiune parola contului; pentru asta, autentificarea în doi pași trebuie să fie dezactivată.",
+      "This is an app password, and Nextcloud does not let one change groups or apps. Put the password of the account itself in the connection; it needs two-factor sign-in turned off.": "Aceasta este o parolă de aplicație, iar Nextcloud nu îi permite să modifice grupuri sau aplicații. Pune în conexiune parola contului; pentru asta, autentificarea în doi pași trebuie să fie dezactivată.",
+      "Add the account to the admin group, or make it a subadmin of the groups it should manage.": "Adaugă contul în grupul admin sau fă-l subadmin al grupurilor pe care trebuie să le gestioneze.",
+      "Add the account to the admin group.": "Adaugă contul în grupul admin."
     }
-  }
+  },
+  "watches": [
+    {
+      "key": "public_files",
+      "title": "Files anyone can open",
+      "topic": "public_files",
+      "index": {
+        "kind": "file",
+        "changes": [
+          "added"
+        ],
+        "if": "fact(item, 'Share type') == 'public link'"
+      },
+      "says": "New public links in {system}: {count}",
+      "fix": "shared_links"
+    },
+    {
+      "key": "new_admin",
+      "title": "New admins",
+      "topic": "new_admin",
+      "index": {
+        "kind": "person",
+        "changes": [
+          "admin_given"
+        ]
+      },
+      "says": "People made admins in {system}: {count}"
+    },
+    {
+      "key": "storage_full",
+      "title": "Storage nearly full",
+      "topic": "storage_full",
+      "read": {
+        "action": "quota_usage",
+        "input": {
+          "min_percent": "90"
+        },
+        "items": "out.people.map(p, {'id': p.user_id, 'title': text(p.display_name) != '' ? text(p.display_name) : p.user_id})"
+      },
+      "says": "People in {system} who have used at least 90% of their storage: {count}",
+      "fix": "storage"
+    },
+    {
+      "key": "unused_accounts",
+      "title": "Accounts unused for 90 days",
+      "topic": "unused_accounts",
+      "read": {
+        "action": "find_users",
+        "input": {
+          "limit": "500"
+        },
+        "items": "out.users.filter(u, u.enabled == true && u.last_login != null && double(u.last_login) > 0.0 && double(u.last_login) < (double(int(timestamp(now))) - 7776000.0) * 1000.0).map(u, {'id': text(u.user_id), 'title': text(u.display_name) != '' ? text(u.display_name) : text(u.user_id)})"
+      },
+      "says": "Accounts in {system} that haven't been used for 90 days: {count}",
+      "fix": "offboard"
+    }
+  ]
 }

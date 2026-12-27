@@ -135,6 +135,10 @@ func TestFiltersOfTheBundledTasks(t *testing.T) {
 	}
 	want := []string{
 		"freshdesk/satisfaction period: created_at",
+		"woocommerce/end_sale option: variation",
+		"woocommerce/partial_refund amount: left_to_refund",
+		"woocommerce/put_on_sale option: variation",
+		"woocommerce/put_on_sale price: regular_price",
 		"wordpress/moderate_comments contains: author_email author_name comment_text",
 		"wordpress/spam_accounts contains: email username",
 		"wordpress/spam_accounts when: registered",

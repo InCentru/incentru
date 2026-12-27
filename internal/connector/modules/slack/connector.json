@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 6,
+  "language": 14,
   "key": "slack",
   "name": "Slack",
-  "version": "1.6.0",
+  "version": "1.13.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.",
@@ -23,8 +23,8 @@
         "placeholder": "xoxb-...",
         "where": "Your app → OAuth & Permissions → OAuth Tokens → Bot User OAuth Token",
         "link": {
-          "label": "Open your Slack apps",
-          "url": "https://api.slack.com/apps"
+          "label": "Make the app in Slack",
+          "url": "https://api.slack.com/apps?new_app=1&manifest_json=%7B%22display_information%22%3A%7B%22name%22%3A%22incentru%22%7D%2C%22features%22%3A%7B%22bot_user%22%3A%7B%22display_name%22%3A%22incentru%22%7D%7D%2C%22oauth_config%22%3A%7B%22scopes%22%3A%7B%22bot%22%3A%5B%22chat%3Awrite%22%2C%22users%3Aread%22%2C%22users%3Aread.email%22%2C%22channels%3Aread%22%2C%22groups%3Aread%22%2C%22channels%3Ahistory%22%2C%22groups%3Ahistory%22%2C%22channels%3Amanage%22%2C%22groups%3Awrite%22%5D%7D%7D%7D"
         }
       },
       {
@@ -57,10 +57,10 @@
       }
     ],
     "setup": [
-      "Open your Slack apps and create an app for your workspace (Create New App → From scratch).",
-      "Open OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Add chat:write to send and schedule messages, users:read.email to find people, users:read to show who is in a channel by name and to list people, channels:read (and groups:read for private channels) to list channels, channels:history (groups:history for private channels) to find quiet channels, and channels:manage (groups:write for private channels) to create, archive and describe channels and change members.",
-      "Click Install to Workspace (Reinstall after any change to the scopes) and allow it.",
-      "Copy the Bot User OAuth Token from OAuth & Permissions and paste it here.",
+      "Open the page with the link by the token field and sign in to Slack. An app called incentru, with every permission it needs, is filled in: choose your workspace, click Next, then Create.",
+      "Click Install to Workspace and allow it. In some workspaces an administrator has to approve this first.",
+      "Open OAuth & Permissions and copy the Bot User OAuth Token.",
+      "What the permissions are for: chat:write sends and schedules messages; users:read and users:read.email find and list people; channels:read lists channels, channels:history finds quiet ones, and channels:manage creates, archives and describes channels and changes their members. groups:read, groups:history and groups:write do the same for private channels.",
       "In Slack, invite the bot to the channels it should post in or manage."
     ],
     "problems": {
@@ -85,10 +85,25 @@
         "properties": {
           "channel": {
             "type": "string",
-            "description": "the channel ID, such as C0123456789, or a channel name the bot may post to"
+            "title": "Channel",
+            "description": "the channel ID, such as C0123456789, or a channel name the bot may post to",
+            "x-help": "Pick the channel, or type its name or ID. The bot must be allowed to post there.",
+            "x-kind": "other"
           },
-          "text": {"type": "string", "description": "the message text"},
-          "thread_ts": {"type": "string", "description": "the ts of a message to reply to in its thread"}
+          "text": {
+            "type": "string",
+            "title": "Message",
+            "description": "the message text",
+            "x-help": "The text to post.",
+            "x-long": true
+          },
+          "thread_ts": {
+            "type": "string",
+            "title": "Reply to message",
+            "description": "the ts of a message to reply to in its thread",
+            "x-help": "To reply in a thread, give the timestamp (ts) of the first message, such as 1712345678.000100.",
+            "x-more": true
+          }
         },
         "required": ["channel", "text"]
       },
@@ -121,7 +136,15 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"email": {"type": "string", "description": "the email address, such as ada@example.org"}},
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "the email address, such as ada@example.org",
+            "x-help": "The email address to look up, such as ada@example.org.",
+            "x-kind": "person"
+          }
+        },
         "required": ["email"]
       },
       "output_schema": {
@@ -169,11 +192,28 @@
         "properties": {
           "types": {
             "type": "string",
-            "description": "a comma-separated list of public_channel, private_channel, mpim, im; public_channel by default"
+            "title": "Kinds of channel",
+            "description": "a comma-separated list of public_channel, private_channel, mpim, im; public_channel by default",
+            "x-help": "Left empty, only public channels. For private ones too, type public_channel,private_channel."
           },
-          "limit": {"type": "integer", "description": "how many channels to return at most; 200 by default"},
-          "cursor": {"type": "string", "description": "the next_cursor of the previous page"},
-          "exclude_archived": {"type": "boolean", "description": "leave out archived channels; true by default"}
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many channels to return at most; 200 by default",
+            "x-help": "The most channels to show at once; 200 if left empty."
+          },
+          "cursor": {
+            "type": "string",
+            "title": "Next part",
+            "description": "the next_cursor of the previous page",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          },
+          "exclude_archived": {
+            "type": "boolean",
+            "title": "Leave out archived",
+            "description": "leave out archived channels; true by default",
+            "x-help": "Archived channels are left out unless you turn this off."
+          }
         }
       },
       "output_schema": {
@@ -241,9 +281,16 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "the channel name: lower case, no spaces, such as project-example"
+            "title": "Name",
+            "description": "the channel name: lower case, no spaces, such as project-example",
+            "x-help": "Lower case and no spaces, such as project-example."
           },
-          "is_private": {"type": "boolean", "description": "make the channel private; false by default"}
+          "is_private": {
+            "type": "boolean",
+            "title": "Private channel",
+            "description": "make the channel private; false by default",
+            "x-help": "Only people who are invited can see it."
+          }
         },
         "required": ["name"]
       },
@@ -268,7 +315,13 @@
           ]
         }
       ],
-      "output": "{'channel_id': get(r.create.body, 'channel.id'), 'name': get(r.create.body, 'channel.name'), 'created': true}"
+      "output": "{'channel_id': get(r.create.body, 'channel.id'), 'name': get(r.create.body, 'channel.name'), 'created': true}",
+      "preview": {
+        "target": "'#' + text(input.name)",
+        "rows": "[{'field': 'Channel', 'before': '', 'after': truthy(input.is_private) ? 'private' : 'public'}]"
+      },
+      "undo": {"action": "archive_channel", "input": {"channel": "out.channel_id"}},
+      "undo_note": "Undoing it archives the channel: Slack does not let incentru delete one."
     },
     "invite_to_channel": {
       "title": "Invite to a channel",
@@ -276,8 +329,21 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "channel": {"type": "string", "description": "the channel ID, such as C0123456789"},
-          "user_id": {"type": "string", "description": "the user ID, such as U0123456789; find_user_by_email gives it"}
+          "channel": {
+            "type": "string",
+            "title": "Channel",
+            "description": "the channel ID, such as C0123456789",
+            "x-help": "Pick the channel, or type its ID, such as C0123456789.",
+            "x-kind": "other"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user ID, such as U0123456789; find_user_by_email gives it",
+            "x-help": "Pick the person, or type their Slack member ID, such as U0123456789.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
         },
         "required": ["channel", "user_id"]
       },
@@ -301,7 +367,14 @@
           ]
         }
       ],
-      "output": "{'channel': input.channel, 'user_id': input.user_id, 'changed': get(r.invite.body, 'ok') == true}"
+      "output": "{'channel': input.channel, 'user_id': input.user_id, 'changed': get(r.invite.body, 'ok') == true}",
+      "preview": {
+        "read": "get_channel",
+        "input": "{'channel': input.channel}",
+        "target": "before == null ? text(input.channel) : '#' + text(get(before, 'name', input.channel))",
+        "rows": "[{'field': 'Person', 'before': '', 'after': text(input.user_id)}]"
+      },
+      "undo": "remove_from_channel"
     },
     "remove_from_channel": {
       "title": "Remove from a channel",
@@ -309,8 +382,21 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "channel": {"type": "string", "description": "the channel ID, such as C0123456789"},
-          "user_id": {"type": "string", "description": "the user ID, such as U0123456789; find_user_by_email gives it"}
+          "channel": {
+            "type": "string",
+            "title": "Channel",
+            "description": "the channel ID, such as C0123456789",
+            "x-help": "Pick the channel, or type its ID, such as C0123456789.",
+            "x-kind": "other"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user ID, such as U0123456789; find_user_by_email gives it",
+            "x-help": "Pick the person, or type their Slack member ID, such as U0123456789.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
         },
         "required": ["channel", "user_id"]
       },
@@ -334,24 +420,48 @@
           ]
         }
       ],
-      "output": "{'channel': input.channel, 'user_id': input.user_id, 'changed': get(r.kick.body, 'ok') == true}"
+      "output": "{'channel': input.channel, 'user_id': input.user_id, 'changed': get(r.kick.body, 'ok') == true}",
+      "preview": {
+        "read": "get_channel",
+        "input": "{'channel': input.channel}",
+        "target": "before == null ? text(input.channel) : '#' + text(get(before, 'name', input.channel))",
+        "rows": "[{'field': 'Person', 'before': text(input.user_id), 'after': ''}]"
+      },
+      "undo": "invite_to_channel"
     },
     "schedule_message": {
       "title": "Schedule a message",
-      "description": "Schedules a message to be posted to a channel later, or as a reply in a thread. Slack accepts times up to 120 days ahead. Until it is sent, people do not see it in the channel; delete_scheduled_message cancels it.",
+      "description": "Schedules a message or thread reply, up to 120 days ahead. People do not see it until it is sent, and you can cancel it until then.",
       "input_schema": {
         "type": "object",
         "properties": {
           "channel": {
             "type": "string",
-            "description": "the channel ID, such as C0123456789; the bot must be in the channel"
+            "title": "Channel",
+            "description": "the channel ID, such as C0123456789; the bot must be in the channel",
+            "x-help": "Pick the channel, or type its ID, such as C0123456789. The bot must be in it.",
+            "x-kind": "other"
           },
-          "text": {"type": "string", "description": "the message text"},
+          "text": {
+            "type": "string",
+            "title": "Message",
+            "description": "the message text",
+            "x-help": "The text to post.",
+            "x-long": true
+          },
           "send_at": {
             "type": "string",
-            "description": "when to post it: a date and time with seconds and the time zone, such as 2026-12-18T09:00:00+02:00"
+            "title": "Send at",
+            "description": "when to post it: a date and time with seconds and the time zone, such as 2026-12-18T09:00:00+02:00",
+            "x-help": "Date, time and time zone, such as 2026-12-18T09:00:00+02:00, at most 120 days ahead."
           },
-          "thread_ts": {"type": "string", "description": "the ts of a message to reply to in its thread"}
+          "thread_ts": {
+            "type": "string",
+            "title": "Reply to message",
+            "description": "the ts of a message to reply to in its thread",
+            "x-help": "To reply in a thread, give the timestamp (ts) of the first message, such as 1712345678.000100.",
+            "x-more": true
+          }
         },
         "required": ["channel", "text", "send_at"]
       },
@@ -422,17 +532,31 @@
         "target": "text(input.channel)",
         "rows": "[{'field': 'Send at', 'before': '', 'after': text(input.send_at)}, {'field': 'Message', 'before': '', 'after': text(input.text)}]"
       },
-      "undo": "delete_scheduled_message"
+      "undo": {
+        "action": "delete_scheduled_message",
+        "input": {"channel": "out.channel", "scheduled_message_id": "out.scheduled_message_id"}
+      }
     },
     "list_scheduled_messages": {
       "title": "List scheduled messages",
-      "description": "Lists the messages waiting to be sent that this app scheduled, a page at a time. Messages people scheduled themselves in Slack are not shown.",
+      "description": "Lists messages this app scheduled that are not sent yet, a page at a time. Not those people scheduled in Slack themselves.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "channel": {"type": "string", "description": "only this channel's ID; all channels when empty"},
-          "cursor": {"type": "string", "description": "the next_cursor of the previous page"}
+          "channel": {
+            "type": "string",
+            "title": "Channel",
+            "description": "only this channel's ID; all channels when empty",
+            "x-help": "Only the messages for this channel; all channels if left empty.",
+            "x-kind": "other"
+          },
+          "cursor": {
+            "type": "string",
+            "title": "Next part",
+            "description": "the next_cursor of the previous page",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          }
         }
       },
       "output_schema": {
@@ -499,10 +623,18 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "channel": {"type": "string", "description": "the channel ID the message would be posted to"},
+          "channel": {
+            "type": "string",
+            "title": "Channel",
+            "description": "the channel ID the message would be posted to",
+            "x-help": "The channel the message was going to be posted to.",
+            "x-kind": "other"
+          },
           "scheduled_message_id": {
             "type": "string",
-            "description": "the id list_scheduled_messages or schedule_message gave, such as Q1298393284"
+            "title": "Scheduled message",
+            "description": "the id list_scheduled_messages or schedule_message gave, such as Q1298393284",
+            "x-help": "Its ID, such as Q1298393284, shown in the list of scheduled messages."
           }
         },
         "required": ["channel", "scheduled_message_id"]
@@ -567,7 +699,13 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "channel": {"type": "string", "description": "the channel ID, such as C0123456789; list_channels gives it"}
+          "channel": {
+            "type": "string",
+            "title": "Channel",
+            "description": "the channel ID, such as C0123456789; list_channels gives it",
+            "x-help": "Pick the channel, or type its ID, such as C0123456789.",
+            "x-kind": "other"
+          }
         },
         "required": ["channel"]
       },
@@ -628,20 +766,30 @@
     },
     "quiet_channels": {
       "title": "Find quiet channels",
-      "description": "Shows when somebody last wrote in each channel the bot is in, the longest silent first, 50 channels a page. The bot can read only channels it is in: invite it to the others first. With quiet_since it lists only channels without a message since that day (UTC). last_message leaves out notices such as people joining; it is null when the last 15 entries are all notices or the channel is empty, and last_activity then gives the newest notice. Replies in threads do not count. A new channel can look quiet: created tells when it was made. Channels it could not read are listed under failed.",
+      "description": "Shows when someone last wrote in each channel the bot is in (invite it to others first), longest silent first, 50 a page. Thread replies and join notices do not count. No last message means only notices, or none; a new channel can look quiet.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "quiet_since": {
             "type": "string",
-            "description": "only channels with no message since the start of this day, such as 2026-09-01; all when empty"
+            "title": "Quiet since",
+            "description": "only channels with no message since the start of this day; all when empty",
+            "x-help": "Only channels with no message since this day; all of them if left empty.",
+            "format": "date"
           },
           "types": {
             "type": "string",
-            "description": "a comma-separated list of public_channel and private_channel; public_channel by default"
+            "title": "Kinds of channel",
+            "description": "a comma-separated list of public_channel and private_channel; public_channel by default",
+            "x-help": "Left empty, only public channels. For private ones too, type public_channel,private_channel."
           },
-          "cursor": {"type": "string", "description": "the next_cursor of the previous page"}
+          "cursor": {
+            "type": "string",
+            "title": "Next part",
+            "description": "the next_cursor of the previous page",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          }
         }
       },
       "output_schema": {
@@ -752,11 +900,17 @@
     },
     "archive_channel": {
       "title": "Archive a channel",
-      "description": "Archives a channel: nobody can post in it any more, and its messages stay readable and searchable. incentru cannot bring it back: Slack lets only people unarchive a channel.",
+      "description": "Archives a channel: nobody can post in it, and its messages stay readable. incentru cannot undo this: only a person can unarchive it, in Slack.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "channel": {"type": "string", "description": "the channel ID, such as C0123456789; list_channels gives it"}
+          "channel": {
+            "type": "string",
+            "title": "Channel",
+            "description": "the channel ID, such as C0123456789; list_channels gives it",
+            "x-help": "Pick the channel, or type its ID, such as C0123456789.",
+            "x-kind": "other"
+          }
         },
         "required": ["channel"]
       },
@@ -824,11 +978,25 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "channel": {"type": "string", "description": "the channel ID, such as C0123456789; list_channels gives it"},
-          "topic": {"type": "string", "description": "the new topic, at most 250 characters; unchanged when empty"},
+          "channel": {
+            "type": "string",
+            "title": "Channel",
+            "description": "the channel ID, such as C0123456789; list_channels gives it",
+            "x-help": "Pick the channel, or type its ID, such as C0123456789.",
+            "x-kind": "other"
+          },
+          "topic": {
+            "type": "string",
+            "title": "New topic",
+            "description": "the new topic, at most 250 characters; unchanged when empty",
+            "x-help": "At most 250 characters; left empty, it stays as it is."
+          },
           "description": {
             "type": "string",
-            "description": "the new description, at most 250 characters; unchanged when empty"
+            "title": "New description",
+            "description": "the new description, at most 250 characters; unchanged when empty",
+            "x-help": "At most 250 characters; left empty, it stays as it is.",
+            "x-long": true
           }
         },
         "required": ["channel"]
@@ -929,13 +1097,24 @@
     },
     "list_channel_members": {
       "title": "List a channel's members",
-      "description": "Lists the people and bots in a channel with their names, 100 a page. Without the users:read scope it gives only their IDs, and incomplete is true.",
+      "description": "Lists the people and bots in a channel, 100 a page. Without the users:read scope it gives only IDs and marks the list incomplete.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "channel": {"type": "string", "description": "the channel ID, such as C0123456789; list_channels gives it"},
-          "cursor": {"type": "string", "description": "the next_cursor of the previous page"}
+          "channel": {
+            "type": "string",
+            "title": "Channel",
+            "description": "the channel ID, such as C0123456789; list_channels gives it",
+            "x-help": "Pick the channel, or type its ID, such as C0123456789.",
+            "x-kind": "other"
+          },
+          "cursor": {
+            "type": "string",
+            "title": "Next part",
+            "description": "the next_cursor of the previous page",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          }
         },
         "required": ["channel"]
       },
@@ -1015,20 +1194,109 @@
       ],
       "output": "cel.bind(ids, asList(get(r.list.body, 'members')), {'members': ids.map(id, cel.bind(us, r.people.filter(p, p.item == id && get(p.body, 'ok') == true).map(p, obj(get(p.body, 'user'))), cel.bind(u, size(us) > 0 ? us[0] : {}, {'user_id': id, 'name': get(u, 'name'), 'real_name': get(u, 'real_name'), 'email': get(u, 'profile.email'), 'is_bot': get(u, 'is_bot'), 'deleted': get(u, 'deleted')}))), 'incomplete': ids.exists(id, !r.people.exists(p, p.item == id && get(p.body, 'ok') == true)), 'next_cursor': first([get(r.list.body, 'response_metadata.next_cursor')]), 'count': size(ids)})"
     },
+    "list_person_channels": {
+      "title": "List a person's channels",
+      "description": "Lists the channels a person and the bot are both in, up to 200, without the general channel: the ones the bot can add someone to or take someone out of.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user ID, such as U0123456789; find_user_by_email gives it",
+            "x-help": "Whose channels to list.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "is_private": {"type": "boolean"}}
+            }
+          },
+          "count": {"type": "integer"},
+          "more": {"type": "boolean"},
+          "private_hidden": {
+            "type": "boolean",
+            "description": "true when the app may not see private channels: it lacks the groups:read scope"
+          }
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "name": "personal",
+        "is_private": "organisational",
+        "count": "organisational",
+        "more": "organisational",
+        "private_hidden": "organisational"
+      },
+      "require": ["user_id"],
+      "requests": [
+        {
+          "name": "list",
+          "for_each": "[{'who': 'bot', 'type': 'public_channel'}, {'who': 'bot', 'type': 'private_channel'}, {'who': 'person', 'type': 'public_channel'}, {'who': 'person', 'type': 'private_channel'}]",
+          "method": "GET",
+          "path": "'/users.conversations'",
+          "query": {
+            "types": "item.type",
+            "exclude_archived": "'true'",
+            "limit": "page.size",
+            "cursor": "page.cursor",
+            "user": "item.who == 'person' ? input.user_id : null"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'channels', []))",
+            "next": "get(resp.body, 'response_metadata.next_cursor')",
+            "size": "200",
+            "limit": "2000"
+          },
+          "after": [
+            {
+              "if": "r.list.exists(x, get(x.body, 'ok') != true && get(x.body, 'error') == 'user_not_found')",
+              "code": "not_found",
+              "error": "'There is no one with the id ' + text(input.user_id) + ' in Slack.'"
+            },
+            {
+              "if": "r.list.exists(x, x.item.type == 'public_channel' && get(x.body, 'ok') != true && get(x.body, 'error') in ['missing_scope', 'not_allowed_token_type'])",
+              "code": "permission_denied",
+              "error": "'Slack would not list the channels: the app needs the channels:read scope'"
+            },
+            {
+              "if": "r.list.exists(x, get(x.body, 'ok') != true && !(x.item.type == 'private_channel' && get(x.body, 'error') in ['missing_scope', 'not_allowed_token_type']))",
+              "error": "'Slack would not list the channels: ' + text(get(r.list.filter(x, get(x.body, 'ok') != true)[0].body, 'error', 'unknown error'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(bot, uniqueBy(r.list.filter(x, x.item.who == 'bot').map(x, x.items).flatten(), 'id'), cel.bind(mine, r.list.filter(x, x.item.who == 'person').map(x, x.items.filter(c, get(c, 'is_general', false) != true)).flatten(), cel.bind(all, uniqueBy(bot + mine, 'id'), cel.bind(alone, all.slice(size(bot), size(all)), cel.bind(both, uniqueBy(alone + mine, 'id'), cel.bind(cs, both.slice(size(alone), size(both)), {'channels': cs.slice(0, size(cs) > 200 ? 200 : size(cs)).map(c, {'id': text(get(c, 'id', '')), 'name': text(get(c, 'name', '')), 'is_private': get(c, 'is_private', false) == true}), 'count': size(cs), 'more': size(cs) > 200 || r.list.exists(x, x.more), 'private_hidden': r.list.exists(x, get(x.body, 'ok') != true)}))))))"
+    },
     "list_users": {
       "title": "List people",
-      "description": "Lists the workspace's people, with their email addresses when the app has the users:read.email scope, a page at a time. Needs the users:read scope.",
+      "description": "Lists the workspace's people, a page at a time. Needs the users:read scope; email addresses come only with users:read.email.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "limit": {
             "type": "integer",
-            "description": "how many people to return at most; 200 by default"
+            "title": "How many",
+            "description": "how many people to return at most; 200 by default",
+            "x-help": "The most people to show at once; 200 if left empty."
           },
           "cursor": {
             "type": "string",
-            "description": "the next_cursor of the previous page"
+            "title": "Next part",
+            "description": "the next_cursor of the previous page",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
           }
         }
       },
@@ -1053,13 +1321,13 @@
                   "type": "string"
                 },
                 "deleted": {
-                  "type": "boolean"
+                  "type": ["boolean", "null"]
                 },
                 "is_admin": {
-                  "type": "boolean"
+                  "type": ["boolean", "null"]
                 },
                 "is_owner": {
-                  "type": "boolean"
+                  "type": ["boolean", "null"]
                 },
                 "is_bot": {
                   "type": "boolean"
@@ -1121,7 +1389,7 @@
           ]
         }
       ],
-      "output": "cel.bind(us, objects(get(r.list.body, 'members', [])), {'users': us.map(u, {'user_id': get(u, 'id'), 'name': get(u, 'name'), 'real_name': get(u, 'real_name'), 'email': get(u, 'profile.email'), 'deleted': get(u, 'deleted', false), 'is_admin': get(u, 'is_admin', false), 'is_owner': get(u, 'is_owner', false), 'is_bot': get(u, 'is_bot', false) || get(u, 'id') == 'USLACKBOT', 'has_2fa': get(u, 'has_2fa'), 'updated': get(u, 'updated')}), 'next_cursor': first([get(r.list.body, 'response_metadata.next_cursor')]), 'count': size(us)})"
+      "output": "cel.bind(us, objects(get(r.list.body, 'members', [])), {'users': us.map(u, {'user_id': get(u, 'id'), 'name': get(u, 'name'), 'real_name': get(u, 'real_name'), 'email': get(u, 'profile.email'), 'deleted': get(u, 'deleted'), 'is_admin': get(u, 'is_admin'), 'is_owner': get(u, 'is_owner'), 'is_bot': get(u, 'is_bot', false) || get(u, 'id') == 'USLACKBOT', 'has_2fa': get(u, 'has_2fa'), 'updated': get(u, 'updated')}), 'next_cursor': first([get(r.list.body, 'response_metadata.next_cursor')]), 'count': size(us)})"
     }
   },
   "checks": [
@@ -1132,6 +1400,7 @@
   ],
   "base_url": "trimRight(text(first([conn.base_url, 'https://slack.com/api'])), '/')",
   "timeout_s": "first([conn.timeout_s, 30])",
+  "retry": {"status": [429], "max_retries": 3, "max_wait_s": 60},
   "auth": [{"type": "header", "header": "Authorization", "value": "'Bearer ' + text(conn.bot_token)"}],
   "error_message": "type(get(body, 'error')) == string ? body.error : ''",
   "test": {
@@ -1148,7 +1417,7 @@
         ]
       }
     ],
-    "output": "{'ok': true, 'team': get(r.who.body, 'team'), 'user': get(r.who.body, 'user')}"
+    "output": "cel.bind(sc, text(get(r.who.headers, 'x-oauth-scopes', '')).split(',').map(x, x.trim()).filter(x, x != ''), {'ok': true, 'team': get(r.who.body, 'team'), 'user': get(r.who.body, 'user'), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached the workspace', 'detail': text(get(r.who.body, 'team'))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in', 'detail': text(get(r.who.body, 'user'))}] + (size(sc) == 0 ? [] : [probe('allow.messages', 'chat:write' in sc, 'Can send messages', \"Can't send messages: the scope chat:write is missing\", 'Open your app at api.slack.com/apps → OAuth & Permissions → Scopes, add the scope chat:write and reinstall the app to the workspace.', ['send_message', 'schedule_message', 'delete_scheduled_message']), cel.bind(lacks, ['users:read', 'users:read.email'].filter(x, !(x in sc)), merge(probe('allow.people', size(lacks) == 0, 'Can find people', \"Can't find people by name and email: scopes are missing\", 'Open your app at api.slack.com/apps → OAuth & Permissions → Scopes, add the missing scopes and reinstall the app to the workspace.', ['find_user_by_email', 'list_users']), size(lacks) == 0 ? {} : {'detail': lacks.join(', ')})), cel.bind(lacks, ['channels:read', 'channels:history'].filter(x, !(x in sc)), merge(probe('allow.channels', size(lacks) == 0, 'Can see channels and which are quiet', \"Can't see channels and which are quiet: scopes are missing\", 'Open your app at api.slack.com/apps → OAuth & Permissions → Scopes, add the missing scopes and reinstall the app to the workspace.', ['list_channels', 'get_channel', 'quiet_channels', 'list_channel_members', 'list_person_channels']), size(lacks) == 0 ? {} : {'detail': lacks.join(', ')})), probe('allow.manage', 'channels:manage' in sc, 'Can create and change channels', \"Can't create or change channels: the scope channels:manage is missing\", 'Open your app at api.slack.com/apps → OAuth & Permissions → Scopes, add the scope channels:manage and reinstall the app to the workspace.', ['create_channel', 'invite_to_channel', 'remove_from_channel', 'archive_channel', 'set_channel_topic']), cel.bind(lacks, ['groups:read', 'groups:history', 'groups:write'].filter(x, !(x in sc)), merge(probe('allow.private', size(lacks) == 0, 'Can work with private channels', \"Can't fully work with private channels: scopes are missing\", 'Open your app at api.slack.com/apps → OAuth & Permissions → Scopes, add the missing scopes and reinstall the app to the workspace.', []), size(lacks) == 0 ? {} : {'detail': lacks.join(', ')}))])})"
   },
   "tasks": [
     {
@@ -1202,6 +1471,44 @@
         "find_user_by_email",
         "list_channels",
         "invite_to_channel"
+      ],
+      "description": "Add a person to a channel the bot is in. It can be undone.",
+      "family": "messages",
+      "inputs": [
+        {
+          "key": "channel",
+          "label": "Channel",
+          "help": "The bot must be in it.",
+          "type": "other",
+          "required": true
+        },
+        {"key": "person", "label": "Who", "type": "person", "required": true}
+      ],
+      "steps": [
+        {
+          "key": "channel",
+          "title": "Look at the channel",
+          "action": "get_channel",
+          "input": {"channel": "input.channel.id"},
+          "expect": "!out.is_archived",
+          "show": {
+            "label": "Channel",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Channel", "value": "'#' + text(row.name)"},
+              {"label": "Topic", "value": "row.topic"},
+              {"label": "Members", "value": "row.num_members"},
+              {"label": "Archived", "value": "row.is_archived ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "add",
+          "title": "Add them to the channel",
+          "action": "invite_to_channel",
+          "when": "steps.channel.ok",
+          "input": {"channel": "input.channel.id", "user_id": "input.person.id"}
+        }
       ]
     },
     {
@@ -1212,6 +1519,71 @@
         "create_channel",
         "find_user_by_email",
         "invite_to_channel"
+      ],
+      "description": "Create a channel and add people to it. Undoing it archives the channel.",
+      "family": "messages",
+      "inputs": [
+        {
+          "key": "name",
+          "label": "Name of the channel",
+          "help": "Such as project-website. Slack allows lower-case letters, digits, hyphens and underscores.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "private",
+          "label": "Private",
+          "help": "Only the people added see a private channel.",
+          "type": "yes_no",
+          "default": true
+        },
+        {
+          "key": "people",
+          "label": "Who to add",
+          "help": "Their email addresses. If one is not in Slack, nothing is created.",
+          "type": "list"
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the people",
+          "action": "find_user_by_email",
+          "when": "size(input.people.filter(p, present(p)).map(p, text(p).trim()).distinct()) > 0",
+          "each": "input.people.filter(p, present(p)).map(p, text(p).trim()).distinct()",
+          "input": {"email": "item"},
+          "expect": "out.found && !out.deleted",
+          "show": {
+            "label": "People",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Email", "value": "item"},
+              {
+                "label": "Name",
+                "value": "out.found ? text(first([row.real_name, row.name])) : 'not in Slack'"
+              },
+              {"label": "Account", "value": "!out.found ? '' : row.deleted ? 'turned off' : 'active'"}
+            ]
+          }
+        },
+        {
+          "key": "create",
+          "title": "Create the channel",
+          "action": "create_channel",
+          "when": "size(input.people.filter(p, present(p)).map(p, text(p).trim()).distinct()) == 0 || steps.find.ok",
+          "input": {
+            "name": "regexReplace(input.name.trim().lowerAscii(), '[^\\\\p{L}\\\\p{N}_-]+', '-')",
+            "is_private": "input.private"
+          }
+        },
+        {
+          "key": "add",
+          "title": "Add the people",
+          "action": "invite_to_channel",
+          "when": "steps.create.ran && steps.create.ok && size(input.people.filter(p, present(p)).map(p, text(p).trim()).distinct()) > 0",
+          "each": "steps.find.out",
+          "input": {"channel": "steps.create.out.channel_id", "user_id": "item.user_id"}
+        }
       ]
     },
     {
@@ -1221,6 +1593,26 @@
       "actions": [
         "quiet_channels",
         "archive_channel"
+      ],
+      "description": "List the public channels nobody has written in since a day. The bot can read only channels it is in.",
+      "inputs": [{"key": "since", "label": "No message since", "type": "date", "required": true}],
+      "steps": [
+        {
+          "key": "list",
+          "title": "Find the quiet channels",
+          "action": "quiet_channels",
+          "input": {"quiet_since": "input.since"},
+          "show": {
+            "label": "Quiet channels, among the first 50 the bot is in",
+            "rows": "out.channels.map(c, {'name': c.name, 'last': present(c.last_message) ? text(c.last_message).substring(0, 10) : 'no message found', 'created': present(c.created) ? string(timestamp(int(c.created))).substring(0, 10) : '', 'problem': ''}) + out.failed.map(c, {'name': c.name, 'last': '', 'created': '', 'problem': text(c.error)})",
+            "columns": [
+              {"label": "Channel", "value": "'#' + text(row.name)"},
+              {"label": "Last message", "value": "row.last"},
+              {"label": "Created", "value": "row.created"},
+              {"label": "Could not be read", "value": "row.problem"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -1229,7 +1621,39 @@
       "request": "In {system}, schedule a message in the general channel for Monday at 9:00, saying that the office is closed on Friday.",
       "actions": [
         "list_channels",
+        "list_scheduled_messages",
         "schedule_message"
+      ],
+      "description": "Post a message later, at a day and time you choose. It can be undone until a minute before it is sent.",
+      "family": "messages",
+      "inputs": [
+        {"key": "channel", "label": "Channel", "help": "The channel to post in. The bot must be in it.", "type": "other", "required": true},
+        {"key": "message", "label": "Message", "type": "long_text", "required": true},
+        {"key": "at", "label": "Day and time to post it", "help": "In this computer's time zone, at most 120 days ahead.", "type": "datetime", "required": true}
+      ],
+      "steps": [
+        {
+          "key": "waiting",
+          "title": "Look at the messages already waiting",
+          "action": "list_scheduled_messages",
+          "when": "input.channel.found",
+          "input": {"channel": "input.channel.id"},
+          "show": {
+            "label": "Messages already waiting in this channel",
+            "rows": "out.messages.sortBy(m, text(m.send_at)) + (present(out.next_cursor) ? [{'send_at': '', 'text': 'There are more messages, not listed'}] : [])",
+            "columns": [
+              {"label": "When", "value": "row.send_at"},
+              {"label": "Message", "value": "row.text"}
+            ]
+          }
+        },
+        {
+          "key": "schedule",
+          "title": "Schedule the message",
+          "action": "schedule_message",
+          "when": "input.channel.found && steps.waiting.ok",
+          "input": {"channel": "input.channel.id", "text": "input.message", "send_at": "input.at"}
+        }
       ]
     },
     {
@@ -1246,6 +1670,112 @@
             "channel": "conn.announcement_channel",
             "text": "present(input.title) ? '*' + input.title + '*\\n\\n' + input.message : input.message"
           }
+        }
+      ]
+    },
+    {
+      "key": "archive_channel",
+      "title": "Archive a channel",
+      "description": "Close a channel: its messages stay readable. Only a person can bring it back, in Slack.",
+      "family": "messages",
+      "inputs": [{"key": "channel", "label": "Channel", "type": "other", "required": true}],
+      "steps": [
+        {
+          "key": "channel",
+          "title": "Look at the channel",
+          "action": "get_channel",
+          "input": {"channel": "input.channel.id"},
+          "show": {
+            "label": "Channel",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Channel", "value": "'#' + text(row.name)"},
+              {"label": "Topic", "value": "row.topic"},
+              {"label": "Members", "value": "row.num_members"},
+              {"label": "Archived", "value": "row.is_archived ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "archive",
+          "title": "Archive the channel",
+          "action": "archive_channel",
+          "when": "steps.channel.ok && !steps.channel.out.is_archived",
+          "input": {"channel": "input.channel.id"}
+        }
+      ]
+    },
+    {
+      "key": "joining",
+      "title": "Add them to the same Slack channels",
+      "recipe": "someone_joining",
+      "sign_in": "'https://slack.com/signin'",
+      "steps": [
+        {
+          "key": "access",
+          "title": "Look up the channels of the colleague",
+          "action": "list_person_channels",
+          "input": {"user_id": "input.colleague.id"},
+          "when": "input.colleague.found",
+          "optional": true,
+          "show": {
+            "label": "Channels of the colleague that the bot is in",
+            "rows": "out.channels + (out.more ? [{'id': '', 'name': 'There are more channels, not listed', 'is_private': false}] : []) + (out.private_hidden ? [{'id': '', 'name': 'Private channels: the app may not see them (groups:read)', 'is_private': true}] : [])",
+            "columns": [
+              {"label": "Channel", "value": "row.id == '' ? row.name : '#' + row.name"},
+              {"label": "Private", "value": "row.is_private ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "find",
+          "title": "Look for them in Slack the next day",
+          "action": "find_user_by_email",
+          "input": {"email": "input.email"},
+          "when": "size(get(steps.access, 'out.channels', [])) > 0",
+          "wait_days": 1,
+          "show": {"label": "They are in Slack", "value": "out.found ? 'yes' : 'no, invite them first'"}
+        },
+        {
+          "key": "channels",
+          "title": "Add them to the same channels",
+          "action": "invite_to_channel",
+          "input": {"channel": "item.id", "user_id": "steps.find.out.user_id"},
+          "when": "steps.find.ok && steps.find.out.found",
+          "each": "get(steps.access, 'out.channels', [])",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Take them out of the Slack channels",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "find",
+          "title": "Look up their channels",
+          "action": "list_person_channels",
+          "input": {"user_id": "input.person.id"},
+          "when": "input.person.found",
+          "show": {
+            "label": "Their channels that the bot is in",
+            "rows": "out.channels + (out.more ? [{'id': '', 'name': 'There are more channels, not listed', 'is_private': false}] : []) + (out.private_hidden ? [{'id': '', 'name': 'Private channels: the app may not see them (groups:read)', 'is_private': true}] : [])",
+            "columns": [
+              {"label": "Channel", "value": "row.id == '' ? row.name : '#' + row.name"},
+              {"label": "Private", "value": "row.is_private ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "channels",
+          "title": "Take them out of each channel",
+          "action": "remove_from_channel",
+          "input": {"channel": "item.id", "user_id": "input.person.id"},
+          "when": "input.person.found && steps.find.ok",
+          "each": "get(steps.find, 'out.channels', [])",
+          "optional": true,
+          "after_failure": true
         }
       ]
     }
@@ -1332,15 +1862,11 @@
       "The token Slack gives your app's bot when you install the app. It starts with xoxb-.": "Tokenul pe care Slack îl dă botului aplicației tale când instalezi aplicația. Începe cu xoxb-.",
       "Your app → OAuth & Permissions → OAuth Tokens → Bot User OAuth Token": "Aplicația ta → OAuth & Permissions → OAuth Tokens → Bot User OAuth Token",
       "xoxb-...": "xoxb-...",
-      "Open your Slack apps": "Deschide aplicațiile tale Slack",
       "API address": "Adresa API",
       "Only when Slack gives your workspace another address for its API. Leave as it is otherwise.": "Doar dacă Slack dă spațiului tău de lucru o altă adresă pentru API. Altfel lasă-o cum este.",
       "https://slack.com/api": "https://slack.com/api",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
-      "Open your Slack apps and create an app for your workspace (Create New App → From scratch).": "Deschide aplicațiile tale Slack și creează o aplicație pentru spațiul tău de lucru (Create New App → From scratch).",
-      "Click Install to Workspace (Reinstall after any change to the scopes) and allow it.": "Apasă Install to Workspace (Reinstall după orice schimbare a scope-urilor) și permite.",
-      "Copy the Bot User OAuth Token from OAuth & Permissions and paste it here.": "Copiază Bot User OAuth Token din OAuth & Permissions și lipește-l aici.",
       "In Slack, invite the bot to the channels it should post in or manage.": "În Slack, invită botul în canalele în care trebuie să posteze sau pe care trebuie să le gestioneze.",
       "Slack did not accept the token, or the app lacks a permission.": "Slack nu a acceptat tokenul sau aplicației îi lipsește o permisiune.",
       "Copy the Bot User OAuth Token again from OAuth & Permissions; it starts with xoxb-. If Slack says a scope is missing, add it under Scopes → Bot Token Scopes and reinstall the app to the workspace, then copy the token again.": "Copiază din nou Bot User OAuth Token din OAuth & Permissions; începe cu xoxb-. Dacă Slack spune că lipsește un scope, adaugă-l în Scopes → Bot Token Scopes și reinstalează aplicația în spațiul de lucru, apoi copiază din nou tokenul.",
@@ -1362,7 +1888,6 @@
       "Members": "Membri",
       "Archived": "Arhivat",
       "Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.": "Trimite și programează mesaje în Slack, găsește persoane după e-mail, creează, arhivează și descrie canale și schimbă cine face parte din ele.",
-      "Open OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Add chat:write to send and schedule messages, users:read.email to find people, users:read to show who is in a channel by name and to list people, channels:read (and groups:read for private channels) to list channels, channels:history (groups:history for private channels) to find quiet channels, and channels:manage (groups:write for private channels) to create, archive and describe channels and change members.": "Deschide OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Adaugă chat:write ca să trimiți și să programezi mesaje, users:read.email ca să găsești persoane, users:read ca să vezi după nume cine este într-un canal și ca să listezi persoanele, channels:read (și groups:read pentru canalele private) ca să listezi canalele, channels:history (groups:history pentru canalele private) ca să găsești canalele liniștite și channels:manage (groups:write pentru canalele private) ca să creezi, să arhivezi și să descrii canale și să schimbi membrii.",
       "Schedule a message": "Programează un mesaj",
       "List scheduled messages": "Listează mesajele programate",
       "Cancel a scheduled message": "Anulează un mesaj programat",
@@ -1375,8 +1900,8 @@
       "A person can open the channel in Slack and unarchive it. incentru cannot, because Slack does not let an app's bot do it.": "O persoană poate deschide canalul în Slack și îl poate dezarhiva. incentru nu poate, pentru că Slack nu îi permite botului unei aplicații.",
       "Run it again with the earlier topic and description to undo it. A text that was empty before can be cleared only in Slack.": "Ca să anulezi, rulează din nou acțiunea cu subiectul și descrierea de dinainte. Un text care era gol se poate șterge doar în Slack.",
       "Send at": "Se trimite la",
-      "Scheduled message": "Mesaj programat",
-      "Message": "Mesaj",
+      "Scheduled message": "Mesajul programat",
+      "Message": "Mesajul",
       "State": "Stare",
       "archived": "arhivat",
       "open": "deschis",
@@ -1385,11 +1910,18 @@
       "Clean up quiet channels": "Fă curat în canalele liniștite",
       "In {system}, find the channels nobody has written in for three months and suggest which ones to archive. Archive only the ones I agree to.": "În {system}, găsește canalele în care nu a mai scris nimeni de trei luni și sugerează pe care să le arhivăm. Arhivează doar ce aprob eu.",
       "Schedule an announcement": "Programează un anunț",
+      "Post a message later, at a day and time you choose. It can be undone until a minute before it is sent.": "Postează un mesaj mai târziu, în ziua și la ora alese de tine. Se poate anula până cu un minut înainte de trimitere.",
+      "Day and time to post it": "Ziua și ora postării",
+      "When": "Când",
+      "In this computer's time zone, at most 120 days ahead.": "În fusul orar al acestui calculator, cu cel mult 120 de zile înainte.",
+      "Look at the messages already waiting": "Vezi mesajele care așteaptă deja",
+      "Messages already waiting in this channel": "Mesaje care așteaptă deja în acest canal",
+      "Schedule the message": "Programează mesajul",
       "In {system}, schedule a message in the general channel for Monday at 9:00, saying that the office is closed on Friday.": "În {system}, programează un mesaj în canalul general pentru luni la 9:00, care să spună că biroul este închis vineri.",
       "Channel for announcements": "Canal pentru anunțuri",
       "The channel the \"Send an announcement\" task posts in: its name, such as general, or its ID, such as C0123456789. Invite the bot to that channel first. Leave it empty to leave Slack out of announcements.": "Canalul în care postează sarcina \"Trimite un anunț\": numele lui, de exemplu general, sau ID-ul lui, de exemplu C0123456789. Invită mai întâi botul în acel canal. Lasă gol ca Slack să nu primească anunțurile.",
       "Post a message in a channel you pick, with an optional title in bold.": "Postează un mesaj într-un canal ales de tine, cu un titlu îngroșat dacă vrei.",
-      "Channel": "Canal",
+      "Channel": "Canalul",
       "The channel to post in. The bot must be in it.": "Canalul în care postezi. Botul trebuie să fie în el.",
       "Title": "Titlu",
       "Post the message": "Postează mesajul",
@@ -1399,7 +1931,126 @@
       "List people": "Listează persoanele",
       "People": "Persoane",
       "Private channels": "Canale private",
-      "Role": "Rol"
+      "Role": "Rol",
+      "Add a person to a channel the bot is in. It can be undone.": "Adaugă o persoană într-un canal în care este botul. Se poate anula.",
+      "The bot must be in it.": "Botul trebuie să fie în el.",
+      "Who": "Cine",
+      "Look at the channel": "Vezi canalul",
+      "Add them to the channel": "Adaugă persoana în canal",
+      "Create a channel and add people to it. Undoing it archives the channel.": "Creează un canal și adaugă oameni în el. Anularea arhivează canalul.",
+      "Name of the channel": "Numele canalului",
+      "Such as project-website. Slack allows lower-case letters, digits, hyphens and underscores.": "De exemplu project-website. Slack permite litere mici, cifre, cratime și caractere de subliniere.",
+      "Private": "Privat",
+      "Only the people added see a private channel.": "Un canal privat este văzut doar de oamenii adăugați.",
+      "Who to add": "Pe cine adaugi",
+      "Their email addresses. If one is not in Slack, nothing is created.": "Adresele lor de email. Dacă una nu este în Slack, nu se creează nimic.",
+      "Find the people": "Găsește oamenii",
+      "Email": "Email",
+      "Name": "Nume",
+      "Account": "Cont",
+      "Create the channel": "Creează canalul",
+      "Add the people": "Adaugă oamenii",
+      "List the public channels nobody has written in since a day. The bot can read only channels it is in.": "Listează canalele publice în care nu a mai scris nimeni dintr-o anumită zi. Botul poate citi doar canalele în care este.",
+      "No message since": "Fără mesaje din",
+      "Find the quiet channels": "Găsește canalele liniștite",
+      "Quiet channels, among the first 50 the bot is in": "Canale fără activitate, dintre primele 50 în care este botul",
+      "Last message": "Ultimul mesaj",
+      "Created": "Creat",
+      "Could not be read": "Nu s-a putut citi",
+      "Close a channel: its messages stay readable. Only a person can bring it back, in Slack.": "Închide un canal: mesajele lui rămân lizibile. Doar o persoană îl poate readuce, din Slack.",
+      "Archive the channel": "Arhivează canalul",
+      "Undoing it archives the channel: Slack does not let incentru delete one.": "Anularea arhivează canalul: Slack nu îi permite lui incentru să șteargă unul.",
+      "private": "privat",
+      "public": "public",
+      "Person": "Persoana",
+      "New admins": "Administratori noi",
+      "People made admins in {system}: {count}": "Persoane care au primit drepturi de administrator în {system}: {count}",
+      "Posts a message to a channel, or as a reply in a thread.": "Postează un mesaj într-un canal sau ca răspuns într-un fir de discuție.",
+      "Finds the workspace member with an email address.": "Găsește membrul spațiului de lucru care are o anumită adresă de email.",
+      "Lists channels of the workspace, a page at a time.": "Listează canalele spațiului de lucru, pe rând, câte o pagină.",
+      "Creates a public or private channel.": "Creează un canal public sau privat.",
+      "Adds a user to a channel.": "Adaugă o persoană într-un canal.",
+      "Removes a user from a channel.": "Elimină o persoană dintr-un canal.",
+      "Schedules a message or thread reply, up to 120 days ahead. People do not see it until it is sent, and you can cancel it until then.": "Programează un mesaj sau un răspuns într-un fir, cu cel mult 120 de zile înainte. Nu se vede până nu e trimis și îl poți anula până atunci.",
+      "Lists messages this app scheduled that are not sent yet, a page at a time. Not those people scheduled in Slack themselves.": "Listează mesajele programate de această aplicație și încă netrimise, câte o pagină. Nu și pe cele programate de oameni direct în Slack.",
+      "Deletes a message this app scheduled, so it is not sent. Slack refuses when it was already sent or goes out within a minute.": "Șterge un mesaj programat de această aplicație, ca să nu mai fie trimis. Slack refuză dacă a fost deja trimis sau pleacă în mai puțin de un minut.",
+      "Reads one channel: its name, topic and description, whether it is private or archived, how many members it has and whether the bot is in it.": "Arată un canal: numele, subiectul și descrierea, dacă e privat sau arhivat, câți membri are și dacă botul e în el.",
+      "Archives a channel: nobody can post in it, and its messages stay readable. incentru cannot undo this: only a person can unarchive it, in Slack.": "Arhivează un canal: nimeni nu mai poate posta, iar mesajele rămân de citit. incentru nu poate anula asta: doar o persoană îl poate dezarhiva, din Slack.",
+      "Changes the topic of a channel, its description, or both. What is left empty stays as it is. The bot must be in the channel.": "Schimbă subiectul unui canal, descrierea lui sau ambele. Ce lași gol rămâne neschimbat. Botul trebuie să fie în canal.",
+      "Lists the workspace's people, a page at a time. Needs the users:read scope; email addresses come only with users:read.email.": "Listează persoanele din spațiul de lucru, câte o pagină. Cere permisiunea users:read; adresele de email apar doar cu users:read.email.",
+      "Pick the channel, or type its name or ID. The bot must be allowed to post there.": "Alege canalul sau scrie numele ori ID-ul lui. Botul trebuie să aibă voie să posteze acolo.",
+      "The text to post.": "Textul de postat.",
+      "Reply to message": "Răspuns la mesajul",
+      "To reply in a thread, give the timestamp (ts) of the first message, such as 1712345678.000100.": "Ca să răspunzi într-un fir, scrie marcajul de timp (ts) al primului mesaj, de exemplu 1712345678.000100.",
+      "The email address to look up, such as ada@example.org.": "Adresa de email căutată, de exemplu ada@example.org.",
+      "Kinds of channel": "Tipuri de canale",
+      "Left empty, only public channels. For private ones too, type public_channel,private_channel.": "Dacă lași gol, doar canalele publice. Ca să apară și cele private, scrie public_channel,private_channel.",
+      "How many": "Câte",
+      "The most channels to show at once; 200 if left empty.": "Numărul maxim de canale arătate odată; 200 dacă lași gol.",
+      "Next part": "Partea următoare",
+      "Only for a long list: paste what the answer before gave as the next part.": "Doar pentru o listă lungă: lipește ce a dat răspunsul de dinainte ca parte următoare.",
+      "Leave out archived": "Fără cele arhivate",
+      "Archived channels are left out unless you turn this off.": "Canalele arhivate nu apar, decât dacă oprești opțiunea.",
+      "Lower case and no spaces, such as project-example.": "Cu litere mici și fără spații, de exemplu project-example.",
+      "Private channel": "Canal privat",
+      "Only people who are invited can see it.": "Îl văd doar persoanele invitate.",
+      "Pick the channel, or type its ID, such as C0123456789.": "Alege canalul sau scrie ID-ul lui, de exemplu C0123456789.",
+      "Pick the person, or type their Slack member ID, such as U0123456789.": "Alege persoana sau scrie ID-ul ei de membru Slack, de exemplu U0123456789.",
+      "Pick the channel, or type its ID, such as C0123456789. The bot must be in it.": "Alege canalul sau scrie ID-ul lui, de exemplu C0123456789. Botul trebuie să fie în el.",
+      "Date, time and time zone, such as 2026-12-18T09:00:00+02:00, at most 120 days ahead.": "Data, ora și fusul orar, de exemplu 2026-12-18T09:00:00+02:00, cu cel mult 120 de zile înainte.",
+      "Only the messages for this channel; all channels if left empty.": "Doar mesajele pentru acest canal; toate canalele dacă lași gol.",
+      "The channel the message was going to be posted to.": "Canalul în care urma să fie postat mesajul.",
+      "Its ID, such as Q1298393284, shown in the list of scheduled messages.": "ID-ul lui, de exemplu Q1298393284, afișat în lista mesajelor programate.",
+      "Quiet since": "Liniște din",
+      "Only channels with no message since this day; all of them if left empty.": "Doar canalele fără niciun mesaj din această zi încoace; toate dacă lași gol.",
+      "New topic": "Subiectul nou",
+      "At most 250 characters; left empty, it stays as it is.": "Cel mult 250 de caractere; dacă lași gol, rămâne cum este.",
+      "New description": "Descrierea nouă",
+      "The most people to show at once; 200 if left empty.": "Numărul maxim de persoane arătate odată; 200 dacă lași gol.",
+      "Lists the people and bots in a channel, 100 a page. Without the users:read scope it gives only IDs and marks the list incomplete.": "Listează persoanele și boții dintr-un canal, câte 100. Fără permisiunea users:read apar doar ID-urile, iar lista e marcată ca incompletă.",
+      "Shows when someone last wrote in each channel the bot is in (invite it to others first), longest silent first, 50 a page. Thread replies and join notices do not count. No last message means only notices, or none; a new channel can look quiet.": "Arată când s-a scris ultima oară în fiecare canal în care e botul (invită-l întâi în celelalte), cele mai tăcute întâi, câte 50 pe pagină. Răspunsurile din fire și anunțurile de intrare nu contează. Un canal nou poate părea tăcut.",
+      "List a person's channels": "Listează canalele unei persoane",
+      "Add them to the same Slack channels": "Adaugă-l în aceleași canale Slack",
+      "Whose channels to list.": "Canalele cui să fie listate.",
+      "Look up the channels of the colleague": "Caută canalele colegului",
+      "Channels of the colleague that the bot is in": "Canalele colegului în care este și botul",
+      "Look for them in Slack the next day": "Caută-l în Slack a doua zi",
+      "They are in Slack": "Este în Slack",
+      "Add them to the same channels": "Adaugă-l în aceleași canale",
+      "Take them out of the Slack channels": "Scoate-l din canalele Slack",
+      "Look up their channels": "Caută-i canalele",
+      "Their channels that the bot is in": "Canalele lui în care este și botul",
+      "Take them out of each channel": "Scoate-l din fiecare canal",
+      "Lists the channels a person and the bot are both in, up to 200, without the general channel: the ones the bot can add someone to or take someone out of.": "Listează canalele în care sunt atât persoana, cât și botul, cel mult 200, fără canalul general: cele în care botul poate adăuga pe cineva sau din care poate scoate pe cineva.",
+      "Make the app in Slack": "Creează aplicația în Slack",
+      "Open the page with the link by the token field and sign in to Slack. An app called incentru, with every permission it needs, is filled in: choose your workspace, click Next, then Create.": "Deschide pagina cu linkul de lângă câmpul tokenului și conectează-te în Slack. O aplicație numită incentru, cu toate permisiunile necesare, este completată: alege spațiul tău de lucru, apasă Next, apoi Create.",
+      "Click Install to Workspace and allow it. In some workspaces an administrator has to approve this first.": "Apasă Install to Workspace și permite. În unele spații de lucru, un administrator trebuie să aprobe întâi.",
+      "Open OAuth & Permissions and copy the Bot User OAuth Token.": "Deschide OAuth & Permissions și copiază Bot User OAuth Token.",
+      "What the permissions are for: chat:write sends and schedules messages; users:read and users:read.email find and list people; channels:read lists channels, channels:history finds quiet ones, and channels:manage creates, archives and describes channels and changes their members. groups:read, groups:history and groups:write do the same for private channels.": "La ce folosesc permisiunile: chat:write trimite și programează mesaje; users:read și users:read.email găsesc și listează persoane; channels:read listează canalele, channels:history le găsește pe cele liniștite, iar channels:manage creează, arhivează și descrie canale și le schimbă membrii. groups:read, groups:history și groups:write fac același lucru pentru canalele private.",
+      "Can create and change channels": "Poate crea și modifica canale",
+      "Can find people": "Poate găsi persoane",
+      "Can see channels and which are quiet": "Poate vedea canalele și care dintre ele sunt inactive",
+      "Can send messages": "Poate trimite mesaje",
+      "Can work with private channels": "Poate lucra cu canalele private",
+      "Can't create or change channels: the scope channels:manage is missing": "Nu poate crea sau modifica canale: lipsește scope-ul channels:manage",
+      "Can't find people by name and email: scopes are missing": "Nu poate găsi persoane după nume și e-mail: lipsesc scope-uri",
+      "Can't fully work with private channels: scopes are missing": "Nu poate lucra pe deplin cu canalele private: lipsesc scope-uri",
+      "Can't see channels and which are quiet: scopes are missing": "Nu poate vedea canalele și care dintre ele sunt inactive: lipsesc scope-uri",
+      "Can't send messages: the scope chat:write is missing": "Nu poate trimite mesaje: lipsește scope-ul chat:write",
+      "Open your app at api.slack.com/apps → OAuth & Permissions → Scopes, add the missing scopes and reinstall the app to the workspace.": "Deschide-ți aplicația la api.slack.com/apps → OAuth & Permissions → Scopes, adaugă scope-urile care lipsesc și reinstalează aplicația în spațiul de lucru.",
+      "Open your app at api.slack.com/apps → OAuth & Permissions → Scopes, add the scope channels:manage and reinstall the app to the workspace.": "Deschide-ți aplicația la api.slack.com/apps → OAuth & Permissions → Scopes, adaugă scope-ul channels:manage și reinstalează aplicația în spațiul de lucru.",
+      "Open your app at api.slack.com/apps → OAuth & Permissions → Scopes, add the scope chat:write and reinstall the app to the workspace.": "Deschide-ți aplicația la api.slack.com/apps → OAuth & Permissions → Scopes, adaugă scope-ul chat:write și reinstalează aplicația în spațiul de lucru.",
+      "Reached the workspace": "S-a conectat la spațiul de lucru",
+      "Signed in": "Autentificat"
     }
-  }
+  },
+  "watches": [
+    {
+      "key": "new_admin",
+      "title": "New admins",
+      "topic": "new_admin",
+      "index": {"kind": "person", "changes": ["admin_given"]},
+      "says": "People made admins in {system}: {count}"
+    }
+  ]
 }
