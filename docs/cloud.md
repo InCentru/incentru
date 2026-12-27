@@ -61,7 +61,7 @@ On a Linux machine that is not enrolled, the app's Update button (Settings, afte
 updates) or `incentru update` installs the latest release the same way, for your user: it checks the
 signature and the SHA-256, checks that the new build runs, and stages it under
 `<state>/releases/<version>/`. The app restarts into it; `incentru mcp` and the other commands run it
-from their next start, so an AI tool that is open uses it once it restarts its MCP server. The
+from their next start (`incentru version` names the installed program, and says when another runs), so an AI tool that is open uses it once it restarts its MCP server. The
 installed program stays as it is, so no root is needed, and the install script, `brew upgrade` or a new
 package still replace it; a newer installed program runs in place of an older staged release. A staged
 release that does not start properly in 3 starts is marked bad, and the machine goes back to the

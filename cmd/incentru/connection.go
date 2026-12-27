@@ -567,7 +567,6 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 		if err := store.Save(data); err != nil {
 			return complain(stderr, 1, "%v", err)
 		}
-		handOver(directory)
 		fmt.Fprintf(stdout, "updated %s\n", c.Name)
 		return 0
 	}
@@ -633,7 +632,6 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 	if err := store.Save(data); err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
-	handOver(directory)
 	fmt.Fprintf(stdout, "added %s\n", c.Name)
 	privacy := privacySummary(localSettings(data.Settings.Masking), c.ID)
 	if recommended {
@@ -1031,7 +1029,6 @@ func connectionRemove(args []string, stdout, stderr io.Writer, getenv func(strin
 	if err := routines.ForgetSystem(directory, c.ID); err != nil {
 		fmt.Fprintf(stderr, "incentru: %v\n", err)
 	}
-	handOver(directory)
 	fmt.Fprintf(stdout, "removed %s\n", c.Name)
 	return 0
 }

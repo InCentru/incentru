@@ -63,6 +63,7 @@ func knownConnectors(directory string, log *slog.Logger) *connector.Registry {
 		}
 	}
 	reg, refused := connector.Builtin().WithVerified(verified...).With(dev...)
+	reg = reg.KeepIn(directory)
 	if log != nil {
 		for _, err := range append(errs, refused...) {
 			log.Warn("an installed integration is left out", "problem", err)

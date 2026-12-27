@@ -4,10 +4,12 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -19,7 +21,9 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/local"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/service"
 	"github.com/InCentru/incentru/internal/update"
 	"github.com/InCentru/incentru/internal/version"
 )
@@ -146,7 +150,8 @@ func swapInstalled(directory, v string, getenv func(string) string) error {
 
 // stageLatest downloads the latest release, checks it against its signed manifest and stages it
 // in the state directory, where the installed build runs it from its next start. It returns the
-// version staged, or "" when the running build is the latest.
+// version staged, or "" when this build, or the staged release that runs in its place, is the
+// latest.
 func stageLatest(ctx context.Context, directory, locksFile string, getenv func(string) string, log *slog.Logger) (string, error) {
 	v, _, err := stageRelease(ctx, directory, locksFile, getenv, log)
 	return v, err
@@ -167,7 +172,7 @@ func stageRelease(ctx context.Context, directory, locksFile string, getenv func(
 
 func stageVersion(ctx context.Context, rel *latest, directory, locksFile string, getenv func(string) string, log *slog.Logger) (string, error) {
 	v := rel.m.Version
-	if !update.Newer(v, version.Version) {
+	if !update.Newer(v, cmp.Or(stagedVersion(locksFile, directory, getenv), version.Version)) {
 		return "", nil
 	}
 	if why := applyRefusal(directory, locksFile, getenv, v); why != "" {
@@ -179,8 +184,12 @@ func stageVersion(ctx context.Context, rel *latest, directory, locksFile string,
 	}
 	l, _ := mergedLocks(locksFile, directory, getenv) // applyRefusal read them
 	l.ApproveUpdates = false
+	run := updateRunVersion
+	if run == nil {
+		run = ownerRunsVersion(directory)
+	}
 	u := &update.Updater{Store: update.Open(directory), Keys: updateKeys(), Version: version.Version,
-		Locks: l, RunVersion: updateRunVersion, Log: log}
+		Locks: l, RunVersion: run, Log: log}
 	fetch := func(ctx context.Context, _ *agentv2.FetchReleaseRequest) (io.ReadCloser, error) {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, rel.base+"/"+url.PathEscape(entry.Name), nil)
 		if err != nil {
@@ -210,19 +219,63 @@ func stageVersion(ctx context.Context, rel *latest, directory, locksFile string,
 
 // runStaged runs a staged release in place of this process. On a machine that is not enrolled
 // that is the release the Client or `incentru update` staged, as `incentru up` does on a node.
-// On a node it is only the release `incentru up` updated to, once that release started and was
-// confirmed, so AI tools and these commands get the same masking and connectors as the node. It
-// returns when there is none to run.
+// On a node, or for root beside a service, it is only the release the service updated to, once that
+// release started and was confirmed, so AI tools and these commands get the same masking and
+// connectors as the service. It returns when there is none to run.
 func runStaged(locksFile, directory string, getenv func(string) string, log *slog.Logger) {
-	if enrolled(directory) {
+	if enrolled(directory) || othersFolder(directory) {
 		runConfirmed(locksFile, directory, getenv, log)
 		return
 	}
 	launchStaged(locksFile, directory, update.StandaloneEnabled(getenv), getenv, log)
 }
 
-// runConfirmed runs the release `incentru up` confirmed on this node. It only reads the update
-// state: a release that is still being tried stays with the `incentru up` that tries it.
+// sayStaged says which release the commands run when it is not this build. It goes beside the
+// answer of `incentru version`, whose one line on stdout programs read.
+func sayStaged(stderr io.Writer, getenv func(string) string) {
+	if v := stagedVersion("", stateDir("", getenv), getenv); v != "" {
+		fmt.Fprintf(stderr, "incentru updated itself: the app, AI tools and commands run %s.\n", v)
+	}
+}
+
+// stagedVersion is the version of the staged release that runs in place of this build on
+// directory, or "" when this build runs itself.
+func stagedVersion(locksFile, directory string, getenv func(string) string) string {
+	l, err := mergedLocks(locksFile, directory, getenv)
+	if err != nil {
+		return ""
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	path := update.Chosen(update.Launch{StateDir: directory, Self: self, Version: version.Version,
+		Pin: l.PinnedVersion, Enabled: update.StandaloneEnabled(getenv)})
+	if path == "" {
+		return ""
+	}
+	return filepath.Base(filepath.Dir(path))
+}
+
+// rootReleases is where root keeps its own copy of the release a service runs. The service's
+// state directory belongs to the service's user, who can write the release there and the manifest
+// beside it. Replaced in tests.
+var rootReleases = map[string]string{"linux": "/var/cache/incentru", "darwin": "/var/root/Library/Caches/incentru"}[runtime.GOOS]
+
+// rootsCopy returns root's copy of the release v staged in another user's directory, made once the
+// release's signature checks out.
+func rootsCopy(directory, v string) (string, error) {
+	if err := os.MkdirAll(rootReleases, 0o700); err != nil {
+		return "", err
+	}
+	if othersFolder(rootReleases) {
+		return "", fmt.Errorf("%s belongs to another user", rootReleases)
+	}
+	return update.Open(directory).CopyVerified(v, rootReleases, updateKeys())
+}
+
+// runConfirmed runs the release the service on directory started and confirmed. It only reads the
+// update state: a release that is still being tried stays with the service that tries it.
 func runConfirmed(locksFile, directory string, getenv func(string) string, log *slog.Logger) {
 	l, err := mergedLocks(locksFile, directory, getenv)
 	if err != nil {
@@ -232,14 +285,23 @@ func runConfirmed(locksFile, directory string, getenv func(string) string, log *
 	if err != nil {
 		return
 	}
+	enabled := update.StandaloneEnabled(getenv)
+	if enrolled(directory) {
+		enabled = update.Enabled(getenv)
+	}
 	path := update.Chosen(update.Launch{StateDir: directory, Self: self, Version: version.Version,
-		Pin: l.PinnedVersion, Enabled: update.Enabled(getenv)})
+		Pin: l.PinnedVersion, Enabled: enabled})
 	if path == "" {
 		return
 	}
-	err = update.Exec(path, os.Args, update.ExecEnv(os.Environ(), self))
-	log.Warn("the release this node runs cannot start; running the installed build",
-		"version", filepath.Base(filepath.Dir(path)), "problem", err)
+	v := filepath.Base(filepath.Dir(path))
+	if othersFolder(directory) {
+		path, err = rootsCopy(directory, v)
+	}
+	if err == nil {
+		err = update.Exec(path, os.Args, update.ExecEnv(os.Environ(), self))
+	}
+	log.Warn("the release the service runs cannot start here; running the installed build", "version", v, "problem", err)
 }
 
 // confirmStandalone marks the running build good on a machine that is not enrolled, once it has
@@ -259,6 +321,8 @@ Installs the latest signed release for your user, in the state directory: the Cl
 and these commands run it from their next start. The installed program stays as it is; the
 install script, brew upgrade or a new package still replace it. With --check, it only says
 whether a newer release is out.
+
+On a Linux or macOS server, 'sudo incentru update' updates the service and starts it again.
 `
 
 func runUpdate(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
@@ -272,8 +336,11 @@ func runUpdate(args []string, stdout, stderr io.Writer, getenv func(string) stri
 	if len(positional) > 0 {
 		return complain(stderr, 2, "update takes no arguments")
 	}
-	dir, locksFile := l.dir, l.locksFile
-	directory := stateDir(*dir, getenv)
+	locksFile := l.locksFile
+	directory := machineDir(*l.dir, getenv)
+	if _, err := update.Open(directory).Load(); errors.Is(err, fs.ErrPermission) {
+		return complain(stderr, 1, "%s belongs to another user, such as the incentru service's: run '%s'", directory, asAdmin("incentru update"))
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), stageTimeout)
 	defer cancel()
 	if *check {
@@ -289,7 +356,15 @@ func runUpdate(args []string, stdout, stderr io.Writer, getenv func(string) stri
 		}
 		return 0
 	}
+	if _, serves := installedServerDir(); !serves && isAdmin() && getenv("SUDO_USER") != "" && *l.dir == "" &&
+		!hasState(directory) && !service.Runs(serviceSystem(io.Discard)) {
+		return complain(stderr, 2, "no incentru service runs on this machine. To update your own incentru, run 'incentru update' without sudo")
+	}
+	if inContainer(getenv) {
+		return complain(stderr, 2, "incentru runs in a container: get the newest image and start the container again. Your systems and settings stay as they are")
+	}
 	v, err := stageLatest(ctx, directory, *locksFile, getenv, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handOver(directory)
 	if err != nil {
 		fmt.Fprintln(stderr, "incentru update:", problemMessage(err))
 		var p *client.Problem
@@ -299,13 +374,39 @@ func runUpdate(args []string, stdout, stderr io.Writer, getenv func(string) stri
 		return 1
 	}
 	if v == "" {
-		fmt.Fprintf(stdout, "incentru %s is the latest release.\n", version.Version)
+		fmt.Fprintf(stdout, "incentru %s is the latest release.\n", cmp.Or(stagedVersion(*locksFile, directory, getenv), version.Version))
+		return 0
+	}
+	if restarted, err := restartService(directory, stderr); err != nil {
+		return complain(stderr, 1, "incentru %s is in place, but the service did not start again: %v", v, err)
+	} else if restarted {
+		fmt.Fprintf(stdout, "incentru %s is in place, and the service started again to run it.\n  %s\n", v, asAdmin("incentru server status"))
 		return 0
 	}
 	fmt.Fprintf(stdout, "incentru %s is staged in %s. The Client and AI tools use it from their next start;\n"+
 		"a Client that runs now, in the background too, keeps the version it started with until it restarts.\n",
 		v, update.Open(directory).Dir)
 	return 0
+}
+
+// hasState reports whether incentru keeps systems or an identity in directory.
+func hasState(directory string) bool {
+	_, err := os.Stat(filepath.Join(directory, local.DataFile))
+	return err == nil || enrolled(directory)
+}
+
+// restartService starts the service that works in directory again, so that it runs the release
+// just staged. It reports false when no such service runs on this machine.
+func restartService(directory string, stderr io.Writer) (bool, error) {
+	if !isAdmin() {
+		return false, nil
+	}
+	sys := serviceSystem(stderr)
+	st, err := service.Status(sys)
+	if err != nil || filepath.Clean(st.StateDir) != filepath.Clean(directory) || !service.Runs(sys) {
+		return false, nil
+	}
+	return true, service.Restart(sys)
 }
 
 // problemMessage is err's message without the HTTP status a Problem carries.

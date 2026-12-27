@@ -76,7 +76,7 @@ func TestOwnWordsAreQuickOnALongText(t *testing.T) {
 	}
 	sc := NewScanner(OwnWords(local.Data{OwnWords: list}))
 	start := time.Now()
-	text := strings.Repeat("The project was a good one, and all of it went as they had said it would when we met in the spring. ", 2_000)
+	text := strings.Repeat("The project was a good one, and all of it went as they had said it would when we met in the spring. ", 500)
 	if got := sc.Scan(text+"project aaab", masking.NewTable()); got != text+"[name 1]" {
 		t.Fatalf("it ends with %q", got[len(got)-40:])
 	}

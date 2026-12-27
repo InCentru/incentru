@@ -68,7 +68,7 @@ sudo incentru server unpair "Priya's laptop"
 
 You can also choose **Disconnect** in the app. Either way, the app can no longer reach the server from its next request.
 
-A paired app can't do everything on the server. Do these on the server itself, or with `incentru apply`: update it, change its addresses, set up AI tools or a local model on it, join or leave InCentru Cloud, and export or delete all its data. An app with full rights can bring a setup in: **Copy my setup** in **Server and team** copies your systems, tasks and routines to the server, which only adds what it doesn't have. See [Move your setup there](home-server.md#move-your-setup-there).
+A paired app can't do everything on the server. Do these on the server itself, or with `incentru apply`: [update it](#update-it), change its addresses, set up AI tools or a local model on it, join or leave InCentru Cloud, and export or delete all its data. An app with full rights can bring a setup in: **Copy my setup** in **Server and team** copies your systems, tasks and routines to the server, which only adds what it doesn't have. See [Move your setup there](home-server.md#move-your-setup-there).
 
 ### Apps that only approve
 
@@ -159,6 +159,24 @@ To be found, the server answers multicast DNS queries on UDP port 5353 (the same
 ## How pairing protects the connection
 
 Each side has its own key. When the app pairs, the code is bound to the encrypted connection itself (TLS 1.3), so someone who sits between the app and the server can't pair in your place. Then each side pins the other's key. Every later connection is mutual TLS 1.3: the server accepts only a paired app, and the app only that server. An app that isn't paired can reach the pairing step and nothing else, and that step allows at most 10 tries a minute. See the [security model](security-model.md#the-pairing-channel).
+
+## Update it
+
+On Linux and macOS:
+
+```sh
+sudo incentru update
+```
+
+It downloads the latest release, checks its signature, puts it in the state folder and starts the service again. Your systems and settings stay as they are, and so does the installed program. A new version that doesn't start properly in 3 tries is left aside, and the service goes back to the one before. `sudo incentru server status` says which version runs. Commands you type with `sudo` run the new version too.
+
+On Linux, a newer deb or rpm package, or the [install script](install.md#with-a-terminal) run as root, replaces the installed program instead, and starts a running service again. In a container, get the newest image: see [Run incentru on a NAS or a small server](home-server.md).
+
+## Your own incentru on the same machine
+
+The service has its own systems and settings. You can also use incentru as yourself on that machine: yours are in `~/.config/incentru`. Commands without `sudo` are about your own. On Linux they say so when the service runs, and how to ask for the service's.
+
+Commands with `sudo` are about the service's systems. What they write there belongs to the service, so it can always open it. An AI tool that root runs on the server works with the service's systems too. On Linux, `incentru mcp` then runs as the service's user, with that user's rights, and the paired app shows what it asks for.
 
 ## Remove it
 

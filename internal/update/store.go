@@ -4,11 +4,14 @@
 package update
 
 import (
+	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -170,6 +173,74 @@ func (s *Store) Stage(tmp, v, from string, manifest, sig []byte, now time.Time) 
 	st.Report = &Report{From: from, To: v, Outcome: agentv2.UpdateReport_OUTCOME_DOWNLOADED,
 		AtUnixMs: uint64(now.UnixMilli())}
 	return s.save(st)
+}
+
+// CopyVerified copies the staged build of version v into dir and returns the copy's path. It is
+// for a process that does not trust everybody who can write in the store: it checks the signature
+// of the manifest beside the build with keys, and hashes the very bytes it copies. A copy that is
+// there already is used as it is, so nobody else may be able to write in dir. Copies of other
+// versions are deleted.
+func (s *Store) CopyVerified(v, dir string, keys map[string]ed25519.PublicKey) (string, error) {
+	if !Valid(v) {
+		return "", fmt.Errorf("%q is not a version", v)
+	}
+	path := filepath.Join(dir, v, binaryName)
+	if _, err := os.Lstat(path); err == nil {
+		return path, nil
+	}
+	manifest, err := os.ReadFile(filepath.Join(s.Dir, v, ManifestFile))
+	if err != nil {
+		return "", err
+	}
+	sig, err := os.ReadFile(filepath.Join(s.Dir, v, SignatureFile))
+	if err != nil {
+		return "", err
+	}
+	m, err := Verify(manifest, sig, keys)
+	if err != nil {
+		return "", err
+	}
+	e, ok := m.Entry(runtime.GOOS, runtime.GOARCH)
+	if !ok || m.Version != v {
+		return "", fmt.Errorf("the manifest beside version %s is for another one", v)
+	}
+	from, err := os.Open(s.Binary(v))
+	if err != nil {
+		return "", err
+	}
+	defer from.Close()
+	if err := os.MkdirAll(filepath.Join(dir, v), 0o700); err != nil {
+		return "", err
+	}
+	tmp, err := os.CreateTemp(filepath.Join(dir, v), tmpPrefix+"*")
+	if err != nil {
+		return "", err
+	}
+	defer os.Remove(tmp.Name()) // a no-op once it has its name
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(tmp, h), io.LimitReader(from, e.Size+1))
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return "", err
+	}
+	if n != e.Size || hex.EncodeToString(h.Sum(nil)) != e.SHA256 {
+		return "", fmt.Errorf("the build of version %s on disk does not match its manifest", v)
+	}
+	if err := os.Chmod(tmp.Name(), 0o700); err != nil {
+		return "", err
+	}
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		return "", err
+	}
+	others, _ := os.ReadDir(dir)
+	for _, o := range others {
+		if o.IsDir() && o.Name() != v && Valid(o.Name()) {
+			_ = os.RemoveAll(filepath.Join(dir, o.Name()))
+		}
+	}
+	return path, nil
 }
 
 // fallBack marks Current bad and goes back to Previous when that is still newer than the base,

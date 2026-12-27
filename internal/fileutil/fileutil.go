@@ -20,6 +20,7 @@ func WriteAtomic(dir, name string, data []byte, perm fs.FileMode) error {
 		return err
 	}
 	defer os.Remove(tmp.Name()) // a no-op once the rename has happened
+	toOwner(tmp, dir)
 	if err := tmp.Chmod(perm); err != nil && runtime.GOOS != "windows" {
 		tmp.Close()
 		return err

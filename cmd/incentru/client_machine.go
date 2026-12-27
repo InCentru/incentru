@@ -4,6 +4,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"errors"
@@ -165,7 +166,8 @@ func (o *nodeOps) CheckUpdate(ctx context.Context) (client.UpdateCheck, error) {
 		return client.UpdateCheck{}, err
 	}
 	m := rel.m
-	c := client.UpdateCheck{Current: version.Version, Latest: m.Version, Newer: update.Newer(m.Version, version.Version)}
+	current := cmp.Or(stagedVersion(o.locksFile, o.directory, o.getenv), version.Version)
+	c := client.UpdateCheck{Current: current, Latest: m.Version, Newer: update.Newer(m.Version, current)}
 	switch {
 	case !c.Newer:
 		c.How = i18n.Tc(ctx, "This is the latest version.")

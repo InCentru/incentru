@@ -57,9 +57,9 @@ func (a applied) save(dir string) error {
 	return fileutil.WriteAtomic(dir, appliedFile, append(raw, '\n'), 0o600)
 }
 
-// applyDir is the state directory apply works in: the one given, or the one the installed service
-// uses when there is one, or the usual default.
-func applyDir(given string, getenv func(string) string) string {
+// machineDir is the state directory `apply` and `update` work in: the one given, or the one the
+// installed service uses when there is one, or the usual default.
+func machineDir(given string, getenv func(string) string) string {
 	if given == "" && getenv("INCENTRU_STATE_DIR") == "" {
 		if d, ok := installedServerDir(); ok {
 			return d
@@ -105,7 +105,7 @@ func runApply(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 		routineJSON[r.ID] = b
 	}
 
-	dir := applyDir(*l.dir, getenv)
+	dir := machineDir(*l.dir, getenv)
 	var data local.Data
 	var store *local.Store
 	if _, err := os.Stat(dir); err == nil || !*dry {
@@ -272,7 +272,6 @@ func runApply(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 		if err := done.save(dir); err != nil {
 			fail("%v", err)
 		}
-		handOver(dir)
 	}
 	if failed {
 		return 1

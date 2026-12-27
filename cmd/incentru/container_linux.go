@@ -194,8 +194,8 @@ func checkStateFolder(dir string) error {
 	return nil
 }
 
-// dropToOwner makes a command that root runs in the container run as the state folder's owner, so
-// that the files it writes stay the server's.
+// dropToOwner makes a command that root runs go on as the state folder's owner, so that the files
+// it writes stay the server's.
 func dropToOwner(dir string) {
 	if os.Geteuid() != 0 {
 		return

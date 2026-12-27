@@ -11,6 +11,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"os"
 	"os/exec"
@@ -59,7 +60,7 @@ func runServer(ctx context.Context, args []string, stdout, stderr io.Writer, get
 	case "run":
 		return serverRun(ctx, args[1:], stdout, stderr, getenv)
 	case "status":
-		return serverStatus(ctx, args[1:], stdout, stderr)
+		return serverStatus(ctx, args[1:], stdout, stderr, getenv)
 	case "logs":
 		return serverLogs(ctx, args[1:], stdout, stderr)
 	case "pair":
@@ -241,6 +242,7 @@ func serverUninstall(args []string, stdout, stderr io.Writer) int {
 	if err := service.Uninstall(serviceSystem(stderr), *purge); err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
+	_ = os.RemoveAll(rootReleases)
 	fmt.Fprintln(stdout, "The incentru service is removed.")
 	return 0
 }
@@ -263,6 +265,11 @@ func serverRun(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		}
 	}
 	getenv = withSettings(dir, getenv)
+	if getenv("INCENTRU_SETUP_KEY") == "" && !enrolled(dir) && !inContainer(getenv) {
+		// A newer release `incentru update` staged runs in place of the installed program. A node
+		// of InCentru Cloud chooses its own in runUp, and a container runs its image's.
+		launchStaged(*l.locksFile, dir, update.StandaloneEnabled(getenv), getenv, slog.New(slog.NewTextHandler(stderr, nil)))
+	}
 	serve := func(ctx context.Context, stdout, stderr io.Writer) int {
 		if getenv("INCENTRU_SETUP_KEY") != "" || enrolled(dir) {
 			upArgs := []string{"--state-dir", dir}
@@ -297,7 +304,7 @@ func withSettings(dir string, getenv func(string) string) func(string) string {
 	}
 }
 
-func serverStatus(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+func serverStatus(ctx context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) int {
 	flags := flag.NewFlagSet("server status", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	if code, ok := parseFlags(flags, args); !ok {
@@ -326,7 +333,14 @@ func serverStatus(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		fmt.Fprintf(stdout, "incentru is installed as a service on this machine, %s, but it is not running.\n", mode)
 		fmt.Fprintln(stdout, "  "+asAdmin("incentru server logs")+"   to see why")
 	}
-	fmt.Fprintf(stdout, "  Version:      %s\n", version.Version)
+	runs := stagedVersion("", st.StateDir, getenv)
+	if v := runningVersion(ctx, st.StateDir); st.Running && v != "" {
+		runs = v
+	}
+	fmt.Fprintf(stdout, "  Version:      %s\n", cmp.Or(runs, version.Version))
+	if st.Running && runs != "" && update.Newer(version.Version, runs) {
+		fmt.Fprintf(stdout, "                %s is installed, and runs once the service starts again\n", version.Version)
+	}
 	fmt.Fprintf(stdout, "  State folder: %s\n", st.StateDir)
 	if store, err := local.Open(st.StateDir); err == nil {
 		if data, err := store.Load(); err == nil {
@@ -343,6 +357,15 @@ func serverStatus(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		return 0
 	}
 	return 3
+}
+
+// runningVersion is the version of the server that runs on dir, or "" when none answers.
+func runningVersion(ctx context.Context, dir string) string {
+	var app client.AppState
+	if err := clientRequest(ctx, dir, "GET", "/api/app", &app); err != nil {
+		return ""
+	}
+	return app.Version
 }
 
 // containerStatus is serverStatus in a container, where no service manager is asked.

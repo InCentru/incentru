@@ -142,7 +142,6 @@ func runClients(ctx context.Context, args []string, stdout, stderr io.Writer, ge
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
-	handOver(directory)
 	fmt.Fprintf(stdout, "%s %s\n", map[string]string{"add": "added", "set": "updated", "remove": "removed"}[command], name)
 	return 0
 }
@@ -298,7 +297,6 @@ there yet are added, and Email is where a client's reports go.
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
-	handOver(directory)
 	fmt.Fprintf(stdout, "added %d", len(res.Added))
 	if n := len(res.Clients); n > 0 {
 		fmt.Fprintf(stdout, "; new clients: %s", strings.Join(res.Clients, ", "))
