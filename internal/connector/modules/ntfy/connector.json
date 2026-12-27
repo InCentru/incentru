@@ -4,7 +4,7 @@
   "language": 6,
   "key": "ntfy",
   "name": "ntfy",
-  "version": "1.3.0",
+  "version": "1.5.0",
   "publisher": "incentru",
   "category": "alerts",
   "description": "Send push notifications to phones and computers through ntfy.",
@@ -114,22 +114,52 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "topic": {"type": "string", "description": "the topic to publish to, such as alerts"},
-          "message": {"type": "string", "description": "the text of the notification"},
-          "title": {"type": "string", "description": "a title shown above the text"},
+          "topic": {
+            "type": "string",
+            "title": "Topic",
+            "description": "the topic to publish to, such as alerts",
+            "x-help": "Where to send it, such as alerts. Those who subscribe to the topic get it."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "the text of the notification",
+            "x-help": "The text of the notification.",
+            "x-long": true
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "a title shown above the text",
+            "x-help": "Shown above the text."
+          },
           "priority": {
             "type": "integer",
+            "title": "Priority",
+            "description": "from 1 (lowest) to 5 (urgent); 3 when empty",
+            "x-help": "A number from 1 (lowest) to 5 (urgent); 3 if left empty.",
             "minimum": 1,
-            "maximum": 5,
-            "description": "from 1 (lowest) to 5 (urgent); 3 when empty"
+            "maximum": 5
           },
           "tags": {
             "type": "array",
-            "items": {"type": "string"},
-            "description": "tags or emoji names to show, such as [\"warning\"]"
+            "title": "Tags",
+            "description": "tags or emoji names to show, such as [\"warning\"]",
+            "x-help": "Words or emoji names to show with it, such as warning.",
+            "items": {"type": "string"}
           },
-          "click": {"type": "string", "description": "an address to open when the notification is tapped"},
-          "markdown": {"type": "boolean", "description": "format the text as Markdown; off when empty"}
+          "click": {
+            "type": "string",
+            "title": "Link to open",
+            "description": "an address to open when the notification is tapped",
+            "x-help": "A web address that opens when the notification is tapped."
+          },
+          "markdown": {
+            "type": "boolean",
+            "title": "Use Markdown",
+            "description": "format the text as Markdown; off when empty",
+            "x-help": "Formats the text as Markdown, for bold, lists and links."
+          }
         },
         "required": ["topic", "message"]
       },
@@ -201,6 +231,37 @@
       "request": "Send a high-priority notification to {system} with the title \"Backup failed\" saying last night's backup did not finish.",
       "actions": [
         "send_notification"
+      ],
+      "description": "Send a high-priority notification to everyone who subscribes to a topic. It cannot be undone.",
+      "inputs": [
+        {"key": "title", "label": "Title", "help": "Such as Backup failed.", "type": "text", "required": true},
+        {
+          "key": "message",
+          "label": "Message",
+          "help": "Such as: Last night's backup did not finish.",
+          "type": "long_text",
+          "required": true
+        },
+        {
+          "key": "topic",
+          "label": "Topic",
+          "help": "The name people subscribe to, such as example-alerts. Leave empty for the connection's announcement topic.",
+          "type": "text"
+        }
+      ],
+      "steps": [
+        {
+          "key": "send",
+          "title": "Send the alert",
+          "action": "send_notification",
+          "input": {
+            "topic": "input.topic.trim() != '' ? input.topic.trim() : (has(conn.announcement_channel) ? text(conn.announcement_channel) : '')",
+            "message": "input.message.trim()",
+            "title": "input.title.trim()",
+            "priority": "4"
+          },
+          "expect": "out.sent"
+        }
       ]
     },
     {
@@ -209,6 +270,36 @@
       "request": "Send a notification to {system} reminding me to renew the example.org domain this week.",
       "actions": [
         "send_notification"
+      ],
+      "description": "Send a notification to everyone who subscribes to a topic, as a reminder. It cannot be undone.",
+      "inputs": [
+        {
+          "key": "message",
+          "label": "Reminder",
+          "help": "Such as: Renew the example.org domain this week.",
+          "type": "long_text",
+          "required": true
+        },
+        {"key": "title", "label": "Title", "help": "Optional.", "type": "text"},
+        {
+          "key": "topic",
+          "label": "Topic",
+          "help": "The name people subscribe to, such as example-alerts. Leave empty for the connection's announcement topic.",
+          "type": "text"
+        }
+      ],
+      "steps": [
+        {
+          "key": "send",
+          "title": "Send the reminder",
+          "action": "send_notification",
+          "input": {
+            "topic": "input.topic.trim() != '' ? input.topic.trim() : (has(conn.announcement_channel) ? text(conn.announcement_channel) : '')",
+            "message": "input.message.trim()",
+            "title": "input.title.trim() == '' ? dyn(null) : dyn(input.title.trim())"
+          },
+          "expect": "out.sent"
+        }
       ]
     },
     {
@@ -271,7 +362,32 @@
       "The topic the \"Send an announcement\" task publishes to: just its name, such as announcements. Leave it empty to leave ntfy out of announcements.": "Topicul în care publică sarcina \"Trimite un anunț\": doar numele lui, de exemplu announcements. Lasă gol ca ntfy să nu primească anunțurile.",
       "announcements": "announcements",
       "Send it as a notification": "Trimite-l ca notificare",
-      "Send the announcement": "Trimite anunțul"
+      "Send the announcement": "Trimite anunțul",
+      "Send a high-priority notification to everyone who subscribes to a topic. It cannot be undone.": "Trimite o notificare cu prioritate mare tuturor celor abonați la un subiect. Nu se poate anula.",
+      "Title": "Titlul",
+      "Such as Backup failed.": "De exemplu: Copia de rezervă a eșuat.",
+      "Message": "Mesajul",
+      "Such as: Last night's backup did not finish.": "De exemplu: Copia de rezervă de azi-noapte nu s-a terminat.",
+      "Topic": "Topicul",
+      "The name people subscribe to, such as example-alerts. Leave empty for the connection's announcement topic.": "Numele la care se abonează oamenii, de exemplu example-alerts. Lasă gol pentru subiectul de anunțuri al conexiunii.",
+      "Send the alert": "Trimite alerta",
+      "Send a notification to everyone who subscribes to a topic, as a reminder. It cannot be undone.": "Trimite o notificare de reamintire tuturor celor abonați la un subiect. Nu se poate anula.",
+      "Reminder": "Memento",
+      "Such as: Renew the example.org domain this week.": "De exemplu: Reînnoiește domeniul example.org săptămâna aceasta.",
+      "Optional.": "Opțional.",
+      "Send the reminder": "Trimite mementoul",
+      "Publishes a notification to a topic, with an optional title, priority, tags and link.": "Trimite o notificare într-un topic, cu titlu, prioritate, etichete și link opționale.",
+      "Where to send it, such as alerts. Those who subscribe to the topic get it.": "Unde o trimiți, de exemplu alerts. O primesc cei abonați la topic.",
+      "The text of the notification.": "Textul notificării.",
+      "Shown above the text.": "Apare deasupra textului.",
+      "Priority": "Prioritatea",
+      "A number from 1 (lowest) to 5 (urgent); 3 if left empty.": "Un număr de la 1 (cea mai mică) la 5 (urgentă); 3 dacă lași gol.",
+      "Tags": "Etichete",
+      "Words or emoji names to show with it, such as warning.": "Cuvinte sau nume de emoji afișate cu ea, de exemplu warning.",
+      "Link to open": "Linkul de deschis",
+      "A web address that opens when the notification is tapped.": "O adresă web care se deschide când apeși pe notificare.",
+      "Use Markdown": "Folosește Markdown",
+      "Formats the text as Markdown, for bold, lists and links.": "Formatează textul ca Markdown, pentru aldine, liste și linkuri."
     }
   }
 }

@@ -13,20 +13,20 @@ integrations from the marketplace: see [Integrations](integrations.md).
 
 | Connector | Key | Kind | Category | What it does |
 |---|---|---|---|---|
-| [BambooHR](#bamboohr) | `bamboohr` | declarative | hr | Look up employees and see who joined, left or changed since a date. |
-| [Confluence](#confluence) | `confluence` | declarative | documents | Search your Confluence pages and read any page as plain text. |
+| [BambooHR](#bamboohr) | `bamboohr` | declarative | hr | Look up employees, see who joined, left or changed since a date, and see who is out. |
+| [Confluence](#confluence) | `confluence` | declarative | documents | Search and read your Confluence pages, find the ones nobody has changed in a long time, archive them, and see or limit who can open a page. |
 | [Discord](#discord) | `discord` | declarative | chat | Post messages to a Discord channel, list the server's channels and members, and change channel topics. |
 | [Echo](#echo) | `echo` | builtin | utility | Your AI can send a message and get it back, to check that a connection and a flow work. |
 | [Entra ID](#entra_id) | `entra_id` | declarative | identity | Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences. |
 | [File storage](#files) | `files` | builtin | documents | See what's in a file server, cloud storage or a folder: sizes, old and large files, whether the newest backup is there, and upload reports. |
 | [Freshdesk](#freshdesk) | `freshdesk` | declarative | helpdesk | Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings. |
-| [Gitea](#gitea) | `gitea` | declarative | code | Find, add and suspend Gitea users, manage teams and organisation members, and open issues. |
-| [GitHub](#github) | `github` | declarative | code | Invite and remove people in your GitHub organisation, manage teams, and open and comment on issues. |
-| [GitLab](#gitlab) | `gitlab` | declarative | code | Find GitLab users, block or unblock them, manage group members, and open and comment on issues. |
+| [Gitea](#gitea) | `gitea` | declarative | code | Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs. |
+| [GitHub](#github) | `github` | declarative | code | Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts. |
+| [GitLab](#gitlab) | `gitlab` | declarative | code | Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines. |
 | [Google Workspace](#google_workspace) | `google_workspace` | declarative | directory | Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation. |
-| [Grafana](#grafana) | `grafana` | declarative | monitoring | Find and add people in Grafana, set their roles, turn off or remove accounts, and manage teams. |
+| [Grafana](#grafana) | `grafana` | declarative | monitoring | Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources. |
 | [HTTP API](#http) | `http` | builtin | http | Call a web service's API, while the sign-in details stay on this computer. |
-| [Jira](#jira) | `jira` | declarative | issues | Create, find and read Jira issues, comment on them, assign them and move them along. |
+| [Jira](#jira) | `jira` | declarative | issues | Create, find and read Jira issues, comment on them, assign them, move them along or to another project, and manage versions. |
 | [Keycloak](#keycloak) | `keycloak` | declarative | identity | Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins. |
 | [LDAP and Active Directory](#ldap) | `ldap` | builtin | directory | Look up and change people, groups and passwords in Active Directory or another LDAP directory. |
 | [The model](#llm) | `llm` | declarative | ai | Your AI can ask another language model, such as one running on this computer, and see which models it offers. |
@@ -38,8 +38,8 @@ integrations from the marketplace: see [Integrations](integrations.md).
 | [No-op](#noop) | `noop` | builtin | utility | A step that does nothing and reports success, to stand in for a real one while you try out a flow. |
 | [ntfy](#ntfy) | `ntfy` | declarative | alerts | Send push notifications to phones and computers through ntfy. |
 | [Okta](#okta) | `okta` | declarative | identity | Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins. |
-| [PagerDuty](#pagerduty) | `pagerduty` | declarative | alerts | Raise PagerDuty alerts for the people on call, then acknowledge or resolve them. |
-| [Redmine](#redmine) | `redmine` | declarative | issues | Create and update Redmine issues, manage users and who is in each project, and list projects. |
+| [PagerDuty](#pagerduty) | `pagerduty` | declarative | alerts | Raise PagerDuty alerts, then acknowledge or resolve them, see incidents and who is on call, and put services into maintenance. |
+| [Redmine](#redmine) | `redmine` | declarative | issues | Create and update Redmine issues, one or many at a time, plan them in versions, manage users and who is in each project, and list projects. |
 | [SCIM](#scim) | `scim` | declarative | identity | Find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API. |
 | [Password generator](#secret) | `secret` | builtin | utility | Your AI can make a new random password on this computer without ever seeing it. |
 | [ServiceNow](#servicenow) | `servicenow` | declarative | helpdesk | Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users. |
@@ -57,14 +57,14 @@ integrations from the marketplace: see [Integrations](integrations.md).
 
 ## BambooHR
 
-Look up employees and see who joined, left or changed since a date.
+Look up employees, see who joined, left or changed since a date, and see who is out.
 
-Key `bamboohr`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `bamboohr`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
 
 **Setup**
 
 1. Sign in to BambooHR as the user incentru should act as, or make a user for it first.
-2. Check that user's access level can see the employee fields the actions read. A key can see only what its user can see.
+2. Check that user's access level can see the employee fields the actions read, hire and termination dates included, and, to list time off, everyone's time off requests. A key can see only what its user can see.
 3. Click your name in the lower left corner, choose API Keys and add a new key. Copy it.
 4. Paste your company domain and the key here.
 
@@ -85,28 +85,32 @@ Key `bamboohr`, declarative module, version 1.2.0, published by incentru. Capabi
 | `find_employee_by_email` (Find an employee by email) | reads | Finds the employee whose work email is the one given. |
 | `get_employee` (Get an employee) | reads | Reads one employee's record: names, contact, job, status and dates. |
 | `list_employees` (List employees) | reads | Lists the employees in the company directory, with their job title, department and supervisor. |
+| `list_people` (List people) | reads | Lists everyone, leavers included, with status (Active or Inactive), work email, job title, department and any leaving date. |
+| `list_time_off` (List time off) | reads | Lists the time off requests that fall between two dates, with who asked, the kind of leave, the dates and whether it is approved. |
+| `starters_and_leavers` (List starters and leavers) | reads | Lists who is hired or leaves between two days. Reads up to 10000 employees and says if some were left out; counts the dates the key can't see. |
+| `upcoming_starters` (List people about to start) | reads | Lists who starts today or later, with their first day, job title and department. Counts the people whose first day the key can't see. |
+| `whos_out` (See who is out) | reads | Lists approved time off and company holidays between two days, ignoring saved calendar filters. Requests not yet approved are in the time off list. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `display_name`, `employment_status`, `first_name`, `hire_date`, `job_title`, `last_name`, `location`, `mobile_phone`, `preferred_name`, `supervisor_email`, `supervisor`, `termination_date`, `work_email`
-- identifier: `employee_id`, `employee_number`, `supervisor_id`
-- organisational: `action`, `found`, `last_changed`, `latest`
+- personal: `amount`, `created`, `date`, `display_name`, `employee_name`, `employment_status`, `end`, `first_day`, `first_name`, `hire_date`, `job_title`, `last_name`, `leaving_on`, `location`, `mobile_phone`, `name`, `preferred_name`, `start`, `supervisor_email`, `supervisor`, `termination_date`, `work_email`
+- identifier: `employee_id`, `employee_number`, `request_id`, `supervisor_id`
+- organisational: `action`, `count`, `department`, `found`, `hidden`, `holiday`, `last_changed`, `latest`, `more`, `status`, `type`, `unit`
 - recommended preset for new connections: `hide-people`
 
 <a id="confluence"></a>
 
 ## Confluence
 
-Search your Confluence pages and read any page as plain text.
+Search and read your Confluence pages, find the ones nobody has changed in a long time, archive them, and see or limit who can open a page.
 
-Key `confluence`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `confluence`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Use an account for incentru that can view the spaces whose pages it should read.
-2. On Confluence Cloud, open https://id.atlassian.com/manage-profile/security/api-tokens, click Create API token, type incentru as the name and click Create. Copy the token and paste it here with the account email.
-3. On Confluence Data Center, open your profile picture → Settings → Personal Access Tokens, click Create token, type incentru as the name and click Create. Copy the token and paste it as the personal access token.
-4. Give the address of your site. On Confluence Cloud it ends in /wiki, like https://example.atlassian.net/wiki.
+1. Use an account for incentru that can view the spaces whose pages it should read. To archive pages or limit who can open them, which works on Confluence Cloud only, it must also be able to edit those pages, and archiving needs the Archive permission in their space.
+2. On Confluence Cloud: open the page with the link by the API token field, signed in as that account. Click Create API token, not the one with scopes, which does not work here. Type incentru as the name, choose when it expires, click Create and copy the token: Atlassian shows it only once.
+3. On Confluence Data Center: open your profile picture → Settings → Personal Access Tokens, click Create token, type incentru as the name, choose when it expires and click Create. Paste the token as the personal access token.
 
 **Connection fields**
 
@@ -124,14 +128,24 @@ Key `confluence`, declarative module, version 1.2.0, published by incentru. Capa
 
 | Action | | What it does |
 |---|---|---|
+| `archive_pages` (Archive pages) | changes | Starts archiving up to 100 pages, restorable later. Needs a paid plan, Premium for several. One job at a time; none if one is already archived. Cloud only. |
+| `find_person` (Find a person) | reads | Finds people, guests too, by name, with the account ids needed to restrict a page; at most 25, and says if more. Emails are often hidden. Cloud only. |
+| `get_archive_task` (Check an archive job) | reads | Says how far an archive job is, whether it finished and succeeded, and which errors it met. Confluence Cloud only. |
 | `get_article` (Read a page) | reads | Reads one page as plain text, in parts when it is long. |
+| `get_page_access` (Show who can open a page) | reads | Shows who can view or edit a page, and its restriction: none, edit or view. With none, listed names have no effect. A page above can still close it. Cloud only. |
+| `list_pages` (List pages) | reads | Lists the pages of the site, a batch at a time, with their titles, spaces, dates and addresses. |
+| `list_spaces` (List spaces) | reads | Lists spaces the account can see, with key, name and type, a batch at a time. Type personal is someone's own space, usually named after them. |
+| `restrict_page` (Restrict a page) | changes | Restricts a page to the people and groups given plus the account used; for view, pages below close too. Only for unrestricted pages. Cloud only. |
 | `search_articles` (Search pages) | reads | Finds pages whose text contains the query, optionally in one space. Returns titles, addresses and ids. |
+| `stale_pages` (Find pages nobody has changed) | reads | Lists pages unchanged for some days, oldest first, with who changed them last. It knows edits only, not whether people still read them. |
+| `unrestrict_page` (Remove a page's restriction) | changes | Opens a page to all who see its space, under the space's edit rules; a view-restricted page above still closes it. Check its access first. Cloud only. |
 
 **Privacy defaults** on this connector's connections
 
-- identifier: `article_id`, `space`
-- text: `article_text`, `article_title`, `article_url`
-- organisational: `more_parts`, `part`
+- personal: `email`, `name`, `updated_by`
+- identifier: `account_id`, `article_id`, `space_url`, `space`, `task_id`
+- text: `article_text`, `article_title`, `article_url`, `errors`, `space_name`
+- organisational: `access`, `count`, `finished`, `group`, `groups`, `guest`, `more_parts`, `more`, `next_cursor`, `part`, `people`, `progress`, `restricted`, `started`, `status`, `successful`, `type`, `updated_at`
 - holds text people outside an AI session can write
 - privacy control **Page text** (`pages`): sets `article_title`, `article_text`, `article_url` to one of standin, summary, record, real; recommended: record
 - recommended preset for new connections: `hide-people`
@@ -142,14 +156,14 @@ Key `confluence`, declarative module, version 1.2.0, published by incentru. Capa
 
 Post messages to a Discord channel, list the server's channels and members, and change channel topics.
 
-Key `discord`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
+Key `discord`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
 
 **Setup**
 
 1. In Discord, open Server Settings → Integrations → Webhooks. You need the Manage Webhooks permission.
-2. Click New Webhook, give it a name and choose the channel it should post to.
-3. Click Copy Webhook URL and paste the address here.
-4. To list channels and members or change topics, also make a bot: in the Discord Developer Portal create an application, open Bot, turn on Server Members Intent and click Reset Token. Add the bot to the server with the View Channels and Manage Channels permissions (OAuth2 → URL Generator, scope bot), and paste its token here.
+2. Click New Webhook, choose the channel it should post to and click Copy Webhook URL.
+3. Only to list channels and members or change topics, also make a bot with the link by the Bot token field: type incentru as the name and click Create. Open Bot, turn on Server Members Intent, click Reset Token and copy the token.
+4. Add the bot to your server: copy the Application ID from General Information and open https://discord.com/oauth2/authorize?scope=bot&permissions=1040&client_id= with that ID at its end. It asks for View Channels (to list them) and Manage Channels (to change topics).
 
 **Connection fields**
 
@@ -163,11 +177,11 @@ Key `discord`, declarative module, version 1.5.0, published by incentru. Capabil
 
 | Action | | What it does |
 |---|---|---|
-| `get_channel` (Get a channel) | reads | Reads one channel of the Discord server the webhook belongs to: its name, kind, topic, category and when the newest message was written. Needs the bot token. |
-| `list_channels` (List channels) | reads | Lists the channels of the Discord server the webhook belongs to: name, kind, category, topic and when the newest message was written (last_message; for a forum or media channel the newest post), null when there is none. Threads are not listed. With quiet_since it leaves out categories and lists only channels with no message since the start of that day (UTC), the longest silent first; otherwise channels come by category, then by name. Needs the bot token. |
-| `list_members` (List members) | reads | Lists the members of the Discord server the webhook belongs to, 1000 at a time in the order they were given IDs, with their roles. Give next_after as after for the next page. Needs the bot token, and the Server Members Intent turned on for the bot in the Developer Portal. |
+| `get_channel` (Get a channel) | reads | Reads one channel of the Discord server: name, kind, topic, category and time of the newest message. Needs the bot token. |
+| `list_channels` (List channels) | reads | Lists the Discord server's channels, not threads, with topic and newest message. With "Quiet since", only those silent since that day (UTC). Needs the bot token. |
+| `list_members` (List members) | reads | Lists the server's members and roles, 1000 a page. Needs the bot token and the bot's Server Members Intent. |
 | `send_message` (Send a message) | changes | Posts a message to the channel of the webhook, with no mentions unless you allow them. |
-| `set_channel_topic` (Change a channel's topic) | changes | Changes the topic of a channel in the Discord server the webhook belongs to. A topic is at most 1024 characters, 4096 in forum and media channels. The bot needs the Manage Channels permission in the channel. Discord lets a channel's topic change only twice in ten minutes. |
+| `set_channel_topic` (Change a channel's topic) | changes | Changes a channel's topic, at most 1024 characters (4096 in forums and media), at most twice in ten minutes. The bot needs Manage Channels. |
 
 **Privacy defaults** on this connector's connections
 
@@ -319,14 +333,12 @@ Key `files`, builtin module, version 1.0.0, published by incentru. Capabilities:
 
 Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.
 
-Key `freshdesk`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
+Key `freshdesk`, declarative module, version 1.15.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to Freshdesk as the agent incentru should act as, or make an agent for it first.
-2. Check the agent's role can view tickets, contacts and solution articles, and can add notes and replies and edit tickets if you use those actions.
-3. Click your profile picture in the top right, choose Profile Settings and copy the API Key from the right-hand pane.
-4. Paste your helpdesk address and the key here.
+1. Sign in to Freshdesk as the agent incentru should act as, or make an agent for it first. Its role must let it view tickets, contacts and solution articles, and edit tickets and add notes and replies if you want those changes.
+2. Click your profile picture in the top right, choose Profile Settings, then View API Key in the right-hand pane. Solve the captcha and copy the key.
 
 **Connection fields**
 
@@ -341,32 +353,35 @@ Key `freshdesk`, declarative module, version 1.8.0, published by incentru. Capab
 | Action | | What it does |
 |---|---|---|
 | `add_note` (Add a note to a ticket) | changes | Adds a note to a ticket. It is private, seen by agents only, unless you say otherwise. |
+| `agent_tickets` (Find an agent's unsolved tickets) | reads | Finds the tickets assigned to an agent that are open, pending or waiting for someone, up to 100, and says how many there are in all. Tickets with a status of your own are not included. |
 | `find_contacts` (Find contacts) | reads | Finds contacts by email, phone or mobile number, or by the start of a name. |
 | `get_article` (Get an article) | reads | Reads a knowledge base article as text, in parts of up to 6000 characters. |
 | `get_contact` (Get a contact) | reads | Reads one contact's details: names, emails, phones, job title and custom fields. |
 | `get_job` (Check a background job) | reads | Says whether a job Freshdesk runs in the background, such as updating several tickets, is done, and which tickets failed. |
 | `get_ticket` (Get a ticket) | reads | Reads one ticket with its requester and a page of its conversation: replies and notes. |
+| `hand_over_tickets` (Hand an agent's tickets to another) | changes | Assigns up to 100 tickets of one agent to another, in the background: see “Check a background job”. |
 | `list_agents` (List agents) | reads | Lists the helpdesk's agents with their id, email and whether they are available, to assign tickets to. |
 | `list_articles` (List all articles) | reads | Lists every article of the knowledge base, going through each category and folder, with its status and when it was last updated. |
 | `list_contacts` (List contacts) | reads | Lists the contacts of the helpdesk, a page at a time, with their email address and job title. |
 | `list_groups` (List groups) | reads | Lists the agent groups tickets can be assigned to. |
+| `list_people` (List contacts and agents) | reads | Lists the contacts of the helpdesk, a page at a time, and on the first page its agents too. Agents are left out when the key may not list them. |
 | `list_tickets` (List tickets) | reads | Lists tickets, newest first by default, optionally narrowed by a filter, a requester, a company or a time. |
-| `oldest_open_tickets` (List the oldest open tickets) | reads | Lists the open and pending tickets, oldest first, by when they were opened. Freshdesk search returns them in no set order, so this reads up to 300 open and pending tickets and sorts them. |
-| `overdue_tickets` (List overdue tickets) | reads | Lists open and pending tickets whose resolution, or first response, is due on or before a day. Give today's date to see what is overdue or due today. Freshdesk search finds at most 300 tickets. |
+| `oldest_open_tickets` (List the oldest open tickets) | reads | Lists the oldest open and pending tickets by opening date, or only those no agent has yet. Reads and sorts at most 300. |
+| `overdue_tickets` (List overdue tickets) | reads | Lists open and pending tickets due on or before a day; give today for overdue and due today. Search finds at most 300. |
 | `reply_to_ticket` (Reply to a ticket) | changes | Sends a reply on a ticket, which the requester receives by email. |
 | `satisfaction_ratings` (List satisfaction ratings) | reads | Lists the satisfaction survey answers customers gave, with their feedback. Needs a Freshdesk plan with satisfaction surveys. |
 | `search_articles` (Search articles) | reads | Searches the knowledge base for articles; drafts are left out unless asked for. |
 | `search_tickets` (Search tickets) | reads | Finds tickets with a Freshdesk search query, up to 10 pages of 30. |
-| `ticket_counts` (Count tickets) | reads | Counts the tickets opened in a period, the resolved or closed tickets last changed in the period, and the open and pending tickets now. Freshdesk search keeps no resolved date, so a resolved ticket changed again later counts in the later period. |
+| `ticket_counts` (Count tickets) | reads | Counts tickets opened in a period, those resolved or closed and last changed in it (a later change counts them later), and those open or pending now. |
 | `update_ticket` (Update a ticket) | changes | Changes the status, priority, assigned agent or group of a ticket. |
-| `update_tickets` (Update several tickets) | changes | Assigns up to 100 tickets to an agent or group, or changes their status or priority, in one go. Freshdesk does it in the background: the result is a job; Check a background job says when it is done. Freshdesk may email requesters about a status change, as it does when an agent makes it. |
+| `update_tickets` (Update several tickets) | changes | Assigns or changes up to 100 tickets at once, in the background: see “Check a background job”. Requesters may get email about a status change. |
 
 **Privacy defaults** on this connector's connections
 
 - personal: `custom_fields`, `email`, `from_email`, `job_title`, `language`, `mobile`, `name`, `other_emails`, `phone`, `requester_email`, `requester_mobile`, `requester_name`, `requester_phone`, `time_zone`, `to_emails`
-- identifier: `agent_id`, `agent_ids`, `article_id`, `author_id`, `category_id`, `company_id`, `contact_id`, `conversation_id`, `folder_id`, `group_id`, `group_ids`, `job_id`, `note_id`, `rating_id`, `reply_id`, `requester_id`, `responder_id`, `ticket_id`, `unique_external_id`
+- identifier: `agent_id`, `agent_ids`, `article_id`, `author_id`, `category_id`, `company_id`, `contact_id`, `conversation_id`, `folder_id`, `group_id`, `group_ids`, `job_id`, `note_id`, `person_id`, `rating_id`, `reply_id`, `requester_id`, `responder_id`, `ticket_id`, `to_agent`, `unique_external_id`
 - text: `article_text`, `article_title`, `article_url`, `body`, `description`, `feedback`, `message`, `subject`, `tags`
-- organisational: `agents`, `available`, `count`, `created_at`, `due_by`, `failed`, `first_response_due_by`, `found`, `group`, `groups`, `happy`, `incoming`, `more_conversations`, `more_parts`, `next_page`, `occasional`, `opened`, `part`, `priority`, `private`, `progress`, `rating`, `ratings`, `sent`, `solved`, `source`, `status`, `tickets`, `total`, `unhappy`, `updated_at`, `waiting`
+- organisational: `agents_hidden`, `agents`, `available`, `count`, `created_at`, `due_by`, `failed`, `first_response_due_by`, `found`, `group`, `groups`, `happy`, `incoming`, `last_sign_in`, `more_conversations`, `more_parts`, `more`, `next_page`, `occasional`, `opened`, `part`, `priority`, `private`, `progress`, `rating`, `ratings`, `role`, `sent`, `solved`, `source`, `status`, `tickets`, `total`, `unhappy`, `updated_at`, `waiting`
 - holds text people outside an AI session can write
 - privacy control **Help articles** (`articles`): sets `article_title`, `article_text`, `article_url` to one of standin, summary, record, real; recommended: record
 - privacy control **Ticket text** (`ticket_text`): sets `subject`, `description`, `body` to one of standin, summary, record, real; recommended: summary
@@ -376,16 +391,15 @@ Key `freshdesk`, declarative module, version 1.8.0, published by incentru. Capab
 
 ## Gitea
 
-Find, add and suspend Gitea users, manage teams and organisation members, and open issues.
+Manage Gitea users, teams, repositories, protected branches and releases, and follow issues, pull requests and failed workflow runs.
 
-Key `gitea`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `gitea`, declarative module, version 1.19.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to Gitea as the user incentru acts as: an account made for incentru. Make it a site administrator if it should create, suspend or delete users; otherwise an owner of the organisation is enough for teams.
-2. Open your avatar → Settings → Applications.
-3. Under Manage Access Tokens, type incentru as the token name and choose the permissions: user and organization for managing users and organisations, issue for opening issues. Choose Read and Write for each; for managing users also choose admin.
-4. Click Generate Token and copy it: Gitea shows it only once. Paste it here with the address of your server.
+1. Sign in to Gitea as an account made for incentru. Managing teams needs an owner of the organisation, and creating, suspending or deleting users a site administrator.
+2. Open Applications with the link by the token field and type incentru as the token name. Choose Read for user, and Read and Write for organization (teams and members), issue (issues and pull requests) and repository (repositories, branches, releases and workflow runs). Add Read and Write for admin only to manage users.
+3. Click Generate Token and copy it: Gitea shows it only once.
 
 **Connection fields**
 
@@ -404,21 +418,37 @@ Key `gitea`, declarative module, version 1.2.0, published by incentru. Capabilit
 |---|---|---|
 | `add_to_team` (Add a user to a team) | changes | Adds a user to a team of an organisation. |
 | `create_issue` (Create an issue) | changes | Opens an issue in a repository. |
+| `create_release` (Create a release) | changes | Creates a release, by default a draft only people with write access see. Publishing it notifies repository watchers and creates the tag if missing. |
 | `create_user` (Create a user) | changes | Creates a user. Needs a token of a site administrator. |
 | `delete_user` (Delete a user) | changes | Deletes a user. Needs a token of a site administrator. |
+| `failing_workflow_runs` (List failed workflow runs) | reads | Lists Actions runs failed since a UTC day, newest first, for the organisation, account or one repository. A page may be empty and not the last. |
 | `find_user` (Find a user) | reads | Finds a user by username. |
+| `get_branch_protection` (Show a branch's protection) | reads | Shows a branch's protection rule: approvals, checks, direct and force pushes, and if it covers several branches. Needs repository administrator. |
+| `get_repository` (Get a repository) | reads | Reads a repository: public or private, default branch, archived, stars and forks. In a private organisation, even a public one is seen only by members. |
+| `get_team_member` (See if someone is in a team) | reads | Says whether a user is in a team, with the names of both. |
+| `list_issues` (List issues and pull requests) | reads | Lists open and closed issues and pull requests in the organisation's repositories, or the account's, a page at a time. |
 | `list_org_members` (List organisation members) | reads | Lists the members of an organisation, a page at a time. |
+| `list_people` (List people) | reads | Lists the organisation's people, a page at a time; with none set, all users for a site administrator, else only the account. |
+| `list_pull_requests` (List open pull requests) | reads | Lists open pull requests of the organisation (else the account) or one repository, newest first. Days are in UTC. |
+| `list_releases` (List releases) | reads | Lists the releases of a repository, newest first, a page at a time. Drafts are included when the account can write to the repository. |
+| `list_repositories` (List repositories) | reads | Lists the repositories of the organisation, or of the account when no organisation is set, a page at a time. |
+| `list_team_members` (List a team's members) | reads | Lists the members of a team, a page at a time. |
 | `list_teams` (List teams) | reads | Lists the teams of an organisation, a page at a time. |
+| `make_repository_private` (Make a repository private) | changes | Makes a repository and its forks private, seen only by the owner, collaborators and teams with access; stars and watches are removed. |
+| `make_repository_public` (Make a repository public) | changes | Makes a repository and its forks, others' too, public to all who reach the server; a non-public organisation still limits this. First check history for secrets. |
+| `protect_branch` (Protect a branch) | changes | Protects an unprotected branch: pull requests with approvals (admins can skip them), no direct or force push, no deletion. Refuses if a rule covers it. |
 | `remove_from_team` (Remove a user from a team) | changes | Removes a user from a team of an organisation. Nothing changes if they are not a member. |
 | `search_users` (Search users) | reads | Searches users by name, username or email, a page at a time. |
 | `suspend_user` (Suspend a user) | changes | Stops a user from signing in. Needs a token of a site administrator. |
+| `unprotect_branch` (Remove a branch's protection) | changes | Removes the rule with exactly this name, so writers can push, force push or delete the branch. A wildcard rule, such as release/*, still protects it. |
 | `unsuspend_user` (Unsuspend a user) | changes | Lets a suspended user sign in again. Needs a token of a site administrator. |
 
 **Privacy defaults** on this connector's connections
 
 - personal: `email`, `full_name`, `name`
-- identifier: `id`, `next_page`, `number`, `team`, `url`, `username`
-- organisational: `added`, `deleted`, `found`, `is_admin`, `permission`, `removed`, `suspended`
+- identifier: `assignees`, `author`, `branch`, `default_branch`, `id`, `next_page`, `number`, `release_id`, `repository`, `rule`, `run_id`, `started_by`, `tag`, `team_id`, `team`, `url`, `username`
+- text: `description`, `title`
+- organisational: `added`, `admins_included`, `archived`, `by_wildcard`, `changed`, `created`, `deleted`, `draft`, `event`, `force_pushes_allowed`, `forks`, `found`, `is_admin`, `last_sign_in`, `member`, `must_change`, `organisation_private`, `permission`, `prerelease`, `protected`, `published`, `push_limited`, `pushes_allowed`, `removed`, `required_checks`, `required_reviews`, `rule_removed`, `runs`, `stars`, `started`, `state`, `suspended`, `type`, `updated`, `visibility`, `workflow`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 
@@ -426,24 +456,24 @@ Key `gitea`, declarative module, version 1.2.0, published by incentru. Capabilit
 
 ## GitHub
 
-Invite and remove people in your GitHub organisation, manage teams, and open and comment on issues.
+Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts.
 
-Key `github`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `github`, declarative module, version 1.19.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to GitHub with an account that is an owner of the organisation, or make a separate account for incentru and ask an owner to make it one.
-2. Open your profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic) and click Generate new token (classic).
-3. Type incentru as the note and tick admin:org (to manage members and teams) and repo (to open and comment on issues).
-4. Click Generate token and copy it: GitHub shows it only once. Paste it here with the organisation name.
-5. If the organisation uses SAML single sign-on, open the token in your list of tokens and click Configure SSO, then Authorize next to the organisation.
+1. Type the organisation's name, sign in to GitHub as an owner of the organisation and open the page with the link by the token field.
+2. The organisation and the permissions are filled in. Under Repository access choose All repositories, then click Generate token and copy it: GitHub shows it only once. It lasts 366 days.
+3. What each permission is for: Members manages people and teams, Custom organization roles shows who has which role, Administration changes who can see a repository and protects branches, Contents makes releases, Issues shows and changes issues, Pull requests and Actions only show those, and the three alerts permissions show security alerts. Remove the ones you don't want incentru to use.
+4. A token of someone who is not an owner may wait for an owner's approval: organisation → Settings → Personal access tokens → Pending requests.
+5. If the organisation doesn't allow fine-grained tokens, make a classic one at https://github.com/settings/tokens/new?scopes=admin:org,repo&description=incentru. With SAML single sign-on, also authorise it for the organisation with Configure SSO.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `token` (Access token (classic)) | string | required, secret | A personal access token made for the account incentru acts as. It lets incentru manage the organisation's members and teams and work with issues. You can delete it at any time on the same page. |
 | `organisation` (Organisation) | string | required | The name of your organisation, as it appears in its address: github.com/<name>. |
+| `token` (Access token) | string | required, secret | A token GitHub makes for the account incentru acts as, limited to one organisation and to the permissions you see on its page. A classic token with the scopes admin:org and repo works too. You can delete it at any time on the same page. |
 | `base_url` (API address) | url | advanced | Only for GitHub Enterprise Server: the address of its API. Leave as it is for github.com. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
@@ -452,19 +482,40 @@ Key `github`, declarative module, version 1.2.0, published by incentru. Capabili
 | Action | | What it does |
 |---|---|---|
 | `add_to_team` (Add to a team) | changes | Adds a person to a team, or changes their role in it. |
+| `cancel_invitation` (Cancel an invitation) | changes | Cancels an invitation nobody has accepted yet. Needs an owner of the organisation. |
+| `check_teams` (Check teams for administrator rights) | reads | Reads teams and the teams above them, and says which hold an organisation role that gives administrator rights, their own or from a team above. Teams that no longer exist are left out. Needs an owner of the organisation. |
 | `comment_on_issue` (Comment on an issue) | changes | Adds a comment to an issue or pull request. |
 | `create_issue` (Create an issue) | changes | Opens an issue in a repository. |
+| `create_release` (Create a release) | changes | Creates a release, by default a draft only people with write access see. Publishing it notifies release watchers and creates the tag if missing. |
+| `failing_workflow_runs` (List failed workflow runs) | reads | Lists failed GitHub Actions runs since a day, the 20 newest per repository (default: 50 last pushed to). It says what was left out or unreadable. |
+| `get_branch_protection` (Show a branch's protection) | reads | Shows whether a branch is protected and how: approvals, checks, admins, force push and deletion. Rulesets are not shown, so rules may still apply. |
+| `get_repository` (Get a repository) | reads | Reads a repository: public, private or internal, default branch, whether archived, and its star and fork counts. |
+| `get_team_member` (See someone's role in a team) | reads | Says whether a person is in a team and with which role, with the names of both. An invitation they have not accepted yet has the state pending. |
 | `invite_member` (Invite a member) | changes | Invites a person to the organisation, by GitHub username or by email. |
-| `list_members` (List members) | reads | Lists the members of the organisation, a page at a time. |
+| `list_direct_team_members` (List a team's own members) | reads | Lists the people who were added to a team itself. The members of the teams under it, whom GitHub counts as members too, are left out. |
+| `list_invitations` (List invitations) | reads | Lists the invitations to the organisation that nobody has accepted yet, or only the one sent to an email address. Needs an owner of the organisation. |
+| `list_issues` (List issues and pull requests) | reads | Lists the issues and pull requests of the organisation's repositories that the access token can see, a page at a time. |
+| `list_members` (List members) | reads | Lists the members of the organisation, a page at a time, with whether each is an owner (admin). It reads at most 1000 owners. |
+| `list_pull_requests` (List open pull requests) | reads | Lists open pull requests of the organisation or one repository, longest untouched first, skipping archived ones. At most 1000 are listed; total can be higher. |
+| `list_releases` (List releases) | reads | Lists the releases of a repository, newest first, a page at a time. Drafts are included when the account can write to the repository. |
+| `list_repositories` (List repositories) | reads | Lists the repositories of the organisation, a page at a time. |
+| `list_team_members` (List a team's members) | reads | Lists the members of a team, a page at a time. |
 | `list_teams` (List teams) | reads | Lists the teams of the organisation, a page at a time. |
+| `make_repository_private` (Make a repository private) | changes | Makes a repository private, for people with access only. GitHub removes its stars and watchers; forks made while it was public stay public. |
+| `make_repository_public` (Make a repository public) | changes | Makes a repository public: anyone can read its code, history, issues and pull requests. First check for passwords, keys or private data, in old versions too. |
+| `protect_branch` (Protect a branch) | changes | Protects an unprotected branch: pull requests with approvals, no force push or deletion; admins can bypass. Refuses a protected one: see its protection. |
 | `remove_from_team` (Remove from a team) | changes | Removes a person from a team. |
 | `remove_member` (Remove a member) | changes | Removes a person from the organisation, with their access to its repositories. |
+| `security_alerts` (List open security alerts) | reads | Lists open security alerts (dependencies, code, secrets), up to 300 of each, never the secret itself. Kinds not checked are listed as unavailable, with why. |
+| `set_team_role` (Set someone's role in a team) | changes | Gives a person the role member or maintainer in a team, adding them if needed; none takes them out. |
+| `unprotect_branch` (Remove a branch's protection) | changes | Removes a branch's protection rules, so anyone with write access can push, force push or delete it. Rulesets stay. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `name`
-- identifier: `comment_id`, `id`, `login`, `next_page`, `number`, `slug`, `team_slug`, `url`, `username`
-- organisational: `invited`, `privacy`, `removed`, `role`
+- personal: `email`, `name`
+- identifier: `above`, `assignees`, `author`, `branch`, `comment_id`, `default_branch`, `id`, `invitation_id`, `login`, `next_after`, `next_page`, `number`, `release_id`, `repository`, `run_id`, `slug`, `started_by`, `tag`, `team_slug`, `team`, `url`, `username`
+- text: `description`, `error`, `reason`, `title`
+- organisational: `admin`, `admins_included`, `alerts`, `archived`, `cancelled`, `changed`, `checked`, `code_owner_review`, `created`, `deletion_allowed`, `draft`, `event`, `failed`, `force_pushes_allowed`, `forks`, `incomplete`, `invited`, `kind`, `member`, `more`, `owner`, `package`, `prerelease`, `previous_role`, `privacy`, `protected`, `published`, `pull_request_required`, `push_limited`, `removed`, `required_checks`, `required_reviews`, `role`, `runs`, `severity`, `stars`, `state`, `total`, `two_step`, `type`, `unavailable`, `updated`, `visibility`, `workflow`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 
@@ -472,24 +523,22 @@ Key `github`, declarative module, version 1.2.0, published by incentru. Capabili
 
 ## GitLab
 
-Find GitLab users, block or unblock them, manage group members, and open and comment on issues.
+Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.
 
-Key `gitlab`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `gitlab`, declarative module, version 1.18.0, published by incentru. Capabilities: test.
 
 **Setup**
 
 1. Sign in to GitLab as the user incentru acts as: an account made for incentru, or a service account.
-2. Open your avatar → Edit profile → Access → Personal access tokens, then Generate token → Legacy token.
-3. Type incentru as the name, tick the api scope and click Generate token.
-4. Copy the token: GitLab shows it only once. Paste it here with the address of your GitLab server.
-5. Blocking users and changing group members need an account that is an administrator or an owner of the group.
+2. Open the page with the link by the token field. The name and the api scope are filled in: choose an expiry date, click Generate token and copy the token. GitLab shows it only once.
+3. What the account may do decides the rest. Changing group members and making a project public or private need an owner, protecting branches a maintainer, and blocking users an administrator of the server.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
 | `base_url` (GitLab address) | url | required | The address of your GitLab server, as you open it in your browser. |
-| `access_token` (Access token) | string | required, secret | A personal access token for the account incentru acts as, with the api scope. You can revoke it at any time on the same page. |
+| `access_token` (Access token) | string | required, secret | A personal access token of the account incentru acts as. The api scope lets it read and make changes; read_api is enough to only read. You can revoke it at any time on the same page. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 | `verify_tls` (Verify the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate authority to trust, for a server whose certificate is signed by a private authority. |
@@ -502,16 +551,34 @@ Key `gitlab`, declarative module, version 1.2.0, published by incentru. Capabili
 | `add_to_group` (Add to a group) | changes | Adds a user to a group with an access level. |
 | `block_user` (Block a user) | changes | Blocks a user, who then cannot sign in. |
 | `create_issue` (Create an issue) | changes | Opens an issue in a project. |
-| `find_user` (Find a user) | reads | Finds users by exact username or by a search text. |
+| `create_release` (Create a release) | changes | Publishes a release at once (GitLab has no drafts); people following releases are notified. Creates the tag from ref if missing. |
+| `failed_pipelines` (List failed pipelines) | reads | Lists pipelines failed since a UTC day, 20 newest per project (default: 50 last active projects), no child ones. It says what was left out or unreadable. |
+| `find_user` (Find a user) | reads | Finds users by exact username, by their ID or by a search text. |
+| `get_branch_protection` (Show a branch's protection) | reads | Shows if a branch is protected, who can push and merge, and whether force push is allowed. Says if only a rule like release/* covers it (settings not shown). |
+| `get_group_member` (See if someone is in a group) | reads | Says whether a user was added to a group itself, with their role and the names of both. Access they have through a parent group is not counted. |
+| `get_project` (Get a project) | reads | Reads one project: whether it is public, internal or private, its default branch, whether it is archived and how many stars it has. |
+| `list_access_tokens` (List personal access tokens) | reads | Lists active personal access tokens, soonest to expire first, at most 10000. An administrator's token sees everyone's, others only their own. |
+| `list_all_merge_requests` (List merge requests in every project) | reads | Lists open, merged and closed merge requests in the account's projects; at most 1000 projects and 10000 merge requests each. |
 | `list_group_members` (List group members) | reads | Lists the members of a group, with their access level, a page at a time. |
-| `remove_from_group` (Remove from a group) | changes | Removes a user from a group. |
+| `list_groups` (List groups) | reads | Lists the groups the access token's account is a member of, a page at a time. |
+| `list_issues` (List issues) | reads | Lists open and closed issues in the projects of the token's account; at most 1000 projects and 10000 issues each. |
+| `list_merge_requests` (List open merge requests) | reads | Lists open merge requests of a project, group or 50 last active projects, longest untouched first; the last two skip archived ones. Says if some are left out. |
+| `list_projects` (List projects) | reads | Lists the projects the access token's account is a member of, a page at a time. |
+| `list_releases` (List releases) | reads | Lists a project's releases, newest first, a page at a time. Those dated in the future are marked as upcoming. |
+| `list_users` (List users) | reads | Lists users in the groups of the token's account, each once; at most 1000 groups and 10000 members per group. |
+| `make_project_private` (Make a project private) | changes | Makes a project private, seen only by members of it and of its group; others lose access. Forks keep their visibility, so a public fork still shows the code. |
+| `make_project_public` (Make a project public) | changes | Makes a project public: anyone reaching the server can read its code, history and issues. Check for secrets first, old versions too. Its group must be public. |
+| `protect_branch` (Protect a branch) | changes | Protects an unprotected branch: sets who pushes and merges, blocks force push and deletion, requires no approvals. Refuses if a rule, wildcard too, covers it. |
+| `remove_from_group` (Remove from a group) | changes | Removes a user from a group, and from its subgroups and projects they were added to, unless you keep those; it is not an error when they are not in it. |
 | `unblock_user` (Unblock a user) | changes | Lets a blocked user sign in again. |
+| `unprotect_branch` (Remove a branch's protection) | changes | Removes the rule with exactly this name, letting developers push, force push or delete the branch. A wildcard rule, such as release/*, still protects it. |
 
 **Privacy defaults** on this connector's connections
 
 - personal: `name`
-- identifier: `group_id`, `id`, `issue_iid`, `next_page`, `note_id`, `url`, `user_id`, `username`
-- organisational: `access_level`, `added`, `blocked`, `found`, `removed`
+- identifier: `assignees`, `author`, `branch`, `default_branch`, `group_id`, `id`, `iid`, `issue_iid`, `next_page`, `note_id`, `path`, `pipeline_id`, `project_id`, `project`, `reference`, `tag`, `url`, `user_id`, `username`
+- text: `error`, `group`, `title`
+- organisational: `access_level`, `added`, `admin`, `archived`, `blocked`, `by_wildcard`, `changed`, `checked`, `count`, `created`, `draft`, `expires_at`, `expires`, `failed`, `force_pushes_allowed`, `found`, `labels`, `last_used`, `member`, `more`, `pipelines`, `previous_expires_at`, `previous_role`, `protected`, `released`, `removed`, `role`, `rule_removed`, `scopes`, `source`, `stars`, `state`, `synced`, `target_branch`, `two_step`, `upcoming`, `updated`, `visibility`, `who_can_merge`, `who_can_push`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 
@@ -609,24 +676,22 @@ Key `google_workspace`, declarative module, version 1.25.0, published by incentr
 
 ## Grafana
 
-Find and add people in Grafana, set their roles, turn off or remove accounts, and manage teams.
+Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.
 
-Key `grafana`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
+Key `grafana`, declarative module, version 1.19.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to Grafana as an administrator.
-2. Open Administration → Users and access → Service accounts and click Add service account. Type incentru as the display name, choose the role Admin and click Create.
-3. Click Add service account token, then Generate token, and copy the token: Grafana shows it only once.
-4. Creating, disabling and enabling users needs a Grafana server administrator, which a service account token cannot be. For those actions enter the username and password of a server administrator instead.
-5. Paste the token (or the administrator's username and password) here with your server's address.
+1. Sign in to Grafana as an administrator and open the page with the link by the token field. Type incentru as the display name, choose the role Admin and click Create. Admin is needed for people and teams; Editor is enough for alerts, silences and dashboards.
+2. Click Add service account token, then Generate token, and copy the token: Grafana shows it only once.
+3. Creating, disabling and deleting users needs a Grafana server administrator, which a service account can't be. For those, leave the token empty and enter a server administrator's username and password.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
 | `base_url` (Server address) | url | required | The address you open Grafana at in your browser, without /api. |
-| `token` (Service account token) | string | secret | A token of a Grafana service account with the Admin role. incentru uses it when it is set. |
+| `token` (Service account token) | string | secret | A token of a Grafana service account. incentru uses it when it is set, and the username and password only when it is empty. |
 | `username` (Admin username) | string |  | Only when no token is given: the username of a Grafana server administrator. |
 | `password` (Admin password) | string | secret | Only when no token is given: the password of that server administrator. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
@@ -637,23 +702,32 @@ Key `grafana`, declarative module, version 1.3.0, published by incentru. Capabil
 
 | Action | | What it does |
 |---|---|---|
-| `add_to_team` (Add a person to a team) | changes | Adds a person to a team. Nothing changes if they are already in it. |
+| `add_to_team` (Add a person to a team) | changes | Adds a person to a team, as a member or a team administrator. Nothing changes if they are already in it. |
 | `create_user` (Create a person) | changes | Creates a user, and sets the role in the organisation when one is given. |
+| `data_source_health` (Check data sources) | reads | Checks up to 100 data sources: ok, problem (with Grafana's message), no health check or no answer, and counts the problems. |
 | `delete_user` (Delete a person) | changes | Deletes a user from Grafana, with their memberships in every organisation and team. |
 | `disable_user` (Disable a person) | changes | Disables a user so they cannot sign in. |
 | `enable_user` (Enable a person) | changes | Enables a disabled user. |
 | `find_user` (Find a person) | reads | Finds the person in the organisation whose login or email is the one given. |
+| `firing_alerts` (List firing alerts) | reads | Lists Grafana's own alerts firing now, with rule, folder, labels, summary and start. Silenced ones need “Include silenced”; no other Alertmanagers. |
+| `get_team_member` (See if someone is in a team) | reads | Says whether a person is in a team, with their role in it and the names of both. |
+| `list_dashboards` (List dashboards) | reads | Lists dashboards with their folder and tags, 100 a page, optionally those whose title contains a text or that have a tag. |
+| `list_silences` (List silences) | reads | Lists silences of Grafana's own Alertmanager: what they match, until when, why and who made them. Ended ones need “Include ended”. |
+| `list_team_members` (List a team's members) | reads | Lists the members of a team, with their login and email. |
 | `list_teams` (List teams) | reads | Lists the teams in the organisation, a page at a time. |
-| `list_users` (List people) | reads | Lists the people in the organisation, a page at a time. |
-| `remove_from_org` (Remove a person from the organisation) | changes | Removes a person from the organisation. Grafana deletes a user who belongs to no other organisation. For someone who is not a member, nothing changes and removed is false. |
+| `list_users` (List people) | reads | Lists the people in the organisation, with their role and when they were last active, a page at a time. |
+| `remove_from_org` (Remove a person from the organisation) | changes | Removes a person from the organisation; Grafana deletes a user who is in no other. For a non-member nothing changes. |
 | `remove_from_team` (Remove a person from a team) | changes | Removes a person from a team. Nothing changes if they are not in it. |
+| `remove_silence` (Remove a silence) | changes | Ends a silence, so the alerts it muted send notifications again at once. Silence IDs come from “List silences”. |
 | `set_role` (Set a role) | changes | Sets a person's role in the organisation. |
+| `silence_alert` (Silence an alert) | changes | Stops one alert rule's notifications for a time, optionally only for some labels; it still fires and shows. Rule IDs: “List firing alerts”. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `email`, `name`, `team`
-- identifier: `id`, `login`, `user_id`
-- organisational: `added`, `deleted`, `found`, `member_count`, `next_page`, `removed`, `role`
+- personal: `created_by`, `email`, `name`, `team`
+- identifier: `fingerprint`, `id`, `login`, `rule_uid`, `silence_id`, `team_id`, `uid`, `url`, `user_id`
+- text: `comment`, `message`, `summary`
+- organisational: `added`, `alert`, `changed`, `count`, `deleted`, `disabled`, `folder`, `found`, `health`, `labels`, `last_seen`, `matchers`, `member_count`, `member`, `more`, `next_page`, `previous_role`, `problems`, `removed`, `role`, `silenced`, `since`, `source`, `state`, `synced`, `tags`, `title`, `type`, `until`
 - recommended preset for new connections: `hide-personal`
 
 <a id="http"></a>
@@ -699,16 +773,15 @@ Key `http`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 ## Jira
 
-Create, find and read Jira issues, comment on them, assign them and move them along.
+Create, find and read Jira issues, comment on them, assign them, move them along or to another project, and manage versions.
 
-Key `jira`, declarative module, version 1.3.2, published by incentru. Capabilities: test.
+Key `jira`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Use an Atlassian account for incentru, or create one, and give it access to the projects incentru should work with, with permission to browse, create and edit issues, add comments, assign and transition issues.
-2. Signed in as that account, open https://id.atlassian.com/manage-profile/security/api-tokens (Security → Create and manage API tokens).
-3. Click Create API token, type incentru as the name, choose when it expires and click Create.
-4. Copy the token: Atlassian shows it only once. Paste it here with the account email and the address of your Jira site.
+1. Use an Atlassian account for incentru and give it access to the projects it should work with. In them it needs the permissions to browse, create, edit, assign and transition issues and to add comments, and Administer projects to create or release versions.
+2. To move issues to another project it also needs the global permission Make bulk changes (Jira settings → System → Global permissions).
+3. Open the page with the link by the API token field, signed in as that account. Click Create API token, not the one with scopes, which does not work here. Type incentru as the name, choose when it expires, click Create and copy the token: Atlassian shows it only once.
 
 **Connection fields**
 
@@ -725,19 +798,30 @@ Key `jira`, declarative module, version 1.3.2, published by incentru. Capabiliti
 |---|---|---|
 | `add_comment` (Add a comment) | changes | Adds a comment to an issue. |
 | `assign_issue` (Assign an issue) | changes | Assigns an issue to a person, or removes the assignee when no account is given. |
+| `assign_issues` (Assign several issues) | changes | Assigns up to 100 issues to one person, or unassigns them when no account is given. Lists those Jira refused, with why. |
+| `count_issues` (Count issues) | reads | Counts issues, in all projects or one: created and done between two days, open now and overdue. Estimates: very recent changes may be missing. |
 | `create_issue` (Create an issue) | changes | Creates an issue in a project and returns its key and link. |
+| `create_version` (Create a version) | changes | Creates an unreleased version (release) in a project, which issues can then have as fix version. |
 | `find_user` (Find a person) | reads | Finds people by name or email. |
+| `get_bulk_task` (Check a move between projects) | reads | Shows a move's status, done and failed issues, kept 14 days. COMPLETE only means finished: check for failed and inaccessible issues too. |
 | `get_issue` (Get an issue) | reads | Reads an issue: title, status, type, project, assignee, priority and labels. |
+| `get_version` (Get a version) | reads | Reads a version (release) of a project, with how many issues have it as fix version and how many of those are not resolved yet. |
+| `list_projects` (List projects) | reads | Lists the projects you can see, a page at a time. |
 | `list_transitions` (List transitions) | reads | Lists the workflow steps an issue can move to now. |
-| `search_issues` (Search issues) | reads | Finds issues with a JQL query, a page at a time. |
+| `list_versions` (List a project's versions) | reads | Lists a project's versions (releases) with their dates and whether they are released, archived or overdue, a page at a time. |
+| `move_issues` (Move issues to another project) | changes | Starts moving up to 100 issues and subtasks to a project as one type: keys change, unknown statuses reset, issues missing required fields stay. Check it after. |
+| `release_version` (Release a version) | changes | Marks a version released, or not released if "Mark as released" is off. Its issues stay as they are; "Get a version" counts the unresolved ones. |
+| `search_issues` (Search issues) | reads | Finds issues with JQL, a page at a time. Relative dates work, such as updated <= -30d AND statusCategory != Done for stale open issues. |
+| `set_fix_version` (Set the fix version of several issues) | changes | Adds a fix version to up to 100 issues, removes it, or makes it their only one. It must exist in their projects; refused issues are listed with why. |
 | `transition_issue` (Move an issue) | changes | Moves an issue through a workflow step, given by its id or name. |
+| `transition_issues` (Move several issues to another status) | changes | Moves up to 100 issues by step or target status name, such as Done (no ids). Those lacking the step or needing more fields are listed under failed. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `assignee`, `display_name`, `email`, `name`
-- identifier: `account_id`, `assignee_account_id`, `comment_id`, `id`, `issue_key`, `key`, `project_key`, `url`
-- text: `labels`, `summary`
-- organisational: `assigned`, `found`, `issue_type`, `priority`, `to`, `transitioned`
+- personal: `assignee_email`, `assignee`, `display_name`, `email`, `lead`, `name`, `person`, `reporter_email`, `reporter`
+- identifier: `account_id`, `assignee_account_id`, `comment_id`, `done`, `id`, `issue_id`, `issue_key`, `key`, `processed`, `project_key`, `project`, `reporter_account_id`, `task_id`, `url`, `version_id`
+- text: `description`, `error`, `labels`, `summary`
+- organisational: `archived`, `assigned`, `closed`, `count`, `created`, `due_date`, `failed`, `fix_versions`, `found`, `inaccessible`, `issue_type`, `issues`, `moved`, `next_start`, `open_now`, `opened`, `overdue`, `priority`, `progress`, `project_name`, `project_type`, `release_date`, `released`, `start_date`, `started`, `status_category`, `status`, `to`, `total`, `transitioned`, `unresolved`, `updated`, `version_name`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 
@@ -970,7 +1054,7 @@ Key `mailbox`, builtin module, version 1.0.0, published by incentru. Capabilitie
 
 Send messages to Matrix rooms, find quiet rooms, invite or remove people, and add or deactivate users on a Synapse server.
 
-Key `matrix`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
+Key `matrix`, declarative module, version 1.14.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -996,25 +1080,28 @@ Key `matrix`, declarative module, version 1.7.0, published by incentru. Capabili
 | Action | | What it does |
 |---|---|---|
 | `add_to_room` (Add a user to a room) | changes | Makes a user join a room without an invitation. Needs a server administrator. |
-| `create_user` (Create a user) | changes | Creates a user, or updates it if it exists. Needs a server administrator. |
+| `create_user` (Create a user) | changes | Creates a user. Refuses a Matrix ID or an email address that is taken. Needs a server administrator. |
 | `deactivate_user` (Deactivate a user) | changes | Deactivates a user so that they can no longer sign in. Needs a server administrator. |
-| `get_room` (Get a room) | reads | Reads one room of the homeserver: its name, address, topic, number of members, and whether it is public and encrypted. Needs a server administrator. |
+| `find_user_by_email` (Find a user by email) | reads | Finds the user an email address belongs to. Needs a server administrator. |
+| `get_room` (Get a room) | reads | Reads one room: name, address, topic, number of members, and whether it is public and encrypted. Needs a server administrator. |
 | `get_user` (Get a user) | reads | Reads a user's display name, status and email addresses from the homeserver. Needs a server administrator. |
 | `invite_to_room` (Invite a user to a room) | changes | Invites a user to a room. Nothing changes if they are already in it. |
 | `list_room_members` (List room members) | reads | Lists the users in a room. Needs a server administrator. |
 | `list_rooms` (List rooms) | reads | Lists the rooms of the homeserver, a page at a time, with their name, address and number of members. Needs a server administrator. |
+| `list_user_rooms` (List a user's rooms) | reads | Lists up to 500 rooms a user has joined, with their name, address and number of members, and whether the account incentru uses is in them, so it can invite others; those come first. Needs a server administrator. |
 | `list_users` (List users) | reads | Lists the users of the homeserver, a page at a time. Needs a server administrator. |
-| `quiet_rooms` (Find quiet rooms) | reads | Shows when somebody last wrote in each room of the homeserver, the longest silent first within a page. With quiet_since it lists only rooms without a message since that day (UTC), so a page can be empty and still have next_from. last_message is null when the server has no message of the room, because nobody wrote or old messages were deleted. Joins and changed settings do not count as messages. Private chats between two people are rooms too. Rooms it could not read are listed under failed. Needs a server administrator. |
+| `quiet_rooms` (Find quiet rooms) | reads | Shows each room's last message time (joins don't count; none when nobody wrote or old messages were deleted), private chats too, longest silent first per page. An empty page may not be last. Needs a server admin. |
 | `remove_from_room` (Remove a user from a room) | changes | Removes a user from a room. |
 | `send_message` (Send a message) | changes | Sends a text message to a room. |
-| `set_room_topic` (Change a room's topic) | changes | Changes the topic of a room, the line shown under its name. An empty topic clears it. The account must be in the room and allowed to change its topic. |
+| `set_room_topic` (Change a room's topic) | changes | Changes the topic of a room, shown under its name; an empty one clears it. The account must be in the room and allowed to change it. |
+| `update_user` (Change a user) | changes | Changes a user's display name, email address, password or administrator rights. What is not given stays as it is. Needs a server administrator. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `alias`, `display_name`, `emails`, `name`
-- identifier: `event_id`, `members`, `next_from`, `room_id`, `user_id`
+- personal: `alias`, `display_name`, `emails`, `name`, `previous_display_name`, `previous_emails`
+- identifier: `event_id`, `login`, `members`, `next_from`, `room_id`, `user_id`
 - text: `error`, `topic`
-- organisational: `added`, `admin`, `changed`, `checked`, `created`, `deactivated`, `encrypted`, `failed`, `found`, `invited`, `last_message`, `locked`, `member_count`, `public`, `removed`, `sent`
+- organisational: `added`, `admin`, `can_invite`, `changed`, `checked`, `created`, `deactivated`, `encrypted`, `failed`, `found`, `invited`, `last_message`, `last_seen`, `locked`, `member_count`, `more`, `previous_admin`, `public`, `removed`, `sent`, `updated`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 
@@ -1024,23 +1111,21 @@ Key `matrix`, declarative module, version 1.7.0, published by incentru. Capabili
 
 Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.
 
-Key `mattermost`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
+Key `mattermost`, declarative module, version 1.15.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Ask a Mattermost system administrator to open System Console → Integrations → Integration Management and turn on personal access tokens. To use a bot account, they also open System Console → Integrations → Bot Accounts and turn on Enable Bot Account Creation.
-2. Choose the account incentru acts as: a bot account (Product menu → Integrations → Bot Accounts → Add Bot Account), or a user you made for incentru.
-3. For actions on users and to list private and archived channels, give the account the System Admin role. For posting and reading channels, add it to those channels, or give it the post:channels or post:all role. Restoring an archived channel needs the right to manage its team.
-4. If you use a user rather than a bot, a system administrator opens System Console → User Management → Users, picks the user, chooses Manage Roles and ticks Allow this account to generate personal access tokens.
-5. Create the token: signed in as that user, open Profile → Security → Personal Access Tokens → Create Token, type incentru as the description and click Save. A bot account shows its token when you create it.
-6. Copy the token straight away, because Mattermost shows it only once. Paste it here with your server's address.
+1. A Mattermost system administrator opens System Console → Integrations → Bot Accounts and turns on Enable Bot Account Creation.
+2. Open the page with the link by the token field, click Add Bot Account, type incentru as the username and create it. Choose the role System Admin to manage users and to see private and archived channels. Otherwise keep Member, and add the bot to the teams and channels it should use; post:channels lets it post in every public channel.
+3. Copy the token Mattermost shows when the bot is made: it is shown only once.
+4. To use a user's account instead of a bot, an administrator first turns on personal access tokens in System Console → Integrations → Integration Management, and allows them for that user in System Console → User Management → Users → Manage Roles.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
 | `base_url` (Server address) | url | required | The address you open Mattermost at in your browser, without anything after the host name. |
-| `access_token` (Personal access token) | string | required, secret | A token Mattermost makes for a user or a bot account. incentru acts as that account, with its rights. |
+| `access_token` (Personal access token) | string | required, secret | The token of a bot account, or of a user. incentru acts as that account, with its rights. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 | `verify_tls` (Check the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | The PEM certificate of the authority that signed the server certificate, when it is not a public one. |
@@ -1052,20 +1137,24 @@ Key `mattermost`, declarative module, version 1.9.0, published by incentru. Capa
 |---|---|---|
 | `activate_user` (Activate a user) | changes | Lets a deactivated user sign in again. |
 | `add_to_channel` (Add a user to a channel) | changes | Makes a user a member of a channel. |
-| `archive_channel` (Archive a channel) | changes | Archives a channel: it leaves the channel list and nobody can post in it any more. Its messages are kept, and restore_channel brings it back. |
+| `add_to_team` (Add a user to a team) | changes | Makes a user a member of a team. Nothing changes if they are already in it. |
+| `archive_channel` (Archive a channel) | changes | Archives a channel: it leaves the channel list and nobody can post in it. Its messages are kept, and it can be restored. |
 | `create_user` (Create a user) | changes | Creates a user account. |
 | `deactivate_user` (Deactivate a user) | changes | Deactivates a user so they cannot sign in. Their posts stay. |
 | `find_user_by_email` (Find a user by email) | reads | Finds the user with the email address given. |
+| `find_user_by_username` (Find a user by username) | reads | Finds the user with the username given, deactivated ones included. |
 | `get_channel` (Get a channel) | reads | Reads one channel: its name, header and purpose, whether it is archived, and when something was last posted in it. |
 | `list_all_channels` (List all channels) | reads | Lists every channel on the server, public and private, archived ones too, a page at a time. Needs a system administrator's account. |
 | `list_channel_members` (List a channel's members) | reads | Lists the people and bots in a channel, 200 a page, with who administers it and whose account is deactivated. |
 | `list_channels` (List channels) | reads | Lists a team's public channels, or its archived ones, a page at a time. |
 | `list_team_channels` (List channels of every team) | reads | Lists the public channels of every team the account belongs to, all pages. |
+| `list_user_memberships` (List a user's teams) | reads | Lists the teams a user is in and the public and private channels they are in there, without direct messages. can_add is false where the members come from a synced group, and for the channels every new member of a team joins by themselves. |
 | `list_users` (List users) | reads | Lists the users on the server, a page at a time. |
 | `post_message` (Post a message) | changes | Posts a message to a channel, or as a reply in a thread. |
-| `quiet_channels` (Find quiet channels) | reads | Lists the public channels where nothing was posted since a day (UTC), the longest silent first, at most 500; more says there are others. It looks at the teams the account belongs to, or at one team. Mattermost counts notices as posts too, such as people joining or a changed header, so a channel can be quieter than it looks here. A channel nobody ever posted in has never_used true, and last_activity is then when it was made. Archived channels are left out. |
+| `quiet_channels` (Find quiet channels) | reads | Lists public, unarchived channels with no post since a day (UTC), longest silent first, at most 500. Join notices count as posts; unused channels are marked. |
 | `remove_from_channel` (Remove a user from a channel) | changes | Removes a user from a channel. |
-| `restore_channel` (Restore an archived channel) | changes | Brings an archived channel back with its messages and members. The account needs the right to manage the team. list_channels with archived true shows what can be restored. |
+| `remove_from_team` (Remove a user from a team) | changes | Takes a user out of a team and its channels. Nothing changes if they are not in it. |
+| `restore_channel` (Restore an archived channel) | changes | Brings an archived channel back with its messages and members. Needs the right to manage the team; listing archived channels shows which can be. |
 | `set_channel_topic` (Change a channel's header or purpose) | changes | Changes the header of a channel, the line shown at its top, its purpose, or both. What is left empty stays as it is. |
 
 **Privacy defaults** on this connector's connections
@@ -1073,7 +1162,7 @@ Key `mattermost`, declarative module, version 1.9.0, published by incentru. Capa
 - personal: `display_name`, `email`, `first_name`, `last_name`, `name`
 - identifier: `channel_id`, `id`, `post_id`, `team_id`, `user_id`, `username`
 - text: `header`, `purpose`
-- organisational: `active`, `added`, `archived`, `changed`, `channel_admin`, `checked`, `create_at`, `deactivated`, `delete_at`, `found`, `last_activity`, `more`, `never_used`, `next_page`, `posted`, `removed`, `roles`, `team`, `type`, `update_at`
+- organisational: `active`, `added`, `archived`, `can_add`, `changed`, `channel_admin`, `checked`, `create_at`, `deactivated`, `delete_at`, `found`, `last_activity`, `more`, `never_used`, `next_page`, `posted`, `private`, `removed`, `roles`, `team`, `two_step`, `type`, `update_at`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 
@@ -1083,7 +1172,7 @@ Key `mattermost`, declarative module, version 1.9.0, published by incentru. Capa
 
 Post messages to a Microsoft Teams channel.
 
-Key `microsoft_teams`, declarative module, version 1.4.0, published by incentru. Capabilities: none.
+Key `microsoft_teams`, declarative module, version 1.6.0, published by incentru. Capabilities: none.
 
 **Setup**
 
@@ -1201,7 +1290,7 @@ Key `noop`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 Send push notifications to phones and computers through ntfy.
 
-Key `ntfy`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
+Key `ntfy`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -1304,9 +1393,9 @@ Key `okta`, declarative module, version 1.20.0, published by incentru. Capabilit
 
 ## PagerDuty
 
-Raise PagerDuty alerts for the people on call, then acknowledge or resolve them.
+Raise PagerDuty alerts, then acknowledge or resolve them, see incidents and who is on call, and put services into maintenance.
 
-Key `pagerduty`, declarative module, version 1.2.0, published by incentru. Capabilities: none.
+Key `pagerduty`, declarative module, version 1.12.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -1314,13 +1403,17 @@ Key `pagerduty`, declarative module, version 1.2.0, published by incentru. Capab
 2. Open the service that should receive the alerts, or create one.
 3. On its Integrations tab click Add another integration, choose Events API V2 and click Add.
 4. Click the new integration, copy its Integration Key and paste it here.
+5. To read incidents, on-call and services or to start and end maintenance windows, also create an API access key under Integrations → Developer Tools → API Access Keys (read-only is enough for reading) and give the email address of a PagerDuty user.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `routing_key` (Integration key) | string | required, secret | The key of an Events API V2 integration on one PagerDuty service. It lets incentru send alerts to that service only. |
+| `routing_key` (Integration key) | string | secret | The key of an Events API V2 integration on one PagerDuty service. It lets incentru send alerts to that service only. |
 | `base_url` (Events address) | url | advanced | Only when PagerDuty gives your account another events address. Leave as it is otherwise. |
+| `api_token` (API access key) | string | secret | Only to read incidents, on-call and services and to start or end maintenance windows. A read-only key is enough for reading. |
+| `from_email` (Your email address in PagerDuty) | string |  | The email address of a PagerDuty user. PagerDuty records that user as the one who started a maintenance window. |
+| `api_url` (API address) | url | advanced | Use https://api.eu.pagerduty.com for an account in the EU service region. Leave as it is otherwise. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
@@ -1328,13 +1421,22 @@ Key `pagerduty`, declarative module, version 1.2.0, published by incentru. Capab
 | Action | | What it does |
 |---|---|---|
 | `acknowledge_alert` (Acknowledge an alert) | changes | Marks an open alert as being worked on. |
+| `end_maintenance_window` (End a maintenance window) | changes | Ends a running maintenance window or deletes a future one; its services page people again at once. A window already over cannot be ended. |
+| `get_maintenance_window` (Get a maintenance window) | reads | Reads one maintenance window: its services, when it starts and ends, and its description. |
+| `list_incidents` (List incidents) | reads | Lists incidents, newest first, 100 a page; by default triggered or acknowledged, of any age. Filters by creation day (2026-12-01) or time with zone. |
+| `list_maintenance_windows` (List maintenance windows) | reads | Lists maintenance windows, open ones (ongoing or to come) by default, 100 a page. While one is on, its services create no incidents. |
+| `list_services` (List services) | reads | Lists services with ID and status (active, warning, critical, maintenance or disabled), 100 a page, optionally filtered by name. |
 | `resolve_alert` (Resolve an alert) | changes | Closes an alert. |
-| `trigger_alert` (Trigger an alert) | changes | Opens an alert, or adds to the open one with the same dedup key, on the service of the integration. |
+| `start_maintenance_window` (Start a maintenance window) | changes | Stops incidents and paging for services, for some hours or until a time, from now or a set start. Needs a PagerDuty user's email set up. |
+| `trigger_alert` (Trigger an alert) | changes | Opens an alert, or adds to the open one with the same alert key, on the service of the integration. |
+| `who_is_on_call` (Show who is on call) | reads | Shows who is on call now per escalation policy and level, with schedule (empty if direct) and shift end (empty if none). 100 a page. |
 
 **Privacy defaults** on this connector's connections
 
-- identifier: `dedup_key`
-- organisational: `acknowledged`, `resolved`, `triggered`
+- personal: `assigned_to`, `created_by`, `email`, `person`
+- identifier: `dedup_key`, `incident_id`, `number`, `policy_id`, `service_id`, `service_ids`, `url`, `user_id`, `window_id`
+- text: `description`, `title`
+- organisational: `acknowledged`, `count`, `created`, `end`, `ended`, `escalation_policy`, `level`, `next_offset`, `policy`, `priority`, `resolved`, `schedule`, `service`, `services`, `start`, `status`, `triggered`, `urgency`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 
@@ -1342,17 +1444,15 @@ Key `pagerduty`, declarative module, version 1.2.0, published by incentru. Capab
 
 ## Redmine
 
-Create and update Redmine issues, manage users and who is in each project, and list projects.
+Create and update Redmine issues, one or many at a time, plan them in versions, manage users and who is in each project, and list projects.
 
-Key `redmine`, declarative module, version 1.2.1, published by incentru. Capabilities: test.
+Key `redmine`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to Redmine as an administrator and open Administration → Settings → API. Tick Enable REST web service and click Save.
-2. Create a Redmine user for incentru under Administration → Users. Make it an administrator if incentru should manage users; otherwise add it as a member of the projects it works in.
-3. Sign in as that user and open My account.
-4. In the right-hand column, under API access key, click Show and copy the key.
-5. Paste the key here with your server's address.
+1. As a Redmine administrator, open Administration → Settings → API, tick Enable REST web service and click Save.
+2. Under Administration → Users, make a user for incentru: an administrator to manage users and groups, otherwise a member of the projects it works in. Its role needs the permission Manage versions to create and change versions.
+3. Sign in as that user and open My account with the link by the key field. Under API access key, click Show and copy the key.
 
 **Connection fields**
 
@@ -1368,23 +1468,40 @@ Key `redmine`, declarative module, version 1.2.1, published by incentru. Capabil
 
 | Action | | What it does |
 |---|---|---|
-| `add_project_member` (Add a project member) | changes | Adds a user to a project with a role. Nothing changes if they already are a member. |
+| `add_project_member` (Add a project member) | changes | Adds a user to a project with one or more roles. Nothing changes if they already are a member. |
+| `add_to_group` (Add a user to a group) | changes | Adds a user to a group. Nothing changes if they are already in it. Needs an administrator. |
+| `count_issues` (Count issues) | reads | Counts issues, in all projects or one: created between two days, closed between them and still closed, open now and overdue. |
 | `create_issue` (Create an issue) | changes | Creates an issue in a project, with an optional tracker, priority and assignee. |
 | `create_user` (Create a user) | changes | Creates a Redmine user. A password is generated unless one is given. |
+| `create_version` (Create a version) | changes | Creates a version (milestone) in a project, which its issues can then be planned for. |
+| `delete_user` (Delete a user) | changes | Deletes a user. Their issues, comments and time stay, and Redmine shows them as made by Anonymous. Needs an administrator. |
 | `find_user` (Find a user) | reads | Finds the user whose login or email is the one given. |
+| `get_group_member` (See if someone is in a group) | reads | Says whether a person is in a group, with the names of both. Needs an administrator. |
 | `get_issue` (Get an issue) | reads | Reads one issue: title, text, status, tracker, priority, author and assignee. |
+| `get_user` (Get a user) | reads | Reads one user account by its id: the name, login, email address and whether it is locked. Needs an administrator's API key. |
+| `get_version` (Get a version) | reads | Reads one version (milestone): its name, project, status and due date. |
+| `list_group_members` (List a group's members) | reads | Lists the people in a group. Needs an administrator. |
+| `list_groups` (List groups) | reads | Lists the groups people can be in. Redmine's own groups for everyone who is signed in or not signed in are left out. Needs an administrator. |
+| `list_issues` (List issues) | reads | Lists open and closed issues the key can see, a page at a time, filtered by project, assignee, version, status, due date, age or time untouched. |
 | `list_projects` (List projects) | reads | Lists the projects, a page at a time. |
+| `list_users` (List users) | reads | Lists the user accounts, active, registered and locked, a page at a time. Needs an administrator's API key. |
+| `list_versions` (List a project's versions) | reads | Lists the versions (milestones) a project's issues can be planned for, with status and due date, including ones shared by other projects. |
 | `lock_user` (Lock a user) | changes | Locks a user so that they can no longer sign in. |
+| `remove_from_group` (Remove a user from a group) | changes | Removes a user from a group. Nothing changes if they are not in it. Needs an administrator. |
 | `remove_project_member` (Remove a project member) | changes | Removes a user from a project. Nothing changes if they are not a member. |
+| `set_user_status` (Set an account's status) | changes | Makes an account active, locked, or waiting for an administrator's approval. Only an active account can sign in. |
 | `unlock_user` (Unlock a user) | changes | Unlocks a locked user so that they can sign in again. |
 | `update_issue` (Update an issue) | changes | Adds a note to an issue, or changes its status, priority or assignee. |
+| `update_issues` (Update several issues) | changes | Changes up to 100 issues: assignee, status, project, version or a note. Those that did not take every change are listed under failed; notes are not checked. |
+| `update_version` (Update a version) | changes | Renames a version or changes its description, due date or status. Closing it does not close its issues; "List issues" can show them by version. |
+| `user_access` (See a user's access) | reads | Lists the groups a user is in and the projects they are a member of themselves, with their roles there. Roles that come from a group are left out. Needs an administrator. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `assigned_to`, `author`, `email`, `first_name`, `last_name`, `name`
-- identifier: `id`, `identifier`, `issue_id`, `login`, `next_offset`, `project`, `user_id`
-- text: `description`, `subject`
-- organisational: `added`, `done_ratio`, `found`, `priority`, `removed`, `role`, `status`, `tracker`
+- personal: `assigned_to`, `author`, `email`, `first_name`, `firstname`, `last_name`, `lastname`, `mail`, `name`, `person`
+- identifier: `assigned_to_id`, `group_id`, `id`, `identifier`, `issue_id`, `login`, `next_offset`, `project`, `user_id`, `version_id`
+- text: `description`, `error`, `subject`
+- organisational: `added`, `admin`, `changed`, `closed`, `count`, `created_on`, `created`, `deleted`, `done_ratio`, `due_date`, `failed`, `found`, `group`, `groups`, `is_public`, `last_active`, `locked`, `member`, `more`, `must_change`, `open_now`, `opened`, `overdue`, `previous_status`, `priority`, `projects`, `removed`, `role`, `roles`, `sharing`, `status`, `tracker`, `two_step`, `updated_on`, `updated`, `version`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-personal`
 
@@ -1466,13 +1583,13 @@ Key `secret`, builtin module, version 1.0.0, published by incentru. Capabilities
 
 Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.
 
-Key `servicenow`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
+Key `servicenow`, declarative module, version 1.17.0, published by incentru. Capabilities: test.
 
 **Setup**
 
 1. Sign in to ServiceNow as an administrator.
 2. Open All → User Administration → Users and click New. Make a user for incentru with a user name and a password, and click Submit.
-3. Give that user the roles it needs: access to read the tables you query (the test reads the User table), itil to create and update incidents, and user_admin to change users if you use the user actions.
+3. Give that user the roles it needs: access to read the tables you query (the test reads the User table), itil to create and update incidents, and user_admin to change users if you use the user actions. To give someone the groups of a colleague, it also has to read the tables sys_group_has_role and sys_user_role_contains, which say which groups give administrator rights.
 4. Paste your instance address, the user name and the password here.
 5. To sign in with OAuth instead, open All → System OAuth → Application Registry, click New, choose Create an OAuth API endpoint for external clients, give it a name and click Submit. Paste its client ID and client secret here as well.
 
@@ -1491,24 +1608,30 @@ Key `servicenow`, declarative module, version 1.9.0, published by incentru. Capa
 
 | Action | | What it does |
 |---|---|---|
-| `breached_slas` (List breached SLAs) | reads | Lists the SLAs that are breached and still running, oldest deadline first, with the record they belong to, who it is assigned to, the deadline in UTC and how much of the SLA's time has been used, over 100 percent once breached. |
+| `add_to_group` (Add a user to a group) | changes | Adds a user to a group. Nothing changes if they are already in it. |
+| `breached_slas` (List breached SLAs) | reads | Lists breached SLAs still running, oldest deadline first, with record, assignee, deadline (UTC) and percent of SLA time used (over 100). |
 | `create_incident` (Create an incident) | changes | Opens a new incident. |
 | `create_user` (Create a user) | changes | Creates an active user account. |
-| `deactivate_user` (Deactivate a user) | changes | Deactivates a user account and locks it out. |
+| `deactivate_user` (Deactivate a user) | changes | Deactivates a user account and locks it out. An account that is already deactivated is left as it is. |
 | `find_user` (Find a user) | reads | Finds a user by user name or email address. |
-| `get_record` (Get a record) | reads | Reads one record of any table by its sys_id, with reference fields shown as readable values. |
+| `get_group_member` (See if someone is in a group) | reads | Says whether a user is in a group, with the names of both. |
+| `get_record` (Get a record) | reads | Reads one record of any table by its record ID, with reference fields shown as readable values. |
+| `list_groups` (List groups) | reads | Lists the active groups, a page at a time. It can also say who is in each group and whether the group gives administrator rights. |
+| `list_user_groups` (List a user's groups) | reads | Lists the active groups a user is in, and whether each gives administrator rights: by its name, or because it, or a group above it, has a role with admin in its name or a role that contains one. |
 | `query_table` (Query a table) | reads | Lists records of any table that match an encoded query, a page at a time, with values as people see them, or as stored. |
-| `survey_results` (List survey answers) | reads | Lists answers to ServiceNow surveys, such as the customer satisfaction survey, newest first: the question, the answer and the record the survey was about. |
+| `reactivate_user` (Reactivate a user) | changes | Turns a deactivated account back on and unlocks it, unless you choose to keep it locked out. An account already active is left as it is. |
+| `remove_from_group` (Remove a user from a group) | changes | Removes a user from a group. Nothing changes if they are not in it. |
+| `survey_results` (List survey answers) | reads | Lists survey answers, such as customer satisfaction, newest first: the question, the answer and the record the survey was about. |
 | `ticket_counts` (Count tickets) | reads | Counts the records of a table, incidents by default, opened in a period and resolved in the period, and the records still active now. |
 | `update_incident` (Update an incident) | changes | Changes the state of an incident, adds a work note or a comment, or assigns it. |
-| `update_records` (Update several records) | changes | Assigns up to 100 records of one table, such as incidents, problems or catalog tasks, to a person or group, or changes their state or priority, or adds a work note to each. Names are given as ServiceNow shows them, such as Beth Example or Service Desk. ServiceNow may work out an incident's priority from its impact and urgency instead, and resolving or closing may need close notes; the result shows the values each record ended with. |
+| `update_records` (Update several records) | changes | Updates up to 100 records of one table, by display names. Priority may follow impact and urgency, resolving may need close notes; check the results. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `assigned_to`, `email`, `first_name`, `last_name`, `record`, `records`, `title`
-- identifier: `about`, `next_offset`, `number`, `sys_id`, `user_name`
+- personal: `assigned_to`, `email`, `first_name`, `last_name`, `name`, `record`, `records`, `title`
+- identifier: `about`, `group_id`, `id`, `login`, `next_offset`, `number`, `sys_id`, `user_name`, `user`
 - text: `answer`, `close_notes`, `comments`, `description`, `error`, `short_description`, `work_notes`
-- organisational: `answers`, `assignment_group`, `count`, `deadline`, `elapsed_percent`, `failed`, `found`, `more`, `opened`, `priority`, `question`, `sla`, `slas`, `solved`, `state`, `survey`, `table`, `taken`, `updated`, `value`, `waiting`
+- organisational: `active`, `added`, `admin`, `answers`, `assignment_group`, `changed`, `count`, `deadline`, `elapsed_percent`, `failed`, `found`, `group`, `member`, `members_cut`, `more`, `opened`, `priority`, `question`, `removed`, `sla`, `slas`, `solved`, `state`, `survey`, `synced`, `table`, `taken`, `updated`, `value`, `waiting`, `was_locked_out`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 - recommended for text fields: summary (Anyone can raise a ticket and tickets often name other people, so your AI gets a short summary written by a model you run, not the text.)
@@ -1612,15 +1735,13 @@ Key `smtp`, builtin module, version 1.0.1, published by incentru. Capabilities: 
 
 Find assets in Snipe-IT, check them out to people and back in, and manage people.
 
-Key `snipe_it`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
+Key `snipe_it`, declarative module, version 1.17.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets and to view users, and to create and edit users if incentru should do that.
-2. Sign in as that user, click the name at the top right and choose Manage API Keys.
-3. Click Create New Token, type incentru as the name and click Create.
-4. Copy the token straight away, because Snipe-IT shows it only once. Paste it here with your server's address.
-5. To find warranties, audits, licences and consumables and to create assets, also give that user permission to view licences, consumables, models and status labels and to create assets.
+1. Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People, with permission to view assets and users, and to make API keys.
+2. Give it more permissions only for what incentru should do: check assets out and in, create assets, or create, edit and delete users. To find licences and consumables running out and to create assets, also let it view licences, consumables, models and status labels.
+3. Sign in as that user and open the page with the link by the token field. Click Create New Token, type incentru as the name, click Create and copy the token: Snipe-IT shows it only once.
 
 **Connection fields**
 
@@ -1636,30 +1757,31 @@ Key `snipe_it`, declarative module, version 1.9.0, published by incentru. Capabi
 
 | Action | | What it does |
 |---|---|---|
-| `asset_moves` (List devices handed out and returned) | reads | Lists the assets checked out and checked in during a period, from the activity report, newest first. It reads the latest moves each way, up to max; more is true when there were more in the period. |
-| `audits_due` (Find assets due for an audit) | reads | Lists the assets whose audit is overdue (the next audit date has passed) or due (it falls within the warning days set in Snipe-IT under Admin → Settings → Notifications), with who has them and where. which picks overdue, due or both. It reads up to 1000 of each; more says that some were left out. |
+| `asset_moves` (List devices handed out and returned) | reads | Lists assets checked out and in during a period, newest first, the latest up to “How many” each way; says if some were left out. |
+| `audits_due` (Find assets due for an audit) | reads | Lists assets overdue or due for audit (within Snipe-IT's warning days), with holder and location. Up to 1000 of each; says if cut. |
 | `check_in_asset` (Check in an asset) | changes | Checks an asset back in. Nothing changes if nobody has it. |
 | `check_out_asset` (Check out an asset) | changes | Checks an asset out to a person. |
-| `create_assets` (Create assets) | changes | Creates up to 100 assets, each with an asset tag, a model ID (list_models) and a status ID (list_status_labels), and optionally a name, a serial number, a purchase date and the warranty in months. The asset tag may be empty only when Snipe-IT numbers assets itself (Admin → Settings → Asset Tags). Snipe-IT checks each asset on its own: created lists those it made, failed the others with the reason, such as a tag that is already used. |
+| `create_assets` (Create assets) | changes | Creates up to 100 assets; IDs come from “List asset models” and “List status labels”. Tags may be empty only if Snipe-IT numbers. Lists failures. |
 | `create_user` (Create a person) | changes | Creates a person in Snipe-IT who can have assets checked out to them, and optionally sign in. |
+| `delete_user` (Delete a person) | changes | Deletes a person. Snipe-IT refuses while they still have assets, licences or accessories. An administrator can restore them in Snipe-IT. |
 | `find_asset` (Find an asset) | reads | Finds an asset by its tag and returns its model, status and who has it. |
 | `find_user` (Find a person) | reads | Finds the person whose username or email is the one given. |
 | `list_assets` (List assets) | reads | Lists assets, optionally those matching a search text, a page at a time. |
-| `list_licences` (List software licences) | reads | Lists software licences with their seats, how many are free and when they expire, 100 a page. With expires_before it reads up to 2000 licences and keeps those that expire on or before that day, the soonest first. Product keys are left out. |
-| `list_models` (List asset models) | reads | Lists the asset models, such as a laptop model, with their IDs, 100 a page. create_assets needs a model ID. |
-| `list_status_labels` (List status labels) | reads | Lists the status labels an asset can have, such as Ready to Deploy, with their IDs and type: deployable, pending, undeployable or archived. create_assets needs a status ID. |
+| `list_licences` (List software licences) | reads | Lists software licences with seats, free seats and expiry, 100 a page; “Expires by” reads up to 2000, soonest first. No product keys. |
+| `list_models` (List asset models) | reads | Lists the asset models, such as a laptop model, with their IDs, 100 a page. “Create assets” needs a model ID. |
+| `list_status_labels` (List status labels) | reads | Lists asset status labels with ID and type (deployable, pending, undeployable or archived). “Create assets” needs a status ID. |
 | `list_user_assets` (List the assets of a person) | reads | Lists the assets checked out to one person. |
 | `list_users` (List people) | reads | Lists the people in Snipe-IT, a page at a time. |
-| `low_consumables` (Find consumables that are running low) | reads | Lists the consumables, such as toner or cables, with as many or fewer left than their minimum quantity. Consumables without a minimum are not judged: not_judged says how many there are. It reads up to 5000; more says that some were left out. |
+| `low_consumables` (Find consumables that are running low) | reads | Lists consumables at or below their minimum, reading up to 5000 (says if cut). Counts those with no minimum without judging them. |
 | `set_sign_in` (Allow or block sign-in) | changes | Sets whether a person may sign in to Snipe-IT. |
-| `warranties_ending` (Find warranties that end soon) | reads | Lists the assets whose warranty ends on or before a day, and on or after another when given, the soonest first, at most 500. Without after it includes warranties that have already ended. Assets without a warranty end date (no purchase date or warranty months) are not listed. It reads up to 10000 assets; more says that some were left out. |
+| `warranties_ending` (Find warranties that end soon) | reads | Lists assets whose warranty ends by a day (expired too if “From” is empty), soonest first, at most 500. Skips unknown ends. Says if cut. |
 
 **Privacy defaults** on this connector's connections
 
 - personal: `assigned_to`, `assigned_username`, `device`, `email`, `from`, `handed_out`, `last_login`, `name`, `returned`, `to`
 - identifier: `asset_id`, `asset_tag`, `assigned_to_id`, `consumable_id`, `licence_id`, `model_id`, `model_number`, `serial`, `status_id`, `user_id`, `username`
 - text: `reason`
-- organisational: `assets_count`, `assets`, `assigned_type`, `audit`, `can_sign_in`, `category`, `checked_in`, `checked_out`, `consumable`, `count`, `created_at`, `date`, `expires`, `found`, `free`, `handed_out_count`, `label`, `last_audit_date`, `licence`, `location`, `manufacturer`, `minimum`, `model`, `more`, `next_audit_date`, `next_offset`, `not_judged`, `purchase_date`, `remaining`, `returned_count`, `seats`, `supplier`, `terminates`, `total`, `type`, `updated_at`, `warranty_expires`, `was_checked_out`
+- organisational: `admin`, `assets_count`, `assets`, `assigned_type`, `audit`, `can_sign_in`, `category`, `changed`, `checked_in`, `checked_out`, `consumable`, `count`, `created_at`, `date`, `deleted`, `expires`, `found`, `free`, `handed_out_count`, `label`, `last_audit_date`, `licence`, `location`, `manufacturer`, `minimum`, `model`, `more`, `next_audit_date`, `next_offset`, `not_judged`, `purchase_date`, `remaining`, `returned_count`, `seats`, `supplier`, `terminates`, `total`, `two_step`, `type`, `updated_at`, `warranty_expires`, `was_checked_out`
 - recommended preset for new connections: `hide-personal`
 
 <a id="spreadsheet"></a>
@@ -1955,15 +2077,13 @@ Key `wordpress`, declarative module, version 1.14.0, published by incentru. Capa
 
 Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.
 
-Key `zendesk`, declarative module, version 1.11.0, published by incentru. Capabilities: test.
+Key `zendesk`, declarative module, version 1.23.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to Zendesk as the administrator incentru should act as, and open the Admin Center. Tickets and changes are made as this administrator: to tell incentru's changes apart from your own, first make an administrator user for incentru and sign in as that user.
-2. Open Apps and integrations → APIs → OAuth clients and click Add OAuth client.
-3. Give it a name such as incentru and set Client kind to Confidential. If Zendesk asks for a Redirect URL, enter your account address: incentru does not use it. Leave Scopes empty.
-4. Click Save, copy the Secret (Zendesk shows it in full only once), then click Save again.
-5. Paste your account address, the client's Identifier and its Secret here.
+1. Sign in to Zendesk as the administrator incentru should act as. Tickets and changes are made as this administrator, so an administrator made for incentru keeps them apart from yours.
+2. In the Admin Center, open Apps and integrations → APIs → OAuth clients and click Add OAuth client. Type incentru as the name, set Client kind to Confidential and leave Scopes empty. If Zendesk asks for a Redirect URL, enter your account address: incentru does not use it.
+3. Click Save, copy the Secret (Zendesk shows it in full only once), then click Save again. Paste it here with the client's Identifier.
 
 **Connection fields**
 
@@ -1980,31 +2100,37 @@ Key `zendesk`, declarative module, version 1.11.0, published by incentru. Capabi
 
 | Action | | What it does |
 |---|---|---|
-| `apply_macro` (Apply a macro to a ticket) | changes | Applies a macro to a ticket and saves the result: its changes to the ticket and any reply it adds. A public reply is emailed to the requester. |
+| `add_to_group` (Add an agent to a group) | changes | Adds an agent to a group. Nothing changes if they are already in it. |
+| `apply_macro` (Apply a macro to a ticket) | changes | Applies a macro to a ticket and saves its changes and any reply it adds. A public reply is emailed to the requester. |
 | `archive_article` (Archive a help article) | changes | Archives a help center article: it leaves the help center but stays in Guide's archive, where it can be restored. |
-| `assign_tickets` (Assign tickets) | changes | Assigns up to 100 tickets to an agent, by email, or to a group, by name, or both. Zendesk does it in the background: the result is a job; Check a background job says when it is done. |
-| `close_solved_tickets` (Close solved tickets) | changes | Closes up to 100 solved tickets for good; tickets in another status are skipped and listed. A closed ticket can't be reopened: a requester's reply makes a new ticket. The result is a job; Check a background job says when it is done. |
+| `assign_tickets` (Assign tickets) | changes | Assigns up to 100 tickets to an agent (by email), a group (by name) or both, in the background: see “Check a background job”. |
+| `close_solved_tickets` (Close solved tickets) | changes | Closes up to 100 solved tickets for good; others are skipped and listed. No reopening: a reply makes a new ticket. See “Check a background job”. |
 | `create_ticket` (Create a ticket) | changes | Creates a ticket with a first comment, and optionally a requester, priority and tags. |
 | `create_user` (Create a user) | changes | Creates a user, by default an end user. |
+| `delete_user` (Delete a user) | changes | Deletes a user. This cannot be undone. |
 | `find_user` (Find users) | reads | Searches users by name or email. |
 | `get_article` (Read a help article) | reads | Gives one help center article with its text. |
+| `get_group_member` (See if someone is in a group) | reads | Says whether an agent is in a group, with the names of both. |
 | `get_job` (Check a background job) | reads | Says whether a job Zendesk runs in the background, such as assigning, tagging or merging tickets, is done, and which tickets failed. |
 | `get_ticket` (Get a ticket) | reads | Reads one ticket with its requester and assignee. |
-| `list_articles` (List all help articles) | reads | Lists the help center articles one page at a time, with whether each is a draft and when it last changed. Use next_after to continue. |
+| `list_articles` (List all help articles) | reads | Lists the help center articles, with whether each is a draft and when it last changed. Long lists come in pages. |
+| `list_group_members` (List a group's members) | reads | Lists the agents in a group, with their role. Long lists come in pages. |
 | `list_groups` (List groups) | reads | Lists the agent groups tickets can be assigned to. |
 | `list_macros` (List macros) | reads | Lists the active macros: saved sets of changes and replies agents apply to tickets. |
-| `list_tickets` (List all tickets) | reads | Lists tickets one page at a time, oldest first, with the status, priority, requester and assignee of each. Use next_after to continue. |
-| `list_users` (List all users) | reads | Lists the people in the account, agents and customers, one page at a time, with their role and whether they are suspended. Use next_after to continue. |
+| `list_tickets` (List all tickets) | reads | Lists tickets, oldest first, with the status, priority, requester and assignee of each. Long lists come in pages. |
+| `list_user_groups` (List an agent's groups) | reads | Lists the groups an agent is in. |
+| `list_users` (List all users) | reads | Lists agents and customers, with their role and whether they are suspended. Long lists come in pages. |
 | `list_views` (List views) | reads | Lists the active ticket views the connection's account can see, such as Your unsolved tickets. |
-| `merge_tickets` (Merge tickets) | changes | Merges up to 5 tickets into another ticket: their comments are copied to it as a private note and they are closed. Merging can't be undone. The result is a job; Check a background job says when it is done. |
-| `satisfaction_ratings` (List satisfaction ratings) | reads | Lists the ratings requesters gave solved tickets, newest first, with their comment and reason. Needs customer satisfaction turned on in Zendesk. |
+| `merge_tickets` (Merge tickets) | changes | Merges up to 5 tickets into another: their comments go to it as a private note and they close. Can't be undone. See “Check a background job”. |
+| `remove_from_group` (Remove an agent from a group) | changes | Takes an agent out of a group. Zendesk unassigns the unsolved tickets they have in it. Nothing changes if they are not in it. |
+| `satisfaction_ratings` (List satisfaction ratings) | reads | Lists requesters' ratings of solved tickets, newest first, with comment and reason. Needs satisfaction ratings turned on in Zendesk. |
 | `search_articles` (Search help articles) | reads | Finds help center articles by words in their title or text. |
-| `search_tickets` (Search tickets) | reads | Finds tickets by status, assignee, group, tag, how long since they changed, or a search text, newest change first or oldest first. Zendesk search finds at most 1000 tickets and may miss tickets changed in the last few minutes. |
+| `search_tickets` (Search tickets) | reads | Finds tickets by status, assignee, group, tag, time since the last change or text. At most 1000; changes from the last few minutes may be missing. |
 | `suspend_user` (Suspend a user) | changes | Suspends a user so that they can no longer sign in. |
-| `tag_tickets` (Tag tickets) | changes | Adds tags to up to 100 tickets, keeping their other tags. The result is a job; Check a background job says when it is done. |
-| `ticket_counts` (Count tickets) | reads | Counts the tickets opened and the tickets solved in a period, and the tickets not yet solved now. Zendesk search may miss tickets changed in the last few minutes. |
+| `tag_tickets` (Tag tickets) | changes | Adds tags to up to 100 tickets, keeping their other tags. Runs in the background: see “Check a background job”. |
+| `ticket_counts` (Count tickets) | reads | Counts tickets opened and solved in a period and those unsolved now. Search may miss changes from the last few minutes. |
 | `unsuspend_user` (Unsuspend a user) | changes | Lets a suspended user sign in again. |
-| `untag_tickets` (Remove tags from tickets) | changes | Removes tags from up to 100 tickets, keeping their other tags. The result is a job; Check a background job says when it is done. |
+| `untag_tickets` (Remove tags from tickets) | changes | Removes tags from up to 100 tickets, keeping their other tags. Runs in the background: see “Check a background job”. |
 | `update_ticket` (Update a ticket) | changes | Adds a comment to a ticket, or changes its status or priority. |
 | `view_tickets` (List a view's tickets) | reads | Lists the tickets in a view, in the view's order. |
 
@@ -2013,7 +2139,7 @@ Key `zendesk`, declarative module, version 1.11.0, published by incentru. Capabi
 - personal: `assignee_email`, `assignee_name`, `email`, `name`, `requester_email`, `requester_name`
 - identifier: `assignee_id`, `author_id`, `closing`, `id`, `job_id`, `requester_id`, `ticket_id`, `user_id`
 - text: `body`, `changes`, `comment`, `description`, `error`, `message`, `reason`, `snippet`, `subject`, `tags`, `title`
-- organisational: `archived`, `article_id`, `bad`, `draft`, `found`, `good`, `group_id`, `group`, `last_active`, `link`, `locale`, `macro_id`, `more`, `next_after`, `opened`, `priority`, `progress`, `rating_id`, `replied`, `results`, `role`, `score`, `section_id`, `skipped`, `solved`, `status`, `suspended`, `type`, `view_id`, `waiting`
+- organisational: `added`, `archived`, `article_id`, `bad`, `changed`, `default`, `deleted`, `draft`, `found`, `good`, `group_id`, `group`, `last_active`, `link`, `locale`, `macro_id`, `member`, `more`, `next_after`, `opened`, `priority`, `progress`, `rating_id`, `removed`, `replied`, `results`, `role`, `score`, `section_id`, `skipped`, `solved`, `status`, `suspended`, `two_step`, `type`, `view_id`, `waiting`, `was_default`
 - holds text people outside an AI session can write
 - privacy control **Ticket text** (`ticket_text`): sets `subject`, `description` to one of standin, summary, record, real; recommended: summary
 - recommended preset for new connections: `hide-people`

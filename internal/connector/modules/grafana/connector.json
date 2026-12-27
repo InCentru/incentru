@@ -1,13 +1,13 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 18,
   "key": "grafana",
   "name": "Grafana",
-  "version": "1.3.0",
+  "version": "1.19.0",
   "publisher": "incentru",
   "category": "monitoring",
-  "description": "Find and add people in Grafana, set their roles, turn off or remove accounts, and manage teams.",
+  "description": "Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#grafana",
   "logo": "logo.svg",
   "connection": {
@@ -28,12 +28,12 @@
         "type": "string",
         "group": "simple",
         "secret": true,
-        "help": "A token of a Grafana service account with the Admin role. incentru uses it when it is set.",
+        "help": "A token of a Grafana service account. incentru uses it when it is set, and the username and password only when it is empty.",
         "placeholder": "glsa_example",
         "where": "Administration → Users and access → Service accounts → Add service account (role Admin) → Add service account token → Generate token.",
         "link": {
-          "label": "Open service accounts in Grafana",
-          "url": "{base_url}/org/serviceaccounts"
+          "label": "Add a service account in Grafana",
+          "url": "{base_url}/org/serviceaccounts/create"
         }
       },
       {
@@ -79,11 +79,9 @@
       }
     ],
     "setup": [
-      "Sign in to Grafana as an administrator.",
-      "Open Administration → Users and access → Service accounts and click Add service account. Type incentru as the display name, choose the role Admin and click Create.",
+      "Sign in to Grafana as an administrator and open the page with the link by the token field. Type incentru as the display name, choose the role Admin and click Create. Admin is needed for people and teams; Editor is enough for alerts, silences and dashboards.",
       "Click Add service account token, then Generate token, and copy the token: Grafana shows it only once.",
-      "Creating, disabling and enabling users needs a Grafana server administrator, which a service account token cannot be. For those actions enter the username and password of a server administrator instead.",
-      "Paste the token (or the administrator's username and password) here with your server's address."
+      "Creating, disabling and deleting users needs a Grafana server administrator, which a service account can't be. For those, leave the token empty and enter a server administrator's username and password."
     ],
     "problems": {
       "denied": {
@@ -96,6 +94,12 @@
       }
     }
   },
+  "recognise": {
+    "is": "a Grafana server",
+    "home": "text.contains('grafanaBootData')",
+    "path": "/api/health",
+    "if": "get(body, 'database') == 'ok' && present(get(body, 'version')) && present(get(body, 'commit'))"
+  },
   "capabilities": ["test"],
   "privacy": {"preset": "hide-personal"},
   "actions": {
@@ -106,7 +110,14 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "login_or_email": {"type": "string", "description": "a login or email address, such as ada@example.org"}
+          "login_or_email": {
+            "type": "string",
+            "title": "Person",
+            "description": "a login or email address, such as ada@example.org",
+            "x-help": "Pick the person, or type their login or email.",
+            "x-kind": "person",
+            "x-field": "login"
+          }
         },
         "required": ["login_or_email"]
       },
@@ -143,17 +154,29 @@
     },
     "list_users": {
       "title": "List people",
-      "description": "Lists the people in the organisation, a page at a time.",
+      "description": "Lists the people in the organisation, with their role and when they were last active, a page at a time.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "query": {
             "type": "string",
-            "description": "text to search for in logins, names and emails; everyone when empty"
+            "title": "Search",
+            "description": "text to search for in logins, names and emails; everyone when empty",
+            "x-help": "Text in logins, names or emails; everyone when left empty."
           },
-          "per_page": {"type": "integer", "description": "how many people per page; 100 when empty"},
-          "page": {"type": "integer", "description": "the page number, from 1"}
+          "per_page": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many people per page; 100 when empty",
+            "x-help": "100 when left empty."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1",
+            "x-help": "Only for a long list: the next page to show."
+          }
         }
       },
       "output_schema": {
@@ -168,8 +191,13 @@
                 "login": {"type": "string"},
                 "email": {"type": "string"},
                 "name": {"type": "string"},
-                "role": {"type": "string"},
-                "disabled": {"type": "boolean"}
+                "role": {
+                  "type": ["string", "null"]
+                },
+                "disabled": {
+                  "type": ["boolean", "null"]
+                },
+                "last_seen": {"type": "string", "description": "when they were last active; null when they have never signed in"}
               }
             }
           },
@@ -183,7 +211,7 @@
         "login": "identifier",
         "email": "personal",
         "name": "personal",
-        "role": "organisational",
+        "role": "organisational", "last_seen": "organisational",
         "next_page": "organisational"
       },
       "defaults": {"query": "", "per_page": 100, "page": 1},
@@ -195,22 +223,47 @@
           "query": {"query": "text(input.query)", "perpage": "int(input.per_page)", "page": "int(input.page)"}
         }
       ],
-      "output": "cel.bind(us, objects(get(r.list.body, 'orgUsers')), {'users': us.map(u, {'user_id': text(get(u, 'userId', '')), 'login': get(u, 'login'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'role': get(u, 'role'), 'disabled': get(u, 'isDisabled', false)}), 'total': get(r.list.body, 'totalCount', size(us)), 'next_page': size(us) >= int(input.per_page) ? dyn(int(input.page) + 1) : null, 'count': size(us)})"
+      "output": "cel.bind(us, objects(get(r.list.body, 'orgUsers')), {'users': us.map(u, {'user_id': text(get(u, 'userId', '')), 'login': get(u, 'login'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'role': get(u, 'role'), 'disabled': get(u, 'isDisabled'), 'last_seen': text(first([get(u, 'lastSeenAtAge'), get(u, 'lastSeenAge')])).endsWith(' years') && int(text(first([get(u, 'lastSeenAtAge'), get(u, 'lastSeenAge')])).split(' ')[0]) >= 10 ? null : get(u, 'lastSeenAt')}), 'total': get(r.list.body, 'totalCount', size(us)), 'next_page': size(us) >= int(input.per_page) ? dyn(int(input.page) + 1) : null, 'count': size(us)})"
     },
     "create_user": {
       "title": "Create a person",
       "description": "Creates a user, and sets the role in the organisation when one is given.",
+      "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}},
+      "undo_note": "Undoing it deletes the person from Grafana.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "email": {"type": "string", "description": "the email address, such as ada@example.org"},
-          "password": {"type": "string", "description": "the initial password"},
-          "name": {"type": "string", "description": "the full name, such as Ada Example"},
-          "login": {"type": "string", "description": "the login; the email address when empty"},
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "the full name, such as Ada Example",
+            "x-help": "The full name, such as Ada Example."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "the email address, such as ada@example.org",
+            "x-help": "The new person’s email address."
+          },
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "the initial password",
+            "x-help": "The password they start with."
+          },
+          "login": {
+            "type": "string",
+            "title": "Login",
+            "description": "the login; the email address when empty",
+            "x-help": "What they sign in with; the email address when left empty."
+          },
           "role": {
             "type": "string",
+            "title": "Role",
+            "description": "the role in the organisation",
+            "x-help": "What they may do in the organisation.",
             "enum": ["Viewer", "Editor", "Admin", "None"],
-            "description": "the role in the organisation"
+            "x-options": {"Viewer": "Viewer", "Editor": "Editor", "Admin": "Admin", "None": "No role"}
           }
         },
         "required": ["email", "password"]
@@ -241,10 +294,19 @@
           ]
         },
         {
+          "name": "role",
           "when": "present(input.role)",
           "method": "PATCH",
           "path": "'/org/users/' + seg(text(get(r.create.body, 'id')))",
-          "json": "{'role': input.role}"
+          "json": "{'role': input.role}",
+          "ok_status": [400, 404, 500]
+        },
+        {
+          "name": "join",
+          "when": "'role' in r && r.role.status >= 400",
+          "method": "POST",
+          "path": "'/org/users'",
+          "json": "{'loginOrEmail': input.email, 'role': input.role}"
         }
       ],
       "output": "{'user_id': text(get(r.create.body, 'id', '')), 'created': true}"
@@ -255,17 +317,37 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the user id, as find_user gives it"},
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id, as find_user gives it",
+            "x-help": "Pick the person, or type their user number.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
           "role": {
             "type": "string",
+            "title": "Role",
+            "description": "the role in the organisation",
+            "x-help": "The new role in the organisation.",
             "enum": ["Viewer", "Editor", "Admin", "None"],
-            "description": "the role in the organisation"
+            "x-options": {"Viewer": "Viewer", "Editor": "Editor", "Admin": "Admin", "None": "No role"}
           }
         },
         "required": ["user_id", "role"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "role": {"type": "string"}}},
-      "classes": {"user_id": "identifier", "role": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "role": {"type": "string"},
+        "previous_role": {"type": "string", "description": "the role they had before"},
+        "changed": {"type": "boolean", "description": "false when they already had this role"}
+      }},
+      "classes": {
+        "user_id": "identifier",
+        "role": "organisational",
+        "previous_role": "organisational",
+        "changed": "organisational"
+      },
       "require": ["user_id", "role"],
       "checks": [
         {
@@ -273,15 +355,51 @@
           "error": "'the role is Viewer, Editor, Admin or None'"
         }
       ],
-      "requests": [{"method": "PATCH", "path": "'/org/users/' + seg(input.user_id)", "json": "{'role': input.role}"}],
-      "output": "{'user_id': input.user_id, 'role': input.role}"
+      "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/org/users'",
+          "after": [
+            {
+              "if": "size(objects(r.now.body).filter(u, text(get(u, 'userId')) == text(input.user_id))) == 0",
+              "error": "'no person in this organisation has the user number ' + text(input.user_id)",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "when": "get(objects(r.now.body).filter(u, text(get(u, 'userId')) == text(input.user_id))[0], 'role') != input.role",
+          "method": "PATCH",
+          "path": "'/org/users/' + seg(input.user_id)",
+          "json": "{'role': input.role}"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'role': input.role, 'previous_role': text(get(objects(r.now.body).filter(u, text(get(u, 'userId')) == text(input.user_id))[0], 'role')), 'changed': 'set' in r}",
+      "preview": {
+        "read": "list_users",
+        "input": "{'per_page': 1000}",
+        "target": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])).filter(u, text(get(u, 'user_id')) == text(input.user_id)), size(us) > 0 ? text(first([get(us[0], 'name'), get(us[0], 'login'), input.user_id])) : text(input.user_id))",
+        "rows": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])).filter(u, text(get(u, 'user_id')) == text(input.user_id)), [{'field': 'Role', 'before': size(us) > 0 ? text(get(us[0], 'role')) : '', 'after': input.role}])"
+      },
+      "undo_note": "Set the role they had before to undo it."
     },
     "remove_from_org": {
       "title": "Remove a person from the organisation",
-      "description": "Removes a person from the organisation. Grafana deletes a user who belongs to no other organisation. For someone who is not a member, nothing changes and removed is false.",
+      "description": "Removes a person from the organisation; Grafana deletes a user who is in no other. For a non-member nothing changes.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user id, as find_user gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id, as find_user gives it",
+            "x-help": "Pick the person, or type their user number.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "removed": {"type": "boolean"}}},
@@ -315,7 +433,16 @@
       "description": "Deletes a user from Grafana, with their memberships in every organisation and team.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user id, as find_user gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id, as find_user gives it",
+            "x-help": "Pick the person, or type their user number.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
@@ -329,28 +456,100 @@
       "description": "Disables a user so they cannot sign in.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user id, as find_user gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id, as find_user gives it",
+            "x-help": "Pick the person, or type their user number.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "disabled": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "disabled": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the account already was off"}
+      }},
+      "classes": {"user_id": "identifier", "disabled": "organisational", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "POST", "path": "'/admin/users/' + seg(input.user_id) + '/disable'"}],
-      "output": "{'user_id': input.user_id, 'disabled': true}"
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)", "ok_status": [401, 403]},
+        {
+          "name": "change",
+          "when": "r.now.status >= 400.0 || get(r.now.body, 'isDisabled') != true",
+          "method": "POST",
+          "path": "'/admin/users/' + seg(input.user_id) + '/disable'",
+          "ok_status": [401, 403],
+          "after": [
+            {
+              "if": "r.change.status in [401, 403]",
+              "error": "'Turning accounts on and off needs the username and password of a Grafana server administrator: a service account token cannot do it. Grafana said: ' + text(get(r.change.body, 'message', 'permission denied'))",
+              "code": "permission_denied"
+            }
+          ]
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'disabled': true, 'changed': 'change' in r}",
+      "preview": {
+        "read": "list_users",
+        "input": "{'per_page': 1000}",
+        "target": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])).filter(u, text(get(u, 'user_id')) == text(input.user_id)), size(us) > 0 ? text(first([get(us[0], 'name'), get(us[0], 'login'), input.user_id])) : text(input.user_id))",
+        "rows": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])).filter(u, text(get(u, 'user_id')) == text(input.user_id)), [{'field': 'Account', 'before': size(us) == 0 ? '' : (get(us[0], 'disabled', false) == true ? 'turned off' : 'active'), 'after': 'turned off'}])"
+      },
+      "undo": "enable_user"
     },
     "enable_user": {
       "title": "Enable a person",
       "description": "Enables a disabled user.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user id, as find_user gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id, as find_user gives it",
+            "x-help": "Pick the person, or type their user number.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "disabled": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "disabled": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the account already was on"}
+      }},
+      "classes": {"user_id": "identifier", "disabled": "organisational", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "POST", "path": "'/admin/users/' + seg(input.user_id) + '/enable'"}],
-      "output": "{'user_id': input.user_id, 'disabled': false}"
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)", "ok_status": [401, 403]},
+        {
+          "name": "change",
+          "when": "r.now.status >= 400.0 || get(r.now.body, 'isDisabled') != false",
+          "method": "POST",
+          "path": "'/admin/users/' + seg(input.user_id) + '/enable'",
+          "ok_status": [401, 403],
+          "after": [
+            {
+              "if": "r.change.status in [401, 403]",
+              "error": "'Turning accounts on and off needs the username and password of a Grafana server administrator: a service account token cannot do it. Grafana said: ' + text(get(r.change.body, 'message', 'permission denied'))",
+              "code": "permission_denied"
+            }
+          ]
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'disabled': false, 'changed': 'change' in r}",
+      "preview": {
+        "read": "list_users",
+        "input": "{'per_page': 1000}",
+        "target": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])).filter(u, text(get(u, 'user_id')) == text(input.user_id)), size(us) > 0 ? text(first([get(us[0], 'name'), get(us[0], 'login'), input.user_id])) : text(input.user_id))",
+        "rows": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])).filter(u, text(get(u, 'user_id')) == text(input.user_id)), [{'field': 'Account', 'before': size(us) == 0 ? '' : (get(us[0], 'disabled', false) == true ? 'turned off' : 'active'), 'after': 'active'}])"
+      },
+      "undo": "disable_user"
     },
     "list_teams": {
       "title": "List teams",
@@ -359,9 +558,24 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "query": {"type": "string", "description": "text to search for in team names; all teams when empty"},
-          "per_page": {"type": "integer", "description": "how many teams per page; 100 when empty"},
-          "page": {"type": "integer", "description": "the page number, from 1"}
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "text to search for in team names; all teams when empty",
+            "x-help": "Text in team names; all teams when left empty."
+          },
+          "per_page": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many teams per page; 100 when empty",
+            "x-help": "100 when left empty."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1",
+            "x-help": "Only for a long list: the next page to show."
+          }
         }
       },
       "output_schema": {
@@ -403,24 +617,74 @@
     },
     "add_to_team": {
       "title": "Add a person to a team",
-      "description": "Adds a person to a team. Nothing changes if they are already in it.",
+      "description": "Adds a person to a team, as a member or a team administrator. Nothing changes if they are already in it.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "team": {"type": "string", "description": "the team name, such as Platform"},
-          "user_id": {"type": "string", "description": "the user id, as find_user gives it"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id, as find_user gives it",
+            "x-help": "Pick the person, or type their user number.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "team": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team name, such as Platform; or give team_id",
+            "x-help": "Pick it, or type its name.",
+            "x-kind": "group",
+            "x-field": "title"
+          },
+          "team_id": {
+            "type": "string",
+            "title": "Team ID",
+            "description": "the team id, as list_teams gives it; or give team",
+            "x-help": "Only if you know the ID and not the name.",
+            "x-more": true
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "member or admin; member when empty",
+            "x-help": "A team administrator can change the team and who is in it.",
+            "enum": ["member", "admin"],
+            "x-options": {"member": "Member", "admin": "Team administrator"}
+          }
         },
-        "required": ["team", "user_id"]
+        "required": ["user_id"]
       },
       "output_schema": {
         "type": "object",
-        "properties": {"team": {"type": "string"}, "user_id": {"type": "string"}, "added": {"type": "boolean"}}
+        "properties": {
+          "team_id": {"type": "string"},
+          "team": {"type": "string"},
+          "user_id": {"type": "string"},
+          "added": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when they already were in the team"}
+        }
       },
-      "classes": {"team": "personal", "user_id": "identifier", "added": "organisational"},
-      "require": ["team", "user_id"],
+      "classes": {
+        "team_id": "identifier",
+        "team": "personal",
+        "user_id": "identifier",
+        "added": "organisational",
+        "changed": "organisational"
+      },
+      "require": ["user_id"],
+      "defaults": {"team_id": null, "team": null, "role": null},
+      "checks": [
+        {"if": "!present(input.team_id) && !present(input.team)", "error": "'give the team, or its name'"},
+        {
+          "if": "present(input.role) && !(input.role in ['member', 'admin'])",
+          "error": "\"'role' must be member or admin\""
+        }
+      ],
       "requests": [
         {
           "name": "team",
+          "when": "!present(input.team_id)",
           "method": "GET",
           "path": "'/teams/search'",
           "query": {"name": "input.team"},
@@ -433,13 +697,42 @@
           ]
         },
         {
+          "name": "now",
+          "method": "GET",
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id)) + '/members'",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "present(input.role) && (r.now.status == 200.0 ? objects(r.now.body) : []).filter(m, int(get(m, 'userId', 0)) == int(input.user_id)).exists(m, (get(m, 'permission', 0) == 4 ? 'admin' : 'member') != input.role)",
+              "code": "conflict",
+              "error": "'This person already is in the team, as ' + (input.role == 'admin' ? 'a member' : 'a team administrator') + '. To change the role, take them out of the team first.'"
+            }
+          ]
+        },
+        {
+          "name": "add",
+          "when": "size((r.now.status == 200.0 ? objects(r.now.body) : []).filter(m, int(get(m, 'userId', 0)) == int(input.user_id))) == 0",
           "method": "POST",
-          "path": "'/teams/' + seg(text(objects(r.team.body.teams)[0].id)) + '/members'",
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id)) + '/members'",
           "json": "{'userId': int(input.user_id)}",
           "ok_if": "resp.status == 400.0 && text(get(resp.body, 'message')).contains('already')"
+        },
+        {
+          "name": "role",
+          "when": "'add' in r && r.add.status < 400.0 && input.role == 'admin'",
+          "method": "PUT",
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id)) + '/members/' + seg(input.user_id)",
+          "json": "{'permission': 4}"
         }
       ],
-      "output": "{'team': input.team, 'user_id': input.user_id, 'added': true}"
+      "output": "{'team_id': present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id), 'team': input.team, 'user_id': input.user_id, 'added': true, 'changed': 'add' in r && r.add.status < 400.0}",
+      "undo": {"action": "remove_from_team", "input": {"team_id": "out.team_id", "user_id": "input.user_id"}},
+      "preview": {
+        "read": "get_team_member",
+        "input": "{'team_id': get(input, 'team_id'), 'team': get(input, 'team'), 'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(l, before.login == '' ? text(input.user_id) : before.login, before.name == '' ? l : before.name + ' (' + l + ')')",
+        "rows": "[{'field': 'Team', 'before': before != null && before.member ? text(first([before == null ? '' : before.team, input.team, input.team_id])) : '', 'after': text(first([before == null ? '' : before.team, input.team, input.team_id]))}, {'field': 'Role', 'before': before != null && before.member ? (before.role == 'admin' ? 'Team administrator' : 'Member') : '', 'after': before != null && before.member && !present(input.role) ? (before.role == 'admin' ? 'Team administrator' : 'Member') : (text(input.role) == 'admin' ? 'Team administrator' : 'Member')}]"
+      }
     },
     "remove_from_team": {
       "title": "Remove a person from a team",
@@ -447,20 +740,58 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "team": {"type": "string", "description": "the team name, such as Platform"},
-          "user_id": {"type": "string", "description": "the user id, as find_user gives it"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id, as find_user gives it",
+            "x-help": "Pick the person, or type their user number.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "team": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team name, such as Platform; or give team_id",
+            "x-help": "Pick it, or type its name.",
+            "x-kind": "group",
+            "x-field": "title"
+          },
+          "team_id": {
+            "type": "string",
+            "title": "Team ID",
+            "description": "the team id, as list_teams gives it; or give team",
+            "x-help": "Only if you know the ID and not the name.",
+            "x-more": true
+          }
         },
-        "required": ["team", "user_id"]
+        "required": ["user_id"]
       },
       "output_schema": {
         "type": "object",
-        "properties": {"team": {"type": "string"}, "user_id": {"type": "string"}, "removed": {"type": "boolean"}}
+        "properties": {
+          "team_id": {"type": "string"},
+          "team": {"type": "string"},
+          "user_id": {"type": "string"},
+          "removed": {"type": "boolean"},
+          "previous_role": {"type": "string", "description": "member or admin, as they were in the team"},
+          "changed": {"type": "boolean", "description": "false when they were not in the team"}
+        }
       },
-      "classes": {"team": "personal", "user_id": "identifier", "removed": "organisational"},
-      "require": ["team", "user_id"],
+      "classes": {
+        "team_id": "identifier",
+        "team": "personal",
+        "user_id": "identifier",
+        "removed": "organisational",
+        "previous_role": "organisational",
+        "changed": "organisational"
+      },
+      "require": ["user_id"],
+      "defaults": {"team_id": null, "team": null},
+      "checks": [{"if": "!present(input.team_id) && !present(input.team)", "error": "'give the team, or its name'"}],
       "requests": [
         {
           "name": "team",
+          "when": "!present(input.team_id)",
           "method": "GET",
           "path": "'/teams/search'",
           "query": {"name": "input.team"},
@@ -473,12 +804,575 @@
           ]
         },
         {
+          "name": "now",
+          "method": "GET",
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id)) + '/members'",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "(r.now.status == 200.0 ? objects(r.now.body) : []).exists(m, int(get(m, 'userId', 0)) == int(input.user_id) && size(get(m, 'labels', [])) > 0)",
+              "error": "'Another system, such as LDAP, put this person in the team. Take them out there.'",
+              "code": "conflict"
+            }
+          ]
+        },
+        {
+          "name": "remove",
           "method": "DELETE",
-          "path": "'/teams/' + seg(text(objects(r.team.body.teams)[0].id)) + '/members/' + seg(input.user_id)",
-          "ok_status": [404]
+          "path": "'/teams/' + seg(present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id)) + '/members/' + seg(input.user_id)",
+          "ok_if": "resp.status == 404.0 && text(get(resp.body, 'message')).lowerAscii().contains('member not found')"
         }
       ],
-      "output": "{'team': input.team, 'user_id': input.user_id, 'removed': true}"
+      "output": "{'team_id': present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id), 'team': input.team, 'user_id': input.user_id, 'removed': true, 'previous_role': r.remove.status == 404.0 ? '' : ((r.now.status == 200.0 ? objects(r.now.body) : []).filter(m, int(get(m, 'userId', 0)) == int(input.user_id)).exists(m, get(m, 'permission', 0) == 4) ? 'admin' : 'member'), 'changed': r.remove.status != 404.0}",
+      "undo": {
+        "action": "add_to_team",
+        "input": {"team_id": "out.team_id", "user_id": "input.user_id", "role": "out.previous_role"}
+      },
+      "preview": {
+        "read": "get_team_member",
+        "input": "{'team_id': get(input, 'team_id'), 'team': get(input, 'team'), 'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(l, before.login == '' ? text(input.user_id) : before.login, before.name == '' ? l : before.name + ' (' + l + ')')",
+        "rows": "[{'field': 'Team', 'before': before != null && !before.member ? '' : text(first([before == null ? '' : before.team, input.team, input.team_id])), 'after': ''}, {'field': 'Role', 'before': before != null && before.member ? (before.role == 'admin' ? 'Team administrator' : 'Member') : '', 'after': ''}]"
+      }
+    },
+    "get_team_member": {
+      "title": "See if someone is in a team",
+      "description": "Says whether a person is in a team, with their role in it and the names of both.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id, as find_user gives it",
+            "x-help": "The person to look for.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "team": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team name, such as Platform; or give team_id",
+            "x-help": "Pick it, or type its name.",
+            "x-kind": "group",
+            "x-field": "title"
+          },
+          "team_id": {
+            "type": "string",
+            "title": "Team ID",
+            "description": "the team id, as list_teams gives it; or give team",
+            "x-help": "Only if you know the ID and not the name.",
+            "x-more": true
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string"},
+          "team": {"type": "string"},
+          "user_id": {"type": "string"},
+          "name": {"type": "string"},
+          "login": {"type": "string"},
+          "member": {"type": "boolean", "description": "true when they are in the team"},
+          "role": {"type": "string", "description": "admin or member; empty when they are not in the team"},
+          "synced": {
+            "type": "boolean",
+            "description": "true when another system, such as LDAP, put them in the team; only that system can take them out"
+          }
+        }
+      },
+      "classes": {
+        "team_id": "identifier",
+        "team": "personal",
+        "user_id": "identifier",
+        "name": "personal",
+        "login": "identifier",
+        "member": "organisational",
+        "role": "organisational",
+        "synced": "organisational"
+      },
+      "require": ["user_id"],
+      "defaults": {"team_id": null, "team": null},
+      "checks": [{"if": "!present(input.team_id) && !present(input.team)", "error": "'give the team, or its name'"}],
+      "requests": [
+        {
+          "name": "team",
+          "when": "!present(input.team_id)",
+          "method": "GET",
+          "path": "'/teams/search'",
+          "query": {"name": "input.team"},
+          "after": [
+            {
+              "if": "size(objects(get(r.team.body, 'teams'))) == 0",
+              "error": "'there is no team ' + input.team",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "found",
+          "method": "GET",
+          "path": "'/teams/' + seg((present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id)))"
+        },
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/teams/' + seg((present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id))) + '/members'"
+        },
+        {
+          "name": "user",
+          "when": "size(objects(r.now.body).filter(m, int(get(m, 'userId', 0)) == int(input.user_id))) == 0",
+          "method": "GET",
+          "path": "'/org/users/search'",
+          "query": {"perpage": "1000"},
+          "ok_status": [403]
+        }
+      ],
+      "output": "cel.bind(ms, objects(r.now.body).filter(m, int(get(m, 'userId', 0)) == int(input.user_id)), cel.bind(on, size(ms) > 0, cel.bind(us, on ? ms : objects(get(r.user.body, 'orgUsers')).filter(u, int(get(u, 'userId', 0)) == int(input.user_id)), cel.bind(u, size(us) > 0 ? us[0] : {}, {'team_id': (present(input.team_id) ? text(input.team_id) : text(objects(r.team.body.teams)[0].id)), 'team': text(get(r.found.body, 'name')), 'user_id': input.user_id, 'name': text(get(u, 'name')), 'login': text(get(u, 'login')), 'member': on, 'role': on ? (get(ms[0], 'permission', 0) == 4 ? 'admin' : 'member') : '', 'synced': on && size(get(ms[0], 'labels', [])) > 0}))))"
+    },
+    "firing_alerts": {
+      "title": "List firing alerts",
+      "description": "Lists Grafana's own alerts firing now, with rule, folder, labels, summary and start. Silenced ones need “Include silenced”; no other Alertmanagers.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "include_silenced": {
+            "type": "boolean",
+            "title": "Include silenced",
+            "description": "also list alerts that a silence mutes; off when empty",
+            "x-help": "Also show alerts whose notifications are silenced."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "alerts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "alert": {"type": "string"},
+                "rule_uid": {"type": "string"},
+                "folder": {"type": "string"},
+                "labels": {"type": "array", "items": {"type": "string"}},
+                "summary": {"type": "string"},
+                "since": {"type": "string"},
+                "fingerprint": {"type": "string"},
+                "silenced": {"type": "boolean"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "alert": "organisational",
+        "rule_uid": "identifier",
+        "folder": "organisational",
+        "labels": "organisational",
+        "summary": "text",
+        "since": "organisational",
+        "fingerprint": "identifier",
+        "silenced": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {"include_silenced": false},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/alertmanager/grafana/api/v2/alerts'",
+          "query": {
+            "active": "'true'",
+            "silenced": "input.include_silenced == true ? 'true' : 'false'",
+            "inhibited": "'false'"
+          }
+        }
+      ],
+      "output": "cel.bind(xs, objects(r.list.body).map(a, {'alert': get(a, 'labels.alertname'), 'rule_uid': get(a, 'labels.__alert_rule_uid__'), 'folder': get(a, 'labels.grafana_folder'), 'labels': cel.bind(l, obj(get(a, 'labels')), l.filter(k, !k.startsWith('__') && !(k in ['alertname', 'grafana_folder'])).map(k, k + '=' + text(l[k])).sortBy(x, x)), 'summary': get(a, 'annotations.summary'), 'since': get(a, 'startsAt'), 'fingerprint': get(a, 'fingerprint'), 'silenced': size(get(a, 'status.silencedBy', [])) > 0}).sortBy(a, text(a.alert) + '/' + text(a.since)), {'alerts': xs, 'count': size(xs)})"
+    },
+    "list_silences": {
+      "title": "List silences",
+      "description": "Lists silences of Grafana's own Alertmanager: what they match, until when, why and who made them. Ended ones need “Include ended”.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "include_ended": {
+            "type": "boolean",
+            "title": "Include ended",
+            "description": "also list silences that have ended; off when empty",
+            "x-help": "Also show silences that are over."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "silences": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "silence_id": {"type": "string"},
+                "matchers": {"type": "array", "items": {"type": "string"}},
+                "state": {"type": "string", "description": "active, pending or expired"},
+                "since": {"type": "string"},
+                "until": {"type": "string"},
+                "comment": {"type": "string"},
+                "created_by": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "silence_id": "identifier",
+        "matchers": "organisational",
+        "state": "organisational",
+        "since": "organisational",
+        "until": "organisational",
+        "comment": "text",
+        "created_by": "personal",
+        "count": "organisational"
+      },
+      "defaults": {"include_ended": false},
+      "requests": [{"name": "list", "method": "GET", "path": "'/alertmanager/grafana/api/v2/silences'"}],
+      "output": "cel.bind(xs, objects(r.list.body).filter(s, input.include_ended == true || get(s, 'status.state') != 'expired').map(s, {'silence_id': get(s, 'id'), 'matchers': objects(get(s, 'matchers', [])).map(x, text(get(x, 'name')) + (get(x, 'isEqual', true) == false ? (get(x, 'isRegex', false) == true ? '!~' : '!=') : (get(x, 'isRegex', false) == true ? '=~' : '=')) + text(get(x, 'value'))), 'state': get(s, 'status.state'), 'since': get(s, 'startsAt'), 'until': get(s, 'endsAt'), 'comment': get(s, 'comment'), 'created_by': get(s, 'createdBy')}).sortBy(s, text(s.until)), {'silences': xs, 'count': size(xs)})"
+    },
+    "silence_alert": {
+      "title": "Silence an alert",
+      "description": "Stops one alert rule's notifications for a time, optionally only for some labels; it still fires and shows. Rule IDs: “List firing alerts”.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "rule_uid": {
+            "type": "string",
+            "title": "Alert rule ID",
+            "description": "the alert rule's UID, from firing_alerts",
+            "x-help": "The rule’s UID, shown in the list of firing alerts."
+          },
+          "until": {
+            "type": "string",
+            "title": "Until",
+            "description": "when the silence ends, with seconds and the time zone, such as 2026-12-18T09:00:00+02:00; give this or hours",
+            "x-help": "Such as 2026-12-18T09:00:00+02:00, with seconds and time zone; or give Hours instead."
+          },
+          "hours": {
+            "type": "integer",
+            "title": "Hours",
+            "description": "how many hours the silence lasts from now, 1 to 720; give this or until",
+            "x-help": "How long from now, 1 to 720; use this or Until."
+          },
+          "labels": {
+            "type": "object",
+            "title": "Only these labels",
+            "description": "only instances with these labels, such as {\"instance\": \"db-1\"}; all instances when empty",
+            "x-help": "Such as {\"instance\": \"db-1\"}; all instances when left empty.",
+            "additionalProperties": {"type": "string"}
+          },
+          "comment": {
+            "type": "string",
+            "title": "Reason",
+            "description": "why, such as Planned database upgrade",
+            "x-help": "Why, such as Planned database upgrade.",
+            "x-long": true
+          }
+        },
+        "required": ["rule_uid"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"silence_id": {"type": "string"}, "rule_uid": {"type": "string"}, "until": {"type": "string"}}
+      },
+      "classes": {"silence_id": "identifier", "rule_uid": "identifier", "until": "organisational"},
+      "defaults": {"until": null, "hours": null, "labels": {}, "comment": "Silenced through incentru"},
+      "require": ["rule_uid"],
+      "checks": [
+        {"if": "present(input.until) == present(input.hours)", "error": "'Give either until or hours.'"},
+        {
+          "if": "present(input.hours) && (int(input.hours) < 1 || int(input.hours) > 720)",
+          "error": "'hours is from 1 to 720.'"
+        },
+        {
+          "if": "present(input.until) && !text(input.until).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$')",
+          "error": "'Give until with seconds and the time zone, such as 2026-12-18T09:00:00+02:00.'"
+        },
+        {
+          "if": "!text(input.rule_uid).matches('^[A-Za-z0-9_-]+$')",
+          "error": "'Give the rule_uid that firing_alerts shows.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "clock",
+          "when": "present(input.hours)",
+          "method": "GET",
+          "path": "'/health'",
+          "after": [
+            {
+              "if": "size(text(get(r.clock.headers, 'date', '')).split(' ')) != 6",
+              "error": "'Grafana did not say what time it is: give until instead of hours.'"
+            }
+          ]
+        },
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/alertmanager/grafana/api/v2/silences'",
+          "json": "{'matchers': [{'name': '__alert_rule_uid__', 'value': input.rule_uid, 'isRegex': false, 'isEqual': true}] + obj(input.labels).map(k, {'name': k, 'value': text(input.labels[k]), 'isRegex': false, 'isEqual': true}), 'startsAt': '2020-01-01T00:00:00Z', 'endsAt': (present(input.hours) ? cel.bind(d, text(get(r.clock.headers, 'date', '')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(d[2]) / 3 + 1, string(timestamp(d[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + d[1] + 'T' + d[4] + 'Z') + duration(string(int(input.hours)) + 'h')))) : text(input.until)), 'createdBy': 'incentru', 'comment': text(first([input.comment, 'Silenced through incentru']))}",
+          "ok_status": [400],
+          "after": [
+            {
+              "if": "r.create.status == 400 && text(get(r.create.body, 'message', '')).contains('past')",
+              "error": "'until is in the past: give a time that is still ahead.'"
+            },
+            {
+              "if": "r.create.status == 400",
+              "error": "'Grafana refused the silence: ' + text(get(r.create.body, 'message', 'bad request'))"
+            }
+          ]
+        }
+      ],
+      "output": "{'silence_id': get(r.create.body, 'silenceID'), 'rule_uid': input.rule_uid, 'until': (present(input.hours) ? cel.bind(d, text(get(r.clock.headers, 'date', '')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(d[2]) / 3 + 1, string(timestamp(d[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + d[1] + 'T' + d[4] + 'Z') + duration(string(int(input.hours)) + 'h')))) : text(input.until))}",
+      "preview": {
+        "read": "firing_alerts",
+        "input": "{'include_silenced': true}",
+        "target": "cel.bind(xs, before == null ? [] : objects(get(before, 'alerts', [])).filter(a, get(a, 'rule_uid') == input.rule_uid), size(xs) > 0 ? text(get(xs[0], 'alert')) : text(input.rule_uid))",
+        "rows": "cel.bind(xs, before == null ? [] : objects(get(before, 'alerts', [])).filter(a, get(a, 'rule_uid') == input.rule_uid), (before != null && size(xs) == 0 ? [{'field': 'Alert', 'before': 'Not firing now', 'after': 'Not firing now'}] : (size(xs) > 0 ? [{'field': 'Firing now', 'before': string(size(xs)), 'after': string(size(xs))}] : [])) + (size(input.labels) > 0 ? [{'field': 'Only', 'before': '', 'after': obj(input.labels).map(k, k + '=' + text(input.labels[k]))}] : []) + [present(input.hours) ? {'field': 'Hours without notifications', 'before': '', 'after': string(int(input.hours))} : {'field': 'Notifications off until', 'before': '', 'after': text(input.until)}])"
+      },
+      "undo": {"action": "remove_silence", "input": {"silence_id": "out.silence_id"}}
+    },
+    "remove_silence": {
+      "title": "Remove a silence",
+      "description": "Ends a silence, so the alerts it muted send notifications again at once. Silence IDs come from “List silences”.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "silence_id": {
+            "type": "string",
+            "title": "Silence ID",
+            "description": "the silence ID, from list_silences or silence_alert",
+            "x-help": "The ID shown in the list of silences."
+          }
+        },
+        "required": ["silence_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"silence_id": {"type": "string"}, "removed": {"type": "boolean"}}
+      },
+      "classes": {"silence_id": "identifier", "removed": "organisational"},
+      "require": ["silence_id"],
+      "requests": [
+        {
+          "name": "remove",
+          "method": "DELETE",
+          "path": "'/alertmanager/grafana/api/v2/silence/' + seg(input.silence_id)"
+        }
+      ],
+      "output": "{'silence_id': input.silence_id, 'removed': true}",
+      "preview": {
+        "read": "list_silences",
+        "input": "{'include_ended': true}",
+        "target": "text(input.silence_id)",
+        "rows": "cel.bind(xs, before == null ? [] : objects(get(before, 'silences', [])).filter(s, get(s, 'silence_id') == input.silence_id), before == null ? [] : (size(xs) == 0 ? [{'field': 'Silence', 'before': 'Not found', 'after': 'Not found'}] : [{'field': 'Matches', 'before': get(xs[0], 'matchers'), 'after': get(xs[0], 'matchers')}, {'field': 'Notifications off until', 'before': get(xs[0], 'until'), 'after': 'Now'}]))"
+      },
+      "undo": false,
+      "undo_note": "Silence the alert again to undo it."
+    },
+    "list_dashboards": {
+      "title": "List dashboards",
+      "description": "Lists dashboards with their folder and tags, 100 a page, optionally those whose title contains a text or that have a tag.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "text the title contains",
+            "x-help": "Text the dashboard title contains."
+          },
+          "tag": {
+            "type": "string",
+            "title": "Tag",
+            "description": "only dashboards with this tag",
+            "x-help": "Only dashboards with this tag."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page, from 1; 1 when empty",
+            "x-help": "Only for a long list: the next page to show."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "dashboards": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "uid": {"type": "string"},
+                "title": {"type": "string"},
+                "folder": {"type": "string"},
+                "tags": {"type": "array", "items": {"type": "string"}},
+                "url": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "uid": "identifier",
+        "title": "organisational",
+        "folder": "organisational",
+        "tags": "organisational",
+        "url": "identifier",
+        "next_page": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {"query": null, "tag": null, "page": 1},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/search'",
+          "query": {
+            "type": "'dash-db'",
+            "query": "input.query",
+            "tag": "input.tag",
+            "limit": "100",
+            "page": "int(input.page)"
+          }
+        }
+      ],
+      "output": "cel.bind(xs, objects(r.list.body), {'dashboards': xs.map(d, {'uid': get(d, 'uid'), 'title': get(d, 'title'), 'folder': get(d, 'folderTitle'), 'tags': get(d, 'tags', []), 'url': get(d, 'url')}), 'next_page': size(xs) >= 100 ? dyn(int(input.page) + 1) : null, 'count': size(xs)})"
+    },
+    "data_source_health": {
+      "title": "Check data sources",
+      "description": "Checks up to 100 data sources: ok, problem (with Grafana's message), no health check or no answer, and counts the problems.",
+      "read_only": true,
+      "input_schema": {"type": "object", "properties": {}},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "uid": {"type": "string"},
+                "source": {"type": "string"},
+                "type": {"type": "string"},
+                "health": {"type": "string"},
+                "message": {"type": "string"}
+              }
+            }
+          },
+          "problems": {"type": "integer"},
+          "more": {"type": "boolean"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "uid": "identifier",
+        "source": "organisational",
+        "type": "organisational",
+        "health": "organisational",
+        "message": "text",
+        "problems": "organisational",
+        "more": "organisational",
+        "count": "organisational"
+      },
+      "requests": [
+        {"name": "list", "method": "GET", "path": "'/datasources'"},
+        {
+          "name": "health",
+          "for_each": "objects(r.list.body)",
+          "max_items": 100,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/datasources/uid/' + seg(text(get(item, 'uid'))) + '/health'",
+          "ok_if": "true",
+          "optional": true
+        }
+      ],
+      "output": "cel.bind(ds, objects(r.list.body), cel.bind(xs, (size(ds) > 100 ? ds.slice(0, 100) : ds).map(d, cel.bind(h, r.health.filter(x, get(x.item, 'uid') == get(d, 'uid')), {'uid': get(d, 'uid'), 'source': get(d, 'name'), 'type': get(d, 'type'), 'health': size(h) == 0 ? 'no answer' : (h[0].status == 200 && get(h[0].body, 'status') == 'OK' ? 'ok' : (get(h[0].body, 'messageId') == 'plugin.unavailable' || h[0].status == 404 ? 'no health check' : 'problem')), 'message': size(h) == 0 ? null : get(h[0].body, 'message')})), {'sources': xs, 'problems': size(xs.filter(x, x.health != 'ok' && x.health != 'no health check')), 'more': size(ds) > 100, 'count': size(xs)}))"
+    },
+    "list_team_members": {
+      "title": "List a team's members",
+      "description": "Lists the members of a team, with their login and email.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's id, from list_teams",
+            "x-help": "Pick the team, or type its number.",
+            "x-kind": "group"
+          }
+        },
+        "required": ["team_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "login": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "login": "identifier",
+        "email": "personal",
+        "name": "personal"
+      },
+      "require": [
+        "team_id"
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/teams/' + seg(text(input.team_id)) + '/members'"
+        }
+      ],
+      "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(m, {'user_id': text(get(m, 'userId', '')), 'login': get(m, 'login'), 'email': get(m, 'email'), 'name': get(m, 'name')}), 'count': size(ms)})"
     }
   },
   "checks": [
@@ -506,8 +1400,20 @@
   ],
   "error_message": "type(get(body, 'message')) == string ? body.message : ''",
   "test": {
-    "requests": [{"name": "org", "method": "GET", "path": "'/org'"}],
-    "output": "{'ok': true, 'organisation': get(r.org.body, 'name')}"
+    "requests": [
+      {
+        "name": "org",
+        "method": "GET",
+        "path": "'/org'"
+      },
+      {
+        "name": "can",
+        "method": "GET",
+        "path": "'/access-control/user/permissions'",
+        "optional": true
+      }
+    ],
+    "output": "cel.bind(p, has(r.can) && r.can.status == 200 ? obj(r.can.body) : {}, {'ok': true, 'organisation': get(r.org.body, 'name'), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Grafana', 'detail': host(text(conn.base_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in', 'detail': text(get(r.org.body, 'name'))}] + (size(p) == 0 ? [] : [probe('allow.accounts', 'users:create' in p && 'users:disable' in p, 'Can create, disable and delete users', present(conn.token) ? \"Can't create, disable or delete users: a service account can't\" : \"Can't create, disable or delete users: the account is not a server administrator\", 'Leave the token empty and enter the username and password of a Grafana server administrator.', ['create_user', 'delete_user', 'disable_user', 'enable_user']), probe('allow.members', 'org.users:write' in p, 'Can change the roles of people', \"Can't change the roles of people: the role Admin is missing\", present(conn.token) ? 'Give the account the role Admin in this organisation: Administration → Users and access → Service accounts.' : 'Give the account the role Admin in this organisation: Administration → Users and access → Users.', ['set_role', 'remove_from_org']), probe('allow.groups', 'teams.permissions:write' in p, 'Can change team members', \"Can't change team members: the role Admin is missing\", present(conn.token) ? 'Give the account the role Admin in this organisation: Administration → Users and access → Service accounts.' : 'Give the account the role Admin in this organisation: Administration → Users and access → Users.', ['add_to_team', 'remove_from_team']), probe('allow.silences', 'alert.silences:create' in p || 'alert.instances:create' in p, 'Can silence alerts', \"Can't silence alerts: the role Editor or Admin is missing\", present(conn.token) ? 'Give the account the role Editor or Admin in this organisation: Administration → Users and access → Service accounts.' : 'Give the account the role Editor or Admin in this organisation: Administration → Users and access → Users.', ['silence_alert', 'remove_silence'])])})"
   },
   "tasks": [
     {
@@ -516,15 +1422,87 @@
       "request": "In {system}, list the people in the organisation with their role, and point out who is an Admin.",
       "actions": [
         "list_users"
+      ],
+      "description": "List the people in the organisation with their role and when they were last active, admins first.",
+      "family": "people",
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the people",
+          "action": "list_users",
+          "input": {"per_page": "1000"},
+          "show": {
+            "label": "People",
+            "rows": "out.users.filter(u, u.role == 'Admin') + out.users.filter(u, u.role != 'Admin')",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Email", "value": "row.email"},
+              {"label": "Role", "value": "row.role"},
+              {"label": "Account", "value": "row.disabled == null ? '' : row.disabled ? 'turned off' : 'active'"},
+              {
+                "label": "Last active",
+                "value": "present(row.last_seen) ? text(row.last_seen).substring(0, 10) : 'never'"
+              }
+            ]
+          }
+        }
       ]
     },
     {
       "key": "make_editor",
-      "title": "Let someone edit dashboards",
+      "title": "Change someone's role",
       "request": "In {system}, give jordan@example.org the Editor role.",
       "actions": [
         "find_user",
         "set_role"
+      ],
+      "description": "Let someone edit dashboards, or change what else they may do. It can be undone.",
+      "family": "people",
+      "inputs": [
+        {"key": "person", "label": "Who", "type": "person", "required": true},
+        {
+          "key": "role",
+          "label": "New role",
+          "help": "A Viewer looks at dashboards, an Editor also changes them, and an Admin manages the organisation.",
+          "type": "choice",
+          "options": [
+            {"value": "Viewer", "label": "Viewer"},
+            {"value": "Editor", "label": "Editor"},
+            {"value": "Admin", "label": "Admin"}
+          ],
+          "default": "Editor"
+        }
+      ],
+      "steps": [
+        {
+          "key": "account",
+          "title": "Find their account",
+          "action": "list_users",
+          "input": {"per_page": "1000"},
+          "expect": "size(out.users.filter(u, text(u.user_id) == text(input.person.id))) == 1",
+          "show": {
+            "label": "Account",
+            "rows": "out.users.filter(u, text(u.user_id) == text(input.person.id))",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Email", "value": "row.email"},
+              {"label": "Role", "value": "row.role"},
+              {"label": "Account", "value": "row.disabled == null ? '' : row.disabled ? 'turned off' : 'active'"},
+              {
+                "label": "Last active",
+                "value": "present(row.last_seen) ? text(row.last_seen).substring(0, 10) : 'never'"
+              }
+            ]
+          }
+        },
+        {
+          "key": "role",
+          "title": "Change the role",
+          "action": "set_role",
+          "input": {"user_id": "input.person.id", "role": "input.role"},
+          "when": "steps.account.ok && steps.account.out.users.exists(u, text(u.user_id) == text(input.person.id) && u.role != input.role)",
+          "undo": {"action": "set_role", "input": {"user_id": "input.user_id", "role": "out.previous_role"}}
+        }
       ]
     },
     {
@@ -534,20 +1512,321 @@
       "actions": [
         "find_user",
         "disable_user"
+      ],
+      "description": "Turn off the account of someone who left, so they can no longer sign in. It can be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who left", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "account",
+          "title": "Find their account",
+          "action": "list_users",
+          "input": {"per_page": "1000"},
+          "expect": "size(out.users.filter(u, text(u.user_id) == text(input.person.id))) == 1",
+          "show": {
+            "label": "Account",
+            "rows": "out.users.filter(u, text(u.user_id) == text(input.person.id))",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Email", "value": "row.email"},
+              {"label": "Role", "value": "row.role"},
+              {"label": "Account", "value": "row.disabled == null ? '' : row.disabled ? 'turned off' : 'active'"},
+              {
+                "label": "Last active",
+                "value": "present(row.last_seen) ? text(row.last_seen).substring(0, 10) : 'never'"
+              }
+            ]
+          }
+        },
+        {
+          "key": "off",
+          "title": "Turn off the account",
+          "action": "disable_user",
+          "input": {"user_id": "input.person.id"},
+          "when": "steps.account.ok && steps.account.ran && steps.account.out.users.exists(u, text(u.user_id) == text(input.person.id) && u.disabled != true)"
+        },
+        {
+          "key": "remove",
+          "title": "Remove them from the organisation (no undo)",
+          "action": "remove_from_org",
+          "input": {"user_id": "input.person.id"},
+          "optional": true,
+          "off": true,
+          "when": "steps.account.ok && steps.account.ran"
+        }
+      ]
+    },
+    {
+      "key": "firing_alerts",
+      "title": "Check what is firing",
+      "request": "In {system}, list the alerts that fire now and check that every data source works.",
+      "actions": [
+        "firing_alerts",
+        "data_source_health"
+      ],
+      "description": "List the alerts that fire now, and the data sources that do not work.",
+      "steps": [
+        {
+          "key": "alerts",
+          "title": "List the alerts",
+          "action": "firing_alerts",
+          "input": {},
+          "show": {
+            "label": "Alerts firing",
+            "rows": "out.alerts",
+            "columns": [
+              {"label": "Alert", "value": "row.alert"},
+              {"label": "Folder", "value": "row.folder"},
+              {"label": "Summary", "value": "row.summary"},
+              {
+                "label": "Since",
+                "value": "present(row.since) ? text(row.since).substring(0, 16).replace('T', ' ') : ''"
+              },
+              {"label": "Labels", "value": "row.labels.join(', ')"}
+            ]
+          }
+        },
+        {
+          "key": "sources",
+          "title": "Check the data sources",
+          "action": "data_source_health",
+          "input": {},
+          "show": {
+            "label": "Data sources with a problem",
+            "rows": "out.sources.filter(s, s.health != 'ok' && s.health != 'no health check')",
+            "columns": [
+              {"label": "Data source", "value": "row.source"},
+              {"label": "Type", "value": "row.type"},
+              {"label": "Health", "value": "row.health"},
+              {"label": "Message", "value": "row.message"}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "silence_for_maintenance",
+      "title": "Silence an alert during maintenance",
+      "request": "In {system}, silence the alert Example disk almost full until 22:00 tonight because of a planned database upgrade.",
+      "actions": [
+        "firing_alerts",
+        "silence_alert"
+      ],
+      "description": "Stop the notifications of an alert that fires now, for a few hours or until a time you choose. It can be undone.",
+      "inputs": [
+        {
+          "key": "alert",
+          "label": "Alert",
+          "help": "Its name in Grafana, such as Example disk almost full. It has to be firing now.",
+          "type": "text",
+          "required": true
+        },
+        {"key": "hours", "label": "For how many hours", "type": "number", "default": 2},
+        {"key": "until", "label": "Or until", "help": "If you fill this in, the number of hours does not count.", "type": "datetime"},
+        {"key": "comment", "label": "Why", "type": "text", "default": "Planned maintenance"}
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the alert",
+          "action": "firing_alerts",
+          "input": {"include_silenced": "true"},
+          "expect": "size(cel.bind(q, input.alert.trim().lowerAscii(), uniqueBy(out.alerts.filter(a, text(a.alert).lowerAscii() == q), 'rule_uid'))) == 1",
+          "show": {
+            "label": "Alerts firing",
+            "rows": "out.alerts",
+            "columns": [
+              {"label": "Alert", "value": "row.alert"},
+              {"label": "Folder", "value": "row.folder"},
+              {"label": "Summary", "value": "row.summary"},
+              {"label": "Already silenced", "value": "row.silenced ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "silence",
+          "title": "Silence the alert",
+          "action": "silence_alert",
+          "when": "steps.find.ok",
+          "input": {
+            "rule_uid": "cel.bind(q, input.alert.trim().lowerAscii(), uniqueBy(steps.find.out.alerts.filter(a, text(a.alert).lowerAscii() == q), 'rule_uid'))[0].rule_uid",
+            "hours": "present(input.until) ? dyn(null) : dyn(int(input.hours))",
+            "until": "present(input.until) ? dyn(input.until) : dyn(null)",
+            "comment": "input.comment"
+          }
+        }
+      ]
+    },
+    {
+      "key": "unlock",
+      "title": "Turn an account back on",
+      "description": "Turn a switched-off account back on, so the person can sign in again.",
+      "family": "people",
+      "fits": ["off"],
+      "inputs": [{"key": "person", "label": "Whose account", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "enable",
+          "title": "Turn the account back on",
+          "action": "enable_user",
+          "input": {"user_id": "input.person.id"}
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Turn off their account",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "account",
+          "title": "Find their account",
+          "action": "list_users",
+          "input": {"per_page": "1000"},
+          "show": {
+            "label": "Account",
+            "rows": "out.users.filter(u, text(u.user_id) == text(input.person.id))",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Email", "value": "row.email"},
+              {"label": "Role", "value": "row.role"},
+              {"label": "Account", "value": "row.disabled == null ? '' : row.disabled ? 'turned off' : 'active'"},
+              {
+                "label": "Last active",
+                "value": "present(row.last_seen) ? text(row.last_seen).substring(0, 10) : 'never'"
+              }
+            ]
+          },
+          "when": "input.person.found"
+        },
+        {
+          "key": "off",
+          "title": "Turn off the account",
+          "action": "disable_user",
+          "input": {"user_id": "input.person.id"},
+          "when": "steps.account.ok && steps.account.ran && steps.account.out.users.exists(u, text(u.user_id) == text(input.person.id) && u.disabled != true)"
+        },
+        {
+          "key": "remove",
+          "title": "Remove them from the organisation (no undo)",
+          "action": "remove_from_org",
+          "input": {"user_id": "input.person.id"},
+          "optional": true,
+          "off": true,
+          "when": "steps.account.ok && steps.account.ran"
+        }
+      ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Grafana account",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.base_url, '/')",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "find_user",
+          "input": {"login_or_email": "input.login"},
+          "taken": "out.found ? input.login : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "find_user",
+          "input": {"login_or_email": "input.email"},
+          "taken": "out.found ? input.email : ''"
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_user",
+          "input": {
+            "name": "(input.first_name + ' ' + input.last_name).trim()",
+            "email": "input.email",
+            "login": "input.login",
+            "password": "input.password",
+            "role": "size(input.colleague.roles) > 0 ? input.colleague.roles[0] : 'Viewer'"
+          },
+          "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}}
+        },
+        {
+          "key": "groups",
+          "title": "Add them to the same groups",
+          "action": "add_to_team",
+          "input": {"team_id": "item", "user_id": "steps.create.out.user_id"},
+          "each": "input.colleague.groups",
+          "optional": true,
+          "undo": {"action": "remove_from_team", "input": {"team_id": "input.team_id", "user_id": "input.user_id"}}
+        },
+        {
+          "key": "admin",
+          "title": "Give them administrator rights",
+          "action": "set_role",
+          "input": {"user_id": "steps.create.out.user_id", "role": "'Admin'"},
+          "when": "input.colleague.admin",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "undo": {"action": "set_role", "input": {"user_id": "input.user_id", "role": "out.previous_role"}}
+        }
+      ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their teams",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "leave",
+          "title": "Take them out of the old teams",
+          "action": "remove_from_team",
+          "each": "input.person.old_groups",
+          "optional": true,
+          "input": {"team_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "remove_from_team",
+          "each": "input.person.old_admin_groups",
+          "optional": true,
+          "after_failure": true,
+          "input": {"team_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "join",
+          "title": "Add them to the new teams",
+          "action": "add_to_team",
+          "each": "input.person.new_groups",
+          "optional": true,
+          "after_failure": true,
+          "input": {"team_id": "item", "user_id": "input.person.id"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "add_to_team",
+          "each": "input.person.new_admin_groups",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"team_id": "item", "user_id": "input.person.id"}
+        }
       ]
     }
   ],
   "translations": {
     "ro": {
-      "Find and add people in Grafana, set their roles, turn off or remove accounts, and manage teams.": "Găsește și adaugă persoane în Grafana, setează-le rolurile, oprește sau elimină conturi și gestionează echipe.",
+      "Alerts firing": "Alerte active",
+      "Alerts firing in {system}: {count}": "Alerte active în {system}: {count}",
       "Server address": "Adresa serverului",
       "The address you open Grafana at in your browser, without /api.": "Adresa la care deschizi Grafana în browser, fără /api.",
       "https://grafana.example.org": "https://grafana.example.org",
       "Service account token": "Token de cont de serviciu",
-      "A token of a Grafana service account with the Admin role. incentru uses it when it is set.": "Un token al unui cont de serviciu Grafana cu rolul Admin. incentru îl folosește când este setat.",
       "Administration → Users and access → Service accounts → Add service account (role Admin) → Add service account token → Generate token.": "Administration → Users and access → Service accounts → Add service account (role Admin) → Add service account token → Generate token.",
       "glsa_example": "glsa_example",
-      "Open service accounts in Grafana": "Deschide service accounts în Grafana",
       "Admin username": "Numele de utilizator al administratorului",
       "Only when no token is given: the username of a Grafana server administrator.": "Doar când nu se dă un token: numele de utilizator al unui administrator de server Grafana.",
       "admin": "admin",
@@ -559,18 +1838,13 @@
       "Leave on. Turn off only for a test system that uses a certificate it made itself.": "Lasă pornit. Oprește doar pentru un sistem de test care folosește un certificat creat de el însuși.",
       "CA certificate": "Certificat CA",
       "A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities.": "O autoritate de certificare PEM în care să ai încredere, pentru un server al cărui certificat a fost semnat de o autoritate privată. Dacă o lași goală, se folosesc autoritățile din sistem.",
-      "Sign in to Grafana as an administrator.": "Conectează-te în Grafana ca administrator.",
-      "Open Administration → Users and access → Service accounts and click Add service account. Type incentru as the display name, choose the role Admin and click Create.": "Deschide Administration → Users and access → Service accounts și apasă Add service account. Scrie incentru ca nume afișat, alege rolul Admin și apasă Create.",
       "Click Add service account token, then Generate token, and copy the token: Grafana shows it only once.": "Apasă Add service account token, apoi Generate token, și copiază tokenul: Grafana îl arată o singură dată.",
-      "Creating, disabling and enabling users needs a Grafana server administrator, which a service account token cannot be. For those actions enter the username and password of a server administrator instead.": "Pentru crearea, dezactivarea și activarea utilizatorilor ai nevoie de un administrator de server Grafana, iar un token de cont de serviciu nu poate fi unul. Pentru aceste acțiuni scrie în schimb numele de utilizator și parola unui administrator de server.",
-      "Paste the token (or the administrator's username and password) here with your server's address.": "Lipește aici tokenul (sau numele de utilizator și parola administratorului) împreună cu adresa serverului tău.",
       "Grafana did not accept the token or password, or the account may not do this.": "Grafana nu a acceptat tokenul sau parola, sau contul nu are voie să facă asta.",
       "Make a new token under Administration → Users and access → Service accounts, and check that the service account has the Admin role and has not been disabled. If you use a username and password, check they belong to a Grafana server administrator.": "Creează un token nou în Administration → Users and access → Service accounts și verifică dacă contul de serviciu are rolul Admin și nu a fost dezactivat. Dacă folosești nume de utilizator și parolă, verifică dacă aparțin unui administrator de server Grafana.",
       "This address doesn't answer as a Grafana server.": "Această adresă nu răspunde ca un server Grafana.",
       "Use the address you open Grafana at, such as https://grafana.example.org, without /api. If Grafana lives in a sub-folder, include it in the address.": "Folosește adresa la care deschizi Grafana, de exemplu https://grafana.example.org, fără /api. Dacă Grafana se află într-un subfolder, include-l în adresă.",
       "See who has access": "Vezi cine are acces",
       "In {system}, list the people in the organisation with their role, and point out who is an Admin.": "În {system}, listează persoanele din organizație cu rolul lor și arată cine este Admin.",
-      "Let someone edit dashboards": "Lasă pe cineva să editeze dashboard-uri",
       "In {system}, give jordan@example.org the Editor role.": "În {system}, dă-i lui jordan@example.org rolul Editor.",
       "Turn off someone who left": "Oprește pe cineva care a plecat",
       "In {system}, disable the account of sam@example.org, who has left.": "În {system}, dezactivează contul lui sam@example.org, care a plecat.",
@@ -584,7 +1858,260 @@
       "List people": "Listează persoanele",
       "Remove a person from the organisation": "Elimină o persoană din organizație",
       "Remove a person from a team": "Scoate o persoană dintr-o echipă",
-      "Set a role": "Setează un rol"
+      "Set a role": "Setează un rol",
+      "Manage Grafana people, roles and teams, see firing alerts and silence them, list dashboards and check data sources.": "Gestionează persoanele, rolurile și echipele din Grafana, vezi alertele active și pune-le pe silențios, listează panourile și verifică sursele de date.",
+      "Check what is firing": "Verifică ce alerte sunt active",
+      "In {system}, list the alerts that fire now and check that every data source works.": "În {system}, listează alertele active acum și verifică dacă fiecare sursă de date funcționează.",
+      "Silence an alert during maintenance": "Pune o alertă pe silențios în timpul mentenanței",
+      "In {system}, silence the alert Example disk almost full until 22:00 tonight because of a planned database upgrade.": "În {system}, pune alerta Example disk almost full pe silențios până diseară la 22:00 din cauza unei actualizări planificate a bazei de date.",
+      "Check data sources": "Verifică sursele de date",
+      "List firing alerts": "Listează alertele active",
+      "List dashboards": "Listează panourile",
+      "List silences": "Listează perioadele de silențios",
+      "Remove a silence": "Elimină o perioadă de silențios",
+      "Silence the alert again to undo it.": "Pune din nou alerta pe silențios ca să anulezi.",
+      "Silence": "Silențios",
+      "Not found": "Nu există",
+      "Matches": "Se potrivește cu",
+      "Notifications off until": "Notificări oprite până la",
+      "Now": "Acum",
+      "Silence an alert": "Pune o alertă pe silențios",
+      "Alert": "Alertă",
+      "Not firing now": "Nu este activă acum",
+      "Firing now": "Active acum",
+      "Only": "Doar",
+      "List a team's members": "Listează membrii unei echipe",
+      "People": "Persoane",
+      "Teams": "Echipe",
+      "Role": "Rol",
+      "Members": "Membri",
+      "List the people in the organisation with their role and when they were last active, admins first.": "Listează oamenii din organizație, cu rolul lor și când au fost activi ultima dată, întâi administratorii.",
+      "List the people": "Listează oamenii",
+      "Name": "Nume",
+      "Email": "E-mail",
+      "Account": "Cont",
+      "Last active": "Ultima activitate",
+      "Change someone's role": "Schimbă rolul cuiva",
+      "Let someone edit dashboards, or change what else they may do. It can be undone.": "Lasă pe cineva să editeze tablourile de bord sau schimbă ce mai poate face. Se poate anula.",
+      "Who": "Cine",
+      "New role": "Rolul nou",
+      "A Viewer looks at dashboards, an Editor also changes them, and an Admin manages the organisation.": "Un Viewer se uită la tablourile de bord, un Editor le și modifică, iar un Admin administrează organizația.",
+      "Viewer": "Viewer",
+      "Editor": "Editor",
+      "Admin": "Admin",
+      "Find their account": "Găsește contul",
+      "Change the role": "Schimbă rolul",
+      "Turn off the account of someone who left, so they can no longer sign in. It can be undone.": "Dezactivează contul cuiva care a plecat, ca să nu se mai poată conecta. Se poate anula.",
+      "Who left": "Cine a plecat",
+      "Turn off the account": "Oprește contul",
+      "Remove them from the organisation (no undo)": "Elimină persoana din organizație (fără anulare)",
+      "List the alerts that fire now, and the data sources that do not work.": "Listează alertele declanșate acum și sursele de date care nu funcționează.",
+      "List the alerts": "Listează alertele",
+      "Folder": "Dosar",
+      "Summary": "Rezumat",
+      "Since": "Din",
+      "Labels": "Etichete",
+      "Check the data sources": "Verifică sursele de date",
+      "Data sources with a problem": "Surse de date cu probleme",
+      "Data source": "Sursă de date",
+      "Type": "Tip",
+      "Health": "Stare",
+      "Message": "Mesaj",
+      "Stop the notifications of an alert that fires now, for a few hours or until a time you choose. It can be undone.": "Oprește notificările unei alerte declanșate acum, pentru câteva ore sau până la o oră aleasă de tine. Se poate anula.",
+      "Its name in Grafana, such as Example disk almost full. It has to be firing now.": "Numele ei din Grafana, de exemplu Example disk almost full. Trebuie să fie declanșată acum.",
+      "For how many hours": "Pentru câte ore",
+      "Or until": "Sau până la",
+      "If you fill this in, the number of hours does not count.": "Dacă completezi aici, numărul de ore nu mai contează.",
+      "Why": "Motivul",
+      "Find the alert": "Găsește alerta",
+      "Already silenced": "Deja oprită",
+      "Silence the alert": "Oprește notificările alertei",
+      "Turn an account back on": "Reactivează un cont",
+      "Turn a switched-off account back on, so the person can sign in again.": "Pornește din nou un cont oprit, ca persoana să se poată autentifica iar.",
+      "Whose account": "Contul cui",
+      "Turn the account back on": "Pornește din nou contul",
+      "Turn off their account": "Oprește contul persoanei",
+      "turned off": "dezactivat",
+      "active": "activ",
+      "Hours without notifications": "Ore fără notificări",
+      "Person": "Persoana",
+      "Pick the person, or type their user number.": "Alege persoana sau scrie numărul de utilizator.",
+      "Pick the person, or type their login or email.": "Alege persoana sau scrie numele de autentificare ori e-mailul.",
+      "Search": "Caută",
+      "Text in logins, names or emails; everyone when left empty.": "Text din numele de autentificare, nume sau e-mail; toți dacă nu completezi.",
+      "How many": "Câte",
+      "100 when left empty.": "100 dacă nu completezi.",
+      "Page": "Pagina",
+      "Only for a long list: the next page to show.": "Doar pentru o listă lungă: pagina următoare de afișat.",
+      "The full name, such as Ada Example.": "Numele complet, de exemplu Ada Example.",
+      "The new person’s email address.": "Adresa de e-mail a persoanei noi.",
+      "Password": "Parola",
+      "The password they start with.": "Parola cu care începe.",
+      "Login": "Nume de autentificare",
+      "What they sign in with; the email address when left empty.": "Cu ce se autentifică; adresa de e-mail dacă nu completezi.",
+      "What they may do in the organisation.": "Ce poate face în organizație.",
+      "No role": "Fără rol",
+      "The new role in the organisation.": "Noul rol în organizație.",
+      "Text in team names; all teams when left empty.": "Text din numele echipelor; toate dacă nu completezi.",
+      "Include silenced": "Include cele oprite",
+      "Also show alerts whose notifications are silenced.": "Arată și alertele cu notificările oprite.",
+      "Include ended": "Include cele încheiate",
+      "Also show silences that are over.": "Arată și perioadele de silențios încheiate.",
+      "Alert rule ID": "ID-ul regulii",
+      "The rule’s UID, shown in the list of firing alerts.": "UID-ul regulii, din lista alertelor active.",
+      "Until": "Până la",
+      "Such as 2026-12-18T09:00:00+02:00, with seconds and time zone; or give Hours instead.": "De exemplu 2026-12-18T09:00:00+02:00, cu secunde și fus orar; sau completează Ore.",
+      "Hours": "Ore",
+      "How long from now, 1 to 720; use this or Until.": "Cât durează de acum, între 1 și 720; asta sau „Până la”.",
+      "Only these labels": "Doar aceste etichete",
+      "Such as {\"instance\": \"db-1\"}; all instances when left empty.": "De exemplu {\"instance\": \"db-1\"}; toate instanțele dacă nu completezi.",
+      "Reason": "Motivul",
+      "Why, such as Planned database upgrade.": "De ce, de exemplu actualizare planificată a bazei de date.",
+      "Silence ID": "ID-ul perioadei de silențios",
+      "The ID shown in the list of silences.": "ID-ul din lista perioadelor de silențios.",
+      "Text the dashboard title contains.": "Text din titlul panoului.",
+      "Tag": "Eticheta",
+      "Only dashboards with this tag.": "Doar panourile cu această etichetă.",
+      "Team": "Echipa",
+      "Pick the team, or type its number.": "Alege echipa sau scrie numărul ei.",
+      "Finds the person in the organisation whose login or email is the one given.": "Găsește persoana din organizație cu numele de autentificare sau e-mailul dat.",
+      "Lists the people in the organisation, with their role and when they were last active, a page at a time.": "Listează persoanele din organizație, cu rolul și ultima activitate, câte o pagină.",
+      "Creates a user, and sets the role in the organisation when one is given.": "Creează un utilizator și îi setează rolul în organizație, dacă dai unul.",
+      "Sets a person's role in the organisation.": "Setează rolul unei persoane în organizație.",
+      "Deletes a user from Grafana, with their memberships in every organisation and team.": "Șterge un utilizator din Grafana, cu apartenența lui la toate organizațiile și echipele.",
+      "Disables a user so they cannot sign in.": "Dezactivează un utilizator, care nu se mai poate autentifica.",
+      "Enables a disabled user.": "Activează un utilizator dezactivat.",
+      "Lists the teams in the organisation, a page at a time.": "Listează echipele din organizație, câte o pagină.",
+      "Removes a person from a team. Nothing changes if they are not in it.": "Scoate o persoană dintr-o echipă. Nu se schimbă nimic dacă nu e în ea.",
+      "Lists dashboards with their folder and tags, 100 a page, optionally those whose title contains a text or that have a tag.": "Listează panourile cu dosarul și etichetele, câte 100, opțional după titlu sau etichetă.",
+      "Lists the members of a team, with their login and email.": "Listează membrii unei echipe, cu numele de autentificare și e-mailul.",
+      "Removes a person from the organisation; Grafana deletes a user who is in no other. For a non-member nothing changes.": "Scoate o persoană din organizație; Grafana șterge un utilizator care nu mai e în niciuna. Dacă nu e membru, nu se schimbă nimic.",
+      "Lists Grafana's own alerts firing now, with rule, folder, labels, summary and start. Silenced ones need “Include silenced”; no other Alertmanagers.": "Listează alertele Grafana active acum, cu regula, dosarul, etichetele, rezumatul și începutul. Cele oprite cer „Include cele oprite”. Fără alte Alertmanagere.",
+      "Lists silences of Grafana's own Alertmanager: what they match, until when, why and who made them. Ended ones need “Include ended”.": "Listează perioadele de silențios din Grafana: ce acoperă, până când, de ce și cine le-a creat. Cele încheiate cer „Include cele încheiate”.",
+      "Stops one alert rule's notifications for a time, optionally only for some labels; it still fires and shows. Rule IDs: “List firing alerts”.": "Oprește o vreme notificările unei reguli de alertă, opțional doar pentru unele etichete. Alerta rămâne activă și vizibilă. ID-ul regulii: „Listează alertele active”.",
+      "Ends a silence, so the alerts it muted send notifications again at once. Silence IDs come from “List silences”.": "Încheie o perioadă de silențios, iar alertele trimit din nou notificări imediat. ID-ul apare în „Listează perioadele de silențios”.",
+      "Checks up to 100 data sources: ok, problem (with Grafana's message), no health check or no answer, and counts the problems.": "Verifică până la 100 de surse de date: în regulă, cu problemă (și mesajul), fără verificare sau fără răspuns, și numără problemele.",
+      "Undoing it deletes the person from Grafana.": "Anularea șterge persoana din Grafana.",
+      "Make their Grafana account": "Fă-i contul Grafana",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Add them to the same groups": "Adaugă-l în aceleași grupuri",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Adds a person to a team, as a member or a team administrator. Nothing changes if they are already in it.": "Adaugă o persoană într-o echipă, ca membru sau administrator al echipei. Nu se schimbă nimic dacă e deja în ea.",
+      "A team administrator can change the team and who is in it.": "Un administrator al echipei poate schimba echipa și membrii ei.",
+      "Team administrator": "Administrator al echipei",
+      "Member": "Membru",
+      "Set the role they had before to undo it.": "Ca să anulezi, pune rolul pe care îl avea înainte.",
+      "Add a service account in Grafana": "Adaugă un cont de serviciu în Grafana",
+      "a Grafana server": "un server Grafana",
+      "A token of a Grafana service account. incentru uses it when it is set, and the username and password only when it is empty.": "Un token al unui cont de serviciu Grafana. incentru îl folosește când este setat, iar numele de utilizator și parola doar când este gol.",
+      "Sign in to Grafana as an administrator and open the page with the link by the token field. Type incentru as the display name, choose the role Admin and click Create. Admin is needed for people and teams; Editor is enough for alerts, silences and dashboards.": "Conectează-te în Grafana ca administrator și deschide pagina cu linkul de lângă câmpul tokenului. Scrie incentru ca nume afișat, alege rolul Admin și apasă Create. Admin este necesar pentru persoane și echipe; Editor este de ajuns pentru alerte, opriri de alerte și tablouri de bord.",
+      "Creating, disabling and deleting users needs a Grafana server administrator, which a service account can't be. For those, leave the token empty and enter a server administrator's username and password.": "Pentru crearea, dezactivarea și ștergerea utilizatorilor ai nevoie de un administrator de server Grafana, iar un cont de serviciu nu poate fi unul. Pentru acestea, lasă tokenul gol și scrie numele de utilizator și parola unui administrator de server.",
+      "Change their teams": "Schimbă-i echipele",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Take them out of the old teams": "Scoate-l din echipele vechi",
+      "Add them to the new teams": "Adaugă-l în echipele noi",
+      "See if someone is in a team": "Vezi dacă cineva este într-o echipă",
+      "Says whether a person is in a team, with their role in it and the names of both.": "Spune dacă o persoană este într-o echipă, cu rolul ei și numele amândurora.",
+      "The person to look for.": "Persoana de căutat.",
+      "Can change team members": "Poate modifica membrii echipelor",
+      "Can change the roles of people": "Poate modifica rolurile persoanelor",
+      "Can create, disable and delete users": "Poate crea, dezactiva și șterge utilizatori",
+      "Can silence alerts": "Poate pune alertele pe silențios",
+      "Can't change team members: the role Admin is missing": "Nu poate modifica membrii echipelor: lipsește rolul Admin",
+      "Can't change the roles of people: the role Admin is missing": "Nu poate modifica rolurile persoanelor: lipsește rolul Admin",
+      "Can't create, disable or delete users: a service account can't": "Nu poate crea, dezactiva sau șterge utilizatori: un cont de serviciu nu are voie",
+      "Can't create, disable or delete users: the account is not a server administrator": "Nu poate crea, dezactiva sau șterge utilizatori: contul nu este administrator de server",
+      "Can't silence alerts: the role Editor or Admin is missing": "Nu poate pune alertele pe silențios: lipsește rolul Editor sau Admin",
+      "Give the account the role Admin in this organisation: Administration → Users and access → Service accounts.": "Dă-i contului rolul Admin în această organizație: Administration → Users and access → Service accounts.",
+      "Give the account the role Admin in this organisation: Administration → Users and access → Users.": "Dă-i contului rolul Admin în această organizație: Administration → Users and access → Users.",
+      "Give the account the role Editor or Admin in this organisation: Administration → Users and access → Service accounts.": "Dă-i contului rolul Editor sau Admin în această organizație: Administration → Users and access → Service accounts.",
+      "Give the account the role Editor or Admin in this organisation: Administration → Users and access → Users.": "Dă-i contului rolul Editor sau Admin în această organizație: Administration → Users and access → Users.",
+      "Leave the token empty and enter the username and password of a Grafana server administrator.": "Lasă tokenul gol și scrie numele de utilizator și parola unui administrator de server Grafana.",
+      "Reached Grafana": "S-a conectat la Grafana",
+      "Signed in": "Autentificat",
+      "Pick it, or type its name.": "Alege-o sau scrie numele ei.",
+      "Only if you know the ID and not the name.": "Doar dacă știi ID-ul, nu și numele.",
+      "Team ID": "ID-ul echipei"
     }
+  },
+  "watches": [
+    {
+      "key": "firing_alerts",
+      "title": "Alerts firing",
+      "topic": "alerts_firing",
+      "read": {
+        "action": "firing_alerts",
+        "input": {},
+        "items": "out.alerts.map(a, {'id': a.fingerprint, 'title': a.alert})"
+      },
+      "says": "Alerts firing in {system}: {count}",
+      "fix": "firing_alerts"
+    }
+  ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "People",
+        "action": "list_users",
+        "input": {
+          "per_page": "1000"
+        },
+        "rows": "out.users",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "fields": {
+          "id": "row.user_id",
+          "title": "text(first([row.name, row.login]))",
+          "email": "row.email",
+          "login": "row.login",
+          "off": "row.disabled",
+          "admin": "text(row.role) == '' ? null : dyn(row.role == 'Admin')",
+          "roles": "text(row.role) == '' ? [] : [text(row.role)]",
+          "last_sign_in": "row.last_seen"
+        },
+        "facts": [
+          {
+            "label": "Role",
+            "value": "row.role"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "label": "Teams",
+        "action": "list_teams",
+        "input": {
+          "per_page": "1000"
+        },
+        "rows": "out.teams",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "fields": {
+          "id": "row.id",
+          "title": "row.name",
+          "email": "row.email"
+        },
+        "facts": [
+          {
+            "label": "Members",
+            "value": "string(row.member_count)"
+          }
+        ],
+        "members": {
+          "action": "list_team_members",
+          "input": {
+            "team_id": "group.id"
+          },
+          "rows": "out.members",
+          "member": "text(first([row.email, row.login, row.user_id]))"
+        }
+      }]
   }
 }

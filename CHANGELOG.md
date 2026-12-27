@@ -4,9 +4,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
-- **Newer bundled integrations.** Entra ID, Google Workspace, Keycloak, Okta, Nextcloud, Slack, WooCommerce and
-  WordPress are bundled at their newest releases, so undoing a created user, room, share link, scheduled message or
-  coupon works.
+- **Newer bundled integrations.** All 26 integrations that come with incentru are at their newest releases.
+  - **Someone is joining** now also makes accounts in Gitea, GitHub, Grafana, Matrix, Mattermost, Redmine, ServiceNow,
+    Snipe-IT, WordPress and Zendesk.
+  - **Someone is leaving** now also covers Freshdesk, Gitea, GitHub, GitLab, Grafana, Matrix and Redmine.
+  - **Someone changes team** now also covers Gitea, GitHub, GitLab, Grafana, Redmine, ServiceNow and Zendesk.
+  - BambooHR says who is about to start, so the routine **When someone joins** can prepare their accounts.
+  - Undoing a created user, room, share link, scheduled message or coupon works in Entra ID, Google Workspace,
+    Keycloak, Okta, Nextcloud, Slack, WooCommerce and WordPress.
 - **Search finds a thing typed as it is shown.** Text with a lone `/` or `-`, or a word ending in `:`, such as
   "Support / General" or "Sales: Gen", found nothing. The punctuation is now ignored.
 - **A routine says why its action did not run.** When what you picked for it is no longer in the system, the routine said

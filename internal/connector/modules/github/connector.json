@@ -1,31 +1,17 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 19,
   "key": "github",
   "name": "GitHub",
-  "version": "1.2.0",
+  "version": "1.19.0",
   "publisher": "incentru",
   "category": "code",
-  "description": "Invite and remove people in your GitHub organisation, manage teams, and open and comment on issues.",
+  "description": "Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#github",
   "logo": "logo.svg",
   "connection": {
     "fields": [
-      {
-        "key": "token",
-        "label": "Access token (classic)",
-        "type": "string",
-        "required": true,
-        "group": "simple",
-        "secret": true,
-        "help": "A personal access token made for the account incentru acts as. It lets incentru manage the organisation's members and teams and work with issues. You can delete it at any time on the same page.",
-        "where": "Your profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token → Generate new token (classic): type incentru as the note, tick admin:org and repo, then click Generate token.",
-        "link": {
-          "label": "Make one in GitHub",
-          "url": "https://github.com/settings/tokens/new?scopes=admin:org,repo&description=incentru"
-        }
-      },
       {
         "key": "organisation",
         "label": "Organisation",
@@ -34,6 +20,20 @@
         "group": "simple",
         "help": "The name of your organisation, as it appears in its address: github.com/<name>.",
         "placeholder": "example-org"
+      },
+      {
+        "key": "token",
+        "label": "Access token",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "secret": true,
+        "help": "A token GitHub makes for the account incentru acts as, limited to one organisation and to the permissions you see on its page. A classic token with the scopes admin:org and repo works too. You can delete it at any time on the same page.",
+        "where": "Your profile picture → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. The link opens that page with the organisation and the permissions filled in.",
+        "link": {
+          "label": "Make one in GitHub",
+          "url": "https://github.com/settings/personal-access-tokens/new?name=incentru&description=Used+by+incentru&target_name={organisation}&expires_in=366&members=write&organization_custom_org_roles=read&administration=write&contents=write&issues=write&pull_requests=read&actions=read&vulnerability_alerts=read&security_events=read&secret_scanning_alerts=read"
+        }
       },
       {
         "key": "base_url",
@@ -57,16 +57,16 @@
       }
     ],
     "setup": [
-      "Sign in to GitHub with an account that is an owner of the organisation, or make a separate account for incentru and ask an owner to make it one.",
-      "Open your profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic) and click Generate new token (classic).",
-      "Type incentru as the note and tick admin:org (to manage members and teams) and repo (to open and comment on issues).",
-      "Click Generate token and copy it: GitHub shows it only once. Paste it here with the organisation name.",
-      "If the organisation uses SAML single sign-on, open the token in your list of tokens and click Configure SSO, then Authorize next to the organisation."
+      "Type the organisation's name, sign in to GitHub as an owner of the organisation and open the page with the link by the token field.",
+      "The organisation and the permissions are filled in. Under Repository access choose All repositories, then click Generate token and copy it: GitHub shows it only once. It lasts 366 days.",
+      "What each permission is for: Members manages people and teams, Custom organization roles shows who has which role, Administration changes who can see a repository and protects branches, Contents makes releases, Issues shows and changes issues, Pull requests and Actions only show those, and the three alerts permissions show security alerts. Remove the ones you don't want incentru to use.",
+      "A token of someone who is not an owner may wait for an owner's approval: organisation → Settings → Personal access tokens → Pending requests.",
+      "If the organisation doesn't allow fine-grained tokens, make a classic one at https://github.com/settings/tokens/new?scopes=admin:org,repo&description=incentru. With SAML single sign-on, also authorise it for the organisation with Configure SSO."
     ],
     "problems": {
       "denied": {
         "title": "GitHub did not accept the token, or it lacks a permission.",
-        "fix": "Check that the token has not expired or been deleted under Settings → Developer settings → Personal access tokens, and that it has the admin:org and repo scopes. The account must be an owner of the organisation. If the organisation uses SAML single sign-on, authorise the token for it with Configure SSO."
+        "fix": "Check that the token has not expired or been deleted under Settings → Developer settings → Personal access tokens. A fine-grained token must belong to this organisation, have the permission this needs, and be approved by an owner if the organisation asks for that. A classic token needs the scopes admin:org and repo, and Configure SSO if the organisation uses SAML single sign-on. The account must be an owner of the organisation."
       },
       "not_found": {
         "title": "GitHub cannot find this organisation.",
@@ -83,14 +83,35 @@
   "actions": {
     "list_members": {
       "title": "List members",
-      "description": "Lists the members of the organisation, a page at a time.",
+      "description": "Lists the members of the organisation, a page at a time, with whether each is an owner (admin). It reads at most 1000 owners.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "role": {"type": "string", "description": "all, admin or member; all by default"},
-          "per_page": {"type": "integer", "description": "how many results per page; 100 by default"},
-          "page": {"type": "integer", "description": "the page number, from 1; next_page of the previous page"}
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "all, admin or member; all by default",
+            "x-help": "Type admin or member to see only those; leave empty to see everyone."
+          },
+          "per_page": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many results per page; 100 by default",
+            "x-help": "How many to show on a page; 100 when left empty."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; next_page of the previous page",
+            "x-help": "Only for a long list: the next page to show."
+          },
+          "with_two_step": {
+            "type": "boolean",
+            "title": "Show two-step sign-in",
+            "description": "also say who signs in with a second step, which only an owner of the organisation may see",
+            "x-help": "Also say who signs in with a second step. Only an owner may see it."
+          }
         }
       },
       "output_schema": {
@@ -98,23 +119,56 @@
         "properties": {
           "members": {
             "type": "array",
-            "items": {"type": "object", "properties": {"login": {"type": "string"}, "id": {"type": "integer"}}}
+            "items": {"type": "object", "properties": {"login": {"type": "string"}, "id": {"type": "integer"}, "admin": {"type": "boolean"},
+            "two_step": {
+              "type": ["boolean", "null"],
+              "description": "signs in with a second step; empty when not asked for, or when the token may not see it"
+            }}}
           },
           "next_page": {"type": "integer"},
           "count": {"type": "integer"}
         }
       },
-      "classes": {"login": "identifier", "id": "identifier", "next_page": "identifier"},
-      "defaults": {"role": "all", "per_page": 100, "page": 1},
+      "classes": {"login": "identifier", "id": "identifier", "admin": "organisational", "next_page": "identifier",
+      "two_step": "organisational"},
+      "defaults": {"role": "all", "per_page": 100, "page": 1,
+      "with_two_step": false},
       "requests": [
         {
           "name": "list",
           "method": "GET",
           "path": "'/orgs/' + seg(conn.organisation) + '/members'",
           "query": {"role": "text(input.role)", "per_page": "int(input.per_page)", "page": "int(input.page)"}
+        },
+        {
+          "name": "admins",
+          "when": "text(input.role) == 'all'",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/members'",
+          "query": {"role": "'admin'", "per_page": "page.size", "page": "page.number"},
+          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "100", "limit": "1000", "max_pages": 10}
+        },
+        {
+          "name": "without",
+          "when": "input.with_two_step == true",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/members'",
+          "query": {
+            "filter": "'2fa_disabled'",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "ok_status": [403, 422],
+          "paginate": {
+            "type": "page",
+            "items": "resp.status == 200 ? objects(resp.body) : []",
+            "size": "100",
+            "limit": "5000",
+            "max_pages": 50
+          }
         }
       ],
-      "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(m, {'login': get(m, 'login'), 'id': get(m, 'id')}), 'next_page': linkNext(r.list, 'page'), 'count': size(ms)})"
+      "output": "cel.bind(ms, objects(r.list.body), cel.bind(adm, text(input.role) == 'all' ? r.admins.items.map(a, get(a, 'id')) : [], cel.bind(told, 'without' in r && r.without.status == 200, cel.bind(rows, ms.map(m, {'login': get(m, 'login'), 'id': get(m, 'id'), 'admin': text(input.role) == 'admin' || get(m, 'id') in adm, 'two_step': told && !r.without.more ? dyn(true) : null}), {'members': told ? uniqueBy(uniqueBy(r.without.items.map(x, dyn({'id': get(x, 'id'), 'without': true})) + rows, 'id').filter(x, get(x, 'without') != true) + rows.map(m, merge(m, {'two_step': false})), 'id') : rows, 'next_page': linkNext(r.list, 'page'), 'count': size(ms)}))))"
     },
     "invite_member": {
       "title": "Invite a member",
@@ -122,18 +176,48 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "username": {"type": "string", "description": "the GitHub username; used when given"},
-          "email": {"type": "string", "description": "an email address to invite, when there is no username"},
-          "role": {"type": "string", "description": "member or admin; member by default"}
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "the GitHub username; used when given",
+            "x-help": "The GitHub username of the person to invite; leave empty to invite by email."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "an email address to invite, when there is no username",
+            "x-help": "The address to invite, used only when there is no username."
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "member or admin; member by default",
+            "x-help": "Type admin to make them an owner; empty means an ordinary member."
+          },
+          "team_slugs": {
+            "type": "array",
+            "items": {"type": "string"},
+            "title": "Teams",
+            "description": "the slugs of the teams they join when they accept, as list_teams gives them; only with email",
+            "x-help": "The teams they join when they accept; only when inviting by email.",
+            "x-kind": "group"
+          }
         }
       },
-      "output_schema": {"type": "object", "properties": {"invited": {"type": "boolean"}, "state": {"type": "string"}}},
-      "classes": {"invited": "organisational"},
-      "defaults": {"username": null, "email": null, "role": "member"},
+      "output_schema": {
+        "type": "object",
+        "properties": {"invited": {"type": "boolean"}, "state": {"type": "string"}, "invitation_id": {"type": "string"}}
+      },
+      "classes": {"invited": "organisational", "invitation_id": "identifier", "state": "organisational"},
+      "defaults": {"username": null, "email": null, "role": "member", "team_slugs": null},
       "checks": [
         {
           "if": "present(input.username) == present(input.email)",
           "error": "'give either a username or an email address to invite, not both or neither'"
+        },
+        {
+          "if": "present(input.username) && present(input.team_slugs)",
+          "error": "'teams can be given only with an email address; use add_to_team for a username'"
         }
       ],
       "requests": [
@@ -145,28 +229,88 @@
           "json": "{'role': text(input.role)}"
         },
         {
+          "name": "teams",
+          "for_each": "present(input.email) && type(input.team_slugs) == list ? input.team_slugs : []",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(text(item))"
+        },
+        {
           "name": "by_email",
           "when": "present(input.email)",
           "method": "POST",
           "path": "'/orgs/' + seg(conn.organisation) + '/invitations'",
-          "json": "{'email': text(input.email), 'role': text(input.role) == 'admin' ? 'admin' : 'direct_member'}"
+          "json": "merge({'email': text(input.email), 'role': text(input.role) == 'admin' ? 'admin' : 'direct_member'}, present(input.team_slugs) ? {'team_ids': r.teams.map(t, int(t.body.id))} : {})"
         }
       ],
-      "output": "{'invited': true, 'state': 'by_username' in r ? get(r.by_username.body, 'state') : 'pending'}"
+      "output": "{'invited': true, 'state': 'by_username' in r ? get(r.by_username.body, 'state') : 'pending', 'invitation_id': 'by_email' in r ? dyn(text(get(r.by_email.body, 'id', ''))) : null}"
+    },
+    "cancel_invitation": {
+      "title": "Cancel an invitation",
+      "description": "Cancels an invitation nobody has accepted yet. Needs an owner of the organisation.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "invitation_id": {
+            "type": "string",
+            "title": "Invitation",
+            "description": "the invitation id, as list_invitations gives it",
+            "x-help": "The invitation's number, as \"List invitations\" shows it."
+          }
+        },
+        "required": ["invitation_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"invitation_id": {"type": "string"}, "cancelled": {"type": "boolean"}}},
+      "classes": {"invitation_id": "identifier", "cancelled": "organisational"},
+      "require": ["invitation_id"],
+      "requests": [
+        {
+          "name": "cancel",
+          "method": "DELETE",
+          "path": "'/orgs/' + seg(conn.organisation) + '/invitations/' + seg(input.invitation_id)",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.cancel.status == 404.0",
+              "error": "'there is no such invitation: they may have accepted it. To take away their access, remove them from the organisation'",
+              "code": "not_found"
+            }
+          ]
+        }
+      ],
+      "output": "{'invitation_id': input.invitation_id, 'cancelled': true}",
+      "undo": false,
+      "undo_note": "Invite them again to undo it."
     },
     "remove_member": {
       "title": "Remove a member",
       "description": "Removes a person from the organisation, with their access to its repositories.",
       "input_schema": {
         "type": "object",
-        "properties": {"username": {"type": "string", "description": "the GitHub username"}},
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Person",
+            "description": "the GitHub username",
+            "x-help": "Who to remove from the organisation.",
+            "x-kind": "person",
+            "x-field": "login"
+          }
+        },
         "required": ["username"]
       },
       "output_schema": {"type": "object", "properties": {"username": {"type": "string"}, "removed": {"type": "boolean"}}},
       "classes": {"username": "identifier", "removed": "organisational"},
       "require": ["username"],
       "requests": [{"method": "DELETE", "path": "'/orgs/' + seg(conn.organisation) + '/members/' + seg(input.username)"}],
-      "output": "{'username': input.username, 'removed': true}"
+      "output": "{'username': input.username, 'removed': true}",
+      "preview": {
+        "read": "list_members",
+        "input": "{'per_page': 100}",
+        "target": "text(input.username)",
+        "rows": "cel.bind(m, (before == null ? [] : objects(get(before, 'members', []))).filter(x, text(get(x, 'login')).lowerAscii() == text(input.username).lowerAscii()), [{'field': 'Member', 'before': size(m) == 0 ? '' : (get(m[0], 'admin') == true ? 'owner' : 'member'), 'after': 'removed'}])"
+      }
     },
     "list_teams": {
       "title": "List teams",
@@ -175,8 +319,18 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "per_page": {"type": "integer", "description": "how many results per page; 100 by default"},
-          "page": {"type": "integer", "description": "the page number, from 1; next_page of the previous page"}
+          "per_page": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many results per page; 100 by default",
+            "x-help": "How many to show on a page; 100 when left empty."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; next_page of the previous page",
+            "x-help": "Only for a long list: the next page to show."
+          }
         }
       },
       "output_schema": {
@@ -217,15 +371,548 @@
       ],
       "output": "cel.bind(ts, objects(r.list.body), {'teams': ts.map(t, {'id': get(t, 'id'), 'name': get(t, 'name'), 'slug': get(t, 'slug'), 'description': get(t, 'description'), 'privacy': get(t, 'privacy')}), 'next_page': linkNext(r.list, 'page'), 'count': size(ts)})"
     },
-    "add_to_team": {
-      "title": "Add to a team",
-      "description": "Adds a person to a team, or changes their role in it.",
+    "check_teams": {
+      "title": "Check teams for administrator rights",
+      "description": "Reads teams and the teams above them, and says which hold an organisation role that gives administrator rights, their own or from a team above. Teams that no longer exist are left out. Needs an owner of the organisation.",
+      "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "team_slug": {"type": "string", "description": "the team's slug, as list_teams gives it"},
-          "username": {"type": "string", "description": "the GitHub username"},
-          "role": {"type": "string", "description": "member or maintainer; member by default"}
+          "team_slugs": {
+            "type": "array",
+            "items": {"type": "string"},
+            "title": "Teams",
+            "description": "the slugs of the teams to check, as list_teams gives them; at most 200",
+            "x-help": "The teams to check, up to 200.",
+            "x-kind": "group"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "teams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {"type": "string"},
+                "slug": {"type": "string"},
+                "admin": {"type": "boolean"},
+                "above": {"type": "array", "items": {"type": "string"}}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"name": "personal", "slug": "identifier", "admin": "organisational", "above": "identifier"},
+      "defaults": {"team_slugs": null},
+      "checks": [
+        {
+          "if": "type(input.team_slugs) != list || size(input.team_slugs) == 0 || size(input.team_slugs) > 200",
+          "error": "'give between 1 and 200 teams'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "teams",
+          "for_each": "input.team_slugs",
+          "max_items": 200,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(text(item))",
+          "ok_status": [404]
+        },
+        {"name": "roles", "method": "GET", "path": "'/orgs/' + seg(conn.organisation) + '/organization-roles'"},
+        {
+          "name": "holders",
+          "for_each": "objects(get(r.roles.body, 'roles', [])).filter(x, get(x, 'base_role') == 'admin' || text(get(x, 'name')).lowerAscii().contains('admin'))",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/organization-roles/' + seg(text(int(item.id))) + '/teams'",
+          "query": {"per_page": "page.size", "page": "page.number"},
+          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "100", "limit": "10000"}
+        }
+      ],
+      "output": "cel.bind(ts, r.teams.filter(t, t.status < 300.0).map(t, {'name': get(t.body, 'name'), 'slug': text(get(t.body, 'slug')), 'up': text(get(t.body, 'parent.slug'))}), cel.bind(admins, r.holders.map(h, h.items.map(t, text(get(t, 'slug')))).flatten(), {'teams': ts.map(t, cel.bind(b, [t.up] + ts.filter(x, x.slug == t.up).map(x, x.up), cel.bind(c, b + ts.filter(x, x.slug == b[size(b) - 1]).map(x, x.up), cel.bind(e, (c + ts.filter(x, x.slug == c[size(c) - 1]).map(x, x.up)).filter(a, a != '').distinct(), {'name': t.name, 'slug': t.slug, 'admin': t.slug in admins || e.exists(a, a in admins), 'above': e})))), 'count': size(ts)}))"
+    },
+    "list_team_members": {
+      "title": "List a team's members",
+      "description": "Lists the members of a team, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_slug": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's slug, as list_teams gives it",
+            "x-help": "The team whose members you want.",
+            "x-kind": "group"
+          },
+          "per_page": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many results per page; 100 by default",
+            "x-help": "How many to show on a page; 100 when left empty."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; next_page of the previous page",
+            "x-help": "Only for a long list: the next page to show."
+          }
+        },
+        "required": ["team_slug"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"login": {"type": "string"}, "id": {"type": "integer"}}}
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"login": "identifier", "id": "identifier", "next_page": "identifier"},
+      "defaults": {"per_page": 100, "page": 1},
+      "require": ["team_slug"],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/members'",
+          "query": {"per_page": "int(input.per_page)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(m, {'login': get(m, 'login'), 'id': get(m, 'id')}), 'next_page': linkNext(r.list, 'page'), 'count': size(ms)})"
+    },
+    "list_direct_team_members": {
+      "title": "List a team's own members",
+      "description": "Lists the people who were added to a team itself. The members of the teams under it, whom GitHub counts as members too, are left out.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_slug": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's slug, as list_teams gives it",
+            "x-help": "The team whose members you want.",
+            "x-kind": "group"
+          },
+          "after": {
+            "type": "string",
+            "title": "After",
+            "description": "next_after of the previous page",
+            "x-help": "Where the next page starts.",
+            "x-more": true
+          }
+        },
+        "required": ["team_slug"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"login": {"type": "string"}, "id": {"type": "integer"}}}
+          },
+          "next_after": {"type": "string", "description": "where the next page starts; empty on the last one"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"login": "identifier", "id": "identifier", "next_after": "identifier"},
+      "defaults": {"after": null},
+      "require": ["team_slug"],
+      "vars": [
+        {
+          "name": "server",
+          "expr": "present(conn.base_url) && trimRight(text(conn.base_url), '/').endsWith('/api/v3')"
+        }
+      ],
+      "requests": [
+        {
+          "name": "direct",
+          "when": "!v.server",
+          "method": "POST",
+          "path": "'/graphql'",
+          "json": "{'query': 'query($org: String!, $team: String!, $after: String) { organization(login: $org) { team(slug: $team) { members(membership: IMMEDIATE, first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { login databaseId } } } } }', 'variables': {'org': conn.organisation, 'team': input.team_slug, 'after': present(input.after) ? dyn(input.after) : null}}",
+          "after": [
+            {
+              "if": "size(objects(get(r.direct.body, 'errors'))) > 0 && objects(get(r.direct.body, 'errors')).all(e, text(get(e, 'type')) == 'NOT_FOUND') || size(objects(get(r.direct.body, 'errors'))) == 0 && get(r.direct.body, 'data.organization.team') == null",
+              "error": "'there is no team ' + text(input.team_slug) + ' in ' + conn.organisation",
+              "code": "not_found"
+            },
+            {
+              "if": "size(objects(get(r.direct.body, 'errors'))) > 0",
+              "error": "text(get(objects(get(r.direct.body, 'errors'))[0], 'message'))",
+              "code": "permission_denied"
+            },
+            {
+              "if": "get(r.direct.body, 'data.organization.team.members') == null",
+              "error": "'GitHub did not say who is in the team'"
+            }
+          ]
+        },
+        {
+          "name": "all",
+          "when": "v.server",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/members'",
+          "query": {"per_page": "page.size", "page": "page.number"},
+          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "100", "limit": "10000"}
+        },
+        {
+          "name": "under",
+          "when": "v.server",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/teams'",
+          "query": {"per_page": "page.size", "page": "page.number"},
+          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "100", "limit": "10000"}
+        },
+        {
+          "name": "theirs",
+          "for_each": "v.server ? r.under.items : []",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(text(item.slug)) + '/members'",
+          "query": {"per_page": "page.size", "page": "page.number"},
+          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "100", "limit": "10000"}
+        }
+      ],
+      "output": "cel.bind(ms, v.server ? cel.bind(inherited, uniqueBy(r.theirs.map(t, t.items).flatten().map(x, {'login': get(x, 'login'), 'id': get(x, 'id')}), 'login'), uniqueBy(inherited + r.all.items.map(x, {'login': get(x, 'login'), 'id': get(x, 'id')}), 'login').slice(size(inherited), size(uniqueBy(inherited + r.all.items.map(x, {'login': get(x, 'login'), 'id': get(x, 'id')}), 'login')))) : objects(get(get(r.direct.body, 'data.organization.team.members'), 'nodes')).map(x, {'login': get(x, 'login'), 'id': get(x, 'databaseId')}), {'members': ms, 'next_after': !v.server && get(get(r.direct.body, 'data.organization.team.members'), 'pageInfo.hasNextPage') == true ? get(get(r.direct.body, 'data.organization.team.members'), 'pageInfo.endCursor') : null, 'count': size(ms)})"
+    },
+    "get_team_member": {
+      "title": "See someone's role in a team",
+      "description": "Says whether a person is in a team and with which role, with the names of both. An invitation they have not accepted yet has the state pending.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_slug": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's slug, as list_teams gives it",
+            "x-help": "The team to look in.",
+            "x-kind": "group"
+          },
+          "username": {
+            "type": "string",
+            "title": "Person",
+            "description": "the GitHub username",
+            "x-help": "Who to look for in the team.",
+            "x-kind": "person",
+            "x-field": "login"
+          }
+        },
+        "required": ["team_slug", "username"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_slug": {"type": "string"},
+          "team": {"type": "string"},
+          "username": {"type": "string"},
+          "name": {"type": "string"},
+          "member": {"type": "boolean"},
+          "role": {"type": "string"},
+          "state": {"type": "string"},
+          "owner": {
+            "type": "boolean",
+            "description": "true for an owner of the organisation, who is always a maintainer in its teams"
+          }
+        }
+      },
+      "classes": {
+        "team_slug": "identifier",
+        "team": "identifier",
+        "username": "identifier",
+        "name": "personal",
+        "member": "organisational",
+        "role": "organisational",
+        "state": "organisational",
+        "owner": "organisational"
+      },
+      "require": ["team_slug", "username"],
+      "requests": [
+        {
+          "name": "team",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug)"
+        },
+        {"name": "user", "method": "GET", "path": "'/users/' + seg(input.username)", "ok_status": [404]},
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/memberships/' + seg(input.username)",
+          "ok_status": [404]
+        },
+        {
+          "name": "org",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/memberships/' + seg(input.username)",
+          "optional": true
+        }
+      ],
+      "output": "{'team_slug': input.team_slug, 'team': text(get(r.team.body, 'name')), 'username': text(first([get(r.user.body, 'login'), input.username])), 'name': text(get(r.user.body, 'name')), 'member': r.now.status != 404.0, 'role': r.now.status == 404.0 ? 'none' : text(get(r.now.body, 'role')), 'state': r.now.status == 404.0 ? '' : text(get(r.now.body, 'state')), 'owner': 'org' in r && get(r.org.body, 'role') == 'admin'}"
+    },
+    "list_invitations": {
+      "title": "List invitations",
+      "description": "Lists the invitations to the organisation that nobody has accepted yet, or only the one sent to an email address. Needs an owner of the organisation.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "only the invitation sent to this address",
+            "x-help": "Shows only the invitation sent to this address; leave empty for all."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "invitations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {"type": "string"},
+                "login": {"type": "string"},
+                "role": {"type": "string"},
+                "invited": {"type": "string"},
+                "id": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "more": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "email": "personal",
+        "login": "identifier",
+        "role": "organisational",
+        "invited": "organisational",
+        "id": "identifier",
+        "more": "organisational"
+      },
+      "defaults": {"email": null},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/invitations'",
+          "query": {"per_page": "page.size", "page": "page.number"},
+          "paginate": {"type": "page", "items": "objects(resp.body)", "size": "100", "limit": "1000"},
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.list.status == 404.0",
+              "error": "'GitHub shows no invitations here: the account incentru uses must be an owner of the organisation, and GitHub Enterprise Server has no invitations by email'",
+              "code": "not_found"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(xs, r.list.items.filter(i, !present(input.email) || text(get(i, 'email')).lowerAscii() == text(input.email).lowerAscii()), {'invitations': xs.map(i, {'email': get(i, 'email'), 'login': get(i, 'login'), 'role': get(i, 'role'), 'invited': get(i, 'created_at'), 'id': text(get(i, 'id', ''))}), 'count': size(xs), 'more': r.list.more})"
+    },
+    "list_repositories": {
+      "title": "List repositories",
+      "description": "Lists the repositories of the organisation, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "visibility": {
+            "type": "string",
+            "title": "Visibility",
+            "description": "all when empty",
+            "x-help": "Which repositories to show; all when left empty.",
+            "x-options": {"all": "All", "public": "Public", "private": "Private"},
+            "enum": ["", "all", "public", "private"]
+          },
+          "per_page": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many results per page; 100 by default",
+            "x-help": "How many to show on a page; 100 when left empty."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; next_page of the previous page",
+            "x-help": "Only for a long list: the next page to show."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "repositories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "integer"},
+                "repository": {"type": "string"},
+                "url": {"type": "string"},
+                "visibility": {"type": "string"},
+                "default_branch": {"type": "string"},
+                "archived": {"type": "boolean"},
+                "updated": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "repository": "identifier",
+        "url": "identifier",
+        "visibility": "organisational",
+        "default_branch": "identifier",
+        "archived": "organisational",
+        "updated": "organisational",
+        "next_page": "identifier"
+      },
+      "defaults": {"per_page": 100, "page": 1, "visibility": "all"},
+      "checks": [
+        {
+          "if": "!(text(first([input.visibility, 'all'])) in ['all', 'public', 'private'])",
+          "error": "'The visibility is all, public or private.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/repos'",
+          "query": {"type": "text(first([input.visibility, 'all']))", "per_page": "int(input.per_page)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(rs, objects(r.list.body), {'repositories': rs.map(x, {'id': get(x, 'id'), 'repository': get(x, 'name'), 'url': get(x, 'html_url'), 'visibility': get(x, 'visibility'), 'default_branch': get(x, 'default_branch'), 'archived': get(x, 'archived'), 'updated': first([get(x, 'pushed_at'), get(x, 'updated_at')])}), 'next_page': linkNext(r.list, 'page'), 'count': size(rs)})"
+    },
+    "list_issues": {
+      "title": "List issues and pull requests",
+      "description": "Lists the issues and pull requests of the organisation's repositories that the access token can see, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "title": "Since",
+            "description": "only those updated since this ISO 8601 time, such as 2026-01-31T00:00:00Z",
+            "x-help": "Only those changed since this time, such as 2026-01-31T00:00:00Z."
+          },
+          "per_page": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many results per page; 100 by default",
+            "x-help": "How many to show on a page; 100 when left empty."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; next_page of the previous page",
+            "x-help": "Only for a long list: the next page to show."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "integer"},
+                "number": {"type": "integer"},
+                "title": {"type": "string"},
+                "state": {"type": "string"},
+                "type": {"type": "string"},
+                "repository": {"type": "string"},
+                "url": {"type": "string"},
+                "author": {"type": "string"},
+                "assignees": {"type": "array", "items": {"type": "string"}},
+                "created": {"type": "string"},
+                "updated": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "number": "identifier",
+        "title": "text",
+        "state": "organisational",
+        "type": "organisational",
+        "repository": "identifier",
+        "url": "identifier",
+        "author": "identifier",
+        "assignees": "identifier",
+        "created": "organisational",
+        "updated": "organisational",
+        "next_page": "identifier"
+      },
+      "defaults": {"since": null, "per_page": 100, "page": 1},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/issues'",
+          "query": {"filter": "'all'", "state": "'all'", "since": "input.since", "per_page": "int(input.per_page)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(iss, objects(r.list.body), {'issues': iss.map(i, {'id': get(i, 'id'), 'number': get(i, 'number'), 'title': get(i, 'title'), 'state': get(i, 'state'), 'type': 'pull_request' in i ? 'pull request' : 'issue', 'repository': get(get(i, 'repository'), 'name'), 'url': get(i, 'html_url'), 'author': get(get(i, 'user'), 'login'), 'assignees': objects(get(i, 'assignees')).map(a, get(a, 'login')), 'created': get(i, 'created_at'), 'updated': get(i, 'updated_at')}), 'next_page': linkNext(r.list, 'page'), 'count': size(iss)})"
+    },
+    "add_to_team": {
+      "title": "Add to a team",
+      "description": "Adds a person to a team, or changes their role in it.",
+      "undo": {
+        "action": "set_team_role",
+        "input": {"team_slug": "input.team_slug", "username": "input.username", "role": "out.previous_role"}
+      },
+      "undo_note": "Undoing gives back the role they had before. Someone who has left the organisation since then gets a new invitation. An invitation sent by adding them stays open until you cancel it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_slug": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's slug, as list_teams gives it",
+            "x-help": "The team they join.",
+            "x-kind": "group"
+          },
+          "username": {
+            "type": "string",
+            "title": "Person",
+            "description": "the GitHub username",
+            "x-help": "Who to add to the team.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "member or maintainer; member by default",
+            "x-help": "Type maintainer to let them manage the team; empty means member."
+          }
         },
         "required": ["team_slug", "username"]
       },
@@ -235,13 +922,30 @@
           "team_slug": {"type": "string"},
           "username": {"type": "string"},
           "state": {"type": "string"},
-          "role": {"type": "string"}
+          "role": {"type": "string"},
+          "previous_role": {
+            "type": "string",
+            "description": "their role before: member, maintainer, or none when they were not in the team"
+          },
+          "changed": {"type": "boolean", "description": "false when they already had this role in the team"}
         }
       },
-      "classes": {"team_slug": "identifier", "username": "identifier", "role": "organisational"},
+      "classes": {
+        "team_slug": "identifier",
+        "username": "identifier",
+        "role": "organisational",
+        "previous_role": "organisational",
+        "changed": "organisational"
+      },
       "defaults": {"role": "member"},
       "require": ["team_slug", "username"],
       "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/memberships/' + seg(input.username)",
+          "ok_status": [404]
+        },
         {
           "name": "add",
           "method": "PUT",
@@ -249,47 +953,228 @@
           "json": "{'role': text(input.role)}"
         }
       ],
-      "output": "{'team_slug': input.team_slug, 'username': input.username, 'state': get(r.add.body, 'state'), 'role': get(r.add.body, 'role')}"
+      "output": "{'team_slug': input.team_slug, 'username': input.username, 'state': get(r.add.body, 'state'), 'role': get(r.add.body, 'role'), 'previous_role': r.now.status == 404.0 ? 'none' : text(get(r.now.body, 'role')), 'changed': r.now.status == 404.0 || get(r.now.body, 'role') != get(r.add.body, 'role')}",
+      "preview": {
+        "read": "get_team_member",
+        "input": "{'team_slug': input.team_slug, 'username': input.username}",
+        "target": "(before != null && text(before.name) != '' ? text(before.name) + ' (' + text(input.username) + ')' : text(input.username)) + ' · ' + (before != null && text(before.team) != '' ? text(before.team) : text(input.team_slug))",
+        "rows": "[{'field': 'In the team', 'before': before == null ? '' : (before.member != true ? 'no' : (before.state == 'pending' ? 'invited' : 'yes')), 'after': before != null && before.state == 'pending' ? 'invited' : 'yes'}, {'field': 'Role', 'before': before == null || before.member != true ? '' : (before.role == 'maintainer' ? 'maintainer' : 'member'), 'after': (input.role == 'maintainer' || (before != null && before.owner == true) ? 'maintainer' : 'member')}]"
+      }
     },
     "remove_from_team": {
       "title": "Remove from a team",
       "description": "Removes a person from a team.",
+      "undo": {
+        "action": "set_team_role",
+        "input": {"team_slug": "input.team_slug", "username": "input.username", "role": "out.previous_role"}
+      },
+      "undo_note": "Undoing gives back the role they had before. Someone who has left the organisation since then gets a new invitation. An invitation sent by adding them stays open until you cancel it.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "team_slug": {"type": "string", "description": "the team's slug, as list_teams gives it"},
-          "username": {"type": "string", "description": "the GitHub username"}
+          "team_slug": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's slug, as list_teams gives it",
+            "x-help": "The team they leave.",
+            "x-kind": "group"
+          },
+          "username": {
+            "type": "string",
+            "title": "Person",
+            "description": "the GitHub username",
+            "x-help": "Who to take out of the team.",
+            "x-kind": "person",
+            "x-field": "login"
+          }
         },
         "required": ["team_slug", "username"]
       },
       "output_schema": {
         "type": "object",
-        "properties": {"team_slug": {"type": "string"}, "username": {"type": "string"}, "removed": {"type": "boolean"}}
+        "properties": {
+          "team_slug": {"type": "string"},
+          "username": {"type": "string"},
+          "removed": {"type": "boolean"},
+          "previous_role": {
+            "type": "string",
+            "description": "their role before: member, maintainer, or none when they were not in the team"
+          },
+          "changed": {"type": "boolean", "description": "false when they were not in the team"}
+        }
       },
-      "classes": {"team_slug": "identifier", "username": "identifier", "removed": "organisational"},
+      "classes": {
+        "team_slug": "identifier",
+        "username": "identifier",
+        "removed": "organisational",
+        "previous_role": "organisational",
+        "changed": "organisational"
+      },
       "require": ["team_slug", "username"],
       "requests": [
         {
+          "name": "now",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/memberships/' + seg(input.username)",
+          "ok_status": [404]
+        },
+        {
+          "name": "team",
+          "when": "r.now.status == 404.0",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug)"
+        },
+        {
+          "name": "remove",
+          "when": "r.now.status != 404.0",
           "method": "DELETE",
           "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/memberships/' + seg(input.username)"
         }
       ],
-      "output": "{'team_slug': input.team_slug, 'username': input.username, 'removed': true}"
+      "output": "{'team_slug': input.team_slug, 'username': input.username, 'removed': true, 'previous_role': r.now.status == 404.0 ? 'none' : text(get(r.now.body, 'role')), 'changed': 'remove' in r}",
+      "preview": {
+        "read": "get_team_member",
+        "input": "{'team_slug': input.team_slug, 'username': input.username}",
+        "target": "(before != null && text(before.name) != '' ? text(before.name) + ' (' + text(input.username) + ')' : text(input.username)) + ' · ' + (before != null && text(before.team) != '' ? text(before.team) : text(input.team_slug))",
+        "rows": "[{'field': 'In the team', 'before': before == null ? '' : (before.member != true ? 'no' : (before.state == 'pending' ? 'invited' : 'yes')), 'after': 'no'}, {'field': 'Role', 'before': before == null || before.member != true ? '' : (before.role == 'maintainer' ? 'maintainer' : 'member'), 'after': ''}]"
+      }
+    },
+    "set_team_role": {
+      "title": "Set someone's role in a team",
+      "description": "Gives a person the role member or maintainer in a team, adding them if needed; none takes them out.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_slug": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team's slug, as list_teams gives it",
+            "x-help": "The team to change.",
+            "x-kind": "group"
+          },
+          "username": {
+            "type": "string",
+            "title": "Person",
+            "description": "the GitHub username",
+            "x-help": "Whose role to set.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "member, maintainer, or none to take them out",
+            "x-help": "A maintainer can manage the team; the last choice takes them out of it.",
+            "x-options": {"member": "Member", "maintainer": "Maintainer", "none": "Not in the team"},
+            "enum": ["member", "maintainer", "none"]
+          }
+        },
+        "required": ["team_slug", "username", "role"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_slug": {"type": "string"},
+          "username": {"type": "string"},
+          "role": {"type": "string", "description": "their role now, or none"},
+          "state": {"type": "string"},
+          "previous_role": {
+            "type": "string",
+            "description": "their role before: member, maintainer, or none when they were not in the team"
+          },
+          "changed": {"type": "boolean", "description": "false when they already had this role in the team"}
+        }
+      },
+      "classes": {
+        "team_slug": "identifier",
+        "username": "identifier",
+        "role": "organisational",
+        "state": "organisational",
+        "previous_role": "organisational",
+        "changed": "organisational"
+      },
+      "require": ["team_slug", "username", "role"],
+      "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/memberships/' + seg(input.username)",
+          "ok_status": [404]
+        },
+        {
+          "name": "team",
+          "when": "input.role == 'none' && r.now.status == 404.0",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug)"
+        },
+        {
+          "name": "add",
+          "method": "PUT",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/memberships/' + seg(input.username)",
+          "json": "{'role': text(input.role)}",
+          "when": "input.role != 'none'"
+        },
+        {
+          "name": "remove",
+          "when": "input.role == 'none' && r.now.status != 404.0",
+          "method": "DELETE",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/memberships/' + seg(input.username)"
+        }
+      ],
+      "output": "cel.bind(was, r.now.status == 404.0 ? 'none' : text(get(r.now.body, 'role')), cel.bind(role, 'add' in r ? text(get(r.add.body, 'role')) : 'none', {'team_slug': input.team_slug, 'username': input.username, 'role': role, 'state': 'add' in r ? text(get(r.add.body, 'state')) : '', 'previous_role': was, 'changed': was != role}))",
+      "undo_note": "To undo it, set the role back to the one they had before.",
+      "preview": {
+        "read": "get_team_member",
+        "input": "{'team_slug': input.team_slug, 'username': input.username}",
+        "target": "(before != null && text(before.name) != '' ? text(before.name) + ' (' + text(input.username) + ')' : text(input.username)) + ' · ' + (before != null && text(before.team) != '' ? text(before.team) : text(input.team_slug))",
+        "rows": "[{'field': 'In the team', 'before': before == null ? '' : (before.member != true ? 'no' : (before.state == 'pending' ? 'invited' : 'yes')), 'after': input.role == 'none' ? 'no' : (before != null && before.state == 'pending' ? 'invited' : 'yes')}, {'field': 'Role', 'before': before == null || before.member != true ? '' : (before.role == 'maintainer' ? 'maintainer' : 'member'), 'after': input.role == 'none' ? '' : (input.role == 'maintainer' || (before != null && before.owner == true) ? 'maintainer' : 'member')}]"
+      }
     },
     "create_issue": {
       "title": "Create an issue",
+      "about": "Issues and pull requests",
       "description": "Opens an issue in a repository.",
       "input_schema": {
         "type": "object",
         "properties": {
           "repository": {
             "type": "string",
-            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website"
+            "title": "Repository",
+            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website",
+            "x-help": "Pick it, or type its name or owner/name.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
           },
-          "title": {"type": "string", "description": "the issue title"},
-          "body": {"type": "string", "description": "the issue text"},
-          "labels": {"type": "array", "items": {"type": "string"}, "description": "label names to set"},
-          "assignees": {"type": "array", "items": {"type": "string"}, "description": "GitHub usernames to assign"}
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "the issue title",
+            "x-help": "A short line saying what the issue is about."
+          },
+          "body": {
+            "type": "string",
+            "title": "Description",
+            "description": "the issue text",
+            "x-help": "The details of the issue.",
+            "x-long": true
+          },
+          "labels": {
+            "type": "array",
+            "title": "Labels",
+            "description": "label names to set",
+            "x-help": "The names of the labels to put on it.",
+            "items": {"type": "string"}
+          },
+          "assignees": {
+            "type": "array",
+            "title": "Assignees",
+            "description": "GitHub usernames to assign",
+            "x-help": "Who will work on it.",
+            "items": {"type": "string"},
+            "x-kind": "person",
+            "x-field": "login"
+          }
         },
         "required": ["repository", "title"]
       },
@@ -333,18 +1218,39 @@
     },
     "comment_on_issue": {
       "title": "Comment on an issue",
+      "about": "Issues and pull requests",
       "description": "Adds a comment to an issue or pull request.",
       "input_schema": {
         "type": "object",
         "properties": {
+          "issue_number": {
+            "type": "integer",
+            "title": "Issue",
+            "description": "the issue or pull request number",
+            "x-help": "Pick the issue or pull request, or type its number.",
+            "x-kind": "issue",
+            "x-list": "Issues and pull requests",
+            "x-field": "ref",
+            "x-within": "repository"
+          },
           "repository": {
             "type": "string",
-            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website"
+            "title": "Repository",
+            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website",
+            "x-help": "Filled in when you pick the issue; otherwise pick it or type its name.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
           },
-          "issue_number": {"type": "integer", "description": "the issue or pull request number"},
-          "body": {"type": "string", "description": "the comment text"}
+          "body": {
+            "type": "string",
+            "title": "Comment",
+            "description": "the comment text",
+            "x-help": "What you want to say.",
+            "x-long": true
+          }
         },
-        "required": ["repository", "issue_number", "body"]
+        "required": ["issue_number", "repository", "body"]
       },
       "output_schema": {
         "type": "object",
@@ -377,6 +1283,988 @@
         }
       ],
       "output": "{'comment_id': get(r.comment.body, 'id'), 'url': get(r.comment.body, 'html_url'), 'created': true}"
+    },
+    "list_pull_requests": {
+      "title": "List open pull requests",
+      "about": "Issues and pull requests",
+      "description": "Lists open pull requests of the organisation or one repository, longest untouched first, skipping archived ones. At most 1000 are listed; total can be higher.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "only this repository: a name in the organisation, or owner/name; all when empty",
+            "x-help": "Pick it, or type its name; leave empty to look in all of them.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
+          },
+          "not_updated_since": {
+            "type": "string",
+            "title": "Unchanged since",
+            "description": "only those with no change since the start of this day",
+            "x-help": "Only those with no change since this day.",
+            "format": "date"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; next_page of the previous page",
+            "x-help": "Only for a long list: the next page to show."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "pull_requests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "repository": {"type": "string"},
+                "number": {"type": "integer"},
+                "title": {"type": "string"},
+                "url": {"type": "string"},
+                "author": {"type": "string"},
+                "draft": {"type": "boolean"},
+                "created": {"type": "string"},
+                "updated": {"type": "string"}
+              }
+            }
+          },
+          "total": {"type": "integer"},
+          "incomplete": {"type": "boolean", "description": "GitHub ran out of time and may have left some out"},
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "repository": "identifier",
+        "number": "identifier",
+        "title": "text",
+        "url": "identifier",
+        "author": "identifier",
+        "draft": "organisational",
+        "created": "organisational",
+        "updated": "organisational",
+        "total": "organisational",
+        "incomplete": "organisational",
+        "next_page": "identifier"
+      },
+      "defaults": {"repository": null, "not_updated_since": null, "page": 1},
+      "checks": [
+        {
+          "if": "present(input.repository) && !text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {
+          "if": "present(input.not_updated_since) && !text(input.not_updated_since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give not_updated_since as year-month-day, such as 2026-11-01.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "find",
+          "method": "GET",
+          "path": "'/search/issues'",
+          "query": {
+            "q": "'is:pr is:open archived:false ' + (present(input.repository) ? 'repo:' + (text(input.repository).contains('/') ? '' : text(conn.organisation) + '/') + text(input.repository) : 'org:' + text(conn.organisation)) + (present(input.not_updated_since) ? ' updated:<' + text(input.not_updated_since) : '')",
+            "sort": "'updated'",
+            "order": "'asc'",
+            "per_page": "100",
+            "page": "int(input.page)"
+          }
+        }
+      ],
+      "output": "cel.bind(ps, objects(get(r.find.body, 'items', [])), {'pull_requests': ps.map(p, {'repository': text(get(p, 'repository_url', '')).contains('/repos/') ? dyn(text(get(p, 'repository_url')).split('/repos/')[1]) : null, 'number': get(p, 'number'), 'title': get(p, 'title'), 'url': get(p, 'html_url'), 'author': get(p, 'user.login'), 'draft': get(p, 'draft', false), 'created': get(p, 'created_at'), 'updated': get(p, 'updated_at')}), 'total': get(r.find.body, 'total_count'), 'incomplete': get(r.find.body, 'incomplete_results', false), 'next_page': linkNext(r.find, 'page'), 'count': size(ps)})"
+    },
+    "failing_workflow_runs": {
+      "title": "List failed workflow runs",
+      "description": "Lists failed GitHub Actions runs since a day, the 20 newest per repository (default: 50 last pushed to). It says what was left out or unreadable.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "title": "Since",
+            "description": "the first day to look at",
+            "x-help": "The first day to look at.",
+            "format": "date"
+          },
+          "repositories": {
+            "type": "array",
+            "title": "Repositories",
+            "description": "only these repositories, at most 50: names in the organisation, or owner/name",
+            "x-help": "Pick them, or type their names, at most 50; leave empty for the 50 pushed to last.",
+            "items": {"type": "string"},
+            "maxItems": 50,
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
+          }
+        },
+        "required": ["since"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "repository": {"type": "string"},
+                "workflow": {"type": "string"},
+                "run_id": {"type": "integer"},
+                "title": {"type": "string"},
+                "branch": {"type": "string"},
+                "event": {"type": "string"},
+                "started_by": {"type": "string"},
+                "created": {"type": "string"},
+                "url": {"type": "string"}
+              }
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"repository": {"type": "string"}, "error": {"type": "string"}}}
+          },
+          "checked": {"type": "integer", "description": "how many repositories it read"},
+          "more": {"type": "boolean"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "runs": "organisational",
+        "repository": "identifier",
+        "workflow": "organisational",
+        "run_id": "identifier",
+        "title": "text",
+        "branch": "identifier",
+        "event": "organisational",
+        "started_by": "identifier",
+        "created": "organisational",
+        "url": "identifier",
+        "failed": "organisational",
+        "error": "text",
+        "checked": "organisational",
+        "more": "organisational"
+      },
+      "defaults": {"repositories": []},
+      "require": ["since"],
+      "checks": [
+        {
+          "if": "!text(input.since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give since as year-month-day, such as 2026-12-01.'"
+        },
+        {"if": "size(asList(input.repositories)) > 50", "error": "'Give at most 50 repositories.'"},
+        {
+          "if": "asList(input.repositories).exists(x, !text(x).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$'))",
+          "error": "'A repository is a name, or owner/name.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "repos",
+          "when": "size(asList(input.repositories)) == 0",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/repos'",
+          "query": {"type": "'all'", "sort": "'pushed'", "direction": "'desc'", "per_page": "50"}
+        },
+        {
+          "name": "runs",
+          "for_each": "'repos' in r ? objects(r.repos.body).filter(x, get(x, 'archived') != true && get(x, 'disabled') != true).map(x, text(get(x, 'full_name'))) : asList(input.repositories).map(x, (text(x).contains('/') ? text(x) : text(conn.organisation) + '/' + text(x)))",
+          "max_items": 50,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/repos/' + seg(item.split('/')[0]) + '/' + seg(item.split('/')[1]) + '/actions/runs'",
+          "query": {"status": "'failure'", "created": "'>=' + input.since", "per_page": "20"},
+          "ok_if": "true",
+          "optional": true,
+          "after": [
+            {
+              "if": "size(r.runs) > 0 && r.runs.all(x, x.status == 401 || x.status == 403)",
+              "code": "permission_denied",
+              "error": "'GitHub did not let the token read the workflow runs. ' + text(get(r.runs[0].body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(rs, r.runs.filter(x, x.status >= 200 && x.status < 300).map(x, objects(get(x.body, 'workflow_runs', [])).map(w, {'repository': x.item, 'workflow': get(w, 'name'), 'run_id': get(w, 'id'), 'title': get(w, 'display_title'), 'branch': get(w, 'head_branch'), 'event': get(w, 'event'), 'started_by': get(w, 'actor.login'), 'created': get(w, 'created_at'), 'url': get(w, 'html_url')})).flatten(), {'runs': rs, 'failed': r.runs.filter(x, !(x.status >= 200 && x.status < 300)).map(x, {'repository': x.item, 'error': first([get(x.body, 'message'), 'status ' + string(x.status)])}) + ('repos' in r ? objects(r.repos.body).filter(x, get(x, 'archived') != true && get(x, 'disabled') != true).map(x, text(get(x, 'full_name'))) : asList(input.repositories).map(x, (text(x).contains('/') ? text(x) : text(conn.organisation) + '/' + text(x)))).filter(n, !r.runs.exists(x, x.item == n)).map(n, {'repository': n, 'error': 'no answer from GitHub'}), 'checked': size(r.runs.filter(x, x.status >= 200 && x.status < 300)), 'more': ('repos' in r && linkNext(r.repos, 'page') != null) || r.runs.exists(x, x.status >= 200 && x.status < 300 && int(get(x.body, 'total_count', 0)) > size(objects(get(x.body, 'workflow_runs', [])))), 'count': size(rs)})"
+    },
+    "security_alerts": {
+      "title": "List open security alerts",
+      "description": "Lists open security alerts (dependencies, code, secrets), up to 300 of each, never the secret itself. Kinds not checked are listed as unavailable, with why.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "all when empty",
+            "x-help": "Which alerts to show; all when left empty.",
+            "x-options": {
+              "all": "All",
+              "dependabot": "Vulnerable dependencies",
+              "code_scanning": "Problems in code",
+              "secret_scanning": "Exposed secrets"
+            },
+            "enum": ["all", "dependabot", "code_scanning", "secret_scanning"]
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "alerts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {"type": "string"},
+                "repository": {"type": "string"},
+                "number": {"type": "integer"},
+                "severity": {"type": "string"},
+                "title": {"type": "string"},
+                "package": {"type": "string"},
+                "created": {"type": "string"},
+                "url": {"type": "string"}
+              }
+            }
+          },
+          "unavailable": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"kind": {"type": "string"}, "reason": {"type": "string"}}}
+          },
+          "more": {"type": "boolean", "description": "there are more than 300 of one kind"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "alerts": "organisational",
+        "kind": "organisational",
+        "repository": "identifier",
+        "number": "identifier",
+        "severity": "organisational",
+        "title": "text",
+        "package": "organisational",
+        "created": "organisational",
+        "url": "identifier",
+        "unavailable": "organisational",
+        "reason": "text",
+        "more": "organisational"
+      },
+      "defaults": {"kind": "all"},
+      "checks": [
+        {
+          "if": "!(text(input.kind) in ['all', 'dependabot', 'code_scanning', 'secret_scanning'])",
+          "error": "'The kind is all, dependabot, code_scanning or secret_scanning.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "dependabot",
+          "when": "text(input.kind) in ['all', 'dependabot']",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/dependabot/alerts'",
+          "query": {"state": "'open'", "per_page": "100"},
+          "paginate": {"type": "link", "items": "objects(resp.body)", "limit": "300"},
+          "ok_if": "true",
+          "optional": true,
+          "after": [
+            {
+              "if": "'dependabot' in r && r.dependabot.status == 401",
+              "code": "permission_denied",
+              "error": "'GitHub did not accept the token.'"
+            }
+          ]
+        },
+        {
+          "name": "code",
+          "when": "text(input.kind) in ['all', 'code_scanning']",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/code-scanning/alerts'",
+          "query": {"state": "'open'", "per_page": "100"},
+          "paginate": {"type": "link", "items": "objects(resp.body)", "limit": "300"},
+          "ok_if": "true",
+          "optional": true,
+          "after": [
+            {
+              "if": "'code' in r && r.code.status == 401",
+              "code": "permission_denied",
+              "error": "'GitHub did not accept the token.'"
+            }
+          ]
+        },
+        {
+          "name": "secret",
+          "when": "text(input.kind) in ['all', 'secret_scanning']",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/secret-scanning/alerts'",
+          "query": {"state": "'open'", "per_page": "100", "hide_secret": "'true'"},
+          "paginate": {"type": "link", "items": "objects(resp.body)", "limit": "300"},
+          "ok_if": "true",
+          "optional": true,
+          "after": [
+            {
+              "if": "'secret' in r && r.secret.status == 401",
+              "code": "permission_denied",
+              "error": "'GitHub did not accept the token.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(found, ('dependabot' in r && r.dependabot.status < 300 ? r.dependabot.items.map(a, {'kind': 'dependabot', 'repository': first([get(a, 'repository.full_name'), get(a, 'repository.name')]), 'number': get(a, 'number'), 'severity': get(a, 'security_advisory.severity'), 'title': get(a, 'security_advisory.summary'), 'package': get(a, 'dependency.package.name'), 'created': get(a, 'created_at'), 'url': get(a, 'html_url')}) : []) + ('code' in r && r.code.status < 300 ? r.code.items.map(a, {'kind': 'code_scanning', 'repository': first([get(a, 'repository.full_name'), get(a, 'repository.name')]), 'number': get(a, 'number'), 'severity': first([get(a, 'rule.security_severity_level'), get(a, 'rule.severity')]), 'title': first([get(a, 'rule.description'), get(a, 'rule.name')]), 'package': null, 'created': get(a, 'created_at'), 'url': get(a, 'html_url')}) : []) + ('secret' in r && r.secret.status < 300 ? r.secret.items.map(a, {'kind': 'secret_scanning', 'repository': first([get(a, 'repository.full_name'), get(a, 'repository.name')]), 'number': get(a, 'number'), 'severity': null, 'title': first([get(a, 'secret_type_display_name'), get(a, 'secret_type')]), 'package': null, 'created': get(a, 'created_at'), 'url': get(a, 'html_url')}) : []), {'alerts': found, 'unavailable': (text(input.kind) in ['all', 'dependabot'] && !('dependabot' in r && r.dependabot.status < 300) ? [{'kind': 'dependabot', 'reason': 'dependabot' in r ? first([get(r.dependabot.body, 'message'), 'status ' + string(r.dependabot.status)]) : 'no answer from GitHub'}] : []) + (text(input.kind) in ['all', 'code_scanning'] && !('code' in r && r.code.status < 300) ? [{'kind': 'code_scanning', 'reason': 'code' in r ? first([get(r.code.body, 'message'), 'status ' + string(r.code.status)]) : 'no answer from GitHub'}] : []) + (text(input.kind) in ['all', 'secret_scanning'] && !('secret' in r && r.secret.status < 300) ? [{'kind': 'secret_scanning', 'reason': 'secret' in r ? first([get(r.secret.body, 'message'), 'status ' + string(r.secret.status)]) : 'no answer from GitHub'}] : []), 'more': ('dependabot' in r && r.dependabot.status < 300 && r.dependabot.more) || ('code' in r && r.code.status < 300 && r.code.more) || ('secret' in r && r.secret.status < 300 && r.secret.more), 'count': size(found)})"
+    },
+    "get_repository": {
+      "title": "Get a repository",
+      "description": "Reads a repository: public, private or internal, default branch, whether archived, and its star and fork counts.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website",
+            "x-help": "Pick it, or type its name or owner/name.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
+          }
+        },
+        "required": ["repository"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {"type": "string"},
+          "id": {"type": "integer"},
+          "url": {"type": "string"},
+          "visibility": {"type": "string"},
+          "default_branch": {"type": "string"},
+          "archived": {"type": "boolean"},
+          "description": {"type": "string"},
+          "stars": {"type": "integer"},
+          "forks": {"type": "integer"},
+          "updated": {"type": "string"}
+        }
+      },
+      "classes": {
+        "repository": "identifier",
+        "id": "identifier",
+        "url": "identifier",
+        "visibility": "organisational",
+        "default_branch": "identifier",
+        "archived": "organisational",
+        "description": "text",
+        "stars": "organisational",
+        "forks": "organisational",
+        "updated": "organisational"
+      },
+      "require": ["repository"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [{"name": "get", "method": "GET", "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo)"}],
+      "output": "cel.bind(x, r.get.body, {'repository': get(x, 'full_name'), 'id': get(x, 'id'), 'url': get(x, 'html_url'), 'visibility': get(x, 'visibility'), 'default_branch': get(x, 'default_branch'), 'archived': get(x, 'archived'), 'description': get(x, 'description'), 'stars': get(x, 'stargazers_count'), 'forks': get(x, 'forks_count'), 'updated': first([get(x, 'pushed_at'), get(x, 'updated_at')])})"
+    },
+    "make_repository_public": {
+      "title": "Make a repository public",
+      "description": "Makes a repository public: anyone can read its code, history, issues and pull requests. First check for passwords, keys or private data, in old versions too.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website",
+            "x-help": "Pick it, or type its name or owner/name.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
+          }
+        },
+        "required": ["repository"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"repository": {"type": "string"}, "visibility": {"type": "string"}}
+      },
+      "classes": {"repository": "identifier", "visibility": "organisational"},
+      "require": ["repository"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "set",
+          "method": "PATCH",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo)",
+          "json": "{'visibility': 'public'}"
+        }
+      ],
+      "output": "{'repository': get(r.set.body, 'full_name'), 'visibility': get(r.set.body, 'visibility')}",
+      "preview": {
+        "read": "get_repository",
+        "input": "{'repository': input.repository}",
+        "target": "before == null ? text(input.repository) : text(get(before, 'repository', input.repository))",
+        "rows": "[{'field': 'Visibility', 'before': get(before, 'visibility') == 'public' ? 'public' : get(before, 'visibility') == 'private' ? 'private' : text(get(before, 'visibility')), 'after': 'public'}]"
+      },
+      "always_approve": true,
+      "undo_note": "You can make the repository private again, but anyone may have copied it while it was public."
+    },
+    "make_repository_private": {
+      "title": "Make a repository private",
+      "description": "Makes a repository private, for people with access only. GitHub removes its stars and watchers; forks made while it was public stay public.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website",
+            "x-help": "Pick it, or type its name or owner/name.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
+          }
+        },
+        "required": ["repository"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"repository": {"type": "string"}, "visibility": {"type": "string"}}
+      },
+      "classes": {"repository": "identifier", "visibility": "organisational"},
+      "require": ["repository"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "set",
+          "method": "PATCH",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo)",
+          "json": "{'visibility': 'private'}"
+        }
+      ],
+      "output": "{'repository': get(r.set.body, 'full_name'), 'visibility': get(r.set.body, 'visibility')}",
+      "preview": {
+        "read": "get_repository",
+        "input": "{'repository': input.repository}",
+        "target": "before == null ? text(input.repository) : text(get(before, 'repository', input.repository))",
+        "rows": "[{'field': 'Visibility', 'before': get(before, 'visibility') == 'public' ? 'public' : get(before, 'visibility') == 'private' ? 'private' : text(get(before, 'visibility')), 'after': 'private'}] + (before == null ? [] : [{'field': 'Stars', 'before': text(get(before, 'stars')), 'after': 'removed'}])"
+      },
+      "undo_note": "Making the repository public again does not bring back the stars and watchers it lost."
+    },
+    "get_branch_protection": {
+      "title": "Show a branch's protection",
+      "description": "Shows whether a branch is protected and how: approvals, checks, admins, force push and deletion. Rulesets are not shown, so rules may still apply.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website",
+            "x-help": "Pick it, or type its name or owner/name.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
+          },
+          "branch": {
+            "type": "string",
+            "title": "Branch",
+            "description": "the branch, such as main",
+            "x-help": "The name of the branch, such as main."
+          }
+        },
+        "required": ["repository", "branch"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {"type": "string"},
+          "branch": {"type": "string"},
+          "protected": {"type": "boolean"},
+          "pull_request_required": {"type": "boolean"},
+          "required_reviews": {"type": "integer"},
+          "code_owner_review": {"type": "boolean"},
+          "required_checks": {"type": "array", "items": {"type": "string"}},
+          "admins_included": {"type": "boolean"},
+          "force_pushes_allowed": {"type": "boolean"},
+          "deletion_allowed": {"type": "boolean"},
+          "push_limited": {"type": "boolean", "description": "only some people or teams may push"}
+        }
+      },
+      "classes": {
+        "repository": "identifier",
+        "branch": "identifier",
+        "protected": "organisational",
+        "pull_request_required": "organisational",
+        "required_reviews": "organisational",
+        "code_owner_review": "organisational",
+        "required_checks": "organisational",
+        "admins_included": "organisational",
+        "force_pushes_allowed": "organisational",
+        "deletion_allowed": "organisational",
+        "push_limited": "organisational"
+      },
+      "require": ["repository", "branch"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/branches/' + seg(input.branch) + '/protection'",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.get.status == 404 && !text(get(r.get.body, 'message')).lowerAscii().contains('not protected')",
+              "code": "not_found",
+              "error": "'there is no such repository or branch, or the account may not see its settings: it needs to be an administrator of the repository. ' + text(get(r.get.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(x, r.get.status == 404 ? {} : obj(r.get.body), {'repository': v.owner + '/' + v.repo, 'branch': input.branch, 'protected': r.get.status != 404, 'pull_request_required': get(x, 'required_pull_request_reviews') != null, 'required_reviews': get(x, 'required_pull_request_reviews.required_approving_review_count', 0), 'code_owner_review': get(x, 'required_pull_request_reviews.require_code_owner_reviews', false), 'required_checks': asList(get(x, 'required_status_checks.contexts')), 'admins_included': get(x, 'enforce_admins.enabled', false), 'force_pushes_allowed': r.get.status == 404 || get(x, 'allow_force_pushes.enabled', false) == true, 'deletion_allowed': r.get.status == 404 || get(x, 'allow_deletions.enabled', false) == true, 'push_limited': get(x, 'restrictions') != null})"
+    },
+    "protect_branch": {
+      "title": "Protect a branch",
+      "description": "Protects an unprotected branch: pull requests with approvals, no force push or deletion; admins can bypass. Refuses a protected one: see its protection.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website",
+            "x-help": "Pick it, or type its name or owner/name.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
+          },
+          "branch": {
+            "type": "string",
+            "title": "Branch",
+            "description": "the branch, such as main",
+            "x-help": "The name of the branch, such as main."
+          },
+          "reviews": {
+            "type": "integer",
+            "title": "Approvals",
+            "description": "how many approvals a pull request needs, 0 to 6; 1 when empty",
+            "x-help": "How many approvals a pull request needs, 0 to 6; 1 when left empty.",
+            "minimum": 0,
+            "maximum": 6
+          }
+        },
+        "required": ["repository", "branch"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {"type": "string"},
+          "branch": {"type": "string"},
+          "protected": {"type": "boolean"},
+          "required_reviews": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "repository": "identifier",
+        "branch": "identifier",
+        "protected": "organisational",
+        "required_reviews": "organisational"
+      },
+      "defaults": {"reviews": 1},
+      "require": ["repository", "branch"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        },
+        {"if": "int(input.reviews) < 0 || int(input.reviews) > 6", "error": "'Give between 0 and 6 approvals.'"}
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/branches/' + seg(input.branch) + '/protection'",
+          "ok_status": [403, 404],
+          "after": [
+            {
+              "if": "r.get.status == 403",
+              "code": "permission_denied",
+              "error": "'GitHub did not allow it. The account must be an administrator of the repository, and protecting branches of a private repository needs a paid GitHub plan. ' + text(get(r.get.body, 'message'))"
+            },
+            {
+              "if": "r.get.status == 404 && !text(get(r.get.body, 'message')).lowerAscii().contains('not protected')",
+              "code": "not_found",
+              "error": "'there is no such repository or branch, or the account may not see its settings: it needs to be an administrator of the repository. ' + text(get(r.get.body, 'message'))"
+            },
+            {
+              "if": "r.get.status < 300",
+              "code": "conflict",
+              "error": "'the branch is already protected, and protecting it again would replace its rules. Change them in GitHub, under Settings → Branches'"
+            }
+          ]
+        },
+        {
+          "name": "put",
+          "method": "PUT",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/branches/' + seg(input.branch) + '/protection'",
+          "json": "{'required_status_checks': null, 'enforce_admins': false, 'required_pull_request_reviews': {'required_approving_review_count': int(input.reviews)}, 'restrictions': null, 'allow_force_pushes': false, 'allow_deletions': false}",
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.put.status == 403",
+              "code": "permission_denied",
+              "error": "'GitHub did not allow it. The account must be an administrator of the repository, and protecting branches of a private repository needs a paid GitHub plan. ' + text(get(r.put.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "{'repository': v.owner + '/' + v.repo, 'branch': input.branch, 'protected': true, 'required_reviews': int(input.reviews)}",
+      "preview": {
+        "read": "get_branch_protection",
+        "input": "{'repository': input.repository, 'branch': input.branch}",
+        "target": "text(input.repository) + ': ' + text(input.branch)",
+        "rows": "[{'field': 'Protection', 'before': before == null ? '' : (get(before, 'protected') == true ? 'on' : 'off'), 'after': 'on'}, {'field': 'Approvals needed', 'before': '', 'after': text(input.reviews)}]"
+      },
+      "undo": "unprotect_branch"
+    },
+    "unprotect_branch": {
+      "title": "Remove a branch's protection",
+      "description": "Removes a branch's protection rules, so anyone with write access can push, force push or delete it. Rulesets stay.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website",
+            "x-help": "Pick it, or type its name or owner/name.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
+          },
+          "branch": {
+            "type": "string",
+            "title": "Branch",
+            "description": "the branch, such as main",
+            "x-help": "The name of the branch, such as main."
+          }
+        },
+        "required": ["repository", "branch"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {"type": "string"},
+          "branch": {"type": "string"},
+          "protected": {"type": "boolean"}
+        }
+      },
+      "classes": {"repository": "identifier", "branch": "identifier", "protected": "organisational"},
+      "require": ["repository", "branch"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "del",
+          "method": "DELETE",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/branches/' + seg(input.branch) + '/protection'"
+        }
+      ],
+      "output": "{'repository': v.owner + '/' + v.repo, 'branch': input.branch, 'protected': false}",
+      "preview": {
+        "read": "get_branch_protection",
+        "input": "{'repository': input.repository, 'branch': input.branch}",
+        "target": "text(input.repository) + ': ' + text(input.branch)",
+        "rows": "[{'field': 'Protection', 'before': before == null ? '' : (get(before, 'protected') == true ? 'on' : 'off'), 'after': 'off'}] + (get(before, 'protected') != true ? [] : [{'field': 'Approvals needed', 'before': text(get(before, 'required_reviews')), 'after': ''}] + (size(asList(get(before, 'required_checks'))) > 0 ? [{'field': 'Checks that must pass', 'before': joinPresent(asList(get(before, 'required_checks')), ', '), 'after': ''}] : []) + (get(before, 'push_limited') == true ? [{'field': 'Who can push', 'before': 'only some people or teams', 'after': 'everyone with write access'}] : []))"
+      },
+      "undo": false,
+      "always_approve": true,
+      "undo_note": "The rules are deleted and cannot be brought back. Protect a branch sets basic rules again; set the rest in GitHub, under Settings → Branches."
+    },
+    "list_releases": {
+      "title": "List releases",
+      "description": "Lists the releases of a repository, newest first, a page at a time. Drafts are included when the account can write to the repository.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website",
+            "x-help": "Pick it, or type its name or owner/name.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
+          },
+          "per_page": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many results per page; 30 by default",
+            "x-help": "How many to show on a page; 30 when left empty."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; next_page of the previous page",
+            "x-help": "Only for a long list: the next page to show."
+          }
+        },
+        "required": ["repository"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "releases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "release_id": {"type": "integer"},
+                "tag": {"type": "string"},
+                "title": {"type": "string"},
+                "draft": {"type": "boolean"},
+                "prerelease": {"type": "boolean"},
+                "author": {"type": "string"},
+                "created": {"type": "string"},
+                "published": {"type": "string"},
+                "url": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "release_id": "identifier",
+        "tag": "identifier",
+        "title": "text",
+        "draft": "organisational",
+        "prerelease": "organisational",
+        "author": "identifier",
+        "created": "organisational",
+        "published": "organisational",
+        "url": "identifier",
+        "next_page": "identifier"
+      },
+      "defaults": {"per_page": 30, "page": 1},
+      "require": ["repository"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/releases'",
+          "query": {"per_page": "int(input.per_page)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(rs, objects(r.list.body), {'releases': rs.map(x, {'release_id': get(x, 'id'), 'tag': get(x, 'tag_name'), 'title': get(x, 'name'), 'draft': get(x, 'draft'), 'prerelease': get(x, 'prerelease'), 'author': get(x, 'author.login'), 'created': get(x, 'created_at'), 'published': get(x, 'published_at'), 'url': get(x, 'html_url')}), 'next_page': linkNext(r.list, 'page'), 'count': size(rs)})"
+    },
+    "create_release": {
+      "title": "Create a release",
+      "description": "Creates a release, by default a draft only people with write access see. Publishing it notifies release watchers and creates the tag if missing.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website",
+            "x-help": "Pick it, or type its name or owner/name.",
+            "x-kind": "other",
+            "x-list": "Repositories",
+            "x-field": "title"
+          },
+          "tag": {
+            "type": "string",
+            "title": "Tag",
+            "description": "the tag of the release, such as v2.4.0",
+            "x-help": "The tag of the release, such as v2.4.0."
+          },
+          "target": {
+            "type": "string",
+            "title": "Create tag from",
+            "description": "the branch or commit to create the tag from when it does not exist; the default branch when empty",
+            "x-help": "A branch or commit, used when the tag does not exist; the default branch when left empty."
+          },
+          "name": {
+            "type": "string",
+            "title": "Title",
+            "description": "the title of the release; the tag when empty",
+            "x-help": "Leave empty to use the tag as the title."
+          },
+          "notes": {
+            "type": "string",
+            "title": "Release notes",
+            "description": "the release notes, in Markdown",
+            "x-help": "What is new in this release; Markdown works.",
+            "x-long": true
+          },
+          "draft": {
+            "type": "boolean",
+            "title": "Draft",
+            "description": "false to publish it at once; true when empty",
+            "x-help": "Turn off to publish at once; on when left empty."
+          },
+          "prerelease": {
+            "type": "boolean",
+            "title": "Pre-release",
+            "description": "mark it as not ready for production; false when empty",
+            "x-help": "Marks it as not ready for production."
+          }
+        },
+        "required": ["repository", "tag"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "release_id": {"type": "integer"},
+          "tag": {"type": "string"},
+          "draft": {"type": "boolean"},
+          "url": {"type": "string"},
+          "created": {"type": "boolean"}
+        }
+      },
+      "classes": {"release_id": "identifier", "tag": "identifier", "draft": "organisational", "url": "identifier"},
+      "defaults": {"target": null, "name": null, "notes": null, "draft": true, "prerelease": false},
+      "require": ["repository", "tag"],
+      "checks": [
+        {
+          "if": "!text(input.repository).matches('^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$')",
+          "error": "\"'repository' must be a name, or owner/name\""
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/releases'",
+          "json": "compact({'tag_name': input.tag, 'target_commitish': present(input.target) ? input.target : null, 'name': present(input.name) ? input.name : input.tag, 'body': present(input.notes) ? input.notes : null, 'draft': input.draft != false, 'prerelease': input.prerelease == true})"
+        }
+      ],
+      "output": "{'release_id': get(r.create.body, 'id'), 'tag': get(r.create.body, 'tag_name'), 'draft': get(r.create.body, 'draft'), 'url': get(r.create.body, 'html_url'), 'created': true}",
+      "preview": {
+        "target": "text(input.repository) + ': ' + text(input.tag)",
+        "rows": "[{'field': 'Release', 'before': '', 'after': input.draft == false ? 'published' : 'draft'}] + (present(input.target) ? [{'field': 'Made from', 'before': '', 'after': text(input.target)}] : []) + (present(input.notes) ? [{'field': 'Notes', 'before': '', 'after': text(input.notes)}] : [])"
+      },
+      "undo_note": "Delete the release in GitHub to undo it. Once published, the people watching may have been notified, and its tag stays until you delete it too."
     }
   },
   "checks": [
@@ -386,7 +2274,7 @@
   "base_url": "trimRight(text(first([conn.base_url, 'https://api.github.com'])), '/')",
   "timeout_s": "first([conn.timeout_s, 30])",
   "auth": [{"type": "header", "header": "Authorization", "value": "'Bearer ' + text(conn.token)"}],
-  "error_message": "type(get(body, 'message')) == string ? body.message : ''",
+  "error_message": "cel.bind(m, type(get(body, 'message')) == string ? body.message : '', m.contains('not accessible by personal access token') ? 'The GitHub token lacks the permission for this, or an owner of the organisation has not approved it yet. Edit the token under Settings → Developer settings → Fine-grained tokens and add the permission.' : m)",
   "headers": {"Accept": "'application/vnd.github+json'", "X-GitHub-Api-Version": "'2022-11-28'"},
   "test": {
     "requests": [
@@ -394,10 +2282,52 @@
         "name": "members",
         "method": "GET",
         "path": "'/orgs/' + seg(conn.organisation) + '/members'",
-        "query": {"per_page": "1"}
+        "query": {
+          "per_page": "1"
+        }
+      },
+      {
+        "name": "teams",
+        "when": "!('x-oauth-scopes' in r.members.headers)",
+        "method": "GET",
+        "path": "'/orgs/' + seg(conn.organisation) + '/teams'",
+        "query": {
+          "per_page": "1"
+        },
+        "optional": true
+      },
+      {
+        "name": "dependabot",
+        "when": "!('x-oauth-scopes' in r.members.headers)",
+        "method": "GET",
+        "path": "'/orgs/' + seg(conn.organisation) + '/dependabot/alerts'",
+        "query": {
+          "per_page": "1"
+        },
+        "optional": true
+      },
+      {
+        "name": "code",
+        "when": "!('x-oauth-scopes' in r.members.headers)",
+        "method": "GET",
+        "path": "'/orgs/' + seg(conn.organisation) + '/code-scanning/alerts'",
+        "query": {
+          "per_page": "1"
+        },
+        "optional": true
+      },
+      {
+        "name": "secrets",
+        "when": "!('x-oauth-scopes' in r.members.headers)",
+        "method": "GET",
+        "path": "'/orgs/' + seg(conn.organisation) + '/secret-scanning/alerts'",
+        "query": {
+          "per_page": "1"
+        },
+        "optional": true
       }
     ],
-    "output": "{'ok': true, 'organisation': text(conn.organisation)}"
+    "output": "cel.bind(classic, 'x-oauth-scopes' in r.members.headers, cel.bind(sc, classic ? text(r.members.headers['x-oauth-scopes']).split(',').map(x, x.trim()) : [], cel.bind(lacks, ((has(r.dependabot) && r.dependabot.status == 403 && text(get(r.dependabot.body, 'message')).contains('not accessible by personal access token')) ? ['Dependabot alerts'] : []) + ((has(r.code) && r.code.status == 403 && text(get(r.code.body, 'message')).contains('not accessible by personal access token')) ? ['Code scanning alerts'] : []) + ((has(r.secrets) && r.secrets.status == 403 && text(get(r.secrets.body, 'message')).contains('not accessible by personal access token')) ? ['Secret scanning alerts'] : []), {'ok': true, 'organisation': text(conn.organisation), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached the organisation', 'detail': text(conn.organisation) + ' · ' + host(text(first([conn.base_url, 'https://api.github.com'])))}] + (classic ? [probe('allow.members', 'admin:org' in sc, 'Can manage people and teams', \"Can't manage people and teams: the scope admin:org is missing\", 'Make a new token with the scopes admin:org and repo.', ['invite_member', 'cancel_invitation', 'remove_member', 'add_to_team', 'remove_from_team', 'set_team_role']), probe('allow.repositories', 'repo' in sc, 'Can work with repositories and issues', \"Can't fully work with repositories and issues: the scope repo is missing\", 'Make a new token with the scopes admin:org and repo.', ['create_issue', 'comment_on_issue', 'make_repository_public', 'make_repository_private', 'protect_branch', 'unprotect_branch', 'create_release', 'security_alerts'])] : ((has(r.teams) && r.teams.status == 200) || (has(r.teams) && r.teams.status == 403 && text(get(r.teams.body, 'message')).contains('not accessible by personal access token')) ? [probe('allow.teams', (has(r.teams) && r.teams.status == 200), 'Can see teams', \"Can't see teams: the token lacks the permission Members, or an owner has not approved it yet\", 'Edit the token under Settings → Developer settings → Fine-grained tokens and add Members under Organization permissions, or ask an owner to approve it under the organisation → Settings → Personal access tokens → Pending requests.', ['list_teams', 'check_teams', 'list_team_members', 'get_team_member', 'invite_member', 'cancel_invitation', 'remove_member', 'add_to_team', 'remove_from_team', 'set_team_role'])] : []) + (size(lacks) > 0 || ((has(r.dependabot) && r.dependabot.status == 200) && (has(r.code) && r.code.status == 200) && (has(r.secrets) && r.secrets.status == 200)) ? [merge(probe('allow.security', size(lacks) == 0, 'Can see security alerts', \"Can't see all security alerts: permissions are missing\", 'Edit the token under Settings → Developer settings → Fine-grained tokens and add the missing permissions with Read-only access.', ['security_alerts']), size(lacks) == 0 ? {} : {'detail': lacks.join(', ')})] : []))})))"
   },
   "tasks": [
     {
@@ -407,6 +2337,48 @@
       "actions": [
         "list_members",
         "list_teams"
+      ],
+      "description": "List the organisation's members, its teams and who is in each team.",
+      "family": "people",
+      "steps": [
+        {
+          "key": "members",
+          "title": "List the members",
+          "action": "list_members",
+          "input": {"per_page": "100"},
+          "show": {
+            "label": "Members (at most 100)",
+            "rows": "out.members",
+            "columns": [{"label": "Username", "value": "row.login"}, {"label": "Owner", "value": "row.admin"}]
+          }
+        },
+        {
+          "key": "teams",
+          "title": "List the teams",
+          "action": "list_teams",
+          "input": {"per_page": "100"},
+          "show": {
+            "label": "Teams (at most 100)",
+            "rows": "out.teams",
+            "columns": [
+              {"label": "Team", "value": "row.name"},
+              {"label": "Visibility", "value": "row.privacy"}
+            ]
+          }
+        },
+        {
+          "key": "team_members",
+          "title": "See who is in each team",
+          "action": "list_team_members",
+          "when": "steps.teams.ok",
+          "each": "steps.teams.out.teams",
+          "input": {"team_slug": "item.slug", "per_page": "100"},
+          "show": {
+            "label": "Who is in each team (at most 100 a team)",
+            "rows": "out.members",
+            "columns": [{"label": "Team", "value": "item.name"}, {"label": "Username", "value": "row.login"}]
+          }
+        }
       ]
     },
     {
@@ -417,6 +2389,60 @@
         "invite_member",
         "list_teams",
         "add_to_team"
+      ],
+      "description": "Invite a person to the organisation by email address or GitHub username. They join once they accept.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "who",
+          "label": "Their email address or GitHub username",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "role",
+          "label": "Role",
+          "type": "choice",
+          "default": "member",
+          "options": [
+            {
+              "value": "member",
+              "label": "Member: sees and works on the repositories their teams give them"
+            },
+            {
+              "value": "admin",
+              "label": "Owner: can change everything in the organisation"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "key": "by_email",
+          "title": "Send the invitation by email",
+          "action": "invite_member",
+          "when": "input.who.contains('@')",
+          "input": {
+            "email": "input.who",
+            "role": "input.role"
+          }
+        },
+        {
+          "key": "by_username",
+          "title": "Invite their GitHub account",
+          "action": "invite_member",
+          "when": "!input.who.contains('@')",
+          "input": {
+            "username": "input.who",
+            "role": "input.role"
+          },
+          "undo": {
+            "action": "remove_member",
+            "input": {
+              "username": "input.username"
+            }
+          }
+        }
       ]
     },
     {
@@ -426,15 +2452,476 @@
       "actions": [
         "list_members",
         "remove_member"
+      ],
+      "description": "Remove a person from the organisation, with their access to its repositories. It cannot be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who is leaving", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "teams",
+          "title": "Find their teams",
+          "action": "list_teams",
+          "when": "input.person.found",
+          "input": {"per_page": "100"},
+          "show": {
+            "label": "Their teams",
+            "rows": "out.teams.filter(t, t.slug in input.person.groups)",
+            "columns": [
+              {"label": "Team", "value": "row.name"},
+              {"label": "Visibility", "value": "row.privacy"}
+            ]
+          }
+        },
+        {
+          "key": "teams_out",
+          "title": "Take them out of each team",
+          "action": "remove_from_team",
+          "optional": true,
+          "off": true,
+          "when": "input.person.found",
+          "each": "input.person.groups",
+          "input": {"team_slug": "item", "username": "input.person.login"}
+        },
+        {
+          "key": "remove",
+          "title": "Remove them from the organisation (no undo)",
+          "action": "remove_member",
+          "optional": true,
+          "when": "input.person.found",
+          "input": {"username": "input.person.login"}
+        }
+      ]
+    },
+    {
+      "key": "old_pull_requests",
+      "title": "Find forgotten pull requests",
+      "request": "In {system}, list the open pull requests nobody has touched in the last month, with their repository and author. Suggest what to do with each.",
+      "actions": [
+        "list_pull_requests"
+      ],
+      "description": "List the open pull requests that have not changed since a day you pick, the longest untouched first.",
+      "inputs": [
+        {
+          "key": "since",
+          "label": "Not changed since",
+          "help": "Pull requests with no change since the start of this day are listed.",
+          "type": "date",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the forgotten pull requests",
+          "action": "list_pull_requests",
+          "input": {"not_updated_since": "input.since"},
+          "show": {
+            "label": "Forgotten pull requests (at most 100, the longest untouched first)",
+            "rows": "out.pull_requests",
+            "columns": [
+              {"label": "Repository", "value": "row.repository"},
+              {"label": "Number", "value": "'#' + text(row.number)"},
+              {"label": "Title", "value": "row.title"},
+              {"label": "Author", "value": "row.author"},
+              {"label": "Draft", "value": "row.draft"},
+              {
+                "label": "Last changed",
+                "value": "present(row.updated) ? text(row.updated).substring(0, 10) : ''"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "failed_runs",
+      "title": "See what failed in the builds",
+      "request": "In {system}, list the workflow runs that failed in the last week, grouped by repository, and point out the workflows that keep failing.",
+      "actions": [
+        "failing_workflow_runs"
+      ],
+      "description": "Count the workflow runs that failed since a day, by repository, with the names of the workflows.",
+      "inputs": [
+        {
+          "key": "since",
+          "label": "Failed since",
+          "help": "Runs that failed from the start of this day until now are counted.",
+          "type": "date",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "runs",
+          "title": "Find the failed runs",
+          "action": "failing_workflow_runs",
+          "input": {"since": "input.since"},
+          "show": {
+            "label": "Failed runs by repository (the newest 20 of each of up to 50)",
+            "rows": "out.runs.map(r, text(r.repository)).distinct().map(n, cel.bind(rs, out.runs.filter(x, text(x.repository) == n), {'repository': n, 'failed': size(rs), 'workflows': rs.map(x, text(x.workflow)).distinct().join(', '), 'latest': rs.map(x, text(x.created).substring(0, 10)).sort()[size(rs) - 1], 'problem': ''})).sortBy(row, -row.failed) + out.failed.map(f, {'repository': f.repository, 'failed': 0, 'workflows': '', 'latest': '', 'problem': f.error})",
+            "columns": [
+              {"label": "Repository", "value": "row.repository"},
+              {"label": "Failed runs", "value": "row.failed"},
+              {"label": "Workflows", "value": "row.workflows"},
+              {"label": "Latest", "value": "row.latest"},
+              {"label": "Could not be read", "value": "row.problem"}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "open_alerts",
+      "title": "Review the open security alerts",
+      "request": "In {system}, summarise the open security alerts by repository and severity, and say which to fix first.",
+      "actions": [
+        "security_alerts"
+      ],
+      "description": "List the organisation's open security alerts, with their repository and severity.",
+      "steps": [
+        {
+          "key": "alerts",
+          "title": "List the open security alerts",
+          "action": "security_alerts",
+          "input": {},
+          "show": {
+            "label": "Open security alerts (at most 300 of each kind)",
+            "rows": "out.alerts.map(a, {'repository': a.repository, 'kind': a.kind, 'severity': a.severity, 'title': a.title, 'package': a.package, 'since': a.created, 'problem': ''}) + out.unavailable.map(u, {'repository': '', 'kind': u.kind, 'severity': '', 'title': '', 'package': '', 'since': '', 'problem': u.reason})",
+            "columns": [
+              {"label": "Repository", "value": "row.repository"},
+              {"label": "Kind", "value": "row.kind"},
+              {"label": "Severity", "value": "row.severity"},
+              {"label": "Problem", "value": "row.title"},
+              {"label": "Package", "value": "row.package"},
+              {"label": "Open since", "value": "present(row.since) ? text(row.since).substring(0, 10) : ''"},
+              {"label": "Could not be checked", "value": "row.problem"}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "add_to_team",
+      "title": "Add someone to a team",
+      "description": "Put a member of the organisation in a team, so they get the team's access to its repositories.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who to add",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "team",
+          "label": "Team",
+          "help": "As in the team's address, such as platform-team.",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "add",
+          "title": "Add them to the team",
+          "action": "add_to_team",
+          "input": {
+            "team_slug": "input.team",
+            "username": "input.person.login"
+          }
+        }
+      ]
+    },
+    {
+      "key": "remove_from_team",
+      "title": "Take someone out of a team",
+      "description": "Remove a person from a team. They stay in the organisation.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who to take out",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "team",
+          "label": "Team",
+          "help": "As in the team's address, such as platform-team.",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "remove",
+          "title": "Take them out of the team",
+          "action": "remove_from_team",
+          "input": {
+            "team_slug": "input.team",
+            "username": "input.person.login"
+          }
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Remove them from the GitHub organisation",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "teams",
+          "title": "Find their teams",
+          "action": "list_teams",
+          "when": "input.person.found",
+          "input": {
+            "per_page": "100"
+          },
+          "show": {
+            "label": "Their teams",
+            "rows": "out.teams.filter(t, t.slug in input.person.groups)",
+            "columns": [
+              {
+                "label": "Team",
+                "value": "row.name"
+              },
+              {
+                "label": "Visibility",
+                "value": "row.privacy"
+              }
+            ]
+          }
+        },
+        {
+          "key": "teams_out",
+          "title": "Take them out of each team",
+          "action": "remove_from_team",
+          "optional": true,
+          "off": true,
+          "when": "input.person.found",
+          "each": "input.person.groups",
+          "input": {
+            "team_slug": "item",
+            "username": "input.person.login"
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Remove them from the organisation (no undo)",
+          "action": "remove_member",
+          "optional": true,
+          "when": "input.person.found",
+          "input": {
+            "username": "input.person.login"
+          }
+        }
+      ]
+    },
+    {
+      "key": "joining",
+      "title": "Invite them to the GitHub organisation",
+      "recipe": "someone_joining",
+      "sign_in": "(present(conn.base_url) ? origin(conn.base_url).replace('://api.', '://') : 'https://github.com') + '/' + conn.organisation",
+      "steps": [
+        {
+          "key": "invited",
+          "title": "Check that they are not invited yet",
+          "action": "list_invitations",
+          "input": {"email": "input.email"},
+          "taken": "out.count > 0 ? input.email : ''"
+        },
+        {
+          "key": "teams",
+          "title": "Look up the teams of the colleague",
+          "action": "check_teams",
+          "input": {"team_slugs": "input.colleague.groups + input.colleague.admin_groups"},
+          "when": "input.colleague.found && size(input.colleague.groups + input.colleague.admin_groups) > 0",
+          "optional": true,
+          "show": {
+            "label": "Teams of the colleague",
+            "rows": "out.teams",
+            "columns": [
+              {"label": "Team", "value": "row.name"},
+              {
+                "label": "In the invitation",
+                "value": "!row.admin && row.slug in input.colleague.groups && !row.above.exists(a, a in input.colleague.admin_groups) ? 'yes' : 'no, it gives administrator rights'"
+              }
+            ]
+          }
+        },
+        {
+          "key": "create",
+          "title": "Invite them, with the same teams",
+          "action": "invite_member",
+          "input": {
+            "email": "input.email",
+            "role": "'member'",
+            "team_slugs": "get(steps.teams, 'out.teams', []).filter(t, !t.admin && t.slug in input.colleague.groups && !t.above.exists(a, a in input.colleague.admin_groups)).map(t, t.slug)"
+          },
+          "undo": {"action": "cancel_invitation", "input": {"invitation_id": "out.invitation_id"}}
+        }
+      ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their teams",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "mine",
+          "title": "Look up the teams they leave",
+          "action": "check_teams",
+          "input": {"team_slugs": "input.person.old_groups + input.person.old_admin_groups"},
+          "when": "size(input.person.old_groups + input.person.old_admin_groups) > 0",
+          "show": {
+            "label": "Teams they leave",
+            "rows": "out.teams",
+            "columns": [
+              {"label": "Team", "value": "row.name"},
+              {
+                "label": "Administrator rights",
+                "value": "row.slug in input.person.old_admin_groups || (row.admin || row.above.exists(a, a.matches(r'(^|[^a-z0-9])([a-z0-9]*admins?[0-9]*|admin[a-hj-z][a-z0-9]*|[a-z0-9]*administra(t[eo]|do)[a-z0-9]*|owners?|root|wheel|sudo|sudoers|superusers?)($|[^a-z0-9])'))) ? 'yes' : 'no'"
+              }
+            ]
+          }
+        },
+        {
+          "key": "theirs",
+          "title": "Look up the teams they join",
+          "action": "check_teams",
+          "input": {"team_slugs": "input.person.new_groups + input.person.new_admin_groups"},
+          "when": "size(input.person.new_groups + input.person.new_admin_groups) > 0",
+          "show": {
+            "label": "Teams they join",
+            "rows": "out.teams",
+            "columns": [
+              {"label": "Team", "value": "row.name"},
+              {
+                "label": "Administrator rights",
+                "value": "row.slug in input.person.new_admin_groups || (row.admin || row.above.exists(a, a.matches(r'(^|[^a-z0-9])([a-z0-9]*admins?[0-9]*|admin[a-hj-z][a-z0-9]*|[a-z0-9]*administra(t[eo]|do)[a-z0-9]*|owners?|root|wheel|sudo|sudoers|superusers?)($|[^a-z0-9])'))) ? 'yes' : 'no'"
+              }
+            ]
+          }
+        },
+        {
+          "key": "leave",
+          "title": "Take them out of the old teams",
+          "action": "remove_from_team",
+          "each": "get(steps.mine, 'out.teams', []).filter(t, !(t.admin || t.above.exists(a, a.matches(r'(^|[^a-z0-9])([a-z0-9]*admins?[0-9]*|admin[a-hj-z][a-z0-9]*|[a-z0-9]*administra(t[eo]|do)[a-z0-9]*|owners?|root|wheel|sudo|sudoers|superusers?)($|[^a-z0-9])'))) && t.slug in input.person.old_groups).map(t, t.slug)",
+          "optional": true,
+          "input": {"team_slug": "item", "username": "input.person.login"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "remove_from_team",
+          "each": "get(steps.mine, 'out.teams', []).filter(t, t.slug in input.person.old_admin_groups || (t.admin || t.above.exists(a, a.matches(r'(^|[^a-z0-9])([a-z0-9]*admins?[0-9]*|admin[a-hj-z][a-z0-9]*|[a-z0-9]*administra(t[eo]|do)[a-z0-9]*|owners?|root|wheel|sudo|sudoers|superusers?)($|[^a-z0-9])'))) && t.slug in input.person.old_groups).map(t, t.slug)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"team_slug": "item", "username": "input.person.login"}
+        },
+        {
+          "key": "join",
+          "title": "Add them to the new teams",
+          "action": "add_to_team",
+          "each": "get(steps.theirs, 'out.teams', []).filter(t, !(t.admin || t.above.exists(a, a.matches(r'(^|[^a-z0-9])([a-z0-9]*admins?[0-9]*|admin[a-hj-z][a-z0-9]*|[a-z0-9]*administra(t[eo]|do)[a-z0-9]*|owners?|root|wheel|sudo|sudoers|superusers?)($|[^a-z0-9])'))) && t.slug in input.person.new_groups).map(t, t.slug)",
+          "optional": true,
+          "after_failure": true,
+          "input": {"team_slug": "item", "username": "input.person.login"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "add_to_team",
+          "each": "get(steps.theirs, 'out.teams', []).filter(t, t.slug in input.person.new_admin_groups || (t.admin || t.above.exists(a, a.matches(r'(^|[^a-z0-9])([a-z0-9]*admins?[0-9]*|admin[a-hj-z][a-z0-9]*|[a-z0-9]*administra(t[eo]|do)[a-z0-9]*|owners?|root|wheel|sudo|sudoers|superusers?)($|[^a-z0-9])'))) && t.slug in input.person.new_groups).map(t, t.slug)",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"team_slug": "item", "username": "input.person.login"}
+        }
       ]
     }
   ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "Members",
+        "action": "list_members",
+        "input": {
+          "with_two_step": "true"
+        },
+        "rows": "out.members",
+        "next": {"input": "page", "value": "out.next_page"},
+        "fields": {"id": "row.id", "title": "row.login", "login": "row.login", "admin": "row.admin",
+        "two_step": "row.two_step"}
+      },
+      {
+        "kind": "group",
+        "label": "Teams",
+        "action": "list_teams",
+        "rows": "out.teams",
+        "next": {"input": "page", "value": "out.next_page"},
+        "fields": {"id": "row.slug", "title": "row.name"},
+        "facts": [{"label": "Visibility", "value": "row.privacy"}],
+        "members": {
+          "action": "list_direct_team_members",
+          "input": {"team_slug": "group.id"},
+          "rows": "out.members",
+          "next": {"input": "after", "value": "out.next_after"},
+          "member": "row.login"
+        }
+      },
+      {
+        "kind": "issue",
+        "label": "Issues and pull requests",
+        "action": "list_issues",
+        "rows": "out.issues",
+        "next": {"input": "page", "value": "out.next_page"},
+        "since": {"input": "since", "format": "rfc3339"},
+        "fields": {
+          "id": "row.id",
+          "title": "row.title",
+          "ref": "row.number",
+          "within": "row.repository",
+          "state": "row.state",
+          "open": "row.state == 'open'",
+          "created": "row.created",
+          "updated": "row.updated",
+          "url": "row.url"
+        },
+        "facts": [
+          {"label": "Type", "value": "row.type"},
+          {"label": "Repository", "value": "row.repository"}
+        ],
+        "links": [
+          {"label": "Author", "kind": "person", "value": "row.author"},
+          {"label": "Assignees", "kind": "person", "value": "row.assignees"}
+        ]
+      },
+      {
+        "kind": "other",
+        "label": "Repositories",
+        "action": "list_repositories",
+        "rows": "out.repositories",
+        "next": {"input": "page", "value": "out.next_page"},
+        "fields": {"id": "row.id", "title": "row.repository", "url": "row.url", "updated": "row.updated"},
+        "facts": [
+          {"label": "Visibility", "value": "row.visibility"},
+          {"label": "Archived", "value": "row.archived ? 'yes' : 'no'"}
+        ]
+      }
+    ]
+  },
   "translations": {
     "ro": {
-      "Invite and remove people in your GitHub organisation, manage teams, and open and comment on issues.": "Invită și elimină persoane din organizația ta GitHub, gestionează echipe și deschide și comentează probleme.",
-      "Access token (classic)": "Token de acces (classic)",
-      "A personal access token made for the account incentru acts as. It lets incentru manage the organisation's members and teams and work with issues. You can delete it at any time on the same page.": "Un token personal de acces creat pentru contul în numele căruia acționează incentru. Lasă incentru să gestioneze membrii și echipele organizației și să lucreze cu probleme. Îl poți șterge oricând, pe aceeași pagină.",
-      "Your profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token → Generate new token (classic): type incentru as the note, tick admin:org and repo, then click Generate token.": "Poza ta de profil → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token → Generate new token (classic): scrie incentru ca notă, bifează admin:org și repo, apoi apasă Generate token.",
+      "Issue": "Problema",
+      "Pick the issue or pull request, or type its number.": "Alege problema sau cererea de îmbinare ori scrie numărul ei.",
+      "Filled in when you pick the issue; otherwise pick it or type its name.": "Se completează când alegi problema; altfel alege-l sau scrie numele lui.",
+      "Security alerts in code": "Alerte de securitate în cod",
+      "Open security alerts in {system}: {count}": "Alerte de securitate deschise în {system}: {count}",
+      "Manage the people, teams, repositories and releases of your GitHub organisation, and its issues, pull requests and security alerts.": "Gestionează persoanele, echipele, depozitele și lansările organizației tale GitHub, precum și problemele, cererile de îmbinare și alertele ei de securitate.",
       "Make one in GitHub": "Creează unul în GitHub",
       "Organisation": "Organizația",
       "The name of your organisation, as it appears in its address: github.com/<name>.": "Numele organizației tale, așa cum apare în adresa ei: github.com/<name>.",
@@ -444,13 +2931,7 @@
       "https://github.example.org/api/v3": "https://github.example.org/api/v3",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
-      "Sign in to GitHub with an account that is an owner of the organisation, or make a separate account for incentru and ask an owner to make it one.": "Conectează-te în GitHub cu un cont care este proprietar al organizației sau creează un cont separat pentru incentru și roagă un proprietar să-l facă proprietar.",
-      "Open your profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic) and click Generate new token (classic).": "Deschide poza ta de profil → Settings → Developer settings → Personal access tokens → Tokens (classic) și apasă Generate new token (classic).",
-      "Type incentru as the note and tick admin:org (to manage members and teams) and repo (to open and comment on issues).": "Scrie incentru ca notă și bifează admin:org (pentru gestionarea membrilor și echipelor) și repo (pentru deschiderea și comentarea problemelor).",
-      "Click Generate token and copy it: GitHub shows it only once. Paste it here with the organisation name.": "Apasă Generate token și copiază tokenul: GitHub îl arată o singură dată. Lipește-l aici împreună cu numele organizației.",
-      "If the organisation uses SAML single sign-on, open the token in your list of tokens and click Configure SSO, then Authorize next to the organisation.": "Dacă organizația folosește SAML single sign-on, deschide tokenul în lista ta de tokenuri și apasă Configure SSO, apoi Authorize lângă organizație.",
       "GitHub did not accept the token, or it lacks a permission.": "GitHub nu a acceptat tokenul sau îi lipsește o permisiune.",
-      "Check that the token has not expired or been deleted under Settings → Developer settings → Personal access tokens, and that it has the admin:org and repo scopes. The account must be an owner of the organisation. If the organisation uses SAML single sign-on, authorise the token for it with Configure SSO.": "Verifică dacă tokenul nu a expirat și nu a fost șters în Settings → Developer settings → Personal access tokens și dacă are scope-urile admin:org și repo. Contul trebuie să fie proprietar al organizației. Dacă organizația folosește SAML single sign-on, autorizează tokenul pentru ea cu Configure SSO.",
       "A setting is missing.": "Lipsește o setare.",
       "Give an access token and the name of your organisation.": "Scrie un token de acces și numele organizației tale.",
       "GitHub cannot find this organisation.": "GitHub nu găsește această organizație.",
@@ -468,7 +2949,318 @@
       "List members": "Listează membrii",
       "List teams": "Listează echipele",
       "Remove from a team": "Scoate dintr-o echipă",
-      "Remove a member": "Elimină un membru"
+      "Remove a member": "Elimină un membru",
+      "List a team's members": "Listează membrii unei echipe",
+      "List repositories": "Listează depozitele",
+      "List issues and pull requests": "Listează problemele și cererile de îmbinare",
+      "Members": "Membri",
+      "Teams": "Echipe",
+      "Issues and pull requests": "Probleme și cereri de îmbinare",
+      "Repositories": "Depozite",
+      "Visibility": "Vizibilitate",
+      "Type": "Tip",
+      "Repository": "Depozit",
+      "Author": "Autor",
+      "Assignees": "Persoane asignate",
+      "Archived": "Arhivat",
+      "List open pull requests": "Listează cererile de îmbinare deschise",
+      "List failed workflow runs": "Listează rulările eșuate",
+      "List open security alerts": "Listează alertele de securitate deschise",
+      "Get a repository": "Obține un depozit",
+      "Make a repository public": "Fă public un depozit",
+      "Make a repository private": "Fă privat un depozit",
+      "Show a branch's protection": "Arată protecția unei ramuri",
+      "Protect a branch": "Protejează o ramură",
+      "Remove a branch's protection": "Elimină protecția unei ramuri",
+      "List releases": "Listează lansările",
+      "Create a release": "Creează o lansare",
+      "You can make the repository private again, but anyone may have copied it while it was public.": "Poți face depozitul din nou privat, dar oricine l-ar fi putut copia cât a fost public.",
+      "Making the repository public again does not bring back the stars and watchers it lost.": "Dacă faci depozitul din nou public, stelele și urmăritorii pierduți nu revin.",
+      "The rules are deleted and cannot be brought back. Protect a branch sets basic rules again; set the rest in GitHub, under Settings → Branches.": "Regulile sunt șterse și nu pot fi readuse. „Protejează o ramură” pune din nou regulile de bază; pe celelalte le setezi în GitHub, la Settings → Branches.",
+      "Delete the release in GitHub to undo it. Once published, the people watching may have been notified, and its tag stays until you delete it too.": "Șterge lansarea în GitHub ca să anulezi acțiunea. După publicare, persoanele care urmăresc pot fi deja notificate, iar tagul rămâne până îl ștergi și pe el.",
+      "public": "public",
+      "private": "privat",
+      "Stars": "Stele",
+      "removed": "eliminate",
+      "Protection": "Protecție",
+      "on": "activată",
+      "off": "dezactivată",
+      "Approvals needed": "Aprobări necesare",
+      "Checks that must pass": "Verificări obligatorii",
+      "Who can push": "Cine poate trimite modificări",
+      "only some people or teams": "doar unele persoane sau echipe",
+      "everyone with write access": "oricine are drept de scriere",
+      "Release": "Lansare",
+      "published": "publicată",
+      "draft": "ciornă",
+      "Made from": "Creată din",
+      "Notes": "Note",
+      "Find forgotten pull requests": "Găsește cererile de îmbinare uitate",
+      "In {system}, list the open pull requests nobody has touched in the last month, with their repository and author. Suggest what to do with each.": "În {system}, listează cererile de îmbinare deschise pe care nu le-a atins nimeni în ultima lună, cu depozitul și autorul lor. Propune ce să facem cu fiecare.",
+      "See what failed in the builds": "Vezi ce a eșuat în rulări",
+      "In {system}, list the workflow runs that failed in the last week, grouped by repository, and point out the workflows that keep failing.": "În {system}, listează rulările eșuate din ultima săptămână, grupate pe depozite, și arată-mi fluxurile care eșuează mereu.",
+      "Review the open security alerts": "Verifică alertele de securitate deschise",
+      "In {system}, summarise the open security alerts by repository and severity, and say which to fix first.": "În {system}, rezumă alertele de securitate deschise pe depozite și gravitate și spune pe care să le rezolvăm întâi.",
+      "Invite a person to the organisation by email address or GitHub username. They join once they accept.": "Invită o persoană în organizație după adresa de email sau numele de utilizator GitHub. Intră după ce acceptă.",
+      "Their email address or GitHub username": "Adresa de email sau numele de utilizator GitHub",
+      "Role": "Rol",
+      "Member: sees and works on the repositories their teams give them": "Membru: vede și lucrează în depozitele la care îi dau acces echipele",
+      "Owner: can change everything in the organisation": "Proprietar: poate schimba orice în organizație",
+      "Send the invitation by email": "Trimite invitația pe email",
+      "Invite their GitHub account": "Invită contul GitHub al persoanei",
+      "Add someone to a team": "Adaugă pe cineva într-o echipă",
+      "Put a member of the organisation in a team, so they get the team's access to its repositories.": "Pune un membru al organizației într-o echipă, ca să primească accesul echipei la depozitele ei.",
+      "Who to add": "Pe cine adaugi",
+      "Team": "Echipă",
+      "As in the team's address, such as platform-team.": "Ca în adresa echipei, de exemplu platform-team.",
+      "Add them to the team": "Adaugă persoana în echipă",
+      "Take someone out of a team": "Scoate pe cineva dintr-o echipă",
+      "Who to take out": "Pe cine scoți",
+      "Take them out of the team": "Scoate persoana din echipă",
+      "Remove them from the GitHub organisation": "Elimină persoana din organizația GitHub",
+      "Find their teams": "Găsește echipele persoanei",
+      "Their teams": "Echipele persoanei",
+      "Remove them from the organisation (no undo)": "Elimină persoana din organizație (fără anulare)",
+      "Failing workflow runs": "Rulări de workflow eșuate",
+      "Workflow runs in {system} that failed since yesterday: {count}": "Rulări de workflow din {system} care au eșuat de ieri încoace: {count}",
+      "Pull requests untouched for a month": "Pull request-uri neatinse de o lună",
+      "Pull requests in {system} that haven't changed for a month: {count}": "Pull request-uri din {system} care nu s-au schimbat de o lună: {count}",
+      "List the organisation's members, its teams and who is in each team.": "Listează membrii organizației, echipele ei și cine face parte din fiecare echipă.",
+      "List the members": "Listează membrii",
+      "Members (at most 100)": "Membri (cel mult 100)",
+      "Username": "Nume de utilizator",
+      "Owner": "Proprietar",
+      "List the teams": "Listează echipele",
+      "Teams (at most 100)": "Echipe (cel mult 100)",
+      "See who is in each team": "Vezi cine face parte din fiecare echipă",
+      "Who is in each team (at most 100 a team)": "Cine face parte din fiecare echipă (cel mult 100 pe echipă)",
+      "Remove a person from the organisation, with their access to its repositories. It cannot be undone.": "Elimină o persoană din organizație, împreună cu accesul ei la depozite. Nu se poate anula.",
+      "Who is leaving": "Cine pleacă",
+      "List the open pull requests that have not changed since a day you pick, the longest untouched first.": "Listează pull request-urile deschise nemodificate dintr-o zi aleasă de tine, cele mai vechi primele.",
+      "Not changed since": "Nemodificate din",
+      "Pull requests with no change since the start of this day are listed.": "Sunt listate pull request-urile fără nicio modificare de la începutul acestei zile.",
+      "Find the forgotten pull requests": "Găsește pull request-urile uitate",
+      "Forgotten pull requests (at most 100, the longest untouched first)": "Pull request-uri uitate (cel mult 100, cele mai vechi primele)",
+      "Number": "Număr",
+      "Title": "Titlul",
+      "Draft": "Ciornă",
+      "Last changed": "Ultima schimbare",
+      "Count the workflow runs that failed since a day, by repository, with the names of the workflows.": "Numără rulările de workflow eșuate dintr-o zi încoace, pe depozite, cu numele workflow-urilor.",
+      "Failed since": "Eșuate de la",
+      "Runs that failed from the start of this day until now are counted.": "Sunt numărate rulările eșuate de la începutul acestei zile până acum.",
+      "Find the failed runs": "Găsește rulările eșuate",
+      "Failed runs by repository (the newest 20 of each of up to 50)": "Rulări eșuate pe depozit (ultimele 20 din fiecare, cel mult 50 de depozite)",
+      "Failed runs": "Rulări eșuate",
+      "Workflows": "Workflow-uri",
+      "Latest": "Cea mai recentă",
+      "Could not be read": "Nu s-a putut citi",
+      "List the organisation's open security alerts, with their repository and severity.": "Listează alertele de securitate deschise ale organizației, cu depozitul și gravitatea.",
+      "List the open security alerts": "Listează alertele de securitate deschise",
+      "Open security alerts (at most 300 of each kind)": "Alerte de securitate deschise (cel mult 300 din fiecare fel)",
+      "Kind": "Tip",
+      "Severity": "Gravitate",
+      "Problem": "Problemă",
+      "Package": "Pachet",
+      "Open since": "Deschisă din",
+      "Could not be checked": "Nu s-a putut verifica",
+      "In the team": "În echipă",
+      "yes": "da",
+      "no": "nu",
+      "Member": "Membru",
+      "owner": "proprietar",
+      "member": "membru",
+      "Page": "Pagina",
+      "Only for a long list: the next page to show.": "Doar pentru o listă lungă: pagina următoare de afișat.",
+      "Type admin or member to see only those; leave empty to see everyone.": "Scrie admin sau member ca să-i vezi doar pe aceia; lasă gol ca să-i vezi pe toți.",
+      "How many": "Câte",
+      "How many to show on a page; 100 when left empty.": "Câte se afișează pe o pagină; 100 dacă lași gol.",
+      "The GitHub username of the person to invite; leave empty to invite by email.": "Numele de utilizator GitHub al persoanei invitate; lasă gol ca să inviți prin e-mail.",
+      "Email": "E-mail",
+      "The address to invite, used only when there is no username.": "Adresa la care trimiți invitația, folosită doar când nu dai un nume de utilizator.",
+      "Type admin to make them an owner; empty means an ordinary member.": "Scrie admin ca să devină proprietar; dacă lași gol, devine membru obișnuit.",
+      "Person": "Persoana",
+      "Who to remove from the organisation.": "Pe cine elimini din organizație.",
+      "The team whose members you want.": "Echipa ai cărei membri îi vrei.",
+      "Which repositories to show; all when left empty.": "Ce depozite se afișează; toate dacă lași gol.",
+      "All": "Toate",
+      "Public": "Publice",
+      "Private": "Private",
+      "Since": "Din",
+      "Only those changed since this time, such as 2026-01-31T00:00:00Z.": "Doar cele modificate din acest moment, de exemplu 2026-01-31T00:00:00Z.",
+      "The team they join.": "Echipa în care intră.",
+      "Who to add to the team.": "Pe cine adaugi în echipă.",
+      "Type maintainer to let them manage the team; empty means member.": "Scrie maintainer ca să poată administra echipa; dacă lași gol, devine membru.",
+      "The team they leave.": "Echipa din care iese.",
+      "Who to take out of the team.": "Pe cine scoți din echipă.",
+      "A short line saying what the issue is about.": "Un rând scurt care spune despre ce este problema.",
+      "Description": "Descrierea",
+      "The details of the issue.": "Detaliile problemei.",
+      "Labels": "Etichete",
+      "The names of the labels to put on it.": "Numele etichetelor pe care i le pui.",
+      "Who will work on it.": "Cine se va ocupa de ea.",
+      "Comment": "Comentariul",
+      "What you want to say.": "Ce vrei să spui.",
+      "Unchanged since": "Neschimbate din",
+      "Only those with no change since this day.": "Doar cele fără nicio modificare din această zi.",
+      "Lists open pull requests of the organisation or one repository, longest untouched first, skipping archived ones. At most 1000 are listed; total can be higher.": "Listează cererile de îmbinare deschise ale organizației sau ale unui depozit, începând cu cele neatinse de cel mai mult timp, fără cele arhivate. Arată cel mult 1000; totalul poate fi mai mare.",
+      "The first day to look at.": "Prima zi verificată.",
+      "Which alerts to show; all when left empty.": "Ce alerte se afișează; toate dacă lași gol.",
+      "Vulnerable dependencies": "Dependențe vulnerabile",
+      "Problems in code": "Probleme în cod",
+      "Exposed secrets": "Secrete expuse",
+      "Reads a repository: public, private or internal, default branch, whether archived, and its star and fork counts.": "Citește un depozit: public, privat sau intern, ramura implicită, dacă e arhivat și câte stele și copii (fork) are.",
+      "Makes a repository public: anyone can read its code, history, issues and pull requests. First check for passwords, keys or private data, in old versions too.": "Face un depozit public: oricine îi poate citi codul, istoricul, problemele și cererile de îmbinare. Verifică întâi să nu conțină parole, chei sau date private, nici în versiunile vechi.",
+      "Makes a repository private, for people with access only. GitHub removes its stars and watchers; forks made while it was public stay public.": "Face un depozit privat, doar pentru cine are acces. GitHub îi șterge stelele și urmăritorii; copiile (fork) făcute cât era public rămân publice.",
+      "Branch": "Ramura",
+      "The name of the branch, such as main.": "Numele ramurii, de exemplu main.",
+      "Shows whether a branch is protected and how: approvals, checks, admins, force push and deletion. Rulesets are not shown, so rules may still apply.": "Arată dacă o ramură e protejată și cum: aprobări, verificări, administratori, force push și ștergere. Nu arată seturile de reguli (rulesets), care se pot totuși aplica.",
+      "Approvals": "Aprobări",
+      "How many approvals a pull request needs, 0 to 6; 1 when left empty.": "De câte aprobări are nevoie o cerere de îmbinare, între 0 și 6; 1 dacă lași gol.",
+      "Removes a branch's protection rules, so anyone with write access can push, force push or delete it. Rulesets stay.": "Elimină regulile de protecție ale unei ramuri: oricine poate scrie în depozit poate trimite în ea, face force push sau o poate șterge. Seturile de reguli (rulesets) rămân.",
+      "How many to show on a page; 30 when left empty.": "Câte se afișează pe o pagină; 30 dacă lași gol.",
+      "Tag": "Tag",
+      "The tag of the release, such as v2.4.0.": "Tagul lansării, de exemplu v2.4.0.",
+      "Create tag from": "Creează tagul din",
+      "A branch or commit, used when the tag does not exist; the default branch when left empty.": "O ramură sau un commit, folosit când tagul nu există; ramura implicită dacă lași gol.",
+      "Leave empty to use the tag as the title.": "Lasă gol ca titlul să fie tagul.",
+      "Release notes": "Notele lansării",
+      "What is new in this release; Markdown works.": "Ce aduce nou lansarea; poți folosi Markdown.",
+      "Turn off to publish at once; on when left empty.": "Dezactivează ca să publici imediat; activ dacă lași gol.",
+      "Pre-release": "Versiune preliminară",
+      "Marks it as not ready for production.": "O marchează ca nepregătită pentru producție.",
+      "Creates a release, by default a draft only people with write access see. Publishing it notifies release watchers and creates the tag if missing.": "Creează o lansare, implicit ca ciornă, văzută doar de cine poate scrie. La publicare sunt anunțați cei care urmăresc lansările și se creează tagul dacă lipsește.",
+      "Lists the members of the organisation, a page at a time, with whether each is an owner (admin). It reads at most 1000 owners.": "Listează membrii organizației, pagină cu pagină, și arată care sunt proprietari (admin). Citește cel mult 1000 de proprietari.",
+      "Invites a person to the organisation, by GitHub username or by email.": "Invită o persoană în organizație, după numele de utilizator GitHub sau după e-mail.",
+      "Removes a person from the organisation, with their access to its repositories.": "Scoate o persoană din organizație, împreună cu accesul ei la depozitele acesteia.",
+      "Lists the teams of the organisation, a page at a time.": "Listează echipele organizației, pagină cu pagină.",
+      "Lists the members of a team, a page at a time.": "Listează membrii unei echipe, pagină cu pagină.",
+      "Lists the repositories of the organisation, a page at a time.": "Listează depozitele organizației, pagină cu pagină.",
+      "Lists the issues and pull requests of the organisation's repositories that the access token can see, a page at a time.": "Listează problemele și cererile de îmbinare din depozitele organizației pe care tokenul de acces le poate vedea, pagină cu pagină.",
+      "Adds a person to a team, or changes their role in it.": "Adaugă o persoană într-o echipă sau îi schimbă rolul în ea.",
+      "Removes a person from a team.": "Scoate o persoană dintr-o echipă.",
+      "Opens an issue in a repository.": "Deschide o problemă într-un depozit.",
+      "Adds a comment to an issue or pull request.": "Adaugă un comentariu la o problemă sau la o cerere de îmbinare.",
+      "Lists the releases of a repository, newest first, a page at a time. Drafts are included when the account can write to the repository.": "Listează lansările unui depozit, cele mai noi primele, pagină cu pagină. Ciornele apar dacă contul poate scrie în depozit.",
+      "Lists open security alerts (dependencies, code, secrets), up to 300 of each, never the secret itself. Kinds not checked are listed as unavailable, with why.": "Listează alertele de securitate deschise (dependențe, cod, secrete), cel mult 300 din fiecare, fără secretul găsit. Arată ce nu a putut verifica și de ce.",
+      "Protects an unprotected branch: pull requests with approvals, no force push or deletion; admins can bypass. Refuses a protected one: see its protection.": "Protejează o ramură neprotejată: cere cereri de îmbinare cu aprobări și blochează force push și ștergerea; administratorii pot trece peste. Refuză o ramură deja protejată.",
+      "Lists failed GitHub Actions runs since a day, the 20 newest per repository (default: 50 last pushed to). It says what was left out or unreadable.": "Listează rulările GitHub Actions eșuate dintr-o zi încoace, cele mai noi 20 din fiecare depozit; implicit în cele 50 actualizate cel mai recent. Spune dacă a omis ceva sau n-a putut citi.",
+      "List invitations": "Listează invitațiile",
+      "Cancel an invitation": "Anulează o invitație",
+      "Invite them to the GitHub organisation": "Invită-l în organizația GitHub",
+      "Shows only the invitation sent to this address; leave empty for all.": "Arată doar invitația trimisă la această adresă; lasă gol pentru toate.",
+      "The teams they join when they accept; only when inviting by email.": "Echipele în care intră când acceptă; doar la invitarea prin e-mail.",
+      "Invitation": "Invitație",
+      "The invitation's number, as \"List invitations\" shows it.": "Numărul invitației, așa cum îl arată „Listează invitațiile”.",
+      "Invite them again to undo it.": "Invită-l din nou ca să anulezi.",
+      "Check that they are not invited yet": "Verifică dacă nu a fost deja invitat",
+      "Look up the teams of the colleague": "Caută echipele colegului",
+      "Teams of the colleague": "Echipele colegului",
+      "In the invitation": "În invitație",
+      "Invite them, with the same teams": "Invită-l, cu aceleași echipe",
+      "Check teams for administrator rights": "Verifică drepturile de administrator ale echipelor",
+      "The teams to check, up to 200.": "Echipele de verificat, cel mult 200.",
+      "Cancels an invitation nobody has accepted yet. Needs an owner of the organisation.": "Anulează o invitație pe care nu a acceptat-o încă nimeni. Necesită un proprietar al organizației.",
+      "Reads teams and the teams above them, and says which hold an organisation role that gives administrator rights, their own or from a team above. Teams that no longer exist are left out. Needs an owner of the organisation.": "Citește echipele și echipele de deasupra lor și arată care au un rol în organizație care dă drepturi de administrator, al lor sau al unei echipe de deasupra. Echipele care nu mai există nu apar. Necesită un proprietar al organizației.",
+      "Lists the invitations to the organisation that nobody has accepted yet, or only the one sent to an email address. Needs an owner of the organisation.": "Listează invitațiile în organizație pe care nu le-a acceptat încă nimeni sau doar pe cea trimisă la o adresă de e-mail. Necesită un proprietar al organizației.",
+      "See someone's role in a team": "Vezi rolul cuiva într-o echipă",
+      "Set someone's role in a team": "Setează rolul cuiva într-o echipă",
+      "Remove a person from a team. They stay in the organisation.": "Scoate o persoană dintr-o echipă. Rămâne în organizație.",
+      "Take them out of each team": "Scoate persoana din fiecare echipă",
+      "Undoing gives back the role they had before. Someone who has left the organisation since then gets a new invitation. An invitation sent by adding them stays open until you cancel it.": "Anularea îi dă înapoi rolul de dinainte. Cine a ieșit între timp din organizație primește o invitație nouă. O invitație trimisă prin adăugare rămâne deschisă până o anulezi.",
+      "Says whether a person is in a team and with which role, with the names of both. An invitation they have not accepted yet has the state pending.": "Spune dacă o persoană este într-o echipă și cu ce rol și arată numele persoanei și al echipei. O invitație încă neacceptată are starea pending.",
+      "Gives a person the role member or maintainer in a team, adding them if needed; none takes them out.": "Dă unei persoane rolul de membru sau de administrator al unei echipe și o adaugă dacă e nevoie; none o scoate din echipă.",
+      "The team to look in.": "Echipa în care cauți.",
+      "Who to look for in the team.": "Pe cine să cauți în echipă.",
+      "The team to change.": "Echipa de schimbat.",
+      "Whose role to set.": "Cui îi setezi rolul.",
+      "A maintainer can manage the team; the last choice takes them out of it.": "Un administrator poate gestiona echipa; ultima opțiune scoate persoana din ea.",
+      "Maintainer": "Administrator al echipei",
+      "Not in the team": "Nu este în echipă",
+      "maintainer": "administrator al echipei",
+      "invited": "invitat",
+      "To undo it, set the role back to the one they had before.": "Ca să anulezi, setează din nou rolul avut înainte.",
+      "Access token": "Token de acces",
+      "A token GitHub makes for the account incentru acts as, limited to one organisation and to the permissions you see on its page. A classic token with the scopes admin:org and repo works too. You can delete it at any time on the same page.": "Un token pe care GitHub îl creează pentru contul în numele căruia acționează incentru, limitat la o singură organizație și la permisiunile pe care le vezi pe pagina lui. Merge și un token clasic cu scope-urile admin:org și repo. Îl poți șterge oricând, pe aceeași pagină.",
+      "Your profile picture → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. The link opens that page with the organisation and the permissions filled in.": "Poza ta de profil → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. Linkul deschide pagina cu organizația și permisiunile completate.",
+      "Type the organisation's name, sign in to GitHub as an owner of the organisation and open the page with the link by the token field.": "Scrie numele organizației, conectează-te în GitHub ca proprietar al organizației și deschide pagina cu linkul de lângă câmpul tokenului.",
+      "The organisation and the permissions are filled in. Under Repository access choose All repositories, then click Generate token and copy it: GitHub shows it only once. It lasts 366 days.": "Organizația și permisiunile sunt completate. La Repository access alege All repositories, apoi apasă Generate token și copiază tokenul: GitHub îl arată o singură dată. Este valabil 366 de zile.",
+      "What each permission is for: Members manages people and teams, Custom organization roles shows who has which role, Administration changes who can see a repository and protects branches, Contents makes releases, Issues shows and changes issues, Pull requests and Actions only show those, and the three alerts permissions show security alerts. Remove the ones you don't want incentru to use.": "La ce folosește fiecare permisiune: Members gestionează persoane și echipe, Custom organization roles arată cine ce rol are, Administration schimbă cine poate vedea un depozit și protejează ramuri, Contents creează lansări, Issues arată și modifică probleme, Pull requests și Actions doar le arată pe acestea, iar cele trei permisiuni pentru alerte arată alertele de securitate. Scoate-le pe cele pe care nu vrei să le folosească incentru.",
+      "A token of someone who is not an owner may wait for an owner's approval: organisation → Settings → Personal access tokens → Pending requests.": "Tokenul cuiva care nu este proprietar poate aștepta aprobarea unui proprietar: organizație → Settings → Personal access tokens → Pending requests.",
+      "If the organisation doesn't allow fine-grained tokens, make a classic one at https://github.com/settings/tokens/new?scopes=admin:org,repo&description=incentru. With SAML single sign-on, also authorise it for the organisation with Configure SSO.": "Dacă organizația nu permite tokenuri fine-grained, creează unul clasic la https://github.com/settings/tokens/new?scopes=admin:org,repo&description=incentru. Cu SAML single sign-on, autorizează-l și pentru organizație cu Configure SSO.",
+      "Check that the token has not expired or been deleted under Settings → Developer settings → Personal access tokens. A fine-grained token must belong to this organisation, have the permission this needs, and be approved by an owner if the organisation asks for that. A classic token needs the scopes admin:org and repo, and Configure SSO if the organisation uses SAML single sign-on. The account must be an owner of the organisation.": "Verifică dacă tokenul nu a expirat și nu a fost șters în Settings → Developer settings → Personal access tokens. Un token fine-grained trebuie să aparțină acestei organizații, să aibă permisiunea necesară și să fie aprobat de un proprietar dacă organizația cere asta. Un token clasic are nevoie de scope-urile admin:org și repo și de Configure SSO dacă organizația folosește SAML single sign-on. Contul trebuie să fie proprietar al organizației.",
+      "Change their teams": "Schimbă-i echipele",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Take them out of the old teams": "Scoate-l din echipele vechi",
+      "Add them to the new teams": "Adaugă-l în echipele noi",
+      "Look up the teams they leave": "Caută echipele pe care le părăsesc",
+      "Teams they leave": "Echipe pe care le părăsesc",
+      "Look up the teams they join": "Caută echipele în care intră",
+      "Teams they join": "Echipe în care intră",
+      "Administrator rights": "Drepturi de administrator",
+      "List a team's own members": "Listează membrii proprii ai unei echipe",
+      "Lists the people who were added to a team itself. The members of the teams under it, whom GitHub counts as members too, are left out.": "Listează persoanele adăugate chiar în echipă. Membrii echipelor de sub ea, pe care GitHub îi numără tot ca membri, sunt lăsați afară.",
+      "After": "După",
+      "Where the next page starts.": "De unde începe pagina următoare.",
+      "Show two-step sign-in": "Arată autentificarea în doi pași",
+      "Also say who signs in with a second step. Only an owner may see it.": "Spune și cine se autentifică în doi pași. Doar un proprietar poate vedea asta.",
+      "Can manage people and teams": "Poate gestiona persoanele și echipele",
+      "Can see security alerts": "Poate vedea alertele de securitate",
+      "Can see teams": "Poate vedea echipele",
+      "Can work with repositories and issues": "Poate lucra cu depozitele și problemele",
+      "Can't fully work with repositories and issues: the scope repo is missing": "Nu poate lucra pe deplin cu depozitele și problemele: lipsește scope-ul repo",
+      "Can't manage people and teams: the scope admin:org is missing": "Nu poate gestiona persoanele și echipele: lipsește scope-ul admin:org",
+      "Can't see all security alerts: permissions are missing": "Nu poate vedea toate alertele de securitate: lipsesc permisiuni",
+      "Can't see teams: the token lacks the permission Members, or an owner has not approved it yet": "Nu poate vedea echipele: tokenului îi lipsește permisiunea Members sau un proprietar nu l-a aprobat încă",
+      "Edit the token under Settings → Developer settings → Fine-grained tokens and add Members under Organization permissions, or ask an owner to approve it under the organisation → Settings → Personal access tokens → Pending requests.": "Editează tokenul în Settings → Developer settings → Fine-grained tokens și adaugă Members la Organization permissions sau cere-i unui proprietar să îl aprobe în pagina organizației → Settings → Personal access tokens → Pending requests.",
+      "Edit the token under Settings → Developer settings → Fine-grained tokens and add the missing permissions with Read-only access.": "Editează tokenul în Settings → Developer settings → Fine-grained tokens și adaugă permisiunile care lipsesc, cu acces Read-only.",
+      "Make a new token with the scopes admin:org and repo.": "Creează un token nou cu scope-urile admin:org și repo.",
+      "Reached the organisation": "S-a conectat la organizație",
+      "Pick it, or type its name or owner/name.": "Alege-l sau scrie numele lui ori proprietar/nume.",
+      "Pick it, or type its name; leave empty to look in all of them.": "Alege-l sau scrie numele lui; lasă gol ca să cauți în toate.",
+      "Pick them, or type their names, at most 50; leave empty for the 50 pushed to last.": "Alege-le sau scrie numele lor, cel mult 50; lasă gol pentru cele 50 actualizate cel mai recent."
     }
-  }
+  },
+  "watches": [
+    {
+      "key": "security_alerts",
+      "title": "Security alerts in code",
+      "topic": "security_alerts",
+      "read": {
+        "action": "security_alerts",
+        "input": {},
+        "items": "out.alerts.map(a, {'id': a.kind + '/' + text(a.repository) + '/' + string(a.number), 'title': text(a.repository) + ': ' + text(a.title)})"
+      },
+      "says": "Open security alerts in {system}: {count}",
+      "fix": "open_alerts"
+    },
+    {
+      "key": "failed_runs",
+      "title": "Failing workflow runs",
+      "topic": "runs_failing",
+      "read": {
+        "action": "failing_workflow_runs",
+        "input": {
+          "since": "day(now, -1)"
+        },
+        "items": "out.runs.map(r, {'id': text(r.repository) + '/' + text(r.run_id), 'title': text(r.repository) + ': ' + text(r.workflow)})"
+      },
+      "says": "Workflow runs in {system} that failed since yesterday: {count}",
+      "fix": "failed_runs"
+    },
+    {
+      "key": "old_pull_requests",
+      "title": "Pull requests untouched for a month",
+      "topic": "stale_changes",
+      "read": {
+        "action": "list_pull_requests",
+        "input": {
+          "not_updated_since": "day(now, -30)"
+        },
+        "items": "out.pull_requests.map(p, {'id': text(p.repository) + '#' + text(p.number), 'title': text(p.title)})"
+      },
+      "says": "Pull requests in {system} that haven't changed for a month: {count}",
+      "fix": "old_pull_requests"
+    }
+  ]
 }

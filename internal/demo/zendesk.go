@@ -313,6 +313,21 @@ func (a *API) zendesk(r *http.Request, path []string, in map[string]any) (map[st
 		return nil, nil
 	case "GET groups":
 		return numberedPage(r, "groups", helpdeskGroups), nil
+	case "GET groups/#":
+		for _, g := range helpdeskGroups {
+			if g["id"] == id {
+				return map[string]any{"group": g}, nil
+			}
+		}
+		return nil, zendeskNotFound
+	case "GET groups/#/users":
+		users := []*helpdeskUser{}
+		for _, m := range a.members {
+			if m.Group == id {
+				users = append(users, a.userByID(m.User))
+			}
+		}
+		return cursorPage(q, "users", users), nil
 	case "GET search", "GET search/count":
 		found, err := a.searchTickets(q.Get("query"))
 		if err != nil {

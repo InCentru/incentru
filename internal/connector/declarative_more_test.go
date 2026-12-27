@@ -79,10 +79,13 @@ func TestNextcloudManifestSendsTheOCSHeaderAndReadsItsMessages(t *testing.T) {
 }
 
 func TestGrafanaManifestPrefersTheTokenAndTreatsAnExistingMemberAsNoChange(t *testing.T) {
+	members := `[]`
 	f := newFakeService(t, func(w http.ResponseWriter, r *http.Request, body string) {
 		switch r.Method + " " + r.URL.Path {
 		case "GET /api/teams/search":
 			_, _ = w.Write([]byte(`{"teams":[{"id":4,"name":"Engineering"}]}`))
+		case "GET /api/teams/4/members":
+			_, _ = w.Write([]byte(members))
 		case "POST /api/teams/4/members":
 			w.WriteHeader(400)
 			_, _ = w.Write([]byte(`{"message":"User is already added to this team"}`))
@@ -93,9 +96,20 @@ func TestGrafanaManifestPrefersTheTokenAndTreatsAnExistingMemberAsNoChange(t *te
 		}
 	})
 	conn := map[string]any{"base_url": f.srv.URL, "token": "glsa_1", "username": "admin", "password": "pw"}
-	f.must(t, "grafana", "add_to_team", conn, map[string]any{"team": "Engineering", "user_id": "3"})
+	// Added by somebody else after the members were read: the answer says so, and it is no change.
+	out := f.must(t, "grafana", "add_to_team", conn, map[string]any{"team": "Engineering", "user_id": "3"})
 	f.last(t, `POST /api/teams/4/members | Bearer glsa_1 | {"userId":3}`)
-	out := f.must(t, "grafana", "find_user", conn, map[string]any{"login_or_email": "ada@example.org"})
+	if out["added"] != true || out["changed"] != false {
+		t.Fatalf("added meanwhile: %v", out)
+	}
+	// Already among the members: nothing is sent.
+	members = `[{"userId":3,"teamId":4,"login":"ada","permission":0}]`
+	out = f.must(t, "grafana", "add_to_team", conn, map[string]any{"team": "Engineering", "user_id": "3"})
+	f.last(t, `GET /api/teams/4/members | Bearer glsa_1 | `)
+	if out["added"] != true || out["changed"] != false {
+		t.Fatalf("already a member: %v", out)
+	}
+	out = f.must(t, "grafana", "find_user", conn, map[string]any{"login_or_email": "ada@example.org"})
 	if out["user_id"] != "3" || out["role"] != "Viewer" {
 		t.Fatalf("find: %v", out)
 	}

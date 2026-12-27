@@ -29,8 +29,9 @@ func TestBundledModulesMeetTheContract(t *testing.T) {
 	for _, e := range entries {
 		sub, _ := fs.Sub(modulesFS, "modules/"+e.Name())
 		for _, p := range CheckModule(sub) {
-			// The titles of a copied integration's inputs are written where it is maintained.
-			if !slices.Contains(coreModules, e.Name()) && strings.Contains(p.Message, "have no title") {
+			// The titles and names in a copied integration are written, and checked, where it is maintained.
+			if !slices.Contains(coreModules, e.Name()) &&
+				(strings.Contains(p.Message, "have no title") || strings.Contains(p.Message, "reads like a person's detail")) {
 				continue
 			}
 			t.Errorf("%s: %s", e.Name(), p)

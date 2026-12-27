@@ -1,13 +1,13 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 15,
   "key": "pagerduty",
   "name": "PagerDuty",
-  "version": "1.2.0",
+  "version": "1.12.0",
   "publisher": "incentru",
   "category": "alerts",
-  "description": "Raise PagerDuty alerts for the people on call, then acknowledge or resolve them.",
+  "description": "Raise PagerDuty alerts, then acknowledge or resolve them, see incidents and who is on call, and put services into maintenance.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#pagerduty",
   "logo": "logo.svg",
   "connection": {
@@ -16,7 +16,6 @@
         "key": "routing_key",
         "label": "Integration key",
         "type": "string",
-        "required": true,
         "group": "simple",
         "secret": true,
         "help": "The key of an Events API V2 integration on one PagerDuty service. It lets incentru send alerts to that service only.",
@@ -34,6 +33,33 @@
         "placeholder": "https://events.pagerduty.com"
       },
       {
+        "key": "api_token",
+        "label": "API access key",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "Only to read incidents, on-call and services and to start or end maintenance windows. A read-only key is enough for reading.",
+        "where": "Integrations → Developer Tools → API Access Keys → Create New API Key"
+      },
+      {
+        "key": "from_email",
+        "label": "Your email address in PagerDuty",
+        "type": "string",
+        "group": "simple",
+        "help": "The email address of a PagerDuty user. PagerDuty records that user as the one who started a maintenance window.",
+        "placeholder": "ops@example.org"
+      },
+      {
+        "key": "api_url",
+        "label": "API address",
+        "type": "url",
+        "group": "advanced",
+        "default": "https://api.pagerduty.com",
+        "pattern": "^https://",
+        "help": "Use https://api.eu.pagerduty.com for an account in the EU service region. Leave as it is otherwise.",
+        "placeholder": "https://api.pagerduty.com"
+      },
+      {
         "key": "timeout_s",
         "label": "Timeout (seconds)",
         "type": "integer",
@@ -48,39 +74,89 @@
       "Sign in to PagerDuty and open Services → Service Directory.",
       "Open the service that should receive the alerts, or create one.",
       "On its Integrations tab click Add another integration, choose Events API V2 and click Add.",
-      "Click the new integration, copy its Integration Key and paste it here."
+      "Click the new integration, copy its Integration Key and paste it here.",
+      "To read incidents, on-call and services or to start and end maintenance windows, also create an API access key under Integrations → Developer Tools → API Access Keys (read-only is enough for reading) and give the email address of a PagerDuty user."
     ],
     "problems": {
+      "denied": {
+        "title": "PagerDuty did not accept the API access key.",
+        "fix": "Create a new key under Integrations → Developer Tools → API Access Keys and paste it here. The integration key of a service is not an API access key."
+      },
       "invalid": {
-        "title": "This is not a PagerDuty integration key.",
-        "fix": "Copy the Integration Key of an Events API V2 integration, not an API access key or a Slack or email address. Find it under Services → Service Directory → your service → Integrations."
+        "title": "A PagerDuty key is missing or wrong.",
+        "fix": "To send alerts, paste the Integration Key of an Events API V2 integration, found under Services → Service Directory → your service → Integrations. To read incidents and on-call, paste an API access key from Integrations → API Access Keys in its own field."
       }
     }
   },
-  "capabilities": [],
+  "capabilities": ["test"],
   "privacy": {"outside_content": true, "preset": "hide-personal"},
   "actions": {
     "trigger_alert": {
       "title": "Trigger an alert",
-      "description": "Opens an alert, or adds to the open one with the same dedup key, on the service of the integration.",
+      "description": "Opens an alert, or adds to the open one with the same alert key, on the service of the integration.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "summary": {"type": "string", "description": "what is wrong, in one line"},
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "description": "what is wrong, in one line",
+            "x-help": "One line saying what is wrong."
+          },
           "severity": {
             "type": "string",
+            "title": "Severity",
+            "description": "how urgent it is; error by default",
+            "x-help": "Error when left empty.",
             "enum": ["critical", "error", "warning", "info"],
-            "description": "how urgent it is; error by default"
+            "x-options": {
+              "critical": "Critical",
+              "error": "Error",
+              "warning": "Warning",
+              "info": "For information"
+            }
           },
-          "source": {"type": "string", "description": "what raised the alert, such as a host name; InCentru by default"},
-          "dedup_key": {"type": "string", "description": "a key that groups events into one alert; one is made when empty"},
-          "component": {"type": "string", "description": "the part of the system that is affected"},
-          "group": {"type": "string", "description": "a logical grouping of components"},
-          "class": {"type": "string", "description": "the kind of event, such as disk-full"},
-          "details": {"description": "any extra detail to show on the alert"},
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "what raised the alert, such as a host name; InCentru by default",
+            "x-help": "What raised it, such as a server name; InCentru when left empty."
+          },
+          "dedup_key": {
+            "type": "string",
+            "title": "Alert key",
+            "description": "a key that groups events into one alert; one is made when empty",
+            "x-help": "Events with the same key join one alert; one is made when left empty."
+          },
+          "component": {
+            "type": "string",
+            "title": "Component",
+            "description": "the part of the system that is affected",
+            "x-help": "The part of the system that is affected."
+          },
+          "group": {
+            "type": "string",
+            "title": "Component group",
+            "description": "a logical grouping of components",
+            "x-help": "A wider group the component belongs to."
+          },
+          "class": {
+            "type": "string",
+            "title": "Event type",
+            "description": "the kind of event, such as disk-full",
+            "x-help": "Such as disk-full."
+          },
+          "details": {
+            "title": "Details",
+            "description": "any extra detail to show on the alert",
+            "x-help": "Anything else to show on the alert.",
+            "x-long": true
+          },
           "link": {
             "type": "string",
-            "description": "an address to attach to the alert, such as https://status.example.org"
+            "title": "Link",
+            "description": "an address to attach to the alert, such as https://status.example.org",
+            "x-help": "A web address to attach, such as https://status.example.org."
           }
         },
         "required": ["summary"]
@@ -103,6 +179,10 @@
       "require": ["summary"],
       "checks": [
         {
+          "if": "!present(conn.routing_key)",
+          "error": "'Sending alerts needs the integration key of an Events API V2 integration in the connection.'"
+        },
+        {
           "if": "!(text(input.severity) in ['critical', 'error', 'warning', 'info'])",
           "error": "'the severity is critical, error, warning or info'"
         }
@@ -115,7 +195,12 @@
           "json": "compact({'routing_key': text(conn.routing_key), 'event_action': 'trigger', 'dedup_key': text(first([input.dedup_key, call.idempotency_key])), 'client': 'InCentru', 'payload': compact({'summary': input.summary, 'source': text(input.source), 'severity': text(input.severity), 'component': input.component, 'group': input.group, 'class': input.class, 'custom_details': input.details}), 'links': present(input.link) ? dyn([{'href': input.link}]) : null})"
         }
       ],
-      "output": "{'dedup_key': get(r.send.body, 'dedup_key'), 'status': get(r.send.body, 'status'), 'triggered': true}"
+      "output": "{'dedup_key': get(r.send.body, 'dedup_key'), 'status': get(r.send.body, 'status'), 'triggered': true}",
+      "undo": {"action": "resolve_alert", "input": {"dedup_key": "out.dedup_key"}},
+      "preview": {
+        "target": "text(input.summary)",
+        "rows": "[{'field': 'Severity', 'before': '', 'after': text(input.severity)}] + (present(input.dedup_key) ? [{'field': 'Dedup key', 'before': '', 'after': text(input.dedup_key)}] : [])"
+      }
     },
     "acknowledge_alert": {
       "title": "Acknowledge an alert",
@@ -123,13 +208,24 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "dedup_key": {"type": "string", "description": "the dedup key of the alert, as trigger_alert returned it"}
+          "dedup_key": {
+            "type": "string",
+            "title": "Alert key",
+            "description": "the alert's dedup key, as trigger_alert returned it",
+            "x-help": "The key of the alert, as given when it was opened."
+          }
         },
         "required": ["dedup_key"]
       },
       "output_schema": {"type": "object", "properties": {"dedup_key": {"type": "string"}, "acknowledged": {"type": "boolean"}}},
       "classes": {"dedup_key": "identifier", "acknowledged": "organisational"},
       "require": ["dedup_key"],
+      "checks": [
+        {
+          "if": "!present(conn.routing_key)",
+          "error": "'Sending alerts needs the integration key of an Events API V2 integration in the connection.'"
+        }
+      ],
       "requests": [
         {
           "name": "send",
@@ -146,13 +242,24 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "dedup_key": {"type": "string", "description": "the dedup key of the alert, as trigger_alert returned it"}
+          "dedup_key": {
+            "type": "string",
+            "title": "Alert key",
+            "description": "the alert's dedup key, as trigger_alert returned it",
+            "x-help": "The key of the alert, as given when it was opened."
+          }
         },
         "required": ["dedup_key"]
       },
       "output_schema": {"type": "object", "properties": {"dedup_key": {"type": "string"}, "resolved": {"type": "boolean"}}},
       "classes": {"dedup_key": "identifier", "resolved": "organisational"},
       "require": ["dedup_key"],
+      "checks": [
+        {
+          "if": "!present(conn.routing_key)",
+          "error": "'Sending alerts needs the integration key of an Events API V2 integration in the connection.'"
+        }
+      ],
       "requests": [
         {
           "name": "send",
@@ -162,18 +269,727 @@
         }
       ],
       "output": "{'dedup_key': input.dedup_key, 'resolved': true}"
+    },
+    "list_incidents": {
+      "title": "List incidents",
+      "description": "Lists incidents, newest first, 100 a page; by default triggered or acknowledged, of any age. Filters by creation day (2026-12-01) or time with zone.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "statuses": {
+            "type": "array",
+            "title": "Statuses",
+            "description": "triggered, acknowledged, resolved; triggered and acknowledged when empty",
+            "x-help": "Triggered and acknowledged when none is chosen.",
+            "items": {
+              "type": "string",
+              "enum": ["triggered", "acknowledged", "resolved"],
+              "x-options": {"triggered": "Triggered", "acknowledged": "Acknowledged", "resolved": "Resolved"}
+            }
+          },
+          "service_ids": {
+            "type": "array",
+            "title": "Services",
+            "description": "only these services, such as PABC123; list_services gives them",
+            "x-help": "Only incidents of these services.",
+            "items": {"type": "string"},
+            "x-kind": "other",
+            "x-list": "Services"
+          },
+          "since": {
+            "type": "string",
+            "title": "From",
+            "description": "only incidents created from then on",
+            "x-help": "Incidents created from this day (2026-12-01) or time on."
+          },
+          "until": {
+            "type": "string",
+            "title": "To",
+            "description": "only incidents created before then; give since with it",
+            "x-help": "Incidents created before this; give From too."
+          },
+          "empty_without_key": {
+            "type": "boolean",
+            "title": "No access key",
+            "description": "give an empty list, rather than an error, when the connection has no API access key",
+            "x-help": "Shows an empty list instead of an error when the connection has no API access key.",
+            "x-more": true
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "the next_offset of the previous page",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "incidents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "incident_id": {"type": "string"},
+                "number": {"type": "integer"},
+                "title": {"type": "string"},
+                "status": {"type": "string"},
+                "urgency": {"type": "string"},
+                "priority": {"type": "string"},
+                "service": {"type": "string"},
+                "service_id": {"type": "string"},
+                "created": {"type": "string"},
+                "assigned_to": {"type": "array", "items": {"type": "string"}},
+                "url": {"type": "string"}
+              }
+            }
+          },
+          "next_offset": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "incident_id": "identifier",
+        "number": "identifier",
+        "title": "text",
+        "status": "organisational",
+        "urgency": "organisational",
+        "priority": "organisational",
+        "service": "organisational",
+        "service_id": "identifier",
+        "created": "organisational",
+        "assigned_to": "personal",
+        "url": "identifier",
+        "next_offset": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {
+        "statuses": ["triggered", "acknowledged"],
+        "service_ids": [],
+        "since": null,
+        "until": null,
+        "offset": 0,
+        "empty_without_key": false
+      },
+      "checks": [
+        {
+          "if": "!present(conn.api_token) && input.empty_without_key != true",
+          "error": "'This needs a PagerDuty API access key in the connection: create one under Integrations → API Access Keys. A read-only key is enough for reading.'"
+        },
+        {
+          "if": "input.statuses.exists(s, !(s in ['triggered', 'acknowledged', 'resolved']))",
+          "error": "'statuses are triggered, acknowledged or resolved'"
+        },
+        {
+          "if": "(present(input.since) && !text(input.since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2}))?$')) || (present(input.until) && !text(input.until).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2}))?$'))",
+          "error": "'Give since and until as a day, such as 2026-12-01, or a time with its time zone, such as 2026-12-01T09:00:00+02:00.'"
+        },
+        {
+          "if": "present(input.until) && !present(input.since)",
+          "error": "'Give since too: PagerDuty reads until only together with since.'"
+        }
+      ],
+      "vars": [{"name": "rest", "expr": "true"}],
+      "requests": [
+        {
+          "name": "list",
+          "when": "present(conn.api_token)",
+          "method": "GET",
+          "path": "'/incidents'",
+          "headers": {"accept": "'application/vnd.pagerduty+json;version=2'"},
+          "query": {
+            "statuses[]": "input.statuses",
+            "service_ids[]": "input.service_ids",
+            "since": "input.since",
+            "until": "input.until",
+            "date_range": "present(input.since) ? dyn(null) : 'all'",
+            "sort_by": "'created_at:desc'",
+            "limit": "100",
+            "offset": "int(input.offset)"
+          },
+          "after": [
+            {
+              "if": "r.list.status == 403",
+              "code": "permission_denied",
+              "error": "'PagerDuty did not let this API access key do this: a read-only key can only read, and a user key can do only what its user may do.'"
+            }
+          ]
+        }
+      ],
+      "output": "!present(conn.api_token) ? {'incidents': [], 'next_offset': null, 'count': 0} : cel.bind(xs, objects(get(r.list.body, 'incidents')), {'incidents': xs.map(i, {'incident_id': get(i, 'id'), 'number': get(i, 'incident_number'), 'title': get(i, 'title'), 'status': get(i, 'status'), 'urgency': get(i, 'urgency'), 'priority': get(i, 'priority.summary'), 'service': get(i, 'service.summary'), 'service_id': get(i, 'service.id'), 'created': get(i, 'created_at'), 'assigned_to': objects(get(i, 'assignments', [])).map(a, text(get(a, 'assignee.summary'))), 'url': get(i, 'html_url')}), 'next_offset': r.list.body.more == true ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
+    },
+    "who_is_on_call": {
+      "title": "Show who is on call",
+      "description": "Shows who is on call now per escalation policy and level, with schedule (empty if direct) and shift end (empty if none). 100 a page.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "escalation_policy_ids": {
+            "type": "array",
+            "title": "Escalation policy IDs",
+            "description": "only these escalation policies",
+            "x-help": "Only these escalation policies, one ID on each line.",
+            "items": {"type": "string"}
+          },
+          "schedule_ids": {
+            "type": "array",
+            "title": "Schedule IDs",
+            "description": "only these schedules",
+            "x-help": "Only these on-call schedules, one ID on each line.",
+            "items": {"type": "string"}
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "the next_offset of the previous page",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "oncalls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "person": {"type": "string"},
+                "email": {"type": "string"},
+                "user_id": {"type": "string"},
+                "policy": {"type": "string"},
+                "policy_id": {"type": "string"},
+                "schedule": {"type": "string"},
+                "level": {"type": "integer"},
+                "start": {"type": "string"},
+                "end": {"type": "string"}
+              }
+            }
+          },
+          "next_offset": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "person": "personal",
+        "email": "personal",
+        "user_id": "identifier",
+        "policy": "organisational",
+        "policy_id": "identifier",
+        "schedule": "organisational",
+        "level": "organisational",
+        "start": "organisational",
+        "end": "organisational",
+        "next_offset": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {"escalation_policy_ids": [], "schedule_ids": [], "offset": 0},
+      "checks": [
+        {
+          "if": "!present(conn.api_token)",
+          "error": "'This needs a PagerDuty API access key in the connection: create one under Integrations → API Access Keys. A read-only key is enough for reading.'"
+        }
+      ],
+      "vars": [{"name": "rest", "expr": "true"}],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/oncalls'",
+          "headers": {"accept": "'application/vnd.pagerduty+json;version=2'"},
+          "query": {
+            "earliest": "'true'",
+            "include[]": "['users']",
+            "escalation_policy_ids[]": "input.escalation_policy_ids",
+            "schedule_ids[]": "input.schedule_ids",
+            "limit": "100",
+            "offset": "int(input.offset)"
+          },
+          "after": [
+            {
+              "if": "r.list.status == 403",
+              "code": "permission_denied",
+              "error": "'PagerDuty did not let this API access key do this: a read-only key can only read, and a user key can do only what its user may do.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(xs, objects(get(r.list.body, 'oncalls')), cel.bind(os, xs.map(o, {'person': first([get(o, 'user.name'), get(o, 'user.summary')]), 'email': get(o, 'user.email'), 'user_id': get(o, 'user.id'), 'policy': get(o, 'escalation_policy.summary'), 'policy_id': get(o, 'escalation_policy.id'), 'schedule': get(o, 'schedule.summary'), 'level': get(o, 'escalation_level'), 'start': get(o, 'start'), 'end': get(o, 'end')}).sortBy(o, text(o.policy) + '/' + string(int(first([o.level, 0])) + 1000)), {'oncalls': os, 'next_offset': r.list.body.more == true ? dyn(int(input.offset) + size(xs)) : null, 'count': size(os)}))"
+    },
+    "list_services": {
+      "title": "List services",
+      "description": "Lists services with ID and status (active, warning, critical, maintenance or disabled), 100 a page, optionally filtered by name.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "text the service name contains",
+            "x-help": "Text the service name contains."
+          },
+          "empty_without_key": {
+            "type": "boolean",
+            "title": "No access key",
+            "description": "give an empty list, rather than an error, when the connection has no API access key",
+            "x-help": "Shows an empty list instead of an error when the connection has no API access key.",
+            "x-more": true
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "the next_offset of the previous page",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "service_id": {"type": "string"},
+                "service": {"type": "string"},
+                "status": {"type": "string"},
+                "escalation_policy": {"type": "string"},
+                "url": {"type": "string"}
+              }
+            }
+          },
+          "next_offset": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "service_id": "identifier",
+        "service": "organisational",
+        "status": "organisational",
+        "escalation_policy": "organisational",
+        "url": "identifier",
+        "next_offset": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {"query": null, "offset": 0, "empty_without_key": false},
+      "checks": [
+        {
+          "if": "!present(conn.api_token) && input.empty_without_key != true",
+          "error": "'This needs a PagerDuty API access key in the connection: create one under Integrations → API Access Keys. A read-only key is enough for reading.'"
+        }
+      ],
+      "vars": [{"name": "rest", "expr": "true"}],
+      "requests": [
+        {
+          "name": "list",
+          "when": "present(conn.api_token)",
+          "method": "GET",
+          "path": "'/services'",
+          "headers": {"accept": "'application/vnd.pagerduty+json;version=2'"},
+          "query": {"query": "input.query", "limit": "100", "offset": "int(input.offset)"},
+          "after": [
+            {
+              "if": "r.list.status == 403",
+              "code": "permission_denied",
+              "error": "'PagerDuty did not let this API access key do this: a read-only key can only read, and a user key can do only what its user may do.'"
+            }
+          ]
+        }
+      ],
+      "output": "!present(conn.api_token) ? {'services': [], 'next_offset': null, 'count': 0} : cel.bind(xs, objects(get(r.list.body, 'services')), {'services': xs.map(s, {'service_id': get(s, 'id'), 'service': get(s, 'name'), 'status': get(s, 'status'), 'escalation_policy': get(s, 'escalation_policy.summary'), 'url': get(s, 'html_url')}), 'next_offset': r.list.body.more == true ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
+    },
+    "list_maintenance_windows": {
+      "title": "List maintenance windows",
+      "description": "Lists maintenance windows, open ones (ongoing or to come) by default, 100 a page. While one is on, its services create no incidents.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "string",
+            "title": "Which windows",
+            "description": "open, ongoing, future, past or all; open when empty",
+            "x-help": "Open (ongoing or still to come) when left empty.",
+            "enum": ["open", "ongoing", "future", "past", "all"],
+            "x-options": {
+              "open": "Ongoing or to come",
+              "ongoing": "Ongoing",
+              "future": "Future",
+              "past": "Past",
+              "all": "All"
+            }
+          },
+          "service_ids": {
+            "type": "array",
+            "title": "Services",
+            "description": "only windows on these services",
+            "x-help": "Only windows on these services.",
+            "items": {"type": "string"},
+            "x-kind": "other",
+            "x-list": "Services"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "the next_offset of the previous page",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "windows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "window_id": {"type": "string"},
+                "description": {"type": "string"},
+                "start": {"type": "string"},
+                "end": {"type": "string"},
+                "services": {"type": "array", "items": {"type": "string"}},
+                "service_ids": {"type": "array", "items": {"type": "string"}},
+                "created_by": {"type": "string"}
+              }
+            }
+          },
+          "next_offset": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "window_id": "identifier",
+        "description": "text",
+        "start": "organisational",
+        "end": "organisational",
+        "services": "organisational",
+        "service_ids": "identifier",
+        "created_by": "personal",
+        "next_offset": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {"filter": "open", "service_ids": [], "offset": 0},
+      "checks": [
+        {
+          "if": "!present(conn.api_token)",
+          "error": "'This needs a PagerDuty API access key in the connection: create one under Integrations → API Access Keys. A read-only key is enough for reading.'"
+        },
+        {
+          "if": "!(input.filter in ['open', 'ongoing', 'future', 'past', 'all'])",
+          "error": "\"'filter' must be open, ongoing, future, past or all\""
+        }
+      ],
+      "vars": [{"name": "rest", "expr": "true"}],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/maintenance_windows'",
+          "headers": {"accept": "'application/vnd.pagerduty+json;version=2'"},
+          "query": {
+            "filter": "input.filter == 'all' ? dyn(null) : input.filter",
+            "service_ids[]": "input.service_ids",
+            "limit": "100",
+            "offset": "int(input.offset)"
+          },
+          "after": [
+            {
+              "if": "r.list.status == 403",
+              "code": "permission_denied",
+              "error": "'PagerDuty did not let this API access key do this: a read-only key can only read, and a user key can do only what its user may do.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(xs, objects(get(r.list.body, 'maintenance_windows')), {'windows': xs.map(w, {'window_id': get(w, 'id'), 'description': get(w, 'description'), 'start': get(w, 'start_time'), 'end': get(w, 'end_time'), 'services': objects(get(w, 'services', [])).map(s, text(get(s, 'summary'))), 'service_ids': objects(get(w, 'services', [])).map(s, text(get(s, 'id'))), 'created_by': get(w, 'created_by.summary')}), 'next_offset': r.list.body.more == true ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
+    },
+    "get_maintenance_window": {
+      "title": "Get a maintenance window",
+      "description": "Reads one maintenance window: its services, when it starts and ends, and its description.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "window_id": {
+            "type": "string",
+            "title": "Window ID",
+            "description": "the window ID, such as PW98YIO; list_maintenance_windows gives it",
+            "x-help": "The ID shown in the list of maintenance windows, such as PW98YIO."
+          }
+        },
+        "required": ["window_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "window_id": {"type": "string"},
+          "description": {"type": "string"},
+          "start": {"type": "string"},
+          "end": {"type": "string"},
+          "services": {"type": "array", "items": {"type": "string"}},
+          "service_ids": {"type": "array", "items": {"type": "string"}},
+          "created_by": {"type": "string"}
+        }
+      },
+      "classes": {
+        "window_id": "identifier",
+        "description": "text",
+        "start": "organisational",
+        "end": "organisational",
+        "services": "organisational",
+        "service_ids": "identifier",
+        "created_by": "personal"
+      },
+      "require": ["window_id"],
+      "checks": [
+        {
+          "if": "!present(conn.api_token)",
+          "error": "'This needs a PagerDuty API access key in the connection: create one under Integrations → API Access Keys. A read-only key is enough for reading.'"
+        }
+      ],
+      "vars": [{"name": "rest", "expr": "true"}],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/maintenance_windows/' + seg(input.window_id)",
+          "headers": {"accept": "'application/vnd.pagerduty+json;version=2'"},
+          "after": [
+            {
+              "if": "r.get.status == 403",
+              "code": "permission_denied",
+              "error": "'PagerDuty did not let this API access key do this: a read-only key can only read, and a user key can do only what its user may do.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(w, obj(get(r.get.body, 'maintenance_window')), {'window_id': get(w, 'id'), 'description': get(w, 'description'), 'start': get(w, 'start_time'), 'end': get(w, 'end_time'), 'services': objects(get(w, 'services', [])).map(s, text(get(s, 'summary'))), 'service_ids': objects(get(w, 'services', [])).map(s, text(get(s, 'id'))), 'created_by': get(w, 'created_by.summary')})"
+    },
+    "start_maintenance_window": {
+      "title": "Start a maintenance window",
+      "description": "Stops incidents and paging for services, for some hours or until a time, from now or a set start. Needs a PagerDuty user's email set up.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "service_ids": {
+            "type": "array",
+            "title": "Services",
+            "description": "the services, 1 to 50, such as PABC123; list_services gives them",
+            "x-help": "The services to put into maintenance, 1 to 50.",
+            "items": {"type": "string"},
+            "x-kind": "other",
+            "x-list": "Services"
+          },
+          "until": {
+            "type": "string",
+            "title": "Until",
+            "description": "when it ends, with seconds and the time zone, such as 2026-12-18T09:00:00+02:00; give this or hours",
+            "x-help": "Such as: 2026-12-18T09:00:00+02:00, with seconds and time zone; or give Hours instead."
+          },
+          "hours": {
+            "type": "integer",
+            "title": "Hours",
+            "description": "how many hours it lasts from now, 1 to 720; give this or until, and leave start empty",
+            "x-help": "How long from now, 1 to 720; use this or “Until”, with “Start” empty."
+          },
+          "start": {
+            "type": "string",
+            "title": "Start",
+            "description": "when it starts, in the same form; now when empty",
+            "x-help": "Such as: 2026-12-18T09:00:00+02:00, with seconds and time zone; now when left empty."
+          },
+          "description": {
+            "type": "string",
+            "title": "Reason",
+            "description": "why, such as Database upgrade",
+            "x-help": "Why, such as Database upgrade.",
+            "x-long": true
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "window_id": {"type": "string"},
+          "description": {"type": "string"},
+          "start": {"type": "string"},
+          "end": {"type": "string"},
+          "services": {"type": "array", "items": {"type": "string"}},
+          "service_ids": {"type": "array", "items": {"type": "string"}},
+          "created_by": {"type": "string"}
+        }
+      },
+      "classes": {
+        "window_id": "identifier",
+        "description": "text",
+        "start": "organisational",
+        "end": "organisational",
+        "services": "organisational",
+        "service_ids": "identifier",
+        "created_by": "personal"
+      },
+      "defaults": {"service_ids": [], "until": null, "hours": null, "start": null, "description": null},
+      "checks": [
+        {
+          "if": "!present(conn.api_token)",
+          "error": "'This needs a PagerDuty API access key in the connection: create one under Integrations → API Access Keys. A read-only key is enough for reading.'"
+        },
+        {
+          "if": "!present(conn.from_email)",
+          "error": "'Starting a maintenance window needs the email address of a PagerDuty user in the connection (Your email address in PagerDuty).'"
+        },
+        {"if": "size(input.service_ids) < 1 || size(input.service_ids) > 50", "error": "'Give 1 to 50 service IDs.'"},
+        {
+          "if": "input.service_ids.exists(x, !text(x).matches('^[A-Z0-9]+$'))",
+          "error": "'The IDs in service_ids look like PXXXXXX: list_services and the other list actions give them.'"
+        },
+        {"if": "present(input.until) == present(input.hours)", "error": "'Give either until or hours.'"},
+        {
+          "if": "present(input.hours) && (int(input.hours) < 1 || int(input.hours) > 720)",
+          "error": "'hours is from 1 to 720.'"
+        },
+        {
+          "if": "present(input.hours) && present(input.start)",
+          "error": "'hours counts from now: give until when you give start.'"
+        },
+        {
+          "if": "(present(input.until) && !text(input.until).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$')) || (present(input.start) && !text(input.start).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$'))",
+          "error": "'Give until and start with seconds and the time zone, such as 2026-12-18T09:00:00+02:00.'"
+        }
+      ],
+      "vars": [{"name": "rest", "expr": "true"}],
+      "requests": [
+        {
+          "name": "clock",
+          "when": "present(input.hours)",
+          "method": "GET",
+          "path": "'/maintenance_windows'",
+          "headers": {"accept": "'application/vnd.pagerduty+json;version=2'"},
+          "query": {"limit": "1"},
+          "after": [
+            {
+              "if": "r.clock.status == 403",
+              "code": "permission_denied",
+              "error": "'PagerDuty did not let this API access key do this: a read-only key can only read, and a user key can do only what its user may do.'"
+            },
+            {
+              "if": "size(text(get(r.clock.headers, 'date', '')).split(' ')) != 6",
+              "error": "'PagerDuty did not say what time it is: give until instead of hours.'"
+            }
+          ]
+        },
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/maintenance_windows'",
+          "headers": {"accept": "'application/vnd.pagerduty+json;version=2'", "from": "text(conn.from_email)"},
+          "json": "{'maintenance_window': compact({'type': 'maintenance_window', 'start_time': present(input.start) ? input.start : '2020-01-01T00:00:00Z', 'end_time': (present(input.hours) ? cel.bind(d, text(get(r.clock.headers, 'date', '')).split(' '), cel.bind(m, 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(d[2]) / 3 + 1, string(timestamp(d[3] + '-' + (m < 10 ? '0' : '') + string(m) + '-' + d[1] + 'T' + d[4] + 'Z') + duration(string(int(input.hours)) + 'h')))) : text(input.until)), 'description': input.description, 'services': input.service_ids.map(s, {'id': s, 'type': 'service_reference'})})}",
+          "ok_status": [400],
+          "after": [
+            {
+              "if": "r.create.status == 403",
+              "code": "permission_denied",
+              "error": "'PagerDuty did not let this API access key do this: a read-only key can only read, and a user key can do only what its user may do.'"
+            },
+            {
+              "if": "r.create.status == 400",
+              "error": "'PagerDuty refused the maintenance window: ' + text(get(r.create.body, 'error.message', 'bad request')) + (type(get(r.create.body, 'error.errors')) == list ? ': ' + joinPresent(get(r.create.body, 'error.errors'), '; ') : '') + '. Check that until is later than now and that every service ID exists.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(w, obj(get(r.create.body, 'maintenance_window')), {'window_id': get(w, 'id'), 'description': get(w, 'description'), 'start': get(w, 'start_time'), 'end': get(w, 'end_time'), 'services': objects(get(w, 'services', [])).map(s, text(get(s, 'summary'))), 'service_ids': objects(get(w, 'services', [])).map(s, text(get(s, 'id'))), 'created_by': get(w, 'created_by.summary')})",
+      "preview": {
+        "read": "list_services",
+        "input": "{}",
+        "target": "cel.bind(ss, before == null ? [] : objects(get(before, 'services', [])).filter(s, input.service_ids.exists(i, text(i) == text(get(s, 'service_id')))), size(ss) == size(input.service_ids) && size(ss) > 0 ? ss.map(s, text(get(s, 'service'))).join(', ') : (size(input.service_ids) == 1 ? '1 service' : string(size(input.service_ids)) + ' services'))",
+        "rows": "[{'field': 'Services', 'before': '', 'after': input.service_ids}, present(input.hours) ? {'field': 'Hours', 'before': '', 'after': string(int(input.hours))} : {'field': 'Until', 'before': '', 'after': text(input.until)}]"
+      },
+      "undo": {"action": "end_maintenance_window", "input": {"window_id": "out.window_id"}}
+    },
+    "end_maintenance_window": {
+      "title": "End a maintenance window",
+      "description": "Ends a running maintenance window or deletes a future one; its services page people again at once. A window already over cannot be ended.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "window_id": {
+            "type": "string",
+            "title": "Window ID",
+            "description": "the window ID, such as PW98YIO; list_maintenance_windows gives it",
+            "x-help": "The ID shown in the list of maintenance windows, such as PW98YIO."
+          }
+        },
+        "required": ["window_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"window_id": {"type": "string"}, "ended": {"type": "boolean"}}
+      },
+      "classes": {"window_id": "identifier", "ended": "organisational"},
+      "require": ["window_id"],
+      "checks": [
+        {
+          "if": "!present(conn.api_token)",
+          "error": "'This needs a PagerDuty API access key in the connection: create one under Integrations → API Access Keys. A read-only key is enough for reading.'"
+        }
+      ],
+      "vars": [{"name": "rest", "expr": "true"}],
+      "requests": [
+        {
+          "name": "end",
+          "method": "DELETE",
+          "path": "'/maintenance_windows/' + seg(input.window_id)",
+          "headers": {"accept": "'application/vnd.pagerduty+json;version=2'"},
+          "ok_status": [405],
+          "after": [
+            {
+              "if": "r.end.status == 403",
+              "code": "permission_denied",
+              "error": "'PagerDuty did not let this API access key do this: a read-only key can only read, and a user key can do only what its user may do.'"
+            },
+            {
+              "if": "r.end.status == 405",
+              "code": "conflict",
+              "error": "'This maintenance window is already over: PagerDuty cannot end or delete a past window.'"
+            }
+          ]
+        }
+      ],
+      "output": "{'window_id': input.window_id, 'ended': true}",
+      "preview": {
+        "read": "get_maintenance_window",
+        "input": "{'window_id': input.window_id}",
+        "target": "before == null ? text(input.window_id) : (present(get(before, 'description')) ? text(get(before, 'description')) : text(input.window_id))",
+        "rows": "before == null ? [{'field': 'Maintenance', 'before': '', 'after': 'Ended'}] : [{'field': 'Services', 'before': get(before, 'services'), 'after': get(before, 'services')}, {'field': 'Maintenance', 'before': text(get(before, 'start')) + ' – ' + text(get(before, 'end')), 'after': 'Ended'}]"
+      },
+      "undo": false,
+      "undo_note": "Start a new maintenance window for the same services to undo it."
     }
   },
   "checks": [
     {
-      "if": "!present(conn.routing_key)",
-      "error": "'A PagerDuty connection needs the integration key of an Events API v2 integration'"
+      "if": "!present(conn.routing_key) && !present(conn.api_token)",
+      "error": "'A PagerDuty connection needs the integration key of an Events API V2 integration, an API access key, or both'"
     }
   ],
-  "base_url": "trimRight(text(first([conn.base_url, 'https://events.pagerduty.com'])), '/') + '/v2'",
+  "base_url": "get(v, 'rest', false) == true ? trimRight(text(first([conn.api_url, 'https://api.pagerduty.com'])), '/') : trimRight(text(first([conn.base_url, 'https://events.pagerduty.com'])), '/') + '/v2'",
   "timeout_s": "first([conn.timeout_s, 30])",
-  "auth": [],
-  "error_message": "cel.bind(m, get(body, 'message'), cel.bind(e, get(body, 'errors'), type(m) == string ? (type(e) == list && size(e) > 0 ? m + ': ' + joinPresent(e, '; ') : m) : ''))",
+  "auth": [
+    {"when": "get(v, 'rest', false) == true", "type": "header", "header": "Authorization", "value": "'Token token=' + text(conn.api_token)"}
+  ],
+  "error_message": "cel.bind(m, get(body, 'message', get(body, 'error.message')), cel.bind(e, get(body, 'errors', get(body, 'error.errors')), type(m) == string ? (type(e) == list && size(e) > 0 ? m + ': ' + joinPresent(e, '; ') : m) : ''))",
+  "test": {
+    "vars": [{"name": "rest", "expr": "true"}],
+    "requests": [{"name": "abilities", "when": "present(conn.api_token)", "method": "GET", "path": "'/abilities'", "headers": {"accept": "'application/vnd.pagerduty+json;version=2'"}}],
+    "output": "{'ok': true, 'api_key_checked': 'abilities' in r, 'note': 'abilities' in r ? 'The API access key works. The integration key can be checked only by sending an alert.' : 'The integration key can be checked only by sending an alert.'}"
+  },
   "tasks": [
     {
       "key": "raise_alert",
@@ -181,6 +997,47 @@
       "request": "In {system}, open an alert saying the example.org website is down, with the dedup key website-down.",
       "actions": [
         "trigger_alert"
+      ],
+      "description": "Open an alert on the service of the integration key, which pages who is on call. It can be undone.",
+      "inputs": [
+        {
+          "key": "summary",
+          "label": "What is wrong",
+          "help": "In one line, such as The website example.org is down.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "severity",
+          "label": "How urgent",
+          "type": "choice",
+          "options": [
+            {"value": "critical", "label": "Critical"},
+            {"value": "error", "label": "Error"},
+            {"value": "warning", "label": "Warning"},
+            {"value": "info", "label": "For information"}
+          ],
+          "default": "error"
+        },
+        {
+          "key": "dedup_key",
+          "label": "Name for this alert",
+          "help": "Optional, such as website-down. Use the same name to close the alert later. If an alert with this name is already open, this one is added to it, and undoing closes it.",
+          "type": "text"
+        }
+      ],
+      "steps": [
+        {
+          "key": "raise",
+          "title": "Open the alert",
+          "action": "trigger_alert",
+          "input": {
+            "summary": "input.summary.trim()",
+            "severity": "input.severity",
+            "dedup_key": "input.dedup_key.trim() == '' ? dyn(null) : dyn(input.dedup_key.trim())"
+          },
+          "expect": "out.triggered"
+        }
       ]
     },
     {
@@ -189,12 +1046,187 @@
       "request": "In {system}, resolve the alert with the dedup key website-down; the website is back.",
       "actions": [
         "resolve_alert"
+      ],
+      "description": "Close an alert that incentru or another tool opened, by its name.",
+      "inputs": [
+        {
+          "key": "dedup_key",
+          "label": "Name of the alert",
+          "help": "The name it was opened with, such as website-down. PagerDuty calls it the dedup key.",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "resolve",
+          "title": "Close the alert",
+          "action": "resolve_alert",
+          "input": {"dedup_key": "input.dedup_key.trim()"}
+        }
+      ]
+    },
+    {
+      "key": "on_call_now",
+      "title": "See who is on call",
+      "request": "In {system}, show who is on call now and list the incidents that are still open.",
+      "actions": [
+        "who_is_on_call",
+        "list_incidents"
+      ],
+      "description": "Show who is on call now, until when, and the incidents that are still open.",
+      "steps": [
+        {
+          "key": "oncall",
+          "title": "See who is on call",
+          "action": "who_is_on_call",
+          "input": {},
+          "show": {
+            "label": "On call now (at most 100)",
+            "rows": "out.oncalls",
+            "columns": [
+              {"label": "Person", "value": "row.person"},
+              {"label": "Escalation policy", "value": "row.policy"},
+              {"label": "Level", "value": "row.level"},
+              {"label": "Schedule", "value": "row.schedule"},
+              {
+                "label": "Until (UTC)",
+                "value": "present(row.end) ? text(row.end).substring(0, 16).replace('T', ' ') : ''"
+              }
+            ]
+          }
+        },
+        {
+          "key": "incidents",
+          "title": "List the open incidents",
+          "action": "list_incidents",
+          "input": {},
+          "after_failure": true,
+          "show": {
+            "label": "Open incidents (at most 100)",
+            "rows": "out.incidents",
+            "columns": [
+              {"label": "Incident", "value": "'#' + text(row.number)"},
+              {"label": "Title", "value": "row.title"},
+              {"label": "Status", "value": "row.status"},
+              {"label": "Urgency", "value": "row.urgency"},
+              {"label": "Service", "value": "row.service"},
+              {"label": "Assigned to", "value": "row.assigned_to.join(', ')"}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "maintenance",
+      "title": "Pause alerts for maintenance",
+      "request": "In {system}, put the Example Website service into maintenance until 22:00 tonight for a database upgrade.",
+      "actions": [
+        "list_services",
+        "start_maintenance_window"
+      ],
+      "description": "Put a service into maintenance for a few hours or until a time you choose: nobody is paged for it. It can be undone.",
+      "inputs": [
+        {"key": "service", "label": "Service", "type": "other", "required": true},
+        {"key": "hours", "label": "For how many hours", "type": "number", "default": 2},
+        {"key": "until", "label": "Or until", "help": "If you fill this in, the number of hours does not count.", "type": "datetime"},
+        {"key": "description", "label": "Why", "type": "text", "default": "Planned maintenance"}
+      ],
+      "steps": [
+        {
+          "key": "windows",
+          "title": "Look for maintenance already planned",
+          "action": "list_maintenance_windows",
+          "input": {"service_ids": "[input.service.id]"},
+          "show": {
+            "label": "Already planned for this service",
+            "rows": "out.windows",
+            "columns": [
+              {"label": "Why", "value": "row.description"},
+              {"label": "Services", "value": "row.services.join(', ')"},
+              {
+                "label": "From (UTC)",
+                "value": "present(row.start) ? text(row.start).substring(0, 16).replace('T', ' ') : ''"
+              },
+              {
+                "label": "Until (UTC)",
+                "value": "present(row.end) ? text(row.end).substring(0, 16).replace('T', ' ') : ''"
+              },
+              {"label": "Started by", "value": "row.created_by"}
+            ]
+          }
+        },
+        {
+          "key": "start",
+          "title": "Start the maintenance",
+          "action": "start_maintenance_window",
+          "when": "steps.windows.ok",
+          "input": {
+            "service_ids": "[input.service.id]",
+            "hours": "present(input.until) ? dyn(null) : dyn(int(input.hours))",
+            "until": "present(input.until) ? dyn(input.until) : dyn(null)",
+            "description": "input.description"
+          }
+        }
+      ]
+    },
+    {
+      "key": "end_maintenance",
+      "title": "End maintenance early",
+      "description": "End the maintenance a service is in now, so its alerts page people again. It cannot be undone.",
+      "inputs": [
+        {
+          "key": "service",
+          "label": "Service",
+          "help": "If the maintenance covers other services too, it ends for them as well.",
+          "type": "other",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "windows",
+          "title": "Find the maintenance",
+          "action": "list_maintenance_windows",
+          "input": {"service_ids": "[input.service.id]", "filter": "'ongoing'"},
+          "expect": "size(out.windows) > 0",
+          "show": {
+            "label": "Maintenance on now",
+            "rows": "out.windows",
+            "columns": [
+              {"label": "Why", "value": "row.description"},
+              {"label": "Services", "value": "row.services.join(', ')"},
+              {
+                "label": "From (UTC)",
+                "value": "present(row.start) ? text(row.start).substring(0, 16).replace('T', ' ') : ''"
+              },
+              {
+                "label": "Until (UTC)",
+                "value": "present(row.end) ? text(row.end).substring(0, 16).replace('T', ' ') : ''"
+              },
+              {"label": "Started by", "value": "row.created_by"}
+            ]
+          }
+        },
+        {
+          "key": "end",
+          "title": "End the maintenance",
+          "action": "end_maintenance_window",
+          "when": "steps.windows.ok",
+          "each": "steps.windows.out.windows",
+          "input": {"window_id": "item.window_id"}
+        }
       ]
     }
   ],
   "translations": {
     "ro": {
-      "Raise PagerDuty alerts for the people on call, then acknowledge or resolve them.": "Declanșează alerte PagerDuty pentru persoanele de gardă, apoi confirmă-le sau rezolvă-le.",
+      "Triggered": "Declanșate",
+      "Acknowledged": "Confirmate",
+      "Resolved": "Rezolvate",
+      "Triggered and acknowledged when none is chosen.": "Cele declanșate și confirmate, dacă nu alegi nimic.",
+      "Open incidents": "Incidente deschise",
+      "Open incidents in {system}: {count}": "Incidente deschise în {system}: {count}",
       "Integration key": "Cheie de integrare",
       "The key of an Events API V2 integration on one PagerDuty service. It lets incentru send alerts to that service only.": "Cheia unei integrări Events API V2 de pe un singur serviciu PagerDuty. Îi permite lui incentru să trimită alerte doar către acel serviciu.",
       "Services → Service Directory → your service → Integrations → Add another integration → Events API V2 → Add; then click the new integration to see its Integration Key.": "Services → Service Directory → serviciul tău → Integrations → Add another integration → Events API V2 → Add; apoi apasă pe integrarea nouă ca să vezi Integration Key.",
@@ -208,15 +1240,242 @@
       "Open the service that should receive the alerts, or create one.": "Deschide serviciul care trebuie să primească alertele sau creează unul.",
       "On its Integrations tab click Add another integration, choose Events API V2 and click Add.": "În fila Integrations apasă Add another integration, alege Events API V2 și apasă Add.",
       "Click the new integration, copy its Integration Key and paste it here.": "Apasă pe integrarea nouă, copiază Integration Key și lipește-o aici.",
-      "This is not a PagerDuty integration key.": "Aceasta nu este o cheie de integrare PagerDuty.",
-      "Copy the Integration Key of an Events API V2 integration, not an API access key or a Slack or email address. Find it under Services → Service Directory → your service → Integrations.": "Copiază Integration Key a unei integrări Events API V2, nu o cheie de acces API și nici o adresă Slack sau de e-mail. O găsești în Services → Service Directory → serviciul tău → Integrations.",
+      "A PagerDuty key is missing or wrong.": "O cheie PagerDuty lipsește sau este greșită.",
+      "To send alerts, paste the Integration Key of an Events API V2 integration, found under Services → Service Directory → your service → Integrations. To read incidents and on-call, paste an API access key from Integrations → API Access Keys in its own field.": "Ca să trimiți alerte, lipește Integration Key a unei integrări Events API V2, din Services → Service Directory → serviciul tău → Integrations. Ca să citești incidentele și gărzile, lipește o cheie de acces API din Integrations → API Access Keys în câmpul ei.",
       "Raise an alert": "Declanșează o alertă",
       "In {system}, open an alert saying the example.org website is down, with the dedup key website-down.": "În {system}, deschide o alertă care spune că site-ul example.org nu funcționează, cu cheia de deduplicare website-down.",
       "Close an alert": "Închide o alertă",
       "In {system}, resolve the alert with the dedup key website-down; the website is back.": "În {system}, rezolvă alerta cu cheia de deduplicare website-down; site-ul funcționează din nou.",
       "Acknowledge an alert": "Confirmă o alertă",
       "Resolve an alert": "Rezolvă o alertă",
-      "Trigger an alert": "Declanșează o alertă"
+      "Trigger an alert": "Declanșează o alertă",
+      "Raise PagerDuty alerts, then acknowledge or resolve them, see incidents and who is on call, and put services into maintenance.": "Declanșează alerte PagerDuty, apoi confirmă-le sau rezolvă-le, vezi incidentele și cine este de gardă și pune serviciile în mentenanță.",
+      "API access key": "Cheie de acces API",
+      "Only to read incidents, on-call and services and to start or end maintenance windows. A read-only key is enough for reading.": "Doar ca să citești incidentele, gărzile și serviciile și să pornești sau să oprești ferestre de mentenanță. O cheie doar pentru citire ajunge pentru citit.",
+      "Your email address in PagerDuty": "Adresa ta de e-mail în PagerDuty",
+      "The email address of a PagerDuty user. PagerDuty records that user as the one who started a maintenance window.": "Adresa de e-mail a unui utilizator PagerDuty. PagerDuty îl înregistrează pe acel utilizator ca fiind cel care a pornit o fereastră de mentenanță.",
+      "ops@example.org": "ops@example.org",
+      "API address": "Adresa API",
+      "Use https://api.eu.pagerduty.com for an account in the EU service region. Leave as it is otherwise.": "Folosește https://api.eu.pagerduty.com pentru un cont din regiunea UE. Altfel lasă-o cum este.",
+      "https://api.pagerduty.com": "https://api.pagerduty.com",
+      "PagerDuty did not accept the API access key.": "PagerDuty nu a acceptat cheia de acces API.",
+      "See who is on call": "Vezi cine este de gardă",
+      "In {system}, show who is on call now and list the incidents that are still open.": "În {system}, arată cine este de gardă acum și listează incidentele încă deschise.",
+      "Pause alerts for maintenance": "Oprește alertele pentru mentenanță",
+      "In {system}, put the Example Website service into maintenance until 22:00 tonight for a database upgrade.": "În {system}, pune serviciul Example Website în mentenanță până diseară la 22:00 pentru actualizarea bazei de date.",
+      "End a maintenance window": "Încheie o fereastră de mentenanță",
+      "Start a new maintenance window for the same services to undo it.": "Pornește o fereastră de mentenanță nouă pentru aceleași servicii ca să anulezi.",
+      "Maintenance": "Mentenanță",
+      "Ended": "Încheiată",
+      "Services": "Servicii",
+      "Until": "Până la",
+      "Get a maintenance window": "Arată o fereastră de mentenanță",
+      "List incidents": "Listează incidentele",
+      "List maintenance windows": "Listează ferestrele de mentenanță",
+      "List services": "Listează serviciile",
+      "Start a maintenance window": "Pornește o fereastră de mentenanță",
+      "Show who is on call": "Arată cine este de gardă",
+      "Incidents": "Incidente",
+      "Urgency": "Urgență",
+      "Priority": "Prioritate",
+      "Service": "Serviciu",
+      "Assigned to": "Atribuit lui",
+      "Status": "Stare",
+      "Escalation policy": "Politică de escaladare",
+      "Open an alert on the service of the integration key, which pages who is on call. It can be undone.": "Deschide o alertă pe serviciul cheii de integrare, care anunță persoana de gardă. Se poate anula.",
+      "What is wrong": "Ce nu merge",
+      "In one line, such as The website example.org is down.": "Într-un rând, de exemplu The website example.org is down.",
+      "How urgent": "Cât de urgent",
+      "Critical": "Critic",
+      "Error": "Eroare",
+      "Warning": "Avertisment",
+      "For information": "Pentru informare",
+      "Name for this alert": "Nume pentru această alertă",
+      "Optional, such as website-down. Use the same name to close the alert later. If an alert with this name is already open, this one is added to it, and undoing closes it.": "Opțional, de exemplu website-down. Folosește același nume ca să închizi alerta mai târziu. Dacă există deja o alertă deschisă cu acest nume, aceasta i se adaugă, iar anularea o închide.",
+      "Open the alert": "Deschide alerta",
+      "Close an alert that incentru or another tool opened, by its name.": "Închide, după nume, o alertă deschisă de incentru sau de alt instrument.",
+      "Name of the alert": "Numele alertei",
+      "The name it was opened with, such as website-down. PagerDuty calls it the dedup key.": "Numele cu care a fost deschisă, de exemplu website-down. PagerDuty îl numește „dedup key”.",
+      "Close the alert": "Închide alerta",
+      "Show who is on call now, until when, and the incidents that are still open.": "Arată cine este de gardă acum, până când, și incidentele încă deschise.",
+      "On call now (at most 100)": "De gardă acum (cel mult 100)",
+      "Person": "Persoană",
+      "Level": "Nivel",
+      "Schedule": "Program",
+      "Until (UTC)": "Până la (UTC)",
+      "List the open incidents": "Listează incidentele deschise",
+      "Open incidents (at most 100)": "Incidente deschise (cel mult 100)",
+      "Incident": "Incident",
+      "Title": "Titlu",
+      "Put a service into maintenance for a few hours or until a time you choose: nobody is paged for it. It can be undone.": "Pune un serviciu în mentenanță pentru câteva ore sau până la o oră aleasă de tine: nimeni nu este anunțat pentru el. Se poate anula.",
+      "For how many hours": "Pentru câte ore",
+      "Or until": "Sau până la",
+      "If you fill this in, the number of hours does not count.": "Dacă completezi aici, numărul de ore nu mai contează.",
+      "Why": "Motivul",
+      "Look for maintenance already planned": "Caută mentenanța deja planificată",
+      "Already planned for this service": "Deja planificată pentru acest serviciu",
+      "From (UTC)": "De la (UTC)",
+      "Started by": "Pornită de",
+      "Start the maintenance": "Pornește mentenanța",
+      "End maintenance early": "Încheie mentenanța mai devreme",
+      "End the maintenance a service is in now, so its alerts page people again. It cannot be undone.": "Încheie mentenanța în care este acum un serviciu, ca alertele lui să anunțe din nou oamenii. Nu se poate anula.",
+      "If the maintenance covers other services too, it ends for them as well.": "Dacă mentenanța acoperă și alte servicii, se încheie și pentru ele.",
+      "Find the maintenance": "Găsește mentenanța",
+      "Maintenance on now": "Mentenanță în curs",
+      "End the maintenance": "Încheie mentenanța",
+      "Hours": "Ore",
+      "Severity": "Gravitate",
+      "Dedup key": "Dedup key",
+      "Next part": "Partea următoare",
+      "Only for a long list: paste what the answer before gave as the next part.": "Doar pentru o listă lungă: lipește ce a dat răspunsul anterior ca parte următoare.",
+      "Alert key": "Cheia alertei",
+      "The key of the alert, as given when it was opened.": "Cheia alertei, primită când a fost deschisă.",
+      "No access key": "Fără cheie de acces",
+      "Shows an empty list instead of an error when the connection has no API access key.": "Arată o listă goală în loc de eroare când conexiunea nu are cheie de acces API.",
+      "Summary": "Rezumat",
+      "One line saying what is wrong.": "Un rând despre ce nu merge.",
+      "Error when left empty.": "Eroare dacă nu alegi.",
+      "Source": "Sursa",
+      "What raised it, such as a server name; InCentru when left empty.": "Cine a ridicat-o, de exemplu numele unui server; InCentru dacă nu completezi.",
+      "Events with the same key join one alert; one is made when left empty.": "Evenimentele cu aceeași cheie ajung în aceeași alertă; se creează una dacă nu completezi.",
+      "Component": "Componenta",
+      "The part of the system that is affected.": "Partea din sistem care e afectată.",
+      "Component group": "Grupul de componente",
+      "A wider group the component belongs to.": "Un grup mai larg din care face parte componenta.",
+      "Event type": "Tipul evenimentului",
+      "Such as disk-full.": "De exemplu disk-full.",
+      "Details": "Detalii",
+      "Anything else to show on the alert.": "Orice altceva de arătat în alertă.",
+      "Link": "Link",
+      "A web address to attach, such as https://status.example.org.": "O adresă web de atașat, de exemplu https://status.example.org.",
+      "Statuses": "Stările",
+      "Only incidents of these services.": "Doar incidentele acestor servicii.",
+      "From": "De la",
+      "Incidents created from this day (2026-12-01) or time on.": "Incidente create din această zi (2026-12-01) sau de la această oră.",
+      "To": "Până la",
+      "Incidents created before this; give From too.": "Incidente create înainte de acest moment; completează și „De la”.",
+      "Escalation policy IDs": "ID-urile politicilor",
+      "Only these escalation policies, one ID on each line.": "Doar aceste politici de escaladare, câte un ID pe rând.",
+      "Schedule IDs": "ID-urile programelor",
+      "Only these on-call schedules, one ID on each line.": "Doar aceste programe de gardă, câte un ID pe rând.",
+      "Search": "Caută",
+      "Text the service name contains.": "Text din numele serviciului.",
+      "Which windows": "Care ferestre",
+      "Open (ongoing or still to come) when left empty.": "Cele în curs sau viitoare dacă nu alegi.",
+      "Ongoing or to come": "În curs sau viitoare",
+      "Ongoing": "În curs",
+      "Future": "Viitoare",
+      "Past": "Trecute",
+      "All": "Toate",
+      "Only windows on these services.": "Doar ferestrele acestor servicii.",
+      "Lists maintenance windows, open ones (ongoing or to come) by default, 100 a page. While one is on, its services create no incidents.": "Listează ferestrele de mentenanță, implicit cele în curs sau viitoare, câte 100. Cât e una activă, serviciile ei nu creează incidente.",
+      "Window ID": "ID-ul ferestrei",
+      "The ID shown in the list of maintenance windows, such as PW98YIO.": "ID-ul din lista ferestrelor de mentenanță, de exemplu PW98YIO.",
+      "The services to put into maintenance, 1 to 50.": "Serviciile puse în mentenanță, între 1 și 50.",
+      "Such as: 2026-12-18T09:00:00+02:00, with seconds and time zone; or give Hours instead.": "De exemplu: 2026-12-18T09:00:00+02:00, cu secunde și fus orar; sau completează Ore.",
+      "Start": "Început",
+      "Such as: 2026-12-18T09:00:00+02:00, with seconds and time zone; now when left empty.": "De exemplu: 2026-12-18T09:00:00+02:00, cu secunde și fus orar; acum dacă nu completezi.",
+      "Reason": "Motivul",
+      "Why, such as Database upgrade.": "De ce, de exemplu actualizarea bazei de date.",
+      "Ends a running maintenance window or deletes a future one; its services page people again at once. A window already over cannot be ended.": "Încheie o fereastră în curs sau șterge una viitoare; alertele sună din nou imediat. O fereastră deja trecută nu poate fi încheiată.",
+      "Marks an open alert as being worked on.": "Marchează o alertă deschisă ca fiind în lucru.",
+      "Closes an alert.": "Închide o alertă.",
+      "Reads one maintenance window: its services, when it starts and ends, and its description.": "Citește o fereastră de mentenanță: serviciile, începutul, sfârșitul și descrierea.",
+      "Opens an alert, or adds to the open one with the same alert key, on the service of the integration.": "Deschide o alertă pe serviciul integrării sau o completează pe cea deschisă cu aceeași cheie.",
+      "Lists incidents, newest first, 100 a page; by default triggered or acknowledged, of any age. Filters by creation day (2026-12-01) or time with zone.": "Listează incidentele, cele noi primele, câte 100; implicit cele declanșate sau confirmate, oricât de vechi. Filtrează după ziua sau ora (cu fus) creării.",
+      "Shows who is on call now per escalation policy and level, with schedule (empty if direct) and shift end (empty if none). 100 a page.": "Arată cine e de gardă acum pe fiecare politică de escaladare și nivel, cu programul (gol dacă e direct) și sfârșitul turei (gol dacă nu există). Câte 100.",
+      "Lists services with ID and status (active, warning, critical, maintenance or disabled), 100 a page, optionally filtered by name.": "Listează serviciile cu ID și stare (activ, avertisment, critic, mentenanță sau oprit), câte 100, opțional filtrate după nume.",
+      "Stops incidents and paging for services, for some hours or until a time, from now or a set start. Needs a PagerDuty user's email set up.": "Pune serviciile în mentenanță (fără incidente și apeluri), un număr de ore sau până la o oră, de acum sau de la un început ales. Cere e-mailul unui utilizator PagerDuty.",
+      "How long from now, 1 to 720; use this or “Until”, with “Start” empty.": "Cât durează de acum, între 1 și 720; asta sau „Până la”, fără „Început”.",
+      "Integrations → Developer Tools → API Access Keys → Create New API Key": "Integrations → Developer Tools → API Access Keys → Create New API Key",
+      "To read incidents, on-call and services or to start and end maintenance windows, also create an API access key under Integrations → Developer Tools → API Access Keys (read-only is enough for reading) and give the email address of a PagerDuty user.": "Ca să citești incidentele, gărzile și serviciile sau să pornești și să oprești ferestre de mentenanță, creează și o cheie de acces API în Integrations → Developer Tools → API Access Keys (una doar pentru citire ajunge pentru citit) și scrie adresa de e-mail a unui utilizator PagerDuty.",
+      "Create a new key under Integrations → Developer Tools → API Access Keys and paste it here. The integration key of a service is not an API access key.": "Creează o cheie nouă în Integrations → Developer Tools → API Access Keys și lipește-o aici. Cheia de integrare a unui serviciu nu este o cheie de acces API."
     }
+  },
+  "watches": [
+    {
+      "key": "open_incidents",
+      "title": "Open incidents",
+      "topic": "incidents_open",
+      "read": {
+        "action": "list_incidents",
+        "input": {},
+        "items": "out.incidents.map(i, {'id': i.incident_id, 'title': i.title})"
+      },
+      "says": "Open incidents in {system}: {count}",
+      "fix": "on_call_now"
+    }
+  ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "ticket",
+        "label": "Incidents",
+        "action": "list_incidents",
+        "input": {
+          "empty_without_key": "true"
+        },
+        "rows": "out.incidents",
+        "partial": "true",
+        "next": {
+          "input": "offset",
+          "value": "out.next_offset"
+        },
+        "fields": {
+          "id": "row.incident_id",
+          "title": "'#' + string(row.number) + ': ' + row.title",
+          "state": "row.status",
+          "open": "row.status != 'resolved'",
+          "created": "row.created",
+          "url": "row.url"
+        },
+        "facts": [
+          {
+            "label": "Urgency",
+            "value": "row.urgency"
+          },
+          {
+            "label": "Priority",
+            "value": "row.priority"
+          },
+          {
+            "label": "Service",
+            "value": "row.service"
+          },
+          {
+            "label": "Assigned to",
+            "value": "row.assigned_to.join(', ')"
+          }
+        ]
+      },
+      {
+        "kind": "other",
+        "label": "Services",
+        "action": "list_services",
+        "input": {
+          "empty_without_key": "true"
+        },
+        "rows": "out.services",
+        "next": {
+          "input": "offset",
+          "value": "out.next_offset"
+        },
+        "fields": {
+          "id": "row.service_id",
+          "title": "row.service",
+          "state": "row.status",
+          "url": "row.url"
+        },
+        "facts": [
+          {
+            "label": "Status",
+            "value": "row.status"
+          },
+          {
+            "label": "Escalation policy",
+            "value": "row.escalation_policy"
+          }
+        ]
+      }]
   }
 }
