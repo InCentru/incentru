@@ -5,8 +5,48 @@ package site
 
 import (
 	"html/template"
+	"regexp"
+	"strconv"
 	"strings"
+
+	"github.com/InCentru/incentru/internal/releases"
+	"github.com/InCentru/incentru/internal/update"
 )
+
+// languageRE matches how a changelog names the incentru a release needs, across line breaks.
+var languageRE = regexp.MustCompile(`an\s+incentru\s+release\s+that\s+reads\s+declarative\s+language\s+(\d+)`)
+
+// sayNeeded names the version of incentru where a changelog names a version of the declarative
+// language.
+func sayNeeded(changelog string, runs releases.Table) string {
+	return languageRE.ReplaceAllStringFunc(changelog, func(s string) string {
+		n, err := strconv.Atoi(languageRE.FindStringSubmatch(s)[1])
+		if err != nil {
+			return s
+		}
+		if v, ok := runs.Reads(n); ok {
+			return "incentru " + v + " or newer"
+		}
+		return "the next version of incentru"
+	})
+}
+
+// since is the parts of a changelog about the versions newer than version: the sections whose
+// heading starts with such a version.
+func since(changelog, version string) string {
+	var out []string
+	keep := false
+	for _, line := range strings.Split(changelog, "\n") {
+		if h, ok := strings.CutPrefix(line, "## "); ok {
+			words := strings.Fields(h)
+			keep = len(words) > 0 && update.Newer(strings.Trim(words[0], "[]"), version)
+		}
+		if keep {
+			out = append(out, line)
+		}
+	}
+	return strings.Join(out, "\n")
+}
 
 // Markdown renders the small part of Markdown a changelog uses: headings, paragraphs, lists
 // whose items start with "- " or "* ", inline code, and links to https addresses. Everything

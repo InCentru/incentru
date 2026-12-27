@@ -62,10 +62,11 @@ test("the picker starts with what most people have", () => {
 });
 
 test("a link finds a system here, in the marketplace or nowhere", () => {
-  const market = [...offers, { key: "xero", latest_note: "It needs a newer incentru." }, { key: "bad", latest: "1.0.0", problem: "signature" }];
+  const market = [...offers, { key: "xero", needs_newer: true }, { key: "gone" }, { key: "bad", latest: "1.0.0", problem: "signature" }];
   expect(target("zendesk", connectors, market)).toEqual({ at: "here" });
   expect(target("stripe", connectors, market)).toMatchObject({ at: "offered", pick: { name: "Stripe" } });
-  expect(target("xero", connectors, market)).toMatchObject({ at: "blocked", pick: { note: "It needs a newer incentru." } });
+  expect(target("xero", connectors, market)).toMatchObject({ at: "blocked", pick: { needsNewer: true } });
+  expect(target("gone", connectors, market)).toMatchObject({ at: "blocked", pick: { note: "It can't be added right now." } });
   expect(target("bad", connectors, market).at).toBe("blocked");
   expect(target("nothing", connectors, market)).toEqual({ at: "unknown" });
 });

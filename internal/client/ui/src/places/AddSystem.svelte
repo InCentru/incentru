@@ -19,6 +19,7 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Found from "../parts/Found.svelte";
   import Mark from "../parts/Mark.svelte";
+  import NeedsNewer from "../parts/NeedsNewer.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import { looksLikeEmail } from "./email";
   import { looksLikeAddress } from "./recognise";
@@ -168,6 +169,7 @@
           {#if p.count}<p>{p.count === 1 ? t("You have one already.") : t("You have {n} already.", { n: p.count })}</p>{/if}
           {#if p.update}<p>{t("Update available: version {version}.", { version: p.update })}</p>{/if}
           {#if p.note}<p class="warn">{p.note}</p>{/if}
+          {#if p.needsNewer}<NeedsNewer more={to("connect", p.key)} />{/if}
           {#if failed[p.key]}<ErrorBox text={failed[p.key]} />{/if}
         </div>
         <div class="buttons">

@@ -182,6 +182,7 @@ export interface IntegrationEntry {
   page?: string;
   latest?: string;
   latest_note?: string;
+  needs_newer?: boolean;
   installed?: string;
   source?: string;
   problem?: string;

@@ -94,6 +94,8 @@ a.tag:hover{text-decoration:none}
 .add p{margin:0 0 8px}
 .add .cmd + .note{margin-top:8px}
 .add p:last-child{margin-bottom:0}
+.add .newer{grid-column:1/-1;border-top:1px solid var(--line);padding-top:12px}
+.soon{margin:0}
 .add .label{color:var(--mute);font-size:14px}
 .jobs{list-style:none;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:0 32px}
 .jobs li{padding:10px 0;border-top:1px solid var(--line)}

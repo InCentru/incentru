@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/integrations"
@@ -26,6 +27,33 @@ func TestIntegrationEntryDescriptionInTheRequestsLanguage(t *testing.T) {
 		if got := integrationEntry(ix, e, nil, connector.NewRegistry(), lang).Description; got != want {
 			t.Errorf("%s: %q", lang, got)
 		}
+	}
+}
+
+// The app tells an integration this incentru is too old for from one that can't be had at all.
+func TestIntegrationEntryNeedsANewerIncentru(t *testing.T) {
+	const ntfy = "../../internal/connector/modules/ntfy"
+	m := testmarket.New(t)
+	next := m.PublishWith(t, testmarket.Module(t, ntfy, "9.1.0"), func(r *marketplace.Release) { r.Language = contract.LanguageVersion + 1 })
+	now := m.Publish(t, testmarket.Module(t, ntfy, "9.0.0"))
+	entry := func(withdrawn map[string]string, rels ...testmarket.Published) client.IntegrationEntry {
+		t.Helper()
+		m.PublishIndex(1, withdrawn, rels...)
+		src := &integrations.Source{URL: m.URL(), Keys: m.Keys, CacheDir: t.TempDir()}
+		ix, _, err := src.Index(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return integrationEntry(ix, &ix.Integrations[0], nil, connector.NewRegistry(), "en")
+	}
+	if e := entry(nil, next); !e.NeedsNewer || e.Latest != "" {
+		t.Errorf("only a release for a newer incentru: %+v", e)
+	}
+	if e := entry(nil, next, now); e.NeedsNewer || e.Latest != "9.0.0" {
+		t.Errorf("an older release runs: %+v", e)
+	}
+	if e := entry(map[string]string{"9.0.0": "It failed."}, now); e.NeedsNewer {
+		t.Errorf("every release was withdrawn: %+v", e)
 	}
 }
 

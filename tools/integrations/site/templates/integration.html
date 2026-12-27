@@ -17,6 +17,11 @@
 
 {{if .AllWithdrawn}}
 <p class="banner bad" role="note">Every version of this integration was withdrawn. It cannot be installed; see the reasons under Versions.</p>
+{{else if .Soon}}
+<section class="panel" aria-label="Add {{.Name}}">
+  <p class="soon"><strong>Comes with the next version of incentru.</strong></p>
+  <p class="note">The newest incentru today is {{.Public}}, and it can't run {{.Name}} yet.</p>
+</section>
 {{else}}
 <section class="panel add" aria-label="Add {{.Name}}">
   <div>
@@ -25,10 +30,20 @@
     <p class="note">Nothing opened? <a href="https://github.com/InCentru/incentru/blob/main/docs/install.md">Get the app</a>, then choose Add a system.</p>
   </div>
   <div>
+    {{if .Installable}}
     <p class="label">On a server, or in a terminal</p>
     <div class="cmd"><code id="cmd">incentru integrations install {{.Key}}</code><button type="button" class="copy" data-copy="cmd" hidden>Copy</button></div>
-    {{if .Builtin}}<p class="note">Also ships with incentru.</p>{{end}}
+    <p class="note">Needs incentru {{.Shown.Needs}} or newer.{{if .Builtin}} Also ships with incentru.{{end}}</p>
+    {{else}}
+    <p>Ships with incentru {{.Public}}. Version {{.Shown.Version}} comes with the next version of incentru.</p>
+    {{end}}
   </div>
+  {{if .Newer}}
+  <div class="newer">
+    <p>You get {{.Shown.Version}} today. {{.Newer.Version}} comes with the next version of incentru.</p>
+    {{if .Brings}}<details class="prose"><summary>What {{.Newer.Version}} brings</summary>{{.Brings}}</details>{{end}}
+  </div>
+  {{end}}
 </section>
 {{end}}
 
@@ -135,6 +150,7 @@
     <li class="panel">
       <p class="ver-head"><span class="mono strong">{{.Version}}</span> <span class="muted">{{.Date}}</span>
         {{if .Withdrawn}}<span class="tag bad">Withdrawn {{.Withdrawn.Date}}</span>{{end}}
+        {{if not .Withdrawn}}<span class="muted">{{if .Needs}}Needs incentru {{.Needs}} or newer{{else}}Comes with the next version of incentru{{end}}</span>{{end}}
         {{if .Source}}<a href="{{.Source}}">Source</a>{{end}}
         {{if .Bundle}}<a href="{{.Bundle}}">Bundle</a>{{end}}
       </p>

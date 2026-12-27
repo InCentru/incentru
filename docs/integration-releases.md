@@ -142,13 +142,32 @@ The marketplace's web site, <https://marketplace.incentru.com>, is built from th
 go run ./tools/integrations site -out _site
 ```
 
-It checks the index, every release in it and the bundle of each integration's latest release
+It checks the index, every release in it and the bundle of the release each integration's page shows
 against the keys this build trusts, and writes static pages: one per integration, a front page that groups them by what
 someone looks after (a website, a shop, an office, a helpdesk), a page per category, a page on
 how integrations are verified, `sitemap.xml` and `robots.txt`. Only verified releases appear. When
 anything fails to verify, nothing is written and the site already in `-out` stays as it was. The
-same index gives the same files. `-index`, `-keys` and `-base` set the index's address, the keys
+same index and public incentru give the same files. `-index`, `-keys` and `-base` set the index's address, the keys
 file and the address the site is served at.
+
+The site shows what people can install with the newest public incentru, which it reads from that
+release's signed manifest. A page describes the newest release that incentru runs and says which
+incentru it needs. When a newer release waits for the next incentru, the page says so and what it
+brings. When no public incentru runs any release, the page says **Comes with the next version of
+incentru** in place of the button and the command. `-public 0.3.0` builds the site for another
+version, and `-table FILE` reads another table of releases.
+
+### Which incentru runs what
+
+`internal/releases/releases.json` has a row for each release of incentru, newest first: the versions
+of the connector contract, the declarative language and the WebAssembly host API it reads, and the
+bundled connectors that came with it. The site reads the table at the public release's tag. The
+tests fail until the table is right:
+
+- When a version grows or a connector is bundled, change the row `next`, or add it on top. Never
+  change the row of a published release.
+- When a release is prepared, rename `next` to its version. Without a `next` row, add a row for the
+  release, with no connectors when it bundles no new ones.
 
 An integration's page starts with a button that opens the app on **Add** for it, and how it connects.
 Then come the jobs it does without AI (its [tasks](connector-contract.md#tasks) with steps), what incentru can keep an eye

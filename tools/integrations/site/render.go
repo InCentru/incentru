@@ -142,7 +142,7 @@ func (r *renderer) all() error {
 		}
 	}
 	for _, in := range r.d.Integrations {
-		if err := r.render("integration", "/"+in.Key+"/", in.Shown.Date, page{Title: in.Name + " with incentru",
+		if err := r.render("integration", "/"+in.Key+"/", in.updated(), page{Title: in.Name + " with incentru",
 			Description: summary(in), Integration: in}); err != nil {
 			return err
 		}

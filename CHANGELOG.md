@@ -19,6 +19,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **Example Org shows what Who has access can do.** Its systems now say who signed in when, with a second step or not,
   and each list has somebody in it.
 - **Quick start counts only the questions it asks.**
+- **An integration that needs a newer incentru has a button for it.** **Update incentru** is on the integration itself, in
+  **Add a system**. When you already have the newest incentru, it says **Comes with the next version of incentru**.
+- **The marketplace site says which incentru an integration needs,** as a version. It offers no install for one that no
+  public incentru can run yet, and says which version you get today when a newer one has to wait.
 - **For connector authors:** `says` gives an action its sentence, such as "Add {user_id} to {group_id}", which incentru
   fills in with names (language 20). See
   [Say the change in one sentence](docs/connector-language.md#says-the-change-in-one-sentence).

@@ -51,10 +51,11 @@
       </span>
       <span class="card-desc">{{.Description}}</span>
       {{if .Jobs}}<span class="card-jobs">{{range first 3 .Jobs}}<span>{{.Title}}</span>{{end}}</span>{{end}}
-      {{if or .AllWithdrawn .Jobs .Watches}}<span class="card-meta">
+      {{if or .AllWithdrawn .Soon .Jobs .Watches}}<span class="card-meta">
         {{if .Jobs}}<span>{{count (len .Jobs) "job" "jobs"}} without AI</span>{{end}}
         {{if .Watches}}<span>{{count (len .Watches) "check" "checks"}}</span>{{end}}
         {{if .AllWithdrawn}}<span class="tag bad">Withdrawn</span>{{end}}
+        {{if .Soon}}<span class="tag">Next version</span>{{end}}
       </span>{{end}}
     </a>
   </li>

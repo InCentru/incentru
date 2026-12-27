@@ -143,6 +143,7 @@ export interface Offer {
   category?: string;
   latest?: string;
   latest_note?: string;
+  needs_newer?: boolean;
   update?: string;
   withdrawn?: string;
   problem?: string;
@@ -169,6 +170,8 @@ export interface Pick {
   note?: string;
   /** Set when it can't be added. */
   blocked?: boolean;
+  /** Set when it can't be added because this incentru is too old for it. */
+  needsNewer?: boolean;
 }
 
 /** Fold is a closed part of Systems: a client's systems, or those under none. */
@@ -241,12 +244,8 @@ export function picks<C extends Omit<Connector, "name"> & { name?: string }>(con
       here: false, count: 0, offer: o,
     };
     if (o.problem) Object.assign(row, { note: t("It can't be used: it didn't pass incentru's checks."), blocked: true });
-    else if (!o.latest) {
-      Object.assign(row, {
-        note: /newer incentru/.test(o.latest_note || "") ? t("It needs a newer incentru.") : t("It can't be added right now."),
-        blocked: true,
-      });
-    }
+    else if (o.needs_newer) Object.assign(row, { needsNewer: true, blocked: true });
+    else if (!o.latest) Object.assign(row, { note: t("It can't be added right now."), blocked: true });
     out.push(row);
   }
   out.sort((a, b) => rank(a.key) - rank(b.key) || a.name.localeCompare(b.name));

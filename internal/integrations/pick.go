@@ -76,12 +76,12 @@ func Pick(ix *marketplace.Index, key, version string) (r *marketplace.Release, i
 			continue
 		}
 		if skipped != "" {
-			note = fmt.Sprintf("%s %s needs a newer incentru; update incentru to install it", key, skipped)
+			note = fmt.Sprintf("%s %s needs a newer incentru; update incentru, or wait for its next version if you have the newest", key, skipped)
 		}
 		return r, ir, note, nil
 	}
 	if skipped != "" {
-		return nil, nil, "", mark(ErrNeedsNewer, fmt.Errorf("every release of %s needs a newer incentru; update incentru to install it", key))
+		return nil, nil, "", mark(ErrNeedsNewer, fmt.Errorf("every release of %s needs a newer incentru; update incentru, or wait for its next version if you have the newest", key))
 	}
 	return nil, nil, "", fmt.Errorf("every release of %s was withdrawn", key)
 }
