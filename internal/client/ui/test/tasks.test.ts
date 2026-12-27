@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, test } from "vitest";
-import type { Customer, TaskPlan, TaskSummary, TaskSystemView } from "../src/lib/types";
-import { already, changes, choosing, clientOf, count, csv, failedFirst, groups, lacking, nowFirst, once, permanent, perSystem, reportClient, routineFrom, routineSystems, runState, split, stepSystems, systemOn, systemState } from "../src/places/tasks";
+import type { Customer, TaskPlan, TaskShown, TaskSummary, TaskSystemView } from "../src/lib/types";
+import { already, changes, choosing, clientOf, count, csv, failedFirst, foundAfter, groups, lacking, made, nowFirst, once, permanent, perSystem, reportClient, routineFrom, routineSystems, runState, split, stepSystems, systemOn, systemState, undoable } from "../src/places/tasks";
 
 const task = (id: string, family: string, systems: string[], changes = false): TaskSummary =>
   ({ id, title: id, family, systems, changes, report: !changes, steps: 1 });
@@ -142,6 +142,24 @@ test("a system of a run is as its worst step, and the failed ones come first", (
   expect(failedFirst(list).map((s) => s.system)).toEqual(["b", "a", "c"]);
 });
 
+test("a system is partly undone while a change of its stays", () => {
+  const step = (state: string, more: { changes?: boolean; unchanged?: boolean } = {}) => ({
+    id: state, title: "x", changes: more.changes ?? true, optional: false, on: true, can_undo: false, state,
+    items: [{ id: state, state, can_undo: state === "done" && !more.unchanged, unchanged: more.unchanged }] });
+  const sys = (...steps: ReturnType<typeof step>[]): TaskSystemView => ({ system: "devices", steps });
+  expect(systemState(sys(step("undone"), step("done")))).toBe("partly");
+  expect(systemState(sys(step("undone"), step("done", { unchanged: true })))).toBe("undone");
+  expect(systemState(sys(step("undone"), step("read", { changes: false })))).toBe("undone");
+  expect(systemState(sys(step("done"), step("done")))).toBe("done");
+  const run = { id: "r", task: "t", title: "T", state: "done", summary: "", by: "You", by_kind: "you" as const, can_undo: true };
+  expect(runState({ ...run, systems: [sys(step("done")), sys(step("undone"))] })).toBe("partly");
+  expect(runState({ ...run, systems: [sys(step("done")), sys(step("done"))] })).toBe("done");
+  expect(runState({ ...run, state: "undone", systems: [sys(step("undone"))] })).toBe("undone");
+  const systems = [sys(step("done"), step("undone")), sys(step("done"), step("done", { unchanged: true }), step("skipped"), step("done", { changes: false }))];
+  expect(made({ ...run, systems })).toBe(2);
+  expect(undoable({ ...run, systems: systems.slice(0, 1) })).toBe(1);
+});
+
 test("ticking just the systems of a client is choosing the client", () => {
   const clients: Customer[] = [{ id: "k1", name: "Example Org", emails: [], systems: [] }, { id: "k2", name: "Example Shop", emails: [], systems: [] }];
   const of = (s: string) => ({ a: "k1", b: "k1", c: "k2" })[s];
@@ -182,4 +200,14 @@ test("a client's report is never about another client's systems", () => {
   expect(reportClient(["c", "d"], ["c", "d"], "", "k1", theirs)).toBe("k1");
   expect(reportClient(["a", "c"], ["a", "b", "c"], "", "k1", theirs)).toBe("");
   expect(reportClient(["c"], ["c"], "", "", null)).toBe("");
+});
+
+test("after a change, what the run looked up before it is not shown as how things are now", () => {
+  const step = (changes: boolean, skipped = false) => ({ id: "s", title: "s", changes, skipped, optional: false, on: true, items: [], can_undo: false });
+  const results = [{ label: "The order", fields: [], rows: [], count: 1 }] as unknown as TaskShown[];
+  const run = (...steps: ReturnType<typeof step>[]) => ({ systems: [{ system: "Example Shop", steps }] as TaskSystemView[], results });
+  expect(foundAfter(run(step(false), step(true)))).toEqual([]);
+  expect(foundAfter(run(step(false)))).toBe(results);
+  expect(foundAfter(run(step(false), step(true, true)))).toBe(results);
+  expect(foundAfter({ systems: null })).toEqual([]);
 });

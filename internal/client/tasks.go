@@ -360,6 +360,8 @@ type TaskItemView struct {
 	CanUndo  bool              `json:"can_undo"`
 	// Same says it already is so: the change is not counted and not made.
 	Same bool `json:"same,omitempty"`
+	// Unchanged is set when it was already so, and nothing changed.
+	Unchanged bool `json:"unchanged,omitempty"`
 }
 
 // TaskShown is what a step that reads shows: one value, or a table.
@@ -430,6 +432,8 @@ type TaskAbout struct {
 // TaskUndo is what an undo did, or would do.
 type TaskUndo struct {
 	Steps []TaskUndoStep `json:"steps"`
+	// Stays are the changes the undo leaves in place, because nothing undoes them.
+	Stays []TaskUndoStep `json:"stays,omitempty"`
 	Run   TaskRun        `json:"run"`
 }
 

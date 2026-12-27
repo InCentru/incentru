@@ -41,7 +41,7 @@ docker run --rm --platform "linux/$arch" "$@" \
 		apt-get install -qq -y --no-install-recommends ca-certificates curl gcc libc6-dev pkg-config \
 			libgtk-3-dev libwebkit2gtk-4.1-dev python3 >/dev/null
 		file="go$GO_VERSION.linux-$ARCH.tar.gz"
-		sum=$(curl -fsSL "https://go.dev/dl/?mode=json&include=all" | python3 -c "
+		sum=$(curl -fsSL --retry 5 --retry-all-errors "https://go.dev/dl/?mode=json&include=all" | python3 -c "
 import json, sys
 for r in json.load(sys.stdin):
     for f in r[\"files\"]:
@@ -49,7 +49,7 @@ for r in json.load(sys.stdin):
             print(f[\"sha256\"])
 " "$file")
 		[ -n "$sum" ] || { echo "no checksum for $file" >&2; exit 1; }
-		curl -fsSL -o "/tmp/$file" "https://go.dev/dl/$file"
+		curl -fsSL --retry 5 --retry-all-errors -o "/tmp/$file" "https://go.dev/dl/$file"
 		echo "$sum  /tmp/$file" | sha256sum -c - >/dev/null
 		tar -C /usr/local -xzf "/tmp/$file"
 		export PATH=/usr/local/go/bin:$PATH GOTOOLCHAIN=local GOFLAGS=-buildvcs=false

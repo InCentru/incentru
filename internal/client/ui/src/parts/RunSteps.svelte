@@ -26,7 +26,7 @@
     <div class="panel lines">
       {#each failedFirst(who.systems) as sys (sys.system)}
         {@const state = systemState(sys)}
-        <details open={state === "failed" || state === "stopped"}>
+        <details open={["failed", "stopped", "partly"].includes(state)}>
           <summary><span class="sys">{sys.system}</span><span class="state"><Dot state={dot(state)} />{stateWords(state)}</span></summary>
           {@render steps(sys)}
         </details>

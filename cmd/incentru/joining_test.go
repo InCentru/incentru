@@ -47,6 +47,18 @@ func demoBind(t *testing.T, directory, dn, password string) (*ldap.Conn, error) 
 	return c, c.Bind(dn, password)
 }
 
+// takenIn are the systems in which the suggested login is taken, sorted.
+func takenIn(s client.TaskSuggestion) []string {
+	var out []string
+	for _, t := range s.Taken {
+		if t.Input == "login" {
+			out = append(out, t.System)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 func TestSomeoneJoinsOnTheDemoDirectory(t *testing.T) {
 	env, directory := startIndexedDemo(t)
 	getenv := func(name string) string { return env[name] }
@@ -67,15 +79,16 @@ func TestSomeoneJoinsOnTheDemoDirectory(t *testing.T) {
 		t.Fatalf("suggested: %v %+v", err, s)
 	}
 	in["login"] = "mei.chen"
-	if s, err = ops.SuggestTask(ctx, joiningTask, in); err != nil || len(s.Taken) != 1 || s.Taken[0] != (client.TaskTaken{Input: "login", System: demoDirectoryName}) {
+	if s, err = ops.SuggestTask(ctx, joiningTask, in); err != nil || !slices.Equal(takenIn(s), []string{"chat", "devices", demoDirectoryName}) {
 		t.Fatalf("taken: %v %+v", err, s)
 	}
-	if p, err := ops.PreviewTask(ctx, joiningTask, client.TaskRequest{Inputs: in}); err != nil || len(p.Blocked) == 0 {
+	only := []string{demoDirectoryName}
+	if p, err := ops.PreviewTask(ctx, joiningTask, client.TaskRequest{Inputs: in, Only: only}); err != nil || len(p.Blocked) == 0 {
 		t.Fatalf("a taken login: %v %+v", err, p.Blocked)
 	}
 
 	in["first_name"], in["last_name"], in["login"] = "Zoë", "Müller", ""
-	plan, err := ops.PreviewTask(ctx, joiningTask, client.TaskRequest{Inputs: in})
+	plan, err := ops.PreviewTask(ctx, joiningTask, client.TaskRequest{Inputs: in, Only: only})
 	if err != nil || len(plan.Blocked) > 0 {
 		t.Fatalf("plan: %v %+v", err, plan.Blocked)
 	}

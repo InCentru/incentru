@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 7,
+  "language": 11,
   "key": "snipe_it",
   "name": "Snipe-IT",
-  "version": "1.9.0",
+  "version": "1.17.0",
   "publisher": "incentru",
   "category": "assets",
   "description": "Find assets in Snipe-IT, check them out to people and back in, and manage people.",
@@ -64,11 +64,9 @@
       }
     ],
     "setup": [
-      "Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets and to view users, and to create and edit users if incentru should do that.",
-      "Sign in as that user, click the name at the top right and choose Manage API Keys.",
-      "Click Create New Token, type incentru as the name and click Create.",
-      "Copy the token straight away, because Snipe-IT shows it only once. Paste it here with your server's address.",
-      "To find warranties, audits, licences and consumables and to create assets, also give that user permission to view licences, consumables, models and status labels and to create assets."
+      "Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People, with permission to view assets and users, and to make API keys.",
+      "Give it more permissions only for what incentru should do: check assets out and in, create assets, or create, edit and delete users. To find licences and consumables running out and to create assets, also let it view licences, consumables, models and status labels.",
+      "Sign in as that user and open the page with the link by the token field. Click Create New Token, type incentru as the name, click Create and copy the token: Snipe-IT shows it only once."
     ],
     "problems": {
       "denied": {
@@ -90,7 +88,14 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"asset_tag": {"type": "string", "description": "the asset tag, such as A-1001"}},
+        "properties": {
+          "asset_tag": {
+            "type": "string",
+            "title": "Asset tag",
+            "description": "the asset tag, such as A-1001",
+            "x-help": "The tag on the device, such as A-1001."
+          }
+        },
         "required": ["asset_tag"]
       },
       "output_schema": {
@@ -137,9 +142,24 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "query": {"type": "string", "description": "text to search for, such as a tag, name or serial number"},
-          "limit": {"type": "integer", "description": "how many assets to return; 100 when empty"},
-          "offset": {"type": "integer", "description": "how many assets to skip; 0 when empty"}
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "text to search for, such as a tag, name or serial number",
+            "x-help": "A tag, name or serial number to look for."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many assets to return; 100 when empty",
+            "x-help": "100 when left empty."
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many assets to skip; 0 when empty",
+            "x-help": "Only for a long list: how many assets to skip."
+          }
         }
       },
       "output_schema": {
@@ -202,7 +222,14 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "username_or_email": {"type": "string", "description": "a username or email address, such as ada@example.org"}
+          "username_or_email": {
+            "type": "string",
+            "title": "Person",
+            "description": "a username or email address, such as ada@example.org",
+            "x-help": "Pick the person, or type their username or email.",
+            "x-kind": "person",
+            "x-field": "login"
+          }
         },
         "required": ["username_or_email"]
       },
@@ -241,24 +268,66 @@
     "create_user": {
       "title": "Create a person",
       "description": "Creates a person in Snipe-IT who can have assets checked out to them, and optionally sign in.",
+      "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}},
+      "undo_note": "Undoing it deletes the person. Take back what they have first.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "first_name": {"type": "string", "description": "the first name, such as Ada"},
-          "username": {"type": "string", "description": "the username, such as ada"},
-          "password": {"type": "string", "description": "the initial password"},
-          "last_name": {"type": "string", "description": "the last name, such as Example"},
-          "email": {"type": "string", "description": "the email address, such as ada@example.org"},
-          "employee_number": {"type": "string", "description": "the employee number"},
-          "can_sign_in": {"type": "boolean", "description": "whether the person may sign in to Snipe-IT; false when empty"}
+          "first_name": {
+            "type": "string",
+            "title": "First name",
+            "description": "the first name, such as Ada",
+            "x-help": "Their first name, such as Ada."
+          },
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "the username, such as ada",
+            "x-help": "A short sign-in name, such as ada."
+          },
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "the initial password",
+            "x-help": "The password they start with."
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last name",
+            "description": "the last name, such as Example",
+            "x-help": "Their last name, such as Example."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "the email address, such as ada@example.org",
+            "x-help": "The new person’s email address."
+          },
+          "employee_number": {
+            "type": "string",
+            "title": "Employee number",
+            "description": "the employee number",
+            "x-help": "The number your organisation gives them."
+          },
+          "can_sign_in": {
+            "type": "boolean",
+            "title": "Can sign in",
+            "description": "whether the person may sign in to Snipe-IT; false when empty",
+            "x-help": "Lets the person sign in to Snipe-IT; off when left empty."
+          }
         },
         "required": ["first_name", "username", "password"]
       },
       "output_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string"}, "username": {"type": "string"}, "created": {"type": "boolean"}}
+        "properties": {
+          "user_id": {"type": "string"},
+          "username": {"type": "string"},
+          "can_sign_in": {"type": "boolean"},
+          "created": {"type": "boolean"}
+        }
       },
-      "classes": {"user_id": "identifier", "username": "identifier"},
+      "classes": {"user_id": "identifier", "username": "identifier", "can_sign_in": "organisational"},
       "defaults": {"last_name": null, "email": null, "employee_number": null, "can_sign_in": false},
       "require": ["first_name", "username", "password"],
       "requests": [
@@ -275,7 +344,44 @@
           ]
         }
       ],
-      "output": "{'user_id': text(get(r.create.body, 'payload.id', '')), 'username': get(r.create.body, 'payload.username'), 'created': true}"
+      "output": "{'user_id': text(get(r.create.body, 'payload.id', '')), 'username': get(r.create.body, 'payload.username'), 'can_sign_in': input.can_sign_in == true, 'created': true}"
+    },
+    "delete_user": {
+      "title": "Delete a person",
+      "description": "Deletes a person. Snipe-IT refuses while they still have assets, licences or accessories. An administrator can restore them in Snipe-IT.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person id, as find_user gives it",
+            "x-help": "Pick the person to delete, or type their number in Snipe-IT.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "deleted": "organisational"},
+      "require": ["user_id"],
+      "requests": [
+        {
+          "name": "delete",
+          "method": "DELETE",
+          "path": "'/users/' + seg(input.user_id)",
+          "after": [
+            {
+              "if": "get(r.delete.body, 'status') == 'error'",
+              "error": "'Snipe-IT refused to delete the person: ' + cel.bind(m, get(r.delete.body, 'messages'), type(m) == string ? m : toJSON(m))"
+            }
+          ]
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'deleted': true}",
+      "undo": false,
+      "undo_note": "An administrator can restore the person in Snipe-IT, under People → Deleted Users."
     },
     "set_sign_in": {
       "title": "Allow or block sign-in",
@@ -283,18 +389,36 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_id": {"type": "string", "description": "the person id, as find_user gives it"},
-          "can_sign_in": {"type": "boolean", "description": "true to allow sign-in, false to block it"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person id, as find_user gives it",
+            "x-help": "Pick the person, or type their number in Snipe-IT.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "can_sign_in": {
+            "type": "boolean",
+            "title": "Allow sign-in",
+            "description": "true to allow sign-in, false to block it",
+            "x-help": "On lets the person sign in; off blocks them."
+          }
         },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "can_sign_in": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier", "can_sign_in": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "can_sign_in": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when it already was so"}
+      }},
+      "classes": {"user_id": "identifier", "can_sign_in": "organisational", "changed": "organisational"},
       "defaults": {"can_sign_in": false},
       "require": ["user_id"],
       "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
         {
           "name": "patch",
+          "when": "get(r.now.body, 'activated') != (input.can_sign_in == true)",
           "method": "PATCH",
           "path": "'/users/' + seg(input.user_id)",
           "json": "{'activated': input.can_sign_in == true}",
@@ -306,7 +430,8 @@
           ]
         }
       ],
-      "output": "{'user_id': input.user_id, 'can_sign_in': input.can_sign_in == true}"
+      "output": "{'user_id': input.user_id, 'can_sign_in': input.can_sign_in == true, 'changed': 'patch' in r}",
+      "undo_note": "Set it the other way to undo it."
     },
     "check_out_asset": {
       "title": "Check out an asset",
@@ -314,12 +439,43 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "asset_tag": {"type": "string", "description": "the asset tag, such as A-1001"},
-          "user_id": {"type": "string", "description": "the person id, as find_user gives it"},
-          "note": {"type": "string", "description": "a note to keep with the checkout"},
-          "expected_checkin": {"type": "string", "description": "the date the asset is due back, such as 2026-06-30"}
+          "asset_id": {
+            "type": "string",
+            "title": "Device",
+            "description": "the asset id, as list_assets gives it; or give asset_tag",
+            "x-help": "Pick the device, or give its asset tag instead.",
+            "x-kind": "device"
+          },
+          "asset_tag": {
+            "type": "string",
+            "title": "Asset tag",
+            "description": "the asset tag, such as A-1001; or give asset_id",
+            "x-help": "The tag on the device, such as A-1001, if you did not pick it."
+          },
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person id, as find_user gives it",
+            "x-help": "Pick the person, or type their number in Snipe-IT.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "expected_checkin": {
+            "type": "string",
+            "title": "Due back",
+            "description": "the date the asset is due back",
+            "x-help": "The day the asset should come back.",
+            "format": "date"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "description": "a note to keep with the checkout",
+            "x-help": "Kept with this checkout.",
+            "x-long": true
+          }
         },
-        "required": ["asset_tag", "user_id"]
+        "required": ["user_id"]
       },
       "output_schema": {
         "type": "object",
@@ -336,18 +492,24 @@
         "user_id": "identifier",
         "checked_out": "organisational"
       },
-      "defaults": {"note": null, "expected_checkin": null},
-      "require": ["asset_tag", "user_id"],
+      "defaults": {"asset_id": null, "asset_tag": null, "note": null, "expected_checkin": null},
+      "checks": [
+        {
+          "if": "!present(input.asset_id) && !present(input.asset_tag)",
+          "error": "'give the device, or its asset tag'"
+        }
+      ],
+      "require": ["user_id"],
       "requests": [
         {
           "name": "asset",
           "method": "GET",
-          "path": "'/hardware/bytag/' + seg(input.asset_tag)",
+          "path": "present(input.asset_id) ? '/hardware/' + seg(input.asset_id) : '/hardware/bytag/' + seg(input.asset_tag)",
           "ok_status": [404],
           "after": [
             {
               "if": "get(r.asset.body, 'status') == 'error' || r.asset.status == 404.0",
-              "error": "'there is no asset tagged ' + input.asset_tag",
+              "error": "present(input.asset_id) ? 'there is no asset with the id ' + input.asset_id : 'there is no asset tagged ' + input.asset_tag",
               "code": "not_found"
             }
           ]
@@ -365,7 +527,7 @@
           ]
         }
       ],
-      "output": "{'asset_id': text(r.asset.body.id), 'asset_tag': input.asset_tag, 'user_id': input.user_id, 'checked_out': true}"
+      "output": "{'asset_id': text(r.asset.body.id), 'asset_tag': text(first([get(r.asset.body, 'asset_tag'), input.asset_tag])), 'user_id': input.user_id, 'checked_out': true}"
     },
     "check_in_asset": {
       "title": "Check in an asset",
@@ -373,10 +535,27 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "asset_tag": {"type": "string", "description": "the asset tag, such as A-1001"},
-          "note": {"type": "string", "description": "a note to keep with the check-in"}
-        },
-        "required": ["asset_tag"]
+          "asset_id": {
+            "type": "string",
+            "title": "Device",
+            "description": "the asset id, as list_assets gives it; or give asset_tag",
+            "x-help": "Pick the device, or give its asset tag instead.",
+            "x-kind": "device"
+          },
+          "asset_tag": {
+            "type": "string",
+            "title": "Asset tag",
+            "description": "the asset tag, such as A-1001; or give asset_id",
+            "x-help": "The tag on the device, such as A-1001, if you did not pick it."
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "description": "a note to keep with the check-in",
+            "x-help": "Kept with this check-in.",
+            "x-long": true
+          }
+        }
       },
       "output_schema": {
         "type": "object",
@@ -393,18 +572,23 @@
         "checked_in": "organisational",
         "was_checked_out": "organisational"
       },
-      "defaults": {"note": null},
-      "require": ["asset_tag"],
+      "defaults": {"asset_id": null, "asset_tag": null, "note": null},
+      "checks": [
+        {
+          "if": "!present(input.asset_id) && !present(input.asset_tag)",
+          "error": "'give the device, or its asset tag'"
+        }
+      ],
       "requests": [
         {
           "name": "asset",
           "method": "GET",
-          "path": "'/hardware/bytag/' + seg(input.asset_tag)",
+          "path": "present(input.asset_id) ? '/hardware/' + seg(input.asset_id) : '/hardware/bytag/' + seg(input.asset_tag)",
           "ok_status": [404],
           "after": [
             {
               "if": "get(r.asset.body, 'status') == 'error' || r.asset.status == 404.0",
-              "error": "'there is no asset tagged ' + input.asset_tag",
+              "error": "present(input.asset_id) ? 'there is no asset with the id ' + input.asset_id : 'there is no asset tagged ' + input.asset_tag",
               "code": "not_found"
             }
           ]
@@ -423,7 +607,7 @@
           ]
         }
       ],
-      "output": "{'asset_id': text(r.asset.body.id), 'asset_tag': input.asset_tag, 'checked_in': true, 'was_checked_out': 'checkin' in r}"
+      "output": "{'asset_id': text(r.asset.body.id), 'asset_tag': text(first([get(r.asset.body, 'asset_tag'), input.asset_tag])), 'checked_in': true, 'was_checked_out': 'checkin' in r}"
     },
     "list_users": {
       "title": "List people",
@@ -432,8 +616,18 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "limit": {"type": "integer", "description": "how many people to return; 100 when empty"},
-          "offset": {"type": "integer", "description": "how many people to skip; 0 when empty"}
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many people to return; 100 when empty",
+            "x-help": "100 when left empty."
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many people to skip; 0 when empty",
+            "x-help": "Only for a long list: how many people to skip."
+          }
         }
       },
       "output_schema": {
@@ -448,10 +642,20 @@
                 "username": {"type": "string"},
                 "email": {"type": "string"},
                 "name": {"type": "string"},
-                "can_sign_in": {"type": "boolean"},
+                "can_sign_in": {
+                  "type": ["boolean", "null"]
+                },
                 "created_at": {"type": "string"},
                 "last_login": {
                   "type": "string"
+                },
+                "two_step": {
+                  "type": ["boolean", "null"],
+                  "description": "has a second step set up"
+                },
+                "admin": {
+                  "type": ["boolean", "null"],
+                  "description": "a super user; empty for someone in a permission group, whose rights the list doesn't give"
                 }
               }
             }
@@ -469,7 +673,9 @@
         "can_sign_in": "organisational",
         "created_at": "organisational",
         "next_offset": "organisational",
-        "last_login": "personal"
+        "last_login": "personal",
+        "two_step": "organisational",
+        "admin": "organisational"
       },
       "defaults": {"limit": 100, "offset": 0},
       "requests": [
@@ -480,7 +686,7 @@
           "query": {"limit": "int(input.limit)", "offset": "int(input.offset)"}
         }
       ],
-      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'users': xs.map(u, {'user_id': text(get(u, 'id', '')), 'username': get(u, 'username'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'can_sign_in': get(u, 'activated', false), 'created_at': get(u, 'created_at.datetime'), 'last_login': text(get(u, 'last_login.datetime'))}), 'total': get(r.list.body, 'total', size(xs)), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
+      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'users': xs.map(u, {'user_id': text(get(u, 'id', '')), 'username': get(u, 'username'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'can_sign_in': get(u, 'activated'), 'created_at': get(u, 'created_at.datetime'), 'two_step': get(u, 'two_factor_enrolled'), 'admin': cel.bind(p, get(u, 'permissions'), text(get(obj(p), 'superuser')) in ['1', 'true'] ? dyn(true) : p == null || size(objects(get(u, 'groups.rows'))) > 0 ? null : dyn(false)), 'last_login': text(get(u, 'last_login.datetime'))}), 'total': get(r.list.body, 'total', size(xs)), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
     },
     "list_user_assets": {
       "title": "List the assets of a person",
@@ -488,7 +694,16 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the person id, as find_user gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the person id, as find_user gives it",
+            "x-help": "Pick the person, or type their number in Snipe-IT.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {
@@ -525,13 +740,25 @@
     },
     "warranties_ending": {
       "title": "Find warranties that end soon",
-      "description": "Lists the assets whose warranty ends on or before a day, and on or after another when given, the soonest first, at most 500. Without after it includes warranties that have already ended. Assets without a warranty end date (no purchase date or warranty months) are not listed. It reads up to 10000 assets; more says that some were left out.",
+      "description": "Lists assets whose warranty ends by a day (expired too if “From” is empty), soonest first, at most 500. Skips unknown ends. Says if cut.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "before": {"type": "string", "description": "the last day, such as 2026-12-31"},
-          "after": {"type": "string", "description": "the first day, such as 2026-10-01; no lower limit when empty"}
+          "before": {
+            "type": "string",
+            "title": "To",
+            "description": "the last day",
+            "x-help": "Warranties ending on or before this day.",
+            "format": "date"
+          },
+          "after": {
+            "type": "string",
+            "title": "From",
+            "description": "the first day; no lower limit when empty",
+            "x-help": "From this day on; includes expired warranties when left empty.",
+            "format": "date"
+          }
         },
         "required": ["before"]
       },
@@ -593,15 +820,18 @@
     },
     "audits_due": {
       "title": "Find assets due for an audit",
-      "description": "Lists the assets whose audit is overdue (the next audit date has passed) or due (it falls within the warning days set in Snipe-IT under Admin → Settings → Notifications), with who has them and where. which picks overdue, due or both. It reads up to 1000 of each; more says that some were left out.",
+      "description": "Lists assets overdue or due for audit (within Snipe-IT's warning days), with holder and location. Up to 1000 of each; says if cut.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "which": {
             "type": "string",
+            "title": "Which audits",
+            "description": "overdue, due or both; both when empty",
+            "x-help": "Both when left empty.",
             "enum": ["overdue", "due", "both"],
-            "description": "overdue, due or both; both when empty"
+            "x-options": {"overdue": "Overdue", "due": "Due soon", "both": "Both"}
           }
         }
       },
@@ -668,17 +898,30 @@
     },
     "list_licences": {
       "title": "List software licences",
-      "description": "Lists software licences with their seats, how many are free and when they expire, 100 a page. With expires_before it reads up to 2000 licences and keeps those that expire on or before that day, the soonest first. Product keys are left out.",
+      "description": "Lists software licences with seats, free seats and expiry, 100 a page; “Expires by” reads up to 2000, soonest first. No product keys.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "query": {"type": "string", "description": "text to search for in the name and other fields"},
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "text to search for in the name and other fields",
+            "x-help": "Text to look for in the name and other fields."
+          },
           "expires_before": {
             "type": "string",
-            "description": "only licences that expire on or before this day, such as 2026-12-31"
+            "title": "Expires by",
+            "description": "only licences that expire on or before this day",
+            "x-help": "Only licences expiring on or before this day.",
+            "format": "date"
           },
-          "offset": {"type": "integer", "description": "how many licences to skip; 0 when empty"}
+          "offset": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many licences to skip; 0 when empty",
+            "x-help": "Only for a long list: how many licences to skip."
+          }
         }
       },
       "output_schema": {
@@ -747,7 +990,7 @@
     },
     "low_consumables": {
       "title": "Find consumables that are running low",
-      "description": "Lists the consumables, such as toner or cables, with as many or fewer left than their minimum quantity. Consumables without a minimum are not judged: not_judged says how many there are. It reads up to 5000; more says that some were left out.",
+      "description": "Lists consumables at or below their minimum, reading up to 5000 (says if cut). Counts those with no minimum without judging them.",
       "read_only": true,
       "input_schema": {"type": "object", "properties": {}},
       "output_schema": {
@@ -798,13 +1041,23 @@
     },
     "list_models": {
       "title": "List asset models",
-      "description": "Lists the asset models, such as a laptop model, with their IDs, 100 a page. create_assets needs a model ID.",
+      "description": "Lists the asset models, such as a laptop model, with their IDs, 100 a page. “Create assets” needs a model ID.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "query": {"type": "string", "description": "text to search for in the name or model number"},
-          "offset": {"type": "integer", "description": "how many models to skip; 0 when empty"}
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "text to search for in the name or model number",
+            "x-help": "Text to look for in the model name or number."
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many models to skip; 0 when empty",
+            "x-help": "Only for a long list: how many models to skip."
+          }
         }
       },
       "output_schema": {
@@ -851,7 +1104,7 @@
     },
     "list_status_labels": {
       "title": "List status labels",
-      "description": "Lists the status labels an asset can have, such as Ready to Deploy, with their IDs and type: deployable, pending, undeployable or archived. create_assets needs a status ID.",
+      "description": "Lists asset status labels with ID and type (deployable, pending, undeployable or archived). “Create assets” needs a status ID.",
       "read_only": true,
       "input_schema": {"type": "object", "properties": {}},
       "output_schema": {
@@ -878,31 +1131,34 @@
     },
     "create_assets": {
       "title": "Create assets",
-      "description": "Creates up to 100 assets, each with an asset tag, a model ID (list_models) and a status ID (list_status_labels), and optionally a name, a serial number, a purchase date and the warranty in months. The asset tag may be empty only when Snipe-IT numbers assets itself (Admin → Settings → Asset Tags). Snipe-IT checks each asset on its own: created lists those it made, failed the others with the reason, such as a tag that is already used.",
+      "description": "Creates up to 100 assets; IDs come from “List asset models” and “List status labels”. Tags may be empty only if Snipe-IT numbers. Lists failures.",
       "input_schema": {
         "type": "object",
         "properties": {
           "assets": {
             "type": "array",
+            "title": "New assets",
+            "description": "the assets to create, 1 to 100",
+            "x-help": "A JSON list of up to 100 assets, each with model_id and status_id; asset_tag, name, serial, purchase_date and warranty_months are optional.",
             "minItems": 1,
             "maxItems": 100,
             "items": {
               "type": "object",
               "properties": {
-                "asset_tag": {"type": "string", "description": "the asset tag, such as EX-0101; unique"},
-                "model_id": {"type": "integer", "description": "the model ID, from list_models"},
-                "status_id": {"type": "integer", "description": "the status ID, from list_status_labels"},
-                "name": {"type": "string", "description": "a name for the asset"},
-                "serial": {"type": "string", "description": "the serial number"},
-                "purchase_date": {"type": "string", "description": "the purchase date, such as 2026-12-01"},
+                "asset_tag": {"type": "string", "title": "Asset tag", "description": "the asset tag, such as EX-0101; unique"},
+                "model_id": {"type": "integer", "title": "Model", "description": "the model ID, from list_models"},
+                "status_id": {"type": "integer", "title": "Status", "description": "the status ID, from list_status_labels"},
+                "name": {"type": "string", "title": "Name", "description": "a name for the asset"},
+                "serial": {"type": "string", "title": "Serial", "description": "the serial number"},
+                "purchase_date": {"type": "string", "title": "Purchase date", "description": "the purchase date, such as 2026-12-01"},
                 "warranty_months": {
                   "type": "integer",
+                  "title": "Warranty in months",
                   "description": "the warranty in months, counted from the purchase date"
                 }
               },
               "required": ["model_id", "status_id"]
-            },
-            "description": "the assets to create, 1 to 100"
+            }
           }
         }
       },
@@ -970,30 +1226,35 @@
     },
     "asset_moves": {
       "title": "List devices handed out and returned",
-      "description": "Lists the assets checked out and checked in during a period, from the activity report, newest first. It reads the latest moves each way, up to max; more is true when there were more in the period.",
+      "description": "Lists assets checked out and in during a period, newest first, the latest up to “How many” each way; says if some were left out.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "from": {
             "type": "string",
-            "description": "the first day, a date such as 2026-12-01"
+            "title": "From",
+            "description": "the first day",
+            "x-help": "The first day of the period.",
+            "format": "date"
           },
           "to": {
             "type": "string",
-            "description": "the last day, included, a date such as 2026-12-31"
+            "title": "To",
+            "description": "the last day, included",
+            "x-help": "The last day of the period, included.",
+            "format": "date"
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most moves to read each way; 500 when empty",
+            "x-help": "Up to 500; 500 when left empty.",
             "minimum": 1,
             "maximum": 500
           }
         },
-        "required": [
-          "from",
-          "to"
-        ]
+        "required": ["from", "to"]
       },
       "output_schema": {
         "type": "object",
@@ -1137,7 +1398,7 @@
   "error_message": "cel.bind(m, get(body, 'messages', get(body, 'message')), type(m) == string ? m : (m == null ? '' : toJSON(m)))",
   "test": {
     "requests": [{"name": "me", "method": "GET", "path": "'/users/me'"}],
-    "output": "{'ok': true, 'username': get(r.me.body, 'username')}"
+    "output": "cel.bind(p, obj(get(r.me.body, 'permissions')), cel.bind(top, ['superuser', 'admin'].exists(x, x in p && text(p[x]) == '1'), cel.bind(may, ['assets.view', 'users.view', 'assets.checkout', 'assets.checkin', 'assets.create', 'users.create', 'users.edit', 'users.delete', 'licenses.view', 'consumables.view', 'models.view', 'statuslabels.view'].filter(x, top || (x in p && text(p[x]) == '1')), {'ok': true, 'username': get(r.me.body, 'username'), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Snipe-IT', 'detail': host(text(conn.base_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in', 'detail': text(get(r.me.body, 'username'))}] + (size(p) > 0 && (top || get(r.me.body, 'groups') == null) ? [cel.bind(lacks, ['assets.view', 'users.view'].filter(x, !(x in may)), merge(probe('allow.view', size(lacks) == 0, 'Can see assets and people', \"Can't see assets and people: permissions are missing\", 'As a Snipe-IT administrator, open Admin → People, edit the user and grant the missing permissions under Permissions.', ['find_asset', 'list_assets', 'find_user', 'list_users', 'list_user_assets']), size(lacks) == 0 ? {} : {'detail': lacks.join(', ')})), cel.bind(lacks, ['assets.checkout', 'assets.checkin'].filter(x, !(x in may)), merge(probe('allow.devices', size(lacks) == 0, 'Can check assets out and in', \"Can't check assets out and in: permissions are missing\", 'As a Snipe-IT administrator, open Admin → People, edit the user and grant the missing permissions under Permissions.', ['check_out_asset', 'check_in_asset']), size(lacks) == 0 ? {} : {'detail': lacks.join(', ')})), cel.bind(lacks, ['assets.create', 'models.view', 'statuslabels.view'].filter(x, !(x in may)), merge(probe('allow.create', size(lacks) == 0, 'Can create assets', \"Can't create assets: permissions are missing\", 'As a Snipe-IT administrator, open Admin → People, edit the user and grant the missing permissions under Permissions.', ['create_assets', 'list_models', 'list_status_labels']), size(lacks) == 0 ? {} : {'detail': lacks.join(', ')})), cel.bind(lacks, ['users.create', 'users.edit', 'users.delete'].filter(x, !(x in may)), merge(probe('allow.accounts', size(lacks) == 0, 'Can manage people', \"Can't fully manage people: permissions are missing\", 'As a Snipe-IT administrator, open Admin → People, edit the user and grant the missing permissions under Permissions.', ['create_user', 'set_sign_in', 'delete_user']), size(lacks) == 0 ? {} : {'detail': lacks.join(', ')})), cel.bind(lacks, ['licenses.view', 'consumables.view'].filter(x, !(x in may)), merge(probe('allow.stock', size(lacks) == 0, 'Can see licences and consumables', \"Can't see licences and consumables: permissions are missing\", 'As a Snipe-IT administrator, open Admin → People, edit the user and grant the missing permissions under Permissions.', ['list_licences', 'low_consumables']), size(lacks) == 0 ? {} : {'detail': lacks.join(', ')}))] : [])})))"
   },
   "index": {
     "kinds": [
@@ -1163,7 +1424,10 @@
         "rows": "out.users",
         "next": {"input": "offset", "value": "out.next_offset"},
         "fields": {"id": "row.user_id", "title": "row.name", "email": "row.email", "login": "row.username",
-                   "off": "!row.can_sign_in", "created": "row.created_at"}
+                   "off": "row.can_sign_in == null ? null : dyn(row.can_sign_in == false)", "created": "row.created_at",
+                  "admin": "row.admin",
+                  "two_step": "row.two_step",
+                  "last_sign_in": "row.last_login == '' ? null : dyn(row.last_login)"}
       },
       {
         "kind": "licence",
@@ -1737,15 +2001,70 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Add them to Snipe-IT and give them a device",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.base_url, '/') + '/login'",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "find_user",
+          "input": {"username_or_email": "input.login"},
+          "taken": "out.found ? input.login : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "find_user",
+          "input": {"username_or_email": "input.email"},
+          "taken": "out.found ? input.email : ''"
+        },
+        {
+          "key": "colleague",
+          "title": "Check if the colleague can sign in",
+          "action": "find_user",
+          "input": {
+            "username_or_email": "input.colleague.found && present(input.colleague.login) ? input.colleague.login : input.login"
+          }
+        },
+        {
+          "key": "create",
+          "title": "Add the person",
+          "action": "create_user",
+          "input": {
+            "first_name": "input.first_name",
+            "last_name": "present(input.last_name) ? input.last_name : null",
+            "username": "input.login",
+            "email": "input.email",
+            "password": "input.password",
+            "can_sign_in": "input.colleague.found && steps.colleague.out.found && steps.colleague.out.can_sign_in"
+          },
+          "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}}
+        },
+        {
+          "key": "laptop",
+          "title": "Give them the device",
+          "action": "check_out_asset",
+          "input": {"asset_id": "input.device.id", "user_id": "steps.create.out.user_id"},
+          "when": "input.device.found",
+          "optional": true,
+          "undo": {"action": "check_in_asset", "input": {"asset_id": "out.asset_id"}}
+        }
+      ]
     }
   ],
   "translations": {
     "ro": {
-      "{count} assets in {system} are due for an audit": "{count} active din {system} trebuie inventariate",
+      "Purchase date": "Data cumpărării",
+      "Warranty in months": "Garanția în luni",
+      "Assets in {system} that are due for an audit: {count}": "Active din {system} care trebuie inventariate: {count}",
       "Licence seats nobody uses": "Locuri de licență pe care nu le folosește nimeni",
-      "{count} licences in {system} have seats nobody uses": "{count} licențe din {system} au locuri pe care nu le folosește nimeni",
+      "Licences in {system} with seats nobody uses: {count}": "Licențe din {system} cu locuri pe care nu le folosește nimeni: {count}",
       "Licences running out of seats": "Licențe care rămân fără locuri",
-      "{count} licences in {system} are running out of free seats": "{count} licențe din {system} rămân fără locuri libere",
+      "Licences in {system} that are running out of free seats: {count}": "Licențe din {system} care rămân fără locuri libere: {count}",
       "Find assets in Snipe-IT, check them out to people and back in, and manage people.": "Găsește active în Snipe-IT, predă-le persoanelor și primește-le înapoi și gestionează persoanele.",
       "Server address": "Adresa serverului",
       "The address of your Snipe-IT server, without anything after the host name.": "Adresa serverului tău Snipe-IT, fără nimic după numele gazdei.",
@@ -1761,10 +2080,6 @@
       "Leave on. Turn off only for a test system that uses a certificate it made itself.": "Lasă pornit. Oprește doar pentru un sistem de test care folosește un certificat creat de el însuși.",
       "CA certificate": "Certificat CA",
       "A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities.": "O autoritate de certificare PEM în care să ai încredere, pentru un server al cărui certificat a fost semnat de o autoritate privată. Dacă o lași goală, se folosesc autoritățile din sistem.",
-      "Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets and to view users, and to create and edit users if incentru should do that.": "Autentifică-te în Snipe-IT ca administrator și creează un utilizator pentru incentru în Admin → People. Dă-i permisiunea de a vedea și de a preda active, de a vedea utilizatorii și, dacă incentru trebuie să facă asta, de a crea și edita utilizatori.",
-      "Sign in as that user, click the name at the top right and choose Manage API Keys.": "Autentifică-te cu acel utilizator, apasă numele din dreapta sus și alege Manage API Keys.",
-      "Click Create New Token, type incentru as the name and click Create.": "Apasă Create New Token, scrie incentru ca nume și apasă Create.",
-      "Copy the token straight away, because Snipe-IT shows it only once. Paste it here with your server's address.": "Copiază tokenul imediat, pentru că Snipe-IT îl arată o singură dată. Lipește-l aici împreună cu adresa serverului tău.",
       "Snipe-IT did not accept the token, or the user may not do this.": "Snipe-IT nu a acceptat tokenul sau este posibil ca utilizatorul să nu aibă voie să facă asta.",
       "Make a new token under your name → Manage API Keys and paste it here. Check that the user is active and has the permissions for what incentru should do, such as viewing and checking out assets or editing users.": "Creează un token nou din meniul cu numele tău → Manage API Keys și lipește-l aici. Verifică dacă utilizatorul este activ și are permisiunile pentru ce trebuie să facă incentru, cum ar fi vizualizarea și predarea activelor sau editarea utilizatorilor.",
       "This address doesn't answer as a Snipe-IT server.": "Această adresă nu răspunde ca un server Snipe-IT.",
@@ -1791,7 +2106,6 @@
       "Assigned to": "Predat lui",
       "List the assets of a person": "Listează activele unei persoane",
       "Allow or block sign-in": "Permite sau blochează autentificarea",
-      "To find warranties, audits, licences and consumables and to create assets, also give that user permission to view licences, consumables, models and status labels and to create assets.": "Ca să găsești garanții, inventarieri, licențe și consumabile și să creezi active, dă-i acelui utilizator și permisiunea de a vedea licențele, consumabilele, modelele și etichetele de stare și de a crea active.",
       "Check warranties that end soon": "Verifică garanțiile care se termină curând",
       "In {system}, list the assets whose warranty ends before the end of next quarter, and who has each one.": "În {system}, listează activele a căror garanție se termină înainte de sfârșitul trimestrului următor și cine are fiecare activ.",
       "Check audits and supplies": "Verifică inventarierile și consumabilele",
@@ -1858,11 +2172,110 @@
       "Category": "Categorie",
       "Manufacturer": "Producător",
       "Accounts unused for 90 days": "Conturi nefolosite de 90 de zile",
-      "{count} accounts in {system} haven't been used for 90 days": "{count} conturi din {system} nu au fost folosite de 90 de zile",
+      "Accounts in {system} that haven't been used for 90 days: {count}": "Conturi din {system} care nu au fost folosite de 90 de zile: {count}",
       "Licences about to expire": "Licențe care expiră în curând",
-      "{count} software licences in {system} expire within 30 days": "{count} licențe software din {system} expiră în următoarele 30 de zile",
+      "Software licences in {system} that expire within 30 days: {count}": "Licențe software din {system} care expiră în următoarele 30 de zile: {count}",
       "Warranties ending within 30 days": "Garanții care se termină în 30 de zile",
-      "{count} assets in {system} have a warranty that ends within 30 days": "{count} echipamente din {system} au o garanție care se termină în următoarele 30 de zile"
+      "Assets in {system} with a warranty that ends within 30 days: {count}": "Echipamente din {system} cu o garanție care se termină în următoarele 30 de zile: {count}",
+      "The tag on the device, such as A-1001.": "Eticheta de pe dispozitiv, de exemplu A-1001.",
+      "Person": "Persoana",
+      "Pick the person, or type their number in Snipe-IT.": "Alege persoana sau scrie numărul ei din Snipe-IT.",
+      "Search": "Caută",
+      "A tag, name or serial number to look for.": "O etichetă, un nume sau o serie de căutat.",
+      "How many": "Câte",
+      "100 when left empty.": "100 dacă nu completezi.",
+      "Next part": "Partea următoare",
+      "Only for a long list: how many assets to skip.": "Doar pentru o listă lungă: câte active să sari.",
+      "Pick the person, or type their username or email.": "Alege persoana sau scrie numele de utilizator ori e-mailul.",
+      "First name": "Prenume",
+      "Their first name, such as Ada.": "Prenumele, de exemplu Ada.",
+      "Last name": "Nume de familie",
+      "Their last name, such as Example.": "Numele de familie, de exemplu Example.",
+      "Username": "Nume de utilizator",
+      "A short sign-in name, such as ada.": "Un nume scurt de autentificare, de exemplu ada.",
+      "Password": "Parola",
+      "The password they start with.": "Parola cu care începe.",
+      "Email": "E-mail",
+      "The new person’s email address.": "Adresa de e-mail a persoanei noi.",
+      "Employee number": "Număr de angajat",
+      "The number your organisation gives them.": "Numărul pe care i-l dă organizația ta.",
+      "Can sign in": "Se poate autentifica",
+      "Lets the person sign in to Snipe-IT; off when left empty.": "Permite autentificarea în Snipe-IT; oprit dacă nu alegi.",
+      "Allow sign-in": "Permite autentificarea",
+      "On lets the person sign in; off blocks them.": "Pornit permite autentificarea; oprit o blochează.",
+      "Note": "Nota",
+      "Kept with this checkout.": "Se păstrează la această predare.",
+      "Due back": "De returnat",
+      "The day the asset should come back.": "Ziua în care activul trebuie returnat.",
+      "Kept with this check-in.": "Se păstrează la această primire.",
+      "Only for a long list: how many people to skip.": "Doar pentru o listă lungă: câte persoane să sari.",
+      "To": "Până la",
+      "Warranties ending on or before this day.": "Garanții care se termină cel târziu în această zi.",
+      "From": "De la",
+      "From this day on; includes expired warranties when left empty.": "Din această zi; dacă nu completezi apar și cele expirate.",
+      "Which audits": "Ce inventarieri",
+      "Both when left empty.": "Ambele dacă nu alegi.",
+      "Overdue": "Întârziate",
+      "Due soon": "Scadente curând",
+      "Both": "Ambele",
+      "Text to look for in the name and other fields.": "Text de căutat în nume și în alte câmpuri.",
+      "Expires by": "Expiră până la",
+      "Only licences expiring on or before this day.": "Doar licențele care expiră cel târziu în această zi.",
+      "Only for a long list: how many licences to skip.": "Doar pentru o listă lungă: câte licențe să sari.",
+      "Text to look for in the model name or number.": "Text de căutat în numele sau numărul modelului.",
+      "Only for a long list: how many models to skip.": "Doar pentru o listă lungă: câte modele să sari.",
+      "New assets": "Active noi",
+      "A JSON list of up to 100 assets, each with model_id and status_id; asset_tag, name, serial, purchase_date and warranty_months are optional.": "O listă JSON cu cel mult 100 de active, fiecare cu model_id și status_id; asset_tag, name, serial, purchase_date și warranty_months sunt opționale.",
+      "The first day of the period.": "Prima zi a perioadei.",
+      "The last day of the period, included.": "Ultima zi a perioadei, inclusă.",
+      "Up to 500; 500 when left empty.": "Cel mult 500; 500 dacă nu completezi.",
+      "Finds an asset by its tag and returns its model, status and who has it.": "Găsește un activ după etichetă și arată modelul, starea și cine îl are.",
+      "Lists assets, optionally those matching a search text, a page at a time.": "Listează activele, câte o pagină, opțional cele care se potrivesc cu o căutare.",
+      "Finds the person whose username or email is the one given.": "Găsește persoana cu numele de utilizator sau e-mailul dat.",
+      "Creates a person in Snipe-IT who can have assets checked out to them, and optionally sign in.": "Creează în Snipe-IT o persoană căreia îi poți preda active și care, opțional, se poate autentifica.",
+      "Sets whether a person may sign in to Snipe-IT.": "Stabilește dacă o persoană se poate autentifica în Snipe-IT.",
+      "Checks an asset out to a person.": "Predă un activ unei persoane.",
+      "Checks an asset back in. Nothing changes if nobody has it.": "Primește un activ înapoi. Nu se schimbă nimic dacă nu îl are nimeni.",
+      "Lists the people in Snipe-IT, a page at a time.": "Listează persoanele din Snipe-IT, câte o pagină.",
+      "Lists the assets checked out to one person.": "Listează activele predate unei persoane.",
+      "Lists assets whose warranty ends by a day (expired too if “From” is empty), soonest first, at most 500. Skips unknown ends. Says if cut.": "Listează activele cu garanția până într-o zi (și cele expirate, fără „De la”), întâi cele apropiate, cel mult 500. Sare peste cele fără termen. Arată dacă au rămas.",
+      "Lists assets overdue or due for audit (within Snipe-IT's warning days), with holder and location. Up to 1000 of each; says if cut.": "Listează activele cu inventarierea întârziată sau scadentă, cu cine le are și unde sunt. Cel mult 1000 din fiecare; arată dacă au rămas.",
+      "Lists software licences with seats, free seats and expiry, 100 a page; “Expires by” reads up to 2000, soonest first. No product keys.": "Listează licențele software cu locurile, cele libere și expirarea, câte 100; cu „Expiră până la” citește până la 2000, întâi cele apropiate. Fără chei de produs.",
+      "Lists consumables at or below their minimum, reading up to 5000 (says if cut). Counts those with no minimum without judging them.": "Listează consumabilele la cantitatea minimă sau sub ea, citind cel mult 5000 (arată dacă au rămas). Cele fără minim sunt doar numărate.",
+      "Lists the asset models, such as a laptop model, with their IDs, 100 a page. “Create assets” needs a model ID.": "Listează modelele de active, cum ar fi un model de laptop, cu ID-urile lor, câte 100. „Creează active” cere un ID de model.",
+      "Lists asset status labels with ID and type (deployable, pending, undeployable or archived). “Create assets” needs a status ID.": "Listează etichetele de stare ale activelor, cu ID și tip (deployable, pending, undeployable sau archived). „Creează active” cere un ID de stare.",
+      "Creates up to 100 assets; IDs come from “List asset models” and “List status labels”. Tags may be empty only if Snipe-IT numbers. Lists failures.": "Creează până la 100 de active, cu ID-uri din „Listează modelele de active” și „Listează etichetele de stare”. Eticheta poate lipsi doar cu numerotare automată. Arată eșecurile.",
+      "Lists assets checked out and in during a period, newest first, the latest up to “How many” each way; says if some were left out.": "Listează activele predate și primite înapoi într-o perioadă, cele noi primele, până la numărul cerut în fiecare sens; arată dacă au rămas altele.",
+      "Delete a person": "Șterge o persoană",
+      "The tag on the device, such as A-1001, if you did not pick it.": "Eticheta de pe dispozitiv, de exemplu A-1001, dacă nu l-ai ales din listă.",
+      "Add them to Snipe-IT and give them a device": "Adaugă-l în Snipe-IT și dă-i un dispozitiv",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Undoing it deletes the person. Take back what they have first.": "Anularea șterge persoana. Ia înapoi mai întâi ce are la ea.",
+      "An administrator can restore the person in Snipe-IT, under People → Deleted Users.": "Un administrator poate restaura persoana în Snipe-IT, la People → Deleted Users.",
+      "Pick the person to delete, or type their number in Snipe-IT.": "Alege persoana de șters sau scrie-i numărul din Snipe-IT.",
+      "Pick the device, or give its asset tag instead.": "Alege dispozitivul sau dă-i eticheta în schimb.",
+      "Check if the colleague can sign in": "Verifică dacă colegul se poate conecta",
+      "Add the person": "Adaugă persoana",
+      "Give them the device": "Dă-i dispozitivul",
+      "Deletes a person. Snipe-IT refuses while they still have assets, licences or accessories. An administrator can restore them in Snipe-IT.": "Șterge o persoană. Snipe-IT refuză cât timp are încă active, licențe sau accesorii. Un administrator o poate restaura în Snipe-IT.",
+      "Set it the other way to undo it.": "Ca să anulezi, pune-o invers.",
+      "Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People, with permission to view assets and users, and to make API keys.": "Conectează-te în Snipe-IT ca administrator și creează un utilizator pentru incentru în Admin → People, cu permisiunea de a vedea active și utilizatori și de a crea chei API.",
+      "Give it more permissions only for what incentru should do: check assets out and in, create assets, or create, edit and delete users. To find licences and consumables running out and to create assets, also let it view licences, consumables, models and status labels.": "Dă-i mai multe permisiuni doar pentru ce trebuie să facă incentru: predarea și preluarea activelor, crearea de active sau crearea, editarea și ștergerea utilizatorilor. Ca să găsească licențe și consumabile pe terminate și ca să creeze active, lasă-l să vadă și licențe, consumabile, modele și etichete de stare.",
+      "Sign in as that user and open the page with the link by the token field. Click Create New Token, type incentru as the name, click Create and copy the token: Snipe-IT shows it only once.": "Autentifică-te cu acel utilizator și deschide pagina cu linkul de lângă câmpul tokenului. Apasă Create New Token, scrie incentru ca nume, apasă Create și copiază tokenul: Snipe-IT îl arată o singură dată.",
+      "As a Snipe-IT administrator, open Admin → People, edit the user and grant the missing permissions under Permissions.": "Ca administrator Snipe-IT, deschide Admin → People, editează utilizatorul și acordă permisiunile care lipsesc la Permissions.",
+      "Can check assets out and in": "Poate preda și primi înapoi active",
+      "Can create assets": "Poate crea active",
+      "Can manage people": "Poate gestiona persoanele",
+      "Can see assets and people": "Poate vedea activele și persoanele",
+      "Can see licences and consumables": "Poate vedea licențele și consumabilele",
+      "Can't check assets out and in: permissions are missing": "Nu poate preda și primi înapoi active: lipsesc permisiuni",
+      "Can't create assets: permissions are missing": "Nu poate crea active: lipsesc permisiuni",
+      "Can't fully manage people: permissions are missing": "Nu poate gestiona pe deplin persoanele: lipsesc permisiuni",
+      "Can't see assets and people: permissions are missing": "Nu poate vedea activele și persoanele: lipsesc permisiuni",
+      "Can't see licences and consumables: permissions are missing": "Nu poate vedea licențele și consumabilele: lipsesc permisiuni",
+      "Reached Snipe-IT": "S-a conectat la Snipe-IT",
+      "Signed in": "Autentificat"
     }
   },
   "watches": [
@@ -1877,7 +2290,7 @@
         },
         "items": "out.assets.map(a, {'id': a.asset_id, 'title': text(a.name) != '' ? text(a.asset_tag) + ' ' + text(a.name) : text(a.asset_tag)})"
       },
-      "says": "{count} assets in {system} are due for an audit",
+      "says": "Assets in {system} that are due for an audit: {count}",
       "fix": "stock_check"
     },
     {
@@ -1889,7 +2302,7 @@
         "input": {},
         "items": "out.licences.filter(l, l.free != null && l.free > 0).map(l, {'id': l.licence_id, 'title': l.licence})"
       },
-      "says": "{count} licences in {system} have seats nobody uses"
+      "says": "Licences in {system} with seats nobody uses: {count}"
     },
     {
       "key": "seats_running_out",
@@ -1899,7 +2312,7 @@
         "input": {},
         "items": "out.licences.filter(l, l.minimum != null && l.free != null && l.minimum > 0 && l.free <= l.minimum).map(l, {'id': l.licence_id, 'title': l.licence})"
       },
-      "says": "{count} licences in {system} are running out of free seats"
+      "says": "Licences in {system} that are running out of free seats: {count}"
     },
     {
       "key": "unused_accounts",
@@ -1912,7 +2325,7 @@
         },
         "items": "out.users.filter(u, u.can_sign_in == true && text(u.last_login) < day(now, -90) && text(u.created_at) < day(now, -90)).map(u, {'id': text(u.user_id), 'title': text(u.username) != '' ? text(u.username) : text(u.name)})"
       },
-      "says": "{count} accounts in {system} haven't been used for 90 days"
+      "says": "Accounts in {system} that haven't been used for 90 days: {count}"
     },
     {
       "key": "licences_expiring",
@@ -1924,7 +2337,7 @@
         },
         "items": "out.licences.filter(l, text(l.expires) >= day(now)).map(l, {'id': text(l.licence_id), 'title': text(l.licence)})"
       },
-      "says": "{count} software licences in {system} expire within 30 days"
+      "says": "Software licences in {system} that expire within 30 days: {count}"
     },
     {
       "key": "warranties_ending",
@@ -1938,7 +2351,7 @@
         },
         "items": "out.assets.map(a, {'id': text(a.asset_id), 'title': (text(a.asset_tag) + ' ' + text(a.name)).trim()})"
       },
-      "says": "{count} assets in {system} have a warranty that ends within 30 days",
+      "says": "Assets in {system} with a warranty that ends within 30 days: {count}",
       "fix": "warranties_ending"
     }
   ]

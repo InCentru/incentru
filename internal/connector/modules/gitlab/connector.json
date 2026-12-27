@@ -1,13 +1,13 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 19,
   "key": "gitlab",
   "name": "GitLab",
-  "version": "1.2.0",
+  "version": "1.18.0",
   "publisher": "incentru",
   "category": "code",
-  "description": "Find GitLab users, block or unblock them, manage group members, and open and comment on issues.",
+  "description": "Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#gitlab",
   "logo": "logo.svg",
   "connection": {
@@ -29,11 +29,11 @@
         "required": true,
         "group": "simple",
         "secret": true,
-        "help": "A personal access token for the account incentru acts as, with the api scope. You can revoke it at any time on the same page.",
-        "where": "Your avatar → Edit profile → Access → Personal access tokens → Generate token → Legacy token: type incentru as the name, tick api and click Generate token.",
+        "help": "A personal access token of the account incentru acts as. The api scope lets it read and make changes; read_api is enough to only read. You can revoke it at any time on the same page.",
+        "where": "Your avatar → Edit profile → Access → Personal access tokens. The link opens the page with the name and the api scope filled in.",
         "link": {
-          "label": "Open access tokens in GitLab",
-          "url": "{base_url}/-/user_settings/personal_access_tokens"
+          "label": "Make a token in GitLab",
+          "url": "{base_url}/-/user_settings/personal_access_tokens?name=incentru&description=Used+by+incentru&scopes=api"
         }
       },
       {
@@ -64,15 +64,13 @@
     ],
     "setup": [
       "Sign in to GitLab as the user incentru acts as: an account made for incentru, or a service account.",
-      "Open your avatar → Edit profile → Access → Personal access tokens, then Generate token → Legacy token.",
-      "Type incentru as the name, tick the api scope and click Generate token.",
-      "Copy the token: GitLab shows it only once. Paste it here with the address of your GitLab server.",
-      "Blocking users and changing group members need an account that is an administrator or an owner of the group."
+      "Open the page with the link by the token field. The name and the api scope are filled in: choose an expiry date, click Generate token and copy the token. GitLab shows it only once.",
+      "What the account may do decides the rest. Changing group members and making a project public or private need an owner, protecting branches a maintainer, and blocking users an administrator of the server."
     ],
     "problems": {
       "denied": {
         "title": "GitLab did not accept the token, or the account lacks the rights.",
-        "fix": "Check that the token has not expired or been revoked under Edit profile → Access → Personal access tokens, and that it has the api scope. Blocking users and changing group members also need an administrator or an owner of the group."
+        "fix": "Check that the token has not expired or been revoked under Edit profile → Access → Personal access tokens, and that it has the api scope. Blocking users and changing group members also need an administrator or an owner of the group. Making a project public or private needs an owner of the project, and protecting branches a maintainer."
       },
       "not_found": {
         "title": "This address does not answer as a GitLab server.",
@@ -84,22 +82,53 @@
       }
     }
   },
+  "recognise": {
+    "is": "a GitLab server",
+    "home": "host == 'about.gitlab.com' || text.contains('content=\"GitLab\"')",
+    "path": "/api/v4/version",
+    "if": "'x-gitlab-meta' in headers",
+    "set": {
+      "base_url": "host == 'about.gitlab.com' ? 'https://gitlab.com' : address"
+    }
+  },
   "capabilities": ["test"],
   "privacy": {"outside_content": true, "preset": "hide-personal"},
   "actions": {
     "find_user": {
       "title": "Find a user",
-      "description": "Finds users by exact username or by a search text.",
+      "description": "Finds users by exact username, by their ID or by a search text.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "username": {"type": "string", "description": "the exact username"},
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "the exact username",
+            "x-help": "The person's exact username.",
+            "x-kind": "person",
+            "x-field": "login"
+          },
           "search": {
             "type": "string",
-            "description": "text matched against name, username and email; ignored when a username is given"
+            "title": "Search",
+            "description": "text matched against name, username and email; ignored when a username is given",
+            "x-help": "Part of a name, username or email; not used when a username is given."
           },
-          "limit": {"type": "integer", "description": "how many users to return; 20 when empty"}
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user ID; the other inputs are ignored when it is given",
+            "x-help": "Looks up this person; the other fields are then ignored.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many users to return; 20 when empty",
+            "x-help": "How many users to show; 20 when left empty."
+          }
         }
       },
       "output_schema": {
@@ -122,11 +151,11 @@
         }
       },
       "classes": {"id": "identifier", "username": "identifier", "name": "personal", "found": "organisational"},
-      "defaults": {"username": null, "search": null, "limit": 20},
+      "defaults": {"username": null, "search": null, "limit": 20, "user_id": null},
       "checks": [
         {
-          "if": "!present(input.username) && !present(input.search)",
-          "error": "'give a username or something to search for'"
+          "if": "!present(input.username) && !present(input.search) && !present(input.user_id)",
+          "error": "'give a username, a user ID or something to search for'"
         }
       ],
       "requests": [
@@ -138,10 +167,17 @@
             "username": "present(input.username) ? input.username : null",
             "search": "!present(input.username) && present(input.search) ? input.search : null",
             "per_page": "int(input.limit)"
-          }
+          },
+          "when": "!present(input.user_id)"
+        },
+        {
+          "name": "get",
+          "when": "present(input.user_id)",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id)"
         }
       ],
-      "output": "cel.bind(us, objects(r.find.body), {'users': us.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'name': get(u, 'name'), 'state': get(u, 'state')}), 'found': size(us) > 0, 'count': size(us)})"
+      "output": "cel.bind(us, ('get' in r ? [obj(r.get.body)] : objects(r.find.body)), {'users': us.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'name': get(u, 'name'), 'state': get(u, 'state')}), 'found': size(us) > 0, 'count': size(us)})"
     },
     "list_group_members": {
       "title": "List group members",
@@ -150,9 +186,25 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "group_id": {"type": "string", "description": "the group id or its full path, such as example-org/team"},
-          "page": {"type": "integer", "description": "the page number, from 1; 1 when empty"},
-          "per_page": {"type": "integer", "description": "members per page; 100 when empty"}
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id or its full path, such as example-org/team",
+            "x-help": "The group whose members you want.",
+            "x-kind": "group"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; 1 when empty",
+            "x-help": "Only for a long list: the next page to show."
+          },
+          "per_page": {
+            "type": "integer",
+            "title": "How many",
+            "description": "members per page; 100 when empty",
+            "x-help": "How many to show on a page; 100 when left empty."
+          }
         },
         "required": ["group_id"]
       },
@@ -195,18 +247,636 @@
       ],
       "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(m, {'id': get(m, 'id'), 'username': get(m, 'username'), 'name': get(m, 'name'), 'state': get(m, 'state'), 'access_level': get(m, 'access_level')}), 'next_page': size(ms) >= int(input.per_page) ? dyn(int(input.page) + 1) : null, 'count': size(ms)})"
     },
+    "get_group_member": {
+      "title": "See if someone is in a group",
+      "description": "Says whether a user was added to a group itself, with their role and the names of both. Access they have through a parent group is not counted.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id or its full path, such as example-org/team",
+            "x-help": "The group to look in.",
+            "x-kind": "group"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the GitLab user id, as find_user gives it",
+            "x-help": "Who to look for in the group.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["group_id", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string"},
+          "group": {"type": "string"},
+          "path": {"type": "string"},
+          "user_id": {"type": "string"},
+          "username": {"type": "string"},
+          "name": {"type": "string"},
+          "member": {"type": "boolean"},
+          "role": {
+            "type": "string",
+            "description": "guest, planner, reporter, developer, maintainer or owner; the level as a number for any other"
+          },
+          "expires_at": {"type": "string", "description": "the day their access ends, when it does"},
+          "synced": {
+            "type": "boolean",
+            "description": "true when the group is filled from LDAP or SAML, which puts back or takes away whoever is changed here"
+          }
+        }
+      },
+      "classes": {
+        "group_id": "identifier",
+        "group": "text",
+        "path": "identifier",
+        "user_id": "identifier",
+        "username": "identifier",
+        "name": "personal",
+        "member": "organisational",
+        "role": "organisational",
+        "expires_at": "organisational",
+        "synced": "organisational"
+      },
+      "require": ["group_id", "user_id"],
+      "requests": [
+        {"name": "user", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "group",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group_id)",
+          "query": {"with_projects": "'false'"}
+        },
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group_id) + '/members/' + seg(input.user_id)",
+          "ok_if": "resp.status == 404.0 && text(get(resp.body, 'message')).lowerAscii() == '404 not found'"
+        }
+      ],
+      "output": "cel.bind(on, r.now.status != 404.0, {'group_id': input.group_id, 'group': text(get(r.group.body, 'name')), 'path': text(get(r.group.body, 'full_path')), 'user_id': input.user_id, 'username': text(get(r.user.body, 'username')), 'name': text(get(r.user.body, 'name')), 'member': on, 'role': on ? cel.bind(n, text(int(get(r.now.body, 'access_level'))), n in {'10': 'guest', '15': 'planner', '20': 'reporter', '30': 'developer', '40': 'maintainer', '50': 'owner'} ? {'10': 'guest', '15': 'planner', '20': 'reporter', '30': 'developer', '40': 'maintainer', '50': 'owner'}[n] : n) : '', 'expires_at': on ? text(get(r.now.body, 'expires_at')) : '', 'synced': present(get(r.group.body, 'ldap_cn')) || size(objects(get(r.group.body, 'ldap_group_links'))) > 0 || size(objects(get(r.group.body, 'saml_group_links'))) > 0})"
+    },
+    "list_users": {
+      "title": "List users",
+      "description": "Lists users in the groups of the token's account, each once; at most 1000 groups and 10000 members per group.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "username": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "admin": {
+                  "type": ["boolean", "null"],
+                  "description": "owns a top-level group; empty when GitLab doesn't tell, as for the administrators of your own server"
+                },
+                "two_step": {
+                  "type": ["boolean", "null"],
+                  "description": "signs in with a second step; empty when GitLab doesn't tell"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {"type": "boolean", "description": "there are more groups or members than were read"}
+        }
+      },
+      "classes": {
+        "more": "organisational",
+        "id": "identifier",
+        "username": "identifier",
+        "name": "personal",
+        "state": "organisational",
+        "admin": "organisational",
+        "two_step": "organisational"
+      },
+      "requests": [
+        {
+          "name": "groups",
+          "method": "GET",
+          "path": "'/groups'",
+          "query": {
+            "min_access_level": "10",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "10000",
+            "max_pages": 100
+          }
+        },
+        {
+          "name": "members",
+          "for_each": "r.groups.items",
+          "max_items": 1000,
+          "method": "GET",
+          "path": "'/groups/' + seg(item.id) + '/members/all'",
+          "query": {
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "10000",
+            "max_pages": 100
+          }
+        }
+      ],
+      "output": "cel.bind(ms, [true, false].map(k, r.members.filter(t, t.items.slice(0, math.least(5, size(t.items))).exists(x, get(x, 'two_factor_enabled') != null) == k)).flatten(), cel.bind(all, ms.map(t, t.items).flatten(), cel.bind(top, ms.filter(t, get(t.item, 'parent_id') == null).map(t, t.items.filter(x, get(x, 'access_level') == 50.0).map(x, merge(x, {'owns_top': true}))).flatten(), cel.bind(own, all.filter(x, get(x, 'access_level') == 50.0), cel.bind(us, uniqueBy(top + own + all, 'id'), cel.bind(cut, size(r.groups.items) > 1000 || r.groups.more || r.members.exists(t, t.more), cel.bind(hosted, host(text(conn.base_url)) == 'gitlab.com', {'users': us.map(x, {'id': get(x, 'id'), 'username': get(x, 'username'), 'name': get(x, 'name'), 'state': get(x, 'state'), 'admin': get(x, 'owns_top') == true ? dyn(true) : hosted && !cut && get(x, 'access_level') != 50.0 ? dyn(false) : null, 'two_step': get(x, 'two_factor_enabled')}), 'count': size(us), 'more': cut})))))))"
+    },
+    "list_access_tokens": {
+      "title": "List personal access tokens",
+      "description": "Lists active personal access tokens, soonest to expire first, at most 10000. An administrator's token sees everyone's, others only their own.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "expires_before": {
+            "type": "string",
+            "title": "Expires by",
+            "description": "only tokens that expire on or before this day",
+            "x-help": "Only tokens that expire on or before this day.",
+            "format": "date"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "tokens": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "user_id": {
+                  "type": "string"
+                },
+                "scopes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "created": {
+                  "type": "string"
+                },
+                "expires": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "last_used": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "name": "personal",
+        "user_id": "identifier",
+        "scopes": "organisational",
+        "created": "organisational",
+        "expires": "organisational",
+        "last_used": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {
+        "expires_before": null
+      },
+      "checks": [
+        {
+          "if": "present(input.expires_before) && !text(input.expires_before).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give expires_before as year-month-day, such as 2027-01-31.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/personal_access_tokens'",
+          "query": {
+            "state": "'active'",
+            "expires_before": "present(input.expires_before) ? dyn(input.expires_before) : null",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "10000",
+            "max_pages": 100
+          }
+        }
+      ],
+      "output": "cel.bind(ts, r.list.items.sortBy(x, text(get(x, 'expires_at')) == '' ? '9999' : text(get(x, 'expires_at'))), {'tokens': ts.map(x, {'id': text(get(x, 'id', '')), 'name': get(x, 'name'), 'user_id': text(get(x, 'user_id', '')), 'scopes': get(x, 'scopes', []), 'created': get(x, 'created_at'), 'expires': get(x, 'expires_at'), 'last_used': get(x, 'last_used_at')}), 'count': size(ts)})"
+    },
+    "list_groups": {
+      "title": "List groups",
+      "description": "Lists the groups the access token's account is a member of, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many to return per page; 100 when not given",
+            "x-help": "How many to show on a page; 100 when left empty."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; 1 when not given",
+            "x-help": "Only for a long list: the next page to show."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "group": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "visibility": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "next_page": {
+            "type": "integer"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "group": "text",
+        "path": "identifier",
+        "visibility": "organisational",
+        "url": "identifier",
+        "next_page": "identifier"
+      },
+      "defaults": {
+        "limit": 100,
+        "page": 1
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/groups'",
+          "query": {
+            "min_access_level": "10",
+            "per_page": "int(input.limit)",
+            "page": "int(input.page)"
+          }
+        }
+      ],
+      "output": "cel.bind(xs, objects(r.list.body), {'groups': xs.map(x, {'id': get(x, 'id'), 'group': get(x, 'name'), 'path': get(x, 'full_path'), 'visibility': get(x, 'visibility'), 'url': get(x, 'web_url')}), 'next_page': size(xs) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(xs)})"
+    },
+    "list_issues": {
+      "title": "List issues",
+      "description": "Lists open and closed issues in the projects of the token's account; at most 1000 projects and 10000 issues each.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "title": "Since",
+            "description": "only issues updated since this ISO 8601 time, such as 2026-01-31T00:00:00Z",
+            "x-help": "Only issues changed since this time, such as 2026-01-31T00:00:00Z."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "iid": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "project_id": {
+                  "type": "string"
+                },
+                "labels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "url": {
+                  "type": "string"
+                },
+                "author": {
+                  "type": "string"
+                },
+                "assignees": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "created": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {"type": "boolean", "description": "there are more projects or issues than were read"}
+        }
+      },
+      "classes": {
+        "more": "organisational",
+        "id": "identifier",
+        "iid": "identifier",
+        "title": "text",
+        "reference": "identifier",
+        "state": "organisational",
+        "project_id": "identifier",
+        "labels": "organisational",
+        "url": "identifier",
+        "author": "identifier",
+        "assignees": "identifier",
+        "created": "organisational",
+        "updated": "organisational"
+      },
+      "defaults": {
+        "since": null
+      },
+      "requests": [
+        {
+          "name": "projects",
+          "method": "GET",
+          "path": "'/projects'",
+          "query": {
+            "membership": "true",
+            "simple": "true",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "10000",
+            "max_pages": 100
+          }
+        },
+        {
+          "name": "issues",
+          "for_each": "r.projects.items",
+          "max_items": 1000,
+          "method": "GET",
+          "path": "'/projects/' + seg(text(item.id)) + '/issues'",
+          "query": {
+            "state": "'all'",
+            "updated_after": "input.since",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "10000",
+            "max_pages": 100
+          }
+        }
+      ],
+      "output": "cel.bind(xs, r.issues.map(t, t.items).flatten(), {'issues': xs.map(x, {'id': get(x, 'id'), 'iid': get(x, 'iid'), 'title': get(x, 'title'), 'reference': get(get(x, 'references'), 'full'), 'state': get(x, 'state'), 'project_id': get(x, 'project_id'), 'labels': get(x, 'labels', []), 'url': get(x, 'web_url'), 'author': get(get(x, 'author'), 'username'), 'assignees': objects(get(x, 'assignees')).map(a, get(a, 'username')), 'created': get(x, 'created_at'), 'updated': get(x, 'updated_at')}), 'count': size(xs), 'more': size(r.projects.items) > 1000 || r.projects.more || r.issues.exists(t, t.more)})"
+    },
+    "list_projects": {
+      "title": "List projects",
+      "description": "Lists the projects the access token's account is a member of, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "visibility": {
+            "type": "string",
+            "title": "Visibility",
+            "description": "only projects with this visibility; all when empty",
+            "x-help": "Which projects to show; all when left empty.",
+            "enum": ["public", "internal", "private"],
+            "x-options": {"public": "Public", "internal": "Internal", "private": "Private"}
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many to return per page; 100 when not given",
+            "x-help": "How many to show on a page; 100 when left empty."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; 1 when not given",
+            "x-help": "Only for a long list: the next page to show."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "project": {
+                  "type": "string"
+                },
+                "visibility": {
+                  "type": "string"
+                },
+                "archived": {
+                  "type": "boolean"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "next_page": {
+            "type": "integer"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "project": "identifier",
+        "visibility": "organisational",
+        "archived": "organisational",
+        "url": "identifier",
+        "updated": "organisational",
+        "next_page": "identifier"
+      },
+      "defaults": {
+        "limit": 100,
+        "page": 1,
+        "visibility": null
+      },
+      "checks": [
+        {
+          "if": "present(input.visibility) && !(text(input.visibility) in ['public', 'internal', 'private'])",
+          "error": "\"'visibility' must be public, internal or private\""
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/projects'",
+          "query": {
+            "membership": "true",
+            "visibility": "present(input.visibility) ? input.visibility : null",
+            "per_page": "int(input.limit)",
+            "page": "int(input.page)"
+          }
+        }
+      ],
+      "output": "cel.bind(xs, objects(r.list.body), {'projects': xs.map(x, {'id': get(x, 'id'), 'project': get(x, 'path_with_namespace'), 'visibility': get(x, 'visibility'), 'archived': get(x, 'archived', false), 'url': get(x, 'web_url'), 'updated': get(x, 'last_activity_at')}), 'next_page': size(xs) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(xs)})"
+    },
     "add_to_group": {
       "title": "Add to a group",
       "description": "Adds a user to a group with an access level.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "group_id": {"type": "string", "description": "the group id or its full path, such as example-org/team"},
-          "user_id": {"type": "string", "description": "the GitLab user id, as find_user gives it"},
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id or its full path, such as example-org/team",
+            "x-help": "The group they join.",
+            "x-kind": "group"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the GitLab user id, as find_user gives it",
+            "x-help": "Who to add to the group.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
           "access_level": {
             "type": "string",
+            "title": "Access level",
+            "description": "the role in the group, or the number of its access level; developer when empty",
+            "x-help": "Their role in the group; developer when left empty.",
             "enum": ["guest", "planner", "reporter", "developer", "maintainer", "owner"],
-            "description": "the role in the group; developer when empty"
+            "x-options": {
+              "guest": "Guest",
+              "planner": "Planner",
+              "reporter": "Reporter",
+              "developer": "Developer",
+              "maintainer": "Maintainer",
+              "owner": "Owner"
+            }
+          },
+          "expires_at": {
+            "type": "string",
+            "title": "End date",
+            "description": "the last day of their access; none when empty",
+            "x-help": "The day their access ends; leave empty for no end.",
+            "format": "date"
           }
         },
         "required": ["group_id", "user_id"]
@@ -217,52 +887,145 @@
           "group_id": {"type": "string"},
           "user_id": {"type": "string"},
           "access_level": {"type": "integer"},
-          "added": {"type": "boolean"}
+          "added": {"type": "boolean"},
+          "changed": {"type": "boolean", "description": "false when they already were in the group with this role"}
         }
       },
       "classes": {
         "group_id": "identifier",
         "user_id": "identifier",
         "access_level": "organisational",
-        "added": "organisational"
+        "added": "organisational",
+        "changed": "organisational"
       },
-      "defaults": {"access_level": "developer"},
+      "defaults": {"access_level": "developer", "expires_at": null},
       "require": ["group_id", "user_id"],
       "checks": [
         {
-          "if": "!(text(input.access_level) in ['guest', 'planner', 'reporter', 'developer', 'maintainer', 'owner'])",
+          "if": "!(text(input.access_level) in {'guest': 10, 'planner': 15, 'reporter': 20, 'developer': 30, 'maintainer': 40, 'owner': 50}) && !text(input.access_level).matches('^[0-9]{1,3}$')",
           "error": "\"'access_level' must be guest, planner, reporter, developer, maintainer or owner\""
         }
       ],
       "requests": [
         {
+          "name": "now",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group_id) + '/members/' + seg(input.user_id)",
+          "ok_if": "resp.status == 404.0 && text(get(resp.body, 'message')).lowerAscii() == '404 not found'",
+          "after": [
+            {
+              "if": "r.now.status != 404.0 && int(get(r.now.body, 'access_level')) != (text(input.access_level) in {'guest': 10, 'planner': 15, 'reporter': 20, 'developer': 30, 'maintainer': 40, 'owner': 50} ? {'guest': 10, 'planner': 15, 'reporter': 20, 'developer': 30, 'maintainer': 40, 'owner': 50}[text(input.access_level)] : int(text(input.access_level)))",
+              "code": "conflict",
+              "error": "'This person already is in the group, as ' + cel.bind(n, text(int(get(r.now.body, 'access_level'))), n in {'10': 'guest', '15': 'planner', '20': 'reporter', '30': 'developer', '40': 'maintainer', '50': 'owner'} ? {'10': 'guest', '15': 'planner', '20': 'reporter', '30': 'developer', '40': 'maintainer', '50': 'owner'}[n] : n) + '. To change the role, take them out of the group first.'"
+            },
+            {
+              "if": "r.now.status != 404.0 && present(input.expires_at) && text(get(r.now.body, 'expires_at')) != text(input.expires_at)",
+              "code": "conflict",
+              "error": "'This person already is in the group, with ' + (present(get(r.now.body, 'expires_at')) ? 'the end date ' + text(get(r.now.body, 'expires_at')) : 'no end date') + '. To change it, take them out of the group first.'"
+            }
+          ]
+        },
+        {
           "name": "add",
+          "when": "r.now.status == 404.0",
           "method": "POST",
           "path": "'/groups/' + seg(input.group_id) + '/members'",
-          "json": "{'user_id': input.user_id, 'access_level': {'guest': 10, 'planner': 15, 'reporter': 20, 'developer': 30, 'maintainer': 40, 'owner': 50}[text(input.access_level)]}"
+          "json": "{'user_id': input.user_id, 'access_level': (text(input.access_level) in {'guest': 10, 'planner': 15, 'reporter': 20, 'developer': 30, 'maintainer': 40, 'owner': 50} ? {'guest': 10, 'planner': 15, 'reporter': 20, 'developer': 30, 'maintainer': 40, 'owner': 50}[text(input.access_level)] : int(text(input.access_level))), 'expires_at': present(input.expires_at) ? input.expires_at : null}"
         }
       ],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'access_level': get(r.add.body, 'access_level'), 'added': true}"
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'access_level': get(('add' in r ? r.add : r.now).body, 'access_level'), 'added': true, 'changed': 'add' in r}",
+      "preview": {
+        "read": "get_group_member",
+        "input": "{'group_id': input.group_id, 'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.name), cel.bind(u, text(first([before.username, input.user_id])), n == '' ? u : n + ' (' + u + ')'))",
+        "rows": "[{'field': 'Group', 'before': before != null && before.member == true ? text(first([before == null ? '' : text(before.group), input.group_id])) : '', 'after': text(first([before == null ? '' : text(before.group), input.group_id]))}, {'field': 'Role', 'before': before != null && before.member == true ? cel.bind(l, text(before.role), l in {'guest': 'Guest', 'planner': 'Planner', 'reporter': 'Reporter', 'developer': 'Developer', 'maintainer': 'Maintainer', 'owner': 'Owner'} ? {'guest': 'Guest', 'planner': 'Planner', 'reporter': 'Reporter', 'developer': 'Developer', 'maintainer': 'Maintainer', 'owner': 'Owner'}[l] : l) : '', 'after': cel.bind(l, text(first([input.access_level, 'developer'])), l in {'guest': 'Guest', 'planner': 'Planner', 'reporter': 'Reporter', 'developer': 'Developer', 'maintainer': 'Maintainer', 'owner': 'Owner'} ? {'guest': 'Guest', 'planner': 'Planner', 'reporter': 'Reporter', 'developer': 'Developer', 'maintainer': 'Maintainer', 'owner': 'Owner'}[l] : l)}]"
+      },
+      "undo": {"action": "remove_from_group", "input": {"group_id": "input.group_id", "user_id": "input.user_id", "keep_subgroups": "true"}}
     },
     "remove_from_group": {
       "title": "Remove from a group",
-      "description": "Removes a user from a group.",
+      "description": "Removes a user from a group, and from its subgroups and projects they were added to, unless you keep those; it is not an error when they are not in it.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "group_id": {"type": "string", "description": "the group id or its full path, such as example-org/team"},
-          "user_id": {"type": "string", "description": "the GitLab user id, as find_user gives it"}
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id or its full path, such as example-org/team",
+            "x-help": "The group they leave.",
+            "x-kind": "group"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the GitLab user id, as find_user gives it",
+            "x-help": "Who to take out of the group.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "keep_subgroups": {
+            "type": "boolean",
+            "title": "Keep subgroups and projects",
+            "description": "true to leave their own memberships in the group's subgroups and projects; those are removed too by default",
+            "x-help": "Turn on to leave them in the subgroups and projects they were added to on their own."
+          }
         },
         "required": ["group_id", "user_id"]
       },
       "output_schema": {
         "type": "object",
-        "properties": {"group_id": {"type": "string"}, "user_id": {"type": "string"}, "removed": {"type": "boolean"}}
+        "properties": {
+          "group_id": {"type": "string"},
+          "user_id": {"type": "string"},
+          "removed": {"type": "boolean"},
+          "previous_role": {"type": "string", "description": "the role they had, or the number of its access level"},
+          "previous_expires_at": {"type": "string", "description": "the end date their access had"},
+          "changed": {"type": "boolean", "description": "false when they were not in the group"}
+        }
       },
-      "classes": {"group_id": "identifier", "user_id": "identifier", "removed": "organisational"},
+      "classes": {
+        "group_id": "identifier",
+        "user_id": "identifier",
+        "removed": "organisational",
+        "previous_role": "organisational",
+        "previous_expires_at": "organisational",
+        "changed": "organisational"
+      },
       "require": ["group_id", "user_id"],
-      "requests": [{"method": "DELETE", "path": "'/groups/' + seg(input.group_id) + '/members/' + seg(input.user_id)"}],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'removed': true}"
+      "defaults": {"keep_subgroups": false},
+      "requests": [
+        {
+          "name": "now",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group_id) + '/members/' + seg(input.user_id)",
+          "ok_if": "resp.status == 404.0 && text(get(resp.body, 'message')).lowerAscii() == '404 not found'"
+        },
+        {
+          "name": "remove",
+          "when": "r.now.status != 404.0",
+          "method": "DELETE",
+          "path": "'/groups/' + seg(input.group_id) + '/members/' + seg(input.user_id)",
+          "query": {"skip_subresources": "input.keep_subgroups == true ? dyn('true') : null"},
+          "ok_if": "resp.status == 404.0 && text(get(resp.body, 'message')).lowerAscii() == '404 not found'"
+        }
+      ],
+      "output": "cel.bind(on, r.now.status != 404.0, {'group_id': input.group_id, 'user_id': input.user_id, 'removed': true, 'previous_role': on ? cel.bind(n, text(int(get(r.now.body, 'access_level'))), n in {'10': 'guest', '15': 'planner', '20': 'reporter', '30': 'developer', '40': 'maintainer', '50': 'owner'} ? {'10': 'guest', '15': 'planner', '20': 'reporter', '30': 'developer', '40': 'maintainer', '50': 'owner'}[n] : n) : '', 'previous_expires_at': on ? text(get(r.now.body, 'expires_at')) : '', 'changed': on && r.remove.status != 404.0})",
+      "preview": {
+        "read": "get_group_member",
+        "input": "{'group_id': input.group_id, 'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(before.name), cel.bind(u, text(first([before.username, input.user_id])), n == '' ? u : n + ' (' + u + ')'))",
+        "rows": "[{'field': 'Group', 'before': before != null && before.member != true ? '' : text(first([before == null ? '' : text(before.group), input.group_id])), 'after': ''}, {'field': 'Role', 'before': before != null && before.member == true ? cel.bind(l, text(before.role), l in {'guest': 'Guest', 'planner': 'Planner', 'reporter': 'Reporter', 'developer': 'Developer', 'maintainer': 'Maintainer', 'owner': 'Owner'} ? {'guest': 'Guest', 'planner': 'Planner', 'reporter': 'Reporter', 'developer': 'Developer', 'maintainer': 'Maintainer', 'owner': 'Owner'}[l] : l) : '', 'after': ''}]"
+      },
+      "undo": {
+        "action": "add_to_group",
+        "input": {
+          "group_id": "input.group_id",
+          "user_id": "input.user_id",
+          "access_level": "out.previous_role",
+          "expires_at": "out.previous_expires_at"
+        }
+      },
+      "undo_note": "Undoing adds them back to this group with the role they had. Subgroups and projects of the group they were also added to do not come back, and a custom role comes back as the standard role it is based on."
     },
     "create_issue": {
       "title": "Create an issue",
@@ -270,11 +1033,39 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "project_id": {"type": "string", "description": "the project id or its full path, such as example-org/app"},
-          "title": {"type": "string", "description": "the issue title"},
-          "description": {"type": "string", "description": "the issue text"},
-          "labels": {"type": "array", "items": {"type": "string"}, "description": "labels to add, such as [\"bug\"]"},
-          "confidential": {"type": "boolean", "description": "whether only project members may see it; false when empty"}
+          "project_id": {
+            "type": "string",
+            "title": "Project",
+            "description": "the project id or its full path, such as example-org/app",
+            "x-help": "The project the issue goes to.",
+            "x-kind": "other"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "the issue title",
+            "x-help": "A short line saying what the issue is about."
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "the issue text",
+            "x-help": "The details of the issue.",
+            "x-long": true
+          },
+          "labels": {
+            "type": "array",
+            "title": "Labels",
+            "description": "labels to add, such as [\"bug\"]",
+            "x-help": "The labels to put on it, such as bug.",
+            "items": {"type": "string"}
+          },
+          "confidential": {
+            "type": "boolean",
+            "title": "Confidential",
+            "description": "whether only project members may see it; false when empty",
+            "x-help": "Only project members can see it."
+          }
         },
         "required": ["project_id", "title"]
       },
@@ -306,15 +1097,42 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "project_id": {"type": "string", "description": "the project id or its full path"},
-          "issue_iid": {"type": "string", "description": "the issue's number within the project, such as 12"},
-          "body": {"type": "string", "description": "the comment text"}
+          "issue_iid": {
+            "type": "string",
+            "title": "Issue",
+            "description": "the issue's number within the project, such as 12",
+            "x-help": "Pick the issue, or type its number in the project, such as 12.",
+            "x-kind": "issue",
+            "x-list": "Issues",
+            "x-field": "ref",
+            "x-within": "project_id"
+          },
+          "project_id": {
+            "type": "string",
+            "title": "Project",
+            "description": "the project id or its full path",
+            "x-help": "Filled in when you pick the issue; otherwise pick it or type its path.",
+            "x-kind": "other"
+          },
+          "body": {
+            "type": "string",
+            "title": "Comment",
+            "description": "the comment text",
+            "x-help": "What you want to say.",
+            "x-long": true
+          }
         },
-        "required": ["project_id", "issue_iid", "body"]
+        "required": ["issue_iid", "project_id", "body"]
       },
       "output_schema": {"type": "object", "properties": {"note_id": {"type": "integer"}, "created": {"type": "boolean"}}},
       "classes": {"note_id": "identifier"},
       "require": ["project_id", "issue_iid", "body"],
+      "checks": [
+        {
+          "if": "!text(input.issue_iid).matches('^[0-9]+$')",
+          "error": "\"'issue_iid' must be the issue's number, such as 12\""
+        }
+      ],
       "requests": [
         {
           "name": "note",
@@ -330,28 +1148,1000 @@
       "description": "Blocks a user, who then cannot sign in.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the GitLab user id, as find_user gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the GitLab user id, as find_user gives it",
+            "x-help": "Who to block from signing in.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "blocked": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier", "blocked": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "blocked": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the account already was blocked"}
+      }},
+      "classes": {"user_id": "identifier", "blocked": "organisational", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/block'"}],
-      "output": "{'user_id': input.user_id, 'blocked': true}"
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "set",
+          "when": "!(text(get(r.now.body, 'state')) in ['blocked', 'ldap_blocked', 'banned', 'blocked_pending_approval'])",
+          "method": "POST",
+          "path": "'/users/' + seg(input.user_id) + '/block'"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'blocked': true, 'changed': 'set' in r}",
+      "preview": {
+        "read": "find_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])), size(us) == 0 ? text(input.user_id) : cel.bind(n, text(get(us[0], 'name', '')), cel.bind(u, text(get(us[0], 'username', input.user_id)), n == '' ? u : n + ' (' + u + ')')))",
+        "rows": "[{'field': 'Account', 'before': cel.bind(us, before == null ? [] : objects(get(before, 'users', [])), size(us) == 0 ? '' : (text(get(us[0], 'state', '')) == 'active' ? 'can sign in' : text(get(us[0], 'state', '')))), 'after': 'blocked'}]"
+      },
+      "undo": "unblock_user"
     },
     "unblock_user": {
       "title": "Unblock a user",
       "description": "Lets a blocked user sign in again.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the GitLab user id, as find_user gives it"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the GitLab user id, as find_user gives it",
+            "x-help": "Who to let sign in again.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "blocked": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier", "blocked": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "blocked": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the account already was active"}
+      }},
+      "classes": {"user_id": "identifier", "blocked": "organisational", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/unblock'"}],
-      "output": "{'user_id': input.user_id, 'blocked': false}"
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "set",
+          "when": "get(r.now.body, 'state') != 'active'",
+          "method": "POST",
+          "path": "'/users/' + seg(input.user_id) + '/unblock'"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'blocked': false, 'changed': 'set' in r}",
+      "preview": {
+        "read": "find_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "cel.bind(us, before == null ? [] : objects(get(before, 'users', [])), size(us) == 0 ? text(input.user_id) : cel.bind(n, text(get(us[0], 'name', '')), cel.bind(u, text(get(us[0], 'username', input.user_id)), n == '' ? u : n + ' (' + u + ')')))",
+        "rows": "[{'field': 'Account', 'before': cel.bind(us, before == null ? [] : objects(get(before, 'users', [])), size(us) == 0 ? '' : (text(get(us[0], 'state', '')) == 'active' ? 'can sign in' : text(get(us[0], 'state', '')))), 'after': 'can sign in'}]"
+      },
+      "undo": "block_user"
+    },
+    "get_project": {
+      "title": "Get a project",
+      "description": "Reads one project: whether it is public, internal or private, its default branch, whether it is archived and how many stars it has.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project",
+            "description": "the project id or its full path, such as example-org/app",
+            "x-help": "The project to look at.",
+            "x-kind": "other"
+          }
+        },
+        "required": ["project_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "project": {"type": "string"},
+          "visibility": {"type": "string"},
+          "archived": {"type": "boolean"},
+          "default_branch": {"type": "string"},
+          "stars": {"type": "integer"},
+          "url": {"type": "string"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "project": "identifier",
+        "default_branch": "identifier",
+        "url": "identifier",
+        "visibility": "organisational",
+        "archived": "organisational",
+        "stars": "organisational"
+      },
+      "require": ["project_id"],
+      "requests": [{"name": "get", "method": "GET", "path": "'/projects/' + seg(input.project_id)"}],
+      "output": "cel.bind(x, r.get.body, {'id': get(x, 'id'), 'project': get(x, 'path_with_namespace'), 'visibility': get(x, 'visibility'), 'archived': get(x, 'archived', false), 'default_branch': get(x, 'default_branch'), 'stars': get(x, 'star_count'), 'url': get(x, 'web_url')})"
+    },
+    "list_merge_requests": {
+      "title": "List open merge requests",
+      "description": "Lists open merge requests of a project, group or 50 last active projects, longest untouched first; the last two skip archived ones. Says if some are left out.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project",
+            "description": "only this project: its id or full path, such as example-org/app",
+            "x-help": "Only this project; leave empty to search a group or recent projects.",
+            "x-kind": "other"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "this group and its subgroups: its id or full path, such as example-org",
+            "x-help": "This group and its subgroups; with no project or group, the 50 last active projects.",
+            "x-kind": "group"
+          },
+          "not_updated_since": {
+            "type": "string",
+            "title": "Unchanged since",
+            "description": "only those with no change since the start of this day",
+            "x-help": "Only those with no change since this day.",
+            "format": "date"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; next_page of the previous page",
+            "x-help": "Only for a long list: the next page to show."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "merge_requests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "reference": {"type": "string"},
+                "iid": {"type": "integer"},
+                "project_id": {"type": "string"},
+                "title": {"type": "string"},
+                "url": {"type": "string"},
+                "author": {"type": "string"},
+                "draft": {"type": "boolean"},
+                "created": {"type": "string"},
+                "updated": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"},
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "reference": "identifier",
+        "iid": "identifier",
+        "project_id": "identifier",
+        "url": "identifier",
+        "author": "identifier",
+        "next_page": "identifier",
+        "title": "text",
+        "draft": "organisational",
+        "created": "organisational",
+        "updated": "organisational",
+        "more": "organisational"
+      },
+      "defaults": {"project_id": null, "group_id": null, "not_updated_since": null, "page": 1},
+      "checks": [
+        {
+          "if": "present(input.project_id) && present(input.group_id)",
+          "error": "'Give project_id or group_id, not both.'"
+        },
+        {
+          "if": "present(input.not_updated_since) && !text(input.not_updated_since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give not_updated_since as year-month-day, such as 2026-11-01.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "(present(input.project_id) ? '/projects/' + seg(input.project_id) : '/groups/' + seg(input.group_id)) + '/merge_requests'",
+          "query": {
+            "state": "'opened'",
+            "order_by": "'updated_at'",
+            "sort": "'asc'",
+            "updated_before": "present(input.not_updated_since) ? dyn(input.not_updated_since + 'T00:00:00Z') : null",
+            "non_archived": "present(input.group_id) ? dyn('true') : null",
+            "per_page": "100",
+            "page": "int(input.page)"
+          },
+          "when": "present(input.project_id) || present(input.group_id)"
+        },
+        {
+          "name": "projects",
+          "when": "!present(input.project_id) && !present(input.group_id)",
+          "method": "GET",
+          "path": "'/projects'",
+          "query": {
+            "membership": "'true'",
+            "archived": "'false'",
+            "order_by": "'last_activity_at'",
+            "sort": "'desc'",
+            "per_page": "50"
+          }
+        },
+        {
+          "name": "each",
+          "when": "'projects' in r",
+          "for_each": "'projects' in r ? objects(r.projects.body).filter(x, get(x, 'merge_requests_access_level') != 'disabled').map(x, {'id': text(get(x, 'id'))}) : []",
+          "max_items": 50,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/projects/' + seg(item.id) + '/merge_requests'",
+          "query": {
+            "state": "'opened'",
+            "order_by": "'updated_at'",
+            "sort": "'asc'",
+            "updated_before": "present(input.not_updated_since) ? dyn(input.not_updated_since + 'T00:00:00Z') : null",
+            "per_page": "100"
+          },
+          "ok_if": "true",
+          "optional": true
+        }
+      ],
+      "output": "cel.bind(xs, 'list' in r ? objects(r.list.body) : r.each.filter(x, x.status >= 200 && x.status < 300).map(x, objects(x.body)).flatten().sortBy(x, text(get(x, 'updated_at'))), {'merge_requests': xs.map(x, {'reference': get(x, 'references.full'), 'iid': get(x, 'iid'), 'project_id': get(x, 'project_id'), 'title': get(x, 'title'), 'url': get(x, 'web_url'), 'author': get(x, 'author.username'), 'draft': get(x, 'draft', false), 'created': get(x, 'created_at'), 'updated': get(x, 'updated_at')}), 'next_page': 'list' in r && size(xs) >= 100 ? dyn(int(input.page) + 1) : null, 'more': 'projects' in r && (linkNext(r.projects, 'page') != null || r.each.exists(x, !(x.status >= 200 && x.status < 300) || size(objects(x.body)) >= 100)), 'count': size(xs)})"
+    },
+    "failed_pipelines": {
+      "title": "List failed pipelines",
+      "description": "Lists pipelines failed since a UTC day, 20 newest per project (default: 50 last active projects), no child ones. It says what was left out or unreadable.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "title": "Since",
+            "description": "the first day to look at",
+            "x-help": "The first day to look at.",
+            "format": "date"
+          },
+          "project_ids": {
+            "type": "array",
+            "title": "Projects",
+            "description": "only these projects, at most 50: ids or full paths",
+            "x-help": "At most 50; leave empty for the 50 most recently active ones.",
+            "items": {"type": "string"},
+            "maxItems": 50,
+            "x-kind": "other"
+          }
+        },
+        "required": ["since"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "pipelines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "project": {"type": "string"},
+                "pipeline_id": {"type": "integer"},
+                "branch": {"type": "string"},
+                "source": {"type": "string"},
+                "created": {"type": "string"},
+                "updated": {"type": "string"},
+                "url": {"type": "string"}
+              }
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"project": {"type": "string"}, "error": {"type": "string"}}}
+          },
+          "checked": {"type": "integer", "description": "how many projects it read"},
+          "more": {"type": "boolean"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "pipelines": "organisational",
+        "source": "organisational",
+        "created": "organisational",
+        "updated": "organisational",
+        "failed": "organisational",
+        "checked": "organisational",
+        "more": "organisational",
+        "project": "identifier",
+        "pipeline_id": "identifier",
+        "branch": "identifier",
+        "url": "identifier",
+        "error": "text"
+      },
+      "defaults": {"project_ids": []},
+      "require": ["since"],
+      "checks": [
+        {
+          "if": "!text(input.since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give since as year-month-day, such as 2026-12-01.'"
+        },
+        {"if": "size(asList(input.project_ids)) > 50", "error": "'Give at most 50 projects.'"}
+      ],
+      "requests": [
+        {
+          "name": "projects",
+          "when": "size(asList(input.project_ids)) == 0",
+          "method": "GET",
+          "path": "'/projects'",
+          "query": {
+            "membership": "'true'",
+            "archived": "'false'",
+            "order_by": "'last_activity_at'",
+            "sort": "'desc'",
+            "per_page": "50"
+          }
+        },
+        {
+          "name": "pipelines",
+          "for_each": "('projects' in r ? objects(r.projects.body).filter(x, get(x, 'builds_access_level') != 'disabled').map(x, {'id': text(get(x, 'id')), 'project': text(get(x, 'path_with_namespace'))}) : asList(input.project_ids).map(x, {'id': text(x), 'project': text(x)}))",
+          "max_items": 50,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/projects/' + seg(item.id) + '/pipelines'",
+          "query": {
+            "status": "'failed'",
+            "updated_after": "input.since + 'T00:00:00Z'",
+            "order_by": "'updated_at'",
+            "sort": "'desc'",
+            "per_page": "20"
+          },
+          "ok_if": "true",
+          "optional": true,
+          "after": [
+            {
+              "if": "size(r.pipelines) > 0 && r.pipelines.all(x, x.status == 401 || x.status == 403)",
+              "code": "permission_denied",
+              "error": "'GitLab did not let the account read the pipelines. ' + text(get(r.pipelines[0].body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(ps, r.pipelines.filter(x, x.status >= 200 && x.status < 300).map(x, objects(x.body).map(p, {'project': x.item.project, 'pipeline_id': get(p, 'id'), 'branch': get(p, 'ref'), 'source': get(p, 'source'), 'created': get(p, 'created_at'), 'updated': get(p, 'updated_at'), 'url': get(p, 'web_url')})).flatten(), {'pipelines': ps, 'failed': r.pipelines.filter(x, !(x.status >= 200 && x.status < 300)).map(x, {'project': x.item.project, 'error': first([get(x.body, 'message'), get(x.body, 'error'), 'status ' + string(x.status)])}) + ('projects' in r ? objects(r.projects.body).filter(x, get(x, 'builds_access_level') != 'disabled').map(x, {'id': text(get(x, 'id')), 'project': text(get(x, 'path_with_namespace'))}) : asList(input.project_ids).map(x, {'id': text(x), 'project': text(x)})).filter(n, !r.pipelines.exists(x, x.item.id == n.id)).map(n, {'project': n.project, 'error': 'no answer from GitLab'}), 'checked': size(r.pipelines.filter(x, x.status >= 200 && x.status < 300)), 'more': ('projects' in r && linkNext(r.projects, 'page') != null) || r.pipelines.exists(x, x.status >= 200 && x.status < 300 && linkNext(x, 'page') != null), 'count': size(ps)})"
+    },
+    "make_project_public": {
+      "title": "Make a project public",
+      "description": "Makes a project public: anyone reaching the server can read its code, history and issues. Check for secrets first, old versions too. Its group must be public.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project",
+            "description": "the project id or its full path, such as example-org/app",
+            "x-help": "The project to make public.",
+            "x-kind": "other"
+          }
+        },
+        "required": ["project_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"id": {"type": "string"}, "project": {"type": "string"}, "visibility": {"type": "string"}}
+      },
+      "classes": {"id": "identifier", "project": "identifier", "visibility": "organisational"},
+      "require": ["project_id"],
+      "requests": [
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "'/projects/' + seg(input.project_id)",
+          "json": "{'visibility': 'public'}",
+          "ok_status": [400],
+          "after": [
+            {
+              "if": "r.set.status == 400 && toJSON(get(r.set.body, 'message')).contains('namespace')",
+              "code": "conflict",
+              "error": "'A project cannot be more visible than the group it is in. Change the visibility of the group first, in GitLab under the group\\'s Settings → General, then try again.'"
+            },
+            {
+              "if": "r.set.status == 400",
+              "code": "invalid_input",
+              "error": "'GitLab refused the change. ' + toJSON(get(r.set.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(x, r.set.body, {'id': get(x, 'id'), 'project': get(x, 'path_with_namespace'), 'visibility': get(x, 'visibility')})",
+      "preview": {
+        "read": "get_project",
+        "input": "{'project_id': input.project_id}",
+        "target": "before == null ? text(input.project_id) : text(get(before, 'project', input.project_id))",
+        "rows": "[{'field': 'Visibility', 'before': get(before, 'visibility') == 'public' ? 'public' : get(before, 'visibility') == 'internal' ? 'internal' : get(before, 'visibility') == 'private' ? 'private' : '', 'after': 'public'}]"
+      },
+      "always_approve": true,
+      "undo_note": "You can make the project private again, but anyone may have copied it while it was public."
+    },
+    "make_project_private": {
+      "title": "Make a project private",
+      "description": "Makes a project private, seen only by members of it and of its group; others lose access. Forks keep their visibility, so a public fork still shows the code.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project",
+            "description": "the project id or its full path, such as example-org/app",
+            "x-help": "The project to make private.",
+            "x-kind": "other"
+          }
+        },
+        "required": ["project_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"id": {"type": "string"}, "project": {"type": "string"}, "visibility": {"type": "string"}}
+      },
+      "classes": {"id": "identifier", "project": "identifier", "visibility": "organisational"},
+      "require": ["project_id"],
+      "requests": [
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "'/projects/' + seg(input.project_id)",
+          "json": "{'visibility': 'private'}",
+          "ok_status": [400],
+          "after": [
+            {
+              "if": "r.set.status == 400",
+              "code": "invalid_input",
+              "error": "'GitLab refused the change. ' + toJSON(get(r.set.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(x, r.set.body, {'id': get(x, 'id'), 'project': get(x, 'path_with_namespace'), 'visibility': get(x, 'visibility')})",
+      "preview": {
+        "read": "get_project",
+        "input": "{'project_id': input.project_id}",
+        "target": "before == null ? text(input.project_id) : text(get(before, 'project', input.project_id))",
+        "rows": "[{'field': 'Visibility', 'before': get(before, 'visibility') == 'public' ? 'public' : get(before, 'visibility') == 'internal' ? 'internal' : get(before, 'visibility') == 'private' ? 'private' : '', 'after': 'private'}]"
+      },
+      "undo_note": "You can make the project public or internal again in GitLab, under the project's Settings → General → Visibility."
+    },
+    "get_branch_protection": {
+      "title": "Show a branch's protection",
+      "description": "Shows if a branch is protected, who can push and merge, and whether force push is allowed. Says if only a rule like release/* covers it (settings not shown).",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project",
+            "description": "the project id or its full path, such as example-org/app",
+            "x-help": "The project it is in.",
+            "x-kind": "other"
+          },
+          "branch": {
+            "type": "string",
+            "title": "Branch",
+            "description": "the branch, such as main",
+            "x-help": "The name of the branch, such as main."
+          }
+        },
+        "required": ["project_id", "branch"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {"type": "string"},
+          "branch": {"type": "string"},
+          "protected": {"type": "boolean"},
+          "by_wildcard": {"type": "boolean"},
+          "who_can_push": {"type": "array", "items": {"type": "string"}},
+          "who_can_merge": {"type": "array", "items": {"type": "string"}},
+          "force_pushes_allowed": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "project_id": "identifier",
+        "branch": "identifier",
+        "protected": "organisational",
+        "by_wildcard": "organisational",
+        "who_can_push": "organisational",
+        "who_can_merge": "organisational",
+        "force_pushes_allowed": "organisational"
+      },
+      "require": ["project_id", "branch"],
+      "requests": [
+        {
+          "name": "branch",
+          "method": "GET",
+          "path": "'/projects/' + seg(input.project_id) + '/repository/branches/' + seg(input.branch)"
+        },
+        {
+          "name": "rule",
+          "when": "get(r.branch.body, 'protected') == true",
+          "method": "GET",
+          "path": "'/projects/' + seg(input.project_id) + '/protected_branches/' + seg(input.branch)",
+          "ok_status": [404]
+        }
+      ],
+      "output": "cel.bind(x, 'rule' in r && r.rule.status != 404 ? obj(r.rule.body) : {}, cel.bind(on, get(r.branch.body, 'protected') == true, {'project_id': input.project_id, 'branch': input.branch, 'protected': on, 'by_wildcard': 'rule' in r && r.rule.status == 404, 'who_can_push': objects(get(x, 'push_access_levels', [])).map(l, get(l, 'access_level_description')), 'who_can_merge': objects(get(x, 'merge_access_levels', [])).map(l, get(l, 'access_level_description')), 'force_pushes_allowed': !on ? dyn(true) : ('rule' in r && r.rule.status == 404) ? null : dyn(get(x, 'allow_force_push', false))}))"
+    },
+    "protect_branch": {
+      "title": "Protect a branch",
+      "description": "Protects an unprotected branch: sets who pushes and merges, blocks force push and deletion, requires no approvals. Refuses if a rule, wildcard too, covers it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project",
+            "description": "the project id or its full path, such as example-org/app",
+            "x-help": "The project it is in.",
+            "x-kind": "other"
+          },
+          "branch": {
+            "type": "string",
+            "title": "Branch",
+            "description": "the branch, such as main",
+            "x-help": "The name of the branch, such as main."
+          },
+          "push": {
+            "type": "string",
+            "title": "Who can push",
+            "description": "who can push directly; developers includes maintainers; nobody when empty",
+            "x-help": "Who can push to it directly; nobody when left empty.",
+            "enum": ["nobody", "maintainers", "developers"],
+            "x-options": {
+              "nobody": "Nobody",
+              "maintainers": "Maintainers",
+              "developers": "Developers and maintainers"
+            }
+          },
+          "merge": {
+            "type": "string",
+            "title": "Who can merge",
+            "description": "who can merge merge requests into it; developers includes maintainers; maintainers when empty",
+            "x-help": "Who can merge merge requests into it; maintainers when left empty.",
+            "enum": ["maintainers", "developers"],
+            "x-options": {"maintainers": "Maintainers", "developers": "Developers and maintainers"}
+          }
+        },
+        "required": ["project_id", "branch"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {"type": "string"},
+          "branch": {"type": "string"},
+          "protected": {"type": "boolean"},
+          "who_can_push": {"type": "array", "items": {"type": "string"}},
+          "who_can_merge": {"type": "array", "items": {"type": "string"}}
+        }
+      },
+      "classes": {
+        "project_id": "identifier",
+        "branch": "identifier",
+        "protected": "organisational",
+        "who_can_push": "organisational",
+        "who_can_merge": "organisational"
+      },
+      "defaults": {"push": "nobody", "merge": "maintainers"},
+      "require": ["project_id", "branch"],
+      "checks": [
+        {
+          "if": "!(text(input.push) in ['nobody', 'maintainers', 'developers'])",
+          "error": "\"'push' must be nobody, maintainers or developers\""
+        },
+        {
+          "if": "!(text(input.merge) in ['maintainers', 'developers'])",
+          "error": "\"'merge' must be maintainers or developers\""
+        },
+        {"if": "text(input.branch).contains('*')", "error": "'Give the name of one branch, without *.'"}
+      ],
+      "requests": [
+        {
+          "name": "branch",
+          "method": "GET",
+          "path": "'/projects/' + seg(input.project_id) + '/repository/branches/' + seg(input.branch)",
+          "after": [
+            {
+              "if": "get(r.branch.body, 'protected') == true",
+              "code": "conflict",
+              "error": "'the branch is already protected, by its own rule or by one with a wildcard. Change the rule in GitLab, under Settings → Repository → Protected branches'"
+            }
+          ]
+        },
+        {
+          "name": "protect",
+          "method": "POST",
+          "path": "'/projects/' + seg(input.project_id) + '/protected_branches'",
+          "json": "{'name': input.branch, 'push_access_level': {'nobody': 0, 'developers': 30, 'maintainers': 40}[text(input.push)], 'merge_access_level': {'developers': 30, 'maintainers': 40}[text(input.merge)], 'allow_force_push': false}"
+        }
+      ],
+      "output": "{'project_id': input.project_id, 'branch': input.branch, 'protected': true, 'who_can_push': objects(get(r.protect.body, 'push_access_levels', [])).map(l, get(l, 'access_level_description')), 'who_can_merge': objects(get(r.protect.body, 'merge_access_levels', [])).map(l, get(l, 'access_level_description'))}",
+      "preview": {
+        "read": "get_branch_protection",
+        "input": "{'project_id': input.project_id, 'branch': input.branch}",
+        "target": "text(input.project_id) + ': ' + text(input.branch)",
+        "rows": "[{'field': 'Protection', 'before': before == null ? '' : (get(before, 'protected') == true ? 'on' : 'off'), 'after': 'on'}, {'field': 'Who can push', 'before': '', 'after': input.push == 'developers' ? 'developers and maintainers' : input.push == 'nobody' ? 'nobody' : 'maintainers'}, {'field': 'Who can merge', 'before': '', 'after': input.merge == 'developers' ? 'developers and maintainers' : input.merge == 'nobody' ? 'nobody' : 'maintainers'}]"
+      },
+      "undo": "unprotect_branch"
+    },
+    "unprotect_branch": {
+      "title": "Remove a branch's protection",
+      "description": "Removes the rule with exactly this name, letting developers push, force push or delete the branch. A wildcard rule, such as release/*, still protects it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project",
+            "description": "the project id or its full path, such as example-org/app",
+            "x-help": "The project it is in.",
+            "x-kind": "other"
+          },
+          "branch": {
+            "type": "string",
+            "title": "Branch",
+            "description": "the branch, such as main",
+            "x-help": "The name of the branch, such as main."
+          }
+        },
+        "required": ["project_id", "branch"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {"type": "string"},
+          "branch": {"type": "string"},
+          "rule_removed": {"type": "boolean"}
+        }
+      },
+      "classes": {"project_id": "identifier", "branch": "identifier", "rule_removed": "organisational"},
+      "require": ["project_id", "branch"],
+      "checks": [{"if": "text(input.branch).contains('*')", "error": "'Give the name of one branch, without *.'"}],
+      "requests": [
+        {
+          "name": "del",
+          "method": "DELETE",
+          "path": "'/projects/' + seg(input.project_id) + '/protected_branches/' + seg(input.branch)",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.del.status == 404",
+              "code": "not_found",
+              "error": "'GitLab has no protection rule with exactly this name in this project. If the branch is protected, a rule with a wildcard covers it: change that rule in GitLab, under Settings → Repository → Protected branches. ' + text(get(r.del.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "{'project_id': input.project_id, 'branch': input.branch, 'rule_removed': true}",
+      "preview": {
+        "read": "get_branch_protection",
+        "input": "{'project_id': input.project_id, 'branch': input.branch}",
+        "target": "text(input.project_id) + ': ' + text(input.branch)",
+        "rows": "[{'field': 'Protection', 'before': before == null ? '' : (get(before, 'protected') == true ? 'on' : 'off'), 'after': 'off'}] + (size(asList(get(before, 'who_can_push'))) > 0 ? [{'field': 'Who can push', 'before': joinPresent(asList(get(before, 'who_can_push')), ', '), 'after': ''}] : []) + (size(asList(get(before, 'who_can_merge'))) > 0 ? [{'field': 'Who can merge', 'before': joinPresent(asList(get(before, 'who_can_merge')), ', '), 'after': ''}] : [])"
+      },
+      "undo": false,
+      "always_approve": true,
+      "undo_note": "The rule is deleted and cannot be brought back. Protect a branch sets a basic rule again; set the rest in GitLab, under Settings → Repository → Protected branches."
+    },
+    "list_releases": {
+      "title": "List releases",
+      "description": "Lists a project's releases, newest first, a page at a time. Those dated in the future are marked as upcoming.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project",
+            "description": "the project id or its full path, such as example-org/app",
+            "x-help": "The project whose releases you want.",
+            "x-kind": "other"
+          },
+          "per_page": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many results per page, at most 100; 20 when empty",
+            "x-help": "How many to show on a page, at most 100; 20 when left empty."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page number, from 1; next_page of the previous page",
+            "x-help": "Only for a long list: the next page to show."
+          }
+        },
+        "required": ["project_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "releases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tag": {"type": "string"},
+                "title": {"type": "string"},
+                "author": {"type": "string"},
+                "created": {"type": "string"},
+                "released": {"type": "string"},
+                "upcoming": {"type": "boolean"},
+                "url": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "tag": "identifier",
+        "author": "identifier",
+        "url": "identifier",
+        "next_page": "identifier",
+        "title": "text",
+        "created": "organisational",
+        "released": "organisational",
+        "upcoming": "organisational"
+      },
+      "defaults": {"per_page": 20, "page": 1},
+      "require": ["project_id"],
+      "checks": [
+        {"if": "int(input.per_page) < 1 || int(input.per_page) > 100", "error": "'Give per_page between 1 and 100.'"}
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/projects/' + seg(input.project_id) + '/releases'",
+          "query": {"per_page": "int(input.per_page)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(rs, objects(r.list.body), {'releases': rs.map(x, {'tag': get(x, 'tag_name'), 'title': get(x, 'name'), 'author': get(x, 'author.username'), 'created': get(x, 'created_at'), 'released': get(x, 'released_at'), 'upcoming': get(x, 'upcoming_release', false), 'url': get(x, '_links.self')}), 'next_page': size(rs) >= int(input.per_page) ? dyn(int(input.page) + 1) : null, 'count': size(rs)})"
+    },
+    "create_release": {
+      "title": "Create a release",
+      "description": "Publishes a release at once (GitLab has no drafts); people following releases are notified. Creates the tag from ref if missing.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project",
+            "description": "the project id or its full path, such as example-org/app",
+            "x-help": "The project to publish the release in.",
+            "x-kind": "other"
+          },
+          "tag": {
+            "type": "string",
+            "title": "Tag",
+            "description": "the tag of the release, such as v2.4.0",
+            "x-help": "The tag of the release, such as v2.4.0."
+          },
+          "ref": {
+            "type": "string",
+            "title": "Create tag from",
+            "description": "the branch or commit to create the tag from; needed only when the tag does not exist",
+            "x-help": "A branch or commit; needed only when the tag does not exist yet."
+          },
+          "name": {
+            "type": "string",
+            "title": "Title",
+            "description": "the title of the release; the tag when empty",
+            "x-help": "Leave empty to use the tag as the title."
+          },
+          "notes": {
+            "type": "string",
+            "title": "Release notes",
+            "description": "the release notes, in Markdown",
+            "x-help": "What is new in this release; Markdown works.",
+            "x-long": true
+          }
+        },
+        "required": ["project_id", "tag"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"tag": {"type": "string"}, "url": {"type": "string"}, "created": {"type": "boolean"}}
+      },
+      "classes": {"tag": "identifier", "url": "identifier"},
+      "defaults": {"ref": null, "name": null, "notes": null},
+      "require": ["project_id", "tag"],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/projects/' + seg(input.project_id) + '/releases'",
+          "json": "compact({'tag_name': input.tag, 'ref': present(input.ref) ? input.ref : null, 'name': present(input.name) ? input.name : input.tag, 'description': present(input.notes) ? input.notes : null})",
+          "ok_status": [409, 422],
+          "after": [
+            {
+              "if": "r.create.status == 409",
+              "code": "conflict",
+              "error": "'this tag already has a release. ' + text(get(r.create.body, 'message'))"
+            },
+            {
+              "if": "r.create.status == 422 && toJSON(r.create.body).contains('Ref is not specified')",
+              "code": "invalid_input",
+              "error": "'The tag does not exist yet: give ref, the branch or commit to create it from.'"
+            },
+            {
+              "if": "r.create.status == 422",
+              "code": "invalid_input",
+              "error": "'GitLab refused the release. ' + toJSON(get(r.create.body, 'message'))"
+            }
+          ]
+        }
+      ],
+      "output": "{'tag': get(r.create.body, 'tag_name'), 'url': get(r.create.body, '_links.self'), 'created': true}",
+      "preview": {
+        "target": "text(input.project_id) + ': ' + text(input.tag)",
+        "rows": "[{'field': 'Release', 'before': '', 'after': 'published'}] + (present(input.ref) ? [{'field': 'Made from', 'before': '', 'after': text(input.ref)}] : []) + (present(input.notes) ? [{'field': 'Notes', 'before': '', 'after': text(input.notes)}] : [])"
+      },
+      "undo_note": "Delete the release in GitLab to undo it. People who follow the project's releases may have been notified, and its tag stays until you delete it too."
+    },
+    "list_all_merge_requests": {
+      "title": "List merge requests in every project",
+      "description": "Lists open, merged and closed merge requests in the account's projects; at most 1000 projects and 10000 merge requests each.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "title": "Since",
+            "description": "only merge requests updated since this ISO 8601 time, such as 2026-01-31T00:00:00Z",
+            "x-help": "Only those changed since this time, such as 2026-01-31T00:00:00Z."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "more": {"type": "boolean", "description": "there are more projects or merge requests than were read"},
+          "merge_requests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "iid": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "project_id": {
+                  "type": "string"
+                },
+                "labels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "url": {
+                  "type": "string"
+                },
+                "author": {
+                  "type": "string"
+                },
+                "assignees": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "created": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                },
+                "draft": {
+                  "type": "boolean"
+                },
+                "target_branch": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "classes": {
+        "more": "organisational",
+        "id": "identifier",
+        "iid": "identifier",
+        "title": "text",
+        "reference": "identifier",
+        "state": "organisational",
+        "project_id": "identifier",
+        "labels": "organisational",
+        "url": "identifier",
+        "author": "identifier",
+        "assignees": "identifier",
+        "created": "organisational",
+        "updated": "organisational",
+        "draft": "organisational",
+        "target_branch": "organisational"
+      },
+      "defaults": {
+        "since": null
+      },
+      "requests": [
+        {
+          "name": "projects",
+          "method": "GET",
+          "path": "'/projects'",
+          "query": {
+            "membership": "true",
+            "simple": "true",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "10000",
+            "max_pages": 100
+          }
+        },
+        {
+          "name": "mrs",
+          "for_each": "r.projects.items",
+          "max_items": 1000,
+          "method": "GET",
+          "path": "'/projects/' + seg(text(item.id)) + '/merge_requests'",
+          "query": {
+            "state": "'all'",
+            "updated_after": "input.since",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "10000",
+            "max_pages": 100
+          }
+        }
+      ],
+      "output": "cel.bind(xs, r.mrs.map(t, t.items).flatten(), {'merge_requests': xs.map(x, {'id': get(x, 'id'), 'iid': get(x, 'iid'), 'title': get(x, 'title'), 'reference': get(get(x, 'references'), 'full'), 'state': get(x, 'state'), 'project_id': get(x, 'project_id'), 'labels': get(x, 'labels', []), 'url': get(x, 'web_url'), 'author': get(get(x, 'author'), 'username'), 'assignees': objects(get(x, 'assignees')).map(a, get(a, 'username')), 'draft': get(x, 'draft', false), 'target_branch': get(x, 'target_branch'), 'created': get(x, 'created_at'), 'updated': get(x, 'updated_at')}), 'count': size(xs), 'more': size(r.projects.items) > 1000 || r.projects.more || r.mrs.exists(t, t.more)})"
     }
   },
   "checks": [
@@ -368,8 +2158,20 @@
   "auth": [{"type": "header", "header": "PRIVATE-TOKEN", "value": "text(conn.access_token)"}],
   "error_message": "type(get(body, 'message')) == string ? body.message : (type(get(body, 'message')) == map ? toJSON(body.message) : (type(get(body, 'error')) == string ? body.error : ''))",
   "test": {
-    "requests": [{"name": "me", "method": "GET", "path": "'/user'"}],
-    "output": "{'ok': true, 'username': get(r.me.body, 'username')}"
+    "requests": [
+      {
+        "name": "me",
+        "method": "GET",
+        "path": "'/user'"
+      },
+      {
+        "name": "token",
+        "method": "GET",
+        "path": "'/personal_access_tokens/self'",
+        "optional": true
+      }
+    ],
+    "output": "cel.bind(sc, has(r.token) && r.token.status == 200 ? asList(get(r.token.body, 'scopes', [])) : [], cel.bind(ends, has(r.token) && r.token.status == 200 ? text(get(r.token.body, 'expires_at')) : '', cel.bind(own, host(text(conn.base_url)) != 'gitlab.com', {'ok': true, 'username': get(r.me.body, 'username'), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached GitLab', 'detail': host(text(conn.base_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in', 'detail': text(get(r.me.body, 'username'))}] + (size(sc) > 0 && ('api' in sc || 'read_api' in sc) ? [probe('allow.changes', 'api' in sc, 'The token can make changes', 'The token can only read: it lacks the api scope', 'Make a new token with the api scope under Edit profile → Access → Personal access tokens.', ['add_to_group', 'remove_from_group', 'create_issue', 'add_issue_comment', 'block_user', 'unblock_user', 'make_project_public', 'make_project_private', 'protect_branch', 'unprotect_branch', 'create_release'])] : []) + (own && (size(sc) == 0 || 'api' in sc) ? [probe('allow.accounts', get(r.me.body, 'is_admin') == true, 'Can block and unblock users', \"Can't block or unblock users: the account is not an administrator\", 'Make the account an administrator of the GitLab server, or leave it if incentru should not block users.', ['block_user', 'unblock_user'])] : []) + (ends != '' ? [{'key': 'token', 'ok': true, 'title': 'The token has an end date', 'detail': ends}] : [])})))"
   },
   "tasks": [
     {
@@ -378,6 +2180,30 @@
       "request": "In {system}, list the members of the example-org group with their access level.",
       "actions": [
         "list_group_members"
+      ],
+      "description": "List the members of a group and the role of each. Members of a parent group are not listed.",
+      "family": "people",
+      "inputs": [{"key": "group", "label": "Group", "type": "group", "required": true}],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the members",
+          "action": "list_group_members",
+          "input": {"group_id": "text(input.group.id)", "per_page": "100"},
+          "show": {
+            "label": "Members added to this group itself (at most 100)",
+            "rows": "out.members",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Username", "value": "row.username"},
+              {
+                "label": "Role",
+                "value": "cel.bind(w, {10: 'Guest', 15: 'Planner', 20: 'Reporter', 30: 'Developer', 40: 'Maintainer', 50: 'Owner'}, int(row.access_level) in w ? w[int(row.access_level)] : text(row.access_level))"
+              },
+              {"label": "Account", "value": "row.state == 'active' ? 'can sign in' : row.state"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -387,6 +2213,67 @@
       "actions": [
         "find_user",
         "add_to_group"
+      ],
+      "description": "Give a person access to a group and its projects, with the role you choose.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who to add",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "group",
+          "label": "Group",
+          "help": "Its path, as in the group's address, such as example-org/team.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "role",
+          "label": "Role",
+          "type": "choice",
+          "default": "developer",
+          "options": [
+            {
+              "value": "guest",
+              "label": "Guest: can see the projects and open issues"
+            },
+            {
+              "value": "reporter",
+              "label": "Reporter: can also see the code and manage issues"
+            },
+            {
+              "value": "developer",
+              "label": "Developer: can also push code and open merge requests"
+            },
+            {
+              "value": "maintainer",
+              "label": "Maintainer: can also merge to protected branches and change settings"
+            },
+            {
+              "value": "owner",
+              "label": "Owner: can do everything, including delete the group"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "key": "add",
+          "title": "Add them to the group",
+          "action": "add_to_group",
+          "input": {
+            "group_id": "input.group",
+            "user_id": "input.person.id",
+            "access_level": "input.role"
+          },
+          "undo": {
+            "action": "remove_from_group",
+            "input": {"group_id": "input.group_id", "user_id": "input.user_id", "keep_subgroups": "true"}
+          }
+        }
       ]
     },
     {
@@ -396,19 +2283,454 @@
       "actions": [
         "find_user",
         "block_user"
+      ],
+      "description": "Block the account of someone who left and, if you want, take them out of their groups. Undoing does not give back single projects.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who left", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "account",
+          "title": "Find their account",
+          "action": "find_user",
+          "input": {"username": "input.person.login"},
+          "expect": "size(out.users.filter(u, u.username == input.person.login)) == 1",
+          "show": {
+            "label": "Account",
+            "rows": "out.users",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Username", "value": "row.username"},
+              {"label": "Account", "value": "row.state == 'active' ? 'can sign in' : row.state"}
+            ]
+          }
+        },
+        {
+          "key": "groups",
+          "title": "Find their groups",
+          "action": "list_groups",
+          "when": "steps.account.ok && steps.account.ran",
+          "input": {"limit": "100"},
+          "show": {
+            "label": "Their groups",
+            "rows": "out.groups.filter(g, text(g.id) in input.person.groups)",
+            "columns": [
+              {"label": "Group", "value": "row.path"},
+              {"label": "Visibility", "value": "row.visibility"}
+            ]
+          }
+        },
+        {
+          "key": "block",
+          "title": "Block their account",
+          "action": "block_user",
+          "when": "steps.account.ok && steps.account.ran && !steps.account.out.users.exists(u, u.username == input.person.login && u.state in ['blocked', 'ldap_blocked', 'banned'])",
+          "input": {"user_id": "input.person.id"},
+          "undo": {"action": "unblock_user", "input": {"user_id": "input.user_id"}},
+          "after_failure": true
+        },
+        {
+          "key": "remove",
+          "title": "Take them out of each group",
+          "action": "remove_from_group",
+          "optional": true,
+          "off": true,
+          "when": "steps.account.ok && steps.account.ran",
+          "each": "cel.bind(gs, steps.groups.ok && steps.groups.ran ? steps.groups.out.groups.filter(g, text(g.id) in input.person.groups) : [], gs.sortBy(g, -size(text(g.path))).map(g, text(g.id)) + input.person.groups.filter(i, !gs.exists(g, text(g.id) == i)))",
+          "input": {"group_id": "item", "user_id": "input.person.id"},
+          "after_failure": true
+        }
+      ]
+    },
+    {
+      "key": "old_merge_requests",
+      "title": "Find forgotten merge requests",
+      "request": "In {system}, list the open merge requests of the example-org group nobody has touched in the last month, with their project and author. Suggest what to do with each.",
+      "actions": [
+        "list_merge_requests"
+      ],
+      "description": "List the open merge requests with no change since a date you choose, the longest untouched first.",
+      "inputs": [
+        {"key": "since", "label": "No change since", "type": "date", "required": true},
+        {
+          "key": "group",
+          "label": "Group",
+          "help": "Leave empty to look at the 50 projects that were active most recently.",
+          "type": "group"
+        }
+      ],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the merge requests",
+          "action": "list_merge_requests",
+          "input": {
+            "group_id": "input.group.id == '' ? dyn(null) : dyn(text(input.group.id))",
+            "not_updated_since": "input.since"
+          },
+          "show": {
+            "label": "Open merge requests, longest untouched first (at most 100 for a group)",
+            "rows": "out.merge_requests",
+            "columns": [
+              {"label": "Merge request", "value": "row.reference"},
+              {"label": "Title", "value": "row.title"},
+              {"label": "Author", "value": "row.author"},
+              {"label": "Last change", "value": "text(row.updated).substring(0, 10)"}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "failed_pipelines",
+      "title": "See what failed in the builds",
+      "request": "In {system}, list the pipelines that failed in the last week, grouped by project, and point out the branches that keep failing.",
+      "actions": [
+        "failed_pipelines"
+      ],
+      "description": "List the pipelines that failed, with their project and branch.",
+      "inputs": [{"key": "since", "label": "Since", "type": "date", "required": true}],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the failed pipelines",
+          "action": "failed_pipelines",
+          "input": {"since": "input.since"},
+          "show": {
+            "label": "Failed pipelines (50 recently active projects, 20 each at most)",
+            "rows": "out.pipelines.map(p, {'project': p.project, 'branch': text(p.branch), 'when': text(p.updated).substring(0, 16).replace('T', ' '), 'address': text(p.url), 'readable': 'yes'}) + out.failed.map(f, {'project': f.project, 'branch': '', 'when': '', 'address': '', 'readable': 'no: ' + text(f.error)})",
+            "columns": [
+              {"label": "Project", "value": "row.project"},
+              {"label": "Branch", "value": "row.branch"},
+              {"label": "Last change (UTC)", "value": "row.when"},
+              {"label": "Could it be read?", "value": "row.readable"},
+              {"label": "Address", "value": "row.address"}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "remove_from_group",
+      "title": "Take someone out of a group",
+      "description": "Take a person out of a group and its subgroups. Undoing gives back their role in the group, not in the subgroups.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who to take out",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "group",
+          "label": "Group",
+          "help": "Its path, as in the group's address, such as example-org/team.",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "remove",
+          "title": "Take them out of the group",
+          "action": "remove_from_group",
+          "input": {
+            "group_id": "input.group",
+            "user_id": "input.person.id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "unlock",
+      "title": "Let someone sign in again",
+      "fits": ["off"],
+      "description": "Unblock an account, so the person can sign in again.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "unblock",
+          "title": "Unblock the account",
+          "action": "unblock_user",
+          "input": {
+            "user_id": "input.person.id"
+          },
+          "undo": {
+            "action": "block_user",
+            "input": {
+              "user_id": "input.user_id"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Block their account and take them out of groups",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "groups",
+          "title": "Find their groups",
+          "action": "list_groups",
+          "when": "input.person.found",
+          "input": {
+            "limit": "100"
+          },
+          "show": {
+            "label": "Their groups",
+            "rows": "out.groups.filter(g, text(g.id) in input.person.groups)",
+            "columns": [
+              {
+                "label": "Group",
+                "value": "row.path"
+              },
+              {
+                "label": "Visibility",
+                "value": "row.visibility"
+              }
+            ]
+          }
+        },
+        {
+          "key": "block",
+          "title": "Block their account",
+          "action": "block_user",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          },
+          "undo": {
+            "action": "unblock_user",
+            "input": {
+              "user_id": "input.user_id"
+            }
+          },
+          "after_failure": true
+        },
+        {
+          "key": "remove",
+          "title": "Take them out of each group",
+          "action": "remove_from_group",
+          "optional": true,
+          "off": true,
+          "when": "input.person.found",
+          "each": "cel.bind(gs, steps.groups.ok && steps.groups.ran ? steps.groups.out.groups.filter(g, text(g.id) in input.person.groups) : [], gs.sortBy(g, -size(text(g.path))).map(g, text(g.id)) + input.person.groups.filter(i, !gs.exists(g, text(g.id) == i)))",
+          "input": {
+            "group_id": "item",
+            "user_id": "input.person.id"
+          },
+          "after_failure": true
+        }
+      ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their groups",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "mine",
+          "title": "See their role in the groups they leave",
+          "action": "get_group_member",
+          "each": "input.person.old_groups + input.person.old_admin_groups",
+          "input": {"group_id": "item", "user_id": "input.person.id"},
+          "show": {
+            "label": "Group they leave",
+            "value": "out.path + ' (' + (out.member ? out.role : '-') + ')' + (out.synced ? ' · LDAP/SAML' : '')"
+          }
+        },
+        {
+          "key": "theirs",
+          "title": "See the role of the colleague in the groups they join",
+          "action": "get_group_member",
+          "each": "input.person.new_groups + input.person.new_admin_groups",
+          "input": {"group_id": "item", "user_id": "input.colleague.id"},
+          "show": {
+            "label": "Group they join",
+            "value": "out.path + ' (' + (out.member ? out.role : '-') + ')' + (out.synced ? ' · LDAP/SAML' : '')"
+          }
+        },
+        {
+          "key": "leave",
+          "title": "Take them out of the old team's groups",
+          "action": "remove_from_group",
+          "each": "cel.bind(mine, get(steps.mine, 'out', []).filter(x, x != null && get(x, 'member') == true && get(x, 'synced') != true).map(x, text(x.group_id)), input.person.old_groups.filter(g, text(g) in mine))",
+          "optional": true,
+          "input": {"group_id": "item", "user_id": "input.person.id", "keep_subgroups": "true"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "remove_from_group",
+          "each": "cel.bind(mine, get(steps.mine, 'out', []).filter(x, x != null && get(x, 'member') == true && get(x, 'synced') != true).map(x, text(x.group_id)), input.person.old_admin_groups.filter(g, text(g) in mine))",
+          "optional": true,
+          "after_failure": true,
+          "input": {"group_id": "item", "user_id": "input.person.id", "keep_subgroups": "true"}
+        },
+        {
+          "key": "join",
+          "title": "Add them to the new team's groups",
+          "action": "add_to_group",
+          "each": "get(steps.theirs, 'out', []).filter(x, x != null && get(x, 'member') == true && get(x, 'synced') != true).filter(x, get(x, 'role') in ['guest', 'planner', 'reporter', 'developer'] && text(x.group_id) in input.person.new_groups).map(x, {'name': x.path + ' (' + x.role + ')', 'group_id': text(x.group_id), 'role': x.role})",
+          "optional": true,
+          "after_failure": true,
+          "input": {"group_id": "item.group_id", "user_id": "input.person.id", "access_level": "item.role"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "add_to_group",
+          "each": "get(steps.theirs, 'out', []).filter(x, x != null && get(x, 'member') == true && get(x, 'synced') != true).filter(x, !(get(x, 'role') in ['guest', 'planner', 'reporter', 'developer']) || text(x.group_id) in input.person.new_admin_groups).map(x, {'name': x.path + ' (' + x.role + ')', 'group_id': text(x.group_id), 'role': x.role})",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"group_id": "item.group_id", "user_id": "input.person.id", "access_level": "item.role"}
+        }
       ]
     }
   ],
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "Users",
+        "action": "list_users",
+        "rows": "out.users",
+        "fields": {
+          "id": "row.id",
+          "title": "present(row.name) ? row.name : row.username",
+          "login": "row.username",
+          "off": "row.state == null ? null : dyn(row.state != 'active')",
+          "admin": "row.admin",
+          "two_step": "row.two_step"
+        }
+      },
+      {
+        "kind": "group",
+        "label": "Groups",
+        "action": "list_groups",
+        "rows": "out.groups",
+        "next": {"input": "page", "value": "out.next_page"},
+        "fields": {"id": "row.id", "title": "row.path", "url": "row.url"},
+        "facts": [{"label": "Visibility", "value": "row.visibility"}],
+        "members": {
+          "action": "list_group_members",
+          "input": {"group_id": "text(group.id)"},
+          "rows": "out.members",
+          "next": {"input": "page", "value": "out.next_page"},
+          "member": "row.username"
+        }
+      },
+      {
+        "kind": "issue",
+        "label": "Issues",
+        "action": "list_issues",
+        "rows": "out.issues",
+        "since": {"input": "since", "format": "rfc3339"},
+        "fields": {
+          "id": "row.id",
+          "title": "present(row.reference) ? row.reference + ': ' + row.title : row.title",
+          "ref": "text(row.iid)",
+          "within": "row.project_id",
+          "state": "row.state",
+          "open": "row.state == 'opened'",
+          "created": "row.created",
+          "updated": "row.updated",
+          "url": "row.url"
+        },
+        "facts": [
+          {"label": "Project", "value": "present(row.reference) ? row.reference.split('#')[0] : text(row.project_id)"},
+          {"label": "Labels", "value": "row.labels.join(', ')"}
+        ],
+        "links": [
+          {"label": "Author", "kind": "person", "value": "row.author"},
+          {"label": "Assignees", "kind": "person", "value": "row.assignees"}
+        ]
+      },
+      {
+        "kind": "other",
+        "label": "Projects",
+        "action": "list_projects",
+        "rows": "out.projects",
+        "next": {"input": "page", "value": "out.next_page"},
+        "fields": {"id": "row.id", "title": "row.project", "url": "row.url", "updated": "row.updated"},
+        "facts": [
+          {"label": "Visibility", "value": "row.visibility"},
+          {"label": "Archived", "value": "row.archived ? 'yes' : 'no'"}
+        ]
+      },
+      {
+        "kind": "issue",
+        "label": "Merge requests",
+        "action": "list_all_merge_requests",
+        "rows": "out.merge_requests",
+        "since": {
+          "input": "since",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "row.id",
+          "title": "present(row.reference) ? row.reference + ': ' + row.title : row.title",
+          "ref": "text(row.iid)",
+          "within": "row.project_id",
+          "state": "row.state",
+          "open": "row.state == 'opened'",
+          "created": "row.created",
+          "updated": "row.updated",
+          "url": "row.url"
+        },
+        "facts": [
+          {
+            "label": "Project",
+            "value": "present(row.reference) ? row.reference.split('!')[0] : text(row.project_id)"
+          },
+          {
+            "label": "Labels",
+            "value": "row.labels.join(', ')"
+          },
+          {
+            "label": "Draft",
+            "value": "row.draft ? 'yes' : 'no'"
+          },
+          {
+            "label": "Target branch",
+            "value": "row.target_branch"
+          }
+        ],
+        "links": [
+          {
+            "label": "Author",
+            "kind": "person",
+            "value": "row.author"
+          },
+          {
+            "label": "Assignees",
+            "kind": "person",
+            "value": "row.assignees"
+          }
+        ]
+      }
+    ]
+  },
   "translations": {
     "ro": {
-      "Find GitLab users, block or unblock them, manage group members, and open and comment on issues.": "Găsește utilizatori GitLab, blochează-i sau deblochează-i, gestionează membrii grupurilor și deschide și comentează probleme.",
+      "Issue": "Problema",
+      "Pick the issue, or type its number in the project, such as 12.": "Alege problema sau scrie numărul ei în proiect, de exemplu 12.",
+      "Filled in when you pick the issue; otherwise pick it or type its path.": "Se completează când alegi problema; altfel alege-l sau scrie calea lui.",
       "GitLab address": "Adresa GitLab",
       "The address of your GitLab server, as you open it in your browser.": "Adresa serverului tău GitLab, așa cum o deschizi în browser.",
       "https://gitlab.example.org": "https://gitlab.example.org",
       "Access token": "Token de acces",
-      "A personal access token for the account incentru acts as, with the api scope. You can revoke it at any time on the same page.": "Un token personal de acces pentru contul în numele căruia acționează incentru, cu scope-ul api. Îl poți revoca oricând, pe aceeași pagină.",
-      "Your avatar → Edit profile → Access → Personal access tokens → Generate token → Legacy token: type incentru as the name, tick api and click Generate token.": "Avatarul tău → Edit profile → Access → Personal access tokens → Generate token → Legacy token: scrie incentru ca nume, bifează api și apasă Generate token.",
-      "Open access tokens in GitLab": "Deschide access tokens în GitLab",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
       "Verify the TLS certificate": "Verifică certificatul TLS",
@@ -416,12 +2738,7 @@
       "CA certificate": "Certificat CA",
       "A PEM certificate authority to trust, for a server whose certificate is signed by a private authority.": "O autoritate de certificare PEM în care să ai încredere, pentru un server al cărui certificat este semnat de o autoritate privată.",
       "Sign in to GitLab as the user incentru acts as: an account made for incentru, or a service account.": "Conectează-te în GitLab ca utilizatorul în numele căruia acționează incentru: un cont creat pentru incentru sau un cont de serviciu.",
-      "Open your avatar → Edit profile → Access → Personal access tokens, then Generate token → Legacy token.": "Deschide avatarul tău → Edit profile → Access → Personal access tokens, apoi Generate token → Legacy token.",
-      "Type incentru as the name, tick the api scope and click Generate token.": "Scrie incentru ca nume, bifează scope-ul api și apasă Generate token.",
-      "Copy the token: GitLab shows it only once. Paste it here with the address of your GitLab server.": "Copiază tokenul: GitLab îl arată o singură dată. Lipește-l aici împreună cu adresa serverului tău GitLab.",
-      "Blocking users and changing group members need an account that is an administrator or an owner of the group.": "Pentru blocarea utilizatorilor și schimbarea membrilor unui grup ai nevoie de un cont care este administrator sau proprietar al grupului.",
       "GitLab did not accept the token, or the account lacks the rights.": "GitLab nu a acceptat tokenul sau contul nu are drepturile necesare.",
-      "Check that the token has not expired or been revoked under Edit profile → Access → Personal access tokens, and that it has the api scope. Blocking users and changing group members also need an administrator or an owner of the group.": "Verifică dacă tokenul nu a expirat și nu a fost revocat în Edit profile → Access → Personal access tokens și dacă are scope-ul api. Pentru blocarea utilizatorilor și schimbarea membrilor unui grup ai nevoie și de un administrator sau de un proprietar al grupului.",
       "A setting is missing.": "Lipsește o setare.",
       "Give the address of your GitLab server and an access token.": "Scrie adresa serverului tău GitLab și un token de acces.",
       "This address does not answer as a GitLab server.": "Această adresă nu răspunde ca un server GitLab.",
@@ -439,7 +2756,286 @@
       "Find a user": "Găsește un utilizator",
       "List group members": "Listează membrii grupului",
       "Remove from a group": "Scoate dintr-un grup",
-      "Unblock a user": "Deblochează un utilizator"
+      "Unblock a user": "Deblochează un utilizator",
+      "List users": "Listează utilizatorii",
+      "List groups": "Listează grupurile",
+      "List issues": "Listează problemele",
+      "List projects": "Listează proiectele",
+      "Users": "Utilizatori",
+      "Groups": "Grupuri",
+      "Issues": "Probleme",
+      "Projects": "Proiecte",
+      "Visibility": "Vizibilitate",
+      "Labels": "Etichete",
+      "Project": "Proiect",
+      "Author": "Autor",
+      "Assignees": "Persoane asignate",
+      "Archived": "Arhivat",
+      "Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.": "Gestionează utilizatorii GitLab, membrii grupurilor, proiectele, ramurile protejate și versiunile și urmărește problemele, merge requesturile și pipeline-urile.",
+      "Check that the token has not expired or been revoked under Edit profile → Access → Personal access tokens, and that it has the api scope. Blocking users and changing group members also need an administrator or an owner of the group. Making a project public or private needs an owner of the project, and protecting branches a maintainer.": "Verifică dacă tokenul nu a expirat și nu a fost revocat în Edit profile → Access → Personal access tokens și dacă are scope-ul api. Pentru blocarea utilizatorilor și schimbarea membrilor unui grup ai nevoie și de un administrator sau de un proprietar al grupului. Pentru a face un proiect public sau privat ai nevoie de un proprietar al proiectului, iar pentru protejarea ramurilor de un maintainer.",
+      "Get a project": "Arată un proiect",
+      "List open merge requests": "Listează merge requesturile deschise",
+      "List failed pipelines": "Listează pipeline-urile eșuate",
+      "Make a project public": "Fă public un proiect",
+      "Make a project private": "Fă privat un proiect",
+      "Show a branch's protection": "Arată protecția unei ramuri",
+      "Protect a branch": "Protejează o ramură",
+      "Remove a branch's protection": "Elimină protecția unei ramuri",
+      "List releases": "Listează versiunile publicate",
+      "Create a release": "Publică o versiune",
+      "You can make the project private again, but anyone may have copied it while it was public.": "Poți face proiectul din nou privat, dar oricine l-a putut copia cât timp a fost public.",
+      "You can make the project public or internal again in GitLab, under the project's Settings → General → Visibility.": "Poți face proiectul din nou public sau intern în GitLab, în proiect, la Settings → General → Visibility.",
+      "The rule is deleted and cannot be brought back. Protect a branch sets a basic rule again; set the rest in GitLab, under Settings → Repository → Protected branches.": "Regula este ștearsă și nu poate fi adusă înapoi. „Protejează o ramură” pune din nou o regulă de bază; restul se setează în GitLab, la Settings → Repository → Protected branches.",
+      "Delete the release in GitLab to undo it. People who follow the project's releases may have been notified, and its tag stays until you delete it too.": "Ca să anulezi, șterge versiunea în GitLab. Cei care urmăresc versiunile proiectului pot fi fost deja anunțați, iar tagul rămâne până îl ștergi și pe el.",
+      "public": "public",
+      "internal": "intern",
+      "private": "privat",
+      "Protection": "Protecție",
+      "on": "activă",
+      "off": "inactivă",
+      "Who can push": "Cine poate trimite",
+      "Who can merge": "Cine poate îmbina",
+      "nobody": "nimeni",
+      "maintainers": "maintainerii",
+      "developers and maintainers": "developerii și maintainerii",
+      "Release": "Versiune",
+      "published": "publicată",
+      "Made from": "Creată din",
+      "Notes": "Note",
+      "Find forgotten merge requests": "Găsește merge requesturile uitate",
+      "In {system}, list the open merge requests of the example-org group nobody has touched in the last month, with their project and author. Suggest what to do with each.": "În {system}, listează merge requesturile deschise din grupul example-org pe care nu le-a mai atins nimeni în ultima lună, cu proiectul și autorul lor. Sugerează ce să facem cu fiecare.",
+      "See what failed in the builds": "Vezi ce a eșuat la build-uri",
+      "In {system}, list the pipelines that failed in the last week, grouped by project, and point out the branches that keep failing.": "În {system}, listează pipeline-urile care au eșuat în ultima săptămână, grupate pe proiect, și arată ramurile care eșuează mereu.",
+      "Give a person access to a group and its projects, with the role you choose.": "Dă unei persoane acces la un grup și la proiectele lui, cu rolul pe care îl alegi.",
+      "Who to add": "Pe cine adaugi",
+      "Group": "Grupul",
+      "Its path, as in the group's address, such as example-org/team.": "Calea lui, ca în adresa grupului, de exemplu example-org/team.",
+      "Role": "Rol",
+      "Guest: can see the projects and open issues": "Guest: poate vedea proiectele și deschide probleme",
+      "Reporter: can also see the code and manage issues": "Reporter: poate vedea și codul și gestiona problemele",
+      "Developer: can also push code and open merge requests": "Developer: poate și trimite cod și deschide merge requesturi",
+      "Maintainer: can also merge to protected branches and change settings": "Maintainer: poate și îmbina în ramurile protejate și schimba setările",
+      "Owner: can do everything, including delete the group": "Owner: poate face orice, inclusiv să șteargă grupul",
+      "Add them to the group": "Adaugă persoana în grup",
+      "Take someone out of a group": "Scoate pe cineva dintr-un grup",
+      "Who to take out": "Pe cine scoți",
+      "Take them out of the group": "Scoate persoana din grup",
+      "Let someone sign in again": "Permite cuiva să se conecteze din nou",
+      "Unblock an account, so the person can sign in again.": "Deblochează un cont, ca persoana să se poată conecta din nou.",
+      "Whose account": "Contul cui",
+      "Unblock the account": "Deblochează contul",
+      "Block their account and take them out of groups": "Blochează contul și scoate persoana din grupuri",
+      "Find their groups": "Găsește grupurile persoanei",
+      "Their groups": "Grupurile persoanei",
+      "Block their account": "Blochează contul",
+      "List merge requests in every project": "Listează merge requesturile din toate proiectele",
+      "Merge requests": "Merge requesturi",
+      "Draft": "Ciornă",
+      "Target branch": "Ramura țintă",
+      "List personal access tokens": "Listează tokenurile de acces personale",
+      "Access tokens running out": "Tokenuri de acces care expiră",
+      "Access tokens in {system} that stop working within 30 days: {count}": "Tokenuri de acces din {system} care nu vor mai funcționa în următoarele 30 de zile: {count}",
+      "Failing pipelines": "Pipeline-uri eșuate",
+      "Pipelines in {system} that failed since yesterday: {count}": "Pipeline-uri din {system} care au eșuat de ieri încoace: {count}",
+      "Merge requests untouched for a month": "Merge request-uri neatinse de o lună",
+      "Merge requests in {system} that haven't changed for a month: {count}": "Merge request-uri din {system} care nu s-au schimbat de o lună: {count}",
+      "List the members of a group and the role of each. Members of a parent group are not listed.": "Listează membrii unui grup și rolul fiecăruia. Membrii grupului părinte nu sunt listați.",
+      "List the members": "Listează membrii",
+      "Members added to this group itself (at most 100)": "Membri adăugați direct în acest grup (cel mult 100)",
+      "Name": "Nume",
+      "Username": "Nume de utilizator",
+      "Account": "Cont",
+      "Who left": "Cine a plecat",
+      "Find their account": "Găsește contul",
+      "List the open merge requests with no change since a date you choose, the longest untouched first.": "Listează merge request-urile deschise, neschimbate de la o dată aleasă, începând cu cele neatinse de cel mai mult timp.",
+      "No change since": "Neschimbate din",
+      "Leave empty to look at the 50 projects that were active most recently.": "Lasă gol ca să cauți în cele 50 de proiecte cu activitate recentă.",
+      "List the merge requests": "Listează merge request-urile",
+      "Open merge requests, longest untouched first (at most 100 for a group)": "Merge request-uri deschise, cele mai vechi neatinse primele (cel mult 100 pentru un grup)",
+      "Merge request": "Merge request",
+      "Title": "Titlul",
+      "Last change": "Ultima modificare",
+      "List the pipelines that failed, with their project and branch.": "Listează pipeline-urile eșuate, cu proiectul și ramura.",
+      "Since": "Din",
+      "List the failed pipelines": "Listează pipeline-urile eșuate",
+      "Failed pipelines (50 recently active projects, 20 each at most)": "Pipeline-uri eșuate (cel mult 50 de proiecte active recent, câte 20 fiecare)",
+      "Branch": "Ramură",
+      "Last change (UTC)": "Ultima modificare (UTC)",
+      "Could it be read?": "S-a putut citi?",
+      "Address": "Adresă",
+      "blocked": "blocată",
+      "can sign in": "se poate conecta",
+      "Page": "Pagina",
+      "Only for a long list: the next page to show.": "Doar pentru o listă lungă: pagina următoare de afișat.",
+      "The person's exact username.": "Numele de utilizator exact al persoanei.",
+      "Search": "Caută",
+      "Part of a name, username or email; not used when a username is given.": "O parte din nume, numele de utilizator sau e-mail; nu se folosește când dai un nume de utilizator.",
+      "Person": "Persoana",
+      "Looks up this person; the other fields are then ignored.": "Caută această persoană; celelalte câmpuri sunt atunci ignorate.",
+      "How many": "Câte",
+      "How many users to show; 20 when left empty.": "Câți utilizatori se afișează; 20 dacă lași gol.",
+      "The group whose members you want.": "Grupul ai cărui membri îi vrei.",
+      "How many to show on a page; 100 when left empty.": "Câte se afișează pe o pagină; 100 dacă lași gol.",
+      "Lists users in the groups of the token's account, each once; at most 1000 groups and 10000 members per group.": "Listează utilizatorii din grupurile contului de acces, fiecare o dată; cel mult 1000 de grupuri și 10000 de membri din fiecare.",
+      "Expires by": "Expiră până la",
+      "Only tokens that expire on or before this day.": "Doar tokenurile care expiră până în această zi, inclusiv.",
+      "Lists active personal access tokens, soonest to expire first, at most 10000. An administrator's token sees everyone's, others only their own.": "Listează tokenurile de acces personale active, întâi cele care expiră curând, cel mult 10000. Tokenul unui administrator le vede pe toate, altul doar pe ale lui.",
+      "Only issues changed since this time, such as 2026-01-31T00:00:00Z.": "Doar problemele modificate din acest moment, de exemplu 2026-01-31T00:00:00Z.",
+      "Lists open and closed issues in the projects of the token's account; at most 1000 projects and 10000 issues each.": "Listează problemele deschise și închise din proiectele contului de acces; cel mult 1000 de proiecte și 10000 de probleme din fiecare.",
+      "Which projects to show; all when left empty.": "Ce proiecte se afișează; toate dacă lași gol.",
+      "Public": "Publice",
+      "Internal": "Interne",
+      "Private": "Private",
+      "The group they join.": "Grupul în care intră.",
+      "Who to add to the group.": "Pe cine adaugi în grup.",
+      "Access level": "Nivelul de acces",
+      "Their role in the group; developer when left empty.": "Rolul în grup; dezvoltator dacă lași gol.",
+      "Guest": "Invitat",
+      "Planner": "Planificator",
+      "Reporter": "Raportor",
+      "Developer": "Dezvoltator",
+      "Maintainer": "Întreținător",
+      "Owner": "Proprietar",
+      "The group they leave.": "Grupul din care iese.",
+      "Who to take out of the group.": "Pe cine scoți din grup.",
+      "The project the issue goes to.": "Proiectul în care apare problema.",
+      "A short line saying what the issue is about.": "Un rând scurt care spune despre ce este problema.",
+      "Description": "Descrierea",
+      "The details of the issue.": "Detaliile problemei.",
+      "The labels to put on it, such as bug.": "Etichetele pe care i le pui, de exemplu bug.",
+      "Confidential": "Confidențială",
+      "Only project members can see it.": "O pot vedea doar membrii proiectului.",
+      "The project it is in.": "Proiectul în care se află.",
+      "Comment": "Comentariul",
+      "What you want to say.": "Ce vrei să spui.",
+      "Who to block from signing in.": "Cui îi blochezi conectarea.",
+      "Who to let sign in again.": "Cui îi permiți din nou conectarea.",
+      "The project to look at.": "Proiectul pe care vrei să îl vezi.",
+      "Unchanged since": "Neschimbate din",
+      "Only those with no change since this day.": "Doar cele fără nicio modificare din această zi.",
+      "The first day to look at.": "Prima zi verificată.",
+      "At most 50; leave empty for the 50 most recently active ones.": "Cel mult 50; lasă gol pentru cele 50 active cel mai recent.",
+      "The project to make public.": "Proiectul pe care îl faci public.",
+      "Makes a project public: anyone reaching the server can read its code, history and issues. Check for secrets first, old versions too. Its group must be public.": "Face un proiect public: oricine ajunge la server îi poate citi codul, istoricul și problemele. Caută întâi parole și chei, și în versiunile vechi. Grupul lui trebuie să fie public.",
+      "The project to make private.": "Proiectul pe care îl faci privat.",
+      "The name of the branch, such as main.": "Numele ramurii, de exemplu main.",
+      "Who can push to it directly; nobody when left empty.": "Cine poate trimite direct în ea; nimeni dacă lași gol.",
+      "Nobody": "Nimeni",
+      "Maintainers": "Întreținătorii",
+      "Developers and maintainers": "Dezvoltatorii și întreținătorii",
+      "Who can merge merge requests into it; maintainers when left empty.": "Cine poate îmbina merge requesturi în ea; întreținătorii dacă lași gol.",
+      "Protects an unprotected branch: sets who pushes and merges, blocks force push and deletion, requires no approvals. Refuses if a rule, wildcard too, covers it.": "Protejează o ramură neprotejată: stabilește cine trimite și îmbină și blochează force push și ștergerea, fără să ceară aprobări. Refuză dacă o regulă o acoperă deja.",
+      "Removes the rule with exactly this name, letting developers push, force push or delete the branch. A wildcard rule, such as release/*, still protects it.": "Elimină regula cu exact acest nume: dezvoltatorii pot trimite în ramură, face force push sau o pot șterge. O regulă pentru mai multe ramuri, ca release/*, o protejează în continuare.",
+      "The project whose releases you want.": "Proiectul ale cărui versiuni le vrei.",
+      "How many to show on a page, at most 100; 20 when left empty.": "Câte se afișează pe o pagină, cel mult 100; 20 dacă lași gol.",
+      "The project to publish the release in.": "Proiectul în care publici versiunea.",
+      "Tag": "Tag",
+      "The tag of the release, such as v2.4.0.": "Tagul versiunii, de exemplu v2.4.0.",
+      "Create tag from": "Creează tagul din",
+      "A branch or commit; needed only when the tag does not exist yet.": "O ramură sau un commit; necesar doar dacă tagul nu există încă.",
+      "Leave empty to use the tag as the title.": "Lasă gol ca titlul să fie tagul.",
+      "Release notes": "Notele versiunii",
+      "What is new in this release; Markdown works.": "Ce aduce nou versiunea; poți folosi Markdown.",
+      "Publishes a release at once (GitLab has no drafts); people following releases are notified. Creates the tag from ref if missing.": "Publică o versiune imediat (GitLab nu are ciorne); cei care urmăresc versiunile sunt anunțați. Creează tagul din ramura sau commitul dat, dacă lipsește.",
+      "Only those changed since this time, such as 2026-01-31T00:00:00Z.": "Doar cele modificate din acest moment, de exemplu 2026-01-31T00:00:00Z.",
+      "Lists open, merged and closed merge requests in the account's projects; at most 1000 projects and 10000 merge requests each.": "Listează merge requesturile deschise, îmbinate și închise din proiectele contului; cel mult 1000 de proiecte și 10000 de merge requesturi din fiecare.",
+      "Finds users by exact username, by their ID or by a search text.": "Găsește utilizatori după numele exact de utilizator, după ID sau după un text căutat.",
+      "Lists the members of a group, with their access level, a page at a time.": "Listează membrii unui grup, cu nivelul lor de acces, pagină cu pagină.",
+      "Lists the groups the access token's account is a member of, a page at a time.": "Listează grupurile din care face parte contul de acces, pagină cu pagină.",
+      "Lists the projects the access token's account is a member of, a page at a time.": "Listează proiectele din care face parte contul de acces, pagină cu pagină.",
+      "Adds a user to a group with an access level.": "Adaugă un utilizator într-un grup, cu un nivel de acces.",
+      "Opens an issue in a project.": "Deschide o problemă într-un proiect.",
+      "Adds a comment to an issue.": "Adaugă un comentariu la o problemă.",
+      "Blocks a user, who then cannot sign in.": "Blochează un utilizator, care nu se mai poate conecta.",
+      "Lets a blocked user sign in again.": "Permite unui utilizator blocat să se conecteze din nou.",
+      "Reads one project: whether it is public, internal or private, its default branch, whether it is archived and how many stars it has.": "Citește un proiect: dacă e public, intern sau privat, ramura implicită, dacă e arhivat și câte stele are.",
+      "Shows if a branch is protected, who can push and merge, and whether force push is allowed. Says if only a rule like release/* covers it (settings not shown).": "Arată dacă o ramură e protejată, cine poate trimite și îmbina și dacă e permis force push. Dacă o protejează o regulă pentru mai multe ramuri, setările ei nu apar.",
+      "Lists pipelines failed since a UTC day, 20 newest per project (default: 50 last active projects), no child ones. It says what was left out or unreadable.": "Listează pipeline-urile eșuate dintr-o zi (UTC) încoace, cele mai noi 20 din fiecare proiect, implicit în ultimele 50 active. Spune dacă a omis ceva sau n-a putut citi.",
+      "Lists open merge requests of a project, group or 50 last active projects, longest untouched first; the last two skip archived ones. Says if some are left out.": "Listează merge requesturile deschise dintr-un proiect, un grup sau ultimele 50 de proiecte active, întâi cele neatinse de mult. Ultimele două omit proiectele arhivate.",
+      "Lists a project's releases, newest first, a page at a time. Those dated in the future are marked as upcoming.": "Listează versiunile publicate ale unui proiect, cele mai noi primele, pagină cu pagină. Cele cu data în viitor sunt marcate.",
+      "Makes a project private, seen only by members of it and of its group; others lose access. Forks keep their visibility, so a public fork still shows the code.": "Face un proiect privat, văzut doar de membrii lui și ai grupului; ceilalți pierd accesul. Copiile (fork) își păstrează vizibilitatea, deci una publică arată în continuare codul.",
+      "Only this project; leave empty to search a group or recent projects.": "Doar acest proiect; lasă gol ca să cauți într-un grup sau în proiectele recente.",
+      "This group and its subgroups; with no project or group, the 50 last active projects.": "Acest grup și subgrupurile lui; fără proiect și grup, ultimele 50 de proiecte active.",
+      "Take a person out of a group and its subgroups. Undoing gives back their role in the group, not in the subgroups.": "Scoate o persoană dintr-un grup și din subgrupurile lui. Anularea îi dă înapoi rolul din grup, nu și din subgrupuri.",
+      "Take them out of each group": "Scoate persoana din fiecare grup",
+      "Undoing adds them back to this group with the role they had. Subgroups and projects of the group they were also added to do not come back, and a custom role comes back as the standard role it is based on.": "Anularea îl adaugă înapoi în acest grup, cu rolul pe care îl avea. Subgrupurile și proiectele grupului în care mai fusese adăugat nu revin, iar un rol personalizat revine ca rolul standard pe care se bazează.",
+      "See if someone is in a group": "Vezi dacă cineva este într-un grup",
+      "Says whether a user was added to a group itself, with their role and the names of both. Access they have through a parent group is not counted.": "Spune dacă un utilizator a fost adăugat chiar într-un grup, cu rolul lui și numele amândurora. Accesul printr-un grup părinte nu se numără.",
+      "The group to look in.": "Grupul în care cauți.",
+      "Who to look for in the group.": "Pe cine să cauți în grup.",
+      "End date": "Data de sfârșit",
+      "The day their access ends; leave empty for no end.": "Ziua în care i se termină accesul; lasă gol dacă nu se termină.",
+      "Block the account of someone who left and, if you want, take them out of their groups. Undoing does not give back single projects.": "Blochează contul cuiva care a plecat și, dacă vrei, scoate persoana din grupuri. Anularea nu dă înapoi proiectele în care era adăugată separat.",
+      "Removes a user from a group, and from its subgroups and projects they were added to, unless you keep those; it is not an error when they are not in it.": "Scoate un utilizator dintr-un grup și din subgrupurile și proiectele lui în care a fost adăugat, dacă nu alegi să le păstrezi; nu e o eroare când nu e în grup.",
+      "Keep subgroups and projects": "Păstrează subgrupurile și proiectele",
+      "Turn on to leave them in the subgroups and projects they were added to on their own.": "Pornește ca să rămână în subgrupurile și proiectele în care a fost adăugată separat.",
+      "Make a token in GitLab": "Creează un token în GitLab",
+      "a GitLab server": "un server GitLab",
+      "A personal access token of the account incentru acts as. The api scope lets it read and make changes; read_api is enough to only read. You can revoke it at any time on the same page.": "Un token personal de acces al contului în numele căruia acționează incentru. Scope-ul api îi permite să citească și să facă modificări; read_api este de ajuns doar pentru citire. Îl poți revoca oricând, pe aceeași pagină.",
+      "Your avatar → Edit profile → Access → Personal access tokens. The link opens the page with the name and the api scope filled in.": "Avatarul tău → Edit profile → Access → Personal access tokens. Linkul deschide pagina cu numele și scope-ul api deja completate.",
+      "Open the page with the link by the token field. The name and the api scope are filled in: choose an expiry date, click Generate token and copy the token. GitLab shows it only once.": "Deschide pagina cu linkul de lângă câmpul tokenului. Numele și scope-ul api sunt deja completate: alege o dată de expirare, apasă Generate token și copiază tokenul. GitLab îl arată o singură dată.",
+      "What the account may do decides the rest. Changing group members and making a project public or private need an owner, protecting branches a maintainer, and blocking users an administrator of the server.": "Restul depinde de ce are voie contul. Pentru schimbarea membrilor unui grup și pentru a face un proiect public sau privat este nevoie de un proprietar, pentru protejarea ramurilor de un maintainer, iar pentru blocarea utilizatorilor de un administrator al serverului.",
+      "Change their groups": "Schimbă-i grupurile",
+      "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Add them to the new team's groups": "Adaugă-l în grupurile echipei noi",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "See their role in the groups they leave": "Vezi rolul lor în grupurile pe care le părăsesc",
+      "Group they leave": "Grup pe care îl părăsesc",
+      "See the role of the colleague in the groups they join": "Vezi rolul colegului în grupurile în care intră",
+      "Group they join": "Grup în care intră",
+      "Can block and unblock users": "Poate bloca și debloca utilizatori",
+      "Can't block or unblock users: the account is not an administrator": "Nu poate bloca sau debloca utilizatori: contul nu este administrator",
+      "Make a new token with the api scope under Edit profile → Access → Personal access tokens.": "Creează un token nou cu scope-ul api în Edit profile → Access → Personal access tokens.",
+      "Make the account an administrator of the GitLab server, or leave it if incentru should not block users.": "Fă contul administrator al serverului GitLab sau lasă-l așa dacă incentru nu trebuie să blocheze utilizatori.",
+      "Reached GitLab": "S-a conectat la GitLab",
+      "Signed in": "Autentificat",
+      "The token can make changes": "Tokenul poate face modificări",
+      "The token can only read: it lacks the api scope": "Tokenul poate doar să citească: îi lipsește scope-ul api",
+      "The token has an end date": "Tokenul are o dată de expirare"
     }
-  }
+  },
+  "watches": [
+    {
+      "key": "tokens_expiring",
+      "title": "Access tokens running out",
+      "topic": "sign_in_expiring",
+      "read": {
+        "action": "list_access_tokens",
+        "input": {
+          "expires_before": "day(now, 30)"
+        },
+        "items": "out.tokens.filter(t, text(t.expires) >= day(now)).map(t, {'id': text(t.id), 'title': text(t.name)})"
+      },
+      "says": "Access tokens in {system} that stop working within 30 days: {count}"
+    },
+    {
+      "key": "failed_pipelines",
+      "title": "Failing pipelines",
+      "topic": "runs_failing",
+      "read": {
+        "action": "failed_pipelines",
+        "input": {
+          "since": "day(now, -1)"
+        },
+        "items": "out.pipelines.map(p, {'id': text(p.project) + '/' + text(p.pipeline_id), 'title': text(p.project) + ': ' + text(p.branch)})"
+      },
+      "says": "Pipelines in {system} that failed since yesterday: {count}",
+      "fix": "failed_pipelines"
+    },
+    {
+      "key": "old_merge_requests",
+      "title": "Merge requests untouched for a month",
+      "topic": "stale_changes",
+      "read": {
+        "action": "list_merge_requests",
+        "input": {
+          "not_updated_since": "day(now, -30)"
+        },
+        "items": "out.merge_requests.map(m, {'id': text(m.reference), 'title': text(m.title)})"
+      },
+      "says": "Merge requests in {system} that haven't changed for a month: {count}",
+      "fix": "old_merge_requests"
+    }
+  ]
 }

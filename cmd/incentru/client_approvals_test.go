@@ -143,7 +143,7 @@ func TestClientShowsNoValuesUnderNoReveal(t *testing.T) {
 	ops, ctx := testOps(t, map[string]string{"INCENTRU_LOCKS_FILE": lockFile}), context.Background()
 	c := heldChange(t, ops)
 	d, err := ops.Approval(ctx, c.ID)
-	if err != nil || d.ValuesKept || d.Filled != 0 || strings.Contains(d.Input, "uid=") || !strings.Contains(d.Input, "[id 1]") {
+	if err != nil || d.ValuesKept || d.Filled != 0 || len(d.Names) != 0 || strings.Contains(d.Input, "uid=") || !strings.Contains(d.Input, "[id 1]") {
 		t.Fatalf("detail: %+v %v", d, err)
 	}
 }
@@ -151,7 +151,7 @@ func TestClientShowsNoValuesUnderNoReveal(t *testing.T) {
 // Home lists a pending change with the real values it names, and showing them is a reveal.
 func TestClientNamesWhatAPendingChangeIsAbout(t *testing.T) {
 	ops, ctx := testOps(t, map[string]string{"INCENTRU_APPROVE_CHANGES": "true"}), context.Background()
-	heldChange(t, ops)
+	c := heldChange(t, ops)
 	v, err := ops.ApprovalsNamed(ctx)
 	if err != nil || len(v.Changes) != 1 || strings.Join(v.Changes[0].Names, "|") != "ada|bo" {
 		t.Fatalf("named: %+v %v", v, err)
@@ -162,6 +162,9 @@ func TestClientNamesWhatAPendingChangeIsAbout(t *testing.T) {
 	}
 	if v, err := ops.Approvals(ctx); err != nil || len(v.Changes[0].Names) != 0 {
 		t.Fatalf("plain list: %+v %v", v, err)
+	}
+	if d, err := ops.Approval(ctx, c.ID); err != nil || strings.Join(d.Names, "|") != "ada|bo" {
+		t.Fatalf("in detail: %+v %v", d, err)
 	}
 }
 

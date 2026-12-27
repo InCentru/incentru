@@ -7,7 +7,7 @@
   import { api, get, post, put } from "../lib/api";
   import { takeDraft } from "../lib/draft";
   import { N_, t } from "../lib/i18n";
-  import { blank, toModel, toRoutine, type Model } from "../lib/routine";
+  import { blank, foundIn, toModel, toRoutine, type Model } from "../lib/routine";
   import { ACCESS, to } from "../lib/router";
   import { answers, app, ask, refreshOverview, toast } from "../lib/store.svelte";
   import type { Do, ReachView, ReachWay, RoutineDetail, RoutineRun, RoutineSummary, TaskSummary, WatchInfo } from "../lib/types";
@@ -188,6 +188,7 @@
       error = (e as Error).message;
     }
   }
+  const last = $derived(ran || detail?.runs?.[0]);
   const runHref = (r: RoutineRun) => (r.task_run ? to("run", r.task_run) : r.approval_id ? to("approvals", r.approval_id) : "");
 </script>
 
@@ -204,7 +205,7 @@
       {#if !readOnly}<Button kind="quiet" onclick={() => (deleting = true)}>{t("Delete")}</Button>{/if}
     </div>
     {#if detail.problem}<p class="problem"><Dot state="bad" />{detail.problem}</p>{/if}
-    {#if ran}<p class="problem"><Dot state={dot(ran.state)} />{ran.headline}</p>{/if}
+    {#if ran && (ran.did?.length || !ran.found?.length)}<p class="problem"><Dot state={dot(ran.state)} />{ran.headline}</p>{/if}
     {#if deleting}
       <div class="confirm" role="group" aria-label={t("Delete")}>
         <p>{t("Delete {name}? It stops running. What it did stays in Activity.", { name: detail.name })}</p>
@@ -214,6 +215,10 @@
   {/if}
 
   {#if error}<ErrorBox text={error} />{/if}
+
+  {#if last?.found?.length}
+    <Section id="found" title={t("What it found")} note={ago(last.started)}>{@render findings(last)}</Section>
+  {/if}
 
   <fieldset class="editor" disabled={readOnly}>
     <div class="panel">
@@ -463,6 +468,12 @@
               <span class="quiet"><Dot state={dot(r.state)} />{r.state_words} · {ago(r.started)}</span>
             {/snippet}
             {#if href}<a {href} class="run">{@render inside()}</a>{:else}<div class="run">{@render inside()}</div>{/if}
+            {#if r.found?.length && r.id !== last?.id}
+              <details class="list">
+                <summary>{t("What it found")}</summary>
+                {@render findings(r)}
+              </details>
+            {/if}
             {#if r.list_copy}<div class="list"><SaveCopy source={{ list: r.list_copy }} label={t("Save a copy without names")} /></div>{/if}
             {#if r.page}
               <details class="list">
@@ -481,6 +492,14 @@
   <PageHeader title={t("This routine is not here")} line={t("It may have been deleted.")} />
   <ErrorBox text={error} />
 {/if}
+
+{#snippet findings(r: RoutineRun)}
+  <ul class="runs">
+    {#each foundIn(r) as f, i (i)}
+      <li><a class="run" href={f.href}><span>{f.says}</span>{#if f.names}<span class="quiet">{f.names}</span>{/if}</a></li>
+    {/each}
+  </ul>
+{/snippet}
 
 <style>
   .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;color:var(--text-2);font-size:15px;text-decoration:none}

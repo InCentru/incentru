@@ -120,15 +120,29 @@ func recordItem(ctx context.Context, registry *connector.Registry, snap *index.S
 	return it
 }
 
-func (o *nodeOps) Find(ctx context.Context, q string, kinds, systems []string, limit int, in client.FindFor) (client.FindResult, error) {
-	res := client.FindResult{Groups: []client.FindGroup{}}
-	if c, err := o.index(); err == nil && c != nil {
-		for _, st := range c.Store.Statuses() {
-			if st.State == index.StateRefreshing && st.Last.IsZero() {
-				res.Filling = true
+// filling says a system is listed for the first time, or is about to be.
+func (o *nodeOps) filling() bool {
+	c, err := o.index()
+	if err != nil {
+		return false
+	}
+	if c != nil {
+		if all := c.Store.Statuses(); len(all) > 0 {
+			for _, st := range all {
+				if st.State == index.StateRefreshing && st.Last.IsZero() {
+					return true
+				}
 			}
+			return false
 		}
 	}
+	conns, err := indexConns(o.directory, o.locksFile, o.getenv)()
+	return err == nil && slices.ContainsFunc(conns, func(c index.Conn) bool { return c.Spec != nil && !c.Off })
+}
+
+func (o *nodeOps) Find(ctx context.Context, q string, kinds, systems []string, limit int, in client.FindFor) (client.FindResult, error) {
+	res := client.FindResult{Groups: []client.FindGroup{}}
+	res.Filling = o.filling()
 	// With no words, a system's things are listed; with no system either, there is nothing to find.
 	if strings.TrimSpace(q) == "" && len(systems) == 0 {
 		return res, nil

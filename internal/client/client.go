@@ -617,7 +617,7 @@ type ApprovalSummary struct {
 	// when it was decided on the server.
 	DecidedBy string `json:"decided_by,omitempty"`
 	// Names are up to three of the real values the change names, in the order it names them,
-	// for a pending change listed by ApprovalsNamed.
+	// for a pending change listed by ApprovalsNamed or a change shown in detail.
 	Names []string `json:"names,omitempty"`
 	// Summary says what the change does in one sentence, and First is its first field now and
 	// after ("Account: locked → unlocked"), both with the real values for a pending change listed

@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 7,
+  "language": 18,
   "key": "zendesk",
   "name": "Zendesk",
-  "version": "1.11.0",
+  "version": "1.23.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.",
@@ -18,7 +18,7 @@
         "type": "url",
         "required": true,
         "group": "simple",
-        "pattern": "^https://",
+        "pattern": "^(https://|http://(127[.]0[.]0[.]1|localhost):[0-9]+(/|$))",
         "help": "The address of your Zendesk account, with no path after it.",
         "placeholder": "https://example.zendesk.com"
       },
@@ -28,7 +28,11 @@
         "type": "string",
         "group": "simple",
         "help": "The Identifier of the OAuth client you add in Zendesk for incentru.",
-        "where": "Admin Center → Apps and integrations → APIs → OAuth clients → Add OAuth client: the Identifier field."
+        "where": "Admin Center → Apps and integrations → APIs → OAuth clients → Add OAuth client: the Identifier field.",
+        "link": {
+          "label": "Open the Admin Center",
+          "url": "{base_url}/admin"
+        }
       },
       {
         "key": "client_secret",
@@ -68,11 +72,9 @@
       }
     ],
     "setup": [
-      "Sign in to Zendesk as the administrator incentru should act as, and open the Admin Center. Tickets and changes are made as this administrator: to tell incentru's changes apart from your own, first make an administrator user for incentru and sign in as that user.",
-      "Open Apps and integrations → APIs → OAuth clients and click Add OAuth client.",
-      "Give it a name such as incentru and set Client kind to Confidential. If Zendesk asks for a Redirect URL, enter your account address: incentru does not use it. Leave Scopes empty.",
-      "Click Save, copy the Secret (Zendesk shows it in full only once), then click Save again.",
-      "Paste your account address, the client's Identifier and its Secret here."
+      "Sign in to Zendesk as the administrator incentru should act as. Tickets and changes are made as this administrator, so an administrator made for incentru keeps them apart from yours.",
+      "In the Admin Center, open Apps and integrations → APIs → OAuth clients and click Add OAuth client. Type incentru as the name, set Client kind to Confidential and leave Scopes empty. If Zendesk asks for a Redirect URL, enter your account address: incentru does not use it.",
+      "Click Save, copy the Secret (Zendesk shows it in full only once), then click Save again. Paste it here with the client's Identifier."
     ],
     "problems": {
       "denied": {
@@ -88,6 +90,10 @@
         "fix": "Give the address starting with https://, such as https://example.zendesk.com."
       }
     }
+  },
+  "recognise": {
+    "is": "a Zendesk helpdesk",
+    "home": "host.endsWith('.zendesk.com') && host != 'www.zendesk.com' && 'x-zendesk-zorg' in headers"
   },
   "capabilities": ["test"],
   "privacy": {
@@ -115,12 +121,47 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "description": {"type": "string", "description": "the first comment of the ticket"},
-          "subject": {"type": "string", "description": "the ticket title"},
-          "priority": {"type": "string", "enum": ["urgent", "high", "normal", "low"], "description": "the priority"},
-          "requester_email": {"type": "string", "description": "the email address of the requester, such as ada@example.org"},
-          "requester_name": {"type": "string", "description": "the name of the requester, such as Ada Example"},
-          "tags": {"type": "array", "items": {"type": "string"}, "description": "tags to put on the ticket"}
+          "subject": {
+            "type": "string",
+            "title": "Title",
+            "description": "the ticket title",
+            "x-help": "A short line saying what the ticket is about."
+          },
+          "description": {
+            "type": "string",
+            "title": "Message",
+            "description": "the first comment of the ticket",
+            "x-help": "The first comment on the ticket.",
+            "x-long": true
+          },
+          "requester_email": {
+            "type": "string",
+            "title": "Requester’s email",
+            "description": "the email address of the requester, such as ada@example.org",
+            "x-help": "Who the request is from: pick a person or type their address.",
+            "x-kind": "person"
+          },
+          "priority": {
+            "type": "string",
+            "title": "Priority",
+            "description": "the priority",
+            "x-help": "How urgent the ticket is.",
+            "enum": ["urgent", "high", "normal", "low"],
+            "x-options": {"urgent": "Urgent", "high": "High", "normal": "Normal", "low": "Low"}
+          },
+          "requester_name": {
+            "type": "string",
+            "title": "Requester’s name",
+            "description": "the name of the requester, such as Ada Example",
+            "x-help": "Their full name, such as Ada Example."
+          },
+          "tags": {
+            "type": "array",
+            "title": "Tags",
+            "description": "tags to put on the ticket",
+            "x-help": "Words to label the ticket with.",
+            "items": {"type": "string"}
+          }
         },
         "required": ["description"]
       },
@@ -152,7 +193,15 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"ticket_id": {"type": "string", "description": "the ticket number"}},
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket number",
+            "x-help": "Pick the ticket, or type its number.",
+            "x-kind": "ticket"
+          }
+        },
         "required": ["ticket_id"]
       },
       "output_schema": {
@@ -200,15 +249,49 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "ticket_id": {"type": "string", "description": "the ticket number"},
-          "comment": {"type": "string", "description": "a comment to add"},
-          "public": {"type": "boolean", "description": "make the comment visible to the requester; true when not given"},
+          "ticket_id": {
+            "type": "string",
+            "title": "Ticket",
+            "description": "the ticket number",
+            "x-help": "Pick the ticket, or type its number.",
+            "x-kind": "ticket"
+          },
+          "comment": {
+            "type": "string",
+            "title": "Comment",
+            "description": "a comment to add",
+            "x-help": "What to add to the ticket’s conversation.",
+            "x-long": true
+          },
+          "public": {
+            "type": "boolean",
+            "title": "Show the requester",
+            "description": "make the comment visible to the requester; true when not given",
+            "x-help": "Lets the requester see the comment; on when left empty."
+          },
           "status": {
             "type": "string",
+            "title": "Status",
+            "description": "the new status",
+            "x-help": "The new status; unchanged when left empty.",
             "enum": ["new", "open", "pending", "hold", "solved", "closed"],
-            "description": "the new status"
+            "x-options": {
+              "new": "New",
+              "open": "Open",
+              "pending": "Pending",
+              "hold": "On hold",
+              "solved": "Solved",
+              "closed": "Closed"
+            }
           },
-          "priority": {"type": "string", "enum": ["urgent", "high", "normal", "low"], "description": "the new priority"}
+          "priority": {
+            "type": "string",
+            "title": "Priority",
+            "description": "the new priority",
+            "x-help": "The new priority; unchanged when left empty.",
+            "enum": ["urgent", "high", "normal", "low"],
+            "x-options": {"urgent": "Urgent", "high": "High", "normal": "Normal", "low": "Low"}
+          }
         },
         "required": ["ticket_id"]
       },
@@ -248,7 +331,14 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"query": {"type": "string", "description": "the text to search for, such as ada@example.org"}},
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "the text to search for, such as ada@example.org",
+            "x-help": "A name or an email address."
+          }
+        },
         "required": ["query"]
       },
       "output_schema": {
@@ -286,15 +376,29 @@
     "create_user": {
       "title": "Create a user",
       "description": "Creates a user, by default an end user.",
+      "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}},
       "input_schema": {
         "type": "object",
         "properties": {
-          "name": {"type": "string", "description": "the name, such as Ada Example"},
-          "email": {"type": "string", "description": "the email address, such as ada@example.org"},
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "the name, such as Ada Example",
+            "x-help": "The full name, such as Ada Example."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "the email address, such as ada@example.org",
+            "x-help": "The new user’s email address."
+          },
           "role": {
             "type": "string",
+            "title": "Role",
+            "description": "the role; end-user when not given",
+            "x-help": "An end user when left empty.",
             "enum": ["end-user", "agent", "admin"],
-            "description": "the role; end-user when not given"
+            "x-options": {"end-user": "End user", "agent": "Agent", "admin": "Admin"}
           }
         },
         "required": ["name", "email"]
@@ -316,21 +420,43 @@
         "target": "text(input.name) + ' (' + text(input.email) + ')'",
         "rows": "[{'field': 'Role', 'before': '', 'after': text(input.role)}]"
       },
-      "undo_note": "Delete the user in Zendesk to undo it."
+      "undo_note": "Undoing it deletes the user."
     },
     "suspend_user": {
       "title": "Suspend a user",
       "description": "Suspends a user so that they can no longer sign in.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user id"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Pick the person, or type their user number.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "suspended": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier", "suspended": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "suspended": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the user already was suspended"}
+      }},
+      "classes": {"user_id": "identifier", "suspended": "organisational", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "PUT", "path": "'/users/' + seg(input.user_id)", "json": "{'user': {'suspended': true}}"}],
-      "output": "{'user_id': input.user_id, 'suspended': true}",
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "set",
+          "when": "get(r.now.body, 'user.suspended') != true",
+          "method": "PUT",
+          "path": "'/users/' + seg(input.user_id)",
+          "json": "{'user': {'suspended': true}}"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'suspended': true, 'changed': 'set' in r}",
       "preview": {
         "target": "'User ' + text(input.user_id)",
         "rows": "[{'field': 'Account', 'before': '', 'after': 'suspended'}]"
@@ -342,71 +468,294 @@
       "description": "Lets a suspended user sign in again.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user id"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Pick the person, or type their user number.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "suspended": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier", "suspended": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "suspended": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the user already was active"}
+      }},
+      "classes": {"user_id": "identifier", "suspended": "organisational", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "PUT", "path": "'/users/' + seg(input.user_id)", "json": "{'user': {'suspended': false}}"}],
-      "output": "{'user_id': input.user_id, 'suspended': false}",
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "set",
+          "when": "get(r.now.body, 'user.suspended') != false",
+          "method": "PUT",
+          "path": "'/users/' + seg(input.user_id)",
+          "json": "{'user': {'suspended': false}}"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'suspended': false, 'changed': 'set' in r}",
       "preview": {
         "target": "'User ' + text(input.user_id)",
         "rows": "[{'field': 'Account', 'before': '', 'after': 'active'}]"
       },
       "undo": "suspend_user"
     },
+    "delete_user": {
+      "title": "Delete a user",
+      "description": "Deletes a user. This cannot be undone.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Whose account to delete.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "deleted": "organisational"},
+      "require": ["user_id"],
+      "requests": [{"method": "DELETE", "path": "'/users/' + seg(input.user_id)"}],
+      "output": "{'user_id': input.user_id, 'deleted': true}",
+      "undo": false,
+      "undo_note": "A deleted user can't be brought back."
+    },
+    "add_to_group": {
+      "title": "Add an agent to a group",
+      "description": "Adds an agent to a group. Nothing changes if they are already in it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Who to add to the group.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, as list_groups gives it",
+            "x-help": "Pick the group, or type its number.",
+            "x-kind": "group"
+          },
+          "make_default": {
+            "type": "boolean",
+            "title": "Set as default group",
+            "description": "also make it the group their new tickets go to; only when they are added now",
+            "x-help": "Also make it the group their new tickets go to. Only when they are not in it yet."
+          }
+        },
+        "required": ["user_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string"},
+          "user_id": {"type": "string"},
+          "added": {"type": "boolean"},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "group_id": "organisational",
+        "user_id": "identifier",
+        "added": "organisational",
+        "changed": "organisational"
+      },
+      "require": ["user_id", "group_id"],
+      "defaults": {"make_default": false},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/group_memberships'",
+          "query": {"per_page": "'100'"},
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'group_memberships', []))",
+            "next": "get(resp.body, 'next_page')",
+            "limit": "1000"
+          }
+        },
+        {
+          "name": "add",
+          "when": "!r.list.items.exists(x, text(get(x, 'group_id', '')) == input.group_id)",
+          "method": "POST",
+          "path": "'/group_memberships'",
+          "json": "{'group_membership': {'user_id': int(input.user_id), 'group_id': int(input.group_id)}}"
+        },
+        {
+          "name": "default",
+          "when": "input.make_default == true && 'add' in r",
+          "method": "PUT",
+          "path": "'/users/' + seg(input.user_id) + '/group_memberships/' + seg(text(get(r.add.body, 'group_membership.id'))) + '/make_default'"
+        }
+      ],
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'added': true, 'changed': !r.list.items.exists(x, text(get(x, 'group_id', '')) == input.group_id)}",
+      "preview": {
+        "read": "get_group_member",
+        "input": "{'user_id': input.user_id, 'group_id': input.group_id}",
+        "target": "before == null ? text(input.user_id) : (text(before.email) == '' ? before.name : before.name + ' (' + text(before.email) + ')')",
+        "rows": "[{'field': 'Group', 'before': before != null && before.member ? before.group : '', 'after': before == null ? text(input.group_id) : before.group}] + (get(input, 'make_default') == true && before != null && !before.member ? [{'field': 'Their default group', 'before': 'no', 'after': 'yes'}] : [])"
+      },
+      "undo": "remove_from_group"
+    },
+    "remove_from_group": {
+      "title": "Remove an agent from a group",
+      "description": "Takes an agent out of a group. Zendesk unassigns the unsolved tickets they have in it. Nothing changes if they are not in it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Who to take out of the group.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, as list_groups gives it",
+            "x-help": "Pick the group, or type its number.",
+            "x-kind": "group"
+          }
+        },
+        "required": ["user_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string"},
+          "user_id": {"type": "string"},
+          "removed": {"type": "boolean"},
+          "changed": {"type": "boolean"},
+          "was_default": {"type": "boolean", "description": "true when it was the group their new tickets go to"}
+        }
+      },
+      "classes": {
+        "group_id": "organisational",
+        "user_id": "identifier",
+        "removed": "organisational",
+        "changed": "organisational",
+        "was_default": "organisational"
+      },
+      "require": ["user_id", "group_id"],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/group_memberships'",
+          "query": {"per_page": "'100'"},
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'group_memberships', []))",
+            "next": "get(resp.body, 'next_page')",
+            "limit": "1000"
+          }
+        },
+        {
+          "when": "r.list.items.exists(x, text(get(x, 'group_id', '')) == input.group_id)",
+          "method": "DELETE",
+          "path": "'/group_memberships/' + seg(text(r.list.items.filter(x, text(get(x, 'group_id', '')) == input.group_id)[0].id))"
+        }
+      ],
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'removed': true, 'changed': r.list.items.exists(x, text(get(x, 'group_id', '')) == input.group_id), 'was_default': r.list.items.exists(x, text(get(x, 'group_id', '')) == input.group_id && get(x, 'default') == true)}",
+      "preview": {
+        "read": "get_group_member",
+        "input": "{'user_id': input.user_id, 'group_id': input.group_id}",
+        "target": "before == null ? text(input.user_id) : (text(before.email) == '' ? before.name : before.name + ' (' + text(before.email) + ')')",
+        "rows": "[{'field': 'Group', 'before': before == null ? text(input.group_id) : (before.member ? before.group : ''), 'after': ''}] + (before != null && before.member ? [{'field': 'Their unsolved tickets in this group', 'before': 'assigned to them', 'after': 'unassigned'}] : [])"
+      },
+      "undo": {
+        "action": "add_to_group",
+        "input": {"user_id": "input.user_id", "group_id": "input.group_id", "make_default": "out.was_default"}
+      },
+      "undo_note": "Undoing it puts them back in the group. The tickets Zendesk unassigned stay unassigned."
+    },
     "search_tickets": {
       "title": "Search tickets",
-      "description": "Finds tickets by status, assignee, group, tag, how long since they changed, or a search text, newest change first or oldest first. Zendesk search finds at most 1000 tickets and may miss tickets changed in the last few minutes.",
+      "description": "Finds tickets by status, assignee, group, tag, time since the last change or text. At most 1000; changes from the last few minutes may be missing.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
+          "text": {
+            "type": "string",
+            "title": "Search",
+            "description": "words to look for in the subject and comments; any when empty",
+            "x-help": "Words to look for in the subject and comments."
+          },
           "status": {
             "type": "string",
-            "enum": [
-              "",
-              "new",
-              "open",
-              "pending",
-              "hold",
-              "solved",
-              "closed",
-              "unsolved"
-            ],
-            "description": "only tickets in this status; unsolved means new, open, pending or on hold; any when empty"
+            "title": "Status",
+            "description": "only tickets in this status; unsolved means new, open, pending or on hold; any when empty",
+            "x-help": "Any status when left empty.",
+            "enum": ["", "new", "open", "pending", "hold", "solved", "closed", "unsolved"],
+            "x-options": {
+              "new": "New",
+              "open": "Open",
+              "pending": "Pending",
+              "hold": "On hold",
+              "solved": "Solved",
+              "closed": "Closed",
+              "unsolved": "Unsolved"
+            }
           },
           "assignee": {
             "type": "string",
-            "description": "only tickets assigned to this agent, by email, or none for unassigned tickets; anyone when empty"
+            "title": "Assigned to",
+            "description": "only tickets assigned to this agent, by email, or none for unassigned tickets; anyone when empty",
+            "x-help": "Pick the agent, or type none for tickets nobody has.",
+            "x-kind": "person"
           },
           "group": {
             "type": "string",
-            "description": "only tickets in this group, by name; any when empty"
+            "title": "Group",
+            "description": "only tickets in this group, by name; any when empty",
+            "x-help": "Only tickets of this group. Pick it, or type its name.",
+            "x-kind": "group",
+            "x-field": "title"
           },
           "tag": {
             "type": "string",
-            "description": "only tickets with this tag; any when empty"
+            "title": "Tag",
+            "description": "only tickets with this tag; any when empty",
+            "x-help": "Only tickets with this tag."
           },
           "not_updated_days": {
             "type": "integer",
+            "title": "Days without change",
             "description": "only tickets not changed for at least this many days; any when 0 or empty",
+            "x-help": "Only tickets left unchanged for at least this many days.",
             "minimum": 0
-          },
-          "text": {
-            "type": "string",
-            "description": "words to look for in the subject and comments; any when empty"
-          },
-          "max": {
-            "type": "integer",
-            "description": "the most to list; 100 when empty",
-            "minimum": 1,
-            "maximum": 1000
           },
           "oldest_first": {
             "type": "boolean",
-            "description": "list the oldest tickets first, by when they were opened; newest change first when false"
+            "title": "Oldest first",
+            "description": "list the oldest tickets first, by when they were opened; newest change first when false",
+            "x-help": "Shows the tickets opened longest ago first."
+          },
+          "max": {
+            "type": "integer",
+            "title": "How many",
+            "description": "the most to list; 100 when empty",
+            "x-help": "Up to 1000; 100 when left empty.",
+            "minimum": 1,
+            "maximum": 1000
           }
         }
       },
@@ -530,7 +879,9 @@
         "properties": {
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 100 when empty",
+            "x-help": "Up to 1000; 100 when left empty.",
             "minimum": 1,
             "maximum": 1000
           }
@@ -589,7 +940,194 @@
           }
         }
       ],
-      "output": "{'groups': r.list.items.map(g, {'group_id': get(g, 'id'), 'group': get(g, 'name'), 'description': text(get(g, 'description'))}), 'count': size(r.list.items), 'more': r.list.more}"
+      "output": "cel.bind(gs, r.list.items.filter(g, get(g, 'deleted') != true), {'groups': gs.map(g, {'group_id': get(g, 'id'), 'group': get(g, 'name'), 'description': text(get(g, 'description'))}), 'count': size(gs), 'more': r.list.more})"
+    },
+    "list_group_members": {
+      "title": "List a group's members",
+      "description": "Lists the agents in a group, with their role. Long lists come in pages.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, as list_groups gives it",
+            "x-help": "Pick the group, or type its number.",
+            "x-kind": "group"
+          },
+          "max": {
+            "type": "integer",
+            "title": "How many",
+            "description": "the most users to list; 100 when empty",
+            "x-help": "Up to 10000; 100 when left empty.",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "after": {
+            "type": "string",
+            "title": "Next part",
+            "description": "to continue a list, the next_after of the previous answer",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          }
+        },
+        "required": ["group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {"type": "string"},
+                "name": {"type": "string"},
+                "email": {"type": "string"},
+                "role": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "next_after": {"type": ["string", "null"]}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "name": "personal",
+        "email": "personal",
+        "role": "organisational",
+        "next_after": "organisational"
+      },
+      "require": ["group_id"],
+      "defaults": {"max": 100, "after": null},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group_id) + '/users'",
+          "query": {"page[size]": "page.size", "page[after]": "page.index == 0 ? input.after : page.cursor"},
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'users', []))",
+            "next": "get(resp.body, 'meta.has_more') == true ? get(resp.body, 'meta.after_cursor') : null",
+            "size": "math.least(int(input.max), 100)",
+            "limit": "math.least(int(input.max), 10000)"
+          }
+        }
+      ],
+      "output": "{'members': r.list.items.map(u, {'user_id': text(get(u, 'id', '')), 'name': text(get(u, 'name')), 'email': text(get(u, 'email')), 'role': text(get(u, 'role'))}), 'count': size(r.list.items), 'next_after': r.list.next}"
+    },
+    "get_group_member": {
+      "title": "See if someone is in a group",
+      "description": "Says whether an agent is in a group, with the names of both.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "x-kind": "person",
+            "x-field": "id",
+            "description": "the user id",
+            "x-help": "The person to look for."
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group id, as list_groups gives it",
+            "x-help": "Pick the group, or type its number.",
+            "x-kind": "group"
+          }
+        },
+        "required": ["user_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "name": {"type": "string"},
+          "email": {"type": "string"},
+          "group_id": {"type": "string"},
+          "group": {"type": "string"},
+          "member": {"type": "boolean", "description": "true when they are in the group"},
+          "default": {"type": "boolean", "description": "true when their new tickets go to this group"}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "name": "personal",
+        "email": "personal",
+        "group_id": "organisational",
+        "group": "organisational",
+        "member": "organisational",
+        "default": "organisational"
+      },
+      "require": ["user_id", "group_id"],
+      "requests": [
+        {"name": "user", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {"name": "group", "method": "GET", "path": "'/groups/' + seg(input.group_id)"},
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/group_memberships'",
+          "query": {"per_page": "'100'"},
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'group_memberships', []))",
+            "next": "get(resp.body, 'next_page')",
+            "limit": "1000"
+          }
+        }
+      ],
+      "output": "cel.bind(ms, r.list.items.filter(x, text(get(x, 'group_id', '')) == input.group_id), {'user_id': text(get(r.user.body, 'user.id')), 'name': text(get(r.user.body, 'user.name')), 'email': text(get(r.user.body, 'user.email')), 'group_id': text(get(r.group.body, 'group.id')), 'group': text(get(r.group.body, 'group.name')), 'member': size(ms) > 0, 'default': ms.exists(x, get(x, 'default') == true)})"
+    },
+    "list_user_groups": {
+      "title": "List an agent's groups",
+      "description": "Lists the groups an agent is in.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Whose groups to list.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"group": {"type": "string"}, "group_id": {"type": "string"}}}
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"group": "organisational", "group_id": "organisational"},
+      "require": ["user_id"],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/group_memberships'",
+          "query": {"include": "'groups'", "per_page": "'100'"},
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'groups', []))",
+            "next": "get(resp.body, 'next_page')",
+            "limit": "1000"
+          }
+        }
+      ],
+      "output": "cel.bind(gs, r.list.items.filter(g, get(g, 'deleted') != true), {'groups': gs.map(g, {'group': get(g, 'name'), 'group_id': text(get(g, 'id', ''))}), 'count': size(gs)})"
     },
     "list_views": {
       "title": "List views",
@@ -600,7 +1138,9 @@
         "properties": {
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 100 when empty",
+            "x-help": "Up to 1000; 100 when left empty.",
             "minimum": 1,
             "maximum": 1000
           }
@@ -670,18 +1210,20 @@
         "properties": {
           "view_id": {
             "type": "integer",
-            "description": "the view's id, from List views"
+            "title": "View number",
+            "description": "the view's id, from List views",
+            "x-help": "The number shown in the list of views."
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 100 when empty",
+            "x-help": "Up to 1000; 100 when left empty.",
             "minimum": 1,
             "maximum": 1000
           }
         },
-        "required": [
-          "view_id"
-        ]
+        "required": ["view_id"]
       },
       "output_schema": {
         "type": "object",
@@ -793,26 +1335,34 @@
     },
     "assign_tickets": {
       "title": "Assign tickets",
-      "description": "Assigns up to 100 tickets to an agent, by email, or to a group, by name, or both. Zendesk does it in the background: the result is a job; Check a background job says when it is done.",
+      "description": "Assigns up to 100 tickets to an agent (by email), a group (by name) or both, in the background: see “Check a background job”.",
       "input_schema": {
         "type": "object",
         "properties": {
           "ticket_ids": {
             "type": "array",
-            "items": {
-              "type": "integer"
-            },
+            "title": "Tickets",
+            "description": "the ticket numbers, from Search tickets or View tickets; at most 100",
+            "x-help": "Pick the tickets, at most 100.",
+            "items": {"type": "integer"},
             "minItems": 1,
             "maxItems": 100,
-            "description": "the ticket numbers, from Search tickets or View tickets; at most 100"
+            "x-kind": "ticket"
           },
           "assignee": {
             "type": "string",
-            "description": "the agent's email; keeps the assignee when empty"
+            "title": "Assigned to",
+            "description": "the agent's email; keeps the assignee when empty",
+            "x-help": "Who takes the tickets; unchanged when left empty.",
+            "x-kind": "person"
           },
           "group": {
             "type": "string",
-            "description": "the group's name, from List groups; keeps the group when empty"
+            "title": "Group",
+            "description": "the group's name, from List groups; keeps the group when empty",
+            "x-help": "Pick it, or type its name; unchanged when left empty.",
+            "x-kind": "group",
+            "x-field": "title"
           }
         }
       },
@@ -895,9 +1445,15 @@
           "query": {
             "per_page": "'100'"
           },
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'groups', [])).filter(g, get(g, 'deleted') != true)",
+            "next": "get(resp.body, 'next_page')",
+            "limit": "1000"
+          },
           "after": [
             {
-              "if": "!objects(get(r.groups.body, 'groups', [])).exists(g, text(get(g, 'name')).lowerAscii() == text(input.group).lowerAscii())",
+              "if": "!r.groups.items.exists(g, text(get(g, 'name')).lowerAscii() == text(input.group).lowerAscii())",
               "code": "not_found",
               "error": "'There is no group called ' + text(input.group) + '; List groups shows them.'"
             }
@@ -910,7 +1466,7 @@
           "query": {
             "ids": "input.ticket_ids.map(i, string(int(i))).join(',')"
           },
-          "json": "{'ticket': compact({'assignee_id': text(input.assignee) != '' ? dyn(objects(get(r.user.body, 'users', [])).filter(u, text(get(u, 'role')) in ['agent', 'admin'])[0].id) : null, 'group_id': text(input.group) != '' ? dyn(objects(get(r.groups.body, 'groups', [])).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).lowerAscii())[0].id) : null})}"
+          "json": "{'ticket': compact({'assignee_id': text(input.assignee) != '' ? dyn(objects(get(r.user.body, 'users', [])).filter(u, text(get(u, 'role')) in ['agent', 'admin'])[0].id) : null, 'group_id': text(input.group) != '' ? dyn(r.groups.items.filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).lowerAscii())[0].id) : null})}"
         }
       ],
       "output": "cel.bind(j, obj(get(r.update.body, 'job_status')), {'job_id': text(get(j, 'id')), 'status': get(j, 'status'), 'total': get(j, 'total'), 'progress': get(j, 'progress'), 'message': get(j, 'message'), 'results': objects(get(j, 'results', [])).map(x, {'ticket_id': text(get(x, 'id', '')), 'success': get(x, 'success') != false, 'error': text(first([get(x, 'errors'), get(x, 'error'), '']))})})",
@@ -929,12 +1485,12 @@
         "properties": {
           "job_id": {
             "type": "string",
-            "description": "the job's id, from the action that started it"
+            "title": "Job code",
+            "description": "the job's id, from the action that started it",
+            "x-help": "The code you got from the action that started the job."
           }
         },
-        "required": [
-          "job_id"
-        ]
+        "required": ["job_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1000,27 +1556,28 @@
     },
     "tag_tickets": {
       "title": "Tag tickets",
-      "description": "Adds tags to up to 100 tickets, keeping their other tags. The result is a job; Check a background job says when it is done.",
+      "description": "Adds tags to up to 100 tickets, keeping their other tags. Runs in the background: see “Check a background job”.",
       "input_schema": {
         "type": "object",
         "properties": {
           "ticket_ids": {
             "type": "array",
-            "items": {
-              "type": "integer"
-            },
+            "title": "Tickets",
+            "description": "the ticket numbers, from Search tickets or View tickets; at most 100",
+            "x-help": "Pick the tickets, at most 100.",
+            "items": {"type": "integer"},
             "minItems": 1,
             "maxItems": 100,
-            "description": "the ticket numbers, from Search tickets or View tickets; at most 100"
+            "x-kind": "ticket"
           },
           "tags": {
             "type": "array",
-            "items": {
-              "type": "string"
-            },
+            "title": "Tags",
+            "description": "the tags to add, each one word",
+            "x-help": "One word each, at most 20; they are added to what the tickets have.",
+            "items": {"type": "string"},
             "minItems": 1,
-            "maxItems": 20,
-            "description": "the tags to add, each one word"
+            "maxItems": 20
           }
         }
       },
@@ -1095,27 +1652,28 @@
     },
     "untag_tickets": {
       "title": "Remove tags from tickets",
-      "description": "Removes tags from up to 100 tickets, keeping their other tags. The result is a job; Check a background job says when it is done.",
+      "description": "Removes tags from up to 100 tickets, keeping their other tags. Runs in the background: see “Check a background job”.",
       "input_schema": {
         "type": "object",
         "properties": {
           "ticket_ids": {
             "type": "array",
-            "items": {
-              "type": "integer"
-            },
+            "title": "Tickets",
+            "description": "the ticket numbers, from Search tickets or View tickets; at most 100",
+            "x-help": "Pick the tickets, at most 100.",
+            "items": {"type": "integer"},
             "minItems": 1,
             "maxItems": 100,
-            "description": "the ticket numbers, from Search tickets or View tickets; at most 100"
+            "x-kind": "ticket"
           },
           "tags": {
             "type": "array",
-            "items": {
-              "type": "string"
-            },
+            "title": "Tags",
+            "description": "the tags to remove, each one word",
+            "x-help": "The tags to remove, at most 20, one word each.",
+            "items": {"type": "string"},
             "minItems": 1,
-            "maxItems": 20,
-            "description": "the tags to remove, each one word"
+            "maxItems": 20
           }
         }
       },
@@ -1190,31 +1748,36 @@
     },
     "merge_tickets": {
       "title": "Merge tickets",
-      "description": "Merges up to 5 tickets into another ticket: their comments are copied to it as a private note and they are closed. Merging can't be undone. The result is a job; Check a background job says when it is done.",
+      "description": "Merges up to 5 tickets into another: their comments go to it as a private note and they close. Can't be undone. See “Check a background job”.",
       "input_schema": {
         "type": "object",
         "properties": {
           "into": {
             "type": "integer",
-            "description": "the ticket to keep"
+            "title": "Ticket to keep",
+            "description": "the ticket to keep",
+            "x-help": "The ticket that receives the others.",
+            "x-kind": "ticket"
           },
           "ticket_ids": {
             "type": "array",
-            "items": {
-              "type": "integer"
-            },
+            "title": "Tickets",
+            "description": "the tickets to merge into it and close",
+            "x-help": "The tickets to merge into it and close, at most 5.",
+            "items": {"type": "integer"},
             "minItems": 1,
             "maxItems": 5,
-            "description": "the tickets to merge into it and close"
+            "x-kind": "ticket"
           },
           "comment": {
             "type": "string",
-            "description": "a private note to add to the kept ticket; Zendesk writes its own when empty"
+            "title": "Note",
+            "description": "a private note to add to the kept ticket; Zendesk writes its own when empty",
+            "x-help": "A private note on the kept ticket; Zendesk writes its own when left empty.",
+            "x-long": true
           }
         },
-        "required": [
-          "into"
-        ]
+        "required": ["into"]
       },
       "output_schema": {
         "type": "object",
@@ -1293,18 +1856,19 @@
     },
     "close_solved_tickets": {
       "title": "Close solved tickets",
-      "description": "Closes up to 100 solved tickets for good; tickets in another status are skipped and listed. A closed ticket can't be reopened: a requester's reply makes a new ticket. The result is a job; Check a background job says when it is done.",
+      "description": "Closes up to 100 solved tickets for good; others are skipped and listed. No reopening: a reply makes a new ticket. See “Check a background job”.",
       "input_schema": {
         "type": "object",
         "properties": {
           "ticket_ids": {
             "type": "array",
-            "items": {
-              "type": "integer"
-            },
+            "title": "Tickets",
+            "description": "the solved tickets' numbers, from Search tickets with status solved; at most 100",
+            "x-help": "Pick solved tickets, at most 100.",
+            "items": {"type": "integer"},
             "minItems": 1,
             "maxItems": 100,
-            "description": "the solved tickets' numbers, from Search tickets with status solved; at most 100"
+            "x-kind": "ticket"
           }
         }
       },
@@ -1409,7 +1973,9 @@
         "properties": {
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 100 when empty",
+            "x-help": "Up to 1000; 100 when left empty.",
             "minimum": 1,
             "maximum": 1000
           }
@@ -1476,23 +2042,25 @@
     },
     "apply_macro": {
       "title": "Apply a macro to a ticket",
-      "description": "Applies a macro to a ticket and saves the result: its changes to the ticket and any reply it adds. A public reply is emailed to the requester.",
+      "description": "Applies a macro to a ticket and saves its changes and any reply it adds. A public reply is emailed to the requester.",
       "input_schema": {
         "type": "object",
         "properties": {
           "ticket_id": {
             "type": "string",
-            "description": "the ticket number"
+            "title": "Ticket",
+            "description": "the ticket number",
+            "x-help": "Pick the ticket, or type its number.",
+            "x-kind": "ticket"
           },
           "macro_id": {
             "type": "integer",
-            "description": "the macro's id, from List macros"
+            "title": "Macro number",
+            "description": "the macro's id, from List macros",
+            "x-help": "The number shown in the list of macros."
           }
         },
-        "required": [
-          "ticket_id",
-          "macro_id"
-        ]
+        "required": ["ticket_id", "macro_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1543,29 +2111,36 @@
     },
     "satisfaction_ratings": {
       "title": "List satisfaction ratings",
-      "description": "Lists the ratings requesters gave solved tickets, newest first, with their comment and reason. Needs customer satisfaction turned on in Zendesk.",
+      "description": "Lists requesters' ratings of solved tickets, newest first, with comment and reason. Needs satisfaction ratings turned on in Zendesk.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "score": {
             "type": "string",
-            "enum": [
-              "",
-              "good",
-              "bad",
-              "good_with_comment",
-              "bad_with_comment"
-            ],
-            "description": "only good or bad ratings, or only those with a comment; all rated when empty"
+            "title": "Rating",
+            "description": "only good or bad ratings, or only those with a comment; all rated when empty",
+            "x-help": "All rated tickets when left empty.",
+            "enum": ["", "good", "bad", "good_with_comment", "bad_with_comment"],
+            "x-options": {
+              "good": "Good",
+              "bad": "Bad",
+              "good_with_comment": "Good, with a comment",
+              "bad_with_comment": "Bad, with a comment"
+            }
           },
           "since": {
             "type": "string",
-            "description": "only ratings given on or after this day, a date such as 2026-12-01; all when empty"
+            "title": "Since",
+            "description": "only ratings given on or after this day; all when empty",
+            "x-help": "Ratings from this day on; all when left empty.",
+            "format": "date"
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 100 when empty",
+            "x-help": "Up to 1000; 100 when left empty.",
             "minimum": 1,
             "maximum": 1000
           }
@@ -1689,18 +2264,20 @@
         "properties": {
           "text": {
             "type": "string",
-            "description": "the words to look for"
+            "title": "Search",
+            "description": "the words to look for",
+            "x-help": "Words to look for in the title or text."
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 25 when empty",
+            "x-help": "Up to 1000; 25 when left empty.",
             "minimum": 1,
             "maximum": 1000
           }
         },
-        "required": [
-          "text"
-        ]
+        "required": ["text"]
       },
       "output_schema": {
         "type": "object",
@@ -1800,12 +2377,13 @@
         "properties": {
           "article_id": {
             "type": "integer",
-            "description": "the article's id, from Search help articles"
+            "title": "Article",
+            "description": "the article's id, from Search help articles",
+            "x-help": "Pick the article, or type its number.",
+            "x-kind": "page"
           }
         },
-        "required": [
-          "article_id"
-        ]
+        "required": ["article_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1873,12 +2451,13 @@
         "properties": {
           "article_id": {
             "type": "integer",
-            "description": "the article's id, from Search help articles"
+            "title": "Article",
+            "description": "the article's id, from Search help articles",
+            "x-help": "Pick the article, or type its number.",
+            "x-kind": "page"
           }
         },
-        "required": [
-          "article_id"
-        ]
+        "required": ["article_id"]
       },
       "output_schema": {
         "type": "object",
@@ -1926,20 +2505,24 @@
     },
       "list_tickets": {
         "title": "List all tickets",
-        "description": "Lists tickets one page at a time, oldest first, with the status, priority, requester and assignee of each. Use next_after to continue.",
+        "description": "Lists tickets, oldest first, with the status, priority, requester and assignee of each. Long lists come in pages.",
         "read_only": true,
         "input_schema": {
           "type": "object",
           "properties": {
             "max": {
               "type": "integer",
+              "title": "How many",
               "description": "the most tickets to list; 100 when empty",
+              "x-help": "Up to 10000; 100 when left empty.",
               "minimum": 1,
               "maximum": 10000
             },
             "after": {
               "type": "string",
-              "description": "to continue a list, the next_after of the previous answer"
+              "title": "Next part",
+              "description": "to continue a list, the next_after of the previous answer",
+              "x-help": "Only for a long list: paste what the answer before gave as the next part."
             }
           }
         },
@@ -2032,24 +2615,30 @@
       },
       "list_users": {
         "title": "List all users",
-        "description": "Lists the people in the account, agents and customers, one page at a time, with their role and whether they are suspended. Use next_after to continue.",
+        "description": "Lists agents and customers, with their role and whether they are suspended. Long lists come in pages.",
         "read_only": true,
         "input_schema": {
           "type": "object",
           "properties": {
             "max": {
               "type": "integer",
+              "title": "How many",
               "description": "the most users to list; 100 when empty",
+              "x-help": "Up to 10000; 100 when left empty.",
               "minimum": 1,
               "maximum": 10000
             },
             "after": {
               "type": "string",
-              "description": "to continue a list, the next_after of the previous answer"
+              "title": "Next part",
+              "description": "to continue a list, the next_after of the previous answer",
+              "x-help": "Only for a long list: paste what the answer before gave as the next part."
             },
             "staff_only": {
               "type": "boolean",
-              "description": "only agents and admins, leaving out end users"
+              "title": "Staff only",
+              "description": "only agents and admins, leaving out end users",
+              "x-help": "Only agents and admins, without customers."
             }
           }
         },
@@ -2074,7 +2663,11 @@
                     "type": "string"
                   },
                   "suspended": {
-                    "type": "boolean"
+                    "type": ["boolean", "null"]
+                  },
+                  "two_step": {
+                    "type": ["boolean", "null"],
+                    "description": "whether an agent or admin signs in with a second step; empty for a customer, or when Zendesk doesn't say"
                   },
                   "created": {
                     "type": "string"
@@ -2106,6 +2699,7 @@
           "last_active": "organisational",
         "role": "organisational",
           "suspended": "organisational",
+          "two_step": "organisational",
           "next_after": "organisational"
         },
         "defaults": {
@@ -2132,24 +2726,28 @@
             }
           }
         ],
-        "output": "{'users': r.list.items.map(u, {'user_id': text(get(u, 'id', '')), 'name': get(u, 'name'), 'email': get(u, 'email'), 'role': get(u, 'role'), 'suspended': get(u, 'suspended', false), 'created': get(u, 'created_at'), 'updated': get(u, 'updated_at'), 'last_active': get(u, 'last_login_at')}), 'count': size(r.list.items), 'next_after': r.list.next}"
+        "output": "{'users': r.list.items.map(u, {'user_id': text(get(u, 'id', '')), 'name': get(u, 'name'), 'email': get(u, 'email'), 'role': get(u, 'role'), 'suspended': get(u, 'suspended'), 'two_step': get(u, 'role') in ['agent', 'admin'] ? get(u, 'two_factor_auth_enabled') : null, 'created': get(u, 'created_at'), 'updated': get(u, 'updated_at'), 'last_active': get(u, 'last_login_at')}), 'count': size(r.list.items), 'next_after': r.list.next}"
       },
       "list_articles": {
         "title": "List all help articles",
-        "description": "Lists the help center articles one page at a time, with whether each is a draft and when it last changed. Use next_after to continue.",
+        "description": "Lists the help center articles, with whether each is a draft and when it last changed. Long lists come in pages.",
         "read_only": true,
         "input_schema": {
           "type": "object",
           "properties": {
             "max": {
               "type": "integer",
+              "title": "How many",
               "description": "the most help articles to list; 100 when empty",
+              "x-help": "Up to 10000; 100 when left empty.",
               "minimum": 1,
               "maximum": 10000
             },
             "after": {
               "type": "string",
-              "description": "to continue a list, the next_after of the previous answer"
+              "title": "Next part",
+              "description": "to continue a list, the next_after of the previous answer",
+              "x-help": "Only for a long list: paste what the answer before gave as the next part."
             }
           }
         },
@@ -2233,24 +2831,27 @@
       },
     "ticket_counts": {
       "title": "Count tickets",
-      "description": "Counts the tickets opened and the tickets solved in a period, and the tickets not yet solved now. Zendesk search may miss tickets changed in the last few minutes.",
+      "description": "Counts tickets opened and solved in a period and those unsolved now. Search may miss changes from the last few minutes.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "from": {
             "type": "string",
-            "description": "the first day, a date such as 2026-12-01"
+            "title": "From",
+            "description": "the first day",
+            "x-help": "The first day of the period.",
+            "format": "date"
           },
           "to": {
             "type": "string",
-            "description": "the last day, included, a date such as 2026-12-31"
+            "title": "To",
+            "description": "the last day, included",
+            "x-help": "The last day of the period, included.",
+            "format": "date"
           }
         },
-        "required": [
-          "from",
-          "to"
-        ]
+        "required": ["from", "to"]
       },
       "require": [
         "from",
@@ -2322,6 +2923,7 @@
   ],
   "base_url": "trimRight(text(conn.base_url), '/') + '/api/v2'",
   "timeout_s": "first([conn.timeout_s, 30])",
+  "retry": {"status": [429], "max_retries": 3, "max_wait_s": 60},
   "auth": [
     {
       "when": "present(conn.client_id) && present(conn.client_secret)",
@@ -2342,7 +2944,7 @@
   "error_message": "cel.bind(e, get(body, 'error'), type(e) == string ? (type(get(body, 'description')) == string ? e + ': ' + body.description : e) : (type(get(e, 'message')) == string ? e.message : (type(get(body, 'description')) == string ? body.description : '')))",
   "test": {
     "requests": [{"name": "me", "method": "GET", "path": "'/users/me'"}],
-    "output": "{'ok': true, 'name': get(r.me.body, 'user.name'), 'role': get(r.me.body, 'user.role')}"
+    "output": "{'ok': true, 'name': get(r.me.body, 'user.name'), 'role': get(r.me.body, 'user.role'), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Zendesk', 'detail': host(text(conn.base_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in', 'detail': text(get(r.me.body, 'user.name'))}] + (present(get(r.me.body, 'user.role')) ? [probe('allow.accounts', get(r.me.body, 'user.role') == 'admin', 'Can manage users and groups', \"Can't manage users and groups: the account is not an administrator\", 'Add the OAuth client again, signed in to Zendesk as an administrator.', ['create_user', 'suspend_user', 'unsuspend_user', 'delete_user', 'add_to_group', 'remove_from_group'])] : [])}"
   },
   "tasks": [
     {
@@ -2369,6 +2971,71 @@
       "actions": [
         "find_user",
         "create_ticket"
+      ],
+      "description": "Open a ticket for someone who asked for help. Zendesk may email them about it. It cannot be undone.",
+      "family": "helpdesk",
+      "inputs": [
+        {
+          "key": "email",
+          "label": "Their email address",
+          "help": "Who asked, such as ann@example.org.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "name",
+          "label": "Their name",
+          "help": "Used when Zendesk does not know the address yet. The part before the @ when empty.",
+          "type": "text"
+        },
+        {"key": "subject", "label": "Subject", "type": "text", "required": true},
+        {"key": "description", "label": "What they need", "type": "text", "required": true},
+        {
+          "key": "priority",
+          "label": "Priority",
+          "type": "choice",
+          "options": [
+            {"value": "urgent", "label": "Urgent"},
+            {"value": "high", "label": "High"},
+            {"value": "normal", "label": "Normal"},
+            {"value": "low", "label": "Low"}
+          ],
+          "default": "normal"
+        }
+      ],
+      "steps": [
+        {
+          "key": "requester",
+          "title": "Look them up",
+          "action": "find_user",
+          "input": {
+            "query": "input.email.trim().matches('^[^ \\t\\r\\n\"\\':<>()*@]+@[^ \\t\\r\\n\"\\':<>()*@]+$') ? input.email.trim() : 'nobody@invalid.invalid'"
+          },
+          "expect": "input.email.trim().matches('^[^ \\t\\r\\n\"\\':<>()*@]+@[^ \\t\\r\\n\"\\':<>()*@]+$')",
+          "show": {
+            "label": "Already in Zendesk",
+            "rows": "input.email.trim().matches('^[^ \\t\\r\\n\"\\':<>()*@]+@[^ \\t\\r\\n\"\\':<>()*@]+$') ? out.users.filter(u, text(u.email).lowerAscii() == input.email.trim().lowerAscii()) : [{'name': 'This is not an email address', 'email': input.email, 'role': '', 'suspended': false}]",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Email", "value": "row.email"},
+              {"label": "Role", "value": "row.role == 'end-user' ? 'customer' : row.role"},
+              {"label": "Suspended", "value": "row.suspended ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "create",
+          "title": "Create the ticket",
+          "action": "create_ticket",
+          "when": "steps.requester.ok",
+          "input": {
+            "subject": "input.subject",
+            "description": "input.description",
+            "priority": "input.priority",
+            "requester_email": "input.email.trim()",
+            "requester_name": "input.name.trim() != '' ? input.name.trim() : input.email.trim().split('@')[0]"
+          }
+        }
       ]
     },
     {
@@ -2378,6 +3045,47 @@
       "actions": [
         "find_user",
         "suspend_user"
+      ],
+      "description": "Suspend a customer who sends spam, so what they send no longer opens tickets. It can be undone.",
+      "family": "helpdesk",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who sends the spam",
+          "help": "Their email address or name.",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find their account",
+          "action": "find_user",
+          "input": {
+            "query": "input.person.email.matches('^[^ \\t\\r\\n\"\\':<>()*@]+@[^ \\t\\r\\n\"\\':<>()*@]+$') ? input.person.email : (input.person.found && input.person.name != '' ? '\"' + input.person.name.replace('\"', '') + '\"' : 'nobody@invalid.invalid')"
+          },
+          "expect": "size(out.users.filter(u, input.person.found ? u.id == text(input.person.id) : input.person.email != '' && text(u.email).lowerAscii() == input.person.email.lowerAscii())) == 1 && out.users.filter(u, input.person.found ? u.id == text(input.person.id) : input.person.email != '' && text(u.email).lowerAscii() == input.person.email.lowerAscii())[0].role == 'end-user'",
+          "show": {
+            "label": "Account",
+            "rows": "out.users.filter(u, input.person.found ? u.id == text(input.person.id) : input.person.email != '' && text(u.email).lowerAscii() == input.person.email.lowerAscii())",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "Email", "value": "row.email"},
+              {"label": "Role", "value": "row.role == 'end-user' ? 'customer' : row.role"},
+              {"label": "Suspended", "value": "row.suspended ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "suspend",
+          "title": "Suspend them",
+          "action": "suspend_user",
+          "when": "steps.find.ok && steps.find.out.users.filter(u, input.person.found ? u.id == text(input.person.id) : input.person.email != '' && text(u.email).lowerAscii() == input.person.email.lowerAscii()).exists(u, !u.suspended)",
+          "input": {
+            "user_id": "steps.find.out.users.filter(u, input.person.found ? u.id == text(input.person.id) : input.person.email != '' && text(u.email).lowerAscii() == input.person.email.lowerAscii())[0].id"
+          }
+        }
       ]
     },
     {
@@ -2739,14 +3447,102 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Zendesk account",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.base_url, '/')",
+      "steps": [
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "find_user",
+          "input": {"query": "input.email"},
+          "taken": "out.users.exists(u, text(u.email).lowerAscii() == input.email.lowerAscii()) ? input.email : ''"
+        },
+        {
+          "key": "access",
+          "title": "Look up the groups of the colleague",
+          "action": "list_user_groups",
+          "input": {"user_id": "input.colleague.id"},
+          "when": "input.colleague.found && (input.colleague.admin || 'agent' in input.colleague.roles)",
+          "optional": true,
+          "show": {
+            "label": "Groups of the colleague",
+            "rows": "out.groups",
+            "columns": [{"label": "Group", "value": "row.group"}]
+          }
+        },
+        {
+          "key": "create",
+          "title": "Make the account; Zendesk emails them",
+          "action": "create_user",
+          "input": {
+            "name": "(input.first_name + ' ' + input.last_name).trim()",
+            "email": "input.email",
+            "role": "input.colleague.admin || 'agent' in input.colleague.roles ? 'agent' : 'end-user'"
+          }
+        },
+        {
+          "key": "groups",
+          "title": "Add them to the same groups",
+          "action": "add_to_group",
+          "input": {"group_id": "item.id", "user_id": "steps.create.out.user_id"},
+          "each": "get(steps.access, 'out.groups', []).map(g, {'id': g.group_id, 'name': g.group})",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their groups",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "join",
+          "title": "Add them to the new team's groups",
+          "action": "add_to_group",
+          "each": "input.person.new_groups",
+          "optional": true,
+          "input": {"user_id": "input.person.id", "group_id": "item"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "add_to_group",
+          "each": "input.person.new_admin_groups",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"user_id": "input.person.id", "group_id": "item"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "remove_from_group",
+          "each": "input.colleague.admin || 'agent' in input.colleague.roles ? input.person.old_admin_groups : []",
+          "optional": true,
+          "input": {"user_id": "input.person.id", "group_id": "item"}
+        },
+        {
+          "key": "leave",
+          "title": "Take them out of the old team's groups",
+          "action": "remove_from_group",
+          "each": "input.colleague.admin || 'agent' in input.colleague.roles ? input.person.old_groups : []",
+          "optional": true,
+          "input": {"user_id": "input.person.id", "group_id": "item"}
+        }
+      ]
     }
   ],
   "translations": {
     "ro": {
       "Tickets waiting over a day": "Tichete care așteaptă de peste o zi",
-      "{count} tickets in {system} have waited over a day for an answer": "{count} tichete din {system} așteaptă un răspuns de peste o zi",
+      "Tickets in {system} that have waited over a day for an answer: {count}": "Tichete din {system} care așteaptă un răspuns de peste o zi: {count}",
       "New admins": "Administratori noi",
-      "{count} people were made admins in {system}": "{count} persoane au primit drepturi de administrator în {system}",
+      "People made admins in {system}: {count}": "Persoane care au primit drepturi de administrator în {system}: {count}",
       "Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.": "Caută, atribuie, etichetează, unește și închide tichete Zendesk, aplică macrocomenzi, citește evaluări și articole de ajutor și administrează utilizatori.",
       "Account address": "Adresa contului",
       "The address of your Zendesk account, with no path after it.": "Adresa contului tău Zendesk, fără cale după ea.",
@@ -2763,11 +3559,6 @@
       "Admin Center → Apps and integrations → APIs → OAuth clients → Add OAuth client: copy the Secret after Save, as it is shown only once.": "Admin Center → Apps and integrations → APIs → OAuth clients → Add OAuth client: copiază Secret-ul după Save, deoarece este afișat o singură dată.",
       "Only for a connection made with an API token, which Zendesk stops accepting on 30 April 2027: the email address of the user the token belongs to.": "Doar pentru o conexiune făcută cu un token API (Zendesk nu mai acceptă tokenuri API de la 30 aprilie 2027): adresa de e-mail a utilizatorului căruia îi aparține tokenul.",
       "Only for a connection made with an API token, which Zendesk stops accepting on 30 April 2027: the token, used with the email address in place of a password.": "Doar pentru o conexiune făcută cu un token API (Zendesk nu mai acceptă tokenuri API de la 30 aprilie 2027): tokenul, folosit împreună cu adresa de e-mail în locul unei parole.",
-      "Sign in to Zendesk as the administrator incentru should act as, and open the Admin Center. Tickets and changes are made as this administrator: to tell incentru's changes apart from your own, first make an administrator user for incentru and sign in as that user.": "Autentifică-te în Zendesk ca administratorul în numele căruia trebuie să lucreze incentru și deschide Admin Center. Tichetele și modificările se fac ca acest administrator: ca să deosebești modificările incentru de ale tale, creează întâi un utilizator administrator pentru incentru și autentifică-te ca acel utilizator.",
-      "Open Apps and integrations → APIs → OAuth clients and click Add OAuth client.": "Deschide Apps and integrations → APIs → OAuth clients și apasă Add OAuth client.",
-      "Give it a name such as incentru and set Client kind to Confidential. If Zendesk asks for a Redirect URL, enter your account address: incentru does not use it. Leave Scopes empty.": "Dă-i un nume, de exemplu incentru, și setează Client kind la Confidential. Dacă Zendesk cere un Redirect URL, scrie adresa contului: incentru nu îl folosește. Lasă Scopes gol.",
-      "Click Save, copy the Secret (Zendesk shows it in full only once), then click Save again.": "Apasă Save, copiază Secret-ul (Zendesk îl afișează complet o singură dată), apoi apasă din nou Save.",
-      "Paste your account address, the client's Identifier and its Secret here.": "Lipește aici adresa contului, Identifier-ul clientului și Secret-ul lui.",
       "Zendesk did not accept the OAuth client, or its administrator may not do this.": "Zendesk nu a acceptat clientul OAuth sau este posibil ca administratorul lui să nu aibă voie să facă asta.",
       "Check the Identifier and Secret under Admin Center → Apps and integrations → APIs → OAuth clients. The client kind must be Confidential, and its Scopes empty or including read and write. The administrator who added the client must still be an active administrator. For a connection made with an API token, check the email address, that API token access is on under APIs → API configuration, and that the token still exists: Zendesk deletes tokens that go unused for 30 days.": "Verifică Identifier-ul și Secret-ul în Admin Center → Apps and integrations → APIs → OAuth clients. Client kind trebuie să fie Confidential, iar Scopes gol sau să includă read și write. Administratorul care a adăugat clientul trebuie să fie în continuare un administrator activ. Pentru o conexiune făcută cu un token API, verifică adresa de e-mail, că accesul cu token API este activat în APIs → API configuration și că tokenul există încă: Zendesk șterge tokenurile nefolosite timp de 30 de zile.",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
@@ -2789,7 +3580,6 @@
       "Create a ticket": "Creează un tichet",
       "Delete the ticket in Zendesk to undo it; the requester may already have been emailed.": "Șterge tichetul în Zendesk ca să anulezi acțiunea; este posibil ca solicitantul să fi primit deja un e-mail.",
       "Create a user": "Creează un utilizator",
-      "Delete the user in Zendesk to undo it.": "Șterge utilizatorul în Zendesk ca să anulezi acțiunea.",
       "Find users": "Găsește utilizatori",
       "Get a ticket": "Obține un tichet",
       "Suspend a user": "Suspendă un utilizator",
@@ -2893,9 +3683,187 @@
       "Count the tickets": "Numără tichetele",
       "Tickets and satisfaction": "Tichete și satisfacție",
       "Accounts unused for 90 days": "Conturi nefolosite de 90 de zile",
-      "{count} accounts in {system} haven't been used for 90 days": "{count} conturi din {system} nu au fost folosite de 90 de zile",
+      "Accounts in {system} that haven't been used for 90 days: {count}": "Conturi din {system} care nu au fost folosite de 90 de zile: {count}",
       "Bad ratings this week": "Evaluări proaste săptămâna aceasta",
-      "{count} customers rated {system} support badly in the last 7 days": "{count} clienți au evaluat prost asistența din {system} în ultimele 7 zile"
+      "Customers who rated {system} support badly in the last 7 days: {count}": "Clienți care au evaluat prost asistența din {system} în ultimele 7 zile: {count}",
+      "Open a ticket for someone who asked for help. Zendesk may email them about it. It cannot be undone.": "Deschide un tichet pentru cineva care a cerut ajutor. Zendesk îi poate trimite un e-mail despre el. Nu se poate anula.",
+      "Their email address": "Adresa de e-mail",
+      "Who asked, such as ann@example.org.": "Cine a cerut ajutor, de exemplu ann@example.org.",
+      "Their name": "Numele persoanei",
+      "Used when Zendesk does not know the address yet. The part before the @ when empty.": "Folosit când Zendesk nu cunoaște încă adresa. Dacă rămâne gol, se ia partea dinainte de @.",
+      "What they need": "De ce are nevoie",
+      "Urgent": "Urgentă",
+      "High": "Ridicată",
+      "Normal": "Normală",
+      "Low": "Scăzută",
+      "Look them up": "Caută persoana",
+      "Already in Zendesk": "Deja în Zendesk",
+      "Name": "Nume",
+      "Email": "E-mail",
+      "Suspended": "Suspendat",
+      "Create the ticket": "Creează tichetul",
+      "Suspend a customer who sends spam, so what they send no longer opens tickets. It can be undone.": "Suspendă un client care trimite spam, ca mesajele lui să nu mai deschidă tichete. Se poate anula.",
+      "Who sends the spam": "Cine trimite spamul",
+      "Their email address or name.": "Adresa de e-mail sau numele.",
+      "Find their account": "Găsește contul",
+      "Suspend them": "Suspendă persoana",
+      "Pick the ticket, or type its number.": "Alege tichetul sau scrie numărul lui.",
+      "Pick the article, or type its number.": "Alege articolul sau scrie numărul lui.",
+      "How many": "Câte",
+      "Up to 1000; 100 when left empty.": "Cel mult 1000; 100 dacă nu completezi.",
+      "Message": "Mesajul",
+      "The first comment on the ticket.": "Primul comentariu al tichetului.",
+      "Title": "Titlul",
+      "A short line saying what the ticket is about.": "Un rând scurt despre ce e tichetul.",
+      "How urgent the ticket is.": "Cât de urgent e tichetul.",
+      "Requester’s email": "E-mailul solicitantului",
+      "Who the request is from: pick a person or type their address.": "De la cine e cererea: alege o persoană sau scrie adresa.",
+      "Requester’s name": "Numele solicitantului",
+      "Their full name, such as Ada Example.": "Numele complet, de exemplu Ada Example.",
+      "Words to label the ticket with.": "Cuvinte cu care să etichetezi tichetul.",
+      "What to add to the ticket’s conversation.": "Ce adaugi în conversația tichetului.",
+      "Show the requester": "Vizibil solicitantului",
+      "Lets the requester see the comment; on when left empty.": "Solicitantul vede comentariul; pornit dacă nu alegi.",
+      "The new status; unchanged when left empty.": "Starea nouă; neschimbată dacă nu alegi.",
+      "New": "Nou",
+      "Open": "Deschis",
+      "Pending": "În așteptare",
+      "On hold": "Amânat",
+      "Closed": "Închis",
+      "The new priority; unchanged when left empty.": "Prioritatea nouă; neschimbată dacă nu alegi.",
+      "Search": "Caută",
+      "A name or an email address.": "Un nume sau o adresă de e-mail.",
+      "The full name, such as Ada Example.": "Numele complet, de exemplu Ada Example.",
+      "The new user’s email address.": "Adresa de e-mail a noului utilizator.",
+      "An end user when left empty.": "Utilizator final dacă nu alegi.",
+      "End user": "Utilizator final",
+      "Agent": "Agent",
+      "Admin": "Administrator",
+      "Person": "Persoana",
+      "Pick the person, or type their user number.": "Alege persoana sau scrie numărul de utilizator.",
+      "Words to look for in the subject and comments.": "Cuvinte de căutat în subiect și în comentarii.",
+      "Any status when left empty.": "Orice stare dacă nu alegi.",
+      "Unsolved": "Nerezolvate",
+      "Pick the agent, or type none for tickets nobody has.": "Alege agentul sau scrie none pentru tichetele nepreluate.",
+      "Tag": "Eticheta",
+      "Only tickets with this tag.": "Doar tichetele cu această etichetă.",
+      "Days without change": "Zile fără schimbări",
+      "Only tickets left unchanged for at least this many days.": "Doar tichetele neschimbate de cel puțin atâtea zile.",
+      "Oldest first": "Cele vechi primele",
+      "Shows the tickets opened longest ago first.": "Arată întâi tichetele deschise de cel mai mult timp.",
+      "Finds tickets by status, assignee, group, tag, time since the last change or text. At most 1000; changes from the last few minutes may be missing.": "Găsește tichete după stare, agent, grup, etichetă, vechimea ultimei schimbări sau text. Cel mult 1000; schimbările foarte recente pot lipsi.",
+      "View number": "Numărul vizualizării",
+      "The number shown in the list of views.": "Numărul din lista de vizualizări.",
+      "Pick the tickets, at most 100.": "Alege tichetele, cel mult 100.",
+      "Who takes the tickets; unchanged when left empty.": "Cine preia tichetele; neschimbat dacă nu completezi.",
+      "Job code": "Codul sarcinii",
+      "The code you got from the action that started the job.": "Codul primit de la acțiunea care a pornit sarcina.",
+      "One word each, at most 20; they are added to what the tickets have.": "Câte un cuvânt, cel mult 20; se adaugă la cele existente.",
+      "The tags to remove, at most 20, one word each.": "Etichetele de eliminat, cel mult 20, câte un cuvânt.",
+      "Ticket to keep": "Tichetul păstrat",
+      "The ticket that receives the others.": "Tichetul care le primește pe celelalte.",
+      "The tickets to merge into it and close, at most 5.": "Tichetele de îmbinat în el și de închis, cel mult 5.",
+      "Note": "Nota",
+      "A private note on the kept ticket; Zendesk writes its own when left empty.": "O notă privată pe tichetul păstrat; Zendesk scrie una dacă nu completezi.",
+      "Pick solved tickets, at most 100.": "Alege tichete rezolvate, cel mult 100.",
+      "Macro number": "Numărul macrocomenzii",
+      "The number shown in the list of macros.": "Numărul din lista de macrocomenzi.",
+      "Applies a macro to a ticket and saves its changes and any reply it adds. A public reply is emailed to the requester.": "Aplică o macrocomandă unui tichet și salvează modificările și răspunsul adăugat. Un răspuns public e trimis solicitantului pe e-mail.",
+      "Rating": "Evaluarea",
+      "All rated tickets when left empty.": "Toate tichetele evaluate dacă nu alegi.",
+      "Good, with a comment": "Bune, cu comentariu",
+      "Bad, with a comment": "Negative, cu comentariu",
+      "Since": "Începând cu",
+      "Ratings from this day on; all when left empty.": "Evaluări din această zi; toate dacă nu completezi.",
+      "Lists requesters' ratings of solved tickets, newest first, with comment and reason. Needs satisfaction ratings turned on in Zendesk.": "Listează evaluările date de solicitanți tichetelor rezolvate, cele noi primele, cu comentariu și motiv. Trebuie activate în Zendesk.",
+      "Words to look for in the title or text.": "Cuvinte de căutat în titlu sau în text.",
+      "Up to 1000; 25 when left empty.": "Cel mult 1000; 25 dacă nu completezi.",
+      "Up to 10000; 100 when left empty.": "Cel mult 10000; 100 dacă nu completezi.",
+      "Next part": "Partea următoare",
+      "Only for a long list: paste what the answer before gave as the next part.": "Doar pentru o listă lungă: lipește ce a dat răspunsul anterior ca parte următoare.",
+      "Staff only": "Doar personalul",
+      "Only agents and admins, without customers.": "Doar agenți și administratori, fără clienți.",
+      "From": "De la",
+      "The first day of the period.": "Prima zi a perioadei.",
+      "To": "Până la",
+      "The last day of the period, included.": "Ultima zi a perioadei, inclusă.",
+      "Counts tickets opened and solved in a period and those unsolved now. Search may miss changes from the last few minutes.": "Numără tichetele deschise și rezolvate într-o perioadă și cele nerezolvate acum. Schimbările din ultimele minute pot lipsi.",
+      "Creates a ticket with a first comment, and optionally a requester, priority and tags.": "Creează un tichet cu un prim comentariu și, opțional, solicitant, prioritate și etichete.",
+      "Reads one ticket with its requester and assignee.": "Citește un tichet cu solicitantul și agentul lui.",
+      "Adds a comment to a ticket, or changes its status or priority.": "Adaugă un comentariu la un tichet sau îi schimbă starea ori prioritatea.",
+      "Searches users by name or email.": "Caută utilizatori după nume sau e-mail.",
+      "Creates a user, by default an end user.": "Creează un utilizator, implicit unul final.",
+      "Suspends a user so that they can no longer sign in.": "Suspendă un utilizator, care nu se mai poate autentifica.",
+      "Lets a suspended user sign in again.": "Permite din nou autentificarea unui utilizator suspendat.",
+      "Lists the agent groups tickets can be assigned to.": "Listează grupurile de agenți cărora li se pot atribui tichete.",
+      "Lists the active ticket views the connection's account can see, such as Your unsolved tickets.": "Listează vizualizările active de tichete pe care le vede contul conectat, cum ar fi tichetele tale nerezolvate.",
+      "Lists the tickets in a view, in the view's order.": "Listează tichetele dintr-o vizualizare, în ordinea ei.",
+      "Says whether a job Zendesk runs in the background, such as assigning, tagging or merging tickets, is done, and which tickets failed.": "Spune dacă o sarcină din fundal Zendesk, ca atribuirea, etichetarea sau îmbinarea, s-a terminat și ce tichete au eșuat.",
+      "Lists the active macros: saved sets of changes and replies agents apply to tickets.": "Listează macrocomenzile active: seturi salvate de modificări și răspunsuri pe care agenții le aplică tichetelor.",
+      "Finds help center articles by words in their title or text.": "Găsește articole de ajutor după cuvinte din titlu sau text.",
+      "Gives one help center article with its text.": "Dă un articol de ajutor, cu textul lui.",
+      "Archives a help center article: it leaves the help center but stays in Guide's archive, where it can be restored.": "Arhivează un articol: dispare din centrul de ajutor, dar rămâne în arhiva Guide, de unde poate fi restaurat.",
+      "Lists tickets, oldest first, with the status, priority, requester and assignee of each. Long lists come in pages.": "Listează tichetele, cele vechi primele, cu stare, prioritate, solicitant și agent. Listele lungi vin pe pagini.",
+      "Lists agents and customers, with their role and whether they are suspended. Long lists come in pages.": "Listează agenții și clienții, cu rolul și dacă sunt suspendați. Listele lungi vin pe pagini.",
+      "Lists the help center articles, with whether each is a draft and when it last changed. Long lists come in pages.": "Listează articolele de ajutor, cu starea de ciornă și ultima modificare. Listele lungi vin pe pagini.",
+      "Assigns up to 100 tickets to an agent (by email), a group (by name) or both, in the background: see “Check a background job”.": "Atribuie până la 100 de tichete unui agent (după e-mail), unui grup (după nume) sau amândurora, în fundal; vezi „Verifică o sarcină din fundal”.",
+      "Adds tags to up to 100 tickets, keeping their other tags. Runs in the background: see “Check a background job”.": "Adaugă etichete la până la 100 de tichete, păstrându-le pe cele existente. Rulează în fundal; vezi „Verifică o sarcină din fundal”.",
+      "Removes tags from up to 100 tickets, keeping their other tags. Runs in the background: see “Check a background job”.": "Elimină etichete de pe până la 100 de tichete, păstrându-le pe celelalte. Rulează în fundal; vezi „Verifică o sarcină din fundal”.",
+      "Merges up to 5 tickets into another: their comments go to it as a private note and they close. Can't be undone. See “Check a background job”.": "Îmbină până la 5 tichete în altul: comentariile ajung în el ca notă privată, iar ele se închid. Nu se poate anula. Vezi „Verifică o sarcină din fundal”.",
+      "Closes up to 100 solved tickets for good; others are skipped and listed. No reopening: a reply makes a new ticket. See “Check a background job”.": "Închide definitiv până la 100 de tichete rezolvate; restul sunt sărite și listate. Nu se redeschid: un răspuns creează alt tichet. Vezi „Verifică o sarcină din fundal”.",
+      "Delete a user": "Șterge un utilizator",
+      "List an agent's groups": "Listează grupurile unui agent",
+      "Add an agent to a group": "Adaugă un agent într-un grup",
+      "Remove an agent from a group": "Scoate un agent dintr-un grup",
+      "Make their Zendesk account": "Fă-i contul Zendesk",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Add them to the same groups": "Adaugă-l în aceleași grupuri",
+      "Look up the groups of the colleague": "Caută grupurile colegului",
+      "Groups of the colleague": "Grupurile colegului",
+      "Undoing it deletes the user.": "Anularea șterge utilizatorul.",
+      "A deleted user can't be brought back.": "Un utilizator șters nu mai poate fi adus înapoi.",
+      "Whose account to delete.": "Al cui cont să fie șters.",
+      "Whose groups to list.": "Grupurile cui să fie listate.",
+      "Who to add to the group.": "Cine să fie adăugat în grup.",
+      "Who to take out of the group.": "Cine să fie scos din grup.",
+      "Undoing it puts them back in the group. The tickets Zendesk unassigned stay unassigned.": "Anularea îl pune înapoi în grup. Tichetele pe care Zendesk le-a lăsat neatribuite rămân așa.",
+      "Make the account; Zendesk emails them": "Fă contul; Zendesk îi trimite un e-mail",
+      "Deletes a user. This cannot be undone.": "Șterge un utilizator. Nu se poate anula.",
+      "Adds an agent to a group. Nothing changes if they are already in it.": "Adaugă un agent într-un grup. Dacă e deja în el, nu se schimbă nimic.",
+      "Takes an agent out of a group. Zendesk unassigns the unsolved tickets they have in it. Nothing changes if they are not in it.": "Scoate un agent dintr-un grup. Zendesk retrage tichetele nerezolvate pe care le are în grup. Dacă nu e în el, nu se schimbă nimic.",
+      "Lists the groups an agent is in.": "Listează grupurile unui agent.",
+      "Open the Admin Center": "Deschide Admin Center",
+      "a Zendesk helpdesk": "un serviciu de asistență Zendesk",
+      "Sign in to Zendesk as the administrator incentru should act as. Tickets and changes are made as this administrator, so an administrator made for incentru keeps them apart from yours.": "Autentifică-te în Zendesk ca administratorul în numele căruia trebuie să lucreze incentru. Tichetele și modificările se fac ca acest administrator, așa că un administrator creat pentru incentru le ține separate de ale tale.",
+      "In the Admin Center, open Apps and integrations → APIs → OAuth clients and click Add OAuth client. Type incentru as the name, set Client kind to Confidential and leave Scopes empty. If Zendesk asks for a Redirect URL, enter your account address: incentru does not use it.": "În Admin Center, deschide Apps and integrations → APIs → OAuth clients și apasă Add OAuth client. Scrie incentru ca nume, setează Client kind la Confidential și lasă Scopes gol. Dacă Zendesk cere un Redirect URL, scrie adresa contului: incentru nu îl folosește.",
+      "Click Save, copy the Secret (Zendesk shows it in full only once), then click Save again. Paste it here with the client's Identifier.": "Apasă Save, copiază Secret-ul (Zendesk îl afișează complet o singură dată), apoi apasă din nou Save. Lipește-l aici împreună cu Identifier-ul clientului.",
+      "List a group's members": "Listează membrii unui grup",
+      "See if someone is in a group": "Vezi dacă cineva este într-un grup",
+      "Change their groups": "Schimbă-i grupurile",
+      "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Add them to the new team's groups": "Adaugă-l în grupurile echipei noi",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Pick the group, or type its number.": "Alege grupul sau scrie-i numărul.",
+      "The person to look for.": "Persoana de căutat.",
+      "Groups": "Grupuri",
+      "Set as default group": "Setează ca grup implicit",
+      "Also make it the group their new tickets go to. Only when they are not in it yet.": "Fă-l și grupul în care ajung tichetele lor noi. Doar când nu sunt încă în el.",
+      "Lists the agents in a group, with their role. Long lists come in pages.": "Listează agenții dintr-un grup, cu rolul lor. Listele lungi vin pe pagini.",
+      "Says whether an agent is in a group, with the names of both.": "Spune dacă un agent este într-un grup, cu numele amândurora.",
+      "Their unsolved tickets in this group": "Tichetele lor nerezolvate din acest grup",
+      "assigned to them": "atribuite lor",
+      "unassigned": "neatribuite",
+      "Their default group": "Grupul lor implicit",
+      "no": "nu",
+      "yes": "da",
+      "Add the OAuth client again, signed in to Zendesk as an administrator.": "Adaugă din nou clientul OAuth, autentificat în Zendesk ca administrator.",
+      "Can manage users and groups": "Poate gestiona utilizatorii și grupurile",
+      "Can't manage users and groups: the account is not an administrator": "Nu poate gestiona utilizatorii și grupurile: contul nu este administrator",
+      "Reached Zendesk": "S-a conectat la Zendesk",
+      "Signed in": "Autentificat",
+      "Only tickets of this group. Pick it, or type its name.": "Doar tichetele acestui grup. Alege-l sau scrie numele lui.",
+      "Pick it, or type its name; unchanged when left empty.": "Alege-l sau scrie numele lui; neschimbat dacă lași gol."
     }
   },
   "index": {
@@ -2916,12 +3884,14 @@
           "id": "row.user_id",
           "title": "row.name",
           "email": "row.email",
+          "outside": "text(row.role) == '' ? null : dyn(row.role == 'end-user')",
           "off": "row.suspended",
-          "admin": "row.role == 'admin'",
-          "roles": "[row.role]",
+          "admin": "text(row.role) == '' ? null : dyn(row.role == 'admin')",
+          "roles": "text(row.role) == '' ? [] : [text(row.role)]",
           "created": "row.created",
           "updated": "row.updated",
-          "last_sign_in": "row.last_active"
+          "last_sign_in": "row.last_active",
+          "two_step": "row.two_step"
         }
       },
       {
@@ -2932,6 +3902,7 @@
           "max": "10000"
         },
         "rows": "out.tickets",
+        "partial": "true",
         "next": {
           "input": "after",
           "value": "out.next_after"
@@ -2996,6 +3967,21 @@
             "value": "row.author_id"
           }
         ]
+      },
+      {
+        "kind": "group",
+        "label": "Groups",
+        "action": "list_groups",
+        "input": {"max": "1000"},
+        "rows": "out.groups",
+        "fields": {"id": "text(row.group_id)", "title": "row.group"},
+        "members": {
+          "action": "list_group_members",
+          "input": {"group_id": "group.id", "max": "10000"},
+          "rows": "out.members",
+          "next": {"input": "after", "value": "out.next_after"},
+          "member": "row.user_id"
+        }
       }
     ]
   },
@@ -3010,7 +3996,7 @@
           "admin_given"
         ]
       },
-      "says": "{count} people were made admins in {system}"
+      "says": "People made admins in {system}: {count}"
     },
     {
       "key": "tickets_waiting",
@@ -3025,7 +4011,7 @@
         },
         "items": "out.tickets.filter(t, t.status in ['new', 'open']).map(t, {'id': t.ticket_id, 'title': t.subject})"
       },
-      "says": "{count} tickets in {system} have waited over a day for an answer",
+      "says": "Tickets in {system} that have waited over a day for an answer: {count}",
       "fix": "stale_tickets"
     },
     {
@@ -3038,9 +4024,9 @@
           "staff_only": "true",
           "max": "1000"
         },
-        "items": "out.users.filter(u, !u.suspended && text(u.last_active) < day(now, -90) && text(u.created) < day(now, -90)).map(u, {'id': text(u.user_id), 'title': text(u.email) != '' ? text(u.email) : text(u.name)})"
+        "items": "out.users.filter(u, u.suspended != true && text(u.last_active) < day(now, -90) && text(u.created) < day(now, -90)).map(u, {'id': text(u.user_id), 'title': text(u.email) != '' ? text(u.email) : text(u.name)})"
       },
-      "says": "{count} accounts in {system} haven't been used for 90 days"
+      "says": "Accounts in {system} that haven't been used for 90 days: {count}"
     },
     {
       "key": "bad_ratings",
@@ -3055,7 +4041,7 @@
         },
         "items": "out.ratings.map(r, {'id': text(r.rating_id), 'title': 'Ticket ' + text(r.ticket_id)})"
       },
-      "says": "{count} customers rated {system} support badly in the last 7 days",
+      "says": "Customers who rated {system} support badly in the last 7 days: {count}",
       "fix": "unhappy_customers"
     }
   ]

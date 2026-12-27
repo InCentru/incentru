@@ -16,6 +16,24 @@ fail() {
 	exit 1
 }
 
+schemas="$(mktemp -d)"
+trap 'rm -rf "$schemas"' EXIT
+
+# validate checks manifests against the schemas, and tries again when one could not be downloaded.
+validate() {
+	local wait out
+	for wait in 2 5 10 0; do
+		if out="$(kubeconform -strict -summary -cache "$schemas" -kubernetes-version "$kubernetes_version" <<<"$1" 2>&1)"; then
+			echo "$out"
+			return 0
+		fi
+		grep -q 'failed downloading schema' <<<"$out" || break
+		sleep "$wait"
+	done
+	echo "$out"
+	return 1
+}
+
 count_policies() {
 	grep -c '^kind: NetworkPolicy$' <<<"$1" || true
 }
@@ -24,8 +42,7 @@ for values in ci/*.yaml; do
 	echo "== $values"
 	helm lint --strict "$chart" -f "$values" >/dev/null || fail "helm lint with $values"
 	rendered="$(helm template check "$chart" -f "$values")" || fail "helm template with $values"
-	kubeconform -strict -summary -kubernetes-version "$kubernetes_version" <<<"$rendered" ||
-		fail "kubeconform with $values"
+	validate "$rendered" || fail "kubeconform with $values"
 	policies="$(count_policies "$rendered")"
 	case "$values" in
 	ci/networkpolicy*.yaml) want=1 ;;

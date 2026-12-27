@@ -182,6 +182,14 @@ export async function ask<K extends keyof cache.Answers>(part: K, path: string):
 export const overview = (): Overview | undefined => held.overview;
 export const refreshOverview = (): Promise<Overview> => ask("overview", "/api/overview");
 
+/** whileOpen does something again every ten seconds while someone looks at the app. */
+export function whileOpen(again: () => void): () => void {
+  const timer = setInterval(() => {
+    if (document.visibilityState === "visible" && app.phase === "in") again();
+  }, 10000);
+  return () => clearInterval(timer);
+}
+
 /** go shows the screen at the window's address. */
 export async function go(): Promise<void> {
   const before = app.route.hash;

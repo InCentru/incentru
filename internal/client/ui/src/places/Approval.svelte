@@ -6,7 +6,7 @@
   import { approvalsOnly } from "../lib/target.svelte";
   import { onMount } from "svelte";
   import { get } from "../lib/api";
-  import { decide, minutesLeft, sentence, who } from "../lib/approvals";
+  import { decide, forWhom, minutesLeft, sentence, who } from "../lib/approvals";
   import type { ApprovalDetail } from "../lib/approvals";
   import { t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
@@ -106,7 +106,7 @@
 
 {#if d}
   {@const c = d}
-  <PageHeader title={sentence(c)} line={c.connection ? t("Asked by {tool} · {system}", { tool: who(c), system: c.connection }) : t("Asked by {tool}", { tool: who(c) })} />
+  <PageHeader title={sentence(c)} line={(forWhom(c) && forWhom(c) + " · ") + (c.connection ? t("Asked by {tool} · {system}", { tool: who(c), system: c.connection }) : t("Asked by {tool}", { tool: who(c) }))} />
 
   <dl class="facts">
     <div><dt>{t("Asked by")}</dt><dd>{who(c)}</dd></div>

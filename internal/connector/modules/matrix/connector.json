@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 7,
+  "language": 11,
   "key": "matrix",
   "name": "Matrix",
-  "version": "1.7.0",
+  "version": "1.14.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Send messages to Matrix rooms, find quiet rooms, invite or remove people, and add or deactivate users on a Synapse server.",
@@ -106,12 +106,24 @@
         "properties": {
           "room": {
             "type": "string",
-            "description": "a room id such as !abc:example.org, or an alias such as #general:example.org"
+            "title": "Room",
+            "description": "a room id such as !abc:example.org, or an alias such as #general:example.org",
+            "x-help": "Pick the room, or type its ID or alias, such as #general:example.org.",
+            "x-kind": "other"
           },
-          "message": {"type": "string", "description": "the message text"},
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "the message text",
+            "x-help": "The text to send.",
+            "x-long": true
+          },
           "notice": {
             "type": "boolean",
-            "description": "send it as a notice, which bots use for automatic messages; false when not given"
+            "title": "Automatic message",
+            "description": "send it as a notice, which bots use for automatic messages; false when not given",
+            "x-help": "Sends it as a notice, the kind bots use for automatic messages.",
+            "x-more": true
           }
         },
         "required": ["room", "message"]
@@ -148,7 +160,11 @@
         "properties": {
           "user": {
             "type": "string",
-            "description": "a full Matrix ID such as @ada:example.org, or just ada when the connection has a server name"
+            "title": "Person",
+            "description": "a full Matrix ID such as @ada:example.org, or just ada when the connection has a server name",
+            "x-help": "Pick the person, or type their Matrix ID, such as @ada:example.org.",
+            "x-kind": "person",
+            "x-field": "id"
           }
         },
         "required": ["user"]
@@ -195,6 +211,35 @@
       ],
       "output": "cel.bind(u, r.get.status == 404.0 ? {} : obj(r.get.body), {'found': size(u) > 0, 'user_id': size(u) > 0 ? v.uid : null, 'display_name': get(u, 'displayname'), 'admin': get(u, 'admin', false), 'deactivated': get(u, 'deactivated', false), 'emails': objects(get(u, 'threepids', [])).filter(t, get(t, 'medium') == 'email').map(t, get(t, 'address'))})"
     },
+    "find_user_by_email": {
+      "title": "Find a user by email",
+      "description": "Finds the user an email address belongs to. Needs a server administrator.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "an email address, such as ada@example.org",
+            "x-help": "The address to look for, such as ada@example.org."
+          }
+        },
+        "required": ["email"]
+      },
+      "output_schema": {"type": "object", "properties": {"found": {"type": "boolean"}, "user_id": {"type": "string"}}},
+      "classes": {"found": "organisational", "user_id": "identifier"},
+      "require": ["email"],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/_synapse/admin/v1/threepid/email/users/' + seg(input.email.lowerAscii())",
+          "ok_status": [404]
+        }
+      ],
+      "output": "{'found': r.get.status != 404.0, 'user_id': r.get.status == 404.0 ? null : get(r.get.body, 'user_id')}"
+    },
     "list_users": {
       "title": "List users",
       "description": "Lists the users of the homeserver, a page at a time. Needs a server administrator.",
@@ -202,11 +247,36 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "query": {"type": "string", "description": "only users whose ID or display name contains this"},
-          "limit": {"type": "integer", "description": "how many users to return; 100 when not given"},
-          "from": {"type": "string", "description": "where to continue, as next_from of the previous page"},
-          "deactivated": {"type": "boolean", "description": "include deactivated users; false when not given"},
-          "locked": {"type": "boolean", "description": "include locked users; false when not given"}
+          "query": {
+            "type": "string",
+            "title": "Search",
+            "description": "only users whose ID or display name contains this",
+            "x-help": "Part of a name or Matrix ID."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many users to return; 100 when not given",
+            "x-help": "The most users to show at once; 100 if left empty."
+          },
+          "from": {
+            "type": "string",
+            "title": "Next part",
+            "description": "where to continue, as next_from of the previous page",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          },
+          "deactivated": {
+            "type": "boolean",
+            "title": "Include deactivated",
+            "description": "include deactivated users; false when not given",
+            "x-help": "Also lists accounts that have been deactivated."
+          },
+          "locked": {
+            "type": "boolean",
+            "title": "Include locked",
+            "description": "include locked users; false when not given",
+            "x-help": "Also lists accounts that are locked."
+          }
         }
       },
       "output_schema": {
@@ -219,10 +289,20 @@
               "properties": {
                 "user_id": {"type": "string"},
                 "display_name": {"type": "string"},
-                "admin": {"type": "boolean"},
-                "deactivated": {"type": "boolean"},
-                "locked": {"type": "boolean"},
-                "created": {"type": "integer"}
+                "admin": {
+                  "type": ["boolean", "null"]
+                },
+                "deactivated": {
+                  "type": ["boolean", "null"]
+                },
+                "locked": {
+                  "type": ["boolean", "null"]
+                },
+                "created": {"type": "integer"},
+                "last_seen": {
+                  "type": ["integer", "null"],
+                  "description": "when they last used the server, in milliseconds since 1970; empty when never or when an older Synapse doesn't say"
+                }
               }
             }
           },
@@ -238,7 +318,8 @@
         "deactivated": "organisational",
         "locked": "organisational",
         "created": "organisational",
-        "next_from": "identifier"
+        "next_from": "identifier",
+        "last_seen": "organisational"
       },
       "defaults": {"query": null, "limit": 100, "from": null, "deactivated": false, "locked": false},
       "requests": [
@@ -256,7 +337,7 @@
           }
         }
       ],
-      "output": "cel.bind(us, objects(get(r.list.body, 'users')), {'users': us.map(u, {'user_id': get(u, 'name'), 'display_name': get(u, 'displayname'), 'admin': get(u, 'admin') == true || get(u, 'admin') == 1.0, 'deactivated': get(u, 'deactivated') == true || get(u, 'deactivated') == 1.0, 'locked': get(u, 'locked') == true || get(u, 'locked') == 1.0, 'created': get(u, 'creation_ts')}), 'next_from': get(r.list.body, 'next_token'), 'total': get(r.list.body, 'total', size(us)), 'count': size(us)})"
+      "output": "cel.bind(us, objects(get(r.list.body, 'users')), {'users': us.map(u, {'user_id': get(u, 'name'), 'display_name': get(u, 'displayname'), 'admin': get(u, 'admin') == null ? null : dyn(get(u, 'admin') == true || get(u, 'admin') == 1.0), 'deactivated': get(u, 'deactivated') == null ? null : dyn(get(u, 'deactivated') == true || get(u, 'deactivated') == 1.0), 'locked': get(u, 'locked') == null ? null : dyn(get(u, 'locked') == true || get(u, 'locked') == 1.0), 'created': get(u, 'creation_ts'), 'last_seen': cel.bind(t, get(u, 'last_seen_ts'), t == null || t == 0.0 ? null : dyn(t))}), 'next_from': get(r.list.body, 'next_token'), 'total': get(r.list.body, 'total', size(us)), 'count': size(us)})"
     },
     "list_rooms": {
       "title": "List rooms",
@@ -265,8 +346,18 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "limit": {"type": "integer", "description": "how many rooms to return; 100 when not given"},
-          "from": {"type": "string", "description": "where to continue, as next_from of the previous page"}
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many rooms to return; 100 when not given",
+            "x-help": "The most rooms to show at once; 100 if left empty."
+          },
+          "from": {
+            "type": "string",
+            "title": "Next part",
+            "description": "where to continue, as next_from of the previous page",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          }
         }
       },
       "output_schema": {
@@ -316,23 +407,54 @@
     },
     "create_user": {
       "title": "Create a user",
-      "description": "Creates a user, or updates it if it exists. Needs a server administrator.",
+      "description": "Creates a user. Refuses a Matrix ID or an email address that is taken. Needs a server administrator.",
+      "undo": {"action": "deactivate_user", "input": {"user": "out.user_id"}},
+      "undo_note": "Undoing it deactivates the account. Its Matrix ID stays taken.",
       "input_schema": {
         "type": "object",
         "properties": {
           "user": {
             "type": "string",
-            "description": "a full Matrix ID such as @ada:example.org, or just ada when the connection has a server name"
+            "title": "Matrix ID",
+            "description": "a full Matrix ID such as @ada:example.org, or just ada when the connection has a server name",
+            "x-help": "Such as @ada:example.org, or just ada if the connection has a server name."
           },
-          "password": {"type": "string", "description": "the initial password"},
-          "display_name": {"type": "string", "description": "the display name, such as Ada Example"},
-          "email": {"type": "string", "description": "an email address to attach, such as ada@example.org"},
-          "admin": {"type": "boolean", "description": "make the user a server administrator; false when not given"}
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "the initial password",
+            "x-help": "The account's first password."
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display name",
+            "description": "the display name, such as Ada Example",
+            "x-help": "The name others see, such as Ada Example."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "an email address to attach, such as ada@example.org",
+            "x-help": "An address to attach to the account, such as ada@example.org."
+          },
+          "admin": {
+            "type": "boolean",
+            "title": "Server administrator",
+            "description": "make the user a server administrator; false when not given",
+            "x-help": "Gives the account full control of the server."
+          }
         },
         "required": ["user"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "created": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier"},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "created": {"type": "boolean"},
+          "login": {"type": "string", "description": "what the person signs in with"}
+        }
+      },
+      "classes": {"user_id": "identifier", "login": "identifier"},
       "defaults": {"password": null, "display_name": null, "email": null, "admin": false},
       "require": ["user"],
       "checks": [
@@ -349,13 +471,156 @@
       ],
       "requests": [
         {
+          "name": "have",
+          "method": "GET",
+          "path": "'/_synapse/admin/v2/users/' + seg(v.uid)",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.have.status != 404.0",
+              "error": "'there is already an account ' + v.uid + '; to change it, use update_user'",
+              "code": "conflict"
+            }
+          ]
+        },
+        {
+          "name": "mail",
+          "when": "present(input.email)",
+          "method": "GET",
+          "path": "'/_synapse/admin/v1/threepid/email/users/' + seg(input.email.lowerAscii())",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.mail.status != 404.0",
+              "error": "'the email address ' + input.email + ' belongs to another account'",
+              "code": "conflict"
+            }
+          ]
+        },
+        {
           "name": "put",
           "method": "PUT",
           "path": "'/_synapse/admin/v2/users/' + seg(v.uid)",
           "json": "compact({'password': input.password, 'displayname': input.display_name, 'admin': input.admin == true, 'threepids': present(input.email) ? dyn([{'medium': 'email', 'address': input.email}]) : null})"
         }
       ],
-      "output": "{'user_id': v.uid, 'created': r.put.status == 201.0}"
+      "output": "{'user_id': v.uid, 'login': v.uid, 'created': true}"
+    },
+    "update_user": {
+      "title": "Change a user",
+      "description": "Changes a user's display name, email address, password or administrator rights. What is not given stays as it is. Needs a server administrator.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "Person",
+            "description": "a full Matrix ID such as @ada:example.org, or just ada when the connection has a server name",
+            "x-help": "Pick the person, or type their Matrix ID, such as @ada:example.org.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display name",
+            "description": "the display name, such as Ada Example",
+            "x-help": "The new name others see; leave empty to keep it."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "an email address to attach, such as ada@example.org",
+            "x-help": "The new address, in place of the ones it has; leave empty to keep them."
+          },
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "a new password; it signs the user out everywhere",
+            "x-help": "A new password, which signs them out everywhere; leave empty to keep it."
+          },
+          "admin": {
+            "type": "boolean",
+            "title": "Server administrator",
+            "description": "make the user a server administrator, or stop them from being one",
+            "x-help": "Gives the account full control of the server, or takes it away."
+          }
+        },
+        "required": ["user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "admin": {"type": "boolean"},
+          "updated": {"type": "boolean"},
+          "changed": {
+            "type": "boolean",
+            "description": "false when everything given already was so; a password always counts as a change"
+          },
+          "previous_admin": {"type": "boolean", "description": "whether the user was a server administrator before"},
+          "previous_display_name": {"type": "string"},
+          "previous_emails": {"type": "array", "items": {"type": "string"}, "description": "the email addresses it had before"}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "admin": "organisational",
+        "updated": "organisational",
+        "changed": "organisational",
+        "previous_admin": "organisational",
+        "previous_display_name": "personal",
+        "previous_emails": "personal"
+      },
+      "require": ["user"],
+      "defaults": {"display_name": null, "email": null, "password": null, "admin": null},
+      "checks": [
+        {
+          "if": "!input.user.startsWith('@') && !present(conn.server_name)",
+          "error": "'give the full Matrix ID, e.g. @ada:example.org, or set the server name on the connection'"
+        },
+        {
+          "if": "!present(input.display_name) && !present(input.email) && !present(input.password) && input.admin == null",
+          "error": "'say what to change'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "uid",
+          "expr": "input.user.startsWith('@') ? input.user : '@' + input.user + ':' + text(conn.server_name)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "have",
+          "method": "GET",
+          "path": "'/_synapse/admin/v2/users/' + seg(v.uid)",
+          "ok_status": [404],
+          "after": [{"if": "r.have.status == 404.0", "error": "'there is no account ' + v.uid", "code": "not_found"}]
+        },
+        {
+          "name": "mail",
+          "when": "present(input.email)",
+          "method": "GET",
+          "path": "'/_synapse/admin/v1/threepid/email/users/' + seg(input.email.lowerAscii())",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "r.mail.status != 404.0 && get(r.mail.body, 'user_id') != v.uid",
+              "error": "'the email address ' + input.email + ' belongs to another account'",
+              "code": "conflict"
+            }
+          ]
+        },
+        {
+          "name": "put",
+          "when": "present(input.password) || (present(input.display_name) && input.display_name != get(r.have.body, 'displayname')) || (input.admin != null && input.admin != get(r.have.body, 'admin', false)) || (present(input.email) && objects(get(r.have.body, 'threepids', [])).filter(t, get(t, 'medium') == 'email').map(t, text(get(t, 'address'))).map(e, e.lowerAscii()) != [input.email.lowerAscii()])",
+          "method": "PUT",
+          "path": "'/_synapse/admin/v2/users/' + seg(v.uid)",
+          "json": "compact({'password': input.password, 'displayname': input.display_name, 'admin': input.admin, 'threepids': present(input.email) ? dyn(objects(get(r.have.body, 'threepids', [])).filter(t, get(t, 'medium') != 'email').map(t, {'medium': get(t, 'medium'), 'address': get(t, 'address')}) + [{'medium': 'email', 'address': input.email}]) : null})"
+        }
+      ],
+      "output": "{'user_id': v.uid, 'admin': get(('put' in r ? r.put : r.have).body, 'admin', false), 'updated': true, 'changed': 'put' in r, 'previous_admin': get(r.have.body, 'admin', false), 'previous_display_name': get(r.have.body, 'displayname'), 'previous_emails': objects(get(r.have.body, 'threepids', [])).filter(t, get(t, 'medium') == 'email').map(t, text(get(t, 'address')))}",
+      "undo_note": "Change the user again with the name, email address and administrator rights the answer gives as the earlier ones. An earlier password cannot be put back."
     },
     "deactivate_user": {
       "title": "Deactivate a user",
@@ -365,11 +630,17 @@
         "properties": {
           "user": {
             "type": "string",
-            "description": "a full Matrix ID such as @ada:example.org, or just ada when the connection has a server name"
+            "title": "Person",
+            "description": "a full Matrix ID such as @ada:example.org, or just ada when the connection has a server name",
+            "x-help": "Pick the person, or type their Matrix ID, such as @ada:example.org.",
+            "x-kind": "person",
+            "x-field": "id"
           },
           "erase": {
             "type": "boolean",
-            "description": "also erase the user's data, as far as the server can; false when not given"
+            "title": "Erase their data",
+            "description": "also erase the user's data, as far as the server can; false when not given",
+            "x-help": "Also erases the person's data, as far as the server can."
           }
         },
         "required": ["user"]
@@ -407,11 +678,18 @@
         "properties": {
           "room": {
             "type": "string",
-            "description": "a room id such as !abc:example.org, or an alias the server knows"
+            "title": "Room",
+            "description": "a room id such as !abc:example.org, or an alias the server knows",
+            "x-help": "Pick the room, or type its ID or an alias your server knows.",
+            "x-kind": "other"
           },
           "user": {
             "type": "string",
-            "description": "a full Matrix ID such as @ada:example.org, or just ada when the connection has a server name"
+            "title": "Person",
+            "description": "a full Matrix ID such as @ada:example.org, or just ada when the connection has a server name",
+            "x-help": "Pick the person, or type their Matrix ID, such as @ada:example.org.",
+            "x-kind": "person",
+            "x-field": "id"
           }
         },
         "required": ["room", "user"]
@@ -452,20 +730,32 @@
         "properties": {
           "room": {
             "type": "string",
-            "description": "a room id such as !abc:example.org, or an alias such as #general:example.org"
+            "title": "Room",
+            "description": "a room id such as !abc:example.org, or an alias such as #general:example.org",
+            "x-help": "Pick the room, or type its ID or alias, such as #general:example.org.",
+            "x-kind": "other"
           },
           "user": {
             "type": "string",
-            "description": "a full Matrix ID such as @ada:example.org, or just ada when the connection has a server name"
+            "title": "Person",
+            "description": "a full Matrix ID such as @ada:example.org, or just ada when the connection has a server name",
+            "x-help": "Pick the person, or type their Matrix ID, such as @ada:example.org.",
+            "x-kind": "person",
+            "x-field": "id"
           }
         },
         "required": ["room", "user"]
       },
       "output_schema": {
         "type": "object",
-        "properties": {"room_id": {"type": "string"}, "user_id": {"type": "string"}, "invited": {"type": "boolean"}}
+        "properties": {
+          "room_id": {"type": "string"},
+          "user_id": {"type": "string"},
+          "invited": {"type": "boolean"},
+          "changed": {"type": "boolean"}
+        }
       },
-      "classes": {"room_id": "identifier", "user_id": "identifier", "invited": "organisational"},
+      "classes": {"room_id": "identifier", "user_id": "identifier", "invited": "organisational", "changed": "organisational"},
       "require": ["room", "user"],
       "checks": [
         {
@@ -487,13 +777,14 @@
           "path": "'/_matrix/client/v3/directory/room/' + seg(input.room)"
         },
         {
+          "name": "invite",
           "method": "POST",
           "path": "'/_matrix/client/v3/rooms/' + seg('alias' in r ? r.alias.body.room_id : input.room) + '/invite'",
           "json": "{'user_id': v.uid}",
           "ok_if": "resp.status == 403.0 && text(get(resp.body, 'error')).contains('already in the room')"
         }
       ],
-      "output": "{'room_id': 'alias' in r ? r.alias.body.room_id : input.room, 'user_id': v.uid, 'invited': true}"
+      "output": "{'room_id': 'alias' in r ? r.alias.body.room_id : input.room, 'user_id': v.uid, 'invited': true, 'changed': r.invite.status != 403.0}"
     },
     "remove_from_room": {
       "title": "Remove a user from a room",
@@ -503,13 +794,25 @@
         "properties": {
           "room": {
             "type": "string",
-            "description": "a room id such as !abc:example.org, or an alias such as #general:example.org"
+            "title": "Room",
+            "description": "a room id such as !abc:example.org, or an alias such as #general:example.org",
+            "x-help": "Pick the room, or type its ID or alias, such as #general:example.org.",
+            "x-kind": "other"
           },
           "user": {
             "type": "string",
-            "description": "a full Matrix ID such as @ada:example.org, or just ada when the connection has a server name"
+            "title": "Person",
+            "description": "a full Matrix ID such as @ada:example.org, or just ada when the connection has a server name",
+            "x-help": "Pick the person, or type their Matrix ID, such as @ada:example.org.",
+            "x-kind": "person",
+            "x-field": "id"
           },
-          "reason": {"type": "string", "description": "the reason, shown to the user"}
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "the reason, shown to the user",
+            "x-help": "The person sees it."
+          }
         },
         "required": ["room", "user"]
       },
@@ -556,7 +859,10 @@
         "properties": {
           "room": {
             "type": "string",
-            "description": "a room id such as !abc:example.org, or an alias such as #general:example.org"
+            "title": "Room",
+            "description": "a room id such as !abc:example.org, or an alias such as #general:example.org",
+            "x-help": "Pick the room, or type its ID or alias, such as #general:example.org.",
+            "x-kind": "other"
           }
         },
         "required": ["room"]
@@ -586,14 +892,94 @@
       ],
       "output": "cel.bind(ms, get(r.list.body, 'members', []), {'room_id': 'alias' in r ? r.alias.body.room_id : input.room, 'members': ms, 'count': size(ms)})"
     },
-    "get_room": {
-      "title": "Get a room",
-      "description": "Reads one room of the homeserver: its name, address, topic, number of members, and whether it is public and encrypted. Needs a server administrator.",
+    "list_user_rooms": {
+      "title": "List a user's rooms",
+      "description": "Lists up to 500 rooms a user has joined, with their name, address and number of members, and whether the account incentru uses is in them, so it can invite others; those come first. Needs a server administrator.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "room": {"type": "string", "description": "the room ID (!abc:example.org) or alias (#general:example.org)"}
+          "user": {
+            "type": "string",
+            "title": "Person",
+            "description": "a full Matrix ID such as @ada:example.org, or just ada when the connection has a server name",
+            "x-help": "Pick the person, or type their Matrix ID, such as @ada:example.org.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {"type": "string"},
+                "alias": {"type": "string"},
+                "member_count": {"type": "integer"},
+                "can_invite": {"type": "boolean"},
+                "room_id": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "more": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "name": "personal",
+        "alias": "personal",
+        "member_count": "organisational",
+        "can_invite": "organisational",
+        "room_id": "identifier",
+        "more": "organisational"
+      },
+      "require": ["user"],
+      "checks": [
+        {
+          "if": "!input.user.startsWith('@') && !present(conn.server_name)",
+          "error": "'give the full Matrix ID, e.g. @ada:example.org, or set the server name on the connection'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "uid",
+          "expr": "input.user.startsWith('@') ? input.user : '@' + input.user + ':' + text(conn.server_name)"
+        }
+      ],
+      "requests": [
+        {"name": "joined", "method": "GET", "path": "'/_synapse/admin/v1/users/' + seg(v.uid) + '/joined_rooms'"},
+        {"name": "own", "method": "GET", "path": "'/_matrix/client/v3/joined_rooms'"},
+        {
+          "name": "room",
+          "for_each": "cel.bind(own, get(r.own.body, 'joined_rooms', []), cel.bind(js, get(r.joined.body, 'joined_rooms', []), cel.bind(both, uniqueBy((own + js).map(x, {'id': x}), 'id'), cel.bind(others, both.slice(size(own), size(both)), uniqueBy(others + js.map(x, {'id': x}), 'id').slice(size(others), size(js)).map(x, {'id': x.id, 'own': true}) + others.map(x, {'id': x.id, 'own': false})))))",
+          "max_items": 500,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/_synapse/admin/v1/rooms/' + seg(item.id)",
+          "ok_status": [404]
+        }
+      ],
+      "output": "{'rooms': r.room.map(x, {'name': get(x.body, 'name'), 'alias': get(x.body, 'canonical_alias'), 'member_count': get(x.body, 'joined_members'), 'can_invite': x.item.own, 'room_id': x.item.id}), 'count': size(r.room), 'more': size(get(r.joined.body, 'joined_rooms', [])) > size(r.room)}"
+    },
+    "get_room": {
+      "title": "Get a room",
+      "description": "Reads one room: name, address, topic, number of members, and whether it is public and encrypted. Needs a server administrator.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "room": {
+            "type": "string",
+            "title": "Room",
+            "description": "the room ID (!abc:example.org) or alias (#general:example.org)",
+            "x-help": "Pick the room, or type its ID or alias, such as #general:example.org.",
+            "x-kind": "other"
+          }
         },
         "required": ["room"]
       },
@@ -636,20 +1022,30 @@
     },
     "quiet_rooms": {
       "title": "Find quiet rooms",
-      "description": "Shows when somebody last wrote in each room of the homeserver, the longest silent first within a page. With quiet_since it lists only rooms without a message since that day (UTC), so a page can be empty and still have next_from. last_message is null when the server has no message of the room, because nobody wrote or old messages were deleted. Joins and changed settings do not count as messages. Private chats between two people are rooms too. Rooms it could not read are listed under failed. Needs a server administrator.",
+      "description": "Shows each room's last message time (joins don't count; none when nobody wrote or old messages were deleted), private chats too, longest silent first per page. An empty page may not be last. Needs a server admin.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "quiet_since": {
             "type": "string",
-            "description": "only rooms with no message since the start of this day, such as 2026-09-01; all when empty"
+            "title": "Quiet since",
+            "description": "only rooms with no message since the start of this day; all when empty",
+            "x-help": "Only rooms with no message since this day; all of them if left empty.",
+            "format": "date"
           },
           "limit": {
             "type": "integer",
-            "description": "how many rooms to look at on a page, at most 100; 50 when empty"
+            "title": "How many",
+            "description": "how many rooms to look at on a page, at most 100; 50 when empty",
+            "x-help": "How many rooms to look at at once, at most 100; 50 if left empty."
           },
-          "from": {"type": "string", "description": "where to continue, as next_from of the previous page"}
+          "from": {
+            "type": "string",
+            "title": "Next part",
+            "description": "where to continue, as next_from of the previous page",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          }
         }
       },
       "output_schema": {
@@ -734,12 +1130,23 @@
     },
     "set_room_topic": {
       "title": "Change a room's topic",
-      "description": "Changes the topic of a room, the line shown under its name. An empty topic clears it. The account must be in the room and allowed to change its topic.",
+      "description": "Changes the topic of a room, shown under its name; an empty one clears it. The account must be in the room and allowed to change it.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "room": {"type": "string", "description": "the room ID (!abc:example.org) or alias (#general:example.org)"},
-          "topic": {"type": "string", "description": "the new topic; an empty text clears it"}
+          "room": {
+            "type": "string",
+            "title": "Room",
+            "description": "the room ID (!abc:example.org) or alias (#general:example.org)",
+            "x-help": "Pick the room, or type its ID or alias, such as #general:example.org.",
+            "x-kind": "other"
+          },
+          "topic": {
+            "type": "string",
+            "title": "New topic",
+            "description": "the new topic; an empty text clears it",
+            "x-help": "Leave it empty to clear the topic."
+          }
         },
         "required": ["room"]
       },
@@ -798,7 +1205,7 @@
         "optional": true
       }
     ],
-    "output": "{'ok': true, 'user_id': get(r.me.body, 'user_id'), 'server_admin': 'admin' in r && r.admin.status == 200.0 && get(r.admin.body, 'admin') == true}"
+    "output": "{'ok': true, 'user_id': get(r.me.body, 'user_id'), 'server_admin': 'admin' in r && r.admin.status == 200.0 && get(r.admin.body, 'admin') == true, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached the homeserver', 'detail': host(text(conn.base_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in', 'detail': text(get(r.me.body, 'user_id'))}] + (has(r.admin) && (r.admin.status == 403 || (r.admin.status == 200 && type(get(r.admin.body, 'admin')) == bool)) ? [probe('allow.accounts', r.admin.status == 200 && get(r.admin.body, 'admin') == true, 'Can manage users and rooms', \"Can't manage users or add people to rooms: the account is not a server administrator\", 'Make the account a server administrator on the Synapse server itself: no Matrix app can do it. Leave it if incentru should only send messages and invite people.', ['create_user', 'update_user', 'deactivate_user', 'add_to_room', 'list_users', 'get_user', 'find_user_by_email', 'list_user_rooms'])] : [])}"
   },
   "tasks": [
     {
@@ -807,6 +1214,43 @@
       "request": "In {system}, send a message to the room #general:example.org saying the office is closed on Friday.",
       "actions": [
         "send_message"
+      ],
+      "description": "Send a message to a room. It cannot be undone.",
+      "inputs": [
+        {"key": "room", "label": "Room", "type": "other", "required": true},
+        {
+          "key": "message",
+          "label": "Message",
+          "help": "Such as: The office is closed on Friday.",
+          "type": "long_text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "room",
+          "title": "Look at the room",
+          "action": "get_room",
+          "input": {"room": "input.room.id"},
+          "show": {
+            "label": "The room",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Room", "value": "present(row.name) ? text(row.name) : text(row.room_id)"},
+              {"label": "Address", "value": "present(row.alias) ? text(row.alias) : ''"},
+              {"label": "Members", "value": "row.member_count"},
+              {"label": "Encrypted", "value": "row.encrypted ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "post",
+          "title": "Send the message",
+          "action": "send_message",
+          "when": "steps.room.ok",
+          "input": {"room": "input.room.id", "message": "input.message.trim()"},
+          "expect": "out.sent"
+        }
       ]
     },
     {
@@ -815,6 +1259,37 @@
       "request": "In {system}, list who is in the room #support:example.org.",
       "actions": [
         "list_room_members"
+      ],
+      "description": "List who is in a room.",
+      "inputs": [{"key": "room", "label": "Room", "type": "other", "required": true}],
+      "steps": [
+        {
+          "key": "room",
+          "title": "Look at the room",
+          "action": "get_room",
+          "input": {"room": "input.room.id"},
+          "show": {
+            "label": "The room",
+            "rows": "[out]",
+            "columns": [
+              {"label": "Room", "value": "present(row.name) ? text(row.name) : text(row.room_id)"},
+              {"label": "Address", "value": "present(row.alias) ? text(row.alias) : ''"},
+              {"label": "Members", "value": "row.member_count"},
+              {"label": "Encrypted", "value": "row.encrypted ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "members",
+          "title": "List the members",
+          "action": "list_room_members",
+          "input": {"room": "input.room.id"},
+          "show": {
+            "label": "Members",
+            "rows": "out.members",
+            "columns": [{"label": "Account", "value": "row"}]
+          }
+        }
       ]
     },
     {
@@ -824,6 +1299,37 @@
       "actions": [
         "get_user",
         "deactivate_user"
+      ],
+      "description": "Deactivate the account of someone who left: they are signed out and cannot sign in. It cannot be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who left", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "account",
+          "title": "Find their account",
+          "action": "get_user",
+          "input": {"user": "input.person.id"},
+          "expect": "out.found",
+          "show": {
+            "label": "Account",
+            "rows": "out.found ? [out] : []",
+            "columns": [
+              {"label": "Name", "value": "present(row.display_name) ? text(row.display_name) : ''"},
+              {"label": "Account", "value": "row.user_id"},
+              {"label": "Email", "value": "row.emails.join(', ')"},
+              {"label": "Administrator", "value": "row.admin ? 'yes' : 'no'"},
+              {"label": "Status", "value": "row.deactivated ? 'deactivated' : 'active'"}
+            ]
+          }
+        },
+        {
+          "key": "deactivate",
+          "title": "Deactivate their account (no undo)",
+          "action": "deactivate_user",
+          "input": {"user": "input.person.id"},
+          "when": "steps.account.ok && steps.account.ran && steps.account.out.found && !steps.account.out.deactivated",
+          "expect": "out.deactivated"
+        }
       ]
     },
     {
@@ -832,6 +1338,25 @@
       "request": "In {system}, list the rooms nobody has written in for three months, with how many members each has.",
       "actions": [
         "quiet_rooms"
+      ],
+      "description": "Find the rooms where nobody has written since a date, the longest silent first, and how many members each has.",
+      "inputs": [{"key": "since", "label": "No messages since", "type": "date", "required": true}],
+      "steps": [
+        {
+          "key": "list",
+          "title": "Find the quiet rooms",
+          "action": "quiet_rooms",
+          "input": {"quiet_since": "input.since", "limit": "100"},
+          "show": {
+            "label": "Quiet rooms (the first 100 rooms of the server are checked)",
+            "rows": "out.rooms.map(x, {'room': first([x.name, x.alias, x.room_id]), 'members': string(x.member_count), 'last': present(x.last_message) ? text(x.last_message).substring(0, 10) : 'never'}) + out.failed.map(x, {'room': first([x.name, x.room_id]), 'members': '', 'last': 'could not be read: ' + text(x.error)})",
+            "columns": [
+              {"label": "Room", "value": "row.room"},
+              {"label": "Members", "value": "row.members"},
+              {"label": "Last message", "value": "row.last"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -850,6 +1375,113 @@
           }
         }
       ]
+    },
+    {
+      "key": "leaving",
+      "title": "Deactivate their account",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "account",
+          "title": "Find their account",
+          "action": "get_user",
+          "input": {"user": "input.person.id"},
+          "show": {
+            "label": "Account",
+            "rows": "out.found ? [out] : []",
+            "columns": [
+              {"label": "Name", "value": "present(row.display_name) ? text(row.display_name) : ''"},
+              {"label": "Account", "value": "row.user_id"},
+              {"label": "Email", "value": "row.emails.join(', ')"},
+              {"label": "Administrator", "value": "row.admin ? 'yes' : 'no'"},
+              {"label": "Status", "value": "row.deactivated ? 'deactivated' : 'active'"}
+            ]
+          },
+          "when": "input.person.found"
+        },
+        {
+          "key": "deactivate",
+          "title": "Deactivate their account (no undo)",
+          "action": "deactivate_user",
+          "input": {"user": "input.person.id"},
+          "when": "steps.account.ok && steps.account.ran && steps.account.out.found && !steps.account.out.deactivated",
+          "expect": "out.deactivated",
+          "optional": true,
+          "off": true
+        }
+      ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Matrix account",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.base_url, '/')",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "get_user",
+          "input": {
+            "user": "input.login.startsWith('@') ? input.login : cel.bind(s, has(conn.server_name) && present(conn.server_name) ? text(conn.server_name) : (input.colleague.found && input.colleague.id.contains(':') ? input.colleague.id.substring(input.colleague.id.indexOf(':') + 1) : ''), cel.bind(n, input.login.split('@')[0].lowerAscii(), s == '' ? n : '@' + n + ':' + s))"
+          },
+          "taken": "out.found ? text(out.user_id) : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "find_user_by_email",
+          "input": {"email": "input.email"},
+          "taken": "out.found ? input.email : ''"
+        },
+        {
+          "key": "access",
+          "title": "Look up the rooms of the colleague",
+          "action": "list_user_rooms",
+          "input": {"user": "input.colleague.id"},
+          "when": "input.colleague.found",
+          "optional": true,
+          "show": {
+            "label": "Rooms of the colleague",
+            "rows": "cel.bind(rs, out.rooms.filter(x, present(x.name) || present(x.alias)), (out.more || size(rs.filter(x, x.can_invite)) > 200 ? [{'name': 'There are more, not used here', 'alias': '', 'can_invite': false}] : []) + rs)",
+            "columns": [
+              {"label": "Room", "value": "text(first([row.name, row.alias]))"},
+              {"label": "incentru can invite", "value": "row.can_invite ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_user",
+          "input": {
+            "user": "input.login.startsWith('@') ? input.login : cel.bind(s, has(conn.server_name) && present(conn.server_name) ? text(conn.server_name) : (input.colleague.found && input.colleague.id.contains(':') ? input.colleague.id.substring(input.colleague.id.indexOf(':') + 1) : ''), cel.bind(n, input.login.split('@')[0].lowerAscii(), s == '' ? n : '@' + n + ':' + s))",
+            "password": "input.password",
+            "display_name": "(input.first_name + ' ' + input.last_name).trim()",
+            "email": "input.email"
+          },
+          "undo": {"action": "deactivate_user", "input": {"user": "out.user_id"}}
+        },
+        {
+          "key": "rooms",
+          "title": "Invite them to the same rooms",
+          "action": "invite_to_room",
+          "input": {"room": "item.room_id", "user": "steps.create.out.user_id"},
+          "each": "get(steps.access, 'out.rooms', []).filter(x, x.can_invite && (present(x.name) || present(x.alias))).map(x, {'room_id': x.room_id, 'name': text(first([x.name, x.alias]))})",
+          "optional": true,
+          "undo": {"action": "remove_from_room", "input": {"room": "input.room", "user": "input.user"}}
+        },
+        {
+          "key": "admin",
+          "title": "Give them administrator rights",
+          "action": "update_user",
+          "input": {"user": "steps.create.out.user_id", "admin": "true"},
+          "when": "input.colleague.admin",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "undo": {"action": "update_user", "input": {"user": "input.user", "admin": "false"}}
+        }
+      ]
     }
   ],
   "index": {
@@ -860,7 +1492,8 @@
         "rows": "out.users",
         "next": {"input": "from", "value": "out.next_from"},
         "fields": {"id": "row.user_id", "title": "present(row.display_name) ? row.display_name : row.user_id", "login": "row.user_id",
-                   "admin": "row.admin", "off": "row.deactivated || row.locked", "created": "row.created"}
+                   "admin": "row.admin", "off": "row.deactivated == true || row.locked == true ? dyn(true) : row.deactivated == null ? null : dyn(false)", "created": "row.created",
+                  "last_sign_in": "row.last_seen"}
       },
       {
         "kind": "other", "label": "Rooms", "action": "list_rooms",
@@ -941,7 +1574,108 @@
       "The room the \"Send an announcement\" task posts in: its ID, such as !abc123:example.org, or its address, such as #general:example.org. Invite the incentru user to that room first. Leave it empty to leave Matrix out of announcements.": "Camera în care postează sarcina \"Trimite un anunț\": ID-ul ei, de exemplu !abc123:example.org, sau adresa ei, de exemplu #general:example.org. Invită mai întâi utilizatorul incentru în acea cameră. Lasă gol ca Matrix să nu primească anunțurile.",
       "#general:example.org": "#general:example.org",
       "Post it in the Matrix room": "Postează-l în camera Matrix",
-      "Post the announcement": "Postează anunțul"
+      "Post the announcement": "Postează anunțul",
+      "Send a message to a room. It cannot be undone.": "Trimite un mesaj într-o cameră. Nu se poate anula.",
+      "Room": "Cameră",
+      "Message": "Mesajul",
+      "Such as: The office is closed on Friday.": "De exemplu: Biroul este închis vineri.",
+      "Look at the room": "Citește camera",
+      "The room": "Camera",
+      "Address": "Adresă",
+      "Send the message": "Trimite mesajul",
+      "List who is in a room.": "Listează cine este într-o cameră.",
+      "List the members": "Listează membrii",
+      "Account": "Cont",
+      "Deactivate the account of someone who left: they are signed out and cannot sign in. It cannot be undone.": "Dezactivează contul cuiva care a plecat: este deconectat și nu se mai poate conecta. Nu se poate anula.",
+      "Who left": "Cine a plecat",
+      "Find their account": "Găsește contul",
+      "Name": "Nume",
+      "Email": "Email",
+      "Administrator": "Administrator",
+      "Status": "Stare",
+      "Deactivate their account (no undo)": "Dezactivează contul (nu se poate anula)",
+      "Find the rooms where nobody has written since a date, the longest silent first, and how many members each has.": "Găsește camerele în care nu a scris nimeni de la o dată, începând cu cele care tac de cel mai mult timp, și câți membri are fiecare.",
+      "No messages since": "Fără mesaje de la",
+      "Find the quiet rooms": "Găsește camerele fără mesaje",
+      "Quiet rooms (the first 100 rooms of the server are checked)": "Camere fără mesaje (sunt verificate primele 100 de camere ale serverului)",
+      "Last message": "Ultimul mesaj",
+      "Deactivate their account": "Dezactivează contul",
+      "Sends a text message to a room.": "Trimite un mesaj text într-o cameră.",
+      "Reads a user's display name, status and email addresses from the homeserver. Needs a server administrator.": "Arată numele afișat, starea și adresele de email ale unui utilizator de pe homeserver. Necesită un administrator de server.",
+      "Lists the users of the homeserver, a page at a time. Needs a server administrator.": "Listează utilizatorii homeserver-ului, câte o pagină. Necesită un administrator de server.",
+      "Lists the rooms of the homeserver, a page at a time, with their name, address and number of members. Needs a server administrator.": "Listează camerele homeserver-ului, câte o pagină, cu numele, adresa și numărul de membri. Necesită un administrator de server.",
+      "Deactivates a user so that they can no longer sign in. Needs a server administrator.": "Dezactivează un utilizator, ca să nu se mai poată conecta. Necesită un administrator de server.",
+      "Makes a user join a room without an invitation. Needs a server administrator.": "Adaugă un utilizator într-o cameră, fără invitație. Necesită un administrator de server.",
+      "Invites a user to a room. Nothing changes if they are already in it.": "Invită un utilizator într-o cameră. Nu se schimbă nimic dacă este deja în ea.",
+      "Removes a user from a room.": "Scoate un utilizator dintr-o cameră.",
+      "Lists the users in a room. Needs a server administrator.": "Listează utilizatorii dintr-o cameră. Necesită un administrator de server.",
+      "Reads one room: name, address, topic, number of members, and whether it is public and encrypted. Needs a server administrator.": "Arată o cameră: numele, adresa, subiectul, numărul de membri și dacă e publică și criptată. Necesită un administrator de server.",
+      "Changes the topic of a room, shown under its name; an empty one clears it. The account must be in the room and allowed to change it.": "Schimbă subiectul unei camere, afișat sub numele ei; unul gol îl șterge. Contul trebuie să fie în cameră și să aibă voie să îl schimbe.",
+      "Pick the room, or type its ID or alias, such as #general:example.org.": "Alege camera sau scrie ID-ul ori aliasul ei, de exemplu #general:example.org.",
+      "The text to send.": "Textul de trimis.",
+      "Automatic message": "Mesaj automat",
+      "Sends it as a notice, the kind bots use for automatic messages.": "Îl trimite ca anunț, tipul de mesaj folosit de boți pentru mesaje automate.",
+      "Person": "Persoana",
+      "Pick the person, or type their Matrix ID, such as @ada:example.org.": "Alege persoana sau scrie ID-ul ei Matrix, de exemplu @ada:example.org.",
+      "Search": "Caută",
+      "Part of a name or Matrix ID.": "O parte din nume sau din ID-ul Matrix.",
+      "How many": "Câte",
+      "The most users to show at once; 100 if left empty.": "Numărul maxim de utilizatori arătați odată; 100 dacă lași gol.",
+      "Next part": "Partea următoare",
+      "Only for a long list: paste what the answer before gave as the next part.": "Doar pentru o listă lungă: lipește ce a dat răspunsul de dinainte ca parte următoare.",
+      "Include deactivated": "Și cei dezactivați",
+      "Also lists accounts that have been deactivated.": "Arată și conturile care au fost dezactivate.",
+      "Include locked": "Și cei blocați",
+      "Also lists accounts that are locked.": "Arată și conturile blocate.",
+      "The most rooms to show at once; 100 if left empty.": "Numărul maxim de camere arătate odată; 100 dacă lași gol.",
+      "Matrix ID": "ID Matrix",
+      "Password": "Parola",
+      "The account's first password.": "Prima parolă a contului.",
+      "Display name": "Numele afișat",
+      "The name others see, such as Ada Example.": "Numele pe care îl văd ceilalți, de exemplu Ada Example.",
+      "An address to attach to the account, such as ada@example.org.": "O adresă de atașat contului, de exemplu ada@example.org.",
+      "Server administrator": "Administrator de server",
+      "Gives the account full control of the server.": "Dă contului control deplin asupra serverului.",
+      "Erase their data": "Șterge-i și datele",
+      "Also erases the person's data, as far as the server can.": "Șterge și datele persoanei, în măsura în care serverul poate.",
+      "Pick the room, or type its ID or an alias your server knows.": "Alege camera sau scrie ID-ul ei ori un alias cunoscut de serverul tău.",
+      "Reason": "Motivul",
+      "The person sees it.": "Persoana îl vede.",
+      "Quiet since": "Liniște din",
+      "Only rooms with no message since this day; all of them if left empty.": "Doar camerele fără niciun mesaj din această zi încoace; toate dacă lași gol.",
+      "How many rooms to look at at once, at most 100; 50 if left empty.": "Câte camere să fie verificate odată, cel mult 100; 50 dacă lași gol.",
+      "New topic": "Subiectul nou",
+      "Leave it empty to clear the topic.": "Lasă gol ca să ștergi subiectul.",
+      "Shows each room's last message time (joins don't count; none when nobody wrote or old messages were deleted), private chats too, longest silent first per page. An empty page may not be last. Needs a server admin.": "Arată ultimul mesaj din fiecare cameră (intrările nu contează), și în discuții private, întâi cele mai tăcute din pagină. O pagină goală poate să nu fie ultima. Cere admin de server.",
+      "Find a user by email": "Găsește un utilizator după e-mail",
+      "Change a user": "Modifică un utilizator",
+      "List a user's rooms": "Listează camerele unui utilizator",
+      "Make their Matrix account": "Fă-i contul Matrix",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Such as @ada:example.org, or just ada if the connection has a server name.": "De exemplu @ada:example.org sau doar ada, dacă conexiunea are un nume de server.",
+      "Undoing it deactivates the account. Its Matrix ID stays taken.": "Anularea dezactivează contul. ID-ul Matrix rămâne ocupat.",
+      "The address to look for, such as ada@example.org.": "Adresa de căutat, cum ar fi ada@example.org.",
+      "The new name others see; leave empty to keep it.": "Noul nume pe care îl văd ceilalți; lasă gol ca să rămână cel de acum.",
+      "The new address, in place of the ones it has; leave empty to keep them.": "Noua adresă, în locul celor pe care le are; lasă gol ca să rămână cele de acum.",
+      "A new password, which signs them out everywhere; leave empty to keep it.": "O parolă nouă, care îl deconectează peste tot; lasă gol ca să rămână cea de acum.",
+      "Gives the account full control of the server, or takes it away.": "Dă contului control deplin asupra serverului sau i-l ia.",
+      "Look up the rooms of the colleague": "Caută camerele colegului",
+      "Rooms of the colleague": "Camerele colegului",
+      "incentru can invite": "incentru poate invita",
+      "Invite them to the same rooms": "Invită-l în aceleași camere",
+      "Finds the user an email address belongs to. Needs a server administrator.": "Găsește utilizatorul căruia îi aparține o adresă de e-mail. Necesită un administrator de server.",
+      "Creates a user. Refuses a Matrix ID or an email address that is taken. Needs a server administrator.": "Creează un utilizator. Refuză un ID Matrix sau o adresă de e-mail deja ocupată. Necesită un administrator de server.",
+      "Changes a user's display name, email address, password or administrator rights. What is not given stays as it is. Needs a server administrator.": "Modifică numele afișat, adresa de e-mail, parola sau drepturile de administrator ale unui utilizator. Ce nu dai rămâne cum este. Necesită un administrator de server.",
+      "Lists up to 500 rooms a user has joined, with their name, address and number of members, and whether the account incentru uses is in them, so it can invite others; those come first. Needs a server administrator.": "Listează cel mult 500 de camere în care a intrat un utilizator, cu numele, adresa și numărul de membri, și dacă este în ele și contul folosit de incentru, ca să poată invita pe alții; acelea apar primele. Necesită un administrator de server.",
+      "Change the user again with the name, email address and administrator rights the answer gives as the earlier ones. An earlier password cannot be put back.": "Schimbă din nou utilizatorul cu numele, adresa de e-mail și drepturile de administrator pe care răspunsul le dă ca fiind cele dinainte. Parola dinainte nu poate fi pusă la loc.",
+      "Can manage users and rooms": "Poate gestiona utilizatorii și camerele",
+      "Can't manage users or add people to rooms: the account is not a server administrator": "Nu poate gestiona utilizatorii și nici adăuga persoane în camere: contul nu este administrator de server",
+      "Make the account a server administrator on the Synapse server itself: no Matrix app can do it. Leave it if incentru should only send messages and invite people.": "Fă contul administrator de server direct pe serverul Synapse: nicio aplicație Matrix nu poate face asta. Lasă-l așa dacă incentru trebuie doar să trimită mesaje și să invite persoane.",
+      "Reached the homeserver": "S-a conectat la homeserver",
+      "Signed in": "Autentificat"
     }
   },
   "watches": [

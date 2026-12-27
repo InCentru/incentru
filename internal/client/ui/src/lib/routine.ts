@@ -5,7 +5,9 @@
 // Nothing the editor can't show is lost: a condition written by hand is kept as it is.
 
 import { quote, unquote } from "./cel";
-import type { Do, Routine } from "./types";
+import { tn } from "./i18n";
+import { to } from "./router";
+import type { Do, Routine, RoutineRun } from "./types";
 
 export type WhenKind = "schedule" | "change" | "found";
 export type Every = "day" | "weekdays" | "week" | "month" | "quarter" | "hours";
@@ -133,3 +135,27 @@ export function toRoutine(m: Model): Routine {
   return out;
 }
 
+/** Found is one thing a run found: what it is, the names of a few of them, and where to look at it. */
+export interface Found {
+  says: string;
+  names: string;
+  href: string;
+}
+
+/**
+ * foundIn is what a run found. A name that is only a stand-in, such as "[person 1]", is left out:
+ * the place the line leads to shows who it is.
+ */
+export const foundIn = (run: Pick<RoutineRun, "found">): Found[] =>
+  (run.found || []).map((f) => {
+    const names = (f.items || []).filter((x) => !/^\[[^\]]+\]$/.test(x));
+    const more = f.count - (f.items || []).length;
+    if (names.length && more > 0) names.push(tn(more, "and {n} more", "and {n} more"));
+    return {
+      says: f.says,
+      names: names.join(", "),
+      href: f.review ? to("review", f.review)
+        : f.check_up ? to("checkup", f.check_up)
+          : f.topic === "left_with_access" ? to("people", "left") : to("connections", f.system),
+    };
+  });

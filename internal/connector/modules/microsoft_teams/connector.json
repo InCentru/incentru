@@ -4,7 +4,7 @@
   "language": 6,
   "key": "microsoft_teams",
   "name": "Microsoft Teams",
-  "version": "1.4.0",
+  "version": "1.6.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Post messages to a Microsoft Teams channel.",
@@ -56,13 +56,31 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "message": {"type": "string", "description": "the text of the card"},
-          "title": {"type": "string", "description": "a bold heading above the text"},
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "the text of the card",
+            "x-help": "The text of the card.",
+            "x-long": true
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "a bold heading above the text",
+            "x-help": "A bold heading above the text."
+          },
           "link": {
             "type": "string",
-            "description": "an address to add as a button, such as https://example.org/report"
+            "title": "Button link",
+            "description": "an address to add as a button, such as https://example.org/report",
+            "x-help": "A web address to add as a button, such as https://example.org/report."
           },
-          "link_text": {"type": "string", "description": "the label of the button; Open when empty"}
+          "link_text": {
+            "type": "string",
+            "title": "Button text",
+            "description": "the label of the button; Open when empty",
+            "x-help": "Left empty, the button says Open."
+          }
         },
         "required": ["message"]
       },
@@ -108,6 +126,34 @@
       "request": "Post a message to {system} with the title \"Office closed\" saying the office is closed on Friday and we answer again on Monday.",
       "actions": [
         "send_message"
+      ],
+      "description": "Post an announcement in the Teams channel of the workflow. It cannot be undone.",
+      "inputs": [
+        {
+          "key": "title",
+          "label": "Title",
+          "help": "Optional, shown in bold, such as Office closed.",
+          "type": "text"
+        },
+        {
+          "key": "message",
+          "label": "Announcement",
+          "help": "Such as: The office is closed on Friday. We answer again on Monday.",
+          "type": "long_text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "post",
+          "title": "Post the announcement",
+          "action": "send_message",
+          "input": {
+            "title": "input.title.trim() == '' ? dyn(null) : dyn(input.title.trim())",
+            "message": "input.message.trim()"
+          },
+          "expect": "out.sent"
+        }
       ]
     },
     {
@@ -116,6 +162,34 @@
       "request": "Post a message to {system} saying the shared drive is offline on Saturday from 8:00 to 10:00, with a link to https://status.example.org.",
       "actions": [
         "send_message"
+      ],
+      "description": "Tell the Teams channel of the workflow about planned maintenance, with a link if you like. It cannot be undone.",
+      "inputs": [
+        {
+          "key": "message",
+          "label": "What is planned",
+          "help": "Such as: The shared drive is offline on Saturday from 8:00 to 10:00.",
+          "type": "long_text",
+          "required": true
+        },
+        {
+          "key": "link",
+          "label": "Link",
+          "help": "Optional, shown as a button, such as https://status.example.org.",
+          "type": "text"
+        }
+      ],
+      "steps": [
+        {
+          "key": "post",
+          "title": "Post the message",
+          "action": "send_message",
+          "input": {
+            "message": "input.message.trim()",
+            "link": "input.link.trim() == '' ? dyn(null) : dyn(input.link.trim())"
+          },
+          "expect": "out.sent"
+        }
       ]
     },
     {
@@ -156,7 +230,26 @@
       "Post a message to {system} saying the shared drive is offline on Saturday from 8:00 to 10:00, with a link to https://status.example.org.": "Postează în {system} un mesaj care spune că discul comun este offline sâmbătă între 8:00 și 10:00, cu un link către https://status.example.org.",
       "Send a message": "Trimite un mesaj",
       "Post it in the Teams channel": "Postează-l în canalul Teams",
-      "Post the announcement": "Postează anunțul"
+      "Post the announcement": "Postează anunțul",
+      "Post an announcement in the Teams channel of the workflow. It cannot be undone.": "Postează un anunț în canalul Teams al fluxului de lucru. Nu se poate anula.",
+      "Title": "Titlul",
+      "Optional, shown in bold, such as Office closed.": "Opțional, afișat cu aldine, de exemplu: Birou închis.",
+      "Announcement": "Anunț",
+      "Such as: The office is closed on Friday. We answer again on Monday.": "De exemplu: Biroul este închis vineri. Răspundem din nou luni.",
+      "Tell the Teams channel of the workflow about planned maintenance, with a link if you like. It cannot be undone.": "Anunță în canalul Teams al fluxului de lucru o mentenanță planificată, cu un link dacă vrei. Nu se poate anula.",
+      "What is planned": "Ce este planificat",
+      "Such as: The shared drive is offline on Saturday from 8:00 to 10:00.": "De exemplu: Unitatea partajată nu va fi disponibilă sâmbătă între 8:00 și 10:00.",
+      "Link": "Link",
+      "Optional, shown as a button, such as https://status.example.org.": "Opțional, afișat ca buton, de exemplu https://status.example.org.",
+      "Post the message": "Postează mesajul",
+      "Posts a card with an optional title and an optional link button to the channel.": "Postează în canal un card cu un titlu opțional și un buton opțional cu link.",
+      "Message": "Mesajul",
+      "The text of the card.": "Textul cardului.",
+      "A bold heading above the text.": "Un titlu îngroșat deasupra textului.",
+      "Button link": "Linkul butonului",
+      "A web address to add as a button, such as https://example.org/report.": "O adresă web adăugată ca buton, de exemplu https://example.org/report.",
+      "Button text": "Textul butonului",
+      "Left empty, the button says Open.": "Dacă lași gol, pe buton scrie Open."
     }
   }
 }

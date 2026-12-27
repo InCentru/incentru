@@ -4,7 +4,7 @@
   "language": 6,
   "key": "discord",
   "name": "Discord",
-  "version": "1.5.0",
+  "version": "1.8.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Post messages to a Discord channel, list the server's channels and members, and change channel topics.",
@@ -31,7 +31,10 @@
         "secret": true,
         "help": "Only to list channels and members and change channel topics: the token of a bot in the same server. Leave it empty to only post messages.",
         "where": "Discord Developer Portal → your app → Bot → Reset Token",
-        "link": {"label": "Open the Developer Portal", "url": "https://discord.com/developers/applications"}
+        "link": {
+          "label": "Make the app in Discord",
+          "url": "https://discord.com/developers/applications?new_application=true"
+        }
       },
       {
         "key": "timeout_s",
@@ -46,9 +49,9 @@
     ],
     "setup": [
       "In Discord, open Server Settings → Integrations → Webhooks. You need the Manage Webhooks permission.",
-      "Click New Webhook, give it a name and choose the channel it should post to.",
-      "Click Copy Webhook URL and paste the address here.",
-      "To list channels and members or change topics, also make a bot: in the Discord Developer Portal create an application, open Bot, turn on Server Members Intent and click Reset Token. Add the bot to the server with the View Channels and Manage Channels permissions (OAuth2 → URL Generator, scope bot), and paste its token here."
+      "Click New Webhook, choose the channel it should post to and click Copy Webhook URL.",
+      "Only to list channels and members or change topics, also make a bot with the link by the Bot token field: type incentru as the name and click Create. Open Bot, turn on Server Members Intent, click Reset Token and copy the token.",
+      "Add the bot to your server: copy the Application ID from General Information and open https://discord.com/oauth2/authorize?scope=bot&permissions=1040&client_id= with that ID at its end. It asks for View Channels (to list them) and Manage Channels (to change topics)."
     ],
     "problems": {
       "denied": {
@@ -74,9 +77,26 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "message": {"type": "string", "description": "the text to post, at most 2000 characters", "maxLength": 2000},
-          "username": {"type": "string", "description": "a name to show as the sender instead of the webhook name"},
-          "allow_mentions": {"type": "boolean", "description": "let @mentions in the text notify people; off when empty"}
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "the text to post, at most 2000 characters",
+            "x-help": "The text to post, at most 2000 characters.",
+            "maxLength": 2000,
+            "x-long": true
+          },
+          "username": {
+            "type": "string",
+            "title": "Sender name",
+            "description": "a name to show as the sender instead of the webhook name",
+            "x-help": "Shown as the sender instead of the name of the webhook."
+          },
+          "allow_mentions": {
+            "type": "boolean",
+            "title": "Notify mentioned people",
+            "description": "let @mentions in the text notify people; off when empty",
+            "x-help": "Lets @mentions in the text notify people."
+          }
         },
         "required": ["message"]
       },
@@ -106,14 +126,17 @@
     },
     "list_channels": {
       "title": "List channels",
-      "description": "Lists the channels of the Discord server the webhook belongs to: name, kind, category, topic and when the newest message was written (last_message; for a forum or media channel the newest post), null when there is none. Threads are not listed. With quiet_since it leaves out categories and lists only channels with no message since the start of that day (UTC), the longest silent first; otherwise channels come by category, then by name. Needs the bot token.",
+      "description": "Lists the Discord server's channels, not threads, with topic and newest message. With \"Quiet since\", only those silent since that day (UTC). Needs the bot token.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "quiet_since": {
             "type": "string",
-            "description": "only channels with no message since the start of this day, such as 2026-09-01; all when empty"
+            "title": "Quiet since",
+            "description": "only channels with no message since the start of this day; all when empty",
+            "x-help": "Only channels with no message since this day, longest silent first; all of them if left empty.",
+            "format": "date"
           }
         }
       },
@@ -205,14 +228,16 @@
     },
     "get_channel": {
       "title": "Get a channel",
-      "description": "Reads one channel of the Discord server the webhook belongs to: its name, kind, topic, category and when the newest message was written. Needs the bot token.",
+      "description": "Reads one channel of the Discord server: name, kind, topic, category and time of the newest message. Needs the bot token.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "channel_id": {
             "type": "string",
-            "description": "the channel ID, a long number such as 1100000000000000002; list_channels gives it"
+            "title": "Channel",
+            "description": "the channel ID, a long number such as 1100000000000000002; list_channels gives it",
+            "x-help": "The channel's ID, a long number. In Discord, turn on Developer Mode, right-click the channel and choose Copy Channel ID."
           }
         },
         "required": ["channel_id"]
@@ -297,15 +322,23 @@
     },
     "set_channel_topic": {
       "title": "Change a channel's topic",
-      "description": "Changes the topic of a channel in the Discord server the webhook belongs to. A topic is at most 1024 characters, 4096 in forum and media channels. The bot needs the Manage Channels permission in the channel. Discord lets a channel's topic change only twice in ten minutes.",
+      "description": "Changes a channel's topic, at most 1024 characters (4096 in forums and media), at most twice in ten minutes. The bot needs Manage Channels.",
       "input_schema": {
         "type": "object",
         "properties": {
           "channel_id": {
             "type": "string",
-            "description": "the channel ID, a long number such as 1100000000000000002; list_channels gives it"
+            "title": "Channel",
+            "description": "the channel ID, a long number such as 1100000000000000002; list_channels gives it",
+            "x-help": "The channel's ID, a long number. In Discord, turn on Developer Mode, right-click the channel and choose Copy Channel ID."
           },
-          "topic": {"type": "string", "description": "the new topic"}
+          "topic": {
+            "type": "string",
+            "title": "New topic",
+            "description": "the new topic",
+            "x-help": "At most 1024 characters, or 4096 in forum and media channels.",
+            "x-long": true
+          }
         },
         "required": ["channel_id", "topic"]
       },
@@ -403,11 +436,18 @@
     },
     "list_members": {
       "title": "List members",
-      "description": "Lists the members of the Discord server the webhook belongs to, 1000 at a time in the order they were given IDs, with their roles. Give next_after as after for the next page. Needs the bot token, and the Server Members Intent turned on for the bot in the Developer Portal.",
+      "description": "Lists the server's members and roles, 1000 a page. Needs the bot token and the bot's Server Members Intent.",
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"after": {"type": "string", "description": "the next_after of the previous page"}}
+        "properties": {
+          "after": {
+            "type": "string",
+            "title": "Next part",
+            "description": "the next_after of the previous page",
+            "x-help": "Only for a long list: paste what the answer before gave as the next part."
+          }
+        }
       },
       "output_schema": {
         "type": "object",
@@ -530,6 +570,25 @@
       "request": "Post a short message to {system} saying the office is closed on Friday and we answer again on Monday.",
       "actions": [
         "send_message"
+      ],
+      "description": "Post a short message in the channel of the webhook. Nobody is notified by @mentions. It cannot be undone.",
+      "inputs": [
+        {
+          "key": "message",
+          "label": "Announcement",
+          "help": "At most 2000 characters, such as: The office is closed on Friday. We answer again on Monday.",
+          "type": "long_text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "post",
+          "title": "Post the announcement",
+          "action": "send_message",
+          "input": {"message": "input.message.trim()"},
+          "expect": "out.sent"
+        }
       ]
     },
     {
@@ -538,6 +597,25 @@
       "request": "Post a friendly reminder to {system} that the team meeting starts at 10:00 tomorrow.",
       "actions": [
         "send_message"
+      ],
+      "description": "Post a reminder in the channel of the webhook. Nobody is notified by @mentions. It cannot be undone.",
+      "inputs": [
+        {
+          "key": "message",
+          "label": "Reminder",
+          "help": "At most 2000 characters, such as: The team meeting starts at 10:00 tomorrow.",
+          "type": "long_text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "post",
+          "title": "Post the reminder",
+          "action": "send_message",
+          "input": {"message": "input.message.trim()"},
+          "expect": "out.sent"
+        }
       ]
     },
     {
@@ -546,6 +624,29 @@
       "request": "In {system}, list the channels where nobody has written since the start of last month.",
       "actions": [
         "list_channels"
+      ],
+      "description": "List the channels where nobody has written since a date, the longest silent first. It needs the bot token.",
+      "inputs": [{"key": "since", "label": "No messages since", "type": "date", "required": true}],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List the quiet channels",
+          "action": "list_channels",
+          "input": {"quiet_since": "input.since"},
+          "show": {
+            "label": "Quiet channels",
+            "rows": "out.channels",
+            "columns": [
+              {"label": "Channel", "value": "row.name"},
+              {"label": "Kind", "value": "row.type"},
+              {"label": "Category", "value": "present(row.category) ? text(row.category) : ''"},
+              {
+                "label": "Last message",
+                "value": "present(row.last_message) ? text(row.last_message).substring(0, 10) : 'never'"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -573,8 +674,6 @@
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
       "In Discord, open Server Settings → Integrations → Webhooks. You need the Manage Webhooks permission.": "În Discord, deschide Server Settings → Integrations → Webhooks. Ai nevoie de permisiunea Manage Webhooks.",
-      "Click New Webhook, give it a name and choose the channel it should post to.": "Apasă New Webhook, dă-i un nume și alege canalul în care să posteze.",
-      "Click Copy Webhook URL and paste the address here.": "Apasă Copy Webhook URL și lipește aici adresa.",
       "Discord did not accept this webhook address.": "Discord nu a acceptat această adresă de webhook.",
       "The long token at the end of the address is wrong or was reset. Copy the address again from Server Settings → Integrations → Webhooks.": "Tokenul lung de la sfârșitul adresei este greșit sau a fost resetat. Copiază adresa din nou din Server Settings → Integrations → Webhooks.",
       "This does not look like a webhook address.": "Aceasta nu seamănă cu o adresă de webhook.",
@@ -590,8 +689,6 @@
       "Bot token": "Tokenul botului",
       "Only to list channels and members and change channel topics: the token of a bot in the same server. Leave it empty to only post messages.": "Doar ca să listezi canalele și membrii și să schimbi subiectul canalelor: tokenul unui bot din același server. Lasă-l gol dacă doar postezi mesaje.",
       "Discord Developer Portal → your app → Bot → Reset Token": "Discord Developer Portal → aplicația ta → Bot → Reset Token",
-      "Open the Developer Portal": "Deschide Developer Portal",
-      "To list channels and members or change topics, also make a bot: in the Discord Developer Portal create an application, open Bot, turn on Server Members Intent and click Reset Token. Add the bot to the server with the View Channels and Manage Channels permissions (OAuth2 → URL Generator, scope bot), and paste its token here.": "Ca să listezi canalele și membrii sau să schimbi subiectul, fă și un bot: în Discord Developer Portal creează o aplicație, deschide Bot, pornește Server Members Intent și apasă Reset Token. Adaugă botul în server cu permisiunile View Channels și Manage Channels (OAuth2 → URL Generator, scope bot) și lipește aici tokenul lui.",
       "Find quiet channels": "Găsește canalele liniștite",
       "In {system}, list the channels where nobody has written since the start of last month.": "În {system}, listează canalele în care nu a scris nimeni de la începutul lunii trecute.",
       "Get a channel": "Arată un canal",
@@ -601,7 +698,44 @@
       "Run it again with the earlier topic to undo it. A topic that was empty before can be cleared only in Discord.": "Rulează din nou cu subiectul de dinainte ca să anulezi. Un subiect care era gol înainte poate fi șters doar în Discord.",
       "Topic": "Subiect",
       "Post it in the Discord channel": "Postează-l în canalul Discord",
-      "Post the announcement": "Postează anunțul"
+      "Post the announcement": "Postează anunțul",
+      "Post a short message in the channel of the webhook. Nobody is notified by @mentions. It cannot be undone.": "Postează un mesaj scurt în canalul webhookului. Nimeni nu este anunțat prin @mențiuni. Nu se poate anula.",
+      "Announcement": "Anunț",
+      "At most 2000 characters, such as: The office is closed on Friday. We answer again on Monday.": "Cel mult 2000 de caractere, de exemplu: Biroul este închis vineri. Răspundem din nou luni.",
+      "Post a reminder in the channel of the webhook. Nobody is notified by @mentions. It cannot be undone.": "Postează un memento în canalul webhookului. Nimeni nu este anunțat prin @mențiuni. Nu se poate anula.",
+      "Reminder": "Memento",
+      "At most 2000 characters, such as: The team meeting starts at 10:00 tomorrow.": "Cel mult 2000 de caractere, de exemplu: Ședința de echipă începe mâine la 10:00.",
+      "Post the reminder": "Postează mementoul",
+      "List the channels where nobody has written since a date, the longest silent first. It needs the bot token.": "Listează canalele în care nu a scris nimeni de la o dată, începând cu cele care tac de cel mai mult timp. Are nevoie de tokenul botului.",
+      "No messages since": "Fără mesaje de la",
+      "List the quiet channels": "Listează canalele fără mesaje",
+      "Quiet channels": "Canale liniștite",
+      "Channel": "Canalul",
+      "Kind": "Tip",
+      "Category": "Categorie",
+      "Last message": "Ultimul mesaj",
+      "Posts a message to the channel of the webhook, with no mentions unless you allow them.": "Postează un mesaj în canalul webhook-ului, fără să anunțe pe cineva prin mențiuni dacă nu permiți asta.",
+      "Reads one channel of the Discord server: name, kind, topic, category and time of the newest message. Needs the bot token.": "Arată un canal de pe serverul Discord: numele, tipul, subiectul, categoria și când s-a scris ultima oară. Cere tokenul botului.",
+      "Changes a channel's topic, at most 1024 characters (4096 in forums and media), at most twice in ten minutes. The bot needs Manage Channels.": "Schimbă subiectul unui canal: cel mult 1024 de caractere (4096 în forumuri și canale media), de cel mult două ori în zece minute. Botul are nevoie de Manage Channels.",
+      "Message": "Mesajul",
+      "The text to post, at most 2000 characters.": "Textul de postat, cel mult 2000 de caractere.",
+      "Sender name": "Numele expeditorului",
+      "Shown as the sender instead of the name of the webhook.": "Apare ca expeditor în locul numelui webhook-ului.",
+      "Notify mentioned people": "Anunță persoanele menționate",
+      "Lets @mentions in the text notify people.": "Mențiunile cu @ din text trimit notificări.",
+      "Quiet since": "Liniște din",
+      "Only channels with no message since this day, longest silent first; all of them if left empty.": "Doar canalele fără mesaje din această zi încoace, întâi cele mai tăcute; toate dacă lași gol.",
+      "The channel's ID, a long number. In Discord, turn on Developer Mode, right-click the channel and choose Copy Channel ID.": "ID-ul canalului, un număr lung. În Discord, activează Developer Mode, apasă clic dreapta pe canal și alege Copy Channel ID.",
+      "New topic": "Subiectul nou",
+      "At most 1024 characters, or 4096 in forum and media channels.": "Cel mult 1024 de caractere sau 4096 în forumuri și canale media.",
+      "Next part": "Partea următoare",
+      "Only for a long list: paste what the answer before gave as the next part.": "Doar pentru o listă lungă: lipește ce a dat răspunsul de dinainte ca parte următoare.",
+      "Lists the Discord server's channels, not threads, with topic and newest message. With \"Quiet since\", only those silent since that day (UTC). Needs the bot token.": "Listează canalele serverului Discord, fără fire, cu subiectul și ultimul mesaj. Cu „Liniște din”, doar cele tăcute din acea zi (UTC). Cere tokenul botului.",
+      "Lists the server's members and roles, 1000 a page. Needs the bot token and the bot's Server Members Intent.": "Listează membrii serverului și rolurile lor, câte 1000. Cere tokenul botului și opțiunea Server Members Intent activată pentru bot.",
+      "Make the app in Discord": "Creează aplicația în Discord",
+      "Click New Webhook, choose the channel it should post to and click Copy Webhook URL.": "Apasă New Webhook, alege canalul în care să posteze și apasă Copy Webhook URL.",
+      "Only to list channels and members or change topics, also make a bot with the link by the Bot token field: type incentru as the name and click Create. Open Bot, turn on Server Members Intent, click Reset Token and copy the token.": "Doar ca să listezi canalele și membrii sau să schimbi subiectul, fă și un bot cu linkul de lângă câmpul tokenului de bot: scrie incentru ca nume și apasă Create. Deschide Bot, pornește Server Members Intent, apasă Reset Token și copiază tokenul.",
+      "Add the bot to your server: copy the Application ID from General Information and open https://discord.com/oauth2/authorize?scope=bot&permissions=1040&client_id= with that ID at its end. It asks for View Channels (to list them) and Manage Channels (to change topics).": "Adaugă botul în serverul tău: copiază Application ID din General Information și deschide https://discord.com/oauth2/authorize?scope=bot&permissions=1040&client_id= cu acel ID la sfârșit. Cere View Channels (ca să le listeze) și Manage Channels (ca să schimbe subiectul)."
     }
   }
 }

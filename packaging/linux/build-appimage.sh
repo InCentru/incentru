@@ -50,7 +50,7 @@ mkdir -p "$cache"
 # fetch downloads $1 to the cache as $2 unless a copy with the sum $3 is already there.
 fetch() {
 	if ! (cd "$cache" && echo "$3  $2" | sha256sum -c --quiet - 2>/dev/null); then
-		curl -fsSL -o "$cache/$2.part" "$1"
+		curl -fsSL --retry 5 --retry-all-errors -o "$cache/$2.part" "$1"
 		mv -f "$cache/$2.part" "$cache/$2"
 		(cd "$cache" && echo "$3  $2" | sha256sum -c --quiet -)
 	fi

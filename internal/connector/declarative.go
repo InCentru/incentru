@@ -125,7 +125,12 @@ func compileDeclarative(m *Module) (*Declarative, error) {
 			return nil, fmt.Errorf("expression %q: %w", expr, err)
 		}
 	}
-	return &Declarative{m: m, client: guardedClient, sleep: sleepCtx}, nil
+	return declarativeOf(m), nil
+}
+
+// declarativeOf is the engine of a module whose expressions are known to compile.
+func declarativeOf(m *Module) *Declarative {
+	return &Declarative{m: m, client: guardedClient, sleep: sleepCtx}
 }
 
 // Module is the module the connector runs from.
