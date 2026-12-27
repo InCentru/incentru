@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 9,
+  "language": 13,
   "key": "mattermost",
   "name": "Mattermost",
-  "version": "1.9.0",
+  "version": "1.15.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.",
@@ -29,9 +29,13 @@
         "required": true,
         "group": "simple",
         "secret": true,
-        "help": "A token Mattermost makes for a user or a bot account. incentru acts as that account, with its rights.",
+        "help": "The token of a bot account, or of a user. incentru acts as that account, with its rights.",
         "placeholder": "Paste the token here",
-        "where": "Profile picture → Profile → Security → Personal Access Tokens → Create Token: type incentru as the description and click Save. For a bot account, use Product menu → Integrations → Bot Accounts → Add Bot Account instead."
+        "where": "For a bot account: Product menu → Integrations → Bot Accounts → Add Bot Account. For a user: Profile picture → Profile → Security → Personal Access Tokens → Create Token.",
+        "link": {
+          "label": "Open bot accounts in Mattermost",
+          "url": "{base_url}/_redirect/integrations/bots"
+        }
       },
       {
         "key": "timeout_s",
@@ -69,23 +73,27 @@
       }
     ],
     "setup": [
-      "Ask a Mattermost system administrator to open System Console → Integrations → Integration Management and turn on personal access tokens. To use a bot account, they also open System Console → Integrations → Bot Accounts and turn on Enable Bot Account Creation.",
-      "Choose the account incentru acts as: a bot account (Product menu → Integrations → Bot Accounts → Add Bot Account), or a user you made for incentru.",
-      "For actions on users and to list private and archived channels, give the account the System Admin role. For posting and reading channels, add it to those channels, or give it the post:channels or post:all role. Restoring an archived channel needs the right to manage its team.",
-      "If you use a user rather than a bot, a system administrator opens System Console → User Management → Users, picks the user, chooses Manage Roles and ticks Allow this account to generate personal access tokens.",
-      "Create the token: signed in as that user, open Profile → Security → Personal Access Tokens → Create Token, type incentru as the description and click Save. A bot account shows its token when you create it.",
-      "Copy the token straight away, because Mattermost shows it only once. Paste it here with your server's address."
+      "A Mattermost system administrator opens System Console → Integrations → Bot Accounts and turns on Enable Bot Account Creation.",
+      "Open the page with the link by the token field, click Add Bot Account, type incentru as the username and create it. Choose the role System Admin to manage users and to see private and archived channels. Otherwise keep Member, and add the bot to the teams and channels it should use; post:channels lets it post in every public channel.",
+      "Copy the token Mattermost shows when the bot is made: it is shown only once.",
+      "To use a user's account instead of a bot, an administrator first turns on personal access tokens in System Console → Integrations → Integration Management, and allows them for that user in System Console → User Management → Users → Manage Roles."
     ],
     "problems": {
       "denied": {
         "title": "Mattermost did not accept the token, or the account may not do this.",
-        "fix": "Make a new token under Profile → Security → Personal Access Tokens and paste it here. If you made it just now, check that a system administrator turned on personal access tokens in System Console → Integrations → Integration Management, and that the account is active. For user actions the account needs the System Admin role; for posting it must be a member of the channel."
+        "fix": "Check that the bot account is on and that its token was copied whole, or make a new token for it under Product menu → Integrations → Bot Accounts. For a user's token, check that a system administrator turned on personal access tokens in System Console → Integrations → Integration Management. For user actions the account needs the System Admin role; for posting it must be a member of the channel."
       },
       "not_found": {
         "title": "This address doesn't answer as a Mattermost server.",
         "fix": "Use the address you open Mattermost at in your browser, such as https://chat.example.org, without /api or a team name after it."
       }
     }
+  },
+  "recognise": {
+    "is": "a Mattermost server",
+    "home": "text.contains('content=\"Mattermost\"') && 'x-version-id' in headers",
+    "path": "/api/v4/system/ping",
+    "if": "'x-version-id' in headers && get(body, 'status') == 'OK'"
   },
   "capabilities": ["test"],
   "privacy": {"outside_content": true, "preset": "hide-people"},
@@ -96,9 +104,27 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "channel_id": {"type": "string", "description": "the channel id"},
-          "message": {"type": "string", "description": "the message text, in Markdown"},
-          "root_id": {"type": "string", "description": "the id of the post to reply to; empty starts a new thread"}
+          "channel_id": {
+            "type": "string",
+            "title": "Channel",
+            "description": "the channel id",
+            "x-help": "Pick the channel, or type its ID.",
+            "x-kind": "other"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "the message text, in Markdown",
+            "x-help": "You can format it with Markdown.",
+            "x-long": true
+          },
+          "root_id": {
+            "type": "string",
+            "title": "Reply to post",
+            "description": "the id of the post to reply to; empty starts a new thread",
+            "x-help": "To reply in a thread, give the ID of its first post. Left empty, the message starts a new thread.",
+            "x-more": true
+          }
         },
         "required": ["channel_id", "message"]
       },
@@ -125,7 +151,15 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"email": {"type": "string", "description": "the email address, such as ada@example.org"}},
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "the email address, such as ada@example.org",
+            "x-help": "The email address to look up, such as ada@example.org.",
+            "x-kind": "person"
+          }
+        },
         "required": ["email"]
       },
       "output_schema": {
@@ -153,14 +187,75 @@
       "requests": [{"name": "find", "method": "GET", "path": "'/users/email/' + seg(input.email)", "ok_status": [404]}],
       "output": "cel.bind(u, r.find.status == 404.0 ? {} : obj(r.find.body), {'found': size(u) > 0, 'user_id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email'), 'first_name': get(u, 'first_name'), 'last_name': get(u, 'last_name'), 'deactivated': int(get(u, 'delete_at', 0)) > 0})"
     },
+    "find_user_by_username": {
+      "title": "Find a user by username",
+      "description": "Finds the user with the username given, deactivated ones included.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "the username, such as ada.example",
+            "x-help": "The name they sign in with, such as ada.example."
+          }
+        },
+        "required": ["username"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {"type": "boolean"},
+          "user_id": {"type": "string"},
+          "username": {"type": "string"},
+          "email": {"type": "string"},
+          "first_name": {"type": "string"},
+          "last_name": {"type": "string"},
+          "deactivated": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "found": "organisational",
+        "user_id": "identifier",
+        "username": "identifier",
+        "email": "personal",
+        "first_name": "personal",
+        "last_name": "personal",
+        "deactivated": "organisational"
+      },
+      "require": ["username"],
+      "requests": [
+        {
+          "name": "find",
+          "method": "GET",
+          "path": "'/users/username/' + seg(input.username.lowerAscii())",
+          "ok_status": [404]
+        }
+      ],
+      "output": "cel.bind(u, r.find.status == 404.0 ? {} : obj(r.find.body), {'found': size(u) > 0, 'user_id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email'), 'first_name': get(u, 'first_name'), 'last_name': get(u, 'last_name'), 'deactivated': int(get(u, 'delete_at', 0)) > 0})"
+    },
     "add_to_channel": {
       "title": "Add a user to a channel",
       "description": "Makes a user a member of a channel.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "channel_id": {"type": "string", "description": "the channel id"},
-          "user_id": {"type": "string", "description": "the user id"}
+          "channel_id": {
+            "type": "string",
+            "title": "Channel",
+            "description": "the channel id",
+            "x-help": "Pick the channel, or type its ID.",
+            "x-kind": "other"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Pick the person, or type their user ID.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
         },
         "required": ["channel_id", "user_id"]
       },
@@ -185,8 +280,21 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "channel_id": {"type": "string", "description": "the channel id"},
-          "user_id": {"type": "string", "description": "the user id"}
+          "channel_id": {
+            "type": "string",
+            "title": "Channel",
+            "description": "the channel id",
+            "x-help": "Pick the channel, or type its ID.",
+            "x-kind": "other"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Pick the person, or type their user ID.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
         },
         "required": ["channel_id", "user_id"]
       },
@@ -204,6 +312,108 @@
       ],
       "output": "{'channel_id': input.channel_id, 'user_id': input.user_id, 'removed': true}"
     },
+    "add_to_team": {
+      "title": "Add a user to a team",
+      "description": "Makes a user a member of a team. Nothing changes if they are already in it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Pick the person, or type their user ID.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "team_id": {
+            "type": "string",
+            "title": "Team ID",
+            "description": "the team id, as list_user_memberships gives it",
+            "x-help": "The team's ID, as \"List a user's teams\" shows it."
+          }
+        },
+        "required": ["user_id", "team_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string"},
+          "user_id": {"type": "string"},
+          "added": {"type": "boolean"},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "classes": {"team_id": "identifier", "user_id": "identifier", "added": "organisational", "changed": "organisational"},
+      "require": ["user_id", "team_id"],
+      "requests": [
+        {
+          "name": "member",
+          "method": "GET",
+          "path": "'/teams/' + seg(input.team_id) + '/members/' + seg(input.user_id)",
+          "ok_status": [404]
+        },
+        {
+          "when": "!(r.member.status != 404.0 && int(get(r.member.body, 'delete_at', 0)) == 0)",
+          "method": "POST",
+          "path": "'/teams/' + seg(input.team_id) + '/members'",
+          "json": "{'team_id': input.team_id, 'user_id': input.user_id}"
+        }
+      ],
+      "output": "{'team_id': input.team_id, 'user_id': input.user_id, 'added': true, 'changed': !(r.member.status != 404.0 && int(get(r.member.body, 'delete_at', 0)) == 0)}",
+      "undo": "remove_from_team"
+    },
+    "remove_from_team": {
+      "title": "Remove a user from a team",
+      "description": "Takes a user out of a team and its channels. Nothing changes if they are not in it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Pick the person, or type their user ID.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "team_id": {
+            "type": "string",
+            "title": "Team ID",
+            "description": "the team id, as list_user_memberships gives it",
+            "x-help": "The team's ID, as \"List a user's teams\" shows it."
+          }
+        },
+        "required": ["user_id", "team_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string"},
+          "user_id": {"type": "string"},
+          "removed": {"type": "boolean"},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "classes": {"team_id": "identifier", "user_id": "identifier", "removed": "organisational", "changed": "organisational"},
+      "require": ["user_id", "team_id"],
+      "requests": [
+        {
+          "name": "member",
+          "method": "GET",
+          "path": "'/teams/' + seg(input.team_id) + '/members/' + seg(input.user_id)",
+          "ok_status": [404]
+        },
+        {
+          "when": "(r.member.status != 404.0 && int(get(r.member.body, 'delete_at', 0)) == 0)",
+          "method": "DELETE",
+          "path": "'/teams/' + seg(input.team_id) + '/members/' + seg(input.user_id)"
+        }
+      ],
+      "output": "{'team_id': input.team_id, 'user_id': input.user_id, 'removed': true, 'changed': (r.member.status != 404.0 && int(get(r.member.body, 'delete_at', 0)) == 0)}",
+      "undo": "add_to_team",
+      "undo_note": "Undoing it puts them back in the team, but not in the channels they were in."
+    },
     "list_channels": {
       "title": "List channels",
       "description": "Lists a team's public channels, or its archived ones, a page at a time.",
@@ -211,12 +421,29 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "team_id": {"type": "string", "description": "the team id"},
-          "page": {"type": "integer", "description": "the page to read, from 0"},
-          "per_page": {"type": "integer", "description": "how many channels a page holds; 100 by default"},
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "the team id",
+            "x-help": "The team's ID, a long code of letters and digits."
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page to read, from 0",
+            "x-help": "Only for a long list: the page to show, counting from 0."
+          },
+          "per_page": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many channels a page holds; 100 by default",
+            "x-help": "Channels on each page; 100 if left empty."
+          },
           "archived": {
             "type": "boolean",
-            "description": "true to list the archived channels instead; false when empty"
+            "title": "Archived only",
+            "description": "true to list the archived channels instead; false when empty",
+            "x-help": "Lists the archived channels instead of the public ones."
           }
         },
         "required": ["team_id"]
@@ -267,8 +494,18 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "page": {"type": "integer", "description": "the page to read, from 0"},
-          "per_page": {"type": "integer", "description": "how many users a page holds; 100 by default, 200 at most"}
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page to read, from 0",
+            "x-help": "Only for a long list: the page to show, counting from 0."
+          },
+          "per_page": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many users a page holds; 100 by default, 200 at most",
+            "x-help": "Users on each page, at most 200; 100 if left empty."
+          }
         }
       },
       "output_schema": {
@@ -287,7 +524,11 @@
                 "roles": {"type": "string"},
                 "create_at": {"type": "integer"},
                 "update_at": {"type": "integer"},
-                "delete_at": {"type": "integer"}
+                "delete_at": {"type": "integer"},
+                "two_step": {
+                  "type": ["boolean", "null"],
+                  "description": "true for someone with a second step set up; otherwise empty, because Mattermost doesn't say no"
+                }
               }
             }
           },
@@ -305,7 +546,8 @@
         "create_at": "organisational",
         "update_at": "organisational",
         "delete_at": "organisational",
-        "next_page": "organisational"
+        "next_page": "organisational",
+        "two_step": "organisational"
       },
       "defaults": {"page": 0, "per_page": 100},
       "requests": [
@@ -316,7 +558,7 @@
           "query": {"page": "int(input.page)", "per_page": "math.least(int(input.per_page), 200)"}
         }
       ],
-      "output": "cel.bind(us, objects(r.list.body), {'users': us.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email'), 'first_name': get(u, 'first_name'), 'last_name': get(u, 'last_name'), 'roles': get(u, 'roles'), 'create_at': int(get(u, 'create_at', 0)), 'update_at': int(get(u, 'update_at', 0)), 'delete_at': int(get(u, 'delete_at', 0))}), 'next_page': size(us) >= math.least(int(input.per_page), 200) ? dyn(int(input.page) + 1) : null, 'count': size(us)})"
+      "output": "cel.bind(us, objects(r.list.body), {'users': us.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email'), 'first_name': get(u, 'first_name'), 'last_name': get(u, 'last_name'), 'roles': get(u, 'roles'), 'two_step': get(u, 'mfa_active') == true ? dyn(true) : null, 'create_at': int(get(u, 'create_at', 0)), 'update_at': int(get(u, 'update_at', 0)), 'delete_at': int(get(u, 'delete_at', 0))}), 'next_page': size(us) >= math.least(int(input.per_page), 200) ? dyn(int(input.page) + 1) : null, 'count': size(us)})"
     },
     "list_team_channels": {
       "title": "List channels of every team",
@@ -375,11 +617,36 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "username": {"type": "string", "description": "the login name, such as ada.example"},
-          "email": {"type": "string", "description": "the email address, such as ada@example.org"},
-          "password": {"type": "string", "description": "the first password of the account"},
-          "first_name": {"type": "string", "description": "the given name"},
-          "last_name": {"type": "string", "description": "the family name"}
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "the login name, such as ada.example",
+            "x-help": "The name they sign in with, such as ada.example."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "the email address, such as ada@example.org",
+            "x-help": "The address of the new account, such as ada@example.org."
+          },
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "the first password of the account",
+            "x-help": "The account's first password."
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First name",
+            "description": "the given name",
+            "x-help": "The person's given name."
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last name",
+            "description": "the family name",
+            "x-help": "The person's family name."
+          }
         },
         "required": ["username", "email", "password"]
       },
@@ -399,35 +666,81 @@
         }
       ],
       "output": "{'user_id': get(r.create.body, 'id'), 'username': get(r.create.body, 'username'), 'created': true}",
-      "undo": {"action": "deactivate_user", "input": {"user_id": "out.user_id"}}
+      "undo": {"action": "deactivate_user", "input": {"user_id": "out.user_id"}},
+      "undo_note": "Undoing it turns the account off. Its user name and email address stay taken."
     },
     "deactivate_user": {
       "title": "Deactivate a user",
       "description": "Deactivates a user so they cannot sign in. Their posts stay.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user id"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Pick the person, or type their user ID.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deactivated": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier", "deactivated": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "deactivated": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the account already was off"}
+      }},
+      "classes": {"user_id": "identifier", "deactivated": "organisational", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "DELETE", "path": "'/users/' + seg(input.user_id)"}],
-      "output": "{'user_id': input.user_id, 'deactivated': true}"
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "set",
+          "when": "get(r.now.body, 'delete_at', 0) == 0",
+          "method": "DELETE",
+          "path": "'/users/' + seg(input.user_id)"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'deactivated': true, 'changed': 'set' in r}",
+      "undo": "activate_user"
     },
     "activate_user": {
       "title": "Activate a user",
       "description": "Lets a deactivated user sign in again.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the user id"}},
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Pick the person, or type their user ID.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["user_id"]
       },
-      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deactivated": {"type": "boolean"}}},
-      "classes": {"user_id": "identifier", "deactivated": "organisational"},
+      "output_schema": {"type": "object", "properties": {
+        "user_id": {"type": "string"},
+        "deactivated": {"type": "boolean"},
+        "changed": {"type": "boolean", "description": "false when the account already was on"}
+      }},
+      "classes": {"user_id": "identifier", "deactivated": "organisational", "changed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "PUT", "path": "'/users/' + seg(input.user_id) + '/active'", "json": "{'active': true}"}],
-      "output": "{'user_id': input.user_id, 'deactivated': false}"
+      "requests": [
+        {"name": "now", "method": "GET", "path": "'/users/' + seg(input.user_id)"},
+        {
+          "name": "set",
+          "when": "get(r.now.body, 'delete_at', 0) != 0",
+          "method": "PUT",
+          "path": "'/users/' + seg(input.user_id) + '/active'",
+          "json": "{'active': true}"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'deactivated': false, 'changed': 'set' in r}",
+      "undo": "deactivate_user"
     },
     "get_channel": {
       "title": "Get a channel",
@@ -435,7 +748,15 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"channel_id": {"type": "string", "description": "the channel id, as list_channels gives it"}},
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "title": "Channel",
+            "description": "the channel id, as list_channels gives it",
+            "x-help": "Pick the channel, or type its ID.",
+            "x-kind": "other"
+          }
+        },
         "required": ["channel_id"]
       },
       "output_schema": {
@@ -477,16 +798,24 @@
     },
     "quiet_channels": {
       "title": "Find quiet channels",
-      "description": "Lists the public channels where nothing was posted since a day (UTC), the longest silent first, at most 500; more says there are others. It looks at the teams the account belongs to, or at one team. Mattermost counts notices as posts too, such as people joining or a changed header, so a channel can be quieter than it looks here. A channel nobody ever posted in has never_used true, and last_activity is then when it was made. Archived channels are left out.",
+      "description": "Lists public, unarchived channels with no post since a day (UTC), longest silent first, at most 500. Join notices count as posts; unused channels are marked.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "quiet_since": {
             "type": "string",
-            "description": "only channels with nothing posted since the start of this day, such as 2026-09-01"
+            "title": "Quiet since",
+            "description": "only channels with nothing posted since the start of this day",
+            "x-help": "Only channels with nothing posted since this day.",
+            "format": "date"
           },
-          "team_id": {"type": "string", "description": "only this team's id; every team of the account when empty"}
+          "team_id": {
+            "type": "string",
+            "title": "Team",
+            "description": "only this team's id; every team of the account when empty",
+            "x-help": "A team's ID, to look only there; every team of the account if left empty."
+          }
         },
         "required": ["quiet_since"]
       },
@@ -555,10 +884,18 @@
     },
     "archive_channel": {
       "title": "Archive a channel",
-      "description": "Archives a channel: it leaves the channel list and nobody can post in it any more. Its messages are kept, and restore_channel brings it back.",
+      "description": "Archives a channel: it leaves the channel list and nobody can post in it. Its messages are kept, and it can be restored.",
       "input_schema": {
         "type": "object",
-        "properties": {"channel_id": {"type": "string", "description": "the channel id, as list_channels gives it"}},
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "title": "Channel",
+            "description": "the channel id, as list_channels gives it",
+            "x-help": "Pick the channel, or type its ID.",
+            "x-kind": "other"
+          }
+        },
         "required": ["channel_id"]
       },
       "output_schema": {
@@ -602,10 +939,18 @@
     },
     "restore_channel": {
       "title": "Restore an archived channel",
-      "description": "Brings an archived channel back with its messages and members. The account needs the right to manage the team. list_channels with archived true shows what can be restored.",
+      "description": "Brings an archived channel back with its messages and members. Needs the right to manage the team; listing archived channels shows which can be.",
       "input_schema": {
         "type": "object",
-        "properties": {"channel_id": {"type": "string", "description": "the channel id, as list_channels gives it"}},
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "title": "Channel",
+            "description": "the channel id, as list_channels gives it",
+            "x-help": "Pick the channel, or type its ID.",
+            "x-kind": "other"
+          }
+        },
         "required": ["channel_id"]
       },
       "output_schema": {
@@ -648,14 +993,24 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "channel_id": {"type": "string", "description": "the channel id, as list_channels gives it"},
+          "channel_id": {
+            "type": "string",
+            "title": "Channel",
+            "description": "the channel id, as list_channels gives it",
+            "x-help": "Pick the channel, or type its ID.",
+            "x-kind": "other"
+          },
           "header": {
             "type": "string",
-            "description": "the new header, in Markdown, at most 1024 characters; unchanged when empty"
+            "title": "New header",
+            "description": "the new header, in Markdown, at most 1024 characters; unchanged when empty",
+            "x-help": "Shown at the top of the channel. Markdown works, up to 1024 characters; left empty, it stays."
           },
           "purpose": {
             "type": "string",
-            "description": "the new purpose, at most 250 characters; unchanged when empty"
+            "title": "New purpose",
+            "description": "the new purpose, at most 250 characters; unchanged when empty",
+            "x-help": "At most 250 characters; left empty, it stays as it is."
           }
         },
         "required": ["channel_id"]
@@ -696,8 +1051,19 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "channel_id": {"type": "string", "description": "the channel id, as list_channels gives it"},
-          "page": {"type": "integer", "description": "the page to read, from 0"}
+          "channel_id": {
+            "type": "string",
+            "title": "Channel",
+            "description": "the channel id, as list_channels gives it",
+            "x-help": "Pick the channel, or type its ID.",
+            "x-kind": "other"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "description": "the page to read, from 0",
+            "x-help": "Only for a long list: the page to show, counting from 0."
+          }
         },
         "required": ["channel_id"]
       },
@@ -752,6 +1118,72 @@
       ],
       "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(x, cel.bind(us, objects(r.users.body).filter(u, get(u, 'id') == get(x, 'user_id')), cel.bind(u, size(us) > 0 ? us[0] : {}, {'user_id': get(x, 'user_id'), 'username': get(u, 'username'), 'first_name': get(u, 'first_name'), 'last_name': get(u, 'last_name'), 'email': get(u, 'email'), 'channel_admin': get(x, 'scheme_admin', false) == true || text(get(x, 'roles', '')).contains('channel_admin'), 'active': size(us) == 0 ? null : dyn(int(get(u, 'delete_at', 0)) == 0)}))), 'next_page': size(ms) >= 200 ? dyn(int(input.page) + 1) : null, 'count': size(ms)})"
     },
+    "list_user_memberships": {
+      "title": "List a user's teams",
+      "description": "Lists the teams a user is in and the public and private channels they are in there, without direct messages. can_add is false where the members come from a synced group, and for the channels every new member of a team joins by themselves.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the user id",
+            "x-help": "Pick the person, or type their user ID.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "teams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"name": {"type": "string"}, "can_add": {"type": "boolean"}, "id": {"type": "string"}}
+            }
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {"type": "string"},
+                "team": {"type": "string"},
+                "private": {"type": "boolean"},
+                "can_add": {"type": "boolean"},
+                "id": {"type": "string"},
+                "team_id": {"type": "string"}
+              }
+            }
+          }
+        }
+      },
+      "classes": {
+        "name": "personal",
+        "can_add": "organisational",
+        "id": "identifier",
+        "team": "organisational",
+        "private": "organisational",
+        "team_id": "identifier"
+      },
+      "require": ["user_id"],
+      "requests": [
+        {"name": "teams", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/teams'"},
+        {
+          "name": "channels",
+          "for_each": "objects(r.teams.body).filter(t, int(get(t, 'delete_at', 0)) == 0)",
+          "max_items": 200,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/users/' + seg(input.user_id) + '/teams/' + seg(item.id) + '/channels'"
+        }
+      ],
+      "output": "{'teams': r.channels.map(c, {'name': get(c.item, 'display_name'), 'can_add': get(c.item, 'group_constrained') != true, 'id': c.item.id}), 'channels': r.channels.map(c, objects(c.body).filter(x, get(x, 'type') in ['O', 'P'] && int(get(x, 'delete_at', 0)) == 0).map(x, {'name': get(x, 'display_name'), 'team': get(c.item, 'display_name'), 'private': get(x, 'type') == 'P', 'can_add': get(x, 'group_constrained') != true && get(c.item, 'group_constrained') != true && !(get(x, 'name') in ['town-square', 'off-topic']), 'id': x.id, 'team_id': c.item.id})).flatten()}"
+    },
     "list_all_channels": {
       "title": "List all channels",
       "description": "Lists every channel on the server, public and private, archived ones too, a page at a time. Needs a system administrator's account.",
@@ -761,11 +1193,15 @@
         "properties": {
           "page": {
             "type": "integer",
-            "description": "the page number, from 0; next_page of the previous page"
+            "title": "Page",
+            "description": "the page number, from 0; next_page of the previous page",
+            "x-help": "Only for a long list: the page to show, counting from 0."
           },
           "per_page": {
             "type": "integer",
-            "description": "how many channels per page; 200 by default"
+            "title": "How many",
+            "description": "how many channels per page; 200 by default",
+            "x-help": "Channels on each page; 200 if left empty."
           }
         }
       },
@@ -863,7 +1299,7 @@
   "error_message": "type(get(body, 'message')) == string ? body.message : ''",
   "test": {
     "requests": [{"name": "me", "method": "GET", "path": "'/users/me'"}],
-    "output": "{'ok': true, 'username': get(r.me.body, 'username')}"
+    "output": "cel.bind(roles, text(get(r.me.body, 'roles')).split(' '), {'ok': true, 'username': get(r.me.body, 'username'), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Mattermost', 'detail': host(text(conn.base_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in', 'detail': text(get(r.me.body, 'username'))}] + (present(get(r.me.body, 'roles')) ? [probe('allow.accounts', 'system_admin' in roles || 'system_user_manager' in roles, 'Can manage users', \"Can't manage users: the role System Admin is missing\", 'Give the account the role System Admin: for a bot under Integrations → Bot Accounts → Edit, for a user in System Console → User Management → Users → Manage Roles.', ['create_user', 'deactivate_user', 'activate_user'])] : [])})"
   },
   "tasks": [
     {
@@ -1182,6 +1618,76 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their Mattermost account",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.base_url, '/')",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "find_user_by_username",
+          "input": {"username": "input.login"},
+          "taken": "out.found ? input.login : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "find_user_by_email",
+          "input": {"email": "input.email"},
+          "taken": "out.found ? input.email : ''"
+        },
+        {
+          "key": "access",
+          "title": "Look up the teams of the colleague",
+          "action": "list_user_memberships",
+          "input": {"user_id": "input.colleague.id"},
+          "when": "input.colleague.found",
+          "optional": true,
+          "show": {
+            "label": "Channels of the colleague",
+            "rows": "cel.bind(cs, out.channels.filter(c, c.can_add), (size(cs) > 200 ? [{'name': 'There are more, not used here', 'team': '', 'private': false}] : []) + cs)",
+            "columns": [
+              {"label": "Channel", "value": "row.name"},
+              {"label": "Team", "value": "row.team"},
+              {"label": "Private", "value": "row.private ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "create",
+          "title": "Make the account",
+          "action": "create_user",
+          "input": {
+            "username": "input.login.lowerAscii()",
+            "email": "input.email",
+            "password": "input.password",
+            "first_name": "input.first_name",
+            "last_name": "present(input.last_name) ? input.last_name : null"
+          },
+          "undo": {"action": "deactivate_user", "input": {"user_id": "out.user_id"}}
+        },
+        {
+          "key": "teams",
+          "title": "Add them to the same teams",
+          "action": "add_to_team",
+          "input": {"team_id": "item.id", "user_id": "steps.create.out.user_id"},
+          "each": "get(steps.access, 'out.teams', []).filter(x, x.can_add)",
+          "optional": true,
+          "undo": {"action": "remove_from_team", "input": {"team_id": "input.team_id", "user_id": "input.user_id"}}
+        },
+        {
+          "key": "channels",
+          "title": "Add them to the same channels",
+          "action": "add_to_channel",
+          "input": {"channel_id": "item.id", "user_id": "steps.create.out.user_id"},
+          "each": "get(steps.access, 'out.channels', []).filter(x, x.can_add)",
+          "optional": true,
+          "undo": {"action": "remove_from_channel", "input": {"channel_id": "input.channel_id", "user_id": "input.user_id"}}
+        }
+      ]
     }
   ],
   "translations": {
@@ -1192,8 +1698,6 @@
       "The address you open Mattermost at in your browser, without anything after the host name.": "Adresa la care deschizi Mattermost în browser, fără nimic după numele gazdei.",
       "https://chat.example.org": "https://chat.example.org",
       "Personal access token": "Token de acces personal",
-      "A token Mattermost makes for a user or a bot account. incentru acts as that account, with its rights.": "Un token pe care Mattermost îl creează pentru un utilizator sau un cont de bot. incentru acționează ca acel cont, cu drepturile lui.",
-      "Profile picture → Profile → Security → Personal Access Tokens → Create Token: type incentru as the description and click Save. For a bot account, use Product menu → Integrations → Bot Accounts → Add Bot Account instead.": "Profile picture → Profile → Security → Personal Access Tokens → Create Token: scrie incentru ca descriere și apasă Save. Pentru un cont de bot, folosește în schimb Product menu → Integrations → Bot Accounts → Add Bot Account.",
       "Paste the token here": "Lipește tokenul aici",
       "Timeout (seconds)": "Timp de așteptare (secunde)",
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
@@ -1202,13 +1706,7 @@
       "CA certificate": "Certificat CA",
       "The PEM certificate of the authority that signed the server certificate, when it is not a public one.": "Certificatul PEM al autorității care a semnat certificatul serverului, când acesta nu este public.",
       "-----BEGIN CERTIFICATE-----": "-----BEGIN CERTIFICATE-----",
-      "Ask a Mattermost system administrator to open System Console → Integrations → Integration Management and turn on personal access tokens. To use a bot account, they also open System Console → Integrations → Bot Accounts and turn on Enable Bot Account Creation.": "Cere unui administrator de sistem Mattermost să deschidă System Console → Integrations → Integration Management și să pornească tokenurile personale de acces. Ca să folosești un cont de bot, el deschide și System Console → Integrations → Bot Accounts și pornește Enable Bot Account Creation.",
-      "Choose the account incentru acts as: a bot account (Product menu → Integrations → Bot Accounts → Add Bot Account), or a user you made for incentru.": "Alege contul în numele căruia acționează incentru: un cont de bot (Product menu → Integrations → Bot Accounts → Add Bot Account) sau un utilizator creat pentru incentru.",
-      "If you use a user rather than a bot, a system administrator opens System Console → User Management → Users, picks the user, chooses Manage Roles and ticks Allow this account to generate personal access tokens.": "Dacă folosești un utilizator, nu un bot, un administrator de sistem deschide System Console → User Management → Users, alege utilizatorul, alege Manage Roles și bifează Allow this account to generate personal access tokens.",
-      "Create the token: signed in as that user, open Profile → Security → Personal Access Tokens → Create Token, type incentru as the description and click Save. A bot account shows its token when you create it.": "Creează tokenul: conectat ca acel utilizator, deschide Profile → Security → Personal Access Tokens → Create Token, scrie incentru ca descriere și apasă Save. Un cont de bot își arată tokenul când îl creezi.",
-      "Copy the token straight away, because Mattermost shows it only once. Paste it here with your server's address.": "Copiază tokenul imediat, pentru că Mattermost îl arată o singură dată. Lipește-l aici, împreună cu adresa serverului tău.",
       "Mattermost did not accept the token, or the account may not do this.": "Mattermost nu a acceptat tokenul sau contul nu are voie să facă asta.",
-      "Make a new token under Profile → Security → Personal Access Tokens and paste it here. If you made it just now, check that a system administrator turned on personal access tokens in System Console → Integrations → Integration Management, and that the account is active. For user actions the account needs the System Admin role; for posting it must be a member of the channel.": "Creează un token nou la Profile → Security → Personal Access Tokens și lipește-l aici. Dacă l-ai creat chiar acum, verifică dacă un administrator de sistem a pornit tokenurile personale de acces în System Console → Integrations → Integration Management și dacă contul este activ. Pentru acțiuni asupra utilizatorilor, contul are nevoie de rolul System Admin; pentru postare, trebuie să fie membru al canalului.",
       "This address doesn't answer as a Mattermost server.": "Această adresă nu răspunde ca un server Mattermost.",
       "Use the address you open Mattermost at in your browser, such as https://chat.example.org, without /api or a team name after it.": "Folosește adresa la care deschizi Mattermost în browser, de exemplu https://chat.example.org, fără /api sau numele unei echipe după ea.",
       "Post an announcement": "Postează un anunț",
@@ -1231,7 +1729,6 @@
       "Channels": "Canale",
       "Team": "Echipă",
       "Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.": "Publică mesaje în Mattermost, găsește, arhivează și descrie canale, schimbă cine face parte din ele și gestionează conturile utilizatorilor.",
-      "For actions on users and to list private and archived channels, give the account the System Admin role. For posting and reading channels, add it to those channels, or give it the post:channels or post:all role. Restoring an archived channel needs the right to manage its team.": "Pentru acțiuni asupra utilizatorilor și pentru a lista canalele private și arhivate, dă contului rolul System Admin. Pentru postare și citirea canalelor, adaugă-l în acele canale sau dă-i rolul post:channels sau post:all. Pentru a restaura un canal arhivat, contul are nevoie de dreptul de a administra echipa.",
       "Get a channel": "Arată un canal",
       "Find quiet channels": "Găsește canalele liniștite",
       "Archive a channel": "Arhivează un canal",
@@ -1253,7 +1750,7 @@
       "Paste the channel ID here": "Lipește aici ID-ul canalului",
       "Post a message in one channel.": "Publică un mesaj într-un canal.",
       "Channel": "Canal",
-      "Message": "Mesaj",
+      "Message": "Mesajul",
       "Post the message": "Publică mesajul",
       "Add a person to a channel.": "Adaugă o persoană într-un canal.",
       "Who": "Cine",
@@ -1272,7 +1769,7 @@
       "Members": "Membri",
       "Username": "Nume de utilizator",
       "Name": "Nume",
-      "Email": "E-mail",
+      "Email": "Email",
       "Active": "Activ",
       "Create an account": "Creează un cont",
       "Make a Mattermost account for someone, with a first password.": "Creează cuiva un cont Mattermost, cu o primă parolă.",
@@ -1288,7 +1785,87 @@
       "List all channels": "Listează toate canalele",
       "Private and archived channels": "Canale private și arhivate",
       "Private": "Privat",
-      "Archived": "Arhivat"
+      "Archived": "Arhivat",
+      "Posts a message to a channel, or as a reply in a thread.": "Postează un mesaj într-un canal sau ca răspuns într-un fir de discuție.",
+      "Finds the user with the email address given.": "Găsește utilizatorul care are o anumită adresă de email.",
+      "Makes a user a member of a channel.": "Face dintr-un utilizator membru al unui canal.",
+      "Removes a user from a channel.": "Scoate un utilizator dintr-un canal.",
+      "Lists a team's public channels, or its archived ones, a page at a time.": "Listează canalele publice ale unei echipe sau pe cele arhivate, câte o pagină.",
+      "Lists the users on the server, a page at a time.": "Listează utilizatorii serverului, câte o pagină.",
+      "Lists the public channels of every team the account belongs to, all pages.": "Listează canalele publice ale tuturor echipelor din care face parte contul, toate paginile.",
+      "Creates a user account.": "Creează un cont de utilizator.",
+      "Deactivates a user so they cannot sign in. Their posts stay.": "Dezactivează un utilizator, ca să nu se mai poată conecta. Postările lui rămân.",
+      "Lets a deactivated user sign in again.": "Permite unui utilizator dezactivat să se conecteze din nou.",
+      "Reads one channel: its name, header and purpose, whether it is archived, and when something was last posted in it.": "Arată un canal: numele, antetul și scopul, dacă este arhivat și când s-a postat ultima oară în el.",
+      "Archives a channel: it leaves the channel list and nobody can post in it. Its messages are kept, and it can be restored.": "Arhivează un canal: dispare din lista de canale și nimeni nu mai poate posta în el. Mesajele se păstrează și canalul poate fi restaurat.",
+      "Brings an archived channel back with its messages and members. Needs the right to manage the team; listing archived channels shows which can be.": "Restaurează un canal arhivat, cu mesajele și membrii lui. Cere dreptul de a administra echipa; lista canalelor arhivate arată ce se poate restaura.",
+      "Changes the header of a channel, the line shown at its top, its purpose, or both. What is left empty stays as it is.": "Schimbă antetul unui canal (rândul afișat sus), scopul lui sau ambele. Ce lași gol rămâne neschimbat.",
+      "Lists the people and bots in a channel, 200 a page, with who administers it and whose account is deactivated.": "Listează persoanele și boții dintr-un canal, câte 200, cu cine îl administrează și ale cui conturi sunt dezactivate.",
+      "Lists every channel on the server, public and private, archived ones too, a page at a time. Needs a system administrator's account.": "Listează toate canalele de pe server, publice și private, inclusiv cele arhivate, câte o pagină. Cere contul unui administrator de sistem.",
+      "You can format it with Markdown.": "Îl poți formata cu Markdown.",
+      "Reply to post": "Răspuns la postarea",
+      "To reply in a thread, give the ID of its first post. Left empty, the message starts a new thread.": "Ca să răspunzi într-un fir, scrie ID-ul primei postări. Dacă lași gol, mesajul începe un fir nou.",
+      "The email address to look up, such as ada@example.org.": "Adresa de email căutată, de exemplu ada@example.org.",
+      "The team's ID, a long code of letters and digits.": "ID-ul echipei, un cod lung din litere și cifre.",
+      "Page": "Pagina",
+      "Only for a long list: the page to show, counting from 0.": "Doar pentru o listă lungă: pagina de arătat, numărând de la 0.",
+      "How many": "Câte",
+      "Channels on each page; 100 if left empty.": "Canale pe pagină; 100 dacă lași gol.",
+      "Archived only": "Doar cele arhivate",
+      "Lists the archived channels instead of the public ones.": "Listează canalele arhivate în locul celor publice.",
+      "Users on each page, at most 200; 100 if left empty.": "Utilizatori pe pagină, cel mult 200; 100 dacă lași gol.",
+      "The name they sign in with, such as ada.example.": "Numele cu care se conectează, cum ar fi ada.example.",
+      "The address of the new account, such as ada@example.org.": "Adresa noului cont, de exemplu ada@example.org.",
+      "Password": "Parola",
+      "The account's first password.": "Prima parolă a contului.",
+      "The person's given name.": "Prenumele persoanei.",
+      "The person's family name.": "Numele de familie al persoanei.",
+      "Quiet since": "Liniște din",
+      "Only channels with nothing posted since this day.": "Doar canalele în care nu s-a postat nimic din această zi încoace.",
+      "A team's ID, to look only there; every team of the account if left empty.": "ID-ul unei echipe, ca să cauți doar în ea; toate echipele contului dacă lași gol.",
+      "New header": "Antetul nou",
+      "Shown at the top of the channel. Markdown works, up to 1024 characters; left empty, it stays.": "Apare în partea de sus a canalului. Merge Markdown, cel mult 1024 de caractere; dacă lași gol, rămâne.",
+      "New purpose": "Scopul nou",
+      "At most 250 characters; left empty, it stays as it is.": "Cel mult 250 de caractere; dacă lași gol, rămâne cum este.",
+      "Channels on each page; 200 if left empty.": "Canale pe pagină; 200 dacă lași gol.",
+      "Pick the channel, or type its ID.": "Alege canalul sau scrie ID-ul lui.",
+      "Person": "Persoana",
+      "Pick the person, or type their user ID.": "Alege persoana sau scrie ID-ul ei de utilizator.",
+      "Lists public, unarchived channels with no post since a day (UTC), longest silent first, at most 500. Join notices count as posts; unused channels are marked.": "Listează canalele publice nearhivate fără postări dintr-o zi (UTC) încoace, întâi cele mai tăcute, cel mult 500. Anunțurile de intrare contează; canalele nefolosite sunt marcate.",
+      "Undoing it turns the account off. Its user name and email address stay taken.": "Anularea dezactivează contul. Numele de utilizator și adresa de e-mail rămân ocupate.",
+      "Find a user by username": "Găsește un utilizator după nume",
+      "List a user's teams": "Listează echipele unui utilizator",
+      "Add a user to a team": "Adaugă un utilizator într-o echipă",
+      "Remove a user from a team": "Scoate un utilizator dintr-o echipă",
+      "Make their Mattermost account": "Fă-i contul Mattermost",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Make the account": "Fă contul",
+      "Team ID": "ID-ul echipei",
+      "The team's ID, as \"List a user's teams\" shows it.": "ID-ul echipei, așa cum îl arată „Listează echipele unui utilizator”.",
+      "Undoing it puts them back in the team, but not in the channels they were in.": "Anularea îl pune înapoi în echipă, dar nu și în canalele în care era.",
+      "Look up the teams of the colleague": "Caută echipele colegului",
+      "Channels of the colleague": "Canalele colegului",
+      "Add them to the same teams": "Adaugă-l în aceleași echipe",
+      "Add them to the same channels": "Adaugă-l în aceleași canale",
+      "Finds the user with the username given, deactivated ones included.": "Găsește utilizatorul cu numele de utilizator dat, inclusiv dacă este dezactivat.",
+      "Makes a user a member of a team. Nothing changes if they are already in it.": "Adaugă un utilizator într-o echipă. Nu se schimbă nimic dacă este deja în ea.",
+      "Takes a user out of a team and its channels. Nothing changes if they are not in it.": "Scoate un utilizator dintr-o echipă și din canalele ei. Nu se schimbă nimic dacă nu este în ea.",
+      "Lists the teams a user is in and the public and private channels they are in there, without direct messages. can_add is false where the members come from a synced group, and for the channels every new member of a team joins by themselves.": "Listează echipele unui utilizator și canalele publice și private în care este, fără mesajele directe. can_add este false când membrii vin dintr-un grup sincronizat și la canalele în care intră singur orice membru nou al echipei.",
+      "a Mattermost server": "un server Mattermost",
+      "Open bot accounts in Mattermost": "Deschide Bot Accounts în Mattermost",
+      "The token of a bot account, or of a user. incentru acts as that account, with its rights.": "Tokenul unui cont de bot sau al unui utilizator. incentru acționează ca acel cont, cu drepturile lui.",
+      "For a bot account: Product menu → Integrations → Bot Accounts → Add Bot Account. For a user: Profile picture → Profile → Security → Personal Access Tokens → Create Token.": "Pentru un cont de bot: Product menu → Integrations → Bot Accounts → Add Bot Account. Pentru un utilizator: Profile picture → Profile → Security → Personal Access Tokens → Create Token.",
+      "A Mattermost system administrator opens System Console → Integrations → Bot Accounts and turns on Enable Bot Account Creation.": "Un administrator de sistem Mattermost deschide System Console → Integrations → Bot Accounts și pornește Enable Bot Account Creation.",
+      "Open the page with the link by the token field, click Add Bot Account, type incentru as the username and create it. Choose the role System Admin to manage users and to see private and archived channels. Otherwise keep Member, and add the bot to the teams and channels it should use; post:channels lets it post in every public channel.": "Deschide pagina cu linkul de lângă câmpul tokenului, apasă Add Bot Account, scrie incentru ca nume de utilizator și creează contul. Alege rolul System Admin ca să gestioneze utilizatori și să vadă canalele private și arhivate. Altfel păstrează Member și adaugă botul în echipele și canalele pe care trebuie să le folosească; post:channels îi permite să posteze în orice canal public.",
+      "Copy the token Mattermost shows when the bot is made: it is shown only once.": "Copiază tokenul pe care Mattermost îl arată când botul este creat: apare o singură dată.",
+      "To use a user's account instead of a bot, an administrator first turns on personal access tokens in System Console → Integrations → Integration Management, and allows them for that user in System Console → User Management → Users → Manage Roles.": "Ca să folosești contul unui utilizator în loc de un bot, un administrator pornește întâi tokenurile personale de acces în System Console → Integrations → Integration Management și le permite pentru acel utilizator în System Console → User Management → Users → Manage Roles.",
+      "Check that the bot account is on and that its token was copied whole, or make a new token for it under Product menu → Integrations → Bot Accounts. For a user's token, check that a system administrator turned on personal access tokens in System Console → Integrations → Integration Management. For user actions the account needs the System Admin role; for posting it must be a member of the channel.": "Verifică dacă contul de bot este pornit și dacă tokenul lui a fost copiat întreg sau creează-i un token nou în Product menu → Integrations → Bot Accounts. Pentru tokenul unui utilizator, verifică dacă un administrator de sistem a pornit tokenurile personale de acces în System Console → Integrations → Integration Management. Pentru acțiuni asupra utilizatorilor, contul are nevoie de rolul System Admin; pentru postare, trebuie să fie membru al canalului.",
+      "Can manage users": "Poate gestiona utilizatorii",
+      "Can't manage users: the role System Admin is missing": "Nu poate gestiona utilizatorii: lipsește rolul System Admin",
+      "Give the account the role System Admin: for a bot under Integrations → Bot Accounts → Edit, for a user in System Console → User Management → Users → Manage Roles.": "Dă-i contului rolul System Admin: pentru un bot, în Integrations → Bot Accounts → Edit; pentru un utilizator, în System Console → User Management → Users → Manage Roles.",
+      "Reached Mattermost": "S-a conectat la Mattermost",
+      "Signed in": "Autentificat"
     }
   },
   "index": {
@@ -1305,7 +1882,8 @@
           "off": "row.delete_at > 0",
           "admin": "row.roles.split(' ').exists(x, x == 'system_admin')",
           "roles": "row.roles.split(' ')",
-          "created": "row.create_at", "updated": "row.update_at"
+          "created": "row.create_at", "updated": "row.update_at",
+          "two_step": "row.two_step"
         }
       },
       {

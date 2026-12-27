@@ -287,7 +287,10 @@ func (a *API) zendesk(r *http.Request, path []string, in map[string]any) (map[st
 				ms = append(ms, m)
 			}
 		}
-		return map[string]any{"group_memberships": ms, "groups": helpdeskGroups, "count": len(ms), "next_page": nil}, nil
+		groups := slices.DeleteFunc(slices.Clone(helpdeskGroups), func(g map[string]any) bool {
+			return !slices.ContainsFunc(ms, func(m membership) bool { return g["id"] == m.Group })
+		})
+		return map[string]any{"group_memberships": ms, "groups": groups, "count": len(ms), "next_page": nil}, nil
 	case "POST group_memberships":
 		m := object(in["group_membership"])
 		uid, gid := number(m["user_id"]), number(m["group_id"])
@@ -313,6 +316,21 @@ func (a *API) zendesk(r *http.Request, path []string, in map[string]any) (map[st
 		return nil, nil
 	case "GET groups":
 		return numberedPage(r, "groups", helpdeskGroups), nil
+	case "GET groups/#":
+		for _, g := range helpdeskGroups {
+			if g["id"] == id {
+				return map[string]any{"group": g}, nil
+			}
+		}
+		return nil, zendeskNotFound
+	case "GET groups/#/users":
+		users := []*helpdeskUser{}
+		for _, m := range a.members {
+			if m.Group == id {
+				users = append(users, a.userByID(m.User))
+			}
+		}
+		return cursorPage(q, "users", users), nil
 	case "GET search", "GET search/count":
 		found, err := a.searchTickets(q.Get("query"))
 		if err != nil {

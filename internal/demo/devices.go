@@ -389,6 +389,12 @@ func (d *Devices) answer(r *http.Request, in map[string]any) map[string]any {
 				return a.show()
 			}
 		}
+	case len(path) == 2 && path[0] == "hardware" && r.Method == http.MethodGet:
+		for _, a := range d.assets {
+			if strconv.Itoa(a.id) == path[1] {
+				return a.show()
+			}
+		}
 	case len(path) == 3 && path[0] == "hardware" && r.Method == http.MethodPost:
 		for _, a := range d.assets {
 			if strconv.Itoa(a.id) == path[1] {

@@ -47,7 +47,7 @@ func TestSomeoneChangesTeamOnTheDemoDirectory(t *testing.T) {
 	plan := func(person, colleague string) (client.TaskPlan, map[string]client.TaskStepView) {
 		t.Helper()
 		p, err := ops.PreviewTask(ctx, changingTask, client.TaskRequest{Inputs: map[string]any{
-			"person": demo.Email(person), "colleague": demo.Email(colleague)}})
+			"person": demo.Email(person), "colleague": demo.Email(colleague)}, Only: []string{demoDirectoryName}})
 		if err != nil || len(p.Blocked) > 0 {
 			t.Fatalf("plan: %v %+v", err, p.Blocked)
 		}

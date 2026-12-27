@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 7,
+  "language": 15,
   "key": "servicenow",
   "name": "ServiceNow",
-  "version": "1.9.0",
+  "version": "1.17.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.",
@@ -69,7 +69,7 @@
     "setup": [
       "Sign in to ServiceNow as an administrator.",
       "Open All → User Administration → Users and click New. Make a user for incentru with a user name and a password, and click Submit.",
-      "Give that user the roles it needs: access to read the tables you query (the test reads the User table), itil to create and update incidents, and user_admin to change users if you use the user actions.",
+      "Give that user the roles it needs: access to read the tables you query (the test reads the User table), itil to create and update incidents, and user_admin to change users if you use the user actions. To give someone the groups of a colleague, it also has to read the tables sys_group_has_role and sys_user_role_contains, which say which groups give administrator rights.",
       "Paste your instance address, the user name and the password here.",
       "To sign in with OAuth instead, open All → System OAuth → Application Registry, click New, choose Create an OAuth API endpoint for external clients, give it a name and click Submit. Paste its client ID and client secret here as well."
     ],
@@ -113,13 +113,57 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "short_description": {"type": "string", "description": "a one-line summary of the incident"},
-          "description": {"type": "string", "description": "the full description"},
-          "caller": {"type": "string", "description": "the person reporting it, by name or user name"},
-          "urgency": {"type": "string", "description": "the urgency, such as 1, 2 or 3"},
-          "impact": {"type": "string", "description": "the impact, such as 1, 2 or 3"},
-          "category": {"type": "string", "description": "the category, such as software or network"},
-          "assignment_group": {"type": "string", "description": "the group to assign it to, by name"}
+          "short_description": {
+            "type": "string",
+            "title": "Short description",
+            "description": "a one-line summary of the incident",
+            "x-help": "One line saying what is wrong."
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "the full description",
+            "x-help": "Everything else the support team should know.",
+            "x-long": true
+          },
+          "caller_id": {
+            "type": "string",
+            "title": "Caller from list",
+            "description": "the sys_id of the person reporting it, used in place of caller; leave category and assignment_group empty with it, and give urgency and impact as numbers",
+            "x-help": "Who reports it. With this, leave Category and Group name empty and give urgency and impact as numbers.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "caller": {
+            "type": "string",
+            "title": "Caller’s name",
+            "description": "the person reporting it, by name or user name",
+            "x-help": "Who reports it, by name or user name; not needed if you picked them from the list."
+          },
+          "urgency": {
+            "type": "string",
+            "title": "Urgency",
+            "description": "the urgency, such as 1, 2 or 3",
+            "x-help": "A number such as 1, 2 or 3, where 1 is the most urgent."
+          },
+          "impact": {
+            "type": "string",
+            "title": "Impact",
+            "description": "the impact, such as 1, 2 or 3",
+            "x-help": "A number such as 1, 2 or 3, where 1 is the widest."
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "description": "the category, such as software or network",
+            "x-help": "Such as software or network."
+          },
+          "assignment_group": {
+            "type": "string",
+            "title": "Group name",
+            "description": "the group to assign it to, by name",
+            "x-help": "The exact name of the group to assign it to."
+          }
         },
         "required": ["short_description"]
       },
@@ -139,7 +183,8 @@
         "urgency": null,
         "impact": null,
         "category": null,
-        "assignment_group": null
+        "assignment_group": null,
+        "caller_id": null
       },
       "require": ["short_description"],
       "requests": [
@@ -148,14 +193,28 @@
           "method": "POST",
           "path": "'/table/incident'",
           "query": {
-            "sysparm_input_display_value": "'true'",
+            "sysparm_input_display_value": "present(input.caller_id) ? 'false' : 'true'",
             "sysparm_display_value": "'true'",
             "sysparm_exclude_reference_link": "'true'"
           },
-          "json": "compact({'short_description': input.short_description, 'description': input.description, 'caller_id': input.caller, 'urgency': present(input.urgency) ? dyn(text(input.urgency)) : null, 'impact': present(input.impact) ? dyn(text(input.impact)) : null, 'category': input.category, 'assignment_group': input.assignment_group})"
+          "json": "compact({'short_description': input.short_description, 'description': input.description, 'caller_id': present(input.caller_id) ? dyn(text(input.caller_id)) : dyn(input.caller), 'urgency': present(input.urgency) ? dyn(text(input.urgency)) : null, 'impact': present(input.impact) ? dyn(text(input.impact)) : null, 'category': input.category, 'assignment_group': input.assignment_group})"
         }
       ],
-      "output": "cel.bind(x, obj(get(r.create.body, 'result')), {'sys_id': get(x, 'sys_id'), 'number': get(x, 'number'), 'state': get(x, 'state'), 'created': true})"
+      "output": "cel.bind(x, obj(get(r.create.body, 'result')), {'sys_id': get(x, 'sys_id'), 'number': get(x, 'number'), 'state': get(x, 'state'), 'created': true})",
+      "checks": [
+        {
+          "if": "present(input.caller_id) && !text(input.caller_id).matches('^[0-9a-f]{32}$')",
+          "error": "'A caller_id is the 32 letters and digits of a user, from find_user or query_table.'"
+        },
+        {
+          "if": "present(input.caller_id) && (present(input.category) || present(input.assignment_group))",
+          "error": "'Give category and assignment_group with a caller name, not with caller_id.'"
+        }
+      ],
+      "preview": {
+        "target": "text(input.short_description)",
+        "rows": "(present(input.caller) ? [{'field': 'Caller', 'before': '', 'after': text(input.caller)}] : []) + (present(input.urgency) ? [{'field': 'Urgency', 'before': '', 'after': text(input.urgency)}] : [])"
+      }
     },
     "update_incident": {
       "title": "Update an incident",
@@ -163,11 +222,39 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "incident": {"type": "string", "description": "the incident number, such as INC0010001, or its sys_id"},
-          "state": {"type": "string", "description": "the new state, such as In Progress or Resolved"},
-          "work_notes": {"type": "string", "description": "a note for the support team only"},
-          "comments": {"type": "string", "description": "a comment visible to the caller"},
-          "assigned_to": {"type": "string", "description": "the person to assign it to, by name or user name"}
+          "incident": {
+            "type": "string",
+            "title": "Incident",
+            "description": "the incident number, such as INC0010001, or its sys_id",
+            "x-help": "Pick the incident, or type its number, such as INC0010001.",
+            "x-kind": "ticket"
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "the new state, such as In Progress or Resolved",
+            "x-help": "The new state, such as In Progress or Resolved."
+          },
+          "work_notes": {
+            "type": "string",
+            "title": "Work note",
+            "description": "a note for the support team only",
+            "x-help": "Seen only by the support team.",
+            "x-long": true
+          },
+          "comments": {
+            "type": "string",
+            "title": "Comment",
+            "description": "a comment visible to the caller",
+            "x-help": "The caller can see it.",
+            "x-long": true
+          },
+          "assigned_to": {
+            "type": "string",
+            "title": "Assigned to",
+            "description": "the person to assign it to, by name or user name",
+            "x-help": "The person’s name or user name."
+          }
         },
         "required": ["incident"]
       },
@@ -224,14 +311,29 @@
     },
     "get_record": {
       "title": "Get a record",
-      "description": "Reads one record of any table by its sys_id, with reference fields shown as readable values.",
+      "description": "Reads one record of any table by its record ID, with reference fields shown as readable values.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "table": {"type": "string", "description": "the table name, such as incident or sys_user"},
-          "sys_id": {"type": "string", "description": "the sys_id of the record"},
-          "fields": {"type": "string", "description": "the fields to return, separated by commas; all when empty"}
+          "table": {
+            "type": "string",
+            "title": "Table",
+            "description": "the table name, such as incident or sys_user",
+            "x-help": "The table’s system name, such as incident or sys_user."
+          },
+          "sys_id": {
+            "type": "string",
+            "title": "Record ID",
+            "description": "the sys_id of the record",
+            "x-help": "The record’s sys_id: 32 letters and digits."
+          },
+          "fields": {
+            "type": "string",
+            "title": "Fields to show",
+            "description": "the fields to return, separated by commas; all when empty",
+            "x-help": "Field names separated by commas; all when left empty."
+          }
         },
         "required": ["table", "sys_id"]
       },
@@ -266,12 +368,44 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "table": {"type": "string", "description": "the table name, such as incident or sys_user"},
-          "query": {"type": "string", "description": "an encoded query, such as active=true^priority=1"},
-          "fields": {"type": "string", "description": "the fields to return, separated by commas; all when empty"},
-          "limit": {"type": "integer", "description": "how many records to return; 100 when empty"},
-          "offset": {"type": "integer", "description": "how many records to skip; 0 when empty"},
-          "display_value": {"type": "string", "description": "true for values as people see them (the default), false for stored values (times in UTC), all for both, each field then an object with display_value and value"}
+          "table": {
+            "type": "string",
+            "title": "Table",
+            "description": "the table name, such as incident or sys_user",
+            "x-help": "The table’s system name, such as incident or sys_user."
+          },
+          "query": {
+            "type": "string",
+            "title": "Filter",
+            "description": "an encoded query, such as active=true^priority=1",
+            "x-help": "A ServiceNow encoded query, such as active=true^priority=1."
+          },
+          "fields": {
+            "type": "string",
+            "title": "Fields to show",
+            "description": "the fields to return, separated by commas; all when empty",
+            "x-help": "Field names separated by commas; all when left empty."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many records to return; 100 when empty",
+            "x-help": "The most records to show; 100 if left empty."
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many records to skip; 0 when empty",
+            "x-help": "Only for a long list: how many records to skip."
+          },
+          "display_value": {
+            "type": "string",
+            "title": "Values to show",
+            "description": "true (default): as people see them; false: stored (UTC); all: objects with both",
+            "x-help": "Shown values when left empty; stored values give times in UTC.",
+            "enum": ["true", "false", "all"],
+            "x-options": {"true": "As people see them", "false": "As stored", "all": "Both"}
+          }
         },
         "required": ["table"]
       },
@@ -320,7 +454,14 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_name_or_email": {"type": "string", "description": "a user name or an email address, such as ada@example.org"}
+          "user_name_or_email": {
+            "type": "string",
+            "title": "Person",
+            "description": "a user name or an email address, such as ada@example.org",
+            "x-help": "Pick the person, or type their user name or email.",
+            "x-kind": "person",
+            "x-field": "login"
+          }
         },
         "required": ["user_name_or_email"]
       },
@@ -365,19 +506,454 @@
       ],
       "output": "cel.bind(xs, objects(get(r.find.body, 'result')), cel.bind(u, size(xs) > 0 ? xs[0] : {}, {'found': size(u) > 0, 'sys_id': get(u, 'sys_id'), 'user_name': get(u, 'user_name'), 'email': get(u, 'email'), 'first_name': get(u, 'first_name'), 'last_name': get(u, 'last_name'), 'department': get(u, 'department'), 'title': get(u, 'title'), 'active': text(get(u, 'active', '')) == 'true'}))"
     },
-    "create_user": {
-      "title": "Create a user",
-      "description": "Creates an active user account.",
+    "list_user_groups": {
+      "title": "List a user's groups",
+      "description": "Lists the active groups a user is in, and whether each gives administrator rights: by its name, or because it, or a group above it, has a role with admin in its name or a role that contains one.",
+      "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_name": {"type": "string", "description": "the user name to sign in with"},
-          "first_name": {"type": "string", "description": "the first name"},
-          "last_name": {"type": "string", "description": "the last name"},
-          "email": {"type": "string", "description": "the email address, such as ada@example.org"},
-          "department": {"type": "string", "description": "the department, by name"},
-          "title": {"type": "string", "description": "the job title"},
-          "manager": {"type": "string", "description": "the manager, by name or user name"}
+          "sys_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the sys_id of the user, as find_user gives it",
+            "x-help": "Whose groups to list.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
+        "required": ["sys_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"name": {"type": "string"}, "admin": {"type": "boolean"}, "id": {"type": "string"}}
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"name": "personal", "admin": "organisational", "id": "identifier"},
+      "require": ["sys_id"],
+      "requests": [
+        {
+          "name": "members",
+          "method": "GET",
+          "path": "'/table/sys_user_grmember'",
+          "query": {
+            "sysparm_query": "'user=' + regexReplace(input.sys_id, '[^0-9a-zA-Z]', '') + '^group.active=true^ORDERBYgroup.name'",
+            "sysparm_fields": "'group,group.name,group.parent,group.parent.parent,group.parent.parent.parent'",
+            "sysparm_limit": "'500'",
+            "sysparm_exclude_reference_link": "'true'"
+          }
+        },
+        {
+          "name": "readable",
+          "when": "size(objects(get(r.members.body, 'result', []))) > 0",
+          "method": "GET",
+          "path": "'/table/sys_group_has_role'",
+          "query": {
+            "sysparm_query": "'role.nameISNOTEMPTY'",
+            "sysparm_fields": "'group,role.name'",
+            "sysparm_limit": "'1'",
+            "sysparm_exclude_reference_link": "'true'"
+          },
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.readable.status == 403.0 || size(objects(get(r.readable.body, 'result', []))) == 0 || !present(objects(r.readable.body.result)[0][?'role.name'].orValue(''))",
+              "error": "'to see which groups give administrator rights, the user incentru signs in with needs to read the table sys_group_has_role'",
+              "code": "permission_denied"
+            }
+          ]
+        },
+        {
+          "name": "contained",
+          "when": "size(objects(get(r.members.body, 'result', []))) > 0",
+          "method": "GET",
+          "path": "'/table/sys_user_role_contains'",
+          "query": {
+            "sysparm_query": "'contains.nameISNOTEMPTY'",
+            "sysparm_fields": "'role,contains.name'",
+            "sysparm_limit": "'1'",
+            "sysparm_exclude_reference_link": "'true'"
+          },
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.contained.status == 403.0 || size(objects(get(r.contained.body, 'result', []))) == 0 || !present(objects(r.contained.body.result)[0][?'contains.name'].orValue(''))",
+              "error": "'to see which groups give administrator rights, the user incentru signs in with needs to read the table sys_user_role_contains'",
+              "code": "permission_denied"
+            }
+          ]
+        },
+        {
+          "name": "holding",
+          "when": "size(objects(get(r.members.body, 'result', []))) > 0",
+          "method": "GET",
+          "path": "'/table/sys_user_role_contains'",
+          "query": {
+            "sysparm_query": "'contains.nameINadmin,security_admin,user_admin'",
+            "sysparm_fields": "'role,role.name'",
+            "sysparm_limit": "'1000'",
+            "sysparm_exclude_reference_link": "'true'"
+          }
+        },
+        {
+          "name": "above",
+          "when": "size(objects(get(r.members.body, 'result', []))) > 0 && size(objects(get(r.holding.body, 'result', [])).map(x, text(get(x, 'role'))).filter(x, x != '').distinct()) > 0",
+          "method": "GET",
+          "path": "'/table/sys_user_role_contains'",
+          "query": {
+            "sysparm_query": "'containsIN' + objects(get(r.holding.body, 'result', [])).map(x, text(get(x, 'role'))).filter(x, x != '').distinct().join(',') + '^role.nameNOT LIKEadmin'",
+            "sysparm_fields": "'role'",
+            "sysparm_limit": "'1000'",
+            "sysparm_exclude_reference_link": "'true'"
+          }
+        },
+        {
+          "name": "admin",
+          "when": "size(objects(get(r.members.body, 'result', []))) > 0",
+          "method": "GET",
+          "path": "'/table/sys_group_has_role'",
+          "query": {
+            "sysparm_query": "'groupIN' + objects(get(r.members.body, 'result', [])).map(g, [text(get(g, 'group')), text(g[?'group.parent'].orValue('')), text(g[?'group.parent.parent'].orValue('')), text(g[?'group.parent.parent.parent'].orValue(''))]).flatten().filter(x, x != '').distinct().join(',') + '^role.nameLIKEadmin' + cel.bind(ids, (objects(get(r.holding.body, 'result', [])).filter(x, !text(x[?'role.name'].orValue('')).contains('admin')).map(x, text(get(x, 'role'))).filter(x, x != '').distinct() + ('above' in r ? objects(get(r.above.body, 'result', [])).map(x, text(get(x, 'role'))).filter(x, x != '').distinct() : [])).distinct(), size(ids) > 0 ? '^ORroleIN' + ids.join(',') : '')",
+            "sysparm_fields": "'group,role.name'",
+            "sysparm_limit": "'1000'",
+            "sysparm_exclude_reference_link": "'true'"
+          }
+        }
+      ],
+      "output": "{'groups': objects(get(r.members.body, 'result', [])).map(g, {'name': text(g[?'group.name'].orValue('')), 'admin': text(g[?'group.name'].orValue('')).matches(r'(?i)(^|[^\\p{L}\\p{N}])([\\p{L}\\p{N}]*admins?\\p{N}*|admin[a-hj-z][\\p{L}\\p{N}]*|[\\p{L}\\p{N}]*administra(t[eo]|do)[\\p{L}\\p{N}]*|owners?|root|wheel|sudo|sudoers|superusers?)($|[^\\p{L}\\p{N}])') || ('admin' in r && objects(get(r.admin.body, 'result', [])).exists(x, text(get(x, 'group')) in [text(get(g, 'group')), text(g[?'group.parent'].orValue('')), text(g[?'group.parent.parent'].orValue('')), text(g[?'group.parent.parent.parent'].orValue(''))])), 'id': text(get(g, 'group'))}), 'count': size(objects(get(r.members.body, 'result', [])))}"
+    },
+    "list_groups": {
+      "title": "List groups",
+      "description": "Lists the active groups, a page at a time. It can also say who is in each group and whether the group gives administrator rights.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "title": "How many",
+            "description": "how many groups to return; 100 when empty",
+            "x-help": "Up to 100; 100 when left empty.",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Next part",
+            "description": "how many records to skip; 0 when empty",
+            "x-help": "Only for a long list: how many records to skip."
+          },
+          "with_members": {
+            "type": "boolean",
+            "title": "With members",
+            "description": "also who is in each group and whether it gives administrator rights; needs read access to the tables sys_group_has_role and sys_user_role_contains",
+            "x-help": "Also show who is in each group, and which groups give administrator rights."
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "group_id": {"type": "string"},
+                "group": {"type": "string"},
+                "synced": {"type": "boolean", "description": "true when LDAP fills the group"},
+                "updated": {"type": "string"},
+                "admin": {
+                  "type": "boolean",
+                  "description": "true when the group, or one above it, has a role with admin in its name or a role that contains one"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {"user": {"type": "string", "description": "the sys_id of the user"}}
+                  }
+                },
+                "members_cut": {"type": "boolean", "description": "true when the group has more people than are listed"}
+              }
+            }
+          },
+          "next_offset": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "group_id": "identifier",
+        "group": "organisational",
+        "synced": "organisational",
+        "updated": "organisational",
+        "admin": "organisational",
+        "user": "identifier",
+        "members_cut": "organisational",
+        "next_offset": "identifier"
+      },
+      "defaults": {"limit": 100, "offset": 0, "with_members": false},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/table/sys_user_group'",
+          "query": {
+            "sysparm_query": "'active=true^ORDERBYsys_id'",
+            "sysparm_fields": "'sys_id,name,source,parent,parent.parent,parent.parent.parent,sys_updated_on'",
+            "sysparm_limit": "math.least(int(input.limit), 100)",
+            "sysparm_offset": "int(input.offset)",
+            "sysparm_exclude_reference_link": "'true'"
+          }
+        },
+        {
+          "name": "readable",
+          "when": "input.with_members == true && size(objects(get(r.list.body, 'result', []))) > 0",
+          "method": "GET",
+          "path": "'/table/sys_group_has_role'",
+          "query": {
+            "sysparm_query": "'role.nameISNOTEMPTY'",
+            "sysparm_fields": "'group,role.name'",
+            "sysparm_limit": "'1'",
+            "sysparm_exclude_reference_link": "'true'"
+          },
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.readable.status == 403.0 || size(objects(get(r.readable.body, 'result', []))) == 0 || !present(objects(r.readable.body.result)[0][?'role.name'].orValue(''))",
+              "error": "'to see which groups give administrator rights, the user incentru signs in with needs to read the table sys_group_has_role'",
+              "code": "permission_denied"
+            }
+          ]
+        },
+        {
+          "name": "contained",
+          "when": "input.with_members == true && size(objects(get(r.list.body, 'result', []))) > 0",
+          "method": "GET",
+          "path": "'/table/sys_user_role_contains'",
+          "query": {
+            "sysparm_query": "'contains.nameISNOTEMPTY'",
+            "sysparm_fields": "'role,contains.name'",
+            "sysparm_limit": "'1'",
+            "sysparm_exclude_reference_link": "'true'"
+          },
+          "ok_status": [403],
+          "after": [
+            {
+              "if": "r.contained.status == 403.0 || size(objects(get(r.contained.body, 'result', []))) == 0 || !present(objects(r.contained.body.result)[0][?'contains.name'].orValue(''))",
+              "error": "'to see which groups give administrator rights, the user incentru signs in with needs to read the table sys_user_role_contains'",
+              "code": "permission_denied"
+            }
+          ]
+        },
+        {
+          "name": "holding",
+          "when": "input.with_members == true && size(objects(get(r.list.body, 'result', []))) > 0",
+          "method": "GET",
+          "path": "'/table/sys_user_role_contains'",
+          "query": {
+            "sysparm_query": "'contains.nameINadmin,security_admin,user_admin'",
+            "sysparm_fields": "'role,role.name'",
+            "sysparm_limit": "'1000'",
+            "sysparm_exclude_reference_link": "'true'"
+          }
+        },
+        {
+          "name": "above",
+          "when": "input.with_members == true && size(objects(get(r.list.body, 'result', []))) > 0 && size(objects(get(r.holding.body, 'result', [])).map(x, text(get(x, 'role'))).filter(x, x != '').distinct()) > 0",
+          "method": "GET",
+          "path": "'/table/sys_user_role_contains'",
+          "query": {
+            "sysparm_query": "'containsIN' + objects(get(r.holding.body, 'result', [])).map(x, text(get(x, 'role'))).filter(x, x != '').distinct().join(',') + '^role.nameNOT LIKEadmin'",
+            "sysparm_fields": "'role'",
+            "sysparm_limit": "'1000'",
+            "sysparm_exclude_reference_link": "'true'"
+          }
+        },
+        {
+          "name": "admin",
+          "when": "input.with_members == true && size(objects(get(r.list.body, 'result', []))) > 0",
+          "for_each": "[0, 25, 50, 75].filter(i, i < size(objects(get(r.list.body, 'result', []))))",
+          "max_items": 4,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/table/sys_group_has_role'",
+          "query": {
+            "sysparm_query": "'groupIN' + objects(get(r.list.body, 'result', [])).slice(int(item), math.least(int(item) + 25, size(objects(get(r.list.body, 'result', []))))).map(g, [text(get(g, 'sys_id')), text(g[?'parent'].orValue('')), text(g[?'parent.parent'].orValue('')), text(g[?'parent.parent.parent'].orValue(''))]).flatten().filter(x, x != '').distinct().join(',') + '^role.nameLIKEadmin' + cel.bind(ids, (objects(get(r.holding.body, 'result', [])).filter(x, !text(x[?'role.name'].orValue('')).contains('admin')).map(x, text(get(x, 'role'))).filter(x, x != '').distinct() + ('above' in r ? objects(get(r.above.body, 'result', [])).map(x, text(get(x, 'role'))).filter(x, x != '').distinct() : [])).distinct(), size(ids) > 0 ? '^ORroleIN' + ids.join(',') : '')",
+            "sysparm_fields": "'group'",
+            "sysparm_limit": "'1000'",
+            "sysparm_exclude_reference_link": "'true'"
+          },
+          "after": [
+            {
+              "if": "r.admin.exists(x, size(objects(get(x.body, 'result', []))) >= 1000)",
+              "error": "'the groups have too many administrator roles to tell which groups give administrator rights'",
+              "code": "permission_denied"
+            }
+          ]
+        },
+        {
+          "name": "members",
+          "when": "input.with_members == true && size(objects(get(r.list.body, 'result', []))) > 0",
+          "for_each": "objects(get(r.list.body, 'result', []))",
+          "max_items": 100,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/table/sys_user_grmember'",
+          "query": {
+            "sysparm_query": "'group=' + text(item.sys_id) + '^ORDERBYsys_id'",
+            "sysparm_fields": "'user'",
+            "sysparm_limit": "'1000'",
+            "sysparm_offset": "page.index == 0 ? '0' : page.cursor",
+            "sysparm_exclude_reference_link": "'true'"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'result', []))",
+            "next": "linkNext(resp, 'sysparm_offset')",
+            "limit": "10000"
+          },
+          "after": [
+            {
+              "if": "r.members.exists(x, size(x.items) > 0) && !r.members.exists(x, size(x.items) > 0 && present(get(x.items[0], 'user')))",
+              "error": "'to see who is in each group, the user incentru signs in with needs to read the field User of the table sys_user_grmember'",
+              "code": "permission_denied"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(gs, objects(get(r.list.body, 'result', [])), {'groups': input.with_members == true ? [0, 25, 50, 75].filter(i, i < size(gs)).map(i, cel.bind(ids, r.admin.filter(x, int(x.item) == i).map(x, objects(get(x.body, 'result', [])).map(y, text(get(y, 'group')))).flatten(), r.members.slice(i, math.least(i + 25, size(gs))).map(x, cel.bind(g, x.item, merge({'group_id': text(get(g, 'sys_id')), 'group': text(get(g, 'name')), 'synced': text(get(g, 'source')).lowerAscii().startsWith('ldap:'), 'updated': present(get(g, 'sys_updated_on')) ? text(get(g, 'sys_updated_on')).replace(' ', 'T') + 'Z' : ''}, {'admin': [text(get(g, 'sys_id')), text(g[?'parent'].orValue('')), text(g[?'parent.parent'].orValue('')), text(g[?'parent.parent.parent'].orValue(''))].exists(p, p != '' && p in ids), 'members': x.items, 'members_cut': x.more || (size(objects(get(x.body, 'result', []))) >= 1000 && !present(get(x, 'headers.link')))}))))).flatten() : gs.map(g, {'group_id': text(get(g, 'sys_id')), 'group': text(get(g, 'name')), 'synced': text(get(g, 'source')).lowerAscii().startsWith('ldap:'), 'updated': present(get(g, 'sys_updated_on')) ? text(get(g, 'sys_updated_on')).replace(' ', 'T') + 'Z' : ''}), 'next_offset': cel.bind(n, linkNext(r.list, 'sysparm_offset'), present(n) ? dyn(int(text(n))) : (size(gs) >= math.least(int(input.limit), 100) ? dyn(int(input.offset) + size(gs)) : null)), 'count': size(gs)})"
+    },
+    "get_group_member": {
+      "title": "See if someone is in a group",
+      "description": "Says whether a user is in a group, with the names of both.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "sys_id": {
+            "type": "string",
+            "title": "Person",
+            "x-kind": "person",
+            "x-field": "id",
+            "description": "the sys_id of the user, as find_user gives it",
+            "x-help": "The person to look for."
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group's sys_id, as list_groups gives it",
+            "x-help": "Pick the group, or paste its sys_id.",
+            "x-kind": "group"
+          }
+        },
+        "required": ["sys_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "sys_id": {"type": "string"},
+          "name": {"type": "string"},
+          "login": {"type": "string"},
+          "group_id": {"type": "string"},
+          "group": {"type": "string"},
+          "member": {"type": "boolean", "description": "true when they are in the group"}
+        }
+      },
+      "classes": {
+        "sys_id": "identifier",
+        "name": "personal",
+        "login": "identifier",
+        "group_id": "identifier",
+        "group": "organisational",
+        "member": "organisational"
+      },
+      "require": ["sys_id", "group_id"],
+      "requests": [
+        {
+          "name": "user",
+          "method": "GET",
+          "path": "'/table/sys_user/' + seg(input.sys_id)",
+          "query": {"sysparm_fields": "'sys_id,name,user_name'"}
+        },
+        {
+          "name": "group",
+          "method": "GET",
+          "path": "'/table/sys_user_group/' + seg(input.group_id)",
+          "query": {"sysparm_fields": "'sys_id,name'"}
+        },
+        {
+          "name": "have",
+          "method": "GET",
+          "path": "'/table/sys_user_grmember'",
+          "query": {
+            "sysparm_query": "'user=' + regexReplace(input.sys_id, '[^0-9a-zA-Z]', '') + '^group=' + regexReplace(input.group_id, '[^0-9a-zA-Z]', '')",
+            "sysparm_fields": "'sys_id'",
+            "sysparm_limit": "'1'",
+            "sysparm_exclude_reference_link": "'true'"
+          }
+        }
+      ],
+      "output": "{'sys_id': text(get(r.user.body, 'result.sys_id')), 'name': text(get(r.user.body, 'result.name')), 'login': text(get(r.user.body, 'result.user_name')), 'group_id': text(get(r.group.body, 'result.sys_id')), 'group': text(get(r.group.body, 'result.name')), 'member': size(objects(get(r.have.body, 'result', []))) > 0}"
+    },
+    "create_user": {
+      "title": "Create a user",
+      "description": "Creates an active user account.",
+      "undo": {"action": "deactivate_user", "input": {"sys_id": "out.sys_id"}},
+      "undo_note": "Undoing it turns the account off. Its user name stays taken.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_name": {
+            "type": "string",
+            "title": "User name",
+            "description": "the user name to sign in with",
+            "x-help": "What they sign in with."
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First name",
+            "description": "the first name",
+            "x-help": "Their first name, such as Ada."
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last name",
+            "description": "the last name",
+            "x-help": "Their last name, such as Example."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "the email address, such as ada@example.org",
+            "x-help": "The new account’s email address."
+          },
+          "department": {
+            "type": "string",
+            "title": "Department",
+            "description": "the department, by name",
+            "x-help": "The exact name of the department."
+          },
+          "title": {
+            "type": "string",
+            "title": "Job title",
+            "description": "the job title",
+            "x-help": "Such as Accountant."
+          },
+          "manager": {
+            "type": "string",
+            "title": "Manager",
+            "description": "the manager, by name or user name",
+            "x-help": "The manager’s name or user name."
+          }
         },
         "required": ["user_name", "first_name", "last_name"]
       },
@@ -401,62 +977,290 @@
     },
     "deactivate_user": {
       "title": "Deactivate a user",
-      "description": "Deactivates a user account and locks it out.",
+      "description": "Deactivates a user account and locks it out. An account that is already deactivated is left as it is.",
       "input_schema": {
         "type": "object",
-        "properties": {"sys_id": {"type": "string", "description": "the sys_id of the user, as find_user gives it"}},
+        "properties": {
+          "sys_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the sys_id of the user, as find_user gives it",
+            "x-help": "Pick the person, or type the sys_id of their account.",
+            "x-kind": "person",
+            "x-field": "id"
+          }
+        },
         "required": ["sys_id"]
       },
-      "output_schema": {"type": "object", "properties": {"sys_id": {"type": "string"}, "active": {"type": "boolean"}}},
-      "classes": {"sys_id": "identifier"},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "sys_id": {"type": "string"},
+          "active": {"type": "boolean"},
+          "changed": {"type": "boolean"},
+          "was_locked_out": {"type": "boolean"}
+        }
+      },
+      "classes": {"sys_id": "identifier", "changed": "organisational", "was_locked_out": "organisational"},
       "require": ["sys_id"],
       "requests": [
         {
+          "name": "before",
+          "method": "GET",
+          "path": "'/table/sys_user/' + seg(input.sys_id)",
+          "query": {"sysparm_fields": "'active,locked_out'"}
+        },
+        {
+          "name": "change",
+          "when": "text(get(r.before.body, 'result.active', '')) == 'true'",
           "method": "PATCH",
           "path": "'/table/sys_user/' + seg(input.sys_id)",
           "json": "{'active': 'false', 'locked_out': 'true'}"
         }
       ],
-      "output": "{'sys_id': input.sys_id, 'active': false}"
+      "output": "{'sys_id': input.sys_id, 'active': false, 'changed': text(get(r.before.body, 'result.active', '')) == 'true', 'was_locked_out': text(get(r.before.body, 'result.locked_out', '')) == 'true'}",
+      "preview": {
+        "read": "get_record",
+        "input": "{'table': 'sys_user', 'sys_id': input.sys_id, 'fields': 'name,user_name,active,locked_out'}",
+        "target": "before == null ? 'User ' + text(input.sys_id) : text(first([get(before, 'record.name'), get(before, 'record.user_name'), input.sys_id]))",
+        "rows": "[{'field': 'Account', 'before': before == null ? '' : (text(get(before, 'record.active', '')) == 'true' ? 'active' : 'deactivated'), 'after': 'deactivated'}]"
+      },
+      "undo": {"action": "reactivate_user", "input": {"sys_id": "input.sys_id", "locked_out": "out.was_locked_out"}}
+    },
+    "reactivate_user": {
+      "title": "Reactivate a user",
+      "description": "Turns a deactivated account back on and unlocks it, unless you choose to keep it locked out. An account already active is left as it is.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "sys_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the sys_id of the user, as find_user gives it",
+            "x-help": "Pick the person, or type the sys_id of their account.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "locked_out": {
+            "type": "boolean",
+            "title": "Keep locked out",
+            "description": "true keeps the account locked out",
+            "x-help": "The account is turned back on but stays locked."
+          }
+        },
+        "required": ["sys_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "sys_id": {"type": "string"},
+          "active": {"type": "boolean"},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "classes": {"sys_id": "identifier", "active": "organisational", "changed": "organisational"},
+      "defaults": {"locked_out": false},
+      "require": ["sys_id"],
+      "requests": [
+        {
+          "name": "before",
+          "method": "GET",
+          "path": "'/table/sys_user/' + seg(input.sys_id)",
+          "query": {"sysparm_fields": "'active,locked_out'"}
+        },
+        {
+          "name": "change",
+          "when": "!(text(get(r.before.body, 'result.active', '')) == 'true')",
+          "method": "PATCH",
+          "path": "'/table/sys_user/' + seg(input.sys_id)",
+          "json": "{'active': 'true', 'locked_out': input.locked_out == true ? 'true' : 'false'}"
+        }
+      ],
+      "output": "{'sys_id': input.sys_id, 'active': true, 'changed': !(text(get(r.before.body, 'result.active', '')) == 'true')}",
+      "preview": {
+        "read": "get_record",
+        "input": "{'table': 'sys_user', 'sys_id': input.sys_id, 'fields': 'name,user_name,active,locked_out'}",
+        "target": "before == null ? 'User ' + text(input.sys_id) : text(first([get(before, 'record.name'), get(before, 'record.user_name'), input.sys_id]))",
+        "rows": "[{'field': 'Account', 'before': before == null ? '' : (text(get(before, 'record.active', '')) == 'true' ? 'active' : 'deactivated'), 'after': 'active'}]"
+      },
+      "undo": "deactivate_user"
+    },
+    "add_to_group": {
+      "title": "Add a user to a group",
+      "description": "Adds a user to a group. Nothing changes if they are already in it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "sys_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the sys_id of the user, as find_user gives it",
+            "x-help": "Who to add to the group.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group's sys_id, as list_groups gives it",
+            "x-help": "Pick the group, or paste its sys_id.",
+            "x-kind": "group"
+          }
+        },
+        "required": ["sys_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string"},
+          "sys_id": {"type": "string"},
+          "added": {"type": "boolean"},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "classes": {"group_id": "identifier", "sys_id": "identifier", "added": "organisational", "changed": "organisational"},
+      "require": ["sys_id", "group_id"],
+      "requests": [
+        {
+          "name": "have",
+          "method": "GET",
+          "path": "'/table/sys_user_grmember'",
+          "query": {
+            "sysparm_query": "'user=' + regexReplace(input.sys_id, '[^0-9a-zA-Z]', '') + '^group=' + regexReplace(input.group_id, '[^0-9a-zA-Z]', '')",
+            "sysparm_fields": "'sys_id'",
+            "sysparm_limit": "'1'",
+            "sysparm_exclude_reference_link": "'true'"
+          }
+        },
+        {
+          "when": "!(size(objects(get(r.have.body, 'result', []))) > 0)",
+          "method": "POST",
+          "path": "'/table/sys_user_grmember'",
+          "json": "{'user': input.sys_id, 'group': input.group_id}"
+        }
+      ],
+      "output": "{'group_id': input.group_id, 'sys_id': input.sys_id, 'added': true, 'changed': !(size(objects(get(r.have.body, 'result', []))) > 0)}",
+      "preview": {
+        "read": "get_group_member",
+        "input": "{'sys_id': input.sys_id, 'group_id': input.group_id}",
+        "target": "before == null ? text(input.sys_id) : (text(before.login) == '' ? before.name : before.name + ' (' + text(before.login) + ')')",
+        "rows": "[{'field': 'Group', 'before': before != null && before.member ? before.group : '', 'after': before == null ? text(input.group_id) : before.group}]"
+      },
+      "undo": "remove_from_group"
+    },
+    "remove_from_group": {
+      "title": "Remove a user from a group",
+      "description": "Removes a user from a group. Nothing changes if they are not in it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "sys_id": {
+            "type": "string",
+            "title": "Person",
+            "description": "the sys_id of the user, as find_user gives it",
+            "x-help": "Who to take out of the group.",
+            "x-kind": "person",
+            "x-field": "id"
+          },
+          "group_id": {
+            "type": "string",
+            "title": "Group",
+            "description": "the group's sys_id, as list_groups gives it",
+            "x-help": "Pick the group, or paste its sys_id.",
+            "x-kind": "group"
+          }
+        },
+        "required": ["sys_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string"},
+          "sys_id": {"type": "string"},
+          "removed": {"type": "boolean"},
+          "changed": {"type": "boolean"}
+        }
+      },
+      "classes": {"group_id": "identifier", "sys_id": "identifier", "removed": "organisational", "changed": "organisational"},
+      "require": ["sys_id", "group_id"],
+      "requests": [
+        {
+          "name": "have",
+          "method": "GET",
+          "path": "'/table/sys_user_grmember'",
+          "query": {
+            "sysparm_query": "'user=' + regexReplace(input.sys_id, '[^0-9a-zA-Z]', '') + '^group=' + regexReplace(input.group_id, '[^0-9a-zA-Z]', '')",
+            "sysparm_fields": "'sys_id'",
+            "sysparm_limit": "'1'",
+            "sysparm_exclude_reference_link": "'true'"
+          }
+        },
+        {
+          "when": "size(objects(get(r.have.body, 'result', []))) > 0",
+          "method": "DELETE",
+          "path": "'/table/sys_user_grmember/' + seg(text(objects(r.have.body.result)[0].sys_id))"
+        }
+      ],
+      "output": "{'group_id': input.group_id, 'sys_id': input.sys_id, 'removed': true, 'changed': size(objects(get(r.have.body, 'result', []))) > 0}",
+      "preview": {
+        "read": "get_group_member",
+        "input": "{'sys_id': input.sys_id, 'group_id': input.group_id}",
+        "target": "before == null ? text(input.sys_id) : (text(before.login) == '' ? before.name : before.name + ' (' + text(before.login) + ')')",
+        "rows": "[{'field': 'Group', 'before': before == null ? text(input.group_id) : (before.member ? before.group : ''), 'after': ''}]"
+      },
+      "undo": "add_to_group"
     },
     "update_records": {
       "title": "Update several records",
-      "description": "Assigns up to 100 records of one table, such as incidents, problems or catalog tasks, to a person or group, or changes their state or priority, or adds a work note to each. Names are given as ServiceNow shows them, such as Beth Example or Service Desk. ServiceNow may work out an incident's priority from its impact and urgency instead, and resolving or closing may need close notes; the result shows the values each record ended with.",
+      "description": "Updates up to 100 records of one table, by display names. Priority may follow impact and urgency, resolving may need close notes; check the results.",
       "input_schema": {
         "type": "object",
         "properties": {
           "table": {
             "type": "string",
-            "description": "the table, such as incident, problem, change_request or sc_task; incident when empty"
+            "title": "Table",
+            "description": "the table, such as incident, problem, change_request or sc_task; incident when empty",
+            "x-help": "Such as incident, problem, change_request or sc_task; incidents when left empty."
           },
           "sys_ids": {
             "type": "array",
-            "items": {
-              "type": "string"
-            },
+            "title": "Record IDs",
+            "description": "the records' sys_ids, from Query a table or List breached SLAs; at most 100",
+            "x-help": "The sys_id of each record, at most 100.",
+            "items": {"type": "string"},
             "minItems": 1,
-            "maxItems": 100,
-            "description": "the records' sys_ids, from Query a table or List breached SLAs; at most 100"
+            "maxItems": 100
           },
           "assigned_to": {
             "type": "string",
-            "description": "the person to assign them to, by name or user name"
+            "title": "Assigned to",
+            "description": "the person to assign them to, by name or user name",
+            "x-help": "The person’s name, such as Beth Example, or their user name."
           },
           "assignment_group": {
             "type": "string",
-            "description": "the group to assign them to, by name"
+            "title": "Group name",
+            "description": "the group to assign them to, by name",
+            "x-help": "The group’s name, such as Service Desk."
           },
           "state": {
             "type": "string",
-            "description": "the new state, such as In Progress or Resolved"
+            "title": "State",
+            "description": "the new state, such as In Progress or Resolved",
+            "x-help": "The new state, such as In Progress or Resolved."
           },
           "priority": {
             "type": "string",
-            "description": "the new priority, such as 2 - High"
+            "title": "Priority",
+            "description": "the new priority, such as 2 - High",
+            "x-help": "As ServiceNow shows it, such as 2 - High."
           },
           "work_notes": {
             "type": "string",
-            "description": "a note for the support team, added to each record"
+            "title": "Work note",
+            "description": "a note for the support team, added to each record",
+            "x-help": "Added to each record; seen only by the support team.",
+            "x-long": true
           }
         }
       },
@@ -574,22 +1378,28 @@
     },
     "breached_slas": {
       "title": "List breached SLAs",
-      "description": "Lists the SLAs that are breached and still running, oldest deadline first, with the record they belong to, who it is assigned to, the deadline in UTC and how much of the SLA's time has been used, over 100 percent once breached.",
+      "description": "Lists breached SLAs still running, oldest deadline first, with record, assignee, deadline (UTC) and percent of SLA time used (over 100).",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "table": {
             "type": "string",
-            "description": "only records of this table, such as incident; all when empty"
+            "title": "Table",
+            "description": "only records of this table, such as incident; all when empty",
+            "x-help": "Only records of this table, such as incident; all when left empty."
           },
           "assignment_group": {
             "type": "string",
-            "description": "only records assigned to this group, by name; all when empty"
+            "title": "Group name",
+            "description": "only records assigned to this group, by name; all when empty",
+            "x-help": "Only records of this group; all when left empty."
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 100 when empty",
+            "x-help": "Up to 1000; 100 when left empty.",
             "minimum": 1,
             "maximum": 1000
           }
@@ -695,22 +1505,29 @@
     },
     "survey_results": {
       "title": "List survey answers",
-      "description": "Lists answers to ServiceNow surveys, such as the customer satisfaction survey, newest first: the question, the answer and the record the survey was about.",
+      "description": "Lists survey answers, such as customer satisfaction, newest first: the question, the answer and the record the survey was about.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "survey": {
             "type": "string",
-            "description": "only answers to this survey, by name, such as Customer Satisfaction Survey; all when empty"
+            "title": "Survey name",
+            "description": "only answers to this survey, by name, such as Customer Satisfaction Survey; all when empty",
+            "x-help": "Such as Customer Satisfaction Survey; all surveys when left empty."
           },
           "since": {
             "type": "string",
-            "description": "only answers given on or after this day, a date such as 2026-12-01; all when empty"
+            "title": "Since",
+            "description": "only answers given on or after this day; all when empty",
+            "x-help": "Answers from this day on; all when left empty.",
+            "format": "date"
           },
           "max": {
             "type": "integer",
+            "title": "How many",
             "description": "the most to list; 100 when empty",
+            "x-help": "Up to 1000; 100 when left empty.",
             "minimum": 1,
             "maximum": 1000
           }
@@ -817,21 +1634,26 @@
         "properties": {
           "from": {
             "type": "string",
-            "description": "the first day, a date such as 2026-12-01"
+            "title": "From",
+            "description": "the first day",
+            "x-help": "The first day of the period.",
+            "format": "date"
           },
           "to": {
             "type": "string",
-            "description": "the last day, included, a date such as 2026-12-31"
+            "title": "To",
+            "description": "the last day, included",
+            "x-help": "The last day of the period, included.",
+            "format": "date"
           },
           "table": {
             "type": "string",
-            "description": "the table to count, such as incident or sc_req_item; incident when empty"
+            "title": "Table",
+            "description": "the table to count, such as incident or sc_req_item; incident when empty",
+            "x-help": "Such as incident or sc_req_item; incidents when left empty."
           }
         },
-        "required": [
-          "from",
-          "to"
-        ]
+        "required": ["from", "to"]
       },
       "output_schema": {
         "type": "object",
@@ -935,10 +1757,33 @@
         "name": "probe",
         "method": "GET",
         "path": "'/table/sys_user'",
-        "query": {"sysparm_limit": "'1'", "sysparm_fields": "'sys_id'"}
+        "query": {
+          "sysparm_limit": "'1'",
+          "sysparm_fields": "'sys_id'"
+        }
+      },
+      {
+        "name": "incidents",
+        "method": "GET",
+        "path": "'/table/incident'",
+        "query": {
+          "sysparm_limit": "'1'",
+          "sysparm_fields": "'sys_id'"
+        },
+        "optional": true
+      },
+      {
+        "name": "members",
+        "method": "GET",
+        "path": "'/table/sys_user_grmember'",
+        "query": {
+          "sysparm_limit": "'1'",
+          "sysparm_fields": "'sys_id'"
+        },
+        "optional": true
       }
     ],
-    "output": "{'ok': true}"
+    "output": "{'ok': true, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached ServiceNow', 'detail': host(text(conn.base_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in', 'detail': text(first([conn.username, conn.client_id]))}] + ((has(r.incidents) && r.incidents.status == 200) || (has(r.incidents) && r.incidents.status == 403) ? [probe('allow.incidents', (has(r.incidents) && r.incidents.status == 200), 'Can see incidents', \"Can't see or change incidents: the role itil is missing\", 'In ServiceNow, open All → User Administration → Users, open the account and add the role itil under Roles.', ['create_incident', 'update_incident'])] : []) + ((has(r.members) && r.members.status == 200) || (has(r.members) && r.members.status == 403) ? [probe('allow.groups', (has(r.members) && r.members.status == 200), 'Can see group members', \"Can't see or change group members: the account may not read the table sys_user_grmember\", 'In ServiceNow, open All → User Administration → Users, open the account and add the role user_admin under Roles.', ['list_user_groups', 'add_to_group', 'remove_from_group'])] : [])}"
   },
   "tasks": [
     {
@@ -948,14 +1793,85 @@
       "actions": [
         "query_table",
         "get_record"
+      ],
+      "description": "List the open incidents, highest priority first, with who has each one.",
+      "family": "helpdesk",
+      "steps": [
+        {
+          "key": "find",
+          "title": "List the open incidents",
+          "action": "query_table",
+          "input": {
+            "table": "'incident'",
+            "query": "'active=true^ORDERBYpriority^ORDERBYsys_created_on'",
+            "fields": "'number,short_description,priority,state,assigned_to,assignment_group,sys_created_on'",
+            "limit": "100"
+          },
+          "show": {
+            "label": "Open incidents (at most 100)",
+            "rows": "out.records",
+            "columns": [
+              {"label": "Incident", "value": "row.number"},
+              {"label": "Short description", "value": "row.short_description"},
+              {"label": "Priority", "value": "row.priority"},
+              {"label": "State", "value": "row.state"},
+              {
+                "label": "Assigned to",
+                "value": "text(get(row, 'assigned_to', '')) == '' ? 'nobody' : text(get(row, 'assigned_to', ''))"
+              },
+              {"label": "Group", "value": "text(get(row, 'assignment_group', ''))"},
+              {"label": "Opened", "value": "row.sys_created_on"}
+            ]
+          }
+        }
       ]
     },
     {
       "key": "todays_incidents",
-      "title": "Summarise today's incidents",
+      "title": "Summarise a day's incidents",
       "request": "In {system}, summarise the incidents opened today and what they are about.",
       "actions": [
         "query_table"
+      ],
+      "description": "List the incidents opened on a day, with what each is about and who has it.",
+      "family": "helpdesk",
+      "inputs": [
+        {
+          "key": "day",
+          "label": "Opened on",
+          "help": "Today's date shows what came in today.",
+          "type": "date",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "List the incidents opened that day",
+          "action": "query_table",
+          "input": {
+            "table": "'incident'",
+            "query": "'sys_created_onBETWEENjavascript:gs.dateGenerate(\\'' + (input.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') ? input.day : '1900-01-01') + '\\',\\'00:00:00\\')@javascript:gs.dateGenerate(\\'' + (input.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') ? input.day : '1900-01-01') + '\\',\\'23:59:59\\')^ORDERBYsys_created_on'",
+            "fields": "'number,short_description,priority,state,assigned_to,assignment_group,sys_created_on'",
+            "limit": "100"
+          },
+          "show": {
+            "label": "Incidents opened that day (at most 100)",
+            "rows": "out.records",
+            "columns": [
+              {"label": "Incident", "value": "row.number"},
+              {"label": "Short description", "value": "row.short_description"},
+              {"label": "Priority", "value": "row.priority"},
+              {"label": "State", "value": "row.state"},
+              {
+                "label": "Assigned to",
+                "value": "text(get(row, 'assigned_to', '')) == '' ? 'nobody' : text(get(row, 'assigned_to', ''))"
+              },
+              {"label": "Group", "value": "text(get(row, 'assignment_group', ''))"},
+              {"label": "Opened", "value": "row.sys_created_on"}
+            ]
+          }
+        }
       ]
     },
     {
@@ -965,6 +1881,72 @@
       "actions": [
         "find_user",
         "create_incident"
+      ],
+      "description": "Open an incident for the person who reports it. ServiceNow may email them. It cannot be undone.",
+      "family": "helpdesk",
+      "inputs": [
+        {
+          "key": "short_description",
+          "label": "What is wrong",
+          "help": "In one line, such as The printer on floor 2 does not print.",
+          "type": "text",
+          "required": true
+        },
+        {"key": "description", "label": "More about it", "type": "long_text"},
+        {
+          "key": "caller",
+          "label": "Who reports it",
+          "help": "Their email address, user name or full name.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "urgency",
+          "label": "Urgency",
+          "type": "choice",
+          "options": [
+            {"value": "1", "label": "High"},
+            {"value": "2", "label": "Medium"},
+            {"value": "3", "label": "Low"}
+          ],
+          "default": "3"
+        }
+      ],
+      "steps": [
+        {
+          "key": "caller",
+          "title": "Find who reports it",
+          "action": "query_table",
+          "input": {
+            "table": "'sys_user'",
+            "query": "cel.bind(q, input.caller.replace('^', '').replace('\\r', ' ').replace('\\n', ' ').trim(), q == '' || q.lowerAscii().contains('javascript:') ? 'sys_id=-1' : 'active=true^email=' + q + '^ORuser_name=' + q + '^ORname=' + q)",
+            "fields": "'sys_id,name,user_name,email'",
+            "limit": "10"
+          },
+          "expect": "size(out.records) == 1",
+          "show": {
+            "label": "People found: exactly one is needed",
+            "rows": "out.records",
+            "columns": [
+              {"label": "Name", "value": "row.name"},
+              {"label": "User name", "value": "row.user_name"},
+              {"label": "Email", "value": "row.email"}
+            ]
+          }
+        },
+        {
+          "key": "open",
+          "title": "Open the incident",
+          "action": "create_incident",
+          "when": "steps.caller.ok",
+          "input": {
+            "short_description": "input.short_description",
+            "description": "input.description.trim() == '' ? dyn(null) : dyn(input.description)",
+            "caller": "steps.caller.out.records[0].name",
+            "caller_id": "steps.caller.out.records[0].sys_id",
+            "urgency": "input.urgency"
+          }
+        }
       ]
     },
     {
@@ -974,6 +1956,40 @@
       "actions": [
         "find_user",
         "deactivate_user"
+      ],
+      "description": "Turn off the account of someone who left, and show the incidents they still have. It can be undone.",
+      "family": "people",
+      "inputs": [{"key": "person", "label": "Who left", "type": "person", "required": true}],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the open incidents assigned to them",
+          "action": "query_table",
+          "when": "input.person.id != ''",
+          "input": {
+            "table": "'incident'",
+            "query": "'active=true^assigned_to=' + input.person.id.replace('^', '')",
+            "fields": "'sys_id,number,short_description,state,priority'",
+            "limit": "100"
+          },
+          "show": {
+            "label": "Their open incidents",
+            "rows": "out.records",
+            "columns": [
+              {"label": "Incident", "value": "row.number"},
+              {"label": "Short description", "value": "row.short_description"},
+              {"label": "State", "value": "row.state"},
+              {"label": "Priority", "value": "row.priority"}
+            ]
+          }
+        },
+        {
+          "key": "deactivate",
+          "title": "Turn off their account",
+          "action": "deactivate_user",
+          "input": {"sys_id": "input.person.id"},
+          "after_failure": true
+        }
       ]
     },
     {
@@ -1100,12 +2116,123 @@
           }
         }
       ]
+    },
+    {
+      "key": "joining",
+      "title": "Make their ServiceNow account",
+      "recipe": "someone_joining",
+      "sign_in": "trimRight(conn.base_url, '/')",
+      "steps": [
+        {
+          "key": "login",
+          "title": "Check that the login is free",
+          "action": "find_user",
+          "input": {"user_name_or_email": "input.login"},
+          "taken": "out.found ? input.login : ''"
+        },
+        {
+          "key": "email",
+          "title": "Check that the email address is free",
+          "action": "find_user",
+          "input": {"user_name_or_email": "input.email"},
+          "taken": "out.found ? input.email : ''"
+        },
+        {
+          "key": "access",
+          "title": "Look up the groups of the colleague",
+          "action": "list_user_groups",
+          "input": {"sys_id": "input.colleague.id"},
+          "when": "input.colleague.found",
+          "optional": true,
+          "show": {
+            "label": "Groups of the colleague",
+            "rows": "out.groups",
+            "columns": [
+              {"label": "Group", "value": "row.name"},
+              {"label": "Administrator rights", "value": "row.admin ? 'yes' : 'no'"}
+            ]
+          }
+        },
+        {
+          "key": "create",
+          "title": "Make the account, without a password",
+          "action": "create_user",
+          "input": {
+            "user_name": "input.login",
+            "first_name": "input.first_name",
+            "last_name": "present(input.last_name) ? input.last_name : '-'",
+            "email": "input.email"
+          }
+        },
+        {
+          "key": "groups",
+          "title": "Add them to the same groups",
+          "action": "add_to_group",
+          "input": {"group_id": "item.id", "sys_id": "steps.create.out.sys_id"},
+          "each": "get(steps.access, 'out.groups', []).filter(g, !g.admin)",
+          "optional": true
+        },
+        {
+          "key": "admin",
+          "title": "Give them administrator rights",
+          "action": "add_to_group",
+          "input": {"group_id": "item.id", "sys_id": "steps.create.out.sys_id"},
+          "each": "get(steps.access, 'out.groups', []).filter(g, g.admin)",
+          "optional": true,
+          "off": true,
+          "admin": true
+        }
+      ]
+    },
+    {
+      "key": "changing",
+      "title": "Change their groups",
+      "recipe": "changing_team",
+      "steps": [
+        {
+          "key": "leave",
+          "title": "Take them out of the old team's groups",
+          "action": "remove_from_group",
+          "each": "input.person.old_groups",
+          "optional": true,
+          "input": {"sys_id": "input.person.id", "group_id": "item"}
+        },
+        {
+          "key": "leave_admin",
+          "title": "Take away their administrator rights",
+          "action": "remove_from_group",
+          "each": "input.person.old_admin_groups",
+          "optional": true,
+          "after_failure": true,
+          "input": {"sys_id": "input.person.id", "group_id": "item"}
+        },
+        {
+          "key": "join",
+          "title": "Add them to the new team's groups",
+          "action": "add_to_group",
+          "each": "input.person.new_groups",
+          "optional": true,
+          "after_failure": true,
+          "input": {"sys_id": "input.person.id", "group_id": "item"}
+        },
+        {
+          "key": "join_admin",
+          "title": "Give them administrator rights",
+          "action": "add_to_group",
+          "each": "input.person.new_admin_groups",
+          "optional": true,
+          "off": true,
+          "admin": true,
+          "after_failure": true,
+          "input": {"sys_id": "input.person.id", "group_id": "item"}
+        }
+      ]
     }
   ],
   "translations": {
     "ro": {
       "Tickets past their deadline": "Tichete cu termenul depășit",
-      "{count} tickets in {system} are past their deadline": "{count} tichete din {system} și-au depășit termenul",
+      "Tickets in {system} that are past their deadline: {count}": "Tichete din {system} care și-au depășit termenul: {count}",
       "Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.": "Deschide și actualizează incidente ServiceNow, actualizează înregistrări în bloc, vezi SLA-urile depășite și răspunsurile la sondaje, interoghează orice tabel și administrează utilizatori.",
       "Instance address": "Adresa instanței",
       "The address of your ServiceNow instance, as you open it in a browser.": "Adresa instanței tale ServiceNow, așa cum o deschizi în browser.",
@@ -1125,7 +2252,6 @@
       "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
       "Sign in to ServiceNow as an administrator.": "Autentifică-te în ServiceNow ca administrator.",
       "Open All → User Administration → Users and click New. Make a user for incentru with a user name and a password, and click Submit.": "Deschide All → User Administration → Users și apasă New. Creează un utilizator pentru incentru cu nume de utilizator și parolă și apasă Submit.",
-      "Give that user the roles it needs: access to read the tables you query (the test reads the User table), itil to create and update incidents, and user_admin to change users if you use the user actions.": "Dă-i acelui utilizator rolurile de care are nevoie: acces la citirea tabelelor pe care le interoghezi (testul citește tabelul User), itil pentru a crea și actualiza incidente și user_admin pentru a modifica utilizatori, dacă folosești acțiunile pentru utilizatori.",
       "Paste your instance address, the user name and the password here.": "Lipește aici adresa instanței, numele de utilizator și parola.",
       "To sign in with OAuth instead, open All → System OAuth → Application Registry, click New, choose Create an OAuth API endpoint for external clients, give it a name and click Submit. Paste its client ID and client secret here as well.": "Ca să te autentifici cu OAuth în schimb, deschide All → System OAuth → Application Registry, apasă New, alege Create an OAuth API endpoint for external clients, dă-i un nume și apasă Submit. Lipește aici și ID-ul și secretul clientului.",
       "ServiceNow did not accept the sign-in, or the account may not read the User table.": "ServiceNow nu a acceptat autentificarea sau este posibil ca contul să nu poată citi tabelul User.",
@@ -1136,7 +2262,6 @@
       "Check the instance address: it is the one you open ServiceNow at, such as https://example.service-now.com. A hibernating developer instance must be woken first.": "Verifică adresa instanței: este cea la care deschizi ServiceNow, de exemplu https://example.service-now.com. O instanță de dezvoltare aflată în hibernare trebuie trezită mai întâi.",
       "Summarise open incidents": "Rezumă incidentele deschise",
       "In {system}, summarise the open incidents with the highest priority and say which have nobody assigned.": "În {system}, rezumă incidentele deschise cu cea mai mare prioritate și spune-mi care nu au pe nimeni alocat.",
-      "Summarise today's incidents": "Rezumă incidentele de azi",
       "In {system}, summarise the incidents opened today and what they are about.": "În {system}, rezumă incidentele deschise azi și despre ce sunt.",
       "Report a problem": "Raportează o problemă",
       "In {system}, open an incident saying the printer on the second floor doesn't print, reported by jordan@example.org.": "În {system}, deschide un incident care spune că imprimanta de la etajul al doilea nu printează, raportat de jordan@example.org.",
@@ -1179,7 +2304,165 @@
       "Solved": "Rezolvate",
       "Opened": "Deschise",
       "Count the tickets": "Numără tichetele",
-      "Count tickets": "Numără tichetele"
+      "Count tickets": "Numără tichetele",
+      "List the open incidents, highest priority first, with who has each one.": "Listează incidentele deschise, cele mai prioritare întâi, cu cine se ocupă de fiecare.",
+      "List the open incidents": "Listează incidentele deschise",
+      "Open incidents (at most 100)": "Incidente deschise (cel mult 100)",
+      "Group": "Grup",
+      "Summarise a day's incidents": "Rezumă incidentele dintr-o zi",
+      "List the incidents opened on a day, with what each is about and who has it.": "Listează incidentele deschise într-o zi, cu subiectul fiecăruia și cine se ocupă de el.",
+      "Opened on": "Deschise în ziua",
+      "Today's date shows what came in today.": "Data de azi arată ce a venit azi.",
+      "List the incidents opened that day": "Listează incidentele din ziua aceea",
+      "Incidents opened that day (at most 100)": "Incidente deschise în ziua aceea (cel mult 100)",
+      "Open an incident for the person who reports it. ServiceNow may email them. It cannot be undone.": "Deschide un incident pentru cine îl raportează. ServiceNow îi poate trimite un e-mail. Nu se poate anula.",
+      "What is wrong": "Ce nu merge",
+      "In one line, such as The printer on floor 2 does not print.": "Pe un rând, de exemplu Imprimanta de la etajul 2 nu tipărește.",
+      "More about it": "Detalii",
+      "Who reports it": "Cine raportează",
+      "Their email address, user name or full name.": "Adresa de e-mail, numele de utilizator sau numele complet.",
+      "Urgency": "Urgență",
+      "High": "Ridicată",
+      "Medium": "Medie",
+      "Low": "Scăzută",
+      "Find who reports it": "Găsește cine raportează",
+      "People found: exactly one is needed": "Persoane găsite: trebuie exact una",
+      "Name": "Nume",
+      "Email": "E-mail",
+      "Open the incident": "Deschide incidentul",
+      "Turn off the account of someone who left, and show the incidents they still have. It can be undone.": "Dezactivează contul cuiva care a plecat și arată incidentele pe care le mai are. Se poate anula.",
+      "Who left": "Cine a plecat",
+      "Account": "Cont",
+      "active": "activ",
+      "deactivated": "dezactivat",
+      "Reactivate a user": "Reactivează un utilizator",
+      "How many": "Câte",
+      "Up to 1000; 100 when left empty.": "Cel mult 1000; 100 dacă nu completezi.",
+      "Table": "Tabelul",
+      "Such as incident or sc_req_item; incidents when left empty.": "De exemplu incident sau sc_req_item; incidentele dacă nu completezi.",
+      "The table’s system name, such as incident or sys_user.": "Numele de sistem al tabelului, de exemplu incident sau sys_user.",
+      "Fields to show": "Câmpurile de afișat",
+      "Field names separated by commas; all when left empty.": "Numele câmpurilor, separate prin virgulă; toate dacă nu completezi.",
+      "One line saying what is wrong.": "Un rând despre ce nu merge.",
+      "Description": "Descrierea",
+      "Everything else the support team should know.": "Tot ce mai trebuie să știe echipa de suport.",
+      "Caller from list": "Solicitant din listă",
+      "Caller’s name": "Numele solicitantului",
+      "Who reports it, by name or user name; not needed if you picked them from the list.": "Cine raportează, după nume sau nume de utilizator; nu e nevoie dacă l-ai ales din listă.",
+      "A number such as 1, 2 or 3, where 1 is the most urgent.": "Un număr, de exemplu 1, 2 sau 3; 1 e cel mai urgent.",
+      "Impact": "Impactul",
+      "A number such as 1, 2 or 3, where 1 is the widest.": "Un număr, de exemplu 1, 2 sau 3; 1 e impactul cel mai mare.",
+      "Category": "Categoria",
+      "Such as software or network.": "De exemplu software sau network.",
+      "Group name": "Numele grupului",
+      "The exact name of the group to assign it to.": "Numele exact al grupului care îl preia.",
+      "Pick the incident, or type its number, such as INC0010001.": "Alege incidentul sau scrie numărul lui, de exemplu INC0010001.",
+      "The new state, such as In Progress or Resolved.": "Starea nouă, de exemplu In Progress sau Resolved.",
+      "Seen only by the support team.": "O vede doar echipa de suport.",
+      "Comment": "Comentariu",
+      "The caller can see it.": "Îl vede și solicitantul.",
+      "The person’s name or user name.": "Numele sau numele de utilizator al persoanei.",
+      "Record ID": "ID-ul înregistrării",
+      "The record’s sys_id: 32 letters and digits.": "sys_id-ul înregistrării: 32 de litere și cifre.",
+      "Filter": "Filtru",
+      "A ServiceNow encoded query, such as active=true^priority=1.": "O interogare codificată ServiceNow, de exemplu active=true^priority=1.",
+      "Next part": "Partea următoare",
+      "Only for a long list: how many records to skip.": "Doar pentru o listă lungă: câte înregistrări să sari.",
+      "Values to show": "Valorile afișate",
+      "Shown values when left empty; stored values give times in UTC.": "Cele afișate dacă nu alegi; cele stocate au orele în UTC.",
+      "As people see them": "Cum le văd oamenii",
+      "As stored": "Cum sunt stocate",
+      "Both": "Ambele",
+      "Person": "Persoana",
+      "Pick the person, or type their user name or email.": "Alege persoana sau scrie numele de utilizator ori e-mailul.",
+      "What they sign in with.": "Numele cu care se autentifică.",
+      "First name": "Prenume",
+      "Their first name, such as Ada.": "Prenumele, de exemplu Ada.",
+      "Last name": "Nume de familie",
+      "Their last name, such as Example.": "Numele de familie, de exemplu Example.",
+      "The new account’s email address.": "Adresa de e-mail a contului nou.",
+      "Department": "Departamentul",
+      "The exact name of the department.": "Numele exact al departamentului.",
+      "Job title": "Funcția",
+      "Such as Accountant.": "De exemplu Contabil.",
+      "Manager": "Managerul",
+      "The manager’s name or user name.": "Numele sau numele de utilizator al managerului.",
+      "Pick the person, or type the sys_id of their account.": "Alege persoana sau scrie sys_id-ul contului.",
+      "Keep locked out": "Păstrează blocat",
+      "The account is turned back on but stays locked.": "Contul e reactivat, dar rămâne blocat.",
+      "Such as incident, problem, change_request or sc_task; incidents when left empty.": "De exemplu incident, problem, change_request sau sc_task; incidentele dacă nu completezi.",
+      "Record IDs": "ID-urile înregistrărilor",
+      "The sys_id of each record, at most 100.": "sys_id-ul fiecărei înregistrări, cel mult 100.",
+      "The person’s name, such as Beth Example, or their user name.": "Numele persoanei, de exemplu Beth Example, sau numele de utilizator.",
+      "The group’s name, such as Service Desk.": "Numele grupului, de exemplu Service Desk.",
+      "As ServiceNow shows it, such as 2 - High.": "Cum o arată ServiceNow, de exemplu 2 - High.",
+      "Added to each record; seen only by the support team.": "Se adaugă la fiecare înregistrare; o vede doar echipa de suport.",
+      "Updates up to 100 records of one table, by display names. Priority may follow impact and urgency, resolving may need close notes; check the results.": "Modifică până la 100 de înregistrări dintr-un tabel, după numele afișate. Prioritatea și rezolvarea pot depinde de alte câmpuri; verifică rezultatul.",
+      "Only records of this table, such as incident; all when left empty.": "Doar înregistrările din acest tabel, de exemplu incident; toate dacă nu completezi.",
+      "Only records of this group; all when left empty.": "Doar înregistrările acestui grup; toate dacă nu completezi.",
+      "Lists breached SLAs still running, oldest deadline first, with record, assignee, deadline (UTC) and percent of SLA time used (over 100).": "Listează SLA-urile depășite și încă active, de la cel mai vechi termen: înregistrare, responsabil, termen (UTC) și procentul din timp folosit.",
+      "Survey name": "Numele sondajului",
+      "Such as Customer Satisfaction Survey; all surveys when left empty.": "De exemplu Customer Satisfaction Survey; toate dacă nu completezi.",
+      "Since": "Începând cu",
+      "Answers from this day on; all when left empty.": "Răspunsuri din această zi; toate dacă nu completezi.",
+      "Lists survey answers, such as customer satisfaction, newest first: the question, the answer and the record the survey was about.": "Listează răspunsurile la sondaje, cum ar fi satisfacția clienților, cele noi primele: întrebarea, răspunsul și înregistrarea vizată.",
+      "From": "De la",
+      "The first day of the period.": "Prima zi a perioadei.",
+      "To": "Până la",
+      "The last day of the period, included.": "Ultima zi a perioadei, inclusă.",
+      "Opens a new incident.": "Deschide un incident nou.",
+      "Changes the state of an incident, adds a work note or a comment, or assigns it.": "Schimbă starea unui incident, adaugă o notă de lucru sau un comentariu ori îl atribuie.",
+      "Lists records of any table that match an encoded query, a page at a time, with values as people see them, or as stored.": "Listează câte o pagină înregistrările dintr-un tabel care se potrivesc cu o interogare, cu valorile afișate sau stocate.",
+      "Finds a user by user name or email address.": "Găsește un utilizator după numele de utilizator sau e-mail.",
+      "Creates an active user account.": "Creează un cont de utilizator activ.",
+      "Deactivates a user account and locks it out. An account that is already deactivated is left as it is.": "Dezactivează și blochează un cont de utilizator. Un cont deja dezactivat rămâne neschimbat.",
+      "Counts the records of a table, incidents by default, opened in a period and resolved in the period, and the records still active now.": "Numără înregistrările unui tabel, implicit incidentele, deschise și rezolvate într-o perioadă, plus cele încă active.",
+      "The most records to show; 100 if left empty.": "Câte înregistrări să arate cel mult; 100, dacă lași gol.",
+      "Reads one record of any table by its record ID, with reference fields shown as readable values.": "Citește o înregistrare din orice tabel după ID, cu câmpurile de referință afișate lizibil.",
+      "Turns a deactivated account back on and unlocks it, unless you choose to keep it locked out. An account already active is left as it is.": "Reactivează și deblochează un cont dezactivat, dacă nu alegi să rămână blocat. Un cont deja activ rămâne neschimbat.",
+      "Who reports it. With this, leave Category and Group name empty and give urgency and impact as numbers.": "Cine raportează. Dacă alegi aici, lasă goale Categoria și Numele grupului și scrie urgența și impactul ca numere.",
+      "List a user's groups": "Listează grupurile unui utilizator",
+      "Add a user to a group": "Adaugă un utilizator într-un grup",
+      "Remove a user from a group": "Scoate un utilizator dintr-un grup",
+      "Make their ServiceNow account": "Fă-i contul ServiceNow",
+      "Check that the login is free": "Verifică dacă numele de utilizator este liber",
+      "Check that the email address is free": "Verifică dacă adresa de e-mail este liberă",
+      "Add them to the same groups": "Adaugă-l în aceleași grupuri",
+      "Give them administrator rights": "Dă-i drepturi de administrator",
+      "Look up the groups of the colleague": "Caută grupurile colegului",
+      "Groups of the colleague": "Grupurile colegului",
+      "Administrator rights": "Drepturi de administrator",
+      "Undoing it turns the account off. Its user name stays taken.": "Anularea dezactivează contul. Numele de utilizator rămâne ocupat.",
+      "Whose groups to list.": "Grupurile cui să fie listate.",
+      "Who to add to the group.": "Cine să fie adăugat în grup.",
+      "Who to take out of the group.": "Cine să fie scos din grup.",
+      "Make the account, without a password": "Fă contul, fără parolă",
+      "Lists the active groups a user is in, and whether each gives administrator rights: by its name, or because it, or a group above it, has a role with admin in its name or a role that contains one.": "Listează grupurile active ale unui utilizator și arată dacă fiecare dă drepturi de administrator: prin nume sau pentru că el ori un grup de deasupra lui are un rol cu admin în nume sau un rol care conține unul.",
+      "Adds a user to a group. Nothing changes if they are already in it.": "Adaugă un utilizator într-un grup. Dacă e deja în el, nu se schimbă nimic.",
+      "Removes a user from a group. Nothing changes if they are not in it.": "Scoate un utilizator dintr-un grup. Dacă nu e în el, nu se schimbă nimic.",
+      "List groups": "Listează grupurile",
+      "See if someone is in a group": "Vezi dacă cineva este într-un grup",
+      "Change their groups": "Schimbă-i grupurile",
+      "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
+      "Take away their administrator rights": "Ia-i drepturile de administrator",
+      "Add them to the new team's groups": "Adaugă-l în grupurile echipei noi",
+      "Give that user the roles it needs: access to read the tables you query (the test reads the User table), itil to create and update incidents, and user_admin to change users if you use the user actions. To give someone the groups of a colleague, it also has to read the tables sys_group_has_role and sys_user_role_contains, which say which groups give administrator rights.": "Dă-i acelui utilizator rolurile de care are nevoie: acces la citirea tabelelor pe care le interoghezi (testul citește tabelul User), itil pentru a crea și actualiza incidente și user_admin pentru a modifica utilizatori, dacă folosești acțiunile pentru utilizatori. Ca să dai cuiva grupurile unui coleg, trebuie să poată citi și tabelele sys_group_has_role și sys_user_role_contains, care arată ce grupuri dau drepturi de administrator.",
+      "The person to look for.": "Persoana de căutat.",
+      "Groups": "Grupuri",
+      "Pick the group, or paste its sys_id.": "Alege grupul sau lipește-i sys_id-ul.",
+      "Up to 100; 100 when left empty.": "Cel mult 100; 100 dacă nu completezi.",
+      "With members": "Cu membri",
+      "Lists the active groups, a page at a time. It can also say who is in each group and whether the group gives administrator rights.": "Listează grupurile active, pe pagini. Poate spune și cine este în fiecare grup și dacă grupul dă drepturi de administrator.",
+      "Also show who is in each group, and which groups give administrator rights.": "Arată și cine este în fiecare grup și ce grupuri dau drepturi de administrator.",
+      "Says whether a user is in a group, with the names of both.": "Spune dacă un utilizator este într-un grup, cu numele amândurora.",
+      "Can see group members": "Poate vedea membrii grupurilor",
+      "Can see incidents": "Poate vedea incidentele",
+      "Can't see or change group members: the account may not read the table sys_user_grmember": "Nu poate vedea sau modifica membrii grupurilor: contul nu are voie să citească tabelul sys_user_grmember",
+      "Can't see or change incidents: the role itil is missing": "Nu poate vedea sau modifica incidentele: lipsește rolul itil",
+      "In ServiceNow, open All → User Administration → Users, open the account and add the role itil under Roles.": "În ServiceNow, deschide All → User Administration → Users, deschide contul și adaugă rolul itil la Roles.",
+      "In ServiceNow, open All → User Administration → Users, open the account and add the role user_admin under Roles.": "În ServiceNow, deschide All → User Administration → Users, deschide contul și adaugă rolul user_admin la Roles.",
+      "Reached ServiceNow": "S-a conectat la ServiceNow",
+      "Signed in": "Autentificat"
     }
   },
   "index": {
@@ -1191,7 +2474,7 @@
         "input": {
           "table": "'sys_user'",
           "query": "'ORDERBYsys_id'",
-          "fields": "'sys_id,name,email,user_name,active,sys_created_on,sys_updated_on'",
+          "fields": "'sys_id,name,email,user_name,active,sys_created_on,sys_updated_on,sys_class_name,last_login_time'",
           "limit": "1000",
           "display_value": "'all'"
         },
@@ -1204,10 +2487,12 @@
           "id": "row.sys_id.value",
           "title": "row.name.display_value",
           "email": "row.email.display_value",
+          "outside": "cel.bind(c, text(get(row, 'sys_class_name.value')), c == '' ? null : dyn(c in ['customer_contact', 'csm_consumer_user']))",
           "login": "row.user_name.display_value",
-          "off": "row.active.value == 'false'",
+          "off": "text(get(row, 'active.value')) == '' ? null : dyn(row.active.value == 'false')",
           "created": "row.sys_created_on.value.replace(' ', 'T') + 'Z'",
-          "updated": "row.sys_updated_on.value.replace(' ', 'T') + 'Z'"
+          "updated": "row.sys_updated_on.value.replace(' ', 'T') + 'Z'",
+          "last_sign_in": "cel.bind(t, text(get(row, 'last_login_time.value')), t == '' ? null : dyn(t.replace(' ', 'T') + 'Z'))"
         }
       },
       {
@@ -1272,6 +2557,21 @@
           "created": "row.sys_created_on.value.replace(' ', 'T') + 'Z'",
           "updated": "row.sys_updated_on.value.replace(' ', 'T') + 'Z'"
         }
+      },
+      {
+        "kind": "group",
+        "label": "Groups",
+        "action": "list_groups",
+        "input": {"limit": "100", "with_members": "true"},
+        "rows": "out.groups.filter(g, !g.synced && !g.members_cut)",
+        "next": {"input": "offset", "value": "out.next_offset"},
+        "fields": {
+          "id": "row.group_id",
+          "title": "row.group",
+          "admin": "row.admin",
+          "members": "row.members.map(x, text(get(x, 'user'))).filter(x, x != '')",
+          "updated": "row.updated"
+        }
       }
     ]
   },
@@ -1287,7 +2587,7 @@
         },
         "items": "uniqueBy(out.slas, 'sys_id').map(s, {'id': s.sys_id, 'title': text(s.short_description) != '' ? text(s.number) + ' ' + text(s.short_description) : text(s.number)})"
       },
-      "says": "{count} tickets in {system} are past their deadline",
+      "says": "Tickets in {system} that are past their deadline: {count}",
       "fix": "open_incidents"
     }
   ]

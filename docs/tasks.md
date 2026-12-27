@@ -258,7 +258,7 @@ One form makes a new colleague's accounts. Fill in their first and last name, an
 login and an email address, written the way your other people's are and used by nobody yet. You can
 change both, and the form says at once when one is already in use, and in which system. Only
 systems whose connector can make accounts take part, such as your directory (LDAP, Active Directory or
-SCIM).
+SCIM), a WordPress website or a Mattermost chat.
 
 - **Same access as** takes a colleague with the same work. The new person joins the groups that
   colleague is in, and the check lists them by name. A system where the colleague has no account is
@@ -278,7 +278,9 @@ first sign-in. A system that adds the person without letting them sign in shows 
 **Welcome message.** The finished task has a short text for the new person, with the accounts they can sign
 in with and where, and no password. Change it, copy it, or send it through an email connection.
 
-Undoing the task deletes the new accounts, with whatever is in them by then.
+Undoing the task deletes the new accounts, with whatever is in them by then. Some systems, such as
+Mattermost, Matrix and ServiceNow, turn the account off instead, and its login stays taken. When you
+choose **Undo**, the app lists what it will do in each system before anything happens.
 
 Because only the app and a terminal can show the passwords, a task an AI tool, a routine or a script
 starts is handed to the app, which runs it and keeps the passwords for you. If the app doesn't start it

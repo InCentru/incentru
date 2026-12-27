@@ -125,6 +125,9 @@ func TestDemoAnswersEveryReadOfItsIntegrations(t *testing.T) {
 	inputs := map[string]map[string]any{
 		"helpdesk:get_ticket":          {"ticket_id": "1"},
 		"helpdesk:find_user":           {"query": "mei.chen@example.org"},
+		"helpdesk:get_group_member":    {"user_id": "1012", "group_id": "2001"},
+		"helpdesk:list_group_members":  {"group_id": "2001"},
+		"helpdesk:list_user_groups":    {"user_id": "1012"},
 		"helpdesk:view_tickets":        {"view_id": 3001},
 		"helpdesk:search_articles":     {"text": "vpn"},
 		"helpdesk:get_article":         {"article_id": 3},
@@ -135,6 +138,8 @@ func TestDemoAnswersEveryReadOfItsIntegrations(t *testing.T) {
 		"devices:warranties_ending":    {"before": "2099-01-01"},
 		"devices:asset_moves":          {"from": "2020-01-01", "to": "2099-01-01"},
 		"chat:find_user_by_email":      {"email": "mei.chen@example.org"},
+		"chat:find_user_by_username":   {"username": "mei.chen"},
+		"chat:list_user_memberships":   {"user_id": "me"},
 		"chat:quiet_channels":          {"quiet_since": time.Now().AddDate(0, -3, 0).Format(time.DateOnly)},
 		"chat:get_channel":             {"channel_id": "TOWN"},
 		"chat:list_channel_members":    {"channel_id": "TOWN"},
@@ -338,6 +343,65 @@ func TestDemoUndoSaysWhatStays(t *testing.T) {
 			if !s.OK || s.Title == "Take each one back" {
 				t.Errorf("preview %v, a step: %+v", preview, s)
 			}
+		}
+	}
+}
+
+func TestDemoSomeoneIsJoiningEverywhere(t *testing.T) {
+	r := exampleOrg(t)
+	ctx := context.Background()
+	plan, err := r.ops.PreviewTask(ctx, joiningTask, client.TaskRequest{Inputs: map[string]any{
+		"first_name": "Zoë", "last_name": "Müller", "colleague": "mei.chen@example.org",
+		"device": map[string]any{"system": "devices", "id": "113", "title": "Spare laptop 1"}}})
+	if err != nil || len(plan.Blocked) > 0 {
+		t.Fatalf("plan: %v %+v", err, plan.Blocked)
+	}
+	var on []string
+	for _, s := range plan.Systems {
+		if !s.Off && s.LeftOut == "" {
+			on = append(on, s.System)
+		}
+	}
+	slices.Sort(on)
+	if !slices.Equal(on, []string{"chat", "devices", "helpdesk", demoDirectoryName, "website-admin"}) {
+		t.Fatalf("systems: %v", on)
+	}
+	run, err := r.ops.RunTask(ctx, plan.ID, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run = waitRun(t, r.ops, run.ID); run.State != tasks.RunDone {
+		b, _ := json.Marshal(run)
+		t.Fatalf("run: %s", b)
+	}
+	r.wantLog("website: added the user zoe.muller (zoe.muller@example.org) as author",
+		"devices: handed out LAP-0013 to zoe.muller", "helpdesk: added Zoë Müller <zoe.muller@example.org> as agent",
+		"chat: added zoe.muller")
+
+	made, err := r.ops.TaskPasswords(ctx, run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	passwords := map[string]string{}
+	for _, m := range made {
+		passwords[m.System] = m.Password
+	}
+	directory, website := passwords[demoDirectoryName], passwords["website-admin"]
+	if directory == "" || website == "" || directory == website {
+		t.Fatalf("the directory and the website need a password each: %d made", len(made))
+	}
+
+	undo, err := r.ops.UndoTaskRun(ctx, run.ID, nil, false)
+	if err != nil || slices.ContainsFunc(undo.Steps, func(u client.TaskUndoStep) bool { return !u.OK }) {
+		t.Fatalf("undo: %v %+v", err, undo.Steps)
+	}
+	r.wantLog("website: removed the user zoe.muller", "devices: took back LAP-0013 from zoe.muller",
+		"directory: deleted uid=zoe.muller", "chat: turned off the account of zoe.muller")
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, m := range made {
+		if strings.Contains(r.log.String(), m.Password) {
+			t.Errorf("the log holds the password made for %s", m.System)
 		}
 	}
 }
