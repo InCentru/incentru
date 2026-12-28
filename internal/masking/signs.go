@@ -42,13 +42,16 @@ func Signs(value string) []string {
 
 func promotional(s string) bool {
 	var part strings.Builder
-	weak := 0
+	first := "" // the first listed word that doesn't count alone
 	match := func() bool {
 		word := part.String()
 		part.Reset()
 		if strong, listed := promoWords[word]; listed {
-			weak++
-			return strong || weak >= 2
+			if first == "" {
+				first = word
+			}
+			// The same word twice is still one word: Win Win is a person's name.
+			return strong || word != first
 		}
 		for _, edge := range []string{"casino", "crypto", "bitcoin", "jackpot", "viagra"} {
 			if strings.HasPrefix(word, edge) || strings.HasSuffix(word, edge) {

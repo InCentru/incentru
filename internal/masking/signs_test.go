@@ -24,7 +24,7 @@ func TestPromotionalWord(t *testing.T) {
 	for _, value := range []string{
 		"maria1987", "win.htut", "seo.yeon", "loan.nguyen", "winston", "darwin",
 		"winfree", "george.best", "bonus", "ideals", "compromo", "dealership",
-		"jane@casino-example.org", "jane@casino", "win@free.org", "mycasinoclub",
+		"jane@casino-example.org", "jane@casino", "win.win.maw", "WinWin88", "win@free.org", "mycasinoclub",
 	} {
 		if got := Signs(value); got != nil {
 			t.Errorf("Signs(%q) = %q", value, got)
