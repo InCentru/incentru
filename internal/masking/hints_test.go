@@ -271,3 +271,19 @@ func TestSignUpsWithinMinutes(t *testing.T) {
 	}
 	check("date only", items, false)
 }
+
+func TestSignUpWordsBelongOnlyToTheHintedValue(t *testing.T) {
+	s := hintSettings()
+	record := map[string]any{"User_Login": "jane", "full_name": "Jane Casino", "email": "jane@casino.example.org"}
+	for _, rule := range []string{Hints, Standin, Never} {
+		s.Exceptions = []Exception{{Field: "full_name", Rule: rule}}
+		got := Mask(record, NewTable(), s, "c1", "", 0).(map[string]any)
+		if got["User_Login"].(map[string]any)["signs"] != nil || got["email"].(map[string]any)["signs"] != nil {
+			t.Errorf("a sign from another field or the domain: %v", got)
+		}
+		name, _ := got["full_name"].(map[string]any)
+		if rule == Hints && !reflect.DeepEqual(name["signs"], []string{PromotionalWord}) || rule != Hints && name != nil {
+			t.Errorf("name under %s: %v", rule, got)
+		}
+	}
+}

@@ -149,7 +149,7 @@ func displaySigns(record map[string]any, login string, s Settings, conn string) 
 // Only group by facts visible under the field rules. All disposable providers
 // count together, and own domains never count, even when they are the same.
 func closeSignUps(items []any, s Settings, conn string) map[int]bool {
-	if len(items) < 4 {
+	if len(items) < 4 || !s.HasHints(conn) {
 		return nil
 	}
 	type signup struct {
