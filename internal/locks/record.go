@@ -144,9 +144,17 @@ type refusalLine struct {
 	Refusal
 }
 
-// RecordedRefusal is a refusal as the record keeps it, with its time.
+// NewRecord is the note at the start of a refusal record.
+type NewRecord struct {
+	chain.Link
+	At      time.Time     `json:"at"`
+	Restart chain.Restart `json:"restart"`
+}
+
+// RecordedRefusal holds a refusal or the note that started the record.
 type RecordedRefusal struct {
-	At time.Time `json:"at"`
+	Restart *chain.Restart `json:"restart,omitempty"`
+	At      time.Time      `json:"at"`
 	Refusal
 }
 
@@ -191,6 +199,9 @@ func DescribeRefusal(line []byte) string {
 	var r RecordedRefusal
 	if json.Unmarshal(line, &r) != nil {
 		return "a line that cannot be read"
+	}
+	if r.Restart != nil {
+		return r.At.UTC().Format("2006-01-02 15:04 UTC") + ", " + r.Restart.String()
 	}
 	return r.At.UTC().Format("2006-01-02 15:04 UTC") + ", lock " + r.Lock + ", " + clip(r.What, 80)
 }

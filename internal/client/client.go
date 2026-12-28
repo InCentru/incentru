@@ -20,6 +20,7 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/advice"
 	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/chain"
 	"github.com/InCentru/incentru/internal/health"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/locktrial"
@@ -66,6 +67,7 @@ type Ops interface {
 	// Activity is what AI tools asked of this machine: today's counts, and each request of the
 	// last days (today only when days is 0 or 1), newest first.
 	Activity(ctx context.Context, days int) (ActivityView, error)
+	StartNewLog(ctx context.Context, name string) (string, error)
 	Masking(ctx context.Context) (MaskingView, error)
 	SetMasking(ctx context.Context, edit MaskingEdit) (MaskingView, error)
 	// MaskingEachSystem moves the settings that apply to every system onto each connection, as
@@ -1118,6 +1120,8 @@ type Entity struct {
 type Count struct {
 	Label string `json:"label"`
 	N     int    `json:"n"`
+	// More says that the count stopped early: there are more than N.
+	More bool `json:"more,omitempty"`
 }
 
 // FieldState is a connection field and whether it holds a value. A secret's value never leaves
@@ -1213,12 +1217,33 @@ type ActivityView struct {
 // RecordCheck is the result of checking one linked record: the activity log or the lock
 // refusal record.
 type RecordCheck struct {
-	Name    string `json:"name"`
-	Intact  bool   `json:"intact"`
-	Entries int    `json:"entries"`
-	Last    uint64 `json:"last"`
-	// Problem says which entry does not fit, when one does not.
-	Problem string `json:"problem,omitempty"`
+	Name    string       `json:"name"`
+	Intact  bool         `json:"intact"`
+	Entries int          `json:"entries"`
+	Last    uint64       `json:"last"`
+	Problem string       `json:"problem,omitempty"`
+	Break   *RecordBreak `json:"break,omitempty"`
+	Cut     []RecordCut  `json:"cut,omitempty"`
+}
+
+// RecordBreak describes the first mismatch without exposing raw log lines.
+type RecordBreak struct {
+	Kind      string    `json:"kind"`
+	File      string    `json:"file"`
+	Line      int       `json:"line"`
+	Before    string    `json:"before,omitempty"`
+	Entry     string    `json:"entry,omitempty"`
+	Until     time.Time `json:"until,omitzero"`
+	Time      time.Time `json:"time,omitzero"`
+	Tool      string    `json:"tool,omitempty"`
+	Following int       `json:"following"`
+	Archive   string    `json:"archive"`
+}
+
+type RecordCut struct {
+	File   string    `json:"file"`
+	Line   int       `json:"line"`
+	Around time.Time `json:"around,omitzero"`
 }
 
 // MaxActivity is the most requests an ActivityView lists.
@@ -1226,9 +1251,10 @@ const MaxActivity = 500
 
 // LockRefusal is an attempt a lock refused.
 type LockRefusal struct {
-	Time time.Time `json:"time"`
-	Lock string    `json:"lock"`
-	What string    `json:"what"`
+	Restart *chain.Restart `json:"restart,omitempty"`
+	Time    time.Time      `json:"time"`
+	Lock    string         `json:"lock"`
+	What    string         `json:"what"`
 }
 
 // Exception is a masking rule for one field, on one connection or (Connection empty) on all.

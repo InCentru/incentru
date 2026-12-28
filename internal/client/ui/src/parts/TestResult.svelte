@@ -3,6 +3,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
+  import { countText } from "../lib/counts";
   import { t } from "../lib/i18n";
   import type { TestResult } from "../lib/systemtypes";
   import Dot from "./Dot.svelte";
@@ -12,7 +13,7 @@
   const seen = $derived(
     (result.counts ?? [])
       .filter((c) => c.n > 0)
-      .map((c) => `${c.label} ${c.n}`)
+      .map((c) => `${c.label} ${countText(c)}`)
       .join(" · "),
   );
 </script>

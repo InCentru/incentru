@@ -5,8 +5,9 @@
 // the AI tools to offer and what the first checks found. Kept apart from the screen so it can be
 // tested.
 
+import { countText } from "../lib/counts";
 import { N_, t, tn } from "../lib/i18n";
-import type { ConnectionDetail } from "../lib/systemtypes";
+import type { ConnectionDetail, Count } from "../lib/systemtypes";
 import type { HealthItem, ReadyRoutine, RoutineRun, TaskSummary } from "../lib/types";
 import { WEBSITE, type Offer } from "./systems";
 import { overPeriod } from "./tasks";
@@ -104,8 +105,8 @@ export function nextLine(rest: Step[]): string {
 }
 
 /** signedLine says what a system just connected holds, from the counts its check found. */
-export function signedLine(name: string, counts: { label: string; n: number }[] | null | undefined): string {
-  const found = (counts || []).filter((c) => c.n > 0).slice(0, 3).map((c) => `${c.n.toLocaleString()} ${c.label.toLocaleLowerCase()}`);
+export function signedLine(name: string, counts: Count[] | null | undefined): string {
+  const found = (counts || []).filter((c) => c.n > 0).slice(0, 3).map((c) => `${countText(c)} ${c.label.toLocaleLowerCase()}`);
   return found.length ? t("{name} is connected. Found {what}.", { name, what: names(found) }) : t("{name} is connected.", { name });
 }
 

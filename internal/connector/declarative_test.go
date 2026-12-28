@@ -13,6 +13,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -26,6 +27,31 @@ import (
 
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
+
+func TestListSortsFitTheExpressionBudget(t *testing.T) {
+	const count = 10_000
+	rows := make([]any, count)
+	want := make([]any, count)
+	for i := range rows {
+		name := fmt.Sprintf("name-%04d", i)
+		want[i] = name
+		rows[count-1-i] = map[string]any{"name": name}
+	}
+	for _, expr := range []string{
+		"input.rows.sortBy(row, text(row.name)).map(row, row.name)",
+		"input.rows.map(row, text(row.name)).sort()",
+	} {
+		t.Run(expr, func(t *testing.T) {
+			out, err := evaluate(expr, map[string]any{"input": map[string]any{"rows": rows}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(out, want) {
+				t.Errorf("expected all %d names in ascending order", count)
+			}
+		})
+	}
+}
 
 func TestEveryDeclarativeManifestLoads(t *testing.T) {
 	cs, err := LoadDeclarative()

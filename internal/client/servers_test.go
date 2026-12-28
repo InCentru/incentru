@@ -400,7 +400,7 @@ func TestAnAppPairedToApproveOnlyReachesTheApprovals(t *testing.T) {
 	if w := app.do("GET", base+"/api/approvals", "", full); w.Code != 200 {
 		t.Fatalf("approvals: %d %s", w.Code, w.Body)
 	}
-	for _, r := range [][2]string{{"GET", "/api/overview"}, {"POST", "/api/tasks/run"}, {"GET", "/api/activity"}, {"GET", "/api/connections"}} {
+	for _, r := range [][2]string{{"GET", "/api/overview"}, {"POST", "/api/tasks/run"}, {"GET", "/api/activity"}, {"POST", "/api/activity/new"}, {"GET", "/api/connections"}} {
 		w := app.do(r[0], base+r[1], "{}", full)
 		if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "only approve changes") {
 			t.Fatalf("an approve-only app made %s %s: %d %s", r[0], r[1], w.Code, w.Body)

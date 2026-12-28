@@ -60,6 +60,9 @@ func (s *server) invokeAll(ctx context.Context, t tool, args map[string]any, ent
 		return refuse(fmt.Sprintf("Not run: the inputs are longer than %d KB together. Split them over several calls. "+
 			"Nothing was changed.", approval.MaxInput>>10)), nil
 	}
+	if answer := s.checkPlaceholders(list); answer != nil {
+		return answer, nil
+	}
 	filled := make([]map[string]any, len(list))
 	raws := make([]json.RawMessage, len(list))
 	carried := make([][]activity.Carry, len(list))
@@ -68,7 +71,7 @@ func (s *server) invokeAll(ctx context.Context, t tool, args map[string]any, ent
 		if !ok {
 			return nil, invalid("each of inputs is an object, and number %d is not", i+1)
 		}
-		if err := checkInput(t, in, nil); err != nil {
+		if err := checkInput(t, in); err != nil {
 			return nil, invalid("number %d of inputs: %v", i+1, err)
 		}
 		revealed, refusal, c, err := s.reveal(t.conn, in)
@@ -185,6 +188,7 @@ func (s *server) invokeAll(ctx context.Context, t tool, args map[string]any, ent
 	if len(outputs) > 0 {
 		results, rep, err := s.maskLists(t.conn, outputs, view{})
 		if err == nil {
+			s.rememberIDs(t.conn.ID, results)
 			out["results"] = results
 			addReport(&read.rep, rep)
 		}

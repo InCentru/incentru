@@ -10,9 +10,13 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/InCentru/incentru/internal/chain"
+	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/named"
 )
 
@@ -129,8 +133,12 @@ func (f *Follower) pass(ctx context.Context) error {
 	if err := chain.Lines(f.Path, func(_ string, _ int, line []byte) { lines = append(lines, line) }); err != nil {
 		return err
 	}
+	lines, err := f.history(lines)
+	if err != nil {
+		return err
+	}
 	start := f.From
-	err := f.send(ctx, lines)
+	err = f.send(ctx, lines)
 	if err == nil && f.From.Seq > 0 && !f.anchored(lines) {
 		// Nothing the log holds comes at or after the last entry sent: it was cut or replaced.
 		last := lastSeq(lines)
@@ -153,6 +161,67 @@ func (f *Follower) pass(ctx context.Context) error {
 	return err
 }
 
+// history walks back through restart notes until it reaches the cursor.
+// Only the first line of a record can name an older pair of files.
+func (f *Follower) history(lines [][]byte) ([][]byte, error) {
+	seen := map[string]bool{}
+	var parts [][][]byte
+	for len(lines) > 0 {
+		parts = append(parts, lines)
+		var first struct {
+			chain.Link
+			Restart *chain.Restart `json:"restart"`
+		}
+		if json.Unmarshal(lines[0], &first) != nil || first.Restart == nil || first.Seq == 0 {
+			break
+		}
+		if f.From.Seq >= first.Seq && (f.From.Hash == "" || cursorIndex(lines, f.From) >= 0) {
+			break
+		}
+		name := strings.TrimSuffix(first.Restart.File, ".1")
+		if seen[name] || !chain.IsArchive(filepath.Base(f.Path), name) {
+			break
+		}
+		seen[name] = true
+		old, err := chain.ArchiveLines(f.Path, name)
+		if errors.Is(err, fileutil.ErrNotOwn) {
+			break // not a file incentru kept: what it held counts as missing
+		}
+		if err != nil {
+			return nil, err
+		}
+		lines = old
+	}
+	if len(parts) == 1 {
+		return parts[0], nil
+	}
+	slices.Reverse(parts)
+	all := slices.Concat(parts...)
+	if f.From.Hash != "" && cursorIndex(all, f.From) < 0 && f.From.Seq >= firstSeq(parts[len(parts)-1]) {
+		// No file holds the last entry sent as it was sent, and its number is in the current
+		// log: it was changed there. An older file can hold the same number once more.
+		return parts[len(parts)-1], nil
+	}
+	return all, nil
+}
+
+func firstSeq(lines [][]byte) uint64 {
+	var l chain.Link
+	_ = json.Unmarshal(lines[0], &l)
+	return l.Seq
+}
+
+// cursorIndex finds the line c names by its hash: a number can occur twice when the numbering
+// has restarted.
+func cursorIndex(lines [][]byte, c Cursor) int {
+	for i, line := range lines {
+		if chain.Hash(line) == c.Hash {
+			return i
+		}
+	}
+	return -1
+}
+
 // anchored reports whether the log holds an entry at or after From.
 func (f *Follower) anchored(lines [][]byte) bool { return lastSeq(lines) >= f.From.Seq }
 
@@ -170,12 +239,37 @@ func lastSeq(lines [][]byte) uint64 {
 // send sends the lines that come after From, with an alert before each line that does not
 // follow on from the one before it, and moves From on.
 func (f *Follower) send(ctx context.Context, lines [][]byte) error {
+	if f.From.Hash != "" {
+		if i := cursorIndex(lines, f.From); i >= 0 {
+			lines = lines[i:]
+		}
+	}
 	started := f.From.Seq == 0 // past the last entry sent
 	numbered := false
 	loose := 0 // lines without a number since the last entry sent
-	for _, line := range lines {
+	// A run of unreadable lines needs only one look ahead.
+	var unreadableUntil int
+	for i := 0; i < len(lines); i++ {
+		line := lines[i]
 		var l chain.Link
 		readable := json.Unmarshal(line, &l) == nil
+		if !readable && i >= unreadableUntil && !json.Valid(line) {
+			// A partial write is harmless only if the next whole line
+			// still links to the last entry sent. Wait at end of file.
+			j := i + 1
+			for j < len(lines) && !json.Valid(lines[j]) {
+				j++
+			}
+			unreadableUntil = j
+			if j == len(lines) {
+				break
+			}
+			var next chain.Link
+			if json.Unmarshal(lines[j], &next) == nil && next.Follows(chain.Head{Seq: f.From.Seq, Hash: f.From.Hash}) {
+				i = j - 1
+				continue
+			}
+		}
 		if !started {
 			if !readable || l.Seq < f.From.Seq {
 				continue
@@ -196,7 +290,8 @@ func (f *Follower) send(ctx context.Context, lines [][]byte) error {
 				continue
 			}
 		}
-		if !readable || l.Seq <= f.From.Seq {
+		restarted := readable && l.Seq == 1 && l.Prev == "" && f.From.Seq > 0
+		if !readable || l.Seq <= f.From.Seq && !restarted {
 			// A line out of place: sent once, counted so a later pass does not send it again.
 			loose++
 			if loose <= f.From.Loose {
@@ -230,6 +325,8 @@ func (f *Follower) send(ctx context.Context, lines [][]byte) error {
 		if f.From.Seq > 0 {
 			var problem string
 			switch {
+			case restarted:
+				problem = fmt.Sprintf("comes after entry %d: the numbering went back", f.From.Seq)
 			case l.Seq > f.From.Seq+1:
 				problem = fmt.Sprintf("comes after entry %d: the entries between are missing, removed or rotated out before they were sent", f.From.Seq)
 			case f.From.Hash != "" && l.Prev != f.From.Hash:

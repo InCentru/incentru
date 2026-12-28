@@ -17,6 +17,7 @@ import (
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
+	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
@@ -372,43 +373,97 @@ func TestADryRunOfSeveralSumsWhatItCarried(t *testing.T) {
 	}
 }
 
-func TestUnsupportedLookupsSuggestAvailableReads(t *testing.T) {
+// lookupConfig is a session with a connection called site, of the connector given.
+func lookupConfig(module string) Config {
 	cfg := config(&people{}, locks.Locks{})
 	cfg.Registry = connector.Builtin()
 	cfg.Load = func() (local.Data, error) {
-		return local.Data{Connections: []local.Connection{{ID: "c1", Name: "site", Connector: "wordpress"}}}, nil
+		return local.Data{Connections: []local.Connection{{ID: "c1", Name: "site", Connector: module}}}, nil
 	}
-	cfg.Tools, cfg.Index = ToolsShort, &index.Cache{}
-	got := session(t, cfg, initialize,
-		call(2, "search", `{"connection":"site","query":"private-query"}`),
-		call(3, "discover", `{"connection":"site"}`))
-	for id, op := range map[float64]string{2: "search", 3: "discover"} {
-		text, failed := resultText(t, got[id])
-		if !failed || !strings.Contains(text, op) || !strings.Contains(text, "`find`") ||
-			!strings.Contains(text, "`read_action` with `find_users`") || strings.Contains(text, "private-query") {
-			t.Errorf("%s: %s", op, text)
+	cfg.Run = nil // nothing may be asked of the system
+	return cfg
+}
+
+func TestALookupAConnectionDoesNotHaveNamesWhatToCall(t *testing.T) {
+	const search, discover = "The connection site has no `search`.", "The connection site has no `discover`."
+	const find = " Use `find` to look up people and things on every connection."
+	for _, c := range []struct {
+		module, tools string
+		find          bool
+		want          string
+	}{
+		{"wordpress", ToolsShort, true, find + " To read from this connection, use `read_action` with `find_users`."},
+		{"woocommerce", ToolsShort, false, " To read from this connection, use `read_action` with `find_customers`, `find_orders` or `find_products`."},
+		{"pagerduty", ToolsShort, false, " To read from this connection, use `read_action` with `list_incidents`, `list_maintenance_windows` or `list_services`."},
+		{"wordpress", ToolsAll, false, " To read from this connection, use `read_site__find_users`."},
+		{"website", ToolsShort, false, " `connections` lists the actions this connection has."},
+		{"website", ToolsAll, false, ""},
+	} {
+		cfg := lookupConfig(c.module)
+		cfg.Tools = c.tools
+		if c.find {
+			cfg.Index = &index.Cache{}
 		}
-	}
-	cfg.Tools, cfg.Index = ToolsAll, nil
-	got = session(t, cfg, initialize, call(2, "discover", `{"connection":"site"}`))
-	if text, failed := resultText(t, got[2]); !failed || !strings.Contains(text, "read_site__find_users") ||
-		strings.Contains(text, "`find`") || strings.Contains(text, "read_action") {
-		t.Errorf("individual reads: %s", text)
+		got := session(t, cfg, initialize,
+			call(2, "search", `{"connection":"site","query":"Rivera [email 9]"}`),
+			call(3, "discover", `{"connection":"site"}`))
+		for id, op := range map[float64]string{2: search, 3: discover} {
+			if text, failed := resultText(t, got[id]); !failed || text != op+c.want {
+				t.Errorf("%s, %s: %s", c.module, c.tools, text)
+			}
+		}
 	}
 }
 
-func TestRunActionExplainsWhereToPutModifyFields(t *testing.T) {
-	cfg := config(&people{}, locks.Locks{ApproveChanges: true})
-	cfg.Registry = connector.NewRegistry(connector.LDAP{})
-	cfg.Load = func() (local.Data, error) {
-		return local.Data{Connections: []local.Connection{{ID: "c1", Name: "directory", Connector: "ldap"}}}, nil
+func TestFieldsBesideTheInputAreToldToGoInside(t *testing.T) {
+	const fields = `"dn":"cn=Rivera","changes":{"sn":{"op":"delete"}}`
+	const inside = "dn and changes belong inside `input`, not beside it"
+	cfg := lookupConfig("ldap")
+	cfg.Locks, cfg.Approvals = locks.Locks{ApproveChanges: true}, approvals(t)
+	for _, tools := range []string{ToolsShort, ToolsAll} {
+		cfg.Tools = tools
+		name, args := "run_action", `{"connection":"site","action":"modify",`
+		if tools == ToolsAll {
+			name, args = "site__modify", `{`
+		}
+		got := session(t, cfg, initialize,
+			call(2, name, args+fields+`}`),
+			call(3, name, args+`"input":{},`+fields+`}`),
+			call(4, name, args+`"input":{"dn":"cn=Rivera"}}`))
+		for id, want := range map[float64]string{2: inside, 3: inside, 4: "the input of modify needs changes"} {
+			if text := errorText(got[id]); text != want {
+				t.Errorf("%s, call %v: %s", name, id, text)
+			}
+		}
 	}
-	cfg.Tools, cfg.Approvals = ToolsShort, approvals(t)
-	got := session(t, cfg, initialize, call(2, "run_action",
-		`{"connection":"directory","action":"modify","input":{},"dn":"cn=Rivera","changes":{}}`))
-	text := errorText(got[2])
-	if !strings.Contains(text, "inside `input`") || !strings.Contains(text, "dn") ||
-		!strings.Contains(text, "changes") || strings.Contains(text, "Rivera") {
-		t.Fatalf("misplaced fields: %s", text)
+}
+
+func TestSignUpInstructionsOnlyWhenHintsAreInForce(t *testing.T) {
+	cfg, _, _ := shelfConfig(t, &shelf{}, locks.Locks{})
+	start := func() string {
+		return session(t, cfg, initialize)[1]["result"].(map[string]any)["instructions"].(string)
 	}
+	base := start()
+	if strings.Contains(base, "`signs`") {
+		t.Fatal("instructions mention signs without hints")
+	}
+	check := func(want bool) {
+		t.Helper()
+		text := start()
+		if !want && text != base || want && (!strings.Contains(text, "not proof") ||
+			!strings.Contains(text, "ask before removing or blocking") || strings.Replace(text, aboutSigns, "", 1) != base) {
+			t.Errorf("sign instructions, want %t: %s", want, text)
+		}
+	}
+	cfg.Masking.Exceptions = []masking.Exception{{Field: "username", Rule: masking.Hints, Conn: "c1"}}
+	check(true)
+	cfg.Masking.Floor = masking.Masked
+	check(false)
+	cfg.Masking.Floor = ""
+	cfg.Masking.Exceptions[0].Conn = "other"
+	check(false)
+	cfg.Masking.ClassRules = []masking.ClassRule{{Class: masking.Personal, Rule: masking.Hints}}
+	check(true)
+	cfg.Masking.ClassRules = append(cfg.Masking.ClassRules, masking.ClassRule{Class: masking.Personal, Rule: masking.Standin, Conn: "c1"})
+	check(false)
 }

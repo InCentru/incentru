@@ -224,6 +224,38 @@ func TestApproveChangesRejected(t *testing.T) {
 	}
 }
 
+func TestUnknownPlaceholdersStopChangesBeforeApproval(t *testing.T) {
+	ran := 0
+	cfg, st, _ := holding(t, &people{}, &ran)
+	cfg.Tools = ToolsShort
+	got := stepSession(t, cfg, initialize,
+		call(2, "read_action", `{"connection":"crm","action":"find","input":{}}`),
+		call(3, "run_action", `{"connection":"crm","action":"remove","input":{"email":"[email 99]"}}`),
+		call(4, "run_action", `{"connection":"crm","action":"remove","inputs":[{"email":"[email 1]"},{"note":["private [email 99]"]}]}`),
+		call(5, "run_action", `{"connection":"crm","action":"remove","dry_run":true,"input":{"note":"[email 1] and [email 99]"}}`))
+	for _, id := range []float64{3, 4, 5} {
+		text, isErr := resultText(t, got[id])
+		if !isErr || !strings.Contains(text, "[email 99]") || strings.Contains(text, "private") || strings.Contains(text, "ann@") || strings.Contains(text, "[email 1]") {
+			t.Fatalf("call %v: %s", id, text)
+		}
+	}
+	if list, err := st.List(); err != nil || len(list) != 0 || ran != 1 {
+		t.Fatalf("%d calls ran, %d changes held: %v", ran, len(list), err)
+	}
+}
+
+func TestChangeKeepsBracketsInText(t *testing.T) {
+	p := &people{}
+	ran := 0
+	cfg, st, _ := holding(t, p, &ran)
+	const input = `{"input":{"note":"[draft] [chapter 3] [order_number 1]"}}`
+	got := stepSession(t, cfg, initialize,
+		call(2, "crm__remove", input), decide(t, st, true), call(3, "crm__remove", input))
+	if text, isErr := resultText(t, got[3]); isErr || ran != 1 || p.last["note"] != "[draft] [chapter 3] [order_number 1]" {
+		t.Fatalf("change: %s %v", text, p.last)
+	}
+}
+
 func TestApproveChangesLetsReadsAndDryRunsThrough(t *testing.T) {
 	p := &people{}
 	ran := 0

@@ -46,7 +46,7 @@ func TestActivityCheck(t *testing.T) {
 	raw, _ := os.ReadFile(path)
 	os.WriteFile(path, bytes.Replace(raw, []byte(`"helpdesk"`), []byte(`"payroll"`), 1), 0o600)
 	code, out = runActivityCheck(t, dir)
-	if code != 1 || !strings.Contains(out, "changed: entry 3 does not follow entry 2") || !strings.Contains(out, "payroll find") {
+	if code != 1 || !strings.Contains(out, "entry 3 does not follow entry 2") || !strings.Contains(out, "payroll find") {
 		t.Fatalf("after a change: exit %d:\n%s", code, out)
 	}
 	if code, out := runActivityCheck(t, dir, "--head", head[1]); code != 1 || !strings.Contains(out, "head activity:3 matches") {
@@ -160,5 +160,45 @@ func TestActivityExport(t *testing.T) {
 		if code, _, _ := runActivityCmd(t, append([]string{"export", "--state-dir", dir}, bad...)...); code != 2 {
 			t.Errorf("%v: exit %d", bad, code)
 		}
+	}
+}
+
+func TestActivityNew(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, activity.File)
+	old, term := stdin, stdinIsTerminal
+	t.Cleanup(func() { stdin, stdinIsTerminal = old, term })
+	stdin = strings.NewReader("yes\n")
+	start := func() (int, string) {
+		code, out, err := runActivityCmd(t, "new", "--state-dir", dir)
+		return code, out + err
+	}
+	if err := chain.Append(path, activity.MaxSize, &activity.Entry{Tool: "search"}); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(path)
+	os.WriteFile(path, append(raw, '{'), 0600)
+	if code, out := runActivityCheck(t, dir, "--json"); code != 0 || !strings.Contains(out, `"cut": [`) || !strings.Contains(out, `"after": 1`) {
+		t.Fatal(code, out)
+	}
+	if code, out := runActivityCheck(t, dir); code != 0 || !strings.Contains(out, "cut off") {
+		t.Fatal(code, out)
+	}
+	if code, out := start(); code == 0 || !strings.Contains(out, "intact") {
+		t.Fatal(code, out)
+	}
+	os.WriteFile(path, append(raw, []byte("{}\n")...), 0600)
+	if code, out := start(); code == 0 || !strings.Contains(out, "terminal") {
+		t.Fatal(code, out)
+	}
+	if code, _, _ := runActivityCmd(t, "new", "--state-dir", dir, "--yes"); code == 0 {
+		t.Fatal("accepted --yes")
+	}
+	stdinIsTerminal = func() bool { return true }
+	if code, out := start(); code != 0 || !strings.Contains(out, "activity-until-") {
+		t.Fatal(code, out)
+	}
+	if code, out := runActivityCheck(t, dir); code != 0 || !strings.Contains(out, "entry 2") || !strings.Contains(out, "unnumbered") {
+		t.Fatal(code, out)
 	}
 }

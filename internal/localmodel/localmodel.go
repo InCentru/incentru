@@ -193,21 +193,26 @@ type statusError struct {
 }
 
 func (e *statusError) Error() string {
-	return fmt.Sprintf("the model's server answered %d: %s", e.code, e.body)
+	detail := strings.TrimSpace(e.body[:min(len(e.body), 200)])
+	return fmt.Sprintf("the model's server answered %d: %s", e.code, detail)
 }
 
-// askJSON asks the model for a JSON answer, and asks again without JSON mode of a server that
-// does not take response_format.
+// refused reports whether the server turned the request itself down, as it does over an
+// option it does not know.
+func (e *statusError) refused() bool {
+	return e.code == http.StatusBadRequest || e.code == http.StatusUnprocessableEntity
+}
+
+type chatChoice struct {
+	FinishReason string `json:"finish_reason"`
+	Message      struct {
+		Content string `json:"content"`
+	} `json:"message"`
+}
+
+// askJSON asks for a direct answer. Some servers count thinking against the token
+// limit even with thinking turned off. All attempts share the caller's deadline.
 func (c *Client) askJSON(ctx context.Context, system, text string, maxTokens int) (string, error) {
-	content, err := c.ask(ctx, system, text, maxTokens, true)
-	var bad *statusError
-	if errors.As(err, &bad) && bad.code == http.StatusBadRequest {
-		content, err = c.ask(ctx, system, text, maxTokens, false)
-	}
-	return content, err
-}
-
-func (c *Client) ask(ctx context.Context, system, text string, maxTokens int, jsonMode bool) (string, error) {
 	body := map[string]any{
 		"model":       c.cfg.Model,
 		"temperature": 0,
@@ -217,17 +222,60 @@ func (c *Client) ask(ctx context.Context, system, text string, maxTokens int, js
 			{"role": "system", "content": system},
 			{"role": "user", "content": text},
 		},
+		"response_format":      map[string]string{"type": "json_object"},
+		"chat_template_kwargs": map[string]bool{"enable_thinking": false},
+		"reasoning_effort":     "none",
 	}
-	if jsonMode {
-		body["response_format"] = map[string]string{"type": "json_object"}
+	answer, err := c.ask(ctx, body)
+	var bad *statusError
+	for err != nil {
+		if !errors.As(err, &bad) || !bad.refused() || !dropUnsupported(body, bad.body) {
+			return "", err
+		}
+		answer, err = c.ask(ctx, body)
 	}
+	if answer.FinishReason == "length" && !json.Valid(jsonObject(answer.Message.Content)) {
+		body["max_tokens"] = max(4000, maxTokens+2000)
+		answer, err = c.ask(ctx, body)
+		if err != nil {
+			return "", err
+		}
+	}
+	return answer.Message.Content, nil
+}
+
+// thinkingOptions ask for an answer without thinking: the first is read by vLLM, SGLang, the
+// llama.cpp server and LM Studio, the second by Ollama.
+var thinkingOptions = []string{"chat_template_kwargs", "reasoning_effort"}
+
+// dropUnsupported removes the options a rejection names, and reports whether it removed any. A
+// rejection that names none costs the thinking options first, then JSON mode.
+func dropUnsupported(body map[string]any, reason string) bool {
+	before := len(body)
+	for _, field := range append([]string{"response_format"}, thinkingOptions...) {
+		if strings.Contains(reason, field) {
+			delete(body, field)
+		}
+	}
+	if len(body) == before {
+		for _, field := range thinkingOptions {
+			delete(body, field)
+		}
+	}
+	if len(body) == before {
+		delete(body, "response_format")
+	}
+	return len(body) < before
+}
+
+func (c *Client) ask(ctx context.Context, body map[string]any) (*chatChoice, error) {
 	raw, err := json.Marshal(body)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(raw))
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if c.cfg.Key != "" {
@@ -235,30 +283,59 @@ func (c *Client) ask(ctx context.Context, system, text string, maxTokens int, js
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer+1))
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if len(data) > maxAnswer {
-		return "", errors.New("the model's answer is too long")
+		return nil, errors.New("the model's answer is too long")
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", &statusError{code: resp.StatusCode, body: strings.TrimSpace(string(data[:min(len(data), 200)]))}
+		return nil, &statusError{code: resp.StatusCode, body: string(data)}
 	}
 	var out struct {
-		Choices []struct {
-			Message struct {
-				Content string `json:"content"`
-			} `json:"message"`
-		} `json:"choices"`
+		Choices []chatChoice `json:"choices"`
 	}
 	if err := json.Unmarshal(data, &out); err != nil || len(out.Choices) == 0 {
-		return "", errors.New("the model's server did not answer like a chat completions API")
+		return nil, errors.New("the model's server did not answer like a chat completions API")
 	}
-	return out.Choices[0].Message.Content, nil
+	return &out.Choices[0], nil
+}
+
+// thinkEnd closes the thinking some servers leave in the answer.
+const thinkEnd = "</think>"
+
+// jsonObject finds the JSON object in an answer, past any thinking at its start. Thinking that
+// never ends holds no answer, even when there is JSON in it.
+func jsonObject(content string) []byte {
+	content = strings.TrimSpace(content)
+	for strings.HasPrefix(content, "<think>") {
+		_, rest, ok := strings.Cut(content, thinkEnd)
+		if !ok {
+			return nil
+		}
+		content = strings.TrimSpace(rest)
+	}
+	obj := braced(content)
+	// Some models' templates open the thinking themselves, so the answer has only its end. An
+	// end inside the object is a value the model copied from the text.
+	if i := strings.LastIndex(content, thinkEnd); i >= 0 &&
+		(!bytes.Contains(obj, []byte(thinkEnd)) || !json.Valid(obj)) {
+		obj = braced(content[i+len(thinkEnd):])
+	}
+	return obj
+}
+
+// braced is s from its first opening brace to its last closing one, or nil.
+func braced(s string) []byte {
+	start, end := strings.Index(s, "{"), strings.LastIndex(s, "}")
+	if start < 0 || end < start {
+		return nil
+	}
+	return []byte(s[start : end+1])
 }
 
 // fieldsPrompt asks for what fields hold, from their names and descriptions alone.
@@ -293,12 +370,12 @@ func (c *Client) ClassifyFields(ctx context.Context, fields map[string]string) (
 	if err != nil {
 		return nil, err
 	}
-	start, end := strings.Index(content, "{"), strings.LastIndex(content, "}")
-	if start < 0 || end < start {
+	obj := jsonObject(content)
+	if obj == nil {
 		return nil, errors.New("the model did not answer with JSON")
 	}
 	var raw map[string]any
-	if err := json.Unmarshal([]byte(content[start:end+1]), &raw); err != nil {
+	if err := json.Unmarshal(obj, &raw); err != nil {
 		return nil, fmt.Errorf("the model's JSON: %w", err)
 	}
 	out := map[string]string{}
@@ -316,9 +393,8 @@ func (c *Client) ClassifyFields(ctx context.Context, fields map[string]string) (
 // code fences and words around it do not matter, and a string where a list belongs is a list
 // of one.
 func Parse(content string) (masking.Draft, error) {
-	start := strings.Index(content, "{")
-	end := strings.LastIndex(content, "}")
-	if start < 0 || end < start {
+	obj := jsonObject(content)
+	if obj == nil {
 		return masking.Draft{}, errors.New("the model did not answer with JSON")
 	}
 	var raw struct {
@@ -327,7 +403,7 @@ func Parse(content string) (masking.Draft, error) {
 		Concerns any `json:"concerns"`
 		Personal any `json:"personal"`
 	}
-	if err := json.Unmarshal([]byte(content[start:end+1]), &raw); err != nil {
+	if err := json.Unmarshal(obj, &raw); err != nil {
 		return masking.Draft{}, fmt.Errorf("the model's JSON: %w", err)
 	}
 	d := masking.Draft{

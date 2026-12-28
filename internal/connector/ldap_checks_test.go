@@ -171,7 +171,7 @@ func TestADPasswordRightFromTheDACL(t *testing.T) {
 func TestLDAPChecksOnAPlainDirectory(t *testing.T) {
 	dir := fakeDirectory{
 		entries: map[string]map[string][]string{"": {"namingContexts": {"dc=example,dc=org"}}},
-		subtree: map[string][]string{ldapCounts[0].filter: many(countCap+5, "x"), ldapCounts[2].filter: {"x"}},
+		subtree: map[string][]string{ldapCounts[0].filter: many(12005, "x"), ldapCounts[2].filter: {"x"}},
 		fail:    map[string]bool{ldapCounts[1].filter: true},
 	}
 	conn := map[string]any{"uri": "ldap://ldap.example.org", "bind_dn": "cn=admin,dc=example,dc=org", "bind_password": "pw"}
@@ -184,8 +184,8 @@ func TestLDAPChecksOnAPlainDirectory(t *testing.T) {
 			t.Fatalf("%s: %v", key, c)
 		}
 	}
-	if counts["people"] != countCap || len(capped) != 1 || capped[0] != "people" {
-		t.Fatalf("capped count: %v %v", counts, capped)
+	if counts["people"] != 12005 || len(capped) != 0 {
+		t.Fatalf("counts: %v, stopped early: %v", counts, capped)
 	}
 	if _, ok := counts["groups"]; ok || counts["folders"] != 1 {
 		t.Fatalf("a failed count was reported: %v", counts)

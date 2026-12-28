@@ -13,6 +13,7 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -194,6 +195,12 @@ type server struct {
 	cfg   Config
 	table *masking.Table
 	tasks int
+	// plainIDs are the ids the AI tool got in plain, plainLinks the numbered places in the links it
+	// got (articles/7), and warnedReads the hashes (callHash) of the
+	// reads refused once for the number of a placeholder.
+	plainIDs    map[plainID]bool
+	plainLinks  map[plainID]bool
+	warnedReads map[string]bool
 	// client is the name the AI tool gave in initialize.
 	client      string
 	initialized sync.Once
@@ -659,6 +666,8 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		s.reach(&e, t.conn, t.c, t.action.Key)
 		if t.blocked != "" {
 			out = refuse(t.blocked)
+		} else if refusal := s.checkActionIDs(t, args); refusal != nil {
+			out = refusal
 		} else if args["inputs"] != nil {
 			out, err = s.invokeAll(ctx, t, args, e)
 		} else {
@@ -854,6 +863,51 @@ func aiTool(client string) string {
 	return client
 }
 
+// pagePlaceholder matches text shaped like a placeholder of any kind, such as "[order_number 1]".
+var pagePlaceholder = regexp.MustCompile(`\[[\pL_][\pL\pN_]* \d+(?: part \d+)?\]`)
+
+// pagePlaceholders returns what in a page is a placeholder or shaped like one. The text of a
+// Markdown link, as in "[Order 5](https://example.org)", is not: the page shows it without brackets.
+func pagePlaceholders(text string) []string {
+	tokens := masking.Tokens(text)
+	for _, at := range pagePlaceholder.FindAllStringIndex(text, -1) {
+		if !strings.HasPrefix(text[at[1]:], "(") {
+			tokens = append(tokens, text[at[0]:at[1]])
+		}
+	}
+	return tokens
+}
+
+// unknownPlaceholders returns those of tokens that this session never gave, each once.
+func (s *server) unknownPlaceholders(tokens []string) []string {
+	var unknown []string
+	seen := map[string]bool{}
+	for _, tok := range tokens {
+		if _, ok := s.table.Map()[tok]; !ok && !seen[tok] {
+			unknown = append(unknown, tok)
+			seen[tok] = true
+		}
+	}
+	return unknown
+}
+
+// checkPlaceholders refuses the input of a change that holds a placeholder this session never gave.
+// Only incentru's own kinds count: other text in square brackets can be part of a note or an article.
+func (s *server) checkPlaceholders(input any) map[string]any {
+	return s.refuseUnknown(masking.Tokens(compactJSON(input)))
+}
+
+// refuseUnknown is the refusal that names the unknown ones of tokens, or nil when there are none.
+func (s *server) refuseUnknown(tokens []string) map[string]any {
+	unknown := s.unknownPlaceholders(tokens)
+	if len(unknown) == 0 {
+		return nil
+	}
+	return refuse("Not run: these placeholders are not from this session: " + strings.Join(unknown, ", ") +
+		". Use only placeholders you received in it, and write a value that arrived in plain text in plain text. " +
+		"Nothing was changed.")
+}
+
 // showUser keeps a text the AI tool wrote with placeholders for the user to read in the Client
 // with the real values, and answers with only the link and the placeholders it does not know.
 func (s *server) showUser(args map[string]any) (any, error) {
@@ -866,14 +920,9 @@ func (s *server) showUser(args map[string]any) (any, error) {
 		return nil, invalid("the text is longer than %d bytes", maxShown)
 	}
 	title = cut(strings.TrimSpace(title), maxTitle, "…")
-	tokens := masking.Tokens(text)
+	tokens := pagePlaceholders(text)
 	known := s.table.Subset(tokens)
-	var unknown []string
-	for _, tok := range tokens {
-		if _, ok := known[tok]; !ok {
-			unknown = append(unknown, tok)
-		}
-	}
+	unknown := s.unknownPlaceholders(tokens)
 	place := s.place("sessions")
 	answer := func(n int) map[string]any {
 		where := "in the app"
@@ -886,7 +935,10 @@ func (s *server) showUser(args map[string]any) (any, error) {
 		where += place
 		msg := "The user can read this with the real values " + where + ". Give them the link."
 		if len(unknown) > 0 {
-			msg += " These placeholders are not from this session and stay as they are: " + strings.Join(unknown, ", ") + "."
+			msg = "The user can read this " + where + ". Give them the link. " +
+				"These are not placeholders from this session, so the user sees them as they are written: " +
+				strings.Join(unknown, ", ") + ". If one stands for a value that arrived in plain text, " +
+				"show the text again with that value in plain text."
 		}
 		return textResult(msg, false)
 	}
@@ -1057,6 +1109,9 @@ func (s *server) connectionOp(ctx context.Context, tools []tool, op string, args
 	if err != nil {
 		return nil, err
 	}
+	if c, ok := s.cfg.Registry.Get(conn.Connector); ok && op != toolTest && !supports(c, op) {
+		return textResult(lookupAdvice(tools, conn.Name, op), true), nil
+	}
 	pc, err := conn.Proto()
 	if err != nil {
 		return nil, err
@@ -1088,48 +1143,54 @@ func (s *server) connectionOp(ctx context.Context, tools []tool, op string, args
 		t.Kind = &agentv2.Task_Search{Search: &agentv2.Search{Connector: conn.Connector, Connection: pc,
 			Entity: entity, Query: fmt.Sprint(revealed), Limit: uint32(limit)}}
 	}
-	if op == toolSearch || op == toolDiscover {
-		c, _ := s.cfg.Registry.Get(conn.Connector)
-		if !supports(c, op) {
-			return withCarried(textResult(lookupAdvice(tools, conn.Name, op), true), carried), nil
-		}
-	}
 	return withCarried(s.run(ctx, conn, t, view{}), carried), nil
 }
 
-// lookupAdvice names only reads available on this connection, as listed for this session.
+// lookupAdvice is the answer to op, `search` or `discover`, on a connection that does not have it. It
+// names what the AI tool can call instead: `find`, and the connection's own reads that look things
+// up, or the ones that list them when there are none.
 func lookupAdvice(tools []tool, connection, op string) string {
-	msg := "This connection does not support `" + op + "`."
+	msg := "The connection " + connection + " has no `" + op + "`."
 	if listed(tools, toolFind) {
-		msg += " Use `find` to look up people and things across connections."
+		msg += " Use `find` to look up people and things on every connection."
 	}
-	short := listed(tools, toolReadAction)
-	var reads []string
+	general := listed(tools, toolReadAction)
+	var lookups, lists []string
 	for _, t := range tools {
 		if t.conn == nil || t.conn.Name != connection || !t.readOnly || t.blocked != "" {
 			continue
 		}
-		verb, _, _ := strings.Cut(t.action.Key, "_")
-		switch verb {
-		case "find", "search", "list":
-			if short {
-				reads = append(reads, "`"+t.action.Key+"`")
-			} else {
-				reads = append(reads, "`"+t.shown+"`")
-			}
+		name := "`" + t.shown + "`"
+		if general {
+			name = "`" + t.action.Key + "`"
+		}
+		switch verb, _, _ := strings.Cut(t.action.Key, "_"); verb {
+		case "find", "search":
+			lookups = append(lookups, name)
+		case "list":
+			lists = append(lists, name)
 		}
 	}
-	if len(reads) == 0 {
-		return msg + " Call `connections` to see which actions are available."
+	if len(lookups) == 0 {
+		lookups = lists
 	}
-	msg += " To read directly from this connection, try "
-	if short {
-		msg += "`read_action` with "
+	switch {
+	case len(lookups) > 0 && general:
+		return msg + " To read from this connection, use `read_action` with " + inWords(lookups, "or") + "."
+	case len(lookups) > 0:
+		return msg + " To read from this connection, use " + inWords(lookups, "or") + "."
+	case general:
+		return msg + " `connections` lists the actions this connection has."
 	}
-	if len(reads) == 1 {
-		return msg + reads[0] + "."
+	return msg
+}
+
+// inWords joins names as a sentence does: "a, b or c" when word is "or".
+func inWords(names []string, word string) string {
+	if len(names) < 2 {
+		return strings.Join(names, "")
 	}
-	return msg + strings.Join(reads[:len(reads)-1], ", ") + " or " + reads[len(reads)-1] + "."
+	return strings.Join(names[:len(names)-1], ", ") + " " + word + " " + names[len(names)-1]
 }
 
 // reveal fills the placeholders in v in for a call to conn. When one would carry a value to a
@@ -1268,7 +1329,15 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 		}
 		input = m
 	}
-	if err := checkInput(t, input, args); err != nil {
+	if !t.readOnly {
+		if answer := s.checkPlaceholders(input); answer != nil {
+			return answer, nil
+		}
+	}
+	if err := checkBeside(t, input, args); err != nil {
+		return nil, err
+	}
+	if err := checkInput(t, input); err != nil {
 		return nil, err
 	}
 	var v view
@@ -1344,8 +1413,19 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 	return res, nil
 }
 
+// checkBeside refuses a change that has a key its input needs beside `input` instead of inside it.
+func checkBeside(t tool, input, args map[string]any) error {
+	if t.readOnly || !slices.ContainsFunc(t.required, func(k string) bool { return input[k] == nil && args[k] != nil }) {
+		return nil
+	}
+	if len(t.required) == 1 {
+		return invalid("%s belongs inside `input`, not beside it", t.required[0])
+	}
+	return invalid("%s belong inside `input`, not beside it", inWords(t.required, "and"))
+}
+
 // checkInput checks input, given to t, before anything is asked or sent.
-func checkInput(t tool, input, args map[string]any) error {
+func checkInput(t tool, input map[string]any) error {
 	if t.half != "" {
 		switch reads := connector.IsReadOnly(t.c, t.action, input); {
 		case t.half == halfRead && !reads && t.peer != "":
@@ -1359,13 +1439,6 @@ func checkInput(t tool, input, args map[string]any) error {
 	if !t.readOnly {
 		for _, k := range t.required {
 			if input[k] == nil {
-				if _, misplaced := args[k]; misplaced && t.shown == toolRunAction {
-					fields := strings.Join(t.required, ", ")
-					if len(t.required) == 2 {
-						fields = strings.Join(t.required, " and ")
-					}
-					return invalid("For %s, put %s inside `input`.", t.action.Key, fields)
-				}
 				return invalid("the input of %s needs %s", t.action.Key, k)
 			}
 		}
@@ -1410,7 +1483,7 @@ func (s *server) run(ctx context.Context, conn *local.Connection, t *agentv2.Tas
 	}
 	if ok := r.GetSucceeded(); ok != nil {
 		if t.GetDryRun() {
-			text, _ := s.maskOutput(conn, ok.GetOutputJson(), true)
+			text, _ := s.maskOutput(conn, ok.GetOutputJson(), outputDryRun)
 			return textResult(text, false)
 		}
 		text, rep, err := s.maskView(conn, ok.GetOutputJson(), v)
@@ -1452,7 +1525,7 @@ func (s *server) failure(conn *local.Connection, id string, r *agentv2.Result, d
 		addReport(&rep, r)
 	}
 	if out := f.GetOutputJson(); len(out) > 0 {
-		shown, r := s.maskOutput(conn, out, false)
+		shown, r := s.maskOutput(conn, out, outputDetail)
 		text += "\n" + shown
 		addReport(&rep, r)
 	}
@@ -1493,7 +1566,7 @@ func (s *server) maskDetail(conn *local.Connection, detail string) (shown string
 	if t := strings.TrimSpace(detail); strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[") {
 		var v any
 		if json.Unmarshal([]byte(t), &v) == nil {
-			shown, rep := s.maskOutput(conn, []byte(t), false)
+			shown, rep := s.maskOutput(conn, []byte(t), outputDetail)
 			return "The system answered (masked): " + shown, false, rep
 		}
 	}
@@ -1508,11 +1581,19 @@ func (s *server) maskDetail(conn *local.Connection, detail string) (shown string
 	return heldBack, false, rep
 }
 
+type outputKind int
+
+const (
+	outputDetail outputKind = iota // inputs, diagnostics and data omitted from the answer
+	outputDryRun
+	outputRecords // records sent to the client after masking
+)
+
 // maskOutput is mask for a task's output. The report of a dry run names the call's connector and
 // action, which identify nobody: they are sent as they are. Hidden, they would become values the
 // chat hides, and be hidden again wherever a later answer names them. Free text sent as written
 // comes in its data block ({"untrusted_text": ...}); the report says what was sent of free text.
-func (s *server) maskOutput(conn *local.Connection, raw []byte, dryRun bool) (string, masking.Report) {
+func (s *server) maskOutput(conn *local.Connection, raw []byte, kind outputKind) (string, masking.Report) {
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return "{}", masking.Report{}
 	}
@@ -1521,7 +1602,7 @@ func (s *server) maskOutput(conn *local.Connection, raw []byte, dryRun bool) (st
 		return unreadable, masking.Report{}
 	}
 	named := map[string]any{}
-	if dryRun {
+	if kind == outputDryRun {
 		out, _ := v.(map[string]any)
 		would, _ := out["would_invoke"].(map[string]any)
 		for _, k := range []string{"connector", "action"} {
@@ -1537,6 +1618,9 @@ func (s *server) maskOutput(conn *local.Connection, raw []byte, dryRun bool) (st
 		if would, ok := out["would_invoke"].(map[string]any); ok {
 			maps.Copy(would, named)
 		}
+	}
+	if kind == outputRecords {
+		s.rememberIDs(conn.ID, masked)
 	}
 	return compactJSON(masked), rep
 }

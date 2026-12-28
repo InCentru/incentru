@@ -49,7 +49,7 @@ const writeFormat = `Send the job as ` + "`job`" + ` to run_task:
  "results":{"list":["user_id"]}}
 - system: a connection's name. Steps run in order; one that fails ends the job.
 - Each input has one source: {"always": a value or a placeholder}; {"days_ago": n}, a date counted from the day it runs, so the job works again next time; {"from":{"step":"list","value":"users.email","take":"first" or "all"}}, from what an earlier step gave; {"item": a field}, in a step with each.
-- each runs the step once for each thing in a list an earlier step gave, at most 200. where picks: all conditions must hold, and a list as value means any of them. is: is, is_not, contains, contains_not, starts_with, ends_with, empty, not_empty (no value), more_than, less_than, newer_than_days, older_than_days (a number), looks ("number", "random", "word and number", "word"), mail_domain ("public", "disposable", "own"; for an email address).
+- each runs the step once for each thing in a list an earlier step gave, at most 200. where picks: all conditions must hold, and a list as value means any of them. is: is, is_not, contains, contains_not, starts_with, ends_with, empty, not_empty (no value), more_than, less_than, newer_than_days, older_than_days (a number), looks ("number", "random", "word and number", "word", "promotional word"), mail_domain ("public", "disposable", "own"; for an email address).
 - A field in hidden comes to you as placeholders. from and item may use it; a condition on it makes the job one that only the user can run, except looks and mail_domain on a field in hints.
 - results: the fields you get back, by step; [] is all of them. Without it, only the last step's result comes back.
 Reads run at once. A job that changes something waits for one approval by the user, for all of it. dry_run shows how many things it picks. The user can keep the job and run it again without you, so write it for the next time too: days_ago in place of a date, conditions in place of a list of ids.`
@@ -305,14 +305,17 @@ func (s *server) writeJob(args map[string]any) (run, answer map[string]any, err 
 	if err != nil {
 		return nil, nil, err
 	}
+	if refusal := s.checkTaskIDs(d, nil, args); refusal != nil {
+		return nil, refusal, nil
+	}
 	if answer, err = s.mayUse(d); answer != nil || err != nil {
 		return nil, answer, err
 	}
-	for _, tok := range masking.Tokens(compactJSON(job)) {
-		if s.table.Reveal(tok) != any(tok) {
-			w.Filled++
-		}
+	tokens := masking.Tokens(compactJSON(job))
+	if answer := s.refuseUnknown(tokens); answer != nil {
+		return nil, answer, nil
 	}
+	w.Filled = len(tokens)
 	if w.Filled > 0 && s.cfg.Locks.NoReveal {
 		return nil, refuse(noValuesKept), nil
 	}
@@ -420,6 +423,7 @@ func (s *server) maskResult(conn *local.Connection, raw []byte, fields []string)
 		if m, ok := out.(map[string]any); ok {
 			maps.DeleteFunc(m, func(k string, _ any) bool { return !keep[k] })
 		}
+		s.rememberIDs(conn.ID, out)
 		return compactJSON(out), rep, nil
 	}
 	return s.maskView(conn, raw, view{fields: fields})

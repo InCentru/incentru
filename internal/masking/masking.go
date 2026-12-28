@@ -67,8 +67,8 @@ const (
 	Standin = "standin"
 	// Hints sends a person's detail or an identifier as its placeholder with facts about it that
 	// name nobody: for an email address whether its provider is public, throwaway or its own, and
-	// for a login whether it looks random (see hinted). Only an owner's choice gives it: no preset
-	// and no level does.
+	// for a login whether it looks random. It can include signs common to spam sign-ups (see
+	// hinted). Only an owner's choice gives it. No preset or level does.
 	Hints = "hints"
 	// Summary sends free text as its placeholder with a summary a model on the machine wrote.
 	Summary = "summary"
@@ -178,6 +178,9 @@ func KindOf(token string) string {
 	return kind
 }
 
+// FieldKind is the kind of placeholder a hidden value of the field gets, by the field's name.
+func FieldKind(field string) string { return kindOf(field) }
+
 func kindOf(field string) string {
 	for _, k := range kinds {
 		if k.re.MatchString(field) {
@@ -233,6 +236,8 @@ type Settings struct {
 	OnCut func(items []any, field string) string
 	// report, when set, counts what MaskReport sends of free text.
 	report *Report
+	// signs belongs only to the login string being masked.
+	signs []string
 
 	// resolved holds Schemas' classes on the connection resolvedFor, read once per Mask.
 	resolved    map[string]Classed
@@ -1132,23 +1137,28 @@ func MaskReport(v any, t *Table, s Settings, conn, field string, rows int) (any,
 	if o, ok := s.Schemas.(Observer); ok && conn != "" {
 		o.Observe(conn, v) // before the classes are read, so this result's own values count
 	}
-	out := h.walk(mask(v, t, s.forConn(conn), conn, field, rows))
+	out := h.walk(mask(v, t, s.forConn(conn), conn, field, rows, false))
 	return out, rep
 }
 
-// MaskItems masks items, a part of a list MaskReport read earlier as the value of field on
-// connection conn, as MaskReport would inside that list. It sends every one of them; a list inside
-// an item is still cut to rows.
-func MaskItems(items []any, t *Table, s Settings, conn, field string, rows int) ([]any, Report) {
+// MaskItems masks items[from:to] from a list MaskReport read earlier. Sign-up
+// hints use the whole list. Lists inside those items are still cut to rows.
+func MaskItems(items []any, from, to int, t *Table, s Settings, conn, field string, rows int) ([]any, Report) {
 	var rep Report
-	s.report, s.OnCut = &rep, nil
-	s = s.forConn(conn)
-	out := make([]any, len(items))
-	for i, item := range items {
-		out[i] = mask(item, t, s, conn, field, rows)
-	}
+	s.report = &rep
+	out := maskRange(items, from, to, t, s.forConn(conn), conn, field, rows)
 	(&plainHider{t: t, rep: &rep}).walk(out)
 	return out, rep
+}
+
+func maskRange(items []any, from, to int, t *Table, s Settings, conn, field string, rows int) []any {
+	s.OnCut = nil // a list inside this one's items is not kept on its own
+	nearby := closeSignUps(items, s, conn)
+	out := make([]any, to-from)
+	for i := from; i < to; i++ {
+		out[i-from] = mask(items[i], t, s, conn, field, rows, nearby[i])
+	}
+	return out
 }
 
 // secretIn checks a string for a value shaped like a secret: ok is false when v holds one and is
@@ -1169,7 +1179,7 @@ func secretIn(v any, s Settings, field, conn string) (any, bool) {
 }
 
 // mask is Mask without the last pass: a value whose rule is real comes back as a plain.
-func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
+func mask(v any, t *Table, s Settings, conn, field string, rows int, nearby bool) any {
 	switch x := v.(type) {
 	case map[string]any:
 		keys := make([]string, 0, len(x))
@@ -1196,6 +1206,13 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 			}
 			vs := s.of(value)
 			switch vs.Rule(k, conn) {
+			case Hints:
+				if login, ok := value.(string); ok && loginField(k) {
+					vs.signs = displaySigns(x, login, s, conn)
+					if nearby {
+						vs.signs = append(vs.signs, "made within minutes of others")
+					}
+				}
 			case Never:
 				out[k] = s.withheld()
 				if ft := s.tally(k); ft != nil {
@@ -1225,19 +1242,14 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 					continue
 				}
 			}
-			out[k] = mask(value, t, s, conn, k, rows)
+			out[k] = mask(value, t, vs, conn, k, rows, false)
 		}
 		return out
 	case []any:
 		if rows > 0 && len(x) > rows {
 			return compact(x, t, s, conn, field, rows)
 		}
-		s.OnCut = nil // a list inside this one's items is not kept on its own
-		out := make([]any, len(x))
-		for i, item := range x {
-			out[i] = mask(item, t, s, conn, field, rows)
-		}
-		return out
+		return maskRange(x, 0, len(x), t, s, conn, field, rows)
 	case nil, bool:
 		return v
 	}
@@ -1281,7 +1293,7 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 	}
 	tok := t.tokenOf(v, kind, conn)
 	if text, ok := v.(string); ok && rule == Hints && strings.TrimSpace(text) != "" {
-		return hinted(text, tok)
+		return hinted(text, tok, s.signs)
 	}
 	return tok
 }
@@ -1310,13 +1322,8 @@ func compact(items []any, t *Table, s Settings, conn, field string, rows int) ma
 		if id := s.OnCut(items, field); id != "" {
 			out["list"] = id
 		}
-		s.OnCut = nil
 	}
-	sent := make([]any, rows)
-	for i := range rows {
-		sent[i] = mask(items[i], t, s, conn, field, rows)
-	}
-	out["rows"] = sent
+	out["rows"] = maskRange(items, 0, rows, t, s, conn, field, rows)
 	return out
 }
 

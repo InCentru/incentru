@@ -58,8 +58,17 @@ The state directory holds what is listed here. It is `/var/lib/incentru` for a s
 - `activity.log`: each request an AI tool made, with tool, connection, action and counts, the hosts
   its connection reaches and the connections the values it filled in came from, never a value. Its
   lines, and those of `lock-refusals.jsonl`, are numbered and each holds the SHA-256 of
-  the line before it, so `incentru activity check` shows an entry that was changed, removed or put
-  in. An enrolled node reports each record's head (an entry number and a hash) to InCentru Cloud.
+  the previous entry. An enrolled node reports each record's head (an entry number and a hash)
+  to InCentru Cloud. `incentru activity check` shows where entries stop fitting together. It cannot
+  distinguish an edit from a missing line or a write by a very old incentru. An unreadable line
+  at the end or between entries that still link by number and hash counts as a cut write.
+  A readable entry without a number after numbering began breaks the chain.
+- Only a broken record can be [set aside](client.md#checking-the-records). Someone with settings
+  access must confirm in the app, or type `yes` at a terminal with `incentru activity new`.
+  No MCP tool or task step does this. A dated copy of each file stays in the state directory.
+  The new record continues the last numbered entry's number and hash. Its first entry records the
+  system account, old file name, entry count and reason. Dated logs stay on this computer when you
+  move your setup. **Delete everything** removes them too.
 - `ai-jobs.jsonl`: which actions AI tools ran in the last 35 days, to notice a job done several times:
   for each, the time, the session, the connection, the action, and the tasks and watches that do the
   same. What an action was given is compared while the call is made and is not kept.
@@ -380,8 +389,9 @@ removed would tell it about the names, and enough such questions would spell one
 - **An AI tool runs only tasks whose conditions are on fields it can see.** For any other, also one you
   saved yourself, it gets one fixed answer with a link for you, whatever the condition says. Nothing is
   read, so neither the answer nor the time it takes depends on your data. You can run the job.
-- **Under Hidden, with hints, a condition may use the hints**: what a login looks like, and whose mail
-  domain an address is at. The AI tool is given those for every value anyway.
+- **Under Hidden, with hints, a condition may use facts the AI tool can see.** These include a
+  login's shape, the kind of mail provider and whether a value contains a promotional word.
+  The list of words is fixed. A job cannot test for a specific word or use the other sign-up signs.
 - **When an AI tool runs a job, its conditions are judged on what it would see.** A field sent as it is can
   hold a name the session hides. Such a value meets no condition, neither `contains` nor `contains_not`.
 - **A hidden value can be used without being seen**, such as an email address as a detail of a later step.

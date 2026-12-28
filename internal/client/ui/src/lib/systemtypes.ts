@@ -89,6 +89,8 @@ export interface FieldState {
 export interface Count {
   label: string;
   n: number;
+  /** The count stopped early: there are more than n. */
+  more?: boolean;
 }
 
 /** Entity is a kind of record the system describes, with the names of its fields. */

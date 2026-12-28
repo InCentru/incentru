@@ -55,7 +55,7 @@ Commands:
   recover     Restore the org key from the organisation's recovery kit, typed without echo
   trust       Pin this node to the administrators' keys, by the fingerprint the console shows
   admit       Admit this enrolled node to the org key, with a setup key an administrator made
-  activity    Check that this machine's activity record and lock refusal record were not changed
+  activity    Check or export activity records, or set a broken log aside
   data        Show what incentru keeps here; save your setup to an encrypted file, bring one in,
               or delete everything
   locks       Try locks against past AI calls before turning them on

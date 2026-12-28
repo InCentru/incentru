@@ -104,7 +104,7 @@ name nobody:
 ```json
 {"value": "[email 3]", "domain_type": "disposable", "domain": "mailinator.com", "looks": "random"}
 {"value": "[email 4]", "domain_type": "own", "top_level": "ro", "looks": "word"}
-{"value": "[name 2]", "looks": "random", "characters": 8}
+{"value": "[name 2]", "looks": "word and number", "characters": 13, "signs": ["promotional word", "no display name"]}
 ```
 
 - For an email address: whether its domain is a public mail provider (`public`, such as
@@ -118,6 +118,27 @@ name nobody:
   `word` (anything else, names from every language included).
 - For any other string, its length in `characters`. Numbers, and text people wrote, get what
   Hidden gives them.
+
+**Sign-up signs are clues, not proof.** A real person can have any of them, and spam can have
+none. The AI tool is asked to show you the accounts with their signs and ask before removing or
+blocking anyone. If there are no signs, `signs` is absent.
+
+- `promotional word` means a value matched a fixed list that ships with incentru in English,
+  Romanian, German, French, Spanish and Italian. For email only the part before the `@` counts.
+  The check runs on this machine. It sends neither the matched word nor a score. A word that
+  can also be a name, such as Win or Seo, needs another listed word in the same value.
+- `display name is the login` appears on the login when the two match after trimming spaces.
+  This can also appear when the display name is Hidden.
+- `no display name` appears on the login when the display name field is present but null.
+  An empty or blank string counts only if the name itself has hints or is sent as written.
+  A missing field or a name set to Left out gives neither display name sign.
+- `made within minutes of others` appears on logins when at least four accounts in one list
+  were created within ten minutes at the same public mail provider or at throwaway providers.
+  The time must be sent as written and the email must have hints or be sent as written.
+  A date without a time and addresses at an `own` domain never count.
+
+Only a field with hints gets signs. A Hidden name or address gives away no promotional word,
+even if the login has hints.
 
 Pass the placeholder in an input as usual: incentru fills in the value. No preset and no connector
 recommends hints; only you choose it. It is looser than Hidden, so a machine whose minimum is
@@ -348,6 +369,10 @@ key; the key is encrypted under the local key. Saving tries the model on an inve
 refuses one that does not answer; `--test` tries the one set and prints what the AI would get and how
 long it took. `incentru up` and `incentru mcp` read the setting when they start. Only this machine
 sets it: InCentru Cloud's settings never name a local model.
+
+Models that think before they answer work too, but are slower. incentru asks the server to skip the
+thinking. When the model still runs out of tokens before its answer is complete, incentru asks once
+more with room for the thinking, within the same time limit; raise `--timeout` for a slow model.
 
 - **Where it may be.** incentru connects only to loopback, private (10.0.0.0/8, 172.16.0.0/12,
   192.168.0.0/16, fc00::/7), link-local and 100.64.0.0/10 addresses. The address is checked after

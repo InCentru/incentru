@@ -243,10 +243,7 @@ func (l LDAP) open(ctx context.Context, conn map[string]any) (*ldap.Conn, error)
 	}
 	c := ldap.NewConn(raw, secure)
 	c.Start()
-	c.SetTimeout(60 * time.Second)
-	if deadline, ok := ctx.Deadline(); ok {
-		c.SetTimeout(time.Until(deadline))
-	}
+	c.SetTimeout(ldapTimeout(ctx))
 	if on, _ := conn["start_tls"].(bool); on && !secure {
 		if err := c.StartTLS(tlsConfig); err != nil {
 			_ = c.Close()
@@ -458,60 +455,7 @@ func scopeOf(in map[string]any) (int, error) {
 	return scope, nil
 }
 
-func baseOf(conn, in map[string]any) (string, error) {
-	if b := str(in["base_dn"]); b != "" {
-		return b, nil
-	}
-	if b := str(conn["base_dn"]); b != "" {
-		return b, nil
-	}
-	return "", invalidf("no base_dn given and the connection has no default base_dn")
-}
-
 // --- actions ------------------------------------------------------------------------------------
-
-func (l LDAP) search(ctx context.Context, conn, in map[string]any) (map[string]any, error) {
-	filter := str(in["filter"])
-	if filter == "" {
-		return nil, invalidf("'filter' is required (escape values with the ldap_escape transform)")
-	}
-	// A compile error can quote part of the filter, including values from a directory.
-	if _, err := ldap.CompileFilter(filter); err != nil {
-		return nil, invalidf("Invalid LDAP filter. To match several conditions, put them inside (&...), for example (&(objectClass=person)(sn=Smith)).")
-	}
-	base, err := baseOf(conn, in)
-	if err != nil {
-		return nil, err
-	}
-	scope, err := scopeOf(in)
-	if err != nil {
-		return nil, err
-	}
-	attributes, ok := strings_(in["attributes"])
-	if !ok {
-		return nil, invalidf("'attributes' must be a list of names")
-	}
-	sizeLimit := max(1, num(in["size_limit"], 1000))
-	pageSize := min(max(1, num(in["page_size"], 500)), sizeLimit)
-
-	c, err := l.open(ctx, conn)
-	if err != nil {
-		return nil, err
-	}
-	defer c.Close()
-	req := ldap.NewSearchRequest(base, scope, ldap.NeverDerefAliases, sizeLimit, 0, false, filter, attributes, nil)
-	res, err := c.SearchWithPaging(req, uint32(pageSize))
-	if !usable(res, err) {
-		return nil, ldapError("search", err)
-	}
-	entries, rows := []any{}, []any{}
-	for _, e := range res.Entries[:min(len(res.Entries), sizeLimit)] {
-		attrs, row := entryJSON(e)
-		entries = append(entries, map[string]any{"dn": e.DN, "attributes": attrs})
-		rows = append(rows, row)
-	}
-	return map[string]any{"entries": entries, "rows": rows, "count": len(entries)}, nil
-}
 
 func (l LDAP) add(ctx context.Context, conn, in map[string]any) (map[string]any, error) {
 	dn, err := writeDN(conn, in, "dn")
@@ -876,10 +820,6 @@ func (l LDAP) findAvailable(ctx context.Context, conn, in map[string]any) (map[s
 	if candidate == "" {
 		return nil, invalidf("'candidate' is required and must be a non-empty string")
 	}
-	base, err := baseOf(conn, in)
-	if err != nil {
-		return nil, err
-	}
 	scope, err := scopeOf(in)
 	if err != nil {
 		return nil, err
@@ -891,6 +831,10 @@ func (l LDAP) findAvailable(ctx context.Context, conn, in map[string]any) (map[s
 		return nil, err
 	}
 	defer c.Close()
+	base, err := searchBase(c, conn, in)
+	if err != nil {
+		return nil, err
+	}
 	for n := 0; n <= tries; n++ {
 		v := candidate
 		if n > 0 {
@@ -1002,7 +946,7 @@ func (l LDAP) clone(ctx context.Context, conn, in map[string]any) (map[string]an
 		return nil, ldapError("clone add", err)
 	}
 	replayed := 0
-	if base, _ := baseOf(conn, in); replay && base != "" {
+	if base, _ := searchBase(c, conn, in); replay && base != "" {
 		groups, err := c.Search(ldap.NewSearchRequest(base, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases,
 			500, 0, false, "(member="+ldap.EscapeFilter(dn)+")", []string{"objectClass"}, nil))
 		if usable(groups, err) {

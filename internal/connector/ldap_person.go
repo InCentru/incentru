@@ -86,15 +86,15 @@ func (l LDAP) createPerson(ctx context.Context, conn, in map[string]any) (map[st
 	if err != nil {
 		return nil, err
 	}
-	base, err := baseOf(conn, map[string]any{})
-	if err != nil {
-		return nil, err
-	}
 	c, err := l.open(ctx, conn)
 	if err != nil {
 		return nil, err
 	}
 	defer c.Close()
+	base, err := searchBase(c, conn, nil)
+	if err != nil {
+		return nil, err
+	}
 
 	if err := unused(c, conn, base, p); err != nil {
 		return nil, err
