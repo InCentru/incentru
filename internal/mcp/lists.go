@@ -165,6 +165,7 @@ func (s *server) maskView(conn *local.Connection, raw []byte, v view) (string, m
 	if err != nil {
 		return "", masking.Report{}, err
 	}
+	s.rememberIDs(conn.ID, out)
 	return compactJSON(out), rep, nil
 }
 
@@ -506,6 +507,7 @@ func (s *server) readMore(e *activity.Entry, args map[string]any) (any, error) {
 		}
 		read.rep = rep
 	}
+	s.rememberIDs(conn.ID, out)
 	res := textResult(compactJSON(out), false)
 	res[readKey] = read
 	return res, nil

@@ -454,6 +454,7 @@ func TestApprovalGatesEveryChange(t *testing.T) {
 		{"run_workflow", workflowInput(), 0},
 		{"run_task", map[string]any{"task": "task:" + demoDirectoryName + ":unlock", "inputs": map[string]any{"person": person("priya.nair")}}, 1},
 	}
+	// The changes come after the reads and name ticket 1 by its number, so no read may show a ticket.
 	reads := map[string]map[string]any{
 		"tasks":                         {},
 		"task_result":                   {"run": "0000000000000000"},
@@ -465,7 +466,7 @@ func TestApprovalGatesEveryChange(t *testing.T) {
 		"find":                          {"query": "mei"},
 		"read_" + dir("search"):         in(map[string]any{"filter": "(uid=mei.chen)"}),
 		"read_" + dir("find_available"): in(map[string]any{"attribute": "uid", "candidate": "mei.chen"}),
-		"read_" + requestTool:           in(map[string]any{"path": "/tickets"}),
+		"read_" + requestTool:           in(map[string]any{"path": "/"}),
 		"workflows":                     nil,
 		"run_result":                    {"run_id": "r1"},
 		"show_user":                     {"title": "Plan", "text": "Check the change."},

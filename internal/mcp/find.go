@@ -122,7 +122,7 @@ func (s *server) findTool(args map[string]any) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		text, rep := s.maskOutput(conn, raw, false)
+		text, rep := s.maskOutput(conn, raw, outputRecords)
 		c, _ := s.cfg.Registry.Get(conn.Connector)
 		if info := (readInfo{conn: conn.Name, outside: c != nil && outsideContent(conn, c), rep: rep}); info.taints() && taint == nil {
 			taint = &info

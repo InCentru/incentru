@@ -10,7 +10,8 @@ const (
 		"and read a connection's `about` before guessing paths, objects or fields. "
 
 	aboutPlaceholders = "Values such as [email 1] are placeholders for data held back from you: pass them back " +
-		"unchanged in any input. They fill in only on the connection they came from or where the user " +
+		"unchanged in any input. The number in a placeholder is not its value. Keep the brackets. " +
+		"They fill in only on the connection they came from or where the user " +
 		"allowed a flow (`flows` in `connections`). If a call is refused for a flow, tell the user which " +
 		"flow it names and do not look for a way around it. A held text comes as {\"text\": \"[text 1]\", ...} " +
 		"and a value with hints about it as {\"value\": \"[email 1]\", ...}: pass its placeholder. A " +
