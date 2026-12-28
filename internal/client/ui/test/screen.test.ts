@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import App from "../src/App.svelte";
 import { takeDraft } from "../src/lib/draft";
 import { app, clearCache, finding, go } from "../src/lib/store.svelte";
+import ApprovalCard from "../src/parts/ApprovalCard.svelte";
 import Find from "../src/places/Find.svelte";
 import FirstRun from "../src/places/FirstRun.svelte";
 import Home from "../src/places/Home.svelte";
@@ -38,6 +39,21 @@ afterEach(() => {
   if (home) unmount(home);
   clearCache();
   vi.unstubAllGlobals();
+});
+
+test.each([
+  ["yes", "Add them to the group again.", "Can be undone: Add them to the group again."],
+  ["no", "The account cannot be restored.", "The account cannot be restored."],
+])("an approval card labels its undo note when undo is %s", async (undo, note, expected) => {
+  const change = {
+    ...example().approvals.changes![0], tool: "remove_from_group",
+    requested: "2026-01-05T08:00:00Z", expires: "2026-01-05T08:30:00Z",
+  };
+  client({ [`/api/approvals/${change.id}`]: { ...change, preview: { undo, undo_how: note } } });
+  home = mount(ApprovalCard, { target: document.body, props: { change } });
+  await vi.waitFor(() => {
+    expect([...document.querySelectorAll("article p.quiet")].map((p) => p.textContent)).toContain(expected);
+  });
 });
 
 test("Got it takes what a routine found off Home", async () => {

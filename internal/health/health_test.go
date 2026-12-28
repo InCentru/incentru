@@ -101,3 +101,17 @@ func TestNotes(t *testing.T) {
 		t.Errorf("systems summary: %q", a.Summary)
 	}
 }
+
+func TestToolPointsToAnotherCopy(t *testing.T) {
+	s := fine()
+	s.Tools[0].Entry = EntryStale
+	for _, tc := range []struct{ lang, want string }{
+		{"en", "Cursor's settings point to another copy of incentru, so it can't reach your systems."},
+		{"ro", "Setările Cursor indică o altă copie a incentru, așa că nu poate ajunge la sistemele tale."},
+	} {
+		s.Lang = tc.lang
+		if it, _ := find(Evaluate(s), "ai-stale"); it.Text != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.lang, it.Text, tc.want)
+		}
+	}
+}

@@ -312,3 +312,16 @@ func TestAccess50kIsQuick(t *testing.T) {
 		t.Errorf("found %d, a page of %d", p.Total, len(p.Rows))
 	}
 }
+
+func TestUnsaidWithGroupAdministrators(t *testing.T) {
+	snaps, systems := world()
+	dir := snaps[0]
+	for i := range dir.Accounts {
+		dir.Accounts[i].NotKnown = append(dir.Accounts[i].NotKnown, "admin")
+		dir.Accounts[i].TwoStep = nil
+	}
+	got := table(snaps, systems, nil).Main.Unsaid
+	if want := []string{SaysOtherAdmins, SaysTwoStep}; !slices.Equal(got, want) {
+		t.Errorf("directory doesn't say %v, want %v", got, want)
+	}
+}

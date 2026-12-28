@@ -47,10 +47,14 @@ export function saidOf(filter: string): string {
   return "on";
 }
 
+/** unsays says a system tells of no account what is asked (see saidOf), apart from administrators by a group or a role. */
+export const unsays = (unsaid: string[] = [], what: string): boolean =>
+  unsaid.includes(what) || (what === "admin" && unsaid.includes("other_admins"));
+
 /** unsaidWords name what a system says of none of its accounts. */
 export function unsaidWords(unsaid: string[]): string {
   const words: Record<string, string> = {
-    on: t("whether an account is on"), admin: t("administrator"), two_step: t("second step"), last_sign_in: t("last sign-in"),
+    on: t("whether an account is on"), admin: t("administrator"), other_admins: t("who else is an administrator"), two_step: t("second step"), last_sign_in: t("last sign-in"),
   };
   return unsaid.map((u) => words[u]).filter(Boolean).join(", ");
 }
@@ -68,7 +72,7 @@ export function cellFacts(c: AccessCell, unsaid: string[] = []): string[] {
   const unknown: string[] = [];
   if (c.outside) out.push(t("Customer or contact"));
   if (c.admin) out.push(c.admin_by ? t("Administrator, through {group}", { group: c.admin_by }) : t("Administrator"));
-  else if (c.admin === null && !unsaid.includes("admin")) unknown.push(t("administrator"));
+  else if (c.admin === null && !unsays(unsaid, "admin")) unknown.push(t("administrator"));
   if (c.two_step === null) {
     if (!unsaid.includes("two_step")) unknown.push(t("second step"));
   } else out.push(c.two_step ? t("Second step on") : t("No second step"));

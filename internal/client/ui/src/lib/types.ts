@@ -275,7 +275,7 @@ export interface AccessRow {
 
 export interface AccessView {
   main: { system: string; chosen: boolean; whole: boolean } | null;
-  /** unsaid is what a system says of none of its accounts: on, admin, two_step or last_sign_in. */
+  /** unsaid is what a system says of none of its accounts: on, admin, two_step or last_sign_in; other_admins when only a group or a role tells who is an administrator. */
   systems: { system: string; connector: string; people: number; own: number; unsaid?: string[] }[];
   filters: { key: string; count: number; ready: boolean; known: boolean }[];
   rows: AccessRow[];

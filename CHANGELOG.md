@@ -9,7 +9,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   answer says in words where to find it. With no app paired yet, it says how to pair one. Update the app too: an older
   one doesn't follow these links. See [Links from an AI tool on the server](docs/servers.md#links-from-an-ai-tool-on-the-server).
 - **The notification of a change that waits on a server opens that change.** It opened the list of servers before.
-
+- **A change that waits for you says “Can be undone:” before how.** On its card in Activity, only the how was there, as
+  in “Add them to the group again”, which read like something for you to do.
+- **“Who has access” is exact about administrators.** When only a group or a role shows who is one, it says that the
+  system doesn't say “who else is an administrator”.
+- **Home says that an AI tool's settings point to “another copy” of incentru**, not an older one: it can be the same
+  version in another folder.
 - **Find named Snipe-IT devices by asset tag.** In “Hand out a laptop,” type the tag printed on the device.
 
 - **Undo a Snipe-IT check-in.** Undoing “Someone is leaving” checks each device back out to the person who had it.

@@ -58,21 +58,27 @@ type System struct {
 	// People is how many accounts it has, and Own how many of them are not a customer's, a
 	// subscriber's or a contact's.
 	People, Own int
-	// Unsaid is what the system tells of none of its accounts: SaysOn and the like. An account may
-	// still be an administrator's by a group.
+	// Unsaid is what the system tells of none of its accounts: SaysOn and the like. SaysOtherAdmins
+	// takes the place of SaysAdmin when a group or a role makes some of them administrators.
 	Unsaid []string
 }
 
 // What a system may tell of an account.
 const (
-	SaysOn         = "on"
-	SaysAdmin      = "admin"
-	SaysTwoStep    = "two_step"
-	SaysLastSignIn = "last_sign_in"
+	SaysOn    = "on"
+	SaysAdmin = "admin"
+	// SaysOtherAdmins is whether an account is an administrator's when no group or role makes it one.
+	SaysOtherAdmins = "other_admins"
+	SaysTwoStep     = "two_step"
+	SaysLastSignIn  = "last_sign_in"
 )
 
 // unsaid is what the snapshot tells of none of its accounts.
-func unsaid(s *index.Snapshot) []string {
+func unsaid(s *index.Snapshot, groups *adminGroups) []string {
+	byGroup := func(a index.Account) bool {
+		_, by := groups.admin(&a)
+		return by != ""
+	}
 	var out []string
 	for _, x := range []struct {
 		key  string
@@ -84,6 +90,9 @@ func unsaid(s *index.Snapshot) []string {
 		{SaysLastSignIn, func(a *index.Account) bool { return !a.LastSignIn.IsZero() }},
 	} {
 		if !slices.ContainsFunc(s.Accounts, func(a index.Account) bool { return x.says(&a) }) {
+			if x.key == SaysAdmin && slices.ContainsFunc(s.Accounts, byGroup) {
+				x.key = SaysOtherAdmins
+			}
 			out = append(out, x.key)
 		}
 	}
@@ -190,9 +199,12 @@ func Build(people *index.People, snaps []*index.Snapshot, systems []System, kept
 		bySnap[s.Conn] = s
 	}
 	category := map[string]string{}
+	admins := map[string]*adminGroups{}
 	for _, s := range systems {
 		if snap := bySnap[s.ID]; snap != nil && len(snap.Accounts) > 0 {
-			s.People, s.Unsaid = len(snap.Accounts), unsaid(snap)
+			groups := findAdminGroups(snap)
+			admins[s.ID] = groups
+			s.People, s.Unsaid = len(snap.Accounts), unsaid(snap, groups)
 			t.Systems = append(t.Systems, s)
 			category[s.ID] = s.Category
 		}
@@ -204,10 +216,6 @@ func Build(people *index.People, snaps []*index.Snapshot, systems []System, kept
 		t.Systems = slices.Insert(slices.Delete(t.Systems, i, i+1), 0, m)
 		t.Main, t.Chosen, main = &m, kept.Main == mainID, bySnap[mainID]
 		t.Whole = main.PeopleWhole()
-	}
-	admins := map[string]*adminGroups{}
-	for _, s := range t.Systems {
-		admins[s.ID] = findAdminGroups(bySnap[s.ID])
 	}
 	fine := map[string]string{}
 	for _, f := range kept.Fine {
