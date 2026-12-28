@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Check a task’s values in one click per system.** Open **Details** to see all the values the task sends.
+  The check also shows what the system says undoing the change will do, even with **Details** closed.
+
 ## 0.4.2 — 2026-12-28
 
 This version repairs incentru on Linux and on servers. The app from the deb and rpm packages could not save anything for

@@ -121,6 +121,8 @@ export interface ChangeRow {
   does: string;
   /** What is known of when or how it is worked out. */
   note?: string;
+  /** What undoing the change does. */
+  undoHow?: string;
   /** Each value it sets. */
   rows: PreviewRow[];
   /** It already is so: nothing is changed. */
@@ -150,7 +152,10 @@ export function changes(systems: TaskSystemView[] | null): ChangeRow[] {
       for (const item of step.items || []) {
         const problem = [step.blocked, ...(item.problems || [])].filter(Boolean).join(" ") || undefined;
         const p = item.preview;
-        rows.push({ system: sys.system, does: p?.does || p?.summary || step.title, rows: p?.rows || [], problem, same: item.same || undefined });
+        rows.push({
+          system: sys.system, does: p?.does || p?.summary || step.title, rows: p?.rows || [],
+          undoHow: item.same ? undefined : p?.undo_how, problem, same: item.same || undefined,
+        });
       }
     }
   }
@@ -159,7 +164,7 @@ export function changes(systems: TaskSystemView[] | null): ChangeRow[] {
 
 /** split parts the values incentru read now, where they differ, from the others a change sends. A value that is empty now and stays so says nothing. */
 export function split(rows?: PreviewRow[] | null): { read: PreviewRow[]; sent: PreviewRow[] } {
-  const read = (rows || []).filter((r) => r.has_before && r.before !== r.after);
+  const read = (rows || []).filter((r) => r.has_before && (r.before || "") !== (r.after || ""));
   return { read, sent: (rows || []).filter((r) => !read.includes(r) && !(r.has_before && !r.before && !r.after)) };
 }
 
@@ -179,9 +184,10 @@ export function perSystem(rows: ChangeRow[]): (ChangeRow & { all: ChangeRow[] })
   const out = [...by.entries()].map(([system, all]) => {
     const problem = [...new Set(all.map((r) => r.problem).filter(Boolean))].join(" ") || undefined;
     if (all.length === 1) return { ...all[0], problem, all };
+    const undoHow = [...new Set(all.map((r) => r.undoHow).filter(Boolean))].join(" ") || undefined;
     const says = [...new Set(all.map((r) => r.does))];
     const more = says.length - MANY;
-    return { system, does: [...says.slice(0, MANY), ...(more > 0 ? [tn(more, "and {n} more", "and {n} more")] : [])].join(" · "), rows: [], problem, all };
+    return { system, does: [...says.slice(0, MANY), ...(more > 0 ? [tn(more, "and {n} more", "and {n} more")] : [])].join(" · "), rows: [], problem, undoHow, all };
   });
   return [...out.filter((r) => r.problem), ...out.filter((r) => !r.problem)];
 }

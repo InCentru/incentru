@@ -365,6 +365,53 @@ test("the check step says each change in one line, with the value now and after"
   expect(page.textContent).toContain("Make the change");
 });
 
+test("one disclosure per system shows every value and undo notes stay visible", async () => {
+  const note = "Undoing this turns the account off.";
+  const systems = ["Chat", "Mail", "Files", "Shop", "Staff"].map((system, i) => {
+    const previews = [
+      { does: "Create Zoë Müller’s account", undo_how: `${note} (${system})`, rows: [
+        { field: "Login", after: "zoe.muller" },
+        { field: "Email address", after: "zoe@example.org" },
+        { field: "Place", has_before: true, after: "" },
+      ] },
+      { does: "Add Zoë Müller to groups", rows: [{ field: "Groups", after: "Sales" }, { field: "Role", after: "Member" }] },
+    ];
+    if (i === 3) return { system, details: ["Groups: Sales"], steps: [
+      { id: "create", changes: true, on: true, items: [{ id: "create", preview: previews[0] }] },
+      { id: "add", changes: true, on: true, later: true, title: "Add to groups" },
+    ] };
+    return { system, steps: previews.slice(0, i === 4 ? 1 : 2).map((preview, j) => ({
+      id: system + j, title: preview.does, changes: true, on: true, items: [{ id: system + j, preview }],
+    })) };
+  });
+  const page = await open(form({ changes: true, report: false, inputs: [] }), "", { report: false, results: [], changes: 9, systems });
+  await click(page, "Next: check the changes");
+  const lines = page.querySelectorAll('ul[aria-label="What changes"] > li');
+  expect(lines).toHaveLength(5);
+  lines.forEach((line, i) => {
+    expect(line.querySelectorAll("details")).toHaveLength(1);
+    const details = line.querySelector("details")!;
+    expect(line.textContent).toContain(`Undo: ${note} (${systems[i].system})`);
+    expect(details.textContent).not.toContain(note);
+    details.querySelector("summary")!.click();
+    expect(details.open).toBe(true);
+    expect([...details.querySelectorAll("dd")].map((el) => el.textContent)).toEqual(
+      ["zoe.muller", "zoe@example.org", ...(i >= 3 ? [] : ["Sales", "Member"])]);
+    if (i === 3) expect(details.textContent).toContain("Groups: Sales");
+    expect(line.textContent).not.toContain("Place");
+  });
+});
+
+test("an undo note that is the same for every change is shown once", async () => {
+  const note = "A removed account can't be brought back.";
+  const items = ["Ada", "Ben", "Cleo"].map((name) => ({ id: name, preview: { does: `Remove ${name}`, undo_how: note, rows: [] } }));
+  const page = await open(form({ changes: true, report: false, inputs: [] }), "", { report: false, results: [], changes: 3,
+    systems: [{ system: "Chat", steps: [{ id: "remove", title: "Remove", changes: true, on: true, items }] }] });
+  await click(page, "Next: check the changes");
+  expect(page.querySelectorAll('ul[aria-label="What changes"] > li')).toHaveLength(3);
+  expect(page.textContent!.split(`Undo: ${note}`)).toHaveLength(2);
+});
+
 test("when nothing would change, the check step says so and offers no change", async () => {
   const page = await open(form({ changes: true, report: false, inputs: [] }), "", unlock("not locked", "not locked", true));
   await click(page, "Next: check the changes");
