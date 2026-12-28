@@ -79,6 +79,79 @@ func TestSummarizeFencedAnswerAndNoJSONMode(t *testing.T) {
 	}
 }
 
+func TestSummarizeWithoutUnsupportedOptions(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := calls.Add(1)
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		template, _ := body["chat_template_kwargs"].(map[string]any)
+		if body["response_format"] == nil || (n == 1 && template["enable_thinking"] != false) ||
+			(n <= 2 && body["reasoning_effort"] != "none") {
+			t.Errorf("request %d missing options: %v", n, body)
+		}
+		for _, field := range []string{"chat_template_kwargs", "reasoning_effort"} {
+			if _, ok := body[field]; ok {
+				http.Error(w, strings.Repeat(" ", 210)+"unknown field "+field, http.StatusBadRequest)
+				return
+			}
+		}
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"{\"intent\":\"Reset a password\"}"}}]}`)
+	}))
+	defer srv.Close()
+	d, err := client(t, srv.URL).Summarize("reset please")
+	if err != nil || d.Intent != "Reset a password" || calls.Load() != 3 {
+		t.Fatalf("draft = %#v, %v after %d requests", d, err, calls.Load())
+	}
+}
+
+func TestSummarizeRetriesOnlyTruncatedAnswers(t *testing.T) {
+	const answer = `{"intent":"Reset a password"}`
+	for _, tt := range []struct {
+		name, content, finish string
+		wantCalls             int32
+		wantError             bool
+	}{
+		{"empty", "", "length", 2, false},
+		{"partial JSON", `{"intent":"Reset`, "length", 2, false},
+		{"complete JSON", "```json\n" + answer + "\n```", "length", 1, false},
+		{"reasoning only", "", "stop", 1, true},
+		{"unfinished thinking", `<think>{"intent":"draft"}`, "length", 2, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var calls atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var body struct {
+					MaxTokens int `json:"max_tokens"`
+				}
+				_ = json.NewDecoder(r.Body).Decode(&body)
+				content := tt.content
+				if calls.Add(1) == 1 {
+					if body.MaxTokens != 400 {
+						t.Errorf("first limit = %d, want 400", body.MaxTokens)
+					}
+				} else {
+					if body.MaxTokens < 4000 {
+						t.Errorf("retry limit = %d, want at least 4000", body.MaxTokens)
+					}
+					if !tt.wantError {
+						content = answer
+					}
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{
+					"finish_reason": tt.finish,
+					"message":       map[string]string{"content": content, "reasoning_content": `{"intent":"draft"}`},
+				}}})
+			}))
+			defer srv.Close()
+			d, err := client(t, srv.URL).Summarize("reset please")
+			if (err != nil) != tt.wantError || err == nil && d.Intent != "Reset a password" || calls.Load() != tt.wantCalls {
+				t.Fatalf("draft = %#v, %v after %d requests, want %d", d, err, calls.Load(), tt.wantCalls)
+			}
+		})
+	}
+}
+
 func TestNoLocalAddressIsRefused(t *testing.T) {
 	if _, err := New(Config{URL: "http://8.8.8.8/v1", Model: "m"}); err == nil {
 		t.Error("a public address was accepted")
@@ -154,7 +227,8 @@ func TestClassifyFieldsSendsNamesOnly(t *testing.T) {
 		raw, _ := io.ReadAll(r.Body)
 		sent = string(raw)
 		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]any{
-			"content": "```json\n{\"badge_code\":\"identifier\",\"state\":\"credential\",\"other\":\"personal\",\"site\":\"maybe\"}\n```"}}}})
+			"content": " \n<think>Maybe {\"badge_code\":\"personal\"}</think>\n" +
+				"```json\n{\"badge_code\":\"identifier\",\"state\":\"credential\",\"other\":\"personal\",\"site\":\"maybe\"}\n```"}}}})
 	}))
 	defer srv.Close()
 	got, err := client(t, srv.URL).ClassifyFields(context.Background(),

@@ -349,6 +349,10 @@ refuses one that does not answer; `--test` tries the one set and prints what the
 long it took. `incentru up` and `incentru mcp` read the setting when they start. Only this machine
 sets it: InCentru Cloud's settings never name a local model.
 
+Models that think before answering work too, but can be slower. incentru asks the server to skip
+thinking. If the model runs out of tokens before it finishes the JSON answer, incentru tries once
+more with a higher token limit. Both attempts share the same timeout.
+
 - **Where it may be.** incentru connects only to loopback, private (10.0.0.0/8, 172.16.0.0/12,
   192.168.0.0/16, fc00::/7), link-local and 100.64.0.0/10 addresses. The address is checked after
   the name is resolved, on the connection itself; no proxy is used, redirects are not followed and

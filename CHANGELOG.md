@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Local models that think before answering can write summaries and classify fields.** If the
+  model runs out of tokens before it answers, incentru tries once more within the same time limit.
 - **Handing out a device by its asset tag says so in one sentence.** The check of “Hand out a laptop” now reads “Give
   Spare laptop 1 to Jonas Berg”. It listed the person and the tag before.
 - **A refund's check says the amount with its currency.** For a WooCommerce order it reads “Send money back for order
