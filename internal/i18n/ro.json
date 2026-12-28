@@ -123,6 +123,8 @@
   "few": "%s au folosit incentru.",
   "other": "%s au folosit incentru."
  },
+ "(made when it runs)": "(se generează la rulare)",
+ "%s (%s)": "%s (%s)",
  "%s in %s": "%s în %s",
  "%s is connected to incentru.": "%s este conectat la incentru.",
  "%s is installed and checked.": "%s este instalat și verificat.",
@@ -2221,6 +2223,8 @@
  "Couldn't undo it": "Nu am putut anula",
  "Every few hours": "La câteva ore",
  "A step will run later.": "Un pas va rula mai târziu.",
+ "A step will run later. Open incentru to see when.": "Un pas va rula mai târziu. Deschide incentru ca să vezi când.",
+ "A step runs {when}": "Un pas rulează {when}",
  "People's details are replaced by stand-ins in the list.": "Detaliile persoanelor sunt înlocuite cu substituenți în listă.",
  "You asked to approve every change, so it will still ask you.": "Ai cerut să aprobi fiecare modificare, așa că tot te va întreba.",
  "Runs by itself": "Rulează singură",

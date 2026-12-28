@@ -51,8 +51,42 @@ func TestAnIdWithoutAKindIsOnlyNamedWhenItCanBeNothingElse(t *testing.T) {
 	snap := &index.Snapshot{Accounts: []index.Account{{ID: long, Name: "Felix Novak"}, {ID: "12", Name: "Mei Chen"}, {ID: "123456789012", Name: "Hana Sato"}},
 		Records: []index.Record{{ID: "twice-the-same-id", Title: "One"}, {ID: "twice-the-same-id", Title: "Two"}}}
 	for v, want := range map[string]string{long: "Felix Novak", "12": "", "123456789012": "", "twice-the-same-id": ""} {
-		if got := nameIn(snap, nil, v); got != want {
+		if got := nameIn(snap, nil, "id", nil, v); got != want {
 			t.Errorf("%s: %q, want %q", v, got, want)
+		}
+	}
+}
+
+func TestAnInputIsNamedByTheRefTheIndexReadsFromTheSameField(t *testing.T) {
+	m := &contract.Module{Index: &contract.Index{Kinds: []contract.IndexKind{
+		{Kind: "device", Label: "Devices", Fields: map[string]string{"ref": "row.asset_tag"}},
+		{Kind: "group", Label: "Teams", Fields: map[string]string{"ref": "row.team_key"}},
+		{Kind: "ticket", Label: "Issues", Fields: map[string]string{"ref": "row.number", "within": "row.repository"}},
+	}}}
+	snap := &index.Snapshot{
+		Labels: map[string]string{"device": "Devices", "group": "Teams", "ticket": "Issues"},
+		Records: []index.Record{
+			{Kind: "device", ID: "113", Ref: "LAP-0013", Title: "Spare laptop 1"},
+			{Kind: "device", ID: "114", Ref: "00014", Title: "00014"},
+			{Kind: "device", ID: "115", Ref: "twice", Title: "One"},
+			{Kind: "device", ID: "116", Ref: "twice", Title: "Two"},
+			{Kind: "ticket", ID: "9001", Ref: "15", Title: "The printer is out of paper"},
+		},
+		Groups: []index.Group{{ID: "7", Ref: "sales", Name: "Sales"}},
+	}
+	for _, c := range []struct{ key, value, want string }{
+		{"asset_tag", "LAP-0013", "Spare laptop 1"},
+		{"asset_tag", "00014", "00014"}, // a device without a name is called by its tag
+		{"asset_tag", "LAP-0099", ""},
+		{"asset_tag", "twice", ""},
+		{"asset_tag", "", ""},
+		{"serial", "LAP-0013", ""},
+		{"team_key", "sales", "Sales"},
+		{"tag", "15", ""}, // a release is not the issue with that number
+		{"number", "15", ""},
+	} {
+		if got := nameIn(snap, m, c.key, nil, c.value); got != c.want {
+			t.Errorf("%s %q: %q, want %q", c.key, c.value, got, c.want)
 		}
 	}
 }

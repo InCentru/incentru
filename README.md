@@ -5,16 +5,9 @@
 <h1 align="center">InCentru</h1>
 
 <p align="center">
-  <strong>Look after your systems from one app. Only you see the data.</strong><br>
-  Find anyone across your systems, do everyday jobs from a form, and get told when something needs you.<br>
-  Use it with an AI tool if you like, and the AI only gets placeholders like <code>[name 1]</code>.
-  Open source under Apache 2.0.
-</p>
-
-<p align="center">
-  <a href="https://github.com/InCentru/incentru/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/InCentru/incentru?style=flat-square&color=18181b&label=release"></a>
-  <a href="LICENSE"><img alt="Licence: Apache-2.0" src="https://img.shields.io/badge/licence-Apache--2.0-18181b?style=flat-square"></a>
-  <a href="https://github.com/InCentru/incentru/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/InCentru/incentru/actions/workflows/ci.yml/badge.svg"></a>
+  <strong>One app for every system you look after.</strong><br>
+  Ask your AI tool, or do it yourself with the tools in the app.<br>
+  Nothing changes until you say yes. Open source under Apache 2.0.
 </p>
 
 <p align="center">
@@ -26,48 +19,86 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/app-home.png" width="880" alt="The incentru app's Home: a search field, the everyday jobs such as Refund an order and Someone is leaving, and the systems it looks after, each with its state.">
+  <picture>
+    <source srcset="docs/images/story-ask.svg" type="image/svg+xml">
+    <img src="docs/images/story-ask.png" width="880" alt="Someone asks their AI tool to help a person who can't sign in. The AI reads the ticket, sees the person only as [name 1], and prepares three changes. They wait in incentru, which shows the real name, Priya Nair, and an Approve button. After the OK, the staff directory, the helpdesk and the device list are each updated.">
+  </picture>
+  <br>
+  <sub>The glass is incentru, on your computer: the only place the real names appear.</sub>
 </p>
 
-If you look after systems for other people (accounts, a website, a shop, a helpdesk), incentru is
-one app for all of it. Search a name and see that person in every system. Do the everyday jobs from
-a form that shows what will change, waits for your OK and can undo it. Switch on routines that run
-by themselves and tell you when something needs you. Save a copy of a page without names, to send
-to someone.
-
-Your sign-ins and your data stay on your computer. You don't need an AI tool, and it needs no
-account. If you use one, incentru lets it work on your systems while it only sees placeholders
-instead of people (see [With an AI tool](#with-an-ai-tool)).
+Ask the AI tool you already use. It looks things up and prepares the changes, and wherever a person
+should be it gets `[name 1]`. Each change waits in incentru, with the real names, until you say yes.
 
 ## Get the app
 
-Download it, open it, and answer three questions: what you look after, sign in to each system, and
-whether you use an AI tool ("No, not now" is fine).
+Download it, open it and answer three questions. It needs no account, and your sign-ins and your data
+stay on your computer.
 
-- Windows: [`incentru_setup_windows_amd64.exe`](https://github.com/InCentru/incentru/releases/latest/download/incentru_setup_windows_amd64.exe), then run it.
-- macOS: [`incentru_macos.dmg`](https://github.com/InCentru/incentru/releases/latest/download/incentru_macos.dmg), then drag InCentru to Applications.
-- Linux: [`incentru_linux_amd64.AppImage`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.AppImage), then allow it to run as a program in its properties and open it.
+- **Windows**: [installer](https://github.com/InCentru/incentru/releases/latest/download/incentru_setup_windows_amd64.exe). Run it.
+- **macOS**: [disk image](https://github.com/InCentru/incentru/releases/latest/download/incentru_macos.dmg). Drag InCentru to Applications.
+- **Linux**: [AppImage](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.AppImage). Allow it to run as a program in its
+  properties, then open it. Or install the [.deb](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.deb) or
+  [.rpm](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.rpm).
 
 What incentru connects to, and what it keeps: [Privacy](docs/privacy.md). Which files are signed, and by
 whom: [Code signing policy](docs/code-signing.md).
 
-Not ready to connect your own systems? Choose **Try it on a made-up company first**. Example Org
-has a staff directory, a helpdesk, laptops and licences, a chat, shared files, a website and an online
-shop, all invented and kept in memory on your computer, so you can try everything without touching
-anything real. Google Workspace and Microsoft 365 are not part of it, because signing in to them needs
-a real account at Google or Microsoft.
+Not ready to connect your own systems? Choose **Try it on a made-up company first**. Example Org has a
+staff directory, a helpdesk, laptops and licences, a chat, shared files, a website and an online shop,
+all invented and all on your computer.
+
+## Seven tools, and none of them needs an AI
 
 <p align="center">
-  <img src="docs/images/first-run-what.png" width="640" alt="The first question: What do you look after? Tiles for a website, an online shop, Google Workspace, Microsoft 365, shared files, a helpdesk and more.">
+  <picture>
+    <source srcset="docs/images/story-tools.svg" type="image/svg+xml">
+    <img src="docs/images/story-tools.png" width="880" alt="The incentru app in the middle, with seven tools folded out around it: Find, Tasks, Routines, Reports, Check-up, Copy safely and Access. A glass lens opens them one after another and shows each one at work.">
+  </picture>
 </p>
 
-Things to try on Example Org, with no AI tool:
+| Tool | What it does |
+|---|---|
+| [**Find**](docs/find.md) | Type a name and see that person in every system. |
+| [**Tasks**](docs/tasks.md) | Someone leaves, an order needs a refund: one form and one OK. What can be undone, you can undo for 30 days. |
+| [**Routines**](docs/routines.md) | Get a message when the website goes down, and another when it is back. |
+| [**Reports**](docs/reports.md) | One page from all your systems, by email on the 1st of every month. |
+| [**Check-up**](docs/check-up.md) | Type a website's address and get a list of what to fix, in plain words. |
+| [**Copy safely**](docs/share-without-names.md#copy-safely-text-for-any-chat) | Swap the names out of a text before you paste it into a chat or a forum. |
+| [**Access**](docs/access.md) | See who can get into what, and who left but still can. |
+
+## With or without an AI
+
+<p align="center">
+  <picture>
+    <source srcset="docs/images/story-both.svg" type="image/svg+xml">
+    <img src="docs/images/story-both.png" width="880" alt="The same job started in two ways: asked of an AI tool, and filled in on a form. Both end in the same card in incentru: Mei Chen is leaving on Friday, and eight changes wait for your OK.">
+  </picture>
+</p>
+
+## What it looks like
+
+These are pictures of the real app, on Example Org.
+
+<p align="center">
+  <img src="docs/images/app-home.png" width="880" alt="Home in the incentru app: a search field, everyday jobs such as Refund an order and Someone is leaving, and the eight systems it looks after, each one working.">
+</p>
+
+<p align="center">
+  <img src="docs/images/app-copy-safely.png" width="49%" alt="Copy safely: a message about Mei Chen, and the copy made from it, with [name 1], [email 1] and [phone 1] in place of the real details.">
+  <img src="docs/images/app-check-up.png" width="49%" alt="A website's check-up: one thing to fix now, the certificate that runs out soon, and four worth doing.">
+</p>
+
+## Things to try on Example Org
+
+None of these needs an AI tool:
 
 1. **Find** a person. Type "Priya Nair": her page shows her account in each system.
 2. **Do a job.** On her page choose **Unlock an account**. The last step lists what will change and
-   waits for your OK. You can undo it from Activity for 30 days.
+   waits for your OK.
 3. **Somebody leaves.** In Tasks, open **Someone is leaving**, choose Mei Chen, and Hana Sato to take
-   over. One run turns off the accounts, hands over the tickets and takes back the laptop.
+   over. One run turns off the accounts, hands over the tickets and takes back the laptop. Some of it
+   can be undone from Activity for 30 days.
 4. **Do anything else a system can do.** Press Ctrl K and type "broken links" or "refund", or open a
    system: its page lists everything you can do there.
 5. **Switch on a routine**, such as a monthly report, from Tasks, **Runs by itself**.
@@ -77,9 +108,7 @@ Things to try on Example Org, with no AI tool:
   <img src="docs/images/app-task-preview.png" width="880" alt="Unlock an account, at its check step: Unlock Priya Nair's account in staff-directory, from locked to unlocked, with the button Make the change.">
 </p>
 
-Stop the demo from **Systems**, **Stop Example Org**. The website and shop
-parts need their integrations; the app downloads them from the marketplace the first time (only
-the integrations, none of the demo's data).
+Stop the demo from **Systems**, **Stop Example Org**.
 
 ## On a server
 
@@ -119,15 +148,6 @@ they are. In the app, the session reads as a chat with the real names, and you a
 there before it runs. Most IT requests are the same few jobs, and an AI tool could do them, but to
 do it, it reads every name, email and message it touches and sends them to whoever runs the model.
 incentru does the lookups and the changes itself and gives the AI placeholders instead of people.
-
-<p align="center">
-  <picture>
-    <source srcset="docs/images/lens-hero.svg" type="image/svg+xml">
-    <img src="docs/images/lens-hero.png" width="880" alt="A Monday morning in IT as an AI tool sees it: an AI session, five helpdesk tickets and a staff directory where every person is a placeholder such as [name 1] and every message is held back. A glass lens moves over it, magnifies what is under it and shows the same view with the real people: Priya Nair, locked out after getting a new phone, Jonas Berg, Omar Haddad, and two changes waiting for approval.">
-  </picture>
-  <br>
-  <sub>The lens is the incentru app, on your computer: the only place the real names appear.</sub>
-</p>
 
 ## What the AI sees, and what you see
 
@@ -193,7 +213,8 @@ See [AI tools](docs/ai-tools.md).
 
 Directories and sign-in: Active Directory and LDAP, Entra ID, Google Workspace, Keycloak, Okta and
 SCIM. Helpdesks and work tracking: Zendesk, Freshdesk, Jira, ServiceNow, Redmine and PagerDuty.
-Chat: Slack, Microsoft Teams, Mattermost, Discord and Matrix. Plus PostgreSQL, MySQL and SQL Server,
+Chat: Slack, Microsoft Teams, Mattermost, Discord and Matrix. Websites and shops: WordPress and
+WooCommerce. Plus PostgreSQL, MySQL and SQL Server,
 email through SMTP, any HTTP API, and any website from its address alone: whether it is up, its
 certificate, domain, DNS records and broken links (see [Website checks](docs/website-checks.md)), or
 everything to fix on one page (see [Check-up](docs/check-up.md)).

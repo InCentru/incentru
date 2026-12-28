@@ -22,7 +22,7 @@
   import UndoLeft from "../parts/UndoLeft.svelte";
   import UndoPlan from "../parts/UndoPlan.svelte";
   import Welcome from "../parts/Welcome.svelte";
-  import { dot, foundAfter, over, ownId, runState, stateWords } from "./tasks";
+  import { dot, foundAfter, over, ownId, runState, runWords } from "./tasks";
 
   const id = app.route.arg || "";
   const path = `/api/runs/${encodeURIComponent(id)}`;
@@ -102,7 +102,7 @@
 {#if run}
   <PageHeader title={run.title} line={run.summary} />
   <dl class="facts">
-    <div><dt>{t("State")}</dt><dd><Dot state={dot(runState(run))} />{stateWords(runState(run))}</dd></div>
+    <div><dt>{t("State")}</dt><dd><Dot state={dot(runState(run))} />{runWords(run)}</dd></div>
     <div><dt>{t("Started by")}</dt><dd>{run.by}</dd></div>
     {#if run.state === "scheduled" && run.at}<div><dt>{t("Runs on")}</dt><dd>{at(run.at)}</dd></div>{/if}
     {#if run.started}<div><dt>{t("Started")}</dt><dd>{at(run.started)} · {when(run.started)}</dd></div>{/if}
