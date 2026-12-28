@@ -411,7 +411,7 @@ func TestRecoverHandsTheKitToTheNodeAndWipesIt(t *testing.T) {
 
 func TestNewRoutesNeedTheSessionAndJSON(t *testing.T) {
 	h := newHarness(t)
-	for _, r := range [][2]string{{"GET", "/api/connections/x"}, {"GET", "/api/activity"},
+	for _, r := range [][2]string{{"GET", "/api/connections/x"}, {"GET", "/api/activity"}, {"POST", "/api/activity/new"},
 		{"POST", "/api/connections/test"}, {"POST", "/api/masking/preview"}, {"POST", "/api/connections/x/sample"},
 		{"GET", "/api/sessions"}, {"DELETE", "/api/sessions"}, {"GET", "/api/sessions/abcdefgh"},
 		{"POST", "/api/sessions/abcdefgh/text"}, {"DELETE", "/api/sessions/abcdefgh"}, {"PUT", "/api/reveal"},
@@ -484,5 +484,20 @@ func TestPausingAIAccessWritesTheMarker(t *testing.T) {
 	w = h.do("PUT", "/api/pause", `{"paused":false}`, auth)
 	if w.Code != 200 || statedir.Paused(dir) {
 		t.Fatalf("resume: %d %s", w.Code, w.Body)
+	}
+}
+
+func (fakeOps) StartNewLog(_ context.Context, name string) (string, error) {
+	return name + "-until-2026-01-02.log", nil
+}
+
+func TestStartingANewLogRequiresConfirmation(t *testing.T) {
+	h := newHarness(t)
+	auth := bearer(h.session())
+	if w := h.do("POST", "/api/activity/new", `{"name":"activity"}`, auth); w.Code != 400 {
+		t.Fatalf("without confirmation: %d %s", w.Code, w.Body)
+	}
+	if w := h.do("POST", "/api/activity/new", `{"name":"activity","confirm":true}`, auth); w.Code != 200 || !strings.Contains(w.Body.String(), "activity-until-2026-01-02.log") {
+		t.Fatalf("with confirmation: %d %s", w.Code, w.Body)
 	}
 }

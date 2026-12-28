@@ -430,8 +430,8 @@ and how long it stays. Everything is in the state directory the page names.
 **Save your setup** writes `incentru-setup-<date>.incentru`, encrypted with a passphrase of at least
 12 characters that you choose. It holds the connections with their passwords, the privacy
 choices, the local model and its key, your own locks, the tasks and routines you made and the list of integrations the connections
-use. It doesn't hold AI sessions, the activity record, approvals, run history or an organisation's
-membership. Without the passphrase no one can open the file, not even you.
+use. It leaves AI sessions, activity and refusal logs (including files set aside), approvals, run history and an organisation's
+membership on this computer. Without the passphrase no one can open the file, not even you.
 
 On the other computer, **Bring a setup in** (also offered on the first-run page, as "Bring my setup from another computer") opens
 the file with its passphrase and shows what will change before anything does:
@@ -451,8 +451,8 @@ To copy your setup to a server the app is connected to, use
 
 ### Delete everything
 
-**Delete everything** removes everything incentru keeps on this computer, the activity record
-included, after you tick "I understand this can't be undone". Your AI tools stay set up to use
+**Delete everything** removes everything incentru keeps on this computer, including logs set aside,
+after you tick "I understand this can't be undone". Your AI tools stay set up to use
 incentru, and the open app stays open. AI access is paused while the files go; an AI tool
 that calls right after starts a new activity record. On a computer in an organisation, leave the
 organisation first: it keeps track of the activity record, so a deleted record would look like a
@@ -786,8 +786,8 @@ take the place of the local ones while the node runs.
 
 Each line of `activity.log` and `lock-refusals.jsonl` carries `seq`, its entry number counted from
 the record's first entry (it carries on in the new file when the record moves to `.1`), and `prev`,
-the SHA-256 of the previous line's exact bytes. A line that is changed, removed or put in no longer
-fits the line after it.
+the SHA-256 of the previous entry's exact bytes without its newline. The check compares both the
+number and the hash.
 
 ```sh
 incentru activity check
@@ -800,9 +800,29 @@ activity       intact: entries 313–5234 (1–312 rotated out)
 lock-refusals  no entries
 ```
 
-When an entry does not fit, the command names it and the entry before it, by time, tool and
-connection, and exits 1. `--json` prints the same as JSON. The app's Activity screen says whether
-the record is intact.
+A power loss or a full disk can cut a write short. If the next whole entry still has the expected
+number and hash, the entries fit together. An unreadable fragment at the end also counts as a cut
+write unless a later entry shows a break. **Activity** reports it quietly, and the command exits 0
+if that is all it found. `--json` lists the file, line and preceding entry number in `cut`.
+
+When the log doesn't fit together, **Activity** and the command show where the entries stop
+following one another, by time and tool when available, and how many entries fit again at the end.
+**Details** gives the file, line number and the two entries. The command exits 1. Its JSON gives
+the first `break`, its `kind` and the count `following`. The check can't tell why. Someone may
+have edited the file or removed a line, or a very old incentru may have written to it. An entry
+without a number after numbering began is a break.
+
+To keep the evidence and carry on, choose **Start a new log** in **Activity**, or run
+`incentru activity new` and type `yes` in the terminal for each broken record you want to set
+aside. Only someone who can change settings can do this in the app. It is unavailable for intact
+logs and to AI tools.
+
+incentru keeps the old files in the same folder, for example `activity-until-2026-12-02.log` and
+`activity-until-2026-12-02.log.1`, or `lock-refusals-until-2026-12-02.jsonl` and its `.1`. A second
+start that day adds `-2` to the date. Nothing is deleted. The first entry names the system account,
+the old file, the number of entries and the reason the check failed. It continues the last numbered
+entry's number and hash, just as on rotation. Checks then cover the new record. The dated files
+stay outside normal rotation.
 
 On its own, the check cannot see a change to the last entry, the newest entries removed, the older
 file removed (it looks like entries that rotated out), or the whole record written again with new

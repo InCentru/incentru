@@ -193,8 +193,11 @@ def main():
             ["xdotool", "search", "--onlyvisible", "--name", "Chat"], capture_output=True, text=True).stdout.split())
         subprocess.run(["xdotool", "windowfocus", "--sync", window[-1]], check=True)
 
-        copy(LETTER)
-        paste()
+        for _ in range(5):
+            copy(LETTER)
+            if paste()["text"] == LETTER:
+                break
+            time.sleep(0.5)  # the clipboard can be a moment behind the browser
         if chat["pasted"]["text"] != LETTER or not chat["pasted"]["html"]:
             fail(f"the browser did not copy the letter: {chat['pasted']}")
         press("ctrl+alt+shift+c")

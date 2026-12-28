@@ -73,3 +73,16 @@ test("a decision made from a paired app names the app", () => {
   expect(requestWords(e).tags).toContain("approved from Front desk");
   expect(requestWords({ ...e, app: undefined }).tags).toContain("approved");
 });
+
+test("starting either record is a person's action", () => {
+  const time = "2026-03-10T10:42:00Z";
+  const restart = { user: "alex", file: "activity-until-2026-03-10.log", kind: "unnumbered", entries: 12 };
+  const list = rows({ log: {
+    days: 1, more: false, records: [],
+    entries: [entry(time, { tool: "incentru Client", restart })],
+    refusals: [{ time, lock: "", what: "", restart: { ...restart, file: "lock-refusals-until-2026-03-10.jsonl" } }],
+  } });
+  expect(list.map(r => r.kind)).toEqual(["you", "you"]);
+  expect(list[0].what).toContain(restart.file);
+  expect(list[0].detail).toContain("no number");
+});

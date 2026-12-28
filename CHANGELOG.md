@@ -4,19 +4,6 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
-- **Hidden, with hints includes possible signs of spam sign-ups.** If you already chose hints, your AI tool
-  now also hears when a value contains a promotional word, a display name is missing or matches the login,
-  or several accounts were made within minutes at similar mail providers. The word itself stays on your
-  machine. These signs are not proof. The AI tool is asked to show you the list and ask before removing
-  or blocking anyone. Hidden stays unchanged, and no preset turns hints on.
-- **Large directories are read whole.** In a directory with thousands of accounts:
-  - testing the system counts everyone. It used to stop at 10,000 and show that as the number. When there are too many
-    to count in a few seconds, it says “more than”;
-  - Find reads the directory in pages, so a directory of any size fits, up to the limit you set for the system. People
-    past 50,000 used to be left out without a word, also after you raised the limit;
-  - a group with more than 1,500 members in Active Directory shows its members. Find showed none;
-  - a search says when more entries match than it gives, so an AI tool no longer takes the first 1,000 for all of them;
-  - reading the directory takes about half the time, and incentru uses less memory for it and afterwards.
 - **Find says when a system gave only a part of its list.** Some directories give an account at most 500 entries. Find,
   the system's page and `incentru index status` now say so, with the number, and the page says what to ask whoever manages
   the directory for. **Who has access** no longer takes the people who were not given for people who left.
@@ -27,14 +14,39 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   you chose stays as it is.
 - **A finished access review of thousands of accounts opens quickly.** It shows the first 10 rounds, and what to do by
   hand 100 accounts at a time.
+- **Large directories are read faster.** Reading a directory with thousands of people and groups takes about half the
+  time, and incentru uses less memory for it and afterwards.
+
+## 0.4.4 — 2026-12-28
+
+This version reads directories of any size. One with tens of thousands of accounts is counted and listed whole, and its
+large groups show their members. When the log in Activity doesn't fit together, incentru says so in plain words and lets
+you start a new one. And an AI tool can no longer ask you to approve a change that holds a placeholder it made up.
+
+- **Large directories are read whole.** In a directory with thousands of accounts:
+  - testing the system counts everyone. It used to stop at 10,000 and show that as the number. When there are too many
+    to count in a few seconds, it says “more than”;
+  - Find reads the directory in pages, so a directory of any size fits, up to the limit you set for the system. People
+    past 50,000 used to be left out without a word, also after you raised the limit;
+  - a group with more than 1,500 members in Active Directory shows its members. Find showed none;
+  - a search says when more entries match than it gives, so an AI tool no longer takes the first 1,000 for all of them.
 - **A directory works without the place to search.** When **Where to search (base DN)** is empty, incentru looks in the
   whole directory. The test said the directory works, but Find could not read it.
 - **Find lists an Active Directory also when its type was not chosen.** Its people and groups were looked for as in other
   directories, so most were missing.
+- **Activity says when its log doesn't fit together, and what you can do.** It used to say “The log was changed”, with a
+  line number. Now it says up to when the entries follow each other and what is wrong with the next one. **Start a new
+  log**, or `incentru activity new`, keeps the old log next to the new one under a name with the date. The new one starts
+  with a note of who set the old one aside and why. An entry cut off by a power cut no longer counts as a change.
 - **An AI tool hears at once that it made up a placeholder.** A change, a task or a workflow whose input holds one that
   incentru never gave in the session, such as `[email 99]`, is refused before you are asked to approve it. A page for you
   is still kept, and the AI tool is told what you will see in brackets, also for made-up kinds such as
   `[order_number 1]`. Other text in square brackets stays allowed in a change.
+- **Hidden, with hints also gives the signs of a spam sign-up.** If you already chose hints for a field, your AI tool now
+  hears when a value holds a promotional word, when a display name is missing or is the same as the login, and when
+  several accounts were made within minutes of each other at similar mail providers. The word itself stays on your
+  machine. These are signs, not proof: the AI tool is asked to show you the list before it removes or blocks anyone.
+  Hidden stays as it was, and no preset turns hints on.
 
 ## 0.4.3 — 2026-12-28
 
