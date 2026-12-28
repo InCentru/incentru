@@ -7,7 +7,7 @@
   // first, with chips to show one kind. On a paired phone it shows only the changes that wait.
   import { approvalsOnly } from "../lib/target.svelte";
   import { onDestroy, onMount, untrack } from "svelte";
-  import { api, get, put } from "../lib/api";
+  import { api, get, post, put } from "../lib/api";
   import { decide, type Approval, type ApprovalList } from "../lib/approvals";
   import { N_, t, tn, locale } from "../lib/i18n";
   import { app, overview, shownSystems, toast } from "../lib/store.svelte";
@@ -18,7 +18,7 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import UndoRun from "../parts/UndoRun.svelte";
   import Usage from "../parts/Usage.svelte";
-  import { CHIPS, counts, days, pick, requestWords, rows, type ActivityLog, type Chip, type Row, type SessionSummary } from "./activity";
+  import { CHIPS, counts, days, pick, requestWords, reason, rows, type ActivityLog, type Chip, type Row, type SessionSummary } from "./activity";
   import { usageText, usageWords } from "./usage";
 
   interface ChatSource {
@@ -237,13 +237,21 @@
     noticed: N_("No changes noticed in your systems in this time."),
   };
 
-  const broken = $derived((log?.records || []).filter((r) => !r.intact));
-  const intact = $derived((log?.records || []).find((r) => r.name === "activity"));
-  function changedWords(r: { name: string; problem?: string }): string {
-    const problem = r.problem || "";
-    if (r.name === "activity") return t("The log was changed: {problem}.", { problem });
-    if (r.name === "lock-refusals") return t("The safety rule refusal record was changed: {problem}.", { problem });
-    return t("{name} was changed: {problem}.", { name: r.name, problem });
+  let starting = $state(false);
+  const moment = (iso: string) => new Date(iso).toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" });
+
+  async function startNew(name: string, file: string) {
+    if (!confirm(t("incentru keeps the old log next to the new one as {file}. The new log starts with a note that you set the old one aside. Nothing is deleted.", { file }))) return;
+    starting = true;
+    try {
+      const path = await post<string>("/api/activity/new", { name, confirm: true });
+      toast(t("Started a new log. The old log is at {file}.", { file: path }));
+    } catch (e) {
+      toast((e as Error).message, true);
+    } finally {
+      starting = false;
+      await load();
+    }
   }
 </script>
 
@@ -364,10 +372,44 @@
   </p>
 {/if}
 
-{#if broken.length}
-  <p class="broken">{broken.map(changedWords).join(" ")}</p>
-{:else if intact?.entries}
-  <p class="quiet small">{t("Checked: nothing in this list has been changed or removed since it was written.")}</p>
+{#if !approvalsOnly()}
+  {#each log?.records || [] as r (r.name)}
+    {@const b = r.break}
+    {#if b}
+      <section class="broken">
+        <h2>{r.name === "activity" ? t("The log doesn't fit together") : t("The safety rule refusal record doesn't fit together")}</h2>
+        <p>
+          {#if b.until}{t("Up to {time}, every entry follows the one before.", { time: moment(b.until) })}{/if}
+          {#if b.time}{t("The entry at {time} doesn't fit.", { time: [moment(b.time), b.tool].filter(Boolean).join(" · ") })}{/if}
+          {reason(b.kind)}
+          {#if b.following === 1}
+            {t("The last entry follows the one before it.")}
+          {:else if b.following}
+            {tn(b.following, "The last entry follows the one before it.", "The last {n} entries fit together again.")}
+          {/if}
+        </p>
+        <p>{t("incentru can't tell why. The file may have been edited, a line may have been removed, or a very old incentru may have written to it.")}</p>
+        <details>
+          <summary>{t("Details")}</summary>
+          <p>{t("{file}, line {line}", { file: b.file, line: b.line })}</p>
+          {#if b.before}<p>{b.before}</p>{/if}
+          <p>{b.entry || t("This entry can't be read.")}</p>
+        </details>
+        <button type="button" class="second" disabled={starting} onclick={() => startNew(r.name, b.archive)}>{t("Start a new log")}</button>
+      </section>
+    {:else if r.intact && r.name === "activity" && r.entries && !r.cut?.length}
+      <p class="quiet small">{t("The entries in the activity log fit together.")}</p>
+    {/if}
+    {#each r.cut || [] as cut}
+      <div class="quiet small">
+        {#if r.name === "lock-refusals"}{t("Safety rule refusals")}{/if}
+        {cut.around ? t("One entry was cut off while incentru wrote it, around {time}.", { time: moment(cut.around) }) : t("One entry was cut off while incentru wrote it.")}
+        {t("The computer may have lost power or the disk may have been full.")}
+        {#if r.intact}{t("The other entries fit together.")}{/if}
+        <details><summary>{t("Details")}</summary>{t("{file}, line {line}", { file: cut.file, line: cut.line })}</details>
+      </div>
+    {/each}
+  {/each}
 {/if}
 
 <style>
@@ -403,5 +445,7 @@
   .chats label{display:flex;align-items:center;gap:10px;min-height:32px}
   .quiet{margin:0;font-size:14px;color:var(--text-2)}
   .small{font-size:13px}
-  .broken{margin:0;font-size:14px;color:var(--bad)}
+  .broken{display:grid;gap:12px;justify-items:start;overflow-wrap:anywhere}
+  .broken h2,.broken p{margin:0}
+  .broken details{font-size:14px;color:var(--text-2)}
 </style>

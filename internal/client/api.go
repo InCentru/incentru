@@ -386,6 +386,22 @@ func (s *Server) routes() http.Handler {
 		}
 		answer(w, s, call(func() (ActivityView, error) { return s.ops.Activity(r.Context(), days) }))
 	})
+	mux.HandleFunc("POST /api/activity/new", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Name    string `json:"name"`
+			Confirm bool   `json:"confirm"`
+		}
+		if !decode(w, r, &req) {
+			return
+		}
+		if !req.Confirm {
+			fail(w, http.StatusBadRequest, "Confirm that you want to start a new log.")
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (string, error) { return s.ops.StartNewLog(r.Context(), req.Name) }))
+	})
 	mux.HandleFunc("GET /api/masking", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (MaskingView, error) { return s.ops.Masking(r.Context()) }))
 	})

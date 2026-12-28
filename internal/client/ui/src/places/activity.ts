@@ -20,6 +20,7 @@ export const CHIPS: Chip[] = ["all", "waiting", "you", "routine", "ai", "noticed
 
 /** Entry is one request in the activity log. It holds no values: only names, counts and states. */
 export interface Entry {
+  restart?: Restart;
   time: string;
   tool: string;
   connection?: string;
@@ -45,16 +46,61 @@ export interface Entry {
 }
 
 export interface Refusal {
+  restart?: Restart;
   time: string;
   lock: string;
   what: string;
+}
+
+interface Restart {
+  user: string;
+  file: string;
+  kind: string;
+  entries: number;
+}
+
+export interface RecordBreak {
+  file: string;
+  line: number;
+  kind: string;
+  before?: string;
+  entry?: string;
+  until?: string;
+  time?: string;
+  tool?: string;
+  following: number;
+  archive: string;
+}
+
+export function reason(kind: string): string {
+  switch (kind) {
+    case "unreadable": return t("An entry can't be read and something is missing.");
+    case "unnumbered": return t("An entry has no number.");
+    case "restarted": return t("The numbering starts again.");
+    case "gap": return t("The entries between are missing.");
+    case "changed": return t("One of the two entries was changed.");
+    case "start": return t("The entries before it are missing.");
+    default: return t("The log doesn't fit together");
+  }
+}
+
+function restartRow(time: string, note: Restart): Row {
+  return {
+    key: "restart:" + note.file + time,
+    kind: "you",
+    time,
+    who: note.user,
+    what: t("{user} set the old log aside as {file}.", { user: note.user, file: note.file }),
+    detail: reason(note.kind) + " " + tn(note.entries, "It holds {n} entry.", "It holds {n} entries."),
+  };
 }
 
 export interface RecordCheck {
   name: string;
   intact: boolean;
   entries: number;
-  problem?: string;
+  break?: RecordBreak;
+  cut?: { file: string; line: number; around?: string }[];
 }
 
 export interface ActivityLog {
@@ -286,14 +332,20 @@ export function rows(input: Input): Row[] {
   }
   for (const r of input.routineRuns || []) out.push(routineRow(r, runs));
 
+  for (const e of input.log?.entries || []) if (e.restart) out.push(restartRow(e.time, e.restart));
+
   // The AI tools' own requests: not the app's, not a routine's, not a task's steps (their run has
   // a row) and not the requests a held change records (its decision has a row).
   const entries = (input.log?.entries || []).filter(
-    (e) => !OWN.has(e.tool) && !e.run && !e.routine && !e.refused && !(e.approval && e.approval !== "approved"),
+    (e) => !e.restart && !OWN.has(e.tool) && !e.run && !e.routine && !e.refused && !(e.approval && e.approval !== "approved"),
   );
   out.push(...aiRows(entries, input.sessions || [], names));
 
   for (const r of input.log?.refusals || []) {
+    if (r.restart) {
+      out.push(restartRow(r.time, r.restart));
+      continue;
+    }
     out.push({
       key: "refusal:" + r.time + r.what,
       kind: "ai",
