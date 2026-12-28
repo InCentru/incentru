@@ -1,8 +1,8 @@
 // Copyright 2026 The InCentru owners
 // SPDX-License-Identifier: Apache-2.0
 
-// Takes the screenshots of the app that the README and docs/client.md show, on `incentru demo`:
-// the places, a person's page, who has access, an access review, a task at its check step, what a shop can do, a check-up, and the three first-run questions.
+// Takes the screenshots of the app that the README and docs/ show, on `incentru demo`:
+// the places, a person's page, who has access, an access review, a task at its check step, what a shop can do, a check-up, a safe copy, and the three first-run questions.
 //
 // Usage: node shoot-app.cjs <client link> <out dir>
 // Start the demo with `incentru demo --directory-address 127.0.0.1:0 --api-address 127.0.0.1:0`
@@ -79,6 +79,13 @@ const [link, dir] = process.argv.slice(2);
     await page.waitForSelector(".sum", { timeout: 60000 });
     await page.waitForTimeout(500);
     await shot("app-check-up");
+
+    // Copy safely: a text, and the copy with stand-ins.
+    await open("copy", "textarea");
+    await page.locator("textarea").first().fill("Hi, Mei Chen (mei.chen@example.org, +40 721 555 014) can't open the shared calendar. Any idea what to check?");
+    await page.getByRole("button", { name: "Make a safe copy" }).click();
+    await page.waitForTimeout(1500);
+    await shot("app-copy-safely");
 
     await open("tasks");
     await shot("app-tasks");
