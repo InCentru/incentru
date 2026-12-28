@@ -44,8 +44,13 @@ var FormulaNames = []string{NameItem, NameAsk, NameSteps, NameToday}
 const (
 	MaxFormula       = maxExprLen
 	MaxFormulaResult = 64 << 10
-	MaxText          = 1000
-	formulaCost      = 100_000
+	// MaxHiddenValue is the longest hidden value a formula takes, in bytes, and maxPlaces how often
+	// it can name a value. Together they keep what EvalWhole makes of hidden values below
+	// formulaMost, so how long they are never decides whether it can be worked out.
+	MaxHiddenValue = 2000
+	maxPlaces      = 100
+	MaxText        = 1000
+	formulaCost    = 100_000
 	// formulaMost is the longest text or list one function makes on the way to the result.
 	formulaMost = 1 << 20
 )
@@ -69,7 +74,9 @@ type Formula struct {
 	Texts []string
 
 	program cel.Program
-	fill    [][]string
+	// free is the program without a limit on what it costs, when Whole.
+	free cel.Program
+	fill [][]string
 }
 
 // Why a formula could not be worked out. None of them says anything of the values.
@@ -135,6 +142,11 @@ func ParseFormula(source string) (*Formula, error) {
 	if err != nil {
 		return nil, errorf("%s", err)
 	}
+	if f.Whole {
+		if f.free, err = env.Program(checked, cel.InterruptCheckFrequency(100)); err != nil {
+			return nil, errorf("%s", err)
+		}
+	}
 	formulas.Store(source, f)
 	return f, nil
 }
@@ -156,6 +168,23 @@ func (f *Formula) Reads(name string) bool {
 // Eval works out the formula. names holds a value for each of FormulaNames it reads. The result is
 // as JSON gives it.
 func (f *Formula) Eval(ctx context.Context, names map[string]any) (any, error) {
+	return f.eval(ctx, f.program, names, MaxFormulaResult)
+}
+
+// EvalWhole is Eval for a formula that is Whole and reads hidden values, none of them longer than
+// MaxHiddenValue. blanked are the names with the hidden values left empty. Only what is not hidden
+// counts towards the limits: whether they were reached would tell how long a hidden value is.
+func (f *Formula) EvalWhole(ctx context.Context, names, blanked map[string]any) (any, error) {
+	if !f.Whole {
+		return nil, ErrFormulaKind
+	}
+	if _, err := f.eval(ctx, f.program, blanked, MaxFormulaResult); err != nil {
+		return nil, err
+	}
+	return f.eval(ctx, f.free, names, math.MaxInt)
+}
+
+func (f *Formula) eval(ctx context.Context, program cel.Program, names map[string]any, most int) (any, error) {
 	vars := make(map[string]any, len(FormulaNames))
 	for _, n := range FormulaNames {
 		vars[n] = names[n]
@@ -163,7 +192,7 @@ func (f *Formula) Eval(ctx context.Context, names map[string]any) (any, error) {
 	for _, path := range f.fill {
 		vars[path[0]], _ = withPath(vars[path[0]], path[1:])
 	}
-	out, _, err := f.program.ContextEval(ctx, vars)
+	out, _, err := program.ContextEval(ctx, vars)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -178,7 +207,7 @@ func (f *Formula) Eval(ctx context.Context, names map[string]any) (any, error) {
 	switch {
 	case err != nil:
 		return nil, ErrFormulaKind
-	case len(raw) > MaxFormulaResult:
+	case len(raw) > most:
 		return nil, ErrFormulaSize
 	}
 	var clean any
@@ -259,6 +288,8 @@ type formulaWalk struct {
 	id   int64
 	err  error
 	loop int
+	// places counts the values it names, also those it names again.
+	places int
 }
 
 func (w *formulaWalk) fail(format string, args ...any) {
@@ -303,6 +334,10 @@ func placeOf(e ast.Expr, vars map[string][]string) ([]string, bool) {
 
 // add notes that the formula reads the path.
 func (w *formulaWalk) add(path []string, size bool) {
+	if w.places++; w.places > maxPlaces {
+		w.fail("it names values more than %d times", maxPlaces)
+		return
+	}
 	named := slices.DeleteFunc(slices.Clone(path), func(k string) bool { return k == element })
 	switch {
 	case path[0] == NameToday && len(path) > 1:
