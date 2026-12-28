@@ -95,3 +95,50 @@ func joinedPromo(s string) bool {
 	}
 	return prefix[len(s)]
 }
+
+func loginField(key string) bool {
+	switch strings.ToLower(key) {
+	case "username", "user_name", "login", "user_login":
+		return true
+	}
+	return false
+}
+
+// firstField picks the first spelling present, even if its value is empty or withheld.
+func firstField(record map[string]any, names ...string) string {
+	for _, name := range names {
+		if _, ok := record[name]; ok {
+			return name
+		}
+		var found string
+		for k := range record {
+			if strings.ToLower(k) == name && (found == "" || k < found) {
+				found = k
+			}
+		}
+		if found != "" {
+			return found
+		}
+	}
+	return ""
+}
+
+func displaySigns(record map[string]any, login string, s Settings, conn string) []string {
+	key := firstField(record, "display_name", "displayname", "full_name", "real_name", "name")
+	if key == "" {
+		return nil
+	}
+	value := record[key]
+	rule := s.of(value).Rule(key, conn)
+	if rule == Never {
+		return nil
+	}
+	name, ok := value.(string)
+	if value == nil || ok && strings.TrimSpace(name) == "" && (rule == Hints || rule == Real) {
+		return []string{"no display name"}
+	}
+	if ok && strings.TrimSpace(name) == strings.TrimSpace(login) && !SecretValue(name) {
+		return []string{"display name is the login"}
+	}
+	return nil
+}

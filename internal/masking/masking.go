@@ -67,8 +67,8 @@ const (
 	Standin = "standin"
 	// Hints sends a person's detail or an identifier as its placeholder with facts about it that
 	// name nobody: for an email address whether its provider is public, throwaway or its own, and
-	// for a login whether it looks random (see hinted). Only an owner's choice gives it: no preset
-	// and no level does.
+	// for a login whether it looks random. It can include signs common to spam sign-ups (see
+	// hinted). Only an owner's choice gives it. No preset or level does.
 	Hints = "hints"
 	// Summary sends free text as its placeholder with a summary a model on the machine wrote.
 	Summary = "summary"
@@ -236,6 +236,8 @@ type Settings struct {
 	OnCut func(items []any, field string) string
 	// report, when set, counts what MaskReport sends of free text.
 	report *Report
+	// signs belongs only to the login string being masked.
+	signs []string
 
 	// resolved holds Schemas' classes on the connection resolvedFor, read once per Mask.
 	resolved    map[string]Classed
@@ -1199,6 +1201,10 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 			}
 			vs := s.of(value)
 			switch vs.Rule(k, conn) {
+			case Hints:
+				if login, ok := value.(string); ok && loginField(k) {
+					vs.signs = displaySigns(x, login, s, conn)
+				}
 			case Never:
 				out[k] = s.withheld()
 				if ft := s.tally(k); ft != nil {
@@ -1228,7 +1234,7 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 					continue
 				}
 			}
-			out[k] = mask(value, t, s, conn, k, rows)
+			out[k] = mask(value, t, vs, conn, k, rows)
 		}
 		return out
 	case []any:
@@ -1284,7 +1290,7 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 	}
 	tok := t.tokenOf(v, kind, conn)
 	if text, ok := v.(string); ok && rule == Hints && strings.TrimSpace(text) != "" {
-		return hinted(text, tok)
+		return hinted(text, tok, s.signs)
 	}
 	return tok
 }

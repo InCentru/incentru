@@ -4,8 +4,10 @@
 package masking
 
 import (
+	"encoding/json"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -145,5 +147,77 @@ func TestRuleChoicesOfferHintsForPeopleOnly(t *testing.T) {
 	}
 	if _, _, allowed := s.RuleChoices("note", "c1"); slices.Contains(allowed, Hints) {
 		t.Errorf("note: %v", allowed)
+	}
+}
+
+func TestSignUpHints(t *testing.T) {
+	for _, tc := range []struct {
+		rule string
+		name any
+		want string
+	}{
+		{Hints, " promo22 ", "display name is the login"},
+		{Standin, "promo22", "display name is the login"},
+		{Never, "promo22", ""},
+		{Never, nil, ""},
+		{Hints, "", "no display name"},
+		{Real, "  ", "no display name"},
+		{Standin, nil, "no display name"},
+		{Standin, "", ""},
+		{Standin, "casino", ""},
+		{Hints, "other", ""},
+	} {
+		s := hintSettings()
+		s.Exceptions = []Exception{{Field: "display_name", Rule: tc.rule}}
+		tb := NewTable()
+		record := map[string]any{"login": "promo22", "Display_Name": tc.name, "name": "promo22",
+			"email": "deals@example.org", "other": map[string]any{"login": "maria1987"}}
+		got := Mask(record, tb, s, "c1", "", 0).(map[string]any)
+		login := got["login"].(map[string]any)
+		want := []string{PromotionalWord}
+		if tc.want != "" {
+			want = append(want, tc.want)
+		}
+		if !reflect.DeepEqual(login["signs"], want) || tb.Reveal(login).(map[string]any)["value"] != "promo22" {
+			t.Errorf("%+v: %v", tc, login)
+		}
+		if !reflect.DeepEqual(got["email"].(map[string]any)["signs"], []string{PromotionalWord}) ||
+			got["other"].(map[string]any)["login"].(map[string]any)["signs"] != nil {
+			t.Errorf("signs crossed fields: %v", got)
+		}
+	}
+}
+
+func TestHiddenNameDoesNotGiveItsWordsAway(t *testing.T) {
+	s := hintSettings()
+	s.Exceptions = []Exception{{Field: "name", Rule: Standin}}
+	for _, record := range []map[string]any{
+		{"login": "maria1987", "name": "casino"}, {"login": "maria1987"}, {"email": "maria@example.com", "name": nil},
+	} {
+		raw, _ := json.Marshal(Mask(record, NewTable(), s, "c1", "", 0))
+		if strings.Contains(string(raw), "signs") {
+			t.Errorf("unexpected signs: %s", raw)
+		}
+	}
+	s.Floor = Masked
+	raw, _ := json.Marshal(Mask(map[string]any{"login": "promo22", "name": nil}, NewTable(), s, "c1", "", 0))
+	if strings.Contains(string(raw), "signs") {
+		t.Errorf("signs under floor: %s", raw)
+	}
+}
+
+func TestSignDoesNotIdentifyWord(t *testing.T) {
+	for _, value := range promotionalExamples {
+		got := Mask(map[string]any{"login": value}, NewTable(), hintSettings(), "c1", "", 0).(map[string]any)["login"].(map[string]any)
+		if !reflect.DeepEqual(got["signs"], []string{PromotionalWord}) {
+			t.Errorf("unexpected signs %v", got)
+		}
+		delete(got, "signs")
+		raw, _ := json.Marshal(got)
+		for word := range promoWords {
+			if strings.Contains(strings.ToLower(string(raw)), word) {
+				t.Errorf("word in %s", raw)
+			}
+		}
 	}
 }

@@ -30,8 +30,12 @@ const (
 // nobody. For an email address: whether its domain is a public mail provider, a throwaway one or
 // the sender's own, the provider's domain (never an own domain, only its top level), and the shape
 // of the part before the "@". For any other string: its shape and its length.
-func hinted(value, token string) map[string]any {
+// Signs describe what spam sign-ups often show. They are never proof.
+func hinted(value, token string, more []string) map[string]any {
 	out := map[string]any{"value": token}
+	if signs := append(Signs(value), more...); len(signs) != 0 {
+		out["signs"] = signs
+	}
 	if local, domain, ok := splitEmail(value); ok {
 		kind, known := domainType(domain)
 		out["domain_type"] = kind
