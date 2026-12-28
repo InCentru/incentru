@@ -7,6 +7,8 @@ package records
 
 import (
 	"encoding/json"
+	"fmt"
+	"os"
 	"os/user"
 	"path/filepath"
 	"time"
@@ -43,16 +45,23 @@ func (r Record) Path(dir string) string { return filepath.Join(dir, r.File) }
 // Check checks r in dir.
 func Check(dir string, r Record) (chain.Report, error) { return chain.Check(r.Path(dir)) }
 
-// StartNew records the system account and the reason for setting the old record aside.
-func (r Record) StartNew(dir string) (string, error) {
-	u, err := user.Current()
-	if err != nil {
-		return "", err
-	}
+// StartNew sets r in dir aside and starts a new one, whose first entry names account as the one
+// that did it, and why the old record did not fit.
+func (r Record) StartNew(dir, account string) (string, error) {
 	return chain.StartNew(r.Path(dir), func(note chain.Restart) chain.Linked {
-		note.User = u.Username
+		note.User = account
 		return r.first(note)
 	})
+}
+
+// Account is the system account this process runs as. An account without a name, as a container
+// can have, is given by its number.
+func Account() string {
+	u, err := user.Current()
+	if err != nil {
+		return fmt.Sprintf("user %d", os.Getuid())
+	}
+	return u.Username
 }
 
 // Time returns the time of either kind of record entry, or zero when unknown.

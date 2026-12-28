@@ -4,6 +4,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -365,7 +366,12 @@ func runActivityNew(args []string, stdout, stderr io.Writer, getenv func(string)
 			fmt.Fprintf(stderr, "Kept the current %s log.\n", rec.Name)
 			continue
 		}
-		old, err := rec.StartNew(directory)
+		account := records.Account()
+		if asOwner != nil {
+			// The command runs as the folder's owner, but root typed it.
+			account = cmp.Or(getenv("SUDO_USER"), "root")
+		}
+		old, err := rec.StartNew(directory, account)
 		if err != nil {
 			return complain(stderr, 1, "%v", err)
 		}

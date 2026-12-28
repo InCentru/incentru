@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -134,7 +135,9 @@ func StartNew(path string, first func(Restart) Linked) (string, error) {
 	if err == nil {
 		err = os.Rename(tmp.Name(), path)
 		if err == nil {
-			return archive, fileutil.SyncDir(dir)
+			// The new log is in place whatever the disk says to this last sync.
+			_ = fileutil.SyncDir(dir)
+			return archive, nil
 		}
 		if rotated {
 			err = errors.Join(err, os.Rename(old+".1", path+".1"))
@@ -146,6 +149,11 @@ func StartNew(path string, first func(Restart) Linked) (string, error) {
 	return "", err
 }
 
+// link is os.Link; a test replaces it to act as a file system without hard links.
+var link = os.Link
+
+// preserve gives path the second name old, or copies it there when the file system has no hard
+// links. It never writes over a file that is there, and reports whether it made old.
 func preserve(path, old string) (bool, error) {
 	info, err := os.Lstat(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -157,8 +165,31 @@ func preserve(path, old string) (bool, error) {
 	if !info.Mode().IsRegular() {
 		return false, fmt.Errorf("%s is not a regular file", path)
 	}
-	err = os.Link(path, old)
+	err = link(path, old)
+	if err != nil && !errors.Is(err, fs.ErrExist) {
+		err = copyNew(path, old)
+	}
 	return err == nil, err
+}
+
+// copyNew copies path to old, which must not exist, and leaves nothing there when it fails.
+func copyNew(path, old string) error {
+	from, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer from.Close()
+	to, err := os.OpenFile(old, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err = io.Copy(to, from); err == nil {
+		err = to.Sync()
+	}
+	if err = errors.Join(err, to.Close()); err != nil {
+		err = errors.Join(err, os.Remove(old))
+	}
+	return err
 }
 
 func (r Restart) String() string {

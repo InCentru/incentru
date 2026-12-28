@@ -268,7 +268,7 @@ func TestFollowAcrossNewLog(t *testing.T) {
 	split := bytes.Index(raw, []byte(`{"seq":6`))
 	os.WriteFile(path+".1", raw[:split], 0600)
 	os.WriteFile(path, raw[split:], 0600)
-	if _, err := records.All[0].StartNew(dir); err != nil {
+	if _, err := records.All[0].StartNew(dir, "alex"); err != nil {
 		t.Fatal(err)
 	}
 	record(t, path, activity.MaxSize, 1)
@@ -315,7 +315,7 @@ func TestFollowAcrossRestartedNumbers(t *testing.T) {
 	file.WriteString("{\"tool\":\"old\"}\n")
 	file.Close()
 	record(t, path, activity.MaxSize, 2)
-	if _, err := records.All[0].StartNew(dir); err != nil {
+	if _, err := records.All[0].StartNew(dir, "alex"); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.Once(context.Background()); err != nil {
@@ -344,5 +344,51 @@ func TestFollowAFragmentBeforeAGap(t *testing.T) {
 	out.events = nil
 	if err := f.Once(context.Background()); err != nil || len(out.events) != 0 {
 		t.Fatal(err, out.seqs())
+	}
+}
+
+// The numbering restarted in the old log, so it holds the numbers of the new one too.
+func TestFollowAnEditedEntryAfterANewLog(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, activity.File)
+	record(t, path, activity.MaxSize, 5)
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file.WriteString("{\"tool\":\"old\"}\n")
+	file.Close()
+	record(t, path, activity.MaxSize, 2)
+	if _, err := records.All[0].StartNew(dir, "alex"); err != nil {
+		t.Fatal(err)
+	}
+	record(t, path, activity.MaxSize, 1)
+	out := &memory{}
+	f := follower(path, filepath.Join(dir, "cursor"), out)
+	if err := f.Once(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	out.events, f.Alerts = nil, 0
+	os.WriteFile(path, bytes.Replace(mustRead(t, path), []byte(`"seq":4,`), []byte(`"seq":4,"hidden":1,`), 1), 0o600)
+	if err := f.Once(context.Background()); err != nil || f.Alerts != 1 || len(out.events) != 1 {
+		t.Fatalf("%v, %d alerts, sent %v", err, f.Alerts, out.seqs())
+	}
+}
+
+func TestFollowPassesOverALinkedArchive(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, activity.File)
+	other := filepath.Join(t.TempDir(), "other")
+	record(t, other, activity.MaxSize, 1)
+	name := "activity-until-2026-01-02.log"
+	if err := os.Symlink(other, filepath.Join(dir, name)); err != nil {
+		t.Skip(err)
+	}
+	if err := chain.Append(path, activity.MaxSize, &activity.Entry{Restart: &chain.Restart{File: name}}); err != nil {
+		t.Fatal(err)
+	}
+	out := &memory{}
+	if err := follower(path, "", out).Once(context.Background()); err != nil || len(out.events) != 1 {
+		t.Fatalf("%v: sent %v", err, out.seqs())
 	}
 }

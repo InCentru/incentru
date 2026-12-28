@@ -1189,7 +1189,7 @@ func (o *nodeOps) Activity(ctx context.Context, days int) (client.ActivityView, 
 func (o *nodeOps) StartNewLog(ctx context.Context, name string) (string, error) {
 	for _, rec := range records.All {
 		if rec.Name == name {
-			return rec.StartNew(o.directory)
+			return rec.StartNew(o.directory, records.Account())
 		}
 	}
 	return "", client.Problemf(http.StatusBadRequest, "Choose a record from Activity.")

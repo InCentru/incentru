@@ -78,7 +78,7 @@ func TestRecordHeadsNameTheHeadWelcomeHeld(t *testing.T) {
 		t.Fatalf("after a change: %v", h)
 	}
 
-	if _, err := records.All[0].StartNew(dir); err != nil {
+	if _, err := records.All[0].StartNew(dir, "alex"); err != nil {
 		t.Fatal(err)
 	}
 	a.maybeSendRecordHeads(now.Add(6*time.Minute), false)

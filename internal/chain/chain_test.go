@@ -6,8 +6,10 @@ package chain
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -301,5 +303,52 @@ func TestArchiveCollisionLeavesBothOriginals(t *testing.T) {
 	}
 	if _, err := os.Stat(strings.TrimSuffix(taken, ".1")); !os.IsNotExist(err) {
 		t.Fatal("left a partial archive")
+	}
+}
+
+func TestStartNewWithoutHardLinks(t *testing.T) {
+	t.Cleanup(func() { link = os.Link })
+	link = func(string, string) error { return errors.New("no hard links here") }
+	path := filepath.Join(t.TempDir(), "r.log")
+	halves := map[string][]byte{path + ".1": []byte("{\"seq\":1}\n"), path: []byte("{}\n{")}
+	for name, raw := range halves {
+		if err := os.WriteFile(name, raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A dated name that is taken is left alone, and so are the originals.
+	var taken string
+	_, err := StartNew(path, func(note Restart) Linked {
+		taken = filepath.Join(filepath.Dir(path), note.File) + ".1"
+		write(t, taken, [][]byte{[]byte("existing")})
+		return &line{N: 2}
+	})
+	if err == nil || string(lines(t, taken)[0]) != "existing" {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(strings.TrimSuffix(taken, ".1")); !os.IsNotExist(err) {
+		t.Fatal("left a partial archive")
+	}
+	for name, raw := range halves {
+		if got, _ := os.ReadFile(name); !bytes.Equal(got, raw) {
+			t.Fatalf("%s holds %q", name, got)
+		}
+	}
+
+	old, err := StartNew(path, func(Restart) Linked { return &line{N: 2} })
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, raw := range halves {
+		copied := old + strings.TrimPrefix(name, path)
+		if got, _ := os.ReadFile(copied); !bytes.Equal(got, raw) {
+			t.Fatalf("%s holds %q", copied, got)
+		}
+		if info, err := os.Stat(copied); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+			t.Fatal(info, err)
+		}
+	}
+	if rep := check(t, path); !rep.Intact() || rep.First != 2 {
+		t.Fatalf("%+v", rep)
 	}
 }

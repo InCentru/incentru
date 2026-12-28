@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/chain"
+	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/named"
 )
 
@@ -183,6 +184,9 @@ func (f *Follower) history(lines [][]byte) ([][]byte, error) {
 		}
 		seen[name] = true
 		old, err := chain.ArchiveLines(f.Path, name)
+		if errors.Is(err, fileutil.ErrNotOwn) {
+			break // not a file incentru kept: what it held counts as missing
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -192,10 +196,23 @@ func (f *Follower) history(lines [][]byte) ([][]byte, error) {
 		return parts[0], nil
 	}
 	slices.Reverse(parts)
-	return slices.Concat(parts...), nil
+	all := slices.Concat(parts...)
+	if f.From.Hash != "" && cursorIndex(all, f.From) < 0 && f.From.Seq >= firstSeq(parts[len(parts)-1]) {
+		// No file holds the last entry sent as it was sent, and its number is in the current
+		// log: it was changed there. An older file can hold the same number once more.
+		return parts[len(parts)-1], nil
+	}
+	return all, nil
 }
 
-// Entry numbers can occur twice when the numbering has restarted.
+func firstSeq(lines [][]byte) uint64 {
+	var l chain.Link
+	_ = json.Unmarshal(lines[0], &l)
+	return l.Seq
+}
+
+// cursorIndex finds the line c names by its hash: a number can occur twice when the numbering
+// has restarted.
 func cursorIndex(lines [][]byte, c Cursor) int {
 	for i, line := range lines {
 		if chain.Hash(line) == c.Hash {
