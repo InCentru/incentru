@@ -132,6 +132,10 @@ type task struct {
 	// message so that RunLocalDetail can return it apart.
 	detail string
 	done   chan struct{}
+	// parts, on a local run of an action that only reads, takes a long list in parts, as JSON.
+	// streamed says the connector gave it that way, and then the result holds none of it.
+	parts    func(part []byte) error
+	streamed bool
 }
 
 type sentStatus struct {

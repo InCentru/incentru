@@ -182,6 +182,14 @@ func (s *sftpStore) List(_ context.Context, dir string) ([]fileEntry, error) {
 	return out, nil
 }
 
+func (s *sftpStore) Get(_ context.Context, p string) (io.ReadCloser, error) {
+	h, err := s.c.Open(s.full(p))
+	if err != nil {
+		return nil, err
+	}
+	return h, nil
+}
+
 func (s *sftpStore) Put(_ context.Context, p string, r io.Reader, _ int64) error {
 	if dir := path.Dir(p); dir != "." {
 		if err := s.c.MkdirAll(s.full(dir)); err != nil {

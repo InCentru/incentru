@@ -32,6 +32,7 @@ contract](connector-contract.md) describes the rest of the file.
 | 19 | Language 18, plus `within` in an entry of the [index](#index), and `x-within` in an [action's input](connector-contract.md#the-form-of-an-action). |
 | 20 | Language 19, plus [`says`](#says-the-change-in-one-sentence) on actions: the change in one sentence for the person who decides. |
 | 21 | Language 20, plus `at_once` and `makes` on [actions](connector-contract.md#actions), and `x-query` in an [action's input](connector-contract.md#the-form-of-an-action). |
+| 22 | Language 21, plus `parts` on [actions](connector-contract.md#actions): how a list that is longer than one answer is read on. |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:
@@ -44,7 +45,7 @@ A module written in a newer language than the incentru that reads it is refused 
 it needs:
 
 ```text
-the module is written in declarative language 22, and this incentru reads declarative languages 1 to 21: update incentru to run it (this is incentru 0.5.0)
+the module is written in declarative language 23, and this incentru reads declarative languages 1 to 22: update incentru to run it (this is incentru 0.5.0)
 ```
 
 Write a module in the lowest language that has what it needs, so that older incentru releases can

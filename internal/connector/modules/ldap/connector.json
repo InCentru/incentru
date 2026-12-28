@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 21,
+  "language": 22,
   "kind": "builtin",
   "key": "ldap",
   "name": "LDAP and Active Directory",
@@ -192,6 +192,11 @@
       "description": "Searches the directory with a filter and returns the matching entries and their attributes. Password attributes are never returned.",
       "expert": true,
       "read_only": true,
+      "parts": {
+        "ask": "page",
+        "first": "",
+        "next": "next"
+      },
       "input_schema": {
         "properties": {
           "filter": {
