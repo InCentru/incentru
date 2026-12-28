@@ -267,8 +267,10 @@ func lookOf(is string, v both) []string {
 			return []string{domain}
 		}
 		shape, _ := facts["looks"].(string)
+		// The copy can come directly from masking or through JSON.
 		signs, _ := facts["signs"].([]string)
-		if slices.Contains(signs, masking.PromotionalWord) {
+		decoded, _ := facts["signs"].([]any)
+		if slices.Contains(signs, masking.PromotionalWord) || slices.Contains(decoded, any(masking.PromotionalWord)) {
 			return []string{shape, masking.PromotionalWord}
 		}
 		return []string{shape}

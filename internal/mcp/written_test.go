@@ -408,7 +408,8 @@ func TestAJobGivesOnlyTheResultsItAskedFor(t *testing.T) {
 }
 
 func TestTheFormatIsExplainedWhenAskedFor(t *testing.T) {
-	cfg, _, _, _ := jobConfig(t)
+	cfg, _, site, _ := jobConfig(t)
+	site.users = append(site.users, user(4, "seo-rank-fast", "2026-03-01"))
 	cfg.Masking.Exceptions = []masking.Exception{{Field: "username", Rule: masking.Hints}}
 	got := stepSession(t, cfg, initialize, call(2, "tasks", `{"write":["site/list_users","site/nothing"]}`),
 		call(3, "run_task", strings.Replace(removeWhere(`{"field":"username","is":"looks","value":["random","promotional word"]}`), `{"job"`, `{"dry_run":true,"job"`, 1)))
@@ -437,7 +438,7 @@ func TestTheFormatIsExplainedWhenAskedFor(t *testing.T) {
 		}
 	}
 	// With the facts the hints rule gives, what a value looks like may be picked by.
-	if text, _ := resultText(t, got[3]); !strings.Contains(text, `"items":1`) {
+	if text, _ := resultText(t, got[3]); !strings.Contains(text, `"items":2`) {
 		t.Errorf("picked by what it looks like: %s", text)
 	}
 }
