@@ -81,6 +81,7 @@ func thingAt(in contract.TaskInput, value string, c Conn, snap *index.Snapshot) 
 	return map[string]any{"id": record.ID, "system": c.Name, "kind": record.Kind, "title": title}
 }
 
+// placeValue is what input in sends for r.
 func placeValue(in contract.TaskInput, r index.Record) string {
 	switch in.Field {
 	case "id":
@@ -93,8 +94,9 @@ func placeValue(in contract.TaskInput, r index.Record) string {
 	return ""
 }
 
-// findPlace looks for one match in the holder's list. A title can also be the value of
-// another record, so both count when checking whether a typed name is unambiguous.
+// findPlace is the one thing that input in sends as value, or an empty record when the index has
+// none or several. With matchTitle the thing can also have value as its title. A title that is what
+// is sent for another thing fits both, so it names neither.
 func findPlace(in contract.TaskInput, value string, matchTitle bool, snap *index.Snapshot) index.Record {
 	if snap == nil || value == "" || in.Type == index.KindPerson || !contract.IsIndexKind(in.Type) {
 		return index.Record{}
@@ -220,7 +222,14 @@ func sentAs(d Def, in contract.TaskInput, v any, s *index.Searcher) (string, *i1
 	case in.Field == "" || in.Many:
 		return "", nil
 	}
-	return pickedValue(in, v, in.Field, conns[0], s, snapOf(s, conns[0]))
+	snap := snapOf(s, conns[0])
+	text, why := pickedValue(in, v, in.Field, conns[0], s, snap)
+	if why == nil && len(picks(v)) == 0 {
+		if value := placeValue(in, findPlace(in, text, true, snap)); value != "" {
+			return value, nil
+		}
+	}
+	return text, why
 }
 
 // placesFirst are the inputs with each one after the input that holds what it is inside.
@@ -346,8 +355,8 @@ func fillPlaces(d Def, values map[string]any, s *index.Searcher) map[string]any 
 }
 
 // checkPlaces checks that every picked thing is inside what is sent for the input that holds its
-// place. given are the checked inputs and bound what bindAction made of them. A typed place
-// can match by its unique indexed title or by the value the system expects.
+// place. given are the checked inputs and bound what bindAction made of them. A place that someone
+// typed with other capitals, or by a title that only one thing has, is sent as the system writes it.
 func checkPlaces(inputs []contract.TaskInput, given, bound map[string]any, c Conn, snap *index.Snapshot) *i18n.Msg {
 	for _, in := range inputs {
 		if in.Within == "" || len(picks(given[in.Key])) == 0 {
@@ -393,7 +402,7 @@ func checkPlaces(inputs []contract.TaskInput, given, bound map[string]any, c Con
 			return value
 		}
 		want, got := called(place), called(text)
-		if want == got {
+		if want == got { // two things with one title
 			want, got = place, text
 		}
 		name := i18n.V(titleOf(given[in.Key]))

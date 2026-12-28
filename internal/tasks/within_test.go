@@ -369,13 +369,13 @@ func TestAFormAsksWhereAThingIs(t *testing.T) {
 		}
 	}
 	s, _ := e.cfg.Index()
-	found := func(place any) string {
-		only, err := e.Inside(ctx, "action:hub:comment", "issue", place)
+	found := func(action, input, kind string, place any) string {
+		only, err := e.Inside(ctx, "action:hub:"+action, input, place)
 		if err != nil {
 			t.Fatal(err)
 		}
 		var out []string
-		for _, g := range s.Search("", index.Options{Kinds: []string{"issue"}, List: true, Only: only}) {
+		for _, g := range s.Search("", index.Options{Kinds: []string{kind}, List: true, Only: only}) {
 			for _, h := range g.Hits {
 				out = append(out, h.Record.ID)
 			}
@@ -387,8 +387,14 @@ func TestAFormAsksWhereAThingIs(t *testing.T) {
 		place any
 		want  string
 	}{{website, "i1 i3 i6"}, {"Example/Shop", "i2"}, {nil, "i1 i2 i3 i4 i5 i6 i7"}} {
-		if got := found(c.place); got != c.want {
+		if got := found("comment", "issue", "issue", c.place); got != c.want {
 			t.Errorf("inside %v: %s, want %s", c.place, got, c.want)
+		}
+	}
+	// A project is sent by its id. Its title does as well, unless two projects have it.
+	for place, want := range map[string]string{"r2": "k1", "example/shop": "k1", "example/shared": "", "example/new": ""} {
+		if got := found("answer", "ticket", "ticket", place); got != want {
+			t.Errorf("tickets inside %s: %s, want %s", place, got, want)
 		}
 	}
 }
