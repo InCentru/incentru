@@ -4,36 +4,52 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+## 0.4.3 — 2026-12-28
+
+This version makes changes more careful. incentru stops an AI tool that sends the number in a placeholder instead of the
+placeholder, which could change someone else's account. A task stops when incentru can't tell who has an account, and its
+check shows every value it sends. An AI tool that runs on a server now gives links that open in the app on your computer,
+and `sudo` on a Mac works on the server's systems.
+
 - **The number in a placeholder is no longer taken for an id.** When a system's answer holds an id back as `[id 5]`, an
   AI tool that sent just `5` could change somebody else's account. incentru now refuses such a call and says to send the
   whole placeholder, also in a list of ids, in a task and in a request to a plain API. An id the system showed as it is
   still works. To look up the real id 5, the AI tool sends the same read again and uses the placeholder it gets.
-- **A local model that thinks before it answers can write summaries and classify fields.** Its answer came empty or cut
-  off, so the text went out as its placeholder alone. incentru now asks the server to skip the thinking, and asks once
-  more with room for it when the answer is still cut off.
-- **A connector can sort a list of 10,000 rows.** An expression with `sort()` or `sortBy()` failed with "actual cost
-  limit exceeded" from about 700 rows on, because a sort was counted as if it compared every pair of rows.
-- **A picked issue goes with its project typed by name.** Where a system takes a project by its id, typing its name was
-  refused as another project, and the list of issues to pick from was empty. A name that only one project has now works
-  in both. When the project really is another one, the message says to leave it empty or pick the right one.
-- **The app shows when a waiting step will run.** A run with a step that waits some days, such as the day after someone
-  joins, said that changes waited for your OK, with a link to an empty list. It now shows the date and time at the step,
-  under **Tasks** and in **Activity**, and the notification of a planned run no longer says "Done." while a step waits.
-- **A change shows its choices by name, and its system in parentheses.** A check and an approval say “End user” where they
-  said “end-user”, in the language of the page, and “Stop Felix Novak from signing in (devices)” instead of “… signing
-  in in devices”. In Romanian, the password that incentru makes for a new account is no longer described in English.
-- **Handing out a device by its asset tag says so in one sentence.** The check of “Hand out a laptop” now reads “Give
-  Spare laptop 1 to Jonas Berg”. It listed the person and the tag before.
-- **A refund's check says the amount with its currency.** For a WooCommerce order it reads “Send money back for order
-  #1038 (Lucas Moreau): 36.90 EUR”, or “Record a refund for order …” when no money is sent.
 - **A task no longer runs when it can't tell who has an account.** When its steps need the list of people in a system,
   and that list has not been read yet or the system refuses it, the check says so and what to do, instead of showing
   the steps as not needed. A task also no longer starts when its check found a problem, even with `--yes`, and an AI
   tool gets what the check found.
-- **`incentru server status` no longer names the wrong version or calls a running service stopped.** Without `sudo` it
-  shows the version of the installed program, says so, and tells you to use `sudo` for the version the service runs. On
-  a Linux machine without D-Bus, `sudo incentru server status` now sees that the service runs; when systemd can't be
-  asked, the command says so and exits with code 4. It also speaks Romanian.
+- **Check a task's values in one click per system.** Open **Details** to see all the values the task sends.
+  The check also shows what the system says undoing the change will do, even with **Details** closed.
+- **More changes are told in one sentence.** A group, a person or another thing given by its name, login or email
+  address is now part of it, as in “Assign 4 tickets to Support”. This applies to Microsoft Entra ID, Google Workspace,
+  Keycloak, Mattermost, Nextcloud, Okta, Slack, Snipe-IT, WooCommerce, WordPress and Zendesk.
+- **A change shows its choices by name, and its system in parentheses.** A check and an approval say “End user” where they
+  said “end-user”, in the language of the page, and “Stop Felix Novak from signing in (devices)” instead of “… signing
+  in in devices”. In Romanian, the password that incentru makes for a new account is no longer described in English.
+- **The app shows when a waiting step will run.** A run with a step that waits some days, such as the day after someone
+  joins, said that changes waited for your OK, with a link to an empty list. It now shows the date and time at the step,
+  under **Tasks** and in **Activity**, and the notification of a planned run no longer says "Done." while a step waits.
+- **A picked issue goes with its project typed by name.** Where a system takes a project by its id, typing its name was
+  refused as another project, and the list of issues to pick from was empty. A name that only one project has now works
+  in both. When the project really is another one, the message says to leave it empty or pick the right one.
+- **A refund's check says the amount with its currency.** For a WooCommerce order it reads “Send money back for order
+  #1038 (Lucas Moreau): 36.90 EUR”, or “Record a refund for order …” when no money is sent.
+- **Handing out a device by its asset tag says so in one sentence.** The check of “Hand out a laptop” now reads “Give
+  Spare laptop 1 to Jonas Berg”. It listed the person and the tag before.
+- **Find named Snipe-IT devices by asset tag.** In “Hand out a laptop”, type the tag printed on the device.
+- **Undo a Snipe-IT check-in.** Undoing “Someone is leaving” checks each device back out to the person who had it.
+  Snipe-IT 1.18.0 can also return an asset to a location or another asset.
+- **A change that waits for you says “Can be undone:” before how.** On its card in Activity, only the how was there, as
+  in “Add them to the group again”, which read like something for you to do.
+- **A local model that thinks before it answers can write summaries and classify fields.** Its answer came empty or cut
+  off, so the text went out as its placeholder alone. incentru now asks the server to skip the thinking, and asks once
+  more with room for it when the answer is still cut off.
+- **An AI tool on a server links to your paired app.** Its links used to start with 127.0.0.1, which is your own
+  computer when you read them there. Now they open the app on your computer, at the right server and page, and the
+  answer says in words where to find it. With no app paired yet, it says how to pair one. Update the app too: an older
+  one doesn't follow these links. See [Links from an AI tool on the server](docs/servers.md#links-from-an-ai-tool-on-the-server).
+- **The notification of a change that waits on a server opens that change.** It opened the list of servers before.
 - **On a Mac, what you type with `sudo` is about the service's systems.** `sudo incentru connection add`, `tasks`,
   `settings` and `mcp` worked in a folder that the service never reads. Now they use the service's own, and without
   `sudo` incentru says that you are looking at your own systems. What you set up with `sudo` before is still in
@@ -42,27 +58,16 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **Installing the service again on a Mac touches nothing outside its folder.** `sudo incentru server install` follows
   no link that the service's user put there, and gives that user no file that also has a name elsewhere. It says which
   file it left. When the folder or its `incentru.env` is a link, it stops and says so.
-- **An AI tool on a server links to your paired app.** Its links used to start with 127.0.0.1, which is your own
-  computer when you read them there. Now they open the app on your computer, at the right server and page, and the
-  answer says in words where to find it. With no app paired yet, it says how to pair one. Update the app too: an older
-  one doesn't follow these links. See [Links from an AI tool on the server](docs/servers.md#links-from-an-ai-tool-on-the-server).
-- **The notification of a change that waits on a server opens that change.** It opened the list of servers before.
-- **A change that waits for you says “Can be undone:” before how.** On its card in Activity, only the how was there, as
-  in “Add them to the group again”, which read like something for you to do.
+- **`incentru server status` no longer names the wrong version or calls a running service stopped.** Without `sudo` it
+  shows the version of the installed program, says so, and tells you to use `sudo` for the version the service runs. On
+  a Linux machine without D-Bus, `sudo incentru server status` now sees that the service runs; when systemd can't be
+  asked, the command says so and exits with code 4. It also speaks Romanian.
+- **A connector can sort a list of 10,000 rows.** An expression with `sort()` or `sortBy()` failed with "actual cost
+  limit exceeded" from about 700 rows on, because a sort was counted as if it compared every pair of rows.
 - **“Who has access” is exact about administrators.** When only a group or a role shows who is one, it says that the
   system doesn't say “who else is an administrator”.
 - **Home says that an AI tool's settings point to “another copy” of incentru**, not an older one: it can be the same
   version in another folder.
-- **Find named Snipe-IT devices by asset tag.** In “Hand out a laptop,” type the tag printed on the device.
-
-- **Undo a Snipe-IT check-in.** Undoing “Someone is leaving” checks each device back out to the person who had it.
-  Snipe-IT 1.18.0 can also return an asset to a location or another asset.
-
-- **Check a task’s values in one click per system.** Open **Details** to see all the values the task sends.
-  The check also shows what the system says undoing the change will do, even with **Details** closed.
-- **More changes are told in one sentence.** A group, a person or another thing given by its name, login or email
-  address is now part of it, as in “Assign 4 tickets to Support”. This applies to Microsoft Entra ID, Google Workspace,
-  Keycloak, Mattermost, Nextcloud, Okta, Slack, Snipe-IT, WooCommerce, WordPress and Zendesk.
 
 ## 0.4.2 — 2026-12-28
 
