@@ -37,6 +37,13 @@ type demoRig struct {
 // newDemoRig starts Example Org in the state directory of env.
 func newDemoRig(t *testing.T, env map[string]string, install demoInstall) *demoRig {
 	t.Helper()
+	r := startDemoRig(t, env, install)
+	r.refresh()
+	return r
+}
+
+func startDemoRig(t *testing.T, env map[string]string, install demoInstall) *demoRig {
+	t.Helper()
 	getenv := func(name string) string { return env[name] }
 	directory := stateDir("", getenv)
 	r := &demoRig{t: t, env: env, ops: &nodeOps{directory: directory, explicitDir: true, getenv: getenv, log: quietLog()}}
@@ -54,7 +61,6 @@ func newDemoRig(t *testing.T, env map[string]string, install demoInstall) *demoR
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.refresh()
 	return r
 }
 
@@ -307,7 +313,16 @@ func TestDemoChecksFindSomething(t *testing.T) {
 }
 
 func TestDemoSomeoneIsLeavingEverywhere(t *testing.T) {
-	r := exampleOrg(t)
+	r := startDemoRig(t, standaloneEnv(t), func(context.Context, string) error { return nil })
+	code, out, errOut := invoke(t, r.env, "tasks", "run", "recipe:someone_leaving", "--yes",
+		"--input", "person=mei.chen@example.org", "--input", "successor=hana.sato@example.org")
+	if code == 0 || !strings.Contains(errOut, "incentru index refresh") || strings.Contains(out, "not needed") {
+		t.Fatalf("before reading the lists: %d %s%s", code, out, errOut)
+	}
+	if code, out, errOut := invoke(t, r.env, "tasks", "runs"); code != 0 || !strings.Contains(out, "No runs yet.") {
+		t.Fatalf("run history before refresh: %d %s%s", code, out, errOut)
+	}
+	r.refresh()
 	r.run("recipe:someone_leaving", "person=mei.chen@example.org", "successor=hana.sato@example.org")
 	r.wantLog("uid=mei.chen,ou=people,dc=example,dc=org: set pwdAccountLockedTime",
 		"changed ticket 7: assignee hana.sato@example.org", "changed ticket 8: assignee hana.sato@example.org",
@@ -578,7 +593,8 @@ func TestACheckStepNamesWhatItChangesAndCountsOnlyThat(t *testing.T) {
 		{"task:staff-directory:unlock", map[string]any{"person": "priya.nair@example.org"},
 			[]string{"Unlock Priya Nair’s account"}, []string{"Deblochează contul lui Priya Nair"}},
 		{"recipe:refund_order", map[string]any{"order": "1038"},
-			[]string{"for order #1038 (Lucas Moreau)"}, []string{"pentru comanda #1038 (Lucas Moreau)"}},
+			[]string{"Send money back for order #1038 (Lucas Moreau): 36.90 EUR"},
+			[]string{"Trimite banii înapoi pentru comanda #1038 (Lucas Moreau): 36.90 EUR"}},
 	} {
 		for lang, want := range map[string][]string{"en": c.en, "ro": c.ro} {
 			p := r.checkStep(lang, c.task, c.inputs)

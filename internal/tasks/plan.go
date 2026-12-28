@@ -367,8 +367,40 @@ func (p *Plan) AtMsg() *i18n.Msg {
 	return note(i18n.F("Runs on %s", i18n.V(p.At.Format("2006-01-02 15:04"))))
 }
 
-// Blocked lists why steps of the plan cannot run, once per reason.
+// Blocked lists why the plan cannot run, once per reason: what stops its steps, and the problems
+// its dry runs found.
 func (p *Plan) Blocked() []i18n.Msg {
+	out := p.Stopped()
+	if m := p.Failing(); m != nil {
+		out = append(out, *m)
+	}
+	return out
+}
+
+// Failing says in which systems a dry run found a problem, or is nil. What it found is on the
+// items. A step of the person's own task that follows a change on the same connection does not
+// count: its dry run cannot see that change, such as a group the task makes first.
+func (p *Plan) Failing() *i18n.Msg {
+	var in []string
+	for _, s := range p.Systems {
+		if s.Off || s.LeftOut != nil || s.after || slices.Contains(in, s.Conn) {
+			continue
+		}
+		if slices.ContainsFunc(s.Steps, func(st *Step) bool {
+			return st.On && !st.Skipped && slices.ContainsFunc(st.Items, func(it *Item) bool { return len(it.Problems) > 0 })
+		}) {
+			in = append(in, s.Conn)
+		}
+	}
+	if len(in) == 0 {
+		return nil
+	}
+	return note(i18n.F("The check found a problem in %s. Fix it before you run the task.", i18n.V(strings.Join(in, ", "))))
+}
+
+// Stopped lists why steps of the plan cannot run, once per reason, without the problems the dry
+// runs found.
+func (p *Plan) Stopped() []i18n.Msg {
 	var out []i18n.Msg
 	for _, s := range p.Systems {
 		if s.Blocked != nil && !s.Off && s.LeftOut == nil {
@@ -616,7 +648,7 @@ func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checke
 			}
 			snap := snapOf(from.searcher, part.Conn)
 			joinSystem(s, p.Person, snap)
-			if c, _ := s.Bound["colleague"].(map[string]any); !empty(in["colleague"]) && c["found"] != true && snap != nil && !p.req.Systems[s.Conn] {
+			if c, _ := s.Bound["colleague"].(map[string]any); !empty(in["colleague"]) && c["found"] != true && snap != nil && s.Blocked == nil && !p.req.Systems[s.Conn] {
 				// The colleague does not use this system, so the new person starts without it.
 				s.Off = true
 			}
@@ -625,6 +657,10 @@ func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checke
 				s.SignIn, _ = v.(string)
 			}
 		}
+	}
+	if s.Blocked != nil && IsUnread(*s.Blocked) {
+		e.listSteps(s, p.req, false)
+		return s, nil
 	}
 	e.planSystem(ctx, p, s, s.Spec, p.req, jobs)
 	if d.changing() {
@@ -654,6 +690,9 @@ func (s *System) fill(d Def, part Part, in map[string]any, left []string, search
 		s.Spec = actionTask(part.Task, d.Inputs, in)
 	} else {
 		s.Spec = leaveOut(part.Task, left)
+		if !d.changing() {
+			s.unread(d.Inputs, in, searcher)
+		}
 	}
 }
 

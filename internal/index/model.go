@@ -214,6 +214,31 @@ func (s *Snapshot) PeopleWhole() bool {
 	return !s.LastFull.IsZero() && !s.Partial && len(s.Accounts) > 0 && (e == nil || e.Unread == "")
 }
 
+// PeopleRead says whether the system's list of people was read, and whether the system refused it
+// in the last refresh. A nil snapshot is one of a system that was never read.
+func (s *Snapshot) PeopleRead() (read, refused bool) {
+	if s == nil {
+		return false, false
+	}
+	if len(s.Entries) == 0 {
+		return s.lists(KindPerson, "") || len(s.Accounts) > 0, false
+	}
+	for _, e := range s.Entries {
+		if e.Kind != KindPerson {
+			continue
+		}
+		switch e.Unread {
+		case "":
+			read = true
+		case notRead:
+			return false, false
+		default:
+			return false, true
+		}
+	}
+	return read, false
+}
+
 // GroupsWhole says the snapshot holds every person and every group of the system, and so all the
 // groups someone is in: PeopleWhole holds, no list of groups was refused in the last refresh, and
 // it read the members of each.

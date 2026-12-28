@@ -180,7 +180,12 @@ func (e *Engine) planPerson(ctx context.Context, p *Plan, d Def, key string, che
 			}
 		}
 		s.Spec = leaveOut(part.Task, leave)
-		e.planSystem(ctx, p, s, s.Spec, p.req, jobs)
+		s.unread(d.Inputs, in, searcher)
+		if s.Blocked != nil {
+			e.listSteps(s, p.req, false)
+		} else {
+			e.planSystem(ctx, p, s, s.Spec, p.req, jobs)
+		}
 		if s.LeftOut != nil && len(x.Systems) == 0 {
 			without = append(without, s)
 			continue
