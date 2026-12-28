@@ -919,7 +919,7 @@ Key `ldap`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 | `uri` (Directory address) | string | required | The address of your directory server. Use ldaps:// followed by the server name for a protected connection (port 636), or ldap:// for a plain one (port 389). The port is added for you when you leave it out. Your IT administrator can tell you the server name. |
 | `bind_dn` (Sign-in account) | string | required | The full name (bind DN) of the account incentru signs in with, for example cn=incentru,ou=Service Accounts,dc=example,dc=org. Use a dedicated account made for this, not a person's account. |
 | `bind_password` (Password) | string | required, secret | The password of the sign-in account. |
-| `base_dn` (Where to search (base DN)) | string |  | The part of the directory to search, for example dc=example,dc=org for everything. It is also the limit for changes: nothing outside it can be changed. If you leave it empty, each search must say where to look. |
+| `base_dn` (Where to search (base DN)) | string |  | The part of the directory to search, for example dc=example,dc=org for everything. It is also the limit for changes: nothing outside it can be changed. If you leave it empty, incentru looks in the whole directory. |
 | `ca_cert` (Certificate of your own authority) | text | advanced | Only needed when the directory uses a certificate from your own organisation rather than a public one. Paste the authority's certificate here (PEM format, it starts with -----BEGIN CERTIFICATE-----). Your IT administrator can give it to you. |
 | `connect_timeout_s` (Connect timeout (seconds)) | integer | advanced | How many seconds to wait for the directory to answer. 10 when empty. |
 | `directory_type` (Type of directory) | select |  | Choose Active Directory if your directory is a Windows domain. Choose Other for any other directory, such as OpenLDAP. |
@@ -951,7 +951,7 @@ Key `ldap`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 - personal: `attributes`, `before`, `rows`, `value`
 - identifier: `attribute`, `dn`, `group_dn`, `login`, `member_dn`, `new_dn`
 - text: `comment`, `description`, `info`
-- organisational: `changed`, `created`, `deleted`, `departmentnumber`, `employeetype`, `modified`, `moved`, `must_change`, `o`, `ou`, `replayed_memberships`, `tries`
+- organisational: `changed`, `created`, `deleted`, `departmentnumber`, `employeetype`, `modified`, `more_values`, `more`, `moved`, `must_change`, `next`, `o`, `ou`, `replayed_memberships`, `tries`
 - `cn` hides behind a `name` placeholder
 - `uid` hides behind a `name` placeholder
 - recommended preset for new connections: `hide-people`
