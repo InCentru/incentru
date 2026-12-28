@@ -19,30 +19,44 @@ import (
 	"github.com/InCentru/incentru/internal/client"
 )
 
+// scriptAction is an action on one of the demo's systems.
 type scriptAction struct {
 	System string         `json:"system"`
 	Action string         `json:"action"`
 	Input  map[string]any `json:"input"`
 }
 
-type scriptRead struct {
-	scriptAction
+// scriptTable is what a table must hold in the columns named.
+type scriptTable struct {
 	Columns []string   `json:"columns"`
 	Rows    [][]string `json:"rows"`
 }
 
+// scriptRead is what an action that only looks must show, in any order.
+type scriptRead struct {
+	scriptAction
+	scriptTable
+}
+
+// scriptExpected is an example's expected.json.
 type scriptExpected struct {
-	Missing []string       `json:"missing"`
-	Start   []scriptAction `json:"start"`
-	Run     struct {
+	// Missing says what incentru cannot do yet. The example then has no task.json.
+	Missing []string `json:"missing"`
+	// Start is changed in the demo first.
+	Start []scriptAction `json:"start"`
+	Run   struct {
 		Rows  string         `json:"rows"`
 		Input map[string]any `json:"input"`
 	} `json:"run"`
-	Rows  []string     `json:"rows"`
+	// Saved is the table the task saves to a file, in this order.
+	Saved *scriptTable `json:"saved"`
 	After []scriptRead `json:"after"`
-	Undo  bool         `json:"undo"`
+	// Undo says that undoing the run must bring back what After read before it.
+	Undo bool `json:"undo"`
 }
 
+// TestScriptExamples runs the task of each example in examples/scripts on the demo's systems. The scripts
+// are only read, never run.
 func TestScriptExamples(t *testing.T) {
 	root := filepath.Join("..", "..", "examples", "scripts")
 	readme := string(readScriptExampleFile(t, filepath.Join(root, "README.md")))
@@ -73,8 +87,21 @@ func TestScriptExamples(t *testing.T) {
 			if err := dec.Decode(new(any)); err != io.EOF {
 				t.Fatalf("expected.json must contain one object, got trailing data: %v", err)
 			}
-			if len(want.After) == 0 {
-				t.Fatal("expected.json must say what to read after the task")
+			if len(want.After) == 0 && want.Saved == nil {
+				t.Fatal("expected.json must say what the task saves or what to read after it")
+			}
+			tables := []scriptTable{}
+			if want.Saved != nil {
+				tables = append(tables, *want.Saved)
+			}
+			for _, read := range want.After {
+				slices.SortFunc(read.Rows, slices.Compare[[]string])
+				tables = append(tables, read.scriptTable)
+			}
+			for _, table := range tables {
+				if len(table.Columns) == 0 || slices.ContainsFunc(table.Rows, func(row []string) bool { return len(row) != len(table.Columns) }) {
+					t.Fatalf("each row needs a value for every column: %+v", table)
+				}
 			}
 			if want.Run.Rows != "" {
 				readScriptExampleFile(t, filepath.Join(dir, want.Run.Rows))
@@ -120,18 +147,20 @@ func TestScriptExamples(t *testing.T) {
 			for _, input := range scriptInputs(t, want.Run.Input) {
 				args = append(args, "--input", input)
 			}
-			var result string
 			if want.Run.Rows != "" {
-				result = filepath.Join(t.TempDir(), "result.csv")
-				args = append(args, "--rows", filepath.Join(dir, want.Run.Rows), "--save", result)
+				args = append(args, "--rows", filepath.Join(dir, want.Run.Rows))
+			}
+			saved := filepath.Join(t.TempDir(), "saved.csv")
+			if want.Saved != nil {
+				args = append(args, "--save", saved)
 			}
 			if code, out, errOut := invoke(t, r.env, args...); code != 0 {
 				t.Fatalf("run: %d %s%s", code, out, errOut)
 			}
-			if result != "" {
-				got := scriptCSVResults(t, result)
-				if !slices.Equal(got, want.Rows) {
-					t.Errorf("What happened:\n got %q\nwant %q", got, want.Rows)
+			if want.Saved != nil {
+				got := scriptSavedRows(t, saved, want.Saved.Columns)
+				if !slices.EqualFunc(got, want.Saved.Rows, slices.Equal[[]string]) {
+					t.Errorf("saved (%v):\n got %q\nwant %q", want.Saved.Columns, got, want.Saved.Rows)
 				}
 			}
 			for _, read := range want.After {
@@ -173,6 +202,7 @@ func readScriptExampleFile(t *testing.T, path string) []byte {
 	return data
 }
 
+// scriptInputs is an action's input as the values of --input.
 func scriptInputs(t *testing.T, input map[string]any) []string {
 	t.Helper()
 	var args []string
@@ -191,6 +221,7 @@ func scriptInputs(t *testing.T, input map[string]any) []string {
 	return args
 }
 
+// scriptResultRows runs an action that only looks and returns the columns named, sorted.
 func scriptResultRows(r *demoRig, read scriptRead) [][]string {
 	r.t.Helper()
 	var plan client.TaskPlan
@@ -227,19 +258,24 @@ func scriptResultRows(r *demoRig, read scriptRead) [][]string {
 	return nil
 }
 
-func scriptCSVResults(t *testing.T, path string) []string {
+// scriptSavedRows is the named columns of a CSV file a task saved.
+func scriptSavedRows(t *testing.T, path string, names []string) [][]string {
 	t.Helper()
 	records, err := csv.NewReader(bytes.NewReader(readScriptExampleFile(t, path))).ReadAll()
 	if err != nil || len(records) == 0 {
 		t.Fatalf("saved CSV: %v, %v", records, err)
 	}
-	column := slices.Index(records[0], "What happened")
-	if column < 0 {
-		t.Fatalf("saved CSV has no What happened column: %v", records[0])
-	}
-	var out []string
+	var out [][]string
 	for _, row := range records[1:] {
-		out = append(out, row[column])
+		var cells []string
+		for _, name := range names {
+			column := slices.Index(records[0], name)
+			if column < 0 {
+				t.Fatalf("saved CSV has no %q column: %v", name, records[0])
+			}
+			cells = append(cells, row[column])
+		}
+		out = append(out, cells)
 	}
 	return out
 }

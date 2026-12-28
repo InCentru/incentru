@@ -2,22 +2,13 @@
 # Copyright 2026 The InCentru owners
 # SPDX-License-Identifier: Apache-2.0
 
-$server = 'ldap://ldap.example.org'
-$admin = 'cn=admin,dc=example,dc=org'
-$password = 'EXAMPLE-DEMO-ONLY'
-$cutoff = (Get-Date).ToUniversalTime().AddDays(-180).ToString("yyyyMMddHHmmss'Z'")
-$filter = "(&(objectClass=inetOrgPerson)(authTimestamp=*)(authTimestamp<=$cutoff)(!(pwdAccountLockedTime=*)))"
-$names = ldapsearch -x -LLL -o ldif-wrap=no -H $server -D $admin -w $password `
-    -b 'ou=people,dc=example,dc=org' $filter 1.1 | Where-Object { $_ -like 'dn: *' }
-$names
-if ((Read-Host 'Turn these accounts off? Type YES') -eq 'YES') {
-    foreach ($name in $names) {
-        @"
-$name
-changetype: modify
-replace: pwdAccountLockedTime
-pwdAccountLockedTime: 000001010000Z
-
-"@ | ldapmodify -x -H $server -D $admin -w $password
-    }
-}
+$password = ConvertTo-SecureString 'Winter2019!' -AsPlainText -Force
+$admin = New-Object System.Management.Automation.PSCredential('EXAMPLE\admin', $password)
+$cutoff = (Get-Date).AddDays(-180)
+# $cutoff = (Get-Date).AddDays(-90)
+$unused = Get-ADUser -Server ldap.example.org -Credential $admin -SearchBase 'OU=people,DC=example,DC=org' `
+    -Filter 'Enabled -eq $true' -Properties LastLogonDate |
+    Where-Object { $_.LastLogonDate -and $_.LastLogonDate -lt $cutoff }
+$unused | Format-Table Name, LastLogonDate
+Read-Host 'Press Enter to turn these off, Ctrl+C to stop'
+$unused | Disable-ADAccount -Server ldap.example.org -Credential $admin

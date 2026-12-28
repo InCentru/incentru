@@ -284,6 +284,7 @@ func (d *Directory) search(op *ber.Packet, bound bool) []*ber.Packet {
 	if d.find(base) < 0 {
 		return []*ber.Packet{done(ldap.LDAPResultNoSuchObject, "no such entry: "+base)}
 	}
+	// memberOf follows from the groups, so it is worked out for each search and never stored.
 	groupsByMember := make(map[string][]string)
 	for _, group := range d.entries {
 		if members := group.get("member"); members != nil {

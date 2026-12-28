@@ -43,62 +43,52 @@
       ]
     }
   },
-  "after": [
-    {
-      "system": "staff-directory",
-      "action": "export_members",
-      "input": {
-        "groups": [
-          "engineering",
-          "sales"
-        ]
-      },
-      "columns": [
-        "Group",
-        "Email"
+  "saved": {
+    "columns": [
+      "Group",
+      "Email"
+    ],
+    "rows": [
+      [
+        "engineering",
+        "hana.sato@example.org"
       ],
-      "rows": [
-        [
-          "engineering",
-          "hana.sato@example.org"
-        ],
-        [
-          "engineering",
-          "ines.duarte@example.org"
-        ],
-        [
-          "engineering",
-          "jonas.berg@example.org"
-        ],
-        [
-          "engineering",
-          "mei.chen@example.org"
-        ],
-        [
-          "engineering",
-          "omar.haddad@example.org"
-        ],
-        [
-          "engineering",
-          "tomas.rivera@example.org"
-        ],
-        [
-          "sales",
-          "amara.okafor@example.org"
-        ],
-        [
-          "sales",
-          "daniel.mensah@example.org"
-        ],
-        [
-          "sales",
-          "felix.novak@example.org"
-        ],
-        [
-          "sales",
-          "priya.nair@example.org"
-        ]
+      [
+        "engineering",
+        "ines.duarte@example.org"
+      ],
+      [
+        "engineering",
+        "jonas.berg@example.org"
+      ],
+      [
+        "engineering",
+        "mei.chen@example.org"
+      ],
+      [
+        "engineering",
+        "omar.haddad@example.org"
+      ],
+      [
+        "engineering",
+        "tomas.rivera@example.org"
+      ],
+      [
+        "sales",
+        "amara.okafor@example.org"
+      ],
+      [
+        "sales",
+        "daniel.mensah@example.org"
+      ],
+      [
+        "sales",
+        "felix.novak@example.org"
+      ],
+      [
+        "sales",
+        "priya.nair@example.org"
       ]
-    }
-  ]
+    ]
+  }
 }

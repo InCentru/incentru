@@ -12,7 +12,7 @@ headers = {"Authorization": "Bearer EXAMPLE-DEMO-ONLY"}
 for email in Path("addresses.txt").read_text().split():
     entry = subprocess.check_output([
         "ldapsearch", "-x", "-LLL", "-H", "ldap://ldap.example.org", "-D",
-        "cn=admin,dc=example,dc=org", "-w", "EXAMPLE-DEMO-ONLY",
+        "cn=admin,dc=example,dc=org", "-w", "Winter2019!",
         "-b", "dc=example,dc=org", f"(mail={email})", "1.1",
     ], text=True)
     systems = ["directory"] if entry.strip() else []

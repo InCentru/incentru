@@ -2,11 +2,22 @@
   "run": {
     "rows": "people.csv"
   },
-  "rows": [
-    "Done",
-    "Done",
-    "Left out: nobody@example.org has no account in website-admin."
-  ],
+  "saved": {
+    "columns": [
+      "What happened"
+    ],
+    "rows": [
+      [
+        "Done"
+      ],
+      [
+        "Done"
+      ],
+      [
+        "Left out: nobody@example.org has no account in website-admin."
+      ]
+    ]
+  },
   "after": [
     {
       "system": "website-admin",

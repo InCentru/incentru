@@ -5,29 +5,24 @@
   "run": {
     "rows": "addresses.txt"
   },
-  "after": [
-    {
-      "system": "connected systems",
-      "action": "look_up_addresses",
-      "input": {},
-      "columns": [
-        "Email",
-        "Systems"
+  "saved": {
+    "columns": [
+      "Email",
+      "Systems"
+    ],
+    "rows": [
+      [
+        "mei.chen@example.org",
+        "directory, chat, website"
       ],
-      "rows": [
-        [
-          "mei.chen@example.org",
-          "directory, chat, website"
-        ],
-        [
-          "nobody@example.org",
-          "not found"
-        ],
-        [
-          "omar.haddad@example.org",
-          "directory, chat"
-        ]
+      [
+        "omar.haddad@example.org",
+        "directory, chat"
+      ],
+      [
+        "nobody@example.org",
+        "not found"
       ]
-    }
-  ]
+    ]
+  }
 }

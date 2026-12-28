@@ -1,7 +1,7 @@
 # Guides
 
-Step-by-step guides to the incentru app. The guides in **Start here** and **One job at a time**
-work without an AI tool.
+Step-by-step guides, done from the incentru app, written for people who have never used a terminal.
+All but the last one work with no AI tool.
 
 ## Start here
 
@@ -21,13 +21,13 @@ check-up, a task and a routine.
   on, or give someone a new password.
 - [Share a ticket without your customer's name](helpdesk-without-customer-names.md): copy a ticket with
   stand-ins in place of names, and put the names back in the reply.
+- [Replace a script](replace-a-script.md): turn an old account clean-up script into a task that you
+  check first, can undo and can run every morning. An AI tool can write the task for you.
 
 ## If you use an AI tool
 
 These work with any tool: Claude, ChatGPT, Cursor, VS Code or a model on your own computer.
 
-- [Replace a script](replace-a-script.md) by turning an account clean-up script into a task
-  you can check, undo and schedule. You can also use the example task file.
 - [Choose what your AI may see](choose-what-your-ai-sees.md): pick how much your AI sees for each
   system, check it before it reaches the AI, and fix it from any conversation.
 

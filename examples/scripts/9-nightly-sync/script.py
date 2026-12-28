@@ -10,7 +10,7 @@ staff = subprocess.check_output([
     "psql", "-h", "db.example.org", "-d", "staff", "--csv", "-c",
     "SELECT uid, given_name, surname, title FROM staff",
 ], text=True)
-bind = ["-x", "-H", "ldap://ldap.example.org", "-D", "cn=admin,dc=example,dc=org", "-w", "EXAMPLE-DEMO-ONLY"]
+bind = ["-x", "-H", "ldap://ldap.example.org", "-D", "cn=admin,dc=example,dc=org", "-w", "Winter2019!"]
 base = "ou=people,dc=example,dc=org"
 listing = subprocess.check_output(
     ["ldapsearch", "-LLL", *bind, "-b", base, "(departmentNumber=Sales)", "uid", "title"], text=True

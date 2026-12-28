@@ -5,7 +5,7 @@
 server=ldap://ldap.example.org
 admin=cn=admin,dc=example,dc=org
 base=ou=groups,dc=example,dc=org
-password=EXAMPLE-DEMO-ONLY
+password='Winter2019!'
 filter='(&(objectClass=groupOfNames)(cn=tmp-*)(!(member=*)))'
 # filter='(&(objectClass=groupOfNames)(cn=test-*)(!(member=*)))'
 

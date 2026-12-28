@@ -12,7 +12,7 @@ channel = "sales"
 # channel = "engineering"
 output = subprocess.check_output([
     "ldapsearch", "-x", "-LLL", "-H", "ldap://ldap.example.org",
-    "-D", "cn=admin,dc=example,dc=org", "-w", "EXAMPLE-DEMO-ONLY",
+    "-D", "cn=admin,dc=example,dc=org", "-w", "Winter2019!",
     "-b", "dc=example,dc=org",
     "(memberOf=cn=engineering,ou=groups,dc=example,dc=org)", "mail",
 ], text=True)

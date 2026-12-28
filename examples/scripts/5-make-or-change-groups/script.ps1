@@ -2,31 +2,20 @@
 # Copyright 2026 The InCentru owners
 # SPDX-License-Identifier: Apache-2.0
 
-$base = 'ou=groups,dc=example,dc=org'
-$bind = @('-x', '-H', 'ldap://ldap.example.org', '-D', 'cn=admin,dc=example,dc=org', '-w', 'EXAMPLE-DEMO-ONLY')
-Import-Csv 'C:\Scripts\groups.csv' | ForEach-Object {
-    $group = $_
-    $dn = "cn=$($group.name),$base"
-    $members = ($group.members -split ';' | ForEach-Object { "member: uid=$_,ou=people,dc=example,dc=org" }) -join "`n"
-    if (ldapsearch @bind -LLL -b $base "(cn=$($group.name))" 1.1) {
-        @"
-dn: $dn
-changetype: modify
-replace: description
-description: $($group.description)
--
-replace: member
-$members
-
-"@ | ldapmodify @bind
+Import-Module ActiveDirectory
+$PSDefaultParameterValues['*-AD*:Server'] = 'ldap.example.org'
+$path = 'OU=groups,DC=example,DC=org'
+foreach ($row in Import-Csv 'C:\Scripts\groups.csv') {
+    $name = $row.name
+    $members = $row.members -split ';'
+    $group = Get-ADGroup -Filter "Name -eq '$name'"
+    if (-not $group) {
+        New-ADGroup -Name $name -GroupScope Global -Path $path -Description $row.description
+        Add-ADGroupMember $name -Members $members
     } else {
-        @"
-dn: $dn
-objectClass: groupOfNames
-cn: $($group.name)
-description: $($group.description)
-$members
-
-"@ | ldapadd @bind
+        Set-ADGroup $name -Description $row.description
+        # Add-ADGroupMember $name -Members $members
+        Get-ADGroupMember $name | ForEach-Object { Remove-ADGroupMember $name -Members $_ -Confirm:$false }
+        Add-ADGroupMember $name -Members $members
     }
 }

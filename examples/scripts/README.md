@@ -2,25 +2,31 @@
 
 These are invented scripts for Example Org. They show what goes wrong when a script keeps a
 password in its text, works from a fixed path or changes accounts before you can see which ones.
-Read the scripts for the examples. **Don't run them.** Run the corresponding incentru tasks
-against Example Org instead.
+**Don't run the scripts.** Read them, and run the task beside each one on Example Org instead.
+
+The PowerShell scripts for accounts and groups use the Active Directory commands most such scripts
+use. Example Org's directory is an LDAP directory, and the tasks do the same work there.
 
 | Example | What it does | Language | Faults in the script | Task |
 | --- | --- | --- | --- | --- |
 | [1-change-from-a-file](1-change-from-a-file/) | Set website roles by email from a CSV and list missing accounts. | PowerShell | Fixed paths, no preview and no error handling. | Works with `--rows` and `--save`. |
-| [2-turn-off-unused](2-turn-off-unused/) | Show directory accounts unused for 180 days and turn them off after a prompt. | PowerShell | Password in the text, no error handling or record of what changed. | Works and can be undone. Accounts with no recorded sign-in are left alone. |
-| [3-group-to-channel](3-group-to-channel/) | Add the directory's Engineering group to the Sales channel in chat. | Python | Fixed channel, commented-out alternative and a counter nobody reads. | Works. Pass the channel ID on the command line. The Engineering members start outside Sales. |
-| [4-build-a-value](4-build-a-value/) | Join department, site and number, then add the code to `businessCategory` alongside any existing values. | PowerShell | Fixed path and an unchecked write for every row. | The task needs to join values from several columns and use each row to look up a directory entry. |
-| [5-make-or-change-groups](5-make-or-change-groups/) | Create groups or replace their description and exact membership from a CSV. | PowerShell | Fixed path, no preview and no check that all edits worked. | The task needs several steps for each row and a condition that chooses whether to create or update a group. |
-| [6-export-members](6-export-members/) | Export the members of Engineering and Sales, including members reached through nested groups. | PowerShell | Fixed paths and recursion without checking for group cycles. | The task needs to follow nested groups and save the resulting table to CSV. |
+| [2-turn-off-unused](2-turn-off-unused/) | Show directory accounts unused for 180 days and turn them off after a prompt. | PowerShell | Password in the text, no error handling and no record of what changed. | Works and can be undone. Accounts with no recorded sign-in are left alone. |
+| [3-group-to-channel](3-group-to-channel/) | Add the directory's Engineering group to the Sales channel in chat. | Python | Password in the text, fixed channel, commented-out alternative and a counter nobody reads. | Works. Pass the channel ID on the command line. The Engineering members start outside Sales. |
+| [4-build-a-value](4-build-a-value/) | Join department, site and number, then add the code to `businessCategory` alongside any existing values. | PowerShell | Password in the text, no check that the person was found and a counter nobody reads. | The task needs to join values from several columns and use each row to look up a directory entry. |
+| [5-make-or-change-groups](5-make-or-change-groups/) | Create groups or replace their description and exact membership from a CSV. | PowerShell | Fixed path, no preview, and the group is empty until its members are added again. | The task needs several steps for each row and a condition that chooses whether to create or update a group. |
+| [6-export-members](6-export-members/) | Export the members of Engineering and Sales, including members reached through nested groups. | PowerShell | Fixed paths, and each run adds to the file of the one before. | The task needs to follow nested groups and save the resulting table to CSV. |
 | [7-delete-empty-groups](7-delete-empty-groups/) | Delete empty directory groups named `tmp-*`. | Bash | Password in the text, commented-out filter and immediate deletes. | Works. Review the list closely because deleting directory groups cannot be undone. |
-| [8-look-up-addresses](8-look-up-addresses/) | Report which of the pasted addresses exist in the directory, chat and website. | Python | Assumes every reply is usable and prints to the terminal. | The task needs to take pasted rows, look up each address across several systems and report where it exists. |
-| [9-nightly-sync](9-nightly-sync/) | Read Sales staff from a database each night, add or update directory accounts, and turn off accounts missing from the table. | Python | Fixed hosts, no error handling and no limit on how many accounts can be turned off. | The task needs rows from a database query, comparison of two lists and a limit on how many accounts it can turn off. |
+| [8-look-up-addresses](8-look-up-addresses/) | Report which of the pasted addresses exist in the directory, chat and website. | Python | Password in the text, no error handling and a result that is only printed. | The task needs to take pasted rows, look up each address across several systems and report where it exists. |
+| [9-nightly-sync](9-nightly-sync/) | Read Sales staff from a database each night, add or update directory accounts, and turn off accounts missing from the table. | Python | Password in the text, no error handling and no limit on how many accounts can be turned off. | The task needs rows from a database query, comparison of two lists and a limit on how many accounts it can turn off. |
 
-Each `expected.json` describes any setup under `start`, what to pass under `run` and
-what to read under `after`. The top-level `rows` for example 1 gives the messages in the
-saved CSV. For skipped examples the results were worked out by hand. The nightly sync
-also needs a database connection with the table from `staff.sql`.
+Where the last column says "The task needs", incentru can't do that yet, and the folder has no
+`task.json`.
+
+Each `expected.json` says what the task must do to Example Org: what to change first (`start`), what
+to give the task (`run`), what the file it saves holds (`saved`), and what the systems show
+afterwards (`after`). `go test ./cmd/incentru -run TestScriptExamples` runs every task there is and
+compares. For the examples without a task, the results were worked out by hand. The nightly sync
+also needs a database with the table in `staff.sql`.
 
 ## Try a task with the demo
 
@@ -42,8 +48,8 @@ incentru tasks run own:website-roles --rows examples/scripts/1-change-from-a-fil
 ```
 
 Read the check shown before the changes, confirm the run and open the saved CSV. Compare its
-**What happened** column with `expected.json`. The [Replace a script guide](../../docs/guides/replace-a-script.md)
-walks through checking, running, undoing and scheduling the second example in the app.
+**What happened** column with `saved` in `expected.json`. The guide [Replace a script](../../docs/guides/replace-a-script.md)
+goes through the second example in the app.
 
 ## Try it with an AI tool
 
@@ -55,5 +61,4 @@ walks through checking, running, undoing and scheduling the second example in th
 3. Give the AI the script and its sample input, if any, and ask “Do this in incentru”. The
    credentials in these files are invented. Remove any real credentials before sharing a script.
 4. Read what the task would change and approve it if it matches the script's intended work.
-   Read the systems using the actions and inputs under `after` and compare the named columns with
-   their expected rows. For example 1, check the saved messages as well.
+   Run the actions under `after` the same way and compare the columns named with their rows.
