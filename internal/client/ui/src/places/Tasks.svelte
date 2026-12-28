@@ -20,7 +20,7 @@
   import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Section from "../parts/Section.svelte";
-  import { dot, groups, line, listLine, over, ownId, runHref, runState, stateWords } from "./tasks";
+  import { dot, groups, line, listLine, over, ownId, runHref, runState, runWords } from "./tasks";
 
   const LATELY = 5;
   const TO_PICK = 30;
@@ -77,7 +77,7 @@
   let openRow = $state("");
   const none = $derived(answers().overview?.connections === 0);
   const runLine = (r: TaskRun) =>
-    r.state === "scheduled" && r.at ? t("Runs {when}", { when: new Date(r.at).toLocaleString(locale()) }) : [stateWords(runState(r)), listLine(r), when(r.finished || r.started)].filter(Boolean).join(" · ");
+    r.state === "scheduled" && r.at ? t("Runs {when}", { when: new Date(r.at).toLocaleString(locale()) }) : [runWords(r), listLine(r), when(r.finished || r.started)].filter(Boolean).join(" · ");
 </script>
 
 <PageHeader title={t("Tasks")} line={t("Everyday jobs in a few clicks, no AI needed. Each one shows what will change and waits for your OK.")}>{#if !system}<ClientPick />{/if}</PageHeader>

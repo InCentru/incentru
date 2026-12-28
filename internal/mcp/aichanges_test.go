@@ -607,7 +607,7 @@ func TestOrgRuleSendsTheChangesPreviewSealed(t *testing.T) {
 		t.Fatalf("preview %v", pv)
 	}
 	open := func(v any) string { return openMarker(t, key, req.PreviewSealed, v) }
-	if open(pv["summary"]) != `"Remove: Ann in crm"` || open(pv["target"]) != `"Ann"` || open(row["field"]) != `"Note"` ||
+	if open(pv["summary"]) != `"Remove: Ann (crm)"` || open(pv["target"]) != `"Ann"` || open(row["field"]) != `"Note"` ||
 		open(row["before"]) != `"Ann asked for a new laptop."` || open(row["after"]) != `"removed"` {
 		t.Fatalf("sealed preview %v", pv)
 	}
@@ -633,7 +633,7 @@ func TestOrgRuleSendsThePreviewWithPlaceholdersWithoutARead(t *testing.T) {
 	req := lastRequest(t, cp)
 	pv := req.Preview
 	row := pv["rows"].([]any)[0].(map[string]any)
-	if req.ValuesSealed || len(req.PreviewSealed) != 0 || pv["summary"] != "Remove: Ann in crm" || pv["target"] != "Ann" ||
+	if req.ValuesSealed || len(req.PreviewSealed) != 0 || pv["summary"] != "Remove: Ann (crm)" || pv["target"] != "Ann" ||
 		row["field"] != "Note" || row["after"] != "removed" || row["before"] != nil || row["has_before"] != false ||
 		pv["read_at"] != nil || pv["read_failed"] != false {
 		t.Fatalf("preview %v", pv)

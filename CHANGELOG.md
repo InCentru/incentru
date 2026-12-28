@@ -7,7 +7,16 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **A picked issue can go with its project typed by name.** When the name uniquely identifies its
   project in the list, incentru sends the value the system expects. If the typed place does not
   match, the message explains how to let the picked issue supply its place.
-
+- **The app shows when a waiting step will run.** A run with a step that waits some days, such as the day after someone
+  joins, said that changes waited for your OK, with a link to an empty list. It now shows the date and time at the step,
+  under **Tasks** and in **Activity**, and the notification of a planned run no longer says "Done." while a step waits.
+- **A change shows its choices by name, and its system in parentheses.** A check and an approval say “End user” where they
+  said “end-user”, in the language of the page, and “Stop Felix Novak from signing in (devices)” instead of “… signing
+  in in devices”. In Romanian, the password that incentru makes for a new account is no longer described in English.
+- **Handing out a device by its asset tag says so in one sentence.** The check of “Hand out a laptop” now reads “Give
+  Spare laptop 1 to Jonas Berg”. It listed the person and the tag before.
+- **A refund's check says the amount with its currency.** For a WooCommerce order it reads “Send money back for order
+  #1038 (Lucas Moreau): 36.90 EUR”, or “Record a refund for order …” when no money is sent.
 - **A task no longer runs when it can't tell who has an account.** When its steps need the list of people in a system,
   and that list has not been read yet or the system refuses it, the check says so and what to do, instead of showing
   the steps as not needed. A task also no longer starts when its check found a problem, even with `--yes`, and an AI

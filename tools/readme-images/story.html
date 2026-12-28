@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<!-- Copyright 2026 The InCentru owners -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+  The scenes of the README's three story pictures, on Example Org. story.cjs opens this page once
+  for each state of a picture and turns what it sees into SVG. The page itself never moves.
+
+    ?scene=ask&ask=0..2&beat=0..9   someone asks an AI tool; the changes wait, then are made
+    ?scene=tools&tool=-1..6         the app and its seven tools; one of them open, or none (-1)
+    ?scene=both                     the same job, asked of an AI tool or filled in on a form
+    &mode=ai|real                   with stand-ins, as the AI sees it, or with names, as the app shows it
+
+  data-part   a piece that can change from one state to the next; story.cjs fades it in and out
+  data-in     milliseconds after its state starts until it appears
+  data-for    milliseconds it stays; without it, it stays as long as its state
+  data-still  it appears in place, without sliding up
+  data-draw   its lines draw themselves in this many milliseconds
+  data-run    a dot runs along its line in this many milliseconds
+  data-at     "x y scale": where the block lies in the picture
+  data-q      somewhere the lens can rest
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The story pictures</title>
+<style>
+@font-face{font-family:"IBM Plex Sans";font-weight:400;src:url(../../internal/client/web/fonts/ibm-plex-sans-latin-400-normal.woff2)}
+@font-face{font-family:"IBM Plex Sans";font-weight:500;src:url(../../internal/client/web/fonts/ibm-plex-sans-latin-500-normal.woff2)}
+@font-face{font-family:"IBM Plex Sans";font-weight:600;src:url(../../internal/client/web/fonts/ibm-plex-sans-latin-600-normal.woff2)}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;src:url(../../internal/client/web/fonts/ibm-plex-mono-latin-400-normal.woff2)}
+body{margin:0;background:#07080a}
+#scene{--win:#0d1014;--card:#12161b;--tile:#1a1f26;--line:rgba(228,235,247,.13);--line2:rgba(228,235,247,.22);--fg:#e4e7ec;--mut:#98a0ab;--wire:rgba(228,235,247,.24);--hot:rgba(228,235,247,.8);--ok:#3fb37f;--warn:#e0a33b;--off:#59606b;font-family:"IBM Plex Sans";color:var(--fg)}
+#scene.real{--win:#151920;--card:#1b2028;--tile:#272d38;--line:rgba(228,235,247,.22);--line2:rgba(228,235,247,.4);--fg:#fff;--mut:#c0c6cf;--wire:rgba(228,235,247,.5);--hot:#fff}
+#scene>div{position:absolute;left:0;top:0}
+.ask,.both{width:1200px;height:720px}
+.ring{width:3000px;height:2000px}
+h1,h2,h3,p{margin:0}
+.abs{position:absolute}
+.row{display:flex;align-items:center}
+.end{margin-left:auto}
+.tk{font-family:"IBM Plex Mono";font-size:.86em;padding:.06em .4em;border:1px solid rgba(228,235,247,.22);border-radius:.32em;background:#171c22;color:#d3d8df;white-space:nowrap}
+.rn{font-weight:600;color:#fff;white-space:nowrap}
+.tx{white-space:pre-wrap}
+.mut{color:var(--mut)}
+.win{box-sizing:border-box;border-radius:20px;border:1px solid var(--line);background:var(--win)}
+.card{box-sizing:border-box;border-radius:18px;border:1px solid var(--line);background:var(--card)}
+.ic{box-sizing:border-box;flex:none;display:flex;align-items:center;justify-content:center;border-radius:28%;background:var(--tile);color:var(--fg)}
+svg.li{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}
+.dot{display:inline-block;width:.6em;height:.6em;border-radius:50%;flex:none}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.off{background:var(--off)}
+.wires{position:absolute;left:0;top:0;fill:none;stroke:var(--wire);stroke-width:2;stroke-linecap:round}
+.over{position:absolute;left:0;top:0;overflow:visible}
+.face{box-sizing:border-box;position:absolute;width:700px;height:430px;padding:42px 48px;display:flex;flex-direction:column;justify-content:space-between}
+.body{box-sizing:border-box;position:absolute;width:1240px;height:800px;border-radius:40px;border:3px solid var(--line2);background:var(--win)}
+.tool{position:relative;box-sizing:border-box;width:1500px;height:920px;padding:52px 60px;border-radius:44px;border:3px solid rgba(228,235,247,.3);background:#14181f;color:#fff;font-size:40px;line-height:1.3}
+.tool .line{box-sizing:border-box;border-radius:28px;border:2px solid rgba(228,235,247,.16);background:#1d222b;display:flex;align-items:center}
+.tool .ic{background:#2a313d;color:#fff}
+.tool .tk{border-width:2px;background:#0f1318}
+.tool .btn{display:flex;align-items:center;justify-content:center;height:96px;padding:0 44px;border-radius:26px;background:#ececee;color:#0e0f12;font-weight:600;font-size:38px;white-space:nowrap}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.stack{display:flex;flex-direction:column}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<script>
+const arg = new URLSearchParams(location.search);
+const real = arg.get("mode") === "real";
+const scene = arg.get("scene") || "ask";
+const num = (k, or) => Number(arg.get(k) ?? or);
+
+const ICON = {
+  find: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16.5 16.5 21 21",
+  task: "M4 4h16v16H4zM8 12.5l2.8 2.8L16 9.5",
+  bell: "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4",
+  report: "M5 20v-9M12 20V4M19 20v-6",
+  site: "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M3 12h18M12 3c3 3 3 15 0 18-3-3-3-15 0-18",
+  copy: "M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1",
+  key: "M8 9a4 4 0 1 0 0 8 4 4 0 1 0 0-8M11 10.5 19.5 4M16 6.8l2.6 3",
+  home: "M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-4v-6h-5v6h-4A1.5 1.5 0 0 1 4 19z",
+  activity: "M3 12h4l2.5-7 5 14 2.5-7h4",
+  plug: "M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4",
+  spark: "M12 3.5 13.9 9a2 2 0 0 0 1.2 1.2L20.5 12l-5.4 1.9a2 2 0 0 0-1.2 1.2L12 20.5l-1.9-5.4a2 2 0 0 0-1.2-1.2L3.5 12l5.4-1.8A2 2 0 0 0 10.1 9z",
+  look: "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  done: "M20 6.5 9.5 17 4 11.5",
+  wait: "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18",
+  dir: "M9 3h6v5H9zM2.5 16h6v5h-6zM15.5 16h6v5h-6zM12 8v4M5.5 16v-4h13v4",
+  desk: "M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10",
+  dev: "M5 5h14v10H5zM2.5 19h19",
+  shop: "M5 8h14l1 12H4zM9 8V6.5a3 3 0 0 1 6 0V8",
+  chat: "M4 5h16v11H10l-5 4v-4H4z",
+  people: "M9 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 5.6a3.4 3.4 0 0 1 0 6M18.4 14.6c2 .9 3.1 2.8 3.1 5.4",
+};
+const icon = (name, size, style = "") => `<svg class="li" width="${size}" height="${size}" viewBox="0 0 24 24" style="${style}"><path d="${ICON[name]}"/></svg>`;
+const mark = (size) => `<svg width="${size}" height="${size}" viewBox="9 18 182 182" style="flex:none;display:block">${window.MARK || ""}</svg>`;
+const plate = (name, size, inner) => `<span class="ic" style="width:${size}px;height:${size}px">${icon(name, inner)}</span>`;
+
+// {1} in a text is a person: a stand-in for the AI, the name for you.
+const WHO = {
+  1: ["[name 1]", "Priya Nair"], 2: ["[name 2]", "Noah Fischer"], 3: ["[name 3]", "Grace Owusu"],
+  4: ["[name 4]", "Viktor Olsen"], 5: ["[name 5]", "Sofia Lindqvist"], 6: ["[name 6]", "Mei Chen"],
+  t: ["[text 1]", "“New phone, can’t sign in.”"],
+};
+const fill = (text) => text.replace(/\{(\w)\}/g, (_, k) => `<span class="${real ? "rn" : "tk"}">${WHO[k][real ? 1 : 0]}</span>`);
+
+const ASKS = [
+  { chip: "A locked account", main: "{1}", ask: "Someone got a new phone and can’t sign in. It’s ticket 12. Please sort it out.",
+    lines: ["Read ticket 12, from {1}.", "Found the account. It’s locked.", "Done. {1} can sign in again."], reads: [[1], [0]],
+    changes: [["dir", "Unlock the account of {1}"], ["desk", "Answer ticket 12"], ["dev", "Write down the new phone"]],
+    systems: [["dir", "Staff directory", "{1}", "warn", "Account locked", "Account unlocked"],
+      ["desk", "Helpdesk", "{t}", "warn", "Ticket 12, open", "Ticket 12, answered"],
+      ["dev", "Devices", "Phone of {1}", "off", "Still the old one", "The new one"]] },
+  { chip: "Late orders", main: "{2}", ask: "Which paid orders haven’t shipped yet? Write to the customers and remind the team.",
+    lines: ["2 orders are paid and not shipped.", "The oldest is from {2}.", "Done. Both customers know, and so does the team."], reads: [[0, 1], [0]],
+    changes: [["shop", "Write to {2} about order 1042"], ["shop", "Write to {3} about order 1044"], ["chat", "Remind the team in chat"]],
+    systems: [["shop", "Shop, order 1042", "{2}", "warn", "Heard nothing yet", "Customer told"],
+      ["shop", "Shop, order 1044", "{3}", "warn", "Heard nothing yet", "Customer told"],
+      ["chat", "Chat", "Two orders to ship", "off", "Not posted", "Posted to the team"]] },
+  { chip: "Who left", main: "{4}", ask: "Did anyone leave and keep their access? If so, fix it.",
+    lines: ["Compared the people in all your systems.", "{4} left, and can still edit the website.", "Done. {4} has no access any more."], reads: [[0, 1, 2], [0]],
+    changes: [["site", "Take {4} off the website"], ["desk", "Open a ticket to collect the laptop"], ["chat", "Tell {5} in chat"]],
+    systems: [["site", "Website", "{4}", "warn", "Can edit pages", "No access"],
+      ["desk", "Helpdesk", "Collect the laptop", "off", "No ticket yet", "Ticket opened"],
+      ["chat", "Chat", "To {5}", "off", "Not sent", "Message sent"]] },
+];
+const OUT = ["M808 430C846 430 842 268 880 268", "M808 430H880", "M808 430C846 430 842 592 880 592"];
+const BACK = ["M880 268C842 268 846 430 808 430", "M880 430H808", "M880 592C842 592 846 430 808 430"];
+
+function askScene() {
+  const beat = num("beat", 4), a = ASKS[num("ask", 0)];
+  const made = Math.max(0, Math.min(3, beat - 5));
+  const step = beat < 4 ? 0 : beat < 6 ? 1 : 2;
+  const wires = (inner, attrs) => `<svg class="wires" width="1200" height="720" ${attrs}>${inner}</svg>`;
+  const run = (d, name, wait) => wires(`<path d="${d}" style="stroke:var(--hot);stroke-width:12"/>`, `data-part="${name}" data-still data-in="${wait}" data-for="640" data-run="620"`);
+
+  const caps = [[0, "You ask"], [472, "You approve"], [880, "It’s done"]].map(([x, text], i) => {
+    const on = i === step;
+    return `<div data-part="cap${i}" data-still class="abs row" style="left:${x}px;top:158px;gap:11px;font-size:19px;font-weight:600;color:${on ? "#fff" : "var(--mut)"}">
+      <span class="row" style="width:26px;height:26px;border-radius:50%;justify-content:center;font-size:14px;background:${on ? "#ececee" : "var(--tile)"};color:${on ? "#0e0f12" : "var(--fg)"}">${i + 1}</span>${text}</div>`;
+  }).join("");
+
+  // The request comes word by word; the lens is elsewhere then, so its view needs no words of its own.
+  const words = real ? `<span data-part="ask">${a.ask}</span>`
+    : a.ask.split(" ").map((w, i) => `<span data-part="word${i}" data-still data-in="${120 + i * 62}">${w} </span>`).join("");
+  const named = a.lines[0].includes("{") ? 0 : 1;
+  const line = (part, wait, sign, text, q) => `<div data-part="${part}" data-in="${wait}" ${q ? `data-q="${q}"` : ""} style="align-self:flex-start;display:flex;gap:11px;align-items:flex-start">
+    ${icon(sign, 20, "margin-top:4px;stroke-width:2.4;color:var(--mut)")}<span class="tx">${fill(text)}</span></div>`;
+  const lines = [
+    beat >= 2 && line("line0", 820, "done", a.lines[0], named === 0 && "line"),
+    beat >= 3 && line("line1", 840, "done", a.lines[1], named === 1 && "line"),
+    beat >= 4 && (beat < 9 ? line("line2", 0, "wait", beat === 4 ? "Waiting for your OK." : "You said yes. On it.")
+      : line("line2", 0, "done", a.lines[2], "last")),
+  ].filter(Boolean).join("");
+
+  const rows = beat < 4 ? "" : a.changes.map(([sign, text], i) => {
+    const ok = i < made, wait = beat === 4 ? 120 + i * 110 : 0;
+    return `<div class="row" style="gap:14px;min-height:62px;font-size:18px;line-height:1.35">
+      <span data-part="change${i}-sign" data-still data-in="${wait}" class="ic" style="width:46px;height:46px;background:${ok ? "#ececee" : "var(--tile)"};color:${ok ? "#0e0f12" : "var(--fg)"}">${icon(ok ? "done" : sign, 22, `stroke-width:${ok ? 3 : 1.7}`)}</span>
+      <span data-part="change${i}" data-in="${wait}" class="tx">${fill(text)}</span></div>`;
+  }).join("");
+  const title = beat === 4 ? "3 changes wait for your OK" : beat < 9 ? "You said yes" : "All 3 changes are made";
+
+  const tiles = a.systems.map(([sign, name, about, tone, before, after], i) => {
+    const ok = i < made, wait = i * 90;
+    return `<div data-q="system${i}" class="card" style="position:relative;flex:1 1 0;min-height:0;padding:15px 18px;display:flex;flex-direction:column;justify-content:space-between">
+      ${ok ? `<span data-part="flash${i}" data-still data-for="1100" class="abs" style="inset:-1px;box-sizing:border-box;border:2px solid var(--hot);border-radius:18px"></span>` : ""}
+      <div data-part="system${i}" data-in="${wait}" class="row" style="gap:12px">${plate(sign, 38, 21)}<span class="mut" style="font-size:16px;font-weight:500">${name}</span></div>
+      <div data-part="about${i}" data-in="${wait}" class="tx" style="font-size:20px;line-height:1.3;white-space:nowrap">${fill(about)}</div>
+      <div data-part="state${i}" data-in="${ok ? 0 : wait}" class="row" style="gap:9px;font-size:16px"><span class="dot ${ok ? "ok" : tone}"></span><span>${ok ? after : before}</span></div></div>`;
+  }).join("");
+
+  const runs = beat >= 6 && beat <= 8 ? run(OUT[beat - 6], `run${beat}`, 0)
+    : beat === 2 || beat === 3 ? a.reads[beat - 2].map((k) => run(BACK[k], `read${beat}-${k}`, 0)).join("") + run("M472 390H400", `read${beat}`, 520) : "";
+
+  return `<div class="ask" data-at="20 30 .7">
+    <h1 style="text-align:center;font-size:64px;line-height:1.08;font-weight:600;letter-spacing:-.035em">Ask once. It gets done.</h1>
+    <div style="display:flex;justify-content:center;margin-top:18px"><p data-part="lead" data-q="lead" style="padding:4px 0;font-size:25px;line-height:1.4;white-space:nowrap"><span class="tx">Your AI works in all your systems. ${real ? "Only you see " : "It only sees "}</span>${fill(a.main)}.</p></div>
+    ${caps}
+    ${wires(`<g style="stroke-dasharray:2 7"><path d="M400 390H472"/>${OUT.map((d) => `<path d="${d}"/>`).join("")}</g>`, "")}
+    ${OUT.slice(0, made).map((d, i) => wires(`<path d="${d}" style="stroke:var(--hot);stroke-width:2.5"/>`, `data-part="wire${i}" data-still data-draw="600"`)).join("")}
+    ${runs}
+    <div class="win abs" style="left:0;top:200px;width:400px;height:404px;padding:18px 20px;display:flex;flex-direction:column;gap:15px;font-size:20px;line-height:1.4">
+      <div class="row" style="gap:10px;font-size:17px;font-weight:600">${icon("spark", 24)}Your AI tool<span class="mut end" style="font-size:15px;font-weight:400">any one you like</span></div>
+      ${beat >= 1 ? `<div data-part="bubble" data-still style="align-self:flex-end;max-width:346px;box-sizing:border-box;padding:12px 17px;border-radius:18px 18px 5px 18px;background:#2a313c;color:#fff">${words}</div>` : ""}
+      ${lines}
+    </div>
+    <div class="abs" style="left:0;top:622px;width:400px;display:flex;gap:8px">${ASKS.map((x) => `<span data-part="chip-${x.chip}" data-still class="card row" style="flex:1 1 auto;justify-content:center;height:44px;padding:0 13px;border-radius:14px;border-color:${x === a ? "var(--line2)" : "var(--line)"};font-size:15px;font-weight:500;white-space:nowrap;color:${x === a ? "#fff" : "var(--mut)"}">${x.chip}</span>`).join("")}</div>
+    <div data-q="card" class="card abs" style="left:472px;top:200px;width:336px;height:466px;padding:20px;display:flex;flex-direction:column;border-color:var(--line2)">
+      <div class="row" style="gap:10px;font-size:17px;font-weight:600">${mark(26)}incentru<span class="mut end" style="font-size:15px;font-weight:400">on your computer</span></div>
+      ${beat < 4 ? `<div data-part="quiet" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 10px 26px;text-wrap:balance">
+        <span class="ic" style="width:84px;height:84px;margin-bottom:30px;border-radius:50%">${icon("look", 38)}</span>
+        <h2 style="font-size:21px;line-height:1.3;font-weight:600">Nothing needs you right now.</h2>
+        <p class="mut" style="margin-top:10px;font-size:17px;line-height:1.45">Your AI can look. It can’t change anything until you say so.</p></div>`
+      : `<h2 data-part="title" style="margin-top:24px;font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-.012em;white-space:nowrap">${title}</h2>
+        <div class="stack" style="margin-top:20px;gap:16px">${rows}</div>`}
+      ${beat === 4 ? `<div data-part="buttons" data-in="360" style="margin-top:auto;display:flex;gap:10px">
+        <span class="row" style="flex:1;justify-content:center;height:52px;border-radius:13px;background:#ececee;color:#0e0f12;font-size:18px;font-weight:600">Approve</span>
+        <span class="row" style="box-sizing:border-box;height:52px;padding:0 20px;border-radius:13px;border:1px solid var(--line2);font-size:17px;font-weight:500">Decline</span></div>` : ""}
+      ${beat >= 9 ? `<p data-part="undo" class="mut" style="margin-top:auto;font-size:15px;line-height:1.4;text-wrap:balance">What can be undone, you can undo for 30 days.</p>` : ""}
+    </div>
+    <div class="abs stack" style="left:880px;top:200px;width:320px;height:466px;gap:16px">${tiles}</div>
+  </div>`;
+}
+
+// name, question, answer beside it, title when open, icon, side, hinge x and y, shift along the side
+const TOOLS = [
+  ["Find", "Where does this person have an account?", "Everywhere at once, in one search.", "One search, in all your systems.", "find", "up", -540, -400, -220],
+  ["Tasks", "Someone is leaving. What now?", "One form, one OK, every system handled.", "One form, one OK, all handled.", "task", "up", 0, -400, 0],
+  ["Routines", "Is the website still up?", "You get told when it isn’t.", "You get told when it isn’t.", "bell", "up", 540, -400, 220],
+  ["Reports", "How did the month go?", "One page from all your systems.", "One page from all your systems.", "report", "right", 620, 0, 0],
+  ["Check-up", "What should I fix on my website?", "Type its address. Get a list in plain words.", "A list to fix, in plain words.", "site", "down", 420, 400, 0],
+  ["Copy safely", "Can I paste this into any chat?", "Yes. The names are swapped first.", "Yes. The names are swapped first.", "copy", "down", -420, 400, 0],
+  ["Access", "Who can get into what?", "Everyone and every system, side by side.", "Everyone and every system.", "key", "left", -620, 0, 0],
+];
+
+// The outline of a tool: a neck at the hinge that widens into its face.
+function outline(side, shift) {
+  const wide = side === "left" || side === "right";
+  const a = wide ? 130 : 120, deep = wide ? 700 : 430, half = wide ? 215 : 350, n = 42, c = 44;
+  const p = (u, v) => (side === "up" ? [v, -u] : side === "down" ? [-v, u] : side === "right" ? [u, v] : [-u, -v]).join(" ");
+  const arc = (r, u, v) => `A${r} ${r} 0 0 1 ${p(u, v)}`;
+  return `M${p(0, -n)}L${p(a - 60, -n)}C${p(a - 20, -n)} ${p(a, -n - 14)} ${p(a, -n - c)}` +
+    `L${p(a, shift - half + c)}${arc(c, a + c, shift - half)}L${p(a + deep - c, shift - half)}${arc(c, a + deep, shift - half + c)}` +
+    `L${p(a + deep, shift + half - c)}${arc(c, a + deep - c, shift + half)}L${p(a + c, shift + half)}${arc(c, a, shift + half - c)}` +
+    `L${p(a, n + c)}C${p(a, n + 14)} ${p(a - 20, n)} ${p(a - 60, n)}L${p(0, n)}${arc(n, 0, -n)}Z`;
+}
+
+function ring(open) {
+  const cx = 1500, cy = 1000;
+  const faces = TOOLS.map(([name, ask, answer, , sign, side, x, y, shift]) => {
+    const [fx, fy] = side === "up" ? [shift - 350, -550] : side === "down" ? [-350, 120] : side === "right" ? [130, -215] : [-830, -215];
+    return `<svg class="over" width="1" height="1" style="left:${cx + x}px;top:${cy + y}px"><path d="${outline(side, shift)}" style="fill:var(--card);stroke:var(--line2);stroke-width:3"/></svg>
+      <div class="face" style="left:${cx + x + fx}px;top:${cy + y + fy}px"><span class="row mut" style="gap:22px;font-size:42px;font-weight:500">${icon(sign, 58)}${name}</span>
+      <span style="font-size:59px;line-height:1.14;font-weight:600;letter-spacing:-.025em">${real ? answer : ask}</span></div>`;
+  }).join("");
+  const title = `<div data-part="title" data-still style="opacity:${open ? 0.22 : 1};height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:34px">${mark(124)}<h2 style="font-size:108px;line-height:1.04;font-weight:600;letter-spacing:-.04em">One app.<br>Every tool for the job.</h2></div>`;
+  const app = `<div style="height:100%;display:flex">
+    <div style="width:150px;flex:none;box-sizing:border-box;padding:48px 0 0;display:flex;flex-direction:column;align-items:center;gap:22px;border-right:2px solid var(--line)">${mark(72)}${["home", "find", "task", "activity", "plug"].map((k, i) => `<span class="row" style="width:104px;height:92px;border-radius:24px;justify-content:center;${i ? "color:var(--mut)" : "background:var(--tile);color:#fff"}">${icon(k, 50)}</span>`).join("")}</div>
+    <div class="stack" style="flex:1;min-width:0;padding:52px 56px;gap:34px"><div><h3 style="font-size:78px;line-height:1.1;font-weight:600;letter-spacing:-.03em">Good morning.</h3><p class="mut" style="margin-top:8px;font-size:50px">Nothing needs you right now.</p></div>
+    <div class="row mut" style="height:112px;border-radius:28px;border:2px solid var(--line);background:var(--card);gap:24px;padding:0 32px;font-size:40px">${icon("find", 46)}Find a person or a thing</div>
+    <div class="two" style="gap:24px;flex:1">${[["task", "Someone is leaving"], ["shop", "Refund an order"], ["copy", "Copy safely"], ["plug", "Add a system"]].map(([k, t]) => `<div class="row" style="border-radius:28px;border:2px solid var(--line);background:var(--card);gap:24px;padding:0 28px;font-size:41px;font-weight:600;line-height:1.15">${plate(k, 80, 44)}${t}</div>`).join("")}</div></div></div>`;
+  const pins = TOOLS.map((t) => `<circle cx="${cx + t[6]}" cy="${cy + t[7]}" r="26" style="fill:var(--tile);stroke:var(--line2);stroke-width:3"/><circle cx="${cx + t[6]}" cy="${cy + t[7]}" r="8" style="fill:var(--mut)"/>`).join("");
+  return `<div class="ring" data-at="0 0 .29333">${faces}<div class="body" style="left:${cx - 620}px;top:${cy - 400}px">${real ? app : title}</div><svg class="over" width="1" height="1">${pins}</svg></div>`;
+}
+
+// What each open tool shows, below its title. Its pieces appear one after another.
+const part = (name, wait) => `data-part="${name}" data-in="${wait}"`;
+const dot = (tone) => `<span class="dot ${tone}"></span>`;
+const INSIDE = [
+  () => `<div class="line" style="height:112px;gap:26px;padding:0 34px;font-size:46px">${icon("find", 46)}<span ${part("typed", 250)}>Priya Nair</span></div>
+    <div class="stack" style="margin-top:20px;gap:14px">${[["dir", "Staff directory", "Head of Sales"], ["site", "Website", "Editor"], ["desk", "Helpdesk", "1 ticket"], ["dev", "Devices", "Sales laptop"]].map(([k, s, f], i) =>
+      `<div class="line" ${part("found" + i, 700 + i * 130)} style="height:106px;gap:28px;padding:0 28px">${plate(k, 68, 38)}<span class="mut" style="width:400px">${s}</span><span style="font-weight:600">${f}</span></div>`).join("")}</div>`,
+  () => `<div class="two">${[["Who is leaving", "Mei Chen"], ["Who takes over", "Hana Sato"]].map(([k, v]) => `<div class="line" style="display:block;padding:20px 32px"><div class="mut" style="font-size:32px">${k}</div><div style="font-weight:600;font-size:44px">${v}</div></div>`).join("")}</div>
+    <div class="stack" style="margin-top:30px;gap:18px">${[["Turn off the account", "Staff directory"], ["Assign the tickets", "Helpdesk"], ["Take back the laptop", "Devices"], ["Deactivate the chat account", "Chat"]].map(([t, s], i) =>
+      `<div class="row" style="gap:26px;height:68px"><span ${part("tick" + i, 550 + i * 280)} class="row" style="width:56px;height:56px;border-radius:50%;background:#ececee;color:#0e0f12;justify-content:center">${icon("done", 34, "stroke-width:3")}</span><span>${t}</span><span class="mut end">${s}</span></div>`).join("")}</div>
+    <p ${part("undo", 1700)} class="mut" style="margin-top:26px;font-size:36px">What can be undone, you can undo for 30 days.</p>`,
+  () => `<div class="line" style="height:124px;gap:26px;padding:0 34px"><span style="font-weight:600">Tell me when the website is down</span><span class="end" style="width:116px;height:64px;border-radius:32px;box-sizing:border-box;padding:7px;display:flex;justify-content:flex-end;background:#3fb37f"><span style="width:50px;height:50px;border-radius:50%;background:#fff"></span></span></div>
+    <div style="margin-top:28px;height:96px;display:flex;align-items:flex-end;gap:10px">${Array.from({ length: 36 }, (_, i) => { const down = i === 26 || i === 27; return `<span ${down ? part("down", 700) : ""} style="flex:1;height:${down ? 26 : 96}px;border-radius:8px;background:${down ? "#e0a33b" : "#4a5361"}"></span>`; }).join("")}</div>
+    <p class="mut" style="margin-top:14px;font-size:34px">Checked every 15 minutes</p>
+    <div class="stack" style="margin-top:26px;gap:16px">${[["warn", "example.org is down", "on your phone, 14:00"], ["ok", "example.org is back", "after 30 minutes"]].map(([k, t, s], i) =>
+      `<div class="line" ${part("told" + i, 850 + i * 750)} style="height:112px;gap:24px;padding:0 34px">${dot(k)}<span style="font-weight:600">${t}</span><span class="mut end">${s}</span></div>`).join("")}</div>`,
+  () => `<div class="two">${[["shop", "Orders", "120", "was 98"], ["desk", "Tickets solved", "41", "was 37"], ["site", "Website up", "99.9%", "was 99.7%"], ["people", "People who joined", "1", "was 0"]].map(([k, t, v, w], i) =>
+      `<div class="line" ${part("figure" + i, 350 + i * 150)} style="height:222px;padding:26px 34px;flex-direction:column;align-items:stretch;justify-content:space-between"><div class="mut row" style="gap:18px;font-size:36px">${icon(k, 40)}${t}</div><div style="display:flex;align-items:baseline;gap:24px"><span style="line-height:1.05;font-size:88px;font-weight:600;letter-spacing:-.03em">${v}</span><span class="mut" style="font-size:36px">${w}</span></div></div>`).join("")}</div>
+    <div ${part("save", 1150)} class="row" style="margin-top:28px;gap:30px"><span class="btn">Save as PDF</span><span class="mut">Or by email, on the 1st of every month</span></div>`,
+  () => `<div style="display:flex;gap:18px"><div class="line" style="flex:1;height:112px;gap:26px;padding:0 34px;font-size:46px">${icon("site", 46)}<span ${part("typed", 250)}>example.org</span></div><span class="btn" style="height:112px">Check</span></div>
+    <p ${part("sum", 700)} style="margin-top:26px;font-size:46px;font-weight:600">1 thing to fix now, 3 worth doing</p>
+    <div class="stack" style="margin-top:18px;gap:10px">${[["warn", "The certificate runs out on 5 January", "Fix now"], ["off", "Two links lead nowhere", "Worth doing"], ["off", "It runs an old WordPress", "Worth doing"], ["off", "Three pages have no description", "Worth doing"]].map(([k, t, g], i) =>
+      `<div class="line" ${part("fix" + i, 850 + i * 130)} style="height:86px;gap:24px;padding:0 30px">${dot(k)}<span>${t}</span><span class="mut end" style="font-size:36px">${g}</span></div>`).join("")}</div>`,
+  () => {
+    const box = (head, text, attrs) => `<div class="line" style="display:block;padding:30px 34px;line-height:1.55;font-size:42px"><div class="mut" style="font-size:34px;line-height:1.3;margin-bottom:16px">${head}</div><div ${attrs}>${text} can’t open the shared calendar. Any idea what to check?</div></div>`;
+    return `<div class="two" style="gap:24px;height:440px">${box("Your text", `Hi, <b style="font-weight:600">Mei Chen</b> (<b style="font-weight:600">mei.chen@example.org</b>)`, "")}
+      ${box("Safe to paste anywhere", `Hi, <span class="tk">[name 1]</span> (<span class="tk">[email 1]</span>)`, part("safe", 800))}</div>
+      <div ${part("back", 1300)} class="row" style="margin-top:28px;gap:30px"><span class="btn">Copy</span><span class="mut">Paste the answer back, and the names return.</span></div>`;
+  },
+  () => {
+    const cols = "display:grid;grid-template-columns:1.25fr 1fr 1fr";
+    return `<div class="mut" style="${cols};padding:0 34px;font-size:34px;height:62px"><span>Person</span><span>Staff directory</span><span>Website</span></div>
+      <div class="stack" style="gap:12px">${[["Lena Hartmann", "ok", "Management", "ok", "Administrator"], ["Omar Haddad", "ok", "Administrators", "off", "No account"], ["Priya Nair", "ok", "Sales", "ok", "Editor"], ["Viktor Olsen", "off", "No account", "warn", "Editor"]].map(([who, d1, a, d2, b], i) =>
+        `<div class="line" ${part("person" + i, 300 + i * 150)} style="height:96px;${cols};padding:0 32px;${i === 3 ? "border-color:#e0a33b" : ""}"><span style="font-weight:600">${who}</span><span class="row" style="gap:18px">${dot(d1)}${a}</span><span class="row" style="gap:18px">${dot(d2)}${b}</span></div>`).join("")}</div>
+      <div ${part("act", 1150)} class="row" style="margin-top:26px;gap:20px"><span>Left, and can still edit the website.</span><span class="btn end" style="height:84px">Take access away</span></div>`;
+  },
+];
+// Where the middle of each open tool lies, from the middle of the app.
+const OPEN_AT = [[-820, -480], [0, -480], [820, -480], [960, 0], [520, 480], [-520, 480], [-960, 0]];
+
+function toolsScene() {
+  const k = num("tool", -1), open = k >= 0;
+  if (!open || !real) return ring(open);
+  const scale = 0.36667, w = 1500 * scale, h = 920 * scale, gap = 21;
+  const at = (v, mid, size, full) => Math.max(gap, Math.min(full - size - gap, (mid + v) * 0.29333 - size / 2));
+  const x = at(OPEN_AT[k][0], 1500, w, 880), y = at(OPEN_AT[k][1], 1000, h, 587);
+  const [name, ask, , title, sign] = TOOLS[k];
+  // The names of its pieces carry the tool's, so that no two tools share one.
+  const inside = INSIDE[k]().replace(/data-part="/g, `data-part="${name}-`);
+  // A plain ground under the tool, a little larger, keeps the app behind it out of the lens's edge.
+  const ground = `<div data-at="${(x - 8).toFixed(2)} ${(y - 8).toFixed(2)} 1"><div data-part="${name}-ground" data-still style="width:${w + 16}px;height:${h + 16}px;background:#0f1319"></div></div>`;
+  return ring(true) + ground + `<div data-at="${x.toFixed(2)} ${y.toFixed(2)} ${scale}"><div class="tool" data-part="${name}" data-still data-q="tool">
+    <div class="row mut" style="gap:24px;font-size:42px;font-weight:500">${icon(sign, 56)}${ask}</div>
+    <h3 style="margin-top:20px;font-size:66px;line-height:1.12;font-weight:600;letter-spacing:-.03em;white-space:nowrap">${title}</h3>
+    <div class="abs" style="left:60px;right:60px;top:252px">${inside}</div></div></div>`;
+}
+
+function bothScene() {
+  const field = (k, v) => `<div class="card row" style="flex:1;gap:14px;padding:0 20px;font-size:19px;border-radius:14px"><span class="mut" style="width:130px">${k}</span><span style="font-weight:600">${v}</span></div>`;
+  const ways = `<path d="M250 392C250 450 420 432 420 478"/><path d="M950 392C950 450 780 432 780 478"/>`;
+  return `<div class="both" data-at="20 30 .7">
+    <div style="display:flex;justify-content:center"><div data-q="question" class="row" style="height:118px;padding:0 40px;justify-content:center;text-align:center;min-width:760px">
+      ${real ? `<p style="font-size:36px;font-weight:600;line-height:1.18;letter-spacing:-.02em"><span class="mut" style="display:block;margin-bottom:3px;font-size:18px;line-height:1.35;font-weight:500;letter-spacing:0">Do I need an AI?</span>No. Ask one, or fill in a form.<br>The result is the same.</p>`
+        : `<h2 style="font-size:76px;font-weight:600;letter-spacing:-.035em">Do I need an AI?</h2>`}</div></div>
+    <svg class="wires" width="1200" height="720"><g style="stroke:var(--hot);stroke-width:2.5">${ways}</g></svg>
+    <div class="win abs stack" style="left:0;top:162px;width:500px;height:230px;padding:22px 26px"><div style="font-size:19px;font-weight:600">Ask your AI tool</div>
+      <div style="margin:16px 0 0 auto;max-width:390px;padding:13px 18px;border-radius:18px 18px 5px 18px;background:#2a313c;color:#fff;font-size:19px;line-height:1.4">The person from ticket 1 leaves on Friday. Get everything ready.</div>
+      <div class="row" style="margin-top:auto;gap:11px;font-size:19px">${icon("done", 20, "stroke-width:2.4;color:var(--mut)")}<span>Ready for ${fill("{6}")}.</span></div></div>
+    <div class="win abs stack" style="right:0;top:162px;width:500px;height:230px;padding:22px 26px;gap:14px"><div style="font-size:19px;font-weight:600">Or fill in a form, with no AI</div>${field("Who is leaving", "Mei Chen")}${field("Last day", "Friday")}</div>
+    <div data-q="result" class="card abs" style="left:300px;top:480px;width:600px;padding:24px 28px;border-color:var(--line2)">
+      <div class="row" style="gap:18px"><div><div style="font-size:24px;font-weight:600">8 changes wait for your OK</div><div class="mut" style="margin-top:4px;font-size:18px">${fill("{6}")} is leaving on Friday</div></div>
+        <span class="row end" style="height:54px;padding:0 28px;border-radius:13px;font-weight:600;font-size:18px;background:#ececee;color:#0e0f12">Approve</span></div>
+      <div style="margin-top:20px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">${[["dir", "Directory"], ["desk", "Helpdesk"], ["dev", "Devices"], ["chat", "Chat"]].map(([k, t]) => `<div class="row" style="gap:10px;font-size:15px">${plate(k, 36, 20)}${t}</div>`).join("")}</div></div>
+  </div>`;
+}
+
+const root = document.getElementById("scene");
+if (real) root.className = "real";
+root.innerHTML = { ask: askScene, tools: toolsScene, both: bothScene }[scene]();
+</script>
+</body>
+</html>

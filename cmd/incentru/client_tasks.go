@@ -47,20 +47,29 @@ func (o *nodeOps) taskEngine() (*tasks.Engine, error) {
 	return e, nil
 }
 
-// taskFinished tells the person on the desktop that a scheduled run finished, or a run failed.
+// taskFinished tells the person on the desktop that a scheduled run finished or waits for a later
+// step, or that a run failed.
 func (o *nodeOps) taskFinished(r *tasks.Run) {
 	if !o.inBackground {
 		return
 	}
 	ctx := context.Background()
+	_ = desktop.Notify(o.taskTitle(ctx, r.Plan), finishedText(ctx, r), "")
+}
+
+// finishedText says how a run went, in a notification.
+func finishedText(ctx context.Context, r *tasks.Run) string {
 	body := i18n.Tc(ctx, "Done.")
-	if r.Failed() {
+	switch {
+	case r.Failed():
 		body = i18n.Tc(ctx, "A step did not work. Open incentru to see what happened.")
+	case r.State == tasks.RunWaiting:
+		body = i18n.Tc(ctx, "A step will run later. Open incentru to see when.")
 	}
 	if len(r.Made) > 0 {
 		body += " " + i18n.Tc(ctx, "The first passwords are ready: open incentru to see them.")
 	}
-	_ = desktop.Notify(o.taskTitle(ctx, r.Plan), body, "")
+	return body
 }
 
 // runDue starts the tasks whose time has come while the Client runs.
