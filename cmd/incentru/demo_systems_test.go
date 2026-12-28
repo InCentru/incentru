@@ -323,6 +323,8 @@ func TestDemoSomeoneIsLeavingEverywhere(t *testing.T) {
 	}
 }
 
+// Undoing "Someone is leaving" gives the devices back to the person who had them, and says before and
+// after that the tickets stay with the successor.
 func TestDemoUndoingALeavingGivesTheDevicesBack(t *testing.T) {
 	r := exampleOrg(t)
 	r.run("recipe:someone_leaving", "person=mei.chen@example.org", "successor=hana.sato@example.org")
