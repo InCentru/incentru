@@ -366,9 +366,9 @@ func evalOne(expr string, vars map[string]any) (any, error) {
 // namePicks replaces display text on picked inputs with names from the index.
 // A title can distinguish records with the same id in different lists, but
 // only a matching record can supply the name shown to the person. A pick that says its system is
-// also looked up in all, the systems the task could run on: a group is then found by its name in
-// the systems it does run on.
-func namePicks(inputs []contract.TaskInput, values map[string]any, parts, all []Part, searcher *index.Searcher) {
+// looked up there, among conns, also when the task doesn't run on it. Any other pick is looked up
+// on the system of the task's only part.
+func namePicks(inputs []contract.TaskInput, values map[string]any, parts []Part, conns []Conn, searcher *index.Searcher) {
 	for _, in := range inputs {
 		if !contract.IsIndexKind(in.Type) {
 			continue
@@ -388,18 +388,18 @@ func namePicks(inputs []contract.TaskInput, values map[string]any, parts, all []
 				return clean
 			}
 			system, _ := picked["system"].(string)
-			if len(parts) > 1 && system == "" {
-				return clean
+			look := conns
+			if system == "" {
+				if len(parts) != 1 {
+					return clean
+				}
+				look = []Conn{parts[0].Conn}
 			}
-			look := parts
-			if system != "" && len(all) > 0 {
-				look = all
-			}
-			for _, part := range look {
-				if elsewhere(picked, part.Conn) {
+			for _, c := range look {
+				if elsewhere(picked, c) {
 					continue
 				}
-				things := thingsOf(in, picked, snapOf(searcher, part.Conn))
+				things := thingsOf(in, picked, snapOf(searcher, c))
 				if len(things) == 1 && things[0].title != "" {
 					clean["title"] = things[0].title
 				}

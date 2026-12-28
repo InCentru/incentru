@@ -460,7 +460,6 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 	if d.Problem != nil {
 		return nil, &ProblemError{*d.Problem}
 	}
-	all := d.Parts
 	if req.Only != nil {
 		var err error
 		if d, err = d.only(req.Only); err != nil {
@@ -491,7 +490,11 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 			delete(checked, k)
 		}
 	}
-	namePicks(d.Inputs, checked, d.Parts, all, from.searcher)
+	conns, err := from.conns()
+	if err != nil {
+		return nil, err
+	}
+	namePicks(d.Inputs, checked, d.Parts, conns, from.searcher)
 	if d.Every {
 		d.byName(checked)
 	}

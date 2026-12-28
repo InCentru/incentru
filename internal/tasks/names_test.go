@@ -11,6 +11,7 @@ import (
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/local"
 )
 
 func TestNamesForAStepsInputs(t *testing.T) {
@@ -155,6 +156,28 @@ func TestLaterSentenceOmitsPassword(t *testing.T) {
 		raw, err := json.Marshal(st)
 		if err != nil || len(st.Does) == 0 || strings.Contains(string(raw), "Secret123") {
 			t.Errorf("step %s: %v", raw, err)
+		}
+	}
+}
+
+// A pick keeps the name its own system gives it, also when the task runs on others or on none of
+// its own, as a task of steps does.
+func TestAPickIsNamedByTheSystemItIsIn(t *testing.T) {
+	e := tracker(t)
+	conns, err := e.Conns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := Part{Conn: Conn{Connection: local.Connection{ID: "c2", Name: "other"}}}
+	inputs := []contract.TaskInput{{Key: "team", Type: "group"}, {Key: "loose", Type: "group"}}
+	for _, parts := range [][]Part{nil, {other}} {
+		values := map[string]any{"team": map[string]any{"id": "12", "system": "tracker", "title": "admins"}, "loose": map[string]any{"id": "12", "title": "admins"}}
+		namePicks(inputs, values, parts, conns, e.searcher())
+		if got := values["team"].(map[string]any)["title"]; got != "maintainers" {
+			t.Errorf("%d parts: named %v", len(parts), got)
+		}
+		if got := values["loose"].(map[string]any)["title"]; got != nil {
+			t.Errorf("%d parts: a pick in no system is named %v", len(parts), got)
 		}
 	}
 }
