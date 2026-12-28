@@ -107,7 +107,8 @@ jobs:
           cosign verify "ghcr.io/incentru/incentru:$V" "${id[@]}" >/dev/null
 
   macos:
-    runs-on: ${{ matrix.os }}
+    # MACOS_RUNNER can name another machine with Apple silicon, as in ci.yml.
+    runs-on: ${{ matrix.os == 'macos-latest' && vars.MACOS_RUNNER || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
