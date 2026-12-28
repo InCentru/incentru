@@ -39,7 +39,11 @@ func (o *nodeOps) taskEngine() (*tasks.Engine, error) {
 	if o.made == nil {
 		o.made = tasks.NewMadePasswords()
 	}
-	e, err := newTaskEngine(o.directory, o.locksFile, o.getenv, o.log, o.taskFinished, o.made)
+	cache, err := o.index()
+	if err != nil {
+		return nil, err
+	}
+	e, err := newTaskEngine(o.directory, o.locksFile, o.getenv, o.log, o.taskFinished, o.made, cache)
 	if err != nil {
 		return nil, err
 	}

@@ -206,6 +206,15 @@ test("Find says when a system is not listed yet, and offers to do it", async () 
   expect(asked).toContain("POST /api/index/refresh");
 });
 
+test("Find says when a system gave only a part of its list", async () => {
+  finding.text = "Priya";
+  client({ "/api/connections": example().connections, "/api/find": { groups: [people] }, "/api/index": { systems: [{ system: "Staff", state: "idle", short: true }, { system: "Helpdesk", state: "idle" }] } });
+  const page = await show(Find);
+  expect(page.textContent).toContain("Staff gave only a part of its list, so not everything is found here.");
+  expect(page.textContent).not.toContain("Helpdesk gave only");
+  expect([...page.querySelectorAll("a")].find((a) => a.textContent === "See what to do")!.getAttribute("href")).toBe("#connections/Staff");
+});
+
 test("a person's page shows their accounts and what points at them", async () => {
   app.route = { name: "person", arg: priya.id, hash: `#person/${priya.id}` };
   client({ "/api/connections": example().connections, [`/api/people/${priya.id}`]: priya, [`/api/people/${priya.id}/split`]: { ...priya, joined: false, accounts: [priya.accounts[0]] } });

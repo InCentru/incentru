@@ -7,7 +7,9 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"maps"
 	"net"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -20,8 +22,12 @@ import (
 
 // largeDirectory answers searches over a network connection as Active Directory does: at most
 // 1,000 entries at once, a cookie that only holds on the connection it was given on, and at most
-// 1,500 values of an attribute at once.
+// 1,500 values of an attribute at once. When most is set, it gives only so many entries to one
+// search, however many pages that takes, as OpenLDAP does. ad is whether it says that it is Active
+// Directory.
 type largeDirectory struct {
+	most           int
+	ad             bool
 	people, groups []*ldap.Entry
 	open, pages    atomic.Int32
 }
@@ -79,6 +85,8 @@ func (d *largeDirectory) serve(conn net.Conn) {
 			send(done(ldap.ApplicationBindResponse, 0))
 		case ldap.ApplicationSearchRequest:
 			d.search(packet, cookies, send, done)
+		case ldap.ApplicationExtendedRequest: // who am I
+			send(done(ldap.ApplicationExtendedResponse, ldap.LDAPResultProtocolError))
 		default:
 			return
 		}
@@ -97,7 +105,11 @@ func (d *largeDirectory) search(packet *ber.Packet, cookies map[string][]*ldap.E
 		wanted = append(wanted, a.Data.String())
 	}
 	if base == "" {
-		send(dirEntry(ldap.NewEntry("", map[string][]string{"defaultNamingContext": {"DC=example,DC=org"}}), wanted))
+		root := map[string][]string{"defaultNamingContext": {"DC=example,DC=org"}}
+		if d.ad {
+			root["supportedCapabilities"] = []string{adCapability}
+		}
+		send(dirEntry(ldap.NewEntry("", root), wanted))
 		send(done(ldap.ApplicationSearchResultDone, 0))
 		return
 	}
@@ -125,11 +137,22 @@ func (d *largeDirectory) search(packet *ber.Packet, cookies map[string][]*ldap.E
 	if limit > 0 {
 		page = min(page, limit)
 	}
-	n := min(page, len(found))
+	n, given := min(page, len(found)), 0
+	if d.most > 0 {
+		for _, e := range append(append([]*ldap.Entry{}, d.groups...), d.people...) {
+			if person := e.GetAttributeValue("userAccountControl") != ""; person == strings.Contains(filter, "person") {
+				given++
+			}
+		}
+		given -= len(found) // in the pages before this one
+		n = min(n, max(d.most-given, 0))
+	}
 	for _, e := range found[:n] {
 		send(dirEntry(e, wanted))
 	}
 	switch {
+	case d.most > 0 && given+n == d.most && n < len(found):
+		send(done(ldap.ApplicationSearchResultDone, ldap.LDAPResultSizeLimitExceeded))
 	case paged:
 		c := ldap.NewControlPaging(0)
 		if n < len(found) && page > 0 {
@@ -290,7 +313,7 @@ func TestIndexListsAllOfALargeDirectory(t *testing.T) {
 	spec := Builtin().Module("ldap").Index
 	for i, want := range []int{6000, 2} {
 		n, members := 0, 0
-		whole, err := ListIndex(context.Background(), &spec.Kinds[i], largeConn, time.Time{}, func(ctx context.Context, action string, in map[string]any) (map[string]any, error) {
+		got, err := ListIndex(context.Background(), &spec.Kinds[i], largeConn, time.Time{}, func(ctx context.Context, action string, in map[string]any) (map[string]any, error) {
 			return LDAP{Dial: d.dial}.search(ctx, largeConn, in)
 		}, func(page []IndexRow) bool {
 			for _, r := range page {
@@ -301,11 +324,47 @@ func TestIndexListsAllOfALargeDirectory(t *testing.T) {
 			n += len(page)
 			return true
 		})
-		if err != nil || !whole || n != want || i == 1 && members != 5200 {
-			t.Fatalf("%s: %d of %d, whole %v, at most %d members, %v", spec.Kinds[i].Label, n, want, whole, members, err)
+		if err != nil || !got.Whole || got.Short || n != want || i == 1 && members != 5200 {
+			t.Fatalf("%s: %d of %d, whole %v, at most %d members, %v", spec.Kinds[i].Label, n, want, got.Whole, members, err)
 		}
 	}
 	d.closed(t)
+}
+
+func TestIndexSaysThatTheDirectoryGaveOnlyAPart(t *testing.T) {
+	d := newLargeDirectory(1200, 2)
+	d.most = 500
+	n := 0
+	got, err := ListIndex(context.Background(), &Builtin().Module("ldap").Index.Kinds[0], largeConn, time.Time{}, func(ctx context.Context, action string, in map[string]any) (map[string]any, error) {
+		return LDAP{Dial: d.dial}.search(ctx, largeConn, in)
+	}, func(page []IndexRow) bool { n += len(page); return true })
+	if err != nil || got != (Listed{Short: true}) || n != 500 {
+		t.Fatalf("%d people, %+v, %v", n, got, err)
+	}
+	d.closed(t)
+}
+
+func TestLDAPTestTellsTheTypeOfDirectory(t *testing.T) {
+	for _, c := range []struct {
+		ad     bool
+		chosen string
+		want   any
+	}{
+		{true, "", map[string]any{"directory_type": "active_directory"}},
+		{true, "active_directory", nil},
+		{true, "other", nil},
+		{false, "", nil},
+	} {
+		d := newLargeDirectory(3, 1)
+		d.ad = c.ad
+		conn := maps.Clone(largeConn)
+		conn["directory_type"] = c.chosen
+		out, err := LDAP{Dial: d.dial}.Test(context.Background(), conn)
+		if err != nil || !reflect.DeepEqual(out["settings"], c.want) {
+			t.Errorf("Active Directory %v, chosen %q: settings %v, want %v (%v)", c.ad, c.chosen, out["settings"], c.want, err)
+		}
+		d.closed(t)
+	}
 }
 
 // Nobody said that this is Active Directory: its people and groups are listed all the same.
@@ -333,7 +392,7 @@ func TestLDAPTestCountsEveryone(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	if _, counts, over := ldapChecks(c, largeConn); counts["people"] != 12005 || counts["groups"] != 2 || len(over) != 0 {
+	if _, counts, over, _ := ldapChecks(c, largeConn); counts["people"] != 12005 || counts["groups"] != 2 || len(over) != 0 {
 		t.Fatalf("counts %v, stopped early: %v", counts, over)
 	}
 	if n, over, err := countEntries(c, "DC=example,DC=org", "(objectClass=person)", time.Now()); n != 1000 || !over || err != nil {

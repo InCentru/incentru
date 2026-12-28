@@ -18,7 +18,7 @@ const view = (o: Partial<ReviewView> = {}): ReviewView => ({
     { id: "ab12", name: "Viktor Olsen", cells: [cell("Staff", "c1/1"), cell("Website", "c2/9")] },
     { id: "cd34", name: "Mia Berg", cells: [cell("Staff", "c1/2")] },
   ],
-  total: 2, rounds: [], by_hand: [], taken: 0, ...o,
+  total: 2, rounds: [], rounds_total: 0, by_hand: [], hand_total: 0, hand_left: 0, taken: 0, ...o,
 });
 
 let sent: { path: string; body: any }[] = [];
@@ -67,13 +67,43 @@ test("a review ends only when every account has an answer", async () => {
 test("what is to be removed goes to one task, only in the systems marked", async () => {
   const page = await show(view({
     finished: "2026-10-02T09:00:00Z", keep: 1, remove: 2,
-    rounds: [[{ id: "ab12", name: "Viktor Olsen", systems: ["Website"], accounts: ["c2/9"] }]],
+    rounds: [[{ id: "ab12", name: "Viktor Olsen", systems: ["Website"], accounts: ["c2/9"] }]], rounds_total: 1, hand_total: 1, hand_left: 1,
     by_hand: [{ account: "c3/4", system: "Shop", name: "Viktor Olsen", done: false }],
   }));
   expect(page.textContent).toContain("Do this by hand");
   button(page, "Take access away from 1 person").click();
   expect(location.hash).toBe("#task/recipe%3Asomeone_leaving");
   expect(takeGroup(LEAVING)).toMatchObject([{ item: { id: "ab12", kind: "person", accounts: ["c2/9"] }, systems: ["Website"] }]);
+});
+
+test("a long finished review shows its first rounds and a page of what is done by hand", async () => {
+  const hand = (n: number) => ({ account: `c3/${n}`, system: "Shop", name: `Person ${n}`, done: false });
+  const answer = view({
+    finished: "2026-10-02T09:00:00Z", remove: 300,
+    rounds: [[{ id: "ab12", name: "Viktor Olsen", systems: ["Website"], accounts: ["c2/9"] }]], rounds_total: 12,
+    by_hand: [hand(1), hand(2)], hand_total: 3, hand_left: 3,
+  });
+  const page = await show(answer);
+  expect(page.textContent).toContain("this is done in 12 rounds");
+  expect(page.textContent).toContain("The next rounds show here once these are done.");
+  expect(page.textContent).toContain("Showing 2 of 3");
+  answer.by_hand = [hand(3)];
+  button(page, "Show more").click();
+  await settle();
+  expect(sent.at(-1)!.body).toMatchObject({ hand_offset: 2 });
+  const boxes = () => [...page.querySelectorAll<HTMLInputElement>(".hand input")];
+  expect(boxes().length).toBe(3);
+  // Ticking one leaves the others where they are.
+  boxes()[2].click();
+  await settle();
+  expect(sent.at(-1)).toEqual({ path: "PUT /api/access/reviews/abcdefgh/hand", body: { account: "c3/3", done: true } });
+  expect(boxes().map((b) => b.checked)).toEqual([false, false, true]);
+  expect(page.textContent).toContain("1 done");
+  // One that could not be saved is not ticked.
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ error: "no" }), { status: 500 }));
+  boxes()[0].click();
+  await settle();
+  expect(boxes().map((b) => b.checked)).toEqual([false, false, true]);
 });
 
 test("the changes of a task for several people are shown by person", () => {

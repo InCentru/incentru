@@ -5455,7 +5455,10 @@ func (x *Discover) GetConnection() *Connection {
 // "counts": {"people", "groups", "folders"}, "counts_capped"?: [kinds]}`. `ok` is null when the
 // agent could not tell. `actions` are the connector's own action keys a check gates, and `fix`
 // is given only when `ok` is false. `counts_capped` lists the kinds whose count stopped at its
-// limit. The checks only read: nothing in the target changes.
+// limit. `settings`, when present, is an object with the values of connection settings that are
+// empty and that the target itself told, by field name, such as `{"directory_type":
+// "active_directory"}`; a value that was chosen is never in it. The checks only read: nothing in
+// the target changes.
 type TestConnection struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Connector     string                 `protobuf:"bytes,1,opt,name=connector,proto3" json:"connector,omitempty"`

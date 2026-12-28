@@ -845,7 +845,7 @@ func (o *nodeOps) TestConnection(ctx context.Context, name string) (client.TestR
 	if i < 0 {
 		return client.TestResult{}, client.Problemf(http.StatusNotFound, "There is no system called %q.", name)
 	}
-	r, err := o.test(ctx, store, data, data.Connections[i])
+	r, err := o.test(ctx, store, data, data.Connections[i], true)
 	if err != nil {
 		return client.TestResult{}, err
 	}
@@ -876,11 +876,12 @@ func (o *nodeOps) TestDraft(ctx context.Context, edit client.ConnectionEdit) (cl
 	if err != nil {
 		return client.TestResult{}, err
 	}
-	return o.test(ctx, store, data, c)
+	return o.test(ctx, store, data, c, false)
 }
 
-// test tests c and, when it works, counts what the target describes of itself.
-func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data, c local.Connection) (client.TestResult, error) {
+// test tests c and, when it works, counts what the target describes of itself. saved says that c is
+// one of data's connections, which then keeps the settings the test found.
+func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data, c local.Connection, saved bool) (client.TestResult, error) {
 	now := time.Now().UTC()
 	out, err := testConnection(ctx, o.directory, o.locksFile, o.getenv, store, data, c, o.log)
 	var failed testConnectionFailed
@@ -891,6 +892,11 @@ func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data,
 	}
 	if err != nil {
 		return client.TestResult{}, err
+	}
+	if saved {
+		if err := keepTested(store, o.moduleOf(c.Connector), c.ID, out); err != nil {
+			o.log.Warn("the settings the test found could not be saved", "connection", c.Name, "error", err)
+		}
 	}
 	var described map[string]any
 	var found []client.Entity

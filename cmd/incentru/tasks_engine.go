@@ -81,7 +81,8 @@ func (r *taskRunner) run(ctx context.Context, t *agentv2.Task) (*agentv2.Result,
 // newTaskEngine is the engine that runs tasks on this machine for the Client, `incentru up` and
 // `incentru tasks`. Without a local key nothing is indexed and runs are not kept, so a run
 // cannot be scheduled. made, when set, keeps the passwords runs make, for the person to see once.
-func newTaskEngine(directory, locksFile string, getenv func(string) string, log *slog.Logger, finished func(*tasks.Run), made *tasks.MadePasswords) (*tasks.Engine, error) {
+// cache, when set, is the index the caller has open already.
+func newTaskEngine(directory, locksFile string, getenv func(string) string, log *slog.Logger, finished func(*tasks.Run), made *tasks.MadePasswords, cache *index.Cache) (*tasks.Engine, error) {
 	store, err := local.Open(directory)
 	if err != nil {
 		return nil, err
@@ -109,7 +110,9 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 		if err != nil {
 			return nil, err
 		}
-		cache := &index.Cache{Store: index.NewStore(directory, env)}
+		if cache == nil {
+			cache = &index.Cache{Store: index.NewStore(directory, env)}
+		}
 		cfg.Index = func() (*index.Searcher, error) { return cache.Searcher(nil) }
 		cfg.Events = cache.Store.AllEvents
 		cfg.Store = tasks.NewStore(directory, env)

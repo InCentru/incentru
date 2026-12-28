@@ -164,14 +164,18 @@ func (o *nodeOps) Review(ctx context.Context, id string, q client.ReviewQuery) (
 		v.Rows = append(v.Rows, row)
 	}
 	if !m.Finished.IsZero() {
-		err = o.removals(ctx, r, m, &v)
+		err = o.removals(ctx, r, m, &v, max(q.HandOffset, 0))
 	}
 	return v, err
 }
 
+// maxRounds is how many rounds of a finished review are shown at once. Later ones follow when these
+// are done.
+const maxRounds = 10
+
 // removals fills in what is left to take away, now: the people for a task, in groups one task
-// takes, and the accounts in systems the task has no part in.
-func (o *nodeOps) removals(ctx context.Context, r *access.Review, m *access.Marks, v *client.ReviewView) error {
+// takes, and the accounts in systems the task has no part in, those after the first handOffset.
+func (o *nodeOps) removals(ctx context.Context, r *access.Review, m *access.Marks, v *client.ReviewView, handOffset int) error {
 	e, err := o.taskEngine()
 	if err != nil {
 		return err
@@ -219,6 +223,12 @@ func (o *nodeOps) removals(ctx context.Context, r *access.Review, m *access.Mark
 			if !there || !slices.Contains(can, a.System) {
 				if m.Hand[a.Key] {
 					v.Taken++
+				} else {
+					v.HandLeft++
+				}
+				v.HandTotal++
+				if v.HandTotal <= handOffset || len(v.ByHand) >= accessRows {
+					continue
 				}
 				v.ByHand = append(v.ByHand, client.ReviewByHand{Account: a.Key, System: a.System, Name: name, Login: a.Login, Done: m.Hand[a.Key]})
 				continue
@@ -233,7 +243,8 @@ func (o *nodeOps) removals(ctx context.Context, r *access.Review, m *access.Mark
 			p.Systems, p.Accounts = append(p.Systems, a.System), append(p.Accounts, a.Key)
 		}
 	}
-	for part := range slices.Chunk(people, tasks.MaxEach) {
+	v.RoundsTotal = (len(people) + tasks.MaxEach - 1) / tasks.MaxEach
+	for part := range slices.Chunk(people[:min(len(people), maxRounds*tasks.MaxEach)], tasks.MaxEach) {
 		v.Rounds = append(v.Rounds, part)
 	}
 	return nil
