@@ -140,6 +140,8 @@ type Things struct {
 	Title  string         `json:"title"`
 	Of     int            `json:"of"`
 	Counts map[string]int `json:"counts"`
+	// Undo says whether the changes can be undone: "yes", "part" or "no".
+	Undo string `json:"undo,omitempty"`
 	// Digest stands for everything the things change, in their order.
 	Digest string `json:"digest"`
 }

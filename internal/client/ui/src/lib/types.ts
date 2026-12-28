@@ -604,6 +604,50 @@ export interface TaskSystemView {
   stage_optional?: boolean;
   /** What a step that is worked out when it runs is given, and where that comes from. */
   details?: string[];
+  /** The list the step goes through, with several steps for each thing. Its things are read from /api/run-things. */
+  things?: ThingsSum;
+}
+
+/** ThingsSum is a list a task goes through: how many things it has, and how many are in each state. */
+export interface ThingsSum {
+  id: string;
+  of: number;
+  counts: { state: string; words: string; n: number }[];
+  /** The systems with a change. */
+  systems?: string[];
+  /** Whether its changes can be undone; missing when there are none. */
+  undo?: "yes" | "part" | "no";
+}
+
+/** Thing is one thing of a list a task goes through. */
+export interface Thing {
+  n: number;
+  name: string;
+  state: string;
+  words: string;
+  problem?: string;
+  can_undo?: boolean;
+}
+
+/** ThingsView is a page of the things of a list, of all that were found. */
+export interface ThingsView {
+  things: Thing[];
+  found: number;
+  page: number;
+  size: number;
+}
+
+/** ThingDetail is a thing with the steps that run for it. */
+export interface ThingDetail {
+  systems: TaskSystemView[] | null;
+  cut?: string[];
+}
+
+/** UndoThings is what to undo of a run with a list: "all", or the step with the list, and there one outcome or some things. */
+export interface UndoThings {
+  of: string;
+  outcome?: string;
+  things?: number[];
 }
 
 /** OwnTaskFile is a task a person made, as its file has it. */
@@ -701,11 +745,21 @@ export interface OwnTaskLookStep {
   each?: string[];
   details: { label: string; kind: "always" | "ask" | "from" | "text" | "formula"; says: string }[];
   parts?: TaskFormSystem[];
+  /** The steps that run in order for each thing it goes through. */
+  steps?: OwnTaskLookStep[];
 }
 
 /** OwnTaskSample is what the texts, formulas and lists of a task come to now, step by step. */
 export interface OwnTaskSample {
-  steps: { values: { label: string; value: string }[]; shown?: TaskShown; note?: string }[];
+  steps: OwnTaskSampleStep[];
+}
+
+export interface OwnTaskSampleStep {
+  values: { label: string; value: string }[];
+  shown?: TaskShown;
+  note?: string;
+  /** For a step that goes through a list: its steps, for the first thing. */
+  steps?: OwnTaskSampleStep[];
 }
 
 /** TaskPlan is a checked task, ready to run until expires. */
@@ -726,6 +780,8 @@ export interface TaskPlan {
   page?: ReportPage;
   /** When it runs, when an input names a day still to come. */
   at?: string;
+  /** Set while a long check goes on, and the rest is then empty: /api/checks/<key> gives the plan. */
+  checking?: { key: string; checked: number; of: number };
 }
 
 /** ReportPage is the page a report makes, per system: figures and short lists. */
@@ -801,6 +857,10 @@ export interface TaskRun {
   welcome?: TaskWelcome;
   /** It ran for every row of a spreadsheet: how that went. Its page is #list/<id>. */
   list?: ListCounts;
+  /** Why it is paused, when nobody stopped it. */
+  why?: string;
+  /** It can stop between two things of a list. */
+  can_stop?: boolean;
 }
 
 /** ListDraft is a spreadsheet as it was read for a task, before its rows are checked. */

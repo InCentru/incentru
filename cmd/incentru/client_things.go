@@ -77,7 +77,9 @@ func thingsView(lang string, s *tasks.System) *client.ThingsSum {
 func approvalLists(lang string, c approval.Change) []client.ApprovalList {
 	var out []client.ApprovalList
 	for _, t := range c.Things {
-		out = append(out, client.ApprovalList{Title: i18n.T(lang, t.Title), ThingsSum: thingsSum(lang, t.ID, t.Of, t.Counts)})
+		l := client.ApprovalList{Title: i18n.T(lang, t.Title), ThingsSum: thingsSum(lang, t.ID, t.Of, t.Counts)}
+		l.Undo = t.Undo
+		out = append(out, l)
 	}
 	return out
 }

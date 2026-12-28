@@ -3786,6 +3786,7 @@
  "%s: nothing in %s has the name or number you gave.": "%s: nimic din %s nu are numele sau numărul dat.",
  "%s: what you gave fits %s in %s. Pick the one you mean, or give something only it has.": "%s: ce ai dat se potrivește cu %s în %s. Alege-l pe cel la care te gândești sau dă ceva ce are doar el.",
  "%s: %s of each one": "%s: %s de la fiecare",
+ "For each one from %s": "Pentru fiecare rezultat din %s",
  "For each one from %s in %s": "Pentru fiecare rezultat din %s, în %s",
  "A value from %s may not be used in %s.": "O valoare din %s nu poate fi folosită în %s.",
  "%s does not take a date.": "%s nu acceptă o dată.",
@@ -4585,5 +4586,35 @@
  "There is no such row.": "Nu există un astfel de rând.",
  "This list is not shown here.": "Această listă nu este afișată aici.",
  "%s. %s": "%s. %s",
- "%s: nothing": "%s: nimic"
+ "%s: nothing": "%s: nimic",
+ "Checking everything in the list: {n} of {of}. Nothing changes yet.": "Se verifică tot ce e în listă: {n} din {of}. Încă nu se schimbă nimic.",
+ "Go on": "Continuă",
+ "It can go on within 24 hours of its start.": "Poate continua în 24 de ore de la pornire.",
+ "Nothing in the list is like that.": "Nimic din listă nu e așa.",
+ "Number {n}": "Numărul {n}",
+ "Paused": "În pauză",
+ "Paused.": "În pauză.",
+ "Previous": "Înapoi",
+ "Progress": "Progres",
+ "Search this list": "Caută în listă",
+ "Stopping…": "Se oprește…",
+ "There is nothing more to show.": "Nu mai e nimic de arătat.",
+ "This computer keeps no names or details for changes, so only the numbers are shown.": "Acest computer nu păstrează nume sau detalii pentru modificări, așa că se văd doar numerele.",
+ "Undo these {n}": {
+  "one": "Anulează-l pe acesta",
+  "few": "Anulează aceste {n}",
+  "other": "Anulează aceste {n}"
+ },
+ "Undo what changed for {n} things? What can't be undone stays as it is.": {
+  "one": "Anulezi ce s-a schimbat pentru un element? Ce nu se poate anula rămâne așa.",
+  "few": "Anulezi ce s-a schimbat pentru {n} elemente? Ce nu se poate anula rămâne așa.",
+  "other": "Anulezi ce s-a schimbat pentru {n} de elemente? Ce nu se poate anula rămâne așa."
+ },
+ "Undo what changed? What can't be undone stays as it is.": "Anulezi ce s-a schimbat? Ce nu se poate anula rămâne așa.",
+ "Undoing it…": "Se anulează…",
+ "What it comes to now, for the first one": "Ce rezultă acum, pentru primul",
+ "You stopped it. What is finished stays, and the others have not changed.": "Ai oprit-o. Ce s-a terminat rămâne, iar restul nu s-a schimbat.",
+ "{from} to {to} of {n}": "{from}–{to} din {n}",
+ "{n} of {of} finished": "{n} din {of} terminate",
+ "Some of these changes can be undone, and the others can't.": "Unele dintre aceste modificări se pot anula, iar celelalte nu."
 }

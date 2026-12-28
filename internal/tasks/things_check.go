@@ -108,6 +108,7 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 		progress.add(len(rows))
 	}
 	conns := map[string]bool{}
+	can, not := false, false // some change can be undone, some cannot
 	var (
 		wg     sync.WaitGroup
 		mu     sync.Mutex
@@ -155,6 +156,10 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 				seen++
 			}
 			changesIn(t, conns)
+			if line.State == ThingWillMake || line.State == ThingWillChange {
+				yes, no := undosIn(t)
+				can, not = can || yes, not || no
+			}
 			if p.in == nil {
 				progress.checked(1)
 			}
@@ -191,6 +196,7 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 	}
 	slices.Sort(b.Conns)
 	b.tally(all)
+	b.Undo = undoWord(can, not)
 	if !s.Steps[0].Changes {
 		s.Steps[0].State = StateRead
 	} else if first := all[0]; b.Counts[ThingWrong] == len(all) {
@@ -221,6 +227,25 @@ func changesIn(p *Plan, in map[string]bool) {
 			in[s.Conn] = true
 		}
 	}
+}
+
+// undosIn says whether the plan has changes that can be undone, and whether it has others.
+func undosIn(p *Plan) (can, not bool) {
+	for _, s := range p.Systems {
+		switch {
+		case s.LeftOut != nil || s.Off:
+		case s.Things != nil:
+			can = can || s.Things.Undo == "yes" || s.Things.Undo == "part"
+			not = not || s.Things.Undo == "no" || s.Things.Undo == "part"
+		default:
+			for _, st := range s.Steps {
+				if st.Changes && !st.Skipped {
+					can, not = can || st.Undo == "yes", not || st.Undo != "yes"
+				}
+			}
+		}
+	}
+	return can, not
 }
 
 // planThing works out the block's steps for one thing. When a system says there were too many

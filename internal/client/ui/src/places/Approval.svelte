@@ -8,7 +8,7 @@
   import { get } from "../lib/api";
   import { decide, forWhom, minutesLeft, sentence, who } from "../lib/approvals";
   import type { ApprovalDetail } from "../lib/approvals";
-  import { t, tn } from "../lib/i18n";
+  import { locale, t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
   import { app, toast } from "../lib/store.svelte";
   import type { Preview } from "../lib/types";
@@ -19,6 +19,7 @@
   import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import TaskLook from "../parts/TaskLook.svelte";
+  import Things from "../parts/Things.svelte";
 
   const id = app.route.arg || "";
   let d = $state.raw<ApprovalDetail>();
@@ -166,6 +167,20 @@
       {@render undoLine(p)}
     </section>
   {/if}
+
+  {#each c.lists || [] as l (l.id)}
+    <section class="panel">
+      <h2>{l.title}</h2>
+      {#if l.undo === "yes"}<p><strong>{t("Can be undone.")}</strong></p>
+      {:else if l.undo === "part"}<p>{t("Some of these changes can be undone, and the others can't.")}</p>
+      {:else if l.undo === "no"}<p class="bad"><strong>{t("Can’t be undone.")}</strong></p>{/if}
+      {#if c.values_kept}<Things sum={l} label={l.title} approval={c.id} />
+      {:else}
+        <ul class="counts">{#each l.counts as n (n.state)}<li>{n.words}: {n.n.toLocaleString(locale())}</li>{/each}</ul>
+        <p class="quiet">{t("This computer keeps no names or details for changes, so only the numbers are shown.")}</p>
+      {/if}
+    </section>
+  {/each}
 
   {#if c.read && c.read.length}
     <section class="panel warn">

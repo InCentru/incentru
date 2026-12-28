@@ -104,7 +104,7 @@ func blockThings(p *tasks.Plan) (out []approval.Things, lines []i18n.Msg) {
 			continue
 		}
 		b := sys.Things
-		out = append(out, approval.Things{ID: b.ID, Title: sys.StageTitle, Of: b.Of, Counts: b.Counts, Digest: b.Digest})
+		out = append(out, approval.Things{ID: b.ID, Title: sys.StageTitle, Of: b.Of, Counts: b.Counts, Undo: b.Undo, Digest: b.Digest})
 		lines = append(lines, tasks.ThingsMsg(sys))
 	}
 	return out, lines

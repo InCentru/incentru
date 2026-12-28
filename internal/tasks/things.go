@@ -33,7 +33,8 @@ type Things struct {
 	Digest string `json:"digest,omitempty"`
 	// AtOnce is how many things run at the same time.
 	AtOnce int `json:"at_once,omitempty"`
-	// Undo says whether what was changed can be undone: see ListRow.Undo.
+	// Undo says whether what was changed, or before the run what will be, can be undone: see
+	// ListRow.Undo.
 	Undo string `json:"undo,omitempty"`
 
 	// inner are the steps of the first thing, for a sample.

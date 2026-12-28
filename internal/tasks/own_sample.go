@@ -19,6 +19,8 @@ type SampleStep struct {
 	Shown *Shown
 	// Note says why there are no values: the step is left out, waits for a change, or cannot run.
 	Note *i18n.Msg
+	// Steps are those of a block, for the first thing it goes through.
+	Steps []SampleStep
 }
 
 // SampleValue is what a text or a formula makes, for the detail with the label.
@@ -35,8 +37,12 @@ func (e *Engine) Sample(ctx context.Context, t contract.OwnTask, inputs map[stri
 	if err != nil {
 		return nil, err
 	}
+	return sampleOf(p.Systems), nil
+}
+
+func sampleOf(systems []*System) []SampleStep {
 	var out []SampleStep
-	for _, s := range p.Systems {
+	for _, s := range systems {
 		x := SampleStep{Key: s.Stage}
 		if n := len(out); n > 0 && out[n-1].Key == s.Stage {
 			continue // the same step on another connection
@@ -46,6 +52,8 @@ func (e *Engine) Sample(ctx context.Context, t contract.OwnTask, inputs map[stri
 			x.Note = s.LeftOut
 		case s.Blocked != nil:
 			x.Note = s.Blocked
+		case s.Things != nil:
+			x.Steps = sampleOf(s.Things.inner)
 		case s.Later:
 			x.Note = note(i18n.F("It uses what a change before it gives, so it is worked out when the task runs."))
 		case failed:
@@ -60,7 +68,7 @@ func (e *Engine) Sample(ctx context.Context, t contract.OwnTask, inputs map[stri
 		}
 		out = append(out, x)
 	}
-	return out, nil
+	return out
 }
 
 func (s *System) failedRead() bool {

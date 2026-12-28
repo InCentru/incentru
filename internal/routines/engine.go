@@ -751,7 +751,7 @@ func (e *Engine) ask(r contract.Routine, run *Run, id string, title i18n.Msg, p 
 		}
 		if b := sys.Things; b != nil {
 			m := tasks.ThingsMsg(sys)
-			c.Things = append(c.Things, approval.Things{ID: b.ID, Title: sys.StageTitle, Of: b.Of, Counts: b.Counts, Digest: b.Digest})
+			c.Things = append(c.Things, approval.Things{ID: b.ID, Title: sys.StageTitle, Of: b.Of, Counts: b.Counts, Undo: b.Undo, Digest: b.Digest})
 			c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: &m})
 			continue
 		}

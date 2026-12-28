@@ -7,7 +7,7 @@
 import { post } from "./api";
 import { t, tn } from "./i18n";
 import { toast } from "./store.svelte";
-import type { OwnTaskLook, Preview } from "./types";
+import type { OwnTaskLook, Preview, ThingsSum } from "./types";
 
 /** Approval is one change an AI tool or a routine asked for, as /api/approvals lists it. */
 export interface Approval {
@@ -66,6 +66,8 @@ export interface ApprovalDetail extends Approval {
   /** The task it runs, when an AI tool wrote it. */
   written?: { id: string; look: OwnTaskLook; saved?: string };
   reason?: string;
+  /** The lists the task goes through. Their things are read only when values_kept. */
+  lists?: (ThingsSum & { title: string })[];
 }
 
 export interface Decision {
