@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Unknown placeholders are named right away.** A page is kept with a warning about placeholders the user will
+  see as written. A change or dry run stops before approval if it uses an incentru placeholder the session
+  does not know.
+
 - **Handing out a device by its asset tag says so in one sentence.** The check of “Hand out a laptop” now reads “Give
   Spare laptop 1 to Jonas Berg”. It listed the person and the tag before.
 - **A refund's check says the amount with its currency.** For a WooCommerce order it reads “Send money back for order

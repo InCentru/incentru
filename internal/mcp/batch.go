@@ -60,6 +60,9 @@ func (s *server) invokeAll(ctx context.Context, t tool, args map[string]any, ent
 		return refuse(fmt.Sprintf("Not run: the inputs are longer than %d KB together. Split them over several calls. "+
 			"Nothing was changed.", approval.MaxInput>>10)), nil
 	}
+	if answer := s.checkPlaceholders(list); answer != nil {
+		return answer, nil
+	}
 	filled := make([]map[string]any, len(list))
 	raws := make([]json.RawMessage, len(list))
 	carried := make([][]activity.Carry, len(list))

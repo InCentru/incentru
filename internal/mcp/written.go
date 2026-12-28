@@ -308,11 +308,11 @@ func (s *server) writeJob(args map[string]any) (run, answer map[string]any, err 
 	if answer, err = s.mayUse(d); answer != nil || err != nil {
 		return nil, answer, err
 	}
-	for _, tok := range masking.Tokens(compactJSON(job)) {
-		if s.table.Reveal(tok) != any(tok) {
-			w.Filled++
-		}
+	tokens := masking.Tokens(compactJSON(job))
+	if answer := s.refuseUnknown(tokens); answer != nil {
+		return nil, answer, nil
 	}
+	w.Filled = len(tokens)
 	if w.Filled > 0 && s.cfg.Locks.NoReveal {
 		return nil, refuse(noValuesKept), nil
 	}

@@ -13,6 +13,7 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -854,6 +855,35 @@ func aiTool(client string) string {
 	return client
 }
 
+// Pages warn about unfamiliar kinds too. Only incentru's own placeholders
+// have special meaning in a change, where brackets can be ordinary text.
+var pagePlaceholder = regexp.MustCompile(`\[[a-zA-Z_][a-zA-Z_0-9]* \d+(?: part \d+)?\]`)
+
+func (s *server) unknownPlaceholders(tokens []string) []string {
+	var unknown []string
+	seen := map[string]bool{}
+	for _, tok := range tokens {
+		if _, ok := s.table.Map()[tok]; !ok && !seen[tok] {
+			unknown = append(unknown, tok)
+			seen[tok] = true
+		}
+	}
+	return unknown
+}
+
+func (s *server) checkPlaceholders(input any) map[string]any {
+	return s.refuseUnknown(masking.Tokens(compactJSON(input)))
+}
+
+func (s *server) refuseUnknown(tokens []string) map[string]any {
+	unknown := s.unknownPlaceholders(tokens)
+	if len(unknown) == 0 {
+		return nil
+	}
+	return refuse("Not run. These placeholders are not from this session: " + strings.Join(unknown, ", ") +
+		". Use only placeholders you received in this session.")
+}
+
 // showUser keeps a text the AI tool wrote with placeholders for the user to read in the Client
 // with the real values, and answers with only the link and the placeholders it does not know.
 func (s *server) showUser(args map[string]any) (any, error) {
@@ -866,14 +896,9 @@ func (s *server) showUser(args map[string]any) (any, error) {
 		return nil, invalid("the text is longer than %d bytes", maxShown)
 	}
 	title = cut(strings.TrimSpace(title), maxTitle, "…")
-	tokens := masking.Tokens(text)
+	tokens := pagePlaceholder.FindAllString(text, -1)
 	known := s.table.Subset(tokens)
-	var unknown []string
-	for _, tok := range tokens {
-		if _, ok := known[tok]; !ok {
-			unknown = append(unknown, tok)
-		}
-	}
+	unknown := s.unknownPlaceholders(tokens)
 	place := s.place("sessions")
 	answer := func(n int) map[string]any {
 		where := "in the app"
@@ -886,7 +911,9 @@ func (s *server) showUser(args map[string]any) (any, error) {
 		where += place
 		msg := "The user can read this with the real values " + where + ". Give them the link."
 		if len(unknown) > 0 {
-			msg += " These placeholders are not from this session and stay as they are: " + strings.Join(unknown, ", ") + "."
+			msg = "The page is saved " + where + ". Give the user the link. " +
+				"The user will see these placeholders exactly as written because they are not from this session: " +
+				strings.Join(unknown, ", ") + ". If a value arrived in plain text, write it in plain text."
 		}
 		return textResult(msg, false)
 	}
@@ -1226,6 +1253,11 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 			return nil, invalid("input must be an object")
 		}
 		input = m
+	}
+	if !t.readOnly {
+		if answer := s.checkPlaceholders(input); answer != nil {
+			return answer, nil
+		}
 	}
 	if err := checkInput(t, input); err != nil {
 		return nil, err

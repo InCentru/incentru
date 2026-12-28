@@ -54,11 +54,15 @@ func TestRunTaskWaitsForApprovalThenRunsTheSameCall(t *testing.T) {
 	run := `{"task":"recipe:someone_leaving","inputs":{"person":"ann@example.com"}}`
 	got := stepSession(t, cfg, initialize,
 		call(2, "tasks", `{}`),
+		call(7, "run_task", `{"task":"recipe:someone_leaving","inputs":{"person":"[email 99]"}}`),
 		call(3, "run_task", run),
 		decide(t, st, true),
 		call(4, "run_task", run),
 		call(5, "tasks", `{"search":"Someone leaving"}`),
 		call(6, "tasks", `{"search":"payroll"}`))
+	if text, isErr := resultText(t, got[7]); !isErr || !strings.Contains(text, "[email 99]") {
+		t.Fatalf("unknown placeholder: %s", text)
+	}
 	if text, _ := resultText(t, got[2]); !strings.Contains(text, `{"id":"recipe:someone_leaving","title":"Someone is leaving"}`) {
 		t.Fatalf("tasks: %s", text)
 	}

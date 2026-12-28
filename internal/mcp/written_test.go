@@ -347,6 +347,18 @@ func TestAJobStaysInsideTheLocks(t *testing.T) {
 }
 
 // Under the owner's no_reveal lock no value behind a placeholder is kept, so no job holds one.
+func TestAJobWithAnUnknownPlaceholderStopsBeforeItIsSaved(t *testing.T) {
+	cfg, st, j, _ := jobConfig(t)
+	job := `{"job":{"steps":[{"key":"post","system":"site","action":"write_post","input":{"title":{"always":"[name 99]"}}}]}}`
+	got := session(t, cfg, initialize, call(2, "run_task", job))
+	if text, isErr := resultText(t, got[2]); !isErr || !strings.Contains(text, "[name 99]") {
+		t.Fatalf("unknown placeholder: %s", text)
+	}
+	if list, err := st.List(); err != nil || len(list) != 0 || len(j.calls) != 0 || len(cfg.Tasks.Written().List()) != 0 {
+		t.Fatalf("job saved, held or run: %v %v %v", list, j.calls, err)
+	}
+}
+
 func TestAJobKeepsNoValueUnderNoReveal(t *testing.T) {
 	cfg, st, j, _ := jobConfig(t)
 	cfg.Locks = locks.Locks{NoReveal: true}
