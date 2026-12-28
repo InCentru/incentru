@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A connector can sort a list of 10,000 rows.** An expression with `sort()` or `sortBy()` failed with "actual cost
+  limit exceeded" from about 700 rows on, because a sort was counted as if it compared every pair of rows.
 - **A picked issue goes with its project typed by name.** Where a system takes a project by its id, typing its name was
   refused as another project, and the list of issues to pick from was empty. A name that only one project has now works
   in both. When the project really is another one, the message says to leave it empty or pick the right one.
