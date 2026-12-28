@@ -3,10 +3,12 @@
 
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
+import { app } from "../src/lib/store.svelte";
 import type { TaskRun, TaskSystemView, UndoThings } from "../src/lib/types";
 import RunSteps from "../src/parts/RunSteps.svelte";
 import RunThings from "../src/parts/RunThings.svelte";
 import TaskLook from "../src/parts/TaskLook.svelte";
+import TaskFlow from "../src/places/TaskFlow.svelte";
 import { count, over, permanent, reached, runState, undoing } from "../src/places/tasks";
 
 const step = { id: "each/run", title: "For each one", on: true, optional: false, changes: true, can_undo: false, state: "", undo: "" };
@@ -122,6 +124,31 @@ test("a file's steps for each thing are shown under the step, with what the firs
     expect(text).toContain("Only when “Dn” is empty");
     expect(text).toContain("lower(item.name)");
     expect(text).toContain("sales");
+  } finally {
+    await unmount(view);
+  }
+});
+
+test("a job an AI tool wrote for several systems is checked on the systems it names", async () => {
+  const at = (system: string) => ({ system, stage: system, stage_title: "Read", steps: [{ id: system + "/run", title: "Read", on: true, optional: false, changes: true }] });
+  const form = { id: "written:ab", title: "Groups", changes: true, written: true, inputs: [], steps_by_system: [at("lists"), at("directory")] };
+  answers((path) => {
+    if (path.endsWith("/preview")) return { checking: { key: "k1", checked: 40, of: 5000 }, systems: [] };
+    if (path.startsWith("/api/checks/")) return { id: "p", task: "written:ab", title: "Groups", summary: "", changes: 4, report: false, expires: "2099-01-01T00:00:00Z", systems: [list({ will_make: 4, wrong: 1 }, "no")] };
+    if (path.startsWith("/api/run-things/")) return { things: [{ n: 1, name: "night-shift", state: "will_make", words: "Will be made" }], found: 1, page: 0, size: 200 };
+    return path.startsWith("/api/tasks/") ? form : [];
+  });
+  app.route = { ...app.route, screen: "task", arg: "written:ab" } as typeof app.route;
+  const view = mount(TaskFlow, { target: document.body });
+  try {
+    const next = () => [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Next: check the changes"));
+    await vi.waitFor(() => expect(next(), document.body.textContent || "").toBeDefined());
+    next()!.click();
+    await vi.waitFor(() => expect(document.body.textContent).toContain("night-shift"));
+    const sent = asked.find((x) => x.path.endsWith("/preview"))!.body as Record<string, unknown>;
+    expect(sent.only).toBeUndefined();
+    expect(asked.some((x) => x.path === "/api/checks/k1")).toBe(true);
+    expect(document.body.textContent).toContain("These changes can't be undone from here.");
   } finally {
     await unmount(view);
   }

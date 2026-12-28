@@ -95,7 +95,7 @@
       // Under a client, the task starts with that client's systems.
       await Promise.all([ask("connections", "/api/connections"), ask("clients", "/api/clients")]).catch(() => {});
       const shown = shownSystems();
-      if (shown && !form.choose && !ownId(id) && systems.length > 1 && systems.some((s) => shown.has(s))) for (const s of systems) systemsOn[s] = shown.has(s);
+      if (shown && !form.choose && !fixed && systems.length > 1 && systems.some((s) => shown.has(s))) for (const s of systems) systemsOn[s] = shown.has(s);
       if (straight) step = 1;
       await places.start();
       // With nothing left to ask, the answer is there at once.
@@ -179,8 +179,10 @@
   // An action picks people and things from its own system only.
   const system = $derived(id.startsWith("action:") ? form?.steps_by_system[0]?.system : undefined);
   const own = ownId(id);
+  /** It is made of steps, a person's own or an AI tool's job, and each runs on the systems it names. */
+  const fixed = !!own || id.startsWith("written:");
   /** The systems of a task nobody made, by name, and the ticked ones. */
-  const systems = $derived(own || !form ? [] : form.steps_by_system.map((s) => s.system));
+  const systems = $derived(!form || fixed ? [] : form.steps_by_system.map((s) => s.system));
   const ticked = $derived(systems.filter((s) => systemsOn[s]));
   const clientIds = $derived(new Map((answers().connections || []).map((c) => [c.name, c.client])));
   const clientOn = $derived(systems.length > 1 ? clientOf(ticked, systems, answers().clients || [], (s) => clientIds.get(s)) : "");
@@ -224,7 +226,7 @@
 
   /** oneLine is a line for each system once there are more than a few. */
   function oneLine(list: ChangeRow[]): ChangeRow[] {
-    return !own && new Set(list.map((r) => r.system)).size > A_FEW ? perSystem(list) : list;
+    return !fixed && new Set(list.map((r) => r.system)).size > A_FEW ? perSystem(list) : list;
   }
 
   const inputs = () => Object.fromEntries((form?.inputs || []).filter((i) => filled(values[i.key]) && needed(i, stepsOn)).map((i) => [i.key, sent(i, values[i.key])]));
