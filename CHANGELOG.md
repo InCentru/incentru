@@ -8,6 +8,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   AI tool that sent just `5` could change somebody else's account. incentru now refuses such a call and says to send the
   whole placeholder, also in a list of ids, in a task and in a request to a plain API. An id the system showed as it is
   still works. To look up the real id 5, the AI tool sends the same read again and uses the placeholder it gets.
+- **A local model that thinks before it answers can write summaries and classify fields.** Its answer came empty or cut
+  off, so the text went out as its placeholder alone. incentru now asks the server to skip the thinking, and asks once
+  more with room for it when the answer is still cut off.
 - **A connector can sort a list of 10,000 rows.** An expression with `sort()` or `sortBy()` failed with "actual cost
   limit exceeded" from about 700 rows on, because a sort was counted as if it compared every pair of rows.
 - **A picked issue goes with its project typed by name.** Where a system takes a project by its id, typing its name was
