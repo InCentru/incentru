@@ -10,7 +10,7 @@ import type { Approval } from "../lib/approvals";
 import { sentence, who as askedBy } from "../lib/approvals";
 import { t, tn, locale } from "../lib/i18n";
 import type { Noticed, RoutineRun, TaskRun } from "../lib/types";
-import { listLine, runHref, runState, stateWords } from "./tasks";
+import { listLine, runHref, runWords } from "./tasks";
 
 export type Kind = "waiting" | "you" | "routine" | "ai" | "noticed";
 /** Chip is a filter above the list; "all" shows every row. */
@@ -150,7 +150,7 @@ function taskRow(r: TaskRun, names: Record<string, string>): Row {
     time: r.finished || r.started || r.at || "",
     who: ai ? t("AI tool") : t("You"),
     what: ai ? t("{tool}: {task}", { tool: names[r.by] || r.by, task: r.title }) : r.title,
-    detail: [systems(r), stateWords(runState(r)), listLine(r)].filter(Boolean).join(" · "),
+    detail: [systems(r), runWords(r), listLine(r)].filter(Boolean).join(" · "),
     action: { label: t("See it"), href: runHref(r) },
     undoRun: r.can_undo && !r.list ? r.id : undefined,
     systems: (r.systems || []).map((s) => s.system),

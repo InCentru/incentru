@@ -1112,14 +1112,16 @@ func lookup(obj ref.Val, path string, def ref.Val) ref.Val {
 	return types.DefaultTypeAdapter.NativeToValue(cur)
 }
 
-// Both sorts use sort.Slice. Charge for logarithmic passes over the list
-// and for building the result. CEL charges separately for computing sortBy keys.
+// listSortCost is the cost of sort() and sortBy(): about n log n comparisons of two items each, and
+// building the result. cel-go's own count is for comparing every pair, which its sort does not do.
+// Computing the keys of sortBy() is counted apart from this.
 func listSortCost(args []ref.Val, _ ref.Val) *uint64 {
 	n := cost.ActualSize(args[0])
 	total := cost.SafeAdd(cost.CallCost, cost.ListCreateBaseCost, cost.SafeMultiply(n, 2*uint64(bits.Len64(n))))
 	return &total
 }
 
+// sortCosts gives listSortCost to the sorts of every type that can be sorted.
 var sortCosts = func() cel.ProgramOption {
 	var trackers []cost.TrackerOption
 	for _, t := range []*cel.Type{

@@ -27,7 +27,7 @@ func TestLDAPUnlockShowsLockedThenUnlocked(t *testing.T) {
 	}
 	got := p.Make(entry(map[string]any{"lockoutTime": []any{"133000000000000000"}, "displayName": []any{"Priya Nair"}}),
 		false, time.Now(), nil)
-	if got.Summary != "Unlock Priya Nair’s account in Example Directory" || got.Undo != "yes" || got.ReadAt.IsZero() {
+	if got.Summary != "Unlock Priya Nair’s account (Example Directory)" || got.Undo != "yes" || got.ReadAt.IsZero() {
 		t.Fatalf("preview: %+v", got)
 	}
 	if r := got.Rows[0]; r.Field != "Account" || r.Before != "locked" || r.After != "unlocked" || !r.HasBefore {
@@ -65,7 +65,7 @@ func TestLDAPModifyShowsEachAttributeBeforeAndAfter(t *testing.T) {
 
 func TestLDAPDeleteCannotBeUndone(t *testing.T) {
 	got := ldapChange("delete", map[string]any{"dn": priya}).Make(nil, true, time.Now(), nil)
-	if got.Undo != "no" || !got.ReadFailed || got.Summary != "Delete Priya Nair in Example Directory" {
+	if got.Undo != "no" || !got.ReadFailed || got.Summary != "Delete Priya Nair (Example Directory)" {
 		t.Fatalf("preview: %+v", got)
 	}
 }
@@ -91,7 +91,7 @@ func TestHideKeepsKnownValuesAsPlaceholders(t *testing.T) {
 	}
 	got := ldapChange("enable", map[string]any{"dn": priya}).Make(entry(map[string]any{"displayName": []any{"Priya Nair"}}),
 		false, time.Now(), hide)
-	if got.Target != "[person 1]" || got.Summary != "Turn on [person 1]’s account in Example Directory" {
+	if got.Target != "[person 1]" || got.Summary != "Turn on [person 1]’s account (Example Directory)" {
 		t.Fatalf("preview: %+v", got)
 	}
 }

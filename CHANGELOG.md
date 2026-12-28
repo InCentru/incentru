@@ -4,9 +4,18 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
-- **Connectors can sort larger lists.** Sorting 10,000 rows by name with `sortBy()` fits within
-  the expression budget. The same cost calculation applies to `sort()`.
-
+- **A connector can sort a list of 10,000 rows.** An expression with `sort()` or `sortBy()` failed with "actual cost
+  limit exceeded" from about 700 rows on, because a sort was counted as if it compared every pair of rows.
+- **The app shows when a waiting step will run.** A run with a step that waits some days, such as the day after someone
+  joins, said that changes waited for your OK, with a link to an empty list. It now shows the date and time at the step,
+  under **Tasks** and in **Activity**, and the notification of a planned run no longer says "Done." while a step waits.
+- **A change shows its choices by name, and its system in parentheses.** A check and an approval say “End user” where they
+  said “end-user”, in the language of the page, and “Stop Felix Novak from signing in (devices)” instead of “… signing
+  in in devices”. In Romanian, the password that incentru makes for a new account is no longer described in English.
+- **Handing out a device by its asset tag says so in one sentence.** The check of “Hand out a laptop” now reads “Give
+  Spare laptop 1 to Jonas Berg”. It listed the person and the tag before.
+- **A refund's check says the amount with its currency.** For a WooCommerce order it reads “Send money back for order
+  #1038 (Lucas Moreau): 36.90 EUR”, or “Record a refund for order …” when no money is sent.
 - **A task no longer runs when it can't tell who has an account.** When its steps need the list of people in a system,
   and that list has not been read yet or the system refuses it, the check says so and what to do, instead of showing
   the steps as not needed. A task also no longer starts when its check found a problem, even with `--yes`, and an AI

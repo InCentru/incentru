@@ -31,7 +31,7 @@ func TestAChangeIsSaidWithNames(t *testing.T) {
 			continue
 		}
 		ro := p.DoesMsg.In("ro", func(s string) string { return connector.ModuleOf(scim).T("ro", s) })
-		if p.Does != c.en || ro != c.ro || p.Summary != c.en+" in people" {
+		if p.Does != c.en || ro != c.ro || p.Summary != c.en+" (people)" {
 			t.Errorf("%s: %q, %q, %q", c.name, p.Does, ro, p.Summary)
 		}
 	}
@@ -137,5 +137,22 @@ func TestSentencesShowTitlesLoginsAndEmailsButNotIDs(t *testing.T) {
 		if got != tc.want {
 			t.Errorf("%v: %q, want %q", tc.input, got, tc.want)
 		}
+	}
+}
+
+func TestARowShowsTheNameOfAChoice(t *testing.T) {
+	d, err := connector.NewDeclarative([]byte(`{"key":"x","kind":"declarative","language":20,"base_url":"conn.base","actions":{"add":{
+		"input_schema":{"type":"object","properties":{"role":{"type":"string","title":"New role","enum":["end-user","agent"],
+			"x-options":{"end-user":"End user","agent":"Agent"}},"note":{"type":"string","title":"Note"}}},
+		"preview":{"target":"'Ann'","rows":"[{'field':'Role','before':'agent','after':text(input.role)},{'field':'Note','before':'','after':text(input.note)}]"}}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := For(Change{Connector: d, Action: "add", Input: map[string]any{"role": "end-user", "note": "agent"}}).Make(nil, false, time.Now(), nil)
+	if len(p.Rows) != 2 || p.Rows[0].Before != "Agent" || p.Rows[0].After != "End user" || p.Rows[1].After != "agent" {
+		t.Fatalf("rows: %+v", p.Rows)
+	}
+	if m := p.Rows[0].AfterMsg; m == nil || m.In("ro", func(string) string { return "Utilizator final" }) != "Utilizator final" {
+		t.Errorf("the choice cannot be shown in another language: %+v", m)
 	}
 }

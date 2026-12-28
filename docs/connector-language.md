@@ -247,13 +247,21 @@ Header names in `headers` are lower case. Beside CEL's own functions, expression
 
 ### Working with large lists
 
-Each expression has a budget of 1,000,000 cost units. For a list of *n* items, `sort()` and
-`sortBy()` have a cost proportional to *n* log *n*. In
-`rows.sortBy(row, text(row.name))`, computing the key for each row also counts toward the budget.
+Each expression may use up to 1,000,000 cost units, and fails with "actual cost limit exceeded"
+beyond that. What a function costs for a list of *n* items decides how long a list it can take:
 
-For large lists of objects, `uniqueBy(rows, "id")` takes one pass. It keeps the first row for
-each ID and skips rows with a missing, null or empty ID. Use `distinct()` for small lists when
-you need to compare whole values. It can compare every pair of items, so its cost grows as *n*².
+| Function | Cost grows with | 10,000 items |
+|---|---|---|
+| `map()`, `filter()`, `reverse()` | *n* | fit |
+| `uniqueBy()` | one pass, hardly counted | fit |
+| `sort()`, `sortBy()` | at most *n* log *n* | fit |
+| `distinct()` | *n*², because it compares every pair | don't fit: the limit is reached at about 700 |
+
+The work done for each item counts too, such as `text(row.name)` in
+`rows.sortBy(row, text(row.name))`.
+
+To drop repeated rows from a long list, use `uniqueBy(rows, "id")` instead of `distinct()`. It keeps
+the first object for each value of `id`, and leaves out objects where `id` is missing, null or empty.
 
 ## Changes that always wait for approval
 

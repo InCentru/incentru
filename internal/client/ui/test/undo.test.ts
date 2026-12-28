@@ -27,9 +27,9 @@ test("an undo says first what it will do and what it can't", () => {
 });
 
 test("a system the summary already names is not named twice", () => {
-  const off = { ...step("chat", "Turn on the account", true), preview: { summary: "Turn on Priya Nair’s account in chat" } } as TaskUndoStep;
+  const off = { ...step("chat", "Turn on the account", true), preview: { summary: "Turn on Priya Nair’s account (chat)" } } as TaskUndoStep;
   drawn = mount(UndoPlan, { target: document.body, props: { undo: answer([off]) } });
-  expect(text()).toBe("Undo will do this: Turn on Priya Nair’s account in chat");
+  expect(text()).toBe("Undo will do this: Turn on Priya Nair’s account (chat)");
 });
 
 test("an undo that takes everything back has nothing to add", () => {

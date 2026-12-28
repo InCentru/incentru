@@ -213,6 +213,10 @@ func translatePreview(p *approval.Preview, lang string, module func(string) stri
 	out.Rows = make([]approval.PreviewRow, len(p.Rows))
 	for i, r := range p.Rows {
 		r.Field, r.Before, r.After = in(r.FieldMsg, r.Field), in(r.BeforeMsg, r.Before), in(r.AfterMsg, r.After)
+		// The marker is a value the plan compares, so it is only translated where it is shown.
+		if r.After == tasks.MadeMarker {
+			r.After = i18n.T(lang, "(made when it runs)")
+		}
 		r.FieldMsg, r.BeforeMsg, r.AfterMsg = nil, nil, nil
 		out.Rows[i] = r
 	}
