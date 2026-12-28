@@ -24,14 +24,19 @@ const maxLen = 512
 var Screens = map[string]bool{
 	"home": true, "copy": true, "find": true, "tasks": true, "systems": true, "approvals": true, "connections": true, "connect": true, "sessions": true,
 	"activity": true, "settings": true, "privacy": true, "health": true, "data": true,
-	"ai-tools": true, "cloud": true, "start": true, "server": true,
+	"ai-tools": true, "cloud": true, "start": true, "server": true, "task": true,
 }
 
 var (
-	argRE   = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
-	idRE    = regexp.MustCompile(`^[a-z2-7]{8}$`)
-	nonceRE = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
+	argRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_:-]{0,63}$`)
+	// serverRE is a paired server's id in the app (pairing.ServerID).
+	serverRE = regexp.MustCompile(`^[a-z2-7]{16}$`)
+	idRE     = regexp.MustCompile(`^[a-z2-7]{8}$`)
+	nonceRE  = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
 )
+
+// onServer is the host of a link to a page of a paired server.
+const onServer = "on"
 
 // ErrRefused is returned for anything that is not an incentru link this package accepts.
 var ErrRefused = errors.New("this is not an incentru link")
@@ -40,13 +45,16 @@ var ErrRefused = errors.New("this is not an incentru link")
 type Link struct {
 	Screen string   // "" opens the app where it is
 	Args   []string // under the screen, such as the change id under approvals
+	// Server is the id of the paired server whose screen it is; "" is this computer's own.
+	Server string
 	// Approve is the change a notification button approves, with Nonce, the code the running
 	// app handed out for it.
 	Approve, Nonce string
 }
 
-// Parse accepts incentru://open, incentru://<screen>[/<arg>...] and
-// incentru://approve/<id>?n=<code>, and refuses anything else.
+// Parse accepts incentru://open, incentru://<screen>[/<arg>...],
+// incentru://on/<server id>/<screen>[/<arg>...] and incentru://approve/<id>?n=<code>, and refuses
+// anything else.
 func Parse(raw string) (Link, error) {
 	if len(raw) > maxLen || strings.ContainsAny(raw, "\\%\x00\r\n\t ") {
 		return Link{}, ErrRefused
@@ -71,7 +79,15 @@ func Parse(raw string) (Link, error) {
 		return Link{}, ErrRefused
 	case host == "open" && len(parts) == 0:
 		return Link{}, nil
-	case !Screens[host] || len(parts) > 3:
+	}
+	server := ""
+	if host == onServer {
+		if len(parts) < 2 || !serverRE.MatchString(parts[0]) {
+			return Link{}, ErrRefused
+		}
+		server, host, parts = parts[0], parts[1], parts[2:]
+	}
+	if !Screens[host] || len(parts) > 3 {
 		return Link{}, ErrRefused
 	}
 	for _, a := range parts {
@@ -79,15 +95,20 @@ func Parse(raw string) (Link, error) {
 			return Link{}, ErrRefused
 		}
 	}
-	return Link{Screen: host, Args: parts}, nil
+	return Link{Screen: host, Args: parts, Server: server}, nil
 }
 
-// Route is the Client page the link opens, such as approvals/abcd2345; "" for the app as it is.
+// Route is the Client page the link opens, such as approvals/abcd2345 or, on a paired server,
+// on/<server id>/approvals/abcd2345; "" for the app as it is.
 func (l Link) Route() string {
 	if l.Approve != "" {
 		return "approvals/" + l.Approve
 	}
-	return strings.Join(append([]string{l.Screen}, l.Args...), "/")
+	page := strings.Join(append([]string{l.Screen}, l.Args...), "/")
+	if l.Server != "" {
+		return onServer + "/" + l.Server + "/" + page
+	}
+	return page
 }
 
 // ParseRoute accepts a Client page as a link would name it, such as approvals/abcd2345.
@@ -107,6 +128,10 @@ func ForRoute(route string) string {
 	}
 	return Scheme + "://" + l.Route()
 }
+
+// ForServer is the link that opens page route of the paired server with that id, in an app paired
+// with it. It opens the app where it is when no link can name the page.
+func ForServer(id, route string) string { return ForRoute(onServer + "/" + id + "/" + route) }
 
 // ForApproval is the link a notification's Approve button opens for change id with code nonce.
 func ForApproval(id, nonce string) string {

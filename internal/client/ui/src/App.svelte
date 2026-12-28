@@ -47,6 +47,7 @@
   import Run from "./places/Run.svelte";
   import Session from "./places/Session.svelte";
   import OneClient from "./places/OneClient.svelte";
+  import OnServer from "./places/OnServer.svelte";
   import OpenTask from "./places/OpenTask.svelte";
   import OwnTask from "./places/OwnTask.svelte";
   import List from "./places/List.svelte";
@@ -139,6 +140,7 @@
       {:else if app.route.name === "connect" && app.route.arg}<SetUp />
       {:else if app.route.name === "connect"}<AddSystem />
       {:else if app.route.name === "server"}<Server />
+      {:else if app.route.name === "on"}{#key app.route.arg}<OnServer />{/key}
       {:else if (app.route.name === "approvals" || app.route.name === "sessions") && app.route.arg}{#key app.route.arg}{#if app.route.name === "approvals"}<Approval />{:else}<Session />{/if}{/key}
       {:else if ["activity", "approvals", "sessions"].includes(app.route.name)}{#key app.route.name}<Activity />{/key}
       {:else if app.route.name === "settings"}{#key app.route.arg}<Settings />{/key}

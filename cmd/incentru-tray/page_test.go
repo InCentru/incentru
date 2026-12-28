@@ -32,3 +32,19 @@ func TestSaveDownloadKeepsEveryFile(t *testing.T) {
 		t.Fatalf("odd name: %s", odd)
 	}
 }
+
+func TestAPageOfThisComputerSaysSo(t *testing.T) {
+	for route, want := range map[string]string{
+		"approvals/abcd2345":                     "on/here/approvals/abcd2345",
+		"sessions/abcd2345/1":                    "on/here/sessions/abcd2345/1",
+		"task/written:0123456789abcdef":          "on/here/task/written:0123456789abcdef",
+		"on/abcdefgh234567ab/approvals/abcd2345": "on/abcdefgh234567ab/approvals/abcd2345",
+		"approvals":                              "approvals",
+		"settings/update":                        "settings/update",
+		"server":                                 "server",
+	} {
+		if got := pageFor(route); got != want {
+			t.Errorf("pageFor(%q) = %q, want %q", route, got, want)
+		}
+	}
+}

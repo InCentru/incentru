@@ -58,24 +58,24 @@ export function setScope(scope: string): void {
 export const elsewhere = () => location.hostname !== "127.0.0.1" && location.hostname !== "localhost";
 
 export function keepAfter(): void {
-  if (/^#(sessions|approvals)\//.test(location.hash)) write(AFTER, location.hash);
+  if (/^#(on\/[a-z2-7]{16}\/)?(sessions|approvals)\//.test(location.hash)) write(AFTER, location.hash);
 }
 export function takeAfter(): string | null {
   const h = read(AFTER);
   write(AFTER, null);
-  return h && (/^#sessions\/[a-z2-7]{8}(\/\d+)?$/.test(h) || /^#approvals\/[a-z2-7]{8}$/.test(h)) ? h : null;
+  return h && /^#(on\/[a-z2-7]{16}\/)?(sessions\/[a-z2-7]{8}(\/\d+)?|approvals\/[a-z2-7]{8})$/.test(h) ? h : null;
 }
 
 /** appLink is the link that opens the page the address names in the incentru app, or "" when it names none. */
 export function appLink(hash: string): string {
-  return /^#[a-z][a-z-]{0,30}(\/[a-z0-9][a-z0-9_-]{0,63}){0,3}$/.test(hash) ? "incentru://" + hash.slice(1) : "";
+  return /^#(on\/[a-z2-7]{16}\/)?(?!on\/)[a-z][a-z-]{0,30}(\/[a-z0-9][a-z0-9_:-]{0,63}){0,3}$/.test(hash) ? "incentru://" + hash.slice(1) : "";
 }
 
 /** readLink takes a one-time link's token and the page it names from the part after the #. */
 export function readLink(hash: string): { token: string; page: string } | null {
   const m = /(?:^#|&)t=([^&]*)/.exec(hash);
   if (!m) return null;
-  const page = /&page=([a-z0-9-]+(?:\/[a-z0-9_-]+)*)(?:&|$)/.exec(hash);
+  const page = /&page=([a-z0-9-]+(?:\/[a-z0-9_:-]+)*)(?:&|$)/.exec(hash);
   let token = m[1];
   try {
     token = decodeURIComponent(token);

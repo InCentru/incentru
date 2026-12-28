@@ -110,6 +110,10 @@ type Config struct {
 	UsualJobs func() []repeats.Job
 	// TaskLink returns the Client's address for the task with the id.
 	TaskLink func(id string) string
+	// Place returns words that follow a link in an answer and say where the user finds the page
+	// without it, in brackets after a space; page is "approvals", "sessions" or "task". Nil, or
+	// "", adds nothing: the link opens on the user's own computer.
+	Place func(page string) string
 	// Paused, when set, is asked on every tools/call; while it is true every call is answered
 	// with PausedMessage and runs nothing.
 	Paused func() bool
@@ -213,6 +217,9 @@ type server struct {
 	listsMade int
 	// sizes are the sizes of the session's texts since its last kept line.
 	sizes sizes
+	// sessionsPlace is what Config.Place last said about "sessions" beside a call's link.
+	placeMu       sync.Mutex
+	sessionsPlace string
 	// going are the runs of jobs that were not over when their call was answered. mu is held
 	// while a call is answered and while such a run asks what the AI tool may see.
 	going    []string
@@ -761,9 +768,18 @@ func (s *server) keep(t tool, e activity.Entry, args map[string]any, m map[strin
 		}
 	}
 	link := func(int) string { return "" }
+	place := ""
 	if s.cfg.Link != nil && callErr == nil && !line.Refused && !held(m) {
 		shown, changed := len(s.table.Subset(answerTokens)), len(s.table.Subset(inputTokens))
-		link = func(n int) string { return s.linkText(n, !t.readOnly, e.DryRun, shown, changed, detail != "") }
+		place = s.place("sessions")
+		again := s.placeSaid(place)
+		link = func(n int) string {
+			text := s.linkText(n, !t.readOnly, e.DryRun, shown, changed, detail != "")
+			if text == "" || again {
+				return text
+			}
+			return text + place
+		}
 	}
 	// The line holds the size of its own link, whose number is not known yet: a digit or two more.
 	n, err := s.addLine(line, m, callErr, link(1))
@@ -772,9 +788,32 @@ func (s *server) keep(t tool, e activity.Entry, args map[string]any, m map[strin
 		return 0
 	}
 	if text := link(n); text != "" {
+		s.sayPlace(place)
 		m["content"] = append(m["content"].([]map[string]any), map[string]any{"type": "text", "text": text})
 	}
 	return n
+}
+
+// place is Config.Place's words for page, or "".
+func (s *server) place(page string) string {
+	if s.cfg.Place == nil {
+		return ""
+	}
+	return s.cfg.Place(page)
+}
+
+// placeSaid reports whether the session's last link to a call already came with these words, so
+// that they are not repeated on every answer.
+func (s *server) placeSaid(place string) bool {
+	s.placeMu.Lock()
+	defer s.placeMu.Unlock()
+	return s.sessionsPlace == place
+}
+
+func (s *server) sayPlace(place string) {
+	s.placeMu.Lock()
+	defer s.placeMu.Unlock()
+	s.sessionsPlace = place
 }
 
 // linkText is the part of an answer with the link to line n, where the user sees the shown values
@@ -835,11 +874,16 @@ func (s *server) showUser(args map[string]any) (any, error) {
 			unknown = append(unknown, tok)
 		}
 	}
+	place := s.place("sessions")
 	answer := func(n int) map[string]any {
-		where := "in the app (`incentru` opens it)"
+		where := "in the app"
+		if place == "" { // the app is on this machine
+			where += " (`incentru` opens it)"
+		}
 		if s.cfg.Link != nil {
 			where += ": " + s.cfg.Link(n)
 		}
+		where += place
 		msg := "The user can read this with the real values " + where + ". Give them the link."
 		if len(unknown) > 0 {
 			msg += " These placeholders are not from this session and stay as they are: " + strings.Join(unknown, ", ") + "."

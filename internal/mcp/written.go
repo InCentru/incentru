@@ -234,7 +234,7 @@ func (s *server) onlyUser(d tasks.Def) map[string]any {
 	if d.Written != nil {
 		what = "job"
 		if link := s.taskLink(d.ID); link != "" {
-			where = " here: " + link
+			where = " here: " + link + s.place("task")
 		}
 	}
 	return refuse("Not run: this " + what + " picks by a value that is hidden from you, so only the user can run it. " +
@@ -737,7 +737,7 @@ func (s *server) jobResult(p *tasks.Plan, r *tasks.Run, results map[string][]str
 		}
 	}
 	if link := s.taskLink(p.Task); link != "" {
-		out["keep"] = "The user can save this job and run it again without you: " + link
+		out["keep"] = "The user can save this job and run it again without you: " + link + s.place("task")
 	}
 	return withTaint(out, taint)
 }

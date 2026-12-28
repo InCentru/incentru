@@ -18,7 +18,6 @@ import (
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/approval"
-	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/control"
 	"github.com/InCentru/incentru/internal/identity"
@@ -170,15 +169,13 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 			}()
 		})
 	}
-	cfg.TaskLink = func(id string) string {
-		startClient()
-		return client.AppLink(directory, client.ReadPort(directory), "task/"+id)
-	}
+	links := appLinks{dir: directory, startClient: startClient}
+	cfg.TaskLink = func(id string) string { return links.to("task/" + id) }
+	cfg.Place = links.place
 	if keeper != nil {
 		cfg.Reveal = keeper
 		cfg.Link = func(n int) string {
-			startClient()
-			return client.AppLink(directory, client.ReadPort(directory), fmt.Sprintf("sessions/%s/%d", keeper.ID(), n))
+			return links.to(fmt.Sprintf("sessions/%s/%d", keeper.ID(), n))
 		}
 	}
 	// Changes wait for approval with the approve_changes lock on, and once the session reads text
@@ -192,10 +189,7 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		}
 	} else {
 		cfg.Approvals = st
-		cfg.ApprovalLink = func(id string) string {
-			startClient()
-			return client.AppLink(directory, client.ReadPort(directory), "approvals/"+id)
-		}
+		cfg.ApprovalLink = func(id string) string { return links.to("approvals/" + id) }
 	}
 	err = mcp.Serve(ctx, stdin, stdout, cfg)
 	if err != nil {

@@ -4,10 +4,16 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
-- Approval cards label what undoing a change does. Who has access counts administrator rights
-  granted through groups or roles when saying what each system tells you. Home says when an AI
-  tool points to another copy of incentru.
-
+- **An AI tool on a server links to your paired app.** Its links used to start with 127.0.0.1, which is your own
+  computer when you read them there. Now they open the app on your computer, at the right server and page, and the
+  answer says in words where to find it. With no app paired yet, it says how to pair one. Update the app too: an older
+  one doesn't follow these links. See [Links from an AI tool on the server](docs/servers.md#links-from-an-ai-tool-on-the-server).
+- **The notification of a change that waits on a server opens that change.** It opened the list of servers before.
+- **A change that waits for you says “Can be undone:” before how.** On its card in Activity, only the how was there, as
+  in “Add them to the group again”, which read like something for you to do.
+- **“Who has access” no longer says that a system doesn't tell who is an administrator when its groups or roles do.**
+- **Home says that an AI tool's settings point to “another copy” of incentru**, not an older one: it can be the same
+  version in another folder.
 - **Find named Snipe-IT devices by asset tag.** In “Hand out a laptop,” type the tag printed on the device.
 
 - **Undo a Snipe-IT check-in.** Undoing “Someone is leaving” checks each device back out to the person who had it.

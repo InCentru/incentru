@@ -94,7 +94,7 @@ func TestExampleOrgShowsWhoLeftAndEveryAdministrator(t *testing.T) {
 	for _, s := range left.Systems {
 		unsaid[s.System] = strings.Join(s.Unsaid, " ")
 	}
-	if unsaid[demoWordPressName] != "on two_step last_sign_in" || unsaid[demoDirectoryName] != "admin two_step" ||
+	if unsaid[demoWordPressName] != "on two_step last_sign_in" || unsaid[demoDirectoryName] != "two_step" ||
 		unsaid[demoDevicesName] != "" || unsaid[demoAPIName] != "" || unsaid[demoChatName] != "last_sign_in" {
 		t.Errorf("what the systems don't say: %v", unsaid)
 	}

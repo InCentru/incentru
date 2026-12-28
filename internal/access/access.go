@@ -58,8 +58,8 @@ type System struct {
 	// People is how many accounts it has, and Own how many of them are not a customer's, a
 	// subscriber's or a contact's.
 	People, Own int
-	// Unsaid is what the system tells of none of its accounts: SaysOn and the like. An account may
-	// still be an administrator's by a group.
+	// Unsaid is what the system tells of none of its accounts: SaysOn and the like. A group or a
+	// role that makes an account an administrator's tells it too.
 	Unsaid []string
 }
 

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -283,5 +284,43 @@ func TestTheAppTravelsInTheContext(t *testing.T) {
 	want := App{Name: "Front desk", Fingerprint: "ab12"}
 	if got, ok := AppFrom(WithApp(context.Background(), want)); !ok || got != want {
 		t.Fatalf("got %+v, %v", got, ok)
+	}
+}
+
+func TestReadServerTellsOfTheServerAndMakesNone(t *testing.T) {
+	dir := t.TempDir()
+	if info, ok := ReadServer(dir); ok {
+		t.Fatalf("a server where none ran: %+v", info)
+	}
+	if left, err := os.ReadDir(dir); err != nil || len(left) != 0 {
+		t.Fatalf("reading made %v, %v", left, err)
+	}
+	s, err := OpenServer(dir, "office-server")
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := newApp(t)
+	info, ok := ReadServer(dir)
+	if !ok || info.Name != "office-server" || len(info.Apps) != 0 {
+		t.Fatalf("server = %+v, %v", info, ok)
+	}
+	code, _, err := s.NewCode(RightsApprove)
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := listen(t, s)
+	p, err := Pair(context.Background(), app.Identity(), "Front desk", address, code, s.Fingerprint())
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept, err := app.Add(p, address, time.Now())
+	if err != nil || kept.ID != info.ID {
+		t.Fatalf("the app names the server %q, %v; its links say %q", kept.ID, err, info.ID)
+	}
+	if _, err := OpenServer(dir, "lab-server"); err != nil {
+		t.Fatal(err)
+	}
+	if info, _ = ReadServer(dir); info.Name != "lab-server" || info.ID != kept.ID || len(info.Apps) != 1 || !info.Apps[0].ApprovesOnly() {
+		t.Fatalf("after a new name and an app: %+v", info)
 	}
 }

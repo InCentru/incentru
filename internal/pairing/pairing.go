@@ -65,10 +65,16 @@ type identityFile struct {
 // LoadIdentity reads the identity kept at path, making and saving a new one (owner-only) when
 // there is none.
 func LoadIdentity(path, name string) (Identity, error) {
-	raw, err := os.ReadFile(path)
+	id, err := readIdentity(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return newIdentity(path, name)
 	}
+	return id, err
+}
+
+// readIdentity reads the identity kept at path and never makes one.
+func readIdentity(path string) (Identity, error) {
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		return Identity{}, err
 	}

@@ -384,7 +384,8 @@ The app shows the notifications (see Activity above), with **Approve** for a sin
 
 `incentru://` links open the app at a page: `incentru://approvals/<id>`, `incentru://find`,
 `incentru://settings` and so on, or `incentru://open`. Links from AI tools' answers and from notifications are of this
-kind once the app has run on this computer, and the app's address otherwise. A link only ever
+kind once the app has run on this computer, and the app's address otherwise. `incentru://on/<server>/approvals/<id>`
+opens a page of a [server the app is paired with](servers.md#links-from-an-ai-tool-on-the-server). A link only ever
 opens a page; nothing in a link can approve a change, except the notification's own Approve
 button, which works once, for that change, within 30 minutes. `incentru://connect/<key>`, the button on an
 integration's page at [marketplace.incentru.com](https://marketplace.incentru.com), opens the form that adds that
@@ -580,7 +581,8 @@ and written to `reveal/<session id>/` in the state directory (files 0600, direct
   app, such as `http://127.0.0.1:7437/#sessions/xhnyje4d/1`, and the AI tool is told to offer it
   to the person. A dry run of a change says the person can check the change with the real values
   before approving it. The link holds only a session id and a call number: it means nothing on
-  another machine and opens nothing without an app session.
+  another machine and opens nothing without an app session. On a server, the link opens
+  [the paired app](servers.md#links-from-an-ai-tool-on-the-server) instead.
 - **`show_user`.** A read-only tool, listed only while reveals are on. It takes `text` (up to 32 KiB,
   with placeholders) and an optional `title`, keeps the text for the app and returns only a link.
   An AI tool uses it to put a plan such as "Set [name 1]'s manager to [name 2]." in front of the

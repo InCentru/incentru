@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -421,5 +422,41 @@ func TestAnAppPairedToApproveOnlyReachesTheApprovals(t *testing.T) {
 	}
 	if w := app.do("GET", "/api/servers", "", full); strings.Contains(w.Body.String(), `"rights"`) {
 		t.Fatalf("the app still shows approve only: %s", w.Body)
+	}
+}
+
+// laterChanges has no change waiting at first, then two, one with an id no address can hold.
+type laterChanges struct {
+	fakeOps
+	asked atomic.Int32
+}
+
+func (o *laterChanges) Approvals(context.Context) (ApprovalsView, error) {
+	if o.asked.Add(1) == 1 {
+		return ApprovalsView{}, nil
+	}
+	return ApprovalsView{Changes: []ApprovalSummary{
+		{ID: "abcd2345", State: "pending", Summary: "Lock an account"}, {ID: "../x", State: "pending", Summary: "Odd"}}}, nil
+}
+func (o *laterChanges) ApprovalsNamed(ctx context.Context) (ApprovalsView, error) {
+	return o.Approvals(ctx)
+}
+
+func TestANoticeOfAChangeOnAServerOpensItThere(t *testing.T) {
+	server, app := serverAndAppWith(t, &laterChanges{})
+	paired := pair(t, server, app, map[string]string{"Authorization": "Bearer " + app.session()})
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	notices := make(chan Notice, 2)
+	go app.s.WatchServers(ctx, 20*time.Millisecond, func(n Notice) error { notices <- n; return nil })
+	for _, want := range []string{"on/" + paired.ID + "/approvals/abcd2345", "server"} {
+		select {
+		case n := <-notices:
+			if n.Route != want {
+				t.Errorf("the notice opens %q, want %q", n.Route, want)
+			}
+		case <-ctx.Done():
+			t.Fatal("no notice came")
+		}
 	}
 }
