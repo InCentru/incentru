@@ -216,7 +216,7 @@ func ai(s State) Area {
 			}
 		case EntryStale:
 			it := Item{ID: "ai-stale", Subject: t.ID, Problem: true,
-				Text: i18n.T(l, "%s's settings point to an older copy of incentru, so it can't reach your systems.", t.Name)}
+				Text: i18n.T(l, "%s's settings point to another copy of incentru, so it can't reach your systems.", t.Name)}
 			if t.Writable {
 				it.Fix = &Fix{Label: i18n.T(l, "Fix it"), Action: ActionUpdateAITool}
 			} else {

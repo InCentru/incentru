@@ -72,14 +72,17 @@ const (
 )
 
 // unsaid is what the snapshot tells of none of its accounts.
-func unsaid(s *index.Snapshot) []string {
+func unsaid(s *index.Snapshot, groups *adminGroups) []string {
 	var out []string
 	for _, x := range []struct {
 		key  string
 		says func(a *index.Account) bool
 	}{
 		{SaysOn, func(a *index.Account) bool { return a.On() != nil }},
-		{SaysAdmin, func(a *index.Account) bool { return a.AdminFlag() != nil }},
+		{SaysAdmin, func(a *index.Account) bool {
+			admin, _ := groups.admin(a)
+			return admin != nil
+		}},
 		{SaysTwoStep, func(a *index.Account) bool { return a.TwoStep != nil }},
 		{SaysLastSignIn, func(a *index.Account) bool { return !a.LastSignIn.IsZero() }},
 	} {
@@ -190,9 +193,12 @@ func Build(people *index.People, snaps []*index.Snapshot, systems []System, kept
 		bySnap[s.Conn] = s
 	}
 	category := map[string]string{}
+	admins := map[string]*adminGroups{}
 	for _, s := range systems {
 		if snap := bySnap[s.ID]; snap != nil && len(snap.Accounts) > 0 {
-			s.People, s.Unsaid = len(snap.Accounts), unsaid(snap)
+			groups := findAdminGroups(snap)
+			admins[s.ID] = groups
+			s.People, s.Unsaid = len(snap.Accounts), unsaid(snap, groups)
 			t.Systems = append(t.Systems, s)
 			category[s.ID] = s.Category
 		}
@@ -204,10 +210,6 @@ func Build(people *index.People, snaps []*index.Snapshot, systems []System, kept
 		t.Systems = slices.Insert(slices.Delete(t.Systems, i, i+1), 0, m)
 		t.Main, t.Chosen, main = &m, kept.Main == mainID, bySnap[mainID]
 		t.Whole = main.PeopleWhole()
-	}
-	admins := map[string]*adminGroups{}
-	for _, s := range t.Systems {
-		admins[s.ID] = findAdminGroups(bySnap[s.ID])
 	}
 	fine := map[string]string{}
 	for _, f := range kept.Fine {

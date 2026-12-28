@@ -29,7 +29,7 @@ are passed on to the server.
 Without a terminal, the app's first-run setup does the same: it finds the tools installed on
 this computer (by their program or their folder, so a folder left behind by an uninstalled tool
 also counts), adds incentru to one with a click, and says how to restart it.
-Later, Health on the app's Home page notices when a tool's settings point to an older copy of
+Later, Health on the app's Home page notices when a tool's settings point to another copy of
 incentru, for example after it moved, and **Fix it** writes them again. Tools that add incentru with
 their own command (Claude Code, VS Code) link to the AI tools page instead.
 

@@ -468,7 +468,7 @@ exclamation mark when something needs you.
   phone access is off because another program uses its address, and when another program used
   incentru's usual port so the app opened on another one.
 - **AI tools**: which tools are connected, and which have used incentru. It spots a tool that isn't
-  connected yet and a tool whose settings point to an older copy of incentru.
+  connected yet and a tool whose settings point to another copy of incentru.
 - **Your systems**: whether each system answers. It tells a system it can't reach (switched off, or
   another network) from one that no longer accepts the password or token.
 - **Updates**: whether a newer version is out, or that the automatic check is off.

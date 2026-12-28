@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Approval cards label what undoing a change does. Who has access counts administrator rights
+  granted through groups or roles when saying what each system tells you. Home says when an AI
+  tool points to another copy of incentru.
+
 - **Find named Snipe-IT devices by asset tag.** In “Hand out a laptop,” type the tag printed on the device.
 
 - **Undo a Snipe-IT check-in.** Undoing “Someone is leaving” checks each device back out to the person who had it.

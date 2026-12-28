@@ -94,7 +94,9 @@
     {#if read.length > SHOWN || (detail?.steps?.length || 0) > SHOWN}
       <a class="quiet" href={"#approvals/" + encodeURIComponent(change.id)}>{tn(Math.max(read.length, detail?.steps?.length || 0) - SHOWN, "and {n} more", "and {n} more")}</a>
     {/if}
-    {#if undo}<p class="quiet">{undo}</p>{/if}
+    {#if undo}
+      <p class="quiet">{detail?.preview?.undo === "yes" ? t("Can be undone: {undo}", { undo }) : undo}</p>
+    {/if}
 
     {#if result}
       <p role="status" class="result">{result}</p>
