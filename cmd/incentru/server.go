@@ -195,6 +195,9 @@ func serverInstall(args []string, stdout, stderr io.Writer, getenv func(string) 
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
+	for _, path := range res.Left {
+		fmt.Fprintf(stderr, "incentru: %s is not given to the service's user: it has a second name, which can be outside the folder\n", path)
+	}
 	switch {
 	case !res.Started:
 		fmt.Fprint(stdout, notStarted)

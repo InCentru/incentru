@@ -585,7 +585,7 @@ func TestRootFindsWhoseFolderItIs(t *testing.T) {
 func TestKeepsRoot(t *testing.T) {
 	for command, want := range map[string]bool{"": false, "up": false, "update": false, "mcp": false, "locks try": false, "tasks list": false,
 		"a-new-command": false, "server run": false, "server pair": false, "connector list": false, "connector": false, "version": true, "setup cursor": true,
-		"relay key": true, "service run": true, "server install": true, "server uninstall": true, "server logs": true, "server": true, "connector test x": true} {
+		"relay key": true, "service run": true, "server install": true, "server uninstall": true, "server logs": runtime.GOOS != "darwin", "server": true, "connector test x": true} {
 		if got := keepsRoot(strings.Fields(command)); got != want {
 			t.Errorf("%q keeps root: %v", command, got)
 		}
@@ -710,7 +710,7 @@ func TestOwnerEnvironmentHoldsNoSecrets(t *testing.T) {
 	for _, name := range []string{"ROOTS_TOKEN", "INCENTRU_SETUP_KEY", "INCENTRU_SECRET_MAIL", "INCENTRU_NAME"} {
 		_ = os.Setenv(name, "value")
 	}
-	getenv := ownerEnvironment(folderOwner{Home: "/srv/state", Name: "service"})
+	getenv := ownerEnvironment(folderOwner{Dir: "/srv/state", Home: "/srv/state", Name: "service"})
 	for _, name := range []string{"ROOTS_TOKEN", "INCENTRU_SETUP_KEY", "INCENTRU_SECRET_MAIL"} {
 		if os.Getenv(name) != "" || getenv(name) != "value" {
 			t.Errorf("%s: programs get %q, the command %q", name, os.Getenv(name), getenv(name))
@@ -718,5 +718,8 @@ func TestOwnerEnvironmentHoldsNoSecrets(t *testing.T) {
 	}
 	if os.Getenv("INCENTRU_NAME") != "value" || os.Getenv("HOME") != "/srv/state" {
 		t.Errorf("programs get the name %q and the home %q", os.Getenv("INCENTRU_NAME"), os.Getenv("HOME"))
+	}
+	if os.Getenv("INCENTRU_STATE_DIR") != "/srv/state" || getenv("INCENTRU_STATE_DIR") != "" {
+		t.Errorf("programs get the folder %q, the command %q", os.Getenv("INCENTRU_STATE_DIR"), getenv("INCENTRU_STATE_DIR"))
 	}
 }

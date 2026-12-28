@@ -48,7 +48,7 @@ jobs:
         run: go test -tags release ./internal/update/ ./tools/release/
       - name: Test what root does in the service's folder
         run: |
-          for p in cmd/incentru internal/fileutil internal/named; do
+          for p in cmd/incentru internal/fileutil internal/named internal/service internal/statedir; do
             go test -c -o "$RUNNER_TEMP/root.test" "./$p"
             (cd "$p" && sudo "$RUNNER_TEMP/root.test" -test.run '^TestRoot' -test.v)
           done
@@ -394,6 +394,18 @@ jobs:
           dir="$RUNNER_TEMP/app"; mkdir -p "$dir"
           CGO_ENABLED=0 go build -o "$dir/incentru" ./cmd/incentru
           CGO_ENABLED=1 go build -tags desktop -o "$dir/incentru-tray" ./cmd/incentru-tray
+      - name: Test what root does in the service's folder
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
+        run: |
+          for p in internal/fileutil internal/service internal/statedir; do
+            go test -c -o "$RUNNER_TEMP/root.test" "./$p"
+            (cd "$p" && sudo "$RUNNER_TEMP/root.test" -test.run '^TestRoot' -test.v)
+          done
+      - name: The service and a person's own incentru on one Mac
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
+        run: cmd/incentru/testdata/service_macos.sh "$RUNNER_TEMP/app"
       - run: CGO_ENABLED=1 go vet -tags desktop ./cmd/incentru-tray/
       - run: CGO_ENABLED=1 go test -tags desktop ./cmd/incentru-tray/...
       - name: Start the app
