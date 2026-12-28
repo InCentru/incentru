@@ -185,6 +185,7 @@ func (s *server) invokeAll(ctx context.Context, t tool, args map[string]any, ent
 	if len(outputs) > 0 {
 		results, rep, err := s.maskLists(t.conn, outputs, view{})
 		if err == nil {
+			s.rememberIDs(t.conn.ID, results)
 			out["results"] = results
 			addReport(&read.rep, rep)
 		}

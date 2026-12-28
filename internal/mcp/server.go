@@ -191,9 +191,11 @@ func Serve(ctx context.Context, r io.Reader, w io.Writer, cfg Config) error {
 }
 
 type server struct {
-	cfg   Config
-	table *masking.Table
-	tasks int
+	cfg       Config
+	table     *masking.Table
+	plainIDs  map[plainID]bool
+	retryRead string
+	tasks     int
 	// client is the name the AI tool gave in initialize.
 	client      string
 	initialized sync.Once
@@ -659,6 +661,8 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		s.reach(&e, t.conn, t.c, t.action.Key)
 		if t.blocked != "" {
 			out = refuse(t.blocked)
+		} else if refusal := s.checkActionIDs(t, args); refusal != nil {
+			out = refusal
 		} else if args["inputs"] != nil {
 			out, err = s.invokeAll(ctx, t, args, e)
 		} else {
@@ -1362,7 +1366,7 @@ func (s *server) run(ctx context.Context, conn *local.Connection, t *agentv2.Tas
 	}
 	if ok := r.GetSucceeded(); ok != nil {
 		if t.GetDryRun() {
-			text, _ := s.maskOutput(conn, ok.GetOutputJson(), true)
+			text, _ := s.maskOutput(conn, ok.GetOutputJson(), outputDryRun)
 			return textResult(text, false)
 		}
 		text, rep, err := s.maskView(conn, ok.GetOutputJson(), v)
@@ -1404,7 +1408,7 @@ func (s *server) failure(conn *local.Connection, id string, r *agentv2.Result, d
 		addReport(&rep, r)
 	}
 	if out := f.GetOutputJson(); len(out) > 0 {
-		shown, r := s.maskOutput(conn, out, false)
+		shown, r := s.maskOutput(conn, out, outputDetail)
 		text += "\n" + shown
 		addReport(&rep, r)
 	}
@@ -1445,7 +1449,7 @@ func (s *server) maskDetail(conn *local.Connection, detail string) (shown string
 	if t := strings.TrimSpace(detail); strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[") {
 		var v any
 		if json.Unmarshal([]byte(t), &v) == nil {
-			shown, rep := s.maskOutput(conn, []byte(t), false)
+			shown, rep := s.maskOutput(conn, []byte(t), outputDetail)
 			return "The system answered (masked): " + shown, false, rep
 		}
 	}
@@ -1460,11 +1464,19 @@ func (s *server) maskDetail(conn *local.Connection, detail string) (shown string
 	return heldBack, false, rep
 }
 
+type outputKind int
+
+const (
+	outputDetail outputKind = iota // inputs, diagnostics and data omitted from the answer
+	outputDryRun
+	outputRecords // records sent to the client after masking
+)
+
 // maskOutput is mask for a task's output. The report of a dry run names the call's connector and
 // action, which identify nobody: they are sent as they are. Hidden, they would become values the
 // chat hides, and be hidden again wherever a later answer names them. Free text sent as written
 // comes in its data block ({"untrusted_text": ...}); the report says what was sent of free text.
-func (s *server) maskOutput(conn *local.Connection, raw []byte, dryRun bool) (string, masking.Report) {
+func (s *server) maskOutput(conn *local.Connection, raw []byte, kind outputKind) (string, masking.Report) {
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return "{}", masking.Report{}
 	}
@@ -1473,7 +1485,7 @@ func (s *server) maskOutput(conn *local.Connection, raw []byte, dryRun bool) (st
 		return unreadable, masking.Report{}
 	}
 	named := map[string]any{}
-	if dryRun {
+	if kind == outputDryRun {
 		out, _ := v.(map[string]any)
 		would, _ := out["would_invoke"].(map[string]any)
 		for _, k := range []string{"connector", "action"} {
@@ -1489,6 +1501,9 @@ func (s *server) maskOutput(conn *local.Connection, raw []byte, dryRun bool) (st
 		if would, ok := out["would_invoke"].(map[string]any); ok {
 			maps.Copy(would, named)
 		}
+	}
+	if kind == outputRecords {
+		s.rememberIDs(conn.ID, masked)
 	}
 	return compactJSON(masked), rep
 }

@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Keep the brackets when passing an id.** If a system returns `[id 5]`, sending just `5` could change someone
+  else's account. Unless the system also showed 5 as a plain id, incentru stops the call. To look up the actual
+  id 5, repeat the same read and use the placeholder it returns for the change.
 - **The app shows when a waiting step will run.** A run with a step that waits some days, such as the day after someone
   joins, said that changes waited for your OK, with a link to an empty list. It now shows the date and time at the step,
   under **Tasks** and in **Activity**, and the notification of a planned run no longer says "Done." while a step waits.
