@@ -30,6 +30,7 @@ test("each kind picked becomes a sign-in, with the systems that fit it", () => {
   expect(nextLine(got.slice(1, 4))).toBe("Next: Google Workspace, Shared files and A helpdesk. You can also add them later from Systems.");
   expect(nextLine([])).toBe("");
   expect(signedLine("google", [{ label: "People", n: 214 }, { label: "Shared drives", n: 3 }])).toBe("google is connected. Found 214 people and 3 shared drives.");
+  expect(signedLine("directory", [{ label: "People", n: 36000, more: true }, { label: "Groups", n: 5006 }])).toBe("directory is connected. Found more than 36,000 people and 5,006 groups.");
 });
 
 test("no AI comes first, and only a tool found here is set up", () => {

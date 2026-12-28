@@ -46,7 +46,7 @@
         "group": "simple",
         "label": "Where to search (base DN)",
         "placeholder": "dc=example,dc=org",
-        "help": "The part of the directory to search, for example dc=example,dc=org for everything. It is also the limit for changes: nothing outside it can be changed. If you leave it empty, each search must say where to look.",
+        "help": "The part of the directory to search, for example dc=example,dc=org for everything. It is also the limit for changes: nothing outside it can be changed. If you leave it empty, incentru looks in the whole directory.",
         "where": "Active Directory Users and Computers → right-click the folder or domain to use → Properties → Attribute Editor → distinguishedName"
       },
       {
@@ -223,13 +223,19 @@
           "size_limit": {
             "title": "How many at most",
             "x-more": true,
-            "description": "the most entries to return (default 1000)",
+            "description": "the most entries to return (default 1000); more in the result says that others match too",
             "type": "integer"
           },
           "page_size": {
             "title": "Entries per page",
             "description": "entries per page read from the directory (default 500)",
             "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "x-more": true,
+            "description": "to read everything in pages: empty for the first page, then next from the page before, within two minutes",
+            "type": "string"
           }
         },
         "required": ["filter"],
@@ -245,7 +251,12 @@
               "type": "object",
               "properties": {
                 "dn": {"type": "string"},
-                "attributes": {"type": "object", "description": "attribute name to a list of values"}
+                "attributes": {"type": "object", "description": "attribute name to a list of values"},
+                "more_values": {
+                  "type": "array",
+                  "description": "attributes with more values than are given here; reading in pages gives them all",
+                  "items": {"type": "string"}
+                }
               }
             }
           },
@@ -254,10 +265,12 @@
             "description": "each match flattened: dn and one key per attribute",
             "items": {"type": "object"}
           },
-          "count": {"type": "integer"}
+          "count": {"type": "integer"},
+          "more": {"type": "boolean", "description": "more entries match than are given here"},
+          "next": {"type": "string", "description": "the page to ask for next, when reading in pages"}
         }
       },
-      "classes": {"dn": "identifier", "attributes": "personal", "rows": "personal"}
+      "classes": {"dn": "identifier", "attributes": "personal", "rows": "personal", "more": "organisational", "more_values": "organisational", "next": "organisational"}
     },
     "add": {
       "title": "Add an entry",
@@ -675,17 +688,20 @@
         "label": "People",
         "action": "search",
         "input": {
-          "filter": "get(conn, 'directory_type') == 'active_directory' ? '(&(objectCategory=person)(objectClass=user))' : '(|(objectClass=inetOrgPerson)(objectClass=posixAccount))'",
+          "filter": "get(conn, 'directory_type') == 'active_directory' ? '(&(objectCategory=person)(objectClass=user))' : '(|(&(objectCategory=person)(objectClass=user))(objectClass=inetOrgPerson)(objectClass=posixAccount))'",
           "attributes": "['cn', 'displayName', 'mail', 'uid', 'sAMAccountName', 'userPrincipalName', 'userAccountControl', 'adminCount', 'lastLogonTimestamp', 'pwdAccountLockedTime', 'pwdChangedTime', 'pwdLastSuccess', 'authTimestamp', 'title', 'department', 'departmentNumber']",
-          "size_limit": "50000"
+          "size_limit": "5000",
+          "page_size": "1000",
+          "page": "''"
         },
+        "next": {"input": "page", "value": "get(out, 'next')"},
         "rows": "get(out, 'entries', [])",
         "fields": {
           "id": "row.dn",
           "title": "first(asList(get(row, 'attributes.displayName')) + asList(get(row, 'attributes.cn')))",
           "email": "first(asList(get(row, 'attributes.mail')) + asList(get(row, 'attributes.userPrincipalName')))",
           "login": "first(asList(get(row, 'attributes.sAMAccountName')) + asList(get(row, 'attributes.uid')))",
-          "off": "get(conn, 'directory_type') == 'active_directory' ? (present(get(row, 'attributes.userAccountControl')) ? dyn((int(first(asList(get(row, 'attributes.userAccountControl')))) / 2) % 2 == 1) : dyn(null)) : (present(get(row, 'attributes.pwdAccountLockedTime')) ? dyn(first(asList(get(row, 'attributes.pwdAccountLockedTime'))) == '000001010000Z') : present(get(row, 'attributes.pwdChangedTime')) ? dyn(false) : dyn(null))",
+          "off": "present(get(row, 'attributes.userAccountControl')) ? dyn((int(first(asList(get(row, 'attributes.userAccountControl')))) / 2) % 2 == 1) : get(conn, 'directory_type') == 'active_directory' ? dyn(null) : (present(get(row, 'attributes.pwdAccountLockedTime')) ? dyn(first(asList(get(row, 'attributes.pwdAccountLockedTime'))) == '000001010000Z') : present(get(row, 'attributes.pwdChangedTime')) ? dyn(false) : dyn(null))",
           "admin": "get(conn, 'directory_type') == 'active_directory' ? dyn(first(asList(get(row, 'attributes.adminCount'))) == '1') : dyn(null)",
           "last_sign_in": "present(get(row, 'attributes.lastLogonTimestamp')) && first(asList(get(row, 'attributes.lastLogonTimestamp'))) != '0' ? dyn(int(first(asList(get(row, 'attributes.lastLogonTimestamp')))) / 10000000 - 11644473600) : cel.bind(at, first(asList(get(row, 'attributes.pwdLastSuccess')) + asList(get(row, 'attributes.authTimestamp'))), text(at).matches('^[0-9]{14}') ? dyn(text(at).substring(0, 4) + '-' + text(at).substring(4, 6) + '-' + text(at).substring(6, 8) + 'T' + text(at).substring(8, 10) + ':' + text(at).substring(10, 12) + ':' + text(at).substring(12, 14) + 'Z') : dyn(null))"
         },
@@ -705,10 +721,13 @@
         "label": "Groups",
         "action": "search",
         "input": {
-          "filter": "get(conn, 'directory_type') == 'active_directory' ? '(objectClass=group)' : '(|(objectClass=groupOfNames)(objectClass=groupOfUniqueNames)(objectClass=posixGroup))'",
+          "filter": "get(conn, 'directory_type') == 'active_directory' ? '(objectClass=group)' : '(|(objectClass=group)(objectClass=groupOfNames)(objectClass=groupOfUniqueNames)(objectClass=posixGroup))'",
           "attributes": "['cn', 'mail', 'member', 'uniqueMember', 'memberUid', 'adminCount']",
-          "size_limit": "50000"
+          "size_limit": "5000",
+          "page_size": "1000",
+          "page": "''"
         },
+        "next": {"input": "page", "value": "get(out, 'next')"},
         "rows": "get(out, 'entries', [])",
         "fields": {
           "id": "row.dn",
@@ -774,7 +793,7 @@
       "Password": "Parolă",
       "The password of the sign-in account.": "Parola contului de autentificare.",
       "Where to search (base DN)": "Unde se caută (base DN)",
-      "The part of the directory to search, for example dc=example,dc=org for everything. It is also the limit for changes: nothing outside it can be changed. If you leave it empty, each search must say where to look.": "Partea din director în care se caută, de exemplu dc=example,dc=org pentru tot. Este și limita pentru modificări: nimic din afara ei nu poate fi schimbat. Dacă o lași goală, fiecare căutare trebuie să spună unde să caute.",
+      "The part of the directory to search, for example dc=example,dc=org for everything. It is also the limit for changes: nothing outside it can be changed. If you leave it empty, incentru looks in the whole directory.": "Partea din director în care se caută, de exemplu dc=example,dc=org pentru tot. Este și limita pentru modificări: nimic din afara ei nu poate fi schimbat. Dacă o lași goală, incentru caută în tot directorul.",
       "Active Directory Users and Computers → right-click the folder or domain to use → Properties → Attribute Editor → distinguishedName": "Active Directory Users and Computers → clic dreapta pe folderul sau domeniul dorit → Properties → Attribute Editor → distinguishedName",
       "dc=example,dc=org": "dc=example,dc=org",
       "Certificate of your own authority": "Certificatul autorității tale",
@@ -838,8 +857,10 @@
       "Attributes": "Atribute",
       "the attributes to return; all when not given": "atributele de arătat; toate când nu alegi",
       "How many at most": "Cel mult câte",
-      "the most entries to return (default 1000)": "câte intrări se arată cel mult (implicit 1000)",
+      "the most entries to return (default 1000); more in the result says that others match too": "cel mult câte intrări să întoarcă (implicit 1000); more din rezultat spune că se potrivesc și altele",
+      "to read everything in pages: empty for the first page, then next from the page before, within two minutes": "pentru a citi tot, pe pagini: gol pentru prima pagină, apoi next din pagina dinainte, în cel mult două minute",
       "Entries per page": "Intrări pe pagină",
+      "Page": "Pagina",
       "entries per page read from the directory (default 500)": "câte intrări se citesc o dată din director (implicit 500)",
       "Searches the directory with a filter and returns the matching entries and their attributes. Password attributes are never returned.": "Caută în director cu un filtru și arată intrările potrivite și atributele lor. Atributele cu parole nu sunt arătate niciodată.",
       "Full name (DN)": "Nume complet (DN)",
