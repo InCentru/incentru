@@ -224,13 +224,18 @@ func (c Change) sentence(target string) (i18n.Msg, bool) {
 	return i18n.Msg{}, false
 }
 
-// needsName reports whether a sentence needs a name in place of the picked value.
-func needsName(key string, p map[string]any) bool {
+// needsName says whether v, a value of the input named key with property p, is an id a sentence
+// can't show without its name. A title, a login and an email address are what people call the
+// thing already. An input that takes a login or an email address often takes an id too: a login of
+// digits only, or an email address without an @, counts as one.
+func needsName(key string, p map[string]any, v any) bool {
 	switch p[contract.WordField] {
-	case contract.FieldTitle, "email", "login":
+	case contract.FieldTitle:
 		return false
+	case "login":
+		return number.MatchString(Text(v))
 	}
-	return HoldsID(key, p)
+	return HoldsID(key, p) && !strings.Contains(Text(v), "@")
 }
 
 // hole is what fills the part of a sentence named after input h: the name of what the input
@@ -242,7 +247,7 @@ func (c Change) hole(h string, in map[string]any, target string) (i18n.Msg, bool
 			return i18n.Msg{}, false
 		}
 		for k, v := range c.Input {
-			if Text(v) == target && c.name(k) == "" && needsName(k, c.action().InputProperty(k)) {
+			if Text(v) == target && c.name(k) == "" && needsName(k, c.action().InputProperty(k), v) {
 				return i18n.Msg{}, false
 			}
 		}
@@ -254,7 +259,7 @@ func (c Change) hole(h string, in map[string]any, target string) (i18n.Msg, bool
 	v := in[h]
 	list, many := v.([]any)
 	if !many {
-		if v == nil || Words(v) == "nothing" || needsName(h, p) && !strings.Contains(Text(v), "@") {
+		if v == nil || Words(v) == "nothing" || needsName(h, p, v) {
 			return i18n.Msg{}, false
 		}
 		return c.value(p, v), true
@@ -275,7 +280,7 @@ func (c Change) hole(h string, in map[string]any, target string) (i18n.Msg, bool
 		switch {
 		case n != "":
 			parts = append(parts, i18n.V(n))
-		case needsName(h, p):
+		case needsName(h, of, x):
 			return i18n.Msg{}, false
 		default:
 			parts = append(parts, c.value(of, x))
