@@ -211,6 +211,62 @@ test("opening a file shows all it holds, and adds it only when asked", async () 
   expect(location.hash).toBe("#task/own%3At1");
 });
 
+const worksOut: OwnTaskLook = {
+  ...look, problem: undefined, questions: [], systems: [], task: { version: 2, name: "Greet", steps: [] },
+  steps: [
+    { title: "Sort a list", known: true, systems: [], changes: false, list: ["From “List orders”", "By Number"], details: [] },
+    { title: "Add a note", known: true, systems: ["South"], changes: true, if: ["Only when Login is ana"],
+      details: [{ label: "Text", kind: "text", says: "Hello «Login»" }, { label: "Number", kind: "formula", says: "upper(steps.a.id)" }] },
+  ],
+};
+async function openFile() {
+  page = mount(OpenTask, { target: document.body });
+  const field = document.querySelector<HTMLInputElement>("#file")!;
+  Object.defineProperty(field, "files", { value: [new File(['{"name":"x"}'], "x.json")] });
+  field.dispatchEvent(new Event("change", { bubbles: true }));
+  await settle();
+}
+
+test("a task that works things out is tried before it is added, and never by itself", async () => {
+  client({ "/api/own-tasks/open": worksOut, "/api/own-tasks/sample": { steps: [{ values: [], note: "Nothing came." }, { values: [{ label: "Text", value: "Hello ana" }] }] } });
+  await openFile();
+  for (const s of ["By Number", "Only when Login is ana", "Hello «Login»", "upper(steps.a.id)"]) expect(document.body.textContent).toContain(s);
+  expect(asked.map((a) => a.path)).toEqual(["POST /api/own-tasks/open"]);
+  expect(button("Add this task")).toBeUndefined();
+  button("Try it on the first one")!.click();
+  await settle();
+  for (const s of ["Hello ana", "Nothing came."]) expect(document.body.textContent).toContain(s);
+  expect(button("Add this task")!.disabled).toBe(false);
+});
+
+test("a task that asks something can be added without trying it", async () => {
+  client({ "/api/own-tasks/open": { ...worksOut, questions: [{ label: "Who?", type: "text", required: true }] } });
+  await openFile();
+  button("Try it on the first one")!.click();
+  await settle();
+  expect(asked).toHaveLength(1);
+  expect(document.body.textContent).toContain("It asks you something first");
+  expect(button("Add this task")).toBeDefined();
+});
+
+test("a task that works things out keeps its steps when its name changes", async () => {
+  const task = { ...worksOut.task, steps: [{ key: "a", system: "s", action: "x", input: { y: { text: "Hello {today}" } } }] } as OwnTask["task"];
+  client({ "/api/own-tasks/t1": { id: "t1", task, forms: ["action:South:x"], look: worksOut }, "/api/own-tasks": { id: "t1", task, forms: [] } });
+  app.route = { name: "own-task", arg: "t1", hash: "#own-task/t1" };
+  page = mount(OwnTaskPage, { target: document.body });
+  await settle();
+  expect(document.body.textContent).toContain("Hello «Login»");
+  expect(button("Add a step")).toBeUndefined();
+  expect(button("Save")!.disabled).toBe(true);
+  const name = document.querySelector<HTMLInputElement>("#name")!;
+  name.value = "Greet all";
+  name.dispatchEvent(new Event("input", { bubbles: true }));
+  await settle();
+  button("Save")!.click();
+  await settle();
+  expect(asked.at(-1)!.body).toMatchObject({ id: "t1", task: { ...task, name: "Greet all" } });
+});
+
 test("saving to a file shows what it holds and what became a question", async () => {
   Element.prototype.scrollIntoView = () => {}; // jsdom has none
   const own: OwnTask = { id: "t1", forms: ["action:Shop:off"], task: { name: "Bye", systems: { s: { integration: "shop", name: "Shop" } },

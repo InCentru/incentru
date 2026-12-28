@@ -55,6 +55,10 @@ type Request struct {
 	Seen Seen `json:"-"`
 	// Carry, when set besides Seen, decides which values of earlier steps later ones may use.
 	Carry Carry `json:"-"`
+	// Worked, when set besides Seen, is told of what a task worked out from hidden values.
+	Worked Worked `json:"-"`
+	// sample asks for what the texts and formulas come to, and only reads. See Engine.Sample.
+	sample bool
 	// By is who the reads made while planning are recorded for; empty for the Client.
 	By By `json:"-"`
 }
@@ -91,14 +95,17 @@ type Plan struct {
 	// run that needs them stops: they are not kept with a run that starts later.
 	BySeen  bool `json:"by_seen,omitempty"`
 	ByCarry bool `json:"by_carry,omitempty"`
+	// Version2 says the plan is of a task of version 2 (contract.OwnTaskVersion).
+	Version2 bool `json:"version2,omitempty"`
 
 	by By
 	// req and prepare are what the plan was made with, so a report can plan the period before.
 	req     Request
 	prepare Prepare
 	// seen and carry are those of the request.
-	seen  Seen
-	carry Carry
+	seen   Seen
+	carry  Carry
+	worked Worked
 	// form is the task's inputs.
 	form []contract.TaskInput
 }
@@ -140,6 +147,20 @@ type System struct {
 	// they run, with the details known before that in Known.
 	Later bool           `json:"later,omitempty"`
 	Known map[string]any `json:"known,omitempty"`
+	// If are the conditions of the step, and List what it does with a list. A list step has no
+	// connection: Conn is empty.
+	If   []contract.OwnCondition `json:"if,omitempty"`
+	List *contract.OwnList       `json:"list,omitempty"`
+	// Answers are those a text or a formula needs that is worked out when the step runs.
+	Answers map[string]Answer `json:"answers,omitempty"`
+
+	// listSeen is the copy of what a list step gave that whoever asked for the plan may see, and
+	// copied that of any other step, once something needed it.
+	listSeen any
+	copyLock sync.Mutex
+	// sampled are the details as they were worked out for a sample.
+	sampled map[string]any
+	copied  *both
 
 	conn Conn
 	// now is when the plan was made: the steps' now, the same for the whole run.
@@ -537,7 +558,7 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 	}
 	searcher := from.searcher
 	p := &Plan{ID: newID(), Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
-		req: req, prepare: prepare, seen: req.Seen, carry: req.Carry, BySeen: req.Seen != nil, ByCarry: req.Carry != nil, form: d.Inputs,
+		req: req, prepare: prepare, seen: req.Seen, carry: req.Carry, worked: req.Worked, Version2: d.Version2(), BySeen: req.Seen != nil, ByCarry: req.Carry != nil, form: d.Inputs,
 		Person: from.person}
 	for _, in := range d.Inputs {
 		switch {
@@ -1328,6 +1349,12 @@ func (p *Plan) Binding() []any {
 			b := map[string]any{"stage": sys.name(), "of": sys.StageOf, "known": sys.Known, "from": from, "answers": answers}
 			if sys.Each != nil {
 				b["each"] = sys.Each.OwnEach
+			}
+			if len(sys.If) > 0 {
+				b["if"] = sys.If
+			}
+			if sys.List != nil {
+				b["list"] = sys.List
 			}
 			out = append(out, b)
 		}

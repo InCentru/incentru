@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 10,
+  "language": 21,
   "kind": "builtin",
   "key": "sql",
   "name": "SQL database",
@@ -181,6 +181,7 @@
         "type": "object",
         "properties": {
           "statement": {
+            "x-query": "sql",
             "title": "Statement",
             "x-long": true,
             "type": "string",
@@ -228,6 +229,7 @@
         "type": "object",
         "properties": {
           "statement": {
+            "x-query": "sql",
             "title": "Statement",
             "x-long": true,
             "type": "string",

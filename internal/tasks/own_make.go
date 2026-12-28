@@ -16,6 +16,7 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/preview"
+	"github.com/InCentru/incentru/internal/values"
 )
 
 // Output is a value a later step of an own task can take from what an action gives.
@@ -334,7 +335,7 @@ func Complete(t *contract.OwnTask, conns []Conn) {
 	for k, s := range t.Systems {
 		systems[k] = s
 	}
-	t.Systems, t.Steps = systems, slices.Clone(t.Steps)
+	t.Systems = systems
 	slot := func(name string) string {
 		if _, ok := t.Systems[name]; ok {
 			return name
@@ -346,8 +347,9 @@ func Complete(t *contract.OwnTask, conns []Conn) {
 		}
 		return name
 	}
-	for i := range t.Steps {
-		s := &t.Steps[i]
+	taken := map[string]bool{}
+	t.Walk(func(s contract.OwnStep, _ int) { taken[s.Key] = true })
+	*t, _ = t.EditSteps(func(s *contract.OwnStep) error {
 		choices := map[string]bool{}
 		for k, on := range s.Choices {
 			if j := strings.LastIndex(k, "/"); j > 0 {
@@ -366,11 +368,18 @@ func Complete(t *contract.OwnTask, conns []Conn) {
 			s.Systems[j] = slot(name)
 		}
 		if s.Key == "" {
-			s.Key = freeKey(s.Action+s.Task+s.Recipe, "s", func(k string) bool {
-				return slices.ContainsFunc(t.Steps, func(x contract.OwnStep) bool { return x.Key == k })
-			})
+			name := s.Action + s.Task + s.Recipe
+			switch {
+			case s.List != nil:
+				name = s.List.Do
+			case s.Each != nil && len(s.Each.Steps) > 0:
+				name = "each"
+			}
+			s.Key = freeKey(name, "s", func(k string) bool { return taken[k] })
+			taken[s.Key] = true
 		}
-	}
+		return nil
+	})
 }
 
 // slotOf is the task's name for the connection, added when it has none.
@@ -466,7 +475,7 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 	t := *d.Own
 	t.ID, t.Name, t.Description = "", text(t.Name, contract.MaxOwnName), text(t.Description, contract.MaxOwnDescription)
 	slots, systems := map[string]string{}, map[string]contract.OwnSystem{}
-	for _, st := range t.Steps {
+	t.Walk(func(st contract.OwnStep, _ int) {
 		for _, k := range append([]string{st.System}, st.Systems...) {
 			if k == "" || slots[k] != "" {
 				continue
@@ -474,7 +483,7 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 			slot := freeKey(t.Systems[k].Integration, "s", func(k string) bool { _, ok := systems[k]; return ok })
 			slots[k], systems[slot] = slot, contract.OwnSystem{Integration: t.Systems[k].Integration}
 		}
-	}
+	})
 	t.Systems = systems
 
 	inputs := map[string]string{}
@@ -489,9 +498,19 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 		asks.inputs, asks.given = append(asks.inputs, in), append(asks.given, "")
 	}
 	steps := map[string]string{}
+	t.Walk(func(st contract.OwnStep, _ int) { steps[st.Key] = "s" + strconv.Itoa(len(steps)+1) })
+	renamed := func(name, key string) string {
+		names := inputs
+		if name == values.NameSteps {
+			names = steps
+		}
+		if to := names[key]; to != "" {
+			return to
+		}
+		return key
+	}
 	t.Steps = slices.Clone(t.Steps)
 	for i, st := range t.Steps {
-		steps[st.Key] = "s" + strconv.Itoa(i+1)
 		def := d.Stages[i].Def
 		s := st
 		s.Key, s.System, s.Systems = steps[st.Key], slots[st.System], nil
@@ -509,6 +528,28 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 			each := *st.Each
 			each.Step = steps[each.Step]
 			s.Each = &each
+		}
+		if namesSomebody(st, own) {
+			return out, &ProblemError{i18n.F("A condition, a text or a formula in step %s names somebody, so the task cannot be saved to a file: change it first.",
+				i18n.V(strconv.Itoa(i+1)))}
+		}
+		s.If = slices.Clone(st.If)
+		for j, c := range s.If {
+			if c.From != nil {
+				from := *c.From
+				from.Step = steps[from.Step]
+				s.If[j].From = &from
+			} else if c.Ask != "" {
+				s.If[j].Ask = inputs[c.Ask]
+			}
+		}
+		if st.List != nil {
+			list := *st.List
+			if list.Step = steps[list.Step]; list.In != nil {
+				in := *list.In
+				in.Step, list.In = steps[in.Step], &in
+			}
+			s.List = &list
 		}
 		s.Choices, s.Input = nil, nil
 		for k, on := range st.Choices {
@@ -530,6 +571,10 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 				from := *v.From
 				from.Step = steps[from.Step]
 				v = contract.OwnValue{From: &from}
+			case v.Text != "":
+				v = contract.OwnValue{Text: values.RenameText(v.Text, renamed)}
+			case v.Formula != "":
+				v = contract.OwnValue{Formula: values.RenameFormula(v.Formula, renamed)}
 			case v.Item != "", v.DaysAgo != nil:
 			case contract.IsIndexKind(in.Type) || own(v.Always):
 				v = contract.OwnValue{Ask: asks.ask(in, v.Always, nil, def.Systems(), def.Title)}
@@ -545,6 +590,30 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 	t.Inputs = asks.inputs
 	out.Task = t
 	return out, contract.CheckOwnTask(t)
+}
+
+// namesSomebody says a condition, a text, a formula or a list of the step holds something own finds.
+func namesSomebody(s contract.OwnStep, own func(any) bool) bool {
+	if slices.ContainsFunc(s.If, func(c contract.OwnCondition) bool { return own(c.Value) }) {
+		return true
+	}
+	if s.List != nil && slices.ContainsFunc(s.List.Where, func(w contract.OwnWhere) bool { return own(w.Value) }) {
+		return true
+	}
+	for _, v := range s.Input {
+		if v.Text != "" {
+			parts, _ := values.ParseText(v.Text)
+			if slices.ContainsFunc(parts, func(p values.TextPart) bool { return p.Path == nil && own(p.Words) }) {
+				return true
+			}
+		}
+		if v.Formula != "" {
+			if f, err := values.ParseFormula(v.Formula); err != nil || slices.ContainsFunc(f.Texts, func(t string) bool { return own(t) }) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // holdsOwn says scan finds something in a text v holds.

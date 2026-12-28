@@ -35,12 +35,12 @@ func TestParseReadsEveryLanguageVersion(t *testing.T) {
 }
 
 func TestParseRefusesANewerLanguageWithAVersionError(t *testing.T) {
-	_, err := Parse([]byte(`{"key":"x","kind":"declarative","language":21,"base_url":"conn.base","stream":{"a":1}}`))
+	_, err := Parse([]byte(`{"key":"x","kind":"declarative","language":22,"base_url":"conn.base","stream":{"a":1}}`))
 	var ve *VersionError
-	if !errors.As(err, &ve) || ve.Version != 21 || ve.Min != MinLanguage || ve.Max != LanguageVersion {
+	if !errors.As(err, &ve) || ve.Version != 22 || ve.Min != MinLanguage || ve.Max != LanguageVersion {
 		t.Fatalf("err: %v", err)
 	}
-	if want := "the module is written in declarative language 21, and this incentru reads declarative languages 1 to 20: update incentru to run it"; err.Error() != want {
+	if want := "the module is written in declarative language 22, and this incentru reads declarative languages 1 to 21: update incentru to run it"; err.Error() != want {
 		t.Fatalf("message: %q", err.Error())
 	}
 	if _, err := Parse([]byte(`{"contract":2,"key":"x","new":true}`)); !errors.As(err, &ve) {

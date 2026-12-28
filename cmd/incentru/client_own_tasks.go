@@ -20,6 +20,7 @@ import (
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/preview"
 	"github.com/InCentru/incentru/internal/tasks"
+	"github.com/InCentru/incentru/internal/values"
 )
 
 func ownTaskProblem(ctx context.Context, err error) error {
@@ -56,7 +57,24 @@ func (o *nodeOps) OwnTask(ctx context.Context, id string) (client.OwnTask, error
 	if d.Problem != nil {
 		v.Problem = d.Problem.In(i18n.From(ctx), nil)
 	}
-	return v, nil
+	return v, o.addLook(ctx, e, &v)
+}
+
+// addLook adds what a task of version 2 does, in words. The editor shows the others.
+func (o *nodeOps) addLook(ctx context.Context, e *tasks.Engine, v *client.OwnTask) error {
+	if v.Task.Version < contract.OwnTaskVersion {
+		return nil
+	}
+	chosen := map[string]string{}
+	for k, s := range v.Task.Systems {
+		chosen[k] = s.Name
+	}
+	look, err := o.lookAt(ctx, e, v.Task, chosen)
+	if err != nil {
+		return err
+	}
+	look.Task, v.Look = v.Task, &look
+	return nil
 }
 
 // stageForms are the ids of what the task's steps run. A step that cannot run here has the id it
@@ -151,7 +169,8 @@ func (o *nodeOps) WrittenTask(ctx context.Context, id string) (client.OwnTask, e
 		return client.OwnTask{}, ownTaskProblem(ctx, err)
 	}
 	o.revealedJob(ctx, d.Written)
-	return client.OwnTask{Task: d.Written.Task, Forms: stageForms(d)}, nil
+	v := client.OwnTask{Task: d.Written.Task, Forms: stageForms(d)}
+	return v, o.addLook(ctx, e, &v)
 }
 
 // revealedJob records that the person was shown the values the job holds in place of placeholders.
@@ -342,6 +361,34 @@ func (o *nodeOps) OpenOwnTask(ctx context.Context, file string, systems map[stri
 	return o.lookAt(ctx, e, t, systems)
 }
 
+func (o *nodeOps) SampleOwnTask(ctx context.Context, t contract.OwnTask) (client.OwnTaskSample, error) {
+	out := client.OwnTaskSample{Steps: []client.OwnTaskSampleStep{}}
+	e, err := o.taskEngine()
+	if err != nil {
+		return out, err
+	}
+	steps, err := e.Sample(ctx, t, nil)
+	if err != nil {
+		return out, taskProblem(ctx, err)
+	}
+	tx := texts{lang: i18n.From(ctx)}
+	for _, s := range steps {
+		v := client.OwnTaskSampleStep{Values: []client.OwnTaskSampleValue{}}
+		for _, x := range s.Values {
+			v.Values = append(v.Values, client.OwnTaskSampleValue{Label: tx.of(x.Label), Value: x.Value})
+		}
+		if s.Shown != nil {
+			sh := shownView(tx, s.Shown)
+			v.Shown = &sh
+		}
+		if s.Note != nil {
+			v.Note = s.Note.In(tx.lang, nil)
+		}
+		out.Steps = append(out.Steps, v)
+	}
+	return out, nil
+}
+
 // lookAt says all a task from a file does, with its steps on the connections chosen for its
 // systems, or on the only one there is. What the file itself says of the systems beyond their
 // integration is ignored: it is about another computer.
@@ -468,6 +515,16 @@ func (o *nodeOps) lookAtStep(ctx context.Context, t contract.OwnTask, st contrac
 			keys = append(keys, k)
 		}
 	}
+	for _, c := range st.If {
+		v.If = append(v.If, tasks.ConditionWords(c, o.conditionLabel(lang, t, c, names, stages)).In(lang, nil))
+	}
+	if st.List != nil {
+		v.Title, v.Known, v.Changes = tasks.ListTitle(st.List.Do).In(lang, nil), true, false
+		label := func(field string) i18n.Msg { return i18n.V(preview.Humanize(field)) }
+		for _, m := range tasks.ListWords(*st.List, label, func(step string) i18n.Msg { return i18n.V("“" + names[step] + "”") }) {
+			v.List = append(v.List, m.In(lang, nil))
+		}
+	}
 	// The step it goes through the things of, whose words name their fields.
 	var from tasks.Def
 	if st.Each != nil {
@@ -498,6 +555,62 @@ func (o *nodeOps) lookAtStep(ctx context.Context, t contract.OwnTask, st contrac
 	return v
 }
 
+// conditionLabel names the value a condition is on, with the step it comes from.
+func (o *nodeOps) conditionLabel(lang string, t contract.OwnTask, c contract.OwnCondition, names map[string]string, stages []tasks.Stage) i18n.Msg {
+	if c.From != nil {
+		return i18n.V(i18n.T(lang, "“%s” from “%s”", o.fromWords(lang, c.From.Step, c.From.Value, stages), names[c.From.Step]))
+	}
+	return tasks.ConditionLabel(c, func(key string) string { return questionLabel(t, key) })
+}
+
+func questionLabel(t contract.OwnTask, key string) string {
+	for _, x := range t.Inputs {
+		if x.Key == key {
+			return x.Label
+		}
+	}
+	return key
+}
+
+// fromWords names the value at the path in what a step gives.
+func (o *nodeOps) fromWords(lang, step, path string, stages []tasks.Stage) string {
+	for _, s := range stages {
+		if s.Key != step {
+			continue
+		}
+		for _, out := range tasks.Outputs(s.Def.ActionOf()) {
+			if out.Path == path {
+				return outputLabel(texts{lang: lang, module: s.Def.Module()}, out)
+			}
+		}
+	}
+	return path
+}
+
+// textWords is a text with the values in it named between « and ».
+func (o *nodeOps) textWords(lang, text string, t contract.OwnTask, names map[string]string, stages []tasks.Stage) string {
+	parts, err := values.ParseText(text)
+	if err != nil {
+		return text
+	}
+	var out strings.Builder
+	for _, p := range parts {
+		switch {
+		case p.Path == nil:
+			out.WriteString(p.Words)
+		case p.Path[0] == values.NameToday:
+			out.WriteString("«" + i18n.T(lang, "The day it runs") + "»")
+		case p.Path[0] == values.NameAsk:
+			out.WriteString("«" + questionLabel(t, p.Path[1]) + "»")
+		case p.Path[0] == values.NameSteps:
+			out.WriteString("«" + i18n.T(lang, "%s from “%s”", o.fromWords(lang, p.Path[1], strings.Join(p.Path[2:], "."), stages), names[p.Path[1]]) + "»")
+		default:
+			out.WriteString("«" + preview.Humanize(strings.Join(p.Path[1:], ".")) + "»")
+		}
+	}
+	return out.String()
+}
+
 func (o *nodeOps) lookAtDetail(lang string, tx texts, t contract.OwnTask, key string, from contract.OwnValue, in contract.TaskInput, names map[string]string, stages []tasks.Stage) client.TaskDetail {
 	v := client.TaskDetail{Label: detailLabel(tx, in, key), Kind: "always"}
 	switch {
@@ -505,24 +618,14 @@ func (o *nodeOps) lookAtDetail(lang string, tx texts, t contract.OwnTask, key st
 		v.Kind, v.Says = "from", daysAgoWords(lang, *from.DaysAgo)
 	case from.Ask != "":
 		v.Kind = "ask"
-		for _, x := range t.Inputs {
-			if x.Key == from.Ask {
-				v.Says = x.Label
-			}
-		}
+		v.Says = questionLabel(t, from.Ask)
+	case from.Text != "":
+		v.Kind, v.Says = "text", o.textWords(lang, from.Text, t, names, stages)
+	case from.Formula != "":
+		v.Kind, v.Says = "formula", from.Formula
 	case from.From != nil:
 		v.Kind = "from"
-		what := from.From.Value
-		for _, s := range stages {
-			if s.Key != from.From.Step {
-				continue
-			}
-			for _, out := range tasks.Outputs(s.Def.ActionOf()) {
-				if out.Path == what {
-					what = outputLabel(texts{lang: lang, module: s.Def.Module()}, out)
-				}
-			}
-		}
+		what := o.fromWords(lang, from.From.Step, from.From.Value, stages)
 		if from.From.Take == contract.TakeAll {
 			v.Says = i18n.T(lang, "all of “%s” from “%s”", what, names[from.From.Step])
 		} else {

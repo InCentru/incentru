@@ -30,7 +30,7 @@
       ].filter(Boolean),
     }));
     for (const r of runs) {
-      const where = names((r.systems || []).filter((s) => !s.off && !s.left_out).map((s) => s.system));
+      const where = names((r.systems || []).filter((s) => s.system && !s.off && !s.left_out).map((s) => s.system));
       out.push({
         key: "r" + r.id,
         time: ranAt(r),

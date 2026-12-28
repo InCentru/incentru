@@ -4,11 +4,16 @@
 -->
 <script lang="ts">
   import { t } from "../lib/i18n";
-  import type { OwnTaskLook } from "../lib/types";
+  import type { OwnTaskLook, OwnTaskSample } from "../lib/types";
   import Dot from "./Dot.svelte";
+  import Shown from "./Shown.svelte";
 
   /** All a task's file says: its steps by the titles their integrations give them, each value it holds, and what it asks for. */
-  let { look }: { look: OwnTaskLook } = $props();
+  let { look, sample }: {
+    look: OwnTaskLook;
+    /** What its texts, formulas and lists come to now, when that was tried. */
+    sample?: OwnTaskSample;
+  } = $props();
 </script>
 
 <div class="look">
@@ -30,6 +35,8 @@
         </div>
         {#if !s.known}<p class="note">{t("Its integration is not here, so this is the name the file gives.")}</p>{/if}
         {#if s.optional}<p class="note">{s.off ? t("Left out, unless you turn it on") : t("Can be left out")}</p>{/if}
+        {#if s.if?.length}<ul class="each">{#each s.if as c, i (i)}<li>{c}</li>{/each}</ul>{/if}
+        {#if s.list?.length}<ul class="each">{#each s.list as l, i (i)}<li>{l}</li>{/each}</ul>{/if}
         {#if s.each?.length}<ul class="each">{#each s.each as e, i (i)}<li>{e}</li>{/each}</ul>{/if}
         {#if s.parts?.length}
           <ul class="parts">
@@ -42,10 +49,23 @@
               <div><dt>{d.label}</dt><dd>
                 {#if d.kind === "always"}<span class="value">{d.says}</span>
                 {:else if d.kind === "ask"}{t("Your answer to “{question}”", { question: d.says })}
+                {:else if d.kind === "text"}<span class="value">{d.says}</span>
+                {:else if d.kind === "formula"}<code>{d.says}</code>
                 {:else}{d.says}{/if}
               </dd></div>
             {/each}
           </dl>
+        {/if}
+        {#if sample?.steps[n]}
+          {@const came = sample.steps[n]}
+          {#if came.note || came.values.length || came.shown}
+            <div class="came">
+              <p class="note">{t("What it comes to now")}</p>
+              {#if came.note}<p>{came.note}</p>{/if}
+              {#if came.values.length}<dl>{#each came.values as v, i (i)}<div><dt>{v.label}</dt><dd class="value">{v.value}</dd></div>{/each}</dl>{/if}
+              {#if came.shown}<Shown shown={came.shown} named={false} />{/if}
+            </div>
+          {/if}
         {/if}
       </li>
     {/each}
@@ -67,6 +87,8 @@
   dd{margin:0;overflow-wrap:anywhere}
   .value{white-space:pre-wrap}
   .each{display:flex;flex-direction:column;gap:2px}
+  code{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .came{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}
   .parts{padding-left:18px;list-style:disc}
   @media (max-width:640px){dl > div{grid-template-columns:1fr}}
 </style>

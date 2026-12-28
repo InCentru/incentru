@@ -21,11 +21,14 @@ import (
 //
 // A file may come from a stranger, so it can say little: it names existing tasks and actions,
 // and gives each of their details a value, a question, a date or something an earlier step found,
-// and picks from a list by the words of OwnConditions. It has no expressions, and it cannot give
-// a step a title of its own.
+// and picks from a list by the words of OwnConditions. A file of version 2 can also put a detail
+// together with a text or a formula, which reads only what the task has at hand. It cannot give a
+// step a title of its own.
 type OwnTask struct {
 	// ID is the file's name without ".json".
-	ID          string `json:"-"`
+	ID string `json:"-"`
+	// Version is 0 for a file of version 1, or 2 (see OwnTaskVersion).
+	Version     int    `json:"version,omitempty"`
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
 	// Systems are the systems the steps run on, by the short name the steps use.
@@ -68,12 +71,16 @@ type OwnStep struct {
 	Off      bool `json:"off,omitempty"`
 	// Choices turn optional steps of the task or recipe on or off, by "<system>/<step>".
 	Choices map[string]bool `json:"choices,omitempty"`
+	// If are the conditions that have to hold for the step to run. Version 2.
+	If []OwnCondition `json:"if,omitempty"`
+	// List makes the step work on a list, without a system. Version 2.
+	List *OwnList `json:"list,omitempty"`
 	// Each makes the step run once for each thing in a list an earlier step found.
 	Each  *OwnEach            `json:"each,omitempty"`
 	Input map[string]OwnValue `json:"input,omitempty"`
 }
 
-// OwnValue is where a detail of a step comes from. Exactly one of the five is set.
+// OwnValue is where a detail of a step comes from. Exactly one of them is set.
 type OwnValue struct {
 	// Always is the value itself. It is sent as it is, and never worked out.
 	Always any `json:"always,omitempty"`
@@ -86,6 +93,10 @@ type OwnValue struct {
 	Item string `json:"item,omitempty"`
 	// DaysAgo is a date, counted back from the day the task runs: 0 is that day.
 	DaysAgo *int `json:"days_ago,omitempty"`
+	// Text is words with values in them, as values.ParseText reads it, and Formula an expression
+	// that values.ParseFormula reads. Version 2.
+	Text    string `json:"text,omitempty"`
+	Formula string `json:"formula,omitempty"`
 }
 
 // OwnFrom is a value in the output of an earlier step, which runs a single action.
@@ -94,7 +105,8 @@ type OwnFrom struct {
 	// Value is where it stands in the output, as names with dots between them. A list on the way
 	// is gone through item by item.
 	Value string `json:"value"`
-	// Take is "first", for the first value found, or "all", for a detail that takes several.
+	// Take is "first", for the first value found, or "all", for a detail that takes several. In a
+	// file of version 2 a value without Take is the only one: several different ones are a problem.
 	Take string `json:"take,omitempty"`
 }
 
@@ -139,6 +151,15 @@ func ReadOwnTask(b []byte) (OwnTask, error) {
 	}
 	if !utf8.Valid(b) {
 		return t, errors.New("the file is not UTF-8 text")
+	}
+	var head struct {
+		Version any `json:"version"`
+	}
+	if json.Unmarshal(b, &head) == nil && head.Version != nil && head.Version != float64(OwnTaskVersion) {
+		if n, ok := head.Version.(float64); ok && n > OwnTaskVersion {
+			return t, errors.New("the task was made with a newer incentru: update incentru first")
+		}
+		return t, fmt.Errorf("the version of a task is %d, or is left out", OwnTaskVersion)
 	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
@@ -185,26 +206,27 @@ func CheckOwnTask(t OwnTask) error {
 	if err != nil {
 		return err
 	}
-	switch {
-	case len(t.Steps) == 0:
+	if len(t.Steps) == 0 {
 		return errors.New("a task has at least one step")
-	case len(t.Steps) > MaxOwnSteps:
-		return fmt.Errorf("a task has at most %d steps", MaxOwnSteps)
 	}
-	asked, used, before := map[string]bool{}, map[string]bool{}, map[string]OwnStep{}
-	for i, s := range t.Steps {
-		if err := checkOwnStep(t, s, inputs, before); err != nil {
-			return fmt.Errorf("step %d: %w", i+1, err)
-		}
-		before[s.Key] = s
-		for _, v := range s.Input {
-			asked[v.Ask] = true
+	if t.Version == OwnTaskVersion {
+		err = checkOwnSteps2(t, inputs)
+	} else {
+		err = checkOwnSteps1(t, inputs)
+	}
+	if err != nil {
+		return err
+	}
+	asked, used := map[string]bool{}, map[string]bool{}
+	t.Walk(func(s OwnStep, _ int) {
+		for _, k := range s.Asks() {
+			asked[k] = true
 		}
 		used[s.System] = true
 		for _, k := range s.Systems {
 			used[k] = true
 		}
-	}
+	})
 	for _, in := range t.Inputs {
 		if !asked[in.Key] {
 			return fmt.Errorf("no step uses the answer to %q", in.Label)
@@ -214,6 +236,26 @@ func CheckOwnTask(t OwnTask) error {
 		if !used[k] {
 			return fmt.Errorf("no step uses the system %q", k)
 		}
+	}
+	return nil
+}
+
+func checkOwnSteps1(t OwnTask, inputs map[string]OwnInput) error {
+	if t.Version != 0 {
+		return fmt.Errorf("the version of a task is %d, or is left out", OwnTaskVersion)
+	}
+	if len(t.Steps) > MaxOwnSteps {
+		return fmt.Errorf("a task has at most %d steps", MaxOwnSteps)
+	}
+	before := map[string]OwnStep{}
+	for i, s := range t.Steps {
+		if word := s.newWord(); word != "" {
+			return fmt.Errorf("step %d: %s needs \"version\": %d in the task", i+1, word, OwnTaskVersion)
+		}
+		if err := checkOwnStep(t, s, inputs, before); err != nil {
+			return fmt.Errorf("step %d: %w", i+1, err)
+		}
+		before[s.Key] = s
 	}
 	return nil
 }
@@ -248,12 +290,10 @@ func checkOwnInputs(list []OwnInput) (map[string]OwnInput, error) {
 	return out, nil
 }
 
-func checkOwnStep(t OwnTask, s OwnStep, inputs map[string]OwnInput, before map[string]OwnStep) error {
+// checkOwnTarget checks a step's key, what it runs and the systems it runs on.
+func checkOwnTarget(t OwnTask, s OwnStep) error {
 	if !ownKey.MatchString(s.Key) {
 		return errors.New("a key is lower-case letters, digits and _, starting with a letter")
-	}
-	if _, ok := before[s.Key]; ok {
-		return fmt.Errorf("the key %q is there twice", s.Key)
 	}
 	n := 0
 	for _, target := range []string{s.Action, s.Task, s.Recipe} {
@@ -264,6 +304,9 @@ func checkOwnStep(t OwnTask, s OwnStep, inputs map[string]OwnInput, before map[s
 		if !ownTarget.MatchString(target) {
 			return fmt.Errorf("%q is not the key of a task or an action", target)
 		}
+	}
+	if n == 0 && t.Version == OwnTaskVersion {
+		return nil // a list step, or a block
 	}
 	if n != 1 {
 		return errors.New("give exactly one of action, task and recipe")
@@ -297,6 +340,16 @@ func checkOwnStep(t OwnTask, s OwnStep, inputs map[string]OwnInput, before map[s
 		if !ok || !on || !taskKey.MatchString(step) {
 			return fmt.Errorf("the choice %q is not <system>/<step> of one of its systems", k)
 		}
+	}
+	return nil
+}
+
+func checkOwnStep(t OwnTask, s OwnStep, inputs map[string]OwnInput, before map[string]OwnStep) error {
+	if err := checkOwnTarget(t, s); err != nil {
+		return err
+	}
+	if _, ok := before[s.Key]; ok {
+		return fmt.Errorf("the key %q is there twice", s.Key)
 	}
 	for _, k := range ownKeys(s.Input) {
 		if err := ownText("a detail's key", k, 128, true, false); err != nil {

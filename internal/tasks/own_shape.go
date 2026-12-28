@@ -1,0 +1,245 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package tasks
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/preview"
+)
+
+// Shape is what is known, before anything is read, of a value one step of an own task gives to
+// others: what stands in it, and which action's output each part comes from. A step that works on
+// a list keeps where its values come from, so the privacy settings of that place still count.
+type Shape struct {
+	// Conn is the connection the value comes from, and Path where it stands in what the action
+	// gives. Conn is the zero Conn for what incentru says itself, such as a count.
+	Conn Conn
+	Path string
+	// Label names it for people.
+	Label i18n.Msg
+	// Fields are those of an object, and Items the shape of each thing in a list. Open says there
+	// can be more than what is known.
+	Fields map[string]*Shape
+	Items  *Shape
+	Open   bool
+	Number bool
+	// Mine says incentru made the value: it says nothing a system holds.
+	Mine bool
+}
+
+func mine(label i18n.Msg) *Shape { return &Shape{Mine: true, Label: label} }
+
+// shapeOf is the shape of a part of an action's output with the JSON Schema p.
+func shapeOf(c Conn, p map[string]any, path string) *Shape {
+	key := path[strings.LastIndex(path, ".")+1:]
+	s := &Shape{Conn: c, Path: path, Label: i18n.V(preview.Humanize(key))}
+	if label, _ := p[contract.WordTitle].(string); label != "" {
+		s.Label = i18n.M(label)
+	}
+	if items, ok := p["items"].(map[string]any); ok {
+		s.Items = shapeOf(c, items, path)
+		return s
+	}
+	if hasType(p, "array") {
+		s.Items = &Shape{Conn: c, Path: path, Label: s.Label, Open: true}
+		return s
+	}
+	props, _ := p["properties"].(map[string]any)
+	more, said := p["additionalProperties"]
+	s.Open = len(props) == 0 && (hasType(p, "object") || p["type"] == nil) || said && more != false
+	s.Number = hasType(p, "integer") || hasType(p, "number")
+	for k, v := range props {
+		child, _ := v.(map[string]any)
+		if s.Fields == nil {
+			s.Fields = map[string]*Shape{}
+		}
+		s.Fields[k] = shapeOf(c, child, strings.TrimPrefix(path+"."+k, "."))
+	}
+	return s
+}
+
+// at is the shape at the path. A list on the way is gone through. It is nil where nothing can be.
+func (s *Shape) at(path []string) *Shape {
+	for s != nil && len(path) > 0 {
+		if s.Items != nil {
+			s = s.Items
+			continue
+		}
+		child := s.Fields[path[0]]
+		if child == nil {
+			if !s.Open {
+				return nil
+			}
+			child = &Shape{Conn: s.Conn, Path: strings.TrimPrefix(s.Path+"."+path[0], "."), Label: i18n.V(preview.Humanize(path[0])), Open: true}
+		}
+		s, path = child, path[1:]
+	}
+	return s
+}
+
+// At is the shape at the path, written as names with dots between them, or nil.
+func (s *Shape) At(path string) *Shape { return s.at(splitPath(path)) }
+
+// thing is the shape of each thing in the list at the path, or nil when there is no list. A plain
+// value in a list is a thing with one field, contract.PlainThing.
+func (s *Shape) thing(path []string) *Shape {
+	through := false
+	for _, k := range path {
+		if s == nil {
+			return nil
+		}
+		for s.Items != nil {
+			s, through = s.Items, true
+		}
+		s = s.at([]string{k})
+	}
+	if s == nil {
+		return nil
+	}
+	if s.Items == nil && !through && !(s.Open && s.Fields == nil) {
+		return nil
+	}
+	for s.Items != nil {
+		s = s.Items
+	}
+	if s.Fields == nil && !s.Open {
+		return &Shape{Conn: s.Conn, Path: s.Path, Label: s.Label, Fields: map[string]*Shape{contract.PlainThing: s}}
+	}
+	if s.Fields == nil {
+		// Nothing says whether these are objects.
+		return &Shape{Conn: s.Conn, Path: s.Path, Label: s.Label, Open: true, Fields: map[string]*Shape{contract.PlainThing: s}}
+	}
+	return s
+}
+
+// Leaves are the values in it that have no known parts.
+func (s *Shape) Leaves() []*Shape {
+	if s.Items != nil {
+		return s.Items.Leaves()
+	}
+	var out []*Shape
+	for _, k := range sortedShape(s.Fields) {
+		out = append(out, s.Fields[k].Leaves()...)
+	}
+	if s.Fields == nil || s.Open {
+		out = append(out, s)
+	}
+	return out
+}
+
+// Whole says it is a list or an object, whatever is in it.
+func (s *Shape) Whole() bool { return s.Items != nil || s.Fields != nil }
+
+func sortedShape(m map[string]*Shape) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// actionShape is what the one action of a stage gives, or a shape nothing is known of.
+func actionShape(d Def) *Shape {
+	a := d.ActionOf()
+	if a == nil {
+		return &Shape{Open: true}
+	}
+	c := d.Parts[0].Conn
+	if a.OutputSchema == nil {
+		return &Shape{Conn: c, Open: true}
+	}
+	s := shapeOf(c, a.OutputSchema, "")
+	s.Label = i18n.M(d.Title)
+	return s
+}
+
+// listShape is what a list step gives, from the shape of the things it works on and of those it
+// looks in.
+func listShape(l contract.OwnList, item, in *Shape) *Shape {
+	count := mine(i18n.F("How many"))
+	count.Number = true
+	field := func(s *Shape, path string) *Shape {
+		if x := s.at(splitPath(path)); x != nil {
+			return x
+		}
+		return &Shape{Open: true}
+	}
+	sums := &Shape{Label: i18n.F("Added up")}
+	if len(l.Add) > 0 {
+		sums.Fields = map[string]*Shape{}
+	}
+	for _, f := range l.Add {
+		sum := *field(item, f)
+		sum.Number, sum.Items, sum.Fields, sum.Open = true, nil, nil, false
+		sums.Fields[lastOf(f)] = &sum
+	}
+	group := map[string]*Shape{"count": count}
+	if l.By != "" {
+		group["key"] = field(item, l.By)
+	}
+	switch l.Do {
+	case contract.ListKeep:
+		kept := &Shape{Conn: item.Conn, Path: item.Path, Label: item.Label}
+		for _, f := range l.Fields {
+			kept.put(splitPath(f), field(item, f))
+		}
+		item = kept
+	case contract.ListLookup:
+		row := *item
+		row.Fields = map[string]*Shape{}
+		for k, s := range item.Fields {
+			row.Fields[k] = s
+		}
+		row.Fields[l.Match()] = in
+		item = &row
+	case contract.ListGroup:
+		group["items"] = &Shape{Items: item, Label: item.Label}
+		item = &Shape{Fields: group}
+	case contract.ListTotal:
+		group["sums"] = sums
+		if l.By == "" {
+			return &Shape{Fields: group}
+		}
+		item = &Shape{Fields: group}
+	}
+	return &Shape{Fields: map[string]*Shape{"items": {Items: item, Label: item.Label}, "count": count}}
+}
+
+func lastOf(path string) string { return path[strings.LastIndex(path, ".")+1:] }
+
+// put sets the shape at the path, with the objects on the way.
+func (s *Shape) put(path []string, x *Shape) {
+	if s.Fields == nil {
+		s.Fields = map[string]*Shape{}
+	}
+	if len(path) == 1 {
+		s.Fields[path[0]] = x
+		return
+	}
+	next := s.Fields[path[0]]
+	if next == nil || next.Fields == nil {
+		next = &Shape{Label: i18n.V(preview.Humanize(path[0]))}
+		s.Fields[path[0]] = next
+	}
+	next.put(path[1:], x)
+}
+
+// blockShape is what a block gives: for each thing the thing itself, how it ended, and what each
+// of its steps gave.
+func blockShape(item *Shape, steps map[string]*Shape) *Shape {
+	return &Shape{Items: entryShape(item, steps)}
+}
+
+func entryShape(item *Shape, steps map[string]*Shape) *Shape {
+	return &Shape{Fields: map[string]*Shape{
+		contract.BlockItem:  item,
+		contract.BlockEnded: mine(i18n.F("How it ended")),
+		contract.BlockSteps: {Fields: steps},
+	}}
+}

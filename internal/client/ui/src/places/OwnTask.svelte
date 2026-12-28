@@ -29,6 +29,10 @@
   const path = `/api/own-tasks/${encodeURIComponent(id)}`;
   let own = $state.raw<OwnTask>();
   let model = $state<Model>();
+  /** A task of version 2: it is shown in words and kept as it is, with the name and description a person gives it. */
+  let whole = $state.raw<OwnTask>();
+  let name = $state("");
+  let description = $state("");
   let error = $state("");
   let busy = $state(false);
   let picking = $state(false);
@@ -49,6 +53,12 @@
         picking = !made.steps.length;
         return;
       }
+      if (start.look) {
+        name = start.task.name;
+        description = start.task.description || "";
+        whole = start;
+        return;
+      }
       const forms: Record<string, TaskForm | undefined> = {};
       await Promise.all([...new Set(start.forms)].map(async (f) => {
         forms[f] = await get<TaskForm>(`/api/tasks/${encodeURIComponent(f)}`).catch(() => undefined);
@@ -62,8 +72,9 @@
   });
 
   const readOnly = $derived(!!own?.file);
-  const changed = $derived(!!model && JSON.stringify(toTask(model)) !== saved);
+  const changed = $derived(whole ? !!written || name !== whole.task.name || description !== (whole.task.description || "") : !!model && JSON.stringify(toTask(model)) !== saved);
   const problem = $derived.by(() => {
+    if (whole) return name.trim() ? "" : t("Give the task a name.");
     const m = model && missing(model);
     switch (m?.what) {
       case "name": return t("Give the task a name.");
@@ -97,11 +108,11 @@
     }
   }
   async function save() {
-    if (!model || problem) return;
+    if (!model && !whole || problem) return;
     busy = true;
     error = "";
     try {
-      const k = await post<OwnTask>("/api/own-tasks", { id, written, task: toTask($state.snapshot(model) as Model) });
+      const k = await post<OwnTask>("/api/own-tasks", { id, written, task: whole ? { ...whole.task, name, description } : toTask($state.snapshot(model) as Model) });
       toast(t("Saved."));
       location.hash = to("task", "own:" + k.id);
     } catch (e) {
@@ -147,7 +158,7 @@
 
 <a class="back" href={id ? to("task", "own:" + id) : written ? to("task", arg) : "#tasks"}><Icon name="back" size={18} />{id || written ? t("Back") : t("All tasks")}</a>
 
-{#if model}
+{#if model || whole}
   <PageHeader title={id ? own?.task.name || t("Your task") : t("New task")}
     line={readOnly ? t("This task is written in a file on this computer. Change it there.") : t("Put together what your systems can do, step after step. Nothing runs until you run it.")} />
 
@@ -178,6 +189,27 @@
 
   {#if error}<ErrorBox text={error} />{/if}
 
+  {#if whole?.look}
+    <fieldset class="editor" disabled={readOnly}>
+      <div class="panel">
+        <label class="name" for="name">{t("Name")}</label>
+        <input class="in" id="name" maxlength="60" autocomplete="off" bind:value={name} />
+        <label class="name" for="about">{t("Description")}<span class="tag">{" · "}{t("optional")}</span></label>
+        <input class="in" id="about" maxlength="300" autocomplete="off" bind:value={description} />
+      </div>
+      <section class="panel" aria-labelledby="what">
+        <h2 id="what">{t("What it does")}</h2>
+        <TaskLook look={whole.look} />
+        <p class="quiet">{t("Its steps work things out, so they cannot be changed here. Save the task to a file to change them.")}</p>
+      </section>
+      {#if !readOnly}
+        <div class="buttons">
+          <Button kind="primary" size="large" disabled={busy || !!problem || !changed} onclick={save}>{t("Save")}</Button>
+          {#if problem}<span class="quiet">{problem}</span>{/if}
+        </div>
+      {/if}
+    </fieldset>
+  {:else if model}
   <fieldset class="editor" disabled={readOnly}>
     <div class="panel">
       <label class="name" for="name">{t("Name")}</label>
@@ -256,6 +288,7 @@
       </div>
     {/if}
   </fieldset>
+  {/if}
 {:else if error}
   <PageHeader title={t("This task is not here")} line={t("It may have been deleted.")} />
   <ErrorBox text={error} />

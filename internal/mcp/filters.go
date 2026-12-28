@@ -115,7 +115,7 @@ func (s *server) fillsHidden(d tasks.Def) bool {
 				}) {
 					return true
 				}
-			case v.From != nil, v.Item != "", v.DaysAgo != nil, !tasks.Empty(v.Always):
+			case v.From != nil, v.Item != "", v.DaysAgo != nil, v.Text != "", v.Formula != "", !tasks.Empty(v.Always):
 				return true
 			}
 		}
