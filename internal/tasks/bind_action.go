@@ -141,9 +141,6 @@ func pickedValue(in contract.TaskInput, v any, field string, c Conn, s *index.Se
 		}
 		return idText(v), nil
 	}
-	if t, _ := picked["title"].(string); t != "" {
-		name = t
-	}
 	var m i18n.Msg
 	value, _ := b[field].(string)
 	switch {

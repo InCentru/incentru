@@ -141,11 +141,16 @@ func (p *Plan) Make(before map[string]any, failed bool, now time.Time, hide func
 	out.Target = hide(cut(target))
 	shown := func(s string) string { return hide(cut(s)) }
 	for _, r := range rows {
+		original := r
 		if n := p.change.inRow(r.Field, r.Before, byID); n != "" {
 			r.Before, r.BeforeMsg = n, nil
 		}
 		if n := p.change.inRow(r.Field, r.After, byID); n != "" {
 			r.After, r.AfterMsg = n, nil
+		}
+		// Keep the ids when naming them would hide a change.
+		if original.HasBefore && original.Before != original.After && r.Before == r.After {
+			r = original
 		}
 		row := approval.PreviewRow{Field: cut(r.Field), Before: shown(r.Before), After: shown(r.After), HasBefore: r.HasBefore}
 		row.FieldMsg = kept(r.FieldMsg, cut, row.Field)

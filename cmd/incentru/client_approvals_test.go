@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
@@ -299,5 +300,20 @@ func TestClientShowsTheAIToolsReasonWithRealValues(t *testing.T) {
 	d, err := ops.Approval(ctx, c.ID)
 	if err != nil || d.Why != "Moves uid=ada,dc=example,dc=org to a new team." {
 		t.Fatalf("detail: %+v %v", d, err)
+	}
+}
+
+func TestTaskApprovalNamesComeFromTheSteps(t *testing.T) {
+	c := approval.Change{Tool: "run_task", Input: `{"inputs":{"person":{"person":"p1","title":"[name 2]"}}}`, Values: map[string]any{"[name 1]": "Mei", "[name 2]": "Sam"}, Steps: []approval.Preview{{Summary: "Disable [name 1]"}}}
+	if got := strings.Join(changeNames(c), ","); got != "Mei" {
+		t.Errorf("names %q", got)
+	}
+}
+
+func TestJobDetailShowsThePickedIDWithoutSuppliedNames(t *testing.T) {
+	value := contract.OwnValue{Always: map[string]any{"person": "p1", "name": "Sam", "title": "Sam"}}
+	detail := (&nodeOps{}).lookAtDetail("en", texts{}, contract.OwnTask{}, "user", value, contract.TaskInput{Type: "person"}, nil, nil)
+	if detail.Says != "p1" {
+		t.Errorf("detail %q", detail.Says)
 	}
 }

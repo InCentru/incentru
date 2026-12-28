@@ -747,6 +747,10 @@ func (s *server) jobResult(p *tasks.Plan, r *tasks.Run, results map[string][]str
 func (s *server) jobProblem(conn *local.Connection, sys *tasks.System, it *tasks.Item) string {
 	text := it.Message
 	if text == "" && it.State == tasks.StateFailed && it.Note != nil {
+		// This instruction contains no values from the job.
+		if msg := tasks.UnapprovedChangeMsg(); it.Note.Key == msg.Key {
+			return msg.English()
+		}
 		text = it.Note.English()
 	}
 	if text == "" && len(it.Problems) > 0 {

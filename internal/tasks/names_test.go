@@ -4,11 +4,14 @@
 package tasks
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/local"
 )
 
 func TestNamesForAStepsInputs(t *testing.T) {
@@ -76,7 +79,10 @@ func TestOnlyAPreviewThatShowsEverythingTellsThatNothingChanges(t *testing.T) {
 		{"keycloak", "disable_user", map[string]any{"user_id": "u1"}, true},
 		{"keycloak", "update_user", map[string]any{"user_id": "u1", "changes": map[string]any{"firstName": "Ana", "attributes": map[string]any{"team": []any{"sales"}}}}, true},
 		{"google_workspace", "update_user", map[string]any{"user_key": "u1", "changes": map[string]any{"phones": phones}}, false},
+		{"jira", "assign_issue", map[string]any{"issue_key": "A-1", "account_id": "u1"}, false},
 		{"jira", "assign_issues", map[string]any{"issue_keys": []any{"A-1", "A-2"}, "account_id": "u1"}, false},
+		{"jira", "assign_issues", map[string]any{"issue_keys": "A-1", "account_id": "u1"}, false},
+		{"redmine", "update_issues", map[string]any{"issue_ids": "7", "assigned_to_id": "3"}, false},
 		{"gitlab", "add_to_group", map[string]any{"user_id": "1", "group_id": "2", "access_level": "guest", "expires_at": "2030-01-01"}, false},
 	} {
 		conn, ok := connector.Builtin().Get(c.module)
@@ -94,5 +100,84 @@ func TestWhatALaterStepTakesIsStillAskedFor(t *testing.T) {
 	p := &Plan{Systems: []*System{first, other, {Stage: "last", Given: []Given{{OwnValue: contract.OwnValue{From: &contract.OwnFrom{Step: "first"}}}}}}}
 	if !p.takesOut(first) || p.takesOut(other) {
 		t.Errorf("first: %v, other: %v", p.takesOut(first), p.takesOut(other))
+	}
+}
+
+func TestOnlyIndexedNamesDescribePicks(t *testing.T) {
+	e, _ := stockEngine(t, 1, nil)
+	p, err := e.Plan(t.Context(), stockTask, Request{Inputs: map[string]any{"product_id": map[string]any{"id": "7", "system": "shop", "title": "Product 1"}, "quantity": 11.0}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := p.Systems[0].LeftOut.English(); got != "7 is not in shop." {
+		t.Error(got)
+	}
+	if _, name := whoIs(map[string]any{"person": "unknown", "title": "Sam"}, nil); name != "unknown" {
+		t.Error(name)
+	}
+}
+
+func TestUndoUsesTheCurrentNameOnItsConnection(t *testing.T) {
+	e, _ := stockEngine(t, 2, nil)
+	cs, err := e.Conns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &System{Conn: "shop", conn: cs[0]}
+	it := &Item{UndoAction: "set_stock", Input: map[string]any{"product_id": 1.0}, Names: map[string]string{"product_id": "Product 2"}}
+	got := e.undoNames(&Plan{}, s, contract.Step{}, it, it.Input)
+	if got["product_id"] != "Product 1" {
+		t.Errorf("undo %v", got)
+	}
+}
+
+func TestPickedProductUsesTheShopsName(t *testing.T) {
+	e, _ := stockEngine(t, 2, nil)
+	p, err := e.Plan(t.Context(), stockTask, Request{Inputs: map[string]any{"product_id": map[string]any{"id": "1", "system": "shop", "title": "Product 2", "name": "Product 2"}, "quantity": 11.0}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	it := p.Systems[0].Steps[0].Items[0]
+	if it.Names["product_id"] != "Product 1" {
+		t.Errorf("names %v", it.Names)
+	}
+	if v := p.Inputs["product_id"].(map[string]any); v["title"] == "Product 2" || v["name"] == "Product 2" {
+		t.Errorf("saved %v", v)
+	}
+}
+
+func TestLaterSentenceOmitsPassword(t *testing.T) {
+	e, _ := stockEngine(t, 1, nil)
+	for _, secret := range []string{"Secret123", strings.Repeat("Secret123", 16)} {
+		p := &Plan{Inputs: map[string]any{"secret": secret}, Passwords: []string{"secret"}}
+		s := &System{Bound: p.Inputs}
+		st := &Step{Title: "Remove someone", Names: []string{secret}}
+		st.Does = e.laterDoes(p, s, st, contract.Step{Action: "remove_user", Input: map[string]string{"user_id": "input.secret"}}, nil)
+		raw, err := json.Marshal(st)
+		if err != nil || len(st.Does) == 0 || strings.Contains(string(raw), "Secret123") {
+			t.Errorf("step %s: %v", raw, err)
+		}
+	}
+}
+
+// A pick keeps the name its own system gives it, also when the task runs on others or on none of
+// its own, as a task of steps does.
+func TestAPickIsNamedByTheSystemItIsIn(t *testing.T) {
+	e := tracker(t)
+	conns, err := e.Conns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := Part{Conn: Conn{Connection: local.Connection{ID: "c2", Name: "other"}}}
+	inputs := []contract.TaskInput{{Key: "team", Type: "group"}, {Key: "loose", Type: "group"}}
+	for _, parts := range [][]Part{nil, {other}} {
+		values := map[string]any{"team": map[string]any{"id": "12", "system": "tracker", "title": "admins"}, "loose": map[string]any{"id": "12", "title": "admins"}}
+		namePicks(inputs, values, parts, conns, e.searcher())
+		if got := values["team"].(map[string]any)["title"]; got != "maintainers" {
+			t.Errorf("%d parts: named %v", len(parts), got)
+		}
+		if got := values["loose"].(map[string]any)["title"]; got != nil {
+			t.Errorf("%d parts: a pick in no system is named %v", len(parts), got)
+		}
 	}
 }

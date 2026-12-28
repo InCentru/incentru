@@ -200,7 +200,10 @@ type Item struct {
 	// Names are what a person calls the things the input holds by an id, by input.
 	Names map[string]string `json:"names,omitempty"`
 	// Same says the system already is as the change would make it, so it is not made.
-	Same     bool     `json:"same,omitempty"`
+	Same bool `json:"same,omitempty"`
+	// Anyway says the change is made although it is Same, because a later step of the job reads
+	// what it gives. It counts as a change, so the person is asked for it.
+	Anyway   bool     `json:"anyway,omitempty"`
 	Problems []string `json:"problems,omitempty"`
 	// Warnings are what the person should know before they say OK; the item runs all the same.
 	Warnings []i18n.Msg `json:"warnings,omitempty"`
@@ -260,6 +263,9 @@ const (
 	StateCancelled = "cancelled"
 )
 
+// Idle says the item's change is not made, because the system already is as it would make it.
+func (it *Item) Idle() bool { return it.Same && !it.Anyway }
+
 // Changes counts the changes the plan makes: the items of steps that change something and
 // run, without those that are already so, and the steps worked out when they run.
 func (p *Plan) Changes() (changes, systems int) {
@@ -274,7 +280,7 @@ func (p *Plan) Changes() (changes, systems int) {
 				n += max(1, len(st.Names))
 			} else {
 				for _, it := range st.Items {
-					if !it.Same {
+					if !it.Idle() {
 						n++
 					}
 				}
@@ -286,6 +292,18 @@ func (p *Plan) Changes() (changes, systems int) {
 		}
 	}
 	return changes, len(in)
+}
+
+// markAnyway marks the changes that are made although they are already so, for what later steps
+// read of them.
+func (p *Plan) markAnyway() {
+	for _, s := range p.Systems {
+		for _, st := range s.Steps {
+			for _, it := range st.Items {
+				it.Anyway = it.Same && (readsOut(s.steps(), st.Key) || p.takesOut(s))
+			}
+		}
+	}
 }
 
 // Nothing says there is nothing left to change, because the systems already are as the plan
@@ -472,8 +490,18 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 			delete(checked, k)
 		}
 	}
+	conns, err := from.conns()
+	if err != nil {
+		return nil, err
+	}
+	namePicks(d.Inputs, checked, d.Parts, conns, from.searcher)
 	if d.Every {
 		d.byName(checked)
+	}
+	// The name the AI tool gave the job shows only in the job's description. Approvals, runs and
+	// notifications don't use it, since it can say something other than what the job does.
+	if d.Written != nil {
+		d.Title = WrittenTitle
 	}
 	searcher := from.searcher
 	p := &Plan{ID: newID(), Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
@@ -528,6 +556,9 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 				}
 			}
 		}
+	}
+	if d.Written != nil {
+		p.markAnyway()
 	}
 	changes, _ := p.Changes()
 	p.Report = changes == 0 && !slices.ContainsFunc(p.Systems, func(s *System) bool {

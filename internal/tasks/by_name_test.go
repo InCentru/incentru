@@ -68,11 +68,11 @@ func TestAPickedThingIsSentByItsNameOrNumber(t *testing.T) {
 		"a typed number is not an id":        {"issue", "7", "7"},
 		"the same id in the other list":      {"merge", pick("12", "issue", "Fix the link"), "40"},
 		"the same id in two lists, by title": {"any", pick("12", "issue", "Fix the link"), "40"},
-		"the same id in two lists, renamed":  {"any", pick("12", "issue", "Old title"), "left out: Old title is not in tracker."},
+		"the same id in two lists, renamed":  {"any", pick("12", "issue", "Old title"), "left out: 12 is not in tracker."},
 		"several":                            {"several", []any{pick("12", "issue", "Broken link"), "9"}, "[7 9]"},
 		"without a number":                   {"issue", pick("20", "issue", "No number"), "left out: No number has no number or short name in what incentru found in tracker. Refresh the system, then pick it again."},
-		"no longer there":                    {"issue", pick("99", "issue", "Gone"), "left out: Gone is not in tracker."},
-		"of another system":                  {"issue", map[string]any{"id": "12", "system": "blog", "kind": "issue", "title": "Broken link"}, "left out: Broken link is in another system."},
+		"no longer there":                    {"issue", pick("99", "issue", "Gone"), "left out: 99 is not in tracker."},
+		"of another system":                  {"issue", map[string]any{"id": "12", "system": "blog", "kind": "issue", "title": "Broken link"}, "left out: 12 is in another system."},
 	} {
 		p, err := e.Plan(context.Background(), "action:tracker:change", Request{Inputs: map[string]any{c.input: c.given}}, nil)
 		if err != nil {

@@ -16,11 +16,18 @@ import (
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/fileutil"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/secrets"
 )
 
 // PrefixWritten starts the id of a task an AI tool wrote, until the person saves it as their own.
 const PrefixWritten = "written:"
+
+// WrittenMsg is what a task an AI tool wrote is called in approvals, runs and notifications.
+func WrittenMsg() i18n.Msg { return i18n.F("A job from your AI tool") }
+
+// WrittenTitle is WrittenMsg in English.
+var WrittenTitle = WrittenMsg().English()
 
 // Limits on the tasks AI tools write.
 const (

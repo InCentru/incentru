@@ -11,6 +11,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"cel.dev/cel-go/common/ast"
+	"cel.dev/cel-go/common/operators"
 	"github.com/InCentru/incentru/contract"
 )
 
@@ -425,4 +427,47 @@ func quoted(keys []string) string {
 // does not use may be left out.
 func EvalTask(expr string, vars map[string]any) (any, error) {
 	return evaluate(expr, vars)
+}
+
+// RequiredPicks lists inputs a condition directly requires to be found.
+// Follow only AND, since a negation or alternative can allow a missing pick.
+func RequiredPicks(when string) []string {
+	if when == "" {
+		return nil
+	}
+	e, err := env()
+	if err != nil {
+		return nil
+	}
+	a, issues := e.Parse(when)
+	if issues.Err() != nil {
+		return nil
+	}
+	var out []string
+	var visit func(ast.Expr)
+	visit = func(x ast.Expr) {
+		if x.Kind() == ast.CallKind && x.AsCall().FunctionName() == operators.LogicalAnd {
+			for _, arg := range x.AsCall().Args() {
+				visit(arg)
+			}
+			return
+		}
+		if x.Kind() != ast.SelectKind || x.AsSelect().IsTestOnly() || x.AsSelect().FieldName() != "found" {
+			return
+		}
+		pick := x.AsSelect().Operand()
+		if pick.Kind() != ast.SelectKind {
+			return
+		}
+		root := pick.AsSelect().Operand()
+		if root.Kind() != ast.IdentKind || root.AsIdent() != "input" {
+			return
+		}
+		key := pick.AsSelect().FieldName()
+		if !slices.Contains(out, key) {
+			out = append(out, key)
+		}
+	}
+	visit(a.NativeRep().Expr())
+	return out
 }

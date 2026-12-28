@@ -8,7 +8,6 @@ import (
 	"errors"
 	"maps"
 	"net/http"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -19,6 +18,7 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/desktop"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
@@ -60,7 +60,7 @@ func (o *nodeOps) taskFinished(r *tasks.Run) {
 	if len(r.Made) > 0 {
 		body += " " + i18n.Tc(ctx, "The first passwords are ready: open incentru to see them.")
 	}
-	_ = desktop.Notify(r.Plan.Title, body, "")
+	_ = desktop.Notify(o.taskTitle(ctx, r.Plan), body, "")
 }
 
 // runDue starts the tasks whose time has come while the Client runs.
@@ -392,21 +392,14 @@ func stageSteps(lang string, d tasks.Def) []client.TaskFormSystem {
 	return out
 }
 
-// found matches a condition's look at whether an input picks something.
-var found = regexp.MustCompile(`(!\s*)?\binput\.([A-Za-z0-9_]+)\.found\b`)
-
-// needs are the optional inputs that pick a person or a thing without which a step with this
-// condition never runs.
+// needs lists the optional picks without which the step cannot run.
 func needs(when string, inputs []contract.TaskInput) []string {
-	if strings.Contains(when, "||") || strings.Contains(when, "?") {
-		return nil
-	}
 	var out []string
-	for _, m := range found.FindAllStringSubmatch(when, -1) {
-		if m[1] == "" && !slices.Contains(out, m[2]) && slices.ContainsFunc(inputs, func(in contract.TaskInput) bool {
-			return in.Key == m[2] && !in.Required && contract.IsIndexKind(in.Type)
+	for _, key := range connector.RequiredPicks(when) {
+		if slices.ContainsFunc(inputs, func(in contract.TaskInput) bool {
+			return in.Key == key && !in.Required && contract.IsIndexKind(in.Type)
 		}) {
-			out = append(out, m[2])
+			out = append(out, key)
 		}
 	}
 	return out
@@ -556,8 +549,8 @@ func (o *nodeOps) cutViews(ctx context.Context, p *tasks.Plan) []string {
 
 // taskTitle is the plan's task's title in the person's language.
 func (o *nodeOps) taskTitle(ctx context.Context, p *tasks.Plan) string {
-	t := texts{lang: i18n.From(ctx), own: strings.HasPrefix(p.Task, tasks.PrefixOwn) || strings.HasPrefix(p.Task, tasks.PrefixWritten)}
-	if !t.own && !strings.HasPrefix(p.Task, tasks.PrefixRecipe) && len(p.Systems) > 0 {
+	t := texts{lang: i18n.From(ctx), own: strings.HasPrefix(p.Task, tasks.PrefixOwn)}
+	if !t.own && !strings.HasPrefix(p.Task, tasks.PrefixRecipe) && !strings.HasPrefix(p.Task, tasks.PrefixWritten) && len(p.Systems) > 0 {
 		t.module = o.moduleOf(p.Systems[0].Connector)
 	}
 	return t.of(p.Title)
@@ -620,7 +613,7 @@ func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskS
 			}
 			for _, it := range st.Items {
 				iv := client.TaskItemView{ID: it.ID, State: it.State, Preview: translatePreview(it.Preview, lang, t.fn()),
-					Problems: it.Problems, Message: it.Message, Due: it.Due, CanUndo: it.CanUndo(), Unchanged: it.Unchanged, Same: it.Same}
+					Problems: it.Problems, Message: it.Message, Due: it.Due, CanUndo: it.CanUndo(), Unchanged: it.Unchanged, Same: it.Idle()}
 				for _, w := range it.Warnings {
 					iv.Problems = append(slices.Clone(iv.Problems), w.In(lang, words))
 				}

@@ -314,6 +314,10 @@ func judge(p *Plan, err error, in rowInputs) ListRow {
 // shownBy are the changes of the LDAP connector whose previews show everything they set.
 var shownBy = []string{"unlock", "enable", "disable", "modify", "group_add_member", "group_remove_member"}
 
+// namesPerson matches preview rows that show the name of the person an input gives by an id. Two
+// people can have the same name, so equal rows don't say that it is the same person.
+var namesPerson = regexp.MustCompile(`\bget\(before, *['"]person['"]|\bbefore\.person\b`)
+
 // showsAll says the preview of a change shows every value the input sets, so when none of those
 // differs the change changes nothing.
 func showsAll(c connector.Connector, action string, in map[string]any) bool {
@@ -330,6 +334,9 @@ func showsAll(c connector.Connector, action string, in map[string]any) bool {
 		return true // a connector written in Go shows all it sets
 	}
 	if a == nil || a.Preview == nil || a.Preview.Read == "" {
+		return false
+	}
+	if namesPerson.MatchString(a.Preview.Rows) {
 		return false
 	}
 	for k, v := range in {
