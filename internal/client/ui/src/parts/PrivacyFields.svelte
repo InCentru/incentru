@@ -52,7 +52,7 @@
     switch (rule) {
       case "never": return t("left out");
       case "standin": return "[" + word + " 1]";
-      case "hints": return isText(r) ? "[text 1]" : "[" + word + " 1] · " + (r.kind === "email" ? t("public or throwaway mail, looks random") : t("looks random"));
+      case "hints": return isText(r) ? "[text 1]" : "[" + word + " 1] · " + (r.kind === "email" ? t("mail provider type, login shape, possible signs of spam") : t("shape, length, possible signs of spam"));
       case "summary": return p.lm.set ? t("a summary written on this computer") : t("the placeholder: no local model");
       case "record": return t("the text, people as placeholders");
       default: return t("the value as it is");

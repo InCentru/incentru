@@ -4,6 +4,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Hidden, with hints includes possible signs of spam sign-ups.** If you already chose hints, your AI tool
+  now also hears when a value contains a promotional word, a display name is missing or matches the login,
+  or several accounts were made within minutes at similar mail providers. The word itself stays on your
+  machine. These signs are not proof. The AI tool is asked to show you the list and ask before removing
+  or blocking anyone. Hidden stays unchanged, and no preset turns hints on.
+
 - **An AI tool hears at once that it made up a placeholder.** A change, a task or a workflow whose input holds one that
   incentru never gave in the session, such as `[email 99]`, is refused before you are asked to approve it. A page for you
   is still kept, and the AI tool is told what you will see in brackets, also for made-up kinds such as
