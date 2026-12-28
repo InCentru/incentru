@@ -460,6 +460,10 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 			continue
 		}
 		s.now = r.Plan.Created
+		if s.List != nil {
+			failed = e.runListStep(r, s) || failed
+			continue
+		}
 		if s.conn.C == nil {
 			if err := e.attach(s); err != nil {
 				e.stopSystem(s, i18n.F("%s is no longer set up on this computer.", i18n.V(s.Conn)))
@@ -468,7 +472,7 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 			}
 		}
 		if s.Later {
-			if ready, f := e.runLater(r, s); !ready {
+			if ready, f := e.runLater(ctx, r, s); !ready {
 				failed = failed || f
 				_ = e.save(r)
 				continue
@@ -663,7 +667,13 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 			continue
 		}
 		it.State, it.Started = StateRunning, e.cfg.Now()
-		_ = e.save(r)
+		if err := e.save(r); err != nil && st.Changes {
+			// Without a record nobody could tell later that the change was made.
+			it.State, it.Ended = StateFailed, e.cfg.Now()
+			it.Note = note(i18n.F("Not done: this computer could not keep a record of the run first (%s).", i18n.V(err.Error())))
+			failed = true
+			continue
+		}
 		in, pw := e.sent(r, s, cs, it.Input)
 		out, msg := e.call(ctx, s, in, st.Action, false, r.info(it.ID, r.By))
 		if pw != "" {
@@ -726,10 +736,7 @@ func readsOut(specs []contract.Step, key string) bool {
 
 // takesOut says a later step of an own task takes a detail or a list from what s gives.
 func (p *Plan) takesOut(s *System) bool {
-	return s.Stage != "" && slices.ContainsFunc(p.Systems, func(x *System) bool {
-		return x.Each != nil && x.Each.Step == s.Stage ||
-			slices.ContainsFunc(x.Given, func(g Given) bool { return g.From != nil && g.From.Step == s.Stage })
-	})
+	return s.Stage != "" && slices.ContainsFunc(p.Systems, func(x *System) bool { return x.TakesFrom(s.Stage) })
 }
 
 // saysUnchanged says an action's output reports that it changed nothing: "changed" is false.

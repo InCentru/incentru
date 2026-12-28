@@ -86,7 +86,7 @@ func (s *System) rows(p *Plan, now time.Time, source func(step string) *System) 
 	}
 	seen, ok := out, true
 	if len(s.Each.Where) > 0 || p.ByCarry {
-		seen, ok = p.copyOf(src, out)
+		seen, ok = p.seenOf(src, out)
 	}
 	if !ok {
 		s.Blocked = note(i18n.F("The task changed since it was planned."))

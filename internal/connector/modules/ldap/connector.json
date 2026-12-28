@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 15,
+  "language": 21,
   "kind": "builtin",
   "key": "ldap",
   "name": "LDAP and Active Directory",
@@ -195,12 +195,14 @@
       "input_schema": {
         "properties": {
           "filter": {
+            "x-query": "ldap",
             "title": "Filter",
             "description": "an LDAP filter, such as (&(objectClass=person)(sn=Example)), with values escaped",
             "default": "(objectClass=*)",
             "type": "string"
           },
           "base_dn": {
+            "x-query": "dn",
             "title": "Where to search",
             "description": "where to search; the connection's base_dn when not given",
             "type": "string"
@@ -279,6 +281,7 @@
       "input_schema": {
         "properties": {
           "dn": {
+            "x-query": "dn",
             "title": "Full name (DN)",
             "description": "the new entry's DN, such as CN=Ann Example,OU=People,DC=example,DC=org",
             "type": "string"
@@ -310,6 +313,7 @@
       "input_schema": {
         "properties": {
           "dn": {
+            "x-query": "dn",
             "title": "Full name (DN)",
             "description": "the entry to change, such as CN=Ann Example,OU=People,DC=example,DC=org",
             "type": "string"
@@ -356,6 +360,7 @@
       "input_schema": {
         "properties": {
           "dn": {
+            "x-query": "dn",
             "title": "Full name (DN)",
             "description": "the entry, such as CN=Ann Example,OU=People,DC=example,DC=org",
             "type": "string"
@@ -374,11 +379,13 @@
       "input_schema": {
         "properties": {
           "dn": {
+            "x-query": "dn",
             "title": "Full name (DN)",
             "description": "the entry to move, such as CN=Ann Example,OU=People,DC=example,DC=org",
             "type": "string"
           },
           "new_parent_dn": {
+            "x-query": "dn",
             "title": "Move into",
             "description": "the container to move it into, such as OU=Former staff,DC=example,DC=org",
             "type": "string"
@@ -399,6 +406,7 @@
       "input_schema": {
         "properties": {
           "dn": {
+            "x-query": "dn",
             "title": "Person",
             "x-help": "Search by name or email address.",
             "x-kind": "person",
@@ -425,6 +433,7 @@
       "input_schema": {
         "properties": {
           "dn": {
+            "x-query": "dn",
             "title": "Person",
             "x-help": "Search by name or email address.",
             "x-kind": "person",
@@ -446,6 +455,7 @@
       "input_schema": {
         "properties": {
           "dn": {
+            "x-query": "dn",
             "title": "Person",
             "x-help": "Search by name or email address.",
             "x-kind": "person",
@@ -467,6 +477,7 @@
       "input_schema": {
         "properties": {
           "dn": {
+            "x-query": "dn",
             "title": "Person",
             "x-help": "Search by name or email address.",
             "x-kind": "person",
@@ -488,6 +499,7 @@
       "input_schema": {
         "properties": {
           "member_dn": {
+            "x-query": "dn",
             "title": "Person",
             "x-help": "Search by name or email address.",
             "x-kind": "person",
@@ -496,6 +508,7 @@
             "type": "string"
           },
           "group_dn": {
+            "x-query": "dn",
             "title": "Group",
             "x-help": "Search by the group's name.",
             "x-kind": "group",
@@ -524,6 +537,7 @@
       "input_schema": {
         "properties": {
           "member_dn": {
+            "x-query": "dn",
             "title": "Person",
             "x-help": "Search by name or email address.",
             "x-kind": "person",
@@ -532,6 +546,7 @@
             "type": "string"
           },
           "group_dn": {
+            "x-query": "dn",
             "title": "Group",
             "x-help": "Search by the group's name.",
             "x-kind": "group",
@@ -571,6 +586,7 @@
             "type": "string"
           },
           "base_dn": {
+            "x-query": "dn",
             "title": "Where to search",
             "description": "where to search; the connection's base_dn when not given",
             "type": "string"
@@ -617,8 +633,8 @@
           "login": {"title": "Login", "x-help": "The name they sign in with, such as ann.example.", "description": "the login (uid, or sAMAccountName in Active Directory), which nobody may have yet", "type": "string"},
           "email": {"title": "Email address", "x-help": "Their work address.", "description": "the email address, which nobody may have yet", "type": "string"},
           "password": {"title": "First password", "x-help": "The password they first sign in with.", "description": "the first password", "type": "string"},
-          "like_dn": {"title": "Colleague", "x-help": "The account goes in the same place as theirs.", "x-kind": "person", "x-field": "id", "description": "a colleague's account, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"},
-          "parent_dn": {"title": "Place", "x-help": "Leave it empty to put them with their colleague, or where most people are.", "x-more": true, "description": "the container to put the account in, such as OU=People,DC=example,DC=org", "type": "string"}
+          "like_dn": {"x-query": "dn", "title": "Colleague", "x-help": "The account goes in the same place as theirs.", "x-kind": "person", "x-field": "id", "description": "a colleague's account, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"},
+          "parent_dn": {"x-query": "dn", "title": "Place", "x-help": "Leave it empty to put them with their colleague, or where most people are.", "x-more": true, "description": "the container to put the account in, such as OU=People,DC=example,DC=org", "type": "string"}
         },
         "required": ["first_name", "login", "password"]
       },
@@ -640,11 +656,13 @@
       "input_schema": {
         "properties": {
           "dn": {
+            "x-query": "dn",
             "title": "Entry to copy (DN)",
             "description": "the entry to copy, such as CN=Ann Example,OU=People,DC=example,DC=org",
             "type": "string"
           },
           "new_dn": {
+            "x-query": "dn",
             "title": "New full name (DN)",
             "description": "the new entry's DN, such as CN=Ann Example,OU=People,DC=example,DC=org",
             "type": "string"

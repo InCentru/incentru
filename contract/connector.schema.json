@@ -47,7 +47,8 @@
         17,
         18,
         19,
-        20
+        20,
+        21
       ]
     },
     "host": {
@@ -1529,7 +1530,7 @@
         },
         "input_schema": {
           "type": "object",
-          "description": "A JSON Schema object describing the action's input. A form shows the properties in the order written here. For the form, a property may carry title (its label, a few words), x-help (help for people; the description otherwise), x-options (an object that names the values of an enum, its own or its items', for people), x-kind (pick the value from the index: person or another index kind, or a list of kinds other than person), x-list (the label of the index list to pick from), x-field (which value of the picked thing to use: id, email or login; email for people, id otherwise; from language 18, for anything but a person, also title or ref), x-within (language 19: the key of another input of the action, which holds what the picked thing is inside, such as the repository of an issue), x-more (true puts it under More options, false keeps it out) and x-long (true for a text of several lines). AI tools see none of these."
+          "description": "A JSON Schema object describing the action's input. A form shows the properties in the order written here. For the form, a property may carry title (its label, a few words), x-help (help for people; the description otherwise), x-options (an object that names the values of an enum, its own or its items', for people), x-kind (pick the value from the index: person or another index kind, or a list of kinds other than person), x-list (the label of the index list to pick from), x-field (which value of the picked thing to use: id, email or login; email for people, id otherwise; from language 18, for anything but a person, also title or ref), x-within (language 19: the key of another input of the action, which holds what the picked thing is inside, such as the repository of an issue), x-more (true puts it under More options, false keeps it out) x-long (true for a text of several lines) and x-query (language 21: the text is a query or a name with a grammar of its own: ldap for an LDAP filter, dn for a distinguished name, sql for a statement; a task escapes the values it puts in one). AI tools see none of these."
         },
         "output_schema": {
           "type": "object",
@@ -1623,6 +1624,16 @@
         "expert": {
           "type": "boolean",
           "description": "The action asks for something only a specialist knows, such as a raw request or a query, so it is shown apart from the everyday ones. Language 10."
+        },
+        "at_once": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8,
+          "description": "How many of the action may run at the same time in a task that goes through a list; 1 when it is not given. Language 21."
+        },
+        "makes": {
+          "type": "boolean",
+          "description": "The action makes something new. Give it only where the key does not say so: one named create or add, or whose name starts with create_, does. Language 21; not for read_only actions."
         }
       },
       "additionalProperties": false
