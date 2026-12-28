@@ -6,6 +6,7 @@ package tasks
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -55,7 +56,7 @@ func (e *Engine) namesFor(p *Plan, s *System, cs contract.Step, item any, in map
 		name := ""
 		expr = source(expr)
 		if m := fromInput.FindStringSubmatch(expr); m != nil && itself.MatchString(m[2]) {
-			name = s.boundName(p, m[1], searcher)
+			name = s.boundName(m[1])
 		} else if m := fromItem.FindStringSubmatch(expr); m != nil && (m[1] == "" || tellsApart.MatchString(m[1])) {
 			name = nameOfItem(item, snap)
 		} else if m := fromStep.FindStringSubmatch(expr); m != nil && tellsApart.MatchString(m[2]) && p.Person != nil && s.findsNew(m[1]) {
@@ -75,22 +76,12 @@ func (e *Engine) namesFor(p *Plan, s *System, cs contract.Step, item any, in map
 }
 
 // boundName is the name of the person or thing the system's input k is, or "".
-func (s *System) boundName(p *Plan, k string, searcher *index.Searcher) string {
+func (s *System) boundName(k string) string {
 	b, _ := s.Bound[k].(map[string]any)
 	for _, f := range []string{"name", "title"} {
 		if n, _ := b[f].(string); n != "" {
 			return n
 		}
-	}
-	if s.Stage != "" {
-		return "" // the plan's inputs are the whole task's, not this step's
-	}
-	picked, _ := p.Inputs[k].(map[string]any)
-	if t, _ := picked["title"].(string); t != "" {
-		return t
-	}
-	if id, _ := picked["person"].(string); id != "" && searcher != nil && searcher.People.ByID[id] != nil {
-		return searcher.People.ByID[id].Name
 	}
 	return ""
 }
@@ -226,6 +217,10 @@ func (e *Engine) undoNames(p *Plan, s *System, cs contract.Step, it *Item, in ma
 		if id == "" {
 			continue
 		}
+		// Prefer the current name on this system over one saved with the run.
+		if out[k] != "" {
+			continue
+		}
 		if n := it.Names[k]; n != "" && preview.Text(it.Input[k]) == id {
 			out[k] = n
 			continue
@@ -284,6 +279,10 @@ func (e *Engine) change(p *Plan, s *System, cs contract.Step, title string, in m
 // laterDoes says what a step that is worked out when it runs will do, one sentence for each item
 // it is known to go through, or one without them. names are those items' names.
 func (e *Engine) laterDoes(p *Plan, s *System, st *Step, cs contract.Step, results map[string]any) []i18n.Msg {
+	values := p.passwordValues()
+	for i, name := range st.Names {
+		st.Names[i] = redactString(name, values)
+	}
 	each, names := st.each, st.Names
 	if len(names) == 0 {
 		each, names = []any{nil}, []string{""}
@@ -306,6 +305,13 @@ func (e *Engine) laterDoes(p *Plan, s *System, st *Step, cs contract.Step, resul
 			}
 		}
 		known := e.namesFor(p, s, cs, item, in)
+		// Remove secrets before the preview shortens long values.
+		if len(values) > 0 {
+			in = redact(in, values).(map[string]any)
+			for k, n := range known {
+				known[k] = redactString(n, values)
+			}
+		}
 		enough := true
 		a := s.action(cs.Action)
 		for _, k := range missing {
@@ -323,6 +329,11 @@ func (e *Engine) laterDoes(p *Plan, s *System, st *Step, cs contract.Step, resul
 			out = append(out, i18n.F("%s: %s", i18n.M(st.Title), i18n.V(name)))
 		default:
 			return nil
+		}
+	}
+	if len(values) > 0 {
+		for i, m := range out {
+			out[i] = m.Map(func(v string) string { return redactString(v, values) })
 		}
 	}
 	return out
@@ -350,4 +361,62 @@ func evalOne(expr string, vars map[string]any) (any, error) {
 		return nil, fmt.Errorf("not known yet: %w", err)
 	}
 	return in["v"], nil
+}
+
+// namePicks replaces display text on picked inputs with names from the index.
+// A title can distinguish records with the same id in different lists, but
+// only a matching record can supply the name shown to the person. A pick that says its system is
+// looked up there, among conns, also when the task doesn't run on it. Any other pick is looked up
+// on the system of the task's only part.
+func namePicks(inputs []contract.TaskInput, values map[string]any, parts []Part, conns []Conn, searcher *index.Searcher) {
+	for _, in := range inputs {
+		if !contract.IsIndexKind(in.Type) {
+			continue
+		}
+		name := func(v any) any {
+			picked, ok := v.(map[string]any)
+			if !ok {
+				return v
+			}
+			clean := maps.Clone(picked)
+			delete(clean, "name")
+			delete(clean, "title")
+			if in.Type == index.KindPerson {
+				if person := personOf(picked, searcher); person != nil {
+					clean["title"] = person.Name
+				}
+				return clean
+			}
+			system, _ := picked["system"].(string)
+			look := conns
+			if system == "" {
+				if len(parts) != 1 {
+					return clean
+				}
+				look = []Conn{parts[0].Conn}
+			}
+			for _, c := range look {
+				if elsewhere(picked, c) {
+					continue
+				}
+				things := thingsOf(in, picked, snapOf(searcher, c))
+				if len(things) == 1 && things[0].title != "" {
+					clean["title"] = things[0].title
+				}
+				break
+			}
+			return clean
+		}
+		if v, ok := values[in.Key]; ok {
+			if list, ok := v.([]any); ok {
+				named := slices.Clone(list)
+				for i, item := range list {
+					named[i] = name(item)
+				}
+				values[in.Key] = named
+			} else {
+				values[in.Key] = name(v)
+			}
+		}
+	}
 }

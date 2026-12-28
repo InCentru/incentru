@@ -20,6 +20,7 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/copies"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/tasks"
@@ -542,15 +543,21 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		otherwise = writtenWaits
 	}
 	if changes > 0 && (s.mustHold() || alwaysApprove || d.Written != nil) {
-		if d.Own != nil {
+		if d.Written != nil {
+			d.Title = plan.Title
+		} else if d.Own != nil {
 			d = hiddenDef(d, s.ownWords())
 		}
 		fill := func(c *approval.Change) {
 			c.Task = d.Title
-			if d.Own == nil && d.Written == nil {
-				c.Title = d.Title // a title a person or an AI tool wrote can hold a name
+			if d.Own == nil || d.Written != nil {
+				c.Title = d.Title // the title of a person's own task can hold a name
 			}
 			c.Preview = &approval.Preview{Summary: s.table.HideKnown(d.Title + ": " + plan.Summary())}
+			if d.Written != nil {
+				m := i18n.F("%s: %s", tasks.WrittenMsg(), plan.SummaryMsg())
+				c.Preview.SummaryMsg = &m // it holds no values
+			}
 			if m := plan.AtMsg(); m != nil {
 				c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
 			}
@@ -574,7 +581,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 						}
 					}
 					for _, it := range st.Items {
-						if it.Same {
+						if it.Idle() {
 							continue
 						}
 						if it.Preview != nil {

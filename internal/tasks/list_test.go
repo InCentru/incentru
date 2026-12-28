@@ -516,3 +516,51 @@ func TestAnUndoWhoseProcessEndedIsSettledFromTheRuns(t *testing.T) {
 		t.Fatalf("%s: %+v", got.State, got.Rows)
 	}
 }
+
+func TestWritesAlreadySoAtPlanning(t *testing.T) {
+	for _, mode := range []string{"changed", "scheduled"} {
+		t.Run(mode, func(t *testing.T) {
+			store, _, _ := joiningStore(t)
+			e, room := stockEngine(t, 1, store)
+			ctx := context.Background()
+			now := time.Now()
+			e.cfg.Now = func() time.Time { return now }
+			p, err := e.Plan(ctx, stockTask, Request{Inputs: map[string]any{"product_id": "1", "quantity": 10.0}}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !p.Nothing() {
+				t.Fatal("expected unchanged stock")
+			}
+			var at time.Time
+			if mode == "scheduled" {
+				at = now.Add(time.Hour)
+			} else {
+				p.Task = PrefixWritten + "stock"
+				room.stock["1"] = 9
+			}
+			r, err := e.Start(ctx, p.ID, By{}, at)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if mode == "scheduled" {
+				now = at.Add(time.Second)
+				if err := e.Due(ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
+			r = wait(t, e, r.ID)
+			it := r.Plan.Systems[0].Steps[0].Items[0]
+			if len(room.changes()) != 0 {
+				t.Errorf("sent %v", room.changes())
+			}
+			if mode == "scheduled" {
+				if !it.Unchanged || it.UndoAction != "" {
+					t.Errorf("scheduled item: %+v", it)
+				}
+			} else if it.State != StateFailed || it.Note == nil || !strings.Contains(strings.ToLower(it.Note.English()), "run the job again") {
+				t.Errorf("expected another run: %+v", it)
+			}
+		})
+	}
+}

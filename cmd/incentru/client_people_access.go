@@ -145,7 +145,8 @@ func (o *nodeOps) PeopleAccess(ctx context.Context, q client.PeopleAccessQuery) 
 			}
 			row.Cells = append(row.Cells, client.AccessCell{System: c.Snap.ConnName, Account: c.Key(), Login: cmp.Or(c.Account.Login, c.Account.Email),
 				On: c.On, Admin: c.Admin, AdminBy: c.AdminBy, TwoStep: c.Account.TwoStep, LastSignIn: c.Account.LastSignIn,
-				Outside: c.Outside, Left: c.Left, Fine: c.Fine, Found: t.Found(q.Filter, r, c, aq.Now)})
+				Outside: c.Outside, Left: c.Left, Fine: c.Fine,
+				Found: (len(q.Systems) == 0 || slices.Contains(q.Systems, c.Snap.ConnName)) && t.Found(q.Filter, r, c, aq.Now)})
 		}
 		if r.Left == access.LeftMissing {
 			for _, id := range r.Person.Maybe {

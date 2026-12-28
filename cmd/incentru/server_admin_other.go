@@ -8,11 +8,10 @@ package main
 import (
 	"context"
 	"io"
-	"os"
 )
 
 // isAdmin reports whether this process may install and change the machine's service.
-func isAdmin() bool { return os.Geteuid() == 0 }
+func isAdmin() bool { return forRoot() }
 
 // adminHow says how to run a command as an administrator.
 const adminHow = "as root (with sudo)"

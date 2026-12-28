@@ -9,7 +9,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"log/slog"
 	"maps"
@@ -21,6 +20,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/masking"
 )
@@ -331,12 +331,7 @@ func saveFieldClasses(dir, id string, c LearnedClasses) (LearnedClasses, error) 
 	if err != nil {
 		return c, err
 	}
-	path := filepath.Join(dir, FieldClassesFile)
-	tmp := fmt.Sprintf("%s.%d.tmp", path, os.Getpid())
-	if err := os.WriteFile(tmp, append(raw, '\n'), 0o600); err != nil {
-		return c, err
-	}
-	return c, os.Rename(tmp, path)
+	return c, fileutil.WriteAtomic(dir, FieldClassesFile, append(raw, '\n'), 0o600)
 }
 
 func later(a, b time.Time) time.Time {

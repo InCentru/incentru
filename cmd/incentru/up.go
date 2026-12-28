@@ -47,6 +47,9 @@ const stateDirHelp = "incentru's state directory (or set INCENTRU_STATE_DIR; def
 const healthWindow = 60 * time.Second
 
 func stateDir(fromFlag string, getenv func(string) string) string {
+	if asOwner != nil && fromFlag == "" && getenv("INCENTRU_STATE_DIR") == "" {
+		return asOwner.dir
+	}
 	return statedir.Find(fromFlag, getenv)
 }
 
@@ -315,7 +318,7 @@ func confirmAfter(ctx context.Context, u *update.Updater, d time.Duration) {
 // user's directory: a staged release is compared with the manifest beside it, and that user can
 // write both.
 func launchStaged(locksFile, directory string, enabled bool, getenv func(string) string, log *slog.Logger) {
-	if othersFolder(directory) {
+	if asOwner != nil || othersFolder(directory) {
 		return
 	}
 	l, err := mergedLocks(locksFile, directory, getenv)
@@ -402,7 +405,7 @@ func lockFile(fromFlag string, getenv func(string) string) (path string, require
 // own locks.
 func mergedLocks(fromFlag, directory string, getenv func(string) string) (locks.Locks, error) {
 	path, required := lockFile(fromFlag, getenv)
-	fromFile, err := locks.Load(path, required)
+	fromFile, err := locks.LoadNamed(path, required)
 	if err != nil {
 		return locks.Locks{}, err
 	}

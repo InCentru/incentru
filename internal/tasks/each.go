@@ -198,7 +198,6 @@ func whoIs(v any, s *index.Searcher) (id, name string) {
 	switch x := v.(type) {
 	case map[string]any:
 		id, _ = x["person"].(string)
-		name, _ = x["title"].(string)
 	case string:
 		name = x
 	}

@@ -6,13 +6,22 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 - **Check a task’s values in one click per system.** Open **Details** to see all the values the task sends.
   The check also shows what the system says undoing the change will do, even with **Details** closed.
-
+- **A job your AI tool wrote never changes anything without your approval.** One that found everything already so
+  runs at once, and if it needs a change after all, incentru doesn't make it and says to run the job again. In
+  approvals, runs and notifications such a job is called "A job from your AI tool", not by the name the AI tool gave it.
+- **A task that runs later looks again** before a change that wasn't needed when you planned it. Undo leaves what was
+  already so as it is.
+- **Check the right account.** Task steps and undo use names from the system they act on.
+  Reassigning a Jira or Redmine issue counts as a change even if both people have the same name. Passwords
+  stay out of step descriptions, and steps for an empty selection keep their tick boxes.
+- **Who has access** ticks accounts only on the systems you chose. Even an empty list tells you
+  which systems cannot report a last sign-in.
 - **On Linux, incentru from the deb and rpm packages works for every user.** The packages make a folder for a server,
   `/var/lib/incentru`, and incentru tried to use it for you too: nothing could be saved, and the app stayed empty. Now
   everybody has their own systems, in `~/.config/incentru`. A command typed once with `sudo` no longer hides them either.
 - **`sudo incentru update` updates a server** and starts the service again with the new version. It goes back to the one
   before when the new one doesn't start. On Linux, a newer package, or the install script run as root, starts a running
-  service again too. See [Update it](docs/servers.md#update-it).
+  service again too, when it replaced the program the service runs. See [Update it](docs/servers.md#update-it).
 - **After an update, every command runs the new version.** `incentru tasks`, `routines`, `checkup` and others ran the
   installed program until now. `incentru version` still names the installed program, and says which version runs.
 - **What you type with `sudo` on a server no longer locks the service out.** After `sudo incentru settings`, `checkup` and
@@ -21,6 +30,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   where that already happened.
 - **Safer with `sudo`.** Root runs a newer release only from a copy of its own, made after it checked the release's
   signature. A link in the service's folder can no longer make root give away a file outside it.
+- **Only the server decides that a new version works.** An AI session root started on a server could confirm a version
+  that was still being tried, and the server then couldn't go back to the one before.
+- **What you type with `sudo` runs as the service's user,** on Linux and macOS, and no longer as root. Somebody who takes
+  over the service's account can't use your next command to become root or to read root's files. Files you name, as in
+  `sudo incentru apply -f` or `data export`, are still opened with your rights. A folder or spreadsheet system that only
+  root can open now says "permission denied": give the service's user access. If a command with `--state-dir` says so
+  about its own files, root made them before: `sudo chown -R USER FOLDER`. See
+  [Your own incentru on the same machine](docs/servers.md#your-own-incentru-on-the-same-machine).
 - What the website, file, mailbox and spreadsheet checks remember stays in the state folder given with `--state-dir`.
   Where one was given, those checks start afresh once, and a file server's key is noted again.
 - **The check step says each change in one sentence, with names.** "Remove Felix Novak from sales" instead of a table of

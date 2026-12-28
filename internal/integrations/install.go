@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -20,6 +19,7 @@ import (
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/marketplace"
+	"github.com/InCentru/incentru/internal/named"
 )
 
 // Result says what an install did.
@@ -180,7 +180,7 @@ func InstallDev(dir, from string) (Result, []connector.Problem, error) {
 	if err != nil {
 		return Result{}, nil, err
 	}
-	fsys := os.DirFS(from)
+	fsys := named.DirFS(from)
 	problems := connector.CheckModule(fsys)
 	if connector.Failed(problems) {
 		return Result{}, problems, fmt.Errorf("the module in %s does not pass the check; nothing was installed", from)
@@ -222,7 +222,7 @@ func InstallDev(dir, from string) (Result, []connector.Problem, error) {
 }
 
 func readCapped(p string, limit int64) ([]byte, error) {
-	f, err := os.Open(p)
+	f, err := named.Open(p)
 	if err != nil {
 		return nil, err
 	}

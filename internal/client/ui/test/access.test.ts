@@ -154,3 +154,11 @@ test("without a main list, nobody found is not said to be nobody", async () => {
   expect(page.textContent).toContain("incentru can't tell yet");
   expect(page.textContent).not.toContain("Nobody who left still has access");
 });
+
+test("an empty list still says which systems cannot report last sign-in", async () => {
+  const systems = view().systems.map((s) => s.system === "Website" ? { ...s, unsaid: ["last_sign_in"] } : s);
+  client(view({ systems, rows: [], total: 0 }));
+  const page = await show("#people/unused");
+  expect(page.textContent).toContain("Nobody here.");
+  expect(page.textContent).toContain("Website doesn't say: last sign-in");
+});

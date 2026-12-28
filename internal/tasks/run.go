@@ -73,6 +73,8 @@ type Run struct {
 	Plan  *Plan  `json:"plan"`
 	By    By     `json:"by"`
 	State string `json:"state"`
+	// ReadOnly stays set across waits, even when a fresh check finds a change.
+	ReadOnly bool `json:"read_only,omitempty"`
 	// At is when a scheduled run starts.
 	At       time.Time `json:"at,omitzero"`
 	Started  time.Time `json:"started,omitzero"`
@@ -250,6 +252,10 @@ func (e *Engine) Start(ctx context.Context, planID string, by By, at time.Time) 
 	}
 	delete(e.plans, planID)
 	r := &Run{ID: newID(), Plan: p, By: by, State: RunRunning}
+	if strings.HasPrefix(p.Task, PrefixWritten) {
+		changes, _ := p.Changes()
+		r.ReadOnly = changes == 0
+	}
 	if later {
 		r.State, r.At = RunScheduled, at
 	}
@@ -258,9 +264,6 @@ func (e *Engine) Start(ctx context.Context, planID string, by By, at time.Time) 
 			for _, it := range st.Items {
 				if it.State == "" {
 					it.State = StatePending
-				}
-				if later {
-					it.Same = false // the system may have changed by then
 				}
 			}
 		}
@@ -597,6 +600,11 @@ func doneResult(specs []contract.Step, st *Step) map[string]any {
 	return stepResult(cs, ok && ran, ran, outs)
 }
 
+// UnapprovedChangeMsg tells the caller how to request a fresh check and approval.
+func UnapprovedChangeMsg() i18n.Msg {
+	return i18n.F("This step needs a change that was not approved. Run the job again.")
+}
+
 // runStep runs one step's items and reports whether it failed.
 func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs contract.Step, results map[string]any) bool {
 	vars := s.vars(results, nil)
@@ -642,6 +650,11 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 		if it.Same && !readsOut(s.steps(), st.Key) && !r.Plan.takesOut(s) {
 			it.State, it.Ended = StateDone, e.cfg.Now()
 			it.Unchanged, it.Note = true, note(i18n.F("Nothing changed: it was already so."))
+			continue
+		}
+		if r.ReadOnly && st.Changes {
+			it.State, it.Ended, it.Note = StateFailed, e.cfg.Now(), note(UnapprovedChangeMsg())
+			failed = true
 			continue
 		}
 		if hasRedacted(it.Input) {
@@ -896,7 +909,7 @@ func (e *Engine) undoRun(ctx context.Context, r *Run, ids []string, previewOnly 
 	for _, s := range r.Plan.Systems {
 		for _, st := range s.Steps {
 			for _, it := range st.Items {
-				if it.State == StateDone && it.UndoAction != "" && named(ids, st, it) {
+				if it.State == StateDone && it.UndoAction != "" && isNamed(ids, st, it) {
 					list = append(list, todo{s, st, it})
 				}
 			}
@@ -989,7 +1002,7 @@ func (r *Run) Stays(ids []string) []UndoStep {
 	for _, s := range r.Plan.Systems {
 		for _, st := range s.Steps {
 			for _, it := range st.Items {
-				if st.Changes && it.State == StateDone && !it.Unchanged && it.UndoAction == "" && named(ids, st, it) {
+				if st.Changes && it.State == StateDone && !it.Unchanged && it.UndoAction == "" && isNamed(ids, st, it) {
 					out = append(out, UndoStep{ID: it.ID, For: s.For, Conn: s.Conn, Title: st.Title, Preview: it.Preview})
 				}
 			}
@@ -998,8 +1011,8 @@ func (r *Run) Stays(ids []string) []UndoStep {
 	return out
 }
 
-// named says ids names the step or its item, or is empty and so means every one.
-func named(ids []string, st *Step, it *Item) bool {
+// isNamed says ids names the step or its item, or is empty and so means every one.
+func isNamed(ids []string, st *Step, it *Item) bool {
 	return len(ids) == 0 || slices.Contains(ids, it.ID) || slices.Contains(ids, st.ID)
 }
 

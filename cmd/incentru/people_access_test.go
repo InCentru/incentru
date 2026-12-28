@@ -34,6 +34,15 @@ func TestExampleOrgShowsWhoLeftAndEveryAdministrator(t *testing.T) {
 		}
 		return v
 	}
+	filtered := look(client.PeopleAccessQuery{Filter: "left", Systems: []string{demoWordPressName}})
+	if len(filtered.Rows) != 1 {
+		t.Fatal(filtered.Rows)
+	}
+	for _, cell := range filtered.Rows[0].Cells {
+		if cell.Found != (cell.System == demoWordPressName) {
+			t.Errorf("wrong account selected: %+v", cell)
+		}
+	}
 	left := look(client.PeopleAccessQuery{Filter: "left"})
 	if left.Main == nil || left.Main.System != demoDirectoryName || left.Main.Chosen || !left.Main.Whole {
 		t.Fatalf("main list: %+v", left.Main)

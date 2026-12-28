@@ -73,3 +73,14 @@ func TestANumberIsOnlyNamedWhereItIsTheId(t *testing.T) {
 		t.Errorf("the order is called %q", got)
 	}
 }
+
+func TestDifferentIDsWithTheSameNameRemainDistinct(t *testing.T) {
+	p := For(Change{Action: "assign", Input: map[string]any{"old_id": "user-a", "new_id": "user-b"}, Names: map[string]string{"old_id": "Sam", "new_id": "Sam"}})
+	p.Build = func(map[string]any) (string, []connector.PreviewRow, error) {
+		return "", []connector.PreviewRow{{Field: "Assignee", HasBefore: true, Before: "user-a", After: "user-b"}}, nil
+	}
+	row := p.Make(map[string]any{}, false, time.Now(), nil).Rows[0]
+	if row.Before == row.After {
+		t.Errorf("different accounts shown as equal: %+v", row)
+	}
+}
