@@ -20,6 +20,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   hand 100 accounts at a time.
 - **Large directories are read faster.** Reading a directory with thousands of people and groups takes about half the
   time, and incentru uses less memory for it and afterwards.
+- **An AI tool can turn a script that reads a file into a task.** It is told how a job asks for something each time it
+  runs, and that you can give a job a file, with a run for each row. A job sent without what it asks for is kept, with a
+  link for you, instead of being refused.
+- **Mistakes in a task's file are named where they are.** Instead of naming a type of the program, incentru says which
+  step or input has the mistake, and what can stand there.
 - **An AI tool hears what to call instead when a call can't work.** On a system without `search` or `discover`, the
   answer names Find and the system's own actions that look things up. An LDAP filter that isn't valid is told how to
   combine conditions, `(&...)`, and a change whose fields are beside `input` is told to put them inside it.

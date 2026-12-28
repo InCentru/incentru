@@ -58,6 +58,8 @@ const writeFormat = `Send the job as ` + "`job`" + ` to run_task:
  "results":{"list":["user_id"]}}
 - system: a connection's name. Steps run in order; one that fails ends the job.
 - Each input has one source: {"always": a value or a placeholder}; {"days_ago": n}, a date counted from the day it runs, so the job works again next time; {"from":{"step":"list","value":"users.email","take":"first" or "all"}}, from what an earlier step gave; {"item": a field}, in a step with each.
+- inputs: what the job asks for every time it runs, used in a step as {"ask":"person"}: "inputs":[{"key":"person","label":"Whose role","type":"person","required":true},{"key":"role","label":"New role","type":"choice"}]. Types: person, text, number, yes_no, date, list, choice (the options are the action's), or another kind of thing such as group, device or order. To try the job, give them in ` + "`inputs`" + ` of run_task.
+- A script that goes through a file of rows becomes a job for one row, with an input for each column it uses, keyed as the column is named. The user gives the job the file (.csv, .xlsx): it runs once for each row, and all rows are checked before anything changes. The job never asks for the file itself.
 - each runs the step once for each thing in a list an earlier step gave, at most 200. where picks: all conditions must hold, and a list as value means any of them. is: is, is_not, contains, contains_not, starts_with, ends_with, empty, not_empty (no value), more_than, less_than, newer_than_days, older_than_days (a number), looks ("number", "random", "word and number", "word", "promotional word"), mail_domain ("public", "disposable", "own"; for an email address).
 - A field in hidden comes to you as placeholders. from and item may use it; a condition on it makes the job one that only the user can run, except looks and mail_domain on a field in hints.
 - results: the fields you get back, by step; [] is all of them. Without it, only the last step's result comes back.
@@ -829,6 +831,21 @@ func (s *server) jobResult(p *tasks.Plan, r *tasks.Run, results map[string][]str
 		out["keep"] = "The user can save this job and run it again without you: " + link + s.place("task")
 	}
 	return withTaint(out, taint)
+}
+
+// jobAsks is the answer for a job sent without something it asks for. The job is kept: the user gives
+// that when they run it.
+func (s *server) jobAsks(d tasks.Def) map[string]any {
+	asks := map[string]any{}
+	for _, in := range d.Inputs {
+		asks[in.Key] = inputSchema(in)
+	}
+	out := map[string]any{"task": d.ID, "inputs": asks,
+		"not_tried": "Nothing was read or changed: the job asks for `inputs`. Give an example of each in run_task, with dry_run, to see what it would do."}
+	if link := s.taskLink(d.ID); link != "" {
+		out["keep"] = "The job is kept as it is. The user gives the inputs, or a file with a row for each run, here: " + link + s.place("task")
+	}
+	return textResult(compactJSON(out), false)
 }
 
 // jobProblem is what the AI tool reads of what went wrong with one item. A step that was sent a

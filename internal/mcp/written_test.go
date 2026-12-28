@@ -183,6 +183,28 @@ func TestAJobWaitsForOneApprovalAndRunsByItsID(t *testing.T) {
 	}
 }
 
+// A job that asks for something can be handed over without an example of it: it is kept, nothing is
+// read, and the AI tool learns what the job asks for.
+func TestAJobIsKeptWithoutWhatItAsksFor(t *testing.T) {
+	cfg, _, j, _ := jobConfig(t)
+	cfg.TaskLink = func(id string) string { return "http://app/#task/" + id }
+	job := `"job":{"name":"Welcome","inputs":[{"key":"new_title","required":true}],"steps":[{"system":"site","action":"write_post","input":{"title":{"ask":"new_title"}}}]}`
+	got := stepSession(t, cfg, initialize, call(2, "run_task", `{"dry_run":true,`+job+`}`), call(3, "run_task", `{`+job+`}`),
+		call(4, "run_task", `{"dry_run":true,"inputs":{"new_title":"Hello"},`+job+`}`))
+	for _, i := range []float64{2, 3} {
+		text, isErr := resultText(t, got[i])
+		if isErr || !strings.Contains(text, `"new_title":{"title":"New title","type":"string"}`) || !strings.Contains(text, "http://app/#task/written:") || !strings.Contains(text, "Nothing was read or changed") {
+			t.Errorf("call %v without the input: %v %s", i, isErr, text)
+		}
+	}
+	if text, isErr := resultText(t, got[4]); isErr || strings.Contains(text, "not_tried") || !strings.Contains(text, `"keep"`) {
+		t.Errorf("with the input: %v %s", isErr, text)
+	}
+	if kept := cfg.Tasks.Written().List(); len(kept) != 1 || kept[0].Task.Inputs[0].Label != "New title" || len(j.changes()) != 0 {
+		t.Errorf("kept %+v, changed %q", kept, j.changes())
+	}
+}
+
 // A job that picks by a hidden value would tell the AI tool about it by what it does: whether it
 // finds nothing, one or all. The answer is the same for all of them, and nothing is read.
 func TestAJobCannotTellAHiddenValueByWhatItPicks(t *testing.T) {

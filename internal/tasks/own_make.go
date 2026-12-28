@@ -328,14 +328,24 @@ func choicesOf(p *Plan, d Def) map[string]bool {
 	return out
 }
 
-// Complete fills in what the steps of a task written by hand leave out: a step may name its
-// systems by the names of connections, and one without a key gets the name of what it runs.
+// Complete fills in what a task written by hand leaves out: a step may name its systems by the
+// names of connections, one without a key gets the name of what it runs, and something the task
+// asks for is a text, with its key as the label, when the file does not say.
 func Complete(t *contract.OwnTask, conns []Conn) {
 	systems := map[string]contract.OwnSystem{}
 	for k, s := range t.Systems {
 		systems[k] = s
 	}
 	t.Systems = systems
+	t.Inputs = slices.Clone(t.Inputs)
+	for i, in := range t.Inputs {
+		if words := strings.TrimSpace(strings.ReplaceAll(in.Key, "_", " ")); in.Label == "" && words != "" {
+			t.Inputs[i].Label = strings.ToUpper(words[:1]) + words[1:]
+		}
+		if in.Type == "" {
+			t.Inputs[i].Type = "text"
+		}
+	}
 	slot := func(name string) string {
 		if _, ok := t.Systems[name]; ok {
 			return name
