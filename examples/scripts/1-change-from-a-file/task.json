@@ -1,0 +1,37 @@
+{
+  "name": "Set website roles from a list",
+  "systems": {
+    "site": {
+      "integration": "wordpress"
+    }
+  },
+  "inputs": [
+    {
+      "key": "person",
+      "label": "Email",
+      "type": "person",
+      "required": true
+    },
+    {
+      "key": "role",
+      "label": "Role",
+      "type": "choice",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "key": "set",
+      "system": "site",
+      "action": "change_role",
+      "input": {
+        "user_id": {
+          "ask": "person"
+        },
+        "role": {
+          "ask": "role"
+        }
+      }
+    }
+  ]
+}

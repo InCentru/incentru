@@ -1,7 +1,7 @@
 # Guides
 
-Step-by-step guides, done from the incentru app, written for people who have never used a terminal.
-All but the last one work with no AI tool.
+Step-by-step guides to the incentru app. The guides in **Start here** and **One job at a time**
+work without an AI tool.
 
 ## Start here
 
@@ -26,6 +26,8 @@ check-up, a task and a routine.
 
 These work with any tool: Claude, ChatGPT, Cursor, VS Code or a model on your own computer.
 
+- [Replace a script](replace-a-script.md) by turning an account clean-up script into a task
+  you can check, undo and schedule. You can also use the example task file.
 - [Choose what your AI may see](choose-what-your-ai-sees.md): pick how much your AI sees for each
   system, check it before it reaches the AI, and fix it from any conversation.
 

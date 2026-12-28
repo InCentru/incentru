@@ -1,0 +1,39 @@
+{
+  "name": "Delete empty groups",
+  "systems": {
+    "dir": {
+      "integration": "ldap"
+    }
+  },
+  "steps": [
+    {
+      "key": "list",
+      "system": "dir",
+      "action": "search",
+      "input": {
+        "filter": {
+          "always": "(&(objectClass=groupOfNames)(cn=tmp-*)(!(member=*)))"
+        },
+        "attributes": {
+          "always": [
+            "cn"
+          ]
+        }
+      }
+    },
+    {
+      "key": "delete",
+      "system": "dir",
+      "action": "delete",
+      "each": {
+        "step": "list",
+        "list": "rows"
+      },
+      "input": {
+        "dn": {
+          "item": "dn"
+        }
+      }
+    }
+  ]
+}

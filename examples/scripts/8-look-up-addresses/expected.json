@@ -1,0 +1,33 @@
+{
+  "missing": [
+    "The task needs to take pasted rows, look up each address across several systems and report where it exists."
+  ],
+  "run": {
+    "rows": "addresses.txt"
+  },
+  "after": [
+    {
+      "system": "connected systems",
+      "action": "look_up_addresses",
+      "input": {},
+      "columns": [
+        "Email",
+        "Systems"
+      ],
+      "rows": [
+        [
+          "mei.chen@example.org",
+          "directory, chat, website"
+        ],
+        [
+          "nobody@example.org",
+          "not found"
+        ],
+        [
+          "omar.haddad@example.org",
+          "directory, chat"
+        ]
+      ]
+    }
+  ]
+}

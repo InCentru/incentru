@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- A condition on a date also reads the dates of a directory, such as the last sign-in.
+- [Replace a script](docs/guides/replace-a-script.md) walks through one of nine [example scripts](examples/scripts/),
+  from opening the task file to checking, undoing and scheduling its work.
 - **Find says when a system gave only a part of its list.** Some directories give an account at most 500 entries. Find,
   the system's page and `incentru index status` now say so, with the number, and the page says what to ask whoever manages
   the directory for. **Who has access** does not take the people who were not given for people who left.

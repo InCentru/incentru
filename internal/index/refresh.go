@@ -824,13 +824,15 @@ func truth(v any) bool {
 // Time reads a time as systems write it: see when. It is zero when v is not one.
 func Time(v any) time.Time { return when(v) }
 
-// when reads a time written as RFC 3339 (with or without a colon in the offset), a date, or seconds or milliseconds since 1970.
+// when reads RFC 3339 with or without a colon in the offset, dates, LDAP generalized time,
+// and seconds or milliseconds since 1970.
 func when(v any) time.Time {
 	switch x := v.(type) {
 	case string:
 		x = strings.TrimSpace(x)
 		for _, layout := range []string{time.RFC3339Nano, "2006-01-02T15:04:05.999999999-0700",
-			"2006-01-02 15:04:05", "2006-01-02T15:04:05", "2006-01-02"} {
+			"2006-01-02 15:04:05", "2006-01-02T15:04:05", "2006-01-02",
+			"20060102150405Z", "20060102150405.0Z", "20060102150405-0700", "20060102150405.0-0700"} {
 			if t, err := time.Parse(layout, x); err == nil {
 				return t.UTC()
 			}

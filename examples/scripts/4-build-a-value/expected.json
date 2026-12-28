@@ -1,0 +1,56 @@
+{
+  "missing": [
+    "The task needs to join values from several columns and use each row to look up a directory entry."
+  ],
+  "start": [
+    {
+      "system": "staff-directory",
+      "action": "modify",
+      "input": {
+        "dn": "uid=mei.chen,ou=people,dc=example,dc=org",
+        "changes": {
+          "businessCategory": {
+            "op": "replace",
+            "values": [
+              "Staff"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "run": {
+    "rows": "people.csv"
+  },
+  "after": [
+    {
+      "system": "staff-directory",
+      "action": "search",
+      "input": {
+        "filter": "(|(uid=mei.chen)(uid=ines.duarte)(uid=hana.sato))",
+        "attributes": [
+          "uid",
+          "businessCategory"
+        ]
+      },
+      "columns": [
+        "Uid",
+        "Business category"
+      ],
+      "rows": [
+        [
+          "hana.sato",
+          ""
+        ],
+        [
+          "ines.duarte",
+          "PPL-West-12"
+        ],
+        [
+          "mei.chen",
+          "Staff, ENG-East-04"
+        ]
+      ]
+    }
+  ]
+}

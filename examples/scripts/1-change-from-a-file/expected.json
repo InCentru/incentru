@@ -1,0 +1,71 @@
+{
+  "run": {
+    "rows": "people.csv"
+  },
+  "rows": [
+    "Done",
+    "Done",
+    "Left out: nobody@example.org has no account in website-admin."
+  ],
+  "after": [
+    {
+      "system": "website-admin",
+      "action": "find_users",
+      "input": {},
+      "columns": [
+        "Email",
+        "Roles"
+      ],
+      "rows": [
+        [
+          "aiko.tanaka@example.net",
+          "subscriber"
+        ],
+        [
+          "best.deals.4471@example.net",
+          "subscriber"
+        ],
+        [
+          "clara.weiss@example.net",
+          "subscriber"
+        ],
+        [
+          "crypto.win.88@example.net",
+          "subscriber"
+        ],
+        [
+          "ines.duarte@example.org",
+          "author"
+        ],
+        [
+          "lena.hartmann@example.org",
+          "administrator"
+        ],
+        [
+          "martin.kovac@example.com",
+          "subscriber"
+        ],
+        [
+          "mei.chen@example.org",
+          "editor"
+        ],
+        [
+          "priya.nair@example.org",
+          "editor"
+        ],
+        [
+          "promo2207@example.com",
+          "subscriber"
+        ],
+        [
+          "rank.fast.seo@example.com",
+          "subscriber"
+        ],
+        [
+          "viktor.olsen@example.org",
+          "editor"
+        ]
+      ]
+    }
+  ]
+}

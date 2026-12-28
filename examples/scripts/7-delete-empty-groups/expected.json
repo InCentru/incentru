@@ -1,0 +1,97 @@
+{
+  "start": [
+    {
+      "system": "staff-directory",
+      "action": "add",
+      "input": {
+        "dn": "cn=tmp-one,ou=groups,dc=example,dc=org",
+        "object_class": [
+          "groupOfNames"
+        ],
+        "attributes": {
+          "cn": "tmp-one"
+        }
+      }
+    },
+    {
+      "system": "staff-directory",
+      "action": "add",
+      "input": {
+        "dn": "cn=tmp-two,ou=groups,dc=example,dc=org",
+        "object_class": [
+          "groupOfNames"
+        ],
+        "attributes": {
+          "cn": "tmp-two"
+        }
+      }
+    },
+    {
+      "system": "staff-directory",
+      "action": "add",
+      "input": {
+        "dn": "cn=tmp-keep,ou=groups,dc=example,dc=org",
+        "object_class": [
+          "groupOfNames"
+        ],
+        "attributes": {
+          "cn": "tmp-keep",
+          "member": [
+            "uid=mei.chen,ou=people,dc=example,dc=org"
+          ]
+        }
+      }
+    },
+    {
+      "system": "staff-directory",
+      "action": "add",
+      "input": {
+        "dn": "cn=keep-empty,ou=groups,dc=example,dc=org",
+        "object_class": [
+          "groupOfNames"
+        ],
+        "attributes": {
+          "cn": "keep-empty"
+        }
+      }
+    }
+  ],
+  "after": [
+    {
+      "system": "staff-directory",
+      "action": "search",
+      "input": {
+        "filter": "(objectClass=groupOfNames)",
+        "attributes": [
+          "cn"
+        ]
+      },
+      "columns": [
+        "Cn"
+      ],
+      "rows": [
+        [
+          "administrators"
+        ],
+        [
+          "engineering"
+        ],
+        [
+          "keep-empty"
+        ],
+        [
+          "management"
+        ],
+        [
+          "people"
+        ],
+        [
+          "sales"
+        ],
+        [
+          "tmp-keep"
+        ]
+      ]
+    }
+  ]
+}
