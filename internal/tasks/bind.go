@@ -254,16 +254,37 @@ func period(v any, now time.Time) (map[string]any, bool) {
 	return map[string]any{"from": from.Format(day), "to": to.Format(day), "key": key}, true
 }
 
-// peopleUnread distinguishes a missing account list from one without the requested person.
-func peopleUnread(c Conn, s *index.Searcher) bool {
-	m := c.Module()
+func notReadMsg(conn string) i18n.Msg {
+	return i18n.F("The list of people in %s has not been read, so incentru cannot tell who has an account there. Refresh it (incentru index refresh), or leave %s out.", i18n.V(conn), i18n.V(conn))
+}
+
+func refusedMsg(conn string) i18n.Msg {
+	return i18n.F("%s does not let incentru read its list of people, so incentru cannot tell who has an account there. Let it read the list, or leave %s out.", i18n.V(conn), i18n.V(conn))
+}
+
+// IsUnread says m is why a system is blocked whose list of people is not known. It names nothing
+// but the system.
+func IsUnread(m i18n.Msg) bool { return m.Key == notReadMsg("").Key || m.Key == refusedMsg("").Key }
+
+// unread blocks the system when a person given for it was not found there and its list of people
+// is not known: they may well have an account.
+func (s *System) unread(inputs []contract.TaskInput, given map[string]any, searcher *index.Searcher) {
+	m := s.conn.Module()
 	if m == nil || m.Index == nil || !slices.ContainsFunc(m.Index.Kinds, func(k contract.IndexKind) bool { return k.Kind == index.KindPerson }) {
-		return false
+		return
 	}
-	snap := snapOf(s, c)
-	return snap == nil || slices.ContainsFunc(snap.Entries, func(e index.SnapshotEntry) bool {
-		return e.Kind == index.KindPerson && e.Unread != ""
-	})
+	if !slices.ContainsFunc(inputs, func(in contract.TaskInput) bool {
+		b, _ := s.Bound[in.Key].(map[string]any)
+		return in.Type == index.KindPerson && !empty(given[in.Key]) && b["found"] != true
+	}) {
+		return
+	}
+	switch read, refused := snapOf(searcher, s.conn).PeopleRead(); {
+	case refused:
+		s.LeftOut, s.Blocked = nil, note(refusedMsg(s.Conn))
+	case !read:
+		s.LeftOut, s.Blocked = nil, note(notReadMsg(s.Conn))
+	}
 }
 
 // bind binds the checked inputs to connection c: a person becomes their account there, a

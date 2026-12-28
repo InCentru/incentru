@@ -4,9 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
-- **Tasks check for unread account lists.** If a task needs to find someone and a system’s account list
-  is unread, run `incentru index refresh` and try again. A problem found during the check stops the
-  whole task, even with `--yes`.
+- **A task no longer runs when it can't tell who has an account.** When the list of people in one of its systems has
+  not been read yet, or the system refuses it, the check says so and what to do, instead of showing the steps there as
+  not needed. A task also no longer starts when its check found a problem, even with `--yes`: AI tools get what the
+  check found.
 - **An AI tool on a server links to your paired app.** Its links used to start with 127.0.0.1, which is your own
   computer when you read them there. Now they open the app on your computer, at the right server and page, and the
   answer says in words where to find it. With no app paired yet, it says how to pair one. Update the app too: an older

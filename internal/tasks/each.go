@@ -177,10 +177,15 @@ func (e *Engine) planPerson(ctx context.Context, p *Plan, d Def, key string, che
 			var inputs []contract.TaskInput
 			if inputs, in, leave, s.LeftOut = d.form(part, in, left, e.cfg.Now()); s.LeftOut == nil {
 				s.Bound, s.LeftOut = bind(inputs, in, part.Conn, searcher)
+				s.unread(inputs, in, searcher)
 			}
 		}
 		s.Spec = leaveOut(part.Task, leave)
-		e.planSystem(ctx, p, s, s.Spec, p.req, jobs)
+		if s.Blocked != nil {
+			e.listSteps(s, p.req, false)
+		} else {
+			e.planSystem(ctx, p, s, s.Spec, p.req, jobs)
+		}
 		if s.LeftOut != nil && len(x.Systems) == 0 {
 			without = append(without, s)
 			continue

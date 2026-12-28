@@ -71,7 +71,10 @@ choose its steps, opens in up to four steps:
    more than one of your systems can do a part, you choose which ones. When there is nothing to
    choose, this step is left out.
 3. **Read the preview.** It lists every change, with the value before and after wherever the system
-   lets incentru read it, and any problems a dry run found. It says when a change can't be undone. Steps that only read run while you
+   lets incentru read it, and any problems a dry run found: the task doesn't run until they are fixed. The one
+   exception is a task you made, where an earlier step changes something in the same system: the dry run can't see that
+   change, so the task runs all the same. The preview also says when incentru has not read a system's list of people, and so
+   can't tell who has an account there: refresh the list, or leave the system out. It says when a change can't be undone. Steps that only read run while you
    look, so the preview can use what they find. A change that depends on a later step says "worked
    out when it runs".
 4. **Say OK.** The task runs step by step and shows each step's result as it goes. A task that only
@@ -488,7 +491,8 @@ incentru tasks save <written task> [--name <name>]   # keep one as your own task
 `run` shows the changes and asks before it runs; `--yes` skips the question, `--step <id>=off` turns
 an optional step off (`--step @<key>=off` a whole step of a task you made), and `--json` prints the run as JSON. A person is given by email or login,
 and a thing, such as a device or an order, by its name, tag, number or id. The task does not go on when that names nothing, or
-more than one thing.
+more than one thing. Nor does it, even with `--yes`, when the check found a problem or a system's list of people was never
+read: `incentru index refresh` reads the lists.
 On a terminal, `incentru tasks run someone_joining` prints the first passwords once, when the accounts
 are ready. With `--json`, or when the output goes to a file or another program, it never prints them.
 See [Commands](commands.md).

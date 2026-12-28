@@ -82,6 +82,42 @@ func TestRunTaskWaitsForApprovalThenRunsTheSameCall(t *testing.T) {
 	}
 }
 
+func TestRunTaskSaysWhyItsCheckStopsIt(t *testing.T) {
+	for name, c := range map[string]struct{ index, why, found string }{
+		"problem": {"", "Not run: The check found a problem in crm.", "held back from the AI tool"},
+		"unread": {`"index":{"kinds":[{"kind":"person","label":"People","action":"find","rows":"out.people","fields":{"id":"row.id","title":"row.name"}}]},`,
+			"Not run: The list of people in crm has not been read", "Refresh it"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, err := contract.Parse([]byte(`{"key":"people","language":6,"actions":{"find":{"read_only":true},"remove":{}},` + c.index + `
+				"tasks":[{"key":"leaving","title":"Remove them","recipe":"someone_leaving",
+				"steps":[{"key":"remove","title":"Remove them","action":"remove","input":{"email":"input.person.email"}}]}]}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			p := &people{}
+			ran := 0
+			cfg, st, _ := holding(t, p, &ran)
+			tp := taskPeople{p, m}
+			cfg.Registry = connector.NewRegistry(tp)
+			cfg.Tasks = tasks.New(tasks.Config{Run: func(context.Context, *agentv2.Task) (*agentv2.Result, string) {
+				return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{
+					OutputJson: []byte(`{"problems":["The account is locked."]}`)}}}, ""
+			}, Conns: func() ([]tasks.Conn, error) {
+				return []tasks.Conn{{Connection: local.Connection{ID: "c1", Name: "crm", Connector: "people"}, C: tp}}, nil
+			}})
+			got := session(t, cfg, initialize, call(2, "run_task", `{"task":"recipe:someone_leaving","inputs":{"person":"ann@example.com"}}`))
+			raw := compactJSON(got[2])
+			if !strings.Contains(raw, c.why) || !strings.Contains(raw, c.found) || !strings.Contains(raw, `"isError":true`) || strings.Contains(raw, refusedKey) {
+				t.Fatalf("answer: %s", raw)
+			}
+			if list, _ := st.List(); len(list) != 0 {
+				t.Fatalf("asked for approval: %+v", list)
+			}
+		})
+	}
+}
+
 func TestRunTaskSaysThatAListWasCut(t *testing.T) {
 	m, err := contract.Parse([]byte(`{"key":"people","language":6,"actions":{"find":{"read_only":true},"remove":{}},
 		"tasks":[{"key":"out","title":"Remove several","inputs":[{"key":"who","label":"Who","type":"list"}],
