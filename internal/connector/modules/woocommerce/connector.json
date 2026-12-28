@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 13,
+  "language": 20,
   "key": "woocommerce",
   "name": "WooCommerce",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "publisher": "incentru",
   "category": "shop",
   "description": "Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.",
@@ -665,7 +665,7 @@
       "preview": {
         "read": "get_order",
         "input": "{'order_id': input.order_id}",
-        "target": "before == null ? 'Order ' + string(input.order_id) : 'Order ' + text(before.number) + ': ' + text(before.customer_name)",
+        "target": "before == null ? string(input.order_id) : '#' + text(before.number) + (text(before.customer_name) == '' ? '' : ' (' + text(before.customer_name) + ')')",
         "rows": "[{'field': 'Status', 'before': before == null ? '' : first([get({'pending': 'Pending payment', 'processing': 'Processing', 'on-hold': 'On hold', 'completed': 'Completed', 'cancelled': 'Cancelled', 'refunded': 'Refunded', 'failed': 'Failed', 'checkout-draft': 'Draft'}, text(before.status)), text(before.status)]), 'after': first([get({'pending': 'Pending payment', 'processing': 'Processing', 'on-hold': 'On hold', 'completed': 'Completed', 'cancelled': 'Cancelled', 'refunded': 'Refunded', 'failed': 'Failed', 'checkout-draft': 'Draft'}, text(input.status)), text(input.status)])}]"
       },
       "undo_note": "Change the status back to undo it. An email WooCommerce already sent to the customer can't be taken back."
@@ -673,6 +673,10 @@
     "add_order_note": {
       "title": "Add a note to an order",
       "description": "Adds a note to an order. A private note is seen only by the shop's staff; a note to the customer is also emailed to them.",
+      "says": [
+        {"if": "input.to_customer == true", "text": "Email the customer a note about order {target}"},
+        {"text": "Add a private note to order {target}"}
+      ],
       "input_schema": {
         "type": "object",
         "properties": {
@@ -736,7 +740,7 @@
       "preview": {
         "read": "get_order",
         "input": "{'order_id': input.order_id}",
-        "target": "before == null ? 'Order ' + string(input.order_id) : 'Order ' + text(before.number) + ': ' + text(before.customer_name)",
+        "target": "before == null ? string(input.order_id) : '#' + text(before.number) + (text(before.customer_name) == '' ? '' : ' (' + text(before.customer_name) + ')')",
         "rows": "[{'field': input.to_customer == true ? 'Note emailed to the customer' : 'Private note', 'before': '', 'after': text(input.note)}]"
       },
       "undo": false,
@@ -746,6 +750,10 @@
       "title": "Refund an order",
       "always_approve": true,
       "description": "Refunds part or all of an order: sends the money back through the payment provider, or only records the refund. Items are not restocked.",
+      "says": [
+        {"if": "input.return_money == true", "text": "Send back {amount} for order {target}"},
+        {"text": "Record a refund of {amount} for order {target}"}
+      ],
       "input_schema": {
         "type": "object",
         "properties": {
@@ -874,8 +882,8 @@
       "preview": {
         "read": "get_order",
         "input": "{'order_id': input.order_id}",
-        "target": "before == null ? 'Order ' + string(input.order_id) : 'Order ' + text(before.number) + ': ' + text(before.customer_name)",
-        "rows": "[{'field': 'Refunded', 'before': before == null ? '' : text(before.refunded) + ' ' + text(before.currency), 'after': before == null ? '%.2f'.format([double(input.amount)]) : '%.2f'.format([double(text(before.refunded)) + double(input.amount)]) + ' ' + text(before.currency)}, {'field': 'Money back', 'before': '', 'after': input.return_money == true ? 'through ' + (before == null ? 'the payment provider' : text(before.payment_method)) : 'recorded only, no money is sent'}, {'field': 'Reason', 'before': '', 'after': text(input.reason)}]"
+        "target": "before == null ? string(input.order_id) : '#' + text(before.number) + (text(before.customer_name) == '' ? '' : ' (' + text(before.customer_name) + ')')",
+        "rows": "[{'field': 'Refunded', 'before': before == null ? '' : text(before.refunded) + ' ' + text(before.currency), 'after': before == null ? '%.2f'.format([double(input.amount)]) : '%.2f'.format([double(text(before.refunded)) + double(input.amount)]) + ' ' + text(before.currency)}, {'field': input.return_money == true ? 'Money back through' : 'Money back', 'before': '', 'after': input.return_money != true ? 'recorded only, no money is sent' : before == null || text(before.payment_method) == '' ? 'the payment provider' : text(before.payment_method)}, {'field': 'Reason', 'before': '', 'after': text(input.reason)}]"
       },
       "undo": false,
       "undo_note": "A refund can't be taken back."
@@ -4306,6 +4314,12 @@
   ],
   "translations": {
     "ro": {
+      "Money back through": "Bani înapoi prin",
+      "the payment provider": "procesatorul de plăți",
+      "Send back {amount} for order {target}": "Trimite înapoi {amount} pentru comanda {target}",
+      "Record a refund of {amount} for order {target}": "Înregistrează o rambursare de {amount} pentru comanda {target}",
+      "Email the customer a note about order {target}": "Trimite clientului pe email o notiță despre comanda {target}",
+      "Add a private note to order {target}": "Adaugă o notiță privată la comanda {target}",
       "Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.": "Ai grijă de comenzile, livrările, clienții, produsele, stocul, cupoanele și recenziile magazinului tău WooCommerce, rambursează comenzi și vezi rapoarte de vânzări.",
       "Shop address": "Adresa magazinului",
       "The address of your shop's website, as visitors see it.": "Adresa site-ului magazinului tău, așa cum o văd vizitatorii.",
@@ -4714,7 +4728,7 @@
         },
         "fields": {
           "id": "string(row.order_id)",
-          "title": "'Order ' + row.number",
+          "title": "'#' + row.number",
           "state": "row.status",
           "open": "row.status in ['pending', 'processing', 'on-hold']",
           "created": "row.placed_gmt + 'Z'",
@@ -4849,7 +4863,7 @@
         "input": {
           "max": "100"
         },
-        "items": "out.orders.filter(o, o.waiting_days != null && o.waiting_days >= 2).map(o, {'id': string(o.order_id), 'title': 'Order ' + o.number})"
+        "items": "out.orders.filter(o, o.waiting_days != null && o.waiting_days >= 2).map(o, {'id': string(o.order_id), 'title': '#' + o.number})"
       },
       "says": "Paid orders that haven't shipped in 2 days: {count}",
       "fix": "orders_to_ship"

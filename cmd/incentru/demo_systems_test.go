@@ -562,13 +562,21 @@ func TestACheckStepNamesWhatItChangesAndCountsOnlyThat(t *testing.T) {
 		en, ro []string
 	}{
 		{"recipe:someone_leaving", map[string]any{"person": "felix.novak@example.org", "successor": "priya.nair@example.org"},
-			[]string{"Turn off Felix Novak’s account", "Remove Felix Novak from sales", "Felix Novak"}, []string{"Oprește contul lui Felix Novak"}},
+			[]string{"Deactivate Felix Novak’s account", "Take back Sales laptop 3", "Stop Felix Novak from signing in",
+				"Suspend Felix Novak’s account", "Turn off Felix Novak’s account", "Remove Felix Novak from sales"},
+			[]string{"Dezactivează contul lui Felix Novak", "Primește înapoi Sales laptop 3", "Blochează autentificarea lui Felix Novak",
+				"Suspendă contul lui Felix Novak", "Oprește contul lui Felix Novak", "Scoate Felix Novak din sales"}},
+		{"recipe:someone_leaving", map[string]any{"person": "mei.chen@example.org", "successor": "hana.sato@example.org"},
+			[]string{"Assign 2 tickets to Hana Sato", "Change Mei Chen’s role to Subscriber", "Take back Engineering screen 1"},
+			[]string{"Atribuie 2 tichete lui Hana Sato", "Schimbă rolul lui Mei Chen în Abonat", "Primește înapoi Engineering screen 1"}},
 		{"recipe:someone_joining", map[string]any{"first_name": "Ana", "last_name": "Pop", "login": "ana.pop", "email": "ana.pop@example.org",
 			"colleague": "felix.novak@example.org"},
-			[]string{"Make an account for Ana Pop", "Add Ana Pop to sales"}, []string{"Ana Pop"}},
+			[]string{"Make an account for Ana Pop", "Add Ana Pop to the team Example Org", "Add Ana Pop to the channel Sales", "Add Ana Pop to sales"},
+			[]string{"Face un cont pentru Ana Pop", "Adaugă Ana Pop în echipa Example Org", "Adaugă Ana Pop în canalul Sales", "Adaugă Ana Pop în sales"}},
 		{"task:staff-directory:unlock", map[string]any{"person": "priya.nair@example.org"},
 			[]string{"Unlock Priya Nair’s account"}, []string{"Deblochează contul lui Priya Nair"}},
-		{"recipe:refund_order", map[string]any{"order": r.order()}, nil, nil},
+		{"recipe:refund_order", map[string]any{"order": "1038"},
+			[]string{"for order #1038 (Lucas Moreau)"}, []string{"pentru comanda #1038 (Lucas Moreau)"}},
 	} {
 		for lang, want := range map[string][]string{"en": c.en, "ro": c.ro} {
 			p := r.checkStep(lang, c.task, c.inputs)
@@ -620,28 +628,6 @@ func TestACheckStepNamesWhatItChangesAndCountsOnlyThat(t *testing.T) {
 			}
 		}
 	}
-}
-
-// order is the id of an order with money left to give back.
-func (r *demoRig) order() string {
-	r.t.Helper()
-	st, err := openIndex(r.ops.directory)
-	if err != nil {
-		r.t.Fatal(err)
-	}
-	for conn := range st.Stamps() {
-		snap, err := st.Load(conn)
-		if err != nil {
-			r.t.Fatal(err)
-		}
-		for _, rec := range snap.Records {
-			if rec.Kind == "order" && strings.EqualFold(rec.State, "completed") {
-				return rec.ID
-			}
-		}
-	}
-	r.t.Fatal("no order")
-	return ""
 }
 
 func TestUndoingALeaverNamesThem(t *testing.T) {

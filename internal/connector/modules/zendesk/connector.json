@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 18,
+  "language": 20,
   "key": "zendesk",
   "name": "Zendesk",
-  "version": "1.23.0",
+  "version": "1.24.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.",
@@ -376,6 +376,7 @@
     "create_user": {
       "title": "Create a user",
       "description": "Creates a user, by default an end user.",
+      "says": "Make an account for {name}",
       "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}},
       "input_schema": {
         "type": "object",
@@ -425,6 +426,7 @@
     "suspend_user": {
       "title": "Suspend a user",
       "description": "Suspends a user so that they can no longer sign in.",
+      "says": "Suspend {user_id}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -466,6 +468,7 @@
     "unsuspend_user": {
       "title": "Unsuspend a user",
       "description": "Lets a suspended user sign in again.",
+      "says": "Unsuspend {user_id}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -507,6 +510,7 @@
     "delete_user": {
       "title": "Delete a user",
       "description": "Deletes a user. This cannot be undone.",
+      "says": "Delete {user_id}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -532,6 +536,7 @@
     "add_to_group": {
       "title": "Add an agent to a group",
       "description": "Adds an agent to a group. Nothing changes if they are already in it.",
+      "says": "Add {user_id} to {group_id}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -615,6 +620,7 @@
     "remove_from_group": {
       "title": "Remove an agent from a group",
       "description": "Takes an agent out of a group. Zendesk unassigns the unsolved tickets they have in it. Nothing changes if they are not in it.",
+      "says": "Remove {user_id} from {group_id}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1336,6 +1342,14 @@
     "assign_tickets": {
       "title": "Assign tickets",
       "description": "Assigns up to 100 tickets to an agent (by email), a group (by name) or both, in the background: see “Check a background job”.",
+      "says": [
+        {"if": "size(input.ticket_ids) == 1 && text(input.assignee) != '' && text(input.group) != ''", "text": "Assign the ticket “{ticket_ids}” to {assignee} in {group}"},
+        {"if": "size(input.ticket_ids) == 1 && text(input.assignee) != ''", "text": "Assign the ticket “{ticket_ids}” to {assignee}"},
+        {"if": "size(input.ticket_ids) == 1", "text": "Assign the ticket “{ticket_ids}” to {group}"},
+        {"if": "text(input.assignee) != '' && text(input.group) != ''", "text": "Assign {target} tickets to {assignee} in {group}"},
+        {"if": "text(input.assignee) != ''", "text": "Assign {target} tickets to {assignee}"},
+        {"text": "Assign {target} tickets to {group}"}
+      ],
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1471,7 +1485,7 @@
       ],
       "output": "cel.bind(j, obj(get(r.update.body, 'job_status')), {'job_id': text(get(j, 'id')), 'status': get(j, 'status'), 'total': get(j, 'total'), 'progress': get(j, 'progress'), 'message': get(j, 'message'), 'results': objects(get(j, 'results', [])).map(x, {'ticket_id': text(get(x, 'id', '')), 'success': get(x, 'success') != false, 'error': text(first([get(x, 'errors'), get(x, 'error'), '']))})})",
       "preview": {
-        "target": "string(size(input.ticket_ids)) + ' tickets'",
+        "target": "size(input.ticket_ids) == 1 ? '#' + string(int(input.ticket_ids[0])) : string(size(input.ticket_ids))",
         "rows": "[text(input.assignee) != '' ? [{'field': 'Assignee', 'before': '', 'after': text(input.assignee)}] : [], text(input.group) != '' ? [{'field': 'Group', 'before': '', 'after': text(input.group)}] : []].flatten()"
       },
       "undo_note": "To undo it, assign the tickets back to whoever had them; Search tickets showed who that was."
@@ -3539,6 +3553,18 @@
   ],
   "translations": {
     "ro": {
+      "Assign the ticket “{ticket_ids}” to {assignee} in {group}": "Atribuie tichetul „{ticket_ids}” lui {assignee} în {group}",
+      "Assign the ticket “{ticket_ids}” to {assignee}": "Atribuie tichetul „{ticket_ids}” lui {assignee}",
+      "Assign the ticket “{ticket_ids}” to {group}": "Atribuie tichetul „{ticket_ids}” grupului {group}",
+      "Assign {target} tickets to {assignee} in {group}": "Atribuie {target} tichete lui {assignee} în {group}",
+      "Assign {target} tickets to {assignee}": "Atribuie {target} tichete lui {assignee}",
+      "Assign {target} tickets to {group}": "Atribuie {target} tichete grupului {group}",
+      "Suspend {user_id}’s account": "Suspendă contul lui {user_id}",
+      "Unsuspend {user_id}’s account": "Reactivează contul lui {user_id}",
+      "Make an account for {name}": "Face un cont pentru {name}",
+      "Delete {user_id}’s account": "Șterge contul lui {user_id}",
+      "Add {user_id} to {group_id}": "Adaugă {user_id} în {group_id}",
+      "Remove {user_id} from {group_id}": "Scoate {user_id} din {group_id}",
       "Tickets waiting over a day": "Tichete care așteaptă de peste o zi",
       "Tickets in {system} that have waited over a day for an answer: {count}": "Tichete din {system} care așteaptă un răspuns de peste o zi: {count}",
       "New admins": "Administratori noi",

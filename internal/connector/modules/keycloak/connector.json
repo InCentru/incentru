@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 18,
+  "language": 20,
   "key": "keycloak",
   "name": "Keycloak",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.",
@@ -319,6 +319,11 @@
     "create_user": {
       "title": "Create a user",
       "description": "Creates a user in the realm and returns its id. Extra fields are merged into the record.",
+      "says": [
+        {"if": "text(input.first_name) != '' && text(input.last_name) != ''", "text": "Make an account for {first_name} {last_name}"},
+        {"if": "text(input.first_name) != ''", "text": "Make an account for {first_name}"},
+        {"text": "Make an account for {username}"}
+      ],
       "input_schema": {
         "type": "object",
         "properties": {
@@ -492,6 +497,7 @@
     "enable_user": {
       "title": "Enable a user",
       "description": "Lets a user sign in again.",
+      "says": "Turn on {user_id}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -549,6 +555,7 @@
     "disable_user": {
       "title": "Disable a user",
       "description": "Stops a user from signing in, keeping the account.",
+      "says": "Turn off {user_id}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -606,6 +613,7 @@
     "delete_user": {
       "title": "Delete a user",
       "description": "Deletes a user and its data from the realm. This cannot be undone.",
+      "says": "Delete {user_id}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1076,6 +1084,7 @@
     "group_add_member": {
       "title": "Add a user to a group",
       "description": "Makes a user a member of a group. Does nothing when the user already is one.",
+      "says": "Add {user_id} to {group_id}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1129,6 +1138,7 @@
     "group_remove_member": {
       "title": "Remove a user from a group",
       "description": "Removes a user from a group. Does nothing when the user is not a member.",
+      "says": "Remove {user_id} from {group_id}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1551,6 +1561,7 @@
     "sign_out_everywhere": {
       "title": "Sign someone out everywhere",
       "description": "Ends all of a person's sessions, offline ones too; issued access tokens work until they expire. Reports offline sessions it could not end.",
+      "says": "Sign {user_id} out everywhere",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -2711,6 +2722,15 @@
   },
   "translations": {
     "ro": {
+      "Turn on {user_id}’s account": "Pornește contul lui {user_id}",
+      "Turn off {user_id}’s account": "Oprește contul lui {user_id}",
+      "Sign {user_id} out everywhere": "Deconectează {user_id} de peste tot",
+      "Add {user_id} to {group_id}": "Adaugă {user_id} în {group_id}",
+      "Remove {user_id} from {group_id}": "Scoate {user_id} din {group_id}",
+      "Make an account for {first_name} {last_name}": "Face un cont pentru {first_name} {last_name}",
+      "Make an account for {first_name}": "Face un cont pentru {first_name}",
+      "Make an account for {username}": "Face un cont pentru {username}",
+      "Delete {user_id}’s account": "Șterge contul lui {user_id}",
       "Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.": "Gestionează utilizatorii, parolele, grupurile și rolurile Keycloak, vezi sesiunile și clienții, deconectează oameni și citește autentificările eșuate.",
       "Server address": "Adresa serverului",
       "The address you open Keycloak at, without /admin. Add the context path if Keycloak runs under one.": "Adresa la care deschizi Keycloak, fără /admin. Adaugă calea de context dacă Keycloak rulează sub una.",

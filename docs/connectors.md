@@ -223,7 +223,7 @@ Key `echo`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
-Key `entra_id`, declarative module, version 1.21.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.22.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
@@ -588,7 +588,7 @@ Key `gitlab`, declarative module, version 1.18.0, published by incentru. Capabil
 
 Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.
 
-Key `google_workspace`, declarative module, version 1.25.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.26.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -831,7 +831,7 @@ Key `jira`, declarative module, version 1.9.0, published by incentru. Capabiliti
 
 Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.
 
-Key `keycloak`, declarative module, version 1.19.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `keycloak`, declarative module, version 1.20.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
@@ -1111,7 +1111,7 @@ Key `matrix`, declarative module, version 1.14.0, published by incentru. Capabil
 
 Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.
 
-Key `mattermost`, declarative module, version 1.15.0, published by incentru. Capabilities: test.
+Key `mattermost`, declarative module, version 1.16.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -1206,7 +1206,7 @@ Key `microsoft_teams`, declarative module, version 1.6.0, published by incentru.
 
 Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.
 
-Key `nextcloud`, declarative module, version 1.17.0, published by incentru. Capabilities: test.
+Key `nextcloud`, declarative module, version 1.18.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -1331,7 +1331,7 @@ Key `ntfy`, declarative module, version 1.5.0, published by incentru. Capabiliti
 
 Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.
 
-Key `okta`, declarative module, version 1.20.0, published by incentru. Capabilities: test, discover, search.
+Key `okta`, declarative module, version 1.21.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -1642,7 +1642,7 @@ Key `servicenow`, declarative module, version 1.17.0, published by incentru. Cap
 
 Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.
 
-Key `slack`, declarative module, version 1.13.0, published by incentru. Capabilities: test.
+Key `slack`, declarative module, version 1.14.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -1929,7 +1929,7 @@ Key `website`, builtin module, version 1.0.0, published by incentru. Capabilitie
 
 Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.
 
-Key `woocommerce`, declarative module, version 1.14.0, published by incentru. Capabilities: test.
+Key `woocommerce`, declarative module, version 1.15.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -2004,7 +2004,7 @@ Key `woocommerce`, declarative module, version 1.14.0, published by incentru. Ca
 
 Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.
 
-Key `wordpress`, declarative module, version 1.14.0, published by incentru. Capabilities: test.
+Key `wordpress`, declarative module, version 1.15.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -2077,7 +2077,7 @@ Key `wordpress`, declarative module, version 1.14.0, published by incentru. Capa
 
 Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.
 
-Key `zendesk`, declarative module, version 1.23.0, published by incentru. Capabilities: test.
+Key `zendesk`, declarative module, version 1.24.0, published by incentru. Capabilities: test.
 
 **Setup**
 

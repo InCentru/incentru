@@ -559,43 +559,43 @@
   },
   {
     "key": "entra_id",
-    "version": "1.21.0",
+    "version": "1.22.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "entra_id",
-      "version": "1.21.0",
+      "version": "1.22.0",
       "name": "Entra ID",
       "kind": "declarative",
       "contract": 1,
-      "language": 15,
+      "language": 20,
       "category": "identity",
       "description": "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "entra_id/v1.21.0",
-        "commit": "aa7293d5ed76f3cf95356cb6792a1376774eb05b"
+        "tag": "entra_id/v1.22.0",
+        "commit": "91e97ef95a0f6a30757302afb2690859b59fe552"
       },
       "bundle": {
-        "name": "entra_id-1.21.0.tar.gz",
-        "sha256": "b811a67edf0bea4c539ccb7f05684c3dea306f18a7e4b4f19e099e9db87f3fb7",
-        "size": 34033
+        "name": "entra_id-1.22.0.tar.gz",
+        "sha256": "ff1052cb58530d1fd96006a48f78eceac49588fc9a7f5ea3fc5cba655dc236d7",
+        "size": 34262
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "711217a2ef390e3d23275c2b23aa15356fc3f4dca7259467bf6a26e28c5d0a51",
-          "size": 6718
+          "sha256": "c8e0a401cc39644f4497d505629390af0a668788f69f44de15a191d733e31383",
+          "size": 6942
         },
         {
           "path": "README.md",
-          "sha256": "7f265553bd4821dc787af3428141fc1f3c8a4769b5f0f3b77b28e805004e841e",
+          "sha256": "ff44a738f8e967fb0aa75a8a25b4b91e176a11b80a9ed45ba0312507868e9f51",
           "size": 9369
         },
         {
           "path": "connector.json",
-          "sha256": "9b9b3f35c0b0d36104a08ab5f1679c3b63927ad5d2f7017c6cf36f6e55b36565",
-          "size": 121724
+          "sha256": "0edc5b90a2225b6b92a203e50aa8b8c21fd996c72eafc531ad7f81ed378f187d",
+          "size": 122460
         },
         {
           "path": "logo.svg",
@@ -883,7 +883,7 @@
           "size": 832
         }
       ],
-      "digest": "9b9b3f35c0b0d36104a08ab5f1679c3b63927ad5d2f7017c6cf36f6e55b36565",
+      "digest": "0edc5b90a2225b6b92a203e50aa8b8c21fd996c72eafc531ad7f81ed378f187d",
       "compatibility": {
         "system": "Entra ID",
         "results": [
@@ -892,15 +892,15 @@
             "mode": "fixtures",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           }
         ]
       },
-      "released": "2026-12-27T12:59:56Z"
+      "released": "2026-12-27T20:20:18Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "HWZykq8fO+lkLh7laSpLjyttYQMFZTsiC4K0vxecvpDonK5jEHyv4Zsbzpv2BH3EeM7PHsmT4fKj4XoP5/e3Dg=="
+      "signature": "5Q+r1faOyNq9OZZ9J3sUhmnZuXzWEFD6w+6096xmSLfPszi8zOWwGLeCSpp3cHATYWlNA4e6cPDW/NiEGkC+Ag=="
     }
   },
   {
@@ -2490,43 +2490,43 @@
   },
   {
     "key": "google_workspace",
-    "version": "1.25.0",
+    "version": "1.26.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "google_workspace",
-      "version": "1.25.0",
+      "version": "1.26.0",
       "name": "Google Workspace",
       "kind": "declarative",
       "contract": 1,
-      "language": 16,
+      "language": 20,
       "category": "directory",
       "description": "Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "google_workspace/v1.25.0",
-        "commit": "aa7293d5ed76f3cf95356cb6792a1376774eb05b"
+        "tag": "google_workspace/v1.26.0",
+        "commit": "91e97ef95a0f6a30757302afb2690859b59fe552"
       },
       "bundle": {
-        "name": "google_workspace-1.25.0.tar.gz",
-        "sha256": "cabd7170b0f002eae9bc24a2981081a5ca466b3976cddb709497e388a2e00b18",
-        "size": 70288
+        "name": "google_workspace-1.26.0.tar.gz",
+        "sha256": "0fc3a6ba26df5939bd1a4eaff29ce5498fe8e014732b29c65bd31558d7e3cb4a",
+        "size": 70700
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "174f0c7ebb5f653018480a9e05adf64732b08eb63c1787b0690de0648b2deddb",
-          "size": 8762
+          "sha256": "21c1de91e248f3490e43b8eba5fb98ebefd5852df699d9ed4557441a7390fbf3",
+          "size": 8986
         },
         {
           "path": "README.md",
-          "sha256": "cc49cf60a041571718884101259840ce86654ff6212c4868c89344e47567e074",
+          "sha256": "21f7c061c246f8db3b68757f7961a8fc485d62c9f99f8a1338e98623ad706cb7",
           "size": 19089
         },
         {
           "path": "connector.json",
-          "sha256": "b62e7a2e370b2d61b5989b8e1616fa3b2daae3d785868841a3b6bdae53c13187",
-          "size": 273177
+          "sha256": "c47958c70211d2c8d9ec6d3f0b269d2b22e09b1bc30f338e3d5bb341d245e044",
+          "size": 274394
         },
         {
           "path": "logo.svg",
@@ -3024,7 +3024,7 @@
           "size": 3182
         }
       ],
-      "digest": "b62e7a2e370b2d61b5989b8e1616fa3b2daae3d785868841a3b6bdae53c13187",
+      "digest": "c47958c70211d2c8d9ec6d3f0b269d2b22e09b1bc30f338e3d5bb341d245e044",
       "compatibility": {
         "system": "Google Workspace",
         "results": [
@@ -3033,15 +3033,15 @@
             "mode": "fixtures",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           }
         ]
       },
-      "released": "2026-12-27T12:59:57Z"
+      "released": "2026-12-27T20:20:18Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "HMVsaXbcyM46Fc9Vx/hP6oJAmKcAu/54lSWnOthZqQgp4FR50kOUnHBqRi4Vk4c0GJl6xreVzX72UgjXu4CmCg=="
+      "signature": "rILcFoSR/8kI1vYyBAu915nBPsS/Bg58Jo7VqAugXPZFxDf5a/9C9KY+sOOH9T8av3GVG0HlumI6XrlVn7JPBg=="
     }
   },
   {
@@ -3600,43 +3600,43 @@
   },
   {
     "key": "keycloak",
-    "version": "1.19.0",
+    "version": "1.20.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "keycloak",
-      "version": "1.19.0",
+      "version": "1.20.0",
       "name": "Keycloak",
       "kind": "declarative",
       "contract": 1,
-      "language": 18,
+      "language": 20,
       "category": "identity",
       "description": "Manage Keycloak users, passwords, groups and roles, see sessions and clients, sign people out and read failed sign-ins.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "keycloak/v1.19.0",
-        "commit": "aa7293d5ed76f3cf95356cb6792a1376774eb05b"
+        "tag": "keycloak/v1.20.0",
+        "commit": "91e97ef95a0f6a30757302afb2690859b59fe552"
       },
       "bundle": {
-        "name": "keycloak-1.19.0.tar.gz",
-        "sha256": "c628594940c2fa77b735c2c5c0657ef9da40d7ac699dda4581af4798ef1777d7",
-        "size": 37482
+        "name": "keycloak-1.20.0.tar.gz",
+        "sha256": "34f7f0842cf1eae1f31614b58ef723f4cf194a0eecc3d49ffca08c710da93c01",
+        "size": 37807
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "596dfbc4907bf4777fefaf39d7e24fe1906fb4533948b82434d67b3493797cf6",
-          "size": 6186
+          "sha256": "26fc9dc0c1596da1945a7b81a328d63ac62f1dbe06d85ebc142594e81a3161b3",
+          "size": 6410
         },
         {
           "path": "README.md",
-          "sha256": "89a67f2a91cc8676080fe0997fa655ab28222d74da5005053a6bf8e8d98c822e",
+          "sha256": "6525c59d7378eec5378512fb434798009db931a40ca7acda1d85d4198990ee97",
           "size": 8246
         },
         {
           "path": "connector.json",
-          "sha256": "150cb24ae1a935437efa7d4dcfb5b2c64ee7bcf9d82fd34f782b5da1f44bcd8d",
-          "size": 149798
+          "sha256": "cc90c8fb44dec35262d2d0379623bde5ecdcee05647ecac3d3326f62d9c3f5c7",
+          "size": 151083
         },
         {
           "path": "logo.svg",
@@ -3914,7 +3914,7 @@
           "size": 1552
         }
       ],
-      "digest": "150cb24ae1a935437efa7d4dcfb5b2c64ee7bcf9d82fd34f782b5da1f44bcd8d",
+      "digest": "cc90c8fb44dec35262d2d0379623bde5ecdcee05647ecac3d3326f62d9c3f5c7",
       "compatibility": {
         "system": "Keycloak",
         "results": [
@@ -3923,36 +3923,36 @@
             "mode": "live",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           },
           {
             "system_version": "25.0.6",
             "mode": "live",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           },
           {
             "system_version": "24.0.5",
             "mode": "live",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           },
           {
             "api": "Admin REST",
             "mode": "fixtures",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           }
         ]
       },
-      "released": "2026-12-27T12:59:57Z"
+      "released": "2026-12-27T20:20:18Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "s8FgnNa9ZF7zESwGWUKwzy0UbmBYrQxm/Y4Y7Qpr8LqKg7nRLLDYfwRE8inMeLw6Jgnz/7SPGH8oD0UFkITQDQ=="
+      "signature": "URCAAUGkO+O6l7Zu/ZTwz4QLMkXB5mrquYLZL8eiD6faE71f4e0UsStZRZNwvLsDg26Pq4alSv5OkD2/1cr2CA=="
     }
   },
   {
@@ -4222,43 +4222,43 @@
   },
   {
     "key": "mattermost",
-    "version": "1.15.0",
+    "version": "1.16.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "mattermost",
-      "version": "1.15.0",
+      "version": "1.16.0",
       "name": "Mattermost",
       "kind": "declarative",
       "contract": 1,
-      "language": 13,
+      "language": 20,
       "category": "chat",
       "description": "Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "mattermost/v1.15.0",
-        "commit": "aa7293d5ed76f3cf95356cb6792a1376774eb05b"
+        "tag": "mattermost/v1.16.0",
+        "commit": "91e97ef95a0f6a30757302afb2690859b59fe552"
       },
       "bundle": {
-        "name": "mattermost-1.15.0.tar.gz",
-        "sha256": "0941940433ea64688c12881d4a8b76b76ce9efa24b2ac50e028caef381135659",
-        "size": 24524
+        "name": "mattermost-1.16.0.tar.gz",
+        "sha256": "5adc7eea8506a4b003cdebd65c40cdd16207439483efe12ca1363616c9dcafe5",
+        "size": 24889
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "6db015bba75bd2105582f9c34c908d3b4196a041a5c2140da92a729477f93658",
-          "size": 4193
+          "sha256": "26643d99b554b04cd6b654ad0a1e518d77d83b6d998eaeade914886a9d8c672d",
+          "size": 4417
         },
         {
           "path": "README.md",
-          "sha256": "3def71e69a7b31324a41d6e18b55c44380e4237be047f483ca4d4e9874308e0a",
+          "sha256": "58e0c7a4ad816e632dca90f409bb07ec5aae91c872e0d9ed6150a3edf7813221",
           "size": 6311
         },
         {
           "path": "connector.json",
-          "sha256": "212291c3b877e9805dddd5b3ae56ae8be99edefa4ce4b96e3571942cd7a9e482",
-          "size": 88552
+          "sha256": "49bb3b70bda34391d264a83879d3226f28fcbe427c842859ce91d8be5ab7d5e0",
+          "size": 89972
         },
         {
           "path": "logo.svg",
@@ -4481,7 +4481,7 @@
           "size": 462
         }
       ],
-      "digest": "212291c3b877e9805dddd5b3ae56ae8be99edefa4ce4b96e3571942cd7a9e482",
+      "digest": "49bb3b70bda34391d264a83879d3226f28fcbe427c842859ce91d8be5ab7d5e0",
       "compatibility": {
         "system": "Mattermost",
         "results": [
@@ -4490,29 +4490,29 @@
             "mode": "live",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           },
           {
             "system_version": "12.1.1",
             "mode": "live",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           },
           {
             "api": "REST v4",
             "mode": "fixtures",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           }
         ]
       },
-      "released": "2026-12-27T12:59:58Z"
+      "released": "2026-12-27T20:20:18Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "NhaY5q/yUVmB8SvaHMNX3Wl3oaAsKYW2WWpo3vvNRP5GK8fIhEYEt8nVulWi6qKWKqZlv9Kg3X+iKQaS/APmCg=="
+      "signature": "j6G/uGhR7QE+6Diqww+Vqqy0oW9nJfbyBKvat9F7eA9JZOKdeLPDg/Ruw4FdMDCCCbM85Uhj0yHo4RMpRBbbBg=="
     }
   },
   {
@@ -4598,43 +4598,43 @@
   },
   {
     "key": "nextcloud",
-    "version": "1.17.0",
+    "version": "1.18.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "nextcloud",
-      "version": "1.17.0",
+      "version": "1.18.0",
       "name": "Nextcloud",
       "kind": "declarative",
       "contract": 1,
-      "language": 15,
+      "language": 20,
       "category": "documents",
       "description": "Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "nextcloud/v1.17.0",
-        "commit": "aa7293d5ed76f3cf95356cb6792a1376774eb05b"
+        "tag": "nextcloud/v1.18.0",
+        "commit": "91e97ef95a0f6a30757302afb2690859b59fe552"
       },
       "bundle": {
-        "name": "nextcloud-1.17.0.tar.gz",
-        "sha256": "739f8666f72135fe1c0a34996bb3ae3998593fb0ad93f71e59e60f9c3bc425e1",
-        "size": 32280
+        "name": "nextcloud-1.18.0.tar.gz",
+        "sha256": "fd8ca29b292318882fc6b80a7089a0da89c853230931000b487b492078308518",
+        "size": 32514
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "8811ea9888bc6d73abfc36574820e90c9e33dbdd64156a55591163f6563afb31",
-          "size": 5645
+          "sha256": "cc95d2f2d142df775279c41ff8ff403f62604107892654bdd6f3edd536ceaed8",
+          "size": 5869
         },
         {
           "path": "README.md",
-          "sha256": "5d56cd2bb776c6c1b7d4b6f2ef782a4e6d67e7221fed56492eacd2f766d008a4",
+          "sha256": "cd0fe916082edfa3e217593905c9172e961697368bcbb8ae45d245de0df84b0e",
           "size": 7858
         },
         {
           "path": "connector.json",
-          "sha256": "4f347c0dfb448ff002de16139a306bfa0da5f3138712b59f6a81f9bd4f49edf7",
-          "size": 126090
+          "sha256": "64d34bdb8bfe559914cd05385735b2e55d1747ef0d41ace96090036b67731303",
+          "size": 126826
         },
         {
           "path": "logo.svg",
@@ -4957,7 +4957,7 @@
           "size": 443
         }
       ],
-      "digest": "4f347c0dfb448ff002de16139a306bfa0da5f3138712b59f6a81f9bd4f49edf7",
+      "digest": "64d34bdb8bfe559914cd05385735b2e55d1747ef0d41ace96090036b67731303",
       "compatibility": {
         "system": "Nextcloud",
         "results": [
@@ -4966,29 +4966,29 @@
             "mode": "live",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           },
           {
             "system_version": "34.0.6",
             "mode": "live",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           },
           {
             "api": "OCS Provisioning v2",
             "mode": "fixtures",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           }
         ]
       },
-      "released": "2026-12-27T12:59:58Z"
+      "released": "2026-12-27T20:20:18Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "laJF9MgYjO5obob298fYunlNwoAZ0ccFF61Py2uDKKfl6S7Zoek5gIMBg05Bh7tEDNhvSfWbTnvczm6hUR70Cw=="
+      "signature": "95jX60R4CHD0fTmsec87nbrm+E73fIriQXUdZPmZUdBNFhDdXBF5kgvP/S60HlLegQT3trVhW9J3ogxLPsAjDw=="
     }
   },
   {
@@ -5066,43 +5066,43 @@
   },
   {
     "key": "okta",
-    "version": "1.20.0",
+    "version": "1.21.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "okta",
-      "version": "1.20.0",
+      "version": "1.21.0",
       "name": "Okta",
       "kind": "declarative",
       "contract": 1,
-      "language": 15,
+      "language": 20,
       "category": "identity",
       "description": "Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "okta/v1.20.0",
-        "commit": "aa7293d5ed76f3cf95356cb6792a1376774eb05b"
+        "tag": "okta/v1.21.0",
+        "commit": "91e97ef95a0f6a30757302afb2690859b59fe552"
       },
       "bundle": {
-        "name": "okta-1.20.0.tar.gz",
-        "sha256": "410aa1f5027f982d2dc2c1bea4131cc78273615eaf1e47c79f8fd9caeeca6f5c",
-        "size": 35142
+        "name": "okta-1.21.0.tar.gz",
+        "sha256": "c3e66c3783e5bd74e2011ad4c0099408bd4934e41085bbeb511acd57e0cec6ba",
+        "size": 35426
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "da8593fa4344bc2a83ba4cb532ac2073399780b4b6e39248214b4a25cf2193fa",
-          "size": 6843
+          "sha256": "779e5b1b343116854dd0db091674e4cb51a8f0ba23a471265ce6265aad153119",
+          "size": 7067
         },
         {
           "path": "README.md",
-          "sha256": "ec686d7ca9e225d57ca00bbe6a8da654ef8fb5c3b1f10960ecf669e77a453e37",
+          "sha256": "58738c5fb78dac7349fdba40adadec0bb9b1b7d8389a4aaf5e19cbe5532df0bc",
           "size": 7334
         },
         {
           "path": "connector.json",
-          "sha256": "5fd2499b888b9b834dca7379dc4868e39e469789abf907046c9f5d805b1f668d",
-          "size": 134383
+          "sha256": "e57bb62d23fd58872f102e6048bcdef6a7e52012cb80859aa8827a9478b2c186",
+          "size": 135281
         },
         {
           "path": "logo.svg",
@@ -5475,7 +5475,7 @@
           "size": 937
         }
       ],
-      "digest": "5fd2499b888b9b834dca7379dc4868e39e469789abf907046c9f5d805b1f668d",
+      "digest": "e57bb62d23fd58872f102e6048bcdef6a7e52012cb80859aa8827a9478b2c186",
       "compatibility": {
         "system": "Okta",
         "results": [
@@ -5484,15 +5484,15 @@
             "mode": "fixtures",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           }
         ]
       },
-      "released": "2026-12-27T12:59:59Z"
+      "released": "2026-12-27T20:20:18Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "AQyWzzLB5pmcgt56Qmx2Bcj00ZhscfLs1QcloQX8uFXBsIu41Y1d2rpNP8THbAxNftetzOmFzDVpsAgMQQA3BA=="
+      "signature": "am4/pNFpE5tX2J71qdobSQBtWnBS4AbGixJW41sJNM1cPV1Jhwkp4QeHQCrx+6Ze2yHyo/INBtLjr62Mk6UFCg=="
     }
   },
   {
@@ -6479,43 +6479,43 @@
   },
   {
     "key": "slack",
-    "version": "1.13.0",
+    "version": "1.14.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "slack",
-      "version": "1.13.0",
+      "version": "1.14.0",
       "name": "Slack",
       "kind": "declarative",
       "contract": 1,
-      "language": 14,
+      "language": 20,
       "category": "chat",
       "description": "Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "slack/v1.13.0",
-        "commit": "aa7293d5ed76f3cf95356cb6792a1376774eb05b"
+        "tag": "slack/v1.14.0",
+        "commit": "91e97ef95a0f6a30757302afb2690859b59fe552"
       },
       "bundle": {
-        "name": "slack-1.13.0.tar.gz",
-        "sha256": "56b6d6abb5effad2dd03e2cbaf7909b8fe4e017d064a5113afac68f85ec4d12d",
-        "size": 26363
+        "name": "slack-1.14.0.tar.gz",
+        "sha256": "3581f4ad17580bd01cbcd1a28c52f0b14774fd3ebbb4ad9f399f62c869d78739",
+        "size": 26462
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "48aca6310ca736febff168754dc82eaeb4ed500fab2244e5228d54e27f677a52",
-          "size": 4346
+          "sha256": "1b9ee5eadb542f3491a0d5dfbd5aca7cbff70c12e7b5dcdc65b67740a2476c97",
+          "size": 4570
         },
         {
           "path": "README.md",
-          "sha256": "aa99f30198c807691fe2de5fde64d010a43008bb1d2ccbe4ab16505f2a20aec6",
+          "sha256": "8dc59ac22faa72b5bda9c06e602592c49e5ae58c27aee1c795a45c4aaa83086f",
           "size": 5637
         },
         {
           "path": "connector.json",
-          "sha256": "66821162c86316a6070c7e06e55eed18e61038b6a487026a7db9b34d01391701",
-          "size": 104416
+          "sha256": "04ec13ea347acdb87c0ff1112f221e7058d6e6d69061e0f8a61ec9ee58919370",
+          "size": 104719
         },
         {
           "path": "logo.svg",
@@ -6743,7 +6743,7 @@
           "size": 838
         }
       ],
-      "digest": "66821162c86316a6070c7e06e55eed18e61038b6a487026a7db9b34d01391701",
+      "digest": "04ec13ea347acdb87c0ff1112f221e7058d6e6d69061e0f8a61ec9ee58919370",
       "compatibility": {
         "system": "Slack",
         "results": [
@@ -6752,15 +6752,15 @@
             "mode": "fixtures",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           }
         ]
       },
-      "released": "2026-12-27T13:00:01Z"
+      "released": "2026-12-27T20:20:18Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "N382iq0ojMOXT6nysBP9EIc7KVNngz88vlteMQAd+bv5pjnn+DIAPLEaHWMRYB6cFeWwkubTVvW2bOAHGQFzCQ=="
+      "signature": "5NCrD2/9aZv0GAQ1th2WFk9b7Z1k2rcMD+k4HMj9dc1FGSRbTeYvs6+0w7W9EeJK5tZCSW0ARFKJQTOSUxPnCA=="
     }
   },
   {
@@ -7125,43 +7125,43 @@
   },
   {
     "key": "woocommerce",
-    "version": "1.14.0",
+    "version": "1.15.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "woocommerce",
-      "version": "1.14.0",
+      "version": "1.15.0",
       "name": "WooCommerce",
       "kind": "declarative",
       "contract": 1,
-      "language": 13,
+      "language": 20,
       "category": "shop",
       "description": "Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "woocommerce/v1.14.0",
-        "commit": "aa7293d5ed76f3cf95356cb6792a1376774eb05b"
+        "tag": "woocommerce/v1.15.0",
+        "commit": "91e97ef95a0f6a30757302afb2690859b59fe552"
       },
       "bundle": {
-        "name": "woocommerce-1.14.0.tar.gz",
-        "sha256": "756b96cfc469b15080e87e2c2a31ed89f5b530356734d8f770e4189278798416",
-        "size": 64368
+        "name": "woocommerce-1.15.0.tar.gz",
+        "sha256": "5d47a33c29b673448edbe81f195f0ccf2f01cc11dcbc57930ebe5f0f5e28cc7d",
+        "size": 64726
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "d28f1182e99ce96e2ee75b6448365e137ae958b9d8f4012c0b1f995b4e6a64cc",
-          "size": 5386
+          "sha256": "9a2bd0fce28651c6b55884548ea5a89c856a4a33f1ec2e9db572b8bef131fa18",
+          "size": 5740
         },
         {
           "path": "README.md",
-          "sha256": "ce991762fbc71861c4b5dccaa8966c3c10d115a40d84c32d564a5dd6f0b66200",
+          "sha256": "63aabe055d144f888621bb0c64b5b0ff43b5d6bc5d5ba776271c40593735f3ec",
           "size": 9867
         },
         {
           "path": "connector.json",
-          "sha256": "4e5067e0204039d7a9e64dd353be022477c6c62cf91dbd7d1785f92c8c490064",
-          "size": 240101
+          "sha256": "1df1f7f4892b564d63ca9e77be74081398b8b9147fa3b2d59b5f543ddc0f159a",
+          "size": 241181
         },
         {
           "path": "logo.svg",
@@ -7619,7 +7619,7 @@
           "size": 5117
         }
       ],
-      "digest": "4e5067e0204039d7a9e64dd353be022477c6c62cf91dbd7d1785f92c8c490064",
+      "digest": "1df1f7f4892b564d63ca9e77be74081398b8b9147fa3b2d59b5f543ddc0f159a",
       "compatibility": {
         "system": "WooCommerce",
         "results": [
@@ -7628,70 +7628,70 @@
             "mode": "live",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           },
           {
             "system_version": "11.2.2",
             "mode": "live",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           },
           {
             "api": "WooCommerce REST API v3",
             "mode": "fixtures",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           }
         ]
       },
-      "released": "2026-12-27T13:00:17Z"
+      "released": "2026-12-27T20:20:34Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "CmimJcvRGG6SZtwKiClmuqHLR0SZa31r4MdS9PV/Y+c5Hi9P4BorBIbntdDMP4kEYEL1tc9+WHWVRps1BnyyCw=="
+      "signature": "JJrHnnyFcx0g84D9GgVgVBNUTHx1Mu2HOvEwdoINKueYAZQw1BERssqnkzNKfiRty9IVQ52B+p11jYYGdYcEBA=="
     }
   },
   {
     "key": "wordpress",
-    "version": "1.14.0",
+    "version": "1.15.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "wordpress",
-      "version": "1.14.0",
+      "version": "1.15.0",
       "name": "WordPress",
       "kind": "declarative",
       "contract": 1,
-      "language": 13,
+      "language": 20,
       "category": "website",
       "description": "Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "wordpress/v1.14.0",
-        "commit": "aa7293d5ed76f3cf95356cb6792a1376774eb05b"
+        "tag": "wordpress/v1.15.0",
+        "commit": "91e97ef95a0f6a30757302afb2690859b59fe552"
       },
       "bundle": {
-        "name": "wordpress-1.14.0.tar.gz",
-        "sha256": "f784e0bad6c17bb0da7fc8ffaa0db7e1d65ce949863a30c64134baed05426164",
-        "size": 36370
+        "name": "wordpress-1.15.0.tar.gz",
+        "sha256": "0782bf087937c4f2d3e53093ab35f438b249a643ee11f4776ae302cef5ab20da",
+        "size": 36734
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "defccf7038788ecc1cc907eb85f7e62077e9525fc315307ee133045806177f03",
-          "size": 4731
+          "sha256": "0415a2130824713525184d46218fee2828d00aa159b67e58a8b7d81c8d54306f",
+          "size": 4955
         },
         {
           "path": "README.md",
-          "sha256": "a4b9b3877842ec4f3ad7336b34c210dfd32be30177554d1049f655af546cd216",
+          "sha256": "2514880777e427e4448fef95c25e4e263eae138489190912d6adcbcfcb8742e6",
           "size": 7882
         },
         {
           "path": "connector.json",
-          "sha256": "1f8b0cde34fa74b76a708265aac67fdf421b0b29908444bde15d3b1c5edee7b9",
-          "size": 147419
+          "sha256": "47ba20b24976c8946cf5e05e6af56423013c87e598040552c9ccbf4d659452a0",
+          "size": 148742
         },
         {
           "path": "logo.svg",
@@ -7984,7 +7984,7 @@
           "size": 294
         }
       ],
-      "digest": "1f8b0cde34fa74b76a708265aac67fdf421b0b29908444bde15d3b1c5edee7b9",
+      "digest": "47ba20b24976c8946cf5e05e6af56423013c87e598040552c9ccbf4d659452a0",
       "compatibility": {
         "system": "WordPress",
         "results": [
@@ -7993,70 +7993,70 @@
             "mode": "live",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           },
           {
             "system_version": "7.1.5",
             "mode": "live",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           },
           {
             "api": "WordPress REST API v2",
             "mode": "fixtures",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           }
         ]
       },
-      "released": "2026-12-27T13:00:18Z"
+      "released": "2026-12-27T20:20:35Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "NxYb3OULXMXBCRDAV4p1PjyQWE12gmPpUmMyeITnLqAWqTt1NYZRKM2uNJRZasjm6ZvTv+ENyIfTJVrKXFlHBA=="
+      "signature": "Ug1HPWr30XSwc/cCaHMyDT1kVoHEUNFGEvhNQXc2QZdxJNh1i5f8dk5rAZg1un8R6ZO+W6M94mpCZQhIbMPeDg=="
     }
   },
   {
     "key": "zendesk",
-    "version": "1.23.0",
+    "version": "1.24.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "zendesk",
-      "version": "1.23.0",
+      "version": "1.24.0",
       "name": "Zendesk",
       "kind": "declarative",
       "contract": 1,
-      "language": 18,
+      "language": 20,
       "category": "helpdesk",
       "description": "Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "zendesk/v1.23.0",
-        "commit": "aa7293d5ed76f3cf95356cb6792a1376774eb05b"
+        "tag": "zendesk/v1.24.0",
+        "commit": "91e97ef95a0f6a30757302afb2690859b59fe552"
       },
       "bundle": {
-        "name": "zendesk-1.23.0.tar.gz",
-        "sha256": "023a6f65dc2dc4ae8e70edc648a77ed84230e59c4e4078cc859cfb119e65372b",
-        "size": 39626
+        "name": "zendesk-1.24.0.tar.gz",
+        "sha256": "425272e380b8e2da4898427a259cffe168f1dd29b1bd32ded2860d32581ed0d5",
+        "size": 40114
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "9cc8909a0862f13a4cb03d5b952268b22b985d8265853ce7363737871deada02",
-          "size": 6613
+          "sha256": "d42e92addc2be16965f3b4a51c80db83ce902468fff9cbfc73124f5fc54c8485",
+          "size": 6837
         },
         {
           "path": "README.md",
-          "sha256": "b29ba62ff047f5c41c7d21b023179c496564dd861a725786a85f977b483472b5",
+          "sha256": "954ddd74c1a11674bee7b85317dfabb08f426f38315fa02e421c79d571681ad6",
           "size": 8576
         },
         {
           "path": "connector.json",
-          "sha256": "7f78bd923aa79565c50cdf6f2467ae41de1aded1074fa34e9ac644c6e9da109d",
-          "size": 165892
+          "sha256": "af32f2fd5564d07da731e08e5a7ac49c3c7b2a61e76545268ea41f51e9fd0be3",
+          "size": 168060
         },
         {
           "path": "logo.svg",
@@ -8414,7 +8414,7 @@
           "size": 1561
         }
       ],
-      "digest": "7f78bd923aa79565c50cdf6f2467ae41de1aded1074fa34e9ac644c6e9da109d",
+      "digest": "af32f2fd5564d07da731e08e5a7ac49c3c7b2a61e76545268ea41f51e9fd0be3",
       "compatibility": {
         "system": "Zendesk",
         "results": [
@@ -8423,15 +8423,15 @@
             "mode": "fixtures",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
           }
         ]
       },
-      "released": "2026-12-27T13:00:18Z"
+      "released": "2026-12-27T20:20:35Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "AsnD2gLX2aE7BJtiR4o6XZ4kpIw3HYvUo2Gfp66+HlzdwikN/UAgKhhM0c/6ffBRwpkI4skBLRHIosyG+o3LDA=="
+      "signature": "BOV8qvtYo2KfhhVhxHYlk3faHY1JK8LkSe+3eAclCsTHghdt7wfaLyFLozmBD9NYGUF2oTmTmbYu3k53ImU0Cw=="
     }
   }
 ]

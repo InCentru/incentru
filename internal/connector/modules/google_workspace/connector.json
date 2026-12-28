@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 16,
+  "language": 20,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.25.0",
+  "version": "1.26.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.",
@@ -268,6 +268,7 @@
     "create_user": {
       "title": "Create a user",
       "description": "Creates a user with a name and an optional initial password.",
+      "says": "Make an account for {given_name} {family_name}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -394,6 +395,7 @@
     "suspend_user": {
       "title": "Suspend a user",
       "description": "Suspends a user so they can no longer sign in.",
+      "says": "Suspend {user_key}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -435,6 +437,7 @@
     "unsuspend_user": {
       "title": "Unsuspend a user",
       "description": "Lets a suspended user sign in again.",
+      "says": "Unsuspend {user_key}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -473,6 +476,7 @@
     "delete_user": {
       "title": "Delete a user",
       "description": "Deletes a user; Google keeps the account recoverable for a limited time.",
+      "says": "Delete {user_key}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -781,6 +785,10 @@
     "group_add_member": {
       "title": "Add a group member",
       "description": "Adds a user to a group; does nothing if they are already a member.",
+      "says": [
+        {"if": "text(input.role) in ['MANAGER', 'OWNER']", "text": "Add {member_key} to {group_key} as {role}"},
+        {"text": "Add {member_key} to {group_key}"}
+      ],
       "input_schema": {
         "type": "object",
         "properties": {
@@ -853,6 +861,7 @@
     "group_remove_member": {
       "title": "Remove a group member",
       "description": "Removes a user from a group; does nothing if they are not a member.",
+      "says": "Remove {member_key} from {group_key}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1396,6 +1405,7 @@
     "transfer_files": {
       "title": "Give a person's files to someone else",
       "description": "Gives all of one person's Drive files to another, e.g. when they leave. Runs in background; see “Check a file transfer”. Needs the admin.datatransfer scope.",
+      "says": "Give {from_user}’s files to {to_user}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -4299,6 +4309,14 @@
   ],
   "translations": {
     "ro": {
+      "Suspend {user_key}’s account": "Suspendă contul lui {user_key}",
+      "Unsuspend {user_key}’s account": "Reactivează contul lui {user_key}",
+      "Remove {member_key} from {group_key}": "Scoate {member_key} din {group_key}",
+      "Add {member_key} to {group_key} as {role}": "Adaugă {member_key} în {group_key} ca {role}",
+      "Add {member_key} to {group_key}": "Adaugă {member_key} în {group_key}",
+      "Give {from_user}’s files to {to_user}": "Transferă fișierele lui {from_user} către {to_user}",
+      "Make an account for {given_name} {family_name}": "Face un cont pentru {given_name} {family_name}",
+      "Delete {user_key}’s account": "Șterge contul lui {user_key}",
       "Accounts without 2-step sign-in": "Conturi fără conectare în doi pași",
       "Accounts in {system} that sign in without 2-step verification: {count}": "Conturi din {system} care se conectează fără verificare în doi pași: {count}",
       "Files anyone can open": "Fișiere pe care le poate deschide oricine",
