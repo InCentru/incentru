@@ -29,8 +29,9 @@ func checkTexts(t *testing.T, name string, p *approval.Preview) {
 		same("before", r.BeforeMsg, r.Before)
 		same("after", r.AfterMsg, r.After)
 	}
+	module := func(s string) string { return i18n.T("ro", s) }
 	for what, m := range map[string]*i18n.Msg{"summary": p.SummaryMsg, "undo": p.UndoMsg, "field": p.Rows[0].FieldMsg} {
-		if m == nil || m.In("ro", nil) == m.English() {
+		if m == nil || m.In("ro", module) == m.English() {
 			t.Errorf("%s: the %s is not translated: %+v", name, what, m)
 		}
 	}
@@ -49,7 +50,7 @@ func TestPreviewsCanBeShownInOtherLanguages(t *testing.T) {
 	checkTexts(t, "delete", del)
 
 	got := ldapChange("unlock", map[string]any{"dn": priya}).Make(read, false, now, nil)
-	if s := got.SummaryMsg.In("ro", nil); s != "Deblochează contul lui Priya Nair în Example Directory" {
+	if s := got.SummaryMsg.In("ro", nil); s != "Deblochează contul lui Priya Nair (Example Directory)" {
 		t.Errorf("summary in Romanian: %q", s)
 	}
 	if r := got.Rows[0]; r.BeforeMsg.In("ro", nil) != "blocat" || r.AfterMsg.In("ro", nil) != "deblocat" {

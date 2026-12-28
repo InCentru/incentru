@@ -6,6 +6,17 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 - **Local models that think before answering can write summaries and classify fields.** If the
   model runs out of tokens before it answers, incentru tries once more within the same time limit.
+- **A connector can sort a list of 10,000 rows.** An expression with `sort()` or `sortBy()` failed with "actual cost
+  limit exceeded" from about 700 rows on, because a sort was counted as if it compared every pair of rows.
+- **A picked issue goes with its project typed by name.** Where a system takes a project by its id, typing its name was
+  refused as another project, and the list of issues to pick from was empty. A name that only one project has now works
+  in both. When the project really is another one, the message says to leave it empty or pick the right one.
+- **The app shows when a waiting step will run.** A run with a step that waits some days, such as the day after someone
+  joins, said that changes waited for your OK, with a link to an empty list. It now shows the date and time at the step,
+  under **Tasks** and in **Activity**, and the notification of a planned run no longer says "Done." while a step waits.
+- **A change shows its choices by name, and its system in parentheses.** A check and an approval say “End user” where they
+  said “end-user”, in the language of the page, and “Stop Felix Novak from signing in (devices)” instead of “… signing
+  in in devices”. In Romanian, the password that incentru makes for a new account is no longer described in English.
 - **Handing out a device by its asset tag says so in one sentence.** The check of “Hand out a laptop” now reads “Give
   Spare laptop 1 to Jonas Berg”. It listed the person and the tag before.
 - **A refund's check says the amount with its currency.** For a WooCommerce order it reads “Send money back for order

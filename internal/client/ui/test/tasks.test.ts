@@ -3,7 +3,8 @@
 
 import { expect, test } from "vitest";
 import type { Customer, TaskPlan, TaskShown, TaskSummary, TaskSystemView } from "../src/lib/types";
-import { already, changes, choosing, clientOf, count, csv, failedFirst, foundAfter, groups, lacking, made, nowFirst, once, permanent, perSystem, reportClient, routineFrom, routineSystems, runState, split, stepSystems, systemOn, systemState, undoable } from "../src/places/tasks";
+import { local } from "../src/lib/when";
+import { already, changes, choosing, clientOf, count, csv, failedFirst, foundAfter, groups, lacking, made, nowFirst, once, permanent, perSystem, reportClient, routineFrom, routineSystems, runState, runWords, split, stepSystems, systemOn, systemState, undoable } from "../src/places/tasks";
 
 const task = (id: string, family: string, systems: string[], changes = false): TaskSummary =>
   ({ id, title: id, family, systems, changes, report: !changes, steps: 1 });
@@ -88,6 +89,17 @@ test("a run with a failed step shows as failed while other steps wait", () => {
   const run = { id: "r", task: "t", title: "T", summary: "", by: "You", by_kind: "you" as const, systems: null, can_undo: false };
   expect(runState({ ...run, state: "waiting", failed: true })).toBe("failed");
   expect(runState({ ...run, state: "waiting" })).toBe("waiting");
+});
+
+test("a run says when its next step runs while one waits", () => {
+  const wait = (due: string) => ({ id: "s", title: "S", optional: false, on: true, changes: true, can_undo: false, state: "waiting",
+    items: [{ id: "s", state: "waiting", due, can_undo: false }] });
+  const systems = [{ system: "Chat", steps: [wait("2027-01-05T14:30:00Z")] }, { system: "Staff", steps: [wait("2027-01-03T14:30:00Z")] }];
+  const run = { id: "r", task: "t", title: "T", summary: "", by: "You", by_kind: "you" as const, systems, can_undo: false, state: "waiting" };
+  const first = "A step runs " + local("2027-01-03T14:30:00Z");
+  expect(runWords(run)).toBe(first);
+  expect(runWords({ ...run, failed: true })).toBe("Failed · " + first);
+  expect(runWords({ ...run, state: "done", systems: null })).toBe("Done");
 });
 
 const names = Array.from({ length: 100 }, (_, i) => `site-${i + 1}`);

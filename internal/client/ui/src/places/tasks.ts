@@ -7,6 +7,7 @@ import { literal } from "../lib/cel";
 import { EVERY, NONE, type Systems } from "../lib/clients";
 import { N_, t, tn } from "../lib/i18n";
 import { to } from "../lib/router";
+import { local } from "../lib/when";
 import type { Customer, PreviewRow, Routine, TaskForm, TaskFormStep, TaskFormSystem, TaskInput, TaskPlan, TaskRun, TaskShown, TaskStepView, TaskSummary, TaskSystemView } from "../lib/types";
 
 /** FAMILIES are the kinds of work, in the order Tasks shows them. */
@@ -389,6 +390,21 @@ export function listLine(run: Pick<TaskRun, "list" | "state">): string {
 
 /** runState is the state to show for a run: one with a failed step shows as failed while it waits, and one with some changes undone and others not as partly undone. */
 export const runState = (run: TaskRun): string => (run.failed ? "failed" : run.state === "done" && run.systems?.some((s) => ["undone", "partly"].includes(systemState(s))) ? "partly" : run.state);
+
+/** nextStep is when the first of a run's waiting steps runs, or "" when none waits. */
+export function nextStep(run: Pick<TaskRun, "systems">): string {
+  const items = (run.systems || []).flatMap((s) => s.steps || []).flatMap((s) => s.items || []);
+  const due = items.flatMap((i) => (i.state === "waiting" && i.due ? [i.due] : []));
+  return due.sort((a, b) => Date.parse(a) - Date.parse(b))[0] || "";
+}
+
+/** runWords says a run's state in words, and when its next step runs while one waits. */
+export function runWords(run: TaskRun): string {
+  const state = runState(run);
+  const due = nextStep(run);
+  const later = due && t("A step runs {when}", { when: local(due) });
+  return [later && state === "waiting" ? "" : stateWords(state), later].filter(Boolean).join(" · ");
+}
 
 /** over says a run will run no more steps. */
 export const over = (run: TaskRun): boolean => !["scheduled", "running", "waiting"].includes(run.state);

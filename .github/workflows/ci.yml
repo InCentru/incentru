@@ -26,7 +26,40 @@ env:
   KUBECONFORM_SHA256: "9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883"
 
 jobs:
+  # The check that main requires for the three jobs below: it passes only when each of them did.
   test:
+    needs: [go-test, go-race, go-approvals]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Each test job passed
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          test "$(jq -c unique <<< "$RESULTS")" = '["success"]'
+
+  go-race:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Test with the race detector
+        run: go test -race ./...
+
+  go-approvals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Approval guarantees, repeated under the race detector
+        run: go test -race -count=5 -timeout 20m -run '^(TestApproval|TestStoreAcrossProcesses)' ./cmd/incentru/ ./internal/approval/
+
+  go-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -40,10 +73,6 @@ jobs:
       - run: go vet ./...
       - name: Test without cgo, as the agent is built
         run: CGO_ENABLED=0 go test ./...
-      - name: Test with the race detector
-        run: go test -race ./...
-      - name: Approval guarantees, repeated under the race detector
-        run: go test -race -count=5 -timeout 20m -run '^(TestApproval|TestStoreAcrossProcesses)' ./cmd/incentru/ ./internal/approval/
       - name: Test the update keys of a release build
         run: go test -tags release ./internal/update/ ./tools/release/
       - name: Test what root does in the service's folder
@@ -381,7 +410,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-22.04, macos-latest]
-    runs-on: ${{ matrix.os }}
+    # The repository variable MACOS_RUNNER can name another machine for the macOS job. Changes from
+    # forks always run on GitHub's.
+    runs-on: ${{ matrix.os == 'macos-latest' && !github.event.pull_request.head.repo.fork && vars.MACOS_RUNNER || matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
