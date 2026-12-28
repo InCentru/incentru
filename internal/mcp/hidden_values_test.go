@@ -68,6 +68,25 @@ func TestAJobCannotWorkOnAHiddenValue(t *testing.T) {
 	}
 }
 
+// A job that runs steps for each thing in a list is the user's to run, and reads nothing before.
+func TestAJobWithABlockIsTheUsers(t *testing.T) {
+	for name, steps := range map[string]string{
+		"several steps": `{"key":"each","each":{"step":"list","list":"users","steps":[` + post(`{"text":"{item.user_id}"}`) + `]}}`,
+		"one action":    `{"key":"post","system":"site","action":"write_post","each":{"step":"list","list":"users"},"input":{"title":{"item":"user_id"}}}`,
+	} {
+		cfg, _, j, _ := jobConfig(t)
+		got := stepSession(t, cfg, initialize, call(2, "run_task", job2(steps, "")), call(3, "run_task", strings.Replace(job2(steps, ""), `{"job"`, `{"dry_run":true,"job"`, 1)))
+		for _, n := range []float64{2, 3} {
+			if a := sameAnswer(t, got[n]); !strings.Contains(a, "only the user can run it") || !strings.Contains(a, "Nothing was read") {
+				t.Errorf("%s: %s", name, a)
+			}
+		}
+		if len(j.calls) != 0 {
+			t.Errorf("%s: it read %q", name, j.calls)
+		}
+	}
+}
+
 // Passing a hidden value on whole, alone or put together with others, is allowed. What comes out
 // is hidden: the AI tool gets a placeholder for it wherever it comes back.
 func TestAJobPassesAHiddenValueOnWhole(t *testing.T) {

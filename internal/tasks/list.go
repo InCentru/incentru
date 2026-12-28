@@ -671,7 +671,7 @@ func takesWhole(d Def, in contract.TaskInput) bool {
 	}
 	var defOK func(d Def, key string) bool
 	defOK = func(d Def, key string) bool {
-		for _, st := range d.Stages {
+		for _, st := range d.AllStages() {
 			for k, v := range st.Input {
 				if v.Ask == key && !defOK(st.Def, k) {
 					return false

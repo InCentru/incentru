@@ -108,6 +108,8 @@ type Engine struct {
 	// making are the passwords of the runs in hand here, by run and connection, so that every
 	// step of a system sends the same one.
 	making map[string]string
+	// checks are the plans being worked out in the background.
+	checks map[string]*planCheck
 	seq    int
 }
 
@@ -120,7 +122,7 @@ func New(cfg Config) *Engine {
 		cfg.Log = slog.New(slog.DiscardHandler)
 	}
 	return &Engine{cfg: cfg, plans: map[string]*Plan{}, reports: map[string]*Report{}, snaps: map[string][]byte{}, active: map[string]bool{},
-		making: map[string]string{}, lists: lists{drafts: map[string]*ListDraft{}, jobs: map[string]*listJob{}}}
+		making: map[string]string{}, checks: map[string]*planCheck{}, lists: lists{drafts: map[string]*ListDraft{}, jobs: map[string]*listJob{}}}
 }
 
 // The prefixes of a task's id.

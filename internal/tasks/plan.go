@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/InCentru/incentru/contract"
@@ -108,6 +109,11 @@ type Plan struct {
 	worked Worked
 	// form is the task's inputs.
 	form []contract.TaskInput
+	// in is where the plan of one thing of a block is, and budget how many things the whole run
+	// goes through.
+	in     *inside
+	store  *Store
+	budget *atomic.Int64
 }
 
 // System is the task's steps on one connection, for one person when the plan is for several.
@@ -151,6 +157,8 @@ type System struct {
 	// connection: Conn is empty.
 	If   []contract.OwnCondition `json:"if,omitempty"`
 	List *contract.OwnList       `json:"list,omitempty"`
+	// Things is what a block does for each thing in its list. Conn is empty then, too.
+	Things *Things `json:"things,omitempty"`
 	// Answers are those a text or a formula needs that is worked out when the step runs.
 	Answers map[string]Answer `json:"answers,omitempty"`
 
@@ -160,7 +168,10 @@ type System struct {
 	copyLock sync.Mutex
 	// sampled are the details as they were worked out for a sample.
 	sampled map[string]any
-	copied  *both
+	// unmet says a condition left the step out, and gives what a block gave, once it was needed.
+	unmet  bool
+	gives  *both
+	copied *both
 
 	conn Conn
 	// now is when the plan was made: the steps' now, the same for the whole run.
@@ -292,6 +303,15 @@ func (it *Item) Idle() bool { return it.Same && !it.Anyway }
 func (p *Plan) Changes() (changes, systems int) {
 	in := map[string]bool{}
 	for _, s := range p.Systems {
+		if s.Things != nil && s.LeftOut == nil && !s.Off {
+			if s.Things.Changes > 0 {
+				changes += s.Things.Changes
+				for _, c := range s.Things.Conns {
+					in[c] = true
+				}
+			}
+			continue
+		}
 		n := 0
 		for _, st := range s.Steps {
 			if !st.Changes || !st.On || st.Skipped || s.LeftOut != nil || s.Off {
@@ -334,6 +354,9 @@ func (p *Plan) Nothing() bool {
 		return false
 	}
 	return slices.ContainsFunc(p.Systems, func(s *System) bool {
+		if s.Things != nil && s.LeftOut == nil && !s.Off && s.Things.Counts[ThingAlready] > 0 {
+			return true
+		}
 		return s.LeftOut == nil && !s.Off && slices.ContainsFunc(s.Steps, func(st *Step) bool {
 			return st.On && !st.Skipped && slices.ContainsFunc(st.Items, func(it *Item) bool { return it.Same })
 		})
@@ -557,7 +580,7 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 		d.Title = WrittenTitle
 	}
 	searcher := from.searcher
-	p := &Plan{ID: newID(), Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
+	p := &Plan{ID: newID(), store: e.cfg.Store, Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
 		req: req, prepare: prepare, seen: req.Seen, carry: req.Carry, worked: req.Worked, Version2: d.Version2(), BySeen: req.Seen != nil, ByCarry: req.Carry != nil, form: d.Inputs,
 		Person: from.person}
 	for _, in := range d.Inputs {
@@ -1357,6 +1380,10 @@ func (p *Plan) Binding() []any {
 				b["list"] = sys.List
 			}
 			out = append(out, b)
+		}
+		if sys.Things != nil && !sys.Off && sys.LeftOut == nil {
+			out = append(out, map[string]any{"block": sys.Stage, "each": sys.Each.OwnEach, "things": sys.Things.Digest})
+			continue
 		}
 		for _, st := range sys.Steps {
 			if !st.On || st.Skipped || !st.Changes && !(waits && st.Later) {

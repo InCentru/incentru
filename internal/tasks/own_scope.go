@@ -65,6 +65,9 @@ func (sc scope) gave(key string) (both, error) {
 	if src == nil {
 		return both{}, whyNot(i18n.F("The task changed since it was planned."))
 	}
+	if src.Each != nil {
+		return sc.blockGave(src)
+	}
 	out, state := src.output()
 	switch state {
 	case StatePending:
@@ -196,17 +199,14 @@ func (s *System) keepAnswers(e *Engine, sc scope) {
 // TakesFrom says a detail, a condition or the list of the step uses what the step with the key
 // gave.
 func (s *System) TakesFrom(key string) bool {
-	if s.Each != nil && s.Each.Step == key {
-		return true
+	step := contract.OwnStep{If: s.If, List: s.List, Input: map[string]contract.OwnValue{}}
+	for _, g := range s.Given {
+		step.Input[g.Key] = g.OwnValue
 	}
-	if l := s.List; l != nil && (l.Step == key || l.In != nil && l.In.Step == key) {
-		return true
+	if s.Each != nil {
+		step.Each = &s.Each.OwnEach
 	}
-	uses := func(v contract.OwnValue) bool {
-		return slices.ContainsFunc(v.Reads(), func(r values.Named) bool { return r.Path[0] == values.NameSteps && r.Path[1] == key })
-	}
-	return slices.ContainsFunc(s.Given, func(g Given) bool { return uses(g.OwnValue) }) ||
-		slices.ContainsFunc(s.If, func(c contract.OwnCondition) bool { return uses(c.Source()) })
+	return uses(step, key)
 }
 
 // root is the value a path starts from, and what is left of the path.
@@ -715,7 +715,7 @@ func (s *System) judge(e *Engine, sc scope, now time.Time) (later bool) {
 		}
 		field := func(v any) any { return map[string]any{contract.PlainThing: v} }
 		if !meets(c.Where(), both{field(real), field(seen)}, now) {
-			s.LeftOut = note(sc.p.conditionWords(c))
+			s.LeftOut, s.unmet = note(sc.p.conditionWords(c)), true
 			return false
 		}
 	}

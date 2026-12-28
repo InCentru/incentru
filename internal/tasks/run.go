@@ -94,10 +94,21 @@ type Run struct {
 	// spreadsheet.
 	List string `json:"list,omitempty"`
 	Row  int    `json:"row,omitempty"`
+	// Block is the id of the block the run is for one thing of, and Row the thing's number. Root is
+	// then the id of the whole run, and Thing the thing.
+	Block string `json:"block,omitempty"`
+	Root  string `json:"root,omitempty"`
+	Thing *Pair  `json:"thing,omitempty"`
+	// Why says why a paused run stopped, and Was is the state a run had before an undo began.
+	Why *i18n.Msg `json:"why,omitempty"`
+	Was string    `json:"was,omitempty"`
 }
 
 // info is who and what the call of a step is recorded for: a row counts as a step of its list.
 func (r *Run) info(step string, by By) callInfo {
+	if r.Block != "" {
+		return callInfo{task: r.Plan.Task, run: r.Root, step: fmt.Sprintf("thing %d/%s", r.Row, step), by: by}
+	}
 	if r.List != "" {
 		return callInfo{task: r.Plan.Task, run: r.List, step: fmt.Sprintf("row %d/%s", r.Row, step), by: by}
 	}
@@ -114,11 +125,16 @@ const (
 	RunStopped   = "stopped"
 	RunUndone    = "undone"
 	RunCancelled = "cancelled"
+	// RunPaused stopped between two things of a block, and can go on. RunUndoing is being undone.
+	// RunPlanned is the state of the run of one thing before its turn.
+	RunPaused  = "paused"
+	RunUndoing = "undoing"
+	RunPlanned = "planned"
 )
 
 // Finished says the run will not run any more steps.
 func (r *Run) Over() bool {
-	return !slices.Contains([]string{RunScheduled, RunRunning, RunWaiting}, r.State)
+	return !slices.Contains([]string{RunScheduled, RunRunning, RunWaiting, RunPaused, RunUndoing, RunPlanned}, r.State)
 }
 
 // Changes counts the changes of the run and the systems they are in: what the plan makes, and once
@@ -130,6 +146,12 @@ func (r *Run) Changes() (changes, systems int) {
 	}
 	in := map[string]bool{}
 	for _, s := range r.Plan.Systems {
+		if s.Things != nil && s.Things.Changes > 0 {
+			changes += s.Things.Changes
+			for _, c := range s.Things.Conns {
+				in[c] = true
+			}
+		}
 		for _, st := range s.Steps {
 			for _, it := range st.Items {
 				if st.Changes && !it.Unchanged && (it.State == StateDone || it.State == StateUndone) {
@@ -209,7 +231,7 @@ func (e *Engine) pending(id string) (r *Run, done func(), err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	if r, err = e.cfg.Store.Load(id); err == nil && r.State == RunRunning {
+	if r, err = e.cfg.Store.Load(id); err == nil && (r.State == RunRunning || r.State == RunUndoing) {
 		err = ErrRunning
 	}
 	if err != nil {
@@ -305,7 +327,7 @@ func (e *Engine) Wait(ctx context.Context, id string) (*Run, error) {
 	for {
 		if !e.isActive(id) {
 			r, err := e.Get(id)
-			if err != nil || r.State != RunRunning {
+			if err != nil || r.State != RunRunning && r.State != RunUndoing {
 				return r, err
 			}
 			if !e.heldElsewhere(id) {
@@ -404,6 +426,9 @@ func (e *Engine) Runs() ([]*Run, error) {
 // save keeps the run. Only the goroutine that changes a run saves it.
 func (e *Engine) save(r *Run) error {
 	r.Beat = e.cfg.Now()
+	if r.Block != "" {
+		return e.cfg.Store.saveThing(r, r.midChange())
+	}
 	b, err := json.Marshal(r)
 	if err != nil {
 		return err
@@ -434,12 +459,41 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 		e.doneMaking(r.ID)
 		unhold()
 	}()
-	now := e.cfg.Now()
 	if r.Started.IsZero() {
-		r.Started = now
+		r.Started = e.cfg.Now()
 	}
-	r.State = RunRunning
+	r.State, r.Plan.store = RunRunning, e.cfg.Store
 	_ = e.save(r)
+	g := e.handOf(r)
+	paused := e.runStages(ctx, g, r)
+	switch {
+	case paused:
+		r.State, r.Why = RunPaused, g.why
+	case r.waits():
+		r.State = RunWaiting
+	case r.Lost:
+		r.State = RunFailed
+	default:
+		r.State = RunDone
+	}
+	if r.State != RunWaiting && !paused {
+		r.Finished = e.cfg.Now()
+		r.forgetPasswords()
+	}
+	if r.Plan.HasBlock() {
+		e.cfg.Store.clearStop(r.ID)
+	}
+	if err := e.save(r); err != nil {
+		e.cfg.Log.Warn("a task run could not be saved", "run", r.ID, "err", err)
+	}
+	if e.cfg.Finished != nil && r.List == "" && !r.By.Message && (scheduled && !paused || r.Failed() || r.Why != nil) {
+		e.cfg.Finished(r)
+	}
+}
+
+// runStages runs the steps of the plan that are left, and keeps in r.Lost whether one failed. It
+// reports whether the run stopped inside a block, with things left.
+func (e *Engine) runStages(ctx context.Context, g *hand, r *Run) (paused bool) {
 	// A step that failed stops the later steps of its own system only: turning someone's account
 	// off in one system must not depend on another system.
 	failed := false
@@ -453,6 +507,9 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 			continue
 		}
 		if stopped {
+			if s.isBlock() && s.Next == 0 {
+				e.leaveThings(g, s)
+			}
 			for _, st := range s.Steps[min(s.Next, len(s.Steps)):] {
 				e.skip(st)
 			}
@@ -460,6 +517,16 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 			continue
 		}
 		s.now = r.Plan.Created
+		if s.isBlock() {
+			// A thing that failed stops neither the others nor the steps after the block.
+			half, lost := e.runBlock(ctx, g, r, s)
+			r.Lost = r.Lost || lost
+			if half {
+				return true
+			}
+			failed = failed || lost && s.Things == nil
+			continue
+		}
 		if s.List != nil {
 			failed = e.runListStep(r, s) || failed
 			continue
@@ -483,24 +550,7 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 		}
 	}
 	r.Lost = r.Lost || failed
-	switch {
-	case r.waits():
-		r.State = RunWaiting
-	case r.Lost:
-		r.State = RunFailed
-	default:
-		r.State = RunDone
-	}
-	if r.State != RunWaiting {
-		r.Finished = e.cfg.Now()
-		r.forgetPasswords()
-	}
-	if err := e.save(r); err != nil {
-		e.cfg.Log.Warn("a task run could not be saved", "run", r.ID, "err", err)
-	}
-	if e.cfg.Finished != nil && r.List == "" && !r.By.Message && (scheduled || r.Failed()) {
-		e.cfg.Finished(r)
-	}
+	return false
 }
 
 // attach finds a stored run's connection again.
@@ -841,8 +891,14 @@ func (e *Engine) Cancel(id string) (*Run, error) {
 		return nil, err
 	}
 	defer done()
+	if r.State == RunPaused {
+		return r, e.endPaused(r)
+	}
 	if r.State != RunScheduled && r.State != RunWaiting {
 		return nil, ErrNotPending
+	}
+	if r.Plan.HasBlock() {
+		e.endBlocks(r)
 	}
 	e.cancelWaiting(r)
 	for _, s := range r.Plan.Systems {
@@ -878,6 +934,11 @@ func note(m i18n.Msg) *i18n.Msg { return &m }
 // ids (step or item ids), or all of them. The steps the run still waits to run are cancelled.
 // With preview set it only shows what each undo does.
 func (e *Engine) Undo(ctx context.Context, id string, ids []string, previewOnly bool) ([]UndoStep, *Run, error) {
+	if len(ids) == 0 && !previewOnly {
+		if r, err := e.Get(id); err == nil && r.State != RunScheduled && len(r.Plan.Blocks()) > 0 {
+			return e.undoBlocks(ctx, id)
+		}
+	}
 	if !e.claim(id) {
 		return nil, nil, ErrRunning
 	}
@@ -978,6 +1039,12 @@ func (e *Engine) undoRun(ctx context.Context, r *Run, ids []string, previewOnly 
 		out = append(out, u)
 	}
 	if previewOnly {
+		for _, s := range slices.Backward(r.Plan.Systems) {
+			if b := s.Things; b != nil && len(ids) == 0 && (b.Undo == "yes" || b.Undo == "part") {
+				out = append(out, UndoStep{ID: s.Steps[0].ID, Conn: strings.Join(b.Conns, ", "), Title: s.Spec.Title, OK: true,
+					Note: note(i18n.F("What it changed for each thing, %s changes in all.", i18n.V(plainText(float64(b.Changes)))))})
+			}
+		}
 		return out, r, nil
 	}
 	if len(ids) == 0 && (r.State == RunWaiting || r.State == RunScheduled) {
@@ -1007,6 +1074,9 @@ func (e *Engine) undoRun(ctx context.Context, r *Run, ids []string, previewOnly 
 func (r *Run) Stays(ids []string) []UndoStep {
 	var out []UndoStep
 	for _, s := range r.Plan.Systems {
+		if b := s.Things; b != nil && len(ids) == 0 && (b.Undo == "no" || b.Undo == "part") {
+			out = append(out, UndoStep{ID: s.Steps[0].ID, Conn: strings.Join(b.Conns, ", "), Title: s.Spec.Title})
+		}
 		for _, st := range s.Steps {
 			for _, it := range st.Items {
 				if st.Changes && it.State == StateDone && !it.Unchanged && it.UndoAction == "" && isNamed(ids, st, it) {
@@ -1046,7 +1116,11 @@ func (e *Engine) Due(ctx context.Context) error {
 		return err
 	}
 	now := e.cfg.Now()
+	used := map[string]bool{}
 	for _, r := range runs {
+		for _, b := range r.Plan.Blocks() {
+			used[b.Things.ID] = true
+		}
 		if !e.claim(r.ID) {
 			continue
 		}
@@ -1060,14 +1134,22 @@ func (e *Engine) Due(ctx context.Context) error {
 		case r.State == RunWaiting && waitOver(r, now):
 			e.begin(ctx, r)
 			continue
+		case (r.State == RunRunning || r.State == RunUndoing) && r.Plan.HasBlock():
+			if now.Sub(r.Beat) > blockStale && e.goOnIfGone(ctx, r.ID) {
+				continue
+			}
+		case r.State == RunPaused && now.Sub(r.Started) > GoOnFor:
+			_ = e.endPaused(r)
 		case r.State == RunRunning && now.Sub(r.Beat) > stale:
 			e.release(r.ID)
 			e.stopIfGone(r.ID)
 		case r.Over() && !r.Finished.IsZero() && now.Sub(r.Finished) > UndoFor:
+			e.cfg.Store.dropBlocks(r.Plan)
 			_ = e.cfg.Store.Delete(r.ID)
 		}
 		e.release(r.ID)
 	}
+	e.cfg.Store.dropOldChecks(used, now)
 	return e.dueLists(now)
 }
 

@@ -55,6 +55,11 @@ Commands:
   runs [--json]              recent and scheduled runs
   undo <run> [--step <id>]   undo a run's steps: all that can be undone, or the ones named;
                              the id of a list undoes all its rows
+      --outcome <word>       of a run that goes through a list, only what was made, changed,
+                             failed or is left to check
+      --thing <number>       only this thing of its list; repeat for each
+  stop <run>                 stop a run that goes through a list, after the things in hand
+  go-on <run>                go on with a run that stopped, within 24 hours of its start
   cancel <run>               cancel a scheduled run, or the steps a run still waits to run
   written [--json]           the jobs AI tools wrote for incentru, kept for 30 days
   save <written task>        keep one of them as your own task, to run without an AI tool
@@ -124,7 +129,9 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	at := l.flags.String("at", "", "run at this time")
 	rows := l.flags.String("rows", "", "run the task for every row of this spreadsheet")
 	save := l.flags.String("save", "", "write what happened to each row to this file")
-	var inputs, steps, columns repeated
+	outcome := l.flags.String("outcome", "", "undo only the things that ended so: made, changed, failed or check")
+	var inputs, steps, columns, things repeated
+	l.flags.Var(&things, "thing", "undo only the thing with this number")
 	l.flags.Var(&columns, "column", "what a column of the spreadsheet fills in, as name=input")
 	l.flags.Var(&inputs, "input", "an input, as key=value")
 	l.flags.Var(&steps, "step", "a step, as id=on or id=off (undo: a step id)")
@@ -237,6 +244,12 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		if code, isList := tasksUndoList(ctx, e, id, stdout, stderr); isList {
 			return code
 		}
+		if r, err := e.Get(id); err == nil && len(r.Plan.Blocks()) > 0 && len(steps) == 0 {
+			return tasksUndoThings(ctx, e, r, *outcome, things, stdout, stderr)
+		}
+		if *outcome != "" || len(things) > 0 {
+			return complain(stderr, 2, "--outcome and --thing are for a run that goes through a list")
+		}
 		done, r, err := e.Undo(ctx, id, steps, false)
 		if err != nil {
 			return complain(stderr, 1, "%v", err)
@@ -256,6 +269,15 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		}
 		fmt.Fprintf(stdout, "The run is %s.\n", r.State)
 		return 0
+	case "stop", "go-on":
+		id, ok := need("run")
+		if !ok {
+			return 2
+		}
+		if cmd == "stop" {
+			return tasksStop(e, id, stdout, stderr)
+		}
+		return tasksGoOn(ctx, e, id, *asJSON, stdout, stderr)
 	case "cancel":
 		id, ok := need("run")
 		if !ok {
@@ -511,55 +533,64 @@ func tasksSave(ctx context.Context, e *tasks.Engine, id, name string, stdout, st
 func showStages(w io.Writer, d tasks.Def) {
 	titles := map[string]string{}
 	for _, st := range d.Stages {
-		titles[st.Key] = st.Def.Title
-		note := ""
-		if st.Optional {
-			note = map[bool]string{true: " (optional, off)", false: " (optional)"}[st.Off]
+		showStage(w, d.AllStages(), st, titles, "  ")
+	}
+}
+
+// showStage prints one step, with the steps inside it further to the right. all are the steps of
+// the task, and titles those of the steps before it.
+func showStage(w io.Writer, all []tasks.Stage, st tasks.Stage, titles map[string]string, indent string) {
+	titles[st.Key] = st.Def.Title
+	note := ""
+	if st.Optional {
+		note = map[bool]string{true: " (optional, off)", false: " (optional)"}[st.Off]
+	}
+	plain := func(field string) i18n.Msg { return i18n.V(field) }
+	if st.List != nil {
+		titles[st.Key] = tasks.ListTitle(st.List.Do).English()
+		fmt.Fprintf(w, indent+"@%s\t%s%s\n", st.Key, titles[st.Key], note)
+		for _, m := range tasks.ListWords(*st.List, plain, func(step string) i18n.Msg { return i18n.V(fmt.Sprintf("%q (@%s)", titles[step], step)) }) {
+			fmt.Fprintf(w, indent+"    %s\n", m.English())
 		}
-		plain := func(field string) i18n.Msg { return i18n.V(field) }
-		if st.List != nil {
-			titles[st.Key] = tasks.ListTitle(st.List.Do).English()
-			fmt.Fprintf(w, "  @%s\t%s%s\n", st.Key, titles[st.Key], note)
-			for _, m := range tasks.ListWords(*st.List, plain, func(step string) i18n.Msg { return i18n.V(fmt.Sprintf("%q (@%s)", titles[step], step)) }) {
-				fmt.Fprintf(w, "      %s\n", m.English())
-			}
-		} else {
-			fmt.Fprintf(w, "  @%s\t%s, on %s%s\n", st.Key, st.Def.Title, strings.Join(st.Def.Systems(), ", "), note)
+	} else if st.Block != nil {
+		fmt.Fprintf(w, indent+"@%s\t%s%s\n", st.Key, st.Def.Title, note)
+	} else {
+		fmt.Fprintf(w, indent+"@%s\t%s, on %s%s\n", st.Key, st.Def.Title, strings.Join(st.Def.Systems(), ", "), note)
+	}
+	for _, c := range st.If {
+		fmt.Fprintf(w, indent+"    %s\n", tasks.ConditionWords(c, tasks.ConditionLabel(c, func(key string) string { return key })).English())
+	}
+	if st.Each != nil {
+		src := all[slices.IndexFunc(all, func(x tasks.Stage) bool { return x.Key == st.Each.Step })].Def
+		label := func(field string) i18n.Msg { return tasks.FieldLabel(src.ActionOf(), st.Each.List, field) }
+		for _, m := range tasks.EachWords(*st.Each, i18n.V(fmt.Sprintf("%q", src.Title)), strings.Join(src.Systems(), ", "), label) {
+			fmt.Fprintf(w, indent+"    %s\n", m.In(i18n.English, nil))
 		}
-		for _, c := range st.If {
-			fmt.Fprintf(w, "      %s\n", tasks.ConditionWords(c, tasks.ConditionLabel(c, func(key string) string { return key })).English())
+	}
+	for _, in := range st.Def.Inputs {
+		v, ok := st.Input[in.Key]
+		switch {
+		case !ok:
+		case v.Ask != "":
+			fmt.Fprintf(w, indent+"    %s: asks for %s\n", in.Label, v.Ask)
+		case v.Item != "":
+			fmt.Fprintf(w, indent+"    %s: %s of each one\n", in.Label, v.Item)
+		case v.DaysAgo != nil:
+			fmt.Fprintf(w, indent+"    %s: %s\n", in.Label, strings.ToLower(daysAgoWords(i18n.English, *v.DaysAgo)))
+		case v.Text != "":
+			fmt.Fprintf(w, indent+"    %s: the text %q\n", in.Label, v.Text)
+		case v.Formula != "":
+			fmt.Fprintf(w, indent+"    %s: worked out as %s\n", in.Label, v.Formula)
+		case v.From != nil:
+			fmt.Fprintf(w, indent+"    %s: %s from %q (@%s)\n", in.Label, v.From.Value, titles[v.From.Step], v.From.Step)
+		default:
+			raw, _ := json.Marshal(v.Always)
+			fmt.Fprintf(w, indent+"    %s: always %s\n", in.Label, raw)
 		}
-		if st.Each != nil {
-			src := d.Stages[slices.IndexFunc(d.Stages, func(x tasks.Stage) bool { return x.Key == st.Each.Step })].Def
-			label := func(field string) i18n.Msg { return tasks.FieldLabel(src.ActionOf(), st.Each.List, field) }
-			for _, m := range tasks.EachWords(*st.Each, i18n.V(fmt.Sprintf("%q", src.Title)), strings.Join(src.Systems(), ", "), label) {
-				fmt.Fprintf(w, "      %s\n", m.In(i18n.English, nil))
-			}
-		}
-		for _, in := range st.Def.Inputs {
-			v, ok := st.Input[in.Key]
-			switch {
-			case !ok:
-			case v.Ask != "":
-				fmt.Fprintf(w, "      %s: asks for %s\n", in.Label, v.Ask)
-			case v.Item != "":
-				fmt.Fprintf(w, "      %s: %s of each one\n", in.Label, v.Item)
-			case v.DaysAgo != nil:
-				fmt.Fprintf(w, "      %s: %s\n", in.Label, strings.ToLower(daysAgoWords(i18n.English, *v.DaysAgo)))
-			case v.Text != "":
-				fmt.Fprintf(w, "      %s: the text %q\n", in.Label, v.Text)
-			case v.Formula != "":
-				fmt.Fprintf(w, "      %s: worked out as %s\n", in.Label, v.Formula)
-			case v.From != nil:
-				fmt.Fprintf(w, "      %s: %s from %q (@%s)\n", in.Label, v.From.Value, titles[v.From.Step], v.From.Step)
-			default:
-				raw, _ := json.Marshal(v.Always)
-				fmt.Fprintf(w, "      %s: always %s\n", in.Label, raw)
-			}
-		}
-		if !st.Def.Action {
-			showParts(w, st.Def.Parts, "@"+st.Key)
-		}
+	}
+	showInside(w, all, st, titles, indent+"    ")
+	if !st.Def.Action && st.Block == nil && st.List == nil {
+		showParts(w, st.Def.Parts, "@"+st.Key)
 	}
 }
 
@@ -581,7 +612,7 @@ func showParts(w io.Writer, parts []tasks.Part, stage string) {
 }
 
 func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request, at time.Time, yes, asJSON bool, in io.Reader, stdout, stderr io.Writer) int {
-	p, err := e.Plan(ctx, id, req, nil)
+	p, err := checkTask(ctx, e, id, req, stderr)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
@@ -594,6 +625,10 @@ func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request
 		return 0
 	}
 	printPlan(stdout, p)
+	for _, s := range p.Blocks() {
+		fmt.Fprintf(stdout, "\n%s, by number\n", s.StageTitle)
+		printThings(stdout, e, s)
+	}
 	if b := p.Blocked(); len(b) > 0 {
 		return complain(stderr, 1, "%s", b[0].English())
 	}
@@ -617,21 +652,18 @@ func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request
 		return complain(stderr, 1, "%v", err)
 	}
 	if r.State == tasks.RunRunning {
-		if r, err = e.Wait(ctx, r.ID); err != nil {
+		if r, err = followRun(ctx, e, r.ID, stderr); err != nil {
 			return complain(stderr, 1, "%v", err)
 		}
 	}
 	if asJSON {
 		return printJSON(stdout, stderr, r)
 	}
-	printRun(stdout, r)
+	printEnded(stdout, e, r)
 	if err := printPasswords(stdout, e, r); err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
-	if r.Failed() || r.State == tasks.RunStopped {
-		return 1
-	}
-	return 0
+	return runCode(r)
 }
 
 // stdoutIsTerminal says whether w is a person's screen.

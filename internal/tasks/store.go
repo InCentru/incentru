@@ -31,6 +31,8 @@ type Store struct {
 	Env   *secrets.Envelope
 
 	mu sync.Mutex
+	// quick, for tests, leaves out waiting for the disk.
+	quick bool
 }
 
 // NewStore returns the store of the state directory state.

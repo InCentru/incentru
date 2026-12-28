@@ -35,8 +35,10 @@ type Stage struct {
 
 	// The rest is set only in a task of version 2: If and List are the step's, Gives is what it
 	// gives to later steps, and sees what it can use of earlier ones.
-	If    []contract.OwnCondition
-	List  *contract.OwnList
+	If   []contract.OwnCondition
+	List *contract.OwnList
+	// Block are the steps that run for each thing in the list of Each.
+	Block []Stage
 	Gives *Shape
 	sees  sees
 }
@@ -154,18 +156,20 @@ func (e *Engine) ownDef(d Def, t contract.OwnTask, cs []Conn) Def {
 	if d.Problem != nil {
 		return d
 	}
-	b := ownBuild{e: e, t: t, cs: cs, asks: map[string]contract.TaskInput{}, askConns: map[string][]string{}}
+	b := ownBuild{e: e, t: t, cs: cs, asks: map[string]contract.TaskInput{}, askConns: map[string][]string{}, known: map[string]known{}}
 	t.Walk(func(s contract.OwnStep, _ int) {
 		for _, v := range s.Input {
 			b.uses = append(b.uses, v.Ask)
 		}
 	})
-	all := sees{steps: map[string]*Shape{}}
+	all, top := sees{steps: map[string]*Shape{}}, &builder{changed: map[string]bool{}}
 	for i, s := range t.Steps {
 		var st Stage
 		var problem *i18n.Msg
 		if d.Version2() {
-			st, problem = b.stage2(s, all)
+			if st, problem = b.stage2(s, all); problem == nil {
+				problem = b.when(top, &st)
+			}
 			all.steps[s.Key] = st.Gives
 		} else {
 			st, problem = b.stage(s)
@@ -177,7 +181,9 @@ func (e *Engine) ownDef(d Def, t contract.OwnTask, cs []Conn) Def {
 			d.Problems = append(d.Problems, i18n.F("Step %s: %s", i18n.V(strconv.Itoa(i+1)), *problem))
 		}
 		b.stages = append(b.stages, st)
-		d.Parts = append(d.Parts, st.Def.Parts...)
+		for _, x := range allStages([]Stage{st}) {
+			d.Parts = append(d.Parts, x.Def.Parts...)
+		}
 	}
 	d.Stages = b.stages
 	for _, in := range t.Inputs {
@@ -216,6 +222,9 @@ type ownBuild struct {
 	// a detail takes as they are.
 	plain map[string]contract.TaskInput
 	uses  []string
+	// inner are the steps of blocks, and known says when what a step gives is known.
+	inner []Stage
+	known map[string]known
 }
 
 func (b *ownBuild) stage(s contract.OwnStep) (Stage, *i18n.Msg) {
@@ -291,7 +300,7 @@ func (d Def) Alone() bool {
 // PicksFrom is the one connection the own task's input picks a thing from, or "" when it can
 // be from any: a person is the same in all of them.
 func (d Def) PicksFrom(key string) string {
-	for _, st := range d.Stages {
+	for _, st := range d.AllStages() {
 		for _, in := range st.Def.Inputs {
 			if st.Input[in.Key].Ask != key || in.Type == index.KindPerson || !contract.IsIndexKind(in.Type) {
 				continue
@@ -520,7 +529,9 @@ func (st Stage) leftOut(steps map[string]bool) bool {
 func (d Def) AskedBy(key string) []string {
 	var out []string
 	for _, st := range d.Stages {
-		if slices.Contains(contract.OwnStep{Input: st.Input, If: st.If}.Asks(), key) {
+		if slices.ContainsFunc(allStages([]Stage{st}), func(x Stage) bool {
+			return slices.Contains(contract.OwnStep{Input: x.Input, If: x.If}.Asks(), key)
+		}) {
 			out = append(out, st.Key)
 		}
 	}
@@ -548,13 +559,35 @@ func (d Def) Needed(steps map[string]bool) []contract.TaskInput {
 
 // planOwn works out the stages of an own task, one after the other.
 func (e *Engine) planOwn(ctx context.Context, p *Plan, d Def, searcher *index.Searcher, jobs *previews) error {
+	return e.planStages(ctx, p, d, d.Stages, searcher, jobs)
+}
+
+// planStages works out the stages, which are those of the task d or of a block in it.
+func (e *Engine) planStages(ctx context.Context, p *Plan, d Def, stages []Stage, searcher *index.Searcher, jobs *previews) error {
 	done := map[string]*System{}
 	changed := map[string]bool{}
-	for _, st := range d.Stages {
+	for _, st := range stages {
 		off := st.leftOut(p.req.Steps)
 		if st.List != nil {
 			s := e.planList(p, st, off, p.scopeOf(done))
 			p.Systems, done[st.Key] = append(p.Systems, s), s
+			continue
+		}
+		if st.Block != nil {
+			s := blockSystem(p, st, off, done)
+			p.Systems, done[st.Key] = append(p.Systems, s), s
+			if !off {
+				if err := e.planBlock(ctx, p, d, st, s, p.scopeOf(done), searcher, p.Created); err != nil {
+					return err
+				}
+			}
+			if s.Things != nil {
+				for _, c := range s.Things.Conns {
+					if i := slices.IndexFunc(d.Parts, func(x Part) bool { return x.Conn.Name == c }); i >= 0 {
+						changed[d.Parts[i].Conn.ID] = true
+					}
+				}
+			}
 			continue
 		}
 		var here []*System
@@ -566,7 +599,7 @@ func (e *Engine) planOwn(ctx context.Context, p *Plan, d Def, searcher *index.Se
 					s.Off = true
 				}
 			}
-			s.Given, s.If = given(st, d, done), st.If
+			s.Given, s.If = given(st, d, p.scopeOf(done).step), st.If
 			if st.Each != nil {
 				src := done[st.Each.Step]
 				s.Each = &EachOf{OwnEach: *st.Each, Title: src.Spec.Title, Conn: src.Conn}
@@ -593,7 +626,7 @@ func (e *Engine) planOwn(ctx context.Context, p *Plan, d Def, searcher *index.Se
 }
 
 // given says where each detail of the stage comes from, in the order of its form.
-func given(st Stage, d Def, done map[string]*System) []Given {
+func given(st Stage, d Def, step func(key string) *System) []Given {
 	var out []Given
 	for _, in := range st.Def.Inputs {
 		v, ok := st.Input[in.Key]
@@ -607,12 +640,14 @@ func given(st Stage, d Def, done map[string]*System) []Given {
 				if sh := st.Place(path); sh != nil {
 					g.Conn = sh.Conn.Name
 				}
-				if v.From != nil && done[v.From.Step] != nil {
-					g.Title = done[v.From.Step].Spec.Title
+				if v.From != nil {
+					if src := step(v.From.Step); src != nil {
+						g.Title = src.Spec.Title
+					}
 				}
 			}
 		} else if v.From != nil {
-			src := done[v.From.Step]
+			src := step(v.From.Step)
 			g.Title, g.Conn = src.Spec.Title, src.Conn
 		}
 		out = append(out, g)
@@ -762,7 +797,7 @@ func (e *Engine) prepared(p *Plan, s *System, in map[string]any, asked map[strin
 
 // scopeOf is what a step can work with after the steps in done.
 func (p *Plan) scopeOf(done map[string]*System) scope {
-	return scope{p: p, step: func(key string) *System { return done[key] }}
+	return p.scopeWith(func(key string) *System { return done[key] })
 }
 
 // findDetails adds to known what the stage's details take from earlier steps, and judges its
@@ -981,17 +1016,25 @@ func (e *Engine) fillLater(ctx context.Context, r *Run, s *System) *i18n.Msg {
 
 // source is the stage with the key: the one system of a step that runs a single action.
 func (p *Plan) source(step string) *System {
-	return p.Systems[slices.IndexFunc(p.Systems, func(x *System) bool { return x.Stage == step })]
+	if i := slices.IndexFunc(p.Systems, func(x *System) bool { return x.Stage == step }); i >= 0 {
+		return p.Systems[i]
+	}
+	if p.in != nil {
+		if s := p.in.outer.step(step); s != nil {
+			return s
+		}
+	}
+	return &System{}
 }
 
 // scope is what a step of the run can work with.
 func (r *Run) scope() scope {
-	return scope{p: r.Plan, step: func(key string) *System {
+	return r.Plan.scopeWith(func(key string) *System {
 		if i := slices.IndexFunc(r.Plan.Systems, func(x *System) bool { return x.Stage == key }); i >= 0 {
 			return r.Plan.Systems[i]
 		}
 		return nil
-	}}
+	})
 }
 
 // action0 is what the module says about the one action the stage runs, or nil.

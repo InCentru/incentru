@@ -24,6 +24,8 @@ type EachOf struct {
 	// Title and Conn are the action the list comes from and its system.
 	Title string `json:"title"`
 	Conn  string `json:"conn"`
+	// On are the connections the steps of a block run on.
+	On []string `json:"on,omitempty"`
 }
 
 // Seen gives the copy of what an action of connection conn gave that whoever asked for the plan
@@ -298,10 +300,10 @@ func numberOf(v any) (float64, bool) {
 }
 
 // itemForm is the form of the details the stage takes from each thing of its list, or of the
-// others.
+// others. In a block a stage runs for one thing, and that is worked out as any other source is.
 func (s *System) itemForm(form []contract.TaskInput, items bool) []contract.TaskInput {
 	return slices.DeleteFunc(slices.Clone(form), func(in contract.TaskInput) bool {
-		return items != slices.ContainsFunc(s.Given, func(g Given) bool { return g.Key == in.Key && g.Item != "" })
+		return items != (s.Each != nil && slices.ContainsFunc(s.Given, func(g Given) bool { return g.Key == in.Key && g.Item != "" }))
 	})
 }
 

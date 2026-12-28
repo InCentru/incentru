@@ -1,0 +1,520 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package tasks
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"slices"
+	"strconv"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/index"
+)
+
+// noStoreMsg says why a block cannot run where nothing is kept.
+func noStoreMsg() i18n.Msg {
+	return i18n.F("This computer cannot keep a record of what the task does, which a task needs that goes through a list.")
+}
+
+// planBlock works out what the block does for each thing of its list, a few things at a time. Every
+// thing is planned as a task of its own, from what the steps before the block gave, and is saved
+// as soon as it is planned.
+func (e *Engine) planBlock(ctx context.Context, p *Plan, d Def, st Stage, s *System, sc scope, searcher *index.Searcher, now time.Time) error {
+	step := s.Steps[0]
+	waits := s.judge(e, sc, now)
+	if s.LeftOut != nil || s.Blocked != nil {
+		return nil
+	}
+	if waits && !step.Changes {
+		s.Later, step.Later = true, true
+		return nil
+	}
+	// A condition that waits for a change before the block can only leave out what is shown.
+	s.Later = waits
+	rows, err := sc.things(st.Each.Step, st.Each.List)
+	switch {
+	case errors.Is(err, errWaits):
+		s.Later, step.Later = true, true
+		return nil
+	case err != nil:
+		s.Blocked = msgOf(err)
+		return nil
+	}
+	all := len(rows)
+	rows = slices.DeleteFunc(rows, func(x both) bool {
+		return slices.ContainsFunc(st.Each.Where, func(w contract.OwnWhere) bool { return !meets(w, x, now) })
+	})
+	title := i18n.M(s.Each.Title)
+	switch {
+	case all == 0:
+		s.LeftOut = note(i18n.F("Nothing came from %s.", title))
+		return nil
+	case len(rows) == 0:
+		s.LeftOut = note(i18n.F("Nothing from %s meets the conditions.", title))
+		return nil
+	case !p.spend(len(rows)):
+		s.Blocked = note(i18n.F("The task would go through more than %s things in one run: ask for fewer.", i18n.V(strconv.Itoa(contract.MaxOwnRun))))
+		return nil
+	}
+	s.Things = &Things{Of: len(rows), AtOnce: st.atOnce()}
+	if p.req.sample {
+		return e.sampleBlock(ctx, p, d, st, s, sc, rows[0], searcher)
+	}
+	if e.cfg.Store == nil {
+		s.Blocked = note(noStoreMsg())
+		return nil
+	}
+	s.Things.ID = newID()
+	if p.in != nil {
+		s.Things.ID = p.in.folder + "/" + s.Things.ID
+	}
+	if err := e.cfg.Store.makeBlock(s.Things.ID); err != nil {
+		return err
+	}
+	if err := e.checkThings(ctx, p, d, st, s, sc, rows, searcher); err != nil || s.Things.Digest == "" {
+		e.cfg.Store.dropBlock(s.Things.ID)
+		s.Things = nil
+		return err
+	}
+	return nil
+}
+
+// blockSystem is the block as a part of the plan. It runs on no system of its own.
+func blockSystem(p *Plan, st Stage, off bool, done map[string]*System) *System {
+	title := st.Def.Title
+	s := &System{Stage: st.Key, StageTitle: title, StageOptional: st.Optional, Off: off, Action: true, If: st.If, now: p.Created,
+		Each: &EachOf{OwnEach: *st.Each, On: st.on()}, Spec: contract.Task{Title: title, Steps: []contract.Step{{Key: "run", Title: title}}}}
+	if src := p.scopeOf(done).step(st.Each.Step); src != nil {
+		s.Each.Title, s.Each.Conn = src.StageTitle, src.Conn
+	}
+	s.Steps = []*Step{{ID: s.name() + "/run", Key: "run", Title: title, On: !off, Changes: st.changes()}}
+	return s
+}
+
+// checkThings plans the things in rows and writes the index.
+func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *System, sc scope, rows []both, searcher *index.Searcher) error {
+	all, sums := make([]Thing, len(rows)), make([][sha256.Size]byte, len(rows))
+	progress := progressOf(ctx)
+	if p.in == nil {
+		progress.add(len(rows))
+	}
+	conns := map[string]bool{}
+	var (
+		wg     sync.WaitGroup
+		mu     sync.Mutex
+		sem    = make(chan struct{}, checkParallel)
+		clk    = &clock{stop: ctx.Done()}
+		early  = make([]string, min(listGivesUp, len(rows))) // what could not be read, for the first things
+		seen   = 0
+		broken error
+	)
+	down := func() bool {
+		if seen < listGivesUp || early[0] == "" {
+			return false
+		}
+		return !slices.ContainsFunc(early, func(x string) bool { return x != early[0] })
+	}
+	for i, row := range rows {
+		sem <- struct{}{}
+		mu.Lock()
+		stop := broken != nil || down()
+		mu.Unlock()
+		if stop || ctx.Err() != nil {
+			<-sem
+			break
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			t, err := e.planThing(ctx, clk, p, d, st, s, sc, row, searcher)
+			line := judgeThing(t, err)
+			line.N, line.Name = i+1, thingName(row.real)
+			if t == nil {
+				t = p.inner(sc, st.Key, row)
+			}
+			sums[i] = sumOf(line.State, t.Binding())
+			saveErr := e.cfg.Store.saveThing(&Run{ID: newID(), Plan: t, State: RunPlanned, Block: s.Things.ID, Row: i + 1, Thing: keepPair(row)}, false)
+			mu.Lock()
+			defer mu.Unlock()
+			all[i] = line
+			if saveErr != nil && broken == nil {
+				broken = saveErr
+			}
+			if i < len(early) {
+				early[i] = unread(t, err)
+				seen++
+			}
+			changesIn(t, conns)
+			if p.in == nil {
+				progress.checked(1)
+			}
+		}()
+	}
+	wg.Wait()
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case broken != nil:
+		return broken
+	case down():
+		s.Blocked = note(i18n.F("%s could not be read, so the things in the list cannot be checked. Try again when it works.", i18n.V(early[0])))
+		return nil
+	}
+	first := map[[sha256.Size]byte]int{}
+	digest := sha256.New()
+	for i := range all {
+		line := &all[i]
+		if line.State == ThingWillMake || line.State == ThingWillChange {
+			if n, twice := first[sums[i]]; twice {
+				line.State, line.Why, line.Changes = ThingAlready, note(i18n.F("The same as number %s, so it is done once.", i18n.V(strconv.Itoa(n)))), 0
+			} else {
+				first[sums[i]] = line.N
+			}
+		}
+		digest.Write([]byte(line.State))
+		digest.Write(sums[i][:])
+	}
+	b := s.Things
+	b.Digest = hex.EncodeToString(digest.Sum(nil))
+	for c := range conns {
+		b.Conns = append(b.Conns, c)
+	}
+	slices.Sort(b.Conns)
+	b.tally(all)
+	if !s.Steps[0].Changes {
+		s.Steps[0].State = StateRead
+	} else if first := all[0]; b.Counts[ThingWrong] == len(all) {
+		s.Blocked = note(i18n.F("None of the %s things in the list can be done.", i18n.V(strconv.Itoa(len(all)))))
+		if first.Why != nil {
+			s.Blocked = note(i18n.F("None of the %s things in the list can be done. The first one: %s", i18n.V(strconv.Itoa(len(all))), *first.Why))
+		}
+	}
+	return e.cfg.Store.saveIndex(b.ID, all)
+}
+
+func sumOf(state string, binding []any) [sha256.Size]byte {
+	raw, _ := json.Marshal(binding)
+	return sha256.Sum256(append([]byte(state+"\n"), raw...))
+}
+
+// changesIn adds the connections the plan changes something in.
+func changesIn(p *Plan, in map[string]bool) {
+	for _, s := range p.Systems {
+		if s.LeftOut != nil || s.Off {
+			continue
+		}
+		if s.Things != nil {
+			for _, c := range s.Things.Conns {
+				in[c] = true
+			}
+		} else if slices.ContainsFunc(s.Steps, func(st *Step) bool { return st.Changes }) {
+			in[s.Conn] = true
+		}
+	}
+}
+
+// planThing works out the block's steps for one thing. When a system says there were too many
+// requests it waits and plans the thing again: a plan only reads.
+func (e *Engine) planThing(ctx context.Context, c *clock, p *Plan, d Def, st Stage, s *System, sc scope, row both, searcher *index.Searcher) (*Plan, error) {
+	for try := 1; ; try++ {
+		if !c.wait(ctx) {
+			return nil, errStopped
+		}
+		pc := &pace{clock: c, plans: true, before: try - 1}
+		t := p.inner(sc, st.Key, row)
+		if s.Things != nil {
+			t.in.folder = s.Things.ID
+		}
+		jobs := &previews{}
+		paced := withPace(ctx, pc)
+		err := e.planStages(paced, t, d, st.Block, searcher, jobs)
+		jobs.run(paced, planTime(len(jobs.jobs)))
+		if !pc.limited.Load() {
+			if d.Written != nil {
+				t.markAnyway()
+			}
+			return t, err
+		}
+		if try == paceTries {
+			return nil, &InputError{Msg: i18n.F("The system had too many requests to check this one. Try again later.")}
+		}
+	}
+}
+
+// judgeThing says what the plan of one thing comes to.
+func judgeThing(p *Plan, err error) Thing {
+	t := Thing{State: ThingWrong}
+	if err != nil {
+		t.Why = why(err)
+		return t
+	}
+	if b := p.Stopped(); len(b) > 0 {
+		t.Why = &b[0]
+		return t
+	}
+	makes, changes, same, could := false, 0, false, false
+	var left *i18n.Msg
+	for _, s := range p.Systems {
+		changing := slices.ContainsFunc(s.Steps, func(st *Step) bool { return st.Changes })
+		could = could || changing
+		if s.Off || s.LeftOut != nil {
+			if s.LeftOut != nil && (left == nil || !s.unmet) {
+				left = s.LeftOut
+			}
+			continue
+		}
+		if s.Things != nil {
+			changes += s.Things.Changes
+			same = same || s.Things.Counts[ThingAlready] > 0
+			makes = makes || s.Things.Counts[ThingWillMake] > 0
+			continue
+		}
+		for _, st := range s.Steps {
+			if !st.Changes {
+				for _, it := range st.Items {
+					if it.State == StateFailed {
+						t.Text = it.Message
+						t.Why = it.Note
+						if t.Why == nil {
+							t.Why = note(i18n.F("%s could not be read in %s.", i18n.M(st.Title), i18n.V(s.Conn)))
+						}
+						return t
+					}
+				}
+				continue
+			}
+			if !st.On || st.Skipped {
+				continue
+			}
+			a := s.action(st.Action)
+			n := 0
+			if st.Later {
+				n = 1
+			}
+			for _, it := range st.Items {
+				if len(it.Problems) > 0 {
+					t.Why, t.Text = note(i18n.F("The check found a problem in %s.", i18n.V(s.Conn))), it.Problems[0]
+					return t
+				}
+				if it.Idle() {
+					same = true
+				} else {
+					n++
+				}
+			}
+			changes += n
+			makes = makes || n > 0 && a != nil && a.MakesNew(st.Action)
+		}
+	}
+	t.Changes = changes
+	switch {
+	case makes:
+		t.State = ThingWillMake
+	case changes > 0:
+		t.State = ThingWillChange
+	case same:
+		t.State = ThingAlready
+	case could:
+		t.State, t.Why = ThingLeftOut, left
+	default:
+		t.State = ThingRead
+	}
+	return t
+}
+
+// sampleBlock works out the first thing only, and keeps nothing.
+func (e *Engine) sampleBlock(ctx context.Context, p *Plan, d Def, st Stage, s *System, sc scope, row both, searcher *index.Searcher) error {
+	t, err := e.planThing(ctx, &clock{stop: ctx.Done()}, p, d, st, s, sc, row, searcher)
+	if err != nil {
+		s.Blocked = why(err)
+		return nil
+	}
+	s.Things.inner = t.Systems
+	s.Steps[0].Later = true // later steps cannot use what one thing gives
+	return nil
+}
+
+// atOnce is how many things of the block may run at the same time: as many as each of its actions
+// allows.
+func (st Stage) atOnce() int {
+	most := contract.MaxAtOnce
+	for _, x := range allStages(st.Block) {
+		if a := x.Def.ActionOf(); a != nil {
+			most = min(most, a.Together())
+		}
+	}
+	return most
+}
+
+// changes says a step of the block changes something.
+func (st Stage) changes() bool {
+	return slices.ContainsFunc(allStages(st.Block), func(x Stage) bool { return len(x.Def.Parts) > 0 && x.Def.Changes() })
+}
+
+// Pair is a thing of a list as its run keeps it: with the copy whoever asked for the plan may see.
+type Pair struct {
+	Real any `json:"real"`
+	// Seen is that copy, when it is not the same. What is hidden without a stand-in is Hidden.
+	Seen   any  `json:"seen,omitempty"`
+	Differ bool `json:"differ,omitempty"`
+}
+
+const hiddenKey = "\u0000hidden"
+
+func keepPair(x both) *Pair {
+	if !x.hides() {
+		return &Pair{Real: x.real}
+	}
+	return &Pair{Real: x.real, Seen: markHidden(x.seen), Differ: true}
+}
+
+func (p *Pair) both() both {
+	switch {
+	case p == nil:
+		return both{}
+	case !p.Differ:
+		return both{p.Real, p.Real}
+	}
+	return both{p.Real, unmarkHidden(p.Seen)}
+}
+
+func markHidden(v any) any {
+	switch x := v.(type) {
+	case hidden:
+		return map[string]any{hiddenKey: true}
+	case []any:
+		out := make([]any, len(x))
+		for i, y := range x {
+			out[i] = markHidden(y)
+		}
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, y := range x {
+			out[k] = markHidden(y)
+		}
+		return out
+	}
+	return v
+}
+
+func unmarkHidden(v any) any {
+	switch x := v.(type) {
+	case []any:
+		for i, y := range x {
+			x[i] = unmarkHidden(y)
+		}
+	case map[string]any:
+		if x[hiddenKey] == true {
+			return hidden{}
+		}
+		for k, y := range x {
+			x[k] = unmarkHidden(y)
+		}
+	}
+	return v
+}
+
+// Checking is how far a check is.
+type Checking struct {
+	// Checked things of Of were planned. Of grows while the check finds more lists.
+	Checked, Of int
+}
+
+type progress struct{ done, of atomic.Int64 }
+
+func (p *progress) add(n int) {
+	if p != nil {
+		p.of.Add(int64(n))
+	}
+}
+
+func (p *progress) checked(n int) {
+	if p != nil {
+		p.done.Add(int64(n))
+	}
+}
+
+type progressKey struct{}
+
+func progressOf(ctx context.Context) *progress {
+	p, _ := ctx.Value(progressKey{}).(*progress)
+	return p
+}
+
+// planCheck is a plan that is being worked out in the background.
+type planCheck struct {
+	progress
+	cancel context.CancelFunc
+	over   chan struct{}
+	plan   *Plan
+	err    error
+	at     time.Time
+}
+
+// StartCheck works out a plan as Plan does, in the background, and returns the id WaitCheck and
+// StopCheck take. ctx is the context the check goes on in, not a request's.
+func (e *Engine) StartCheck(ctx context.Context, id string, req Request, prepare Prepare) string {
+	ctx, cancel := context.WithCancel(ctx)
+	c := &planCheck{cancel: cancel, over: make(chan struct{}), at: e.cfg.Now()}
+	key := newID()
+	e.mu.Lock()
+	for k, old := range e.checks {
+		if c.at.Sub(old.at) > PlanTTL {
+			select {
+			case <-old.over:
+				delete(e.checks, k)
+			default:
+			}
+		}
+	}
+	e.checks[key] = c
+	e.mu.Unlock()
+	go func() {
+		defer cancel()
+		defer close(c.over)
+		c.plan, c.err = e.Plan(context.WithValue(ctx, progressKey{}, &c.progress), id, req, prepare)
+	}()
+	return key
+}
+
+// WaitCheck waits until the check is over or ctx ends. The plan is nil while the check goes on.
+func (e *Engine) WaitCheck(ctx context.Context, key string) (*Plan, Checking, error) {
+	e.mu.Lock()
+	c := e.checks[key]
+	e.mu.Unlock()
+	if c == nil {
+		return nil, Checking{}, ErrNotFound
+	}
+	select {
+	case <-c.over:
+		return c.plan, c.reached(), c.err
+	case <-ctx.Done():
+		return nil, c.reached(), nil
+	}
+}
+
+func (c *planCheck) reached() Checking {
+	return Checking{Checked: int(c.done.Load()), Of: int(c.of.Load())}
+}
+
+// StopCheck ends the check. Nothing was changed.
+func (e *Engine) StopCheck(key string) {
+	e.mu.Lock()
+	c := e.checks[key]
+	delete(e.checks, key)
+	e.mu.Unlock()
+	if c != nil {
+		c.cancel()
+	}
+}

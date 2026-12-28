@@ -230,6 +230,10 @@ func stageOf(d tasks.Def, key string) *tasks.Stage {
 	return nil
 }
 
+// noBlocks is the answer for a task that goes through a list with steps for each thing in it.
+const noBlocks = "Not run: this goes through a list and runs steps for each thing in it, so only the user can run it, in the incentru app. " +
+	"Nothing was read or changed."
+
 // onlyUser is the answer for a task that picks by a hidden field. It is the same whatever the
 // systems hold.
 func (s *server) onlyUser(d tasks.Def) map[string]any {
@@ -307,6 +311,9 @@ func (s *server) writeJob(args map[string]any) (run, answer map[string]any, err 
 	d, err := s.cfg.Tasks.OwnDef(t)
 	if err != nil {
 		return nil, nil, err
+	}
+	if d.HasBlock() {
+		return nil, refuse(noBlocks), nil
 	}
 	if refusal := s.checkTaskIDs(d, nil, args); refusal != nil {
 		return nil, refusal, nil

@@ -603,6 +603,14 @@ func failure(r *Run) (*i18n.Msg, string) {
 func undoOf(r *Run) string {
 	can, not := 0, 0
 	for _, s := range r.Plan.Systems {
+		if b := s.Things; b != nil {
+			if b.Undo == "yes" || b.Undo == "part" {
+				can++
+			}
+			if b.Undo == "no" || b.Undo == "part" {
+				not++
+			}
+		}
 		for _, st := range s.Steps {
 			for _, it := range st.Items {
 				switch {
