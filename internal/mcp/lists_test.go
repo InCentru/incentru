@@ -224,3 +224,22 @@ func TestReadMoreOfOutsideTextHoldsTheNextChange(t *testing.T) {
 		t.Fatalf("the change lists %+v", list)
 	}
 }
+
+func TestReadMoreUsesWholeListForSignUpHints(t *testing.T) {
+	items := make([]any, 4)
+	for i := range items {
+		items[i] = map[string]any{"username": fmt.Sprintf("member%d", i), "email": fmt.Sprintf("member%d@mailinator.com", i),
+			"registered": "2026-01-03 15:04:05"}
+	}
+	cfg, _, _ := shelfConfig(t, &shelf{items: items}, locks.Locks{})
+	cfg.Rows = 2
+	cfg.Masking.Exceptions = []masking.Exception{{Field: "username", Rule: masking.Hints},
+		{Field: "email", Rule: masking.Hints}, {Field: "registered", Rule: masking.Real}}
+	got := session(t, cfg, initialize, call(2, "read_docs__list", `{"fields":["username"]}`), call(3, "read_more", `{"list":"l1"}`))
+	for _, n := range []int{2, 3} {
+		text, _ := resultText(t, got[float64(n)])
+		if strings.Count(text, "made within minutes of others") != 2 || strings.Contains(text, "mailinator") {
+			t.Errorf("page %d: %s", n-1, text)
+		}
+	}
+}

@@ -31,7 +31,7 @@ var someOrders = map[string]any{"orders": []any{
 }}
 
 func TestTheWordsOfConditionsAgree(t *testing.T) {
-	if !slices.Equal(contract.OwnLooks, []string{masking.ShapeNumber, masking.ShapeRandom, masking.ShapeWordAndNumber, masking.ShapeWord}) ||
+	if !slices.Equal(contract.OwnLooks, []string{masking.ShapeNumber, masking.ShapeRandom, masking.ShapeWordAndNumber, masking.ShapeWord, masking.PromotionalWord}) ||
 		!slices.Equal(contract.OwnMailDomains, []string{masking.DomainPublic, masking.DomainDisposable, masking.DomainOwn}) {
 		t.Error("contract and masking have other words")
 	}
@@ -241,5 +241,27 @@ func TestATaskAnAIToolWroteIsKeptAndSaved(t *testing.T) {
 	st.Now = func() time.Time { return time.Now().Add(WrittenFor + time.Hour) }
 	if _, err := st.Get(w.ID); !errors.Is(err, ErrNotFound) || len(st.List()) != 0 {
 		t.Fatalf("it is kept too long: %v", err)
+	}
+}
+
+func TestPromotionalWordPicksTheSameSignUpsWithHints(t *testing.T) {
+	seen := func(conn string, out any) any {
+		s := masking.Default("")
+		s.Exceptions = []masking.Exception{{Field: "login", Rule: masking.Hints}}
+		return masking.Mask(out, masking.NewTable(), s, conn, "", 0)
+	}
+	for _, view := range []Seen{nil, seen} {
+		where := `{"field":"login","is":"looks","value":"promotional word"}`
+		e, f := ownEngine(t, nil, map[string]string{"clean": own("", listStep+","+eachStep(where))})
+		var rows []any
+		for i, login := range []string{"win.htut", "seo.yeon", "best-deals-4471", "seo-rank-fast", "crypto-win-88", "xx-promo-2207", "loan.nguyen", "maria1987"} {
+			rows = append(rows, map[string]any{"id": i + 1, "login": login, "name": login})
+		}
+		f.outs["list"] = map[string]any{"orders": rows}
+		r := startPlan(t, e, planOwnTask(t, e, "clean", Request{Seen: view}))
+		want := []string{`note {"id":"3","text":"seen"}`, `note {"id":"4","text":"seen"}`, `note {"id":"5","text":"seen"}`, `note {"id":"6","text":"seen"}`}
+		if got := f.changes(); r.State != RunDone || !slices.Equal(got, want) {
+			t.Errorf("hints %t: %s %v", view != nil, r.State, got)
+		}
 	}
 }

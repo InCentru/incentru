@@ -15,6 +15,7 @@ import (
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
+	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
@@ -368,4 +369,34 @@ func TestADryRunOfSeveralSumsWhatItCarried(t *testing.T) {
 	if fmt.Sprint(got) != fmt.Sprint([]activity.Carry{{From: email.From, Kind: "email", N: 2}, id}) || email.N != 1 {
 		t.Fatalf("%+v", got)
 	}
+}
+
+func TestSignUpInstructionsOnlyWhenHintsAreInForce(t *testing.T) {
+	cfg, _, _ := shelfConfig(t, &shelf{}, locks.Locks{})
+	start := func() string {
+		return session(t, cfg, initialize)[1]["result"].(map[string]any)["instructions"].(string)
+	}
+	base := start()
+	if strings.Contains(base, "`signs`") {
+		t.Fatal("instructions mention signs without hints")
+	}
+	check := func(want bool) {
+		t.Helper()
+		text := start()
+		if !want && text != base || want && (!strings.Contains(text, "not proof") ||
+			!strings.Contains(text, "ask before removing or blocking") || strings.Replace(text, aboutSigns, "", 1) != base) {
+			t.Errorf("sign instructions, want %t: %s", want, text)
+		}
+	}
+	cfg.Masking.Exceptions = []masking.Exception{{Field: "username", Rule: masking.Hints, Conn: "c1"}}
+	check(true)
+	cfg.Masking.Floor = masking.Masked
+	check(false)
+	cfg.Masking.Floor = ""
+	cfg.Masking.Exceptions[0].Conn = "other"
+	check(false)
+	cfg.Masking.ClassRules = []masking.ClassRule{{Class: masking.Personal, Rule: masking.Hints}}
+	check(true)
+	cfg.Masking.ClassRules = append(cfg.Masking.ClassRules, masking.ClassRule{Class: masking.Personal, Rule: masking.Standin, Conn: "c1"})
+	check(false)
 }

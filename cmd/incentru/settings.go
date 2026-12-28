@@ -43,9 +43,9 @@ settings take their place while it runs; these stay as they are.
       gives a connection what its connector recommends for that kind of system.
       --class-rule sets one kind of field: class is personal, identifier, text or
       organisational; rule is never, standin or real, for personal and identifier also hints,
-      and for text also summary or record. hints sends the placeholder with facts that name
-      nobody, such as whether an email's provider is public or throwaway or whether a login looks
-      random; no preset gives it.
+      and for text also summary or record. hints sends the placeholder with facts such as
+      the kind of mail provider, the shape of a login and possible signs of spam. These signs
+      are not proof. No preset turns hints on.
       A field's own exception beats its class rule, and a class rule beats the level.
       The level is layout, masked or real, and --level alone removes the class rules for every
       system; a rule is never, standin, hints, summary, record or real. summary sends a free text as its placeholder with a short

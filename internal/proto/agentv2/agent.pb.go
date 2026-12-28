@@ -3847,8 +3847,11 @@ type MaskingException struct {
 	// `{"value": "[email 1]", "domain_type": "public", "domain": "<provider>", "looks": "random"}`
 	// for an email address (`domain_type` is `public`, `disposable` or `own`; an own domain is
 	// never sent, only its `top_level`), `{"value": "[name 1]", "looks": ..., "characters": n}`
-	// for any other string; a free-text field gets what `standin` gives it. `record` sends a free-text field with the values its own record holds replaced by
-	// their placeholders. `summary` sends a free-text field as its placeholder with a summary a
+	// for any other string. Either has `signs`, a list of fixed texts, when the value or its record
+	// shows what spam sign-ups often show: `promotional word`, `display name is the login`,
+	// `no display name` or `made within minutes of others`. It never says which word. A free-text
+	// field gets what `standin` gives it. `record` sends a free-text field with the values its own
+	// record holds replaced by their placeholders. `summary` sends a free-text field as its placeholder with a summary a
 	// model on the machine wrote, every personal value in it a placeholder, or the placeholder
 	// alone when the machine has no such model; only agents declaring the capability
 	// "text-summary" are sent it.

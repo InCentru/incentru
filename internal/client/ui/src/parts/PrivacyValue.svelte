@@ -3,26 +3,31 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
-  import { t, tn } from "../lib/i18n";
+  import { N_, t, tn } from "../lib/i18n";
 
   /** What the AI gets of one value: a stand-in, a text held back, a summary or the value itself. */
   let { out }: { out: unknown } = $props();
 
   const DOMAIN_WORDS: Record<string, string> = {
-    public: "public mail: {domain}", disposable: "throwaway mail: {domain}", own: "own domain (.{tld})",
+    public: N_("public mail: {domain}"), disposable: N_("throwaway mail: {domain}"), own: N_("own domain (.{tld})"),
   };
   const LOOKS_WORDS: Record<string, string> = {
-    random: "looks random", word: "looks like a word", "word and number": "word and number", number: "only digits",
+    random: N_("looks random"), word: N_("looks like a word"), "word and number": N_("word and number"), number: N_("only digits"),
   };
+  const SIGNS = [
+    N_("promotional word"), N_("display name is the login"), N_("no display name"), N_("made within minutes of others"),
+  ];
   const stand = (v: unknown) => typeof v === "string" && /^\[[^\]]*\]$/.test(v);
   const o = $derived(out && typeof out === "object" ? (out as Record<string, any>) : null);
   const facts = $derived.by(() => {
     if (!o) return "";
     if (stand(o.value)) {
+      const signs = Array.isArray(o.signs) ? SIGNS.filter((sign) => o.signs.includes(sign)).map((sign) => t(sign)).join(", ") : "";
       return [
         DOMAIN_WORDS[o.domain_type] && (o.domain || o.top_level) ? t(DOMAIN_WORDS[o.domain_type], { domain: o.domain, tld: o.top_level }) : null,
         LOOKS_WORDS[o.looks] ? t(LOOKS_WORDS[o.looks]) : null,
         typeof o.characters === "number" ? tn(o.characters, "{n} character", "{n} characters") : null,
+        signs ? t("Possible signs of spam (not proof) — {signs}", { signs }) : null,
       ].filter(Boolean).join(", ");
     }
     if (typeof o.text === "string") return [tn(o.characters, "{n} character", "{n} characters"), o.language].filter(Boolean).join(", ");

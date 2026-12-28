@@ -81,7 +81,7 @@ export const RULE_RANK: Record<string, number> = { never: 0, standin: 1, hints: 
 export const RULE_HELP: Record<string, string> = {
   never: N_("Left out of what the AI gets."),
   standin: N_("Replaced by a stand-in such as [name 1]."),
-  hints: N_("Replaced by a placeholder, with facts that name nobody: whether an email is at a public or throwaway mail provider, whether a login looks random."),
+  hints: N_("The AI gets a placeholder, facts such as the kind of mail provider or the shape of a login, and possible signs of spam. These signs are not proof."),
   summary: N_("A short summary written on this computer by a local model, names replaced."),
   record: N_("Shown, with the names the record holds replaced by placeholders."),
   real: N_("Shown as it is."),

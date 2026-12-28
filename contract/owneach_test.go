@@ -16,7 +16,7 @@ const ownEachFile = `{"name":"Remove spam sign-ups",
    "each":{"step":"list","list":"users","where":[
      {"field":"registered","is":"newer_than_days","value":30},
      {"field":"posts","is":"empty"},
-     {"field":"username","is":"looks","value":["random","number"]}]},
+     {"field":"username","is":"looks","value":["random","number","promotional word"]}]},
    "input":{"user_id":{"item":"user_id"},"delete_their_content":{"always":true}}}]}`
 
 func TestParseOwnTaskEach(t *testing.T) {
@@ -24,7 +24,7 @@ func TestParseOwnTaskEach(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e := got.Steps[1].Each; e == nil || e.List != "users" || len(e.Where) != 3 || len(e.Where[2].Values()) != 2 ||
+	if e := got.Steps[1].Each; e == nil || e.List != "users" || len(e.Where) != 3 || len(e.Where[2].Values()) != 3 ||
 		*got.Steps[0].Input["since"].DaysAgo != 30 || got.Steps[1].Input["user_id"].Item != "user_id" {
 		t.Fatalf("read as %+v", got)
 	}
@@ -37,6 +37,7 @@ func TestParseOwnTaskEach(t *testing.T) {
 		{"an empty value", `"is":"empty"`, `"is":"contains","value":" "`, "empty value"},
 		{"a text as a number", `"is":"empty"`, `"is":"more_than","value":"3"`, "one number"},
 		{"part of a day", `"value":30`, `"value":1.5`, "whole days"},
+		{"a particular word", `"promotional word"`, `"promo"`, "takes one of"},
 		{"a look nobody knows", `"random"`, `"spammy"`, "takes one of"},
 		{"an object as a value", `"is":"empty"`, `"is":"is","value":{"a":1}`, "the value is"},
 		{"hidden text in a value", `"is":"empty"`, "\"is\":\"is\",\"value\":\"a\u202eb\"", "cannot be seen"},
