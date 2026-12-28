@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/i18n"
@@ -321,16 +322,42 @@ func serverStatus(ctx context.Context, args []string, stdout, stderr io.Writer, 
 		return complain(stderr, 2, "%v", err)
 	}
 	if !st.Installed {
-		fmt.Fprintln(stdout, "incentru is not installed as a service on this machine.")
+		fmt.Fprintln(stdout, i18n.T(i18n.System(), "incentru is not installed as a service on this machine."))
 		fmt.Fprintln(stdout, "  "+asAdmin("incentru server install"))
 		return 3
+	}
+	if st.RunningUnknown && asOwner != nil {
+		// Root can reach systemd without the message bus, which this process needs.
+		if running, err := named.Ask(runningAction); err == nil {
+			st.Running, st.RunningUnknown = running, false
+		}
 	}
 	cloud := service.InstalledMode(sys) == service.Cloud || enrolled(st.StateDir)
 	return printServiceStatus(ctx, st, cloud, stdout, getenv)
 }
 
+// runningAction is what `server status` may ask root's process: whether the service runs.
+const runningAction = "running"
+
+// serviceRunning answers runningAction with root's rights.
+func serviceRunning() (bool, error) {
+	st, err := service.Status(serviceSystem(io.Discard))
+	if err == nil && st.RunningUnknown {
+		err = errors.New("systemd does not answer")
+	}
+	return st.Running, err
+}
+
 func printServiceStatus(ctx context.Context, st service.State, cloud bool, stdout io.Writer, getenv func(string) string) int {
 	lang := i18n.System()
+	var runs string
+	if st.Running || st.RunningUnknown {
+		runs = runningVersion(ctx, st.StateDir)
+	}
+	if runs != "" {
+		// The server itself answers, whatever systemd says.
+		st.Running, st.RunningUnknown = true, false
+	}
 	mode := i18n.T(lang, "on its own, with no account")
 	if cloud {
 		mode = i18n.T(lang, "as a node of InCentru Cloud")
@@ -344,36 +371,54 @@ func printServiceStatus(ctx context.Context, st service.State, cloud bool, stdou
 		fmt.Fprintln(stdout, i18n.T(lang, "incentru is installed as a service on this machine, %s, but it is not running.", mode))
 		fmt.Fprintln(stdout, "  "+asAdmin("incentru server logs")+"   "+i18n.T(lang, "to see why"))
 	}
-	var runs string
-	if st.Running || st.RunningUnknown {
-		runs = runningVersion(ctx, st.StateDir)
-	}
+	var rows statusRows
 	if runs != "" {
-		fmt.Fprintln(stdout, "  "+i18n.T(lang, "Version:      %s", runs))
+		rows.add(i18n.T(lang, "Version:"), runs)
 		if update.Newer(version.Version, runs) {
-			fmt.Fprintln(stdout, "                "+i18n.T(lang, "%s is installed, and runs once the service starts again", version.Version))
+			rows.add("", i18n.T(lang, "%s is installed, and runs once the service starts again", version.Version))
 		}
 	} else if staged := stagedVersion("", st.StateDir, getenv); staged != "" {
-		fmt.Fprintln(stdout, "  "+i18n.T(lang, "Staged version: %s", staged))
+		rows.add(i18n.T(lang, "Downloaded version:"), staged)
 	} else {
-		fmt.Fprintln(stdout, "  "+i18n.T(lang, "Installed program: %s", version.Version))
+		rows.add(i18n.T(lang, "Installed program:"), version.Version)
 	}
-	fmt.Fprintln(stdout, "  "+i18n.T(lang, "State folder: %s", st.StateDir))
+	rows.add(i18n.T(lang, "State folder:"), st.StateDir)
 	if store, err := local.Open(st.StateDir); err == nil {
 		if data, err := store.Load(); err == nil {
-			fmt.Fprintln(stdout, "  "+i18n.T(lang, "Systems:      %d", len(data.Connections)))
+			rows.add(i18n.T(lang, "Systems:"), strconv.Itoa(len(data.Connections)))
 		}
 	}
+	var stateErr error
 	if st.Running || st.RunningUnknown {
-		if err := printServerState(ctx, st.StateDir, stdout); err != nil && !isAdmin() {
-			fmt.Fprintln(stdout, "  "+i18n.T(lang, "Run %s as an administrator to see which version the service runs, what waits and when routines run.", asAdmin("incentru server status")))
-		}
-		if st.RunningUnknown {
-			return 4
-		}
+		stateErr = rows.addServerState(ctx, lang, st.StateDir)
+	}
+	rows.print(stdout)
+	if stateErr != nil && !isAdmin() {
+		fmt.Fprintln(stdout, "  "+i18n.T(lang, seeAsAdmin))
+	}
+	switch {
+	case st.Running:
 		return 0
+	case st.RunningUnknown:
+		return 4
 	}
 	return 3
+}
+
+// statusRows are the labelled lines of `server status`.
+type statusRows [][2]string
+
+func (r *statusRows) add(label, value string) { *r = append(*r, [2]string{label, value}) }
+
+// print writes the rows with their values in one column.
+func (r statusRows) print(w io.Writer) {
+	width := 0
+	for _, row := range r {
+		width = max(width, utf8.RuneCountInString(row[0]))
+	}
+	for _, row := range r {
+		fmt.Fprintf(w, "  %-*s %s\n", width, row[0], row[1])
+	}
 }
 
 // runningVersion is the version of the server that runs on dir, or "" when none answers.
@@ -387,56 +432,58 @@ func runningVersion(ctx context.Context, dir string) string {
 
 // containerStatus is serverStatus in a container, where no service manager is asked.
 func containerStatus(ctx context.Context, stdout io.Writer) int {
-	dir := stateDir("", os.Getenv)
+	dir, lang := stateDir("", os.Getenv), i18n.System()
 	if enrolled(dir) {
-		fmt.Fprintln(stdout, "incentru runs in this container as a node of InCentru Cloud. 'incentru status' says more.")
+		fmt.Fprintln(stdout, i18n.T(lang, "incentru runs in this container as a node of InCentru Cloud. 'incentru status' says more."))
 		return 0
 	}
-	fmt.Fprintln(stdout, "incentru runs in this container, on its own, with no account.")
-	fmt.Fprintf(stdout, "  Version:      %s\n", version.Version)
-	fmt.Fprintf(stdout, "  State folder: %s\n", dir)
-	if err := printServerState(ctx, dir, stdout); err != nil {
-		fmt.Fprintf(stdout, "  The server does not answer (%v): see the container's log.\n", err)
+	fmt.Fprintln(stdout, i18n.T(lang, "incentru runs in this container, on its own, with no account."))
+	var rows statusRows
+	rows.add(i18n.T(lang, "Version:"), version.Version)
+	rows.add(i18n.T(lang, "State folder:"), dir)
+	err := rows.addServerState(ctx, lang, dir)
+	rows.print(stdout)
+	if err != nil {
+		fmt.Fprintln(stdout, "  "+i18n.T(lang, "The server does not answer (%v): see the container's log.", err))
 		return 3
 	}
 	return 0
 }
 
-// printServerState prints what the server that runs on dir says of itself.
-func printServerState(ctx context.Context, dir string, stdout io.Writer) error {
+// addServerState adds what the server that runs on dir says of itself.
+func (r *statusRows) addServerState(ctx context.Context, lang, dir string) error {
 	var app client.AppState
-	err := clientRequest(ctx, dir, "GET", "/api/app", &app)
-	if err == nil {
-		switch app.Needs.Count {
-		case 0:
-			fmt.Fprintln(stdout, "  Waiting:      nothing needs you")
-		case 1:
-			fmt.Fprintln(stdout, "  Waiting:      1 thing needs you")
-		default:
-			fmt.Fprintf(stdout, "  Waiting:      %d things need you\n", app.Needs.Count)
-		}
-		var rs client.ServerRoutines
-		if err := clientRequest(ctx, dir, "GET", "/api/server/routines", &rs); err == nil {
-			if line := routinesLine(rs); line != "" {
-				fmt.Fprintf(stdout, "  Routines:     %s\n", line)
-			}
-		}
-		if apps, err := pairedApps(ctx, dir); err == nil {
-			listen := cmp.Or(withSettings(dir, os.Getenv)("INCENTRU_PAIR_LISTEN"), envFileValue("INCENTRU_PAIR_LISTEN"),
-				":"+strconv.Itoa(pairing.DefaultPort))
-			fmt.Fprintf(stdout, "  Apps:         %d paired, connecting on %s\n", len(apps), listen)
-			if discoveryOn(dir) && !runsInContainer() {
-				fmt.Fprintln(stdout, "  Nearby apps:  find this server on the local network")
-			} else {
-				fmt.Fprintln(stdout, "  Nearby apps:  type this server's address")
-			}
-			var rv client.RelayView
-			if err := clientRequest(ctx, dir, "GET", "/api/server/relay", &rv); err == nil {
-				fmt.Fprintf(stdout, "  Relay:        %s\n", relayLine(rv))
-			}
+	if err := clientRequest(ctx, dir, "GET", "/api/app", &app); err != nil {
+		return err
+	}
+	waiting := i18n.T(lang, "nothing needs you")
+	if n := app.Needs.Count; n > 0 {
+		waiting = i18n.N(lang, n, "%d thing needs you", "%d things need you", n)
+	}
+	r.add(i18n.T(lang, "Waiting:"), waiting)
+	var rs client.ServerRoutines
+	if err := clientRequest(ctx, dir, "GET", "/api/server/routines", &rs); err == nil {
+		if line := routinesLine(lang, rs); line != "" {
+			r.add(i18n.T(lang, "Routines:"), line)
 		}
 	}
-	return err
+	apps, err := pairedApps(ctx, dir)
+	if err != nil {
+		return nil // the rest is about the apps
+	}
+	listen := cmp.Or(withSettings(dir, os.Getenv)("INCENTRU_PAIR_LISTEN"), envFileValue("INCENTRU_PAIR_LISTEN"),
+		":"+strconv.Itoa(pairing.DefaultPort))
+	r.add(i18n.T(lang, "Apps:"), i18n.T(lang, "%d paired, connecting on %s", len(apps), listen))
+	nearby := i18n.T(lang, "type this server's address")
+	if discoveryOn(dir) && !runsInContainer() {
+		nearby = i18n.T(lang, "find this server on the local network")
+	}
+	r.add(i18n.T(lang, "Nearby apps:"), nearby)
+	var rv client.RelayView
+	if err := clientRequest(ctx, dir, "GET", "/api/server/relay", &rv); err == nil {
+		r.add(i18n.T(lang, "Relay:"), relayLine(lang, rv))
+	}
+	return nil
 }
 
 func serverLogs(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -564,13 +611,13 @@ func discoveryOn(stateDir string) bool {
 
 // routinesLine says how many routines are on and when the next scheduled one runs, such as
 // "2 on, next tomorrow at 08:00"; empty when none is on.
-func routinesLine(rs client.ServerRoutines) string {
+func routinesLine(lang string, rs client.ServerRoutines) string {
 	if rs.On == 0 {
 		return ""
 	}
-	line := fmt.Sprintf("%d on", rs.On)
+	line := i18n.T(lang, "%d on", rs.On)
 	if rs.Next != "" {
-		line += ", next " + rs.Next
+		line += i18n.T(lang, ", next %s", rs.Next)
 	}
 	return line
 }

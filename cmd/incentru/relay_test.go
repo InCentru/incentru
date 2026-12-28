@@ -59,7 +59,7 @@ func TestRelayLineSaysHowTheServerStands(t *testing.T) {
 		{client.RelayView{On: true, Status: relay.Status{Host: "relay.example.org", Since: since, Error: "the relay stopped answering"}},
 			"through relay.example.org, not connected since 2026-03-02 09:30:00: the relay stopped answering"},
 	} {
-		if got := relayLine(c.view); got != c.want {
+		if got := relayLine("en", c.view); got != c.want {
 			t.Errorf("relayLine(%+v) = %q, want %q", c.view, got, c.want)
 		}
 	}

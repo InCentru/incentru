@@ -14,6 +14,7 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
 
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/service"
 )
 
@@ -22,6 +23,9 @@ func isAdmin() bool { return windows.GetCurrentProcessToken().IsElevated() }
 
 // adminHow says how to run a command as an administrator.
 const adminHow = "in a terminal opened as administrator"
+
+// seeAsAdmin says what `server status` shows only to an administrator.
+var seeAsAdmin = i18n.T(i18n.English, "Run it in a terminal opened as administrator to see which version the service runs, what waits and when routines run.")
 
 // asAdmin is a command line as an administrator types it.
 func asAdmin(command string) string { return command }

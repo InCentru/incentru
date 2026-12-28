@@ -72,7 +72,7 @@ func TestServiceStatusLabelsInstalledVersionUntilServerAnswers(t *testing.T) {
 	st := service.State{Installed: true, Running: true, StateDir: t.TempDir()}
 	for _, tc := range []struct{ locale, installed, live string }{
 		{"en_US.UTF-8", "Installed program: ", "Version:      "},
-		{"ro_RO.UTF-8", "Program instalat: ", "Versiune:      "},
+		{"ro_RO.UTF-8", "Program instalat: ", "Versiune: "},
 	} {
 		t.Setenv("LC_ALL", tc.locale)
 		var out bytes.Buffer
@@ -109,5 +109,14 @@ func TestServiceStatusWhenSystemdCannotAnswer(t *testing.T) {
 		if code != 3 || !strings.Contains(out.String(), tc.stopped) || !strings.Contains(out.String(), "server logs") {
 			t.Fatalf("stopped: %d %s", code, out.String())
 		}
+	}
+	// A server that answers runs, whatever systemd says.
+	t.Setenv("LC_ALL", "en")
+	runningClient(t, st.StateDir)
+	st.RunningUnknown = true
+	var out bytes.Buffer
+	code := printServiceStatus(t.Context(), st, false, &out, os.Getenv)
+	if code != 0 || !strings.Contains(out.String(), "incentru runs as a service") || strings.Contains(out.String(), "systemd") {
+		t.Fatalf("answering: %d %s", code, out.String())
 	}
 }

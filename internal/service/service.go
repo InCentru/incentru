@@ -176,10 +176,11 @@ func Status(s System) (State, error) {
 		if st.Installed {
 			err := s.check("systemctl", "is-active", "--quiet", unitName)
 			st.Running = err == nil
-			// systemctl is-active exits with 3 for an inactive unit. A bus
-			// connection failure says nothing about whether the service runs.
+			// systemctl is-active exits with 3 for a unit that is not active and with 4 for one
+			// systemd does not know. Any other failure, such as no connection to systemd, says
+			// nothing about the service.
 			var exit interface{ ExitCode() int }
-			st.RunningUnknown = err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 3)
+			st.RunningUnknown = err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 3 && exit.ExitCode() != 4)
 		}
 		return st, nil
 	case "darwin":

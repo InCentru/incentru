@@ -205,6 +205,9 @@ func runAsOwner(dir string, args []string, getenv func(string) string) int {
 		opener.Actions = map[string]func() (bool, error){
 			restartAction: func() (bool, error) { return restartForOwner(dir, os.Stderr) }}
 	}
+	if len(args) > 1 && args[0] == "server" && args[1] == "status" {
+		opener.Actions = map[string]func() (bool, error){runningAction: serviceRunning}
+	}
 	go func() {
 		defer conn.Close()
 		_ = opener.Serve(conn)

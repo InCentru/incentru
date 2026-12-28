@@ -4,9 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
-- **`incentru server status` labels the installed or staged version** when the service can't report its own.
-  If systemd can't be reached, the command says so and exits with code 4. A stopped service still gives code 3.
-
+- **`incentru server status` no longer names the wrong version or calls a running service stopped.** Without `sudo` it
+  shows the version of the installed program, says so, and tells you to use `sudo` for the version the service runs. On
+  a Linux machine without D-Bus, `sudo incentru server status` now sees that the service runs; when systemd can't be
+  asked, the command says so and exits with code 4. It also speaks Romanian.
 - **An AI tool on a server links to your paired app.** Its links used to start with 127.0.0.1, which is your own
   computer when you read them there. Now they open the app on your computer, at the right server and page, and the
   answer says in words where to find it. With no app paired yet, it says how to pair one. Update the app too: an older

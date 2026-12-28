@@ -200,6 +200,7 @@ func TestStatusDistinguishesInactiveFromUnreachableSystemd(t *testing.T) {
 	}{
 		{nil, true, false},
 		{systemctlExit(3), false, false},
+		{systemctlExit(4), false, false},
 		{systemctlExit(1), false, true},
 		{errors.New("systemctl unavailable"), false, true},
 	} {
