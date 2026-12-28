@@ -178,6 +178,9 @@ func KindOf(token string) string {
 	return kind
 }
 
+// FieldKind is the kind of placeholder a hidden value of the field gets, by the field's name.
+func FieldKind(field string) string { return kindOf(field) }
+
 func kindOf(field string) string {
 	for _, k := range kinds {
 		if k.re.MatchString(field) {

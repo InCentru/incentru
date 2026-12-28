@@ -285,3 +285,19 @@ func TestARequestMayGoWhereAShownLinkGoes(t *testing.T) {
 		}
 	}
 }
+
+func TestAPathTakesOnlyTheKindsOfItsPlace(t *testing.T) {
+	ran := 0
+	write := func(id int, path string) string {
+		return call(id, "crm__request", `{"input":{"method":"DELETE","path":"`+path+`"}}`)
+	}
+	got := desk(t, "http", "", `{"team_id":"t-9","user_id":81}`, &ran,
+		call(2, "read_action", `{"connection":"crm","action":"request","input":{"path":"/tickets"}}`),
+		write(3, "/tickets/1"), write(4, "/teams/1"), write(5, "/users/1"))
+	for i, want := range map[float64]string{3: "", 4: "[group 1]", 5: "[name 1]"} {
+		text, bad := resultText(t, got[i])
+		if bad != (want != "") || !strings.Contains(text, want) {
+			t.Errorf("call %v: %s", i, text)
+		}
+	}
+}

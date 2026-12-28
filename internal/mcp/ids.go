@@ -16,6 +16,7 @@ import (
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -305,7 +306,12 @@ func (s *server) requestWarning(conn string, inputs []any) string {
 		warning := ""
 		numbered(path, func(place, n string) {
 			if warning == "" && !s.plainLinks[plainID{conn, place}] {
-				warning = s.numberWarning(conn, requestKinds, "In `path`,", n)
+				// In /teams/5 the 5 can be of a team, held back as a group, but in /tickets/5 it cannot.
+				kinds := []string{"id"}
+				if k := masking.FieldKind(strings.TrimSuffix(place, "/"+n)); slices.Contains(requestKinds, k) && k != "id" {
+					kinds = append(kinds, k)
+				}
+				warning = s.numberWarning(conn, kinds, "In `path`,", n)
 			}
 		})
 		if warning != "" {
