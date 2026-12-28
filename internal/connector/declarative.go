@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"math/bits"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -30,6 +31,7 @@ import (
 	"time"
 
 	"cel.dev/cel-go/cel"
+	"cel.dev/cel-go/common/cost"
 	"cel.dev/cel-go/common/types"
 	"cel.dev/cel-go/common/types/ref"
 	"cel.dev/cel-go/common/types/traits"
@@ -1110,6 +1112,29 @@ func lookup(obj ref.Val, path string, def ref.Val) ref.Val {
 	return types.DefaultTypeAdapter.NativeToValue(cur)
 }
 
+// Both sorts use sort.Slice. Charge for logarithmic passes over the list
+// and for building the result. CEL charges separately for computing sortBy keys.
+func listSortCost(args []ref.Val, _ ref.Val) *uint64 {
+	n := cost.ActualSize(args[0])
+	total := cost.SafeAdd(cost.CallCost, cost.ListCreateBaseCost, cost.SafeMultiply(n, 2*uint64(bits.Len64(n))))
+	return &total
+}
+
+var sortCosts = func() cel.ProgramOption {
+	var trackers []cost.TrackerOption
+	for _, t := range []*cel.Type{
+		cel.IntType, cel.UintType, cel.DoubleType, cel.BoolType,
+		cel.DurationType, cel.TimestampType, cel.StringType, cel.BytesType,
+	} {
+		prefix := "list_" + t.TypeName()
+		trackers = append(trackers,
+			cost.OverloadTracker(prefix+"_sort", listSortCost),
+			cost.OverloadTracker(prefix+"_sortByAssociatedKeys", listSortCost),
+		)
+	}
+	return cel.CostTrackerOptions(trackers...)
+}()
+
 func program(expr string) (cel.Program, error) {
 	if p, ok := celProgs.Load(expr); ok {
 		return p.(cel.Program), nil
@@ -1122,7 +1147,7 @@ func program(expr string) (cel.Program, error) {
 	if iss.Err() != nil {
 		return nil, iss.Err()
 	}
-	p, err := e.Program(ast, cel.CostLimit(1_000_000))
+	p, err := e.Program(ast, cel.CostLimit(1_000_000), sortCosts)
 	if err != nil {
 		return nil, err
 	}

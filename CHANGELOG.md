@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Connectors can sort larger lists.** Sorting 10,000 rows by name with `sortBy()` fits within
+  the expression budget. The same cost calculation applies to `sort()`.
+
 - **A task no longer runs when it can't tell who has an account.** When its steps need the list of people in a system,
   and that list has not been read yet or the system refuses it, the check says so and what to do, instead of showing
   the steps as not needed. A task also no longer starts when its check found a problem, even with `--yes`, and an AI

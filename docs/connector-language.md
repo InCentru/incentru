@@ -245,6 +245,16 @@ Header names in `headers` are lower case. Beside CEL's own functions, expression
 (a list as it is, a single value as a list of one, null as an empty list). The bundled modules in
 [`internal/connector/modules`](../internal/connector/modules) use them.
 
+### Working with large lists
+
+Each expression has a budget of 1,000,000 cost units. For a list of *n* items, `sort()` and
+`sortBy()` have a cost proportional to *n* log *n*. In
+`rows.sortBy(row, text(row.name))`, computing the key for each row also counts toward the budget.
+
+For large lists of objects, `uniqueBy(rows, "id")` takes one pass. It keeps the first row for
+each ID and skips rows with a missing, null or empty ID. Use `distinct()` for small lists when
+you need to compare whole values. It can compare every pair of items, so its cost grows as *n*².
+
 ## Changes that always wait for approval
 
 An action that changes something can carry `"always_approve": true`: every call an AI tool makes of
