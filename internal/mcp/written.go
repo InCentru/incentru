@@ -305,6 +305,9 @@ func (s *server) writeJob(args map[string]any) (run, answer map[string]any, err 
 	if err != nil {
 		return nil, nil, err
 	}
+	if refusal := s.checkTaskIDs(d, nil, args); refusal != nil {
+		return nil, refusal, nil
+	}
 	if answer, err = s.mayUse(d); answer != nil || err != nil {
 		return nil, answer, err
 	}
@@ -420,6 +423,7 @@ func (s *server) maskResult(conn *local.Connection, raw []byte, fields []string)
 		if m, ok := out.(map[string]any); ok {
 			maps.DeleteFunc(m, func(k string, _ any) bool { return !keep[k] })
 		}
+		s.rememberIDs(conn.ID, out)
 		return compactJSON(out), rep, nil
 	}
 	return s.maskView(conn, raw, view{fields: fields})

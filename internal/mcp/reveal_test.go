@@ -5,6 +5,7 @@ package mcp
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -81,6 +82,13 @@ func TestMaskedAnswersCarryAClientLink(t *testing.T) {
 	}
 	if s.Lines[1].Values["[email 1]"] != "ann@example.com" || !s.Lines[1].DryRun || !s.Lines[1].Change {
 		t.Fatalf("change line %+v", s.Lines[1])
+	}
+}
+
+func TestPagePlaceholdersLeaveOutMarkdownLinks(t *testing.T) {
+	got := pagePlaceholders("[Order 5](https://example.org) [email 1] [order_number 1] [comandă 2] [x] [see 3 items]")
+	if want := []string{"[email 1]", "[email 1]", "[order_number 1]", "[comandă 2]"}; !slices.Equal(got, want) {
+		t.Fatalf("got %q", got)
 	}
 }
 

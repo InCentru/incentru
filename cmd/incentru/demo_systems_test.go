@@ -648,6 +648,48 @@ func TestACheckStepNamesWhatItChangesAndCountsOnlyThat(t *testing.T) {
 	}
 }
 
+func TestJoiningCheckShowsWhenPasswordsAreMade(t *testing.T) {
+	r := exampleOrg(t)
+	inputs := map[string]any{"first_name": "Ana", "last_name": "Pop"}
+	for _, lang := range []string{"en", "ro"} {
+		p := r.checkStep(lang, joiningTask, inputs)
+		want := tasks.MadeMarker
+		if lang == "ro" {
+			want = "(se generează la rulare)"
+		}
+		shown := map[string]bool{}
+		roles := map[string]string{}
+		for _, sys := range p.Systems {
+			for _, step := range sys.Steps {
+				for _, item := range step.Items {
+					if item.Preview == nil {
+						continue
+					}
+					for _, row := range item.Preview.Rows {
+						if lang == "ro" && row.After == tasks.MadeMarker {
+							t.Errorf("%s shows the English password marker", sys.System)
+						}
+						if row.Field == "Rol" {
+							roles[sys.System] = row.After
+						}
+						if row.After == want {
+							shown[sys.System] = true
+						}
+					}
+				}
+			}
+		}
+		if lang == "ro" && (roles["helpdesk"] != "Utilizator final" || roles["website-admin"] != "Abonat") {
+			t.Errorf("roles on the Romanian check: %v", roles)
+		}
+		for _, system := range []string{"chat", "devices"} {
+			if !shown[system] {
+				t.Errorf("%s check for %s does not show %q", lang, system, want)
+			}
+		}
+	}
+}
+
 func TestUndoingALeaverNamesThem(t *testing.T) {
 	r := exampleOrg(t)
 	ctx := context.Background()
@@ -725,8 +767,11 @@ func TestAnApprovalOfATaskSaysOnlyWhatRuns(t *testing.T) {
 		said = append(said, s.Summary)
 	}
 	all := strings.Join(said, "\n")
-	if !strings.Contains(all, "Remove Felix Novak from sales in staff-directory") {
+	if !strings.Contains(all, "Remove Felix Novak from sales (staff-directory)") {
 		t.Errorf("the group is not named:\n%s", all)
+	}
+	if !strings.Contains(all, "Stop Felix Novak from signing in (devices)") || strings.Contains(all, "in in") {
+		t.Errorf("the system is not shown beside the action:\n%s", all)
 	}
 	// Felix Novak has no account on the website, so nothing is done there.
 	if strings.Contains(all, "editing rights") {

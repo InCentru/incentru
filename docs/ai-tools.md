@@ -254,7 +254,8 @@ local key only. Results are masked on the node (see [Masking](masking.md)) befor
 longer than `--rows` (default 20) are [sent cut](#long-lists-chosen-fields-and-counts). The client passes placeholders such as `[email 1]`
 back unchanged and the node fills in the real values, on the connection each value came from or
 on one a flow allows (see [Where a placeholder fills in](masking.md#where-a-placeholder-fills-in)); placeholders
-last for one session. A node on its own uses its own masking settings; an enrolled one uses what
+last for one session. A change, a task or a dry run whose input holds a placeholder the session never gave, such as
+`[email 99]`, is refused before anyone is asked to approve it. A node on its own uses its own masking settings; an enrolled one uses what
 InCentru Cloud last sent, and the least masking allowed holds either way. Run it as the user who owns the
 state directory, or pass `--state-dir`.
 

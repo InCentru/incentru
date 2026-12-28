@@ -195,6 +195,12 @@ type server struct {
 	cfg   Config
 	table *masking.Table
 	tasks int
+	// plainIDs are the ids the AI tool got in plain, plainLinks the numbered places in the links it
+	// got (articles/7), and warnedReads the hashes (callHash) of the
+	// reads refused once for the number of a placeholder.
+	plainIDs    map[plainID]bool
+	plainLinks  map[plainID]bool
+	warnedReads map[string]bool
 	// client is the name the AI tool gave in initialize.
 	client      string
 	initialized sync.Once
@@ -660,6 +666,8 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		s.reach(&e, t.conn, t.c, t.action.Key)
 		if t.blocked != "" {
 			out = refuse(t.blocked)
+		} else if refusal := s.checkActionIDs(t, args); refusal != nil {
+			out = refusal
 		} else if args["inputs"] != nil {
 			out, err = s.invokeAll(ctx, t, args, e)
 		} else {
@@ -855,10 +863,22 @@ func aiTool(client string) string {
 	return client
 }
 
-// Pages warn about unfamiliar kinds too. Only incentru's own placeholders
-// have special meaning in a change, where brackets can be ordinary text.
-var pagePlaceholder = regexp.MustCompile(`\[[a-zA-Z_][a-zA-Z_0-9]* \d+(?: part \d+)?\]`)
+// pagePlaceholder matches text shaped like a placeholder of any kind, such as "[order_number 1]".
+var pagePlaceholder = regexp.MustCompile(`\[[\pL_][\pL\pN_]* \d+(?: part \d+)?\]`)
 
+// pagePlaceholders returns what in a page is a placeholder or shaped like one. The text of a
+// Markdown link, as in "[Order 5](https://example.org)", is not: the page shows it without brackets.
+func pagePlaceholders(text string) []string {
+	tokens := masking.Tokens(text)
+	for _, at := range pagePlaceholder.FindAllStringIndex(text, -1) {
+		if !strings.HasPrefix(text[at[1]:], "(") {
+			tokens = append(tokens, text[at[0]:at[1]])
+		}
+	}
+	return tokens
+}
+
+// unknownPlaceholders returns those of tokens that this session never gave, each once.
 func (s *server) unknownPlaceholders(tokens []string) []string {
 	var unknown []string
 	seen := map[string]bool{}
@@ -871,17 +891,21 @@ func (s *server) unknownPlaceholders(tokens []string) []string {
 	return unknown
 }
 
+// checkPlaceholders refuses the input of a change that holds a placeholder this session never gave.
+// Only incentru's own kinds count: other text in square brackets can be part of a note or an article.
 func (s *server) checkPlaceholders(input any) map[string]any {
 	return s.refuseUnknown(masking.Tokens(compactJSON(input)))
 }
 
+// refuseUnknown is the refusal that names the unknown ones of tokens, or nil when there are none.
 func (s *server) refuseUnknown(tokens []string) map[string]any {
 	unknown := s.unknownPlaceholders(tokens)
 	if len(unknown) == 0 {
 		return nil
 	}
-	return refuse("Not run. These placeholders are not from this session: " + strings.Join(unknown, ", ") +
-		". Use only placeholders you received in this session.")
+	return refuse("Not run: these placeholders are not from this session: " + strings.Join(unknown, ", ") +
+		". Use only placeholders you received in it, and write a value that arrived in plain text in plain text. " +
+		"Nothing was changed.")
 }
 
 // showUser keeps a text the AI tool wrote with placeholders for the user to read in the Client
@@ -896,7 +920,7 @@ func (s *server) showUser(args map[string]any) (any, error) {
 		return nil, invalid("the text is longer than %d bytes", maxShown)
 	}
 	title = cut(strings.TrimSpace(title), maxTitle, "…")
-	tokens := pagePlaceholder.FindAllString(text, -1)
+	tokens := pagePlaceholders(text)
 	known := s.table.Subset(tokens)
 	unknown := s.unknownPlaceholders(tokens)
 	place := s.place("sessions")
@@ -911,9 +935,10 @@ func (s *server) showUser(args map[string]any) (any, error) {
 		where += place
 		msg := "The user can read this with the real values " + where + ". Give them the link."
 		if len(unknown) > 0 {
-			msg = "The page is saved " + where + ". Give the user the link. " +
-				"The user will see these placeholders exactly as written because they are not from this session: " +
-				strings.Join(unknown, ", ") + ". If a value arrived in plain text, write it in plain text."
+			msg = "The user can read this " + where + ". Give them the link. " +
+				"These are not placeholders from this session, so the user sees them as they are written: " +
+				strings.Join(unknown, ", ") + ". If one stands for a value that arrived in plain text, " +
+				"show the text again with that value in plain text."
 		}
 		return textResult(msg, false)
 	}
@@ -1394,7 +1419,7 @@ func (s *server) run(ctx context.Context, conn *local.Connection, t *agentv2.Tas
 	}
 	if ok := r.GetSucceeded(); ok != nil {
 		if t.GetDryRun() {
-			text, _ := s.maskOutput(conn, ok.GetOutputJson(), true)
+			text, _ := s.maskOutput(conn, ok.GetOutputJson(), outputDryRun)
 			return textResult(text, false)
 		}
 		text, rep, err := s.maskView(conn, ok.GetOutputJson(), v)
@@ -1436,7 +1461,7 @@ func (s *server) failure(conn *local.Connection, id string, r *agentv2.Result, d
 		addReport(&rep, r)
 	}
 	if out := f.GetOutputJson(); len(out) > 0 {
-		shown, r := s.maskOutput(conn, out, false)
+		shown, r := s.maskOutput(conn, out, outputDetail)
 		text += "\n" + shown
 		addReport(&rep, r)
 	}
@@ -1477,7 +1502,7 @@ func (s *server) maskDetail(conn *local.Connection, detail string) (shown string
 	if t := strings.TrimSpace(detail); strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[") {
 		var v any
 		if json.Unmarshal([]byte(t), &v) == nil {
-			shown, rep := s.maskOutput(conn, []byte(t), false)
+			shown, rep := s.maskOutput(conn, []byte(t), outputDetail)
 			return "The system answered (masked): " + shown, false, rep
 		}
 	}
@@ -1492,11 +1517,19 @@ func (s *server) maskDetail(conn *local.Connection, detail string) (shown string
 	return heldBack, false, rep
 }
 
+type outputKind int
+
+const (
+	outputDetail outputKind = iota // inputs, diagnostics and data omitted from the answer
+	outputDryRun
+	outputRecords // records sent to the client after masking
+)
+
 // maskOutput is mask for a task's output. The report of a dry run names the call's connector and
 // action, which identify nobody: they are sent as they are. Hidden, they would become values the
 // chat hides, and be hidden again wherever a later answer names them. Free text sent as written
 // comes in its data block ({"untrusted_text": ...}); the report says what was sent of free text.
-func (s *server) maskOutput(conn *local.Connection, raw []byte, dryRun bool) (string, masking.Report) {
+func (s *server) maskOutput(conn *local.Connection, raw []byte, kind outputKind) (string, masking.Report) {
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return "{}", masking.Report{}
 	}
@@ -1505,7 +1538,7 @@ func (s *server) maskOutput(conn *local.Connection, raw []byte, dryRun bool) (st
 		return unreadable, masking.Report{}
 	}
 	named := map[string]any{}
-	if dryRun {
+	if kind == outputDryRun {
 		out, _ := v.(map[string]any)
 		would, _ := out["would_invoke"].(map[string]any)
 		for _, k := range []string{"connector", "action"} {
@@ -1521,6 +1554,9 @@ func (s *server) maskOutput(conn *local.Connection, raw []byte, dryRun bool) (st
 		if would, ok := out["would_invoke"].(map[string]any); ok {
 			maps.Copy(would, named)
 		}
+	}
+	if kind == outputRecords {
+		s.rememberIDs(conn.ID, masked)
 	}
 	return compactJSON(masked), rep
 }

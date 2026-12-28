@@ -346,7 +346,6 @@ func TestAJobStaysInsideTheLocks(t *testing.T) {
 	}
 }
 
-// Under the owner's no_reveal lock no value behind a placeholder is kept, so no job holds one.
 func TestAJobWithAnUnknownPlaceholderStopsBeforeItIsSaved(t *testing.T) {
 	cfg, st, j, _ := jobConfig(t)
 	job := `{"job":{"steps":[{"key":"post","system":"site","action":"write_post","input":{"title":{"always":"[name 99]"}}}]}}`
@@ -359,6 +358,7 @@ func TestAJobWithAnUnknownPlaceholderStopsBeforeItIsSaved(t *testing.T) {
 	}
 }
 
+// Under the owner's no_reveal lock no value behind a placeholder is kept, so no job holds one.
 func TestAJobKeepsNoValueUnderNoReveal(t *testing.T) {
 	cfg, st, j, _ := jobConfig(t)
 	cfg.Locks = locks.Locks{NoReveal: true}

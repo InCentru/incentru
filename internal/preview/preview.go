@@ -148,7 +148,15 @@ func (p *Plan) Make(before map[string]any, failed bool, now time.Time, hide func
 		if n := p.change.inRow(r.Field, r.After, byID); n != "" {
 			r.After, r.AfterMsg = n, nil
 		}
-		// Keep the ids when naming them would hide a change.
+		if n := p.change.option(r.Field, r.Before); n != "" {
+			m := i18n.M(n)
+			r.Before, r.BeforeMsg = n, &m
+		}
+		if n := p.change.option(r.Field, r.After); n != "" {
+			m := i18n.M(n)
+			r.After, r.AfterMsg = n, &m
+		}
+		// Keep the values as they are when naming them would hide a change.
 		if original.HasBefore && original.Before != original.After && r.Before == r.After {
 			r = original
 		}
@@ -167,7 +175,7 @@ func (p *Plan) Make(before map[string]any, failed bool, now time.Time, hide func
 	out.DoesMsg = kept(&does, nil, out.Does)
 	sum := does
 	if p.change.Connection != "" {
-		sum = i18n.F("%s in %s", does, i18n.V(p.change.Connection))
+		sum = i18n.F("%s (%s)", does, i18n.V(p.change.Connection))
 	}
 	out.Summary = sum.English()
 	out.SummaryMsg = kept(&sum, nil, out.Summary)

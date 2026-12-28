@@ -60,7 +60,7 @@ func TestHeldChangeCarriesItsValuesBefore(t *testing.T) {
 	}
 	p := pending(t, st).Preview
 	if p == nil || len(p.Rows) != 1 || p.Rows[0].Before != "Ann asked for a new laptop." || !p.Rows[0].HasBefore ||
-		p.ReadAt.IsZero() || p.Undo != "no" || p.Target != "Ann" || p.Summary != "Remove: Ann in crm" {
+		p.ReadAt.IsZero() || p.Undo != "no" || p.Target != "Ann" || p.Summary != "Remove: Ann (crm)" {
 		t.Fatalf("preview: %+v", p)
 	}
 	if ran != 1 {

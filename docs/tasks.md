@@ -333,7 +333,7 @@ failed, and shows which step failed.
 groups of the new team.
 
 Steps that wait some days in the other systems still run on their day. Until then the run shows as failed
-in the app, and as `waiting` on a server.
+in the app, with the time the next step runs, and as `waiting` on a server.
 
 ## Several people at once
 
@@ -393,7 +393,7 @@ undo: undoing the run leaves it as it was.
 ## Running later
 
 You can choose a time for a run, and some steps wait some days before they run, for example a check
-a day after the change. Scheduled runs and waiting steps run while the desktop app (the app) or
+a day after the change. The app shows when the next step runs. Scheduled runs and waiting steps run while the desktop app (the app) or
 `incentru up` is running. A run missed because the computer was off runs once when it is back, and is
 marked as late. A task that asks for a password runs at once and cannot be scheduled.
 

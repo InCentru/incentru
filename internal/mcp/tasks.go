@@ -354,7 +354,8 @@ func optionValues(in contract.TaskInput) []string {
 }
 
 func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) {
-	if args["job"] != nil {
+	writing := args["job"] != nil
+	if writing {
 		run, answer, err := s.writeJob(args)
 		if err != nil {
 			return nil, err
@@ -405,6 +406,11 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		}
 	}
 	given, _ := args["inputs"].(map[string]any)
+	if !writing {
+		if refusal := s.checkTaskIDs(d, only, args); refusal != nil {
+			return refusal, nil
+		}
+	}
 	if answer := s.filterRefused(d, only, given); answer != nil {
 		return answer, nil
 	}
@@ -703,7 +709,7 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 				// index, so they are masked like any output of the connection.
 				if set := ownInput(sys, it.Input); st.Changes && ci >= 0 && set != nil {
 					raw, _ := json.Marshal(set)
-					text, rep := s.maskOutput(&conns[ci], raw, false)
+					text, rep := s.maskOutput(&conns[ci], raw, outputDetail)
 					s.taintedBy(&conns[ci], rep, &taint)
 					item["input"] = asJSON(text)
 				}
@@ -731,7 +737,11 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 					item["output"] = notShown
 				} else if !st.Changes && it.Out != nil && ci >= 0 {
 					raw, _ := json.Marshal(it.Out)
-					text, rep := s.maskOutput(&conns[ci], raw, false)
+					kind := outputRecords
+					if page != nil {
+						kind = outputDetail
+					}
+					text, rep := s.maskOutput(&conns[ci], raw, kind)
 					s.taintedBy(&conns[ci], rep, &taint)
 					item["output"] = asJSON(text)
 				}
@@ -877,6 +887,7 @@ func (s *server) pageResult(r *tasks.Report, conns []local.Connection, taint **r
 			if conn.ID != "" {
 				s.taintedBy(conn, rep, taint)
 			}
+			s.rememberIDs(conn.ID, masked)
 			var out map[string]any
 			_ = json.Unmarshal([]byte(compactJSON(masked)), &out)
 			return out
@@ -1017,7 +1028,7 @@ func (s *server) runResult(r *tasks.Run) map[string]any {
 					}
 					if it.Out != nil {
 						raw, _ := json.Marshal(it.Out)
-						text, rep := s.maskOutput(&conns[i], raw, false)
+						text, rep := s.maskOutput(&conns[i], raw, outputRecords)
 						s.taintedBy(&conns[i], rep, &taint)
 						item["output"] = asJSON(text)
 					}

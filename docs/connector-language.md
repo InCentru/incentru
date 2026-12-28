@@ -245,6 +245,24 @@ Header names in `headers` are lower case. Beside CEL's own functions, expression
 (a list as it is, a single value as a list of one, null as an empty list). The bundled modules in
 [`internal/connector/modules`](../internal/connector/modules) use them.
 
+### Working with large lists
+
+Each expression may use up to 1,000,000 cost units, and fails with "actual cost limit exceeded"
+beyond that. What a function costs for a list of *n* items decides how long a list it can take:
+
+| Function | Cost grows with | 10,000 items |
+|---|---|---|
+| `map()`, `filter()`, `reverse()` | *n* | fit |
+| `uniqueBy()` | one pass, hardly counted | fit |
+| `sort()`, `sortBy()` | at most *n* log *n* | fit |
+| `distinct()` | *n*², because it compares every pair | don't fit: the limit is reached at about 700 |
+
+The work done for each item counts too, such as `text(row.name)` in
+`rows.sortBy(row, text(row.name))`.
+
+To drop repeated rows from a long list, use `uniqueBy(rows, "id")` instead of `distinct()`. It keeps
+the first object for each value of `id`, and leaves out objects where `id` is missing, null or empty.
+
 ## Changes that always wait for approval
 
 An action that changes something can carry `"always_approve": true`: every call an AI tool makes of

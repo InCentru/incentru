@@ -180,7 +180,11 @@ func TestRunWorkflowFillsInNoPlaceholder(t *testing.T) {
 	f, srv := newFakeCP(t)
 	got := session(t, orgConfig(t, &people{}, locks.Locks{}, f, srv), initialize,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_crm__find","arguments":{"input":{}}}}`,
-		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"run_workflow","arguments":{"workflow_id":1,"inputs":{"email":"[email 1]"}}}}`)
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"run_workflow","arguments":{"workflow_id":1,"inputs":{"email":"[email 1]"}}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"run_workflow","arguments":{"workflow_id":1,"inputs":{"email":"[email 99]"}}}}`)
+	if text, isErr := resultText(t, got[4]); !isErr || !strings.Contains(text, "[email 99]") {
+		t.Fatalf("unknown placeholder: %s", text)
+	}
 	text, isErr := resultText(t, got[3])
 	if !isErr || !strings.Contains(text, "[email 1], from crm") || strings.Contains(text, "ann@example.com") {
 		t.Fatalf("result %s", text)
