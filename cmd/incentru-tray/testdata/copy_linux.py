@@ -36,12 +36,14 @@ box.addEventListener("paste", (e) => {
   fetch("/pasted", {method: "POST", body: JSON.stringify({
     text: e.clipboardData.getData("text/plain"), html: e.clipboardData.getData("text/html")})});
 });
+document.addEventListener("copy", () => fetch("/copied", {method: "POST", body: String(window.turn)}));
 async function next() {
   const {text, turn} = await (await fetch("/text")).json();
   if (turn !== window.turn) {
     window.turn = turn;
     box.innerHTML = "<b></b>";
     box.firstChild.textContent = text;
+    box.focus();
     await fetch("/ready", {method: "POST", body: String(turn)});
   }
   box.focus();
@@ -49,7 +51,7 @@ async function next() {
 setInterval(next, 200);
 </script>"""
 
-chat = {"text": "", "turn": 0, "ready": 0, "pasted": None}
+chat = {"text": "", "turn": 0, "ready": 0, "copied": 0, "pasted": None}
 
 
 class Chat(http.server.BaseHTTPRequestHandler):
@@ -67,8 +69,8 @@ class Chat(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = self.rfile.read(int(self.headers["Content-Length"])).decode()
-        if self.path == "/ready":
-            chat["ready"] = int(body)
+        if self.path in ("/ready", "/copied"):
+            chat[self.path[1:]] = int(body)
         else:
             chat["pasted"] = json.loads(body)
         self.answer("{}")
@@ -119,9 +121,14 @@ def copy(text):
     """Shows text in the page and copies it with Ctrl+C, bold and all."""
     chat["text"], chat["turn"] = text, chat["turn"] + 1
     until("the page shows the text", 20, lambda: chat["ready"] == chat["turn"])
-    press("ctrl+a")
-    press("ctrl+c")
-    time.sleep(0.3)
+
+    def copied():
+        # A window that just opened can miss the first keys.
+        press("ctrl+a")
+        press("ctrl+c")
+        time.sleep(0.3)
+        return chat["copied"] == chat["turn"]
+    until("the browser copies the text", 10, copied)
 
 
 def paste():
@@ -187,7 +194,8 @@ def main():
         subprocess.run(["xdotool", "windowfocus", "--sync", window[-1]], check=True)
 
         copy(LETTER)
-        if paste()["text"] != LETTER or not chat["pasted"]["html"]:
+        paste()
+        if chat["pasted"]["text"] != LETTER or not chat["pasted"]["html"]:
             fail(f"the browser did not copy the letter: {chat['pasted']}")
         press("ctrl+alt+shift+c")
         pasted_becomes(SAFE)
