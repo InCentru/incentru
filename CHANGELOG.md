@@ -4,8 +4,17 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
-- Task checks show when a password is generated in Romanian, and task approvals put system names in parentheses.
-
+- **A change shows its choices by name, and its system in parentheses.** A check and an approval say “End user” where they
+  said “end-user”, in the language of the page, and “Stop Felix Novak from signing in (devices)” instead of “… signing
+  in in devices”. In Romanian, the password that incentru makes for a new account is no longer described in English.
+- **Handing out a device by its asset tag says so in one sentence.** The check of “Hand out a laptop” now reads “Give
+  Spare laptop 1 to Jonas Berg”. It listed the person and the tag before.
+- **A refund's check says the amount with its currency.** For a WooCommerce order it reads “Send money back for order
+  #1038 (Lucas Moreau): 36.90 EUR”, or “Record a refund for order …” when no money is sent.
+- **A task no longer runs when it can't tell who has an account.** When its steps need the list of people in a system,
+  and that list has not been read yet or the system refuses it, the check says so and what to do, instead of showing
+  the steps as not needed. A task also no longer starts when its check found a problem, even with `--yes`, and an AI
+  tool gets what the check found.
 - **`incentru server status` no longer names the wrong version or calls a running service stopped.** Without `sudo` it
   shows the version of the installed program, says so, and tells you to use `sudo` for the version the service runs. On
   a Linux machine without D-Bus, `sudo incentru server status` now sees that the service runs; when systemd can't be

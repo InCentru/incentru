@@ -94,7 +94,7 @@ func (e *Engine) Suggest(ctx context.Context, id string, inputs map[string]any) 
 		if givesEmail && email != "" && taken(snap, "", email) {
 			sg.Taken = append(sg.Taken, Taken{"email", p.Conn.Name})
 		}
-		if snap != nil && !empty(inputs["colleague"]) {
+		if read, refused := snap.PeopleRead(); read && !refused && !empty(inputs["colleague"]) {
 			if b, _ := bindPerson(inputs["colleague"], p.Conn, s, snap); b["found"] != true {
 				sg.Missing = append(sg.Missing, p.Conn.Name)
 			}

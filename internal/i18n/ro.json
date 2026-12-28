@@ -124,6 +124,7 @@
   "other": "%s au folosit incentru."
  },
  "(made when it runs)": "(se generează la rulare)",
+ "%s (%s)": "%s (%s)",
  "%s in %s": "%s în %s",
  "%s is connected to incentru.": "%s este conectat la incentru.",
  "%s is installed and checked.": "%s este instalat și verificat.",
@@ -3654,6 +3655,9 @@
  "No %s system is set up on this computer.": "Niciun sistem %s nu este configurat pe acest calculator.",
  "Nothing came from %s.": "%s nu a găsit nimic.",
  "%s does not ask for what %s takes.": "%s nu întreabă ceea ce primește %s.",
+ "The list of people in %s has not been read, so incentru cannot tell who has an account there. Refresh it (incentru index refresh), or leave %s out.": "Lista de persoane din %s nu a fost citită, așa că incentru nu poate spune cine are cont acolo. Actualizeaz-o (incentru index refresh) sau lasă deoparte %s.",
+ "%s does not let incentru read its list of people, so incentru cannot tell who has an account there. Let it read the list, or leave %s out.": "%s nu lasă incentru să citească lista de persoane, așa că incentru nu poate spune cine are cont acolo. Permite-i să citească lista sau lasă deoparte %s.",
+ "The check found a problem in %s. Fix it before you run the task.": "Verificarea a găsit o problemă în %s. Rezolv-o înainte să rulezi sarcina.",
  "%s could not be read in %s, and a later step needs it.": "%s nu a putut fi citit în %s, iar un pas următor are nevoie de el.",
  "%s cannot be a step: run it on its own.": "%s nu poate fi un pas: rulează sarcina separat.",
  "%s: from %s in %s": "%s: din %s în %s",

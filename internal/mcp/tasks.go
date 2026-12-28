@@ -505,6 +505,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	}
 	for _, sys := range plan.Systems {
 		if sys.Blocked != nil && !sys.Off && sys.LeftOut == nil {
+			if tasks.IsUnread(*sys.Blocked) {
+				return refuse("Not run: " + sys.Blocked.English() + " Nothing was changed."), nil
+			}
 			if d.Written != nil {
 				return jobBlocked(sys), nil
 			}
@@ -517,7 +520,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 				"incentru could not check that it is free. Give another `login` or `email`. Nothing was changed."), nil
 		}
 	}
-	if blocked := plan.Blocked(); len(blocked) > 0 {
+	if blocked := plan.Stopped(); len(blocked) > 0 {
 		return refuse("Not run: " + blocked[0].English() + " Nothing was changed."), nil
 	}
 	dryRun, _ := args["dry_run"].(bool)
@@ -530,6 +533,15 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			return s.jobResult(plan, nil, d.Written.Results), nil
 		}
 		return s.planResult(ctx, plan), nil
+	}
+	if m := plan.Failing(); m != nil {
+		var out map[string]any
+		if d.Written != nil {
+			out = s.jobResult(plan, nil, d.Written.Results)
+		} else {
+			out = s.planResult(ctx, plan)
+		}
+		return notRun(out, "Not run: "+m.English()+" Nothing was changed. This is what the check found:"), nil
 	}
 	if d.Written == nil && plan.Nothing() {
 		return textResult("Not run: everything is already the way this task would leave it, so there is nothing to change.", false), nil
@@ -751,6 +763,14 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 		out["page"] = s.pageResult(page, conns, &taint)
 	}
 	return withTaint(out, taint)
+}
+
+// notRun is what a check found, after the reason the task did not run.
+func notRun(found map[string]any, why string) map[string]any {
+	parts, _ := found["content"].([]map[string]any)
+	found["content"] = append([]map[string]any{{"type": "text", "text": why}}, parts...)
+	found["isError"], found[refusedKey] = true, true
+	return found
 }
 
 // addCuts tells the AI tool which steps leave out a part of their list.

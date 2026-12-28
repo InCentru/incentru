@@ -75,6 +75,86 @@ func planOf(t *testing.T, e *Engine, id string, req Request) *Plan {
 	return p
 }
 
+func TestAnUnreadListOfPeopleBlocksItsSystem(t *testing.T) {
+	entry := func(unread string) []index.SnapshotEntry {
+		return []index.SnapshotEntry{{Kind: index.KindPerson, Unread: unread}}
+	}
+	for name, c := range map[string]struct {
+		change func(*index.Searcher)
+		why    string
+	}{
+		"never read":        {func(s *index.Searcher) { s.Snaps = s.Snaps[:1] }, "has not been read"},
+		"another list only": {func(s *index.Searcher) { s.Snaps[1].Entries = entry("not_read") }, "has not been read"},
+		"refused":           {func(s *index.Searcher) { s.Snaps[1].Entries = entry("permission_denied") }, "does not let incentru read"},
+		"read":              {func(s *index.Searcher) { s.Snaps[1].Entries = entry("") }, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e, f := leavingEngine(t, false)
+			conns, _ := e.cfg.Conns()
+			for _, c := range conns {
+				c.Module().Index = &contract.Index{Kinds: []contract.IndexKind{{Kind: index.KindPerson}}}
+			}
+			snaps := e.searcher().Snaps
+			snaps[1].Accounts = nil
+			s := index.NewSearcher(snaps, nil)
+			c.change(s)
+			e.cfg.Index = func() (*index.Searcher, error) { return s, nil }
+
+			for _, req := range []Request{{Inputs: map[string]any{"person": "ana.popescu@example.org"}},
+				{Each: []Each{{Person: "ana.popescu@example.org"}}}} {
+				p := planOf(t, e, "recipe:someone_leaving", req)
+				b := p.Blocked()
+				if c.why == "" {
+					if len(b) != 0 {
+						t.Fatalf("blocked: %v", b)
+					}
+					continue
+				}
+				if len(b) != 1 || !IsUnread(b[0]) || !strings.Contains(b[0].English(), c.why) || !strings.Contains(b[0].English(), "chat") {
+					t.Fatalf("blocked: %v", b)
+				}
+				if _, err := e.Start(context.Background(), p.ID, By{}, p.At); err != ErrBlocked || len(f.changes()) != 0 {
+					t.Fatalf("start: %v %v", err, f.changes())
+				}
+				req.Systems = map[string]bool{"chat": false}
+				if b := planOf(t, e, "recipe:someone_leaving", req).Blocked(); len(b) != 0 {
+					t.Fatalf("without chat: %v", b)
+				}
+			}
+		})
+	}
+}
+
+func TestATaskThatNeedsOnlyTheLoginRunsWithoutTheList(t *testing.T) {
+	e, _ := leavingEngine(t, false)
+	conns, _ := e.cfg.Conns()
+	conns[0].Module().Index = &contract.Index{Kinds: []contract.IndexKind{{Kind: index.KindPerson}}}
+	e.cfg.Index = func() (*index.Searcher, error) { return index.NewSearcher(nil, nil), nil }
+	req := Request{Inputs: map[string]any{"person": "ana.popescu"}, Systems: map[string]bool{"chat": false}}
+	if b := planOf(t, e, "recipe:someone_leaving", req).Blocked(); len(b) != 0 {
+		t.Fatalf("with a login: %v", b)
+	}
+	req.Inputs["person"] = "ana.popescu@example.org"
+	if b := planOf(t, e, "recipe:someone_leaving", req).Blocked(); len(b) != 1 || !IsUnread(b[0]) {
+		t.Fatalf("with an email address: %v", b)
+	}
+}
+
+func TestDryRunProblemStopsAllSystems(t *testing.T) {
+	e, f := leavingEngine(t, false)
+	f.outs["disable"] = map[string]any{"problems": []string{"Account cannot be disabled."}}
+	p := planOf(t, e, "recipe:someone_leaving", Request{Inputs: map[string]any{"person": "ana.popescu@example.org"}})
+	if b := p.Blocked(); len(b) != 1 || b[0].English() != "The check found a problem in chat, drive. Fix it before you run the task." {
+		t.Fatalf("blocked: %v", b)
+	}
+	if _, err := e.Start(context.Background(), p.ID, By{}, p.At); err != ErrBlocked {
+		t.Fatalf("start: %v", err)
+	}
+	if changes := f.changes(); len(changes) != 0 {
+		t.Fatalf("changed: %v", changes)
+	}
+}
+
 func TestAFailureInOneSystemLeavesNoAccountOnInTheNext(t *testing.T) {
 	e, f := leavingEngine(t, false)
 	failing(e, f, "drive", "share", "")

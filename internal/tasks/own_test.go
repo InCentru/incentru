@@ -215,6 +215,21 @@ func TestAReadThatFailsBlocksWhatNeedsIt(t *testing.T) {
 	}
 }
 
+func TestADryRunProblemAfterAChangeInTheSameSystemDoesNotStopAnOwnTask(t *testing.T) {
+	const note = `{"key":"note","system":"shop","action":"note","input":{"id":{"always":"1"}}}`
+	for system, stopped := range map[string]bool{"shop": false, "desk": true} {
+		e, f := ownEngine(t, nil, map[string]string{"tell": own("", note+`,{"key":"tell","system":"`+system+`","action":"send","input":{"text":{"always":"hello"}}}`)})
+		f.outs["send"] = map[string]any{"problems": []string{"There is no such note."}}
+		p := planOwnTask(t, e, "tell", Request{})
+		if len(p.Systems[1].Steps[0].Items[0].Problems) != 1 {
+			t.Fatalf("%s: the dry run found nothing", system)
+		}
+		if b := p.Blocked(); (len(b) > 0) != stopped {
+			t.Fatalf("%s: blocked %v", system, b)
+		}
+	}
+}
+
 func TestAScheduledOwnTaskBindsWhatIsFoundLater(t *testing.T) {
 	st, _, _ := joiningStore(t)
 	files := map[string]string{"clean": own(askText, listStep+","+noteStep+","+sendStep)}
