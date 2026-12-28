@@ -123,6 +123,7 @@
   "few": "%s au folosit incentru.",
   "other": "%s au folosit incentru."
  },
+ "(made when it runs)": "(se generează la rulare)",
  "%s in %s": "%s în %s",
  "%s is connected to incentru.": "%s este conectat la incentru.",
  "%s is installed and checked.": "%s este instalat și verificat.",

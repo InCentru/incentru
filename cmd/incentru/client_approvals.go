@@ -213,6 +213,9 @@ func translatePreview(p *approval.Preview, lang string, module func(string) stri
 	out.Rows = make([]approval.PreviewRow, len(p.Rows))
 	for i, r := range p.Rows {
 		r.Field, r.Before, r.After = in(r.FieldMsg, r.Field), in(r.BeforeMsg, r.Before), in(r.AfterMsg, r.After)
+		if r.After == tasks.MadeMarker {
+			r.After = i18n.T(lang, "(made when it runs)")
+		}
 		r.FieldMsg, r.BeforeMsg, r.AfterMsg = nil, nil, nil
 		out.Rows[i] = r
 	}
@@ -254,6 +257,15 @@ func approvalDetail(c approval.Change, inForce locks.Locks, lang string) client.
 		step, n := filledPreview(&c.Steps[i], values)
 		d.Filled += n
 		if step != nil {
+			if step.Does != "" {
+				// Some saved previews have only an English sentence.
+				for _, prefix := range []string{step.Does + " in ", i18n.T(lang, "%s in %s", step.Does, "")} {
+					if system, ok := strings.CutPrefix(step.Summary, prefix); ok && system != "" {
+						step.Summary = i18n.T(lang, "%s (%s)", step.Does, system)
+						break
+					}
+				}
+			}
 			d.Steps = append(d.Steps, *step)
 		}
 	}

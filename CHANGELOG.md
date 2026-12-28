@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Task checks show when a password is generated in Romanian, and task approvals put system names in parentheses.
+
 - **`incentru server status` no longer names the wrong version or calls a running service stopped.** Without `sudo` it
   shows the version of the installed program, says so, and tells you to use `sudo` for the version the service runs. On
   a Linux machine without D-Bus, `sudo incentru server status` now sees that the service runs; when systemd can't be

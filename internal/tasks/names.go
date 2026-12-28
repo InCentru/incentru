@@ -350,7 +350,7 @@ func LaterMsgs(s *System, st *Step) []i18n.Msg {
 	}
 	var out []i18n.Msg
 	for _, m := range st.Does {
-		out = append(out, i18n.F("%s in %s", m, i18n.V(s.Conn)))
+		out = append(out, i18n.F("%s (%s)", m, i18n.V(s.Conn)))
 	}
 	return out
 }
