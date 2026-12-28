@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **An AI tool hears what to call instead when a call can't work.** On a system without `search` or `discover`, the
+  answer names Find and the system's own actions that look things up. An LDAP filter that isn't valid is told how to
+  combine conditions, `(&...)`, and a change whose fields are beside `input` is told to put them inside it.
+
 ## 0.4.4 — 2026-12-28
 
 This version reads directories of any size. One with tens of thousands of accounts is counted and listed whole, and its

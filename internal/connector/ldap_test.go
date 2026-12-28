@@ -12,6 +12,18 @@ import (
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
+// A filter that isn't valid is refused before the directory is asked, without repeating it.
+func TestLDAPExplainsAFilterThatIsNotValid(t *testing.T) {
+	for _, filter := range []string{"(objectClass=inetOrgPerson)(sn=Rivera)", "sn=Rivera", "(sn=Rivera", `(sn=Rivera\zz)`} {
+		_, err := (LDAP{}).Invoke(context.Background(), Call{Action: "search", Input: map[string]any{"filter": filter}})
+		e, ok := err.(*Error)
+		if !ok || e.Code != agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT || !e.NoSideEffects || e.Detail != "" ||
+			!strings.Contains(e.Message, "inside (&...)") || strings.Contains(e.Message, "Rivera") {
+			t.Errorf("%s: %+v", filter, err)
+		}
+	}
+}
+
 // A write outside the connection's base_dn is refused before anything is sent.
 func TestLDAPRefusesAWriteOutsideTheBaseDN(t *testing.T) {
 	l := LDAP{Dial: nil}

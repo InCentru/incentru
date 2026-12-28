@@ -156,6 +156,11 @@ func (l LDAP) search(ctx context.Context, conn, in map[string]any) (map[string]a
 	if filter == "" {
 		return nil, invalidf("'filter' is required (escape values with the ldap_escape transform)")
 	}
+	// The library's own error can quote the filter, and with it a value.
+	if _, err := ldap.CompileFilter(filter); err != nil {
+		return nil, invalidf("'filter' is not a valid LDAP filter. A condition goes in parentheses, and several " +
+			"conditions go together inside (&...), for example (&(objectClass=person)(sn=Smith))")
+	}
 	scope, err := scopeOf(in)
 	if err != nil {
 		return nil, err
