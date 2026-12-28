@@ -27,7 +27,6 @@ var (
 	fromStep  = regexp.MustCompile(`^steps\.([A-Za-z0-9_]+)\.out\.([A-Za-z0-9_.]+)$`)
 	// itself matches the fields of a picked person or thing that tell which one it is.
 	itself = regexp.MustCompile(`^(id|login|email|send)$`)
-	refKey = regexp.MustCompile(`(?i)(^|_)(tag|ref)$`)
 	// tellsApart matches the fields that tell which one something is.
 	tellsApart = regexp.MustCompile(`(?i)(^|_|\.)(id|dn|key|tag|ref|number|login|email|username|slug|sys_id|primaryEmail)$`)
 )
@@ -64,9 +63,9 @@ func (e *Engine) namesFor(p *Plan, s *System, cs contract.Step, item any, in map
 			name = p.Person.name()
 		}
 		if name == "" || name == id {
-			name = nameIn(snap, k, action.InputProperty(k), in[k])
+			name = nameIn(snap, s.conn.Module(), k, action.InputProperty(k), in[k])
 		}
-		if name != "" && name != id {
+		if name != "" {
 			out[k] = name
 		}
 	}
@@ -147,9 +146,12 @@ func nameOfItem(x any, snap *index.Snapshot) string {
 // minLoneID is how long an id must be to be looked up without knowing what kind of thing it is.
 const minLoneID = 12
 
-// nameIn looks up an input by kind when possible. Without a kind, only a tag or
-// reference can match a short Ref. A short id could just be a quantity.
-func nameIn(snap *index.Snapshot, key string, p map[string]any, v any) string {
+// nameIn is the name in snap of what value v of m's input key, with property p, holds, or "". An
+// input that does not say what kind of thing it takes is looked up by what the module's index
+// reads as a thing's Ref when both have the same name, such as a device's asset_tag. Otherwise it
+// is only looked up by an id too long and mixed to be anything else: order 5 is not a quantity
+// of 5.
+func nameIn(snap *index.Snapshot, m *contract.Module, key string, p map[string]any, v any) string {
 	if snap == nil {
 		return ""
 	}
@@ -157,36 +159,73 @@ func nameIn(snap *index.Snapshot, key string, p map[string]any, v any) string {
 		return namesIn(snap)(p, v)
 	}
 	id, _ := v.(string)
-	byID := len(id) >= minLoneID && strings.ContainsFunc(id, unicode.IsLetter)
-	byRef := id != "" && refKey.MatchString(key)
-	if !byID && !byRef {
+	if id == "" {
 		return ""
 	}
-	name, n := "", 0
-	add := func(s string) {
-		if s != name || n == 0 {
-			name, n = s, n+1
-		}
+	if name := nameByRef(snap, m, key, id); name != "" {
+		return name
 	}
+	if len(id) < minLoneID || !strings.ContainsFunc(id, unicode.IsLetter) {
+		return ""
+	}
+	var names []string
 	for _, a := range snap.Accounts {
-		if byID && a.ID == id {
-			add(cmp.Or(a.Name, a.Email, a.Login))
+		if a.ID == id {
+			names = append(names, cmp.Or(a.Name, a.Email, a.Login))
 		}
 	}
 	for _, g := range snap.Groups {
-		if byID && g.ID == id || byRef && g.Ref == id {
-			add(g.Name)
+		if g.ID == id {
+			names = append(names, g.Name)
 		}
 	}
 	for _, r := range snap.Records {
-		if byID && r.ID == id || byRef && r.Ref == id {
-			add(r.Title)
+		if r.ID == id {
+			names = append(names, r.Title)
 		}
 	}
-	if n != 1 || name == id {
+	if name := onlyOne(names); name != id {
+		return name
+	}
+	return ""
+}
+
+// nameByRef is the name of the one thing in snap whose Ref is ref, among the kinds whose Ref m's
+// index reads from the field called key, or "". It is ref itself for a thing without a name of
+// its own. A Ref that is only unique within something else, such as an issue's number in its
+// repository, does not tell which thing it is.
+func nameByRef(snap *index.Snapshot, m *contract.Module, key, ref string) string {
+	if m == nil || m.Index == nil {
 		return ""
 	}
-	return name
+	var names []string
+	for _, k := range m.Index.Kinds {
+		if source(k.Fields["ref"]) != "row."+key || k.Fields["within"] != "" {
+			continue
+		}
+		if k.Kind == index.KindGroup {
+			for _, g := range snap.Groups {
+				if g.Ref == ref {
+					names = append(names, g.Name)
+				}
+			}
+			continue
+		}
+		for _, r := range snap.Records {
+			if r.Ref == ref && r.Kind == k.Kind && snap.EntryLabel(r.Kind, r.Entry) == k.Label {
+				names = append(names, r.Title)
+			}
+		}
+	}
+	return onlyOne(names)
+}
+
+// onlyOne is the name all of names are, or "" when they differ or there are none.
+func onlyOne(names []string) string {
+	if names = slices.Compact(names); len(names) == 1 {
+		return names[0]
+	}
+	return ""
 }
 
 // NamesOf are the names in the index of what the inputs of an action hold by an id, by input.
@@ -198,7 +237,7 @@ func NamesOf(s *index.Searcher, c Conn, action string, in map[string]any) map[st
 	}
 	out := map[string]string{}
 	for k, v := range in {
-		if n := nameIn(snap, k, a.InputProperty(k), v); n != "" {
+		if n := nameIn(snap, c.Module(), k, a.InputProperty(k), v); n != "" {
 			out[k] = n
 		}
 	}
