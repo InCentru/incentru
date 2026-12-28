@@ -93,6 +93,26 @@ Signing in to a system with one button works from a paired app too. The system's
 
 A WordPress site sends a password instead of a code, so that password passes through the app's computer on its way to the server. The app hands it on once, only to the server that started the sign-in, and keeps nothing. A Nextcloud gives its password to the server directly, and the app may be open on any computer. See [Signing in with one button](security-model.md#signing-in-with-one-button).
 
+### Links from an AI tool on the server
+
+An AI tool that runs `incentru mcp` on the server's own folder gives links to the paired app, because an address on the
+server would open nothing on your computer:
+
+```
+incentru://on/abcdefgh234567ab/approvals/k3m9p2xq (in the InCentru app: switch to the server office-server, then Activity, Waiting for you)
+```
+
+The link opens the app on your computer, which shows that server at that page. It names the server by the start of its
+key's fingerprint, and the page. It holds no key and nothing about people, and it approves nothing. Where a link can't be
+clicked, as in many terminals, the words after it lead to the same page.
+
+- **The app isn't paired with that server.** It says so, and offers to connect to one. Nothing else changes.
+- **No app is paired yet.** The answer says so and names `sudo incentru server pair`.
+- **The paired apps may only approve.** Links to a change work. For the other pages, the answer says how to let an app
+  do everything: `sudo incentru server rights NAME full`.
+
+An app older than this kind of link doesn't follow it. Update the app, or go by the words.
+
 ## Describe systems and routines in a file
 
 To set up a server from a file, for example with a configuration tool, write the systems and routines down and apply them:
@@ -185,7 +205,7 @@ Commands with `sudo` are about the service's systems. On Linux and macOS they ru
 
 `server install`, `server uninstall`, `server logs`, `service`, `relay` and `setup` stay root's. For `update`, root only starts the service again.
 
-An AI tool that root runs on the server works with the service's systems too. `incentru mcp` then runs as the service's user, and the paired app shows what it asks for.
+An AI tool that root runs on the server works with the service's systems too. `incentru mcp` then runs as the service's user, and the paired app shows what it asks for. The links it gives [open that app](#links-from-an-ai-tool-on-the-server).
 
 With `--state-dir`, a command that root types runs as the user who owns that folder, in the same way. If it says "permission denied" for a file that root made in the folder before, give the folder back: `sudo chown -R USER FOLDER`.
 

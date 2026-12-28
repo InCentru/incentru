@@ -3,7 +3,8 @@
 
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { parse, PARTS, SCREENS } from "../src/lib/router";
+import { onPage, parse, PARTS, SCREENS } from "../src/lib/router";
+import { appLink, keepAfter, readLink, takeAfter } from "../src/lib/session";
 
 test("each address shows its screen", () => {
   const shown = (hash: string) => {
@@ -31,6 +32,29 @@ test("each address shows its screen", () => {
   expect(shown("#run/0a1b2c3d")).toEqual(["run", "0a1b2c3d", "#run/0a1b2c3d"]);
   expect(shown("#routine/new")).toEqual(["routine", "new", "#routine/new"]);
   expect(shown("#routines")).toEqual(["routines", null, "#routines"]);
+});
+
+test("a link to a page on a server names the server and the page", () => {
+  const id = "abcdefgh234567ab";
+  expect(parse(`#on/${id}/approvals/k3m9p2xq`)).toEqual({ name: "on", arg: `${id}/approvals/k3m9p2xq`, hash: `#on/${id}/approvals/k3m9p2xq` });
+  expect(onPage(`${id}/sessions/abcd2345/1`)).toEqual({ server: id, page: "#sessions/abcd2345/1" });
+  expect(onPage(`${id}/task/written:abcd2345`)).toEqual({ server: id, page: "#task/written:abcd2345" });
+  expect(onPage("here/approvals/k3m9p2xq")).toEqual({ server: "here", page: "#approvals/k3m9p2xq" });
+  for (const bad of ["", "/x", `/${id}`, "/ABCDEFGH234567AB/home", "/abcd/home", `/${id}/nowhere`, `/${id}/on/${id}/home`]) {
+    expect(parse("#on" + bad).hash, bad).toBe("#home");
+  }
+  expect(parse(`#on/${id}/settings`, true).hash).toBe("#approvals");
+});
+
+test("a link to a page on a server opens the app and outlives signing in", () => {
+  const hash = "#on/abcdefgh234567ab/sessions/abcd2345/1";
+  expect(appLink(hash)).toBe("incentru://on/abcdefgh234567ab/sessions/abcd2345/1");
+  expect(appLink("#on/here/approvals/abcd2345")).toBe("");
+  expect(readLink("#t=x&page=on/here/task/written:abcd2345")).toEqual({ token: "x", page: "#on/here/task/written:abcd2345" });
+  location.hash = hash;
+  keepAfter();
+  expect(takeAfter()).toBe(hash);
+  expect(takeAfter()).toBeNull();
 });
 
 test("a phone sees only the waiting changes", () => {

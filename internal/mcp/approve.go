@@ -180,11 +180,12 @@ func (s *server) useApproval(key, id string) bool {
 	return err == nil
 }
 
-// where is the Client's link to change id, as the answers write it.
+// where is the Client's link to change id and where to find it without the link, as the answers
+// write it.
 func (s *server) where(id string) string {
 	if s.cfg.ApprovalLink != nil {
 		if link := s.cfg.ApprovalLink(id); link != "" {
-			return ": " + link
+			return ": " + link + s.place("approvals")
 		}
 	}
 	return " (the user opens it by running incentru on this machine)"

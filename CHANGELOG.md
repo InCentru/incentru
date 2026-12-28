@@ -4,6 +4,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **An AI tool on a server links to your paired app.** Its links used to start with 127.0.0.1, which is your own
+  computer when you read them there. Now they open the app on your computer, at the right server and page, and the
+  answer says in words where to find it. With no app paired yet, it says how to pair one. Update the app too: an older
+  one doesn't follow these links. See [Links from an AI tool on the server](docs/servers.md#links-from-an-ai-tool-on-the-server).
+- **The notification of a change that waits on a server opens that change.** It opened the list of servers before.
+
 - **Find named Snipe-IT devices by asset tag.** In “Hand out a laptop,” type the tag printed on the device.
 
 - **Undo a Snipe-IT check-in.** Undoing “Someone is leaving” checks each device back out to the person who had it.
