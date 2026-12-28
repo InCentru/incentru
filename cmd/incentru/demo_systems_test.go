@@ -588,6 +588,8 @@ func TestACheckStepNamesWhatItChangesAndCountsOnlyThat(t *testing.T) {
 			"colleague": "felix.novak@example.org"},
 			[]string{"Make an account for Ana Pop", "Add Ana Pop to the team Example Org", "Add Ana Pop to the channel Sales", "Add Ana Pop to sales"},
 			[]string{"Face un cont pentru Ana Pop", "Adaugă Ana Pop în echipa Example Org", "Adaugă Ana Pop în canalul Sales", "Adaugă Ana Pop în sales"}},
+		{"task:devices:hand_out_laptop", map[string]any{"device": "LAP-0013", "person": "jonas.berg@example.org"},
+			[]string{"Give Spare laptop 1 to Jonas Berg"}, []string{"Predă Spare laptop 1 lui Jonas Berg"}},
 		{"task:staff-directory:unlock", map[string]any{"person": "priya.nair@example.org"},
 			[]string{"Unlock Priya Nair’s account"}, []string{"Deblochează contul lui Priya Nair"}},
 		{"recipe:refund_order", map[string]any{"order": "1038"},
