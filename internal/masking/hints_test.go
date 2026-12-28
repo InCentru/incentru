@@ -221,3 +221,53 @@ func TestSignDoesNotIdentifyWord(t *testing.T) {
 		}
 	}
 }
+
+func TestSignUpsWithinMinutes(t *testing.T) {
+	const close = "made within minutes of others"
+	s := hintSettings()
+	s.Exceptions = []Exception{{Field: "registered", Rule: Real}}
+	items := make([]any, 5)
+	for i, minute := range []string{"20", "00", "10", "18", "15"} {
+		items[i] = map[string]any{"login": "promo22", "name": nil, "registered": "2026-03-01T10:" + minute + ":00Z",
+			"email": "user@mailinator.com", "nested": map[string]any{"login": "plain"}}
+	}
+	items[0].(map[string]any)["email"] = "other@yopmail.com"
+	check := func(label string, list []any, want bool) {
+		t.Helper()
+		got := Mask(list, NewTable(), s, "c1", "", 0).([]any)
+		for i, row := range got {
+			rec := row.(map[string]any)
+			signs := rec["login"].(map[string]any)["signs"].([]string)
+			expected := []string{PromotionalWord, "no display name"}
+			if want && i != 1 {
+				expected = append(expected, close)
+			}
+			if !slices.Equal(signs, expected) || rec["nested"].(map[string]any)["login"].(map[string]any)["signs"] != nil {
+				t.Errorf("%s row %d: %v", label, i, rec)
+			}
+		}
+	}
+	check("overlapping providers, ten minutes inclusive", items, true)
+	check("three close", items[:4], false)
+	s.Exceptions[0].Rule = Standin
+	check("hidden time", items, false)
+	s.Exceptions[0].Rule = Real
+	s.Exceptions = append(s.Exceptions, Exception{Field: "email", Rule: Standin})
+	check("hidden email", items, false)
+	s.Exceptions[1].Rule = Real
+	for _, v := range items {
+		v.(map[string]any)["email"] = "user@example.com"
+	}
+	check("own", items, false)
+	for _, v := range items {
+		v.(map[string]any)["email"] = "user@gmail.com"
+	}
+	check("same public provider", items, true)
+	items[0].(map[string]any)["email"] = "other@yahoo.com"
+	check("different public provider", items, false)
+	items[0].(map[string]any)["email"] = "other@gmail.com"
+	for _, v := range items {
+		v.(map[string]any)["registered"] = "2026-03-01"
+	}
+	check("date only", items, false)
+}
