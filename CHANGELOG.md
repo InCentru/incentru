@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Undo a Snipe-IT check-in.** Undoing “Someone is leaving” checks each device back out to the person who had it.
+  Snipe-IT 1.18.0 can also return an asset to a location or another asset.
+
 - **Check a task’s values in one click per system.** Open **Details** to see all the values the task sends.
   The check also shows what the system says undoing the change will do, even with **Details** closed.
 - **More changes are told in one sentence.** A group, a person or another thing given by its name, login or email

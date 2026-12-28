@@ -457,6 +457,9 @@ func (d *Devices) hand(a *asset, what string, in map[string]any) map[string]any 
 	now := time.Now().UTC()
 	switch what {
 	case "checkout":
+		if t := str(in["checkout_to_type"]); t != "" && t != "user" {
+			return snipeResult("This device list only hands devices out to people.", "", nil)
+		}
 		i := slices.IndexFunc(d.users, func(u *deviceUser) bool { return u.id == number(in["assigned_user"]) })
 		if i < 0 {
 			return snipeResult("The person was not found.", "", nil)

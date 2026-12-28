@@ -6765,11 +6765,11 @@
   },
   {
     "key": "snipe_it",
-    "version": "1.17.0",
+    "version": "1.18.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "snipe_it",
-      "version": "1.17.0",
+      "version": "1.18.0",
       "name": "Snipe-IT",
       "kind": "declarative",
       "contract": 1,
@@ -6779,29 +6779,29 @@
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "snipe_it/v1.17.0",
-        "commit": "aa7293d5ed76f3cf95356cb6792a1376774eb05b"
+        "tag": "snipe_it/v1.18.0",
+        "commit": "b23e08a7ab5d5eaf633987bb04f31f720f43a97f"
       },
       "bundle": {
-        "name": "snipe_it-1.17.0.tar.gz",
-        "sha256": "28fd362a74bab57b51d2c91cb7ab8108d2d49c76a3ecb6c4fd98b025194159b3",
-        "size": 27971
+        "name": "snipe_it-1.18.0.tar.gz",
+        "sha256": "b2da1bca47014577aec5321660951fca7e24d55b9411a3453d800cf0a9a8b3eb",
+        "size": 29972
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "d1af811d07255de041790d6b1bfbdaf9df0587b839f3a069d4d814860f7c153e",
-          "size": 4734
+          "sha256": "9e34a65700863ed09b577e3a757541c1e9e58ae240467da490feafb0a1a0d7fe",
+          "size": 4972
         },
         {
           "path": "README.md",
-          "sha256": "d970c0592e077590664276f08b8675a22b778c1f1a2b6ee874d0e2c980421556",
-          "size": 5703
+          "sha256": "64b3c87be67d21d27e1a1730e3d8a5a8f9b46cd8750bd34d77daae330d86dd6a",
+          "size": 5825
         },
         {
           "path": "connector.json",
-          "sha256": "46b8dd86fd45061dc18515535fd91a18d524499976fb9e417d4cf49099328aef",
-          "size": 105917
+          "sha256": "38e81231becd4c55b9cc910f124c3b8c48bf1992cc3c8ad5066f50b1affd07a0",
+          "size": 110775
         },
         {
           "path": "logo.svg",
@@ -6830,13 +6830,28 @@
         },
         {
           "path": "tests/check_in_asset.json",
-          "sha256": "75dfa97884bdbb5eb06c97f0761214249f4ea7d4ae372af970d542372f70bc19",
-          "size": 1154
+          "sha256": "e7722327fce1e507cc648e29264303357c3f5f5913c7b813f542f6d361c41aea",
+          "size": 1415
         },
         {
           "path": "tests/check_in_asset_by_id.json",
-          "sha256": "c643f05edad4d8370afdce7ccbba38f412e603d51f51cfcab15571f0cc39d4a4",
-          "size": 491
+          "sha256": "2978ce5f2b72f47ce2cb50186f9051efc5318cb270bcaf2d2d0f1185bc4c28f6",
+          "size": 591
+        },
+        {
+          "path": "tests/check_in_asset_from_device.json",
+          "sha256": "33fc4fe8fd5673859d6e0ef6f2218c08d43c8348efb176983b7b4f926dd06e1d",
+          "size": 891
+        },
+        {
+          "path": "tests/check_in_asset_from_place.json",
+          "sha256": "49ecdbac8834c4215d0add507bbbec2235503856d365cfd6dbfc6dd35c06b694",
+          "size": 899
+        },
+        {
+          "path": "tests/check_in_asset_nobody.json",
+          "sha256": "b18c7f11aebcfb87db5a3e7f89f981c8ba64eb42964ddbe11673dea8023fcb37",
+          "size": 672
         },
         {
           "path": "tests/check_out_asset.json",
@@ -6844,14 +6859,49 @@
           "size": 1119
         },
         {
+          "path": "tests/check_out_asset_already.json",
+          "sha256": "b1adf9fd48a64ae71eb39e49d9cea9411796095d6c27580c0f810f10b650a24f",
+          "size": 846
+        },
+        {
           "path": "tests/check_out_asset_by_id.json",
           "sha256": "882c092692767ad130787408243836b2998a8117d6441bd08979351b2514263d",
           "size": 480
         },
         {
+          "path": "tests/check_out_asset_new_date.json",
+          "sha256": "0d24ef91ebcd72cde2c7ccb373e5c8814cd4ce43d7bdfddb6f1fd88dbfb3465e",
+          "size": 979
+        },
+        {
           "path": "tests/check_out_asset_no_device.json",
           "sha256": "6be5d420e44da5bf0517b69e30d1a5900d0de232e47643208dfbf34b47f4d16b",
           "size": 209
+        },
+        {
+          "path": "tests/check_out_asset_no_target.json",
+          "sha256": "05415c4062041218a3f5b0c32028b0a031d80a0f18032c95e115578ef03a9243",
+          "size": 242
+        },
+        {
+          "path": "tests/check_out_asset_same_number.json",
+          "sha256": "0ae6036b90657a8b989285d9950c07e74e96a44f585dcd203c170dd86c21bcad",
+          "size": 857
+        },
+        {
+          "path": "tests/check_out_asset_to_device.json",
+          "sha256": "f952655d04ada0655218841c610952dbefc26400f2c1e646a7b78590fb7c7e87",
+          "size": 773
+        },
+        {
+          "path": "tests/check_out_asset_to_place.json",
+          "sha256": "79be9dd50206f3dc9cb2371f82299b9bea2e2bff39b9a8d0dfd0e96d15238e48",
+          "size": 773
+        },
+        {
+          "path": "tests/check_out_asset_two_targets.json",
+          "sha256": "5831cae21d2bf760fbc75d7d3c6e85984d9796adf6d8e46adcfcfcd8a0f82688",
+          "size": 286
         },
         {
           "path": "tests/check_out_asset_unknown_id.json",
@@ -7034,7 +7084,7 @@
           "size": 221
         }
       ],
-      "digest": "46b8dd86fd45061dc18515535fd91a18d524499976fb9e417d4cf49099328aef",
+      "digest": "38e81231becd4c55b9cc910f124c3b8c48bf1992cc3c8ad5066f50b1affd07a0",
       "compatibility": {
         "system": "Snipe-IT",
         "results": [
@@ -7061,11 +7111,11 @@
           }
         ]
       },
-      "released": "2026-12-27T13:00:17Z"
+      "released": "2026-12-27T17:52:27Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "CpZoX1kGog4Lk8Y+WFV9kF4U8c9jJN/X8PXkArwqD5g6DRha7DuhegsN3ybXS8gEEzLedmWCKfjE1gyPtsI5Aw=="
+      "signature": "aLA0TI9kjksQ437hAOEuiig5sdzLd0fpDez+Nu9ge98kwIDgMKQ+nmiSAJokyGcVps6tRQVjrob1xSl2A0HbCA=="
     }
   },
   {
