@@ -457,7 +457,19 @@ func (sc scope) formula(ctx context.Context, e *Engine, g Given, s *System) (bot
 		}
 		read = append(read, v)
 	}
-	out, err := f.Eval(ctx, names)
+	var out any
+	if slices.ContainsFunc(read, both.hides) {
+		if slices.ContainsFunc(read, both.tooLong) {
+			return both{}, whyNot(i18n.F("A value that is hidden from the AI tool is too long for a formula."))
+		}
+		var blanked map[string]any
+		if blanked, err = sc.blanked(e, f, s); err != nil {
+			return both{}, err
+		}
+		out, err = f.EvalWhole(ctx, names, blanked)
+	} else {
+		out, err = f.Eval(ctx, names)
+	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return both{}, ctx.Err()
@@ -465,6 +477,105 @@ func (sc scope) formula(ctx context.Context, e *Engine, g Given, s *System) (bot
 		return both{}, whyNot(i18n.F("The formula %s cannot be worked out: %s.", i18n.V("“"+cutText(f.Source, 120)+"”"), formulaWhy(err)))
 	}
 	return sc.result(out, g.Key, read, f.Texts), nil
+}
+
+// tooLong says a hidden value in x is longer than a formula takes.
+func (x both) tooLong() bool {
+	switch v := x.real.(type) {
+	case []any:
+		for i, y := range v {
+			if (both{y, itemOf(x.seen, i, len(v))}).tooLong() {
+				return true
+			}
+		}
+	case map[string]any:
+		for k, y := range v {
+			if (both{y, fieldOf(x.seen, k)}).tooLong() {
+				return true
+			}
+		}
+	case string:
+		return len(v) > values.MaxHiddenValue && x.hides()
+	}
+	return false
+}
+
+// blanked are the names the formula reads, with only the places it names and with the hidden
+// values there left empty.
+func (sc scope) blanked(e *Engine, f *values.Formula, s *System) (map[string]any, error) {
+	type source struct {
+		x     both
+		paths [][]string
+	}
+	from := map[string]*source{}
+	for _, r := range f.Refs {
+		x, rest, err := sc.root(e, r.Path, s)
+		if err != nil {
+			return nil, err
+		}
+		key := strings.Join(r.Path[:len(r.Path)-len(rest)], ".")
+		if from[key] == nil {
+			from[key] = &source{x: x}
+		}
+		from[key].paths = append(from[key].paths, rest)
+	}
+	asked, steps := map[string]any{}, map[string]any{}
+	names := map[string]any{values.NameAsk: asked, values.NameSteps: steps}
+	for key, src := range from {
+		v := src.x.blank(src.paths)
+		switch name, k, _ := strings.Cut(key, "."); name {
+		case values.NameAsk:
+			asked[k] = v
+		case values.NameSteps:
+			steps[k] = v
+		default:
+			names[name] = v
+		}
+	}
+	return names, nil
+}
+
+// blank is what stands at the paths in x, with nothing in place of what is hidden. A list keeps
+// its length and a value its kind.
+func (x both) blank(paths [][]string) any {
+	all := slices.ContainsFunc(paths, func(p []string) bool { return len(p) == 0 })
+	switch v := x.real.(type) {
+	case []any:
+		out := make([]any, len(v))
+		for i, y := range v {
+			out[i] = both{y, itemOf(x.seen, i, len(v))}.blank(paths)
+		}
+		return out
+	case map[string]any:
+		out := map[string]any{}
+		for k, y := range v {
+			var inner [][]string
+			if all {
+				inner = [][]string{nil}
+			}
+			for _, p := range paths {
+				if len(p) > 0 && p[0] == k {
+					inner = append(inner, p[1:])
+				}
+			}
+			if inner != nil {
+				out[k] = both{y, fieldOf(x.seen, k)}.blank(inner)
+			}
+		}
+		return out
+	}
+	if !x.hides() {
+		return x.real
+	}
+	switch x.real.(type) {
+	case string:
+		return ""
+	case bool:
+		return false
+	case nil:
+		return nil
+	}
+	return float64(0)
 }
 
 // allAt is all that stands at the path, with a list for each list on the way.

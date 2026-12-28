@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/values"
 )
 
 // own2 is own for a task of version 2.
@@ -324,5 +325,35 @@ func TestASampleOnlyReads(t *testing.T) {
 	}
 	if len(f.calls) != 1 || f.calls[0].action != "list" {
 		t.Errorf("it called %+v", f.calls)
+	}
+}
+
+func TestAFormulaOverAHiddenValueFailsWhateverItsLength(t *testing.T) {
+	sc := func(pad, name int) scope {
+		long := strings.Repeat("a", pad)
+		people := func(v any) map[string]any {
+			return map[string]any{"pad": long, "people": []any{map[string]any{"name": v}, map[string]any{"name": "Ana"}}}
+		}
+		return scope{p: &Plan{}, item: &both{people(strings.Repeat("x", name)), people("[name 1]")}}
+	}
+	for source, fails := range map[string]bool{
+		`item.pad + item.people[0].name`:                   false,
+		`{'a': item.pad, 'b': item.people}`:                false,
+		`item.pad + item.pad + upper(item.people[0].name)`: true,
+	} {
+		var first string
+		for i, name := range []int{1, 100, 1500, 2000} {
+			v, err := sc(values.MaxFormulaResult-100, name).formula(context.Background(), nil, Given{OwnValue: contract.OwnValue{Formula: source}}, &System{})
+			got := fmt.Sprint(err)
+			if i == 0 {
+				first = got
+			}
+			if (err != nil) != fails || got != first || err == nil && v.seen != any(hidden{}) {
+				t.Errorf("%s with a value of %d: %v", source, name, err)
+			}
+		}
+	}
+	if _, err := sc(1, 2001).formula(context.Background(), nil, Given{OwnValue: contract.OwnValue{Formula: `item.people[0].name`}}, &System{}); err == nil {
+		t.Error("a hidden value that is too long is taken")
 	}
 }

@@ -225,8 +225,12 @@ func TestACheckCanBeStopped(t *testing.T) {
 	if p, at, err := e.WaitCheck(now, key); p != nil || err != nil || at.Of != 200 || at.Checked < 40 {
 		t.Errorf("while it goes on: %v, %+v, %v", p, at, err)
 	}
+	e.mu.Lock()
+	c := e.checks[key]
+	e.mu.Unlock()
 	e.StopCheck(key)
 	close(gone)
+	<-c.over // it writes to the test's folder until then
 	if _, _, err := e.WaitCheck(context.Background(), key); err != ErrNotFound {
 		t.Errorf("after the stop: %v", err)
 	}

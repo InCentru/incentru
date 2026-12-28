@@ -4527,6 +4527,7 @@
  "%s from “%s”": "%s din „%s”",
  "Keeps the first of those with the same %s": "Îl păstrează pe primul dintre cele cu același %s",
  "%s can only be a fixed text or an answer: a value put into it could change what it does. Give the values apart.": "%s poate fi numai un text fix sau un răspuns: o valoare pusă în el ar putea schimba ce face. Dă valorile separat.",
+ "A value that is hidden from the AI tool is too long for a formula.": "O valoare ascunsă instrumentului AI este prea lungă pentru o formulă.",
  "A value from an earlier step may not be used in %s.": "O valoare dintr-un pas anterior nu poate fi folosită în %s.",
  "Sort a list": "Sortează o listă",
  "it divides by zero": "împarte la zero",

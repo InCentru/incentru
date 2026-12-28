@@ -208,3 +208,32 @@ func FuzzFormula(f *testing.F) {
 		_, _ = x.Eval(context.Background(), formulaNames())
 	})
 }
+
+func TestALimitDoesNotTellHowLongAHiddenValueIs(t *testing.T) {
+	source := `ask.pad` + strings.Repeat(` + item.name`, maxPlaces-1)
+	f, err := ParseFormula(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := func(pad, name int) map[string]any {
+		return map[string]any{NameAsk: map[string]any{"pad": strings.Repeat("a", pad)}, NameItem: map[string]any{"name": strings.Repeat("<", name)}}
+	}
+	for _, pad := range []int{0, MaxFormulaResult - 10, MaxFormulaResult + 1} {
+		_, want := f.Eval(context.Background(), names(pad, 0))
+		if (want != nil) != (pad > 0) {
+			t.Errorf("%d and nothing: %v", pad, want)
+		}
+		for _, name := range []int{1, 20, MaxHiddenValue} {
+			if _, err := f.EvalWhole(context.Background(), names(pad, name), names(pad, 0)); err != want {
+				t.Errorf("%d and a hidden value of %d: %v; want %v", pad, name, err, want)
+			}
+		}
+	}
+	if _, err := ParseFormula(source + ` + item.name`); err == nil {
+		t.Error("a formula that names too many values is taken")
+	}
+	part, _ := ParseFormula(`first(item.name, 1)`)
+	if _, err := part.EvalWhole(context.Background(), names(0, 5), names(0, 0)); err == nil {
+		t.Error("a part of a hidden value was worked out")
+	}
+}
