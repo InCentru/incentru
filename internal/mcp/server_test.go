@@ -215,6 +215,12 @@ func TestCallsAreRecordedAsActivity(t *testing.T) {
 // flows given; it counts the tasks that run and keeps the last search.
 func twoSystems(p *people, flows []local.Flow, ran *[]*agentv2.Task) Config {
 	cfg := config(p, locks.Locks{})
+	// The session supplies search results through Run.
+	type searchable struct {
+		*people
+		connector.Searcher
+	}
+	cfg.Registry = connector.NewRegistry(searchable{people: p})
 	cfg.Load = func() (local.Data, error) {
 		return local.Data{Connections: []local.Connection{
 			{ID: "c1", Name: "crm", Connector: "people", Flows: flows},

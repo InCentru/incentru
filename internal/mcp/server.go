@@ -637,7 +637,7 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 			c, _ := s.cfg.Registry.Get(conn.Connector)
 			s.reach(&e, conn, c, "")
 		}
-		out, err = s.connectionOp(ctx, t.name, args)
+		out, err = s.connectionOp(ctx, tools, t.name, args)
 	case toolShow:
 		e.Action = t.name
 		out, err = s.showUser(args)
@@ -1104,10 +1104,13 @@ func (s *server) find(args map[string]any) (*local.Connection, error) {
 	return nil, invalid("there is no connection %q on this node; call `connections` to see them", name)
 }
 
-func (s *server) connectionOp(ctx context.Context, op string, args map[string]any) (any, error) {
+func (s *server) connectionOp(ctx context.Context, tools []tool, op string, args map[string]any) (any, error) {
 	conn, err := s.find(args)
 	if err != nil {
 		return nil, err
+	}
+	if c, ok := s.cfg.Registry.Get(conn.Connector); ok && op != toolTest && !supports(c, op) {
+		return textResult(lookupAdvice(tools, conn.Name, op), true), nil
 	}
 	pc, err := conn.Proto()
 	if err != nil {
@@ -1141,6 +1144,53 @@ func (s *server) connectionOp(ctx context.Context, op string, args map[string]an
 			Entity: entity, Query: fmt.Sprint(revealed), Limit: uint32(limit)}}
 	}
 	return withCarried(s.run(ctx, conn, t, view{}), carried), nil
+}
+
+// lookupAdvice is the answer to op, `search` or `discover`, on a connection that does not have it. It
+// names what the AI tool can call instead: `find`, and the connection's own reads that look things
+// up, or the ones that list them when there are none.
+func lookupAdvice(tools []tool, connection, op string) string {
+	msg := "The connection " + connection + " has no `" + op + "`."
+	if listed(tools, toolFind) {
+		msg += " Use `find` to look up people and things on every connection."
+	}
+	general := listed(tools, toolReadAction)
+	var lookups, lists []string
+	for _, t := range tools {
+		if t.conn == nil || t.conn.Name != connection || !t.readOnly || t.blocked != "" {
+			continue
+		}
+		name := "`" + t.shown + "`"
+		if general {
+			name = "`" + t.action.Key + "`"
+		}
+		switch verb, _, _ := strings.Cut(t.action.Key, "_"); verb {
+		case "find", "search":
+			lookups = append(lookups, name)
+		case "list":
+			lists = append(lists, name)
+		}
+	}
+	if len(lookups) == 0 {
+		lookups = lists
+	}
+	switch {
+	case len(lookups) > 0 && general:
+		return msg + " To read from this connection, use `read_action` with " + inWords(lookups, "or") + "."
+	case len(lookups) > 0:
+		return msg + " To read from this connection, use " + inWords(lookups, "or") + "."
+	case general:
+		return msg + " `connections` lists the actions this connection has."
+	}
+	return msg
+}
+
+// inWords joins names as a sentence does: "a, b or c" when word is "or".
+func inWords(names []string, word string) string {
+	if len(names) < 2 {
+		return strings.Join(names, "")
+	}
+	return strings.Join(names[:len(names)-1], ", ") + " " + word + " " + names[len(names)-1]
 }
 
 // reveal fills the placeholders in v in for a call to conn. When one would carry a value to a
@@ -1284,6 +1334,9 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 			return answer, nil
 		}
 	}
+	if err := checkBeside(t, input, args); err != nil {
+		return nil, err
+	}
 	if err := checkInput(t, input); err != nil {
 		return nil, err
 	}
@@ -1358,6 +1411,17 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 		res[approvalByKey] = activity.ApprovalByOrg
 	}
 	return res, nil
+}
+
+// checkBeside refuses a change that has a key its input needs beside `input` instead of inside it.
+func checkBeside(t tool, input, args map[string]any) error {
+	if t.readOnly || !slices.ContainsFunc(t.required, func(k string) bool { return input[k] == nil && args[k] != nil }) {
+		return nil
+	}
+	if len(t.required) == 1 {
+		return invalid("%s belongs inside `input`, not beside it", t.required[0])
+	}
+	return invalid("%s belong inside `input`, not beside it", inWords(t.required, "and"))
 }
 
 // checkInput checks input, given to t, before anything is asked or sent.

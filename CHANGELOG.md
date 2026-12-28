@@ -6,9 +6,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 - **Find says when a system gave only a part of its list.** Some directories give an account at most 500 entries. Find,
   the system's page and `incentru index status` now say so, with the number, and the page says what to ask whoever manages
-  the directory for. **Who has access** no longer takes the people who were not given for people who left.
+  the directory for. **Who has access** does not take the people who were not given for people who left.
 - **A new limit counts at once.** When you change how many things to keep from a system, incentru looks through it again
-  within seconds, also when it was just reading it. It used to wait for the next refresh.
+  within seconds, also when it was just reading it.
 - **Testing a directory fills in its type.** When you did not choose the type of directory and it says that it is Active
   Directory, incentru sets that for you, so changing a password, turning an account on or off and unlocking work. A type
   you chose stays as it is.
@@ -16,6 +16,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   hand 100 accounts at a time.
 - **Large directories are read faster.** Reading a directory with thousands of people and groups takes about half the
   time, and incentru uses less memory for it and afterwards.
+- **An AI tool hears what to call instead when a call can't work.** On a system without `search` or `discover`, the
+  answer names Find and the system's own actions that look things up. An LDAP filter that isn't valid is told how to
+  combine conditions, `(&...)`, and a change whose fields are beside `input` is told to put them inside it.
 
 ## 0.4.4 — 2026-12-28
 
