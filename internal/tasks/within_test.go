@@ -69,6 +69,14 @@ func hub(t *testing.T, st *Store, own map[string]string) (*Engine, *fake) {
 		Records: []index.Record{
 			{Kind: "other", ID: "r1", Title: "example/website"},
 			{Kind: "other", ID: "r2", Title: "example/shop"},
+			{Kind: "other", ID: "r3", Title: "example/shared"},
+			{Kind: "other", ID: "r4", Title: "example/shared"},
+			{Kind: "other", ID: "r5", Title: "r1"},
+			{Kind: "other", Entry: "Tables", ID: "b2", Title: "example/shop"},
+			{Kind: "other", ID: "r6", Title: "short"},
+			{Kind: "issue", ID: "i7", Title: "Missing title", Ref: "17", Within: "short"},
+			{Kind: "ticket", ID: "k2", Title: "Shared ticket", Ref: "13", Within: "r3"},
+			{Kind: "ticket", ID: "k3", Title: "Other ticket", Ref: "14", Within: "r5"},
 			{Kind: "other", Entry: "Tables", ID: "b1", Title: "Prices", Within: "example/shop"},
 			{Kind: "issue", ID: "i1", Title: "Broken link", Ref: "12", Within: "example/website"},
 			{Kind: "issue", ID: "i2", Title: "Wrong price", Ref: "12", Within: "example/shop"},
@@ -136,23 +144,27 @@ func TestAPickedThingBringsWhatItIsInside(t *testing.T) {
 		inputs map[string]any
 		want   string
 	}{
-		"alone":                        {"comment", map[string]any{"issue": link}, `comment {"issue":12,"repository":"example/website"}`},
-		"with its repository":          {"comment", map[string]any{"issue": price, "repository": shop}, `comment {"issue":12,"repository":"example/shop"}`},
-		"with another repository":      {"comment", map[string]any{"issue": link, "repository": shop}, "Broken link is in example/website, not in example/shop."},
-		"with another one typed":       {"comment", map[string]any{"issue": link, "repository": "example/new"}, "Broken link is in example/website, not in example/new."},
-		"with its own typed":           {"comment", map[string]any{"issue": link, "repository": "Example/Website"}, `comment {"issue":12,"repository":"example/website"}`},
-		"a typed number":               {"comment", map[string]any{"issue": "12", "repository": shop}, `comment {"issue":12,"repository":"example/shop"}`},
-		"a typed number alone":         {"comment", map[string]any{"issue": "12"}, "Fill in Repository."},
-		"no place in the index":        {"comment", map[string]any{"issue": hubPick("issue", "i4", "Lost"), "repository": shop}, "Lost does not say where it is in what incentru found in hub. Refresh the system, then pick it again."},
-		"a repository not in the list": {"comment", map[string]any{"issue": hubPick("issue", "i5", "Not listed")}, `comment {"issue":15,"repository":"example/new"}`},
-		"several of one":               {"label", map[string]any{"issues": []any{link, slow}}, `label {"issues":[12,13],"repository":"example/website"}`},
-		"several of one, typed":        {"label", map[string]any{"issues": []any{link, slow}, "repository": "EXAMPLE/website"}, `label {"issues":[12,13],"repository":"example/website"}`},
-		"several of two":               {"label", map[string]any{"issues": []any{link, price}, "repository": "example/website"}, "What you picked for Issues is not all in the same place."},
-		"a place sent by its id":       {"answer", map[string]any{"ticket": hubPick("ticket", "k1", "No email")}, `answer {"project":"r2","ticket":12}`},
-		"another place by its id":      {"answer", map[string]any{"ticket": hubPick("ticket", "k1", "No email"), "project": website}, "No email is in example/shop, not in example/website."},
-		"a group":                      {"finish", map[string]any{"task": hubPick("task", "a1", "Call back")}, `finish {"task":3,"team":"t1"}`},
-		"a place inside another":       {"fill", map[string]any{"row": hubPick("file", "f1", "Row one")}, `fill {"repository":"example/shop","row":1,"table":"b1"}`},
-		"the outer place is wrong":     {"fill", map[string]any{"row": hubPick("file", "f1", "Row one"), "repository": website}, "Prices is in example/shop, not in example/website."},
+		"alone":                                      {"comment", map[string]any{"issue": link}, `comment {"issue":12,"repository":"example/website"}`},
+		"with its repository":                        {"comment", map[string]any{"issue": price, "repository": shop}, `comment {"issue":12,"repository":"example/shop"}`},
+		"with another repository":                    {"comment", map[string]any{"issue": link, "repository": shop}, "Broken link is in example/website, not in example/shop."},
+		"with another one typed":                     {"comment", map[string]any{"issue": link, "repository": "example/new"}, "Broken link is in example/website, not in example/new. Leave Repository empty or pick the right one."},
+		"with its own typed":                         {"comment", map[string]any{"issue": link, "repository": "Example/Website"}, `comment {"issue":12,"repository":"example/website"}`},
+		"a typed number":                             {"comment", map[string]any{"issue": "12", "repository": shop}, `comment {"issue":12,"repository":"example/shop"}`},
+		"a typed number alone":                       {"comment", map[string]any{"issue": "12"}, "Fill in Repository."},
+		"no place in the index":                      {"comment", map[string]any{"issue": hubPick("issue", "i4", "Lost"), "repository": shop}, "Lost does not say where it is in what incentru found in hub. Refresh the system, then pick it again."},
+		"a repository not in the list":               {"comment", map[string]any{"issue": hubPick("issue", "i5", "Not listed")}, `comment {"issue":15,"repository":"example/new"}`},
+		"several of one":                             {"label", map[string]any{"issues": []any{link, slow}}, `label {"issues":[12,13],"repository":"example/website"}`},
+		"several of one, typed":                      {"label", map[string]any{"issues": []any{link, slow}, "repository": "EXAMPLE/website"}, `label {"issues":[12,13],"repository":"example/website"}`},
+		"several of two":                             {"label", map[string]any{"issues": []any{link, price}, "repository": "example/website"}, "What you picked for Issues is not all in the same place."},
+		"a project typed by title":                   {"answer", map[string]any{"ticket": hubPick("ticket", "k1", "No email"), "project": "example/shop"}, `answer {"project":"r2","ticket":12}`},
+		"a project title shared in its list":         {"answer", map[string]any{"ticket": hubPick("ticket", "k2", "Shared ticket"), "project": "example/shared"}, "Shared ticket is in r3, not in example/shared. Leave Project empty or pick the right one."},
+		"a project title that is another project id": {"answer", map[string]any{"ticket": hubPick("ticket", "k3", "Other ticket"), "project": "r1"}, "Other ticket is in r1, not in example/website. Leave Project empty or pick the right one."},
+		"a repository typed with its owner":          {"comment", map[string]any{"issue": hubPick("issue", "i7", "Missing title"), "repository": "example/short"}, "Missing title is in short, not in example/short. Leave Repository empty or pick the right one."},
+		"a place sent by its id":                     {"answer", map[string]any{"ticket": hubPick("ticket", "k1", "No email")}, `answer {"project":"r2","ticket":12}`},
+		"another place by its id":                    {"answer", map[string]any{"ticket": hubPick("ticket", "k1", "No email"), "project": website}, "No email is in example/shop, not in example/website."},
+		"a group":                                    {"finish", map[string]any{"task": hubPick("task", "a1", "Call back")}, `finish {"task":3,"team":"t1"}`},
+		"a place inside another":                     {"fill", map[string]any{"row": hubPick("file", "f1", "Row one")}, `fill {"repository":"example/shop","row":1,"table":"b1"}`},
+		"the outer place is wrong":                   {"fill", map[string]any{"row": hubPick("file", "f1", "Row one"), "repository": website}, "Prices is in example/shop, not in example/website."},
 	} {
 		if got := outcome(t, e, f, "action:hub:"+c.action, c.inputs); got != c.want {
 			t.Errorf("%s: %s, want %s", name, got, c.want)
@@ -374,7 +386,7 @@ func TestAFormAsksWhereAThingIs(t *testing.T) {
 	for _, c := range []struct {
 		place any
 		want  string
-	}{{website, "i1 i3 i6"}, {"Example/Shop", "i2"}, {nil, "i1 i2 i3 i4 i5 i6"}} {
+	}{{website, "i1 i3 i6"}, {"Example/Shop", "i2"}, {nil, "i1 i2 i3 i4 i5 i6 i7"}} {
 		if got := found(c.place); got != c.want {
 			t.Errorf("inside %v: %s, want %s", c.place, got, c.want)
 		}

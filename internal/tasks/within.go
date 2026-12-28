@@ -70,33 +70,59 @@ func placeOf(in contract.TaskInput, v any, c Conn, snap *index.Snapshot) (string
 // thingAt is the picked form of the one thing that input in sends as value, or nil when the index
 // has none or several.
 func thingAt(in contract.TaskInput, value string, c Conn, snap *index.Snapshot) map[string]any {
-	if snap == nil || value == "" || in.Type == index.KindPerson || !contract.IsIndexKind(in.Type) {
+	record := findPlace(in, value, false, snap)
+	if record.ID == "" {
 		return nil
 	}
-	var out []map[string]any
-	look := func(kind, id, title, ref string) {
-		if map[string]string{"id": id, contract.FieldTitle: title, contract.FieldRef: ref}[in.Field] == value {
-			if title == "" {
-				title = id
-			}
-			out = append(out, map[string]any{"id": id, "system": c.Name, "kind": kind, "title": title})
+	title := record.Title
+	if title == "" {
+		title = record.ID
+	}
+	return map[string]any{"id": record.ID, "system": c.Name, "kind": record.Kind, "title": title}
+}
+
+func placeValue(in contract.TaskInput, r index.Record) string {
+	switch in.Field {
+	case "id":
+		return r.ID
+	case contract.FieldTitle:
+		return r.Title
+	case contract.FieldRef:
+		return r.Ref
+	}
+	return ""
+}
+
+// findPlace looks for one match in the holder's list. A title can also be the value of
+// another record, so both count when checking whether a typed name is unambiguous.
+func findPlace(in contract.TaskInput, value string, matchTitle bool, snap *index.Snapshot) index.Record {
+	if snap == nil || value == "" || in.Type == index.KindPerson || !contract.IsIndexKind(in.Type) {
+		return index.Record{}
+	}
+	var match index.Record
+	count := 0
+	look := func(r index.Record) {
+		sent := placeValue(in, r)
+		if sent == value || matchTitle && r.Title == value {
+			match = r
+			count++
 		}
 	}
 	kinds := kindsOf(in)
 	if slices.Contains(kinds, index.KindGroup) {
 		for _, g := range snap.Groups {
-			look(index.KindGroup, g.ID, g.Name, g.Ref)
+			look(index.Record{Kind: index.KindGroup, ID: g.ID, Title: g.Name, Ref: g.Ref})
 		}
 	}
 	for _, r := range snap.Records {
 		if slices.Contains(kinds, r.Kind) && (in.List == "" || snap.EntryLabel(r.Kind, r.Entry) == in.List) {
-			look(r.Kind, r.ID, r.Title, r.Ref)
+			look(r)
 		}
 	}
-	if len(out) != 1 {
-		return nil
+	if count != 1 {
+		return index.Record{}
 	}
-	return out[0]
+	return match
 }
 
 // containerOf is the value for the input that in names, for what was picked in v: the thing it is
@@ -320,8 +346,8 @@ func fillPlaces(d Def, values map[string]any, s *index.Searcher) map[string]any 
 }
 
 // checkPlaces checks that every picked thing is inside what is sent for the input that holds its
-// place. given are the checked inputs and bound what bindAction made of them. A place that someone
-// typed with other capitals is sent as the system writes it.
+// place. given are the checked inputs and bound what bindAction made of them. A typed place
+// can match by its unique indexed title or by the value the system expects.
 func checkPlaces(inputs []contract.TaskInput, given, bound map[string]any, c Conn, snap *index.Snapshot) *i18n.Msg {
 	for _, in := range inputs {
 		if in.Within == "" || len(picks(given[in.Key])) == 0 {
@@ -347,7 +373,12 @@ func checkPlaces(inputs []contract.TaskInput, given, bound map[string]any, c Con
 		if text == place {
 			continue
 		}
-		if len(picks(given[in.Within])) == 0 && strings.EqualFold(text, place) {
+		typed := len(picks(given[in.Within])) == 0
+		_, sentText := sent.(string)
+		canPick := contract.IsIndexKind(holder.Type) && holder.Type != index.KindPerson && !holder.Many
+		matchesTitle := typed && canPick && sentText &&
+			placeValue(holder, findPlace(holder, text, true, snap)) == place
+		if typed && (strings.EqualFold(text, place) || matchesTitle) {
 			if isBound {
 				bound[in.Within] = map[string]any{sendKey: place}
 			} else {
@@ -355,13 +386,21 @@ func checkPlaces(inputs []contract.TaskInput, given, bound map[string]any, c Con
 			}
 			continue
 		}
-		called := func(value string) i18n.Msg {
+		called := func(value string) string {
 			if t := thingAt(holder, value, c, snap); t != nil {
-				value = pickedTitle(t)
+				return pickedTitle(t)
 			}
-			return i18n.V(value)
+			return value
 		}
-		return note(i18n.F("%s is in %s, not in %s.", i18n.V(titleOf(given[in.Key])), called(place), called(text)))
+		want, got := called(place), called(text)
+		if want == got {
+			want, got = place, text
+		}
+		name := i18n.V(titleOf(given[in.Key]))
+		if typed && canPick {
+			return note(i18n.F("%s is in %s, not in %s. Leave %s empty or pick the right one.", name, i18n.V(want), i18n.V(got), i18n.M(holder.Label)))
+		}
+		return note(i18n.F("%s is in %s, not in %s.", name, i18n.V(want), i18n.V(got)))
 	}
 	return nil
 }

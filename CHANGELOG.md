@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A picked issue can go with its project typed by name.** When the name uniquely identifies its
+  project in the list, incentru sends the value the system expects. If the typed place does not
+  match, the message explains how to let the picked issue supply its place.
+
 - **A task no longer runs when it can't tell who has an account.** When its steps need the list of people in a system,
   and that list has not been read yet or the system refuses it, the check says so and what to do, instead of showing
   the steps as not needed. A task also no longer starts when its check found a problem, even with `--yes`, and an AI
