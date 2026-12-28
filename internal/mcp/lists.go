@@ -476,7 +476,7 @@ func (s *server) readMore(e *activity.Entry, args map[string]any) (any, error) {
 	var out map[string]any
 	if v.countBy != "" {
 		ms.Summarizer = nil
-		items, rep := masking.MaskItems(l.items, s.table, ms, conn.ID, l.field, s.cfg.Rows)
+		items, rep := masking.MaskItems(l.items, 0, len(l.items), s.table, ms, conn.ID, l.field, s.cfg.Rows)
 		out = groupBy(items, v.countBy)
 		keepFields(&rep, out, v.countBy)
 		read.rep = rep
@@ -495,7 +495,7 @@ func (s *server) readMore(e *activity.Entry, args map[string]any) (any, error) {
 			fields = v.fields
 		}
 		to := min(from-1+rows, len(l.items))
-		items, rep := masking.MaskItems(l.items[from-1:to], s.table, ms, conn.ID, l.field, s.cfg.Rows)
+		items, rep := masking.MaskItems(l.items, from-1, to, s.table, ms, conn.ID, l.field, s.cfg.Rows)
 		tidy(items, fields)
 		out = map[string]any{"count": len(l.items), "from": from, "rows": items}
 		if to < len(l.items) {

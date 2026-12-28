@@ -57,7 +57,7 @@ var OwnConditions = []string{WhereIs, WhereIsNot, WhereContains, WhereContainsNo
 
 // OwnLooks are the values of WhereLooks, and OwnMailDomains those of WhereMailDomain.
 var (
-	OwnLooks       = []string{"number", "random", "word and number", "word"}
+	OwnLooks       = []string{"number", "random", "word and number", "word", "promotional word"}
 	OwnMailDomains = []string{"public", "disposable", "own"}
 )
 

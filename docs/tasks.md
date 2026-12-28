@@ -255,7 +255,7 @@ difference. A list as `value` means any of them, and for `is_not` and `contains_
 | `empty`, `not_empty` | none |
 | `more_than`, `less_than` | one number |
 | `newer_than_days`, `older_than_days` | whole days, counted back from the moment it runs |
-| `looks` | `number`, `random`, `word and number` or `word`: what a login, or an email address before the `@`, looks like |
+| `looks` | `number`, `random`, `word and number`, `word` or `promotional word`. A login or the part before the `@` can match both a shape and the [promotional sign](masking.md#hidden-with-hints). |
 | `mail_domain` | `public`, `disposable` or `own`: whose mail domain an email address is at |
 
 A step has at most 8 conditions.

@@ -6,6 +6,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 - **Activity explains where a log stops fitting together.** Cut writes no longer raise false alarms.
   **Start a new log** or `incentru activity new` keeps a broken log under a dated name and records why.
+- **Hidden, with hints includes possible signs of spam sign-ups.** If you already chose hints, your AI tool
+  now also hears when a value contains a promotional word, a display name is missing or matches the login,
+  or several accounts were made within minutes at similar mail providers. The word itself stays on your
+  machine. These signs are not proof. The AI tool is asked to show you the list and ask before removing
+  or blocking anyone. Hidden stays unchanged, and no preset turns hints on.
 - **Large directories are read whole.** In a directory with thousands of accounts:
   - testing the system counts everyone. It used to stop at 10,000 and show that as the number. When there are too many
     to count in a few seconds, it says “more than”;
