@@ -188,7 +188,9 @@ On Linux and macOS:
 sudo incentru update
 ```
 
-It downloads the latest release, checks its signature, puts it in the state folder and starts the service again. Your systems and settings stay as they are, and so does the installed program. A new version that doesn't start properly in 3 tries is left aside, and the service goes back to the one before. `sudo incentru server status` says which version runs. Commands you type with `sudo` run the new version too.
+It downloads the latest release, checks its signature, puts it in the state folder and starts the service again. Your systems and settings stay as they are, and so does the installed program. A new version that doesn't start properly in 3 tries is left aside, and the service goes back to the one before. Commands you type with `sudo` run the new version too.
+
+Use `sudo incentru server status` to see which version the service reports. Without access to the service's state folder, the command shows the installed program's version, which may be different. A staged version is a release ready to run. On Linux, if the command can't ask systemd whether the service is running, it exits with code 4. A stopped or missing service gives code 3.
 
 On Linux, a newer deb or rpm package, or the [install script](install.md#with-a-terminal) run as root, replaces the installed program instead, and starts a running service again. The script installs `/usr/local/bin/incentru`; when the service runs another program, such as the package's `/usr/bin/incentru`, the script leaves the service alone and says how to update it. In a container, get the newest image: see [Run incentru on a NAS or a small server](home-server.md).
 

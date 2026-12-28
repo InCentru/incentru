@@ -4400,5 +4400,18 @@
  "Connect to it": "Conectează-te la el",
  "One thing is left: choose how {name} reaches you when a routine finds something.": "A mai rămas un lucru: alege cum te anunță {name} când o rutină găsește ceva.",
  "The routines that were already there were not changed in either place. If one does the same job in both, turn it off in one of them.": "Rutinele care erau deja acolo nu au fost schimbate în niciun loc. Dacă una face același lucru în ambele, oprește-o într-unul din ele.",
- "What it found": "Ce a găsit"
+ "What it found": "Ce a găsit",
+ "on its own, with no account": "independent, fără cont",
+ "as a node of InCentru Cloud": "ca nod InCentru Cloud",
+ "incentru is installed as a service on this machine, %s. Could not ask systemd whether it is running.": "incentru este instalat ca serviciu pe acest computer, %s. Nu s-a putut afla de la systemd dacă serviciul rulează.",
+ "incentru runs as a service on this machine, %s.": "incentru rulează ca serviciu pe acest computer, %s.",
+ "incentru is installed as a service on this machine, %s, but it is not running.": "incentru este instalat ca serviciu pe acest computer, %s, dar nu rulează.",
+ "to see why": "pentru a vedea de ce",
+ "Version:      %s": "Versiune:      %s",
+ "%s is installed, and runs once the service starts again": "Versiunea %s este instalată și va rula la repornirea serviciului",
+ "Staged version: %s": "Versiune pregătită: %s",
+ "Installed program: %s": "Program instalat: %s",
+ "State folder: %s": "Dosar de stare: %s",
+ "Systems:      %d": "Sisteme:       %d",
+ "Run %s as an administrator to see which version the service runs, what waits and when routines run.": "Rulează comanda %s ca administrator ca să vezi ce versiune rulează serviciul, ce așteaptă și când rulează rutinele."
 }

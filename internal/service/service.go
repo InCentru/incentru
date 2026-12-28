@@ -48,6 +48,8 @@ type Result struct {
 type State struct {
 	Installed bool
 	Running   bool
+	// RunningUnknown means systemd could not report the unit state.
+	RunningUnknown bool
 	// StateDir is the service's state directory.
 	StateDir string
 	// LogFile is where the service writes its messages; empty where the system keeps them
@@ -171,7 +173,14 @@ func Status(s System) (State, error) {
 		st := State{StateDir: StateDir}
 		_, err := os.Stat(s.path(UnitPath))
 		st.Installed = err == nil
-		st.Running = st.Installed && s.check("systemctl", "is-active", "--quiet", unitName) == nil
+		if st.Installed {
+			err := s.check("systemctl", "is-active", "--quiet", unitName)
+			st.Running = err == nil
+			// systemctl is-active exits with 3 for an inactive unit. A bus
+			// connection failure says nothing about whether the service runs.
+			var exit interface{ ExitCode() int }
+			st.RunningUnknown = err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 3)
+		}
 		return st, nil
 	case "darwin":
 		return statusLaunchd(s)

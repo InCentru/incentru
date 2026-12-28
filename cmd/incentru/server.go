@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/named"
 	"github.com/InCentru/incentru/internal/pairing"
@@ -324,36 +325,51 @@ func serverStatus(ctx context.Context, args []string, stdout, stderr io.Writer, 
 		fmt.Fprintln(stdout, "  "+asAdmin("incentru server install"))
 		return 3
 	}
-	mode := "on its own, with no account"
-	if service.InstalledMode(sys) == service.Cloud || enrolled(st.StateDir) {
-		mode = "as a node of InCentru Cloud"
+	cloud := service.InstalledMode(sys) == service.Cloud || enrolled(st.StateDir)
+	return printServiceStatus(ctx, st, cloud, stdout, getenv)
+}
+
+func printServiceStatus(ctx context.Context, st service.State, cloud bool, stdout io.Writer, getenv func(string) string) int {
+	lang := i18n.System()
+	mode := i18n.T(lang, "on its own, with no account")
+	if cloud {
+		mode = i18n.T(lang, "as a node of InCentru Cloud")
 	}
-	if st.Running {
-		fmt.Fprintf(stdout, "incentru runs as a service on this machine, %s.\n", mode)
+	switch {
+	case st.RunningUnknown:
+		fmt.Fprintln(stdout, i18n.T(lang, "incentru is installed as a service on this machine, %s. Could not ask systemd whether it is running.", mode))
+	case st.Running:
+		fmt.Fprintln(stdout, i18n.T(lang, "incentru runs as a service on this machine, %s.", mode))
+	default:
+		fmt.Fprintln(stdout, i18n.T(lang, "incentru is installed as a service on this machine, %s, but it is not running.", mode))
+		fmt.Fprintln(stdout, "  "+asAdmin("incentru server logs")+"   "+i18n.T(lang, "to see why"))
+	}
+	var runs string
+	if st.Running || st.RunningUnknown {
+		runs = runningVersion(ctx, st.StateDir)
+	}
+	if runs != "" {
+		fmt.Fprintln(stdout, "  "+i18n.T(lang, "Version:      %s", runs))
+		if update.Newer(version.Version, runs) {
+			fmt.Fprintln(stdout, "                "+i18n.T(lang, "%s is installed, and runs once the service starts again", version.Version))
+		}
+	} else if staged := stagedVersion("", st.StateDir, getenv); staged != "" {
+		fmt.Fprintln(stdout, "  "+i18n.T(lang, "Staged version: %s", staged))
 	} else {
-		fmt.Fprintf(stdout, "incentru is installed as a service on this machine, %s, but it is not running.\n", mode)
-		fmt.Fprintln(stdout, "  "+asAdmin("incentru server logs")+"   to see why")
+		fmt.Fprintln(stdout, "  "+i18n.T(lang, "Installed program: %s", version.Version))
 	}
-	runs := stagedVersion("", st.StateDir, getenv)
-	if v := runningVersion(ctx, st.StateDir); st.Running && v != "" {
-		runs = v
-	}
-	fmt.Fprintf(stdout, "  Version:      %s\n", cmp.Or(runs, version.Version))
-	if st.Running && runs != "" && update.Newer(version.Version, runs) {
-		fmt.Fprintf(stdout, "                %s is installed, and runs once the service starts again\n", version.Version)
-	}
-	fmt.Fprintf(stdout, "  State folder: %s\n", st.StateDir)
+	fmt.Fprintln(stdout, "  "+i18n.T(lang, "State folder: %s", st.StateDir))
 	if store, err := local.Open(st.StateDir); err == nil {
 		if data, err := store.Load(); err == nil {
-			fmt.Fprintf(stdout, "  Systems:      %d\n", len(data.Connections))
+			fmt.Fprintln(stdout, "  "+i18n.T(lang, "Systems:      %d", len(data.Connections)))
 		}
 	}
-	if st.Running {
-		if printServerState(ctx, st.StateDir, stdout) == nil {
-			return 0
+	if st.Running || st.RunningUnknown {
+		if err := printServerState(ctx, st.StateDir, stdout); err != nil && !isAdmin() {
+			fmt.Fprintln(stdout, "  "+i18n.T(lang, "Run %s as an administrator to see which version the service runs, what waits and when routines run.", asAdmin("incentru server status")))
 		}
-		if !isAdmin() {
-			fmt.Fprintln(stdout, "  Run it "+adminHow+" to see what waits and when routines run.")
+		if st.RunningUnknown {
+			return 4
 		}
 		return 0
 	}
