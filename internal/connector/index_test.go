@@ -5,6 +5,7 @@ package connector
 
 import (
 	"context"
+	"reflect"
 	"testing"
 	"time"
 
@@ -103,23 +104,24 @@ func TestListIndexSaysWhetherTheListWasReadWhole(t *testing.T) {
 		partial string
 		pages   map[string]map[string]any
 		stop    bool
-		whole   bool
+		want    Listed
 	}{
-		"one page":                 {nil, "", map[string]map[string]any{"": {}}, false, true},
-		"one page of more":         {nil, "", map[string]map[string]any{"": {"more": true}}, false, false},
-		"every page":               {next, "", map[string]map[string]any{"": {"more": true, "next": "b"}, "b": {"more": false}}, false, true},
-		"more after the last page": {next, "", map[string]map[string]any{"": {"next": "b"}, "b": {"more": true}}, false, false},
-		"a page that is partial":   {next, "get(out, 'cut') == true", map[string]map[string]any{"": {"next": "b", "cut": true}, "b": {}}, false, false},
-		"no page that is partial":  {next, "get(out, 'cut') == true", map[string]map[string]any{"": {"next": "b"}, "b": {}}, false, true},
-		"stopped":                  {nil, "", map[string]map[string]any{"": {}}, true, false},
+		"one page":                 {nil, "", map[string]map[string]any{"": {}}, false, Listed{Whole: true}},
+		"one page of more":         {nil, "", map[string]map[string]any{"": {"more": true}}, false, Listed{Short: true}},
+		"every page":               {next, "", map[string]map[string]any{"": {"more": true, "next": "b"}, "b": {"more": false}}, false, Listed{Whole: true}},
+		"more after the last page": {next, "", map[string]map[string]any{"": {"next": "b"}, "b": {"more": true}}, false, Listed{Short: true}},
+		"a page that is partial":   {next, "get(out, 'cut') == true", map[string]map[string]any{"": {"next": "b", "cut": true}, "b": {}}, false, Listed{}},
+		"a part by design":         {nil, "get(out, 'cut') == true", map[string]map[string]any{"": {"more": true, "cut": true}}, false, Listed{}},
+		"no page that is partial":  {next, "get(out, 'cut') == true", map[string]map[string]any{"": {"next": "b"}, "b": {}}, false, Listed{Whole: true}},
+		"stopped":                  {nil, "", map[string]map[string]any{"": {}}, true, Listed{}},
 	} {
 		k := &contract.IndexKind{Kind: "issue", Label: "Issues", Action: "list", Rows: "get(out, 'rows', [])", Next: c.next, Partial: c.partial,
 			Fields: map[string]string{"id": "row.id", "title": "row.id"}}
-		whole, err := ListIndex(context.Background(), k, nil, time.Time{}, func(_ context.Context, _ string, in map[string]any) (map[string]any, error) {
+		got, err := ListIndex(context.Background(), k, nil, time.Time{}, func(_ context.Context, _ string, in map[string]any) (map[string]any, error) {
 			return c.pages[indexText(in["page"])], nil
 		}, func([]IndexRow) bool { return !c.stop })
-		if err != nil || whole != c.whole {
-			t.Errorf("%s: whole %v, err %v", name, whole, err)
+		if err != nil || got != c.want {
+			t.Errorf("%s: %+v, err %v", name, got, err)
 		}
 	}
 }
@@ -128,11 +130,31 @@ func TestDNSRecordsArePartialWhenSomeCouldNotBeRead(t *testing.T) {
 	k := indexEntry(builtinModule("website"), "DNS records")
 	for _, unread := range [][]string{nil, {"MX"}} {
 		out := map[string]any{"records": []any{}, "sites": plain([]siteDNS{{Address: "example.org", Unread: unread}})}
-		whole, err := ListIndex(context.Background(), k, nil, time.Time{},
+		got, err := ListIndex(context.Background(), k, nil, time.Time{},
 			func(context.Context, string, map[string]any) (map[string]any, error) { return out, nil },
 			func([]IndexRow) bool { return true })
-		if err != nil || whole != (unread == nil) {
-			t.Errorf("could not read %v: whole %v, err %v", unread, whole, err)
+		if err != nil || got != (Listed{Whole: unread == nil}) {
+			t.Errorf("could not read %v: %+v, err %v", unread, got, err)
+		}
+	}
+}
+
+func TestGetFollowsAPathThroughMaps(t *testing.T) {
+	act := map[string]any{"row": map[string]any{"a": map[string]any{"b": map[string]any{"c": "deep"}, "n": nil, "l": []any{"x", 2.0}}, "s": "text"}}
+	for expr, want := range map[string]any{
+		"get(row, 'a.b.c')":           "deep",
+		"get(row, 'a.b')":             map[string]any{"c": "deep"},
+		"get(row, 'a.l')":             []any{"x", 2.0},
+		"get(row, 'a.x.c')":           nil,
+		"get(row, 'a.x.c', 'none')":   "none",
+		"get(row, 'a.n', 'none')":     "none",
+		"get(row, 'a.n.c', 'none')":   "none",
+		"get(row, 'a.l.c', 'none')":   "none",
+		"get(row, 's.c', 'none')":     "none",
+		"get({'k': {'v': 3}}, 'k.v')": 3.0,
+	} {
+		if got, err := evaluate(expr, act); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%s = %v, want %v (%v)", expr, got, want, err)
 		}
 	}
 }

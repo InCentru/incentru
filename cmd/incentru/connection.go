@@ -22,6 +22,7 @@ import (
 
 	"golang.org/x/term"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
@@ -1190,6 +1191,11 @@ func connectionTest(ctx context.Context, args []string, stdout, stderr io.Writer
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
+	if _, registry, err := nodeLocks(directory, *l.locksFile, getenv); err == nil {
+		if err := keepTested(store, registry.Module(data.Connections[i].Connector), data.Connections[i].ID, out); err != nil {
+			log.Warn("the settings the test found could not be saved", "error", err)
+		}
+	}
 	fmt.Fprintln(stdout, "works")
 	if line := compatibilityLine(testCompatibility(directory, getenv, data.Connections[i].Connector, out)); line != "" {
 		fmt.Fprintln(stdout, line)
@@ -1293,6 +1299,48 @@ func testConnection(ctx context.Context, directory, locksFile string, getenv fun
 		msg = "the test gave no result"
 	}
 	return nil, testConnectionFailed{msg, r.GetFailed().GetError().GetCode()}
+}
+
+// keepTested saves the settings that a test found and nobody chose, such as the type of directory,
+// in the connection id. out is the test's output. A setting is kept only when it is one of the
+// choices of a select field of the module m that is still empty.
+func keepTested(store *local.Store, m *contract.Module, id string, out []byte) error {
+	var found struct {
+		Settings map[string]string `json:"settings"`
+	}
+	if m == nil || json.Unmarshal(out, &found) != nil || len(found.Settings) == 0 {
+		return nil
+	}
+	nothing := errors.New("nothing to save")
+	err := store.Change(func(d *local.Data) error {
+		i := d.FindID(id)
+		if i < 0 {
+			return nothing
+		}
+		c, changed := &d.Connections[i], false
+		for _, f := range m.Connection.Fields {
+			value := found.Settings[f.Key]
+			if value == "" || f.Secret || f.Type != "select" ||
+				!slices.ContainsFunc(f.Options, func(o contract.Option) bool { return o.Value == value }) {
+				continue
+			}
+			if set := c.Config[f.Key]; set != nil && set != "" {
+				continue
+			}
+			if c.Config == nil {
+				c.Config = map[string]any{}
+			}
+			c.Config[f.Key], c.Updated, changed = value, time.Now().UTC(), true
+		}
+		if !changed {
+			return nothing
+		}
+		return nil
+	})
+	if errors.Is(err, nothing) {
+		return nil
+	}
+	return err
 }
 
 // discoverConnection asks the target to describe itself, and returns the description, or nil

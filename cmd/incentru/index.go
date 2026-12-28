@@ -351,7 +351,9 @@ func indexStatus(directory, locksFile string, getenv func(string) string, asJSON
 	}
 	var rows []index.Status
 	slow := map[string][]string{} // by connection, a line for each list that says how often it is worth reading
+	limits := map[string]int{}
 	for _, c := range conns {
+		limits[c.ID] = c.Limit
 		s, ok := all[c.ID]
 		switch {
 		case c.Off:
@@ -398,8 +400,13 @@ func indexStatus(directory, locksFile string, getenv func(string) string, asJSON
 		if s.State == index.StateRefreshing && s.Fetched > 0 {
 			state += " (" + strconv.Itoa(s.Fetched) + " so far)"
 		}
-		if s.Partial {
+		switch {
+		case s.State == index.StateIdle && s.Limit != limits[s.Conn]:
+			state = "not refreshed since the limit was changed"
+		case s.Partial:
 			state += ", stopped at the limit"
+		case slices.ContainsFunc(s.Lists, func(l index.ListStatus) bool { return l.Short }):
+			state += ", only a part given"
 		}
 		fmt.Fprintf(w, "%s\t%s\t%d\t%d\t%d\t%s\n", s.Name, state, s.People, s.Groups, s.Records, last)
 		if s.State == index.StateFailed && s.Error != "" {
@@ -407,6 +414,11 @@ func indexStatus(directory, locksFile string, getenv func(string) string, asJSON
 		}
 		for _, u := range s.Unread {
 			fmt.Fprintf(w, "\t%s\t\t\t\t\n", unreadText(u))
+		}
+		for _, l := range s.Lists {
+			if l.Short {
+				fmt.Fprintf(w, "\t%s: the system gave only %d and has more\t\t\t\t\n", l.Label, l.Given)
+			}
 		}
 		for _, line := range slow[s.Conn] {
 			fmt.Fprintf(w, "\t%s\t\t\t\t\n", line)

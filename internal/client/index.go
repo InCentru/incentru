@@ -175,18 +175,20 @@ type IndexView struct {
 
 // IndexSystem is where one system's list stands, with State in words.
 type IndexSystem struct {
-	System    string    `json:"system"`
-	Connector string    `json:"connector"`
-	State     string    `json:"state"`
-	Words     string    `json:"words"`
-	People    int       `json:"people"`
-	Groups    int       `json:"groups"`
-	Things    int       `json:"things"`
-	Fetched   int       `json:"fetched,omitempty"`
-	Limit     int       `json:"limit"`
-	Partial   bool      `json:"partial,omitempty"`
-	Last      time.Time `json:"last,omitzero"`
-	Error     string    `json:"error,omitempty"`
+	System    string `json:"system"`
+	Connector string `json:"connector"`
+	State     string `json:"state"`
+	Words     string `json:"words"`
+	People    int    `json:"people"`
+	Groups    int    `json:"groups"`
+	Things    int    `json:"things"`
+	Fetched   int    `json:"fetched,omitempty"`
+	Limit     int    `json:"limit"`
+	Partial   bool   `json:"partial,omitempty"`
+	// Short says that the system itself gave only a part of a list and has more.
+	Short bool      `json:"short,omitempty"`
+	Last  time.Time `json:"last,omitzero"`
+	Error string    `json:"error,omitempty"`
 	// Kinds count what the list holds, by kind.
 	Kinds []KindCount `json:"kinds,omitempty"`
 	// Notes say, in the Client's language, what the last refresh could not read, such as a kind

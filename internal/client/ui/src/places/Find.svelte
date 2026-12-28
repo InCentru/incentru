@@ -51,6 +51,7 @@
   const first = $derived(systems.filter((s) => s.state === "waiting" || (s.state === "refreshing" && !s.last)).map((s) => s.system));
   const failed = $derived(inState("failed"));
   const unsupported = $derived(inState("unsupported"));
+  const short = $derived(systems.filter((s) => s.short && s.state !== "off").map((s) => s.system));
   // The oldest list says how old the answers can be.
   const refreshed = $derived(systems.filter((s) => s.state !== "off" && s.last).map((s) => s.last!).sort()[0]);
 
@@ -278,6 +279,9 @@
   {/if}
   {#each failed as system (system)}
     <p class="note">{t("{system} could not be looked through, so what is here may be old.", { system })} <a href={to("connections", system)}>{t("See what is wrong")}</a></p>
+  {/each}
+  {#each short as system (system)}
+    <p class="note">{t("{system} gave only a part of its list, so not everything is found here.", { system })} <a href={to("connections", system)}>{t("See what to do")}</a></p>
   {/each}
   {#if unsupported.length}<p class="note">{t("incentru can't look inside {systems} yet.", { systems: names(unsupported) })}</p>{/if}
   {#if problem}<ErrorBox text={problem} />{/if}

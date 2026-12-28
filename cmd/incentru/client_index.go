@@ -544,9 +544,9 @@ func (o *nodeOps) IndexStatus(ctx context.Context) (client.IndexView, error) {
 		case !seen:
 			state = "waiting"
 		}
-		sys := client.IndexSystem{System: c.Name, Connector: c.Connector, State: state, Words: indexWords(ctx, state, st),
+		sys := client.IndexSystem{System: c.Name, Connector: c.Connector, State: state, Words: indexWords(ctx, state, st, c.Limit),
 			People: st.People, Groups: st.Groups, Things: st.Records, Fetched: st.Fetched,
-			Limit: cmp.Or(c.Limit, index.DefaultLimit), Partial: st.Partial, Last: st.Last, Error: st.Error}
+			Limit: cmp.Or(c.Limit, index.DefaultLimit), Partial: st.Partial && st.Limit == c.Limit, Last: st.Last, Error: st.Error}
 		if searcher != nil {
 			snap := snapOf(searcher, c.ID)
 			for _, k := range searcher.Kinds(c.Name) {
@@ -570,6 +570,17 @@ func (o *nodeOps) IndexStatus(ctx context.Context) (client.IndexView, error) {
 			}
 		}
 		if c.Spec != nil && !c.Off {
+			for _, l := range st.Lists {
+				if !l.Short {
+					continue
+				}
+				sys.Short = true
+				note := i18n.Tc(ctx, "%s gave only %d under %s, and has more. The others can't be found here.", c.Name, l.Given, moduleText(ctx, registry, snap, l.Label))
+				if c.Connector == "ldap" {
+					note += " " + i18n.Tc(ctx, "Ask whoever manages the directory to let the account incentru signs in with read more entries at once. In OpenLDAP that is the size limit (olcSizeLimit, or olcLimits for one account).")
+				}
+				sys.Notes = append(sys.Notes, note)
+			}
 			for i := range c.Spec.Kinds {
 				k := &c.Spec.Kinds[i]
 				l := client.IndexList{Kind: k.Kind, Label: moduleText(ctx, registry, snap, k.Label)}
@@ -590,11 +601,17 @@ func (o *nodeOps) IndexStatus(ctx context.Context) (client.IndexView, error) {
 	return v, nil
 }
 
-func indexWords(ctx context.Context, state string, st index.Status) string {
+// indexWords says where a system's list stands. limit is the connection's limit as it is set now.
+func indexWords(ctx context.Context, state string, st index.Status, limit int) string {
 	switch state {
 	case index.StateIdle:
-		if st.Partial {
+		switch {
+		case st.Limit != limit:
+			return i18n.Tc(ctx, "The limit was changed: incentru looks through the system again.")
+		case st.Partial:
 			return i18n.Tc(ctx, "Up to date, up to the limit of things kept from this system.")
+		case slices.ContainsFunc(st.Lists, func(l index.ListStatus) bool { return l.Short }):
+			return i18n.Tc(ctx, "Up to date, but the system gave only a part of its list.")
 		}
 		return i18n.Tc(ctx, "Up to date.")
 	case index.StateRefreshing:

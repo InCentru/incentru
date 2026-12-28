@@ -145,7 +145,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 			made = tasks.NewMadePasswords() // for the file of --save
 		}
 	}
-	e, err := newTaskEngine(directory, *l.locksFile, getenv, log, nil, made)
+	e, err := newTaskEngine(directory, *l.locksFile, getenv, log, nil, made, nil)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}

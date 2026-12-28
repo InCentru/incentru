@@ -1099,17 +1099,19 @@ func textOf(v ref.Val) string {
 
 // lookup follows a dotted path through maps, giving def where anything on the way is missing.
 func lookup(obj ref.Val, path string, def ref.Val) ref.Val {
-	cur := native(obj)
-	for _, part := range strings.Split(path, ".") {
-		m, ok := cur.(map[string]any)
+	cur := obj
+	for part := range strings.SplitSeq(path, ".") {
+		m, ok := cur.(traits.Mapper)
 		if !ok {
 			return def
 		}
-		if cur, ok = m[part]; !ok || cur == nil {
+		v, ok := m.Find(types.String(part))
+		if !ok || v == nil || v == types.NullValue {
 			return def
 		}
+		cur = v
 	}
-	return types.DefaultTypeAdapter.NativeToValue(cur)
+	return types.DefaultTypeAdapter.NativeToValue(native(cur))
 }
 
 // listSortCost is the cost of sort() and sortBy(): about n log n comparisons of two items each, and

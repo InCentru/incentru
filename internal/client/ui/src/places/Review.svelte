@@ -37,7 +37,8 @@
     try {
       const got = await post<ReviewView>(path, { text: text.trim(), only, offset, limit });
       if (mine !== asked) return;
-      view = offset && view ? { ...got, rows: [...view.rows, ...got.rows] } : got;
+      // The accounts to remove by hand stay as they were shown: a search is only about the people.
+      view = { ...got, by_hand: view?.finished ? view.by_hand : got.by_hand, rows: offset && view ? [...view.rows, ...got.rows] : got.rows };
       error = "";
     } catch (e) {
       if (mine === asked) error = (e as Error).message;
@@ -113,13 +114,34 @@
     }
     busy = false;
   }
+  // The list stays as long as it is while its accounts are ticked.
+  function tick(account: string, isDone: boolean) {
+    const was = view?.by_hand.find((h) => h.account === account);
+    if (!view || !was || was.done === isDone) return;
+    const n = isDone ? 1 : -1;
+    view = { ...view, taken: view.taken + n, hand_left: view.hand_left - n, by_hand: view.by_hand.map((h) => (h === was ? { ...h, done: isDone } : h)) };
+  }
   async function byHand(account: string, isDone: boolean) {
+    tick(account, isDone);
     try {
       await put(`${path}/hand`, { account, done: isDone });
-      await load();
+    } catch (e) {
+      tick(account, !isDone);
+      toast((e as Error).message, true);
+    }
+  }
+  let loadingHand = $state(false);
+  async function moreByHand() {
+    if (!view) return;
+    loadingHand = true;
+    try {
+      const got = await post<ReviewView>(path, { limit: 1, hand_offset: view.by_hand.length });
+      const have = new Set(view.by_hand.map((h) => h.account));
+      view = { ...view, taken: got.taken, hand_total: got.hand_total, hand_left: got.hand_left, by_hand: [...view.by_hand, ...got.by_hand.filter((h) => !have.has(h.account))] };
     } catch (e) {
       toast((e as Error).message, true);
     }
+    loadingHand = false;
   }
   const go = (people: ReviewPerson[]) => (location.hash = takeAway(people));
   const count = (people: ReviewPerson[]) => new Set(people.map((p) => p.id)).size;
@@ -139,14 +161,15 @@
       <Section id="away" title={tn(view.remove, "{n} account to take away", "{n} accounts to take away")} note={view.taken ? t("{n} done", { n: view.taken }) : undefined}>
         {#if view.rounds.length}
           <p class="quiet">{t("The task turns off each person's accounts only in the systems you marked. You see every change before it is made.")}</p>
-          {#if view.rounds.length > 1}<p class="quiet">{t("One task takes at most 100 people, so this is done in {n} rounds.", { n: view.rounds.length })}</p>{/if}
+          {#if view.rounds_total > 1}<p class="quiet">{t("One task takes at most 100 people, so this is done in {n} rounds.", { n: view.rounds_total })}</p>{/if}
           <div class="buttons">
             {#each view.rounds as r, i (i)}
               <Button kind={i ? "secondary" : "primary"} onclick={() => go(r)}>
-                {view.rounds.length > 1 ? t("Round {i}: {people}", { i: i + 1, people: tn(count(r), "{n} person", "{n} people") }) : tn(count(r), "Take access away from {n} person", "Take access away from {n} people")}
+                {view.rounds_total > 1 ? t("Round {i}: {people}", { i: i + 1, people: tn(count(r), "{n} person", "{n} people") }) : tn(count(r), "Take access away from {n} person", "Take access away from {n} people")}
               </Button>
             {/each}
           </div>
+          {#if view.rounds_total > view.rounds.length}<p class="quiet">{t("The next rounds show here once these are done.")}</p>{/if}
         {/if}
         {#if view.by_hand.length}
           <h3>{t("Do this by hand")}</h3>
@@ -156,8 +179,14 @@
               <li><label><input type="checkbox" checked={h.done} onchange={(e) => byHand(h.account, e.currentTarget.checked)}><span>{h.name} · {h.system}{#if h.login && h.login !== h.name}<span class="quiet">{h.login}</span>{/if}</span></label></li>
             {/each}
           </ul>
+          {#if view.by_hand.length < view.hand_total}
+            <div class="buttons">
+              <span class="quiet">{t("Showing {shown} of {total}", { shown: view.by_hand.length, total: view.hand_total })}</span>
+              <Button disabled={loadingHand} onclick={moreByHand}>{t("Show more")}</Button>
+            </div>
+          {/if}
         {/if}
-        {#if !view.rounds.length && !view.by_hand.some((h) => !h.done)}<p>{t("Everything you marked is taken away.")}</p>{/if}
+        {#if !view.rounds_total && !view.hand_left}<p>{t("Everything you marked is taken away.")}</p>{/if}
       </Section>
     {/if}
     <SaveCopy source={{ review: id }} label={t("Save the result")} names />

@@ -156,6 +156,8 @@ export interface IndexSystem {
   groups?: number;
   things: number;
   limit?: number;
+  /** The system itself gave only a part of a list and has more. */
+  short?: boolean;
   last?: string;
   error?: string;
   kinds?: KindCount[];
@@ -1239,7 +1241,11 @@ export interface ReviewView extends ReviewSummary {
   not_said: { system: string; count: number; of: number }[];
   rows: ReviewRow[];
   total: number;
+  /** The first rounds of rounds_total, and a page of the hand_total accounts to remove by hand. */
   rounds: ReviewPerson[][];
+  rounds_total: number;
+  hand_total: number;
+  hand_left: number;
   by_hand: { account: string; system: string; name: string; login?: string; done: boolean }[];
   taken: number;
 }

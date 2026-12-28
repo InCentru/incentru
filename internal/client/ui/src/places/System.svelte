@@ -107,10 +107,15 @@
     busy = "";
   }
 
-  // check tests the system again and keeps what the checks now say.
+  // check tests the system again and keeps what the checks now say. The test may have filled in a
+  // setting nobody chose, so the settings are read again.
   const check = () => run("check", async () => {
-    const r = await post<Result>(`/api/connections/${encodeURIComponent(name)}/test`, {});
+    const who = name;
+    const r = await post<Result>(`/api/connections/${encodeURIComponent(who)}/test`, {});
+    if (who !== name) return;
     if (detail) detail = { ...detail, last_test: r };
+    const now = await get<ConnectionDetail>(`/api/connections/${encodeURIComponent(who)}`);
+    if (who === name) detail = { ...now, last_test: r };
     keep({ health: await get<Health>("/api/health") });
   });
 

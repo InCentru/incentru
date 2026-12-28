@@ -174,6 +174,7 @@ func TestNobodyIsMissingFromAListThatIsNotWhole(t *testing.T) {
 		"refused": func(s *index.Snapshot) {
 			s.Entries = []index.SnapshotEntry{{Kind: index.KindPerson, Label: "People", Unread: "permission_denied"}}
 		},
+		"cut by the system": func(s *index.Snapshot) { s.Entries[0].Short = true },
 	} {
 		snaps, systems := world()
 		snaps[0].Entries = []index.SnapshotEntry{{Kind: index.KindPerson, Label: "People"}}

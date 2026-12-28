@@ -26,6 +26,7 @@ type scheduled struct {
 	conn  Conn
 	every time.Duration // the setting for all systems
 	rows  map[string][]string
+	more  map[string]bool // the lists the system gives only a part of
 	fail  map[string]agentv2.ErrorCode
 	reads map[string]int
 	since map[string][]bool // of each read, whether it asked only for what changed
@@ -34,7 +35,7 @@ type scheduled struct {
 func newScheduled(t *testing.T, kinds ...contract.IndexKind) *scheduled {
 	x := &scheduled{t: t, s: testStore(t), now: time.Now().UTC().Add(-30 * 24 * time.Hour),
 		conn: Conn{ID: "c1", Name: "Base", Connector: "base", Config: map[string]any{}, Spec: &contract.Index{Kinds: kinds}},
-		rows: map[string][]string{}, fail: map[string]agentv2.ErrorCode{}, reads: map[string]int{}, since: map[string][]bool{}}
+		rows: map[string][]string{}, more: map[string]bool{}, fail: map[string]agentv2.ErrorCode{}, reads: map[string]int{}, since: map[string][]bool{}}
 	x.restart()
 	return x
 }
@@ -57,7 +58,7 @@ func (x *scheduled) restart() {
 					rows = append(rows, id)
 				}
 			}
-			return map[string]any{"rows": rows}, nil
+			return map[string]any{"rows": rows, "more": x.more[action]}, nil
 		}}
 }
 
@@ -165,6 +166,102 @@ func TestAListIsReadAtOnceWhenAskedOrChanged(t *testing.T) {
 	x.conn.Limit = 10
 	x.run(time.Hour, quarterHour)
 	x.want("another limit", map[string]int{"other": 4})
+}
+
+func TestAChangedLimitCountsAtTheNextTickOnce(t *testing.T) {
+	for name, failing := range map[string]bool{"a refresh that works": false, "a refresh that fails": true} {
+		x := newScheduled(t, list("other", "24h"))
+		x.rows["other"] = []string{"t1", "t2", "t3"}
+		x.conn.Limit = 2
+		x.tick()
+		if !x.status().Partial {
+			t.Fatalf("%s: not cut", name)
+		}
+		if failing {
+			x.fail["other"] = agentv2.ErrorCode_ERROR_CODE_TRANSIENT
+		}
+		x.conn.Limit = 5
+		x.run(3*time.Second, time.Second)
+		x.want(name, map[string]int{"other": 2})
+		if st := x.status(); st.Limit != 5 || !failing && st.Partial {
+			t.Errorf("%s: %+v", name, st)
+		}
+	}
+	// The usual limit written out is no change of what is kept, and is not taken for one again.
+	x := newScheduled(t, list("other", "24h"))
+	x.tick()
+	x.conn.Limit = DefaultLimit
+	x.run(3*time.Second, time.Second)
+	x.want("the same limit", map[string]int{"other": 1})
+	if st := x.status(); st.Limit != DefaultLimit {
+		t.Errorf("the limit stays %d", st.Limit)
+	}
+}
+
+func TestALimitRaisedDuringAReadCountsForIt(t *testing.T) {
+	k := list("other", "24h")
+	k.Next = &contract.IndexNext{Input: "page", Value: "get(out, 'next')"}
+	for limit, want := range map[int]int{6: 6, 2: 3} {
+		x := newScheduled(t, k)
+		x.conn.Limit = 3
+		reads, changed := 0, x.now
+		x.r.Changed = func() time.Time { return changed }
+		x.r.Read = func(_ context.Context, _ Conn, _ string, in map[string]any) (map[string]any, error) {
+			reads++
+			if in["page"] == nil {
+				return map[string]any{"rows": []any{"1", "2"}, "next": "b"}, nil
+			}
+			x.conn.Limit, changed = limit, changed.Add(time.Second)
+			return map[string]any{"rows": []any{"3", "4", "5", "6"}}, nil
+		}
+		x.tick()
+		if st := x.status(); st.Records != want || st.Partial != (want == 3) {
+			t.Errorf("changed to %d: %+v", limit, st)
+		}
+		x.now = x.now.Add(2 * time.Second)
+		x.tick()
+		// A lower limit is read again, by itself.
+		if st := x.status(); reads != map[int]int{6: 2, 2: 4}[limit] || st.Limit != limit || st.Records != limit {
+			t.Errorf("after a change to %d: %d reads, %+v", limit, reads, st)
+		}
+	}
+}
+
+func TestAListTheSystemCutsIsNotWhole(t *testing.T) {
+	x := newScheduled(t, list("person", "24h"), list("order", ""))
+	x.rows["person"], x.more["person"] = []string{"p1", "p2"}, true
+	check := func(what string, short bool) {
+		t.Helper()
+		snap, err := x.s.Load("c1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		l := x.status().Lists[0]
+		if l.Short != short || l.Given != 2 || snap.PeopleWhole() == short || snap.GroupsWhole() == short {
+			t.Errorf("%s: %+v, people whole %v", what, l, snap.PeopleWhole())
+		}
+	}
+	x.tick()
+	check("cut", true)
+	x.run(time.Hour, quarterHour)
+	x.want("not due", map[string]int{"person": 1})
+	check("not due", true)
+	x.more["person"] = false
+	x.run(24*time.Hour, quarterHour)
+	check("whole", false)
+}
+
+func TestReadingChangesDoesNotMakeACutListWhole(t *testing.T) {
+	k := list("person", "")
+	k.Since = &contract.IndexSince{Input: "since"}
+	x := newScheduled(t, k)
+	x.rows["person"], x.more["person"] = []string{"p1"}, true
+	x.tick()
+	x.more["person"] = false
+	x.run(quarterHour, quarterHour)
+	if l := x.status().Lists[0]; !x.since["person"][1] || !l.Short || l.Given != 1 {
+		t.Errorf("after reading changes only (%v): %+v", x.since, l)
+	}
 }
 
 func TestAnInterruptedRefreshDoesNotLeaveItsState(t *testing.T) {

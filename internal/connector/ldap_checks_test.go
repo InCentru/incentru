@@ -109,7 +109,7 @@ func checkByKey(t *testing.T, checks []any, key string) map[string]any {
 
 func TestADChecksWithAllRights(t *testing.T) {
 	dir := adDirectory([]string{"userAccountControl", "lockoutTime", "unicodePwd"}, []string{"member"}, []string{"user", "group"})
-	checks, counts, capped := ldapChecks(dir, adConn)
+	checks, counts, capped, _ := ldapChecks(dir, adConn)
 	reach := checkByKey(t, checks, "reach")
 	if reach["detail"] != "dc01.corp.example, over an encrypted connection" {
 		t.Fatalf("reach: %v", reach)
@@ -136,7 +136,7 @@ func TestADChecksWithAllRights(t *testing.T) {
 
 func TestADChecksWithoutRights(t *testing.T) {
 	dir := adDirectory(nil, nil, nil)
-	checks, _, _ := ldapChecks(dir, adConn)
+	checks, _, _, _ := ldapChecks(dir, adConn)
 	if c := checkByKey(t, checks, "allow.create"); c["ok"] != false || !strings.Contains(c["fix"].(string), "svc-incentru") {
 		t.Fatalf("create: %v", c)
 	}
@@ -162,7 +162,7 @@ func TestADPasswordRightFromTheDACL(t *testing.T) {
 		objectACE(aceAllowedObject, rightControlAccess, &guidResetPassword, helpdesk)))}
 	dir.entries[strings.ToLower(testBind)] = map[string][]string{
 		"objectSid": {string(bind)}, "tokenGroups": {string(helpdesk)}}
-	checks, _, _ := ldapChecks(dir, adConn)
+	checks, _, _, _ := ldapChecks(dir, adConn)
 	if pw := checkByKey(t, checks, "allow.password"); pw["ok"] != true {
 		t.Fatalf("password: %v", pw)
 	}
@@ -175,7 +175,7 @@ func TestLDAPChecksOnAPlainDirectory(t *testing.T) {
 		fail:    map[string]bool{ldapCounts[1].filter: true},
 	}
 	conn := map[string]any{"uri": "ldap://ldap.example.org", "bind_dn": "cn=admin,dc=example,dc=org", "bind_password": "pw"}
-	checks, counts, capped := ldapChecks(dir, conn)
+	checks, counts, capped, _ := ldapChecks(dir, conn)
 	if checkByKey(t, checks, "reach")["detail"] != "ldap.example.org, without encryption" {
 		t.Fatalf("reach: %v", checks)
 	}

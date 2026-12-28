@@ -166,6 +166,8 @@ func (r *Refresher) refresh(ctx context.Context, name string, dueOnly bool) erro
 		}
 		found = true
 		st := r.Store.Statuses()[c.ID]
+		// A limit changed since the system was last looked through counts at once.
+		wait := dueOnly && st.Limit == c.Limit
 		switch {
 		case c.Off:
 			r.setStatus(c, st, StateOff, "")
@@ -173,9 +175,9 @@ func (r *Refresher) refresh(ctx context.Context, name string, dueOnly bool) erro
 		case c.Spec == nil || len(c.Spec.Kinds) == 0:
 			r.setStatus(c, st, StateUnsupported, "")
 			continue
-		case dueOnly && st.State != StateFailed && !st.Last.IsZero() && r.now().Sub(st.Last) < r.every():
+		case wait && st.State != StateFailed && !st.Last.IsZero() && r.now().Sub(st.Last) < r.every():
 			continue
-		case dueOnly && st.State == StateFailed && r.now().Sub(st.Tried) < r.every():
+		case wait && st.State == StateFailed && r.now().Sub(st.Tried) < r.every():
 			continue
 		case dueOnly && !r.due(c, st, r.now()):
 			r.settle(c, st)
@@ -219,6 +221,21 @@ func (r *Refresher) setStatus(c Conn, st Status, state, errText string) {
 	_ = r.Store.SetStatus(st)
 }
 
+// raised is the connection's limit as it is set now when that is higher than c's, and c's own
+// otherwise: a lower one waits for the next refresh, which cuts every list by it.
+func (r *Refresher) raised(c Conn) int {
+	conns, err := r.Conns()
+	if err != nil {
+		return c.Limit
+	}
+	for _, x := range conns {
+		if x.ID == c.ID && cmp.Or(x.Limit, DefaultLimit) > cmp.Or(c.Limit, DefaultLimit) {
+			return x.Limit
+		}
+	}
+	return c.Limit
+}
+
 // refreshOne reads the connection's lists, or with dueOnly those that are due, and keeps what the
 // previous snapshot had of the others.
 func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error {
@@ -232,6 +249,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 	r.setStatus(c, st, StateRefreshing, "")
 
 	limit := cmp.Or(c.Limit, DefaultLimit)
+	var looked time.Time // when the connections had last changed as the limit was looked at
 	next := &Snapshot{Format: snapFormat, Conn: c.ID, ConnName: c.Name, Connector: c.Connector, At: start, Labels: map[string]string{}}
 	read := func(ctx context.Context, action string, input map[string]any) (map[string]any, error) {
 		return r.Read(ctx, c, action, input)
@@ -255,7 +273,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 		if prev != nil && prev.lists(k.Kind, entry) {
 			e.Unread = ""
 			if pe := prev.entry(k.Kind, entry); pe != nil {
-				e.Unread = pe.Unread
+				e.Unread, e.Short = pe.Unread, pe.Short
 			}
 		}
 		next.Entries = append(next.Entries, e)
@@ -318,7 +336,15 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 		}
 		var rows []connector.IndexRow
 		room, cut, n, membersRefused := limit-fetched, false, 0, ""
-		all, err := connector.ListIndex(ctx, k, c.Config, since, read, func(page []connector.IndexRow) bool {
+		got, err := connector.ListIndex(ctx, k, c.Config, since, read, func(page []connector.IndexRow) bool {
+			if r.Changed != nil {
+				if at := r.Changed(); !at.Equal(looked) {
+					looked = at
+					c.Limit = r.raised(c)
+					limit = cmp.Or(c.Limit, DefaultLimit)
+					room = limit - fetched
+				}
+			}
 			if left := room - len(rows); len(page) > left {
 				page, cut = page[:max(left, 0)], true
 			}
@@ -342,7 +368,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 			return err
 		}
 		l.Tried, l.Error = start, ""
-		if l.Of != of {
+		if of = listOf(c, k); l.Of != of {
 			l.Of, l.Whole = of, time.Time{}
 		}
 		if code := refusal(err); code != "" {
@@ -354,7 +380,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 			unread = append(unread, UnreadKind{Kind: k.Kind, Label: k.Label, Code: code})
 			carry(next, prev, k.Kind, entry)
 			// Once it can be read again, it is read whole.
-			l.Cut, l.Whole = false, time.Time{}
+			l.Cut, l.Whole, l.Short, l.Given = false, time.Time{}, false, 0
 			lists = append(lists, l)
 			continue
 		}
@@ -367,7 +393,9 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 		asked++
 		readable++
 		fetched += n
-		next.Entries = append(next.Entries, SnapshotEntry{Kind: k.Kind, Label: k.Label})
+		// Reading only what changed does not tell that the list is whole now.
+		l.Short, l.Given = got.Short || incremental && l.Short, n
+		next.Entries = append(next.Entries, SnapshotEntry{Kind: k.Kind, Label: k.Label, Short: l.Short})
 		if membersRefused != "" {
 			unread = append(unread, UnreadKind{Kind: KindGroup, Label: k.Label, Code: membersRefused})
 		}
@@ -377,7 +405,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 		} else {
 			l.Whole = start
 		}
-		whole[listed{k.Kind, entry}] = all && !incremental
+		whole[listed{k.Kind, entry}] = got.Whole && !incremental
 		next.Partial = cut
 		lists = append(lists, l)
 	}
@@ -484,7 +512,7 @@ func (r *Refresher) settle(c Conn, st Status) {
 			state = StateFailed
 		}
 	}
-	if st.State != state {
+	if st.State != state || st.Limit != c.Limit {
 		r.setStatus(c, st, state, failing)
 	}
 }
@@ -644,11 +672,16 @@ func add(s *Snapshot, k *contract.IndexKind, entry string, rows []connector.Inde
 		s.Accounts = append(s.Accounts, got...)
 	case KindGroup:
 		var got []Group
+		same := shared{}
+		for i := range s.Accounts {
+			same.of(&s.Accounts[i].ID)
+		}
 		for _, r := range rows {
 			f := r.Fields
 			g := Group{ID: text(f["id"]), Name: text(f["title"]), Ref: text(f["ref"]), Within: text(f["within"]), Email: text(f["email"]), Members: texts(f["members"]), Admin: truth(f["admin"]),
 				URL: text(f["url"]), Facts: facts(r)}
 			if g.ID != "" {
+				same.group(&g)
 				got = append(got, g)
 			}
 		}
@@ -760,8 +793,10 @@ func texts(v any) []string {
 	var out []string
 	switch x := v.(type) {
 	case []any:
+		seen := make(map[string]bool, len(x))
 		for _, y := range x {
-			if t := text(y); t != "" && !contains(out, t) {
+			if t := text(y); t != "" && !seen[t] {
+				seen[t] = true
 				out = append(out, t)
 			}
 		}
