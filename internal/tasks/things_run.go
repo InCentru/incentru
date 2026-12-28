@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/i18n"
 )
 
@@ -305,7 +307,11 @@ func (e *Engine) runThing(ctx context.Context, g *hand, r *Run, s *System, sc sc
 		return line, false
 	}
 	t.By, t.Root, t.ReadOnly = r.By, g.root.ID, r.ReadOnly
-	t.Plan.adopt(r.Plan, sc, s.Stage, t.Thing.both())
+	item := t.Thing.both()
+	if !r.Plan.BySeen {
+		item.seen = item.real
+	}
+	t.Plan.adopt(r.Plan, sc, s.Stage, item)
 	t.Plan.in.folder = s.Things.ID
 	g.attach(t)
 	if t.Over() {
@@ -505,6 +511,8 @@ func (e *Engine) GoOn(ctx context.Context, id string) (*Run, error) {
 	if err == nil {
 		e.cfg.Store.clearStop(id)
 		r.State, r.Why = RunRunning, nil
+		// A person goes on with it, so what an AI tool may see of the values no longer counts.
+		r.Plan.BySeen, r.Plan.ByCarry = false, false
 		if err = e.save(r); err != nil {
 			unhold()
 		}
@@ -533,6 +541,13 @@ func (e *Engine) goOnIfGone(ctx context.Context, id string) bool {
 	case r.midChange():
 		e.endBlocks(r)
 		e.stopped(r)
+	case r.Plan.BySeen:
+		// Only the AI tool's session knows what it may see of the values.
+		r.State, r.Why = RunPaused, note(i18n.F("The AI tool's session ended before the task did."))
+		_ = e.save(r)
+		if e.cfg.Finished != nil {
+			e.cfg.Finished(r)
+		}
 	default:
 		r.again()
 		if e.save(r) != nil {
@@ -577,6 +592,8 @@ type ThingQuery struct {
 	State, Search string
 	// From is how many lines to leave out, and Max the most to give; 0 is all of them.
 	From, Max int
+	// Sorted puts the things to look at first, by ThingStates, and keeps the list's order otherwise.
+	Sorted bool
 }
 
 // Things gives lines of the index of a block, by its id, and how many there are for the query. While
@@ -600,12 +617,101 @@ func (e *Engine) Things(block string, q ThingQuery) ([]Thing, int, error) {
 		}
 		return find != "" && !strings.Contains(strings.ToLower(words), find)
 	})
+	if q.Sorted {
+		slices.SortStableFunc(all, func(a, b Thing) int { return problemRank(a.State) - problemRank(b.State) })
+	}
 	n := len(all)
 	all = all[min(max(0, q.From), n):]
 	if q.Max > 0 {
 		all = all[:min(q.Max, len(all))]
 	}
 	return all, n, nil
+}
+
+// problemRank puts what a person has to look at before everything else.
+func problemRank(state string) int {
+	problems := []string{ThingWrong, ThingFailed, ThingCheck}
+	if i := slices.Index(problems, state); i >= 0 {
+		return i
+	}
+	return len(problems)
+}
+
+// ThingsResult is a spreadsheet, in format "csv" or "xlsx", with what happened to each thing of a
+// block. say writes a message in the person's language.
+func (e *Engine) ThingsResult(block, format string, say func(i18n.Msg) string) ([]byte, error) {
+	if format != "csv" {
+		format = "xlsx"
+	}
+	all, _, err := e.Things(block, ThingQuery{})
+	if err != nil {
+		return nil, err
+	}
+	out := connector.Table{Name: say(i18n.F("Rows")), Columns: []string{say(i18n.F("Row")), say(i18n.F("Name")), say(i18n.F("What happened")), say(i18n.F("Why"))}}
+	for _, t := range all {
+		out.Rows = append(out.Rows, []string{fmt.Sprint(t.N), cellText(format, t.Name), say(ThingStateMsg(t.State)), cellText(format, t.WhyText(say))})
+	}
+	return connector.WriteTable(format, []connector.Table{out})
+}
+
+// WhyText is why the thing cannot be done, was left out or failed, with the system's own words.
+func (t Thing) WhyText(say func(i18n.Msg) string) string {
+	var out []string
+	if t.Why != nil {
+		out = append(out, say(*t.Why))
+	}
+	if t.Text != "" {
+		out = append(out, t.Text)
+	}
+	return strings.Join(out, " ")
+}
+
+// CanUndo says something it changed can be taken back.
+func (t Thing) CanUndo() bool { return t.canUndo() }
+
+// ThingSeen is a thing of a block as whoever asked for the plan may see it.
+type ThingSeen struct {
+	Thing
+	// Item is their copy of the thing, and Name what a person calls it, by that copy. What is
+	// hidden without a stand-in is HiddenWord.
+	Item any
+	Name string
+	// Outs are what the steps gave, by step. They are not their copy.
+	Outs []ThingOut
+}
+
+// ThingOut is what a step gave for a thing. List says it is a list a step worked out or another
+// block, and Out is then nil.
+type ThingOut struct {
+	Step, ConnID string
+	List         bool
+	Out          any
+}
+
+// SeenThings gives lines of the index of a block with what the things are and gave.
+func (e *Engine) SeenThings(block string, q ThingQuery) ([]ThingSeen, int, error) {
+	some, n, err := e.Things(block, q)
+	if err != nil {
+		return nil, 0, err
+	}
+	out := make([]ThingSeen, len(some))
+	for i, line := range some {
+		t, err := e.cfg.Store.loadThing(block, line.N)
+		if err != nil {
+			return nil, 0, err
+		}
+		x := ThingSeen{Thing: line, Item: withoutHidden(t.Thing.both().seen)}
+		x.Name = thingName(x.Item)
+		for _, s := range t.Plan.Systems {
+			if s.List != nil || s.isBlock() {
+				x.Outs = append(x.Outs, ThingOut{Step: s.Stage, List: true})
+			} else if got, state := s.output(); state == StateDone {
+				x.Outs = append(x.Outs, ThingOut{Step: s.Stage, ConnID: s.ConnID, Out: got})
+			}
+		}
+		out[i] = x
+	}
+	return out, n, nil
 }
 
 // Thing gives thing n of a block with its steps.

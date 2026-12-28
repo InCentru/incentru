@@ -120,6 +120,8 @@ type Change struct {
 	// each change the task makes, like Preview.
 	Task  string    `json:"task,omitempty"`
 	Steps []Preview `json:"steps,omitempty"`
+	// Things are the lists the task goes through, one change or more for each thing in them.
+	Things []Things `json:"things,omitempty"`
 	// Reason is what the person wrote when they rejected the change, for the AI tool to read.
 	Reason string `json:"reason,omitempty"`
 	// DecidedBy and DecidedByKey are set when an app paired with the server decided the change:
@@ -129,6 +131,17 @@ type Change struct {
 	// Routine is set when a routine asks: the routine's name. RoutineRun is the routine run's id.
 	Routine    string `json:"routine,omitempty"`
 	RoutineRun string `json:"routine_run,omitempty"`
+}
+
+// Things is a list a task goes through: how many things it has and what will become of them. The
+// things themselves are kept with the task's plan, under ID.
+type Things struct {
+	ID     string         `json:"id"`
+	Title  string         `json:"title"`
+	Of     int            `json:"of"`
+	Counts map[string]int `json:"counts"`
+	// Digest stands for everything the things change, in their order.
+	Digest string `json:"digest"`
 }
 
 // Preview is what a change does, in words for the person who decides: what it touches, each

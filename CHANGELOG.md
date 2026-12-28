@@ -34,7 +34,7 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   can't be done. A thing that fails does not stop the others. You can stop the run and go on within 24 hours
   (`incentru tasks stop` and `go-on`), it goes on by itself after a restart, and it never repeats a change it is not sure
   of. `incentru tasks undo` takes back all of it, only what was made, changed or failed (`--outcome`), or one thing
-  (`--thing`). Only a person can run such a task, not an AI tool.
+  (`--thing`). An AI tool can run such a task once you approve the whole list.
 
   Files without `version` work as before. When you open a version 2 file, the app shows each condition, text and formula,
   and **Try it on the first one** shows what they make, before you add the task. It only reads.

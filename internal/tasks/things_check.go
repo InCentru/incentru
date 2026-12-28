@@ -500,6 +500,12 @@ func (e *Engine) WaitCheck(ctx context.Context, key string) (*Plan, Checking, er
 	case <-c.over:
 		return c.plan, c.reached(), c.err
 	case <-ctx.Done():
+	}
+	// Both can be so at once.
+	select {
+	case <-c.over:
+		return c.plan, c.reached(), c.err
+	default:
 		return nil, c.reached(), nil
 	}
 }

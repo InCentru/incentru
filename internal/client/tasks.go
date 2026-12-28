@@ -39,6 +39,7 @@ type TaskOps interface {
 	// UndoTaskRun takes back the run's steps named in steps, or all that can be undone; with
 	// preview set it only shows what each undo does.
 	UndoTaskRun(ctx context.Context, id string, steps []string, preview bool) (TaskUndo, error)
+	ThingOps
 	// CancelTaskRun stops a scheduled run, or the steps a run still waits to run.
 	CancelTaskRun(ctx context.Context, id string) (TaskRun, error)
 }
@@ -286,6 +287,10 @@ type TaskFor struct {
 
 // TaskPlan is a task worked out before it runs.
 type TaskPlan struct {
+	// Checking is set while a long check goes on, and the rest is then empty: GET
+	// /api/checks/{key} gives the plan when it is there.
+	Checking *TaskChecking `json:"checking,omitempty"`
+
 	ID    string `json:"id"`
 	Task  string `json:"task"`
 	Title string `json:"title"`
@@ -322,6 +327,9 @@ type TaskSystemView struct {
 	StageTitle    string   `json:"stage_title,omitempty"`
 	StageOptional bool     `json:"stage_optional,omitempty"`
 	Details       []string `json:"details,omitempty"`
+	// Things is set on a step of an own task that runs several steps for each thing in a list. It
+	// has no steps here: GET /api/run-things/{id} has its things.
+	Things *ThingsSum `json:"things,omitempty"`
 }
 
 // TaskStepView is one step of a plan or a run.
@@ -388,6 +396,9 @@ type TaskRun struct {
 	// Failed says a step failed, also while the state is still "waiting" for other steps.
 	Failed  bool   `json:"failed,omitempty"`
 	Summary string `json:"summary"`
+	// Why says why the run is paused, and CanStop that it can stop between two things of a list.
+	Why     string `json:"why,omitempty"`
+	CanStop bool   `json:"can_stop,omitempty"`
 	// By is who started it: the Client, or an AI tool's name.
 	By string `json:"by"`
 	// ByKind is who started it in one word: "you", "ai" (an AI tool) or "routine".
@@ -518,14 +529,23 @@ func (s *Server) taskRoutes(mux *http.ServeMux) {
 		var in struct {
 			Steps   []string `json:"steps"`
 			Preview bool     `json:"preview"`
+			UndoThings
 		}
 		if r.ContentLength != 0 && !decode(w, r, &in) {
+			return
+		}
+		if in.Of != "" {
+			answer(w, s, call(func() (TaskUndo, error) {
+				run, err := s.ops.UndoThings(r.Context(), r.PathValue("id"), in.UndoThings)
+				return TaskUndo{Steps: []TaskUndoStep{}, Run: run}, err
+			}))
 			return
 		}
 		answer(w, s, call(func() (TaskUndo, error) {
 			return s.ops.UndoTaskRun(r.Context(), r.PathValue("id"), in.Steps, in.Preview)
 		}))
 	})
+	s.thingRoutes(mux)
 	mux.HandleFunc("DELETE /api/runs/{id}", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (TaskRun, error) { return s.ops.CancelTaskRun(r.Context(), r.PathValue("id")) }))
 	})

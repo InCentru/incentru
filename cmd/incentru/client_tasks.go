@@ -483,8 +483,11 @@ func (o *nodeOps) PreviewTask(ctx context.Context, id string, req client.TaskReq
 	for _, x := range req.Each {
 		each = append(each, tasks.Each{Person: x.Person, Systems: x.Systems})
 	}
-	p, err := e.Plan(ctx, id, tasks.Request{Inputs: req.Inputs, Steps: req.Steps, Systems: req.Systems, Each: each, Only: only,
-		Client: o.clientName(req.Client)}, nil)
+	in := tasks.Request{Inputs: req.Inputs, Steps: req.Steps, Systems: req.Systems, Each: each, Only: only, Client: o.clientName(req.Client)}
+	if d, err := e.Def(ctx, id); err == nil && d.HasBlock() {
+		return o.startCheck(ctx, e, id, in)
+	}
+	p, err := e.Plan(ctx, id, in, nil)
 	if err != nil {
 		return client.TaskPlan{}, taskProblem(ctx, err)
 	}
@@ -600,6 +603,7 @@ func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskS
 	for _, s := range p.Systems {
 		t := texts{lang: lang, module: o.moduleOf(s.Connector)}
 		sv := client.TaskSystemView{For: taskPerson(s.For), System: s.Conn, Off: s.Off, Steps: []client.TaskStepView{}}
+		sv.Things = thingsView(lang, s)
 		words := t.fn()
 		if s.Stage != "" {
 			// A step's note may name an earlier step, which is another module's.
@@ -710,6 +714,10 @@ func (o *nodeOps) runView(ctx context.Context, r *tasks.Run) client.TaskRun {
 	v := client.TaskRun{ID: r.ID, Task: r.Plan.Task, Title: o.taskTitle(ctx, r.Plan), State: r.State, Failed: r.Failed(),
 		Summary: summary, At: r.At, Started: r.Started, Finished: r.Finished,
 		Late: r.Late, Systems: o.systemViews(ctx, r.Plan), Cut: o.cutViews(ctx, r.Plan), Results: o.shownViews(ctx, r.Plan), About: about(r.Plan)}
+	if r.Why != nil {
+		v.Why = r.Why.In(i18n.From(ctx), nil)
+	}
+	v.CanStop = r.Plan.HasBlock() && (r.State == tasks.RunRunning || r.State == tasks.RunUndoing)
 	if e, err := o.taskEngine(); err == nil {
 		v.Passwords = e.PasswordsState(r)
 		v.Welcome = o.welcome(ctx, e, r)

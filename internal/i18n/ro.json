@@ -4574,5 +4574,15 @@
  "The system had too many requests to check this one. Try again later.": "Sistemul a avut prea multe cereri ca să-l verifice pe acesta. Încearcă din nou mai târziu.",
  "%s could not be read, so the things in the list cannot be checked. Try again when it works.": "%s nu a putut fi citit, așa că elementele din listă nu pot fi verificate. Încearcă din nou când funcționează.",
  "Open incentru to see why.": "Deschide incentru ca să vezi de ce.",
- "The run ended before this one was finished.": "Rularea s-a încheiat înainte ca acesta să fie gata."
+ "The run ended before this one was finished.": "Rularea s-a încheiat înainte ca acesta să fie gata.",
+ "This task is not running.": "Această sarcină nu rulează.",
+ "This list is no longer kept here.": "Această listă nu mai este păstrată aici.",
+ "This task is not paused.": "Această sarcină nu este în pauză.",
+ "The AI tool's session ended before the task did.": "Sesiunea instrumentului AI s-a încheiat înaintea sarcinii.",
+ "This task started more than 24 hours ago. Run it again: it leaves alone what is already so.": "Această sarcină a început acum mai mult de 24 de ore. Ruleaz-o din nou: lasă neatins ce este deja așa.",
+ "Nothing here can be undone.": "Nimic de aici nu poate fi anulat.",
+ "There is no such row.": "Nu există un astfel de rând.",
+ "This list is not shown here.": "Această listă nu este afișată aici.",
+ "%s. %s": "%s. %s",
+ "%s: nothing": "%s: nimic"
 }

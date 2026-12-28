@@ -809,13 +809,7 @@ func (e *Engine) ListResult(id, format string, say func(i18n.Msg) string) ([]byt
 			add(say(i18n.F("Password in %s", i18n.V(s))))
 		}
 	}
-	own := func(s string) string {
-		// A spreadsheet program would run such a text from a CSV file as a formula.
-		if format == "csv" && s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
-			return "'" + s
-		}
-		return s
-	}
+	own := func(s string) string { return cellText(format, s) }
 	for i, r := range l.Rows {
 		row := make([]string, len(out.Columns))
 		if src != nil {
@@ -833,6 +827,15 @@ func (e *Engine) ListResult(id, format string, say func(i18n.Msg) string) ([]byt
 		out.Rows = append(out.Rows, row)
 	}
 	return connector.WriteTable(format, []connector.Table{out})
+}
+
+// cellText is a text for a cell. A spreadsheet program would run some texts from a CSV file as a
+// formula.
+func cellText(format, s string) string {
+	if format == "csv" && s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
+		return "'" + s
+	}
+	return s
 }
 
 // happenedTo says in one text what happened to a row.

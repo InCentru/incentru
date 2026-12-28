@@ -104,6 +104,8 @@ type Config struct {
 	// Tasks, when set, runs the tasks of several steps the tasks, run_task and task_result tools
 	// offer, as the Client runs them.
 	Tasks *tasks.Engine
+	// TaskWait is how long run_task waits for a check or a run; 0 is taskWait.
+	TaskWait time.Duration
 	// Jobs, when set, is told of every action and task that ran: names only (repeats.Call).
 	// UsualJobs, when set, returns the jobs AI tools did several times that a task covers, which
 	// `connections` names.
@@ -231,7 +233,9 @@ type server struct {
 	// while a call is answered and while such a run asks what the AI tool may see.
 	going    []string
 	catching bool
-	mu       sync.Mutex
+	// checks are the checks of tasks that go through a list, by their call. mu is held.
+	checks map[[sha256.Size]byte]*heldCheck
+	mu     sync.Mutex
 }
 
 func (s *server) handle(ctx context.Context, method string, params json.RawMessage) (any, error) {

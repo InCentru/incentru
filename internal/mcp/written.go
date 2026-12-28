@@ -39,6 +39,15 @@ const noValuesKept = `Not run: this machine keeps no value behind a placeholder,
 	`For a detail of a step, let the job ask for it: "inputs":[{"key":"who","label":"Who","type":"text"}] in the job, {"ask":"who"} in the step, ` +
 	`and the placeholder in ` + "`inputs`" + ` of run_task.`
 
+// writeExample is a job of version 2 that makes what is missing and changes what is there.
+const writeExample = `{"version":2,"name":"Groups from a file","steps":[
+ {"key":"rows","system":"files","action":"rows","input":{"file":{"always":"groups.csv"}}},
+ {"key":"groups","each":{"step":"rows","list":"rows","steps":[
+  {"key":"find","system":"dir","action":"search","input":{"filter":{"text":"(cn={item.name})"}}},
+  {"key":"make","system":"dir","action":"add","if":[{"from":{"step":"find","value":"rows.dn"},"is":"empty"}],"input":{"dn":{"text":"cn={item.name},ou=groups,dc=example,dc=org"},"object_class":{"always":["groupOfNames"]}}},
+  {"key":"change","system":"dir","action":"modify","if":[{"from":{"step":"find","value":"rows.dn"},"is":"not_empty"}],"input":{"dn":{"from":{"step":"find","value":"rows.dn"}},"changes":{"formula":"{'description': {'op': 'replace', 'values': [item.about]}}"}}}]}}],
+ "results":{"groups":["item.name","ended"]}}`
+
 // writeFormat explains the format of a job. It is sent only when asked for.
 const writeFormat = `Send the job as ` + "`job`" + ` to run_task:
 {"name":"Remove spam sign-ups","steps":[
@@ -52,6 +61,16 @@ const writeFormat = `Send the job as ` + "`job`" + ` to run_task:
 - each runs the step once for each thing in a list an earlier step gave, at most 200. where picks: all conditions must hold, and a list as value means any of them. is: is, is_not, contains, contains_not, starts_with, ends_with, empty, not_empty (no value), more_than, less_than, newer_than_days, older_than_days (a number), looks ("number", "random", "word and number", "word", "promotional word"), mail_domain ("public", "disposable", "own"; for an email address).
 - A field in hidden comes to you as placeholders. from and item may use it; a condition on it makes the job one that only the user can run, except looks and mail_domain on a field in hints.
 - results: the fields you get back, by step; [] is all of them. Without it, only the last step's result comes back.
+With "version":2 a job can decide and work things out:
+` + writeExample + `
+- if: the step runs only when every condition holds. Each has from, item or ask, with is and value as in where.
+- {"text":"Hello {item.name}"} puts values in a text: {item.field}, {steps.key.field}, {ask.key}, {today}. In an LDAP filter or dn they are escaped.
+- {"formula":"plain(lower(item.first + '.' + item.last))"} is CEL over item, steps, ask and today, with lower, upper, capital, plain (no accents), trim, first, last, part, split, join, replace, number, day.
+- each.steps: several steps for each thing in a list, at most 10,000; every action with each works this way. It gives a list of {"item", "ended", "steps"}; ended is made, changed, already, read, left_out, failed or check. A thing that fails does not stop the others. A step in it with each can go through a list of the thing: {"step":"groups","list":"item.members"}.
+- A step with list in place of an action: {"step", "list", "do"}: filter (where), sort (by, down), keep (fields), unique (by), group (by), total (by, add), lookup (by, "in": {"step","list","by"}, as). It gives {"items","count"}.
+- from without take needs exactly one value, so a search that finds two people changes neither.
+- A hidden field may go whole into a text or a detail. A condition, order, sum or formula that looks into it makes the job one that only the user can run.
+- Everything in a list is checked first. When the answer is "checking", make the same call again.
 Reads run at once. A job that changes something waits for one approval by the user, for all of it. dry_run shows how many things it picks. The user can keep the job and run it again without you, so write it for the next time too: days_ago in place of a date, conditions in place of a list of ids.`
 
 // maxWrite is the most actions one call asks the format for.
@@ -230,10 +249,6 @@ func stageOf(d tasks.Def, key string) *tasks.Stage {
 	return nil
 }
 
-// noBlocks is the answer for a task that goes through a list with steps for each thing in it.
-const noBlocks = "Not run: this goes through a list and runs steps for each thing in it, so only the user can run it, in the incentru app. " +
-	"Nothing was read or changed."
-
 // onlyUser is the answer for a task that picks by a hidden field. It is the same whatever the
 // systems hold.
 func (s *server) onlyUser(d tasks.Def) map[string]any {
@@ -311,9 +326,6 @@ func (s *server) writeJob(args map[string]any) (run, answer map[string]any, err 
 	d, err := s.cfg.Tasks.OwnDef(t)
 	if err != nil {
 		return nil, nil, err
-	}
-	if d.HasBlock() {
-		return nil, refuse(noBlocks), nil
 	}
 	if refusal := s.checkTaskIDs(d, nil, args); refusal != nil {
 		return nil, refusal, nil
@@ -533,22 +545,41 @@ func (s *server) fillJob(t contract.OwnTask, d tasks.Def) (out contract.OwnTask,
 	for i, in := range t.Inputs {
 		t.Inputs[i].Label = words(in.Label, contract.MaxOwnLabel)
 	}
-	for i, st := range d.Stages {
-		in := maps.Clone(t.Steps[i].Input)
+	// A step inside a list comes after the step of the list, which can have the same key.
+	stages := map[string]tasks.Stage{}
+	for _, st := range d.AllStages() {
+		stages[st.Key] = st
+	}
+	where := func(list []contract.OwnWhere) []contract.OwnWhere {
+		list = slices.Clone(list)
+		for j, w := range list {
+			if full := s.table.Reveal(w.Value); !reflect.DeepEqual(full, w.Value) {
+				onlyUser = true
+				list[j].Value = plainNumbers(full)
+			}
+		}
+		return list
+	}
+	t, err = t.EditSteps(func(step *contract.OwnStep) error {
+		if answer != nil {
+			return nil
+		}
+		st, in := stages[step.Key], maps.Clone(step.Input)
 		for k, v := range in {
+			var err error
 			switch {
 			case v.Formula != "":
 				if len(masking.Tokens(v.Formula)) > 0 {
-					return t, false, nil, invalid("the job: a formula cannot hold a placeholder: use a text, or let the job ask for the value")
+					return invalid("the job: a formula cannot hold a placeholder: use a text, or let the job ask for the value")
 				}
 			case v.Text != "":
 				if v.Text, answer, err = fillText(v.Text, st.QueryOf(k), func(tok string) (any, map[string]any, error) { return reveal(st, tok) }); err != nil || answer != nil {
-					return t, false, answer, err
+					return err
 				}
 				in[k] = v
 			case v.Always != nil:
 				if v.Always, answer, err = reveal(st, v.Always); err != nil || answer != nil {
-					return t, false, answer, err
+					return err
 				}
 				in[k] = v
 			case v.Ask != "":
@@ -558,41 +589,32 @@ func (s *server) fillJob(t contract.OwnTask, d tasks.Def) (out contract.OwnTask,
 				}
 				for _, tok := range masking.Tokens(compactJSON(t.Inputs[j].Default)) {
 					if s.table.Reveal(tok) != any(tok) {
-						return t, false, nil, invalid("the job: a default cannot hold a placeholder: give the value with always")
+						return invalid("the job: a default cannot hold a placeholder: give the value with always")
 					}
 				}
 			}
 		}
-		t.Steps[i].Input = in
-		t.Steps[i].If = slices.Clone(t.Steps[i].If)
-		for j, c := range t.Steps[i].If {
+		step.Input, step.If = in, slices.Clone(step.If)
+		for j, c := range step.If {
 			if full := s.table.Reveal(c.Value); !reflect.DeepEqual(full, c.Value) {
 				onlyUser = true
-				t.Steps[i].If[j].Value = plainNumbers(full)
+				step.If[j].Value = plainNumbers(full)
 			}
 		}
-		if l := t.Steps[i].List; l != nil {
-			copied := *l
-			copied.Where = slices.Clone(l.Where)
-			for j, w := range copied.Where {
-				if full := s.table.Reveal(w.Value); !reflect.DeepEqual(full, w.Value) {
-					onlyUser = true
-					copied.Where[j].Value = plainNumbers(full)
-				}
-			}
-			t.Steps[i].List = &copied
+		if step.List != nil {
+			list := *step.List
+			list.Where = where(list.Where)
+			step.List = &list
 		}
-		if each := t.Steps[i].Each; each != nil {
-			copied := *each
-			copied.Where = slices.Clone(each.Where)
-			for j, w := range copied.Where {
-				if full := s.table.Reveal(w.Value); !reflect.DeepEqual(full, w.Value) {
-					onlyUser = true
-					copied.Where[j].Value = plainNumbers(full)
-				}
-			}
-			t.Steps[i].Each = &copied
+		if step.Each != nil {
+			each := *step.Each
+			each.Where = where(each.Where)
+			step.Each = &each
 		}
+		return nil
+	})
+	if err != nil || answer != nil {
+		return t, false, answer, err
 	}
 	return t, onlyUser, nil, nil
 }
@@ -717,6 +739,11 @@ func (s *server) jobResult(p *tasks.Plan, r *tasks.Run, results map[string][]str
 			steps = append(steps, map[string]any{"step": sys.Stage, "state": why})
 			continue
 		}
+		if sys.Things != nil {
+			fields, wanted := results[sys.Stage]
+			steps = append(steps, s.blockResult(p, sys, fields, wanted, conns, &taint))
+			continue
+		}
 		fields, wanted := results[sys.Stage]
 		if results == nil {
 			wanted = sys.Stage == last && sys.Each == nil
@@ -794,6 +821,8 @@ func (s *server) jobResult(p *tasks.Plan, r *tasks.Run, results map[string][]str
 		out["run"], out["state"] = r.ID, r.State
 		if r.State == tasks.RunRunning {
 			out["note"] = "still running: read it later with task_result"
+		} else if r.State == tasks.RunPaused {
+			out["note"] = pausedNote
 		}
 	}
 	if link := s.taskLink(p.Task); link != "" {
