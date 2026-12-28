@@ -84,3 +84,58 @@ func TestDifferentIDsWithTheSameNameRemainDistinct(t *testing.T) {
 		t.Errorf("different accounts shown as equal: %+v", row)
 	}
 }
+
+func TestSentencesShowTitlesLoginsAndEmailsButNotIDs(t *testing.T) {
+	d, err := connector.NewDeclarative([]byte(`{"key":"x","kind":"declarative","language":20,"base_url":"conn.base","actions":{"assign":{
+		"input_schema":{"type":"object","properties":{
+			"title":{"type":"string","x-kind":"group","x-field":"title"},
+			"login":{"type":"string","x-kind":"person","x-field":"login"},
+			"email":{"type":"string","x-kind":"group","x-field":"email"},
+			"person":{"type":"string","x-kind":"person"},
+			"people":{"type":"array","items":{"type":"string"},"x-kind":"person"},
+			"logins":{"type":"array","items":{"type":"string"},"x-kind":"person","x-field":"login"},
+			"group_ids":{"type":"array","items":{"type":"string","x-kind":"group","x-field":"title"}},
+			"groups":{"type":"array","items":{"type":"string","x-kind":"group"}}}},
+		"preview":{"target":"text(input.about)","rows":"[]"},
+		"says":[
+			{"if":"text(input.about) != ''","text":"Assign to {target}"},
+			{"if":"text(input.title) != ''","text":"Assign to {title}"},
+			{"if":"text(input.login) != ''","text":"Assign to {login}"},
+			{"if":"text(input.email) != ''","text":"Assign to {email}"},
+			{"if":"size(input.people) > 0","text":"Assign to {people}"},
+			{"if":"size(input.logins) > 0","text":"Assign to {logins}"},
+			{"if":"size(input.group_ids) > 0","text":"Assign to {group_ids}"},
+			{"text":"Assign to {groups}"}],
+		"defaults":{"about":"","title":"","login":"","email":"","people":[],"logins":[],"group_ids":[],"groups":[]}}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		input map[string]any
+		want  string // "" when the sentence is not used
+	}{
+		{map[string]any{"title": "Support"}, "Assign to Support"},
+		{map[string]any{"title": "2027"}, "Assign to 2027"},
+		{map[string]any{"login": "alex"}, "Assign to alex"},
+		{map[string]any{"login": "4711"}, ""},
+		{map[string]any{"email": "sales@example.org"}, "Assign to sales@example.org"},
+		{map[string]any{"email": "01abcde"}, ""},
+		{map[string]any{"people": []any{"sam@example.org", "lee@example.org"}}, "Assign to sam@example.org, lee@example.org"},
+		{map[string]any{"people": []any{"sam@example.org", "u-7"}}, ""},
+		{map[string]any{"logins": []any{"sam", "lee"}}, "Assign to sam, lee"},
+		{map[string]any{"group_ids": []any{"Support", "Sales"}}, "Assign to Support, Sales"},
+		{map[string]any{"groups": []any{"g-1"}}, ""},
+		{map[string]any{"about": "Support", "title": "Support"}, "Assign to Support"},
+		{map[string]any{"about": "sam@example.org", "person": "sam@example.org"}, "Assign to sam@example.org"},
+		{map[string]any{"about": "u-7", "person": "u-7"}, ""},
+	} {
+		c := Change{Connector: d, Action: "assign", Input: tc.input}
+		got := ""
+		if m, ok := c.sentence(Text(tc.input["about"])); ok {
+			got = m.English()
+		}
+		if got != tc.want {
+			t.Errorf("%v: %q, want %q", tc.input, got, tc.want)
+		}
+	}
+}

@@ -283,6 +283,8 @@ title with the names it knows: "Remove from a group: Felix Novak, sales".
   holds is used.
 - `{<input>}` is what a person calls what that input holds: the name of the person or thing with that
   id, or else its value in words. `{target}` is the target of the action's `preview`.
+- A title, a login or an email address is shown as it is. In an input whose `x-field` is `login`, a
+  value of digits only is taken for an id, and so is one without an `@` where it is `email`.
 - A sentence is not used when one of its parts is empty, or is an id incentru has no name for.
 - Start with a verb, leave the system out (it is shown beside the sentence), and keep every `{…}` in
   the translations.
