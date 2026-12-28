@@ -25,6 +25,7 @@ import (
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/preview"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/values"
 )
 
 // Limits on planning.
@@ -1367,6 +1368,12 @@ func (p *Plan) Binding() []any {
 				from[g.Key] = g.OwnValue
 				if g.Ask != "" {
 					answers[g.Key] = p.Inputs[g.Ask]
+				} else if g.Text != "" || g.Formula != "" {
+					for _, r := range g.Reads() {
+						if r.Path[0] == values.NameAsk {
+							answers["ask."+r.Path[1]] = p.Inputs[r.Path[1]]
+						}
+					}
 				}
 			}
 			b := map[string]any{"stage": sys.name(), "of": sys.StageOf, "known": sys.Known, "from": from, "answers": answers}
