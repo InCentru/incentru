@@ -976,7 +976,8 @@ func setFold(attrs map[string][]string, name string, vals []string) {
 // --- test, discover, search ---------------------------------------------------------------------
 
 // Test binds, asks the directory who the connection is, and reports what the account may do and
-// how many people, groups and folders it can see. Only reads.
+// how many people, groups and folders it can see. When the connection does not say what type of
+// directory it is and the directory does, settings holds the type. Only reads.
 func (l LDAP) Test(ctx context.Context, conn map[string]any) (map[string]any, error) {
 	c, err := l.open(ctx, conn)
 	if err != nil {
@@ -987,7 +988,10 @@ func (l LDAP) Test(ctx context.Context, conn map[string]any) (map[string]any, er
 	if who, err := c.WhoAmI(nil); err == nil {
 		out["whoami"] = who.AuthzID
 	}
-	checks, counts, capped := ldapChecks(c, conn)
+	checks, counts, capped, ad := ldapChecks(c, conn)
+	if ad && str(conn["directory_type"]) == "" {
+		out["settings"] = map[string]any{"directory_type": "active_directory"}
+	}
 	if len(capped) > 0 {
 		out["counts_capped"] = capped
 	}

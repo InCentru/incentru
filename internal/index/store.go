@@ -51,13 +51,13 @@ func (s *Store) ensure() error { return os.MkdirAll(s.dir(), 0o700) }
 func snapName(conn string) string { return "incentru-index:" + conn }
 
 func (s *Store) seal(name string, v any) ([]byte, error) {
-	raw, err := json.Marshal(v)
-	if err != nil {
-		return nil, err
-	}
 	var buf bytes.Buffer
 	zw := gzip.NewWriter(&buf)
-	if _, err := zw.Write(raw); err != nil {
+	write := func(w io.Writer) error { return writeJSON(w, v) }
+	if snap, ok := v.(*Snapshot); ok {
+		write = snap.write
+	}
+	if err := write(zw); err != nil {
 		return nil, err
 	}
 	if err := zw.Close(); err != nil {
@@ -81,6 +81,9 @@ func (s *Store) open(name string, sealed []byte, v any) error {
 	zr, err := gzip.NewReader(strings.NewReader(plain))
 	if err != nil {
 		return err
+	}
+	if snap, ok := v.(*Snapshot); ok {
+		return snap.read(zr)
 	}
 	raw, err := io.ReadAll(zr)
 	if err != nil {
@@ -180,6 +183,10 @@ type ListStatus struct {
 	Of string `json:"of,omitempty"`
 	// Cut says the list was cut at the connection's limit.
 	Cut bool `json:"cut,omitempty"`
+	// Short says that the system itself gave only a part of the list and has more. Given is how
+	// many things are kept of the list.
+	Short bool `json:"short,omitempty"`
+	Given int  `json:"given,omitempty"`
 	// Error is why the list could not be read when it was last tried, other than the system
 	// refusing it.
 	Error string `json:"error,omitempty"`

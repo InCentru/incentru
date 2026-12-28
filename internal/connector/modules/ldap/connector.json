@@ -724,7 +724,7 @@
           "filter": "get(conn, 'directory_type') == 'active_directory' ? '(objectClass=group)' : '(|(objectClass=group)(objectClass=groupOfNames)(objectClass=groupOfUniqueNames)(objectClass=posixGroup))'",
           "attributes": "['cn', 'mail', 'member', 'uniqueMember', 'memberUid', 'adminCount']",
           "size_limit": "5000",
-          "page_size": "1000",
+          "page_size": "100",
           "page": "''"
         },
         "next": {"input": "page", "value": "get(out, 'next')"},

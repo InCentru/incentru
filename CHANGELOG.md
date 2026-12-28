@@ -15,7 +15,18 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   - Find reads the directory in pages, so a directory of any size fits, up to the limit you set for the system. People
     past 50,000 used to be left out without a word, also after you raised the limit;
   - a group with more than 1,500 members in Active Directory shows its members. Find showed none;
-  - a search says when more entries match than it gives, so an AI tool no longer takes the first 1,000 for all of them.
+  - a search says when more entries match than it gives, so an AI tool no longer takes the first 1,000 for all of them;
+  - reading the directory takes about half the time, and incentru uses less memory for it and afterwards.
+- **Find says when a system gave only a part of its list.** Some directories give an account at most 500 entries. Find,
+  the system's page and `incentru index status` now say so, with the number, and the page says what to ask whoever manages
+  the directory for. **Who has access** no longer takes the people who were not given for people who left.
+- **A new limit counts at once.** When you change how many things to keep from a system, incentru looks through it again
+  within seconds, also when it was just reading it. It used to wait for the next refresh.
+- **Testing a directory fills in its type.** When you did not choose the type of directory and it says that it is Active
+  Directory, incentru sets that for you, so changing a password, turning an account on or off and unlocking work. A type
+  you chose stays as it is.
+- **A finished access review of thousands of accounts opens quickly.** It shows the first 10 rounds, and what to do by
+  hand 100 accounts at a time.
 - **A directory works without the place to search.** When **Where to search (base DN)** is empty, incentru looks in the
   whole directory. The test said the directory works, but Find could not read it.
 - **Find lists an Active Directory also when its type was not chosen.** Its people and groups were looked for as in other

@@ -52,6 +52,8 @@ type ReviewQuery struct {
 	Only   string `json:"only,omitempty"`
 	Offset int    `json:"offset,omitempty"`
 	Limit  int    `json:"limit,omitempty"`
+	// HandOffset is how many of the accounts to remove by hand to leave out.
+	HandOffset int `json:"hand_offset,omitempty"`
 }
 
 // ReviewView is a page of a review.
@@ -63,9 +65,13 @@ type ReviewView struct {
 	Rows    []ReviewRow     `json:"rows"`
 	Total   int             `json:"total"`
 	// Rounds are the people whose accounts a task can take away, in groups one task takes, and
-	// ByHand the accounts no task can. Both are there once the review is finished.
-	Rounds [][]ReviewPerson `json:"rounds"`
-	ByHand []ReviewByHand   `json:"by_hand"`
+	// ByHand the accounts no task can. Both are there once the review is finished: the first
+	// rounds of RoundsTotal, and a page of the HandTotal accounts, of which HandLeft are not done.
+	Rounds      [][]ReviewPerson `json:"rounds"`
+	RoundsTotal int              `json:"rounds_total"`
+	ByHand      []ReviewByHand   `json:"by_hand"`
+	HandTotal   int              `json:"hand_total"`
+	HandLeft    int              `json:"hand_left"`
 	// Taken is how many accounts to remove are gone, turned off or were taken away by a task.
 	Taken int `json:"taken"`
 }

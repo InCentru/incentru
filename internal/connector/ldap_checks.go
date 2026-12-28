@@ -53,17 +53,19 @@ var (
 	}
 )
 
-// ldapChecks builds the checks and counts for a bound connection.
-func ldapChecks(c ldapReader, conn map[string]any) (checks []any, counts map[string]any, capped []any) {
+// ldapChecks builds the checks and counts for a bound connection. says is whether the directory
+// itself says that it is Active Directory.
+func ldapChecks(c ldapReader, conn map[string]any) (checks []any, counts map[string]any, capped []any, says bool) {
 	account := accountName(str(conn["bind_dn"]))
 	checks = []any{reachCheck(conn), checkMsg("sign_in", i18n.F("Signed in as %s", i18n.V(account)), i18n.Msg{})}
 
 	root := readEntry(c, "", "defaultNamingContext", "namingContexts", "supportedCapabilities")
+	says = root != nil && hasFold(root.GetAttributeValues("supportedCapabilities"), adCapability)
 	base := cmp.Or(str(conn["base_dn"]), wholeDirectory(root))
 	if base == "" {
-		return checks, nil, nil
+		return checks, nil, nil, says
 	}
-	ad := isAD(conn) || (root != nil && hasFold(root.GetAttributeValues("supportedCapabilities"), adCapability))
+	ad := isAD(conn) || says
 
 	counts = map[string]any{}
 	queries := ldapCounts
@@ -93,9 +95,9 @@ func ldapChecks(c ldapReader, conn map[string]any) (checks []any, counts map[str
 		} {
 			checks = append(checks, withDetail(p, why))
 		}
-		return checks, counts, capped
+		return checks, counts, capped, says
 	}
-	return append(checks, adProbes(c, conn, base, account)...), counts, capped
+	return append(checks, adProbes(c, conn, base, account)...), counts, capped, says
 }
 
 // reachCheck says which directory was reached and whether the connection is encrypted.

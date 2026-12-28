@@ -294,6 +294,53 @@ func TestAListSaysWhenItWasReadAndHowOftenItIs(t *testing.T) {
 	}
 }
 
+func TestAListTheSystemCutsIsSaidToBeAPart(t *testing.T) {
+	env := standaloneEnv(t)
+	getenv := func(name string) string { return env[name] }
+	directory := stateDir("", getenv)
+	ops := &nodeOps{directory: directory, explicitDir: true, getenv: getenv, log: quietLog()}
+	if _, err := ops.SaveConnection(t.Context(), client.ConnectionEdit{New: true, Name: "staff", Connector: "ldap",
+		Set: map[string]any{"uri": "ldap://ldap.example.org", "bind_dn": "cn=reader,dc=example,dc=org"}, Secrets: map[string]string{"bind_password": "a-secret-password"}}); err != nil {
+		t.Fatal(err)
+	}
+	_, data, err := ops.open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := openIndex(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetStatus(index.Status{Conn: data.Connections[0].ID, Name: "staff", State: index.StateIdle, People: 500, Last: time.Now(),
+		Lists: []index.ListStatus{{Kind: "person", Label: "People", Short: true, Given: 500}}}); err != nil {
+		t.Fatal(err)
+	}
+	look := func() (client.IndexSystem, string) {
+		t.Helper()
+		v, err := ops.IndexStatus(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, out, _ := invoke(t, env, "index", "status")
+		return v.Systems[0], out
+	}
+	sys, out := look()
+	if !sys.Short || sys.Words != "Up to date, but the system gave only a part of its list." || len(sys.Notes) != 1 ||
+		!strings.Contains(sys.Notes[0], "staff gave only 500 under People") || !strings.Contains(sys.Notes[0], "olcSizeLimit") {
+		t.Errorf("%+v", sys)
+	}
+	if !strings.Contains(out, "up to date, only a part given") || !strings.Contains(out, "People: the system gave only 500 and has more") {
+		t.Error(out)
+	}
+	limit := 100_000
+	if _, err := ops.SetIndex(t.Context(), "staff", client.IndexEdit{Limit: &limit}); err != nil {
+		t.Fatal(err)
+	}
+	if sys, out = look(); !strings.HasPrefix(sys.Words, "The limit was changed") || !strings.Contains(out, "not refreshed since the limit was changed") {
+		t.Errorf("after the limit changed: %q, %s", sys.Words, out)
+	}
+}
+
 // Until the first lists are there, a search says that they are still being read.
 func TestFindSaysTheFirstListsAreStillRead(t *testing.T) {
 	env := standaloneEnv(t)
