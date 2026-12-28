@@ -105,7 +105,10 @@ func TestRoutinesRunOnceTheMachineHasAKey(t *testing.T) {
 		if err == nil && len(list) == 1 && list[0].NextWords != "" {
 			// `incentru server status` asks the running server, and says the same.
 			var out bytes.Buffer
-			if err := printServerState(ctx, directory, &out); err != nil || !strings.Contains(out.String(), "  Routines:     1 on, next "+list[0].NextWords+"\n") {
+			var rows statusRows
+			err := rows.addServerState(ctx, "en", directory)
+			rows.print(&out)
+			if err != nil || !strings.Contains(out.String(), "Routines:    1 on, next "+list[0].NextWords+"\n") {
 				t.Fatalf("server status: %v\n%s", err, out.String())
 			}
 			break

@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/InCentru/incentru/internal/service"
+	"github.com/InCentru/incentru/internal/version"
 )
 
 func TestServerCommandsAndTheirMistakes(t *testing.T) {
@@ -64,5 +65,58 @@ func TestServerLogsShowsTheLastLines(t *testing.T) {
 	var out bytes.Buffer
 	if err := tailFile(context.Background(), path, 2, false, &out); err != nil || out.String() != "three\nfour\n" {
 		t.Fatalf("tail = %q, %v", out.String(), err)
+	}
+}
+
+func TestServiceStatusLabelsInstalledVersionUntilServerAnswers(t *testing.T) {
+	st := service.State{Installed: true, Running: true, StateDir: t.TempDir()}
+	for _, tc := range []struct{ locale, installed, live string }{
+		{"en_US.UTF-8", "Installed program: ", "Version:      "},
+		{"ro_RO.UTF-8", "Program instalat: ", "Versiune: "},
+	} {
+		t.Setenv("LC_ALL", tc.locale)
+		var out bytes.Buffer
+		code := printServiceStatus(t.Context(), st, false, &out, os.Getenv)
+		if code != 0 || !strings.Contains(out.String(), tc.installed+version.Version) || strings.Contains(out.String(), tc.live) {
+			t.Fatalf("without a server reply: %d %s", code, out.String())
+		}
+	}
+	t.Setenv("LC_ALL", "en")
+	runningClient(t, st.StateDir)
+	var out bytes.Buffer
+	code := printServiceStatus(t.Context(), st, false, &out, os.Getenv)
+	if code != 0 || !strings.Contains(out.String(), "Version:      "+version.Version) || strings.Contains(out.String(), "Installed program:") {
+		t.Fatalf("with a server reply: %d %s", code, out.String())
+	}
+}
+
+func TestServiceStatusWhenSystemdCannotAnswer(t *testing.T) {
+	st := service.State{Installed: true, StateDir: t.TempDir()}
+	for _, tc := range []struct{ locale, unknown, stopped string }{
+		{"en", "Could not ask systemd", "but it is not running"},
+		{"ro", "Nu s-a putut afla de la systemd", "dar nu rulează"},
+	} {
+		t.Setenv("LC_ALL", tc.locale)
+		var out bytes.Buffer
+		st.RunningUnknown = true
+		code := printServiceStatus(t.Context(), st, false, &out, os.Getenv)
+		if code != 4 || !strings.Contains(out.String(), tc.unknown) || strings.Contains(out.String(), tc.stopped) || strings.Contains(out.String(), "server logs") {
+			t.Fatalf("unknown: %d %s", code, out.String())
+		}
+		out.Reset()
+		st.RunningUnknown = false
+		code = printServiceStatus(t.Context(), st, false, &out, os.Getenv)
+		if code != 3 || !strings.Contains(out.String(), tc.stopped) || !strings.Contains(out.String(), "server logs") {
+			t.Fatalf("stopped: %d %s", code, out.String())
+		}
+	}
+	// A server that answers runs, whatever systemd says.
+	t.Setenv("LC_ALL", "en")
+	runningClient(t, st.StateDir)
+	st.RunningUnknown = true
+	var out bytes.Buffer
+	code := printServiceStatus(t.Context(), st, false, &out, os.Getenv)
+	if code != 0 || !strings.Contains(out.String(), "incentru runs as a service") || strings.Contains(out.String(), "systemd") {
+		t.Fatalf("answering: %d %s", code, out.String())
 	}
 }

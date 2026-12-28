@@ -112,14 +112,15 @@ func linkPort(link string) int {
 
 // ensureClient returns a new link to the Client running on dir, starting the Client when none
 // answers: through the user's service manager where it is installed for the default state
-// directory, otherwise as a process of its own.
+// directory, otherwise as a process of its own. A command root typed on the service's folder never
+// uses the service manager: the Client there is about its user's own folder.
 func ensureClient(ctx context.Context, dir string, explicitDir bool, stderr io.Writer) (string, error) {
 	if link, err := askLink(ctx, dir); err == nil {
 		return link, nil
 	}
 	sys := userService(stderr)
 	started := false
-	if !explicitDir && background.Installed(sys) {
+	if !explicitDir && asOwner == nil && background.Installed(sys) {
 		started = background.Start(sys) == nil
 	}
 	if !started {

@@ -205,6 +205,9 @@ func runAsOwner(dir string, args []string, getenv func(string) string) int {
 		opener.Actions = map[string]func() (bool, error){
 			restartAction: func() (bool, error) { return restartForOwner(dir, os.Stderr) }}
 	}
+	if len(args) > 1 && args[0] == "server" && args[1] == "status" {
+		opener.Actions = map[string]func() (bool, error){runningAction: serviceRunning}
+	}
 	go func() {
 		defer conn.Close()
 		_ = opener.Serve(conn)
@@ -403,7 +406,9 @@ var (
 )
 
 // ownerEnvironment makes this process's environment owner's, and returns what looks a variable up
-// in the environment root typed the command in, with the same home and user.
+// in the environment root typed the command in, with the same home and user. The programs the
+// command starts are told the folder it works in: they could find another one, such as the owner's
+// own. The command itself is not, as it treats a folder somebody chose differently.
 func ownerEnvironment(owner folderOwner) func(string) string {
 	all := map[string]string{}
 	for _, kv := range os.Environ() {
@@ -418,6 +423,9 @@ func ownerEnvironment(owner folderOwner) func(string) string {
 			matches(strings.ToUpper(name), passedOn, passedOnPrefixes) && !matches(name, secret, secretPrefixes)) {
 			_ = os.Setenv(name, v)
 		}
+	}
+	if dir, err := filepath.Abs(owner.Dir); err == nil && owner.Dir != "" {
+		_ = os.Setenv("INCENTRU_STATE_DIR", dir)
 	}
 	return func(name string) string { return all[name] }
 }

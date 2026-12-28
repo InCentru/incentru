@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/i18n"
 )
 
 // serverRelay is `incentru server relay`: with a relay key it lets the apps paired with this
@@ -54,7 +55,7 @@ the next time they reach this server on its own network.
 		if err := clientRequest(ctx, dir, http.MethodGet, "/api/server/relay", &rv); err != nil {
 			return relayFailed(stderr, err)
 		}
-		fmt.Fprintf(stdout, "Reachable from anywhere: %s\n", relayLine(rv))
+		fmt.Fprintf(stdout, "Reachable from anywhere: %s\n", relayLine(i18n.English, rv))
 		return 0
 	case "off":
 		if err := clientSend(ctx, dir, http.MethodDelete, "/api/server/relay", struct{}{}, &rv); err != nil {
@@ -91,15 +92,15 @@ func relayFailed(stderr io.Writer, err error) int {
 }
 
 // relayLine says in one line how the server stands with its relay.
-func relayLine(rv client.RelayView) string {
+func relayLine(lang string, rv client.RelayView) string {
 	switch {
 	case !rv.On:
-		return "off"
+		return i18n.T(lang, "off")
 	case rv.Connected:
-		return fmt.Sprintf("through %s, connected", rv.Host)
+		return i18n.T(lang, "through %s, connected", rv.Host)
 	case rv.Error != "":
-		return fmt.Sprintf("through %s, not connected since %s: %s", rv.Host, rv.Since.Local().Format(time.DateTime), rv.Error)
+		return i18n.T(lang, "through %s, not connected since %s: %s", rv.Host, rv.Since.Local().Format(time.DateTime), rv.Error)
 	default:
-		return fmt.Sprintf("through %s, connecting", rv.Host)
+		return i18n.T(lang, "through %s, connecting", rv.Host)
 	}
 }

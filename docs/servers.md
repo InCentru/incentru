@@ -188,13 +188,15 @@ On Linux and macOS:
 sudo incentru update
 ```
 
-It downloads the latest release, checks its signature, puts it in the state folder and starts the service again. Your systems and settings stay as they are, and so does the installed program. A new version that doesn't start properly in 3 tries is left aside, and the service goes back to the one before. `sudo incentru server status` says which version runs. Commands you type with `sudo` run the new version too.
+It downloads the latest release, checks its signature, puts it in the state folder and starts the service again. Your systems and settings stay as they are, and so does the installed program. A new version that doesn't start properly in 3 tries is left aside, and the service goes back to the one before. Commands you type with `sudo` run the new version too.
+
+`sudo incentru server status` says which version the service runs. Without `sudo` it can only show the version of the installed program, which may be older. The command exits with code 0 when the service runs, 3 when it is stopped or not installed, and 4 when systemd can't be asked, as may happen without `sudo` on a machine without D-Bus.
 
 On Linux, a newer deb or rpm package, or the [install script](install.md#with-a-terminal) run as root, replaces the installed program instead, and starts a running service again. The script installs `/usr/local/bin/incentru`; when the service runs another program, such as the package's `/usr/bin/incentru`, the script leaves the service alone and says how to update it. In a container, get the newest image: see [Run incentru on a NAS or a small server](home-server.md).
 
 ## Your own incentru on the same machine
 
-The service has its own systems and settings. You can also use incentru as yourself on that machine: yours are in `~/.config/incentru`. Commands without `sudo` are about your own. On Linux they say so when the service runs, and how to ask for the service's.
+The service has its own systems and settings. You can also use incentru as yourself on that machine: yours are in `~/.config/incentru`, or in `~/Library/Application Support/incentru` on a Mac. Commands without `sudo` are about your own. On Linux and macOS they say so when the service runs, and how to ask for the service's.
 
 Commands with `sudo` are about the service's systems. On Linux and macOS they run as the service's user, not as root:
 
@@ -203,9 +205,11 @@ Commands with `sudo` are about the service's systems. On Linux and macOS they ru
 - **Files you name are opened with your rights.** `sudo incentru apply -f`, `data export`, `data import`, `--secret-file`, `--openapi`, `--save`, `--pdf` and the like work with files only root can open, such as those in root's home. A file incentru makes there is root's.
 - **Secrets from files** in the file you apply are read with your rights too, when only root can change that file. From standard input, or from a file the service's user can change, they are read with the service's rights.
 
-`server install`, `server uninstall`, `server logs`, `service`, `relay` and `setup` stay root's. For `update`, root only starts the service again.
+`server install`, `server uninstall`, `service`, `relay` and `setup` stay root's, and on Linux `server logs` too. For `update`, root only starts the service again.
 
 An AI tool that root runs on the server works with the service's systems too. `incentru mcp` then runs as the service's user, and the paired app shows what it asks for. The links it gives [open that app](#links-from-an-ai-tool-on-the-server).
+
+On a Mac, `sudo incentru server install` gives what is in the service's folder to the service's user. It follows no link there. It leaves a file that has a second name as it is and names it, because the other name can be outside the folder. When the folder itself or `incentru.env` in it is a link, it stops and says so.
 
 With `--state-dir`, a command that root types runs as the user who owns that folder, in the same way. If it says "permission denied" for a file that root made in the folder before, give the folder back: `sudo chown -R USER FOLDER`.
 

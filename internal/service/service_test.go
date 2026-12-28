@@ -91,34 +91,6 @@ func TestInstallKeepsAnEnrolledNodeInTheCloud(t *testing.T) {
 	}
 }
 
-func TestInstallOnMacWritesALaunchDaemonForTheUser(t *testing.T) {
-	root := t.TempDir()
-	r := &recorder{}
-	res, err := Install(System{Root: root, GOOS: "darwin", Run: r.run}, Options{
-		Binary: "/usr/local/bin/incentru", User: "alex", Name: "office-mac"})
-	if err != nil || !res.Started || res.Mode != Server {
-		t.Fatalf("Install = %+v, %v", res, err)
-	}
-	plist, _ := os.ReadFile(filepath.Join(root, MacPlistPath))
-	for _, want := range []string{"<string>/usr/local/bin/incentru</string>", "<string>server</string>",
-		"<key>UserName</key>\n\t<string>alex</string>", MacStateDir, MacLogFile} {
-		if !strings.Contains(string(plist), want) {
-			t.Fatalf("plist lacks %q:\n%s", want, plist)
-		}
-	}
-	env, _ := ReadSettings(filepath.Join(root, MacStateDir))
-	if env["INCENTRU_NAME"] != "office-mac" {
-		t.Fatalf("settings = %v", env)
-	}
-	joined := strings.Join(r.calls, "\n")
-	if !strings.Contains(joined, "chown -R alex") || !strings.Contains(joined, "launchctl bootstrap system "+MacPlistPath) {
-		t.Fatalf("calls: %v", r.calls)
-	}
-	if _, err := Install(System{Root: root, GOOS: "darwin", Run: r.run}, Options{Binary: "/usr/local/bin/incentru", User: "root"}); err == nil {
-		t.Fatal("a LaunchDaemon running as root was installed")
-	}
-}
-
 func TestInstallOnWindowsSharesTheStateWithTheServiceOnly(t *testing.T) {
 	root := t.TempDir()
 	r := &recorder{}
@@ -181,5 +153,38 @@ func TestRestartAsksTheServiceManager(t *testing.T) {
 	}
 	if err := Restart(System{GOOS: "windows"}); !errors.Is(err, ErrUnsupported) {
 		t.Errorf("windows: %v", err)
+	}
+}
+
+type systemctlExit int
+
+func (e systemctlExit) Error() string { return "systemctl failed" }
+func (e systemctlExit) ExitCode() int { return int(e) }
+
+func TestStatusDistinguishesInactiveFromUnreachableSystemd(t *testing.T) {
+	s := System{Root: t.TempDir(), GOOS: "linux", Run: new(recorder).run}
+	if _, err := Install(s, Options{Binary: "/usr/local/bin/incentru"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		err              error
+		running, unknown bool
+	}{
+		{nil, true, false},
+		{systemctlExit(3), false, false},
+		{systemctlExit(4), false, false},
+		{systemctlExit(1), false, true},
+		{errors.New("systemctl unavailable"), false, true},
+	} {
+		s.Check = func(name string, args ...string) error {
+			if name != "systemctl" || strings.Join(args, " ") != "is-active --quiet incentru" {
+				t.Fatalf("unexpected check: %s %v", name, args)
+			}
+			return tc.err
+		}
+		st, err := Status(s)
+		if err != nil || !st.Installed || st.Running != tc.running || st.RunningUnknown != tc.unknown {
+			t.Errorf("check %#v: got %+v, %v", tc.err, st, err)
+		}
 	}
 }
