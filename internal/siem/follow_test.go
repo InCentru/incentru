@@ -17,6 +17,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/chain"
+	"github.com/InCentru/incentru/internal/records"
 )
 
 // memory is a Sink that keeps what it is sent; it fails while fail is above 0.
@@ -166,7 +167,7 @@ func TestFollowAlerts(t *testing.T) {
 func TestFollowLinesOutOfPlace(t *testing.T) {
 	path := filepath.Join(t.TempDir(), activity.File)
 	// A line from before the log numbered its entries is passed on as is; a torn line after
-	// the numbered ones raises an alert, once.
+	// the numbered ones leaves the chain intact.
 	os.WriteFile(path, []byte(`{"tool":"tool-a","ok":true}`+"\n"), 0o600)
 	record(t, path, activity.MaxSize, 1)
 	f, _ := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
@@ -178,7 +179,7 @@ func TestFollowLinesOutOfPlace(t *testing.T) {
 	if err := fl.Once(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if !eq(out.seqs(), []uint64{0, 1, 0, 0, 2}) || fl.Alerts != 1 {
+	if !eq(out.seqs(), []uint64{0, 1, 2}) || fl.Alerts != 0 {
 		t.Fatalf("sent %v, %d alerts", out.seqs(), fl.Alerts)
 	}
 	out.events = nil
@@ -234,3 +235,114 @@ type locked struct {
 func (l *locked) Send(ev Event) error { l.mu.Lock(); defer l.mu.Unlock(); return l.m.Send(ev) }
 func (l *locked) Close() error        { return nil }
 func (l *locked) n() int              { l.mu.Lock(); defer l.mu.Unlock(); return len(l.m.events) }
+
+func TestFollowAcrossNewLog(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, activity.File)
+	record(t, path, activity.MaxSize, 2)
+	out := &memory{}
+	f := follower(path, filepath.Join(dir, "cursor"), out)
+	send := func(want ...uint64) {
+		t.Helper()
+		if err := f.Once(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if !eq(out.seqs(), want) {
+			t.Fatalf("sent %v, want %v", out.seqs(), want)
+		}
+		out.events = nil
+	}
+	send(1, 2)
+	file, _ := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	file.WriteString("{")
+	file.Close()
+	send()
+	record(t, path, activity.MaxSize, 2)
+	send(3, 4)
+	if f.Alerts != 0 {
+		t.Fatal(f.Alerts)
+	}
+	record(t, path, activity.MaxSize, 3)
+	raw := mustRead(t, path)
+	raw = bytes.Replace(raw, []byte(`"seq":5,`), []byte(`"seq":5,"hidden":1,`), 1)
+	split := bytes.Index(raw, []byte(`{"seq":6`))
+	os.WriteFile(path+".1", raw[:split], 0600)
+	os.WriteFile(path, raw[split:], 0600)
+	if _, err := records.All[0].StartNew(dir); err != nil {
+		t.Fatal(err)
+	}
+	record(t, path, activity.MaxSize, 1)
+	send(5, 0, 6, 7, 8, 9)
+	if f.Alerts != 1 {
+		t.Fatalf("got %d alerts", f.Alerts)
+	}
+	f = follower(path, f.CursorFile, out)
+	send()
+}
+
+func TestFollowDoesNotReadOtherFiles(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, activity.File)
+	other := filepath.Join(dir, "other")
+	record(t, other, activity.MaxSize, 1)
+	for _, name := range []string{"other", "../activity-until-2026-01-02.log", other} {
+		os.Remove(path)
+		note := &activity.Entry{Restart: &chain.Restart{File: name}}
+		if err := chain.Append(path, activity.MaxSize, note); err != nil {
+			t.Fatal(err)
+		}
+		out := &memory{}
+		if err := follower(path, "", out).Once(context.Background()); err != nil || len(out.events) != 1 {
+			t.Fatalf("%v: %v", name, err)
+		}
+	}
+}
+
+func TestFollowAcrossRestartedNumbers(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, activity.File)
+	record(t, path, activity.MaxSize, 5)
+	out := &memory{}
+	f := follower(path, filepath.Join(dir, "cursor"), out)
+	if err := f.Once(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	out.events = nil
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file.WriteString("{\"tool\":\"old\"}\n")
+	file.Close()
+	record(t, path, activity.MaxSize, 2)
+	if _, err := records.All[0].StartNew(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Once(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !eq(out.seqs(), []uint64{0, 0, 0, 1, 2, 3}) || f.Alerts != 2 {
+		t.Fatalf("sent %v with %d alerts", out.seqs(), f.Alerts)
+	}
+	out.events = nil
+	if err := follower(path, f.CursorFile, out).Once(context.Background()); err != nil || len(out.events) != 0 {
+		t.Fatal(err, out.seqs())
+	}
+}
+
+func TestFollowAFragmentBeforeAGap(t *testing.T) {
+	path := filepath.Join(t.TempDir(), activity.File)
+	record(t, path, activity.MaxSize, 3)
+	lines := bytes.Split(mustRead(t, path), []byte("\n"))
+	lines[1] = []byte("{")
+	os.WriteFile(path, bytes.Join(lines, []byte("\n")), 0600)
+	out := &memory{}
+	f := follower(path, "", out)
+	if err := f.Once(context.Background()); err != nil || f.Alerts != 2 {
+		t.Fatal(err, f.Alerts)
+	}
+	out.events = nil
+	if err := f.Once(context.Background()); err != nil || len(out.events) != 0 {
+		t.Fatal(err, out.seqs())
+	}
+}

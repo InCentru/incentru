@@ -129,7 +129,7 @@ func TestTornLine(t *testing.T) {
 	f.Close()
 	appendN(t, path, 1<<20, 4, 2)
 	rep := check(t, path)
-	if rep.Break == nil || rep.Break.Line != 4 || rep.Break.Problem != "cannot be read" {
+	if !rep.Intact() || len(rep.Cut) != 1 || rep.Cut[0].Line != 4 || rep.Cut[0].After != 3 {
 		t.Fatalf("break = %+v", rep.Break)
 	}
 	if rep.Last != 5 || rep.Entries != 5 {
@@ -190,5 +190,116 @@ func TestLines(t *testing.T) {
 	}
 	if len(got) != 12 || got[0] != 1 || got[11] != 12 || len(files) != 2 || files[0] != "r.log.1" {
 		t.Fatalf("seqs %v from %v", got, files)
+	}
+}
+
+func TestCutWrites(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "r.log")
+	appendN(t, path, 1<<20, 1, 3)
+	raw, _ := os.ReadFile(path)
+	if err := os.WriteFile(path, bytes.TrimSuffix(raw, []byte("\n")), 0600); err != nil {
+		t.Fatal(err)
+	}
+	appendN(t, path, 1<<20, 4, 1)
+	if r := check(t, path); !r.Intact() || r.Last != 4 || len(r.Cut) != 0 {
+		t.Fatal(r)
+	}
+	ls := lines(t, path)
+	write(t, path, append(ls, []byte("{"), []byte("{")))
+	if r := check(t, path); !r.Intact() || len(r.Cut) != 2 || r.Cut[1].After != 4 {
+		t.Fatal(r)
+	}
+	appendN(t, path, 1<<20, 5, 1)
+	if r := check(t, path); !r.Intact() || len(r.Cut) != 2 || r.Last != 5 {
+		t.Fatal(r)
+	}
+	if _, err := StartNew(path, nil); err == nil {
+		t.Fatal("set an intact log aside")
+	}
+}
+
+func TestStartNew(t *testing.T) {
+	for _, kind := range []string{"changed", "gap", "unreadable", "unnumbered", "restarted", "start"} {
+		t.Run(kind, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "r.log")
+			appendN(t, path, 1<<20, 1, 6)
+			ls := lines(t, path)
+			switch kind {
+			case "changed":
+				ls[1] = bytes.Replace(ls[1], []byte(`"n":2`), []byte(`"n":9`), 1)
+			case "gap":
+				ls = append(ls[:1:1], ls[2:]...)
+			case "unreadable":
+				ls[1] = []byte("{")
+			case "unnumbered":
+				ls = append(append(ls[:1:1], []byte(`{"n":0}`)), ls[1:]...)
+			case "restarted":
+				ls = append(ls[:2:2], ls...)
+			case "start":
+				ls[0] = []byte(`{"seq":1,"prev":"unknown"}`)
+			}
+			write(t, path+".1", ls[:2])
+			write(t, path, ls[2:])
+			r := check(t, path)
+			if r.Intact() || r.Break.Kind != kind || r.Following < 3 || len(r.Cut) != 0 {
+				t.Fatalf("%+v, %+v", r, r.Break)
+			}
+			name, err := ArchiveName(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			taken := filepath.Join(filepath.Dir(path), name+".1")
+			write(t, taken, [][]byte{[]byte("existing")})
+			old, err := StartNew(path, func(note Restart) Linked {
+				if note.Kind != kind || note.Entries != r.Lines || !IsArchive("r.log", note.File) {
+					t.Fatal(note)
+				}
+				return &line{N: 7}
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.HasSuffix(old, "-2.log") || string(lines(t, taken)[0]) != "existing" || !bytes.Equal(bytes.Join(append(lines(t, old+".1"), lines(t, old)...), nil), bytes.Join(ls, nil)) {
+				t.Fatal(old)
+			}
+			var first Link
+			if json.Unmarshal(lines(t, path)[0], &first) != nil || !first.Follows(r.Head) {
+				t.Fatal(first)
+			}
+			appendN(t, path, 1<<20, 8, 1)
+			if next := check(t, path); !next.Intact() || next.First != r.Last+1 || next.Last != r.Last+2 {
+				t.Fatal(next)
+			}
+		})
+	}
+}
+
+func TestOnlyRotatedFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "r.log")
+	write(t, path+".1", [][]byte{[]byte(`{"seq":1}`), []byte("{}")})
+	old, err := StartNew(path, func(note Restart) Linked { return &line{N: 2} })
+	if err != nil || !strings.HasSuffix(old, ".log.1") {
+		t.Fatal(old, err)
+	}
+	if len(lines(t, old)) != 2 || !check(t, path).Intact() {
+		t.Fatal("missing record")
+	}
+}
+
+func TestArchiveCollisionLeavesBothOriginals(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "r.log")
+	write(t, path+".1", [][]byte{[]byte(`{"seq":1}`)})
+	write(t, path, [][]byte{[]byte("{}")})
+	var taken string
+	_, err := StartNew(path, func(note Restart) Linked {
+		taken = filepath.Join(filepath.Dir(path), note.File) + ".1"
+		write(t, taken, [][]byte{[]byte("existing")})
+		return &line{N: 2}
+	})
+	if err == nil || string(lines(t, taken)[0]) != "existing" || string(lines(t, path)[0]) != "{}" || string(lines(t, path+".1")[0]) != `{"seq":1}` {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(strings.TrimSuffix(taken, ".1")); !os.IsNotExist(err) {
+		t.Fatal("left a partial archive")
 	}
 }

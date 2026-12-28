@@ -14,6 +14,7 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/chain"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/records"
 )
 
 // recordHeads drains out and returns the RecordHeads sent, by record.
@@ -75,5 +76,14 @@ func TestRecordHeadsNameTheHeadWelcomeHeld(t *testing.T) {
 	h = recordHeads(out)["activity"]
 	if h.GetSeq() != 4 || h.GetPreviousSeq() != 3 || h.GetBrokenAt() != 2 {
 		t.Fatalf("after a change: %v", h)
+	}
+
+	if _, err := records.All[0].StartNew(dir); err != nil {
+		t.Fatal(err)
+	}
+	a.maybeSendRecordHeads(now.Add(6*time.Minute), false)
+	h = recordHeads(out)["activity"]
+	if h.GetSeq() != 5 || h.GetFirst() != 5 || h.GetPreviousSeq() != 4 || h.GetBrokenAt() != 0 {
+		t.Fatalf("after setting the log aside: %v", h)
 	}
 }

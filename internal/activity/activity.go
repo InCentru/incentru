@@ -34,13 +34,14 @@ const MaxSize = 1 << 20
 // shows (see package chain).
 type Entry struct {
 	chain.Link
-	Time       time.Time `json:"time"`
-	Tool       string    `json:"tool"`
-	Connection string    `json:"connection,omitempty"`
-	Action     string    `json:"action,omitempty"`
-	Change     bool      `json:"change,omitempty"`
-	DryRun     bool      `json:"dry_run,omitempty"`
-	OK         bool      `json:"ok"`
+	Restart    *chain.Restart `json:"restart,omitempty"`
+	Time       time.Time      `json:"time"`
+	Tool       string         `json:"tool"`
+	Connection string         `json:"connection,omitempty"`
+	Action     string         `json:"action,omitempty"`
+	Change     bool           `json:"change,omitempty"`
+	DryRun     bool           `json:"dry_run,omitempty"`
+	OK         bool           `json:"ok"`
 	// Refused is set when incentru did not run the call because it would have carried values to
 	// a connection they did not come from.
 	Refused bool `json:"refused,omitempty"`
@@ -249,6 +250,9 @@ func Summarise(entries []Entry) Summary {
 	s := Summary{Tools: []ToolSummary{}}
 	idx := map[string]int{}
 	for _, e := range entries {
+		if e.Restart != nil {
+			continue
+		}
 		if e.Reveal != "" {
 			s.Reveals++
 			s.Revealed += e.Revealed
@@ -287,6 +291,8 @@ func Describe(line []byte) string {
 	}
 	parts := []string{e.Time.UTC().Format("2006-01-02 15:04 UTC"), e.Tool}
 	switch {
+	case e.Restart != nil:
+		parts = append(parts, e.Restart.String())
 	case e.Reveal != "":
 		parts = append(parts, "reveal")
 	default:
