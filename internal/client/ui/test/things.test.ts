@@ -34,6 +34,7 @@ const settle = async () => {
   flushSync();
 };
 const button = (words: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === words);
+Element.prototype.scrollIntoView ??= () => {}; // jsdom has none
 afterEach(() => vi.unstubAllGlobals());
 
 test("a list shows its counts, its things with those to look at first, and undoes one or an outcome", async () => {
