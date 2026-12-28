@@ -38,6 +38,7 @@ import (
 	"cel.dev/cel-go/ext"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
@@ -1257,6 +1258,17 @@ func (helperLib) CompileOptions() []cel.EnvOption {
 				}))),
 		cel.Function("text", cel.Overload("text_dyn", []*cel.Type{dyn}, cel.StringType,
 			cel.UnaryBinding(func(v ref.Val) ref.Val { return types.String(textOf(v)) }))),
+		cel.Function("signs",
+			cel.Overload("signs_string", []*cel.Type{cel.StringType}, cel.ListType(cel.StringType),
+				cel.UnaryBinding(func(v ref.Val) ref.Val {
+					return types.NewStringList(types.DefaultTypeAdapter, masking.Signs(textOf(v)))
+				})),
+			cel.Overload("signs_string_string", []*cel.Type{cel.StringType, cel.StringType}, cel.ListType(cel.StringType),
+				cel.BinaryBinding(func(login, name ref.Val) ref.Val {
+					value := textOf(login)
+					signs := append(masking.Signs(value), masking.DisplaySigns(value, textOf(name))...)
+					return types.NewStringList(types.DefaultTypeAdapter, signs)
+				}))),
 		cel.Function("present", cel.Overload("present_dyn", []*cel.Type{dyn}, cel.BoolType,
 			cel.UnaryBinding(func(v ref.Val) ref.Val {
 				switch x := v.(type) {

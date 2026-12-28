@@ -31,6 +31,7 @@ contract](connector-contract.md) describes the rest of the file.
 | 18 | Language 17, plus `ref` in an entry of the [index](#index), and `title` and `ref` as the `x-field` of an [action's input](connector-contract.md#the-form-of-an-action). |
 | 19 | Language 18, plus `within` in an entry of the [index](#index), and `x-within` in an [action's input](connector-contract.md#the-form-of-an-action). |
 | 20 | Language 19, plus [`says`](#says-the-change-in-one-sentence) on actions: the change in one sentence for the person who decides. |
+| 21 | Language 20, plus [`signs`](#signs-of-a-spam-sign-up) for possible signs of a spam sign-up. |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:
@@ -43,7 +44,7 @@ A module written in a newer language than the incentru that reads it is refused 
 it needs:
 
 ```text
-the module is written in declarative language 21, and this incentru reads declarative languages 1 to 20: update incentru to run it (this is incentru 0.5.0)
+the module is written in declarative language 22, and this incentru reads declarative languages 1 to 21: update incentru to run it (this is incentru 0.5.0)
 ```
 
 Write a module in the lowest language that has what it needs, so that older incentru releases can
@@ -244,6 +245,24 @@ Header names in `headers` are lower case. Beside CEL's own functions, expression
 `toJSON`, `truthy`, `htmlText`, `textPart`, `odataQuote`, `host`, `origin`, `probe` and `asList`
 (a list as it is, a single value as a list of one, null as an empty list). The bundled modules in
 [`internal/connector/modules`](../internal/connector/modules) use them.
+
+### Signs of a spam sign-up
+
+With `"language": 21`, a task can show possible signs of spam in a column of `show.columns`:
+
+```json
+{"label": "Signs", "value": "signs(row.login, text(get(row, 'display_name'))).join(', ')"}
+```
+
+- `signs(value)` takes a string and returns `["promotional word"]` or an empty list. For an
+  email address it checks only the part before the `@`. It never returns the word it found.
+- `signs(login, displayName)` checks the login and adds `no display name` if the second string
+  is blank, or `display name is the login` if the two match after trimming spaces. The example
+  treats a missing or null display name as blank. Use the one-argument form when the system
+  does not supply display names.
+
+The example joins the labels with commas and leaves the column blank when there are none.
+These are [hints](masking.md#hidden-with-hints), not proof of spam.
 
 ### Working with large lists
 

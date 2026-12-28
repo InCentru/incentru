@@ -151,6 +151,21 @@ func TestAStepThatReadsNowNeedsLanguage14(t *testing.T) {
 	}
 }
 
+func TestSignUpSignsNeedLanguage21(t *testing.T) {
+	for expr, want := range map[string]int{
+		"signs(row.login)":                       SignsLanguage,
+		"signs (row.login, row.name).join(', ')": SignsLanguage,
+		"'signs(row.login)'":                     TasksLanguage,
+		"row.signs":                              TasksLanguage,
+	} {
+		step := Step{Show: &StepShow{Columns: []ShowColumn{{Value: expr}}}}
+		m := Module{Tasks: []Task{{Steps: []Step{step}}}}
+		if need, _ := m.LanguageNeeded(); need != want {
+			t.Errorf("%s needs language %d, want %d", expr, need, want)
+		}
+	}
+}
+
 func TestChangingTeamNeedsLanguage15(t *testing.T) {
 	module := func(language, step string) string {
 		return `{"key":"x","language":` + language + `,` + taskActions + `,"tasks":[{"key":"a","title":"t","recipe":"changing_team","steps":[` + step + `]}]}`

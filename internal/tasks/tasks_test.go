@@ -23,7 +23,7 @@ import (
 	"github.com/InCentru/incentru/internal/secrets"
 )
 
-const testModule = `{"contract":1,"key":"dir","name":"Example Directory","kind":"builtin","version":"1","language":9,
+const testModule = `{"contract":1,"key":"dir","name":"Example Directory","kind":"builtin","version":"1","language":21,
 "actions":{
   "find":{"read_only":true},
   "status":{"read_only":true},
@@ -81,7 +81,9 @@ const testModule = `{"contract":1,"key":"dir","name":"Example Directory","kind":
       "input":{"group":"item","member":"input.person.id"}},
      {"key":"gone","title":"Delete the account","action":"delete","input":{"id":"input.person.id"},"wait_days":30}]},
   {"key":"count","title":"Count accounts","recipe":"report","steps":[
-     {"key":"list","title":"List accounts","action":"list","show":{"label":"Accounts","rows":"out.items","columns":[{"label":"Name","value":"row.name"}]}}]}
+     {"key":"list","title":"List accounts","action":"list","show":{"label":"Accounts","rows":"out.items","columns":[{"label":"Name","value":"row.name"},
+     {"label":"Signs","value":"signs(text(get(row, 'login'))).join(', ')"},
+     {"label":"Sign-up signs","value":"signs(text(get(row, 'login')), text(get(row, 'display_name'))).join(', ')"}]}}]}
 ]}`
 
 type fakeConn struct{ m *contract.Module }
@@ -302,6 +304,27 @@ func TestAReportShowsItsResultsAtOnce(t *testing.T) {
 	res := p.Results()
 	if !p.Report || len(res) != 1 || len(res[0].Rows) != 2 || res[0].Rows[1][0] != "Jonas Berg" {
 		t.Fatalf("report: %v %+v", p.Report, res)
+	}
+}
+
+func TestReportColumnsShowOnlySignUpSigns(t *testing.T) {
+	e, f := newEngine(t, nil)
+	f.outs["list"] = map[string]any{"items": []any{
+		map[string]any{"name": "First", "login": "promo2207", "display_name": " promo2207 "},
+		map[string]any{"name": "Second", "login": "jane@casino.example", "display_name": "Jane"},
+		map[string]any{"name": "Third", "login": "lee"},
+	}}
+	p, err := e.Plan(context.Background(), "recipe:report", Request{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := [][]string{
+		{"First", "promotional word", "promotional word, display name is the login"},
+		{"Second", "", ""},
+		{"Third", "", "no display name"},
+	}
+	if got := p.Results(); len(got) != 1 || !reflect.DeepEqual(got[0].Rows, want) {
+		t.Fatalf("report: %+v", got)
 	}
 }
 

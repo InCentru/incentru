@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Connectors can show possible signs of spam in a report.** The [`signs` function](docs/connector-language.md#signs-of-a-spam-sign-up)
+  in language 21 checks for promotional words and can compare a display name with a login. It gives only the signs,
+  keeping the matched word private.
+
 - **Find says when a system gave only a part of its list.** Some directories give an account at most 500 entries. Find,
   the system's page and `incentru index status` now say so, with the number, and the page says what to ask whoever manages
   the directory for. **Who has access** does not take the people who were not given for people who left.
