@@ -36,6 +36,59 @@ func (st Stage) Place(path []string) *Shape {
 	return nil
 }
 
+// QueryOf is the grammar of the stage's detail with the key (contract.WordQuery), or "".
+func (st Stage) QueryOf(key string) string { return queryOf(st.Def, key) }
+
+// AllStages are the task's stages, those of a block after the block's own.
+func (d Def) AllStages() []Stage { return d.Stages }
+
+// SeenList is what a list step gave as whoever asked for the plan may see it. ok is false when
+// that is no longer known.
+func (p *Plan) SeenList(s *System) (seen any, ok bool) {
+	out, state := s.output()
+	if s.List == nil || state != StateDone {
+		return nil, false
+	}
+	if seen, ok = p.seenOf(s, out); !ok {
+		return nil, false
+	}
+	return withoutHidden(seen), true
+}
+
+// KeepSeen takes over what the list steps of from gave as whoever asked for it may see it. from is
+// the plan a finished run was started from: a run's own copy does not hold that.
+func (p *Plan) KeepSeen(from *Plan) {
+	if len(p.Systems) != len(from.Systems) {
+		return
+	}
+	for i, s := range from.Systems {
+		p.Systems[i].listSeen = s.listSeen
+	}
+}
+
+// HiddenWord stands for a value that is hidden and has no placeholder.
+const HiddenWord = "[hidden]"
+
+func withoutHidden(v any) any {
+	switch x := v.(type) {
+	case hidden:
+		return HiddenWord
+	case []any:
+		out := make([]any, len(x))
+		for i, y := range x {
+			out[i] = withoutHidden(y)
+		}
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, y := range x {
+			out[k] = withoutHidden(y)
+		}
+		return out
+	}
+	return v
+}
+
 // ListThing is the shape of a thing in a list an earlier step gave, or nil.
 func (st Stage) ListThing(step, list string) *Shape {
 	return st.sees.steps[step].thing(splitPath(list))

@@ -183,6 +183,9 @@ func (s *server) picksHidden(d tasks.Def) bool {
 	if s.fillsHidden(d) {
 		return true
 	}
+	if d.Version2() {
+		return s.tellsHidden(d, nil)
+	}
 	for _, st := range d.Stages {
 		if st.Each == nil {
 			continue
@@ -319,9 +322,11 @@ func (s *server) writeJob(args map[string]any) (run, answer map[string]any, err 
 	if w.Filled > 0 && s.cfg.Locks.NoReveal {
 		return nil, refuse(noValuesKept), nil
 	}
+	tells := d.Version2() && s.tellsHidden(d, nil)
 	if t, w.OnlyUser, answer, err = s.fillJob(t, d); answer != nil || err != nil {
 		return nil, answer, err
 	}
+	w.OnlyUser = w.OnlyUser || tells
 	if contract.CheckOwnTask(t) != nil {
 		return nil, nil, invalid("the job: a value behind a placeholder cannot be used where it stands")
 	}
@@ -437,6 +442,9 @@ func (s *server) mayUse(d tasks.Def) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if d.Version2() {
+		return s.mayUse2(d, data), nil
+	}
 	for _, st := range d.Stages {
 		for _, k := range slices.Sorted(maps.Keys(st.Input)) {
 			v := st.Input[k]
@@ -522,6 +530,15 @@ func (s *server) fillJob(t contract.OwnTask, d tasks.Def) (out contract.OwnTask,
 		in := maps.Clone(t.Steps[i].Input)
 		for k, v := range in {
 			switch {
+			case v.Formula != "":
+				if len(masking.Tokens(v.Formula)) > 0 {
+					return t, false, nil, invalid("the job: a formula cannot hold a placeholder: use a text, or let the job ask for the value")
+				}
+			case v.Text != "":
+				if v.Text, answer, err = fillText(v.Text, st.QueryOf(k), func(tok string) (any, map[string]any, error) { return reveal(st, tok) }); err != nil || answer != nil {
+					return t, false, answer, err
+				}
+				in[k] = v
 			case v.Always != nil:
 				if v.Always, answer, err = reveal(st, v.Always); err != nil || answer != nil {
 					return t, false, answer, err
@@ -540,6 +557,24 @@ func (s *server) fillJob(t contract.OwnTask, d tasks.Def) (out contract.OwnTask,
 			}
 		}
 		t.Steps[i].Input = in
+		t.Steps[i].If = slices.Clone(t.Steps[i].If)
+		for j, c := range t.Steps[i].If {
+			if full := s.table.Reveal(c.Value); !reflect.DeepEqual(full, c.Value) {
+				onlyUser = true
+				t.Steps[i].If[j].Value = plainNumbers(full)
+			}
+		}
+		if l := t.Steps[i].List; l != nil {
+			copied := *l
+			copied.Where = slices.Clone(l.Where)
+			for j, w := range copied.Where {
+				if full := s.table.Reveal(w.Value); !reflect.DeepEqual(full, w.Value) {
+					onlyUser = true
+					copied.Where[j].Value = plainNumbers(full)
+				}
+			}
+			t.Steps[i].List = &copied
+		}
 		if each := t.Steps[i].Each; each != nil {
 			copied := *each
 			copied.Where = slices.Clone(each.Where)
@@ -624,6 +659,9 @@ func (s *server) carry(to string, real, seen any) bool {
 // field that is sent as it is comes back as its placeholder.
 func (s *server) learn(p *tasks.Plan) {
 	for _, sys := range p.Systems {
+		if sys.List != nil {
+			continue // it gives what earlier steps gave
+		}
 		for _, st := range sys.Steps {
 			for _, it := range st.Items {
 				if it.Out != nil {
@@ -667,7 +705,7 @@ func (s *server) jobResult(p *tasks.Plan, r *tasks.Run, results map[string][]str
 		if sys.Off || sys.LeftOut != nil {
 			why := "left out"
 			if !sys.Off {
-				why = "nothing to do: nothing came from an earlier step, or a person or thing is not in this system"
+				why = "nothing to do: nothing came from an earlier step, a condition does not hold, or a person or thing is not in this system"
 			}
 			steps = append(steps, map[string]any{"step": sys.Stage, "state": why})
 			continue
@@ -681,6 +719,9 @@ func (s *server) jobResult(p *tasks.Plan, r *tasks.Run, results map[string][]str
 				continue
 			}
 			m := map[string]any{"step": sys.Stage, "state": st.State}
+			if sys.List != nil && st.Later {
+				m["state"] = "worked out when it runs"
+			}
 			if !sys.Action {
 				m["part"], m["connection"] = st.Key, sys.Conn
 			}
@@ -729,6 +770,14 @@ func (s *server) jobResult(p *tasks.Plan, r *tasks.Run, results map[string][]str
 				s.taintedBy(&conns[i], rep, &taint)
 				m["output"] = asJSON(text)
 			}
+			if wanted && sys.List != nil && len(outs) > 0 {
+				if out := s.listResult(sys, p, fields); out != nil {
+					m["output"] = out
+				} else {
+					m["note"] = userSees
+				}
+				s.taintedByReads(p, conns, &taint)
+			}
 			steps = append(steps, m)
 		}
 	}
@@ -763,7 +812,7 @@ func (s *server) jobProblem(conn *local.Connection, sys *tasks.System, it *tasks
 	if text == "" {
 		return ""
 	}
-	if slices.ContainsFunc(sys.Given, func(g tasks.Given) bool { return g.From != nil || g.Item != "" }) {
+	if slices.ContainsFunc(sys.Given, func(g tasks.Given) bool { return g.From != nil || g.Item != "" || g.Text != "" || g.Formula != "" }) {
 		return userSees
 	}
 	shown, _, _ := s.maskDetail(conn, text)

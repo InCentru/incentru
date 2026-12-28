@@ -301,9 +301,8 @@ func placeOf(e ast.Expr, vars map[string][]string) ([]string, bool) {
 	return nil, false
 }
 
-// add notes that the formula reads the path. in says it does through the name of a macro, which
-// has noted all of what it goes through already.
-func (w *formulaWalk) add(path []string, size, in bool) {
+// add notes that the formula reads the path.
+func (w *formulaWalk) add(path []string, size bool) {
 	named := slices.DeleteFunc(slices.Clone(path), func(k string) bool { return k == element })
 	switch {
 	case path[0] == NameToday && len(path) > 1:
@@ -317,7 +316,7 @@ func (w *formulaWalk) add(path []string, size, in bool) {
 		w.f.fill = append(w.f.fill, path)
 	}
 	r := Named{Path: named, Size: size}
-	if !in && !slices.ContainsFunc(w.f.Refs, func(x Named) bool { return x.Size == r.Size && slices.Equal(x.Path, r.Path) }) {
+	if !slices.ContainsFunc(w.f.Refs, func(x Named) bool { return x.Size == r.Size && slices.Equal(x.Path, r.Path) }) {
 		w.f.Refs = append(w.f.Refs, r)
 	}
 }
@@ -327,7 +326,7 @@ func (w *formulaWalk) visit(e ast.Expr, vars map[string][]string) {
 		return
 	}
 	if p, ok := placeOf(e, vars); ok {
-		w.add(p, false, w.inMacro(e, vars))
+		w.add(p, false)
 		return
 	}
 	switch e.Kind() {
@@ -384,7 +383,7 @@ func (w *formulaWalk) visitCall(e ast.Expr, vars map[string][]string) {
 	}
 	if name == "size" {
 		if p, ok := placeOf(args[0], vars); ok {
-			w.add(p, true, w.inMacro(args[0], vars))
+			w.add(p, true)
 			e.SetKindCase(w.make.NewCall(e.ID(), "@size", args...))
 			return
 		}
@@ -411,23 +410,6 @@ func valuesWord(counts []int) string {
 	return strings.Join(out, " or ") + " values"
 }
 
-// inMacro says the expression starts from the name of a macro.
-func (w *formulaWalk) inMacro(e ast.Expr, vars map[string][]string) bool {
-	for {
-		switch e.Kind() {
-		case ast.IdentKind:
-			_, ok := vars[e.AsIdent()]
-			return ok
-		case ast.SelectKind:
-			e = e.AsSelect().Operand()
-		case ast.CallKind:
-			e = e.AsCall().Args()[0]
-		default:
-			return false
-		}
-	}
-}
-
 func (w *formulaWalk) visitMacro(m ast.ComprehensionExpr, vars map[string][]string) {
 	if w.loop++; w.loop > maxMacros {
 		w.fail("it goes through lists more than %d times", maxMacros)
@@ -437,14 +419,19 @@ func (w *formulaWalk) visitMacro(m ast.ComprehensionExpr, vars map[string][]stri
 		w.fail("%s already means something else: use another name", pyRepr(m.IterVar()))
 		return
 	}
-	w.visit(m.IterRange(), vars)
+	place, placed := placeOf(m.IterRange(), vars)
+	if placed {
+		w.add(place, true) // of each thing, only what the macro names is read
+	} else {
+		w.visit(m.IterRange(), vars)
+	}
 	inner := make(map[string][]string, len(vars)+2)
 	for k, p := range vars {
 		inner[k] = p
 	}
 	inner[m.IterVar()], inner[m.AccuVar()] = nil, nil
-	if p, ok := placeOf(m.IterRange(), vars); ok {
-		inner[m.IterVar()] = append(slices.Clone(p), element)
+	if placed {
+		inner[m.IterVar()] = append(slices.Clone(place), element)
 	}
 	if m.HasIterVar2() {
 		inner[m.IterVar2()] = nil

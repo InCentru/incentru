@@ -417,6 +417,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	if answer := s.checkPlaceholders(given); answer != nil {
 		return answer, nil
 	}
+	if answer := s.worksWithHidden(d, given); answer != nil {
+		return answer, nil
+	}
 	gate := s.orgGate()
 	alwaysApprove := false
 	for _, p := range d.Parts {
@@ -462,6 +465,15 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 				defer s.mu.Unlock()
 			}
 			return s.carry(to, real, seen)
+		}
+	}
+	if d.Version2() {
+		req.Worked = func(seen []any, field string, real any) {
+			if running.Load() {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+			}
+			s.worked(seen, field, real)
 		}
 	}
 	if in, ok := args["inputs"].(map[string]any); ok {
@@ -642,6 +654,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			return nil, err
 		}
 	}
+	if d.Version2() && r.Over() {
+		r.Plan.KeepSeen(plan)
+	}
 	if d.Written != nil {
 		s.noteRun(d)
 		if !r.Over() {
@@ -680,12 +695,18 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 	for _, sys := range p.Systems {
 		ci := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == sys.Conn })
 		m := map[string]any{"connection": sys.Conn}
+		if sys.List != nil {
+			delete(m, "connection")
+		}
 		if sys.Stage != "" {
 			m["step"], m["optional"], m["on"] = "@"+sys.Stage, sys.StageOptional, !sys.Off
 		}
 		if sys.LeftOut != nil {
 			// The reason names the person or record: the AI tool gets it without the name.
 			m["left_out"] = "not run here: a person or record the task needs is not in this system, or not in the place given for it"
+			if p.Version2 {
+				m["left_out"] = "not run here: a condition of the step does not hold, or nothing came from an earlier step"
+			}
 			if p.Task == tasks.PrefixRecipe+contract.RecipeAdmins {
 				m["left_out"] = "this system does not say who is an administrator"
 			}
@@ -806,6 +827,13 @@ const notShown = "not shown: the step uses a value from another system"
 func carries(p *tasks.Plan) map[string]bool {
 	out := map[string]bool{}
 	for _, sys := range p.Systems {
+		if p.Version2 {
+			// A value can come through a list, a text or a formula, so any earlier step counts.
+			out[sys.Stage] = slices.ContainsFunc(p.Systems, func(x *tasks.System) bool {
+				return x.Stage != sys.Stage && (x.Conn != sys.Conn || out[x.Stage]) && sys.TakesFrom(x.Stage)
+			})
+			continue
+		}
 		for _, g := range sys.Given {
 			if g.From != nil && (g.Conn != sys.Conn || out[g.From.Step]) {
 				out[sys.Stage] = true
@@ -828,6 +856,8 @@ func setInTask(sys *tasks.System) map[string]string {
 			out[g.Key] = "from an earlier step"
 		case g.Item != "":
 			out[g.Key] = "from the list it goes through"
+		case g.Text != "", g.Formula != "":
+			out[g.Key] = "worked out by the task"
 		case g.Always != nil, g.DaysAgo != nil:
 			out[g.Key] = "set in the task"
 		}
@@ -1065,6 +1095,26 @@ func (s *server) taintedBy(conn *local.Connection, rep masking.Report, taint **r
 	c, _ := s.cfg.Registry.Get(conn.Connector)
 	if info := (readInfo{conn: conn.Name, outside: c != nil && outsideContent(conn, c), rep: rep}); info.taints() {
 		*taint = &info
+	}
+}
+
+// taintedByReads is taintedBy for what a step made from the outputs of earlier ones.
+func (s *server) taintedByReads(p *tasks.Plan, conns []local.Connection, taint **readInfo) {
+	for _, sys := range p.Systems {
+		i := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == sys.Conn })
+		if i < 0 {
+			continue
+		}
+		for _, st := range sys.Steps {
+			for _, it := range st.Items {
+				if it.Out == nil || *taint != nil {
+					continue
+				}
+				if _, rep, err := s.maskView(&conns[i], []byte(compactJSON(it.Out)), view{}); err == nil {
+					s.taintedBy(&conns[i], rep, taint)
+				}
+			}
+		}
 	}
 }
 

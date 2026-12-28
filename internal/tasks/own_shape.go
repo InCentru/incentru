@@ -82,6 +82,9 @@ func (s *Shape) at(path []string) *Shape {
 	return s
 }
 
+// At is the shape at the path, written as names with dots between them, or nil.
+func (s *Shape) At(path string) *Shape { return s.at(splitPath(path)) }
+
 // thing is the shape of each thing in the list at the path, or nil when there is no list. A plain
 // value in a list is a thing with one field, contract.PlainThing.
 func (s *Shape) thing(path []string) *Shape {

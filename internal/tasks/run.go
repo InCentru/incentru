@@ -736,7 +736,7 @@ func readsOut(specs []contract.Step, key string) bool {
 
 // takesOut says a later step of an own task takes a detail or a list from what s gives.
 func (p *Plan) takesOut(s *System) bool {
-	return s.Stage != "" && slices.ContainsFunc(p.Systems, func(x *System) bool { return x.takesFrom(s.Stage) })
+	return s.Stage != "" && slices.ContainsFunc(p.Systems, func(x *System) bool { return x.TakesFrom(s.Stage) })
 }
 
 // saysUnchanged says an action's output reports that it changed nothing: "changed" is false.

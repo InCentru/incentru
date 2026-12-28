@@ -193,9 +193,9 @@ func (s *System) keepAnswers(e *Engine, sc scope) {
 	}
 }
 
-// takesFrom says a detail, a condition or the list of the step uses what the step with the key
+// TakesFrom says a detail, a condition or the list of the step uses what the step with the key
 // gave.
-func (s *System) takesFrom(key string) bool {
+func (s *System) TakesFrom(key string) bool {
 	if s.Each != nil && s.Each.Step == key {
 		return true
 	}
@@ -303,8 +303,8 @@ func (p *Plan) may(x both, s *System) error {
 }
 
 // result is a value a text or a formula made from the values read. When one of them is hidden, so
-// is the result.
-func (sc scope) result(real any, field string, read []both) both {
+// is the result. fixed are the texts of the formula itself, which are not.
+func (sc scope) result(real any, field string, read []both, fixed []string) both {
 	var seen []any
 	for _, x := range read {
 		if x.hides() {
@@ -315,9 +315,29 @@ func (sc scope) result(real any, field string, read []both) both {
 		return both{real, real}
 	}
 	if sc.p.worked != nil {
-		sc.p.worked(seen, field, real)
+		tellWorked(real, func(v any) {
+			if text, ok := v.(string); !ok || !slices.Contains(fixed, text) {
+				sc.p.worked(seen, field, v)
+			}
+		})
 	}
 	return both{real, hidden{}}
+}
+
+// tellWorked visits the plain values in v, but for yes and no.
+func tellWorked(v any, visit func(any)) {
+	switch x := v.(type) {
+	case []any:
+		for _, y := range x {
+			tellWorked(y, visit)
+		}
+	case map[string]any:
+		for _, k := range sortedKeys(x) {
+			tellWorked(x[k], visit)
+		}
+	case string, float64:
+		visit(x)
+	}
 }
 
 // text puts together a text with values in it, for the detail g of the system s.
@@ -383,13 +403,13 @@ func (sc scope) text(e *Engine, g Given, s *System) (both, error) {
 			out.WriteString(p.Words)
 			continue
 		}
-		out.WriteString(escaped(g.Query, found[i]))
+		out.WriteString(Escaped(g.Query, found[i]))
 	}
-	return sc.result(out.String(), g.Key, read), nil
+	return sc.result(out.String(), g.Key, read, nil), nil
 }
 
-// escaped is a value as it stands in a text with a grammar of its own.
-func escaped(query, word string) string {
+// Escaped is a value as it stands in a text with a grammar of its own.
+func Escaped(query, word string) string {
 	names := map[string]string{contract.QueryLDAP: "ldap_escape", contract.QueryDN: "dn_escape"}
 	if name := names[query]; name != "" {
 		word, _ = values.ApplyTransforms(word, []string{name})
@@ -444,7 +464,7 @@ func (sc scope) formula(ctx context.Context, e *Engine, g Given, s *System) (bot
 		}
 		return both{}, whyNot(i18n.F("The formula %s cannot be worked out: %s.", i18n.V("“"+cutText(f.Source, 120)+"”"), formulaWhy(err)))
 	}
-	return sc.result(out, g.Key, read), nil
+	return sc.result(out, g.Key, read, f.Texts), nil
 }
 
 // allAt is all that stands at the path, with a list for each list on the way.
@@ -650,6 +670,24 @@ func asDetail(v any, in contract.TaskInput, part Part) any {
 	return as(v, in, part)
 }
 
+// sizeAt is how much the list or the object at the path in v holds. ok is false when there is none.
+func sizeAt(v any, path []string) (n int, ok bool) {
+	for _, k := range path {
+		m, isMap := v.(map[string]any)
+		if !isMap {
+			return 0, false
+		}
+		v = m[k]
+	}
+	switch x := v.(type) {
+	case []any:
+		return len(x), true
+	case map[string]any:
+		return len(x), true
+	}
+	return 0, false
+}
+
 // judge leaves the step out when one of its conditions does not hold. It reports whether one of
 // them waits for a step that has not run yet.
 func (s *System) judge(e *Engine, sc scope, now time.Time) (later bool) {
@@ -667,6 +705,13 @@ func (s *System) judge(e *Engine, sc scope, now time.Time) (later bool) {
 		real, seen := make([]any, len(list)), make([]any, len(list))
 		for i, v := range list {
 			real[i], seen[i] = v.real, v.seen
+		}
+		if n, ok := sizeAt(x.real, rest); ok && (c.Is == contract.WhereEmpty || c.Is == contract.WhereNotEmpty) {
+			// A list or an object has something in it whatever that is, also when it is hidden.
+			real, seen = nil, nil
+			if n > 0 {
+				real, seen = []any{true}, []any{true}
+			}
 		}
 		field := func(v any) any { return map[string]any{contract.PlainThing: v} }
 		if !meets(c.Where(), both{field(real), field(seen)}, now) {
