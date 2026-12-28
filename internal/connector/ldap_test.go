@@ -12,6 +12,16 @@ import (
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
+func TestLDAPExplainsHowToCombineConditions(t *testing.T) {
+	call := Call{Action: "search", Input: map[string]any{"filter": "(objectClass=inetOrgPerson)(sn=Rivera)"}}
+	_, err := (LDAP{}).Invoke(context.Background(), call)
+	e, ok := err.(*Error)
+	if !ok || e.Code != agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT || !e.NoSideEffects ||
+		e.Detail != "" || !strings.Contains(e.Message, "(&(") || strings.Contains(e.Message, "Rivera") {
+		t.Fatalf("invalid filter: %+v", err)
+	}
+}
+
 // A write outside the connection's base_dn is refused before anything is sent.
 func TestLDAPRefusesAWriteOutsideTheBaseDN(t *testing.T) {
 	l := LDAP{Dial: nil}

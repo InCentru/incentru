@@ -475,6 +475,10 @@ func (l LDAP) search(ctx context.Context, conn, in map[string]any) (map[string]a
 	if filter == "" {
 		return nil, invalidf("'filter' is required (escape values with the ldap_escape transform)")
 	}
+	// A compile error can quote part of the filter, including values from a directory.
+	if _, err := ldap.CompileFilter(filter); err != nil {
+		return nil, invalidf("Invalid LDAP filter. To match several conditions, put them inside (&...), for example (&(objectClass=person)(sn=Smith)).")
+	}
 	base, err := baseOf(conn, in)
 	if err != nil {
 		return nil, err

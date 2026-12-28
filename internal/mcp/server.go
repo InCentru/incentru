@@ -630,7 +630,7 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 			c, _ := s.cfg.Registry.Get(conn.Connector)
 			s.reach(&e, conn, c, "")
 		}
-		out, err = s.connectionOp(ctx, t.name, args)
+		out, err = s.connectionOp(ctx, tools, t.name, args)
 	case toolShow:
 		e.Action = t.name
 		out, err = s.showUser(args)
@@ -1052,7 +1052,7 @@ func (s *server) find(args map[string]any) (*local.Connection, error) {
 	return nil, invalid("there is no connection %q on this node; call `connections` to see them", name)
 }
 
-func (s *server) connectionOp(ctx context.Context, op string, args map[string]any) (any, error) {
+func (s *server) connectionOp(ctx context.Context, tools []tool, op string, args map[string]any) (any, error) {
 	conn, err := s.find(args)
 	if err != nil {
 		return nil, err
@@ -1088,7 +1088,48 @@ func (s *server) connectionOp(ctx context.Context, op string, args map[string]an
 		t.Kind = &agentv2.Task_Search{Search: &agentv2.Search{Connector: conn.Connector, Connection: pc,
 			Entity: entity, Query: fmt.Sprint(revealed), Limit: uint32(limit)}}
 	}
+	if op == toolSearch || op == toolDiscover {
+		c, _ := s.cfg.Registry.Get(conn.Connector)
+		if !supports(c, op) {
+			return withCarried(textResult(lookupAdvice(tools, conn.Name, op), true), carried), nil
+		}
+	}
 	return withCarried(s.run(ctx, conn, t, view{}), carried), nil
+}
+
+// lookupAdvice names only reads available on this connection, as listed for this session.
+func lookupAdvice(tools []tool, connection, op string) string {
+	msg := "This connection does not support `" + op + "`."
+	if listed(tools, toolFind) {
+		msg += " Use `find` to look up people and things across connections."
+	}
+	short := listed(tools, toolReadAction)
+	var reads []string
+	for _, t := range tools {
+		if t.conn == nil || t.conn.Name != connection || !t.readOnly || t.blocked != "" {
+			continue
+		}
+		verb, _, _ := strings.Cut(t.action.Key, "_")
+		switch verb {
+		case "find", "search", "list":
+			if short {
+				reads = append(reads, "`"+t.action.Key+"`")
+			} else {
+				reads = append(reads, "`"+t.shown+"`")
+			}
+		}
+	}
+	if len(reads) == 0 {
+		return msg + " Call `connections` to see which actions are available."
+	}
+	msg += " To read directly from this connection, try "
+	if short {
+		msg += "`read_action` with "
+	}
+	if len(reads) == 1 {
+		return msg + reads[0] + "."
+	}
+	return msg + strings.Join(reads[:len(reads)-1], ", ") + " or " + reads[len(reads)-1] + "."
 }
 
 // reveal fills the placeholders in v in for a call to conn. When one would carry a value to a
@@ -1227,7 +1268,7 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 		}
 		input = m
 	}
-	if err := checkInput(t, input); err != nil {
+	if err := checkInput(t, input, args); err != nil {
 		return nil, err
 	}
 	var v view
@@ -1304,7 +1345,7 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 }
 
 // checkInput checks input, given to t, before anything is asked or sent.
-func checkInput(t tool, input map[string]any) error {
+func checkInput(t tool, input, args map[string]any) error {
 	if t.half != "" {
 		switch reads := connector.IsReadOnly(t.c, t.action, input); {
 		case t.half == halfRead && !reads && t.peer != "":
@@ -1318,6 +1359,13 @@ func checkInput(t tool, input map[string]any) error {
 	if !t.readOnly {
 		for _, k := range t.required {
 			if input[k] == nil {
+				if _, misplaced := args[k]; misplaced && t.shown == toolRunAction {
+					fields := strings.Join(t.required, ", ")
+					if len(t.required) == 2 {
+						fields = strings.Join(t.required, " and ")
+					}
+					return invalid("For %s, put %s inside `input`.", t.action.Key, fields)
+				}
 				return invalid("the input of %s needs %s", t.action.Key, k)
 			}
 		}

@@ -13,6 +13,8 @@ import (
 
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
@@ -367,5 +369,46 @@ func TestADryRunOfSeveralSumsWhatItCarried(t *testing.T) {
 	got := sumCarried([][]activity.Carry{{email}, nil, {id, email}})
 	if fmt.Sprint(got) != fmt.Sprint([]activity.Carry{{From: email.From, Kind: "email", N: 2}, id}) || email.N != 1 {
 		t.Fatalf("%+v", got)
+	}
+}
+
+func TestUnsupportedLookupsSuggestAvailableReads(t *testing.T) {
+	cfg := config(&people{}, locks.Locks{})
+	cfg.Registry = connector.Builtin()
+	cfg.Load = func() (local.Data, error) {
+		return local.Data{Connections: []local.Connection{{ID: "c1", Name: "site", Connector: "wordpress"}}}, nil
+	}
+	cfg.Tools, cfg.Index = ToolsShort, &index.Cache{}
+	got := session(t, cfg, initialize,
+		call(2, "search", `{"connection":"site","query":"private-query"}`),
+		call(3, "discover", `{"connection":"site"}`))
+	for id, op := range map[float64]string{2: "search", 3: "discover"} {
+		text, failed := resultText(t, got[id])
+		if !failed || !strings.Contains(text, op) || !strings.Contains(text, "`find`") ||
+			!strings.Contains(text, "`read_action` with `find_users`") || strings.Contains(text, "private-query") {
+			t.Errorf("%s: %s", op, text)
+		}
+	}
+	cfg.Tools, cfg.Index = ToolsAll, nil
+	got = session(t, cfg, initialize, call(2, "discover", `{"connection":"site"}`))
+	if text, failed := resultText(t, got[2]); !failed || !strings.Contains(text, "read_site__find_users") ||
+		strings.Contains(text, "`find`") || strings.Contains(text, "read_action") {
+		t.Errorf("individual reads: %s", text)
+	}
+}
+
+func TestRunActionExplainsWhereToPutModifyFields(t *testing.T) {
+	cfg := config(&people{}, locks.Locks{ApproveChanges: true})
+	cfg.Registry = connector.NewRegistry(connector.LDAP{})
+	cfg.Load = func() (local.Data, error) {
+		return local.Data{Connections: []local.Connection{{ID: "c1", Name: "directory", Connector: "ldap"}}}, nil
+	}
+	cfg.Tools, cfg.Approvals = ToolsShort, approvals(t)
+	got := session(t, cfg, initialize, call(2, "run_action",
+		`{"connection":"directory","action":"modify","input":{},"dn":"cn=Rivera","changes":{}}`))
+	text := errorText(got[2])
+	if !strings.Contains(text, "inside `input`") || !strings.Contains(text, "dn") ||
+		!strings.Contains(text, "changes") || strings.Contains(text, "Rivera") {
+		t.Fatalf("misplaced fields: %s", text)
 	}
 }

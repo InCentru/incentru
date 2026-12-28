@@ -68,7 +68,7 @@ func (s *server) invokeAll(ctx context.Context, t tool, args map[string]any, ent
 		if !ok {
 			return nil, invalid("each of inputs is an object, and number %d is not", i+1)
 		}
-		if err := checkInput(t, in); err != nil {
+		if err := checkInput(t, in, nil); err != nil {
 			return nil, invalid("number %d of inputs: %v", i+1, err)
 		}
 		revealed, refusal, c, err := s.reveal(t.conn, in)

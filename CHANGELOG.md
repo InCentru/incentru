@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Failed calls give more guidance.** When a connection lacks `search` or `discover`, incentru suggests available
+  reads. It also explains how to combine LDAP filter conditions and where to put action fields in `run_action`.
+
 - **Handing out a device by its asset tag says so in one sentence.** The check of “Hand out a laptop” now reads “Give
   Spare laptop 1 to Jonas Berg”. It listed the person and the tag before.
 - **A refund's check says the amount with its currency.** For a WooCommerce order it reads “Send money back for order
