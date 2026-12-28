@@ -224,6 +224,15 @@ func (c Change) sentence(target string) (i18n.Msg, bool) {
 	return i18n.Msg{}, false
 }
 
+// needsName reports whether a sentence needs a name in place of the picked value.
+func needsName(key string, p map[string]any) bool {
+	switch p[contract.WordField] {
+	case contract.FieldTitle, "email", "login":
+		return false
+	}
+	return HoldsID(key, p)
+}
+
 // hole is what fills the part of a sentence named after input h: the name of what the input
 // holds, else its value in words. ok is false when that is empty, or an id without a name.
 func (c Change) hole(h string, in map[string]any, target string) (i18n.Msg, bool) {
@@ -233,7 +242,7 @@ func (c Change) hole(h string, in map[string]any, target string) (i18n.Msg, bool
 			return i18n.Msg{}, false
 		}
 		for k, v := range c.Input {
-			if Text(v) == target && c.name(k) == "" && HoldsID(k, c.action().InputProperty(k)) {
+			if Text(v) == target && c.name(k) == "" && needsName(k, c.action().InputProperty(k)) {
 				return i18n.Msg{}, false
 			}
 		}
@@ -245,7 +254,7 @@ func (c Change) hole(h string, in map[string]any, target string) (i18n.Msg, bool
 	v := in[h]
 	list, many := v.([]any)
 	if !many {
-		if v == nil || Words(v) == "nothing" || HoldsID(h, p) && !strings.Contains(Text(v), "@") {
+		if v == nil || Words(v) == "nothing" || needsName(h, p) && !strings.Contains(Text(v), "@") {
 			return i18n.Msg{}, false
 		}
 		return c.value(p, v), true
@@ -266,7 +275,7 @@ func (c Change) hole(h string, in map[string]any, target string) (i18n.Msg, bool
 		switch {
 		case n != "":
 			parts = append(parts, i18n.V(n))
-		case HoldsID(h, p):
+		case needsName(h, p):
 			return i18n.Msg{}, false
 		default:
 			parts = append(parts, c.value(of, x))

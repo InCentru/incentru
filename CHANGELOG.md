@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Task previews show names, email addresses and logins directly in sentences such as “Assign 4 tickets to Support”.
+
 - **Check a task’s values in one click per system.** Open **Details** to see all the values the task sends.
   The check also shows what the system says undoing the change will do, even with **Details** closed.
 

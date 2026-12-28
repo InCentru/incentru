@@ -84,3 +84,31 @@ func TestDifferentIDsWithTheSameNameRemainDistinct(t *testing.T) {
 		t.Errorf("different accounts shown as equal: %+v", row)
 	}
 }
+
+func TestSentencesUsePickedTitlesEmailsAndLogins(t *testing.T) {
+	d, err := connector.NewDeclarative([]byte(`{"key":"x","kind":"declarative","language":20,"base_url":"conn.base","actions":{"assign":{
+		"input_schema":{"type":"object","properties":{
+			"ticket_ids":{"type":"array","items":{"type":"integer"},"x-kind":"ticket"},
+			"group":{"type":"string","x-kind":"group","x-field":"title"},
+			"login":{"type":"string","x-kind":"person","x-field":"login"},
+			"emails":{"type":"array","items":{"type":"string"},"x-kind":"person","x-field":"email"}}},
+		"preview":{"target":"string(size(input.ticket_ids))","rows":"[]"},
+		"says":[{"if":"text(input.group) != ''","text":"Assign {target} tickets to {group}"},
+			{"text":"Assign to {login} and notify {emails}"}]}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		input map[string]any
+		want  string
+	}{
+		{map[string]any{"group": "Support"}, "Assign 4 tickets to Support"},
+		{map[string]any{"group": "", "login": "alex", "emails": []any{"sam@example.org", "lee@example.org"}}, "Assign to alex and notify sam@example.org, lee@example.org"},
+	} {
+		tc.input["ticket_ids"] = []any{1, 2, 3, 4}
+		got := For(Change{Connector: d, Action: "assign", Input: tc.input}).Does().English()
+		if got != tc.want {
+			t.Errorf("%q, want %q", got, tc.want)
+		}
+	}
+}
