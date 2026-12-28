@@ -105,6 +105,59 @@ func TestSummarizeWithoutUnsupportedOptions(t *testing.T) {
 	}
 }
 
+func TestSummarizeKeepsJSONModeWhenNoOptionIsNamed(t *testing.T) {
+	for _, code := range []int{http.StatusBadRequest, http.StatusUnprocessableEntity} {
+		var calls atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls.Add(1)
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if body["chat_template_kwargs"] != nil || body["reasoning_effort"] != nil {
+				http.Error(w, "extra inputs are not permitted", code)
+				return
+			}
+			if body["response_format"] == nil {
+				t.Error("JSON mode was dropped with the thinking options")
+			}
+			_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"{\"intent\":\"Reset a password\"}"}}]}`)
+		}))
+		d, err := client(t, srv.URL).Summarize("reset please")
+		srv.Close()
+		if err != nil || d.Intent != "Reset a password" || calls.Load() != 2 {
+			t.Errorf("%d: draft = %#v, %v after %d requests", code, d, err, calls.Load())
+		}
+	}
+}
+
+func TestSummarizeStopsAskingAServerThatRefusesEverything(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		http.Error(w, "no such model", http.StatusBadRequest)
+	}))
+	defer srv.Close()
+	_, err := client(t, srv.URL).Summarize("reset please")
+	if err == nil || !strings.Contains(err.Error(), "no such model") || calls.Load() != 3 {
+		t.Fatalf("%v after %d requests", err, calls.Load())
+	}
+}
+
+func TestJSONObjectSkipsThinking(t *testing.T) {
+	for _, tt := range []struct{ name, content, want string }{
+		{"no thinking", `{"a":1}`, `{"a":1}`},
+		{"thinking", `<think>{"b":2}</think>{"a":1}`, `{"a":1}`},
+		{"unfinished thinking", `<think>{"b":2}`, ""},
+		{"only the end of the thinking", "Maybe {\"b\":2}\n</think>\n\n{\"a\":1}", `{"a":1}`},
+		{"thinking without an opening tag or an answer", `Maybe {"b":2}</think>`, ""},
+		{"the tag inside the answer", `{"a":"</think> {"}`, `{"a":"</think> {"}`},
+		{"the tag inside the answer, after thinking", `<think>hm</think>{"a":"</think>"}`, `{"a":"</think>"}`},
+	} {
+		if got := string(jsonObject(tt.content)); got != tt.want {
+			t.Errorf("%s: %q, want %q", tt.name, got, tt.want)
+		}
+	}
+}
+
 func TestSummarizeRetriesOnlyTruncatedAnswers(t *testing.T) {
 	const answer = `{"intent":"Reset a password"}`
 	for _, tt := range []struct {

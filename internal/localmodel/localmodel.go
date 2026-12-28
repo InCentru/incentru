@@ -197,6 +197,12 @@ func (e *statusError) Error() string {
 	return fmt.Sprintf("the model's server answered %d: %s", e.code, detail)
 }
 
+// refused reports whether the server turned the request itself down, as it does over an
+// option it does not know.
+func (e *statusError) refused() bool {
+	return e.code == http.StatusBadRequest || e.code == http.StatusUnprocessableEntity
+}
+
 type chatChoice struct {
 	FinishReason string `json:"finish_reason"`
 	Message      struct {
@@ -223,7 +229,7 @@ func (c *Client) askJSON(ctx context.Context, system, text string, maxTokens int
 	answer, err := c.ask(ctx, body)
 	var bad *statusError
 	for err != nil {
-		if !errors.As(err, &bad) || bad.code != http.StatusBadRequest || !dropUnsupported(body, bad.body) {
+		if !errors.As(err, &bad) || !bad.refused() || !dropUnsupported(body, bad.body) {
 			return "", err
 		}
 		answer, err = c.ask(ctx, body)
@@ -238,20 +244,26 @@ func (c *Client) askJSON(ctx context.Context, system, text string, maxTokens int
 	return answer.Message.Content, nil
 }
 
-// dropUnsupported removes the options named in a rejection. If the server
-// doesn't say which option it refused, try once without any of them.
+// thinkingOptions ask for an answer without thinking: the first is read by vLLM, SGLang, the
+// llama.cpp server and LM Studio, the second by Ollama.
+var thinkingOptions = []string{"chat_template_kwargs", "reasoning_effort"}
+
+// dropUnsupported removes the options a rejection names, and reports whether it removed any. A
+// rejection that names none costs the thinking options first, then JSON mode.
 func dropUnsupported(body map[string]any, reason string) bool {
-	options := []string{"chat_template_kwargs", "reasoning_effort", "response_format"}
 	before := len(body)
-	for _, field := range options {
+	for _, field := range append([]string{"response_format"}, thinkingOptions...) {
 		if strings.Contains(reason, field) {
 			delete(body, field)
 		}
 	}
 	if len(body) == before {
-		for _, field := range options {
+		for _, field := range thinkingOptions {
 			delete(body, field)
 		}
+	}
+	if len(body) == before {
+		delete(body, "response_format")
 	}
 	return len(body) < before
 }
@@ -293,22 +305,37 @@ func (c *Client) ask(ctx context.Context, body map[string]any) (*chatChoice, err
 	return &out.Choices[0], nil
 }
 
-// jsonObject skips leading thinking blocks before looking for an answer.
-// An unfinished block can contain valid JSON that was never meant as the answer.
+// thinkEnd closes the thinking some servers leave in the answer.
+const thinkEnd = "</think>"
+
+// jsonObject finds the JSON object in an answer, past any thinking at its start. Thinking that
+// never ends holds no answer, even when there is JSON in it.
 func jsonObject(content string) []byte {
 	content = strings.TrimSpace(content)
 	for strings.HasPrefix(content, "<think>") {
-		_, rest, ok := strings.Cut(content, "</think>")
+		_, rest, ok := strings.Cut(content, thinkEnd)
 		if !ok {
 			return nil
 		}
 		content = strings.TrimSpace(rest)
 	}
-	start, end := strings.Index(content, "{"), strings.LastIndex(content, "}")
+	obj := braced(content)
+	// Some models' templates open the thinking themselves, so the answer has only its end. An
+	// end inside the object is a value the model copied from the text.
+	if i := strings.LastIndex(content, thinkEnd); i >= 0 &&
+		(!bytes.Contains(obj, []byte(thinkEnd)) || !json.Valid(obj)) {
+		obj = braced(content[i+len(thinkEnd):])
+	}
+	return obj
+}
+
+// braced is s from its first opening brace to its last closing one, or nil.
+func braced(s string) []byte {
+	start, end := strings.Index(s, "{"), strings.LastIndex(s, "}")
 	if start < 0 || end < start {
 		return nil
 	}
-	return []byte(content[start : end+1])
+	return []byte(s[start : end+1])
 }
 
 // fieldsPrompt asks for what fields hold, from their names and descriptions alone.
