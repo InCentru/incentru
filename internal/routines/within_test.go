@@ -59,7 +59,7 @@ func TestARoutineDoesNotStartOnAnIssueOfAnotherRepository(t *testing.T) {
 			t.Errorf("%s: %v, run %+v", name, did, runs[0])
 		}
 		if c.want == "" && (runs[0].TaskRun != "" || runs[0].State != StateBlocked ||
-			runs[0].Did[0].English() != "Did not run Comment on an issue: Broken link is in example/website, not in example/shop.") {
+			runs[0].Did[0].English() != "Did not run Comment on an issue: Broken link is in example/website, not in example/shop. Leave Repository empty or pick the right one.") {
 			t.Errorf("%s: the task started, or does not say why it did not: %+v", name, runs[0])
 		}
 	}

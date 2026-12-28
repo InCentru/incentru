@@ -4,9 +4,13 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
-- **Keep the brackets when passing an id.** If a system returns `[id 5]`, sending just `5` could change someone
-  else's account. Unless the system also showed 5 as a plain id, incentru stops the call. To look up the actual
-  id 5, repeat the same read and use the placeholder it returns for the change.
+- **The number in a placeholder is no longer taken for an id.** When a system's answer holds an id back as `[id 5]`, an
+  AI tool that sent just `5` could change somebody else's account. incentru now refuses such a call and says to send the
+  whole placeholder, also in a list of ids, in a task and in a request to a plain API. An id the system showed as it is
+  still works. To look up the real id 5, the AI tool sends the same read again and uses the placeholder it gets.
+- **A picked issue goes with its project typed by name.** Where a system takes a project by its id, typing its name was
+  refused as another project, and the list of issues to pick from was empty. A name that only one project has now works
+  in both. When the project really is another one, the message says to leave it empty or pick the right one.
 - **The app shows when a waiting step will run.** A run with a step that waits some days, such as the day after someone
   joins, said that changes waited for your OK, with a link to an empty list. It now shows the date and time at the step,
   under **Tasks** and in **Activity**, and the notification of a planned run no longer says "Done." while a step waits.

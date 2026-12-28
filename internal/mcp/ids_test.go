@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
@@ -38,7 +39,7 @@ func TestPlaceholderNumberNeedsARepeatedReadAndNeverChangesAnAccount(t *testing.
 		call(9, "run_action", `{"connection":"crm","action":"remove","dry_run":true,"input":{"id":"1"}}`))
 	for _, i := range []float64{3, 4, 6, 7, 8, 9} {
 		text, bad := resultText(t, got[i])
-		if !bad || !strings.Contains(text, `1 is the number in the placeholder [id 1], not an id. Send the placeholder whole, with its brackets: "[id 1]".`) || strings.Contains(text, "81") {
+		if !bad || !strings.Contains(text, "1 is the number in the placeholders [id 1] and [name 1], not an id. Send the one that stands for what you mean whole, with its brackets.") || strings.Contains(text, "81") {
 			t.Errorf("call %v: %s", i, text)
 		}
 	}
@@ -137,5 +138,132 @@ func TestOnlyIDsInTheFieldsSentCountAsPlain(t *testing.T) {
 	}
 	if text, bad := resultText(t, got[5]); bad || len(records.removed) != 1 {
 		t.Fatal(text)
+	}
+}
+
+const deskModule = `{"key":"people","kind":"declarative","language":20,"base_url":"conn.base","actions":{
+ "find":{"read_only":true,"input_schema":{"type":"object","properties":{"id":{"type":"integer"}}}},
+ "remove":{"input_schema":{"type":"object","properties":{
+  "ticket_ids":{"title":"Tickets","type":"array","items":{"type":"integer"},"x-kind":"ticket"},
+  "reassign_to":{"title":"Give to","type":"integer","x-kind":"person"},
+  "days":{"title":"Days","type":"integer"}}}}}}`
+
+// desk is a session on a system whose first answer is first and every later one {}.
+func desk(t *testing.T, key, module, first string, ran *int, calls ...string) map[float64]map[string]any {
+	t.Helper()
+	cfg := config(&people{}, locks.Locks{})
+	cfg.Tools = ToolsShort
+	cfg.Masking.Schemas = shopClasses{"person_id": {Kind: "id"}}
+	cfg.Masking.Exceptions = []masking.Exception{{Field: "number", Rule: masking.Real}, {Field: "ticket_ids", Rule: masking.Real}, {Field: "total", Rule: masking.Real}}
+	if module != "" {
+		c, err := connector.NewDeclarative([]byte(module))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg.Registry = connector.NewRegistry(c)
+	} else {
+		cfg.Registry = connector.NewRegistry(connector.NewHTTP())
+	}
+	cfg.Load = func() (local.Data, error) {
+		return local.Data{Connections: []local.Connection{{ID: "c1", Name: "crm", Connector: key, Config: map[string]any{"base_url": "https://desk.example.com"}}}}, nil
+	}
+	cfg.Run = func(context.Context, *agentv2.Task) (*agentv2.Result, string) {
+		raw := `{}`
+		if *ran++; *ran == 1 {
+			raw = first
+		}
+		return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: []byte(raw)}}}, ""
+	}
+	items := []any{initialize}
+	for _, c := range calls {
+		items = append(items, c)
+	}
+	return stepSession(t, cfg, items...)
+}
+
+const fivePeople = `{"people":[{"person_id":81},{"person_id":82},{"person_id":83},{"person_id":84},{"person_id":85}],"total":5`
+
+func TestAPlaceholderNumberIsRefusedInAnyInputThatPicksAThing(t *testing.T) {
+	remove := func(id int, input string) string {
+		return call(id, "crm__remove", `{"input":`+input+`}`)
+	}
+	for _, c := range []struct {
+		first   string
+		refused bool
+	}{{fivePeople + `}`, true}, {fivePeople + `,"ticket_ids":[5]}`, false}, {fivePeople + `,"number":5}`, false}} {
+		ran := 0
+		got := desk(t, "people", deskModule, c.first, &ran, call(2, "read_action", `{"connection":"crm","action":"find"}`),
+			remove(3, `{"ticket_ids":[5]}`), remove(4, `{"ticket_ids":["900","5"]}`), remove(5, `{"reassign_to":5}`),
+			call(6, "crm__remove", `{"inputs":[{"reassign_to":900},{"reassign_to":"5"}]}`), remove(7, `{"days":5}`))
+		if text, _ := resultText(t, got[2]); !strings.Contains(text, "[id 5]") {
+			t.Fatal(text)
+		}
+		for _, i := range []float64{3, 4, 5, 6} {
+			text, bad := resultText(t, got[i])
+			if i == 6 && !c.refused { // several changes in one call wait for an approval, which this machine cannot keep
+				bad = !strings.Contains(text, "several changes in one call always wait")
+			}
+			if bad != c.refused || bad && !strings.Contains(text, `5 is the number in the placeholder [id 5], not an id. Send the placeholder whole, with its brackets: "[id 5]".`) {
+				t.Errorf("%s, call %v: %s", c.first, i, text)
+			}
+		}
+		if text, bad := resultText(t, got[7]); bad {
+			t.Error(text)
+		}
+	}
+}
+
+func TestReadsSentTogetherGoThroughWhenRepeated(t *testing.T) {
+	ran := 0
+	read := func(id int, n string) string {
+		return call(id, "read_action", `{"connection":"crm","action":"find","input":{"id":`+n+`}}`)
+	}
+	got := desk(t, "people", deskModule, fivePeople+`}`, &ran, call(2, "read_action", `{"connection":"crm","action":"find"}`),
+		read(3, "4"), read(4, "5"), read(5, "4"), read(6, "5"), read(7, "5"))
+	for i, refused := range map[float64]bool{3: true, 4: true, 5: false, 6: false, 7: false} {
+		if text, bad := resultText(t, got[i]); bad != refused {
+			t.Errorf("call %v: %s", i, text)
+		}
+	}
+}
+
+func TestAnIDNumberOfSeveralPlaceholdersNamesThemAll(t *testing.T) {
+	ran := 0
+	got := desk(t, "people", deskModule, `{"person_id":81,"name":"Mei Chen","group_id":"g-9"}`, &ran,
+		call(2, "read_action", `{"connection":"crm","action":"find"}`),
+		call(3, "crm__remove", `{"input":{"reassign_to":1}}`))
+	if text, bad := resultText(t, got[3]); !bad || !strings.Contains(text, "the placeholders [id 1] and [name 1] and [group 1], not an id.") {
+		t.Fatal(text)
+	}
+}
+
+func TestAPlaceholderNumberIsRefusedInAPlainRequest(t *testing.T) {
+	ran := 0
+	write := func(id int, input string) string {
+		return call(id, "crm__request", `{"input":`+input+`}`)
+	}
+	got := desk(t, "http", "", fivePeople+`}`, &ran, call(2, "read_action", `{"connection":"crm","action":"request","input":{"path":"/people"}}`),
+		write(3, `{"method":"DELETE","path":"/users/5"}`), write(4, `{"method":"DELETE","path":"/users?user_id=5&page=2"}`),
+		write(5, `{"method":"POST","path":"/roles","json":{"userId":5}}`), write(6, `{"method":"POST","path":"/roles","body":"{\"user_ids\":[5]}"}`),
+		write(7, `{"method":"DELETE","path":"/users","query":{"id":"5"}}`),
+		write(8, `{"method":"DELETE","path":"/rest/api/3/users/[id 5]?days=5"}`), write(9, `{"method":"DELETE","path":"/users/900"}`))
+	for i := float64(3); i <= 9; i++ {
+		text, bad := resultText(t, got[i])
+		if bad != (i < 8) || bad && !strings.Contains(text, "5 is the number in the placeholder [id 5]") {
+			t.Errorf("call %v: %s", i, text)
+		}
+	}
+}
+
+func TestAJobCannotChooseThingsByAPlaceholderNumber(t *testing.T) {
+	cfg, st, j, _ := jobConfig(t)
+	j.users = []any{map[string]any{"name": "Ann"}}
+	got := stepSession(t, cfg, initialize, call(2, "read_site__list_users", `{}`),
+		call(3, "run_task", removeWhere(`{"field":"user_id","is":"is","value":1}`)))
+	if text, bad := resultText(t, got[3]); !bad || !strings.Contains(text, "user_id 1 is the number in the placeholder [name 1]") {
+		t.Fatal(text)
+	}
+	if list, err := st.List(); err != nil || len(list) != 0 || len(j.calls) != 1 {
+		t.Fatalf("calls %v, approvals %v, error %v", j.calls, list, err)
 	}
 }

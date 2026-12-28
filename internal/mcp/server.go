@@ -191,11 +191,13 @@ func Serve(ctx context.Context, r io.Reader, w io.Writer, cfg Config) error {
 }
 
 type server struct {
-	cfg       Config
-	table     *masking.Table
-	plainIDs  map[plainID]bool
-	retryRead string
-	tasks     int
+	cfg   Config
+	table *masking.Table
+	tasks int
+	// plainIDs are the ids the AI tool got in plain, and warnedReads the hashes (callHash) of the
+	// reads refused once for the number of a placeholder.
+	plainIDs    map[plainID]bool
+	warnedReads map[string]bool
 	// client is the name the AI tool gave in initialize.
 	client      string
 	initialized sync.Once

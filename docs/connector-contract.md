@@ -856,7 +856,8 @@ sent, here `row.repository` as `owner/name`:
 
 - Picking the issue fills in the repository. With a repository filled in, only its issues are offered.
 - A picked issue that is not in the repository of the form is refused before anything is sent. So is
-  one whose `within` is empty.
+  one whose `within` is empty. A repository typed by the title that only one thing in its list has
+  counts as that one, and is sent as the value the input takes.
 - A number a person types is sent as they typed it, for the repository in the form.
 - In a list from a file, a number needs the repository too, in a column of its own or the same for
   all the rows. A title that only one issue has is enough on its own.
