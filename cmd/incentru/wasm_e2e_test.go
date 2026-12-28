@@ -106,12 +106,12 @@ func TestWasmSamplesEndToEnd(t *testing.T) {
 	r.wantWrites(1)
 
 	if _, ok := samples["helpdesk-rust"]; ok {
-		ran(t, ai.call("read_helpdesk-rust__search_articles", map[string]any{"input": map[string]any{"search": "sign-in"}}))
 		closeTicket := map[string]any{"input": map[string]any{"id": 2, "note": "Access granted"}}
 		id := held(t, ai.call("helpdesk-rust__close_ticket", closeTicket))
 		r.approve(id)
 		ran(t, ai.call("helpdesk-rust__close_ticket", closeTicket))
 		r.wantWrites(2)
+		ran(t, ai.call("read_helpdesk-rust__search_articles", map[string]any{"input": map[string]any{"search": "sign-in"}}))
 	}
 	ai.close()
 
