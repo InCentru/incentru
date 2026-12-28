@@ -1,0 +1,284 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package tasks
+
+import (
+	"slices"
+	"strings"
+	"sync/atomic"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/values"
+)
+
+// A block is a step that runs several steps for each thing in a list. Every thing is planned
+// before anything changes, and becomes a small run of its own, kept in a file of its own: so what
+// was shown is what runs, a run can stop between two things and go on later, also in another
+// process, and one thing can be undone. Memory holds only the index: a line for each thing.
+
+// Things is what a plan holds of a block.
+type Things struct {
+	// ID names the folder with the things. That of a block inside another one starts with the
+	// folder of the outer block.
+	ID string `json:"id"`
+	// Of is how many things the list has, and Counts how many of them are in each state.
+	Of     int            `json:"of"`
+	Counts map[string]int `json:"counts,omitempty"`
+	// Changes is how many changes will be made, or were, and Conns the connections they are in.
+	Changes int      `json:"changes,omitempty"`
+	Conns   []string `json:"conns,omitempty"`
+	// Digest stands for all that the things will change, in their order.
+	Digest string `json:"digest,omitempty"`
+	// AtOnce is how many things run at the same time.
+	AtOnce int `json:"at_once,omitempty"`
+	// Undo says whether what was changed can be undone: see ListRow.Undo.
+	Undo string `json:"undo,omitempty"`
+
+	// inner are the steps of the first thing, for a sample.
+	inner []*System
+}
+
+// Thing is the line of the index about one thing.
+type Thing struct {
+	N     int    `json:"n"`
+	Name  string `json:"name"`
+	State string `json:"state"`
+	// Why says why the thing cannot be done, was left out or failed; Text is the system's own
+	// words about it.
+	Why  *i18n.Msg `json:"why,omitempty"`
+	Text string    `json:"text,omitempty"`
+	Undo string    `json:"undo,omitempty"`
+	// Changes is how many changes it makes, or made.
+	Changes int `json:"changes,omitempty"`
+}
+
+// The states of a thing. The first ones are those of the check.
+const (
+	ThingWillMake   = "will_make"
+	ThingWillChange = "will_change"
+	// ThingWrong cannot be done: Why says why. It never runs.
+	ThingWrong   = "wrong"
+	ThingRunning = "running"
+	ThingUndoing = "undoing"
+	ThingUndone  = "undone"
+	// ThingNotRun was not reached before the run ended.
+	ThingNotRun = "not_run"
+
+	ThingMade    = contract.EndedMade
+	ThingChanged = contract.EndedChanged
+	ThingAlready = contract.EndedAlready
+	ThingRead    = contract.EndedRead
+	ThingLeftOut = contract.EndedLeftOut
+	ThingFailed  = contract.EndedFailed
+	ThingCheck   = contract.EndedCheck
+)
+
+// ThingStates are the states in the order a person reads them: problems first.
+var ThingStates = []string{ThingWrong, ThingFailed, ThingCheck, ThingRunning, ThingUndoing, ThingWillMake, ThingWillChange, ThingMade, ThingChanged,
+	ThingUndone, ThingNotRun, ThingLeftOut, ThingAlready, ThingRead}
+
+// ThingStateMsg says a state in words.
+func ThingStateMsg(state string) i18n.Msg {
+	switch state {
+	case ThingWillMake:
+		return i18n.F("Will be made")
+	case ThingWillChange:
+		return i18n.F("Will change")
+	case ThingWrong:
+		return i18n.F("Can't be done")
+	case ThingRunning:
+		return i18n.F("In hand")
+	case ThingUndoing:
+		return i18n.F("Being undone")
+	case ThingUndone:
+		return i18n.F("Undone")
+	case ThingNotRun:
+		return i18n.F("Not reached")
+	case ThingMade:
+		return i18n.F("Made")
+	case ThingChanged:
+		return i18n.F("Changed")
+	case ThingAlready:
+		return i18n.F("Already so")
+	case ThingLeftOut:
+		return i18n.F("Nothing to do")
+	case ThingFailed:
+		return i18n.F("Failed")
+	case ThingCheck:
+		return i18n.F("Check it yourself")
+	}
+	return i18n.F("Read")
+}
+
+// todo says the thing still has to run.
+func (t Thing) todo() bool {
+	return t.State == ThingWillMake || t.State == ThingWillChange || t.State == ThingRunning
+}
+
+// ended is what the block says of the thing to later steps.
+func (t Thing) ended() string {
+	switch t.State {
+	case ThingWrong:
+		return ThingFailed
+	case ThingNotRun, ThingUndone, ThingWillMake, ThingWillChange:
+		return ThingLeftOut
+	case ThingRunning, ThingUndoing:
+		return ThingCheck
+	}
+	return t.State
+}
+
+// tally works out the counts of a block from its index.
+func (b *Things) tally(all []Thing) {
+	b.Counts, b.Changes = map[string]int{}, 0
+	can, not := false, false
+	for _, t := range all {
+		b.Counts[t.State]++
+		b.Changes += t.Changes
+		can = can || t.Undo == "yes" || t.Undo == "part"
+		not = not || t.Undo == "no" || t.Undo == "part"
+	}
+	b.Undo = undoWord(can, not)
+}
+
+func undoWord(can, not bool) string {
+	switch {
+	case can && not:
+		return "part"
+	case can:
+		return "yes"
+	case not:
+		return "no"
+	}
+	return ""
+}
+
+// Words say how many of the things are in each state.
+func (b *Things) Words() []i18n.Msg {
+	var out []i18n.Msg
+	for _, s := range ThingStates {
+		if n := b.Counts[s]; n > 0 {
+			out = append(out, i18n.F("%s: %s", ThingStateMsg(s), i18n.V(plainText(float64(n)))))
+		}
+	}
+	return out
+}
+
+// Blocks are the systems of the plan that are blocks.
+func (p *Plan) Blocks() []*System {
+	var out []*System
+	for _, s := range p.Systems {
+		if s.Things != nil {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// HasBlock says the task has a block.
+func (d Def) HasBlock() bool {
+	return slices.ContainsFunc(d.Stages, func(st Stage) bool { return st.Block != nil })
+}
+
+// AllStages are the task's stages, those of a block after the block's own.
+func (d Def) AllStages() []Stage { return allStages(d.Stages) }
+
+func allStages(stages []Stage) []Stage {
+	var out []Stage
+	for _, st := range stages {
+		out = append(out, st)
+		out = append(out, allStages(st.Block)...)
+	}
+	return out
+}
+
+// inside is what the plan of one thing knows of where it is.
+type inside struct {
+	outer scope
+	// key is the key of the block, and folder that of its things.
+	key    string
+	folder string
+	item   both
+}
+
+// scopeWith is what a step of the plan can work with, step being the plan's own steps.
+func (p *Plan) scopeWith(step func(key string) *System) scope {
+	if p.in == nil {
+		return scope{p: p, step: step}
+	}
+	outer := p.in.outer
+	hands := map[string]*both{p.in.key: &p.in.item}
+	for k, x := range outer.hands {
+		hands[k] = x
+	}
+	return scope{p: p, item: &p.in.item, hands: hands, step: func(key string) *System {
+		if s := step(key); s != nil {
+			return s
+		}
+		return outer.step(key)
+	}}
+}
+
+// inner is the plan of one thing of a block of p, still without steps.
+func (p *Plan) inner(sc scope, key string, item both) *Plan {
+	t := &Plan{ID: p.ID, Task: p.Task, Title: p.Title, Created: p.Created, Expires: p.Expires, Version2: true, BySeen: p.BySeen, ByCarry: p.ByCarry}
+	t.adopt(p, sc, key, item)
+	return t
+}
+
+// adopt gives the plan of a thing what is not kept with it.
+func (p *Plan) adopt(from *Plan, sc scope, key string, item both) {
+	p.Inputs, p.Kinds, p.by, p.req, p.prepare = from.Inputs, from.Kinds, from.by, from.req, from.prepare
+	p.seen, p.carry, p.worked, p.form, p.budget, p.store = from.seen, from.carry, from.worked, from.form, from.budget, from.store
+	p.in = &inside{outer: sc, key: key, item: item}
+}
+
+// spend counts n more things of the run, and reports whether they are within its limit.
+func (p *Plan) spend(n int) bool {
+	if p.budget == nil {
+		p.budget = &atomic.Int64{}
+	}
+	return p.budget.Add(int64(n)) <= contract.MaxOwnRun
+}
+
+// thingName is what a person calls a thing of a list.
+func thingName(v any) string {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return cutText(plainText(v), 80)
+	}
+	if inner, ok := m[contract.BlockItem].(map[string]any); ok {
+		return thingName(inner)
+	}
+	keys := append([]string{"name", "title", "display_name", "displayname", "login", "username", "email", "mail", "id"}, sortedKeys(m)...)
+	for _, k := range keys {
+		for _, have := range sortedKeys(m) {
+			if x := m[have]; strings.EqualFold(k, have) && scalar(x) && !empty(x) {
+				return cutText(plainText(x), 80)
+			}
+		}
+	}
+	return ""
+}
+
+// uses says a detail, a condition or a list of the step, or of the steps inside it, takes what the
+// step with the key gave.
+func uses(s contract.OwnStep, key string) bool {
+	reads := func(v contract.OwnValue) bool {
+		return slices.ContainsFunc(v.Reads(), func(r values.Named) bool { return r.Path[0] == values.NameSteps && r.Path[1] == key })
+	}
+	for _, v := range s.Input {
+		if reads(v) {
+			return true
+		}
+	}
+	if slices.ContainsFunc(s.If, func(c contract.OwnCondition) bool { return reads(c.Source()) }) {
+		return true
+	}
+	if l := s.List; l != nil && (l.Step == key || l.In != nil && l.In.Step == key) {
+		return true
+	}
+	return s.Each != nil && (s.Each.Step == key || slices.ContainsFunc(s.Each.Steps, func(x contract.OwnStep) bool { return uses(x, key) }))
+}

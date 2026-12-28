@@ -39,9 +39,6 @@ func (st Stage) Place(path []string) *Shape {
 // QueryOf is the grammar of the stage's detail with the key (contract.WordQuery), or "".
 func (st Stage) QueryOf(key string) string { return queryOf(st.Def, key) }
 
-// AllStages are the task's stages, those of a block after the block's own.
-func (d Def) AllStages() []Stage { return d.Stages }
-
 // SeenList is what a list step gave as whoever asked for the plan may see it. ok is false when
 // that is no longer known.
 func (p *Plan) SeenList(s *System) (seen any, ok bool) {
@@ -105,7 +102,7 @@ func (b *ownBuild) stage2(s contract.OwnStep, in sees) (Stage, *i18n.Msg) {
 	case s.List != nil:
 		return b.listStage(st)
 	case s.Each != nil:
-		return st, note(i18n.F("A block of steps for each thing in a list is not supported yet."))
+		return b.blockStage(st, s)
 	}
 	st, problem := b.target(st, s)
 	if problem != nil {
@@ -161,10 +158,20 @@ func hasFields(item *Shape, fields []string) *i18n.Msg {
 	return nil
 }
 
+// built is the step with the key, at the top or in a block, or nil.
+func (b *ownBuild) built(step string) *Stage {
+	for _, list := range [][]Stage{b.stages, b.inner} {
+		if i := slices.IndexFunc(list, func(s Stage) bool { return s.Key == step }); i >= 0 {
+			return &list[i]
+		}
+	}
+	return nil
+}
+
 // nameOf is the title of the step with the key.
 func (b *ownBuild) nameOf(step string) i18n.Msg {
-	if i := slices.IndexFunc(b.stages, func(s Stage) bool { return s.Key == step }); i >= 0 && b.stages[i].Def.Title != "" {
-		return i18n.M(b.stages[i].Def.Title)
+	if x := b.built(step); x != nil && x.Def.Title != "" {
+		return i18n.M(x.Def.Title)
 	}
 	return i18n.V(step)
 }
@@ -326,7 +333,7 @@ func (b *ownBuild) placed(st Stage, in contract.TaskInput) *i18n.Msg {
 		return nil
 	}
 	if path[0] == values.NameSteps {
-		if i := slices.IndexFunc(b.stages, func(x Stage) bool { return x.Key == path[1] }); i >= 0 && samePlace(contract.OwnStep{Input: st.Input}, in, b.stages[i].Input) {
+		if x := b.built(path[1]); x != nil && samePlace(contract.OwnStep{Input: st.Input}, in, x.Input) {
 			return nil
 		}
 	}

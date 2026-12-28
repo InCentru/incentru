@@ -27,6 +27,15 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   - a step can work on the list an earlier one gave: choose, sort, keep some fields, remove duplicates, group, count and
     add up, or look things up in another list.
 
+  - a step can go through a list, up to 10,000 long, and run several steps for each thing in it, such as find the group,
+    make it when it is missing and add its members.
+
+  A task that goes through a list checks everything first and shows how many will be made, will change, are already so or
+  can't be done. A thing that fails does not stop the others. You can stop the run and go on within 24 hours
+  (`incentru tasks stop` and `go-on`), it goes on by itself after a restart, and it never repeats a change it is not sure
+  of. `incentru tasks undo` takes back all of it, only what was made, changed or failed (`--outcome`), or one thing
+  (`--thing`). Only a person can run such a task, not an AI tool.
+
   Files without `version` work as before. When you open a version 2 file, the app shows each condition, text and formula,
   and **Try it on the first one** shows what they make, before you add the task. It only reads.
 - **An AI tool can't work out what is hidden from it.** A task may pass a hidden value on whole, alone or inside a text,

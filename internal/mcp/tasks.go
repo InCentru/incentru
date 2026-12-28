@@ -376,6 +376,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	if err != nil {
 		return nil, err
 	}
+	if d.HasBlock() {
+		return refuse(noBlocks), nil
+	}
 	if d.Own != nil && (d.Written != nil && d.Written.OnlyUser || s.picksHidden(d)) {
 		return s.onlyUser(d), nil
 	}

@@ -195,7 +195,7 @@ func sentPlace(d Def, in contract.TaskInput, values map[string]any, s *index.Sea
 	}
 	// A task of one's own can have the place filled in for good.
 	place := ""
-	for _, st := range d.Stages {
+	for _, st := range d.AllStages() {
 		for _, x := range st.Def.Inputs {
 			holder, ok := inputBy(st.Def.Inputs, x.Within)
 			if !ok || st.Input[x.Key].Ask != in.Key {

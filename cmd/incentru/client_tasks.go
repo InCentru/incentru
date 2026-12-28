@@ -65,6 +65,8 @@ func (o *nodeOps) taskFinished(r *tasks.Run) {
 func finishedText(ctx context.Context, r *tasks.Run) string {
 	body := i18n.Tc(ctx, "Done.")
 	switch {
+	case r.State == tasks.RunPaused && r.Why != nil:
+		body = r.Why.In(i18n.From(ctx), nil) + " " + i18n.Tc(ctx, "Open incentru to see why.")
 	case r.Failed():
 		body = i18n.Tc(ctx, "A step did not work. Open incentru to see what happened.")
 	case r.State == tasks.RunWaiting:
@@ -721,6 +723,9 @@ func (o *nodeOps) runView(ctx context.Context, r *tasks.Run) client.TaskRun {
 		v.By, v.ByKind = r.By.Tool, "ai"
 	default:
 		v.By, v.ByKind = i18n.Tc(ctx, "You"), "you"
+	}
+	for _, s := range r.Plan.Blocks() {
+		v.CanUndo = v.CanUndo || r.Over() && (s.Things.Undo == "yes" || s.Things.Undo == "part")
 	}
 	for _, s := range v.Systems {
 		for _, st := range s.Steps {
