@@ -380,8 +380,9 @@ removed would tell it about the names, and enough such questions would spell one
 - **An AI tool runs only tasks whose conditions are on fields it can see.** For any other, also one you
   saved yourself, it gets one fixed answer with a link for you, whatever the condition says. Nothing is
   read, so neither the answer nor the time it takes depends on your data. You can run the job.
-- **Under Hidden, with hints, a condition may use the hints**: what a login looks like, and whose mail
-  domain an address is at. The AI tool is given those for every value anyway.
+- **Under Hidden, with hints, a condition may use facts the AI tool can see.** These include a
+  login's shape, the kind of mail provider and whether a value contains a promotional word.
+  The list of words is fixed. A job cannot test for a specific word or use the other sign-up signs.
 - **When an AI tool runs a job, its conditions are judged on what it would see.** A field sent as it is can
   hold a name the session hides. Such a value meets no condition, neither `contains` nor `contains_not`.
 - **A hidden value can be used without being seen**, such as an email address as a detail of a later step.

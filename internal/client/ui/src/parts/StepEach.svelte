@@ -27,7 +27,7 @@
     ["mail_domain", N_("is an address at")],
   ];
   const WORDS: Record<string, [string, string][]> = {
-    looks: [["number", N_("a number")], ["random", N_("random letters")], ["word and number", N_("a word and a number")], ["word", N_("a word")]],
+    looks: [["number", N_("a number")], ["random", N_("random letters")], ["word and number", N_("a word and a number")], ["word", N_("a word")], ["promotional word", N_("a promotional word")]],
     mail_domain: [["public", N_("a public mail provider")], ["disposable", N_("a throwaway mail provider")], ["own", N_("a domain of its own")]],
   };
 

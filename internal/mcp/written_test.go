@@ -187,6 +187,7 @@ func TestAJobCannotTellAHiddenValueByWhatItPicks(t *testing.T) {
 		{`{"field":"username","is":"starts_with","value":"j"}`, `{"field":"username","is":"starts_with","value":"q"}`},
 		{`{"field":"username","is":"contains_not","value":"a"}`, `{"field":"username","is":"empty"}`},
 		{`{"field":"username","is":"looks","value":"random"}`, `{"field":"username","is":"looks","value":"number"}`},
+		{`{"field":"username","is":"looks","value":"promotional word"}`, `{"field":"username","is":"looks","value":"word"}`},
 		{`{"field":"born","is":"older_than_days","value":3660}`, `{"field":"born","is":"newer_than_days","value":1}`},
 		{`{"field":"api_token","is":"starts_with","value":"tok"}`, `{"field":"api_token","is":"starts_with","value":"x"}`},
 		{`{"field":"registered","is":"is","value":"[name 1]"}`, `{"field":"registered","is":"is_not","value":"[name 1]"}`},
@@ -410,7 +411,7 @@ func TestTheFormatIsExplainedWhenAskedFor(t *testing.T) {
 	cfg, _, _, _ := jobConfig(t)
 	cfg.Masking.Exceptions = []masking.Exception{{Field: "username", Rule: masking.Hints}}
 	got := stepSession(t, cfg, initialize, call(2, "tasks", `{"write":["site/list_users","site/nothing"]}`),
-		call(3, "run_task", strings.Replace(removeWhere(`{"field":"username","is":"looks","value":"random"}`), `{"job"`, `{"dry_run":true,"job"`, 1)))
+		call(3, "run_task", strings.Replace(removeWhere(`{"field":"username","is":"looks","value":["random","promotional word"]}`), `{"job"`, `{"dry_run":true,"job"`, 1)))
 	text, _ := resultText(t, got[2])
 	var res struct {
 		Format  string

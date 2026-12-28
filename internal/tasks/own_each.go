@@ -192,8 +192,9 @@ func meets(w contract.OwnWhere, x both, now time.Time) bool {
 	})
 	if w.Is == contract.WhereLooks || w.Is == contract.WhereMailDomain {
 		return slices.ContainsFunc(values, func(v both) bool {
-			word, ok := lookOf(w.Is, v)
-			return ok && slices.Contains(w.Values(), any(word))
+			return slices.ContainsFunc(lookOf(w.Is, v), func(word string) bool {
+				return slices.Contains(w.Values(), any(word))
+			})
 		})
 	}
 	if slices.ContainsFunc(values, func(v both) bool { return !reflect.DeepEqual(v.real, v.seen) }) {
@@ -257,26 +258,30 @@ func meets(w contract.OwnWhere, x both, now time.Time) bool {
 	return false
 }
 
-// lookOf is what the value looks like, or whose mail domain it is at: from the facts in its copy,
-// or from the value when the copy is the value itself.
-func lookOf(is string, v both) (string, bool) {
+// lookOf uses only facts in the copy, or the value itself when it is visible.
+// Only signs that can be checked on the same single value are conditions.
+func lookOf(is string, v both) []string {
 	if facts, ok := v.seen.(map[string]any); ok {
-		key := "looks"
 		if is == contract.WhereMailDomain {
-			key = "domain_type"
+			domain, _ := facts["domain_type"].(string)
+			return []string{domain}
 		}
-		word, ok := facts[key].(string)
-		return word, ok
+		shape, _ := facts["looks"].(string)
+		signs, _ := facts["signs"].([]string)
+		if slices.Contains(signs, masking.PromotionalWord) {
+			return []string{shape, masking.PromotionalWord}
+		}
+		return []string{shape}
 	}
 	text, ok := v.real.(string)
 	if !ok || !reflect.DeepEqual(v.real, v.seen) {
-		return "", false
+		return nil
 	}
 	looks, domain := masking.Looks(text)
 	if is == contract.WhereMailDomain {
-		return domain, domain != ""
+		return []string{domain}
 	}
-	return looks, looks != ""
+	return append([]string{looks}, masking.Signs(text)...)
 }
 
 func numberOf(v any) (float64, bool) {
@@ -511,6 +516,8 @@ func lookWords(word string) i18n.Msg {
 		return i18n.F("random letters")
 	case masking.ShapeWordAndNumber:
 		return i18n.F("a word and a number")
+	case masking.PromotionalWord:
+		return i18n.F("a promotional word")
 	case masking.ShapeWord:
 		return i18n.F("a word")
 	case masking.DomainPublic:
