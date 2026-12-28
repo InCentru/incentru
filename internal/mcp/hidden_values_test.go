@@ -145,6 +145,37 @@ func TestAHiddenAnswerIsNotJudged(t *testing.T) {
 	}
 }
 
+func TestASavedTasksListsComeWithPlaceholders(t *testing.T) {
+	cfg, st, j, _ := jobConfig(t)
+	task, err := contract.ParseOwnTask([]byte(`{"version":2,"name":"Tell","systems":{"site":{"integration":"site","name":"site"}},"steps":[` + listUsers + `,
+	 {"key":"names","list":{"step":"list","list":"users","do":"keep","fields":["username"]}},` + post(`{"formula":"'Hi ' + steps.names.items[0].username"}`) + `]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	task.ID = "tell"
+	if _, err := cfg.Tasks.Own().Save(task); err != nil {
+		t.Fatal(err)
+	}
+	got := stepSession(t, cfg, initialize, call(2, "run_task", `{"task":"own:tell","dry_run":true}`), call(3, "run_task", `{"task":"own:tell"}`), func() {
+		for _, c := range mustList(t, st) {
+			if c.State == approval.Pending {
+				decide(t, st, true)()
+			}
+		}
+	}, call(4, "run_task", `{"task":"own:tell"}`))
+	for id, r := range got {
+		if text := compactJSON(r["result"]); strings.Contains(text, "janedoe") || strings.Contains(text, "maria") {
+			t.Errorf("answer %v: %s", id, text)
+		}
+	}
+	if text := compactJSON(got[2]["result"]); !strings.Contains(text, `\"count\":3`) || !strings.Contains(text, "[name 3]") {
+		t.Errorf("the check: %s", text)
+	}
+	if j.title != "Hi janedoe" {
+		t.Errorf("the post is called %v", j.title)
+	}
+}
+
 func TestPlaceholdersInTextsAndFormulas(t *testing.T) {
 	cfg, st, j, _ := jobConfig(t)
 	job := `{"job":{"version":2,"steps":[` + post(`{"text":"For [name 1]"}`) + `]}}`

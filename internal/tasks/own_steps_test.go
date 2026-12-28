@@ -257,3 +257,72 @@ func TestNoChangeWithoutARecord(t *testing.T) {
 		t.Errorf("%+v, changes %v", it, f.changes())
 	}
 }
+
+func TestShareVersion2(t *testing.T) {
+	e, _ := ownEngine(t, nil, nil)
+	steps := func(words, is string) string {
+		return plainList + `,{"key":"find_ana","list":{"step":"find","list":"orders","do":"filter","where":[{"field":"login","is":"is","value":"` + is + `"}]}},
+		 {"key":"note","system":"shop","action":"note","if":[{"ask":"who","is":"not_empty"},{"from":{"step":"find_ana","value":"items"},"is":"not_empty"}],
+		  "input":{"id":{"formula":"steps.find_ana.items[0].id + ask.who + 'x'"},"text":{"text":"` + words + ` {steps.find_ana.count} {ask.who}"}}}`
+	}
+	scan := func(s string) string { return strings.ReplaceAll(s, "Ana Pop", "[name]") }
+	share := func(words, is string) (Shared, error) {
+		task, err := contract.ParseOwnTask([]byte(own2(`{"key":"who","label":"Who","type":"text"}`, steps(words, is))))
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, err := e.OwnDef(task)
+		if err != nil || d.Problem != nil {
+			t.Fatalf("%v %v", err, d.Problem)
+		}
+		return d.Share(scan)
+	}
+	got, err := share("Found", "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := got.Task.Steps
+	if v := st[2].Input; v["id"].Formula != "steps.s2.items[0].id + ask.q1 + 'x'" || v["text"].Text != "Found {steps.s2.count} {ask.q1}" ||
+		st[1].List.Step != "s1" || st[2].If[0].Ask != "q1" || st[2].If[1].From.Step != "s2" || got.Task.Version != 2 {
+		t.Errorf("shared: %+v", st)
+	}
+	for _, words := range [][2]string{{"Ana Pop", "x"}, {"Found", "Ana Pop"}} {
+		if _, err := share(words[0], words[1]); err == nil || !strings.Contains(err.Error(), "names somebody") {
+			t.Errorf("%v: %v", words, err)
+		}
+	}
+}
+
+func TestCompleteVersion2(t *testing.T) {
+	task := contract.OwnTask{Version: 2, Steps: []contract.OwnStep{{System: "shop", Action: "list"},
+		{List: &contract.OwnList{Step: "list", List: "orders", Do: contract.ListUnique}}, {System: "shop", Action: "list"}}}
+	Complete(&task, nil)
+	if a, b, c := task.Steps[0].Key, task.Steps[1].Key, task.Steps[2].Key; a != "list" || b != "unique" || c == a || c == "" {
+		t.Errorf("keys %q %q %q", a, b, c)
+	}
+}
+
+func TestASampleOnlyReads(t *testing.T) {
+	e, f := ownEngine(t, nil, nil)
+	f.outs["list"] = peopleRows(person(1, "ana", "ana@example.org", "2"), person(2, "ben", "", "3"))
+	task, err := contract.ParseOwnTask([]byte(own2("", plainList+`,
+	 {"key":"sum","list":{"step":"find","list":"orders","do":"total","add":["total"]}},
+	 {"key":"note","system":"shop","action":"note","input":{"id":{"formula":"string(steps.sum.sums.total * 2)"},"text":{"text":"{steps.sum.count} of them"}}},
+	 {"key":"tell","system":"desk","action":"send","input":{"text":{"text":"Made {steps.note.id}"}}}`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := e.Sample(context.Background(), task, nil)
+	if err != nil || len(got) != 4 {
+		t.Fatalf("%v %+v", err, got)
+	}
+	if v := got[2].Values; len(v) != 2 || v[0].Value != "10" || v[1].Value != "2 of them" {
+		t.Errorf("the note: %+v", v)
+	}
+	if got[1].Shown == nil || got[3].Note == nil || !strings.Contains(got[3].Note.English(), "worked out when the task runs") {
+		t.Errorf("the list and the last step: %+v %+v", got[1], got[3])
+	}
+	if len(f.calls) != 1 || f.calls[0].action != "list" {
+		t.Errorf("it called %+v", f.calls)
+	}
+}

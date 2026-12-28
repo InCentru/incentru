@@ -63,6 +63,17 @@ func (p *Plan) Details(s *System) []i18n.Msg {
 	}
 	secret := p.passwordValues()
 	var out []i18n.Msg
+	for _, c := range s.If {
+		out = append(out, i18n.F("Condition: %s", p.conditionWords(c)))
+	}
+	if s.List != nil {
+		out = append(out, ListWords(*s.List, func(f string) i18n.Msg { return i18n.V(preview.Humanize(f)) }, func(step string) i18n.Msg {
+			if src := p.source(step); src != nil {
+				return i18n.M(src.StageTitle)
+			}
+			return i18n.V(step)
+		})...)
+	}
 	if s.Each != nil {
 		a := p.source(s.Each.Step).action0()
 		out = EachWords(s.Each.OwnEach, i18n.M(s.Each.Title), s.Each.Conn, func(f string) i18n.Msg { return FieldLabel(a, s.Each.List, f) })
@@ -640,6 +651,14 @@ func (e *Engine) planStage(ctx context.Context, p *Plan, s *System, d Def, part 
 	later, err := e.findDetails(ctx, p, s, p.scopeOf(done), d.Inputs, known, part, source, p.Created)
 	if err != nil {
 		return err
+	}
+	if p.req.sample {
+		s.sampled = known
+		if part.Task.Changes(part.Conn.Module()) {
+			s.Later, s.Spec = later, part.Task
+			e.listSteps(s, p.req, later)
+			return nil
+		}
 	}
 	var rows []both
 	if s.Each != nil && s.LeftOut == nil && s.Blocked == nil {

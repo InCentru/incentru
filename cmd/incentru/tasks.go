@@ -516,7 +516,19 @@ func showStages(w io.Writer, d tasks.Def) {
 		if st.Optional {
 			note = map[bool]string{true: " (optional, off)", false: " (optional)"}[st.Off]
 		}
-		fmt.Fprintf(w, "  @%s\t%s, on %s%s\n", st.Key, st.Def.Title, strings.Join(st.Def.Systems(), ", "), note)
+		plain := func(field string) i18n.Msg { return i18n.V(field) }
+		if st.List != nil {
+			titles[st.Key] = tasks.ListTitle(st.List.Do).English()
+			fmt.Fprintf(w, "  @%s\t%s%s\n", st.Key, titles[st.Key], note)
+			for _, m := range tasks.ListWords(*st.List, plain, func(step string) i18n.Msg { return i18n.V(fmt.Sprintf("%q (@%s)", titles[step], step)) }) {
+				fmt.Fprintf(w, "      %s\n", m.English())
+			}
+		} else {
+			fmt.Fprintf(w, "  @%s\t%s, on %s%s\n", st.Key, st.Def.Title, strings.Join(st.Def.Systems(), ", "), note)
+		}
+		for _, c := range st.If {
+			fmt.Fprintf(w, "      %s\n", tasks.ConditionWords(c, tasks.ConditionLabel(c, func(key string) string { return key })).English())
+		}
 		if st.Each != nil {
 			src := d.Stages[slices.IndexFunc(d.Stages, func(x tasks.Stage) bool { return x.Key == st.Each.Step })].Def
 			label := func(field string) i18n.Msg { return tasks.FieldLabel(src.ActionOf(), st.Each.List, field) }
@@ -534,6 +546,10 @@ func showStages(w io.Writer, d tasks.Def) {
 				fmt.Fprintf(w, "      %s: %s of each one\n", in.Label, v.Item)
 			case v.DaysAgo != nil:
 				fmt.Fprintf(w, "      %s: %s\n", in.Label, strings.ToLower(daysAgoWords(i18n.English, *v.DaysAgo)))
+			case v.Text != "":
+				fmt.Fprintf(w, "      %s: the text %q\n", in.Label, v.Text)
+			case v.Formula != "":
+				fmt.Fprintf(w, "      %s: worked out as %s\n", in.Label, v.Formula)
 			case v.From != nil:
 				fmt.Fprintf(w, "      %s: %s from %q (@%s)\n", in.Label, v.From.Value, titles[v.From.Step], v.From.Step)
 			default:
@@ -681,7 +697,11 @@ func printPlan(w io.Writer, p *tasks.Plan) {
 		return
 	}
 	for _, s := range p.Systems {
-		fmt.Fprintf(w, "\n%s\n", s.Conn)
+		where := s.Conn
+		if where == "" {
+			where = s.StageTitle // a step on a list, which runs on no system
+		}
+		fmt.Fprintf(w, "\n%s\n", where)
 		if s.LeftOut != nil {
 			fmt.Fprintf(w, "  Left out: %s\n", s.LeftOut.English())
 			continue

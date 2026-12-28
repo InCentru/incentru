@@ -57,6 +57,8 @@ type Request struct {
 	Carry Carry `json:"-"`
 	// Worked, when set besides Seen, is told of what a task worked out from hidden values.
 	Worked Worked `json:"-"`
+	// sample asks for what the texts and formulas come to, and only reads. See Engine.Sample.
+	sample bool
 	// By is who the reads made while planning are recorded for; empty for the Client.
 	By By `json:"-"`
 }
@@ -156,7 +158,9 @@ type System struct {
 	// copied that of any other step, once something needed it.
 	listSeen any
 	copyLock sync.Mutex
-	copied   *both
+	// sampled are the details as they were worked out for a sample.
+	sampled map[string]any
+	copied  *both
 
 	conn Conn
 	// now is when the plan was made: the steps' now, the same for the whole run.

@@ -606,6 +606,8 @@ export interface TaskSystemView {
 
 /** OwnTaskFile is a task a person made, as its file has it. */
 export interface OwnTaskFile {
+  /** 2 for a task with conditions, texts, formulas or steps on lists, which the editor does not take apart. */
+  version?: number;
   name: string;
   description?: string;
   systems?: Record<string, { integration: string; id?: string; name?: string }>;
@@ -635,13 +637,15 @@ export interface OwnTaskWhere {
   value?: unknown;
 }
 
-/** OwnTaskValue is where a detail comes from: one of the five. */
+/** OwnTaskValue is where a detail comes from: one of them. text and formula are for version 2. */
 export interface OwnTaskValue {
   always?: unknown;
   ask?: string;
   from?: { step: string; value: string; take?: string };
   item?: string;
   days_ago?: number;
+  text?: string;
+  formula?: string;
 }
 
 /** OwnTask is a task a person made, with the id of the form of what each step runs. */
@@ -649,6 +653,8 @@ export interface OwnTask {
   id: string;
   task: OwnTaskFile;
   forms: string[];
+  /** What a task of version 2 does, in words. */
+  look?: OwnTaskLook;
   file?: boolean;
   problem?: string;
 }
@@ -685,10 +691,19 @@ export interface OwnTaskLookStep {
   changes: boolean;
   optional?: boolean;
   off?: boolean;
+  /** The conditions it runs under. */
+  if?: string[];
+  /** What a step that works on a list does. */
+  list?: string[];
   /** What it goes through, one after another, then each condition. */
   each?: string[];
-  details: { label: string; kind: "always" | "ask" | "from"; says: string }[];
+  details: { label: string; kind: "always" | "ask" | "from" | "text" | "formula"; says: string }[];
   parts?: TaskFormSystem[];
+}
+
+/** OwnTaskSample is what the texts, formulas and lists of a task come to now, step by step. */
+export interface OwnTaskSample {
+  steps: { values: { label: string; value: string }[]; shown?: TaskShown; note?: string }[];
 }
 
 /** TaskPlan is a checked task, ready to run until expires. */

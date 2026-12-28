@@ -7,7 +7,7 @@
   import { t } from "../lib/i18n";
   import { to } from "../lib/router";
   import { toast } from "../lib/store.svelte";
-  import type { OwnTask, OwnTaskLook } from "../lib/types";
+  import type { OwnTask, OwnTaskLook, OwnTaskSample } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
@@ -22,6 +22,11 @@
   let chosen = $state<Record<string, string>>({});
   let error = $state("");
   let busy = $state(false);
+  let sample = $state.raw<OwnTaskSample>();
+  /** Why the task cannot be tried, or "". */
+  let cannot = $state("");
+  /** A task that works things out is tried before it is added: one look at what it makes says more than the formula. */
+  const totry = $derived(look?.task.version === 2 && !look.problem && !sample && !cannot);
 
   async function open(e: Event & { currentTarget: HTMLInputElement }) {
     const f = e.currentTarget.files?.[0];
@@ -39,6 +44,8 @@
   async function read() {
     busy = true;
     error = "";
+    sample = undefined;
+    cannot = "";
     try {
       look = await post<OwnTaskLook>("/api/own-tasks/open", { file, systems: chosen });
     } catch (e) {
@@ -50,6 +57,22 @@
   function choose(key: string, name: string) {
     chosen[key] = name;
     read();
+  }
+  async function tryIt() {
+    if (!look) return;
+    if (look.questions.some((q) => q.required && !q.preset)) {
+      cannot = t("It asks you something first, so it can only be tried once you run it. You see everything it does before anything changes.");
+      return;
+    }
+    busy = true;
+    error = "";
+    try {
+      sample = await post<OwnTaskSample>("/api/own-tasks/sample", { task: look.task });
+    } catch (e) {
+      cannot = t("It could not be tried: {why}", { why: (e as Error).message });
+    } finally {
+      busy = false;
+    }
   }
   async function add() {
     if (!look) return;
@@ -97,12 +120,18 @@
   {/if}
   <section class="panel" aria-labelledby="what">
     <h2 id="what">{t("What it does")}</h2>
-    <TaskLook {look} />
+    <TaskLook {look} {sample} />
+    {#if cannot}<p role="status">{cannot}</p>{/if}
     <p class="quiet">{t("Each time you run it, you see what will change first, and nothing changes until you say yes.")}</p>
   </section>
   <div class="buttons">
     <Button href="#tasks">{t("Cancel")}</Button>
-    <Button kind="primary" size="large" disabled={busy || !!look.problem} onclick={add}>{t("Add this task")}</Button>
+    {#if totry}
+      <Button kind="primary" size="large" disabled={busy} onclick={tryIt}>{t("Try it on the first one")}</Button>
+      <span class="quiet">{t("It only reads, and shows what each text and formula makes.")}</span>
+    {:else}
+      <Button kind="primary" size="large" disabled={busy || !!look.problem} onclick={add}>{t("Add this task")}</Button>
+    {/if}
     {#if look.problem}<span class="quiet">{look.problem}</span>{/if}
   </div>
 {/if}

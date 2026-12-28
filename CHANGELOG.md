@@ -7,6 +7,20 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **An AI tool hears what to call instead when a call can't work.** On a system without `search` or `discover`, the
   answer names Find and the system's own actions that look things up. An LDAP filter that isn't valid is told how to
   combine conditions, `(&...)`, and a change whose fields are beside `input` is told to put them inside it.
+- **A task's file can work things out.** With `"version": 2` in the file, a task can do what short scripts do:
+  - a step can run only when a condition holds, such as when a search found nobody, so one task makes what is missing
+    and changes what is there;
+  - a detail can be a text with values in it, such as `Hello {steps.find.name}`, or a formula, such as
+    `plain(lower(ask.first + '.' + ask.last))`. A value put into an LDAP filter or a name in a directory is escaped;
+  - a step can work on the list an earlier one gave: choose, sort, keep some fields, remove duplicates, group, count and
+    add up, or look things up in another list.
+
+  Files without `version` work as before. When you open a version 2 file, the app shows each condition, text and formula,
+  and **Try it on the first one** shows what they make, before you add the task. It only reads.
+- **An AI tool can't work out what is hidden from it.** A task may pass a hidden value on whole, alone or inside a text,
+  and the result is hidden too. One that compares a hidden value, measures it, cuts it or sorts by it is for you to run.
+- **A change is made only when its record can be kept.** When incentru can't save the run just before a change, such as on
+  a full disk, that change isn't made, and the run says why.
 
 ## 0.4.4 — 2026-12-28
 

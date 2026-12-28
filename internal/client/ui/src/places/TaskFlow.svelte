@@ -423,10 +423,10 @@
   {#if notOn.length > A_FEW}
     <details class="more">
       <summary>{tn(notOn.length, "Not on {n} system", "Not on {n} systems")}</summary>
-      <ul class="inner">{#each notOn as s, i (i)}<li class="quiet">{s.for ? s.for.name + " · " : ""}{s.system}: {s.left_out}</li>{/each}</ul>
+      <ul class="inner">{#each notOn as s, i (i)}<li class="quiet">{[s.for?.name, s.stage_title, s.system].filter(Boolean).join(" · ")}: {s.left_out}</li>{/each}</ul>
     </details>
   {:else}
-    {#each notOn as s, i (i)}<p class="quiet">{s.for ? s.for.name + " · " : ""}{s.system}: {s.left_out}</p>{/each}
+    {#each notOn as s, i (i)}<p class="quiet">{[s.for?.name, s.stage_title, s.system].filter(Boolean).join(" · ")}: {s.left_out}</p>{/each}
   {/if}
 {/snippet}
 {#snippet found(p: TaskPlan)}

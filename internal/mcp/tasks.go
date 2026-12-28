@@ -754,7 +754,9 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 					}
 					item["warnings"] = ws
 				}
-				if !st.Changes && it.Out != nil && carried[sys.Stage] {
+				if sys.List != nil && it.Out != nil {
+					item["output"] = s.listShown(sys, p, conns, &taint)
+				} else if !st.Changes && it.Out != nil && carried[sys.Stage] {
 					item["output"] = notShown
 				} else if !st.Changes && it.Out != nil && ci >= 0 {
 					raw, _ := json.Marshal(it.Out)
@@ -1040,7 +1042,9 @@ func (s *server) runResult(r *tasks.Run) map[string]any {
 		for _, st := range sys.Steps {
 			for _, it := range st.Items {
 				item := map[string]any{"id": it.ID, "title": st.Title, "state": it.State}
-				if carried[sys.Stage] {
+				if sys.List != nil && it.Out != nil {
+					item["output"] = s.listShown(sys, r.Plan, conns, &taint)
+				} else if carried[sys.Stage] {
 					if it.Message != "" || it.Note != nil {
 						item["message"] = "the user can see what happened in the incentru app"
 					}
@@ -1096,6 +1100,16 @@ func (s *server) taintedBy(conn *local.Connection, rep masking.Report, taint **r
 	if info := (readInfo{conn: conn.Name, outside: c != nil && outsideContent(conn, c), rep: rep}); info.taints() {
 		*taint = &info
 	}
+}
+
+// listShown is what a list step gave, as the AI tool sees it, or why it does not.
+func (s *server) listShown(sys *tasks.System, p *tasks.Plan, conns []local.Connection, taint **readInfo) any {
+	out := s.listResult(sys, p, nil)
+	if out == nil {
+		return "not shown: the user can see it in the incentru app"
+	}
+	s.taintedByReads(p, conns, taint)
+	return out
 }
 
 // taintedByReads is taintedBy for what a step made from the outputs of earlier ones.

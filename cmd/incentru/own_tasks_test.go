@@ -285,3 +285,43 @@ func TestAJobAnAIToolWroteIsSavedAndRunsWithoutIt(t *testing.T) {
 		t.Error("one turned down is still offered")
 	}
 }
+
+const sampleTask = `{"version":2,"name":"Greet","systems":{"s":{"integration":"echo"}},"inputs":[{"key":"who","label":"Who?","type":"text","default":"Ann"}],"steps":[
+ {"key":"a","system":"s","action":"echo","input":{"message":{"text":"Hello {ask.who}"}}},
+ {"key":"b","system":"s","action":"echo","if":[{"from":{"step":"a","value":"message"},"is":"contains","value":"ann"}],"input":{"message":{"formula":"upper(steps.a.message)"}}},
+ {"key":"c","system":"s","action":"echo","if":[{"ask":"who","is":"is","value":"Bo"}],"input":{"message":{"text":"{steps.b.message} on {today}"}}}]}`
+
+func TestATaskThatWorksThingsOutIsShownAndTried(t *testing.T) {
+	ctx := context.Background()
+	ops := testOps(t, nil)
+	addEcho(t, ops, "one")
+	look, err := ops.OpenOwnTask(ctx, sampleTask, nil)
+	if err != nil || look.Problem != "" {
+		t.Fatalf("%v %+v", err, look)
+	}
+	if d := look.Steps[0].Details[0]; d.Kind != "text" || d.Says != "Hello «Who?»" {
+		t.Errorf("a text: %+v", d)
+	}
+	b, c := look.Steps[1], look.Steps[2]
+	if b.Details[0].Kind != "formula" || b.Details[0].Says != "upper(steps.a.message)" || len(b.If) != 1 || !strings.Contains(b.If[0], "Message") || !strings.Contains(b.If[0], "ann") {
+		t.Errorf("a formula under a condition: %+v", b)
+	}
+	if !strings.Contains(c.Details[0].Says, "» on «The day it runs»") {
+		t.Errorf("a text: %+v", c.Details)
+	}
+	got, err := ops.SampleOwnTask(ctx, look.Task)
+	if err != nil || len(got.Steps) != 3 || got.Steps[0].Values[0].Value != "Hello Ann" || !strings.Contains(got.Steps[1].Values[0].Value, "HELLO ANN") ||
+		got.Steps[2].Note == "" || len(got.Steps[2].Values) != 0 {
+		t.Fatalf("tried: %v %+v", err, got)
+	}
+	saved, err := ops.SaveOwnTask(ctx, "", "", look.Task)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if own, err := ops.OwnTask(ctx, saved.ID); err != nil || own.Look == nil || len(own.Look.Steps) != 3 || own.Look.Problem != "" {
+		t.Fatalf("read again: %v %+v", err, own)
+	}
+	if file, err := ops.ShareOwnTask(ctx, saved.ID); err != nil || !strings.Contains(file.Text, `"version": 2`) {
+		t.Fatalf("shared: %v %s", err, file.Text)
+	}
+}
