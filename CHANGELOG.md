@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A picked issue goes with its project typed by name.** Where a system takes a project by its id, typing its name was
+  refused as another project, and the list of issues to pick from was empty. A name that only one project has now works
+  in both. When the project really is another one, the message says to leave it empty or pick the right one.
 - **The app shows when a waiting step will run.** A run with a step that waits some days, such as the day after someone
   joins, said that changes waited for your OK, with a link to an empty list. It now shows the date and time at the step,
   under **Tasks** and in **Activity**, and the notification of a planned run no longer says "Done." while a step waits.
