@@ -47,6 +47,7 @@ func TestCEF(t *testing.T) {
 
 func TestCEFKinds(t *testing.T) {
 	for line, prefix := range map[string]string{
+		`{"seq":3,"tool":"incentru Client","restart":{"file":"old.log"}}`:     "|log-start|New activity log|4|",
 		`{"seq":3,"tool":"t","ok":false,"refused":true}`:                      "|refused|Call refused|7|",
 		`{"seq":3,"tool":"t","ok":true,"reveal":"session","revealed":2}`:      "|reveal|Values shown to a person|6|",
 		`{"seq":3,"tool":"t","ok":true,"change":true,"approval":"requested"}`: "|approval-requested|Change approval requested|4|",

@@ -11,10 +11,12 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/chain"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/local"
@@ -69,9 +71,9 @@ func (o *nodeOps) Data(ctx context.Context) (client.DataView, error) {
 			part = &v.Sessions.DataPart
 		case name == approval.Dir:
 			part = &v.Approvals.DataPart
-		case slices.Contains(activityFiles, name):
+		case slices.Contains(activityFiles, name) || chain.IsArchive(activity.File, strings.TrimSuffix(name, ".1")):
 			part = &v.Activity.DataPart
-		case name == locks.RefusalsFile || name == locks.RefusalsFile+".1":
+		case name == locks.RefusalsFile || name == locks.RefusalsFile+".1" || chain.IsArchive(locks.RefusalsFile, strings.TrimSuffix(name, ".1")):
 			part = &v.Refusals
 		case name == "history":
 			part = &v.History.DataPart

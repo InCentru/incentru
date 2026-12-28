@@ -33,6 +33,7 @@ import (
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/background"
+	"github.com/InCentru/incentru/internal/chain"
 	"github.com/InCentru/incentru/internal/chats"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
@@ -1151,20 +1152,47 @@ func (o *nodeOps) Activity(ctx context.Context, days int) (client.ActivityView, 
 	}
 	for i := len(refusals) - 1; i >= 0 && len(v.Refusals) < client.MaxActivity; i-- {
 		r := refusals[i]
-		v.Refusals = append(v.Refusals, client.LockRefusal{Time: r.At, Lock: r.Lock, What: r.What})
+		v.Refusals = append(v.Refusals, client.LockRefusal{Restart: r.Restart, Time: r.At, Lock: r.Lock, What: r.What})
 	}
 	for _, rec := range records.All {
 		rep, err := records.Check(o.directory, rec)
 		if err != nil {
 			return client.ActivityView{}, err
 		}
-		c := client.RecordCheck{Name: rec.Name, Intact: rep.Intact(), Entries: rep.Entries + rep.Unchained, Last: rep.Last}
-		if rep.Break != nil {
-			c.Problem = rep.Break.String()
+		c := client.RecordCheck{Name: rec.Name, Intact: rep.Intact(), Entries: rep.Lines, Last: rep.Last}
+		for _, cut := range rep.Cut {
+			c.Cut = append(c.Cut, client.RecordCut{File: cut.File, Line: cut.Line, Around: records.Time(cut.Before)})
+		}
+		if b := rep.Break; b != nil {
+			c.Problem = b.String()
+			name, err := chain.ArchiveName(rec.Path(o.directory))
+			if err != nil {
+				return client.ActivityView{}, err
+			}
+			var e struct{ Tool, Lock string }
+			_ = json.Unmarshal(b.Entry, &e)
+			c.Break = &client.RecordBreak{Kind: b.Kind, File: b.File, Line: b.Line, Following: rep.Following, Archive: name,
+				Until: records.Time(b.Before), Time: records.Time(b.Entry), Tool: cmp.Or(e.Tool, e.Lock)}
+			if b.Before != nil {
+				c.Break.Before = rec.Describe(b.Before)
+			}
+			if b.Kind != "unreadable" {
+				c.Break.Entry = rec.Describe(b.Entry)
+			}
 		}
 		v.Records = append(v.Records, c)
 	}
 	return v, nil
+}
+
+// StartNewLog accepts only the names of the records shown in Activity.
+func (o *nodeOps) StartNewLog(ctx context.Context, name string) (string, error) {
+	for _, rec := range records.All {
+		if rec.Name == name {
+			return rec.StartNew(o.directory, records.Account())
+		}
+	}
+	return "", client.Problemf(http.StatusBadRequest, "Choose a record from Activity.")
 }
 
 // errRevealLocked is what the Sessions screen answers on a machine whose owner switched

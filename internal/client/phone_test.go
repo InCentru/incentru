@@ -131,6 +131,7 @@ func TestApprovalsSessionReachesOnlyTheApprovals(t *testing.T) {
 		{"POST", "/api/access/reviews", "{}"},
 		{"PUT", "/api/access/reviews/abcdefgh/marks", `{"marks":{}}`},
 		{"PUT", "/api/access/main", `{"system":"Staff"}`},
+		{"POST", "/api/activity/new", `{"name":"activity","confirm":true}`},
 		{"POST", "/api/access/fine", `{"account":"c1/7","reason":"off","fine":true}`},
 		{"GET", "/api/sessions", ""},
 		{"GET", "/api/machine", ""},

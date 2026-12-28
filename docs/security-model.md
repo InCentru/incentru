@@ -58,8 +58,17 @@ The state directory holds what is listed here. It is `/var/lib/incentru` for a s
 - `activity.log`: each request an AI tool made, with tool, connection, action and counts, the hosts
   its connection reaches and the connections the values it filled in came from, never a value. Its
   lines, and those of `lock-refusals.jsonl`, are numbered and each holds the SHA-256 of
-  the line before it, so `incentru activity check` shows an entry that was changed, removed or put
-  in. An enrolled node reports each record's head (an entry number and a hash) to InCentru Cloud.
+  the previous entry. An enrolled node reports each record's head (an entry number and a hash)
+  to InCentru Cloud. `incentru activity check` shows where entries stop fitting together. It cannot
+  distinguish an edit from a missing line or a write by a very old incentru. An unreadable line
+  at the end or between entries that still link by number and hash counts as a cut write.
+  A readable entry without a number after numbering began breaks the chain.
+- Only a broken record can be [set aside](client.md#checking-the-records). Someone with settings
+  access must confirm in the app, or type `yes` at a terminal with `incentru activity new`.
+  No MCP tool or task step does this. A dated copy of each file stays in the state directory.
+  The new record continues the last numbered entry's number and hash. Its first entry records the
+  system account, old file name, entry count and reason. Dated logs stay on this computer when you
+  move your setup. **Delete everything** removes them too.
 - `ai-jobs.jsonl`: which actions AI tools ran in the last 35 days, to notice a job done several times:
   for each, the time, the session, the connection, the action, and the tasks and watches that do the
   same. What an action was given is compared while the call is made and is not kept.

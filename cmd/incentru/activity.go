@@ -4,6 +4,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -18,12 +19,17 @@ import (
 )
 
 const activityUsage = `Usage: incentru activity check [--state-dir DIR] [--json] [--head NAME:SEQ:HASH ...]
+       incentru activity new [--state-dir DIR]
        incentru activity export [--format jsonl|cef] [--output FILE | --syslog URL] [--follow] ...
 
-Check that this machine's activity record and lock refusal record were not changed. Each entry
+Check that the entries of the activity and lock refusal records fit together. Each entry
 holds the SHA-256 of the one before it, so a changed, removed or inserted entry shows. The newest
 entries are only covered by a head kept somewhere else: keep a head this command prints, and
 check it later with --head. "verify" is another name for "check".
+
+A cut write leaves the record intact when the next entry still follows on. If a record does
+not fit together, new asks you in the terminal before keeping it under a dated name and
+starting a new one. The first entry says who set it aside and why.
 
 Export writes the activity log for a SIEM, as JSON lines or CEF, to a file or a syslog server, and
 with --follow keeps sending new entries. Run "incentru activity export --help" for its options.
@@ -40,6 +46,9 @@ func (h *headFlag) Set(v string) error { *h = append(*h, v); return nil }
 func runActivity(ctx context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) int {
 	if len(args) > 0 && args[0] == "export" {
 		return runActivityExport(ctx, args[1:], stdout, stderr, getenv)
+	}
+	if len(args) > 0 && args[0] == "new" {
+		return runActivityNew(args[1:], stdout, stderr, getenv)
 	}
 	if len(args) == 0 || args[0] != "check" && args[0] != "verify" {
 		if len(args) > 0 && (args[0] == "-h" || args[0] == "--help" || args[0] == "help") {
@@ -112,6 +121,7 @@ func runActivity(ctx context.Context, args []string, stdout, stderr io.Writer, g
 
 	if *asJSON {
 		type jsonBreak struct {
+			Kind    string `json:"kind"`
 			Seq     uint64 `json:"seq"`
 			After   uint64 `json:"after"`
 			File    string `json:"file"`
@@ -125,15 +135,17 @@ func runActivity(ctx context.Context, args []string, stdout, stderr io.Writer, g
 			Hash string `json:"hash"`
 		}
 		type jsonRecord struct {
-			Name      string     `json:"name"`
-			File      string     `json:"file"`
-			Intact    bool       `json:"intact"`
-			Entries   int        `json:"entries"`
-			First     uint64     `json:"first"`
-			Last      uint64     `json:"last"`
-			Unchained int        `json:"unchained"`
-			Head      *jsonHead  `json:"head"`
-			Break     *jsonBreak `json:"break"`
+			Name      string      `json:"name"`
+			File      string      `json:"file"`
+			Intact    bool        `json:"intact"`
+			Entries   int         `json:"entries"`
+			First     uint64      `json:"first"`
+			Last      uint64      `json:"last"`
+			Unchained int         `json:"unchained"`
+			Head      *jsonHead   `json:"head"`
+			Break     *jsonBreak  `json:"break"`
+			Cut       []chain.Cut `json:"cut,omitempty"`
+			Following int         `json:"following"`
 		}
 		type jsonHeadResult struct {
 			Head    string `json:"head"`
@@ -146,12 +158,12 @@ func runActivity(ctx context.Context, args []string, stdout, stderr io.Writer, g
 		}{Records: []jsonRecord{}, Heads: []jsonHeadResult{}}
 		for _, c := range all {
 			r := jsonRecord{Name: c.rec.Name, File: c.rec.File, Intact: c.rep.Intact(), Entries: c.rep.Entries,
-				First: c.rep.First, Last: c.rep.Last, Unchained: c.rep.Unchained}
+				First: c.rep.First, Last: c.rep.Last, Unchained: c.rep.Unchained, Cut: c.rep.Cut, Following: c.rep.Following}
 			if c.rep.Head.Seq > 0 {
 				r.Head = &jsonHead{c.rep.Head.Seq, c.rep.Head.Hash}
 			}
 			if b := c.rep.Break; b != nil {
-				r.Break = &jsonBreak{Seq: b.Seq, After: b.After, File: b.File, Line: b.Line, Problem: b.Problem,
+				r.Break = &jsonBreak{Kind: b.Kind, Seq: b.Seq, After: b.After, File: b.File, Line: b.Line, Problem: b.Problem,
 					Entry: c.rec.Describe(b.Entry)}
 				if b.Before != nil {
 					r.Break.Before = c.rec.Describe(b.Before)
@@ -168,6 +180,9 @@ func runActivity(ctx context.Context, args []string, stdout, stderr io.Writer, g
 	} else {
 		for _, c := range all {
 			printReport(stdout, c.rec, c.rep)
+			if !c.rep.Intact() {
+				fmt.Fprintln(stdout, "Use incentru activity new to keep this record and start a new one.")
+			}
 		}
 		for i, w := range want {
 			fmt.Fprintf(stdout, "head %s:%d %s\n", w.rec.Name, w.seq, results[i])
@@ -239,6 +254,14 @@ func checkHead(dir string, rec records.Record, seq uint64, hash string, rep chai
 func printReport(w io.Writer, rec records.Record, rep chain.Report) {
 	name := fmt.Sprintf("%-14s ", rec.Name)
 	pad := strings.Repeat(" ", len(name))
+	for _, cut := range rep.Cut {
+		around := ""
+		if at := records.Time(cut.Before); !at.IsZero() {
+			around = " around " + at.Local().Format("2 Jan 2006 15:04 MST")
+		}
+		fmt.Fprintf(w, "%sOne entry was cut off while incentru wrote it%s. The computer may have lost power or the disk may have been full.\n", name, around)
+		fmt.Fprintf(w, "%sDetails: %s, line %d.\n", pad, cut.File, cut.Line)
+	}
 	if rep.Entries == 0 && rep.Unchained == 0 && rep.Break == nil {
 		fmt.Fprintln(w, name+"no entries")
 		return
@@ -248,15 +271,30 @@ func printReport(w io.Writer, rec records.Record, rep chain.Report) {
 		earlier = fmt.Sprintf(", and %s before them without a number", entries(rep.Unchained))
 	}
 	if b := rep.Break; b != nil {
-		where := fmt.Sprintf("entry %d", b.Seq)
-		if b.Seq == 0 {
-			where = fmt.Sprintf("line %d of %s", b.Line, b.File)
-		}
-		fmt.Fprintf(w, "%schanged: %s\n", name, b)
+		fmt.Fprintf(w, "%sThe log doesn't fit together.\n", name)
 		if b.Before != nil {
-			fmt.Fprintf(w, "%sentry %d: %s\n", pad, b.After, rec.Describe(b.Before))
+			fmt.Fprintf(w, "%sThe last entry that fits is %s.\n", pad, rec.Describe(b.Before))
 		}
-		fmt.Fprintf(w, "%s%s: %s\n", pad, where, rec.Describe(b.Entry))
+		what := map[string]string{
+			"unreadable": "It can't be read, and something is missing.",
+			"unnumbered": "It has no number.",
+			"restarted":  "The numbering starts again.",
+			"gap":        "The entries between are missing.",
+			"changed":    "One of the two entries was changed.",
+			"start":      "The entries before it are missing.",
+		}
+		fmt.Fprintf(w, "%sThe entry that doesn't fit is %s. %s\n", pad, rec.Describe(b.Entry), what[b.Kind])
+		if rep.Following == 1 {
+			fmt.Fprintf(w, "%sThe last entry follows the one before it.\n", pad)
+		} else if rep.Following > 1 {
+			fmt.Fprintf(w, "%sThe last %d entries fit together again.\n", pad, rep.Following)
+		}
+		fmt.Fprintf(w, "%sincentru can't tell why. The file may have been edited, a line may have been removed, or a very old incentru may have written to it.\n", pad)
+		if b.Seq == 0 {
+			fmt.Fprintf(w, "%sDetails: %s.\n", pad, b)
+		} else {
+			fmt.Fprintf(w, "%sDetails: %s, line %d (%s).\n", pad, b.File, b.Line, b)
+		}
 	} else {
 		span := fmt.Sprintf("entries %d–%d", rep.First, rep.Last)
 		if rep.First == rep.Last {
@@ -283,4 +321,68 @@ func entries(n int) string {
 		return "1 entry"
 	}
 	return fmt.Sprintf("%d entries", n)
+}
+
+func runActivityNew(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	flags := flag.NewFlagSet("activity new", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	dir := flags.String("state-dir", "", stateDirHelp)
+	flags.Usage = func() { fmt.Fprint(stderr, activityUsage) }
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if flags.NArg() != 0 {
+		flags.Usage()
+		return 2
+	}
+	directory := stateDir(*dir, getenv)
+	found, started := false, false
+	for _, rec := range records.All {
+		rep, err := records.Check(directory, rec)
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		if rep.Intact() {
+			continue
+		}
+		found = true
+		printReport(stderr, rec, rep)
+		if !stdinIsTerminal() {
+			return complain(stderr, 1, "starting a new log requires a person to confirm in a terminal")
+		}
+		name, err := chain.ArchiveName(rec.Path(directory))
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		fmt.Fprintf(stderr, "incentru keeps the old log next to the new one as %s. The new log starts with a note that you set the old one aside. Nothing is deleted.\n", name)
+		answer, err := ask(stderr, "Start a new log? Type yes to confirm", "no")
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		if !strings.EqualFold(answer, "yes") {
+			fmt.Fprintf(stderr, "Kept the current %s log.\n", rec.Name)
+			continue
+		}
+		account := records.Account()
+		if asOwner != nil {
+			// The command runs as the folder's owner, but root typed it.
+			account = cmp.Or(getenv("SUDO_USER"), "root")
+		}
+		old, err := rec.StartNew(directory, account)
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		started = true
+		fmt.Fprintf(stdout, "Started a new %s log. The old log is at %s.\n", rec.Name, old)
+	}
+	if !found {
+		return complain(stderr, 1, "the records are intact, so there is no log to set aside")
+	}
+	if !started {
+		return 1
+	}
+	return 0
 }

@@ -31,7 +31,9 @@ Event Format. Events go to standard output, a file (appended to) or a syslog ser
 Each entry is checked against the one before it. When one does not follow on, an alert event goes
 before it and the problem is printed; the export then carries on, and ends with exit status 1.
 With --follow the command keeps running and sends new entries as they are written; --cursor keeps
-the last entry sent in a file, so a restart sends only what is new.
+the last entry sent in a file, so a restart sends only what is new. It waits for the next entry
+before judging an unreadable line. It skips a cut write when the entries still fit together and
+catches up from the dated files when someone starts a new log.
 
 `
 
