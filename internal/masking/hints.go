@@ -248,3 +248,19 @@ func disposableMail() map[string]bool {
 	})
 	return disposableSet
 }
+
+// HasHints says whether a field exception or class rule can send hints on conn.
+func (s Settings) HasHints(conn string) bool {
+	for _, e := range s.Exceptions {
+		if e.Rule == Hints && (e.Conn == "" || e.Conn == conn) && s.Rule(e.Field, conn) == Hints {
+			return true
+		}
+	}
+	for _, class := range []Class{Personal, Identifier} {
+		if rule, _ := s.classRule(class, conn); rule == Hints &&
+			(s.Floor == "" || stricter(rule, ruleAt(s.Floor, class)) == Hints) {
+			return true
+		}
+	}
+	return false
+}
