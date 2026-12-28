@@ -5,11 +5,13 @@ package mcp
 
 import (
 	"encoding/json"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/InCentru/incentru/contract"
+	vals "github.com/InCentru/incentru/internal/values"
 )
 
 func each2(steps, more string) string {
@@ -158,6 +160,26 @@ func TestTheExampleOfVersion2IsAJob(t *testing.T) {
 	for _, do := range contract.OwnListWords {
 		if !strings.Contains(writeFormat, do+" (") {
 			t.Errorf("the format does not explain %s", do)
+		}
+	}
+}
+
+func TestTheFormatOfAJobNamesFormulasFunctions(t *testing.T) {
+	_, list, _ := strings.Cut(writeFormat, "is CEL over item, steps, ask and today, with ")
+	list, _, _ = strings.Cut(list, ".\n")
+	named := regexp.MustCompile(`\([^)]*\)`).ReplaceAllString(list, "")
+	for _, name := range strings.FieldsFunc(named, func(r rune) bool { return r == ',' || r == ' ' }) {
+		if name == "and" {
+			continue
+		}
+		var err error
+		for _, args := range []string{"item.a", "item.a, 1", "item.a, 1, 2"} {
+			if _, err = vals.ParseFormula(name + "(" + args + ")"); err == nil {
+				break
+			}
+		}
+		if err != nil {
+			t.Errorf("the format names %s: %v", name, err)
 		}
 	}
 }

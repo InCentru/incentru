@@ -65,7 +65,7 @@ With "version":2 a job can decide and work things out:
 ` + writeExample + `
 - if: the step runs only when every condition holds. Each has from, item or ask, with is and value as in where.
 - {"text":"Hello {item.name}"} puts values in a text: {item.field}, {steps.key.field}, {ask.key}, {today}. In an LDAP filter or dn they are escaped.
-- {"formula":"plain(lower(item.first + '.' + item.last))"} is CEL over item, steps, ask and today, with lower, upper, capital, plain (no accents), trim, first, last, part, split, join, replace, number, day.
+- {"formula":"plain(lower(item.first + '.' + item.last))"} is CEL over item, steps, ask and today, with lower, upper, capital, plain (no accents), trim, first(text, 3), part(text, from, to), split, join, replace, number, size, day(date, 7) and date(date, '%d.%m.%Y').
 - each.steps: several steps for each thing in a list, at most 10,000; every action with each works this way. It gives a list of {"item", "ended", "steps"}; ended is made, changed, already, read, left_out, failed or check. A thing that fails does not stop the others. A step in it with each can go through a list of the thing: {"step":"groups","list":"item.members"}.
 - A step with list in place of an action: {"step", "list", "do"}: filter (where), sort (by, down), keep (fields), unique (by), group (by), total (by, add), lookup (by, "in": {"step","list","by"}, as). It gives {"items","count"}.
 - from without take needs exactly one value, so a search that finds two people changes neither.
