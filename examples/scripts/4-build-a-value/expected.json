@@ -1,7 +1,4 @@
 {
-  "missing": [
-    "The task needs to join values from several columns and use each row to look up a directory entry."
-  ],
   "start": [
     {
       "system": "staff-directory",

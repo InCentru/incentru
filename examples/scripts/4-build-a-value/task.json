@@ -1,0 +1,68 @@
+{
+  "version": 2,
+  "name": "Add a code to people",
+  "systems": {
+    "dir": {
+      "integration": "ldap"
+    }
+  },
+  "inputs": [
+    {
+      "key": "email",
+      "label": "Email",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "department",
+      "label": "Department",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "site",
+      "label": "Site",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "number",
+      "label": "Number",
+      "type": "text",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "key": "find",
+      "system": "dir",
+      "action": "search",
+      "input": {
+        "filter": {
+          "text": "(&(objectClass=inetOrgPerson)(mail={ask.email}))"
+        },
+        "attributes": {
+          "always": [
+            "uid"
+          ]
+        }
+      }
+    },
+    {
+      "key": "add",
+      "system": "dir",
+      "action": "modify",
+      "input": {
+        "dn": {
+          "from": {
+            "step": "find",
+            "value": "rows.dn"
+          }
+        },
+        "changes": {
+          "formula": "{'businessCategory': {'op': 'add', 'values': [ask.department + '-' + ask.site + '-' + ask.number]}}"
+        }
+      }
+    }
+  ]
+}

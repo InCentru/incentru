@@ -1,7 +1,4 @@
 {
-  "missing": [
-    "The task needs several steps for each row and a condition that chooses whether to create or update a group."
-  ],
   "run": {
     "rows": "groups.csv"
   },
