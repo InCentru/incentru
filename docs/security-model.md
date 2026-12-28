@@ -115,11 +115,12 @@ root types on another user's state directory runs as that user, with their group
   service's user, with an empty environment.
 
 These stay root's: `server install`, `server uninstall`, `service`, `relay`, `setup` and the commands
-that write nothing. `server logs` stays root's on Linux, where it reads the journal; on macOS the log is a
-file in a folder of the service's user, so it runs as that user. `relay` keeps its key in the state directory and follows no link out of
-it. Before a command starts, root gives the service what root's earlier commands left in the directory,
-also without following links. On macOS `server install` does the same for the whole directory and the
-folder of the log, and reads the service's settings only from a file of the service's user.
+that write nothing. `server logs` stays root's on Linux, where it reads the journal; on macOS the log is
+a file in a folder of the service's user, so it runs as that user. `relay` keeps its key in the state
+directory and follows no link out of it. Before a command starts, root gives the service what root's
+earlier commands left in the directory, also without following links. On macOS `server install` does the
+same for the whole directory and the folder of the log, and reads the service's settings only from a
+file of the service's user.
 
 A file with a second name is never given away, because the other name can be outside the directory. A
 second name that comes or goes while root looks shows in the time the file last changed. Linux keeps that
