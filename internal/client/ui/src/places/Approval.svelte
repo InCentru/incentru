@@ -172,8 +172,8 @@
     <section class="panel">
       <h2>{l.title}</h2>
       {#if l.undo === "yes"}<p><strong>{t("Can be undone.")}</strong></p>
-      {:else if l.undo === "part"}<p>{t("Some of these changes can be undone, and the others can't.")}</p>
-      {:else if l.undo === "no"}<p class="bad"><strong>{t("Can’t be undone.")}</strong></p>{/if}
+      {:else if l.undo === "part"}<p>{t("Some of these changes can be undone from here, and the others can't.")}</p>
+      {:else if l.undo === "no"}<p class="bad">{t("These changes can't be undone from here.")}</p>{/if}
       {#if c.values_kept}<Things sum={l} label={l.title} approval={c.id} />
       {:else}
         <ul class="counts">{#each l.counts as n (n.state)}<li>{n.words}: {n.n.toLocaleString(locale())}</li>{/each}</ul>

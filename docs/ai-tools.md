@@ -178,6 +178,11 @@ format of a job and says what each of those actions takes and gives, and which f
   [flow](masking.md), also inside a job.
 - A job whose conditions are on a hidden field is one only the person can run
   ([why](security-model.md#jobs-that-pick-by-a-hidden-value)).
+- With `"version": 2` a job can have conditions, texts, formulas and several steps for each thing in a list
+  ([the file](tasks.md#conditions-formulas-and-several-steps-for-each-thing)). A long list is checked first: while that
+  goes on the answer is `"state": "checking"`, and the same call made again goes on with it. One approval covers the
+  whole list. What a job may do with a hidden value is in the
+  [security model](security-model.md#jobs-that-work-with-a-hidden-value).
 - The answer has a link with which the person can save the job and run it again without the AI tool
   ([Jobs an AI tool writes](tasks.md#jobs-an-ai-tool-writes)).
 

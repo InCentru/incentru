@@ -260,8 +260,77 @@ difference. A list as `value` means any of them, and for `is_not` and `contains_
 
 A step has at most 8 conditions.
 
-Values are only values: nothing in the file is worked out as an expression. `incentru tasks check <file>`
+Without `"version": 2`, values are only values: nothing in the file is worked out as an expression. `incentru tasks check <file>`
 says what is wrong with a file, or what it would run on.
+
+### Conditions, formulas and several steps for each thing
+
+With `"version": 2` a task can do what a short script does: go through the rows of a file, look each one up, make
+what is missing, change what is there, and list what was not found. Files without `version` work as described above.
+
+This one reads a spreadsheet of groups, makes those that are missing and sets the description of the others:
+
+```json
+{
+  "version": 2,
+  "name": "Groups from a list",
+  "systems": {"files": {"integration": "spreadsheet"}, "dir": {"integration": "ldap"}},
+  "steps": [
+    {"key": "rows", "system": "files", "action": "rows", "input": {"file": {"always": "groups.csv"}}},
+    {"key": "groups", "each": {"step": "rows", "list": "rows", "steps": [
+      {"key": "find", "system": "dir", "action": "search",
+       "input": {"filter": {"text": "(&(objectClass=groupOfNames)(cn={item.values.name}))"}}},
+      {"key": "make", "system": "dir", "action": "add",
+       "if": [{"from": {"step": "find", "value": "rows"}, "is": "empty"}],
+       "input": {"dn": {"text": "cn={item.values.name},ou=groups,dc=example,dc=org"},
+                 "object_class": {"always": ["top", "groupOfNames"]},
+                 "attributes": {"formula": "{'cn': item.values.name, 'description': item.values.about, 'member': item.values.owner}"}}},
+      {"key": "change", "system": "dir", "action": "modify",
+       "if": [{"from": {"step": "find", "value": "rows"}, "is": "not_empty"}],
+       "input": {"dn": {"from": {"step": "find", "value": "rows.dn"}},
+                 "changes": {"formula": "{'description': {'op': 'replace', 'values': [item.values.about]}}"}}}
+    ]}},
+    {"key": "failed", "list": {"step": "groups", "do": "filter",
+                               "where": [{"field": "ended", "is": "is", "value": "failed"}]}}
+  ]
+}
+```
+
+- **`if`** is a list of conditions, and the step runs when all of them hold. Each is on a value from `from`, `item` or
+  `ask`, with the words `where` has. `empty` and `not_empty` on what a search found say "if it isn't there" and "if it is".
+- **`text`** puts values into words: `{item.name}`, `{ask.key}`, `{steps.key.field}` and `{today}`. Write `{{` and `}}`
+  for braces. A value put into an LDAP filter or a name in a directory is escaped, and an empty one stops that thing.
+  In an SQL statement no values are put in: give them as `params`.
+- **`formula`** works a value out with [CEL](https://cel.dev) from `item`, `ask`, `steps` and `today`. Besides CEL's own it
+  has `lower`, `upper`, `capital`, `plain` (no accents), `trim`, `first(text, 3)`, `part(text, from, to)`, `split`, `join`,
+  `replace`, `number`, `size`, `day(date, 7)` and `date(date, '%d.%m.%Y')`. For example,
+  `plain(lower(item.first + '.' + item.last))` makes a login from two columns. It reads no system, and what is missing
+  counts as empty.
+- **`each.steps`** are steps that run in order for each thing in a list. A step can use the thing (`item`), the steps
+  before it in the block and the steps before the block. A step of the block can go through a list inside the thing: name
+  the block's own key, as in `{"step": "groups", "list": "item.members"}`. The block gives a list of `item`, `ended` and
+  `steps`. `ended` is `made`, `changed`, `already`, `read`, `left_out`, `failed` or `check`.
+- **`list`** works on the list an earlier step gave: `filter` (`where`), `sort` (`by`, `down`), `keep` (`fields`),
+  `unique` (`by`), `group` (`by`), `total` (`by`, `add`) and `lookup` (`by`, `in`, `as`), which finds each thing in another
+  list. It gives `items` and `count`.
+- **`from` takes exactly one value**, unless it says `"take": "first"` or `"all"`. When a search finds two people, that
+  thing can't be done, and neither of them is changed.
+
+A task has at most 40 steps with those inside its lists, a list has at most 10,000 things, one run goes through at most
+50,000, and a list can be inside one other list.
+
+**The check** goes through the whole list before anything changes, and says how many will be made, will change, are
+already so, or can't be done and why. Open a thing to see its changes, search the list, or save it as a spreadsheet.
+What can't be done is left out, and the others run. What you saw is what runs: a list that depends on a change made
+earlier in the same task is refused when the task is opened.
+
+**The run** goes thing by thing, and one that fails does not stop the others. When the first five fail, it pauses. You
+can stop it, and go on within 24 hours of its start. After a restart it goes on by itself. A change that was under way
+when incentru was cut off is marked **Check it yourself** and never made again. You can undo everything, only what ended
+one way, or one thing.
+
+When you open such a file, incentru shows each condition, text and formula in it. **Try it on the first one** reads what
+the task reads and shows what they make for the first thing. Nothing is changed.
 
 ## Someone is joining
 

@@ -409,3 +409,18 @@ func TestAPausedRunIsGoneAfterADay(t *testing.T) {
 		t.Errorf("%v, %d folders after the run is gone", err, folders())
 	}
 }
+
+func TestAThingHasTheNameAPersonWouldUse(t *testing.T) {
+	for want, thing := range map[string]any{
+		"ana":             "ana",
+		"Ana Pop":         map[string]any{"id": 4.0, "Name": "Ana Pop"},
+		"print-room":      map[string]any{"count": 1.0, "key": "print-room", "items": []any{map[string]any{"name": "x"}}},
+		"ana@example.org": map[string]any{"row": 2.0, "values": map[string]any{"title": "Clerk", "email": "ana@example.org"}},
+		"Broken door":     map[string]any{"number": 7.0, "title": "Broken door"},
+		"2":               map[string]any{"row": 2.0, "values": map[string]any{"colour": "red"}},
+	} {
+		if got := thingName(thing); got != want {
+			t.Errorf("%v is called %q, want %q", thing, got, want)
+		}
+	}
+}

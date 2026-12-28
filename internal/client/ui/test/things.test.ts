@@ -104,7 +104,7 @@ test("a paused run is not over, and a list says whether it can be undone", () =>
   expect(runState(run("paused", { failed: 5 }, { failed: true }))).toBe("paused");
   expect(reached(run("undoing", { made: 3, undone: 7 }))).toEqual({ done: 7, of: 10 });
   expect([undoing([list({ will_make: 2 })]), undoing([list({ will_make: 2 }, "part")]), undoing([list({ will_make: 2 }, "no")])]).toEqual(["all", "some", ""]);
-  expect(permanent([list({ will_change: 1 }, "no")])).toBe(true);
+  expect(permanent([list({ will_change: 1 }, "no")])).toBe(false);
   expect(count({ changes: 2, systems: [list({ will_make: 2 })] })).toBe("2 changes");
 });
 

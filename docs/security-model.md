@@ -410,6 +410,34 @@ What still gets through:
   [Answers to its own questions](#what-the-model-can-still-learn): an action such as `find_users` with
   `search`, and a task or a job that passes a word on to one.
 
+### Jobs that work with a hidden value
+
+A task or a job of [version 2](tasks.md#conditions-formulas-and-several-steps-for-each-thing) can put values into texts,
+work out formulas, judge conditions and work on lists. Asked one formula at a time, that could spell out a hidden value: is
+it longer than 8, does it start with `a`, does it come after `m`. So incentru decides what an AI tool may start from the
+file, what was given for it and your privacy settings, before it reads anything:
+
+| What the job does with a hidden value | When an AI tool starts it |
+|---|---|
+| Passes it on whole: as a detail, in a text, or in a formula that only joins values and changes capitals, accents and spaces | It runs. What comes out is hidden too |
+| Finds equal ones: `unique`, `group` and `lookup` | It runs. Equal values have the same placeholder already |
+| Compares, measures, cuts, sorts or adds it up, or has a condition on it | Only you can run it. The AI tool gets one fixed answer |
+| Puts it into an LDAP filter that looks for more than equal values (`*`, `>=`, `|`, `!`) | Only you can run it |
+
+- **It goes through every step.** A value keeps its rule in a list, in a group, in what a block gives and in a list inside
+  a list. What incentru can't trace counts as hidden.
+- **The answer is the same whatever the value is**, and no system is called, so neither the words nor the time tell anything.
+- **A limit tells nothing either.** Only what is not hidden counts towards how large a formula's result may be, so filling
+  it up does not measure a hidden value. One longer than 2,000 bytes is refused in a formula.
+- **A value moves to another system only by a flow you allowed**, also inside a text or a formula.
+
+What still gets through:
+
+- **A complete guess can be checked**, as with any search. A list of guesses checks many at once.
+- **`lower`, `upper`, `capital`, `plain` and `trim` can show whether a value has capitals, accents or spaces at its ends**,
+  because a value they leave as it is keeps its placeholder.
+- **How many things ended how**, such as how many of the rows were found.
+
 ### Tasks with a filter of their own
 
 Some ready-made tasks ask for a word or a date and pick by it. "Find spam accounts" takes a word that the

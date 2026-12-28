@@ -293,9 +293,9 @@ export function count(plan: Pick<TaskPlan, "changes" | "systems">): string {
 export const foundAfter = (run: Pick<TaskRun, "systems" | "results">): TaskShown[] =>
   (run.systems || []).some((s) => !s.off && !s.left_out && (s.steps || []).some(changing)) ? [] : run.results || [];
 
-/** permanent says some change of the plan can't be undone. */
+/** permanent says some change of the plan can't be undone. Of a list it is only known what can be undone from here. */
 export const permanent = (systems: TaskSystemView[] | null): boolean =>
-  (systems || []).some((s) => !s.off && !s.left_out && (s.things ? s.things.undo === "no" : (s.steps || []).some((k) => changing(k) && !still(k) && k.undo === "no")));
+  (systems || []).some((s) => !s.off && !s.left_out && !s.things && (s.steps || []).some((k) => changing(k) && !still(k) && k.undo === "no"));
 
 /** A step of a person's own task, or the whole of any other task, with the systems it runs on. */
 export interface Stage {

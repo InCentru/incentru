@@ -129,7 +129,7 @@ func ParseFormula(source string) (*Formula, error) {
 	f := &Formula{Source: source}
 	w := formulaWalk{f: f, make: ast.NewExprFactory(), id: ast.MaxID(parsed.NativeRep()) + 1}
 	root := parsed.NativeRep().Expr()
-	f.Whole = whole(root)
+	f.Whole = whole(root, nil)
 	w.visit(root, map[string][]string{})
 	if w.err != nil {
 		return nil, w.err
@@ -496,13 +496,13 @@ func (w *formulaWalk) visitStep(e ast.Expr, accu string, vars map[string][]strin
 	w.visit(e, vars)
 }
 
-// whole says the expression only puts whole values together.
-func whole(e ast.Expr) bool {
-	if _, ok := placeOf(e, nil); ok {
+// whole says the expression only puts whole values together. vars are as placeOf has them.
+func whole(e ast.Expr, vars map[string][]string) bool {
+	if _, ok := placeOf(e, vars); ok {
 		return true
 	}
 	all := func(list []ast.Expr) bool {
-		return !slices.ContainsFunc(list, func(x ast.Expr) bool { return !whole(x) })
+		return !slices.ContainsFunc(list, func(x ast.Expr) bool { return !whole(x, vars) })
 	}
 	switch e.Kind() {
 	case ast.LiteralKind:
@@ -511,16 +511,42 @@ func whole(e ast.Expr) bool {
 		return all(e.AsList().Elements())
 	case ast.MapKind:
 		return !slices.ContainsFunc(e.AsMap().Entries(), func(x ast.EntryExpr) bool {
-			return x.AsMapEntry().Key().Kind() != ast.LiteralKind || !whole(x.AsMapEntry().Value())
+			return x.AsMapEntry().Key().Kind() != ast.LiteralKind || !whole(x.AsMapEntry().Value(), vars)
 		})
 	case ast.CallKind:
 		c := e.AsCall()
 		if c.FunctionName() != operators.Add && !slices.Contains(wholeFuncs, c.FunctionName()) {
 			return false
 		}
-		return (!c.IsMemberFunction() || whole(c.Target())) && all(c.Args())
+		return (!c.IsMemberFunction() || whole(c.Target(), vars)) && all(c.Args())
+	case ast.ComprehensionKind:
+		return wholeMap(e.AsComprehension(), vars)
 	}
 	return false
+}
+
+// wholeMap says the macro is list.map(x, y) with a y that is whole. It gives one value for each
+// thing, whatever they are; with a condition, or as any other macro, it would pick by them.
+func wholeMap(m ast.ComprehensionExpr, vars map[string][]string) bool {
+	place, ok := placeOf(m.IterRange(), vars)
+	if !ok || m.HasIterVar2() || m.AccuInit().Kind() != ast.ListKind || m.AccuInit().AsList().Size() != 0 ||
+		m.LoopCondition().Kind() != ast.LiteralKind || m.LoopStep().Kind() != ast.CallKind ||
+		m.Result().Kind() != ast.IdentKind || m.Result().AsIdent() != m.AccuVar() {
+		return false
+	}
+	step := m.LoopStep().AsCall()
+	args := step.Args()
+	if step.FunctionName() != operators.Add || len(args) != 2 || args[0].Kind() != ast.IdentKind || args[0].AsIdent() != m.AccuVar() ||
+		args[1].Kind() != ast.ListKind {
+		return false
+	}
+	inner := map[string][]string{m.IterVar(): append(slices.Clone(place), element), m.AccuVar(): nil}
+	for k, p := range vars {
+		if _, ok := inner[k]; !ok {
+			inner[k] = p
+		}
+	}
+	return whole(args[1], inner)
 }
 
 // PlainWord is a plain value as text: nothing as an empty text, and a number as a person writes it.

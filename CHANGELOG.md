@@ -25,8 +25,7 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   - a detail can be a text with values in it, such as `Hello {steps.find.name}`, or a formula, such as
     `plain(lower(ask.first + '.' + ask.last))`. A value put into an LDAP filter or a name in a directory is escaped;
   - a step can work on the list an earlier one gave: choose, sort, keep some fields, remove duplicates, group, count and
-    add up, or look things up in another list.
-
+    add up, or look things up in another list;
   - a step can go through a list, up to 10,000 long, and run several steps for each thing in it, such as find the group,
     make it when it is missing and add its members.
 
@@ -34,7 +33,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   can't be done. A thing that fails does not stop the others. You can stop the run and go on within 24 hours
   (`incentru tasks stop` and `go-on`), it goes on by itself after a restart, and it never repeats a change it is not sure
   of. `incentru tasks undo` takes back all of it, only what was made, changed or failed (`--outcome`), or one thing
-  (`--thing`). An AI tool can run such a task once you approve the whole list.
+  (`--thing`). An AI tool can run such a task once you approve the whole list. The app shows the
+  list with a search, and saves it as a spreadsheet.
 
   Files without `version` work as before. When you open a version 2 file, the app shows each condition, text and formula,
   and **Try it on the first one** shows what they make, before you add the task. It only reads.

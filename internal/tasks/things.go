@@ -276,7 +276,28 @@ func thingName(v any) string {
 	if inner, ok := m[contract.BlockItem].(map[string]any); ok {
 		return thingName(inner)
 	}
-	keys := append([]string{"name", "title", "display_name", "displayname", "login", "username", "email", "mail", "id"}, sortedKeys(m)...)
+	if x := m["key"]; m["items"] != nil && m["count"] != nil && scalar(x) && !empty(x) {
+		return cutText(plainText(x), 80) // a group of things is called what they share
+	}
+	if name := namedBy(m, thingNames); name != "" {
+		return name
+	}
+	// A row of a spreadsheet has its cells one level down.
+	for _, k := range sortedKeys(m) {
+		if inner, ok := m[k].(map[string]any); ok {
+			if name := namedBy(inner, thingNames); name != "" {
+				return name
+			}
+		}
+	}
+	return namedBy(m, sortedKeys(m))
+}
+
+// thingNames are the fields that name a thing, the best one first.
+var thingNames = []string{"name", "display_name", "displayname", "login", "username", "email", "mail", "title", "id"}
+
+// namedBy is the first of the fields that has a plain value.
+func namedBy(m map[string]any, keys []string) string {
 	for _, k := range keys {
 		for _, have := range sortedKeys(m) {
 			if x := m[have]; strings.EqualFold(k, have) && scalar(x) && !empty(x) {
