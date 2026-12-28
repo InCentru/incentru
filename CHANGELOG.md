@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Tasks return while incentru works out what a connection's fields hold in the background.
+  Field classification uses the same `--timeout` as summaries (60 seconds by default).
+
 - **An AI tool hears at once that it made up a placeholder.** A change, a task or a workflow whose input holds one that
   incentru never gave in the session, such as `[email 99]`, is refused before you are asked to approve it. A page for you
   is still kept, and the AI tool is told what you will see in brackets, also for made-up kinds such as
