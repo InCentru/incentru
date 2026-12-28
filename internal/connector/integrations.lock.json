@@ -7125,11 +7125,11 @@
   },
   {
     "key": "woocommerce",
-    "version": "1.15.0",
+    "version": "1.16.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "woocommerce",
-      "version": "1.15.0",
+      "version": "1.16.0",
       "name": "WooCommerce",
       "kind": "declarative",
       "contract": 1,
@@ -7139,29 +7139,29 @@
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "woocommerce/v1.15.0",
-        "commit": "91e97ef95a0f6a30757302afb2690859b59fe552"
+        "tag": "woocommerce/v1.16.0",
+        "commit": "3bb2569551ab06e43afaa733a4b37448722df8e4"
       },
       "bundle": {
-        "name": "woocommerce-1.15.0.tar.gz",
-        "sha256": "5d47a33c29b673448edbe81f195f0ccf2f01cc11dcbc57930ebe5f0f5e28cc7d",
-        "size": 64726
+        "name": "woocommerce-1.16.0.tar.gz",
+        "sha256": "a36ed267dee61c83ade90a365bf3d165d013d4b9fd8f881d93efde4c93d38bc6",
+        "size": 64794
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "9a2bd0fce28651c6b55884548ea5a89c856a4a33f1ec2e9db572b8bef131fa18",
-          "size": 5740
+          "sha256": "01b5174134bb6016e42479889e5a8adcc847e7fa62d0206d00a6da88987653e6",
+          "size": 5929
         },
         {
           "path": "README.md",
-          "sha256": "63aabe055d144f888621bb0c64b5b0ff43b5d6bc5d5ba776271c40593735f3ec",
+          "sha256": "09d297b4941d36589dd389f40fe23330f7a78e66ade3a9e263a82a8b93538dea",
           "size": 9867
         },
         {
           "path": "connector.json",
-          "sha256": "1df1f7f4892b564d63ca9e77be74081398b8b9147fa3b2d59b5f543ddc0f159a",
-          "size": 241181
+          "sha256": "a32f0a2c16ceca5e0db30d1c315af6cd93f051e719b43b27e458535ec0424955",
+          "size": 241239
         },
         {
           "path": "logo.svg",
@@ -7619,7 +7619,7 @@
           "size": 5117
         }
       ],
-      "digest": "1df1f7f4892b564d63ca9e77be74081398b8b9147fa3b2d59b5f543ddc0f159a",
+      "digest": "a32f0a2c16ceca5e0db30d1c315af6cd93f051e719b43b27e458535ec0424955",
       "compatibility": {
         "system": "WooCommerce",
         "results": [
@@ -7627,30 +7627,30 @@
             "system_version": "11.3.1",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-27",
-            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
+            "date": "2026-12-28",
+            "incentru": "v0.4.2-0.20261227210254-a7796e3206c3"
           },
           {
             "system_version": "11.2.2",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-27",
-            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
+            "date": "2026-12-28",
+            "incentru": "v0.4.2-0.20261227210254-a7796e3206c3"
           },
           {
             "api": "WooCommerce REST API v3",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-27",
-            "incentru": "v0.4.2-0.20261227193400-84dff2332617"
+            "date": "2026-12-28",
+            "incentru": "v0.4.2-0.20261227210254-a7796e3206c3"
           }
         ]
       },
-      "released": "2026-12-27T20:20:34Z"
+      "released": "2026-12-28T09:38:24Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "JJrHnnyFcx0g84D9GgVgVBNUTHx1Mu2HOvEwdoINKueYAZQw1BERssqnkzNKfiRty9IVQ52B+p11jYYGdYcEBA=="
+      "signature": "n3douiA4opt/VPmlhQig11Vhy4QoYc7rdc0gJTHqByynuajgErFWyToBP5hg6tXRcz9BYrfuQFnj2/PltSnlAg=="
     }
   },
   {
