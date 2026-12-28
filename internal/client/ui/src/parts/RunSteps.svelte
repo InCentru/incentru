@@ -6,7 +6,7 @@
   import { t, tn } from "../lib/i18n";
   import type { TaskSystemView, UndoThings } from "../lib/types";
   import { local } from "../lib/when";
-  import { A_FEW, byPerson, dot, failedFirst, stateWords, systemState } from "../places/tasks";
+  import { A_FEW, byPerson, dot, failedFirst, lists, stateWords, systemState } from "../places/tasks";
   import Button from "./Button.svelte";
   import Dot from "./Dot.svelte";
   import Shown from "./Shown.svelte";
@@ -24,6 +24,8 @@
 
   // With many systems, each is one line that opens to what was done there.
   const folded = (list: TaskSystemView[]) => list.length > A_FEW && !list.some((s) => s.stage);
+  /** before says a step read what a list later in the run is made from. */
+  const before = (sys: TaskSystemView) => lists((systems || []).slice((systems || []).indexOf(sys) + 1)).length > 0;
   const shown = $derived((systems || []).filter((s) => !s.off && !s.left_out));
 </script>
 
@@ -70,7 +72,10 @@
                   {#if item.due}<span class="note">{t("Runs {when}", { when: local(item.due) })}</span>
                   {:else if step.wait_days}<span class="note">{tn(step.wait_days, "After {n} day", "After {n} days")}</span>{/if}
                 {/if}
-                {#if item.shown}<Shown shown={item.shown} named={item.shown.label !== sys.stage_title} />{/if}
+                {#if item.shown && before(sys)}
+                  <!-- What a list was made from can be long: the list itself comes first. -->
+                  <details><summary>{t("What it read")}</summary><Shown shown={item.shown} named={false} /></details>
+                {:else if item.shown}<Shown shown={item.shown} named={item.shown.label !== sys.stage_title} />{/if}
               </div>
               {#if state && state !== "read"}<span class="state"><Dot state={dot(state)} />{stateWords(state)}</span>{/if}
             </li>

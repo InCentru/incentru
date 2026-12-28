@@ -639,7 +639,14 @@
         {/if}
         {#if plan.at}<p>{t("It runs on {when}, while incentru is open.", { when: whenText })}</p>{/if}
         {#each left as l, i (i)}<p class="quiet">{t("Left out in {system}: administrator rights ({names})", { system: l.system, names: l.names })}</p>{/each}
-        {#each plan.results || [] as r, i (i)}<Shown shown={r} />{/each}
+        {#if through.length && plan.results?.length}
+          <details class="more">
+            <summary>{t("What the steps before it read")}</summary>
+            <div class="inner">{#each plan.results as r, i (i)}<Shown shown={r} />{/each}</div>
+          </details>
+        {:else}
+          {#each plan.results || [] as r, i (i)}<Shown shown={r} />{/each}
+        {/if}
         {@render stopped(plan)}
       {/if}
       {#if !plan.report && permanent(plan.systems)}<p class="problem"><Dot state="warn" />{t("Can't be undone")}</p>{/if}

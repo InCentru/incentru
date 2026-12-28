@@ -135,7 +135,7 @@ test("a job an AI tool wrote for several systems is checked on the systems it na
   const form = { id: "written:ab", title: "Groups", changes: true, written: true, inputs: [], steps_by_system: [at("lists"), at("directory")] };
   answers((path) => {
     if (path.endsWith("/preview")) return { checking: { key: "k1", checked: 40, of: 5000 }, systems: [] };
-    if (path.startsWith("/api/checks/")) return { id: "p", task: "written:ab", title: "Groups", summary: "", changes: 4, report: false, expires: "2099-01-01T00:00:00Z", systems: [list({ will_make: 4, wrong: 1 }, "no")] };
+    if (path.startsWith("/api/checks/")) return { id: "p", task: "written:ab", title: "Groups", summary: "", changes: 4, results: [{ label: "Rows", columns: ["Name"], rows: [["a long list"]] }], report: false, expires: "2099-01-01T00:00:00Z", systems: [list({ will_make: 4, wrong: 1 }, "no")] };
     if (path.startsWith("/api/run-things/")) return { things: [{ n: 1, name: "night-shift", state: "will_make", words: "Will be made" }], found: 1, page: 0, size: 200 };
     return path.startsWith("/api/tasks/") ? form : [];
   });
@@ -148,8 +148,24 @@ test("a job an AI tool wrote for several systems is checked on the systems it na
     await vi.waitFor(() => expect(document.body.textContent).toContain("night-shift"));
     const sent = asked.find((x) => x.path.endsWith("/preview"))!.body as Record<string, unknown>;
     expect(sent.only).toBeUndefined();
+    const read = [...document.querySelectorAll("details")].find((x) => x.textContent?.includes("a long list"));
+    expect(read?.open).toBe(false);
     expect(asked.some((x) => x.path === "/api/checks/k1")).toBe(true);
     expect(document.body.textContent).toContain("These changes can't be undone from here.");
+  } finally {
+    await unmount(view);
+  }
+});
+
+test("what was read before a list is folded, and what comes after it is not", async () => {
+  answers(() => ({ things: [], found: 0, page: 0, size: 200 }));
+  const read = (stage: string, cell: string) => ({ system: "", stage, stage_title: stage, steps: [{ ...step, changes: false, state: "read", items: [{ id: stage, state: "read", can_undo: false, shown: { label: stage, columns: ["Name"], rows: [[cell]] } }] }] }) as unknown as TaskSystemView;
+  const view = mount(RunSteps, { target: document.body, props: { systems: [read("rows", "everyone"), list({ made: 1 }), read("gone", "not found")] } });
+  try {
+    await settle();
+    const cell = (words: string) => [...document.querySelectorAll("td")].find((x) => x.textContent?.includes(words))!;
+    expect(cell("everyone").closest("details")?.open).toBe(false);
+    expect(cell("not found").closest("details")).toBeNull();
   } finally {
     await unmount(view);
   }

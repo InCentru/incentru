@@ -4616,5 +4616,7 @@
  "You stopped it. What is finished stays, and the others have not changed.": "Ai oprit-o. Ce s-a terminat rămâne, iar restul nu s-a schimbat.",
  "{from} to {to} of {n}": "{from}–{to} din {n}",
  "{n} of {of} finished": "{n} din {of} terminate",
- "Some of these changes can be undone from here, and the others can't.": "Unele dintre aceste modificări se pot anula de aici, iar celelalte nu."
+ "Some of these changes can be undone from here, and the others can't.": "Unele dintre aceste modificări se pot anula de aici, iar celelalte nu.",
+ "What the steps before it read": "Ce au citit pașii dinainte",
+ "What it read": "Ce a citit"
 }
