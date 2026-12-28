@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **`incentru server status` no longer names the wrong version or calls a running service stopped.** Without `sudo` it
+  shows the version of the installed program, says so, and tells you to use `sudo` for the version the service runs. On
+  a Linux machine without D-Bus, `sudo incentru server status` now sees that the service runs; when systemd can't be
+  asked, the command says so and exits with code 4. It also speaks Romanian.
 - **On a Mac, what you type with `sudo` is about the service's systems.** `sudo incentru connection add`, `tasks`,
   `settings` and `mcp` worked in a folder that the service never reads. Now they use the service's own, and without
   `sudo` incentru says that you are looking at your own systems. What you set up with `sudo` before is still in

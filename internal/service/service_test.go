@@ -155,3 +155,36 @@ func TestRestartAsksTheServiceManager(t *testing.T) {
 		t.Errorf("windows: %v", err)
 	}
 }
+
+type systemctlExit int
+
+func (e systemctlExit) Error() string { return "systemctl failed" }
+func (e systemctlExit) ExitCode() int { return int(e) }
+
+func TestStatusDistinguishesInactiveFromUnreachableSystemd(t *testing.T) {
+	s := System{Root: t.TempDir(), GOOS: "linux", Run: new(recorder).run}
+	if _, err := Install(s, Options{Binary: "/usr/local/bin/incentru"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		err              error
+		running, unknown bool
+	}{
+		{nil, true, false},
+		{systemctlExit(3), false, false},
+		{systemctlExit(4), false, false},
+		{systemctlExit(1), false, true},
+		{errors.New("systemctl unavailable"), false, true},
+	} {
+		s.Check = func(name string, args ...string) error {
+			if name != "systemctl" || strings.Join(args, " ") != "is-active --quiet incentru" {
+				t.Fatalf("unexpected check: %s %v", name, args)
+			}
+			return tc.err
+		}
+		st, err := Status(s)
+		if err != nil || !st.Installed || st.Running != tc.running || st.RunningUnknown != tc.unknown {
+			t.Errorf("check %#v: got %+v, %v", tc.err, st, err)
+		}
+	}
+}
