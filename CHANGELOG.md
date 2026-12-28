@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Activity explains where a log stops fitting together.** Cut writes no longer raise false alarms.
+  **Start a new log** or `incentru activity new` keeps a broken log under a dated name and records why.
 - **Large directories are read whole.** In a directory with thousands of accounts:
   - testing the system counts everyone. It used to stop at 10,000 and show that as the number. When there are too many
     to count in a few seconds, it says “more than”;
