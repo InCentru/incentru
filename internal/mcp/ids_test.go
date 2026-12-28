@@ -154,7 +154,7 @@ func desk(t *testing.T, key, module, first string, ran *int, calls ...string) ma
 	cfg := config(&people{}, locks.Locks{})
 	cfg.Tools = ToolsShort
 	cfg.Masking.Schemas = shopClasses{"person_id": {Kind: "id"}}
-	cfg.Masking.Exceptions = []masking.Exception{{Field: "number", Rule: masking.Real}, {Field: "ticket_ids", Rule: masking.Real}, {Field: "total", Rule: masking.Real}}
+	cfg.Masking.Exceptions = []masking.Exception{{Field: "number", Rule: masking.Real}, {Field: "ticket_ids", Rule: masking.Real}, {Field: "total", Rule: masking.Real}, {Field: "url", Rule: masking.Real}}
 	if module != "" {
 		c, err := connector.NewDeclarative([]byte(module))
 		if err != nil {
@@ -265,5 +265,23 @@ func TestAJobCannotChooseThingsByAPlaceholderNumber(t *testing.T) {
 	}
 	if list, err := st.List(); err != nil || len(list) != 0 || len(j.calls) != 1 {
 		t.Fatalf("calls %v, approvals %v, error %v", j.calls, list, err)
+	}
+}
+
+func TestARequestMayGoWhereAShownLinkGoes(t *testing.T) {
+	ran := 0
+	write := func(id int, path string) string {
+		return call(id, "crm__request", `{"input":{"method":"DELETE","path":"`+path+`"}}`)
+	}
+	got := desk(t, "http", "", fivePeople+`,"email":"mei.chen@example.org","url":"https://desk.example.com/articles/5"}`, &ran,
+		call(2, "read_action", `{"connection":"crm","action":"request","input":{"path":"/people"}}`),
+		write(3, "/articles/5"), write(4, "/users/5"), write(5, "/users/6"))
+	if text, _ := resultText(t, got[2]); !strings.Contains(text, "/articles/5") {
+		t.Fatal(text)
+	}
+	for i, refused := range map[float64]bool{3: false, 4: true, 5: false} {
+		if text, bad := resultText(t, got[i]); bad != refused {
+			t.Errorf("call %v: %s", i, text)
+		}
 	}
 }

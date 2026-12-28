@@ -23,10 +23,11 @@ import (
 var beforeVersion = regexp.MustCompile(`(?i)^(api.*|rest|version)$`)
 
 // idKinds are the kinds of placeholder whose number may be sent for an id. A text is never one. The
-// headers of each answer to a plain API request become values, so there their numbers say nothing.
+// headers of each answer to a plain API request become values, and its paths take no email address or
+// phone number, so there the numbers of those say nothing.
 var (
 	idKinds      = []string{"id", "name", "group", "email", "phone", "value"}
-	requestKinds = []string{"id", "name", "group", "email", "phone"}
+	requestKinds = []string{"id", "name", "group"}
 )
 
 // plainID is an id that reached the client in plain from a connection.
@@ -107,6 +108,48 @@ func (s *server) rememberIDs(conn string, answer any) {
 		}
 		s.plainIDs[plainID{conn, n}] = true
 	})
+	s.rememberLinks(conn, answer)
+}
+
+// rememberLinks notes the numbered places in the links of an answer, such as articles/7: a request
+// may go to them.
+func (s *server) rememberLinks(conn string, v any) {
+	switch x := v.(type) {
+	case []any:
+		for _, row := range x {
+			s.rememberLinks(conn, row)
+		}
+	case map[string]any:
+		for _, val := range x {
+			s.rememberLinks(conn, val)
+		}
+	case string:
+		if !strings.HasPrefix(x, "http://") && !strings.HasPrefix(x, "https://") {
+			return
+		}
+		u, err := url.Parse(x)
+		if err != nil {
+			return
+		}
+		numbered(u.Path, func(place, _ string) {
+			if s.plainLinks == nil {
+				s.plainLinks = make(map[plainID]bool)
+			}
+			s.plainLinks[plainID{conn, place}] = true
+		})
+	}
+}
+
+// numbered visits the whole numbers in a path, each with the part before it (articles/7). The
+// version of the API is not one.
+func numbered(path string, visit func(place, number string)) {
+	before := ""
+	for _, part := range strings.Split(path, "/") {
+		if n := wholeNumber(part); n != "" && !beforeVersion.MatchString(before) {
+			visit(before+"/"+n, n)
+		}
+		before = part
+	}
 }
 
 // idWarning says which number in input is only the number of a placeholder from conn, or "".
@@ -259,14 +302,14 @@ func (s *server) requestWarning(conn string, inputs []any) string {
 		input, _ := in.(map[string]any)
 		path, _ := input["path"].(string)
 		path, query, _ := strings.Cut(path, "?")
-		before := ""
-		for _, part := range strings.Split(path, "/") {
-			if n := wholeNumber(part); n != "" && !beforeVersion.MatchString(before) {
-				if warning := s.numberWarning(conn, requestKinds, "In `path`,", n); warning != "" {
-					return warning
-				}
+		warning := ""
+		numbered(path, func(place, n string) {
+			if warning == "" && !s.plainLinks[plainID{conn, place}] {
+				warning = s.numberWarning(conn, requestKinds, "In `path`,", n)
 			}
-			before = part
+		})
+		if warning != "" {
+			return warning
 		}
 		sent := map[string]any{}
 		values, _ := url.ParseQuery(query)

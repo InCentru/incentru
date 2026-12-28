@@ -194,9 +194,11 @@ type server struct {
 	cfg   Config
 	table *masking.Table
 	tasks int
-	// plainIDs are the ids the AI tool got in plain, and warnedReads the hashes (callHash) of the
+	// plainIDs are the ids the AI tool got in plain, plainLinks the numbered places in the links it
+	// got (articles/7), and warnedReads the hashes (callHash) of the
 	// reads refused once for the number of a placeholder.
 	plainIDs    map[plainID]bool
+	plainLinks  map[plainID]bool
 	warnedReads map[string]bool
 	// client is the name the AI tool gave in initialize.
 	client      string
