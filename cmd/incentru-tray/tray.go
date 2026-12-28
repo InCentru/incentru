@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -321,7 +322,7 @@ func (a *app) open(route string) {
 	a.mu.Unlock()
 	if same && a.win.show("", "") {
 		if route != "" {
-			js, _ := json.Marshal("#" + route)
+			js, _ := json.Marshal("#" + pageFor(route))
 			a.win.eval("location.hash = " + string(js))
 		}
 		return
@@ -332,7 +333,7 @@ func (a *app) open(route string) {
 		return
 	}
 	if route != "" {
-		link += "&page=" + route // checked by applink: nothing that needs escaping
+		link += "&page=" + pageFor(route) // checked by applink: nothing that needs escaping
 	}
 	if a.win.show(link, fmt.Sprintf("http://127.0.0.1:%d", port)) {
 		a.mu.Lock()
@@ -343,13 +344,27 @@ func (a *app) open(route string) {
 	// No window on this computer: the browser.
 	if link, err = a.link(false); err == nil {
 		if route != "" {
-			link += "&page=" + route
+			link += "&page=" + pageFor(route)
 		}
 		err = client.OpenBrowser(link, os.Getenv)
 	}
 	if err != nil {
 		log.Printf("incentru could not be opened: %v", err)
 	}
+}
+
+// pageFor is the address in the app's window that opens route. The window may show a paired
+// server, and a change, a session or a job is only known where it was made, so a route to one that
+// names no server says it is on this computer.
+func pageFor(route string) string {
+	screen, arg, _ := strings.Cut(route, "/")
+	switch screen {
+	case "approvals", "sessions", "task":
+		if arg != "" {
+			return "on/here/" + route
+		}
+	}
+	return route
 }
 
 // signIn gives the window a new session, when its page says it has none.

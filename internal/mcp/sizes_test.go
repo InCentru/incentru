@@ -28,8 +28,16 @@ func startSize(t *testing.T, got map[float64]map[string]any) int {
 }
 
 func TestLinesHoldTheSizesOfTheSessionsTexts(t *testing.T) {
+	t.Run("on a computer", func(t *testing.T) { linesHoldTheSizes(t, nil) })
+	t.Run("on a server", func(t *testing.T) {
+		linesHoldTheSizes(t, func(page string) string { return " (on the server Birou-Iași: " + page + ")" })
+	})
+}
+
+func linesHoldTheSizes(t *testing.T, place func(string) string) {
 	p := &people{note: "Ștefan a cerut un laptop nou."}
 	cfg, dir, env, w := revealConfig(t, p)
+	cfg.Place = place
 	read, run := 0, cfg.Run
 	cfg.Run = func(ctx context.Context, task *agentv2.Task) (*agentv2.Result, string) {
 		if task.GetDryRun() {

@@ -10,6 +10,7 @@ import * as cache from "./cache";
 import { chosenClient, EVERY, systemsOf, type Systems } from "./clients";
 import { t } from "./i18n";
 import { parse, SCREENS, type Route } from "./router";
+import { phone } from "./session";
 import { approvalsOnly, choose, viewing, type Chosen, type PairedServer } from "./target.svelte";
 import type { AccessRow, FindGroup, FindResult, Overview } from "./types";
 
@@ -130,18 +131,27 @@ export function clearCache(): void {
 }
 
 /**
- * view shows a server's incentru, or this computer's when server is null, starting at Home. What
- * the screens showed belongs to the other one, so it is dropped.
+ * view shows a server's incentru, or this computer's when server is null, starting at Home or at
+ * page, an address. What the screens showed belongs to the other one, so it is dropped.
  */
-export function view(server: Chosen): void {
+export function view(server: Chosen, page = ""): void {
   choose(server);
   cleared++;
   held = cache.load();
   picked = pickedBefore();
   finding.clear();
   app.routinesOn = undefined;
-  if (location.hash === "#home") void go();
+  if (page) {
+    replace(page);
+    app.from = ""; // that screen was the other one's
+  } else if (location.hash === "#home") void go();
   else location.hash = "#home";
+}
+
+/** replace shows page in place of the address there is, which Back then skips. */
+export function replace(page: string): void {
+  history.replaceState(null, "", location.pathname + page);
+  void go();
 }
 
 /**
@@ -160,7 +170,7 @@ export function listed(servers: PairedServer[]): PairedServer[] {
   const shown = viewing.server;
   if (shown) {
     const still = servers.find((s) => s.id === shown.id);
-    if (!still) view(null);
+    if (!still) view(null, app.route.name === "on" ? app.route.hash : "");
     else if (still.name !== shown.name || still.rights !== shown.rights) choose(still);
   }
   // The server may have given this app other rights: show the screens they allow.
@@ -193,13 +203,15 @@ export function whileOpen(again: () => void): () => void {
 /** go shows the screen at the window's address. */
 export async function go(): Promise<void> {
   const before = app.route.hash;
-  const next = parse(location.hash, approvalsOnly());
+  let next = parse(location.hash, phone());
+  // A link to another server is followed also from a server that only allows approvals.
+  if (next.name !== "on") next = parse(location.hash, approvalsOnly());
   if (next.hash !== location.hash) history.replaceState(null, "", location.pathname + next.hash);
   if (next.name === "find" && next.arg !== null) {
     finding.text = next.arg;
     next.arg = null;
   }
-  if (before !== next.hash) app.from = app.routeId ? before : "";
+  if (before !== next.hash && !before.startsWith("#on/")) app.from = app.routeId ? before : "";
   app.route = next;
   app.title = t(SCREENS[next.name].title);
   app.routeId++;

@@ -56,7 +56,10 @@ volume, here called `incentru`. Give the tool this as its MCP server:
 }
 ```
 
-To add systems and to approve changes, run the app on the same volume and open the link it prints:
+On the volume of a [server in a container](servers.md#in-a-container), the links an AI tool gives open the app
+[paired with that server](servers.md#links-from-an-ai-tool-on-the-server).
+
+Without a server, to add systems and to approve changes, run the app on the same volume and open the link it prints:
 
 ```sh
 docker run -d --name incentru-app --network host --volume incentru:/var/lib/incentru \
@@ -202,6 +205,9 @@ answers that it was rejected. A change waits 10 minutes for a decision, an appro
 used. Reads and dry runs run at once. An integration can mark an action whose changes cannot be taken
 back, such as a refund, as one that always waits for approval: its changes wait like this even with
 `approve_changes` off, and the `connections` tool names the action under `always_approve`.
+
+On a server, the link opens the [app paired with it](servers.md#links-from-an-ai-tool-on-the-server) on your own
+computer, and the answer also says in words where to find the change there.
 
 **Several changes at once.** A tool that changes something takes `inputs`, a list of 1 to 100 inputs, in
 place of `input`. You approve the whole list once, and the app shows each change in it. Such a list always

@@ -90,10 +90,14 @@ func (s *Servers) Get(id string) (PairedServer, bool) {
 	return PairedServer{}, false
 }
 
+// ServerID names the server whose key has that fingerprint in the app's addresses and in links to
+// it. It is public: it is the start of what the server shows to anyone who connects.
+func ServerID(fingerprint string) string { return strings.ToLower(fingerprint[:16]) }
+
 // Add keeps a server the app has just paired with, in place of one with the same key.
 func (s *Servers) Add(p Paired, address string, now time.Time) (PairedServer, error) {
 	entry := PairedServer{
-		ID: strings.ToLower(p.Fingerprint[:16]), Name: p.Name, Address: address,
+		ID: ServerID(p.Fingerprint), Name: p.Name, Address: address,
 		Fingerprint: p.Fingerprint, Paired: now.UTC(), LastSeen: now.UTC(), Relay: p.Relay,
 	}
 	s.mu.Lock()

@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/InCentru/incentru/internal/applink"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/pairing"
 	"github.com/InCentru/incentru/internal/relay"
@@ -729,9 +730,13 @@ func (s *Server) WatchServers(ctx context.Context, every time.Duration, notify f
 				if summary == "" {
 					summary = AskText(c, lang)
 				}
+				route := "on/" + p.ID + "/approvals/" + c.ID
+				if _, err := applink.ParseRoute(route); err != nil { // the server chose the id
+					route = "server"
+				}
 				_ = notify(Notice{
 					ID: "server-" + key, Title: i18n.T(lang, "%s: a change waits for your OK", p.Name),
-					Body: CleanText(summary), Route: "server",
+					Body: CleanText(summary), Route: route,
 				})
 			}
 		}

@@ -55,6 +55,8 @@ export const SCREENS: Record<string, Screen> = {
   safety: { place: "settings", title: N_("Safety") },
   notifications: { place: "settings", title: N_("How to reach you") },
   start: { place: "home", title: N_("Setup") },
+  // A page of a paired server, or of this computer, whichever the app shows now: see onPage.
+  on: { place: "home", title: N_("On a server") },
 };
 
 // Other names for the same screens, which links may use.
@@ -82,6 +84,18 @@ export interface Route {
 /** ACCESS are the filters of who has access. An address may name one, and nothing else. */
 export const ACCESS = ["left", "admins", "no_two_step", "unused", "off_elsewhere", "not_in_main"];
 
+/** HERE stands for this computer where a link to a page on a server has the server's id. */
+export const HERE = "here";
+
+/**
+ * onPage reads the argument of an "on" address, <server id>/<page> or here/<page>. It is null when
+ * that names no server or no screen.
+ */
+export function onPage(arg: string | null): { server: string; page: string } | null {
+  const m = /^([a-z2-7]{16}|here)\/(([a-z-]+)(?:\/.+)?)$/.exec(arg || "");
+  return m && m[3] !== "on" && Object.hasOwn(SCREENS, m[3]) ? { server: m[1], page: "#" + m[2] } : null;
+}
+
 function decode(s: string): string {
   try {
     return decodeURIComponent(s);
@@ -97,6 +111,7 @@ export function parse(hash: string, onlyApprovals = false): Route {
   let name = Object.hasOwn(MOVED, first) ? MOVED[first] : first;
   if (!Object.hasOwn(SCREENS, name)) return { name: "home", arg: null, hash: "#home" };
   const arg = rest.join("/");
+  if (name === "on") return onPage(arg) ? { name, arg, hash: "#on/" + arg } : { name: "home", arg: null, hash: "#home" };
   // A link may carry a search, which is often someone's name: it is read, and leaves the address.
   if (name === "find") return { name, arg: arg ? decode(arg) : null, hash: "#find" };
   if (name === "people" && !ACCESS.includes(arg)) return { name, arg: null, hash: "#people" };

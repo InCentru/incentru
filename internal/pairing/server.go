@@ -25,6 +25,7 @@ const (
 	ServerDir   = "server"
 	keyFile     = "tls.json"
 	devicesFile = "apps.json"
+	nameFile    = "name"
 )
 
 // ErrCode is the answer to a code that is wrong, expired or spent.
@@ -111,7 +112,38 @@ func OpenServer(dir, name string) (*Server, error) {
 			return nil, fmt.Errorf("%s: %w", s.path, err)
 		}
 	}
+	// ReadServer tells other processes the name. The server works without it.
+	if was, err := os.ReadFile(filepath.Join(base, nameFile)); err != nil || string(was) != name {
+		_ = writeFile(filepath.Join(base, nameFile), []byte(name))
+	}
 	return s, nil
+}
+
+// ServerInfo is what a server's state directory tells of it.
+type ServerInfo struct {
+	// ID is the server's id in the apps paired with it (PairedServer.ID).
+	ID   string
+	Name string
+	Apps []App
+}
+
+// ReadServer tells of the server that runs on dir, for another process on the same directory. It
+// reports false when no server ever ran there, and changes nothing.
+func ReadServer(dir string) (ServerInfo, bool) {
+	base := filepath.Join(dir, ServerDir)
+	id, err := readIdentity(filepath.Join(base, keyFile))
+	if err != nil {
+		return ServerInfo{}, false
+	}
+	name, err := os.ReadFile(filepath.Join(base, nameFile))
+	if err != nil || strings.TrimSpace(string(name)) == "" {
+		name = []byte(cmp.Or(id.Cert.Leaf.Subject.CommonName, "incentru"))
+	}
+	info := ServerInfo{ID: ServerID(id.Fingerprint), Name: cleanName(string(name))}
+	if raw, err := os.ReadFile(filepath.Join(base, devicesFile)); err == nil {
+		_ = json.Unmarshal(raw, &info.Apps)
+	}
+	return info, true
 }
 
 // Fingerprint is the server key's fingerprint, which the app pins.
