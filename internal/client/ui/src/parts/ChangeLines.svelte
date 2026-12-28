@@ -10,6 +10,8 @@
 
   /** What a task will change, one line for each change, with its system beside it. */
   let { rows, label }: { rows: (ChangeRow & { all?: ChangeRow[] })[]; label?: string } = $props();
+  /** What an undo does, said once below the lines when it is the same for all of them. */
+  const undoAll = $derived(rows.length > 1 && rows.every((r) => r.undoHow === rows[0].undoHow) ? rows[0].undoHow : undefined);
 </script>
 
 <ul aria-label={label}>
@@ -18,7 +20,7 @@
       <div class="what">
         <span class="does">{r.does}</span>
         {#if r.note}<span class="quiet">{r.note}</span>{/if}
-        {#if r.undoHow}<span class="quiet">{r.undoHow}</span>{/if}
+        {#if r.undoHow && !undoAll}<span class="quiet">{t("Undo")}: {r.undoHow}</span>{/if}
         {#if r.problem}<span class="problem"><Dot state="warn" />{r.problem}</span>{/if}
         {#if (r.all?.length || 0) > 1}
           <details>
@@ -44,6 +46,7 @@
     </li>
   {/each}
 </ul>
+{#if undoAll}<p class="quiet">{t("Undo")}: {undoAll}</p>{/if}
 
 <style>
   ul{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}

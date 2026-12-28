@@ -369,7 +369,7 @@ test("one disclosure per system shows every value and undo notes stay visible", 
   const note = "Undoing this turns the account off.";
   const systems = ["Chat", "Mail", "Files", "Shop", "Staff"].map((system, i) => {
     const previews = [
-      { does: "Create Zoë Müller’s account", undo_how: note, rows: [
+      { does: "Create Zoë Müller’s account", undo_how: `${note} (${system})`, rows: [
         { field: "Login", after: "zoe.muller" },
         { field: "Email address", after: "zoe@example.org" },
         { field: "Place", has_before: true, after: "" },
@@ -391,7 +391,7 @@ test("one disclosure per system shows every value and undo notes stay visible", 
   lines.forEach((line, i) => {
     expect(line.querySelectorAll("details")).toHaveLength(1);
     const details = line.querySelector("details")!;
-    expect(line.textContent).toContain(note);
+    expect(line.textContent).toContain(`Undo: ${note} (${systems[i].system})`);
     expect(details.textContent).not.toContain(note);
     details.querySelector("summary")!.click();
     expect(details.open).toBe(true);
@@ -400,6 +400,16 @@ test("one disclosure per system shows every value and undo notes stay visible", 
     if (i === 3) expect(details.textContent).toContain("Groups: Sales");
     expect(line.textContent).not.toContain("Place");
   });
+});
+
+test("an undo note that is the same for every change is shown once", async () => {
+  const note = "A removed account can't be brought back.";
+  const items = ["Ada", "Ben", "Cleo"].map((name) => ({ id: name, preview: { does: `Remove ${name}`, undo_how: note, rows: [] } }));
+  const page = await open(form({ changes: true, report: false, inputs: [] }), "", { report: false, results: [], changes: 3,
+    systems: [{ system: "Chat", steps: [{ id: "remove", title: "Remove", changes: true, on: true, items }] }] });
+  await click(page, "Next: check the changes");
+  expect(page.querySelectorAll('ul[aria-label="What changes"] > li')).toHaveLength(3);
+  expect(page.textContent!.split(`Undo: ${note}`)).toHaveLength(2);
 });
 
 test("when nothing would change, the check step says so and offers no change", async () => {
