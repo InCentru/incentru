@@ -591,7 +591,8 @@ func TestACheckStepNamesWhatItChangesAndCountsOnlyThat(t *testing.T) {
 		{"task:staff-directory:unlock", map[string]any{"person": "priya.nair@example.org"},
 			[]string{"Unlock Priya Nair’s account"}, []string{"Deblochează contul lui Priya Nair"}},
 		{"recipe:refund_order", map[string]any{"order": "1038"},
-			[]string{"for order #1038 (Lucas Moreau)"}, []string{"pentru comanda #1038 (Lucas Moreau)"}},
+			[]string{"Send money back for order #1038 (Lucas Moreau): 36.90 EUR"},
+			[]string{"Trimite banii înapoi pentru comanda #1038 (Lucas Moreau): 36.90 EUR"}},
 	} {
 		for lang, want := range map[string][]string{"en": c.en, "ro": c.ro} {
 			p := r.checkStep(lang, c.task, c.inputs)

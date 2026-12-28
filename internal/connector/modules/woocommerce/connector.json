@@ -4,7 +4,7 @@
   "language": 20,
   "key": "woocommerce",
   "name": "WooCommerce",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "publisher": "incentru",
   "category": "shop",
   "description": "Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.",
@@ -751,8 +751,8 @@
       "always_approve": true,
       "description": "Refunds part or all of an order: sends the money back through the payment provider, or only records the refund. Items are not restocked.",
       "says": [
-        {"if": "input.return_money == true", "text": "Send back {amount} for order {target}"},
-        {"text": "Record a refund of {amount} for order {target}"}
+        {"if": "input.return_money == true", "text": "Send money back for order {target}"},
+        {"text": "Record a refund for order {target}"}
       ],
       "input_schema": {
         "type": "object",
@@ -882,7 +882,7 @@
       "preview": {
         "read": "get_order",
         "input": "{'order_id': input.order_id}",
-        "target": "before == null ? string(input.order_id) : '#' + text(before.number) + (text(before.customer_name) == '' ? '' : ' (' + text(before.customer_name) + ')')",
+        "target": "(before == null ? string(input.order_id) : '#' + text(before.number) + (text(before.customer_name) == '' ? '' : ' (' + text(before.customer_name) + ')')) + ': ' + '%.2f'.format([double(input.amount)]) + (before == null ? '' : ' ' + text(before.currency))",
         "rows": "[{'field': 'Refunded', 'before': before == null ? '' : text(before.refunded) + ' ' + text(before.currency), 'after': before == null ? '%.2f'.format([double(input.amount)]) : '%.2f'.format([double(text(before.refunded)) + double(input.amount)]) + ' ' + text(before.currency)}, {'field': input.return_money == true ? 'Money back through' : 'Money back', 'before': '', 'after': input.return_money != true ? 'recorded only, no money is sent' : before == null || text(before.payment_method) == '' ? 'the payment provider' : text(before.payment_method)}, {'field': 'Reason', 'before': '', 'after': text(input.reason)}]"
       },
       "undo": false,
@@ -4316,8 +4316,8 @@
     "ro": {
       "Money back through": "Bani înapoi prin",
       "the payment provider": "procesatorul de plăți",
-      "Send back {amount} for order {target}": "Trimite înapoi {amount} pentru comanda {target}",
-      "Record a refund of {amount} for order {target}": "Înregistrează o rambursare de {amount} pentru comanda {target}",
+      "Send money back for order {target}": "Trimite banii înapoi pentru comanda {target}",
+      "Record a refund for order {target}": "Înregistrează o rambursare pentru comanda {target}",
       "Email the customer a note about order {target}": "Trimite clientului pe email o notiță despre comanda {target}",
       "Add a private note to order {target}": "Adaugă o notiță privată la comanda {target}",
       "Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.": "Ai grijă de comenzile, livrările, clienții, produsele, stocul, cupoanele și recenziile magazinului tău WooCommerce, rambursează comenzi și vezi rapoarte de vânzări.",
