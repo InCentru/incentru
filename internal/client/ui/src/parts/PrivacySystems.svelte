@@ -8,13 +8,13 @@
   import { t } from "../lib/i18n";
   import {
     RULED, RULE_HELP, RULE_RANK, changed, className, classRuleOn, floorRule, loose, p, presetOf, presetTitle, presets, reviewCount,
-    ruleLabel, schedulePreview, type Control,
+    ruleLabel, schedulePreview, visibility, type Control,
   } from "../places/privacy.svelte";
   import Caution from "./PrivacyCaution.svelte";
   import Fields from "./PrivacyFields.svelte";
   import PrivacySeg from "./PrivacySeg.svelte";
 
-  let { arg }: { arg: string } = $props();
+  let { arg, field }: { arg: string; field?: string } = $props();
 
   const SEG: Record<string, string[]> = { text: ["standin", "summary", "record", "real"], personal: ["standin", "hints", "real"], identifier: ["standin", "hints", "real"] };
   let fieldsOpen = $state(false);
@@ -106,7 +106,7 @@
       {#each p.systems as c (c.name)}
         {@const n = reviewCount(c.name)}
         <button type="button" aria-pressed={c.name === p.sel} title={c.connector_name || c.connector} onclick={() => pick(c.name)}>
-          {c.name}{#if n}<span class="tag">{t("{n} to review", { n })}</span>{/if}
+          {c.name} · {visibility(c.name)}{#if n}<span class="tag">{t("{n} to review", { n })}</span>{/if}
         </button>
       {/each}
     </div>
@@ -166,7 +166,7 @@
       </div>
     {/if}
 
-    <Fields bind:open={fieldsOpen} />
+    <Fields bind:open={fieldsOpen} focus={arg === p.sel ? field : ""} />
   {/if}
 </section>
 
@@ -175,7 +175,7 @@
   h2{font-size:20px;font-weight:600}
   h3{font-size:17px;font-weight:600}
   .quiet{color:var(--text-2);font-size:15px}
-  .pick{display:flex;flex-wrap:wrap;gap:8px}
+  .pick{display:flex;flex-direction:column;gap:8px}
   .pick button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 16px;border:1px solid var(--border-strong);border-radius:12px;background:transparent;font-size:15px;cursor:pointer}
   .pick button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary);font-weight:600}
   .tag{padding:2px 8px;border:1px solid currentColor;border-radius:8px;font-size:13px}

@@ -29,26 +29,26 @@ func installExampleSite(t *testing.T, env map[string]string) {
 	}
 }
 
-func TestNewConnectionGetsTheRecommendedPrivacy(t *testing.T) {
+func useHidePeople(t *testing.T, env map[string]string) {
+	t.Helper()
+	if code, _, errOut := invoke(t, env, "settings", "masking", "--preset", "hide-people"); code != 0 {
+		t.Fatal(errOut)
+	}
+}
+
+func TestNewConnectionFollowsEverySystem(t *testing.T) {
 	env := standaloneEnv(t)
 	installExampleSite(t, env)
 	code, out, errOut := invoke(t, env, "connection", "add", "example_site", "--name", "site")
-	if code != 0 || !strings.Contains(out, "privacy: Hide people, except: text people wrote: notes, tickets, comments, posts shown "+
-		"(recommended for this kind of system)") {
-		t.Fatalf("add: %d %q %q", code, out, errOut)
+	if code != 0 || !strings.Contains(out, "privacy: Hide everything;") {
+		t.Fatal(out, errOut)
 	}
-	code, out, _ = invoke(t, env, "settings")
-	if code != 0 || !strings.Contains(out, "privacy:        Hide people\n") || !strings.Contains(out, "privacy on site: Hide people, except") ||
-		!strings.Contains(out, "class rule:     text=real on site") || !strings.Contains(out, "exception:      draft=standin on site") {
-		t.Fatalf("settings: %q", out)
-	}
-
 	// Once the settings for every system are changed, a new connection follows them.
-	if code, _, errOut := invoke(t, env, "settings", "masking", "--preset", "hide-everything"); code != 0 {
+	if code, _, errOut := invoke(t, env, "settings", "masking", "--preset", "hide-people"); code != 0 {
 		t.Fatalf("preset: %q", errOut)
 	}
 	if code, out, _ := invoke(t, env, "connection", "add", "example_site", "--name", "site2"); code != 0 ||
-		!strings.Contains(out, "privacy: Hide everything;") {
+		!strings.Contains(out, "privacy: Hide people;") {
 		t.Fatalf("add after a change: %q", out)
 	}
 	if code, out, _ := invoke(t, env, "settings", "masking", "--recommended", "site2"); code != 0 ||

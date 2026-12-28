@@ -8,6 +8,7 @@
   import { t } from "../lib/i18n";
   import { app, refreshOverview, toast } from "../lib/store.svelte";
   import { onServer } from "../lib/target.svelte";
+  import Suggestions from "../parts/Suggestions.svelte";
   import Button from "../parts/Button.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Flows from "../parts/PrivacyFlows.svelte";
@@ -25,8 +26,13 @@
   let error = $state("");
   let saving = $state(false);
   let advice = $state<Advice[]>([]);
-  // The address names a system to start on: #privacy/<system>.
-  const arg = $derived(app.route.arg || "");
+  const [arg, field] = $derived((app.route.arg || "").split(":"));
+
+  async function reload() {
+    load(await get<Masking>("/api/masking"));
+    await runPreview();
+    await refreshOverview();
+  }
 
   onMount(async () => {
     if (onServer()) return;
@@ -90,6 +96,9 @@
 {:else if error}
   <ErrorBox text={error} />
 {:else}
+  {#key app.route.arg}
+    <Suggestions connection={field ? arg : ""} {field} disabled={p.dirty || saving} changed={reload} />
+  {/key}
   {#if advice.length}
     <section class="advice" aria-label={t("Recommended next steps")}>
       <span class="quiet">{t("Recommended")}</span>
@@ -105,7 +114,7 @@
     </section>
   {/if}
   <Levels />
-  <Systems {arg} />
+  <Systems {arg} {field} />
   <Preview />
   <Flows />
 {/if}

@@ -274,7 +274,7 @@ func TestSchemaReportedOverModelOnATie(t *testing.T) {
 }
 
 func TestDefaultRule(t *testing.T) {
-	want := map[Class]string{Credential: Never, Personal: Standin, Identifier: Standin, FreeText: Standin, Organisational: Real}
+	want := map[Class]string{Credential: Never, Personal: Standin, Identifier: Standin, FreeText: Standin, Organisational: Standin}
 	for _, c := range ClassNames {
 		if got := DefaultRule(c); got != want[c] {
 			t.Errorf("DefaultRule(%s) = %s, want %s", c, got, want[c])

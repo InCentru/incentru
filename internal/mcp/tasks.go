@@ -377,7 +377,10 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		return nil, err
 	}
 	if d.Own != nil && (d.Written != nil && d.Written.OnlyUser || s.picksHidden(d)) {
-		return s.onlyUser(d), nil
+		answer := s.onlyUser(d)
+		given, _ := args["inputs"].(map[string]any)
+		s.taskNotes(answer, d, nil, given, "job")
+		return answer, nil
 	}
 	if d.Written != nil && args["at"] != nil {
 		return nil, invalid("a job runs at once: the user can save it and have it run on a schedule")
@@ -412,12 +415,14 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		}
 	}
 	if answer := s.filterRefused(d, only, given); answer != nil {
+		s.taskNotes(answer, d, only, given, "pick")
 		return answer, nil
 	}
 	if answer := s.checkPlaceholders(given); answer != nil {
 		return answer, nil
 	}
 	if answer := s.worksWithHidden(d, given); answer != nil {
+		s.taskNotes(answer, d, only, given, "job")
 		return answer, nil
 	}
 	gate := s.orgGate()

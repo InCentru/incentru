@@ -491,6 +491,9 @@ func TestDemoConvertsAnEarlierHelpdesk(t *testing.T) {
 // The model gets a help article as written, with names hidden, and a ticket's text not at all.
 func TestDemoSendsArticlesAndHoldsBackTickets(t *testing.T) {
 	r := exampleOrg(t)
+	if code, _, errOut := invoke(t, r.env, "settings", "masking", "--exception", "body=record@helpdesk", "--exception", "title=record@helpdesk", "--exception", "snippet=record@helpdesk"); code != 0 {
+		t.Fatal(errOut)
+	}
 	session := func(tool string, input map[string]any) string {
 		t.Helper()
 		call, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 2, "method": "tools/call",

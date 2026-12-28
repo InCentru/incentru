@@ -77,6 +77,9 @@ func (s *server) instructions() string {
 		tools = nil // the rules still go out; tools/list gives the error
 	}
 	text := aboutServer + aboutPlaceholders + aboutResults + aboutLists
+	if listed(tools, toolAsk) {
+		text += "If you need a hidden plain field to choose or count records, use ask_to_see instead of guessing its values. "
+	}
 	if s.sendsHints() {
 		text += aboutSigns
 	}

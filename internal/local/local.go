@@ -521,7 +521,7 @@ const FirstRunOpen = "open"
 func (s *Store) Load() (Data, error) {
 	raw, err := os.ReadFile(s.Path())
 	if errors.Is(err, fs.ErrNotExist) {
-		return Data{Version: fileVersion, Settings: Settings{FirstRun: FirstRunOpen}}, nil
+		return Data{Version: fileVersion, Settings: Settings{FirstRun: FirstRunOpen, Masking: &Masking{Level: "layout"}}}, nil
 	}
 	if err != nil {
 		return Data{}, err

@@ -163,8 +163,9 @@ or a message. Those become placeholders before anything leaves your computer, an
 the real values only on the way to the system they came from. The same person keeps the same
 placeholder in every system, so the AI can still count, compare and match records.
 
-Placeholders hide values, not everything. The AI still gets field names, counts and plain fields
-such as `status` and `department`, because it needs them to do the work. Free text, such as a
+New installations start with **Hide everything**. Your AI gets field names, counts and
+placeholders. In **Privacy** you can show just one field, such as `status` on your helpdesk.
+If the AI tries to count tickets by status, incentru can point you to that switch. Free text, such as a
 ticket's message, is held back as `[text 1]` unless you choose otherwise. Anything you type into
 the chat yourself goes to the AI as you typed it. [Masking](docs/masking.md) explains each setting,
 and the [security model](docs/security-model.md) lists what the model can still learn.

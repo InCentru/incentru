@@ -25,6 +25,9 @@ placeholders instead of people's data, never has a password, and changes nothing
 
 ## What was compared
 
+The tables use **Hide people** so the AI can see plain fields such as status and dates. New
+installations start with **Hide everything**. See [what each preset shows](masking.md).
+
 | Job | What counts as done |
 |---|---|
 | Find a person and their tickets | Mei Chen's account is found, and all her helpdesk tickets. |
@@ -293,5 +296,6 @@ go run ./tools/ai-usage -top 20    # the largest texts incentru sends
 go run ./tools/ai-usage -tools all # with a tool for each action
 ```
 
-It starts its own demo in a temporary directory, touches none of your systems and calls no model. The
-tests run it on the first table and fail when a count is more than 5% off.
+It starts its own demo in a temporary directory, selects **Hide people**, touches none of your
+systems and calls no model. The tests run it on the first table and fail when a count is more
+than 5% off.

@@ -44,7 +44,7 @@ func TestClientPrivacyPerConnection(t *testing.T) {
 			t.Fatalf("no rule on %+v", f)
 		}
 	}
-	if f, _ := findField(v.Fields, demoAPIName, "body"); f.Rule != "record" || f.RuleBy != "connection" {
+	if f, _ := findField(v.Fields, demoAPIName, "body"); f.Rule != "standin" || f.RuleBy != "level" {
 		t.Fatalf("a help article's text on %s: %+v", demoAPIName, f)
 	}
 	names := []string{}
@@ -160,6 +160,9 @@ func TestMovingSettingsIntoEachSystemNeverLoosens(t *testing.T) {
 
 func TestClientPresets(t *testing.T) {
 	ops := testOps(t, nil)
+	if _, err := ops.SetMasking(t.Context(), client.MaskingEdit{Level: "masked"}); err != nil {
+		t.Fatal(err)
+	}
 	ops.base, ops.demoAddrs = t.Context(), [3]string{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}
 	ctx := context.Background()
 	if _, err := ops.StartDemo(ctx); err != nil {

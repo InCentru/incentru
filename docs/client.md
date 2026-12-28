@@ -265,7 +265,10 @@ The other pages:
   ![The directory form, with "Where do I find this?" open](images/connection-where.png)
   ![A failed test in plain words, with the details open](images/connection-test-failed.png)
   ![Signing in instead of pasting a token](images/connection-sign-in.png)
-- **Privacy**: what the AI gets of your data, in four parts.
+- **Privacy** starts at **Hide everything** on a new installation. A line for each system
+  shows what your AI gets. Choose the line to edit it. When you add a system or your AI needs
+  a hidden plain field, **Show** shares just that field on that system from the next call.
+  **No thanks** stops that suggestion.
   - **For every system**: a preset of what the AI may see (Hide everything, Hide people, Hide
     personal details only, Show everything; see [Masking](masking.md#what-your-ai-may-see)).
     Other settings that apply to every system (made with
@@ -666,18 +669,16 @@ characters. The line opens to say what is counted. See
 
 ![What the AI saw in one session, by system](images/session-review.png)
 
-**Worth a look.** Up to five corrections are suggested, never for a field you already chose, one
+**Worth a look.** Up to two corrections are suggested, never for a field you already chose, one
 your organisation's minimum decides, or a password or key:
 
 - **Always hide this**, when values the AI got as they were looked like personal details, judged on
   the whole value: email addresses, phone numbers, bank account numbers (IBAN) or national identity
   numbers. For example: "9 of the values your AI saw looked like email addresses."
-- **Fine to share**, for a field of free text the AI got only as a stand-in in a session where it
-  made changes. Shared, the text reaches the AI with the names of its record hidden.
 - **Fine to share**, for a hidden field that holds a plain detail such as a status or a date.
 
 Fields that hold personal details, identifiers, passwords or keys are never suggested for sharing.
-"Not now" sets a suggestion aside until the page is reloaded.
+"No thanks" declines sharing a field. "Not now" sets a suggestion to hide one aside until the page is reloaded.
 
 **Change.** Every field has a Change button with two choices, then where they apply:
 
@@ -690,8 +691,7 @@ Fields that hold personal details, identifiers, passwords or keys are never sugg
 
 A choice is saved as the field's own choice in the privacy settings, where it appears under
 Privacy, Field by field (see [Masking](masking.md)). The machine's minimum still applies, and
-passwords and keys are never shared. An AI session reads the settings when it starts, so a change
-applies from the AI's next session.
+passwords and keys are never shared. A change applies from the AI's next call, even in a running session.
 
 ![Changing what the AI gets of one field](images/session-review-change.png)
 

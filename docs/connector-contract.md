@@ -378,8 +378,10 @@ builtin module has what its Go code implements, and the check compares the two.
   credentials keep the preset's rule.
 - A control's **`default`** is the rule recommended for it, one of its `rules`.
 
-A new connection gets the recommendation while the owner's settings for every system are untouched;
-otherwise the app offers it with "Use the recommended settings". Recommended per kind of system
+New connections follow the owner's choice for every system, initially Hide everything. The app
+can suggest up to two plain fields the recommendation would show. A missing preset means Hide
+people for this purpose. The owner can apply the full recommendation with "Use the recommended
+settings". Recommended per kind of system
 (`category`):
 
 | Category | Recommended |

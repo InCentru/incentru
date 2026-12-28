@@ -12,7 +12,7 @@
 
   /**
    * What an AI session got of each field of each system, with corrections worth a look and a way
-   * to change any field for the AI's next sessions. It shows nothing for a session that kept no
+   * to change any field for the AI's next call. It shows nothing for a session that kept no
    * field counts.
    */
   let { id }: { id: string } = $props();
@@ -80,6 +80,15 @@
     await load();
   }
   const suggest = (s: FieldSuggestion) => apply({ connection: s.connection, field: s.field, do: s.do });
+  async function decline(s: FieldSuggestion) {
+    if (s.do === "hide") return notNow(s);
+    try {
+      await post("/api/suggestions", { connection: s.connection, field: s.field, answer: "no" });
+      notNow(s);
+    } catch (e) {
+      toast((e as Error).message, true);
+    }
+  }
   const notNow = (s: FieldSuggestion) => (later = new Set(later).add(s.connection + "\u0000" + s.field));
   const isSaved = (sys: SystemFields, f: SessionField) => !!saved && saved.field === f.field && (!saved.connection || saved.connection === sys.connection);
   const toggle = (sys: string, on: boolean) => {
@@ -113,7 +122,7 @@
                 <span class="quiet small">{s.why}</span>
               </div>
               <Button onclick={() => suggest(s)}>{s.do === "hide" ? hideWords() : shareWords()}</Button>
-              <Button kind="quiet" onclick={() => notNow(s)}>{t("Not now")}</Button>
+              <Button kind="quiet" onclick={() => decline(s)}>{s.do === "hide" ? t("Not now") : t("No thanks")}</Button>
             </div>
           {/each}
         </div>
@@ -166,7 +175,7 @@
               {/if}
               {#if isSaved(sys, f)}
                 <p class="small" role="status">
-                  {t("Saved. Your AI gets this from its next session.")}
+                  {t("Saved. Your AI gets this from its next call.")}
                   <a href={"#privacy" + (saved?.connection ? "/" + encodeURIComponent(saved.connection) : "")}>{t("See it in Privacy")}</a>
                 </p>
               {/if}
@@ -174,7 +183,7 @@
           {/each}
         </details>
       {/each}
-      <p class="quiet small">{t("Hidden details reach your AI as stand-ins, such as [name 1], which only this computer can fill in. A change applies from your AI’s next session; sessions already running keep what they had.")}</p>
+      <p class="quiet small">{t("Hidden details reach your AI as stand-ins, such as [name 1], which only this computer can fill in. A change applies from your AI’s next call.")}</p>
     </div>
   </details>
 {/if}

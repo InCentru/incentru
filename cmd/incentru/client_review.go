@@ -19,7 +19,7 @@ import (
 )
 
 // maxSuggestions is the most corrections a session review suggests.
-const maxSuggestions = 5
+const maxSuggestions = 2
 
 // Plain-word reasons a correction cannot be made.
 var (
@@ -147,11 +147,9 @@ func (o *nodeOps) SessionFields(ctx context.Context, id string) (client.SessionF
 func (o *nodeOps) sessionFields(lang string, sess reveal.Session, data local.Data, floor string) client.SessionFields {
 	type key struct{ conn, field string }
 	sums := map[key]*reveal.FieldCount{}
-	changed := false
 	ids := map[string]string{} // connection name → id
 	want := map[string]bool{}
 	for _, l := range sess.Lines {
-		changed = changed || (l.Change && !l.DryRun && l.OK)
 		if len(l.Fields) == 0 {
 			continue
 		}
@@ -190,7 +188,13 @@ func (o *nodeOps) sessionFields(lang string, sess reveal.Session, data local.Dat
 	infos := o.fieldInfos(data, floor, want)
 	out := client.SessionFields{Systems: []client.SystemFields{}, Suggestions: []client.FieldSuggestion{}}
 	systems := map[string]*client.SystemFields{}
-	var hideSug, textSug, plainSug []client.FieldSuggestion
+	var hideSug, plainSug []client.FieldSuggestion
+	entries, _ := o.Suggestions(context.Background(), "")
+	for _, e := range entries {
+		if count := sums[key{e.Connection, e.Field}]; count != nil && count.Hidden > 0 {
+			plainSug = append(plainSug, client.FieldSuggestion{Connection: e.Connection, System: e.Connection, Field: e.Field, Do: "share", Why: i18n.T(lang, "This looks like a plain detail, such as a status or a date. Hidden, it does not help the AI tell records apart.")})
+		}
+	}
 	for _, k := range slices.SortedFunc(func(yield func(key) bool) {
 		for k := range sums {
 			if !yield(k) {
@@ -223,21 +227,6 @@ func (o *nodeOps) sessionFields(lang string, sess reveal.Session, data local.Dat
 			sug.Do = "hide"
 			sug.Why = i18n.T(lang, "%d of the values your AI saw looked like %s.", n, looksWords(lang, what))
 			hideSug = append(hideSug, sug)
-			continue
-		}
-		switch fi.class {
-		case string(masking.FreeText):
-			if sum.HeldWhole > 0 && changed && f.Share.OK {
-				sug.Do = "share"
-				sug.Why = i18n.T(lang, "Your AI made changes without being able to read this text. Shared, the names in it stay hidden.")
-				textSug = append(textSug, sug)
-			}
-		case string(masking.Organisational):
-			if sum.Hidden > 0 && f.Share.OK {
-				sug.Do = "share"
-				sug.Why = i18n.T(lang, "This looks like a plain detail, such as a status or a date. Hidden, it does not help the AI tell records apart.")
-				plainSug = append(plainSug, sug)
-			}
 		}
 	}
 	for _, sys := range systems {
@@ -247,7 +236,7 @@ func (o *nodeOps) sessionFields(lang string, sess reveal.Session, data local.Dat
 		out.Systems = append(out.Systems, *sys)
 	}
 	slices.SortFunc(out.Systems, func(a, b client.SystemFields) int { return cmp.Compare(a.Name, b.Name) })
-	out.Suggestions = append(append(append(out.Suggestions, hideSug...), textSug...), plainSug...)
+	out.Suggestions = append(append(out.Suggestions, hideSug...), plainSug...)
 	if len(out.Suggestions) > maxSuggestions {
 		out.Suggestions = out.Suggestions[:maxSuggestions]
 	}

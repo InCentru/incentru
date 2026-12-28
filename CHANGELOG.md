@@ -4,6 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **New installations start with Hide everything.** Updates keep your choices. A new system
+  follows your setting for every system, even when its connector recommends showing more.
+  Privacy suggests up to two plain fields at a time. Show one from the next AI call or choose
+  No thanks to keep it hidden. You can also use `incentru settings suggestions`.
+
 - **A guide to replacing an old script.** [Replace a script](docs/guides/replace-a-script.md) goes from a script to a
   task you check first, can undo and can run every morning. Nine [example scripts](examples/scripts/) show other everyday
   jobs, with the task for each one incentru can do.

@@ -377,13 +377,12 @@ func (s Settings) rule(field, conn string, class Class) string {
 	return ruleAt(s.Level, class)
 }
 
-// DefaultRule is what happens to a field of class c under the default settings: a credential is
-// never sent, an organisational field is sent as it is, and every other field gets a placeholder.
+// DefaultRule is what a new installation sends for class c.
 func DefaultRule(c Class) string {
 	if c == Credential {
 		return Never
 	}
-	return ruleAt(Masked, c)
+	return ruleAt(Layout, c)
 }
 
 // ruleAt is what a level does with a field of class: real sends every field, masked only an
@@ -467,8 +466,10 @@ type Table struct {
 	parts     map[string]string
 	partCount map[string]int
 	// known indexes the values the table hides, for Mask to find them in values sent as they
-	// are. Entries are only ever added, so it is made again once the table has more.
+	// are. Adding entries or learning a value is personal invalidates it.
 	known *knownValues
+	// soft marks placeholders used only for plain fields hidden by a level or class.
+	soft map[string]bool
 	// people holds the values that stand for a person (names, emails, phone numbers, ids), sorted.
 	people []string
 }
@@ -489,7 +490,7 @@ func (t *Table) addPerson(tok string, v any) {
 
 // NewTable returns an empty table.
 func NewTable() *Table {
-	return &Table{m: map[string]any{}, byVal: map[string]string{}, counts: map[string]int{},
+	return &Table{soft: map[string]bool{}, m: map[string]any{}, byVal: map[string]string{}, counts: map[string]int{},
 		from: map[string][]string{}, parts: map[string]string{}, partCount: map[string]int{}}
 }
 
@@ -581,7 +582,24 @@ func (t *Table) token(value any, field, conn string) string {
 
 // tokenOf is token with the kind given.
 func (t *Table) tokenOf(value any, kind, conn string) string {
+	return t.placeholder(value, kind, conn, false)
+}
+
+func (t *Table) placeholder(value any, kind, conn string, soft bool) string {
+	size := len(t.m)
 	tok := t.newToken(value, kind)
+	if soft && len(t.m) > size {
+		t.soft[tok] = true
+	} else if !soft && t.soft[tok] {
+		delete(t.soft, tok)
+		t.known = nil
+		if personKinds[kind] {
+			if text, ok := value.(string); ok {
+				i, _ := slices.BinarySearch(t.people, text)
+				t.people = slices.Insert(t.people, i, text)
+			}
+		}
+	}
 	if conn != "" && !slices.Contains(t.from[tok], conn) {
 		t.from[tok] = append(t.from[tok], conn)
 		sort.Strings(t.from[tok])
@@ -1291,7 +1309,9 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int, nearby bool
 	if kind == "value" && class == Identifier {
 		kind = "id"
 	}
-	tok := t.tokenOf(v, kind, conn)
+	soft := class == Organisational && !personKinds[kind] && !personKinds[kindOf(field)] &&
+		!SecretShaped(field) && !s.hasException(field, conn)
+	tok := t.placeholder(v, kind, conn, soft)
 	if text, ok := v.(string); ok && rule == Hints && strings.TrimSpace(text) != "" {
 		return hinted(text, tok, s.signs)
 	}
@@ -1335,7 +1355,7 @@ type plain struct {
 }
 
 // plainHider hides, in the values a result sends as they are, the values the table hides: a
-// string or a number of at least minKnown characters, whatever its kind, but for the parts of a
+// string or a number of at least minKnown characters, except plain fields hidden only by class or level and parts of a
 // record's text. A value that is one word (letters and digits only, such as a given name or a
 // number) matches as a whole word, so "Ion" does not rewrite "Operations" and an id does not
 // rewrite a longer number; any other value (an email, a name of several words, a phone number)
@@ -1412,7 +1432,7 @@ func (t *Table) knownValues() *knownValues {
 	}
 	toks := make([]string, 0, len(t.m))
 	for tok := range t.m {
-		if _, _, part := partOf(tok); !part {
+		if _, _, part := partOf(tok); !part && !t.soft[tok] {
 			toks = append(toks, tok)
 		}
 	}

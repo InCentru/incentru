@@ -12,6 +12,8 @@
   import { answers, app, ask, refreshOverview, tryCompany } from "../lib/store.svelte";
   import type { ConnectionDetail, ConnectorInfo, Integrations, TestResult } from "../lib/systemtypes";
   import type { Connection, ReadyRoutine, RoutineRun, RoutineSummary, TaskSummary } from "../lib/types";
+  import PrivacyRecord from "../parts/PrivacyRecord.svelte";
+  import Suggestions from "../parts/Suggestions.svelte";
   import Button from "../parts/Button.svelte";
   import ConnectOne from "../parts/ConnectOne.svelte";
   import Dot from "../parts/Dot.svelte";
@@ -385,6 +387,10 @@
             </button>
           {/each}
         </div>
+        {#if s.ai !== NO_AI}
+          <p>{t("Your AI starts with field names and counts only, and you choose what else it sees.")}</p>
+          <PrivacyRecord example={{ name: "Mei", status: "open" }} masked={{ name: "[name 1]", status: "[value 1]" }} />
+        {/if}
         <div class="nav">
           <Button size="large" onclick={back}>{t("Back")}</Button>
           <Button kind="primary" size="large" disabled={!!busy} onclick={finish}>{busy === "finish" ? t("Working…") : t("Finish")}</Button>
@@ -400,6 +406,7 @@
               : t("Add your first system from Systems whenever you're ready.")}
           </p>
         </div>
+        {#if s.ai !== NO_AI && systems && !checking}<Suggestions />{/if}
         {#if cards.length}
           <ul class="added" aria-label={t("Systems you added")}>
             {#each cards as c (c.name)}

@@ -3,13 +3,14 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
+  import { tick } from "svelte";
   import { t, tn } from "../lib/i18n";
   import {
     RULES, RULE_BY, allClasses, choiceFor, choose, classRuleOn, className, loose, p, setRule, sourceName, waits,
     type FieldRow,
   } from "../places/privacy.svelte";
 
-  let { open = $bindable(false) }: { open?: boolean } = $props();
+  let { open = $bindable(false), focus = "" }: { open?: boolean; focus?: string } = $props();
 
   const classNames = $derived(p.m?.class_names?.length ? p.m.class_names : allClasses());
   const textFields = $derived(new Set(p.m?.text || []));
@@ -38,7 +39,13 @@
 
   $effect(() => {
     p.sel;
-    filter = null;
+    filter = focus ? "all" : null;
+    search = focus;
+    kind = "";
+    if (focus) {
+      open = true;
+      tick().then(() => document.getElementById("privacy-field-" + focus)?.focus());
+    }
   });
 
   const isText = (r: FieldRow) => r.class === "text" || textFields.has(r.field);
@@ -107,7 +114,7 @@
             {#if r.rule_by === "credential"}
               <span>{t("Never")}</span>
             {:else}
-              <select class="in" aria-label={t("What the AI gets of {field} on {system}", { field: r.field, system: p.sel })} value={rule} onchange={(e) => setRule(r.field, p.sel, e.currentTarget.value, classRuleOn(r.class, p.sel))}>
+              <select class="in" id={"privacy-field-" + r.field} aria-label={t("What the AI gets of {field} on {system}", { field: r.field, system: p.sel })} value={rule} onchange={(e) => setRule(r.field, p.sel, e.currentTarget.value, classRuleOn(r.class, p.sel))}>
                 {#each ruleOptions(r) as [x, label]}<option value={x} disabled={!allowed.includes(x)}>{t(label)}</option>{/each}
               </select>
               {#if locked}<span class="quiet">{locked}</span>{/if}

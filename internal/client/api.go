@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/suggest"
 
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/health"
@@ -401,6 +402,20 @@ func (s *Server) routes() http.Handler {
 		s.write.Lock()
 		defer s.write.Unlock()
 		answer(w, s, call(func() (string, error) { return s.ops.StartNewLog(r.Context(), req.Name) }))
+	})
+	mux.HandleFunc("GET /api/suggestions", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() ([]suggest.Entry, error) {
+			return s.ops.Suggestions(r.Context(), r.URL.Query().Get("connection"))
+		}))
+	})
+	mux.HandleFunc("POST /api/suggestions", func(w http.ResponseWriter, r *http.Request) {
+		var a SuggestionAnswer
+		if !decode(w, r, &a) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (string, error) { return "", s.ops.AnswerSuggestion(r.Context(), a) }))
 	})
 	mux.HandleFunc("GET /api/masking", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (MaskingView, error) { return s.ops.Masking(r.Context()) }))

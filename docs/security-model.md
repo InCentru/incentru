@@ -37,7 +37,8 @@ They receive:
 - Lists longer than `--rows` (default 20) in compact form: the count, the field names, the first
   `--rows` rows, masked, and an id. With the id the model can read the rest of the list, masked the same
   way, and count its items by a field. The count is made from the masked values.
-- Links to the app, which hold a session id and a call number and nothing else.
+- Links to the app, including links with a system and field name for a privacy choice.
+  A suggestion never gives the AI an example value from the system.
 
 A field whose name says it holds secret material (a password, a token, a credential, an API key) is
 never sent at any level, and neither is any credential a connection uses: secrets are opened on the
@@ -53,6 +54,10 @@ The state directory holds what is listed here. It is `/var/lib/incentru` for a s
 
 - `local.key`, the machine's local key, and `local.json`, the connections with their secrets encrypted
   under that key.
+- `suggestions.json` holds the connection id, field, action, reason category, count and last
+  occurrence for up to 30 days after the latest request. Up to three examples and the AI's
+  explanation are encrypted with `local.key` and omitted under `no_reveal`. The app treats that
+  explanation as quoted text. The setup export leaves this file out.
 - `reveal/<session>/`: each AI call that held a placeholder, with the real values behind it and the
   sizes of the texts read and sent, encrypted with `local.key` (files 0600, directories 0700).
 - `activity.log`: each request an AI tool made, with tool, connection, action and counts, the hosts
@@ -344,8 +349,10 @@ apply to it.
 
 **A hidden value written into a plain field.** The model can write a placeholder into a field that is
 sent as it is (`department: [email 1]` on the connection the email came from) and read the field
-back. A value the chat holds behind a placeholder is replaced by it wherever it turns up in such a
-field, whole or inside a longer text, so the read gives `[email 1]` again. What still comes through:
+back. A value hidden only as a plain field by level or class may appear in a field the user
+shows. This lets a status such as `open` appear on the next call. Once a value is also hidden as
+a personal detail, id, text, computed value or by a field exception, the chat replaces it wherever
+it turns up, whole or inside a longer text, so the read gives `[email 1]` again. What still comes through:
 a value of fewer than three characters, a one-word value (a given name, a number) written against
 other letters or digits (`x[name 1]y`), a value the system stores in another form (encoded, cut
 short), and a value the chat had already sent as it is before a field hid it.
