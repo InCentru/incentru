@@ -254,6 +254,18 @@ func period(v any, now time.Time) (map[string]any, bool) {
 	return map[string]any{"from": from.Format(day), "to": to.Format(day), "key": key}, true
 }
 
+// peopleUnread distinguishes a missing account list from one without the requested person.
+func peopleUnread(c Conn, s *index.Searcher) bool {
+	m := c.Module()
+	if m == nil || m.Index == nil || !slices.ContainsFunc(m.Index.Kinds, func(k contract.IndexKind) bool { return k.Kind == index.KindPerson }) {
+		return false
+	}
+	snap := snapOf(s, c)
+	return snap == nil || slices.ContainsFunc(snap.Entries, func(e index.SnapshotEntry) bool {
+		return e.Kind == index.KindPerson && e.Unread != ""
+	})
+}
+
 // bind binds the checked inputs to connection c: a person becomes their account there, a
 // record is found in its own system. left is why the connection is left out, when a required
 // person or record is not there.

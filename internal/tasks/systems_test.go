@@ -75,6 +75,34 @@ func planOf(t *testing.T, e *Engine, id string, req Request) *Plan {
 	return p
 }
 
+func TestLeavingNeedsAccountsOnlyFromSelectedSystems(t *testing.T) {
+	e, _ := leavingEngine(t, false)
+	conns, _ := e.cfg.Conns()
+	for _, c := range conns {
+		c.Module().Index = &contract.Index{Kinds: []contract.IndexKind{{Kind: index.KindPerson}}}
+	}
+	s := e.searcher()
+	s.Snaps[1].Entries = []index.SnapshotEntry{{Kind: index.KindPerson, Unread: "permission_denied"}}
+	req := Request{Inputs: map[string]any{"person": "ana.popescu@example.org"}}
+	if _, err := e.Plan(context.Background(), "recipe:someone_leaving", req, nil); err == nil || !strings.Contains(err.Error(), s.Snaps[1].ConnName) {
+		t.Fatalf("unread account list: %v", err)
+	}
+	req.Systems = map[string]bool{s.Snaps[1].ConnName: false}
+	planOf(t, e, "recipe:someone_leaving", req)
+}
+
+func TestDryRunProblemStopsAllSystems(t *testing.T) {
+	e, f := leavingEngine(t, false)
+	f.outs["disable"] = map[string]any{"problems": []string{"Account cannot be disabled."}}
+	p := planOf(t, e, "recipe:someone_leaving", Request{Inputs: map[string]any{"person": "ana.popescu@example.org"}})
+	if _, err := e.Start(context.Background(), p.ID, By{}, p.At); err != ErrBlocked {
+		t.Fatalf("start: %v", err)
+	}
+	if changes := f.changes(); len(changes) != 0 {
+		t.Fatalf("changed: %v", changes)
+	}
+}
+
 func TestAFailureInOneSystemLeavesNoAccountOnInTheNext(t *testing.T) {
 	e, f := leavingEngine(t, false)
 	failing(e, f, "drive", "share", "")

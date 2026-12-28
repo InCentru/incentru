@@ -241,7 +241,7 @@ func judge(p *Plan, err error, in rowInputs) ListRow {
 		r.Why = bad("This day is still to come. Leave the row out, or do it by itself.")
 		return r
 	}
-	if b := p.Blocked(); len(b) > 0 {
+	if b := p.blockedSteps(); len(b) > 0 {
 		r.Why = &b[0]
 		return r
 	}

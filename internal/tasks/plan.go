@@ -369,6 +369,22 @@ func (p *Plan) AtMsg() *i18n.Msg {
 
 // Blocked lists why steps of the plan cannot run, once per reason.
 func (p *Plan) Blocked() []i18n.Msg {
+	out := p.blockedSteps()
+	for _, s := range p.Systems {
+		if s.Off || s.LeftOut != nil {
+			continue
+		}
+		for _, st := range s.Steps {
+			if st.On && slices.ContainsFunc(st.Items, func(it *Item) bool { return len(it.Problems) > 0 }) {
+				return append(out, i18n.F("Fix the problems found during the check before running the task."))
+			}
+		}
+	}
+	return out
+}
+
+// blockedSteps leaves out individual problems so a list can show the details for each row.
+func (p *Plan) blockedSteps() []i18n.Msg {
 	var out []i18n.Msg
 	for _, s := range p.Systems {
 		if s.Blocked != nil && !s.Off && s.LeftOut == nil {
@@ -493,6 +509,24 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 	conns, err := from.conns()
 	if err != nil {
 		return nil, err
+	}
+	if !d.Action && slices.ContainsFunc(d.Inputs, func(in contract.TaskInput) bool {
+		return in.Type == index.KindPerson && !empty(checked[in.Key])
+	}) {
+		for _, part := range d.Parts {
+			c := part.Conn
+			if on, ok := req.Systems[c.Name]; ok && !on {
+				continue
+			}
+			if len(req.Each) > 0 && !slices.ContainsFunc(req.Each, func(x Each) bool {
+				return len(x.Systems) == 0 || slices.Contains(x.Systems, c.Name)
+			}) {
+				continue
+			}
+			if peopleUnread(c, from.searcher) {
+				return nil, &ProblemError{i18n.F("Run incentru index refresh to read the accounts from %s, then try the task again.", i18n.V(c.Name))}
+			}
+		}
 	}
 	namePicks(d.Inputs, checked, d.Parts, conns, from.searcher)
 	if d.Every {
