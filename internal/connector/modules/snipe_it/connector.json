@@ -4,7 +4,7 @@
   "language": 11,
   "key": "snipe_it",
   "name": "Snipe-IT",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "publisher": "incentru",
   "category": "assets",
   "description": "Find assets in Snipe-IT, check them out to people and back in, and manage people.",
@@ -435,7 +435,7 @@
     },
     "check_out_asset": {
       "title": "Check out an asset",
-      "description": "Checks an asset out to a person.",
+      "description": "Checks an asset out to a person, a place or another asset.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -455,8 +455,8 @@
           "user_id": {
             "type": "string",
             "title": "Person",
-            "description": "the person id, as find_user gives it",
-            "x-help": "Pick the person, or type their number in Snipe-IT.",
+            "description": "the person id, as find_user gives it; or give location_id or to_asset_id",
+            "x-help": "Pick who gets it, or give a place or another device under More options.",
             "x-kind": "person",
             "x-field": "id"
           },
@@ -473,33 +473,74 @@
             "description": "a note to keep with the checkout",
             "x-help": "Kept with this checkout.",
             "x-long": true
+          },
+          "location_id": {
+            "type": "string",
+            "title": "Place",
+            "description": "the id of the location that gets the asset, instead of a person",
+            "x-help": "The number of the location in Snipe-IT, if a place gets the device and not a person.",
+            "x-more": true
+          },
+          "to_asset_id": {
+            "type": "string",
+            "title": "Other device",
+            "description": "the id of the asset that gets this one, instead of a person",
+            "x-help": "Pick the device this one goes with, if no person gets it.",
+            "x-kind": "device",
+            "x-more": true
           }
-        },
-        "required": ["user_id"]
+        }
       },
       "output_schema": {
         "type": "object",
         "properties": {
           "asset_id": {"type": "string"},
           "asset_tag": {"type": "string"},
-          "user_id": {"type": "string"},
-          "checked_out": {"type": "boolean"}
+          "user_id": {"type": ["string", "null"]},
+          "location_id": {"type": ["string", "null"]},
+          "to_asset_id": {"type": ["string", "null"]},
+          "checked_out": {"type": "boolean"},
+          "changed": {"type": "boolean"}
         }
       },
       "classes": {
         "asset_id": "identifier",
         "asset_tag": "identifier",
         "user_id": "identifier",
-        "checked_out": "organisational"
+        "location_id": "identifier",
+        "to_asset_id": "identifier",
+        "checked_out": "organisational",
+        "changed": "organisational"
       },
-      "defaults": {"asset_id": null, "asset_tag": null, "note": null, "expected_checkin": null},
+      "defaults": {
+        "asset_id": null,
+        "asset_tag": null,
+        "user_id": null,
+        "location_id": null,
+        "to_asset_id": null,
+        "note": null,
+        "expected_checkin": null
+      },
       "checks": [
         {
           "if": "!present(input.asset_id) && !present(input.asset_tag)",
           "error": "'give the device, or its asset tag'"
+        },
+        {
+          "if": "[input.user_id, input.location_id, input.to_asset_id].filter(x, present(x)).size() != 1",
+          "error": "'give one of these: the person, the place or the other device that gets it'"
         }
       ],
-      "require": ["user_id"],
+      "vars": [
+        {
+          "name": "to_type",
+          "expr": "present(input.user_id) ? 'user' : present(input.location_id) ? 'location' : 'asset'"
+        },
+        {
+          "name": "to_id",
+          "expr": "text(first([input.user_id, input.location_id, input.to_asset_id])).trim()"
+        }
+      ],
       "requests": [
         {
           "name": "asset",
@@ -516,9 +557,10 @@
         },
         {
           "name": "checkout",
+          "when": "cel.bind(h, obj(get(r.asset.body, 'assigned_to')), text(get(h, 'type')) != v.to_type || text(get(h, 'id')) != v.to_id) || (present(input.expected_checkin) && input.expected_checkin != cel.bind(d, obj(get(r.asset.body, 'expected_checkin')), cel.bind(t, text(first([get(d, 'datetime'), get(d, 'date')])), size(t) >= 10 ? dyn(t.substring(0, 10)) : null)))",
           "method": "POST",
           "path": "'/hardware/' + seg(text(r.asset.body.id)) + '/checkout'",
-          "json": "compact({'checkout_to_type': 'user', 'assigned_user': int(input.user_id), 'note': input.note, 'expected_checkin': input.expected_checkin})",
+          "json": "compact({'checkout_to_type': v.to_type, 'assigned_user': v.to_type == 'user' ? dyn(int(v.to_id)) : null, 'assigned_location': v.to_type == 'location' ? dyn(int(v.to_id)) : null, 'assigned_asset': v.to_type == 'asset' ? dyn(int(v.to_id)) : null, 'note': input.note, 'expected_checkin': input.expected_checkin})",
           "after": [
             {
               "if": "get(r.checkout.body, 'status') == 'error'",
@@ -527,7 +569,8 @@
           ]
         }
       ],
-      "output": "{'asset_id': text(r.asset.body.id), 'asset_tag': text(first([get(r.asset.body, 'asset_tag'), input.asset_tag])), 'user_id': input.user_id, 'checked_out': true}"
+      "output": "{'asset_id': text(r.asset.body.id), 'asset_tag': text(first([get(r.asset.body, 'asset_tag'), input.asset_tag])), 'user_id': v.to_type == 'user' ? dyn(v.to_id) : null, 'location_id': v.to_type == 'location' ? dyn(v.to_id) : null, 'to_asset_id': v.to_type == 'asset' ? dyn(v.to_id) : null, 'checked_out': true, 'changed': 'checkout' in r}",
+      "undo": {"action": "check_in_asset", "input": {"asset_id": "out.asset_id"}}
     },
     "check_in_asset": {
       "title": "Check in an asset",
@@ -563,14 +606,22 @@
           "asset_id": {"type": "string"},
           "asset_tag": {"type": "string"},
           "checked_in": {"type": "boolean"},
-          "was_checked_out": {"type": "boolean"}
+          "was_checked_out": {"type": "boolean"},
+          "changed": {"type": "boolean"},
+          "previous_holder_type": {"type": ["string", "null"]},
+          "previous_holder_id": {"type": ["string", "null"]},
+          "expected_checkin": {"type": ["string", "null"]}
         }
       },
       "classes": {
         "asset_id": "identifier",
         "asset_tag": "identifier",
         "checked_in": "organisational",
-        "was_checked_out": "organisational"
+        "was_checked_out": "organisational",
+        "changed": "organisational",
+        "previous_holder_type": "organisational",
+        "previous_holder_id": "identifier",
+        "expected_checkin": "organisational"
       },
       "defaults": {"asset_id": null, "asset_tag": null, "note": null},
       "checks": [
@@ -607,7 +658,19 @@
           ]
         }
       ],
-      "output": "{'asset_id': text(r.asset.body.id), 'asset_tag': text(first([get(r.asset.body, 'asset_tag'), input.asset_tag])), 'checked_in': true, 'was_checked_out': 'checkin' in r}"
+      "output": "{'asset_id': text(r.asset.body.id), 'asset_tag': text(first([get(r.asset.body, 'asset_tag'), input.asset_tag])), 'checked_in': true, 'was_checked_out': 'checkin' in r, 'changed': 'checkin' in r, 'previous_holder_type': cel.bind(h, obj(get(r.asset.body, 'assigned_to')), text(get(h, 'type')) in ['user', 'location', 'asset'] ? dyn(text(get(h, 'type'))) : null), 'previous_holder_id': cel.bind(h, obj(get(r.asset.body, 'assigned_to')), present(get(h, 'id')) ? dyn(text(get(h, 'id'))) : null), 'expected_checkin': cel.bind(d, obj(get(r.asset.body, 'expected_checkin')), cel.bind(t, text(first([get(d, 'datetime'), get(d, 'date')])), size(t) >= 10 ? dyn(t.substring(0, 10)) : null))}",
+      "undo": {
+        "action": "check_out_asset",
+        "input": {
+          "asset_id": "out.asset_id",
+          "user_id": "out.previous_holder_type == 'user' ? out.previous_holder_id : null",
+          "location_id": "out.previous_holder_type == 'location' ? out.previous_holder_id : null",
+          "to_asset_id": "out.previous_holder_type == 'asset' ? out.previous_holder_id : null",
+          "expected_checkin": "out.expected_checkin",
+          "note": "'The check-in was undone'"
+        }
+      },
+      "undo_note": "Undoing it checks the asset out again to who or what had it. Snipe-IT may ask the person to accept it again."
     },
     "list_users": {
       "title": "List people",
@@ -2179,6 +2242,7 @@
       "Assets in {system} with a warranty that ends within 30 days: {count}": "Echipamente din {system} cu o garanție care se termină în următoarele 30 de zile: {count}",
       "The tag on the device, such as A-1001.": "Eticheta de pe dispozitiv, de exemplu A-1001.",
       "Person": "Persoana",
+      "Pick who gets it, or give a place or another device under More options.": "Alege cine îl primește sau dă un loc ori alt dispozitiv la „Mai multe opțiuni”.",
       "Pick the person, or type their number in Snipe-IT.": "Alege persoana sau scrie numărul ei din Snipe-IT.",
       "Search": "Caută",
       "A tag, name or serial number to look for.": "O etichetă, un nume sau o serie de căutat.",
@@ -2234,7 +2298,12 @@
       "Finds the person whose username or email is the one given.": "Găsește persoana cu numele de utilizator sau e-mailul dat.",
       "Creates a person in Snipe-IT who can have assets checked out to them, and optionally sign in.": "Creează în Snipe-IT o persoană căreia îi poți preda active și care, opțional, se poate autentifica.",
       "Sets whether a person may sign in to Snipe-IT.": "Stabilește dacă o persoană se poate autentifica în Snipe-IT.",
-      "Checks an asset out to a person.": "Predă un activ unei persoane.",
+      "Checks an asset out to a person, a place or another asset.": "Predă un activ unei persoane, unui loc sau altui activ.",
+      "Place": "Loc",
+      "The number of the location in Snipe-IT, if a place gets the device and not a person.": "Numărul locației din Snipe-IT, dacă dispozitivul merge într-un loc, nu la o persoană.",
+      "Other device": "Alt dispozitiv",
+      "Pick the device this one goes with, if no person gets it.": "Alege dispozitivul la care se adaugă acesta, dacă nu îl primește o persoană.",
+      "Undoing it checks the asset out again to who or what had it. Snipe-IT may ask the person to accept it again.": "Anularea predă activul din nou celui care îl avea. Snipe-IT îi poate cere persoanei să îl accepte din nou.",
       "Checks an asset back in. Nothing changes if nobody has it.": "Primește un activ înapoi. Nu se schimbă nimic dacă nu îl are nimeni.",
       "Lists the people in Snipe-IT, a page at a time.": "Listează persoanele din Snipe-IT, câte o pagină.",
       "Lists the assets checked out to one person.": "Listează activele predate unei persoane.",

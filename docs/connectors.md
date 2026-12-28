@@ -1735,7 +1735,7 @@ Key `smtp`, builtin module, version 1.0.1, published by incentru. Capabilities: 
 
 Find assets in Snipe-IT, check them out to people and back in, and manage people.
 
-Key `snipe_it`, declarative module, version 1.17.0, published by incentru. Capabilities: test.
+Key `snipe_it`, declarative module, version 1.18.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -1760,7 +1760,7 @@ Key `snipe_it`, declarative module, version 1.17.0, published by incentru. Capab
 | `asset_moves` (List devices handed out and returned) | reads | Lists assets checked out and in during a period, newest first, the latest up to “How many” each way; says if some were left out. |
 | `audits_due` (Find assets due for an audit) | reads | Lists assets overdue or due for audit (within Snipe-IT's warning days), with holder and location. Up to 1000 of each; says if cut. |
 | `check_in_asset` (Check in an asset) | changes | Checks an asset back in. Nothing changes if nobody has it. |
-| `check_out_asset` (Check out an asset) | changes | Checks an asset out to a person. |
+| `check_out_asset` (Check out an asset) | changes | Checks an asset out to a person, a place or another asset. |
 | `create_assets` (Create assets) | changes | Creates up to 100 assets; IDs come from “List asset models” and “List status labels”. Tags may be empty only if Snipe-IT numbers. Lists failures. |
 | `create_user` (Create a person) | changes | Creates a person in Snipe-IT who can have assets checked out to them, and optionally sign in. |
 | `delete_user` (Delete a person) | changes | Deletes a person. Snipe-IT refuses while they still have assets, licences or accessories. An administrator can restore them in Snipe-IT. |
@@ -1779,9 +1779,9 @@ Key `snipe_it`, declarative module, version 1.17.0, published by incentru. Capab
 **Privacy defaults** on this connector's connections
 
 - personal: `assigned_to`, `assigned_username`, `device`, `email`, `from`, `handed_out`, `last_login`, `name`, `returned`, `to`
-- identifier: `asset_id`, `asset_tag`, `assigned_to_id`, `consumable_id`, `licence_id`, `model_id`, `model_number`, `serial`, `status_id`, `user_id`, `username`
+- identifier: `asset_id`, `asset_tag`, `assigned_to_id`, `consumable_id`, `licence_id`, `location_id`, `model_id`, `model_number`, `previous_holder_id`, `serial`, `status_id`, `to_asset_id`, `user_id`, `username`
 - text: `reason`
-- organisational: `admin`, `assets_count`, `assets`, `assigned_type`, `audit`, `can_sign_in`, `category`, `changed`, `checked_in`, `checked_out`, `consumable`, `count`, `created_at`, `date`, `deleted`, `expires`, `found`, `free`, `handed_out_count`, `label`, `last_audit_date`, `licence`, `location`, `manufacturer`, `minimum`, `model`, `more`, `next_audit_date`, `next_offset`, `not_judged`, `purchase_date`, `remaining`, `returned_count`, `seats`, `supplier`, `terminates`, `total`, `two_step`, `type`, `updated_at`, `warranty_expires`, `was_checked_out`
+- organisational: `admin`, `assets_count`, `assets`, `assigned_type`, `audit`, `can_sign_in`, `category`, `changed`, `checked_in`, `checked_out`, `consumable`, `count`, `created_at`, `date`, `deleted`, `expected_checkin`, `expires`, `found`, `free`, `handed_out_count`, `label`, `last_audit_date`, `licence`, `location`, `manufacturer`, `minimum`, `model`, `more`, `next_audit_date`, `next_offset`, `not_judged`, `previous_holder_type`, `purchase_date`, `remaining`, `returned_count`, `seats`, `supplier`, `terminates`, `total`, `two_step`, `type`, `updated_at`, `warranty_expires`, `was_checked_out`
 - recommended preset for new connections: `hide-personal`
 
 <a id="spreadsheet"></a>

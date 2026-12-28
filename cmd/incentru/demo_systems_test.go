@@ -323,10 +323,10 @@ func TestDemoSomeoneIsLeavingEverywhere(t *testing.T) {
 	}
 }
 
-// An undo says beforehand and afterwards what it can't take back, such as a laptop handed in.
-func TestDemoUndoSaysWhatStays(t *testing.T) {
+func TestDemoUndoingALeavingGivesTheDevicesBack(t *testing.T) {
 	r := exampleOrg(t)
-	r.run("recipe:someone_leaving", "person=priya.nair@example.org")
+	r.run("recipe:someone_leaving", "person=mei.chen@example.org", "successor=hana.sato@example.org")
+	r.wantLog("took back LAP-0006 from mei.chen", "took back SCR-0001 from mei.chen")
 	ctx := context.Background()
 	runs, err := r.ops.TaskRuns(ctx)
 	if err != nil || len(runs) != 1 {
@@ -337,15 +337,16 @@ func TestDemoUndoSaysWhatStays(t *testing.T) {
 		if err != nil || len(undo.Steps) == 0 {
 			t.Fatalf("undo: %v %+v", err, undo)
 		}
-		if len(undo.Stays) != 1 || undo.Stays[0].System != "devices" || undo.Stays[0].Title != "Take each one back" {
+		if len(undo.Stays) != 1 || undo.Stays[0].ID != "helpdesk/hand_over" {
 			t.Errorf("preview %v, what stays: %+v", preview, undo.Stays)
 		}
 		for _, s := range undo.Steps {
-			if !s.OK || s.Title == "Take each one back" {
+			if !s.OK {
 				t.Errorf("preview %v, a step: %+v", preview, s)
 			}
 		}
 	}
+	r.wantLog("handed out LAP-0006 to mei.chen", "handed out SCR-0001 to mei.chen")
 }
 
 func TestDemoSomeoneIsJoiningEverywhere(t *testing.T) {
