@@ -268,7 +268,7 @@ func TestDemoRunsATaskForEachChoice(t *testing.T) {
 	want(t, "backup", r.run("task:shared-files:backup"), "Look at the newest backup")
 	r.run("task:helpdesk:close_solved")
 	r.wantLog("changed ticket 4: status closed", "changed ticket 10: status closed")
-	r.run("task:devices:hand_out_laptop", "device=113", "person=jonas.berg@example.org")
+	r.run("task:devices:hand_out_laptop", "device=LAP-0013", "person=jonas.berg@example.org")
 	r.wantLog("handed out LAP-0013 to jonas.berg")
 	r.run("recipe:announcement", "title=Office closed", "message=We are closed on Friday.")
 	r.wantLog(`chat: posted in Town Square: "**Office closed**`)

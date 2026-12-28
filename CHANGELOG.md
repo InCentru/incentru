@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Find named Snipe-IT devices by asset tag.** In “Hand out a laptop,” type the tag printed on the device.
+
 - **Undo a Snipe-IT check-in.** Undoing “Someone is leaving” checks each device back out to the person who had it.
   Snipe-IT 1.18.0 can also return an asset to a location or another asset.
 
@@ -12,7 +14,6 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **More changes are told in one sentence.** A group, a person or another thing given by its name, login or email
   address is now part of it, as in “Assign 4 tickets to Support”. This applies to Microsoft Entra ID, Google Workspace,
   Keycloak, Mattermost, Nextcloud, Okta, Slack, Snipe-IT, WooCommerce, WordPress and Zendesk.
-- **Find a device in Snipe-IT by its asset tag.**
 
 ## 0.4.2 — 2026-12-28
 
