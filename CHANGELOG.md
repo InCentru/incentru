@@ -4,60 +4,69 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
-- **A job your AI tool wrote never changes anything without your approval.** One that found everything already so
-  runs at once, and if it needs a change after all, incentru doesn't make it and says to run the job again. In
-  approvals, runs and notifications such a job is called "A job from your AI tool", not by the name the AI tool gave it.
-- **A task that runs later looks again** before a change that wasn't needed when you planned it. Undo leaves what was
-  already so as it is.
-- **Check the right account.** Task steps and undo use names from the system they act on.
-  Reassigning a Jira or Redmine issue counts as a change even if both people have the same name. Passwords
-  stay out of step descriptions, and steps for an empty selection keep their tick boxes.
-- **Who has access** ticks accounts only on the systems you chose. Even an empty list tells you
-  which systems cannot report a last sign-in.
+## 0.4.2 — 2026-12-28
+
+This version repairs incentru on Linux and on servers. The app from the deb and rpm packages could not save anything for
+an ordinary user, and `sudo incentru update` did not update a server. A task also says each change in one sentence now,
+with names, before you agree to it.
+
+A server that runs 0.4.1 needs one more update by hand. Install the newer deb or rpm package, or run the
+[install script](docs/install.md#with-a-terminal) as root, the way you installed it before. On a Mac, run
+`sudo incentru server install` again after the script: it keeps your systems and settings. From then on,
+`sudo incentru update` is enough.
+
 - **On Linux, incentru from the deb and rpm packages works for every user.** The packages make a folder for a server,
   `/var/lib/incentru`, and incentru tried to use it for you too: nothing could be saved, and the app stayed empty. Now
-  everybody has their own systems, in `~/.config/incentru`. A command typed once with `sudo` no longer hides them either.
-- **`sudo incentru update` updates a server** and starts the service again with the new version. It goes back to the one
-  before when the new one doesn't start. On Linux, a newer package, or the install script run as root, starts a running
-  service again too, when it replaced the program the service runs. See [Update it](docs/servers.md#update-it).
+  everybody has their own systems, in `~/.config/incentru`. A command typed once with `sudo` no longer hides them
+  either.
+- **`sudo incentru update` updates a server** and starts the service again with the new version. It goes back to the
+  one before when the new one doesn't start, and only the server itself decides that. On Linux, a newer package, or
+  the install script run as root, starts a running service again too, when it replaced the program the service runs.
+  See [Update it](docs/servers.md#update-it).
 - **After an update, every command runs the new version.** `incentru tasks`, `routines`, `checkup` and others ran the
   installed program until now. `incentru version` still names the installed program, and says which version runs.
-- **What you type with `sudo` on a server no longer locks the service out.** After `sudo incentru settings`, `checkup` and
-  others, and after an AI session root started, the service couldn't open its list of systems or some of its records.
-  Now what root writes in the service's folder belongs to the service. Any command with `sudo` also repairs a folder
-  where that already happened.
+- **What you type with `sudo` on a server no longer locks the service out.** After `sudo incentru settings`, `checkup`
+  and others, and after an AI session root started, the service couldn't open its list of systems or some of its
+  records. Now what root writes in the service's folder belongs to the service. Any command with `sudo` also repairs a
+  folder where that already happened.
+- **What you type with `sudo` runs as the service's user,** on Linux and macOS, and no longer as root. Somebody who
+  takes over the service's account can't use your next command to become root or to read root's files. Files you name,
+  as in `sudo incentru apply -f` or `data export`, are still opened with your rights. A folder or spreadsheet system
+  that only root can open now says "permission denied": give the service's user access. If a command with
+  `--state-dir` says so about its own files, root made them before: `sudo chown -R USER FOLDER`. See [Your own
+  incentru on the same machine](docs/servers.md#your-own-incentru-on-the-same-machine).
 - **Safer with `sudo`.** Root runs a newer release only from a copy of its own, made after it checked the release's
   signature. A link in the service's folder can no longer make root give away a file outside it.
-- **Only the server decides that a new version works.** An AI session root started on a server could confirm a version
-  that was still being tried, and the server then couldn't go back to the one before.
-- **What you type with `sudo` runs as the service's user,** on Linux and macOS, and no longer as root. Somebody who takes
-  over the service's account can't use your next command to become root or to read root's files. Files you name, as in
-  `sudo incentru apply -f` or `data export`, are still opened with your rights. A folder or spreadsheet system that only
-  root can open now says "permission denied": give the service's user access. If a command with `--state-dir` says so
-  about its own files, root made them before: `sudo chown -R USER FOLDER`. See
-  [Your own incentru on the same machine](docs/servers.md#your-own-incentru-on-the-same-machine).
 - What the website, file, mailbox and spreadsheet checks remember stays in the state folder given with `--state-dir`.
   Where one was given, those checks start afresh once, and a file server's key is noted again.
-- **The check step says each change in one sentence, with names.** "Remove Felix Novak from sales" instead of a table of
-  fields and ids. The value now and after shows only where incentru read it, and what is sent is under **Details**. An id
-  shows only when incentru knows no name for it. Approvals, Activity, undo and the message on your phone say it the same way.
+- **The check step says each change in one sentence, with names.** "Remove Felix Novak from sales" instead of a table
+  of fields and ids. The value now and after shows only where incentru read it, and what is sent is under **Details**.
+  An id shows only when incentru knows no name for it, and a password never does. Approvals, Activity, undo and the
+  message on your phone say it the same way.
 - **What already is so is not counted or sent.** Unlock someone who isn't locked, and the check step says **Nothing to
-  change** and offers no button. When only a part already is so, it is listed under **Already so**, and undo leaves it alone.
+  change** and offers no button. When only a part already is so, it is listed under **Already so**, and undo leaves it
+  alone. A task that runs later looks again first.
+- **Reassigning a Jira or Redmine issue counts as a change** even when both people have the same name.
+- **A job your AI tool wrote is called "A job from your AI tool"** in approvals, runs and notifications, not by the name
+  the AI tool gave it. As before, it changes nothing without your approval. One that finds everything already so has
+  nothing to approve and runs at once. If it needs a change after all, incentru doesn't make it and says to run the job
+  again.
 - **A step about something you didn't pick is not offered.** "Give them the device" no longer shows as ticked when no
   device was picked.
+- **A device or another thing can be typed by its name or tag,** on the command line and by an AI tool, and no longer
+  only by its id. When what was typed fits nothing, or more than one thing, the task does not go on and says which
+  input to correct, also for one that may stay empty.
 - **Every list in Who has access leads to a task.** **Take access away** beside a person is for only the accounts the
-  list found, such as one nobody used for 90 days. What a system says of none of its accounts is told once, under the
-  table, and no longer in every row.
+  list found on the systems you chose, such as one nobody used for 90 days. What a system says of none of its accounts
+  is told once, under the table, also when the list is empty.
 - **OpenLDAP says more.** With its password policy on, incentru shows whether an account is on, and with sign-in times
   kept there, the last sign-in.
 - **Example Org shows what Who has access can do.** Its systems now say who signed in when, with a second step or not,
   and each list has somebody in it.
-- **A device or another thing can be typed by its name or tag,** on the command line and by an AI tool, and no longer only
-  by its id. When what was typed fits nothing, or more than one thing, the task does not go on and says which input to
-  correct, also for one that may stay empty.
 - **Quick start counts only the questions it asks.**
-- **An integration that needs a newer incentru has a button for it.** **Update incentru** is on the integration itself, in
-  **Add a system**. When you already have the newest incentru, it says **Comes with the next version of incentru**.
+- **An integration that needs a newer incentru has a button for it.** **Update incentru** is on the integration
+  itself, in **Add a system**. When you already have the newest incentru, it says **Comes with the next version of
+  incentru**.
 - **The marketplace site says which incentru an integration needs,** as a version. It offers no install for one that no
   public incentru can run yet, and says which version you get today when a newer one has to wait.
 - **For connector authors:** `says` gives an action its sentence, such as "Add {user_id} to {group_id}", which incentru
