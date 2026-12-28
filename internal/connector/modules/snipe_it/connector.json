@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 11,
+  "language": 20,
   "key": "snipe_it",
   "name": "Snipe-IT",
-  "version": "1.18.0",
+  "version": "1.20.0",
   "publisher": "incentru",
   "category": "assets",
   "description": "Find assets in Snipe-IT, check them out to people and back in, and manage people.",
@@ -268,6 +268,10 @@
     "create_user": {
       "title": "Create a person",
       "description": "Creates a person in Snipe-IT who can have assets checked out to them, and optionally sign in.",
+      "says": [
+        {"if": "text(input.first_name) != '' && text(input.last_name) != ''", "text": "Make an account for {first_name} {last_name}"},
+        {"if": "text(input.first_name) != ''", "text": "Make an account for {first_name}"}
+      ],
       "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}},
       "undo_note": "Undoing it deletes the person. Take back what they have first.",
       "input_schema": {
@@ -349,6 +353,7 @@
     "delete_user": {
       "title": "Delete a person",
       "description": "Deletes a person. Snipe-IT refuses while they still have assets, licences or accessories. An administrator can restore them in Snipe-IT.",
+      "says": "Delete {user_id}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -386,6 +391,10 @@
     "set_sign_in": {
       "title": "Allow or block sign-in",
       "description": "Sets whether a person may sign in to Snipe-IT.",
+      "says": [
+        {"if": "input.can_sign_in == true", "text": "Let {user_id} sign in"},
+        {"text": "Stop {user_id} from signing in"}
+      ],
       "input_schema": {
         "type": "object",
         "properties": {
@@ -436,6 +445,12 @@
     "check_out_asset": {
       "title": "Check out an asset",
       "description": "Checks an asset out to a person, a place or another asset.",
+      "says": [
+        {"if": "text(input.asset_id) != '' && text(input.user_id) != ''", "text": "Give {asset_id} to {user_id}"},
+        {"if": "text(input.asset_id) != '' && text(input.to_asset_id) != ''", "text": "Give {asset_id} out with {to_asset_id}"},
+        {"if": "text(input.asset_tag) != '' && text(input.user_id) != ''", "text": "Give {asset_tag} to {user_id}"},
+        {"if": "text(input.asset_tag) != '' && text(input.to_asset_id) != ''", "text": "Give {asset_tag} out with {to_asset_id}"}
+      ],
       "input_schema": {
         "type": "object",
         "properties": {
@@ -575,6 +590,10 @@
     "check_in_asset": {
       "title": "Check in an asset",
       "description": "Checks an asset back in. Nothing changes if nobody has it.",
+      "says": [
+        {"if": "text(input.asset_id) != ''", "text": "Take back {asset_id}"},
+        {"text": "Take back {asset_tag}"}
+      ],
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1470,7 +1489,8 @@
         "input": {"limit": "500"},
         "rows": "out.assets",
         "next": {"input": "offset", "value": "out.next_offset"},
-        "fields": {"id": "row.asset_id", "title": "text(row.name) != '' ? row.name : row.asset_tag", "state": "row.status",
+        "fields": {"id": "row.asset_id", "title": "text(row.name) != '' ? row.name : row.asset_tag",
+                   "ref": "row.asset_tag", "state": "row.status",
                    "created": "row.created_at", "updated": "row.updated_at",
                    "url": "trimRight(text(conn.base_url), '/') + '/hardware/' + row.asset_id"},
         "facts": [
@@ -2121,6 +2141,17 @@
   ],
   "translations": {
     "ro": {
+      "Take back {asset_id}": "Primește înapoi {asset_id}",
+      "Take back {asset_tag}": "Primește înapoi {asset_tag}",
+      "Give {asset_id} to {user_id}": "Predă {asset_id} lui {user_id}",
+      "Give {asset_id} out with {to_asset_id}": "Predă {asset_id} împreună cu {to_asset_id}",
+      "Give {asset_tag} to {user_id}": "Predă {asset_tag} lui {user_id}",
+      "Give {asset_tag} out with {to_asset_id}": "Predă {asset_tag} împreună cu {to_asset_id}",
+      "Let {user_id} sign in": "Permite autentificarea lui {user_id}",
+      "Stop {user_id} from signing in": "Blochează autentificarea lui {user_id}",
+      "Make an account for {first_name} {last_name}": "Face un cont pentru {first_name} {last_name}",
+      "Make an account for {first_name}": "Face un cont pentru {first_name}",
+      "Delete {user_id}’s account": "Șterge contul lui {user_id}",
       "Purchase date": "Data cumpărării",
       "Warranty in months": "Garanția în luni",
       "Assets in {system} that are due for an audit: {count}": "Active din {system} care trebuie inventariate: {count}",

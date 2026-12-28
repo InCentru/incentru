@@ -6765,43 +6765,43 @@
   },
   {
     "key": "snipe_it",
-    "version": "1.18.0",
+    "version": "1.20.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "snipe_it",
-      "version": "1.18.0",
+      "version": "1.20.0",
       "name": "Snipe-IT",
       "kind": "declarative",
       "contract": 1,
-      "language": 11,
+      "language": 20,
       "category": "assets",
       "description": "Find assets in Snipe-IT, check them out to people and back in, and manage people.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "snipe_it/v1.18.0",
-        "commit": "b23e08a7ab5d5eaf633987bb04f31f720f43a97f"
+        "tag": "snipe_it/v1.20.0",
+        "commit": "ddf1d201c293c760b311b41514573f43d11a7c38"
       },
       "bundle": {
-        "name": "snipe_it-1.18.0.tar.gz",
-        "sha256": "b2da1bca47014577aec5321660951fca7e24d55b9411a3453d800cf0a9a8b3eb",
-        "size": 29972
+        "name": "snipe_it-1.20.0.tar.gz",
+        "sha256": "b02aff74885dc40639869aa0226d3f62881bc92a3d8badbed8152d196486d7e0",
+        "size": 30575
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "9e34a65700863ed09b577e3a757541c1e9e58ae240467da490feafb0a1a0d7fe",
-          "size": 4972
+          "sha256": "3ee0b06a709f992f3d4ee55d38b216695faabc669ba74e588ef4c87e59d26818",
+          "size": 5362
         },
         {
           "path": "README.md",
-          "sha256": "64b3c87be67d21d27e1a1730e3d8a5a8f9b46cd8750bd34d77daae330d86dd6a",
+          "sha256": "510cf144bde99c1257963b3307fd6a7841064d8f54d6fd0ba6f1da00524c502b",
           "size": 5825
         },
         {
           "path": "connector.json",
-          "sha256": "38e81231becd4c55b9cc910f124c3b8c48bf1992cc3c8ad5066f50b1affd07a0",
-          "size": 110775
+          "sha256": "5af9121fb2c20546922efb4edd4484b2f65fd0cc81ddcb9ccc3c3980e98092ad",
+          "size": 112804
         },
         {
           "path": "logo.svg",
@@ -6969,6 +6969,11 @@
           "size": 947
         },
         {
+          "path": "tests/index_assets.json",
+          "sha256": "718e7b0971907ba1398e732c6bde663e9f1b2bfcd94ec8f8a14694273046110c",
+          "size": 2569
+        },
+        {
           "path": "tests/index_licences.json",
           "sha256": "94c2b9920b2502c90f52470d9751fb4c20acd133bccdde60f4cf3d4b75e8bc0a",
           "size": 2911
@@ -7084,7 +7089,7 @@
           "size": 221
         }
       ],
-      "digest": "38e81231becd4c55b9cc910f124c3b8c48bf1992cc3c8ad5066f50b1affd07a0",
+      "digest": "5af9121fb2c20546922efb4edd4484b2f65fd0cc81ddcb9ccc3c3980e98092ad",
       "compatibility": {
         "system": "Snipe-IT",
         "results": [
@@ -7093,29 +7098,29 @@
             "mode": "live",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227210254-a7796e3206c3"
           },
           {
             "system_version": "8.7.2",
             "mode": "live",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227210254-a7796e3206c3"
           },
           {
             "api": "REST v1",
             "mode": "fixtures",
             "result": "pass",
             "date": "2026-12-27",
-            "incentru": "v0.4.1-0.20261226115623-acf2853c919b"
+            "incentru": "v0.4.2-0.20261227210254-a7796e3206c3"
           }
         ]
       },
-      "released": "2026-12-27T17:52:27Z"
+      "released": "2026-12-27T22:13:44Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "aLA0TI9kjksQ437hAOEuiig5sdzLd0fpDez+Nu9ge98kwIDgMKQ+nmiSAJokyGcVps6tRQVjrob1xSl2A0HbCA=="
+      "signature": "SAchhaSIrgXY8yHtWBPdnU+qcXyre2ozwLh3X/PLXpc5DllwfRRTyw51+Qcj5hWpkFbIWCw3yGPts1AEBS84Ag=="
     }
   },
   {
