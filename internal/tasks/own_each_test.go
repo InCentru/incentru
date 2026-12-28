@@ -175,6 +175,17 @@ func TestConditionsAreJudgedOnWhatMayBeSeen(t *testing.T) {
 	}
 }
 
+func TestOlderThanDaysReadsDirectoryTimes(t *testing.T) {
+	now := time.Date(2026, 2, 23, 12, 0, 0, 0, time.UTC)
+	condition := contract.OwnWhere{Field: "authTimestamp", Is: contract.WhereOlder, Value: 180.0}
+	for raw, want := range map[string]bool{"20250101080000Z": true, "20260222080000Z": false, "": false} {
+		entry := map[string]any{"authTimestamp": raw}
+		if got := meets(condition, both{entry, entry}, now); got != want {
+			t.Errorf("older_than_days for %q = %t, want %t", raw, got, want)
+		}
+	}
+}
+
 func TestDatesCountedFromTheDayItRuns(t *testing.T) {
 	step := `{"key":"tell","system":"shop","action":"send","input":{"text":{"days_ago":7}}}`
 	e, f := ownEngine(t, nil, map[string]string{"clean": own("", step)})

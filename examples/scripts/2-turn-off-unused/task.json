@@ -1,0 +1,47 @@
+{
+  "name": "Turn off unused accounts",
+  "systems": {
+    "dir": {
+      "integration": "ldap"
+    }
+  },
+  "steps": [
+    {
+      "key": "list",
+      "system": "dir",
+      "action": "search",
+      "input": {
+        "filter": {
+          "always": "(&(objectClass=inetOrgPerson)(authTimestamp=*)(!(pwdAccountLockedTime=*)))"
+        },
+        "attributes": {
+          "always": [
+            "uid",
+            "authTimestamp"
+          ]
+        }
+      }
+    },
+    {
+      "key": "off",
+      "system": "dir",
+      "action": "disable",
+      "each": {
+        "step": "list",
+        "list": "rows",
+        "where": [
+          {
+            "field": "authTimestamp",
+            "is": "older_than_days",
+            "value": 180
+          }
+        ]
+      },
+      "input": {
+        "dn": {
+          "item": "dn"
+        }
+      }
+    }
+  ]
+}
