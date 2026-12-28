@@ -4,9 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
-- **WooCommerce refund checks show the amount and currency.** The check says whether the refund sends money back
-  through the payment provider or only records it.
-
+- **A refund's check says the amount with its currency.** For a WooCommerce order it reads “Send money back for order
+  #1038 (Lucas Moreau): 36.90 EUR”, or “Record a refund for order …” when no money is sent.
 - **A task no longer runs when it can't tell who has an account.** When its steps need the list of people in a system,
   and that list has not been read yet or the system refuses it, the check says so and what to do, instead of showing
   the steps as not needed. A task also no longer starts when its check found a problem, even with `--yes`, and an AI
