@@ -10,7 +10,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **Check a task’s values in one click per system.** Open **Details** to see all the values the task sends.
   The check also shows what the system says undoing the change will do, even with **Details** closed.
 - **More changes are told in one sentence.** A group, a person or another thing given by its name, login or email
-  address is now part of it, as in “Assign 4 tickets to Support”.
+  address is now part of it, as in “Assign 4 tickets to Support”. This applies to Microsoft Entra ID, Google Workspace,
+  Keycloak, Mattermost, Nextcloud, Okta, Slack, Snipe-IT, WooCommerce, WordPress and Zendesk.
+- **Find a device in Snipe-IT by its asset tag.**
 
 ## 0.4.2 — 2026-12-28
 

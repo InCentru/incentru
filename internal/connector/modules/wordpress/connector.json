@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 13,
+  "language": 20,
   "key": "wordpress",
   "name": "WordPress",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "publisher": "incentru",
   "category": "website",
   "description": "Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.",
@@ -456,6 +456,10 @@
     "create_user": {
       "title": "Add a person",
       "description": "Creates an account with a role (subscriber if not given) and a first password; the person can set their own with \"Lost your password?\" at login.",
+      "says": [
+        {"if": "text(input.name) != ''", "text": "Make an account for {name}"},
+        {"text": "Make an account for {username}"}
+      ],
       "input_schema": {
         "type": "object",
         "properties": {
@@ -566,6 +570,7 @@
     "change_role": {
       "title": "Change someone's role",
       "description": "Gives a person a new role, which replaces the one they have: administrator, editor, author, contributor or subscriber.",
+      "says": "Change {user_id}’s role to {role}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -656,6 +661,10 @@
     "set_roles": {
       "title": "Set someone's roles",
       "description": "Gives a person exactly these roles, in place of the ones they have. An empty list leaves them with no role, so they can only sign in.",
+      "says": [
+        {"if": "size(asList(input.roles)) > 0", "text": "Change {user_id}’s role to {roles}"},
+        {"text": "Take away {user_id}’s role"}
+      ],
       "input_schema": {
         "type": "object",
         "properties": {
@@ -791,6 +800,10 @@
     "remove_user": {
       "title": "Remove a person",
       "description": "Deletes a person's account. Their posts and pages go to another person or are deleted too; one of the two must be chosen.",
+      "says": [
+        {"if": "input.delete_their_content == true", "text": "Delete {user_id}’s account with their posts and pages"},
+        {"text": "Delete {user_id}’s account and give their posts and pages to {reassign_to}"}
+      ],
       "input_schema": {
         "type": "object",
         "properties": {
@@ -3092,6 +3105,13 @@
   ],
   "translations": {
     "ro": {
+      "Change {user_id}’s role to {role}": "Schimbă rolul lui {user_id} în {role}",
+      "Change {user_id}’s role to {roles}": "Schimbă rolul lui {user_id} în {roles}",
+      "Take away {user_id}’s role": "Retrage rolul lui {user_id}",
+      "Delete {user_id}’s account with their posts and pages": "Șterge contul lui {user_id} împreună cu postările și paginile sale",
+      "Delete {user_id}’s account and give their posts and pages to {reassign_to}": "Șterge contul lui {user_id} și dă postările și paginile sale lui {reassign_to}",
+      "Make an account for {name}": "Face un cont pentru {name}",
+      "Make an account for {username}": "Face un cont pentru {username}",
       "New admins": "Administratori noi",
       "People made admins in {system}: {count}": "Persoane care au primit drepturi de administrator în {system}: {count}",
       "Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.": "Administrează persoanele, articolele, paginile, comentariile, fișierele media și pluginurile de pe site-ul tău WordPress și verifică-i versiunea și starea de sănătate.",

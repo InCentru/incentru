@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 15,
+  "language": 20,
   "key": "nextcloud",
   "name": "Nextcloud",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "publisher": "incentru",
   "category": "documents",
   "description": "Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.",
@@ -222,6 +222,7 @@
     "create_user": {
       "title": "Create a person",
       "description": "Creates an account. Give a password, or an email address for Nextcloud to send a link to set one.",
+      "says": "Make an account for {display_name}",
       "undo": {"action": "delete_user", "input": {"user_id": "out.user_id"}},
       "undo_note": "Undoing it deletes the account and its files.",
       "input_schema": {
@@ -358,6 +359,7 @@
     "disable_user": {
       "title": "Disable a person",
       "description": "Disables an account so the person cannot sign in. Their files are kept.",
+      "says": "Turn off {user_id}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -394,6 +396,7 @@
     "enable_user": {
       "title": "Enable a person",
       "description": "Enables a disabled account.",
+      "says": "Turn on {user_id}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -430,6 +433,7 @@
     "delete_user": {
       "title": "Delete a person",
       "description": "Deletes an account and its files.",
+      "says": "Delete {user_id}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -453,6 +457,7 @@
     "add_to_group": {
       "title": "Add a person to a group",
       "description": "Adds an account to a group.",
+      "says": "Add {user_id} to {group_id}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -506,6 +511,7 @@
     "remove_from_group": {
       "title": "Remove a person from a group",
       "description": "Removes an account from a group.",
+      "says": "Remove {user_id} from {group_id}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -2556,6 +2562,12 @@
   },
   "translations": {
     "ro": {
+      "Turn off {user_id}’s account": "Oprește contul lui {user_id}",
+      "Turn on {user_id}’s account": "Pornește contul lui {user_id}",
+      "Add {user_id} to {group_id}": "Adaugă {user_id} în {group_id}",
+      "Remove {user_id} from {group_id}": "Scoate {user_id} din {group_id}",
+      "Make an account for {display_name}": "Face un cont pentru {display_name}",
+      "Delete {user_id}’s account": "Șterge contul lui {user_id}",
       "Storage nearly full": "Spațiu aproape plin",
       "People in {system} who have used at least 90% of their storage: {count}": "Persoane din {system} care au folosit cel puțin 90% din spațiul lor: {count}",
       "New public links in {system}: {count}": "Linkuri publice noi în {system}: {count}",

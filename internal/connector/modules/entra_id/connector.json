@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 15,
+  "language": 20,
   "key": "entra_id",
   "name": "Entra ID",
-  "version": "1.21.0",
+  "version": "1.22.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.",
@@ -288,6 +288,7 @@
     "create_user": {
       "title": "Create a user",
       "description": "Creates a user with an initial password.",
+      "says": "Make an account for {display_name}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -418,6 +419,7 @@
     "enable_user": {
       "title": "Enable a user",
       "description": "Lets a user sign in. An account that is already turned on is left as it is.",
+      "says": "Turn on {user_id}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -458,6 +460,7 @@
     "disable_user": {
       "title": "Disable a user",
       "description": "Stops a user from signing in. An account that is already turned off is left as it is.",
+      "says": "Turn off {user_id}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -501,6 +504,7 @@
     "delete_user": {
       "title": "Delete a user",
       "description": "Deletes a user; Entra ID keeps it recoverable for a limited time.",
+      "says": "Delete {user_id}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -906,6 +910,7 @@
     "group_add_member": {
       "title": "Add a group member",
       "description": "Adds a user to a group.",
+      "says": "Add {user_id} to {group_id}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -954,6 +959,7 @@
     "group_remove_member": {
       "title": "Remove a group member",
       "description": "Removes a user from a group; does nothing if they are not a member.",
+      "says": "Remove {user_id} from {group_id}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1950,6 +1956,12 @@
   },
   "translations": {
     "ro": {
+      "Turn on {user_id}’s account": "Pornește contul lui {user_id}",
+      "Turn off {user_id}’s account": "Oprește contul lui {user_id}",
+      "Add {user_id} to {group_id}": "Adaugă {user_id} în {group_id}",
+      "Remove {user_id} from {group_id}": "Scoate {user_id} din {group_id}",
+      "Make an account for {display_name}": "Face un cont pentru {display_name}",
+      "Delete {user_id}’s account": "Șterge contul lui {user_id}",
       "Licences nobody uses": "Licențe pe care nu le folosește nimeni",
       "Licence plans in {system} with seats nobody uses: {count}": "Planuri de licențe din {system} cu locuri pe care nu le folosește nimeni: {count}",
       "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.": "Găsește și adaugă persoane în Microsoft Entra ID, pornește sau oprește conturi, schimbă grupurile lor și dă licențe.",

@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 15,
+  "language": 20,
   "key": "okta",
   "name": "Okta",
-  "version": "1.20.0",
+  "version": "1.21.0",
   "publisher": "incentru",
   "category": "identity",
   "description": "Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.",
@@ -270,6 +270,7 @@
     "create_user": {
       "title": "Create a user",
       "description": "Creates a user, optionally with a password, and activates it unless told not to.",
+      "says": "Make an account for {first_name} {last_name}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -450,6 +451,7 @@
     "suspend_user": {
       "title": "Suspend a user",
       "description": "Suspends a user, who then cannot sign in until unsuspended.",
+      "says": "Suspend {user_id}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -495,6 +497,7 @@
     "unsuspend_user": {
       "title": "Unsuspend a user",
       "description": "Lets a suspended user sign in again.",
+      "says": "Unsuspend {user_id}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -670,6 +673,7 @@
     "delete_user": {
       "title": "Delete a user",
       "description": "Deactivates a user if needed and deletes it permanently.",
+      "says": "Delete {user_id}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1134,6 +1138,7 @@
     "group_add_member": {
       "title": "Add a group member",
       "description": "Adds a user to a group. Does nothing when the user already is a member.",
+      "says": "Add {user_id} to {group_id}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1194,6 +1199,7 @@
     "group_remove_member": {
       "title": "Remove a group member",
       "description": "Removes a user from a group; it is not an error when the user is not a member. If a group rule added them, the rule leaves them out from then on.",
+      "says": "Remove {user_id} from {group_id}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1257,6 +1263,7 @@
     "sign_out_everywhere": {
       "title": "Sign someone out everywhere",
       "description": "Ends all of a person's sessions, revokes their tokens and forgets devices, so MFA is asked again. Apps checking tokens themselves accept them until expiry.",
+      "says": "Sign {user_id} out everywhere",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -2348,6 +2355,13 @@
   ],
   "translations": {
     "ro": {
+      "Suspend {user_id}’s account": "Suspendă contul lui {user_id}",
+      "Unsuspend {user_id}’s account": "Reactivează contul lui {user_id}",
+      "Sign {user_id} out everywhere": "Deconectează {user_id} de peste tot",
+      "Add {user_id} to {group_id}": "Adaugă {user_id} în {group_id}",
+      "Remove {user_id} from {group_id}": "Scoate {user_id} din {group_id}",
+      "Make an account for {first_name} {last_name}": "Face un cont pentru {first_name} {last_name}",
+      "Delete {user_id}’s account": "Șterge contul lui {user_id}",
       "Manage Okta people, groups and app access, reset passwords, sign people out and read failed sign-ins.": "Gestionează persoanele, grupurile și accesul la aplicații din Okta, resetează parole, deconectează persoane și citește autentificările eșuate.",
       "Okta address": "Adresa Okta",
       "The address of your Okta organisation, such as https://example.okta.com. Use the address without -admin in it.": "Adresa organizației tale Okta, de exemplu https://example.okta.com. Folosește adresa fără -admin în ea.",

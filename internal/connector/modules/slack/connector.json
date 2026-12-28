@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 14,
+  "language": 20,
   "key": "slack",
   "name": "Slack",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Send and schedule Slack messages, find people by email, and create, archive and describe channels and change who is in them.",
@@ -326,6 +326,7 @@
     "invite_to_channel": {
       "title": "Invite to a channel",
       "description": "Adds a user to a channel.",
+      "says": "Add {user_id} to the channel {channel}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -379,6 +380,7 @@
     "remove_from_channel": {
       "title": "Remove from a channel",
       "description": "Removes a user from a channel.",
+      "says": "Remove {user_id} from the channel {channel}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1858,6 +1860,8 @@
   },
   "translations": {
     "ro": {
+      "Add {user_id} to the channel {channel}": "Adaugă {user_id} în canalul {channel}",
+      "Remove {user_id} from the channel {channel}": "Scoate {user_id} din canalul {channel}",
       "Bot User OAuth Token": "Bot User OAuth Token",
       "The token Slack gives your app's bot when you install the app. It starts with xoxb-.": "Tokenul pe care Slack îl dă botului aplicației tale când instalezi aplicația. Începe cu xoxb-.",
       "Your app → OAuth & Permissions → OAuth Tokens → Bot User OAuth Token": "Aplicația ta → OAuth & Permissions → OAuth Tokens → Bot User OAuth Token",

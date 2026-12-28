@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 13,
+  "language": 20,
   "key": "mattermost",
   "name": "Mattermost",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Post messages in Mattermost, find, archive and describe channels, change who is in them, and manage user accounts.",
@@ -238,6 +238,7 @@
     "add_to_channel": {
       "title": "Add a user to a channel",
       "description": "Makes a user a member of a channel.",
+      "says": "Add {user_id} to the channel {channel_id}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -277,6 +278,7 @@
     "remove_from_channel": {
       "title": "Remove a user from a channel",
       "description": "Removes a user from a channel.",
+      "says": "Remove {user_id} from the channel {channel_id}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -315,6 +317,7 @@
     "add_to_team": {
       "title": "Add a user to a team",
       "description": "Makes a user a member of a team. Nothing changes if they are already in it.",
+      "says": "Add {user_id} to the team {team_id}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -366,6 +369,7 @@
     "remove_from_team": {
       "title": "Remove a user from a team",
       "description": "Takes a user out of a team and its channels. Nothing changes if they are not in it.",
+      "says": "Remove {user_id} from the team {team_id}",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -614,6 +618,11 @@
     "create_user": {
       "title": "Create a user",
       "description": "Creates a user account.",
+      "says": [
+        {"if": "text(input.first_name) != '' && text(input.last_name) != ''", "text": "Make an account for {first_name} {last_name}"},
+        {"if": "text(input.first_name) != ''", "text": "Make an account for {first_name}"},
+        {"text": "Make an account for {username}"}
+      ],
       "input_schema": {
         "type": "object",
         "properties": {
@@ -672,6 +681,7 @@
     "deactivate_user": {
       "title": "Deactivate a user",
       "description": "Deactivates a user so they cannot sign in. Their posts stay.",
+      "says": "Deactivate {user_id}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -708,6 +718,7 @@
     "activate_user": {
       "title": "Activate a user",
       "description": "Lets a deactivated user sign in again.",
+      "says": "Activate {user_id}’s account",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1692,6 +1703,15 @@
   ],
   "translations": {
     "ro": {
+      "Deactivate {user_id}’s account": "Dezactivează contul lui {user_id}",
+      "Activate {user_id}’s account": "Activează contul lui {user_id}",
+      "Make an account for {first_name} {last_name}": "Face un cont pentru {first_name} {last_name}",
+      "Make an account for {first_name}": "Face un cont pentru {first_name}",
+      "Make an account for {username}": "Face un cont pentru {username}",
+      "Add {user_id} to the team {team_id}": "Adaugă {user_id} în echipa {team_id}",
+      "Remove {user_id} from the team {team_id}": "Scoate {user_id} din echipa {team_id}",
+      "Add {user_id} to the channel {channel_id}": "Adaugă {user_id} în canalul {channel_id}",
+      "Remove {user_id} from the channel {channel_id}": "Scoate {user_id} din canalul {channel_id}",
       "New admins": "Administratori noi",
       "People made admins in {system}: {count}": "Persoane care au primit drepturi de administrator în {system}: {count}",
       "Server address": "Adresa serverului",

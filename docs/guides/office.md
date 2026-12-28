@@ -92,7 +92,7 @@ another. What a system doesn't tell is listed under **Could not be checked**.
 4. Read every line. Nothing has changed yet.
 5. Click **Make the changes**.
 
-![The check step of Someone is leaving on Example Org: six changes in the chat, devices, helpdesk and staff directory, each in one sentence with Felix Novak's name](../images/guide-office-task.png)
+![Someone is leaving on Example Org shows six changes for Felix Novak, including taking back Sales laptop 3 and removing him from sales](../images/guide-office-task.png)
 
 To do it on their last day, choose **Later** under **When?** on the first step. If it was a mistake, click
 **Undo** at the end or, for 30 days, in **Activity**. Files and tickets that were handed over don't come
