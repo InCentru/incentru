@@ -47,7 +47,9 @@ Names hidden unless its own record holds it.
 
 ### The machine incentru runs on
 
-The state directory (`/var/lib/incentru`, or `~/.config/incentru` for a user) holds:
+The state directory holds what is listed here. It is `/var/lib/incentru` for a server on Linux and
+`/Library/Application Support/incentru` on macOS; for a user it is `~/.config/incentru`, on macOS
+`~/Library/Application Support/incentru`.
 
 - `local.key`, the machine's local key, and `local.json`, the connections with their secrets encrypted
   under that key.
@@ -112,10 +114,18 @@ root types on another user's state directory runs as that user, with their group
 - For `update`, root's process also starts the service again. A downloaded build is tried as the
   service's user, with an empty environment.
 
-These stay root's: `server install`, `server uninstall`, `server logs`, `service`, `relay`, `setup` and
-the commands that write nothing. `relay` keeps its key in the state directory and follows no link out of
-it. Before a command starts, root gives the service what root's earlier commands left in the directory,
-also without following links.
+These stay root's: `server install`, `server uninstall`, `service`, `relay`, `setup` and the commands
+that write nothing. `server logs` stays root's on Linux, where it reads the journal; on macOS the log is
+a file in a folder of the service's user, so it runs as that user. `relay` keeps its key in the state
+directory and follows no link out of it. Before a command starts, root gives the service what root's
+earlier commands left in the directory, also without following links. On macOS `server install` does the
+same for the whole directory and the folder of the log, and reads the service's settings only from a
+file of the service's user.
+
+A file with a second name is never given away, because the other name can be outside the directory. A
+second name that comes or goes while root looks shows in the time the file last changed. Linux keeps that
+time to a few milliseconds only: there incentru relies on `fs.protected_hardlinks`, which stops users from
+naming files that are not theirs and is on unless an administrator turned it off.
 
 Two limits: rights given with access control lists are not looked at when a path is followed, only
 owners, groups and modes. And a state directory that root owns is used as root.

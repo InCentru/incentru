@@ -21,6 +21,8 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+
+	"github.com/InCentru/incentru/internal/statedir"
 )
 
 // Mode is how the service runs.
@@ -42,6 +44,9 @@ type Result struct {
 	// Started says the service runs now. A node of InCentru Cloud with no setup key and no
 	// identity yet is installed but not started.
 	Started bool
+	// Left holds the files in the service's folders that stay another user's, because they have a
+	// second name, which can be outside the folder (macOS).
+	Left []string
 }
 
 // State is what Status finds.
@@ -65,7 +70,7 @@ const (
 	UnitPath  = "/etc/systemd/system/incentru.service"
 	EnvPath   = "/etc/incentru/incentru.env"
 	LocksPath = "/etc/incentru/locks.json"
-	StateDir  = "/var/lib/incentru"
+	StateDir  = statedir.Linux
 	User      = "incentru"
 	unitName  = "incentru"
 	identity  = "identity.json"
@@ -333,14 +338,16 @@ func uninstallSystemd(s System, purge bool) error {
 
 // readEnv reads KEY=value lines; a missing file is empty.
 func readEnv(path string) (map[string]string, error) {
-	env := map[string]string{}
 	data, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return env, nil
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
+	return parseEnv(data), nil
+}
+
+// parseEnv takes the settings out of KEY=value lines.
+func parseEnv(data []byte) map[string]string {
+	env := map[string]string{}
 	for _, line := range strings.Split(string(data), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -350,7 +357,7 @@ func readEnv(path string) (map[string]string, error) {
 			env[strings.TrimSpace(k)] = v
 		}
 	}
-	return env, nil
+	return env
 }
 
 func formatEnv(env map[string]string) string {

@@ -7,17 +7,22 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/InCentru/incentru/internal/fileutil"
+	"github.com/InCentru/incentru/internal/statedir"
 )
 
 // Paths a macOS install uses.
 const (
 	MacLabel     = "com.incentru.server"
 	MacPlistPath = "/Library/LaunchDaemons/" + MacLabel + ".plist"
-	MacStateDir  = "/Library/Application Support/incentru"
+	MacStateDir  = statedir.Mac
 	MacLogDir    = "/Library/Logs/incentru"
 	MacLogFile   = MacLogDir + "/server.log"
 )
@@ -61,10 +66,10 @@ func Plist(binary, user string) string {
 `
 }
 
-// writeSettings merges o's settings into the settings file in dir, owner-only.
+// writeSettings merges o's settings into the settings file in dir, owner-only. The service's user
+// can change what is in dir, so it reads that user's own file only, and puts a new file in its place.
 func writeSettings(dir string, o Options) (map[string]string, error) {
-	path := filepath.Join(dir, SettingsFile)
-	env, err := readEnv(path)
+	env, err := ownSettings(dir)
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +82,83 @@ func writeSettings(dir string, o Options) (map[string]string, error) {
 	for k, v := range o.Env {
 		env[k] = v
 	}
-	return env, os.WriteFile(path, []byte(formatEnv(env)), 0o600)
+	return env, fileutil.WriteAtomic(dir, SettingsFile, []byte(formatEnv(env)), 0o600)
+}
+
+// ownSettings reads the settings file in dir when it is a file of the user who owns dir. A missing
+// file is empty; a link or somebody else's file is an error, as going on would lose the settings.
+func ownSettings(dir string) (map[string]string, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	f, err := fileutil.OpenOwn(root, SettingsFile)
+	if errors.Is(err, os.ErrNotExist) {
+		return map[string]string{}, nil
+	}
+	if errors.Is(err, fileutil.ErrNotOwn) {
+		return nil, fmt.Errorf("the service's settings are not read from %s: %w. Remove it, then install again with the settings you want",
+			filepath.Join(dir, SettingsFile), err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(f)
+	if err != nil {
+		return nil, err
+	}
+	return parseEnv(data), nil
+}
+
+// openFolder opens the folder at path, which it makes when there is none. A link there is an error.
+func openFolder(path string) (*os.Root, error) {
+	if err := os.MkdirAll(path, 0o700); err != nil {
+		return nil, err
+	}
+	there, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !there.IsDir() {
+		return nil, fmt.Errorf("%s is a link: the service needs a folder of its own there", path)
+	}
+	root, err := os.OpenRoot(path)
+	if err != nil {
+		return nil, err
+	}
+	opened, err := root.Stat(".")
+	if err == nil && !os.SameFile(there, opened) {
+		err = fmt.Errorf("%s changed while it was opened", path)
+	}
+	if err != nil {
+		root.Close()
+		return nil, err
+	}
+	return root, nil
+}
+
+// giveFolder gives the open folder and what is in it to the user uid, and returns the paths of the
+// files it leaves as they are because they have a second name. Each keeps its group.
+func giveFolder(root *os.Root, uid int) ([]string, error) {
+	left, err := fileutil.Give(root, uid, -1, func(owner int, _ time.Time) bool { return owner != uid })
+	for i, name := range left {
+		left[i] = filepath.Join(root.Name(), name)
+	}
+	return left, err
+}
+
+// userID is the id of the user name on this machine.
+func (s System) userID(name string) (int, error) {
+	if s.Output == nil {
+		return 0, ErrUnsupported
+	}
+	out, err := s.Output("id", "-u", name)
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(strings.TrimSpace(out))
 }
 
 // ReadSettings reads the settings file in dir; a missing file is empty.
@@ -93,16 +174,25 @@ func modeOf(env map[string]string, dir string) Mode {
 }
 
 func installLaunchd(s System, o Options) (Result, error) {
+	notRoot := errors.New("on macOS the service runs as a user who is not root: give --user, or run with sudo from that user's account")
 	if o.User == "" || o.User == "root" {
-		return Result{}, errors.New("on macOS the service runs as a user who is not root: give --user, or run with sudo from that user's account")
+		return Result{}, notRoot
 	}
-	if err := s.check("id", "-u", o.User); err != nil {
+	uid, err := s.userID(o.User)
+	if err != nil {
 		return Result{}, fmt.Errorf("there is no user %q on this Mac", o.User)
 	}
+	if uid == 0 {
+		return Result{}, notRoot
+	}
+	var folders []*os.Root
 	for _, d := range []string{MacStateDir, MacLogDir} {
-		if err := os.MkdirAll(s.path(d), 0o700); err != nil {
+		root, err := openFolder(s.path(d))
+		if err != nil {
 			return Result{}, err
 		}
+		defer root.Close()
+		folders = append(folders, root)
 	}
 	if o.Locks != nil {
 		if err := os.MkdirAll(s.path(configDir), 0o755); err != nil {
@@ -112,14 +202,18 @@ func installLaunchd(s System, o Options) (Result, error) {
 			return Result{}, err
 		}
 	}
+	var left []string
+	for _, root := range folders {
+		names, err := giveFolder(root, uid)
+		if err != nil {
+			return Result{}, fmt.Errorf("give %s to %s: %w", root.Name(), o.User, err)
+		}
+		left = append(left, names...)
+	}
+	// The settings come after the folder is the user's: a settings file of root's is theirs by now.
 	env, err := writeSettings(s.path(MacStateDir), o)
 	if err != nil {
 		return Result{}, err
-	}
-	for _, d := range []string{MacStateDir, MacLogDir} {
-		if err := s.Run("chown", "-R", o.User, s.path(d)); err != nil {
-			return Result{}, fmt.Errorf("give %s to %s: %w", d, o.User, err)
-		}
 	}
 	if err := os.MkdirAll(filepath.Dir(s.path(MacPlistPath)), 0o755); err != nil {
 		return Result{}, err
@@ -145,7 +239,7 @@ func installLaunchd(s System, o Options) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("launchctl bootstrap: %w", err)
 	}
-	return Result{Mode: modeOf(env, s.path(MacStateDir)), Started: true}, nil
+	return Result{Mode: modeOf(env, s.path(MacStateDir)), Started: true, Left: left}, nil
 }
 
 func uninstallLaunchd(s System, purge bool) error {

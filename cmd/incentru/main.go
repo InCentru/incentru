@@ -145,7 +145,7 @@ var ofTheMachine = map[string]bool{"status": true, "connection": true, "integrat
 // own incentru and how to ask for the service's.
 func sayOwn(command string, args []string, stderr io.Writer, getenv func(string) string) {
 	if !ofTheMachine[command] || flagValue(args, "state-dir") != "" || getenv("INCENTRU_STATE_DIR") != "" ||
-		!statedir.Closed() || !service.Runs(serviceSystem(io.Discard)) {
+		!statedir.Beside() || !service.Runs(serviceSystem(io.Discard)) {
 		return
 	}
 	fmt.Fprintf(stderr, "This is your own incentru. For the service on this machine: %s\n", asAdmin("incentru "+command))

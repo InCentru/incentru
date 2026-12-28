@@ -6,14 +6,12 @@
 package main
 
 import (
-	"io/fs"
 	"os"
 	"runtime"
 	"syscall"
 	"time"
 
-	"golang.org/x/sys/unix"
-
+	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/service"
 )
 
@@ -46,30 +44,9 @@ func giveChanged(dir string, since time.Time) {
 		return
 	}
 	defer root.Close()
-	_ = fs.WalkDir(root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
-		if err == nil && (d.IsDir() || d.Type().IsRegular()) {
-			give(root, name, uid, gid, since)
-		}
-		return nil
+	_, _ = fileutil.Give(root, uid, gid, func(owner int, changed time.Time) bool {
+		return owner == 0 && !changed.Before(since)
 	})
-}
-
-// give gives a file or folder that root owns and that changed after since to uid and gid. What it
-// checks is what it changes, the open file, whatever its name points to by then. A file with a
-// second name is left alone: the other name can be outside the directory.
-func give(root *os.Root, name string, uid, gid int, since time.Time) {
-	f, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0)
-	if err != nil {
-		return
-	}
-	defer f.Close()
-	var st unix.Stat_t
-	if unix.Fstat(int(f.Fd()), &st) != nil || st.Uid != 0 || time.Unix(st.Ctim.Unix()).Before(since) {
-		return
-	}
-	if kind := st.Mode & unix.S_IFMT; kind == unix.S_IFDIR || kind == unix.S_IFREG && st.Nlink == 1 {
-		_ = f.Chown(uid, gid)
-	}
 }
 
 // otherOwner returns the user and group that own dir, when this process is root's and they are

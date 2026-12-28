@@ -7,16 +7,27 @@ package statedir
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 )
 
-// System is the state directory of the system service, and of root.
-const System = "/var/lib/incentru"
+// The state directory of the system service on Linux and on macOS. System is the one of this
+// system, which is root's as well.
+const (
+	Linux = "/var/lib/incentru"
+	Mac   = "/Library/Application Support/incentru"
+)
 
-// system is System, replaced in tests.
-var system = System
+// Replaced in tests.
+var (
+	system = System
+	linux  = Linux
+	// ownUser says that the service runs as a user of its own, so whoever can use System is that
+	// user. On a Mac it runs as a person, who keeps systems of their own beside the service's.
+	ownUser = runtime.GOOS != "darwin"
+)
 
 // Find is the state directory: the one given, else INCENTRU_STATE_DIR, else System for root and
-// for the service's user, else incentru in the user's config directory.
+// for a service's user of its own, else incentru in the user's config directory.
 func Find(given string, getenv func(string) string) string {
 	if given != "" {
 		return given
@@ -24,7 +35,14 @@ func Find(given string, getenv func(string) string) string {
 	if d := getenv("INCENTRU_STATE_DIR"); d != "" {
 		return d
 	}
-	if os.Geteuid() == 0 || usable(system) {
+	if os.Geteuid() == 0 {
+		// Root's state on a Mac with no service can be where Linux has it.
+		if !exists(system) && exists(linux) {
+			return linux
+		}
+		return system
+	}
+	if ownUser && usable(system) {
 		return system
 	}
 	// Everybody else keeps their own state, in their config directory (created owner-only when
@@ -33,14 +51,18 @@ func Find(given string, getenv func(string) string) string {
 	if d, err := os.UserConfigDir(); err == nil {
 		return filepath.Join(d, "incentru")
 	}
-	return system
+	return linux // a user with no home folder: never the service's on a Mac
 }
 
-// Closed reports whether this machine has a System directory that this user cannot use, such as
-// the one of a service.
-func Closed() bool {
-	_, err := os.Stat(system)
-	return err == nil && os.Geteuid() != 0 && !usable(system)
+// Beside reports whether this machine has a System directory that is not this user's to work in by
+// default, such as the one of a service.
+func Beside() bool {
+	return os.Geteuid() != 0 && exists(system) && !(ownUser && usable(system))
+}
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 // PausedFile is the marker in the state directory that pauses AI access: while it exists, AI
