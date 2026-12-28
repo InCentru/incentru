@@ -18,6 +18,8 @@ type OwnEach struct {
 	// when the step gave the list itself.
 	List  string     `json:"list,omitempty"`
 	Where []OwnWhere `json:"where,omitempty"`
+	// Steps run in order for each thing, in place of an action of the step's own. Version 2.
+	Steps []OwnStep `json:"steps,omitempty"`
 }
 
 // OwnWhere is one condition on a field of a thing in the list. It is a word of a closed list with

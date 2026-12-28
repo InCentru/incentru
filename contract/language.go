@@ -161,6 +161,12 @@ type Action struct {
 	About  string `json:"about,omitempty"`
 	Expert bool   `json:"expert,omitempty"`
 
+	// AtOnce is how many of the action may run at the same time in a job that goes through a list,
+	// 1 when it is not given. Makes says the action makes something new, where its key does not
+	// say so (see MakesNew). Both are language 21, and any kind of module may have them.
+	AtOnce int  `json:"at_once,omitempty"`
+	Makes  bool `json:"makes,omitempty"`
+
 	// InputOrder are the keys of the inputs in the order the module's file writes them.
 	// OutputOrder are the fields of the output the same way, a nested one as "orders.id".
 	InputOrder  []string `json:"-"`
@@ -390,6 +396,16 @@ type NamedAction struct {
 // LanguageNeeded is the oldest language version the module's keys are in, and the first key
 // that needs it ("" when language 1 is enough).
 func (m *Module) LanguageNeeded() (int, string) {
+	for _, op := range m.Operations() {
+		switch {
+		case op.Action.AtOnce != 0:
+			return ListsLanguage, "at_once"
+		case op.Action.Makes:
+			return ListsLanguage, "makes"
+		case hasWord(op.Action.InputSchema, WordQuery):
+			return ListsLanguage, WordQuery
+		}
+	}
 	for _, op := range m.Operations() {
 		if len(op.Action.Says) > 0 {
 			return SaysLanguage, "says"
@@ -705,6 +721,15 @@ func (m *Module) checkPreviews() error {
 		}
 		if (a.Preview != nil || !a.Undo.IsZero() || a.UndoNote != "") && a.ReadOnly {
 			return fmt.Errorf("action %q: preview, undo and undo_note are for actions that change something, not read_only ones", k)
+		}
+		switch {
+		case a.AtOnce < 0 || a.AtOnce > MaxAtOnce:
+			return fmt.Errorf("action %q: at_once is from 1 to %d", k, MaxAtOnce)
+		case a.Makes && a.ReadOnly:
+			return fmt.Errorf("action %q: makes is for actions that change something, not read_only ones", k)
+		}
+		if err := checkQueryWord(a.InputSchema); err != nil {
+			return fmt.Errorf("action %q: %w", k, err)
 		}
 		if a.AlwaysApprove && a.ReadOnly {
 			return fmt.Errorf("action %q: always_approve is for actions that change something, not read_only ones", k)

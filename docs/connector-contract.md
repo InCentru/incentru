@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 to 20, and host API 1, and runs
+This version of incentru reads contract 1, declarative languages 1 to 21, and host API 1, and runs
 all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
 API.
 
@@ -299,6 +299,8 @@ show a change before it runs and how to undo it, and `says`, the change in one s
 | `classes` | what the output's fields hold, by lower-case name (see [Privacy](#privacy)) |
 | `about` | what the action is about: a kind from the index, such as `page`, or the label of one of the module's index lists. The app groups a system's actions by it. Give it only where the app can't tell: without it, an action is about the list it fills, else the first person or thing its form takes, else the list its key names (`create_coupon` and Coupons). Needs language 10 |
 | `expert` | the action asks for something only a specialist knows, such as a raw request, a query or a directory name. The app shows it apart, under "For experts". Needs language 10 |
+| `at_once` | how many of the action may run at the same time in a task that goes through a list, from 1 to 8. Without it they run one after another, which every system can take. Needs language 21 |
+| `makes` | the action makes something new. Give it only where the key does not say so: an action named `create` or `add`, or whose name starts with `create_`, counts as one. A task then says "will be made" and not "will change". Needs language 21 |
 
 A declarative action adds the keys of the declarative language (`defaults`, `require`, `checks`,
 `vars`, `requests`, `output`); see [The declarative language](connector-language.md).
@@ -783,7 +785,7 @@ in the order the file has them, the required ones first, so write them in the or
 them in. At most four inputs show at once unless more are required; the others, and those that say
 which part of a list to read or take an object, are under "More options".
 
-These keywords in a property are for the form only. AI tools never get them, and an older incentru
+These keywords in a property are for the form and for the tasks people make. AI tools never get them, and an older incentru
 ignores them, so they need no language version, except where the table says so:
 
 | Keyword | What it is |
@@ -797,6 +799,7 @@ ignores them, so they need no language version, except where the table says so:
 | `x-within` | the key of the input that holds what the picked thing is inside, such as the repository of an issue. Every list the input picks from must map `within` (`"language": 19`) |
 | `x-more` | `true` puts the input under "More options", `false` keeps it out |
 | `x-long` | `true` gives a text a field of several lines |
+| `x-query` | the text has a grammar of its own: `ldap` for an LDAP filter, `dn` for a distinguished name, `sql` for a statement. A person's task that puts a value into it escapes the value, and puts none into `sql` (`"language": 21`) |
 
 `"format": "date"` and `"format": "date-time"` give a calendar.
 

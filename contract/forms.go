@@ -6,6 +6,7 @@ package contract
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -40,9 +41,36 @@ const (
 	WordList = "x-list"
 	// WordMore says whether the input is under "More options", when the usual place is wrong.
 	WordMore = "x-more"
+	// WordQuery says the text is read as a query, or as a name with a grammar of its own, in one of
+	// QueryKinds. A value put into it has to be escaped, so that it stays one value.
+	WordQuery = "x-query"
 	// WordLong says a text is of several lines, such as the body of an email.
 	WordLong = "x-long"
 )
+
+// The values of WordQuery: an LDAP filter, a distinguished name and an SQL statement.
+const (
+	QueryLDAP = "ldap"
+	QueryDN   = "dn"
+	QuerySQL  = "sql"
+)
+
+// QueryKinds are the values WordQuery can have.
+var QueryKinds = []string{QueryLDAP, QueryDN, QuerySQL}
+
+func checkQueryWord(p map[string]any) error {
+	if v, ok := p[WordQuery]; ok {
+		if s, _ := v.(string); !slices.Contains(QueryKinds, s) {
+			return fmt.Errorf("%s is one of %s", WordQuery, strings.Join(QueryKinds, ", "))
+		}
+	}
+	for _, in := range InnerProperties(p) {
+		if err := checkQueryWord(in.Schema); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 // The values of WordField that need RefLanguage: the thing's title, and its ref in the index.
 const (
