@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A change shows its choices by name, and its system in parentheses.** A check and an approval say “End user” where they
+  said “end-user”, in the language of the page, and “Stop Felix Novak from signing in (devices)” instead of “… signing
+  in in devices”. In Romanian, the password that incentru makes for a new account is no longer described in English.
 - **Handing out a device by its asset tag says so in one sentence.** The check of “Hand out a laptop” now reads “Give
   Spare laptop 1 to Jonas Berg”. It listed the person and the tag before.
 - **A refund's check says the amount with its currency.** For a WooCommerce order it reads “Send money back for order

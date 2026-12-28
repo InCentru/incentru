@@ -118,6 +118,25 @@ func (c Change) inRow(field, value string, byID map[string]string) string {
 	return ""
 }
 
+// option is the name the form has for value in the row called field, or "": a row called "Role"
+// shows "End user" for end-user when the action's input of that name offers it as a choice.
+func (c Change) option(field, value string) string {
+	if value == "" {
+		return ""
+	}
+	a := c.action()
+	for _, k := range a.InputKeys() {
+		p := a.InputProperty(k)
+		if !strings.EqualFold(field, label(k, p).English()) && !strings.EqualFold(field, Humanize(k)) {
+			continue
+		}
+		if n := contract.PropertyOption(p, value); n != "" {
+			return n
+		}
+	}
+	return ""
+}
+
 // named is a target with an id in it, "<id>" or "<word> <id>", replaced by its name.
 func named(target string, byID map[string]string) string {
 	target = strings.TrimSpace(target)

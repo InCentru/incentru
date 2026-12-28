@@ -257,15 +257,15 @@ func TestClientShowsAPreviewInTheRequestLanguage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ro.Summary != "Deblochează contul lui ada în Example Directory" || ro.First != "Cont: blocat → deblocat" ||
+	if ro.Summary != "Deblochează contul lui ada (Example Directory)" || ro.First != "Cont: blocat → deblocat" ||
 		ro.Preview.UndoHow != "Oprește contul dacă nu trebuie folosit." || ro.Preview.SummaryMsg != nil || ro.Preview.Rows[0].FieldMsg != nil {
 		t.Fatalf("Romanian: %q %q %+v", ro.Summary, ro.First, ro.Preview)
 	}
-	if v, _ := ops.Approvals(i18n.WithLang(context.Background(), "ro")); v.Changes[0].Summary != "Deblochează contul lui [id 1] în Example Directory" {
+	if v, _ := ops.Approvals(i18n.WithLang(context.Background(), "ro")); v.Changes[0].Summary != "Deblochează contul lui [id 1] (Example Directory)" {
 		t.Fatalf("list: %q", v.Changes[0].Summary)
 	}
 	en, _ := ops.Approval(context.Background(), c.ID)
-	if en.Summary != "Unlock ada’s account in Example Directory" || en.First != "Account: locked → unlocked" ||
+	if en.Summary != "Unlock ada’s account (Example Directory)" || en.First != "Account: locked → unlocked" ||
 		en.Preview.UndoHow != "Turn the account off if it should not be used." {
 		t.Fatalf("English: %q %q %+v", en.Summary, en.First, en.Preview)
 	}
