@@ -11,7 +11,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **The notification of a change that waits on a server opens that change.** It opened the list of servers before.
 - **A change that waits for you says “Can be undone:” before how.** On its card in Activity, only the how was there, as
   in “Add them to the group again”, which read like something for you to do.
-- **“Who has access” no longer says that a system doesn't tell who is an administrator when its groups or roles do.**
+- **“Who has access” is exact about administrators.** When only a group or a role shows who is one, it says that the
+  system doesn't say “who else is an administrator”.
 - **Home says that an AI tool's settings point to “another copy” of incentru**, not an older one: it can be the same
   version in another folder.
 - **Find named Snipe-IT devices by asset tag.** In “Hand out a laptop,” type the tag printed on the device.

@@ -58,35 +58,41 @@ type System struct {
 	// People is how many accounts it has, and Own how many of them are not a customer's, a
 	// subscriber's or a contact's.
 	People, Own int
-	// Unsaid is what the system tells of none of its accounts: SaysOn and the like. A group or a
-	// role that makes an account an administrator's tells it too.
+	// Unsaid is what the system tells of none of its accounts: SaysOn and the like. SaysOtherAdmins
+	// takes the place of SaysAdmin when a group or a role makes some of them administrators.
 	Unsaid []string
 }
 
 // What a system may tell of an account.
 const (
-	SaysOn         = "on"
-	SaysAdmin      = "admin"
-	SaysTwoStep    = "two_step"
-	SaysLastSignIn = "last_sign_in"
+	SaysOn    = "on"
+	SaysAdmin = "admin"
+	// SaysOtherAdmins is whether an account is an administrator's when no group or role makes it one.
+	SaysOtherAdmins = "other_admins"
+	SaysTwoStep     = "two_step"
+	SaysLastSignIn  = "last_sign_in"
 )
 
 // unsaid is what the snapshot tells of none of its accounts.
 func unsaid(s *index.Snapshot, groups *adminGroups) []string {
+	byGroup := func(a index.Account) bool {
+		_, by := groups.admin(&a)
+		return by != ""
+	}
 	var out []string
 	for _, x := range []struct {
 		key  string
 		says func(a *index.Account) bool
 	}{
 		{SaysOn, func(a *index.Account) bool { return a.On() != nil }},
-		{SaysAdmin, func(a *index.Account) bool {
-			admin, _ := groups.admin(a)
-			return admin != nil
-		}},
+		{SaysAdmin, func(a *index.Account) bool { return a.AdminFlag() != nil }},
 		{SaysTwoStep, func(a *index.Account) bool { return a.TwoStep != nil }},
 		{SaysLastSignIn, func(a *index.Account) bool { return !a.LastSignIn.IsZero() }},
 	} {
 		if !slices.ContainsFunc(s.Accounts, func(a index.Account) bool { return x.says(&a) }) {
+			if x.key == SaysAdmin && slices.ContainsFunc(s.Accounts, byGroup) {
+				x.key = SaysOtherAdmins
+			}
 			out = append(out, x.key)
 		}
 	}

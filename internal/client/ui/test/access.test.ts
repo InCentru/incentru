@@ -8,7 +8,7 @@ import { parse } from "../src/lib/router";
 import { app, clearCache, go, keep, looking } from "../src/lib/store.svelte";
 import type { AccessRow, AccessView, TaskSummary } from "../src/lib/types";
 import Access from "../src/places/Access.svelte";
-import { cellFacts, LEAVING, leavingFor, stateWords } from "../src/places/access";
+import { cellFacts, LEAVING, leavingFor, stateWords, unsaidWords } from "../src/places/access";
 
 const website = { system: "Website", account: "c2/9", on: null, admin: false, two_step: null, left: true };
 const row: AccessRow = { id: "ab12", name: "Viktor Olsen", email: "viktor.olsen@example.org", left: "missing", words: "Not in Staff", cells: [website] };
@@ -62,6 +62,8 @@ test("what a system does not say is never a no", () => {
   expect(stateWords(website, unsaid)).toBe("Has an account");
   expect(cellFacts(website, unsaid)).toEqual([]);
   expect(cellFacts({ ...website, admin: null }, unsaid)).toEqual(["Not known: administrator"]);
+  expect(cellFacts({ ...website, admin: null }, [...unsaid, "other_admins"])).toEqual([]);
+  expect(unsaidWords(["other_admins", "two_step"])).toBe("who else is an administrator, second step");
 });
 
 test("someone who left goes to the task that takes their access away", async () => {

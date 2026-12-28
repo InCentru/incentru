@@ -70,7 +70,8 @@ type PeopleSystem struct {
 	People    int    `json:"people"`
 	// Own is how many of them are not a customer's, a subscriber's or a contact's.
 	Own int `json:"own"`
-	// Unsaid is what the system says of none of its accounts: on, admin, two_step or last_sign_in.
+	// Unsaid is what the system says of none of its accounts: on, admin, two_step or
+	// last_sign_in; other_admins when only a group or a role tells who is an administrator.
 	Unsaid []string `json:"unsaid,omitempty"`
 }
 

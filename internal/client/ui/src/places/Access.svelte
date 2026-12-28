@@ -18,7 +18,7 @@
   import PageHeader from "../parts/PageHeader.svelte";
   import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
-  import { askedOf, cellFacts, filterName, forMany, foundIn, leaving, MAX_PEOPLE, pickLeaver, saidOf, startFor, stateWords, takeFound, unsaidWords } from "./access";
+  import { askedOf, cellFacts, filterName, forMany, foundIn, leaving, MAX_PEOPLE, pickLeaver, saidOf, startFor, stateWords, takeFound, unsaidWords, unsays } from "./access";
   import { single } from "./tasks";
 
   let view = $state.raw<AccessView | null>(null);
@@ -36,7 +36,7 @@
 
   // What a system says of no account is told once, below the table, and not again for each filter.
   const silent = $derived(columns.filter((s) => s.unsaid?.length));
-  const notSaid = $derived((view?.not_said || []).filter((n) => !silent.some((s) => s.system === n.system && s.unsaid?.includes(saidOf(filter)))));
+  const notSaid = $derived((view?.not_said || []).filter((n) => !silent.some((s) => s.system === n.system && unsays(s.unsaid, saidOf(filter)))));
 
   const ticks = $derived(new Set(looking.ticked.map((r) => r.id)));
   const canTick = $derived(tasks.some((k) => k.many));

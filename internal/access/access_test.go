@@ -313,7 +313,7 @@ func TestAccess50kIsQuick(t *testing.T) {
 	}
 }
 
-func TestGroupAdministratorsCountAsKnown(t *testing.T) {
+func TestUnsaidWithGroupAdministrators(t *testing.T) {
 	snaps, systems := world()
 	dir := snaps[0]
 	for i := range dir.Accounts {
@@ -321,7 +321,7 @@ func TestGroupAdministratorsCountAsKnown(t *testing.T) {
 		dir.Accounts[i].TwoStep = nil
 	}
 	got := table(snaps, systems, nil).Main.Unsaid
-	if !slices.Equal(got, []string{SaysTwoStep}) {
-		t.Errorf("directory doesn't say %v, want only %q", got, SaysTwoStep)
+	if want := []string{SaysOtherAdmins, SaysTwoStep}; !slices.Equal(got, want) {
+		t.Errorf("directory doesn't say %v, want %v", got, want)
 	}
 }
