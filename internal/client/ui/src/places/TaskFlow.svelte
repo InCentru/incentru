@@ -313,7 +313,7 @@
     }
   }
 
-  // While steps run, the run is read again until it is over; a step waiting for an OK is read less often.
+  // While steps run, the run is read again until it is over; a run waiting for a later step is read less often.
   function follow() {
     clearTimeout(timer);
     if (!run || over(run) || run.state === "scheduled") return;
@@ -638,12 +638,11 @@
         {#if run.state === "scheduled"}{t("Planned for {when}.", { when: whenText || new Date(run.at || "").toLocaleString(locale()) })}
         {:else if run.state === "running"}{t("Working on it…")}
         {:else if runState(run) === "failed"}{t("Some changes didn't work.")}
-        {:else if run.state === "waiting"}{t("Some changes wait for your OK.")}
+        {:else if run.state === "waiting"}{t("A step will run later.")}
         {:else if run.state === "undone"}{t("Undone.")}
         {:else if undone?.steps?.some((s) => s.ok)}{t("Partly undone.")}
         {:else}{t("Done.")} {run.summary}{/if}
       </h2>
-      {#if run.state === "waiting"}<p><a href="#approvals">{t("See what waits for your OK")}</a></p>{/if}
       {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
       {#each run.cut || [] as c, i (i)}<p class="problem"><Dot state="warn" />{c}</p>{/each}
       <RunSteps systems={run.systems} />

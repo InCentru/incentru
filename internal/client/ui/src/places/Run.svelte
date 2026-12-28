@@ -109,7 +109,6 @@
     {#if run.finished}<div><dt>{t("Finished")}</dt><dd>{at(run.finished)}</dd></div>{/if}
   </dl>
   {#if run.late}<p class="quiet">{t("It started later than planned, because incentru wasn't running at the time.")}</p>{/if}
-  {#if run.state === "waiting"}<p><a href="#approvals">{t("See what waits for your OK")}</a></p>{/if}
   {#if error}<ErrorBox text={error} />{/if}
 
   {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}

@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **The app shows when a waiting step will run.** The date and time appear beside the step when you start a task
+  and when you reopen the run.
 - **A task no longer runs when it can't tell who has an account.** When its steps need the list of people in a system,
   and that list has not been read yet or the system refuses it, the check says so and what to do, instead of showing
   the steps as not needed. A task also no longer starts when its check found a problem, even with `--yes`, and an AI
