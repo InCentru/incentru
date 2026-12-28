@@ -67,6 +67,10 @@ func TestCountsAreWordsPeopleKnow(t *testing.T) {
 	if len(got) != 2 || got[0] != (client.Count{Label: "People", N: 12}) {
 		t.Errorf("tested = %+v", got)
 	}
+	got = plainCounts("en", []byte(`{"counts":{"people":36000,"groups":5},"counts_capped":["people"]}`), described)
+	if len(got) != 2 || !got[0].More || got[1].More {
+		t.Errorf("a count that stopped early = %+v", got)
+	}
 }
 
 func TestPrivacySampleIsInTheRequestLanguage(t *testing.T) {

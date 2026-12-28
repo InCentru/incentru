@@ -1024,11 +1024,12 @@ var countLabels = []struct{ key, label string }{
 func plainCounts(lang string, test []byte, described map[string]any) []client.Count {
 	var v struct {
 		Counts map[string]any `json:"counts"`
+		Capped []string       `json:"counts_capped"`
 	}
 	_ = json.Unmarshal(test, &v)
 	from := v.Counts
 	if len(from) == 0 {
-		from = described
+		from, v.Capped = described, nil
 	}
 	out := []client.Count{}
 	for _, l := range countLabels {
@@ -1036,7 +1037,7 @@ func plainCounts(lang string, test []byte, described map[string]any) []client.Co
 		case []any:
 			out = append(out, client.Count{Label: i18n.T(lang, l.label), N: len(x)})
 		case float64:
-			out = append(out, client.Count{Label: i18n.T(lang, l.label), N: int(x)})
+			out = append(out, client.Count{Label: i18n.T(lang, l.label), N: int(x), More: slices.Contains(v.Capped, l.key)})
 		}
 	}
 	return out

@@ -1118,6 +1118,8 @@ type Entity struct {
 type Count struct {
 	Label string `json:"label"`
 	N     int    `json:"n"`
+	// More says that the count stopped early: there are more than N.
+	More bool `json:"more,omitempty"`
 }
 
 // FieldState is a connection field and whether it holds a value. A secret's value never leaves

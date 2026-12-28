@@ -4,6 +4,17 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Large directories are read whole.** In a directory with thousands of accounts:
+  - testing the system counts everyone. It used to stop at 10,000 and show that as the number. When there are too many
+    to count in a few seconds, it says “more than”;
+  - Find reads the directory in pages, so a directory of any size fits, up to the limit you set for the system. People
+    past 50,000 used to be left out without a word, also after you raised the limit;
+  - a group with more than 1,500 members in Active Directory shows its members. Find showed none;
+  - a search says when more entries match than it gives, so an AI tool no longer takes the first 1,000 for all of them.
+- **A directory works without the place to search.** When **Where to search (base DN)** is empty, incentru looks in the
+  whole directory. The test said the directory works, but Find could not read it.
+- **Find lists an Active Directory also when its type was not chosen.** Its people and groups were looked for as in other
+  directories, so most were missing.
 - **An AI tool hears at once that it made up a placeholder.** A change, a task or a workflow whose input holds one that
   incentru never gave in the session, such as `[email 99]`, is refused before you are asked to approve it. A page for you
   is still kept, and the AI tool is told what you will see in brackets, also for made-up kinds such as

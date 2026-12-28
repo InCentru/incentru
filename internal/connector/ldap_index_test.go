@@ -28,6 +28,7 @@ func TestLDAPIndexTellsNotKnownFromNo(t *testing.T) {
 		{"on in Active Directory", "active_directory", map[string]any{"cn": "Ada", "userAccountControl": "512"}, false, false, nil},
 		{"off in Active Directory", "active_directory", map[string]any{"cn": "Ada", "userAccountControl": "514", "adminCount": "1"}, true, true, nil},
 		{"not readable in Active Directory", "active_directory", map[string]any{"cn": "Ada"}, nil, false, nil},
+		{"off in an Active Directory nobody said is one", "", map[string]any{"cn": "Ada", "userAccountControl": "514"}, true, nil, nil},
 	} {
 		read := func(context.Context, string, map[string]any) (map[string]any, error) {
 			return map[string]any{"entries": []any{map[string]any{"dn": "uid=ada", "attributes": c.attributes}}}, nil
