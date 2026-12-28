@@ -362,7 +362,7 @@ func (o *nodeOps) OpenOwnTask(ctx context.Context, file string, systems map[stri
 }
 
 func (o *nodeOps) SampleOwnTask(ctx context.Context, t contract.OwnTask) (client.OwnTaskSample, error) {
-	out := client.OwnTaskSample{Steps: []client.OwnTaskSampleStep{}}
+	out := client.OwnTaskSample{}
 	e, err := o.taskEngine()
 	if err != nil {
 		return out, err
@@ -371,7 +371,12 @@ func (o *nodeOps) SampleOwnTask(ctx context.Context, t contract.OwnTask) (client
 	if err != nil {
 		return out, taskProblem(ctx, err)
 	}
-	tx := texts{lang: i18n.From(ctx)}
+	out.Steps = sampleViews(texts{lang: i18n.From(ctx)}, steps)
+	return out, nil
+}
+
+func sampleViews(tx texts, steps []tasks.SampleStep) []client.OwnTaskSampleStep {
+	out := []client.OwnTaskSampleStep{}
 	for _, s := range steps {
 		v := client.OwnTaskSampleStep{Values: []client.OwnTaskSampleValue{}}
 		for _, x := range s.Values {
@@ -384,9 +389,12 @@ func (o *nodeOps) SampleOwnTask(ctx context.Context, t contract.OwnTask) (client
 		if s.Note != nil {
 			v.Note = s.Note.In(tx.lang, nil)
 		}
-		out.Steps = append(out.Steps, v)
+		if s.Steps != nil {
+			v.Steps = sampleViews(tx, s.Steps)
+		}
+		out = append(out, v)
 	}
-	return out, nil
+	return out
 }
 
 // lookAt says all a task from a file does, with its steps on the connections chosen for its
@@ -441,16 +449,27 @@ func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTas
 	if err != nil {
 		return look, err
 	}
-	names := map[string]string{} // the titles of the steps so far, by key
-	for i, st := range t.Steps {
-		var def tasks.Def
-		if i < len(d.Stages) {
-			def = d.Stages[i].Def
+	names, all := map[string]string{}, d.AllStages() // the titles of the steps so far, by key
+	var steps func(list []contract.OwnStep, stages []tasks.Stage) []client.OwnTaskStep
+	steps = func(list []contract.OwnStep, stages []tasks.Stage) []client.OwnTaskStep {
+		out := []client.OwnTaskStep{}
+		for i, st := range list {
+			var stage tasks.Stage
+			if i < len(stages) {
+				stage = stages[i]
+			}
+			v := o.lookAtStep(ctx, t, st, stage.Def, names, all)
+			if st.Each != nil && len(st.Each.Steps) > 0 {
+				v.Title, v.Known, v.Systems = i18n.T(lang, "For each one in a list"), true, []string{}
+				v.Steps = steps(st.Each.Steps, stage.Block)
+				v.Changes = slices.ContainsFunc(v.Steps, func(x client.OwnTaskStep) bool { return x.Changes })
+			}
+			names[st.Key] = v.Title
+			out = append(out, v)
 		}
-		v := o.lookAtStep(ctx, t, st, def, names, d.Stages)
-		names[st.Key] = v.Title
-		look.Steps = append(look.Steps, v)
+		return out
 	}
+	look.Steps = steps(t.Steps, d.Stages)
 	for _, in := range t.Inputs {
 		q := client.OwnTaskQuestion{Label: in.Label, Type: in.Type, Required: in.Required}
 		if in.Default != nil {

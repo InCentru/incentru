@@ -11,7 +11,7 @@
   import { t, tn, locale } from "../lib/i18n";
   import { to } from "../lib/router";
   import { answers, app, ask, client, shownSystems, toast } from "../lib/store.svelte";
-  import type { CopyFile, OwnTask, ReadyRoutine, TaskForm, TaskFormStep, TaskFormSystem, TaskPlan, TaskInput, TaskRun, TaskSuggestion, TaskUndo } from "../lib/types";
+  import type { CopyFile, OwnTask, ReadyRoutine, TaskForm, TaskFormStep, TaskFormSystem, TaskPlan, TaskInput, TaskRun, TaskSuggestion, TaskUndo, UndoThings } from "../lib/types";
   import { placed } from "../lib/within";
   import Button from "../parts/Button.svelte";
   import ChangeLines from "../parts/ChangeLines.svelte";
@@ -23,6 +23,8 @@
   import MadePasswords from "../parts/MadePasswords.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import RunSteps from "../parts/RunSteps.svelte";
+  import RunThings from "../parts/RunThings.svelte";
+  import Things from "../parts/Things.svelte";
   import ReportPage from "../parts/ReportPage.svelte";
   import Shown from "../parts/Shown.svelte";
   import Steps from "../parts/Steps.svelte";
@@ -30,7 +32,7 @@
   import UndoLeft from "../parts/UndoLeft.svelte";
   import UndoPlan from "../parts/UndoPlan.svelte";
   import Welcome from "../parts/Welcome.svelte";
-  import { A_FEW, already, byPerson, changes, choosing, clientOf, chosen, count, csv, fillIn, foundAfter, lacking, leftOut, made, needed, over, overPeriod, ownId, permanent, perSystem, PICK, reportClient, routineFrom, routineSystems, runState, stages, systemKey, undoable, undoing } from "./tasks";
+  import { A_FEW, already, byPerson, changes, choosing, clientOf, chosen, count, csv, fillIn, foundAfter, lacking, leftOut, lists, made, needed, over, overPeriod, ownId, permanent, perSystem, PICK, reportClient, routineFrom, routineSystems, runState, stages, systemKey, undoable, undoing } from "./tasks";
 
   type Stage = ReturnType<typeof stages>[number];
   type ChangeRow = ReturnType<typeof changes>[number];
@@ -58,6 +60,8 @@
   let stepsOn = $state<Record<string, boolean>>({});
   let systemsOn = $state<Record<string, boolean>>({});
   let plan = $state.raw<TaskPlan>();
+  let checking = $state.raw<TaskPlan["checking"]>();
+  let undoThings = $state.raw<UndoThings>();
   let checkedAgain = $state(false);
   let run = $state.raw<TaskRun>();
   let undo = $state.raw<TaskUndo>();
@@ -91,7 +95,7 @@
       // Under a client, the task starts with that client's systems.
       await Promise.all([ask("connections", "/api/connections"), ask("clients", "/api/clients")]).catch(() => {});
       const shown = shownSystems();
-      if (shown && !form.choose && !ownId(id) && systems.length > 1 && systems.some((s) => shown.has(s))) for (const s of systems) systemsOn[s] = shown.has(s);
+      if (shown && !form.choose && !fixed && systems.length > 1 && systems.some((s) => shown.has(s))) for (const s of systems) systemsOn[s] = shown.has(s);
       if (straight) step = 1;
       await places.start();
       // With nothing left to ask, the answer is there at once.
@@ -104,7 +108,9 @@
   });
 
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let gone = false;
   onDestroy(() => {
+    gone = true;
     clearTimeout(timer);
     clearTimeout(asking);
   });
@@ -173,8 +179,10 @@
   // An action picks people and things from its own system only.
   const system = $derived(id.startsWith("action:") ? form?.steps_by_system[0]?.system : undefined);
   const own = ownId(id);
+  /** It is made of steps, a person's own or an AI tool's job, and each runs on the systems it names. */
+  const fixed = !!own || id.startsWith("written:");
   /** The systems of a task nobody made, by name, and the ticked ones. */
-  const systems = $derived(own || !form ? [] : form.steps_by_system.map((s) => s.system));
+  const systems = $derived(!form || fixed ? [] : form.steps_by_system.map((s) => s.system));
   const ticked = $derived(systems.filter((s) => systemsOn[s]));
   const clientIds = $derived(new Map((answers().connections || []).map((c) => [c.name, c.client])));
   const clientOn = $derived(systems.length > 1 ? clientOf(ticked, systems, answers().clients || [], (s) => clientIds.get(s)) : "");
@@ -208,7 +216,8 @@
   const rows = $derived(plan ? byPerson(plan.systems).map((g) => ({ ...g, rows: oneLine(changes(g.systems).filter((r) => !r.same)) })).filter((g) => g.rows.length) : []);
   /** What already is as the task would make it, with who it is about when it is for several. */
   const same = $derived(plan ? byPerson(plan.systems).flatMap((g) => changes(g.systems).filter((r) => r.same).map((r) => ({ ...r, note: [g.name, already(r)].filter(Boolean).join(" · "), rows: [] }))) : []);
-  const nothing = $derived(!!plan && !plan.report && !plan.changes && same.length > 0 && !rows.length);
+  const through = $derived(plan ? lists(plan.systems) : []);
+  const nothing = $derived(!!plan && !plan.report && !plan.changes && same.length > 0 && !rows.length && !through.length);
   /** isLacking says a step is about someone or something left empty before, so it does not run. */
   const isLacking = (st: TaskFormStep) => lacking(st, (k) => filled(values[k]));
   const notOn = $derived((plan?.systems || []).filter((s) => s.left_out));
@@ -217,7 +226,7 @@
 
   /** oneLine is a line for each system once there are more than a few. */
   function oneLine(list: ChangeRow[]): ChangeRow[] {
-    return !own && new Set(list.map((r) => r.system)).size > A_FEW ? perSystem(list) : list;
+    return !fixed && new Set(list.map((r) => r.system)).size > A_FEW ? perSystem(list) : list;
   }
 
   const inputs = () => Object.fromEntries((form?.inputs || []).filter((i) => filled(values[i.key]) && needed(i, stepsOn)).map((i) => [i.key, sent(i, values[i.key])]));
@@ -233,8 +242,14 @@
     busy = true;
     error = "";
     try {
-      plan = await post<TaskPlan>(`/api/tasks/${encodeURIComponent(id)}/preview`, { inputs: inputs(), steps: stepsOn, systems: systemsOn, each: group.length ? sentEach(group) : undefined, ...where() });
-      return true;
+      let p = await post<TaskPlan>(`/api/tasks/${encodeURIComponent(id)}/preview`, { inputs: inputs(), steps: stepsOn, systems: systemsOn, each: group.length ? sentEach(group) : undefined, ...where() });
+      // A long list is checked in the background: this asks until it is done, or the person leaves.
+      while (p.checking && !gone) {
+        checking = p.checking;
+        p = await get<TaskPlan>(`/api/checks/${encodeURIComponent(checking.key)}`);
+      }
+      plan = p;
+      return !gone;
     } catch (e) {
       error = (e as Error).message;
       // A problem names its field: one under More options must be in sight.
@@ -242,6 +257,7 @@
       return false;
     } finally {
       busy = false;
+      checking = undefined;
     }
   }
   async function toCheck() {
@@ -301,7 +317,7 @@
         if (!(await check())) return;
         checkedAgain = true;
         busy = true;
-        if (rows.length || plan.blocked?.length) return;
+        if (rows.length || through.length || plan.blocked?.length) return;
       }
       run = await post<TaskRun>("/api/tasks/run", { plan: plan.id, at: later && at ? new Date(at).toISOString() : undefined });
       show(3);
@@ -324,8 +340,10 @@
         /* tried again next time */
       }
       follow();
-    }, run.state === "waiting" ? 5000 : 1500);
+    }, run.state === "waiting" || run.state === "paused" ? 5000 : 1500);
   }
+
+  const goesThrough = $derived(!!run && lists(run.systems).length > 0);
 
   async function askUndo() {
     if (!run) return;
@@ -436,6 +454,10 @@
   {:else}
     {#each p.results || [] as r, i (i)}<Shown shown={r} named={!(p.results?.length === 1 && r.label === form?.title)} />{/each}
   {/if}
+  {#each lists(p.systems) as s, i (i)}
+    <h3>{s.stage_title}</h3>
+    <Things sum={s.things!} label={s.stage_title || t("Results")} />
+  {/each}
   {@render stopped(p)}
 {/snippet}
 {#snippet keepIt(p: TaskPlan)}
@@ -469,6 +491,12 @@
   </div>
 
   {#if error}<ErrorBox text={error} />{/if}
+  {#if checking}
+    <div class="far" role="status">
+      <progress max={checking.of || 1} value={checking.checked} aria-label={t("Progress")}></progress>
+      <p class="quiet">{t("Checking everything in the list: {n} of {of}. Nothing changes yet.", { n: checking.checked.toLocaleString(locale()), of: checking.of.toLocaleString(locale()) })}</p>
+    </div>
+  {/if}
 
   {#if step === 0}
     {#if !onePage || form.inputs.length}
@@ -598,16 +626,27 @@
             {#if g.name}<h3>{g.name}</h3>{/if}
             <ChangeLines rows={g.rows} label={g.name || t("What changes")} />
           {/each}
-        {:else if !nothing}
+        {:else if !nothing && !through.length}
           <p>{t("Nothing needs to change.")}</p>
         {/if}
+        {#each through as s, i (i)}
+          <h3>{s.stage_title}</h3>
+          <Things sum={s.things!} label={s.stage_title || t("What changes")} />
+        {/each}
         {#if same.length}
           {#if !nothing}<h3>{t("Already so")}</h3>{:else}<p class="quiet">{t("It already is as this task would make it.")}</p>{/if}
           <ChangeLines rows={same} label={t("Already so")} />
         {/if}
         {#if plan.at}<p>{t("It runs on {when}, while incentru is open.", { when: whenText })}</p>{/if}
         {#each left as l, i (i)}<p class="quiet">{t("Left out in {system}: administrator rights ({names})", { system: l.system, names: l.names })}</p>{/each}
-        {#each plan.results || [] as r, i (i)}<Shown shown={r} />{/each}
+        {#if through.length && plan.results?.length}
+          <details class="more">
+            <summary>{t("What the steps before it read")}</summary>
+            <div class="inner">{#each plan.results as r, i (i)}<Shown shown={r} />{/each}</div>
+          </details>
+        {:else}
+          {#each plan.results || [] as r, i (i)}<Shown shown={r} />{/each}
+        {/if}
         {@render stopped(plan)}
       {/if}
       {#if !plan.report && permanent(plan.systems)}<p class="problem"><Dot state="warn" />{t("Can't be undone")}</p>{/if}
@@ -637,6 +676,8 @@
       <h2>
         {#if run.state === "scheduled"}{t("Planned for {when}.", { when: whenText || new Date(run.at || "").toLocaleString(locale()) })}
         {:else if run.state === "running"}{t("Working on it…")}
+        {:else if run.state === "paused"}{t("Paused.")}
+        {:else if run.state === "undoing"}{t("Undoing it…")}
         {:else if runState(run) === "failed"}{t("Some changes didn't work.")}
         {:else if run.state === "waiting"}{t("A step will run later.")}
         {:else if run.state === "undone"}{t("Undone.")}
@@ -645,7 +686,8 @@
       </h2>
       {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
       {#each run.cut || [] as c, i (i)}<p class="problem"><Dot state="warn" />{c}</p>{/each}
-      <RunSteps systems={run.systems} />
+      {#if goesThrough}<RunThings {run} bind:undo={undoThings} onrun={(r) => { run = r; follow(); }} />{/if}
+      <RunSteps systems={run.systems} onundothings={over(run) || run.state === "paused" ? (what) => (undoThings = what) : undefined} />
       {#if run.welcome}<Welcome welcome={run.welcome} id={run.id} />{/if}
       {#each form.own ? [] : foundAfter(run) as r, i (i)}<Shown shown={r} />{/each}
       {#if undo}
@@ -666,7 +708,7 @@
         {#if repeats && over(run) && run.state !== "undone" && !undone}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
         {#if form.written}<Button href={to("own-task", id)}>{t("Save it as your task")}</Button>{/if}
         {#if !form.own && !group.length && !form.alone && over(run) && run.state !== "undone"}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
-        {#if run.can_undo && !undo}
+        {#if run.can_undo && !undo && !goesThrough}
           {@const some = undoable(run)}
           {@const all = made(run)}
           <Button disabled={busy} onclick={askUndo}>{some < all
@@ -707,5 +749,7 @@
   .group li + li{border-top:1px solid var(--border)}
   .group .note{display:block}
   .problem{display:flex;align-items:center;gap:8px;margin-top:4px;color:var(--text-2);font-size:14px}
+  .far{display:flex;flex-direction:column;gap:8px}
+  .far progress{width:100%;height:8px;accent-color:var(--primary)}
   .confirm{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2)}
 </style>

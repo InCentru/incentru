@@ -261,6 +261,7 @@ func approvalDetail(c approval.Change, inForce locks.Locks, lang string) client.
 			d.Steps = append(d.Steps, *step)
 		}
 	}
+	d.Lists = approvalLists(lang, c)
 	d.Reason = c.Reason
 	d.ReadMore = c.ReadMore
 	for _, r := range c.Read {

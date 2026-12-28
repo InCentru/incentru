@@ -4,18 +4,28 @@
 -->
 <script lang="ts">
   import { t, tn } from "../lib/i18n";
-  import type { TaskSystemView } from "../lib/types";
+  import type { TaskSystemView, UndoThings } from "../lib/types";
   import { local } from "../lib/when";
-  import { A_FEW, byPerson, dot, failedFirst, stateWords, systemState } from "../places/tasks";
+  import { A_FEW, byPerson, dot, failedFirst, lists, stateWords, systemState } from "../places/tasks";
   import Button from "./Button.svelte";
   import Dot from "./Dot.svelte";
   import Shown from "./Shown.svelte";
+  import Things from "./Things.svelte";
 
   /** What each step of a run did, system by system, with an undo for each step that allows it. */
-  let { systems, onundo }: { systems: TaskSystemView[] | null; onundo?: (step: string) => void } = $props();
+  let { systems, onundo, onundothings, approval }: {
+    systems: TaskSystemView[] | null;
+    onundo?: (step: string) => void;
+    /** Undoes a part of a list the run went through. */
+    onundothings?: (what: UndoThings) => void;
+    /** The change that waits, when the steps are read for its approval. */
+    approval?: string;
+  } = $props();
 
   // With many systems, each is one line that opens to what was done there.
   const folded = (list: TaskSystemView[]) => list.length > A_FEW && !list.some((s) => s.stage);
+  /** before says a step read what a list later in the run is made from. */
+  const before = (sys: TaskSystemView) => lists((systems || []).slice((systems || []).indexOf(sys) + 1)).length > 0;
   const shown = $derived((systems || []).filter((s) => !s.off && !s.left_out));
 </script>
 
@@ -37,7 +47,10 @@
     <section class="panel" aria-label={[who.name, sys.stage_title, sys.system].filter(Boolean).join(" · ")}>
       <h3>{[sys.stage_title, sys.system].filter(Boolean).join(" · ")}</h3>
       {#if (sys.steps || []).some((s) => s.later)}{#each sys.details || [] as d, i (i)}<p class="note">{d}</p>{/each}{/if}
-      {@render steps(sys)}
+      {#if sys.things}
+        {#each (sys.steps || []).flatMap((s) => s.items || []).filter((i) => i.message) as i (i.id)}<p class="note">{i.message}</p>{/each}
+        <Things sum={sys.things} label={sys.stage_title || ""} {approval} of={sys.stage} onundo={onundothings} />
+      {:else}{@render steps(sys)}{/if}
     </section>
   {/each}
   {/if}
@@ -59,7 +72,10 @@
                   {#if item.due}<span class="note">{t("Runs {when}", { when: local(item.due) })}</span>
                   {:else if step.wait_days}<span class="note">{tn(step.wait_days, "After {n} day", "After {n} days")}</span>{/if}
                 {/if}
-                {#if item.shown}<Shown shown={item.shown} named={item.shown.label !== sys.stage_title} />{/if}
+                {#if item.shown && before(sys)}
+                  <!-- What a list was made from can be long: the list itself comes first. -->
+                  <details><summary>{t("What it read")}</summary><Shown shown={item.shown} named={false} /></details>
+                {:else if item.shown}<Shown shown={item.shown} named={item.shown.label !== sys.stage_title} />{/if}
               </div>
               {#if state && state !== "read"}<span class="state"><Dot state={dot(state)} />{stateWords(state)}</span>{/if}
             </li>

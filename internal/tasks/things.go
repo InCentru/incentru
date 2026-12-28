@@ -33,7 +33,8 @@ type Things struct {
 	Digest string `json:"digest,omitempty"`
 	// AtOnce is how many things run at the same time.
 	AtOnce int `json:"at_once,omitempty"`
-	// Undo says whether what was changed can be undone: see ListRow.Undo.
+	// Undo says whether what was changed, or before the run what will be, can be undone: see
+	// ListRow.Undo.
 	Undo string `json:"undo,omitempty"`
 
 	// inner are the steps of the first thing, for a sample.
@@ -166,6 +167,28 @@ func (b *Things) Words() []i18n.Msg {
 	return out
 }
 
+// ThingsMsg says in one line what a block does to its things.
+func ThingsMsg(s *System) i18n.Msg {
+	words := s.Things.Words()
+	m := i18n.F("%s: nothing", i18n.M(s.StageTitle))
+	for i, w := range words {
+		if i == 0 {
+			m = i18n.F("%s. %s", i18n.M(s.StageTitle), w)
+		} else {
+			m = i18n.F("%s, %s", m, w)
+		}
+	}
+	return m
+}
+
+// plainWhys are the reasons that hold no value a system gave.
+var plainWhys = []string{"There is nothing for %s.", "There are several values of %s, and only one can be used here.",
+	"The same as number %s, so it is done once.", "Nothing came from %s.", "A value from %s may not be used in %s.",
+	"incentru stopped while this step ran: check it in %s.", "incentru stopped while this was undone: check it in %s."}
+
+// PlainWhy says a reason a thing was not done holds only names of systems, actions and details.
+func PlainWhy(m i18n.Msg) bool { return slices.Contains(plainWhys, m.Key) }
+
 // Blocks are the systems of the plan that are blocks.
 func (p *Plan) Blocks() []*System {
 	var out []*System
@@ -230,6 +253,7 @@ func (p *Plan) inner(sc scope, key string, item both) *Plan {
 
 // adopt gives the plan of a thing what is not kept with it.
 func (p *Plan) adopt(from *Plan, sc scope, key string, item both) {
+	p.BySeen, p.ByCarry = from.BySeen, from.ByCarry
 	p.Inputs, p.Kinds, p.by, p.req, p.prepare = from.Inputs, from.Kinds, from.by, from.req, from.prepare
 	p.seen, p.carry, p.worked, p.form, p.budget, p.store = from.seen, from.carry, from.worked, from.form, from.budget, from.store
 	p.in = &inside{outer: sc, key: key, item: item}
@@ -252,7 +276,28 @@ func thingName(v any) string {
 	if inner, ok := m[contract.BlockItem].(map[string]any); ok {
 		return thingName(inner)
 	}
-	keys := append([]string{"name", "title", "display_name", "displayname", "login", "username", "email", "mail", "id"}, sortedKeys(m)...)
+	if x := m["key"]; m["items"] != nil && m["count"] != nil && scalar(x) && !empty(x) {
+		return cutText(plainText(x), 80) // a group of things is called what they share
+	}
+	if name := namedBy(m, thingNames); name != "" {
+		return name
+	}
+	// A row of a spreadsheet has its cells one level down.
+	for _, k := range sortedKeys(m) {
+		if inner, ok := m[k].(map[string]any); ok {
+			if name := namedBy(inner, thingNames); name != "" {
+				return name
+			}
+		}
+	}
+	return namedBy(m, sortedKeys(m))
+}
+
+// thingNames are the fields that name a thing, the best one first.
+var thingNames = []string{"name", "display_name", "displayname", "login", "username", "email", "mail", "title", "id"}
+
+// namedBy is the first of the fields that has a plain value.
+func namedBy(m map[string]any, keys []string) string {
 	for _, k := range keys {
 		for _, have := range sortedKeys(m) {
 			if x := m[have]; strings.EqualFold(k, have) && scalar(x) && !empty(x) {

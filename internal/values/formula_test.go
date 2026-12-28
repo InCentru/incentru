@@ -130,7 +130,7 @@ func TestFormulaReads(t *testing.T) {
 		`{item.a: 1}`:                              "item.a|",
 		`steps.find.rows[0].dn`:                    "steps.find.rows.dn|whole",
 		`size(steps.find.rows) > 0`:                "steps.find.rows#|",
-		`item.rows.map(r, r.name)`:                 "item.rows# item.rows.name|",
+		`item.rows.map(r, r.name)`:                 "item.rows# item.rows.name|whole",
 		`item.rows.exists(r, r.name == item.name)`: "item.rows# item.rows.name item.name|",
 		`first(item.a, 1)`:                         "item.a|",
 		`item.a == 'x'`:                            "item.a|",
@@ -235,5 +235,25 @@ func TestALimitDoesNotTellHowLongAHiddenValueIs(t *testing.T) {
 	part, _ := ParseFormula(`first(item.name, 1)`)
 	if _, err := part.EvalWhole(context.Background(), names(0, 5), names(0, 0)); err == nil {
 		t.Error("a part of a hidden value was worked out")
+	}
+}
+
+func TestAMapThatKeepsValuesWholeIsWhole(t *testing.T) {
+	for source, want := range map[string]bool{
+		`{'member': {'op': 'replace', 'values': item.items.map(m, m.match.dn)}}`: true,
+		`item.items.map(m, lower(m.first + '.' + item.site))`:                    true,
+		`item.rows.map(r, r.items.map(x, x.dn))`:                                 true,
+		`item.items.map(m, m.dn != '', m.dn)`:                                    false,
+		`item.items.filter(m, m.dn != '')`:                                       false,
+		`item.items.map(m, first(m.dn, 1))`:                                      false,
+		`item.items.map(m, size(m.dn))`:                                          false,
+		`item.items.map(m, m.dn == 'a')`:                                         false,
+		`item.items.map(m, m)[0].dn`:                                             false,
+		`item.items.exists(m, m.dn == 'a')`:                                      false,
+		`split(item.dn, ',').map(x, x)`:                                          false,
+	} {
+		if f, err := ParseFormula(source); err != nil || f.Whole != want {
+			t.Errorf("%s: %v, %v", source, f != nil && f.Whole, err)
+		}
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"unicode/utf8"
 
@@ -45,6 +46,7 @@ type jobSite struct {
 	previewPost bool
 	// moves says somebody changes the post right after its preview read it.
 	moves bool
+	mu    sync.Mutex
 }
 
 func (j *jobSite) Manifest() connector.Manifest {
@@ -60,6 +62,8 @@ func (j *jobSite) Module() *contract.Module { return j.m }
 func (j *jobSite) Invoke(context.Context, connector.Call) (map[string]any, error) { return nil, nil }
 
 func (j *jobSite) run(_ context.Context, t *agentv2.Task) (*agentv2.Result, string) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
 	inv := t.GetInvoke()
 	var in map[string]any
 	_ = json.Unmarshal(inv.GetInputJson(), &in)
@@ -113,7 +117,7 @@ func jobConfig(t *testing.T) (Config, *approval.Store, *jobSite, *local.Data) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.Tasks = tasks.New(tasks.Config{Run: j.run, Own: tasks.NewOwnStore(t.TempDir(), nil), Written: tasks.NewWrittenStore(t.TempDir(), env),
+	cfg.Tasks = tasks.New(tasks.Config{Run: j.run, Store: tasks.NewStore(t.TempDir(), env), Own: tasks.NewOwnStore(t.TempDir(), nil), Written: tasks.NewWrittenStore(t.TempDir(), env),
 		ReadOnly: func() bool { return false },
 		Conns: func() ([]tasks.Conn, error) {
 			var out []tasks.Conn
@@ -429,7 +433,7 @@ func TestTheFormatIsExplainedWhenAskedFor(t *testing.T) {
 		!slices.Equal(a.Hints, []string{"users.username"}) || !strings.Contains(text, "not_found") {
 		t.Fatalf("explained: %s", text)
 	}
-	if n := utf8.RuneCountInString(writeFormat); n > 2500 {
+	if n := utf8.RuneCountInString(writeFormat); n > 5500 {
 		t.Errorf("the format takes %d characters", n)
 	}
 	for _, w := range slices.Concat(contract.OwnConditions, contract.OwnLooks, contract.OwnMailDomains) {

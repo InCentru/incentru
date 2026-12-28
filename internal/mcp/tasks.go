@@ -376,9 +376,6 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	if err != nil {
 		return nil, err
 	}
-	if d.HasBlock() {
-		return refuse(noBlocks), nil
-	}
 	if d.Own != nil && (d.Written != nil && d.Written.OnlyUser || s.picksHidden(d)) {
 		return s.onlyUser(d), nil
 	}
@@ -451,7 +448,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	}
 	req := tasks.Request{Only: only}
 	// running says the run may ask from outside a call what the AI tool may see.
-	var running atomic.Bool
+	running := &atomic.Bool{}
 	if d.Own != nil {
 		req.Seen = func(conn string, out any) any {
 			if running.Load() {
@@ -497,6 +494,10 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		}
 	}
 	prepare := func(conn string, inputs map[string]any) (map[string]any, error) {
+		if running.Load() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+		}
 		c := byName[conn]
 		if c == nil {
 			return nil, fmt.Errorf("%s is not set up on this machine", conn)
@@ -511,7 +512,16 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		m, _ := filled.(map[string]any)
 		return m, nil
 	}
-	plan, err := s.cfg.Tasks.Plan(ctx, id, req, prepare)
+	var plan *tasks.Plan
+	asks := running // the plan can be that of an earlier call
+	if d.HasBlock() {
+		var answer map[string]any
+		if plan, asks, answer, err = s.planBlocks(ctx, d, args, req, prepare, running); answer != nil {
+			return answer, nil
+		}
+	} else {
+		plan, err = s.cfg.Tasks.Plan(ctx, id, req, prepare)
+	}
 	var inErr *tasks.InputError
 	var problem *tasks.ProblemError
 	switch {
@@ -600,8 +610,13 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			for _, m := range plan.Cuts() {
 				c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
 			}
+			things, lines := blockThings(plan)
+			c.Things = things
+			for _, m := range lines {
+				c.Steps = append(c.Steps, approval.Preview{Summary: m.English()}) // it holds no values
+			}
 			for _, sys := range plan.Systems {
-				if sys.Off || sys.LeftOut != nil {
+				if sys.Off || sys.LeftOut != nil || sys.Things != nil {
 					continue
 				}
 				for _, st := range sys.Steps {
@@ -641,14 +656,15 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 				"call again to ask anew. Nothing was changed."), nil
 		}
 	}
-	running.Store(true)
+	s.dropCheck(plan)
+	asks.Store(true)
 	by := tasks.By{Tool: s.client, AITool: aiTool(s.client), Session: s.session}
 	r, err := s.cfg.Tasks.Start(ctx, plan.ID, by, at)
 	if err != nil {
 		return refuse("Not run: " + err.Error() + ". Nothing was changed."), nil
 	}
 	if r.State == tasks.RunRunning {
-		wctx, cancel := context.WithTimeout(ctx, taskWait)
+		wctx, cancel := context.WithTimeout(ctx, s.wait())
 		defer cancel()
 		s.mu.Unlock() // the run asks what the AI tool may see
 		r, err = s.cfg.Tasks.Wait(wctx, r.ID)
@@ -718,6 +734,12 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 			}
 		}
 		var steps []map[string]any
+		if sys.Things != nil {
+			delete(m, "connection")
+			m["things"], m["ended"] = sys.Things.Of, sys.Things.Counts
+			systems = append(systems, m)
+			continue
+		}
 		for _, st := range sys.Steps {
 			step := map[string]any{"id": st.ID, "title": st.Title, "action": st.Action, "changes": st.Changes, "on": st.On}
 			switch {
@@ -1041,6 +1063,11 @@ func (s *server) runResult(r *tasks.Run) map[string]any {
 	var steps []map[string]any
 	carried := carries(r.Plan)
 	for _, sys := range r.Plan.Systems {
+		if sys.Things != nil {
+			steps = append(steps, map[string]any{"id": sys.Steps[0].ID, "title": sys.StageTitle, "state": sys.Steps[0].State,
+				"things": sys.Things.Of, "ended": sys.Things.Counts})
+			continue
+		}
 		i := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == sys.Conn })
 		for _, st := range sys.Steps {
 			for _, it := range st.Items {
@@ -1082,6 +1109,8 @@ func (s *server) runResult(r *tasks.Run) map[string]any {
 	switch {
 	case r.State == tasks.RunRunning:
 		out["note"] = "still running: read it later with task_result"
+	case r.State == tasks.RunPaused:
+		out["note"] = pausedNote
 	case r.State == tasks.RunScheduled && r.Plan.MakesPasswords():
 		out["at"] = r.At
 		out["note"] = "the incentru app runs it at that time, and shows the user the first passwords there, once. " +

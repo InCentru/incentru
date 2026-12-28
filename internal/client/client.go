@@ -661,10 +661,19 @@ type ApprovalDetail struct {
 	// like Preview.
 	Task  string             `json:"task,omitempty"`
 	Steps []approval.Preview `json:"steps,omitempty"`
+	// Lists are the lists the task goes through. Their things are at
+	// /api/approvals/{id}/things/{list}, when the values are kept.
+	Lists []ApprovalList `json:"lists,omitempty"`
 	// Written is the task it runs when an AI tool wrote that task, with all its steps in words.
 	Written *ApprovalWritten `json:"written,omitempty"`
 	// Reason is what the person wrote when they rejected the change.
 	Reason string `json:"reason,omitempty"`
+}
+
+// ApprovalList is a list the task of a change goes through.
+type ApprovalList struct {
+	Title string `json:"title"`
+	ThingsSum
 }
 
 // ApprovalDecision is what deciding one change of several came to: its state, or Error in words.

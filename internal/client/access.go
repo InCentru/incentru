@@ -39,6 +39,8 @@ var scopeRoutes = map[string][]string{
 		"GET /api/me",
 		"GET /api/approvals",
 		"GET /api/approvals/{id}",
+		"GET /api/approvals/{id}/things/{id}",
+		"GET /api/approvals/{id}/things/{id}/{id}",
 		"POST /api/approvals/{id}",
 		"POST /api/approvals/decide",
 	},

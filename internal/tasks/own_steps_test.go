@@ -357,3 +357,21 @@ func TestAFormulaOverAHiddenValueFailsWhateverItsLength(t *testing.T) {
 		t.Error("a hidden value that is too long is taken")
 	}
 }
+
+func TestABindingHoldsTheAnswersOfAStepThatWaits(t *testing.T) {
+	for _, text := range []string{`{"text":"{ask.day} {steps.note.id}"}`, `{"formula":"ask.day + steps.note.id"}`} {
+		e, _ := ownEngine(t, nil, map[string]string{"x": own2(`{"key":"day","label":"Day","type":"date"}`,
+			`{"key":"note","system":"shop","action":"note","input":{"id":{"always":"1"},"text":{"always":"x"}}},
+	 {"key":"tell","system":"desk","action":"send","input":{"text":`+text+`,"to":{"always":["ana@example.org"]}}}`)})
+		binding := func(day string) string {
+			p := planOwnTask(t, e, "x", Request{Inputs: map[string]any{"day": day}})
+			if !p.Systems[1].Later {
+				t.Fatalf("%s does not wait", text)
+			}
+			return fmt.Sprint(p.Binding())
+		}
+		if a := binding("2026-05-01"); a != binding("2026-05-01") || a == binding("2026-05-02") {
+			t.Errorf("%s: another answer has the same binding", text)
+		}
+	}
+}

@@ -9,7 +9,7 @@
   import { setMade } from "../lib/draft";
   import { to } from "../lib/router";
   import { app, toast } from "../lib/store.svelte";
-  import type { OwnTask, TaskRun, TaskUndo } from "../lib/types";
+  import type { OwnTask, TaskRun, TaskUndo, UndoThings } from "../lib/types";
   import { when } from "../lib/when";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
@@ -18,11 +18,12 @@
   import PageHeader from "../parts/PageHeader.svelte";
   import MadePasswords from "../parts/MadePasswords.svelte";
   import RunSteps from "../parts/RunSteps.svelte";
+  import RunThings from "../parts/RunThings.svelte";
   import Shown from "../parts/Shown.svelte";
   import UndoLeft from "../parts/UndoLeft.svelte";
   import UndoPlan from "../parts/UndoPlan.svelte";
   import Welcome from "../parts/Welcome.svelte";
-  import { dot, foundAfter, over, ownId, runState, runWords } from "./tasks";
+  import { dot, foundAfter, lists, over, ownId, runState, runWords } from "./tasks";
 
   const id = app.route.arg || "";
   const path = `/api/runs/${encodeURIComponent(id)}`;
@@ -31,6 +32,8 @@
   let busy = $state(false);
   let undo = $state.raw<{ steps: string[]; answer: TaskUndo }>();
   let undone = $state.raw<TaskUndo>();
+  let undoThings = $state.raw<UndoThings>();
+  const goesThrough = $derived(!!run && lists(run.systems).length > 0);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   async function read() {
@@ -41,8 +44,11 @@
     } catch (e) {
       error = (e as Error).message;
     }
+    follow();
+  }
+  function follow() {
     clearTimeout(timer);
-    if (run && !over(run) && run.state !== "scheduled") timer = setTimeout(read, run.state === "waiting" ? 5000 : 1500);
+    if (run && !over(run) && run.state !== "scheduled") timer = setTimeout(read, run.state === "waiting" || run.state === "paused" ? 5000 : 1500);
   }
   onMount(read);
   onDestroy(() => clearTimeout(timer));
@@ -113,7 +119,9 @@
 
   {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
   {#each run.cut || [] as c, i (i)}<p class="problem"><Dot state="warn" />{c}</p>{/each}
-  <RunSteps systems={run.systems} onundo={run.can_undo ? (s) => askUndo([s]) : undefined} />
+  {#if goesThrough}<RunThings {run} bind:undo={undoThings} onrun={(r) => { run = r; follow(); }} />{/if}
+  <RunSteps systems={run.systems} onundo={run.can_undo && !goesThrough ? (s) => askUndo([s]) : undefined}
+    onundothings={over(run) || run.state === "paused" ? (what) => (undoThings = what) : undefined} />
   <!-- A task made of steps shows what each step found with the step. -->
   {#each /^(own|written):/.test(run.task || "") ? [] : foundAfter(run) as r, i (i)}<section class="panel"><Shown shown={r} /></section>{/each}
 
@@ -132,7 +140,7 @@
   <UndoLeft {undone} />
 
   <div class="buttons">
-    {#if run.can_undo && !undo}<Button disabled={busy} onclick={() => askUndo()}>{t("Undo all")}</Button>{/if}
+    {#if run.can_undo && !undo && !goesThrough}<Button disabled={busy} onclick={() => askUndo()}>{t("Undo all")}</Button>{/if}
     {#if run.state === "scheduled"}<Button disabled={busy} onclick={cancel}>{t("Don't run it")}</Button>{/if}
     {#if run.task}<Button href={"#task/" + encodeURIComponent(run.task)}>{t("Run it again")}</Button>{/if}
     {#if run.task?.startsWith("written:")}<Button href={to("own-task", run.task)}>{t("Save it as your task")}</Button>

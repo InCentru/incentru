@@ -127,6 +127,8 @@ type OwnTaskStep struct {
 	// Details are what it is given, and Parts the steps of a task of several.
 	Details []TaskDetail     `json:"details"`
 	Parts   []TaskFormSystem `json:"parts,omitempty"`
+	// Steps are those that run in order for each thing the step goes through.
+	Steps []OwnTaskStep `json:"steps,omitempty"`
 }
 
 // TaskDetail is where a detail of a step comes from.
@@ -149,6 +151,8 @@ type OwnTaskSampleStep struct {
 	Values []OwnTaskSampleValue `json:"values"`
 	Shown  *TaskShown           `json:"shown,omitempty"`
 	Note   string               `json:"note,omitempty"`
+	// Steps are those that run for each thing, for the first one.
+	Steps []OwnTaskSampleStep `json:"steps,omitempty"`
 }
 
 // OwnTaskSampleValue is what a detail comes to.

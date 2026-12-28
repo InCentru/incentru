@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { t } from "../lib/i18n";
-  import type { OwnTaskLook, OwnTaskSample } from "../lib/types";
+  import type { OwnTaskLook, OwnTaskLookStep, OwnTaskSample, OwnTaskSampleStep } from "../lib/types";
   import Dot from "./Dot.svelte";
   import Shown from "./Shown.svelte";
 
@@ -26,11 +26,15 @@
       {:else}{t("Nothing")}{/if}
     </dd></div>
   </dl>
+  {@render steps(look.steps, sample?.steps, "")}
+</div>
+
+{#snippet steps(list: OwnTaskLookStep[], came: OwnTaskSampleStep[] | undefined, before: string)}
   <ol>
-    {#each look.steps as s, n (n)}
+    {#each list as s, n (n)}
       <li>
         <div class="head">
-          <strong>{n + 1}. {s.title}</strong>
+          <strong>{before}{n + 1}. {s.title}</strong>
           <span class="note">{#if s.systems.length}{s.systems.join(", ")} · {/if}<Dot state={s.changes ? "warn" : "ok"} />{s.changes ? t("Makes a change") : t("Only looks")}</span>
         </div>
         {#if !s.known}<p class="note">{t("Its integration is not here, so this is the name the file gives.")}</p>{/if}
@@ -56,21 +60,22 @@
             {/each}
           </dl>
         {/if}
-        {#if sample?.steps[n]}
-          {@const came = sample.steps[n]}
-          {#if came.note || came.values.length || came.shown}
+        {#if came?.[n]}
+          {@const c = came[n]}
+          {#if c.note || c.values.length || c.shown}
             <div class="came">
-              <p class="note">{t("What it comes to now")}</p>
-              {#if came.note}<p>{came.note}</p>{/if}
-              {#if came.values.length}<dl>{#each came.values as v, i (i)}<div><dt>{v.label}</dt><dd class="value">{v.value}</dd></div>{/each}</dl>{/if}
-              {#if came.shown}<Shown shown={came.shown} named={false} />{/if}
+              <p class="note">{before ? t("What it comes to now, for the first one") : t("What it comes to now")}</p>
+              {#if c.note}<p>{c.note}</p>{/if}
+              {#if c.values.length}<dl>{#each c.values as v, i (i)}<div><dt>{v.label}</dt><dd class="value">{v.value}</dd></div>{/each}</dl>{/if}
+              {#if c.shown}<Shown shown={c.shown} named={false} />{/if}
             </div>
           {/if}
         {/if}
+        {#if s.steps?.length}{@render steps(s.steps, came?.[n]?.steps, `${before}${n + 1}.`)}{/if}
       </li>
     {/each}
   </ol>
-</div>
+{/snippet}
 
 <style>
   .look{display:flex;flex-direction:column;gap:16px}

@@ -505,6 +505,9 @@ func daysAgo(in contract.TaskInput, n int, now time.Time) (any, *i18n.Msg) {
 // of them; nil makes a name from the field's key.
 func EachWords(each contract.OwnEach, title i18n.Msg, conn string, label func(field string) i18n.Msg) []i18n.Msg {
 	out := []i18n.Msg{i18n.F("For each one from %s in %s", title, i18n.V(conn))}
+	if conn == "" {
+		out[0] = i18n.F("For each one from %s", title)
+	}
 	for _, w := range each.Where {
 		out = append(out, WhereWords(w, label))
 	}
