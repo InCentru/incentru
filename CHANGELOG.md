@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **The app shows when a waiting step will run.** A run with a step that waits some days, such as the day after someone
+  joins, said that changes waited for your OK, with a link to an empty list. It now shows the date and time at the step,
+  under **Tasks** and in **Activity**, and the notification of a planned run no longer says "Done." while a step waits.
 - **A change shows its choices by name, and its system in parentheses.** A check and an approval say “End user” where they
   said “end-user”, in the language of the page, and “Stop Felix Novak from signing in (devices)” instead of “… signing
   in in devices”. In Romanian, the password that incentru makes for a new account is no longer described in English.

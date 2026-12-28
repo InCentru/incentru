@@ -5,7 +5,7 @@
 <script lang="ts">
   import { t, tn } from "../lib/i18n";
   import type { TaskSystemView } from "../lib/types";
-  import { when } from "../lib/when";
+  import { local } from "../lib/when";
   import { A_FEW, byPerson, dot, failedFirst, stateWords, systemState } from "../places/tasks";
   import Button from "./Button.svelte";
   import Dot from "./Dot.svelte";
@@ -26,7 +26,7 @@
     <div class="panel lines">
       {#each failedFirst(who.systems) as sys (sys.system)}
         {@const state = systemState(sys)}
-        <details open={["failed", "stopped", "partly"].includes(state)}>
+        <details open={["failed", "stopped", "partly", "waiting"].includes(state)}>
           <summary><span class="sys">{sys.system}</span><span class="state"><Dot state={dot(state)} />{stateWords(state)}</span></summary>
           {@render steps(sys)}
         </details>
@@ -55,8 +55,10 @@
                 {#if item.preview || step.title !== sys.stage_title || !item.shown}<span>{item.preview?.does || item.preview?.summary || step.title}</span>{/if}
                 {#if item.message}<span class="note">{item.message}</span>{/if}
                 {#each item.problems || [] as p, i (i)}<span class="note">{p}</span>{/each}
-                {#if state === "pending" && item.due}<span class="note">{t("Runs {when}", { when: when(item.due) })}</span>{/if}
-                {#if state === "pending" && !item.due && step.wait_days}<span class="note">{tn(step.wait_days, "After {n} day", "After {n} days")}</span>{/if}
+                {#if state === "pending" || state === "waiting"}
+                  {#if item.due}<span class="note">{t("Runs {when}", { when: local(item.due) })}</span>
+                  {:else if step.wait_days}<span class="note">{tn(step.wait_days, "After {n} day", "After {n} days")}</span>{/if}
+                {/if}
                 {#if item.shown}<Shown shown={item.shown} named={item.shown.label !== sys.stage_title} />{/if}
               </div>
               {#if state && state !== "read"}<span class="state"><Dot state={dot(state)} />{stateWords(state)}</span>{/if}
