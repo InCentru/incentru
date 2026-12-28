@@ -91,7 +91,7 @@ func TestRunTaskSaysWhyItsCheckStopsIt(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			m, err := contract.Parse([]byte(`{"key":"people","language":6,"actions":{"find":{"read_only":true},"remove":{}},` + c.index + `
 				"tasks":[{"key":"leaving","title":"Remove them","recipe":"someone_leaving",
-				"steps":[{"key":"remove","title":"Remove them","action":"remove","input":{"email":"input.person.email"}}]}]}`))
+				"steps":[{"key":"remove","title":"Remove them","action":"remove","input":{"id":"input.person.id"}}]}]}`))
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -683,8 +683,6 @@ func (s *System) fill(d Def, part Part, in map[string]any, left []string, search
 			s.Bound, s.LeftOut = bind(d.Inputs, in, part.Conn, searcher)
 			if d.changing() {
 				s.LeftOut = compareTeams(s.Bound, snapOf(searcher, part.Conn), part.Conn.Name, s.LeftOut)
-			} else {
-				s.unread(d.Inputs, in, searcher)
 			}
 		}
 	}
@@ -692,6 +690,9 @@ func (s *System) fill(d Def, part Part, in map[string]any, left []string, search
 		s.Spec = actionTask(part.Task, d.Inputs, in)
 	} else {
 		s.Spec = leaveOut(part.Task, left)
+		if !d.changing() {
+			s.unread(d.Inputs, in, searcher)
+		}
 	}
 }
 

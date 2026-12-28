@@ -266,25 +266,53 @@ func refusedMsg(conn string) i18n.Msg {
 // but the system.
 func IsUnread(m i18n.Msg) bool { return m.Key == notReadMsg("").Key || m.Key == refusedMsg("").Key }
 
-// unread blocks the system when a person given for it was not found there and its list of people
-// is not known: they may well have an account.
+// peopleKnown says whether the system's list of people tells who has an account there, and whether
+// the system refused it. snap is what the index knows of c's system.
+func peopleKnown(c Conn, snap *index.Snapshot) (known, refused bool) {
+	m := c.Module()
+	if m == nil || m.Index == nil || !slices.ContainsFunc(m.Index.Kinds, func(k contract.IndexKind) bool { return k.Kind == index.KindPerson }) {
+		return snap != nil, false
+	}
+	read, refused := snap.PeopleRead()
+	return read && !refused, refused
+}
+
+// unread blocks the system when its list of people is not known and its steps need more of a
+// person who was not found there than was given. A step that needs only what was given, such as a
+// login, runs: the system itself says whether there is such an account.
 func (s *System) unread(inputs []contract.TaskInput, given map[string]any, searcher *index.Searcher) {
 	m := s.conn.Module()
-	if m == nil || m.Index == nil || !slices.ContainsFunc(m.Index.Kinds, func(k contract.IndexKind) bool { return k.Kind == index.KindPerson }) {
+	if s.LeftOut != nil || m == nil || m.Index == nil {
 		return
 	}
-	if !slices.ContainsFunc(inputs, func(in contract.TaskInput) bool {
+	known, refused := peopleKnown(s.conn, snapOf(searcher, s.conn))
+	if known || !slices.ContainsFunc(inputs, func(in contract.TaskInput) bool {
 		b, _ := s.Bound[in.Key].(map[string]any)
-		return in.Type == index.KindPerson && !empty(given[in.Key]) && b["found"] != true
+		return in.Type == index.KindPerson && !empty(given[in.Key]) && b["found"] != true && needsList(s.Spec, in.Key, b)
 	}) {
 		return
 	}
-	switch read, refused := snapOf(searcher, s.conn).PeopleRead(); {
-	case refused:
-		s.LeftOut, s.Blocked = nil, note(refusedMsg(s.Conn))
-	case !read:
-		s.LeftOut, s.Blocked = nil, note(notReadMsg(s.Conn))
+	if refused {
+		s.Blocked = note(refusedMsg(s.Conn))
+	} else {
+		s.Blocked = note(notReadMsg(s.Conn))
 	}
+}
+
+// needsList says a step of the task reads something of the person given for the input key that b,
+// what is known without the system's list of people, does not hold.
+func needsList(t contract.Task, key string, b map[string]any) bool {
+	reads := regexp.MustCompile(`\binput\.` + regexp.QuoteMeta(key) + `\b(?:\.(\w+))?`)
+	return slices.ContainsFunc(t.Steps, func(cs contract.Step) bool {
+		for _, expr := range cs.Exprs() {
+			for _, m := range reads.FindAllStringSubmatch(expr, -1) {
+				if !slices.Contains([]string{"name", "email", "login", "id"}, m[1]) || empty(b[m[1]]) {
+					return true
+				}
+			}
+		}
+		return false
+	})
 }
 
 // bind binds the checked inputs to connection c: a person becomes their account there, a
@@ -296,6 +324,7 @@ func bind(inputs []contract.TaskInput, checked map[string]any, c Conn, s *index.
 		out[k] = v
 	}
 	snap := snapOf(s, c)
+	people, _ := peopleKnown(c, snap)
 	for _, in := range inputs {
 		if !contract.IsIndexKind(in.Type) {
 			continue
@@ -312,7 +341,11 @@ func bind(inputs []contract.TaskInput, checked map[string]any, c Conn, s *index.
 			b, name = bindRecord(in.Type, v, c, snap)
 		}
 		out[in.Key] = b
-		if in.Required && b["found"] != true && (snap != nil || b["elsewhere"] == true) {
+		listed := snap != nil
+		if in.Type == index.KindPerson {
+			listed = people
+		}
+		if in.Required && b["found"] != true && (listed || b["elsewhere"] == true) {
 			var m i18n.Msg
 			switch {
 			case b["elsewhere"] == true:

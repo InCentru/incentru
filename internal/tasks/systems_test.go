@@ -125,6 +125,21 @@ func TestAnUnreadListOfPeopleBlocksItsSystem(t *testing.T) {
 	}
 }
 
+func TestATaskThatNeedsOnlyTheLoginRunsWithoutTheList(t *testing.T) {
+	e, _ := leavingEngine(t, false)
+	conns, _ := e.cfg.Conns()
+	conns[0].Module().Index = &contract.Index{Kinds: []contract.IndexKind{{Kind: index.KindPerson}}}
+	e.cfg.Index = func() (*index.Searcher, error) { return index.NewSearcher(nil, nil), nil }
+	req := Request{Inputs: map[string]any{"person": "ana.popescu"}, Systems: map[string]bool{"chat": false}}
+	if b := planOf(t, e, "recipe:someone_leaving", req).Blocked(); len(b) != 0 {
+		t.Fatalf("with a login: %v", b)
+	}
+	req.Inputs["person"] = "ana.popescu@example.org"
+	if b := planOf(t, e, "recipe:someone_leaving", req).Blocked(); len(b) != 1 || !IsUnread(b[0]) {
+		t.Fatalf("with an email address: %v", b)
+	}
+}
+
 func TestDryRunProblemStopsAllSystems(t *testing.T) {
 	e, f := leavingEngine(t, false)
 	f.outs["disable"] = map[string]any{"problems": []string{"Account cannot be disabled."}}
