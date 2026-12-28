@@ -3,7 +3,10 @@
 
 package main
 
-import "os"
+import (
+	"os"
+	"runtime"
+)
 
 // ownerRun is a command that root typed on the state folder of another user, and that runs as that
 // user.
@@ -40,6 +43,10 @@ func keepsRoot(args []string) bool {
 		switch sub {
 		case "run", "status", "pair", "apps", "rights", "unpair", "relay":
 			return false
+		case "logs":
+			// The journal is for root to read. On a Mac the log is a file in a folder of the
+			// service's user, who can put a link in its place.
+			return runtime.GOOS != "darwin"
 		}
 		return true
 	}

@@ -4,10 +4,11 @@ How incentru keeps connections on one machine without InCentru Cloud, and where 
 
 ## Local state
 
-The node keeps its identity and keys in `/var/lib/incentru` (or the directory given with
-`--state-dir` or `INCENTRU_STATE_DIR`). Run by a user other than root, where that directory does not
-exist, it uses `incentru` in the user's config directory instead (`~/.config/incentru` on
-Linux). Protect that directory like any other credential store.
+The node keeps its identity and keys in `/var/lib/incentru`, on macOS in
+`/Library/Application Support/incentru` (or the directory given with `--state-dir` or
+`INCENTRU_STATE_DIR`). Run by a user other than root or the service's, it uses `incentru` in the user's
+config directory instead (`~/.config/incentru` on Linux, `~/Library/Application Support/incentru` on
+macOS). Protect that directory like any other credential store.
 
 It also holds `activity.log`, `client.json` (the port a running app listens on, so links from AI
 tools point at it) and `reveal/` (what the app shows with real values; see [Reveals](client.md#reveals)).

@@ -79,8 +79,8 @@ model](security-model.md#incentru-cloud-when-enrolled) lists them.
 
 Your connections, settings, activity record and the list of people and things for Find are kept in one
 folder: `%APPDATA%\incentru` on Windows, `~/Library/Application Support/incentru` on macOS,
-`~/.config/incentru` on Linux, and `/var/lib/incentru` for a server. Passwords and what was read from
-your systems are encrypted with a key kept in the same folder, so protect the folder as you would the
+`~/.config/incentru` on Linux. A server keeps them in `/var/lib/incentru`, on macOS in
+`/Library/Application Support/incentru`. Passwords and what was read from your systems are encrypted with a key kept in the same folder, so protect the folder as you would the
 passwords. The [security model](security-model.md#the-machine-incentru-runs-on) lists what is in it, file
 by file.
 

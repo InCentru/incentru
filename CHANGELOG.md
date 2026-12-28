@@ -4,6 +4,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **On a Mac, what you type with `sudo` is about the service's systems.** `sudo incentru connection add`, `tasks`,
+  `settings` and `mcp` worked in a folder that the service never reads. Now they use the service's own, and without
+  `sudo` incentru says that you are looking at your own systems. What you set up with `sudo` before is still in
+  `/var/lib/incentru`: add `--state-dir /var/lib/incentru` to a command to see it, or move it with `data export` and
+  `data import`.
+- **Installing the service again on a Mac touches nothing outside its folder.** `sudo incentru server install` follows
+  no link that the service's user put there, and gives that user no file that also has a name elsewhere. It says which
+  file it left. When the folder or its `incentru.env` is a link, it stops and says so.
 - **An AI tool on a server links to your paired app.** Its links used to start with 127.0.0.1, which is your own
   computer when you read them there. Now they open the app on your computer, at the right server and page, and the
   answer says in words where to find it. With no app paired yet, it says how to pair one. Update the app too: an older
