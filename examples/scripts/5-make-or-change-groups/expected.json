@@ -1,0 +1,41 @@
+{
+  "run": {
+    "rows": "groups.csv"
+  },
+  "after": [
+    {
+      "system": "staff-directory",
+      "action": "search",
+      "input": {
+        "filter": "(|(cn=engineering)(cn=reviewers)(cn=administrators))",
+        "attributes": [
+          "cn",
+          "description",
+          "member"
+        ]
+      },
+      "columns": [
+        "Cn",
+        "Description",
+        "Member"
+      ],
+      "rows": [
+        [
+          "administrators",
+          "",
+          "uid=omar.haddad,ou=people,dc=example,dc=org"
+        ],
+        [
+          "engineering",
+          "Engineering coordinators",
+          "uid=omar.haddad,ou=people,dc=example,dc=org, uid=mei.chen,ou=people,dc=example,dc=org"
+        ],
+        [
+          "reviewers",
+          "Peer review",
+          "uid=hana.sato,ou=people,dc=example,dc=org, uid=ines.duarte,ou=people,dc=example,dc=org"
+        ]
+      ]
+    }
+  ]
+}

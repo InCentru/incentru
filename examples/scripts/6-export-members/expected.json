@@ -1,0 +1,94 @@
+{
+  "missing": [
+    "The task needs to follow nested groups and save the resulting table to CSV."
+  ],
+  "start": [
+    {
+      "system": "staff-directory",
+      "action": "add",
+      "input": {
+        "dn": "cn=engineering-reviewers,ou=groups,dc=example,dc=org",
+        "object_class": [
+          "groupOfNames"
+        ],
+        "attributes": {
+          "cn": "engineering-reviewers",
+          "member": [
+            "uid=ines.duarte,ou=people,dc=example,dc=org"
+          ]
+        }
+      }
+    },
+    {
+      "system": "staff-directory",
+      "action": "modify",
+      "input": {
+        "dn": "cn=engineering,ou=groups,dc=example,dc=org",
+        "changes": {
+          "member": {
+            "op": "add",
+            "values": [
+              "cn=engineering-reviewers,ou=groups,dc=example,dc=org"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "run": {
+    "input": {
+      "groups": [
+        "engineering",
+        "sales"
+      ]
+    }
+  },
+  "saved": {
+    "columns": [
+      "Group",
+      "Email"
+    ],
+    "rows": [
+      [
+        "engineering",
+        "hana.sato@example.org"
+      ],
+      [
+        "engineering",
+        "ines.duarte@example.org"
+      ],
+      [
+        "engineering",
+        "jonas.berg@example.org"
+      ],
+      [
+        "engineering",
+        "mei.chen@example.org"
+      ],
+      [
+        "engineering",
+        "omar.haddad@example.org"
+      ],
+      [
+        "engineering",
+        "tomas.rivera@example.org"
+      ],
+      [
+        "sales",
+        "amara.okafor@example.org"
+      ],
+      [
+        "sales",
+        "daniel.mensah@example.org"
+      ],
+      [
+        "sales",
+        "felix.novak@example.org"
+      ],
+      [
+        "sales",
+        "priya.nair@example.org"
+      ]
+    ]
+  }
+}

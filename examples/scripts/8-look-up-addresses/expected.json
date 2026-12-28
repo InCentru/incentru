@@ -1,0 +1,28 @@
+{
+  "missing": [
+    "The task needs to take a pasted list as its rows and save what it found in each system as a table."
+  ],
+  "run": {
+    "rows": "addresses.txt"
+  },
+  "saved": {
+    "columns": [
+      "Email",
+      "Systems"
+    ],
+    "rows": [
+      [
+        "mei.chen@example.org",
+        "directory, chat, website"
+      ],
+      [
+        "omar.haddad@example.org",
+        "directory, chat"
+      ],
+      [
+        "nobody@example.org",
+        "not found"
+      ]
+    ]
+  }
+}

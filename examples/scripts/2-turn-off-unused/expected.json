@@ -1,0 +1,55 @@
+{
+  "start": [
+    {
+      "system": "staff-directory",
+      "action": "modify",
+      "input": {
+        "dn": "uid=felix.novak,ou=people,dc=example,dc=org",
+        "changes": {
+          "authTimestamp": {
+            "op": "replace",
+            "values": [
+              "20250101080000Z"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "system": "staff-directory",
+      "action": "modify",
+      "input": {
+        "dn": "uid=jonas.berg,ou=people,dc=example,dc=org",
+        "changes": {
+          "authTimestamp": {
+            "op": "delete"
+          }
+        }
+      }
+    }
+  ],
+  "after": [
+    {
+      "system": "staff-directory",
+      "action": "search",
+      "input": {
+        "filter": "(&(objectClass=inetOrgPerson)(pwdAccountLockedTime=*))",
+        "attributes": [
+          "uid"
+        ]
+      },
+      "columns": [
+        "Uid"
+      ],
+      "rows": [
+        [
+          "felix.novak"
+        ],
+        [
+          "priya.nair"
+        ]
+      ]
+    }
+  ],
+  "undo": true
+}

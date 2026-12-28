@@ -1,0 +1,54 @@
+{
+  "name": "Add a group to a channel",
+  "systems": {
+    "dir": {
+      "integration": "ldap"
+    },
+    "chat": {
+      "integration": "mattermost"
+    }
+  },
+  "inputs": [
+    {
+      "key": "channel",
+      "label": "Channel",
+      "type": "other",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "key": "list",
+      "system": "dir",
+      "action": "search",
+      "input": {
+        "filter": {
+          "always": "(memberOf=cn=engineering,ou=groups,dc=example,dc=org)"
+        },
+        "attributes": {
+          "always": [
+            "uid",
+            "mail"
+          ]
+        }
+      }
+    },
+    {
+      "key": "add",
+      "system": "chat",
+      "action": "add_to_channel",
+      "each": {
+        "step": "list",
+        "list": "rows"
+      },
+      "input": {
+        "user_id": {
+          "item": "mail"
+        },
+        "channel_id": {
+          "ask": "channel"
+        }
+      }
+    }
+  ]
+}

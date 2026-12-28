@@ -140,6 +140,8 @@ is an administrator is named as such, never shown as having none.
 
 ## Making your own
 
+[Replace a script](guides/replace-a-script.md) goes through one example, from an old script to a task that runs every morning.
+
 A task of your own runs several things one after the other, on one system or on several: list what is
 running low in the shop, update the stock of the first product, then hide a page on the website. It
 works like any other task. You see every change before it happens, you can undo it, it can run

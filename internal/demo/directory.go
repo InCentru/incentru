@@ -284,6 +284,16 @@ func (d *Directory) search(op *ber.Packet, bound bool) []*ber.Packet {
 	if d.find(base) < 0 {
 		return []*ber.Packet{done(ldap.LDAPResultNoSuchObject, "no such entry: "+base)}
 	}
+	// memberOf follows from the groups, so it is worked out for each search and never stored.
+	groupsByMember := make(map[string][]string)
+	for _, group := range d.entries {
+		if members := group.get("member"); members != nil {
+			for _, dn := range members.values {
+				member := normDN(dn)
+				groupsByMember[member] = append(groupsByMember[member], group.dn)
+			}
+		}
+	}
 	var out []*ber.Packet
 	for _, e := range d.entries {
 		n := normDN(e.dn)
@@ -296,7 +306,12 @@ func (d *Directory) search(op *ber.Packet, bound bool) []*ber.Packet {
 		default:
 			in = n == b || strings.HasSuffix(n, ","+b)
 		}
-		if !in || !matches(e, filter) {
+		if !in {
+			continue
+		}
+		e = e.clone()
+		e.set("memberOf", groupsByMember[n])
+		if !matches(e, filter) {
 			continue
 		}
 		if limit > 0 && int64(len(out)) >= limit {
@@ -311,7 +326,7 @@ func (d *Directory) search(op *ber.Packet, bound bool) []*ber.Packet {
 
 // keptByDirectory are the attributes the directory writes itself. As in OpenLDAP, they are returned
 // only when asked for by name or with "+".
-var keptByDirectory = []string{"pwdChangedTime", "authTimestamp"}
+var keptByDirectory = []string{"pwdChangedTime", "authTimestamp", "memberOf"}
 
 // entryPacket is a SearchResultEntry with the attributes asked for: all user attributes for none
 // or "*", none for "1.1". userPassword is never returned.
