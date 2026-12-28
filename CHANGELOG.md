@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Find named Snipe-IT devices by asset tag.** In “Hand out a laptop,” type the tag printed on the device.
+
 - **Undo a Snipe-IT check-in.** Undoing “Someone is leaving” checks each device back out to the person who had it.
   Snipe-IT 1.18.0 can also return an asset to a location or another asset.
 
