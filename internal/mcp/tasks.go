@@ -414,6 +414,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	if answer := s.filterRefused(d, only, given); answer != nil {
 		return answer, nil
 	}
+	if answer := s.checkPlaceholders(given); answer != nil {
+		return answer, nil
+	}
 	gate := s.orgGate()
 	alwaysApprove := false
 	for _, p := range d.Parts {

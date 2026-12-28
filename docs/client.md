@@ -586,7 +586,9 @@ and written to `reveal/<session id>/` in the state directory (files 0600, direct
 - **`show_user`.** A read-only tool, listed only while reveals are on. It takes `text` (up to 32 KiB,
   with placeholders) and an optional `title`, keeps the text for the app and returns only a link.
   An AI tool uses it to put a plan such as "Set [name 1]'s manager to [name 2]." in front of the
-  person with the real names.
+  person with the real names. When the text holds something shaped like a placeholder that the
+  session never gave, such as `[order_number 1]`, the page is kept, and the answer names it and says
+  that the person sees it as it is written.
 - **Activity** lists kept sessions as rows, newest first (AI tool, when it started, the
   connections it used, last call, calls); **AI sessions on this computer**, at the bottom, has a
   keep-for control (Off, 1 hour, 1 day, 1 week) and Delete all. A session reads like the conversation, oldest first: the texts shown with `show_user`

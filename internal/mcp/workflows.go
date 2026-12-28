@@ -179,7 +179,11 @@ func (s *server) runWorkflow(ctx context.Context, c *orgapi.Client, args map[str
 	}
 	// A workflow runs elsewhere in the organisation, not on a connection a value came from, so no
 	// placeholder is filled in: the inputs carry only what the user gave in clear.
-	if _, stopped := s.table.RevealFor(given, "", nil); len(stopped) > 0 {
+	_, stopped := s.table.RevealFor(given, "", nil)
+	for _, tok := range s.unknownPlaceholders(masking.Tokens(compactJSON(given))) {
+		stopped = append(stopped, masking.Stopped{Token: tok})
+	}
+	if len(stopped) > 0 {
 		return s.refusedWorkflow(stopped), nil
 	}
 	revealed := given

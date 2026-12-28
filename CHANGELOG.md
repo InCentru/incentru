@@ -4,6 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **An AI tool hears at once that it made up a placeholder.** A change, a task or a workflow whose input holds one that
+  incentru never gave in the session, such as `[email 99]`, is refused before you are asked to approve it. A page for you
+  is still kept, and the AI tool is told what you will see in brackets, also for made-up kinds such as
+  `[order_number 1]`. Other text in square brackets stays allowed in a change.
+
 ## 0.4.3 — 2026-12-28
 
 This version makes changes more careful. incentru stops an AI tool that sends the number in a placeholder instead of the

@@ -13,6 +13,7 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -862,6 +863,51 @@ func aiTool(client string) string {
 	return client
 }
 
+// pagePlaceholder matches text shaped like a placeholder of any kind, such as "[order_number 1]".
+var pagePlaceholder = regexp.MustCompile(`\[[\pL_][\pL\pN_]* \d+(?: part \d+)?\]`)
+
+// pagePlaceholders returns what in a page is a placeholder or shaped like one. The text of a
+// Markdown link, as in "[Order 5](https://example.org)", is not: the page shows it without brackets.
+func pagePlaceholders(text string) []string {
+	tokens := masking.Tokens(text)
+	for _, at := range pagePlaceholder.FindAllStringIndex(text, -1) {
+		if !strings.HasPrefix(text[at[1]:], "(") {
+			tokens = append(tokens, text[at[0]:at[1]])
+		}
+	}
+	return tokens
+}
+
+// unknownPlaceholders returns those of tokens that this session never gave, each once.
+func (s *server) unknownPlaceholders(tokens []string) []string {
+	var unknown []string
+	seen := map[string]bool{}
+	for _, tok := range tokens {
+		if _, ok := s.table.Map()[tok]; !ok && !seen[tok] {
+			unknown = append(unknown, tok)
+			seen[tok] = true
+		}
+	}
+	return unknown
+}
+
+// checkPlaceholders refuses the input of a change that holds a placeholder this session never gave.
+// Only incentru's own kinds count: other text in square brackets can be part of a note or an article.
+func (s *server) checkPlaceholders(input any) map[string]any {
+	return s.refuseUnknown(masking.Tokens(compactJSON(input)))
+}
+
+// refuseUnknown is the refusal that names the unknown ones of tokens, or nil when there are none.
+func (s *server) refuseUnknown(tokens []string) map[string]any {
+	unknown := s.unknownPlaceholders(tokens)
+	if len(unknown) == 0 {
+		return nil
+	}
+	return refuse("Not run: these placeholders are not from this session: " + strings.Join(unknown, ", ") +
+		". Use only placeholders you received in it, and write a value that arrived in plain text in plain text. " +
+		"Nothing was changed.")
+}
+
 // showUser keeps a text the AI tool wrote with placeholders for the user to read in the Client
 // with the real values, and answers with only the link and the placeholders it does not know.
 func (s *server) showUser(args map[string]any) (any, error) {
@@ -874,14 +920,9 @@ func (s *server) showUser(args map[string]any) (any, error) {
 		return nil, invalid("the text is longer than %d bytes", maxShown)
 	}
 	title = cut(strings.TrimSpace(title), maxTitle, "…")
-	tokens := masking.Tokens(text)
+	tokens := pagePlaceholders(text)
 	known := s.table.Subset(tokens)
-	var unknown []string
-	for _, tok := range tokens {
-		if _, ok := known[tok]; !ok {
-			unknown = append(unknown, tok)
-		}
-	}
+	unknown := s.unknownPlaceholders(tokens)
 	place := s.place("sessions")
 	answer := func(n int) map[string]any {
 		where := "in the app"
@@ -894,7 +935,10 @@ func (s *server) showUser(args map[string]any) (any, error) {
 		where += place
 		msg := "The user can read this with the real values " + where + ". Give them the link."
 		if len(unknown) > 0 {
-			msg += " These placeholders are not from this session and stay as they are: " + strings.Join(unknown, ", ") + "."
+			msg = "The user can read this " + where + ". Give them the link. " +
+				"These are not placeholders from this session, so the user sees them as they are written: " +
+				strings.Join(unknown, ", ") + ". If one stands for a value that arrived in plain text, " +
+				"show the text again with that value in plain text."
 		}
 		return textResult(msg, false)
 	}
@@ -1234,6 +1278,11 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 			return nil, invalid("input must be an object")
 		}
 		input = m
+	}
+	if !t.readOnly {
+		if answer := s.checkPlaceholders(input); answer != nil {
+			return answer, nil
+		}
 	}
 	if err := checkInput(t, input); err != nil {
 		return nil, err

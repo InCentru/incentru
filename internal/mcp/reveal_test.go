@@ -5,6 +5,7 @@ package mcp
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -84,13 +85,22 @@ func TestMaskedAnswersCarryAClientLink(t *testing.T) {
 	}
 }
 
+func TestPagePlaceholdersLeaveOutMarkdownLinks(t *testing.T) {
+	got := pagePlaceholders("[Order 5](https://example.org) [email 1] [order_number 1] [comandă 2] [x] [see 3 items]")
+	if want := []string{"[email 1]", "[email 1]", "[order_number 1]", "[comandă 2]"}; !slices.Equal(got, want) {
+		t.Fatalf("got %q", got)
+	}
+}
+
 func TestShowUserKeepsTheTextAndAnswersWithALink(t *testing.T) {
 	cfg, dir, env, w := revealConfig(t, &people{})
 	got := session(t, cfg, initialize,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_crm__find","arguments":{"input":{}}}}`,
-		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"show_user","arguments":{"title":"Plan","text":"Write to [email 1] and [name 77]."}}}`)
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"show_user","arguments":{"title":"Plan","text":"Write to [email 1] and [name 77] about [order_number 1]."}}}`)
 	answer := parts(t, got[3])
-	if len(answer) != 1 || !strings.Contains(answer[0], "#sessions/"+w.ID()+"/2") || !strings.Contains(answer[0], "[name 77]") || strings.Contains(answer[0], "ann@") {
+	if len(answer) != 1 || !strings.Contains(answer[0], "#sessions/"+w.ID()+"/2") ||
+		!strings.Contains(answer[0], "[name 77]") || !strings.Contains(answer[0], "[order_number 1]") ||
+		!strings.Contains(answer[0], "plain text") || strings.Contains(answer[0], "[email 1]") || strings.Contains(answer[0], "ann@") {
 		t.Fatalf("show_user answered %q", answer)
 	}
 	s, _ := reveal.Open(dir, w.ID(), env, time.Hour, nil)
@@ -98,7 +108,7 @@ func TestShowUserKeepsTheTextAndAnswersWithALink(t *testing.T) {
 	if l.Kind != reveal.KindShown || l.Title != "Plan" {
 		t.Fatalf("shown line %+v", l)
 	}
-	if out, filled, _ := reveal.Fill(l.Output, l.Values); out != "Write to ann@example.com and [name 77]." || filled != 1 {
+	if out, filled, _ := reveal.Fill(l.Output, l.Values); out != "Write to ann@example.com and [name 77] about [order_number 1]." || filled != 1 {
 		t.Fatalf("filled %q", out)
 	}
 }
