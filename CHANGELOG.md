@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Hand out a laptop** shows the device and recipient by name when the check can match the
+  Snipe-IT asset tag to a device in the index.
+
 - **`incentru server status` no longer names the wrong version or calls a running service stopped.** Without `sudo` it
   shows the version of the installed program, says so, and tells you to use `sudo` for the version the service runs. On
   a Linux machine without D-Bus, `sudo incentru server status` now sees that the service runs; when systemd can't be

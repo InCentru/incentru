@@ -27,6 +27,7 @@ var (
 	fromStep  = regexp.MustCompile(`^steps\.([A-Za-z0-9_]+)\.out\.([A-Za-z0-9_.]+)$`)
 	// itself matches the fields of a picked person or thing that tell which one it is.
 	itself = regexp.MustCompile(`^(id|login|email|send)$`)
+	refKey = regexp.MustCompile(`(?i)(^|_)(tag|ref)$`)
 	// tellsApart matches the fields that tell which one something is.
 	tellsApart = regexp.MustCompile(`(?i)(^|_|\.)(id|dn|key|tag|ref|number|login|email|username|slug|sys_id|primaryEmail)$`)
 )
@@ -63,7 +64,7 @@ func (e *Engine) namesFor(p *Plan, s *System, cs contract.Step, item any, in map
 			name = p.Person.name()
 		}
 		if name == "" || name == id {
-			name = nameIn(snap, action.InputProperty(k), in[k])
+			name = nameIn(snap, k, action.InputProperty(k), in[k])
 		}
 		if name != "" && name != id {
 			out[k] = name
@@ -146,10 +147,9 @@ func nameOfItem(x any, snap *index.Snapshot) string {
 // minLoneID is how long an id must be to be looked up without knowing what kind of thing it is.
 const minLoneID = 12
 
-// nameIn is the name in snap of what value v of property p holds, or "". An input that does not
-// say what kind of thing it takes is only looked up by an id too long and mixed to be anything
-// else: order 5 is not a quantity of 5.
-func nameIn(snap *index.Snapshot, p map[string]any, v any) string {
+// nameIn looks up an input by kind when possible. Without a kind, only a tag or
+// reference can match a short Ref. A short id could just be a quantity.
+func nameIn(snap *index.Snapshot, key string, p map[string]any, v any) string {
 	if snap == nil {
 		return ""
 	}
@@ -157,7 +157,9 @@ func nameIn(snap *index.Snapshot, p map[string]any, v any) string {
 		return namesIn(snap)(p, v)
 	}
 	id, _ := v.(string)
-	if len(id) < minLoneID || !strings.ContainsFunc(id, unicode.IsLetter) {
+	byID := len(id) >= minLoneID && strings.ContainsFunc(id, unicode.IsLetter)
+	byRef := id != "" && refKey.MatchString(key)
+	if !byID && !byRef {
 		return ""
 	}
 	name, n := "", 0
@@ -167,17 +169,17 @@ func nameIn(snap *index.Snapshot, p map[string]any, v any) string {
 		}
 	}
 	for _, a := range snap.Accounts {
-		if a.ID == id {
+		if byID && a.ID == id {
 			add(cmp.Or(a.Name, a.Email, a.Login))
 		}
 	}
 	for _, g := range snap.Groups {
-		if g.ID == id {
+		if byID && g.ID == id || byRef && g.Ref == id {
 			add(g.Name)
 		}
 	}
 	for _, r := range snap.Records {
-		if r.ID == id {
+		if byID && r.ID == id || byRef && r.Ref == id {
 			add(r.Title)
 		}
 	}
@@ -196,7 +198,7 @@ func NamesOf(s *index.Searcher, c Conn, action string, in map[string]any) map[st
 	}
 	out := map[string]string{}
 	for k, v := range in {
-		if n := nameIn(snap, a.InputProperty(k), v); n != "" {
+		if n := nameIn(snap, k, a.InputProperty(k), v); n != "" {
 			out[k] = n
 		}
 	}

@@ -51,9 +51,28 @@ func TestAnIdWithoutAKindIsOnlyNamedWhenItCanBeNothingElse(t *testing.T) {
 	snap := &index.Snapshot{Accounts: []index.Account{{ID: long, Name: "Felix Novak"}, {ID: "12", Name: "Mei Chen"}, {ID: "123456789012", Name: "Hana Sato"}},
 		Records: []index.Record{{ID: "twice-the-same-id", Title: "One"}, {ID: "twice-the-same-id", Title: "Two"}}}
 	for v, want := range map[string]string{long: "Felix Novak", "12": "", "123456789012": "", "twice-the-same-id": ""} {
-		if got := nameIn(snap, nil, v); got != want {
+		if got := nameIn(snap, "id", nil, v); got != want {
 			t.Errorf("%s: %q, want %q", v, got, want)
 		}
+	}
+}
+
+func TestNamesByReferenceWithoutAKind(t *testing.T) {
+	snap := &index.Snapshot{
+		Records: []index.Record{{ID: "113", Ref: "LAP-0013", Title: "Spare laptop 1"}},
+		Groups:  []index.Group{{ID: "7", Ref: "sales", Name: "Sales"}},
+	}
+	for key, want := range map[string]string{"asset_tag": "Spare laptop 1", "asset_id": "", "note": ""} {
+		if got := nameIn(snap, key, nil, "LAP-0013"); got != want {
+			t.Errorf("%s: got %q, want %q", key, got, want)
+		}
+	}
+	if got := nameIn(snap, "group_ref", nil, "sales"); got != "Sales" {
+		t.Errorf("group reference: %q", got)
+	}
+	snap.Groups[0].Ref = "LAP-0013"
+	if got := nameIn(snap, "asset_tag", nil, "LAP-0013"); got != "" {
+		t.Errorf("ambiguous tag: %q", got)
 	}
 }
 
