@@ -197,3 +197,46 @@ func TestBesideMarks(t *testing.T) {
 		t.Errorf("back %q", out)
 	}
 }
+
+// A value read besides those the task changes is passed over only when it is the same one.
+func TestBesideCoveredValues(t *testing.T) {
+	val := func(s string) besideValue { return besideValue{Text: s} }
+	changed := besideCell{Field: "Name", Start: val("Mei Chen"), Script: val("Mei Chen-Berg")}
+	still := besideCell{Field: "Name", Start: val("Mei Chen"), Script: val("Mei Chen")}
+	for name, c := range map[string]struct {
+		cell  besideCell
+		extra besideExtra
+		want  bool
+	}{
+		"the same value":              {changed, besideExtra{Name: "profile name", Start: val("Mei Chen"), Now: val("Mei Chen-Berg")}, true},
+		"another name for it":         {changed, besideExtra{Name: "title", Start: val("M."), Now: val("Mei Chen-Berg")}, true},
+		"another field":               {changed, besideExtra{Name: "manager name", Start: val("Ines Duarte"), Now: val("Hana Sato")}, false},
+		"another field, none changed": {still, besideExtra{Name: "manager name", Start: val("Ines Duarte"), Now: val("Hana Sato")}, false},
+		"in other words":              {besideCell{Field: "Active", Start: val("yes"), Script: val("no")}, besideExtra{Name: "user active", Start: val("true"), Now: val("false")}, true},
+	} {
+		s := &besideSeen{covered: map[string][]besideCell{"c1": {c.cell}}}
+		if got := s.covers(besideEntry{}, "c1", c.extra); got != c.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
+func TestBesideWhatSystemsCount(t *testing.T) {
+	for _, c := range []struct {
+		name, start, now string
+		want             bool
+	}{
+		{"comment_count", "4", "5", true},
+		{"version", "11", "12", true},
+		{"quota", "10", "20", false},
+		{"account", "10", "20", false},
+		{"enabled", "true", "false", false},
+		{"expires", "2026-01-01", "2027-01-01", false},
+		{"version", "11", "beta", false},
+		{"department", "", "12", false},
+	} {
+		if got := besideAlong(besideExtra{Name: c.name, Start: besideValue{Text: c.start}, Now: besideValue{Text: c.now}}); got != c.want {
+			t.Errorf("%s %s to %s: %v", c.name, c.start, c.now, got)
+		}
+	}
+}

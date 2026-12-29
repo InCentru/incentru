@@ -166,6 +166,9 @@ func (h *besideHead) stopped(why *i18n.Msg) {
 		h.State = BesideFailed
 	} else {
 		h.State = BesideWaiting
+		// How it ended before says nothing of the comparison that stopped.
+		h.Verdict, h.BesideCounts, h.Finished = "", BesideCounts{}, time.Time{}
+		h.Groups, h.Into, h.Marks, h.Raw, h.Rows = nil, nil, "", "", 0
 	}
 }
 
@@ -286,6 +289,29 @@ func (e *Engine) DropBeside(ctx context.Context, id string) error {
 		return err
 	}
 	besideFiles{e.cfg.Store}.drop(id)
+	return nil
+}
+
+// DeleteOwn deletes one of the person's own tasks, by its id without the prefix, with what its
+// comparisons read.
+func (e *Engine) DeleteOwn(ctx context.Context, id string) error {
+	if err := e.cfg.Own.Delete(id); err != nil || e.cfg.Store == nil {
+		return err
+	}
+	for _, h := range e.cfg.Store.besidesOf(PrefixOwn + id) {
+		e.mu.Lock()
+		job := e.besides[h.ID]
+		e.mu.Unlock()
+		if job != nil {
+			job.cancel()
+			select {
+			case <-job.over:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+		besideFiles{e.cfg.Store}.drop(h.ID)
+	}
 	return nil
 }
 

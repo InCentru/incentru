@@ -258,7 +258,7 @@ func (o *nodeOps) DeleteOwnTask(ctx context.Context, id string) error {
 			}
 		}
 	}
-	return ownTaskProblem(ctx, e.Own().Delete(id))
+	return ownTaskProblem(ctx, e.DeleteOwn(ctx, id))
 }
 
 func (o *nodeOps) OwnTaskFromRuns(ctx context.Context, runs []string) (client.OwnTask, error) {

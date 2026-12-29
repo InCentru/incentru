@@ -4931,6 +4931,7 @@
   "few": "%d elemente pe care condițiile sarcinii le lasă deoparte nu au fost verificate.",
   "other": "%d de elemente pe care condițiile sarcinii le lasă deoparte nu au fost verificate."
  },
+ "Only the column that names a row was compared. Say which of the script's columns goes with which of the task's.": "S-a comparat numai coloana care numește un rând. Spune care coloană a scriptului corespunde cu care coloană a sarcinii.",
  "The task was changed after you pressed Before.": "Sarcina s-a modificat după ce ai apăsat Înainte.",
  "Before was pressed more than a day ago, so others may have changed something since.": "Înainte a fost apăsat acum mai bine de o zi, deci e posibil ca alții să fi modificat ceva de atunci.",
  "Some values were still changing: read again right after, they were different.": "Unele valori încă se modificau: citite din nou imediat după, erau diferite.",

@@ -121,6 +121,23 @@ func TestBesideKeepsItsValuesSealedAndForAWeek(t *testing.T) {
 	if _, err := e.GetBeside(t.Context(), id); !errors.Is(err, ErrNotFound) {
 		t.Error(err)
 	}
+
+	id = startBefore(t, e)
+	if err := e.DeleteOwn(t.Context(), "x"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, Dir, besideDir, id)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the task is deleted and the values are still there: %v", err)
+	}
+}
+
+func TestBesideStoppedHasNoOldResult(t *testing.T) {
+	h := &besideHead{}
+	h.State, h.Verdict, h.BesideCounts, h.Rows = BesideChecking, BesideSame, BesideCounts{Of: 1, Same: 1}, 3
+	h.stopped(nil)
+	if h.State != BesideWaiting || h.Verdict != "" || h.Of != 0 || h.Rows != 0 {
+		t.Errorf("%+v", h)
+	}
 }
 
 func TestBesideWhatIsFine(t *testing.T) {
