@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/InCentru/incentru/internal/strictjson"
 )
 
 type vecSigned struct {
@@ -267,11 +269,11 @@ func TestStrict(t *testing.T) {
 		"\xef\xbb\xbf{}",
 		"{\"a\":\"\xff\"}",
 	} {
-		if _, err := parseObject([]byte(s), "test"); err == nil {
+		if _, err := strictjson.Parse([]byte(s), "test"); err == nil {
 			t.Errorf("accepted %q", s)
 		}
 	}
-	if _, err := parseObject([]byte(` {"a":[1,-2,{"b":null}],"c":true} `), "test"); err != nil {
+	if _, err := strictjson.Parse([]byte(` {"a":[1,-2,{"b":null}],"c":true} `), "test"); err != nil {
 		t.Error(err)
 	}
 	if _, err := Base64("YWJj\nZA=="); err == nil {

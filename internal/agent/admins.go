@@ -67,6 +67,7 @@ func (a *Agent) onAdminKeys(m *agentv2.AdminKeys) {
 	}
 	a.adminsMu.Unlock()
 	a.sendAdminKeysStatus()
+	a.retryRules()
 }
 
 // adoptLocked verifies chain from pin and, when it moves the head, saves the new state before
@@ -113,6 +114,7 @@ func (a *Agent) Trust(fp string) (string, error) {
 	defer func() {
 		a.adminsMu.Unlock()
 		a.sendAdminKeysStatus()
+		a.retryRules()
 	}()
 	if a.admins.last == nil {
 		return "", errors.New("InCentru Cloud hasn't sent the administrators' keys yet: try again once the node is connected")
