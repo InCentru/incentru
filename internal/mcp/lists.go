@@ -517,7 +517,7 @@ func (s *server) readMore(e *activity.Entry, args map[string]any) (any, error) {
 	s.rememberIDs(conn.ID, out)
 	res := textResult(compactJSON(out), false)
 	v.action = toolReadMore
-	s.countNote(res, conn, v, read.rep)
+	s.hiddenNote(res, conn, v, read.rep)
 	res[readKey] = read
 	return res, nil
 }

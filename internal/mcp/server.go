@@ -1534,7 +1534,7 @@ func (s *server) run(ctx context.Context, conn *local.Connection, t *agentv2.Tas
 		if empty {
 			s.missed(res, conn, v)
 		}
-		s.countNote(res, conn, v, rep)
+		s.hiddenNote(res, conn, v, rep)
 		return withRead(res)
 	}
 	text, held, rep := s.failure(conn, t.GetTaskId(), r, detail)

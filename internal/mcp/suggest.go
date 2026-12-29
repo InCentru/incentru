@@ -94,7 +94,8 @@ func (s *server) offer(c local.Connection, field, moment, action, why string) st
 		s.offered = map[fieldRef]bool{}
 	}
 	s.offered[f] = true
-	again := s.noted[f] && (moment == "count" || moment == "not_found") // the result says enough by itself
+	// A result is of use without the note. A refusal and an answer to ask_to_see always say it.
+	again := s.noted[f] && action != toolAsk && moment != "pick" && moment != "job"
 	if s.noted == nil {
 		s.noted = map[fieldRef]bool{}
 	}
@@ -304,11 +305,25 @@ func (s *server) refresh() {
 	}
 }
 
-func (s *server) countNote(res map[string]any, c *local.Connection, v view, rep masking.Report) {
+// hiddenNote says that a field the AI tool counted by, or asked for by name, is hidden. Of the fields
+// asked for by name it takes one that an AI tool needs most, so that a session keeps its two
+// suggestions for what matters.
+func (s *server) hiddenNote(res map[string]any, c *local.Connection, v view, rep masking.Report) {
 	// Booleans and nulls pass through masking unchanged and have no tally.
 	if v.countBy != "" && rep.Fields[v.countBy] != nil {
 		if note := s.offer(*c, v.countBy, "count", v.action, ""); note != "" {
 			addNote(res, note)
+		}
+		return
+	}
+	for _, need := range masking.NeededMost {
+		for _, name := range v.fields {
+			if got := rep.Fields[name]; strings.EqualFold(name, need) && got != nil && got.Hidden > 0 {
+				if note := s.offer(*c, name, "asked", v.action, ""); note != "" {
+					addNote(res, note)
+					return
+				}
+			}
 		}
 	}
 }

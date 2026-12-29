@@ -146,3 +146,21 @@ func TestAnAnswerSaysOnceThatAFieldIsHidden(t *testing.T) {
 		t.Fatal(first, second, *entries)
 	}
 }
+
+func TestAskingForAHiddenFieldByNameSaysSo(t *testing.T) {
+	cfg, _, j, _ := jobConfig(t)
+	j.users = []any{map[string]any{"status": "active", "registered": "2020-01-01", "username": "ann"}}
+	entries := collectSuggestions(&cfg)
+	got := session(t, cfg, initialize,
+		call(2, "read_site__list_users", `{"fields":["username","registered"]}`),
+		call(3, "read_site__list_users", `{"fields":["registered","status"]}`),
+		call(4, "read_site__list_users", `{"fields":["status"]}`))
+	for i, want := range map[float64]bool{2: false, 3: true, 4: false} {
+		if out := compactJSON(got[i]); strings.Contains(out, "privacy/site:status") != want || strings.Contains(out, "privacy/site:registered") {
+			t.Fatal(i, out)
+		}
+	}
+	if len(*entries) != 2 || (*entries)[0].Moment != "asked" || (*entries)[0].Field != "status" {
+		t.Fatal(*entries)
+	}
+}
