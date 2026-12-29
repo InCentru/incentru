@@ -38,7 +38,6 @@
 </section>
 
 <style>
-  .welcome{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--border);border-radius:14px}
-  h3{font-size:17px;font-weight:600}
-  textarea{width:100%;min-height:220px}
+  .welcome{display:flex;flex-direction:column;gap:7px;max-width:720px}
+  textarea{min-height:200px}
 </style>

@@ -234,7 +234,7 @@ test("a thing's page links to the person it points at", async () => {
   app.route = { name: "thing", arg: ticket.ref, hash: `#thing/${ticket.ref}` };
   client({ [`/api/things/${ticket.ref}`]: { ...ticket, label: "Tickets", facts: [{ label: "Priority", value: "High" }], links: [{ label: "Requester", items: people.items, values: [] }], things: [], noticed: [] } });
   const page = await show(Thing);
-  expect(page.querySelector("header")!.textContent).toContain("Tickets · Helpdesk");
+  expect(page.querySelector(".lead")!.textContent).toContain("Tickets · Helpdesk");
   expect(page.textContent).toContain("High");
   expect(page.querySelector(".list a")!.getAttribute("href")).toBe(`#person/${priya.id}`);
 });
@@ -263,8 +263,8 @@ test("the first run starts with three choices, and a quick start asks what you l
   const page = await show(FirstRun);
   expect(page.querySelector("h1")!.textContent).toBe("Look after all your systems from one place.");
   const choices = [...page.querySelectorAll<HTMLElement>(".choices > *")];
-  expect(choices.map((c) => c.querySelector(".name")!.textContent)).toEqual(["Quick start", "Try it on a made-up company first", "Bring my setup from another computer"]);
-  choices[0].click();
+  expect(choices.map((c) => c.querySelector(".name")!.textContent)).toEqual(["3 questions, about 2 minutes.", "Try it on a made-up company first", "Bring my setup from another computer"]);
+  choices[0].querySelector("button")!.click();
   flushSync();
   expect(page.querySelector("h1")!.textContent).toBe("What do you look after?");
   expect(page.textContent).toContain("Question 1 of 3");
@@ -363,7 +363,7 @@ const open = async (f: ReturnType<typeof form>, from = "", plan: object = {}) =>
 
 test("something that only looks has its form and its results on one page", async () => {
   const page = await open(form({}), "#connections/Shop");
-  expect(page.querySelector("a.back")!.textContent).toBe("Back to Shop");
+  expect(page.querySelector("header a")!.textContent).toBe("Shop");
   expect(page.querySelector(".steps")).toBeNull();
   expect(page.textContent).not.toContain("When?");
   page.querySelector<HTMLInputElement>("#in-id")!.focus();

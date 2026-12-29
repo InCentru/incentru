@@ -16,9 +16,9 @@
   import Button from "../parts/Button.svelte";
   import ChangeFields from "../parts/ChangeFields.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
-  import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import TaskLook from "../parts/TaskLook.svelte";
+  import Slab from "../parts/Slab.svelte";
   import Things from "../parts/Things.svelte";
 
   const id = app.route.arg || "";
@@ -103,11 +103,10 @@
   {/if}
 {/snippet}
 
-<a class="back" href={approvalsOnly() ? "#approvals" : "#activity"}><Icon name="back" size={18} />{approvalsOnly() ? t("Waiting for you") : t("All activity")}</a>
 
 {#if d}
   {@const c = d}
-  <PageHeader title={sentence(c)} line={(forWhom(c) && forWhom(c) + " · ") + (c.connection ? t("Asked by {tool} · {system}", { tool: who(c), system: c.connection }) : t("Asked by {tool}", { tool: who(c) }))} />
+  <PageHeader key back={{ href: approvalsOnly() ? "#approvals" : "#activity", label: approvalsOnly() ? t("Waiting for you") : t("Activity") }} title={sentence(c)} line={forWhom(c)} />
 
   <dl class="facts">
     <div><dt>{t("Asked by")}</dt><dd>{who(c)}</dd></div>
@@ -146,13 +145,16 @@
     <section class="panel">
       <h2>{c.task ? t("Steps of the task") : tn(c.steps.length, "{n} change", "{n} changes")}</h2>
       {#if c.task}<p class="quiet">{c.task}</p>{/if}
-      <ol>
+      <ol class="steplist">
         {#each c.steps as p, i (i)}
           <li>
+            <Slab state={c.state === "pending" ? "wait" : c.state === "rejected" || c.state === "expired" ? "dim" : "done"} />
+            <div class="step">
             <p><strong>{p.summary || ""}</strong></p>
             <ChangeFields rows={p.rows} />
             {#if p.read_failed}<p class="quiet">{t("incentru couldn’t read the current values, so only the new ones are shown.")}</p>{/if}
             {@render undoLine(p)}
+            </div>
           </li>
         {/each}
       </ol>
@@ -199,7 +201,7 @@
     {#if declining}
       <section class="panel">
         <label for="decline-reason">{t("Tell your AI tool why (optional)")}</label>
-        <textarea id="decline-reason" class="area" rows="3" maxlength="500" placeholder={t("For example: not this person, the other Priya.")} bind:value={reason}></textarea>
+        <textarea id="decline-reason" class="in area" rows="3" maxlength="500" placeholder={t("For example: not this person, the other Priya.")} bind:value={reason}></textarea>
         <p class="quiet">{t("Your AI tool reads this. If you name someone it only knows by a stand-in, it reads the stand-in, not the name.")}</p>
         <div class="buttons">
           <Button disabled={busy} onclick={() => choose("reject")}>{t("Decline")}</Button>
@@ -216,7 +218,7 @@
     <p>{outcome(c)}</p>
   {/if}
 
-  <details class="panel">
+  <details class="fold">
     <summary>{t("The request in full")}</summary>
     <div class="parts">
       <h3>{t("What your AI tool sent")}</h3>
@@ -242,26 +244,16 @@
 {/if}
 
 <style>
-  .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;color:var(--text-2);font-size:15px;text-decoration:none}
-  .back:hover{color:var(--text)}
-  .facts{display:grid;gap:10px 32px;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));margin:0}
-  .facts div{display:flex;flex-direction:column;gap:2px}
-  dt{color:var(--text-2);font-size:14px}
-  dd{margin:0}
-  h2{font-size:17px;font-weight:600}
-  h3{font-size:14px;font-weight:600;color:var(--text-2)}
-  .panel{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--border);border-radius:14px}
-  .warn{border-color:var(--border-strong);background:var(--surface-2)}
+  .step{grid-column:2/-1;min-width:0;display:flex;flex-direction:column;gap:5px}
+  .facts{display:flex;flex-wrap:wrap;gap:8px 32px}
+  .facts div{display:flex;flex-direction:column}
+  dt{color:var(--t3);font-size:var(--f-2)}
+  h3{color:var(--t2);font-size:var(--f-2)}
+  .warn{padding:12px 14px;border:0;border-radius:var(--r);background:var(--wa-w)}
   .why{white-space:pre-wrap;overflow-wrap:anywhere}
-  ol{display:flex;flex-direction:column;gap:18px;padding-left:20px}
-  li{display:flex;flex-direction:column;gap:8px}
-  .reads{display:flex;flex-direction:column;gap:6px}
-  .reads li{flex-direction:row;justify-content:space-between;gap:12px}
-  .quiet{color:var(--text-2)}
-  .bad{color:var(--bad, var(--text))}
-  .buttons{display:flex;flex-wrap:wrap;gap:12px}
-  .area{width:100%;padding:12px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface-2);color:var(--text);font:inherit;resize:vertical}
-  summary{cursor:pointer;font-weight:500}
-  .parts{display:flex;flex-direction:column;gap:8px;margin-top:12px}
-  pre{margin:0;padding:12px;border-radius:10px;background:var(--surface-2);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .reads{display:flex;flex-direction:column;gap:4px}
+  .reads li{display:flex;justify-content:space-between;gap:8px}
+  .area{max-width:560px}
+  .parts{display:flex;flex-direction:column;gap:6px}
+  pre{padding:8px 10px;border-radius:var(--r);background:var(--btn);font-size:var(--f-2);white-space:pre-wrap;overflow-wrap:anywhere}
 </style>

@@ -20,9 +20,9 @@
 {/if}
 
 <style>
-  dl{margin:0;display:flex;flex-direction:column;gap:8px;font-size:15px}
-  div{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:12px}
-  dt{color:var(--text-2);overflow-wrap:anywhere}
-  dd{margin:0;display:flex;align-items:baseline;gap:8px;min-width:0}
+  dl{margin:0;display:flex;flex-direction:column;gap:7px}
+  div{display:grid;grid-template-columns:minmax(0,130px) minmax(0,1fr);gap:10px}
+  dt{color:var(--t3);overflow-wrap:anywhere}
+  dd{margin:0;display:flex;align-items:baseline;gap:7px;min-width:0}
   dd span:last-child{min-width:0;overflow-wrap:anywhere}
 </style>

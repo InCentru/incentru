@@ -5,14 +5,13 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { t } from "./lib/i18n";
-  import { PARTS, SCREENS } from "./lib/router";
+  import { SCREENS } from "./lib/router";
   import { app, overview, refreshOverview, search, whileOpen } from "./lib/store.svelte";
   import { approvalsOnly, isTheirs, keeps, manages, mayUse, onServer, serverApprovesOnly } from "./lib/target.svelte";
-  import Chip from "./parts/Chip.svelte";
+  import Dialog from "./parts/Dialog.svelte";
   import Gate from "./parts/Gate.svelte";
   import HereOnly from "./parts/HereOnly.svelte";
   import NotForYou from "./parts/NotForYou.svelte";
-  import PausedBar from "./parts/PausedBar.svelte";
   import Rail from "./parts/Rail.svelte";
   import ServerBar from "./parts/ServerBar.svelte";
   import Toast from "./parts/Toast.svelte";
@@ -58,7 +57,6 @@
   import Thing from "./places/Thing.svelte";
 
   const screen = $derived(SCREENS[app.route.name]);
-  const parts = $derived(approvalsOnly() ? undefined : PARTS[screen.place]);
   const waiting = $derived(approvalsOnly() ? 0 : overview()?.approvals_pending || 0);
   // What the rules about who may do what leave this person. The settings of this app stay theirs.
   const settings = $derived(app.route.name === "server" || app.route.name === "on" || (app.route.name === "settings" && !onServer()));
@@ -74,17 +72,6 @@
       if (app.route.name !== "home" && !approvalsOnly()) refreshOverview().catch(() => {});
     }),
   );
-
-  // On a narrow screen the chips scroll sideways: the one for this screen must be in sight.
-  let chips = $state<HTMLElement>();
-  $effect(() => {
-    void app.route.name;
-    chips?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
-  });
-
-  // The chip for routines says how many are on, as the tray does.
-  const chip = (name: string, label: string) =>
-    name === "routines" && app.routinesOn ? `${t(label)} · ${app.routinesOn}` : t(label);
 
   function keys(e: KeyboardEvent) {
     if (app.phase !== "in" || approvalsOnly() || e.key.toLowerCase() !== "k" || e.ctrlKey === e.metaKey || e.altKey || e.shiftKey) return;
@@ -113,12 +100,6 @@
     {#if !approvalsOnly()}<Rail />{/if}
     <main id="main" tabindex="-1" bind:this={main}>
       {#if serverApprovesOnly()}<ServerBar />{/if}
-      {#if overview()?.paused && !approvalsOnly() && manages()}<PausedBar />{/if}
-      {#if parts && mayUse()}
-        <nav class="parts" bind:this={chips} aria-label={t(SCREENS[screen.place].title)}>
-          {#each parts as part (part.name)}<Chip label={chip(part.name, part.label)} href={`#${part.name}`} on={part.name === app.route.name || (part.name === "tasks" && (app.route.name === "task" || app.route.name === "run" || app.route.name === "own-task" || app.route.name === "open-task" || app.route.name === "checkups" || app.route.name === "checkup")) || (part.name === "routines" && app.route.name === "routine") || (part.name === "find" && app.route.name === "thing") || (part.name === "people" && (app.route.name === "reviews" || app.route.name === "review"))} />{/each}
-        </nav>
-      {/if}
       {#if !open}<NotForYou title={t(screen.title)} />
       {:else if app.route.name === "home"}<Home />
       {:else if app.route.name === "find"}<Find />
@@ -162,18 +143,14 @@
     </main>
   </div>
 {/if}
+<Dialog />
 <Toast />
 
 <style>
   .app{display:flex;min-height:100vh}
-  main{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:32px;max-width:1280px;padding:40px 48px 56px}
-  .skip{position:absolute;left:12px;top:-80px;z-index:30;padding:14px 20px;border-radius:12px;background:var(--primary);color:var(--on-primary);font-weight:600;text-decoration:none}
+  main{--gap:20px;flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:var(--gap);padding:0 var(--gut) 40px}
+  .skip{position:absolute;left:12px;top:-80px;z-index:30;padding:8px 12px;border-radius:var(--r);background:var(--ac);color:var(--acx);font-weight:500;text-decoration:none}
   .skip:focus{top:12px}
-  .parts{display:flex;flex-wrap:wrap;gap:10px}
-  @media (max-width:900px){main{padding:32px 28px 48px}}
-  @media (max-width:640px){
-    main{gap:26px;padding:24px 16px 104px}
-    .parts{flex-wrap:nowrap;margin:0 -16px;padding:2px 16px;overflow-x:auto;scrollbar-width:none}
-  }
-  :global(body.phone) main{padding-bottom:32px}
+  @media (max-width:640px){main{padding-bottom:84px}}
+  :global(body.phone) main{padding-bottom:28px}
 </style>

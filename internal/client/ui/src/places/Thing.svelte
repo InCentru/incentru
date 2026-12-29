@@ -11,7 +11,6 @@
   import type { FindItem, TaskRun, ThingView } from "../lib/types";
   import { when } from "../lib/when";
   import { keeps } from "../lib/target.svelte";
-  import Back from "../parts/Back.svelte";
   import Facts from "../parts/Facts.svelte";
   import Gone from "../parts/Gone.svelte";
   import Lately from "../parts/Lately.svelte";
@@ -77,7 +76,6 @@
   });
 </script>
 
-<Back />
 {#if error}
   <Gone title={t("Details")} {error} />
 {:else}
@@ -113,7 +111,7 @@
 {/if}
 
 <style>
-  .facts{padding:20px 22px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+  .facts{padding:0}
   li{overflow-wrap:anywhere}
-  p{color:var(--text-2);font-size:14px}
+  p{color:var(--t2);font-size:var(--f-2)}
 </style>

@@ -9,5 +9,5 @@
 <p class="error" role="alert">{text}</p>
 
 <style>
-  .error{padding:14px 18px;border:1px solid var(--bad);border-radius:12px;color:var(--bad);font-size:15px;overflow-wrap:anywhere}
+  .error{padding:9px 12px;border-radius:var(--r);background:var(--ba-w);color:var(--ba);overflow-wrap:anywhere;animation:ic-in var(--in) var(--ease) both}
 </style>

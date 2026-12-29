@@ -168,7 +168,7 @@
       <h2>{found.says}</h2>
       <p class="dim">{found.moved ? t("It sent incentru on to {address}, so that address is used.", { address: found.address }) : found.address}</p>
     </div>
-    <ul>
+    <ul class="lines">
       {#each found.systems as s (s.key)}
         {@const done = added[s.key]}
         {@const how = way(s)}
@@ -176,7 +176,7 @@
           {#if how !== "form" && !s.have && !done}
             <input type="checkbox" id="found-{s.key}" checked={picked.includes(s.key)} disabled={busy} onchange={() => toggle(s.key)} />
           {/if}
-          <Mark url={s.logo} label={s.name} size={48} />
+          <Mark url={s.logo} label={s.name} />
           <div class="about">
             <label for="found-{s.key}">{s.name}</label>
             {#if done}
@@ -203,21 +203,16 @@
       <SignInWait system={waiting.system} onstop={() => waiting?.stop.abort()} />
     {/if}
     {#if canAdd}
-      <div><Button kind="primary" size="large" disabled={busy || !(next.now.length + next.approve.length)} onclick={add}>{busy ? t("Working…") : pressWords(next)}</Button></div>
+      <div><Button kind="primary" disabled={busy || !(next.now.length + next.approve.length)} onclick={add}>{busy ? t("Working…") : pressWords(next)}</Button></div>
     {/if}
   {/if}
 </section>
 
 <style>
-  .found{display:flex;flex-direction:column;gap:20px;padding:24px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .says{display:flex;flex-direction:column;gap:4px}
-  h2{margin:0;font-size:21px;line-height:1.3;font-weight:600}
-  p{margin:0}
-  .dim{color:var(--text-2);font-size:15px;overflow-wrap:anywhere}
-  ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-  li{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:14px 0;border-top:1px solid var(--border)}
-  input{width:20px;height:20px;margin:0;accent-color:var(--primary)}
-  .about{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:15px;color:var(--text-2)}
-  .about p{display:flex;align-items:baseline;gap:8px;overflow-wrap:anywhere}
-  label{font-size:17px;font-weight:600;color:var(--text)}
+  .found{display:flex;flex-direction:column;gap:12px}
+  .says{display:flex;flex-direction:column;gap:2px}
+  .dim{color:var(--t2);overflow-wrap:anywhere}
+  .about{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:1px;color:var(--t2)}
+  .about p{display:flex;align-items:baseline;gap:6px;overflow-wrap:anywhere}
+  label{font-weight:500;color:var(--t1)}
 </style>

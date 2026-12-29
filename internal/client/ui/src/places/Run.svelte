@@ -15,7 +15,6 @@
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
-  import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import MadePasswords from "../parts/MadePasswords.svelte";
   import RunSteps from "../parts/RunSteps.svelte";
@@ -104,7 +103,6 @@
   }
 </script>
 
-<a class="back" href="#tasks"><Icon name="back" size={18} />{t("All tasks")}</a>
 
 {#if run}
   <PageHeader title={run.title} line={run.summary} />
@@ -155,12 +153,8 @@
 {/if}
 
 <style>
-  .problem{display:flex;align-items:center;gap:8px;color:var(--text-2);font-size:14px}
-  .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;color:var(--text-2);font-size:15px;text-decoration:none}
-  .back:hover{color:var(--text)}
-  .facts{display:grid;gap:10px 32px;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));margin:0}
-  .facts div{display:flex;flex-direction:column;gap:2px}
-  dt{color:var(--text-2);font-size:14px}
-  dd{display:flex;align-items:center;gap:8px;margin:0}
-  .confirm{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2)}
+  .facts{display:flex;flex-wrap:wrap;gap:8px 32px}
+  .facts div{display:flex;flex-direction:column}
+  dt{color:var(--t3);font-size:var(--f-2)}
+  dd{display:flex;align-items:center;gap:6px}
 </style>

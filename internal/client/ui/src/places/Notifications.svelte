@@ -12,7 +12,6 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Reach from "../parts/Reach.svelte";
-  import ToSettings from "../parts/ToSettings.svelte";
 
   interface Machine { client_host: string }
   interface Addresses { addresses?: string[]; approval_devices?: number }
@@ -89,7 +88,6 @@
   }
 </script>
 
-<ToSettings />
 <PageHeader title={t("How to reach you")} line={t("Choose how you hear about what can't wait, and about the rest.")} />
 
 {#if error}
@@ -158,14 +156,12 @@
 {/snippet}
 
 <style>
-  .panel{display:flex;flex-direction:column;align-items:flex-start;gap:16px;max-width:760px;padding:20px 24px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .panel p{max-width:65ch;margin:0}
-  h2{font-size:20px;font-weight:600}
-  .quiet{color:var(--text-2);font-size:15px}
-  .row{display:flex;flex-wrap:wrap;gap:12px;width:100%}
-  .row :global(.in){flex:1 1 240px;width:auto}
-  .link{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
-  .url{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
-  code{font-family:var(--mono);font-size:15px;overflow-wrap:anywhere}
-  .count strong{font-weight:600}
+  img{width:200px;height:200px;border-radius:var(--r)}
+  .panel{align-items:flex-start;max-width:760px}
+  .panel p{max-width:75ch}
+  .row{display:flex;flex-wrap:wrap;gap:6px;width:100%;max-width:460px}
+  .row :global(.in){flex:1 1 200px;width:auto}
+  .link{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+  .url{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  code{overflow-wrap:anywhere}
 </style>

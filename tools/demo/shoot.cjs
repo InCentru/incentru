@@ -31,16 +31,15 @@ const { HOME_SHOT: homeShot, HOME_APPROVAL: homeApproval, HOLD: hold } = process
     await page.waitForTimeout(800); // let the chat settle
     await page.screenshot({ path: out });
     if (review) {
-      const panel = page.locator("details.rv");
+      const panel = page.locator("details.seen");
       if (!(await panel.evaluate((d) => d.open))) await panel.locator(":scope > summary").click();
       await panel.evaluate((d) => d.scrollIntoView({ block: "start" }));
       await page.waitForTimeout(300);
       await page.screenshot({ path: review });
       if (reviewChange) {
-        await panel.locator("details.rv-sys").first().evaluate((d) => { d.open = true; });
-        await panel.locator(".rv-row button", { hasText: "Change" }).first().click();
-        await panel.locator(".rv-menu button", { hasText: "Always hide this" }).click();
-        await panel.locator(".rv-menu").scrollIntoViewIfNeeded();
+        await panel.locator("details.sys").first().evaluate((d) => { d.open = true; });
+        await panel.locator(".field button", { hasText: "Change it" }).first().click();
+        await panel.getByRole("menu").scrollIntoViewIfNeeded();
         await page.waitForTimeout(300);
         await page.screenshot({ path: reviewChange });
       }

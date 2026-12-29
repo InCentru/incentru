@@ -3,6 +3,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
+  import { sure } from "../lib/sure.svelte";
   import { onMount } from "svelte";
   import { api, get, post } from "../lib/api";
   import { t, tn } from "../lib/i18n";
@@ -57,7 +58,7 @@
     s.reachable ? (s.via === "relay" ? t("Connected over the internet") : t("Connected")) : s.last_seen ? t("Can't reach it, last seen {when}", { when: when(s.last_seen) }) : t("Can't reach it");
 
   async function disconnect(s: PairedServer) {
-    if (!confirm(t("Disconnect from {name}? This app stops reaching it. Nothing changes on the server, and you can connect again with a new code.", { name: s.name }))) return;
+    if (!(await sure(t("Disconnect from {name}? This app stops reaching it. Nothing changes on the server, and you can connect again with a new code.", { name: s.name }), t("Disconnect")))) return;
     busy = s.id;
     try {
       const got = await api<{ servers: PairedServer[] | null }>("DELETE", `/api/servers/${encodeURIComponent(s.id)}`);
@@ -148,15 +149,15 @@
   }
 </script>
 
-<PageHeader title={t("Server and team")} line={t("Run routines day and night on a server, and share one incentru with your team.")} />
+<PageHeader back={place || connecting ? { href: to("server"), label: t("Server and team") } : undefined} title={t("Server and team")} line={t("Run routines day and night on a server, and share one incentru with your team.")} />
 
 {#snippet places()}
-  <ul class="tiles">
+  <ul class="tiles lines">
     {#each PLACE_KEYS as key (key)}
-      <li><a class="tile" href={to("server", key)}>
+      <li><a class="tile whole" href={to("server", key)}>
         <span class="name">{t(PLACES[key].name)}</span>
         <span class="line">{t(PLACES[key].line)}</span>
-        <Icon name="start" size={18} />
+        <Icon name="start" />
       </a></li>
     {/each}
   </ul>
@@ -165,10 +166,9 @@
 {#if place}
   <ServerSetup {place} />
 {:else if connecting}
-  <a class="back" href={to("server")}><Icon name="back" size={18} />{t("Server and team")}</a>
   {#if done}
     <section class="panel" aria-labelledby="done">
-      <h2 id="done"><Dot state="ok" size={12} />{t("Connected to {name}", { name: done.server.name })}</h2>
+      <h2 id="done"><Dot state="ok" />{t("Connected to {name}", { name: done.server.name })}</h2>
       {#if done.systems !== undefined || done.routines !== undefined}
         <p class="quiet">
           {[
@@ -178,7 +178,7 @@
         </p>
       {/if}
       <div class="buttons">
-        <Button kind="primary" size="large" onclick={() => done && view(done.server)}>{t("Open {name}", { name: done.server.name })}</Button>
+        <Button kind="primary" onclick={() => done && view(done.server)}>{t("Open {name}", { name: done.server.name })}</Button>
         <Button onclick={startOver}>{t("Connect to another server")}</Button>
       </div>
       {#if mine && canCopy(done.server) && copying !== "no"}
@@ -195,7 +195,7 @@
         {#if looking}
           <span class="quiet" role="status">{t("Looking for servers on this network…")}</span>
         {:else if nearby.length}
-          <ul class="nearby">
+          <ul class="nearby lines">
             {#each nearby as s (s.address)}
               <li>
                 <span class="about"><strong>{s.name}</strong><span>{s.address}</span></span>
@@ -226,7 +226,7 @@
       </div>
       {#if failed}<ErrorBox text={failed} />{/if}
       <div class="buttons">
-        <Button kind="primary" size="large" type="submit" disabled={!!busy || !address.trim() || !codeComplete(code)}>
+        <Button kind="primary" type="submit" disabled={!!busy || !address.trim() || !codeComplete(code)}>
           {busy === "connect" ? t("Connecting…") : t("Connect")}
         </Button>
       </div>
@@ -238,7 +238,7 @@
   {#if !loaded}
     <p class="quiet" role="status">{t("Loading…")}</p>
   {:else if viewing.servers.length}
-    <ul class="list" aria-label={t("Your servers")}>
+    <ul class="list lines" aria-label={t("Your servers")}>
       {#each viewing.servers as s (s.id)}
         <li>
           <div class="about">
@@ -262,7 +262,7 @@
         </li>
       {/each}
     </ul>
-    <div class="buttons"><Button kind="primary" size="large" href={to("server", "connect")}>{t("Connect to a server")}</Button></div>
+    <div class="buttons"><Button kind="primary" href={to("server", "connect")}>{t("Connect to a server")}</Button></div>
     <section class="another" aria-labelledby="another">
       <h2 id="another">{t("Set up another server")}</h2>
       {@render places()}
@@ -281,7 +281,7 @@
       <strong>{t("InCentru Cloud")}</strong>
       <span>{t("Look after the incentru of every computer and server in your organisation from one place.")}</span>
     </span>
-    <Icon name="start" size={20} />
+    <Icon name="start" />
   </a>
 
   {#if viewing.servers.length}
@@ -308,39 +308,27 @@
 {/if}
 
 <style>
-  .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:-8px 0 -16px;color:var(--text-2);font-size:15px;text-decoration:none}
-  .back:hover{color:var(--text)}
-  .panel{display:flex;flex-direction:column;align-items:flex-start;gap:16px;max-width:760px;padding:28px 32px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .panel p{max-width:65ch}
-  h2{display:flex;align-items:center;gap:12px;font-size:20px;font-weight:600;overflow-wrap:anywhere}
-  .field{display:flex;flex-direction:column;gap:8px;width:100%;max-width:480px}
+  .panel{align-items:flex-start;max-width:760px}
+  .panel p{max-width:75ch}
+  h2{display:flex;align-items:center;gap:7px;overflow-wrap:anywhere}
+  .field{display:flex;flex-direction:column;gap:4px;width:100%;max-width:460px}
   label,.label{font-weight:500}
   .field > :global(button){align-self:flex-start}
-  .nearby{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:12px}
-  .nearby > li{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 16px}
-  .nearby > li + li{border-top:1px solid var(--border)}
+  .nearby{width:100%}
   .nearby .about{flex:1 1 200px}
   .code{font-family:var(--mono);letter-spacing:.04em}
-  .why{max-width:65ch}
-  .another{display:flex;flex-direction:column;gap:14px}
-  .tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr))}
-  .tile{position:relative;display:flex;flex-direction:column;justify-content:center;gap:4px;height:100%;min-height:92px;padding:16px 48px 16px 20px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);text-decoration:none}
-  .tile:hover{border-color:var(--border-strong);background:var(--tile-over)}
-  .tile .name{font-size:17px;font-weight:600}
-  .tile .line{color:var(--text-2);font-size:15px}
-  .tile :global(svg){position:absolute;right:18px;top:50%;translate:0 -50%;color:var(--text-2)}
-  .list{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .list > li{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;padding:18px 24px}
-  .list > li + li{border-top:1px solid var(--border)}
-  .about{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
-  strong{font-size:17px;font-weight:600}
-  .about > span{color:var(--text-2);font-size:15px}
-  .state{display:flex;align-items:center;gap:8px}
-  .row{display:flex;align-items:center;gap:16px;padding:18px 24px;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text);text-decoration:none}
-  .row:hover strong{text-decoration:underline}
-  .row :global(svg){flex:none;color:var(--text-2)}
-  .fold{border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .fold > summary{cursor:pointer;padding:18px 24px;font-size:18px;font-weight:600}
-  .inner{display:flex;flex-direction:column;gap:20px;padding:0 24px 22px}
-  .detail{display:flex;flex-direction:column;gap:10px}
+  .why{max-width:75ch}
+  .another{display:flex;flex-direction:column;gap:7px}
+  .tile .name{font-weight:500}
+  .tile .line{color:var(--t2)}
+  .tile :global(svg){width:14px;height:14px;margin-left:auto;color:var(--t3)}
+  .about{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
+  strong{font-weight:500}
+  .about > span{color:var(--t2);font-size:var(--f-2)}
+  .state{display:flex;align-items:center;gap:7px}
+  .row{display:flex;align-items:center;gap:12px;min-height:var(--row);padding:6px 0;border-block:1px solid var(--ln);color:var(--t1);text-decoration:none}
+  .row:hover strong{color:var(--acl)}
+  .row :global(svg){width:14px;height:14px;color:var(--t3)}
+  .inner{display:flex;flex-direction:column;gap:14px;padding-top:6px}
+  .detail{display:flex;flex-direction:column;gap:8px}
 </style>

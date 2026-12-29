@@ -13,7 +13,6 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import HereOnly from "../parts/HereOnly.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
-  import ToSettings from "../parts/ToSettings.svelte";
 
   interface Part { size: number; count: number }
   interface View {
@@ -196,7 +195,6 @@
   });
 </script>
 
-<ToSettings />
 <PageHeader title={t("Your data")} line={t("What incentru keeps on this computer, and how to move it or delete it.")} />
 
 {#if onServer()}
@@ -281,7 +279,7 @@
         <span class="size">{size(v.other.size)}</span>
       </div>
     {/if}
-    <details><summary>{t("Details")}</summary><p class="quiet mono">{v.state_dir}</p></details>
+    <details class="fold"><summary>{t("Details")}</summary><p class="quiet mono">{v.state_dir}</p></details>
   </section>
 
   <section class="panel" aria-labelledby="move">
@@ -293,7 +291,7 @@
       <input class="in" type="password" autocomplete="new-password" aria-label={t("Passphrase")} placeholder={t("Passphrase")} bind:value={pass} />
       <input class="in" type="password" autocomplete="new-password" aria-label={t("The same passphrase again")} placeholder={t("The same passphrase again")} bind:value={again} />
       <p class="quiet">{t("Keep this passphrase: without it no one can open the file, not even you.")}</p>
-      <div class="buttons"><Button kind="primary" size="large" disabled={!!busy} onclick={exportSetup}>{t("Save your setup")}</Button></div>
+      <div class="buttons"><Button kind="primary" disabled={!!busy} onclick={exportSetup}>{t("Save your setup")}</Button></div>
       {#if exportError}<ErrorBox text={exportError} />{/if}
       {#if exportMsg}<p role="status">{exportMsg}</p>{/if}
     </div>
@@ -325,7 +323,7 @@
           {#if imported}
             <p>{t("Done. Next:")} <a href="#ai-tools">{t("connect your AI tool")}</a></p>
           {:else}
-            <div class="buttons"><Button kind="primary" size="large" disabled={!!busy} onclick={bringIn}>{t("Bring it in")}</Button></div>
+            <div class="buttons"><Button kind="primary" disabled={!!busy} onclick={bringIn}>{t("Bring it in")}</Button></div>
           {/if}
         </div>
       {/if}
@@ -343,31 +341,24 @@
       <p>{t("Before you do, save your setup above if you may want it again.")}</p>
       <div class="buttons"><Button disabled={!!busy || !v.activity.count} onclick={saveActivity}>{t("Save a copy of the activity record")}</Button></div>
       <label class="check"><input type="checkbox" bind:checked={understood} />{t("I understand this can’t be undone")}</label>
-      <div class="buttons"><Button size="large" disabled={!!busy || !understood} onclick={deleteAll}>{t("Delete everything")}</Button></div>
+      <div class="buttons"><Button disabled={!!busy || !understood} onclick={deleteAll}>{t("Delete everything")}</Button></div>
       {#if deleteError}<ErrorBox text={deleteError} />{/if}
     {/if}
   </section>
 {/if}
 
 <style>
-  .panel{display:flex;flex-direction:column;gap:16px;max-width:75ch;padding:20px 24px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .panel.danger{border-color:var(--bad)}
-  h2{margin:0;font-size:20px}
-  h3{margin:0;font-size:16px}
-  .head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-  .part{display:flex;gap:16px;justify-content:space-between;padding-top:14px;border-top:1px solid var(--border)}
-  .what{display:flex;flex-direction:column;gap:6px;min-width:0}
-  .size{color:var(--text-2);white-space:nowrap}
-  .block{display:flex;flex-direction:column;gap:12px}
-  .block + .block{padding-top:16px;border-top:1px solid var(--border)}
-  .quiet{margin:0;color:var(--text-2)}
-  p{margin:0}
-  .mono{font-family:var(--mono);overflow-wrap:anywhere}
-  .buttons{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-  label{display:inline-flex;align-items:center;gap:8px;color:var(--text-2);font-size:15px}
-  .check{color:var(--text)}
-  .in{min-height:44px;padding:0 12px;border:1px solid var(--border-strong);border-radius:10px;background:var(--surface-2);color:var(--text);font:inherit}
-  .in.num{width:110px}
-  ul{margin:0;padding-left:22px}
-  a{color:var(--text)}
+  strong{font-weight:500}
+  .panel{max-width:760px}
+  .head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .part{display:flex;gap:12px;justify-content:space-between;padding-top:9px;border-top:1px solid var(--ln)}
+  .what{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .size{color:var(--t2);white-space:nowrap}
+  .block{display:flex;flex-direction:column;gap:8px;max-width:75ch}
+  .block + .block{padding-top:14px;border-top:1px solid var(--ln)}
+  label{display:inline-flex;align-items:center;gap:7px;color:var(--t2)}
+  .check{color:var(--t1)}
+  .in{width:auto;max-width:360px}
+  .in.num{width:80px}
+  ul{padding-left:16px;list-style:disc}
 </style>

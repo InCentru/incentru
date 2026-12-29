@@ -66,16 +66,12 @@
 {/if}
 
 <style>
-  .note{color:var(--text-2);font-size:14px;font-weight:400}
-  .note a{color:var(--text);text-underline-offset:3px}
-  .in{max-width:480px}
-  .group{display:flex;flex-direction:column;gap:10px}
-  .group + .group{margin-top:14px}
-  h3{font-size:17px;font-weight:600;overflow-wrap:anywhere}
-  h4{margin:0;font-size:15px;font-weight:500;color:var(--text-2)}
-  .sides{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));align-items:start}
-  .side{display:flex;flex-direction:column;gap:8px;min-width:0}
-  .fold{border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .fold > summary{cursor:pointer;padding:16px 20px;font-weight:600}
-  .inner{padding:0 16px 16px}
+  .note{color:var(--t2);font-size:var(--f-2);font-weight:400}
+  .in{max-width:360px}
+  .group{display:flex;flex-direction:column;gap:5px}
+  .group + .group{margin-top:10px}
+  h3{overflow-wrap:anywhere}
+  h4{color:var(--t3);font-size:var(--f-2);font-weight:400}
+  .sides{display:grid;gap:10px 40px;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));align-items:start}
+  .side{display:flex;flex-direction:column;gap:3px;min-width:0}
 </style>

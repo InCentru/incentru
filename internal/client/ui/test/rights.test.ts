@@ -14,8 +14,9 @@ window.scrollTo = () => {};
 let shown: ReturnType<typeof mount> | undefined;
 const asked: string[] = [];
 
-async function open(hash: string, me: Partial<Me>) {
+async function open(hash: string, me: Partial<Me>, paused = false) {
   const a = example();
+  a.overview.paused = paused;
   const answers: Record<string, unknown> = { "/api/me": { scope: "", language: "", ...me }, "/api/overview": a.overview, "/api/connections": a.connections,
     "/api/connectors": [], "/api/index": a.index, "/api/tasks": a.tasks, "/api/clients": [], "/api/runs": [], "/api/routines": [], "/api/routine-findings": [],
     "/api/activity": a.activity, "/api/health": a.health, "/api/demo": { running: false, connections: false }, "/api/ai-job-offer": null };
@@ -82,4 +83,17 @@ test("somebody the rules don't name gets one plain page, and the app's own setti
   await go();
   flushSync();
   expect(document.getElementById("title")?.textContent).toContain("Settings");
+});
+
+test("the bar of a page offers only what they may do", async () => {
+  const seen = () => ["#own-task/new", "#open-task", "#routines"].map((href) => !!document.querySelector(`header.bar a[href="${href}"]`));
+  const resume = () => [...document.querySelectorAll("button")].some((b) => b.textContent === "Resume");
+  await open("#tasks", {}, true);
+  expect([...seen(), resume()]).toEqual([true, true, true, true]);
+  unmount(shown!);
+  await open("#tasks", hers, true);
+  expect([...seen(), resume()]).toEqual([false, false, true, false]);
+  unmount(shown!);
+  await open("#tasks", { rules: true }, true);
+  expect([...seen(), resume()]).toEqual([false, false, false, false]);
 });

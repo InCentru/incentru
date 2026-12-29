@@ -131,7 +131,6 @@
 
 <PageHeader title={t("Add a system")} line={t("What do you want to add?")}>
   <Button href="#add-sites">{t("Add many websites")}</Button>
-  <Button href="#systems">{t("Back to systems")}</Button>
 </PageHeader>
 
 {#if error}<ErrorBox text={error} />{/if}
@@ -139,7 +138,7 @@
 
 <div class="filters">
   <form class="ask" onsubmit={(e) => { e.preventDefault(); if (many(query)) return; if (isAddress) looked = query.trim(); }}>
-    <input class="search" type="search" bind:value={query} oninput={() => (looked = "")} onpaste={paste} placeholder={t("Search, or type an address such as example.org")} aria-label={t("Search systems, or type an address")} autocomplete="off" autocapitalize="off" spellcheck="false" />
+    <input class="in search" type="search" bind:value={query} oninput={() => (looked = "")} onpaste={paste} placeholder={t("Search, or type an address such as example.org")} aria-label={t("Search systems, or type an address")} autocomplete="off" autocapitalize="off" spellcheck="false" />
     {#if isAddress}<Button kind={looked ? "secondary" : "primary"} type="submit">{isEmail ? t("Set up this email") : t("See what is there")}</Button>{/if}
   </form>
   {#if !looked}
@@ -159,10 +158,10 @@
 {:else if isAddress && !shown.length}
   <p class="note">{isEmail ? t("incentru finds the mail servers itself. It asks only the address's own domain and the mail service it names.") : t("incentru reads a few pages at this address to see which systems are there. It asks nobody else.")}</p>
 {:else if loaded}
-  <ul class="rows" aria-label={t("Systems you can add")}>
+  <ul class="rows lines" aria-label={t("Systems you can add")}>
     {#each shown as p (p.key)}
       <li class="row">
-        <Mark url={p.logo} label={p.name} size={48} />
+        <Mark url={p.logo} label={p.name} />
         <div class="about">
           <h2>{p.name}</h2>
           {#if p.line}<p>{p.line}</p>{/if}
@@ -175,13 +174,13 @@
         <div class="buttons">
           {#if p.update}<Button disabled={!!busy} onclick={() => update(p)}>{busy === p.key ? t("Working…") : t("Update")}</Button>{/if}
           {#if p.key === WEBSITE}
-            <Button kind="primary" href={to("connect", WEBSITE)}>{t("Add its address")}</Button>
+            <Button href={to("connect", WEBSITE)}>{t("Add its address")}</Button>
           {:else if p.blocked}
             <!-- Nothing to press: the line above says why. -->
           {:else if !p.here}
             <Button disabled={!!busy} onclick={() => install(p)}>{busy === p.key ? t("Working…") : t("Set up")}</Button>
           {:else if p.signIn}
-            <Button kind="primary" disabled={!!busy} onclick={() => signInNow(p)}>{busy === p.key ? t("Waiting for the sign-in…") : p.signIn}</Button>
+            <Button disabled={!!busy} onclick={() => signInNow(p)}>{busy === p.key ? t("Waiting for the sign-in…") : p.signIn}</Button>
           {:else}
             <Button href={to("connect", p.key)}>{t("Set up")}</Button>
           {/if}
@@ -199,19 +198,16 @@
 </p>
 
 <style>
-  .filters{display:flex;flex-direction:column;gap:14px}
-  .ask{display:flex;flex-wrap:wrap;gap:12px}
-  .search{flex:1 1 300px;min-width:0;box-sizing:border-box;height:56px;padding:0 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2);color:var(--text);font:inherit;font-size:17px}
-  .chips{display:flex;flex-wrap:wrap;gap:10px}
-  .rows{list-style:none;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .row{display:flex;flex-wrap:wrap;align-items:center;gap:16px 20px;padding:18px 24px}
-  .row + .row{border-top:1px solid var(--border)}
-  .about{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:4px;color:var(--text-2);font-size:15px}
-  h2{font-size:17px;font-weight:600;color:var(--text)}
-  .warn{color:var(--warn)}
-  .buttons{display:flex;gap:10px}
-  .none{padding:24px;color:var(--text-2)}
-  .note,.foot{color:var(--text-2);font-size:15px}
-  .foot a{color:var(--text);text-underline-offset:3px;margin-left:6px}
-  @media (max-width:640px){.row{padding:16px}.buttons{width:100%}.buttons :global(.button){flex:1 1 auto}}
+  .filters{display:flex;flex-direction:column;gap:9px}
+  .ask{display:flex;flex-wrap:wrap;gap:8px}
+  .search{flex:1 1 300px;min-width:0;max-width:560px}
+  .chips{display:flex;flex-wrap:wrap;gap:4px}
+  .row{gap:6px 12px}
+  .about{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;color:var(--t2);font-size:var(--f-2)}
+  h2{font-weight:500;color:var(--t1)}
+  .warn{color:var(--wa)}
+  .buttons{display:flex;gap:6px}
+  .none{color:var(--t2)}
+  .note,.foot{color:var(--t2)}
+  .foot a{margin-left:4px}
 </style>

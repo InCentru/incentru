@@ -91,8 +91,6 @@
 </div>
 
 <style>
-  .far{display:flex;flex-direction:column;gap:8px}
-  progress{width:100%;height:8px;accent-color:var(--primary)}
-  .problem{display:flex;align-items:baseline;gap:8px}
-  .confirm{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2)}
+  .far{display:flex;flex-direction:column;gap:6px}
+  progress{width:100%;height:6px}
 </style>

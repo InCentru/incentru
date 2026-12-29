@@ -4,6 +4,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **The app has a new look.** Smaller controls and lists from edge to edge show more of your systems on one screen, in a
+  dark and a light theme.
+  - The box at the top of the menu opens Find from everywhere, and the way back stands before each page's title.
+  - **What your AI gets** stays beside your choices in Privacy, so you see at once what a choice changes.
+  - In an AI session, **Show what the AI saw** changes each real value into its stand-in and back. A session opens with
+    the real values.
+  - Before something is deleted, the app asks in its own window. Escape says no.
+  - On a phone or a tablet, everything you press is large enough for a finger.
 - **Rules about who may do what.** An organisation's administrators can sign [rules](docs/rules.md) that say which person
   or group may look, ask or change in which system, with whose OK and until when. incentru keeps to them in the app, for AI
   tools, in tasks and in routines, also without a connection. What somebody may not use isn't shown to them, and the

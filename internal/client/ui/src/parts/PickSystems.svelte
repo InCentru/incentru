@@ -55,13 +55,12 @@
 </div>
 
 <style>
-  .pick{display:flex;flex-direction:column;gap:16px}
-  .bar{display:flex;flex-wrap:wrap;gap:12px}
-  .bar input{flex:1 1 240px;min-width:0}
-  .clients{display:flex;flex-wrap:wrap;gap:4px 24px;margin:0;padding:0;border:0}
-  .clients legend{margin-bottom:4px;font-size:16px;font-weight:500}
-  label{display:flex;align-items:center;gap:12px;min-height:44px;font-size:16px;cursor:pointer;overflow-wrap:anywhere}
-  ul{display:grid;gap:0 24px;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));max-height:420px;overflow-y:auto;padding:8px 20px;border:1px solid var(--border);border-radius:14px}
-  li.quiet{padding:12px 0}
+  .pick{display:flex;flex-direction:column;gap:8px}
+  .bar{display:flex;flex-wrap:wrap;gap:8px}
+  .bar input{flex:1 1 220px;min-width:0;max-width:420px}
+  .clients{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0;padding:0;border:0}
+  .clients legend{margin-bottom:4px;font-weight:500}
+  label{display:flex;align-items:center;gap:8px;min-height:var(--ctl-s);cursor:pointer;overflow-wrap:anywhere}
+  ul{display:grid;gap:0 16px;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));max-height:360px;overflow-y:auto}
   label span{min-width:0}
 </style>

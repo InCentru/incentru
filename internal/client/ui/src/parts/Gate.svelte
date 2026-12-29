@@ -33,5 +33,5 @@
 </main>
 
 <style>
-  .gate{display:flex;flex-direction:column;gap:20px;max-width:560px;margin:18vh auto 0;padding:0 24px;font-size:18px;line-height:1.6}
+  .gate{display:flex;flex-direction:column;gap:14px;max-width:480px;margin:18vh auto 0;padding:0 16px}
 </style>

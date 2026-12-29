@@ -115,7 +115,7 @@
 
 {#snippet card(s: SystemCard)}
   <Card title={s.name}>
-    {#snippet dot()}<Mark url={s.logo} label={s.connector} size={48} />{/snippet}
+    {#snippet dot()}<Mark url={s.logo} label={s.connector} />{/snippet}
     {#if s.host}<p class="host">{s.host}</p>{/if}
     <p class="state"><Dot state={s.dot} />{s.state}</p>
     {#if s.line}<p class="line">{s.line}</p>{/if}
@@ -147,7 +147,7 @@
 <PageHeader title={t("Systems")} line={t("What incentru looks after. Sign-ins stay encrypted on this computer.")}>
   <ClientPick />
   {#if manages() && (list.length || clients.length)}<Button href="#clients">{t("Clients")}</Button>{/if}
-  {#if manages() && (list.length || clients.length)}<Button kind="primary" size="large" href="#connect">{t("Add a system")}</Button>{/if}
+  {#if manages() && (list.length || clients.length)}<Button kind="primary" href="#connect">{t("Add a system")}</Button>{/if}
 </PageHeader>
 
 {#each new Set([errors.connections, errors.health, errors.index].filter((e) => e !== undefined)) as text (text)}
@@ -159,11 +159,11 @@
 {:else if answers().connections?.length === 0}
   <Empty icon="plug" title={t("No system yet")}>
     <p>{t("Add the first system incentru should look after: a website, a shop, a helpdesk, mail and more.")}</p>
-    {#snippet buttons()}<Button kind="primary" size="large" href="#connect">{t("Add a system")}</Button>{/snippet}
+    {#snippet buttons()}<Button kind="primary" href="#connect">{t("Add a system")}</Button>{/snippet}
   </Empty>
 {:else if many || client()}
   {#if list.length > FEW}
-    <input class="search" type="search" bind:value={query} placeholder={t("Search your systems")} aria-label={t("Search your systems")} autocomplete="off" spellcheck="false" />
+    <input class="in search" type="search" bind:value={query} placeholder={t("Search your systems")} aria-label={t("Search your systems")} autocomplete="off" spellcheck="false" />
   {/if}
   {#if needy.length && !query.trim()}
     <Section id="needs" title={t("Needs you")}>
@@ -175,9 +175,9 @@
   {#each parts as f (f.key)}
     <details class="fold" open={!!query.trim() || parts.length === 1}>
       <summary><span class="what">{f.title}</span> <span class="count">{f.words}</span></summary>
-      <ul>
+      <ul class="lines one">
         {#each f.rows as s (s.name)}
-          <li><a href={to("connections", s.name)}>
+          <li><a class="whole" href={to("connections", s.name)}>
             <Mark url={s.logo} label={s.connector} />
             <span class="name">{s.name}{#if s.host && s.host !== s.name}<span class="host">{s.host}</span>{/if}</span>
             <span class="how"><Dot state={s.dot} />{s.state}</span>
@@ -213,26 +213,17 @@
 {/if}
 
 <style>
-  .list{display:flex;flex-direction:column;gap:12px}
-  .state{display:flex;align-items:center;gap:8px;font-weight:500}
-  .host,.line,.why{color:var(--text-2);font-size:15px}
-  .why a{color:var(--text);text-underline-offset:3px}
-  .search{height:56px;padding:0 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2);color:var(--text);font:inherit;font-size:17px}
-  .fold{border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  summary{padding:18px 24px;cursor:pointer}
-  .what{font-size:17px;font-weight:600}
-  .count{margin-left:10px;font-size:15px;color:var(--text-2)}
-  .fold li{border-top:1px solid var(--border)}
-  .fold li a{display:flex;align-items:center;gap:14px;min-height:56px;padding:8px 24px;text-decoration:none}
-  .fold li a:hover{background:var(--tile-over)}
+  .host,.line,.why{color:var(--t3);font-size:var(--f-2)}
+  .why a{color:var(--t1)}
+  .search{max-width:360px}
+  .what{font-weight:500}
+  .count{color:var(--t3);font-weight:400}
   .name{flex:1 1 0;min-width:0;display:flex;flex-direction:column;font-weight:500;overflow-wrap:anywhere}
-  .name .host{font-weight:400;font-size:14px}
-  .how{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--text-2);white-space:nowrap}
-  .edit{padding:14px 24px;border-top:1px solid var(--border);font-size:15px}
-  .edit a{color:var(--text-2);text-underline-offset:3px}
-  @media (max-width:640px){summary,.fold li a,.edit{padding-left:16px;padding-right:16px}.how{font-size:14px}}
-  .company{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:24px;border:1px dashed var(--border-strong);border-radius:16px}
-  .company div{display:flex;flex-direction:column;gap:6px;flex:1 1 360px}
-  .company h2{font-size:17px;font-weight:600}
-  .company p{color:var(--text-2);font-size:15px}
+  .name .host{font-weight:400;font-size:var(--f-2)}
+  .how{display:flex;align-items:center;gap:7px;color:var(--t2);white-space:nowrap}
+  .edit{padding:7px 0}
+  .edit a{color:var(--t2)}
+  .company{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding-top:16px;border-top:1px solid var(--ln)}
+  .company div{display:flex;flex-direction:column;gap:3px;flex:1 1 360px;max-width:75ch}
+  .company p{color:var(--t2)}
 </style>

@@ -7,6 +7,7 @@
   import { onMount } from "svelte";
   import { get } from "../lib/api";
   import { copyText } from "../lib/copies";
+  import Slab from "../parts/Slab.svelte";
   import { t } from "../lib/i18n";
   import { to } from "../lib/router";
   import { copyFor, MACHINES, type Machine, type Place, PLACES } from "../lib/serverplaces";
@@ -15,7 +16,6 @@
   import Button from "../parts/Button.svelte";
   import Chip from "../parts/Chip.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
-  import Icon from "../parts/Icon.svelte";
 
   let { place }: { place: Place } = $props();
 
@@ -39,7 +39,6 @@
   }
 </script>
 
-<a class="back" href={to("server")}><Icon name="back" size={18} />{t("Server and team")}</a>
 <section class="panel" aria-labelledby="setup">
   <h2 id="setup">{t(PLACES[place].title)}</h2>
   {#if machines.length > 1}
@@ -50,9 +49,10 @@
   {/if}
   {#if error}<ErrorBox text={error} />{/if}
   {#if machine && given}
-    <ol>
+    <ol class="steplist">
       {#each machine.steps as s, i (machine.id + i)}
         <li>
+          <Slab />
           <span>{t(s.text)}</span>
           {#if s.copy}
             {@const text = copyFor(s.copy, given, zone)}
@@ -66,26 +66,19 @@
     </ol>
     {#if machine.untried}<p class="quiet">{t("These steps come from the maker's documentation. We haven't tried them on a real one yet, so a name may differ.")}</p>{/if}
     <div class="buttons">
-      <Button kind="primary" size="large" href={to("server", "connect")}>{t("Connect to it")}</Button>
+      <Button kind="primary" href={to("server", "connect")}>{t("Connect to it")}</Button>
       <a class="guide" href={given.guide} target="_blank" rel="noopener noreferrer">{t("Read the whole guide")}</a>
     </div>
   {/if}
 </section>
 
 <style>
-  .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:-8px 0 -16px;color:var(--text-2);font-size:15px;text-decoration:none}
-  .back:hover{color:var(--text)}
-  .panel{display:flex;flex-direction:column;align-items:flex-start;gap:16px;max-width:760px;padding:28px 32px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  h2{font-size:20px;font-weight:600}
-  p{max-width:65ch}
-  .buttons{align-items:center}
-  .guide{display:inline-flex;align-items:center;min-height:44px}
-  .chips{display:flex;flex-wrap:wrap;gap:10px}
-  ol{list-style:decimal;display:flex;flex-direction:column;gap:18px;width:100%;margin:0;padding-left:24px}
-  li{padding-left:6px;max-width:100%}
-  li > span{display:block;max-width:62ch}
-  .commands{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 20px;margin-top:10px;padding:16px 20px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2)}
-  pre{flex:1 1 280px;min-width:0;margin:0;font-family:var(--mono);font-size:15px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
-  .long{max-height:260px;overflow:auto;font-size:14px;white-space:pre;overflow-wrap:normal}
-  @media (max-width:640px){.panel{padding:22px 18px}}
+  .panel{align-items:flex-start;max-width:760px}
+  p{max-width:75ch}
+  .guide{display:inline-flex;align-items:center;min-height:var(--ctl)}
+  .chips{display:flex;flex-wrap:wrap;gap:4px}
+  li > span{grid-column:2;max-width:75ch}
+  .commands{grid-column:2;display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 14px;margin:6px 0;padding:9px 11px;border-radius:var(--r);background:var(--btn)}
+  pre{flex:1 1 280px;min-width:0;font-size:var(--f-2);line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+  .long{max-height:260px;overflow:auto;white-space:pre;overflow-wrap:normal}
 </style>

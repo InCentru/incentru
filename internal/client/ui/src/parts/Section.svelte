@@ -17,11 +17,9 @@
 </section>
 
 <style>
-  section{display:flex;flex-direction:column;gap:14px;min-width:0}
-  .top{display:flex;align-items:baseline;justify-content:space-between;gap:16px}
-  h2{font-size:20px;font-weight:600}
-  h2{overflow-wrap:anywhere}
-  .note{margin-left:12px;font-size:15px;font-weight:400;color:var(--text-2)}
-  a{font-size:15px;color:var(--text-2);text-underline-offset:3px}
-  a:hover{color:var(--text)}
+  section{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+  .note{margin-left:8px;font-weight:400;color:var(--t3)}
+  a{color:var(--acl);font-weight:500;text-decoration:none}
+  a:hover{text-decoration:underline}
 </style>
