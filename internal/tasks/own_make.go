@@ -647,6 +647,14 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 				in := *list.In
 				in.Step, in.Table, list.In = steps[in.Step], steps[in.Table], &in
 			}
+			for _, side := range []**contract.OwnSide{&list.First, &list.Second} {
+				if *side != nil {
+					x := **side
+					x.Step, x.Table = steps[x.Step], steps[x.Table]
+					x.Formula = values.RenameFormula(x.Formula, renamed)
+					*side = &x
+				}
+			}
 			s.List = &list
 		}
 		s.Choices, s.Input = nil, nil
@@ -680,6 +688,13 @@ func namesSomebody(s contract.OwnStep, own func(any) bool) bool {
 	if s.List != nil && slices.ContainsFunc(s.List.Where, func(w contract.OwnWhere) bool { return own(w.Value) }) {
 		return true
 	}
+	formula := func(text string) bool {
+		f, err := values.ParseFormula(text)
+		return err != nil || slices.ContainsFunc(f.Texts, func(t string) bool { return own(t) })
+	}
+	if s.List != nil && slices.ContainsFunc(s.List.Lists(), func(x contract.OwnSide) bool { return x.Formula != "" && formula(x.Formula) }) {
+		return true
+	}
 	for _, v := range s.Input {
 		if v.Text != "" {
 			parts, _ := values.ParseText(v.Text)
@@ -687,10 +702,8 @@ func namesSomebody(s contract.OwnStep, own func(any) bool) bool {
 				return true
 			}
 		}
-		if v.Formula != "" {
-			if f, err := values.ParseFormula(v.Formula); err != nil || slices.ContainsFunc(f.Texts, func(t string) bool { return own(t) }) {
-				return true
-			}
+		if v.Formula != "" && formula(v.Formula) {
+			return true
 		}
 	}
 	return false

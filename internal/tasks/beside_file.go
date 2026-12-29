@@ -435,6 +435,9 @@ func (h *besideHead) listRows(p *Plan, add func(besideTaskRow) error) error {
 		if s.Off || s.LeftOut != nil || s.Stage == "" {
 			continue
 		}
+		if s.List != nil && s.List.Do == contract.ListCompare {
+			return &InputError{Msg: i18n.F("This task ends by comparing two lists, which gives several tables. Add a step that keeps one of them, such as the rows only in the first list, and compare again.")}
+		}
 		path, ok := listItems, s.List != nil
 		if !ok {
 			path, ok = besideListIn(s)

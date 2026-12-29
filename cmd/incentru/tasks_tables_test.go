@@ -22,6 +22,38 @@ const staffTask = `{"version":2,"name":"Staff in one group","systems":{"dir":{"i
  {"key":"each","each":{"step":"found","list":"items","steps":[
    {"key":"add","system":"dir","action":"group_add_member","input":{"member_dn":{"item":"account.dn"},"group_dn":{"from":{"step":"group","value":"rows.dn"}}}}]}}]}`
 
+// compareTask tells who of a file has no account in the directory, and the other way around.
+const compareTask = `{"version":2,"name":"Who has no account","systems":{"dir":{"integration":"ldap"}},
+ "tables":[{"key":"staff","label":"Staff","columns":[{"key":"login","label":"Login"}]},
+  {"key":"accounts","label":"Accounts","columns":[{"key":"uid","label":"Login"}],
+   "from":{"system":"dir","action":"search","list":"rows","input":{"filter":{"always":"(objectClass=inetOrgPerson)"}}}}],
+ "steps":[{"key":"diff","list":{"do":"compare","first":{"table":"staff","by":"login"},"second":{"table":"accounts","by":"uid"}}}]}`
+
+func TestTheCommandLineComparesTwoLists(t *testing.T) {
+	env, _ := startIndexedDemo(t)
+	files := filepath.Join(env["INCENTRU_STATE_DIR"], tasks.FilesDir)
+	if err := os.MkdirAll(files, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	csv := filepath.Join(t.TempDir(), "staff.csv")
+	for name, text := range map[string]string{filepath.Join(files, "who.json"): compareTask, csv: "login\nomar.haddad\nnobody.here\n"} {
+		if err := os.WriteFile(name, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for args, want := range map[string]string{
+		"":                                      "Set apart 1 11 0 1 0 ",
+		"--only nobody.here":                    "Set apart 1 0 0 0 0 ",
+		"--only who.is.this":                    "None of those you chose is in Staff or Accounts.",
+		"--only omar.haddad --only nobody.here": "Set apart 1 0 0 1 0 ",
+	} {
+		_, out, errOut := invoke(t, env, append([]string{"tasks", "run", "own:who", "--rows", csv}, strings.Fields(args)...)...)
+		if !strings.Contains(strings.Join(strings.Fields(out+errOut), " "), want) {
+			t.Errorf("%s: %s%s", args, out, errOut)
+		}
+	}
+}
+
 func TestATaskTakesTheRowsOfAFileFromTheCommandLine(t *testing.T) {
 	env, _ := startIndexedDemo(t)
 	files := filepath.Join(env["INCENTRU_STATE_DIR"], tasks.FilesDir)
@@ -62,6 +94,7 @@ func TestATaskTakesTheRowsOfAFileFromTheCommandLine(t *testing.T) {
 		{"--rows " + csv + " --rows staff=" + csv, 2, "twice"},
 		{"--rows " + csv + " --save result.txt", 2, ".xlsx or .csv"},
 		{"--first 1 --only-failed", 2, "not together"},
+		{"--first 1 --only omar.haddad", 2, "not together"},
 		{"--rows " + csv + " --column Person=login --only-failed", 1, "nothing failed the last time"},
 	} {
 		if code, out := run(strings.Fields(c.args)...); code != c.code || !strings.Contains(out, c.want) {
@@ -71,6 +104,9 @@ func TestATaskTakesTheRowsOfAFileFromTheCommandLine(t *testing.T) {
 	code, out := run("--rows", csv, "--column", "Person=login", "--first", "1", "--yes")
 	if code != 0 || !strings.Contains(out, "Already so: 1, Not chosen: 3") {
 		t.Fatalf("the first one: %d %s", code, out)
+	}
+	if code, out := run("--rows", csv, "--column", "Person=login", "--only", "AMARA.okafor", "--only", "omar.haddad"); !strings.Contains(out, "Not chosen: 2") {
+		t.Errorf("two by name: %d %s", code, out)
 	}
 	code, out = run("--rows", "staff="+csv, "--column", "Person=staff.login", "--save", result, "--yes")
 	if code != 0 || !strings.Contains(out, "Staff: 4 rows from staff.csv") || !strings.Contains(out, "Accounts: 12 rows from ") ||

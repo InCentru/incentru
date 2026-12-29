@@ -147,6 +147,10 @@ type Plan struct {
 	in     *inside
 	store  *Store
 	budget *atomic.Int64
+	// picksIn is that of the task (Def.picksIn).
+	picksIn map[string][]string
+	// gathers are those of the task (Def.gathers).
+	gathers map[string]bool
 	// open are the kept tables, and changing says the task changes something.
 	open     *openTables
 	changing bool
@@ -202,6 +206,16 @@ type System struct {
 	NotKnown []NotKnown      `json:"not_known,omitempty"`
 	// Table is the id of the kept table with what a list step gave, when that is not in the plan.
 	Table string `json:"table,omitempty"`
+	// Tables are the ids of the kept tables with the lists of a comparison, by their names, and Holes
+	// why something can be missing from a list it compared, by contract.SideFirst or
+	// contract.SideSecond. Picked says it kept only the ones the person chose.
+	Tables map[string]string   `json:"tables,omitempty"`
+	Holes  map[string]i18n.Msg `json:"holes,omitempty"`
+	Picked bool                `json:"picked,omitempty"`
+	// Apart is how many rows a comparison was not sure of, whether the person chose them or not.
+	Apart int `json:"apart,omitempty"`
+	// Part says a block went through only a part of its things: those a person chose, or the changed ones.
+	Part bool `json:"part,omitempty"`
 	// Whole is the list of the output a later step goes through or looks something up in, so it is
 	// read to its end, and CutAt how many things were read when that did not work.
 	Whole string `json:"whole,omitempty"`
@@ -219,6 +233,11 @@ type System struct {
 	copyLock sync.Mutex
 	// sampled are the details as they were worked out for a sample.
 	sampled map[string]any
+	// warn is what a person should know of what a list step gave, and differs how many values of the
+	// two lists it compared are not the same.
+	warn        []i18n.Msg
+	differs     int
+	apartGroups []*apartGroup
 	// unmet says a condition left the step out, and gives what a block gave, once it was needed.
 	unmet bool
 	// seen are the rows of a block that takes only the changed ones.
@@ -651,7 +670,7 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 		file = fileSum(d.Own)
 	}
 	p := &Plan{File: file, ID: newID(), Uses: uses, Needs: needs, store: e.cfg.Store, Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
-		req: req, prepare: prepare, seen: req.Seen, carry: req.Carry, worked: req.Worked, Version2: d.Version2(), BySeen: req.Seen != nil, ByCarry: req.Carry != nil, form: d.Inputs, changing: d.Version2() && d.Changes(),
+		req: req, prepare: prepare, seen: req.Seen, carry: req.Carry, worked: req.Worked, Version2: d.Version2(), BySeen: req.Seen != nil, ByCarry: req.Carry != nil, form: d.Inputs, changing: d.Version2() && d.Changes(), picksIn: d.picksIn(), gathers: d.gathers(),
 		Person: from.person, open: newOpenTables(nil)}
 	for _, in := range d.Inputs {
 		switch {
@@ -712,6 +731,8 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 	})
 	if p.rules = req.StopIf; p.rules == nil && d.Own != nil {
 		p.rules = d.Own.StopIf
+	} else if d.Own != nil && d.unstopped(p.rules) != nil {
+		p.rules = slices.Concat(p.rules, d.Own.StopIf) // a comparison is never without the rules it needs
 	}
 	if len(p.rules) > 0 {
 		if e.cfg.Given == nil {
