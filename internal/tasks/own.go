@@ -126,8 +126,12 @@ type ProblemError struct{ Msg i18n.Msg }
 func (e *ProblemError) Error() string { return e.Msg.English() }
 
 // SaysValue says a reason a plan is blocked holds a value a system gave. Any other holds only
-// names of systems, actions and details.
+// names of systems, actions and details. Why a row cannot be read quotes its cell, unless the cell is
+// empty or the row is there twice.
 func SaysValue(m i18n.Msg) bool {
+	if m.Key == "Row %s: %s" && len(m.Args) == 2 {
+		return m.Args[1].Key != "There is nothing for %s." && m.Args[1].Key != "Several rows have the same %s, so it is not clear which one counts."
+	}
 	return m.Key == "%s is not an email address, and only an address names a person in another system."
 }
 
@@ -209,6 +213,18 @@ func (e *Engine) ownDef(ctx context.Context, d Def, t contract.OwnTask, cs []Con
 	}
 	d.Stages = b.stages
 	b.wholeLists()
+	for i, st := range d.Stages {
+		if !d.Version2() {
+			break
+		}
+		if problem := d.checkCompared(st); problem != nil {
+			problem = note(i18n.F("Step %s: %s", i18n.V(strconv.Itoa(i+1)), *problem))
+			d.Problems = append(d.Problems, *problem)
+			if d.Problem == nil {
+				d.Problem = problem
+			}
+		}
+	}
 	for _, in := range t.Inputs {
 		if x, ok := b.asks[in.Key]; ok {
 			d.Inputs = append(d.Inputs, x)
@@ -556,7 +572,7 @@ func (d Def) AskedBy(key string) []string {
 	var out []string
 	for _, st := range d.Stages {
 		if slices.ContainsFunc(allStages([]Stage{st}), func(x Stage) bool {
-			return slices.Contains(contract.OwnStep{Input: x.Input, If: x.If}.Asks(), key)
+			return slices.Contains(contract.OwnStep{Input: x.Input, If: x.If, List: x.List}.Asks(), key)
 		}) {
 			out = append(out, st.Key)
 		}

@@ -570,7 +570,7 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 		r.Plan.open = newOpenTables(e.cfg.Store)
 	}
 	r.Plan.changing = slices.ContainsFunc(r.Plan.Systems, func(s *System) bool {
-		return slices.ContainsFunc(s.Steps, func(st *Step) bool { return st.Changes })
+		return s.Things != nil && s.Things.Changes > 0 || slices.ContainsFunc(s.Steps, func(st *Step) bool { return st.Changes })
 	})
 	_ = e.save(r)
 	g := e.handOf(ctx, r)

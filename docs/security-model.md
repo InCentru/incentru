@@ -468,6 +468,7 @@ file, what was given for it and your privacy settings, before it reads anything:
 |---|---|
 | Passes it on whole: as a detail, in a text, or in a formula that only joins values and changes capitals, accents and spaces | It runs. What comes out is hidden too |
 | Finds equal ones: `unique`, `group` and `lookup` | It runs. Equal values have the same placeholder already |
+| Compares two lists by it, or as one of the `fields` of `compare` | It runs when the value is hidden in both lists. When the AI tool can read one of them, only you can run it |
 | Compares, measures, cuts, sorts or adds it up, or has a condition on it | Only you can run it. The AI tool gets one fixed answer |
 | Puts it into an LDAP filter that looks for more than equal values (`*`, `>=`, `|`, `!`) | Only you can run it |
 

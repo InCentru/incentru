@@ -108,16 +108,23 @@ func (e *Engine) pick(p *Plan, st Stage, rows rowSet) (rowSet, error) {
 
 // idOf is the field that names a thing of the block, when its list is a table or was made from one.
 func (e *Engine) idOf(p *Plan, st Stage) string {
-	key, step := st.Each.Table, st.Each.Step
+	key, step, path, inside := st.Each.Table, st.Each.Step, st.Each.List, ""
 	for key == "" {
 		s := p.source(step)
-		if s.List == nil || s.List.Do == contract.ListGroup || s.List.Do == contract.ListTotal {
+		if s.List == nil {
 			return ""
 		}
-		key, step = s.List.Table, s.List.Step
+		from, ok := s.List.From(path)
+		if !ok {
+			return ""
+		}
+		if path == contract.ListDifferent || path == contract.ListSame {
+			inside += contract.SideFirst + "."
+		}
+		key, step, path = from.Table, from.Step, from.List
 	}
-	if t, _, err := p.tableOf(key); err == nil {
-		return t.head.ID
+	if t, _, err := p.tableOf(key); err == nil && t.head.ID != "" {
+		return inside + t.head.ID
 	}
 	return ""
 }

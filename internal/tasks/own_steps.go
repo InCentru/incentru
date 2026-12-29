@@ -120,11 +120,14 @@ func (b *ownBuild) stage2(ctx context.Context, s contract.OwnStep, in sees) (Sta
 func (b *ownBuild) listStage(st Stage) (Stage, *i18n.Msg) {
 	l := *st.List
 	st.Def = Def{Title: ListTitle(l.Do).English()}
+	if l.Do == contract.ListCompare {
+		return b.compareStage(st)
+	}
 	item := st.ListThing(l.Step, l.Table, l.List)
 	if item == nil {
 		return st, noListMsg(b, cmp.Or(l.Step, l.Table), l.List)
 	}
-	fields := append(append([]string{}, l.Fields...), l.Add...)
+	fields := append(l.Names(), l.Add...)
 	if l.By != "" {
 		fields = append(fields, l.By)
 	}

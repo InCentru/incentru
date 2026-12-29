@@ -88,8 +88,8 @@ func (b *ownBuild) when(at *builder, st *Stage) *i18n.Msg {
 	}
 	lists := []string{}
 	if l := st.List; l != nil {
-		if lists = append(lists, l.Step); l.In != nil {
-			lists = append(lists, l.In.Step)
+		for _, x := range l.Lists() {
+			lists = append(lists, x.Step)
 		}
 	}
 	if st.Each != nil {
