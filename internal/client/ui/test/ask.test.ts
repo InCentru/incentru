@@ -283,7 +283,8 @@ test("a paired phone asks for the changes only, and lists what was answered in t
 });
 
 test("a hidden field the AI needed can be shown to it from the change", async () => {
-  await show(change("a", { field: { connection: "Staff", field: "department", moment: "pick", examples: ["Helpdesk"] } }));
+  await show(change("a", { field: { connection: "Staff", field: "department", moment: "pick", examples: ["Helpdesk"], label: "Team", values: ["Helpdesk", "Sales"], total: 3 } }));
+  expect(document.body.textContent).toContain("Your AI tried to pick records by Team. It would get: Helpdesk, Sales (3 in all)");
   await press("Show it to your AI");
   expect(sent[0]).toEqual({ path: "/api/suggestions", body: { connection: "Staff", field: "department", answer: "show" } });
   expect(button("Approve")).toBeDefined();
