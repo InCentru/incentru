@@ -136,7 +136,7 @@ func TestATaskInTheAppWaitsForSomebodyElsesOK(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		run, err := ops.RunTask(priya, plan.ID, time.Time{})
+		run, err := ops.RunTask(priya, plan.ID, time.Time{}, false)
 		if err != nil || run.State != tasks.RunAsked {
 			t.Fatalf("run: %+v %v", run, err)
 		}

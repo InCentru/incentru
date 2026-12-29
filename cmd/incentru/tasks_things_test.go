@@ -133,7 +133,7 @@ func TestTheAppGoesThroughAListAndUndoesAPart(t *testing.T) {
 		}
 	}
 
-	run, err := ops.RunTask(ctx, plan.ID, time.Time{})
+	run, err := ops.RunTask(ctx, plan.ID, time.Time{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}

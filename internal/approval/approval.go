@@ -126,6 +126,8 @@ type Change struct {
 	// each change the task makes, like Preview.
 	Task  string    `json:"task,omitempty"`
 	Steps []Preview `json:"steps,omitempty"`
+	// Stopped says a task would change more than its rules allow, and by how much. It names nobody.
+	Stopped *i18n.Msg `json:"stopped,omitempty"`
 	// Things are the lists the task goes through, one change or more for each thing in them.
 	Things []Things `json:"things,omitempty"`
 	// Reason is what the person wrote when they rejected the change, for the AI tool to read.

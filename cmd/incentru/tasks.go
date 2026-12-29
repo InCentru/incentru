@@ -50,6 +50,7 @@ Commands:
       --step <id>=on|off     turn an optional step on or off; repeat for each
       --at <time>            run later, such as 2026-05-31T18:00:00+02:00
       --yes                  run without asking
+      --over-brake           run it although it would change more than its rules (stop_if) allow
       --json                 print the run as JSON
   run <task> --rows <file>   run it for every row of a spreadsheet (.xlsx or .csv): all rows are
                              checked first, and a row that fails does not stop the others
@@ -134,6 +135,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	l.flags.Var(&systems, "system", "only the tasks or actions of this system (run: only on it; repeatable)")
 	under := l.flags.String("client", "", "run only on the systems of this client")
 	yes := l.flags.Bool("yes", false, "run without asking")
+	overBrake := l.flags.Bool("over-brake", false, "run it although it would change more than its rules allow")
 	name := l.flags.String("name", "", "what to call the saved task")
 	at := l.flags.String("at", "", "run at this time")
 	first := l.flags.Int("first", 0, "run only for so many things from the start of the list")
@@ -267,7 +269,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 			if req.Tables, err = givenTables(d, rows, columns); err != nil {
 				return complain(stderr, 2, "%v", err)
 			}
-			return tasksRun(ctx, e, id, req, when, *save, *yes, *asJSON, in, stdout, stderr)
+			return tasksRun(ctx, e, id, req, when, *save, *yes, *overBrake, *asJSON, in, stdout, stderr)
 		}
 		if len(rows) > 0 {
 			if len(rows) > 1 {
@@ -281,7 +283,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 			}
 			return tasksRunList(ctx, e, id, req, listFlags{rows.last(), *save, columns, *yes, *asJSON}, in, stdout, stderr)
 		}
-		return tasksRun(ctx, e, id, req, when, *save, *yes, *asJSON, in, stdout, stderr)
+		return tasksRun(ctx, e, id, req, when, *save, *yes, *overBrake, *asJSON, in, stdout, stderr)
 	case "runs":
 		return tasksRuns(e, *asJSON, stdout, stderr)
 	case "undo":
@@ -507,6 +509,12 @@ func tasksShow(ctx context.Context, e *tasks.Engine, id string, stdout, stderr i
 	fmt.Fprintln(stdout, "\nSteps:")
 	if d.Own != nil {
 		showStages(stdout, d)
+		if len(d.Own.StopIf) > 0 {
+			fmt.Fprintln(stdout, "\nIt stops before anything changes, and asks:")
+			for _, r := range d.Own.StopIf {
+				fmt.Fprintf(stdout, "  %s\n", tasks.StopWords(r).English())
+			}
+		}
 		return 0
 	}
 	showParts(stdout, d.Parts, "")
@@ -663,7 +671,7 @@ func showParts(w io.Writer, parts []tasks.Part, stage string) {
 	}
 }
 
-func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request, at time.Time, save string, yes, asJSON bool, in io.Reader, stdout, stderr io.Writer) int {
+func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request, at time.Time, save string, yes, overBrake, asJSON bool, in io.Reader, stdout, stderr io.Writer) int {
 	var out *os.File
 	saved := false
 	if save != "" {
@@ -708,17 +716,28 @@ func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request
 		fmt.Fprintf(stdout, "\n%s\n", tasks.NothingMsg().English())
 	}
 	if p.Report || changes == 0 {
+		e.Settled(p, tasks.By{Tool: activity.ClientTool})
 		return 0
 	}
+	if p.Brake != nil && !overBrake {
+		fmt.Fprintf(stdout, "\nStopped before anything changed. %s\n", p.Brake.Msg.English())
+		if yes {
+			return complain(stderr, 1, "nothing was changed: look at the list, and add --over-brake to run it all the same")
+		}
+	}
 	if !yes {
-		fmt.Fprintf(stdout, "\nMake %s? [y/N] ", p.Summary())
+		if p.Brake != nil {
+			fmt.Fprint(stdout, "Do it anyway? [y/N] ")
+		} else {
+			fmt.Fprintf(stdout, "\nMake %s? [y/N] ", p.Summary())
+		}
 		answer, _ := bufio.NewReader(in).ReadString('\n')
 		if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
 			fmt.Fprintln(stdout, "Nothing was changed.")
 			return 1
 		}
 	}
-	r, err := e.Start(ctx, p.ID, tasks.By{Tool: activity.ClientTool}, at)
+	r, err := e.Start(ctx, p.ID, tasks.By{Tool: activity.ClientTool, Released: p.Brake != nil}, at)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}

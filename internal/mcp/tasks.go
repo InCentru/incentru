@@ -637,6 +637,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		}
 		return notRun(out, "Not run: "+m.English()+" Nothing was changed. This is what the check found:"), nil
 	}
+	if changes == 0 {
+		s.cfg.Tasks.Settled(plan, by)
+	}
 	if d.Written == nil && plan.Nothing() {
 		return textResult("Not run: everything is already the way this task would leave it, so there is nothing to change.", false), nil
 	}
@@ -649,7 +652,10 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		otherwise = writtenWaits
 	}
 	otherwise = waitsWhy(len(plan.Needs) > 0, otherwise)
-	if changes > 0 && (s.mustHold() || alwaysApprove || d.Written != nil || len(plan.Needs) > 0) {
+	if plan.Brake != nil {
+		otherwise = "the task stopped before it changed anything, because it would change more than its rules allow, and only the user can let it go on"
+	}
+	if changes > 0 && (plan.Brake != nil || s.mustHold() || alwaysApprove || d.Written != nil || len(plan.Needs) > 0) {
 		if d.Written != nil {
 			d.Title = plan.Title
 		} else if d.Own != nil {
@@ -664,6 +670,11 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			if d.Written != nil {
 				m := i18n.F("%s: %s", tasks.WrittenMsg(), plan.SummaryMsg())
 				c.Preview.SummaryMsg = &m // it holds no values
+			}
+			if plan.Brake != nil {
+				m := plan.Brake.Plain()
+				c.Stopped = &m
+				c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: &m}) // it holds no values
 			}
 			if m := plan.AtMsg(); m != nil {
 				c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
@@ -707,6 +718,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		}
 		var answer map[string]any
 		if answer, approvalID = s.hold(toolRunTask, "", id, otherwise, plan.Needs, args, raw, fill); answer != nil {
+			if plan.Brake != nil {
+				addNote(answer, "The task stopped before it changed anything: "+plan.Brake.Plain().English())
+			}
 			if d.Written != nil && answer[approvalKey] == activity.ApprovalRequested {
 				addNote(answer, fmt.Sprintf("The job is kept: once it is approved, call run_task with `task`: %q, and do not write it again.", id))
 			}
@@ -717,6 +731,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			return refuse("Not run: the user's approval in the app was already used or expired; " +
 				"call again to ask anew. Nothing was changed."), nil
 		}
+		by.Released = plan.Brake != nil // the approval is for this plan, which says it was stopped
 	}
 	s.dropCheck(plan)
 	asks.Store(true)
@@ -882,6 +897,7 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 	}
 	out := map[string]any{"task": p.Task, "summary": p.Summary(), "report": p.Report}
 	addCuts(out, p)
+	addStopped(out, p)
 	if systems != nil {
 		out["systems"] = systems
 	}
@@ -897,6 +913,13 @@ func notRun(found map[string]any, why string) map[string]any {
 	found["content"] = append([]map[string]any{{"type": "text", "text": why}}, parts...)
 	found["isError"], found[refusedKey] = true, true
 	return found
+}
+
+// addStopped tells the AI tool that the checked plan would change more than the task's rules allow.
+func addStopped(out map[string]any, p *tasks.Plan) {
+	if p.Brake != nil {
+		out["stopped"] = p.Brake.Plain().English() + " Run without dry_run, it waits for the user's approval in the app."
+	}
 }
 
 // addCuts tells the AI tool which steps leave out a part of their list, and how many things were left

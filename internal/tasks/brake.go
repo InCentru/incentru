@@ -106,6 +106,15 @@ func (p *Plan) overShare(r contract.OwnStop) *Braked {
 	return nil
 }
 
+// Plain is Msg without what the list is called.
+func (b *Braked) Plain() i18n.Msg {
+	m := i18n.F("%s %s", b.Short, mostMsg(b.Rule))
+	if b.Last != nil && !b.Unknown {
+		m = i18n.F("%s %s", m, i18n.F("Last time it was %s.", i18n.V(strconv.Itoa(*b.Last))))
+	}
+	return m
+}
+
 func (b *Braked) words() {
 	n, of := i18n.V(strconv.Itoa(b.N)), i18n.V(strconv.Itoa(b.Read))
 	var short, long i18n.Msg
