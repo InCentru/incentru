@@ -45,9 +45,12 @@
       error = (e as Error).message;
     }
     loaded = true;
+    if (manages() && !onServer()) get<{ connections: boolean }>("/api/demo").then((d) => (demo = d.connections), () => {});
     performance.mark("tasks");
   });
   const waiting = $derived(waitingNow());
+  // The systems of the made-up company are here.
+  let demo = $state(false);
   const offer = $derived(narrow(answers(), shownSystems()).offer);
 
   // The tasks an AI tool wrote, until the person saves them or says no.
@@ -107,6 +110,12 @@
     {#snippet buttons()}<a class="look" href="#approvals">{t("Look")}</a>{/snippet}
   </Strip>
 {/if}
+{#if demo && !system}
+  <Strip state="none" role="note">
+    {t("Example Org is an invented company on this computer. Nothing in it is real.")}
+    {#snippet buttons()}<a class="look" href="#start">{t("Look after my own systems")}</a>{/snippet}
+  </Strip>
+{/if}
 {#if error}<ErrorBox text={error} />{/if}
 
 {#if !system && keeps() && !none}
@@ -123,7 +132,7 @@
     </a></li>
   </ul>
 {/if}
-{#if !system && unfinished(answers()) && manages() && !onServer()}<p class="quiet"><a href="#start">{t("Finish setup")}</a></p>{/if}
+{#if !system && !demo && unfinished(answers()) && manages() && !onServer()}<p class="quiet"><a href="#start">{t("Finish setup")}</a></p>{/if}
 {#if none && manages() && !system}
   <StartHere />
 {:else if none}

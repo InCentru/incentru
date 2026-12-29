@@ -20,6 +20,15 @@ export interface Side {
   id: string;
   title: string;
   line?: string;
+  /** The check that runs, or ran, while the pane shows it. It only looks. */
+  check?: Check;
+}
+
+/** Check is what a first look at a task or a routine found. */
+export interface Check {
+  busy: boolean;
+  bad?: boolean;
+  says: string[];
 }
 
 export const app = $state({

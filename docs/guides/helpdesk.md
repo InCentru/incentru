@@ -27,14 +27,15 @@ incentru works in the helpdesk as that person. To tell its changes from yours, m
 ## 1. Install incentru and connect the helpdesk
 
 1. [Download the app](../install.md#download) for your computer and open it.
-2. Choose **Quick start**, click **A helpdesk**, then **Next**.
+2. Under the field, click **a helpdesk**.
 3. Click **Zendesk** or **Freshdesk**, and fill in the form:
    - Zendesk: **Account address**, **OAuth client identifier** and **OAuth client secret**.
    - Freshdesk: **Helpdesk address** and **API key**.
-4. Click **Check it**. When it passes, click **Add Zendesk** or **Add Freshdesk**, then **Next**.
-5. At **Do you use an AI tool?** leave **No, not now** and click **Finish**.
+4. Click **Check it**. When it passes, click **Add Zendesk** or **Add Freshdesk**, then **Go on**.
+5. Choose **Nothing yet** as the first task. At **Do you use an AI tool?** choose **Not now** and click **Open
+   incentru**.
 
-![The form to connect Zendesk in Quick start](../images/guide-helpdesk-connect.png)
+![The form to connect Zendesk in the first start](../images/guide-helpdesk-connect.png)
 
 The secret or key is kept encrypted on your computer and is never shown again.
 

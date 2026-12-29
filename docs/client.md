@@ -40,7 +40,7 @@ back to **Like this computer**.
 - **Tasks** is where the app opens, and the place for everyday jobs in your systems. When your AI tools did
   the same job several times in the last 30 days and a task covers all of it, a card offers it (see
   [Jobs your AI tool repeats](tasks.md#jobs-your-ai-tool-repeats)). With no system yet, it offers three ways
-  to start: **Quick start** (see [First run](#first-run)), a made-up company to try incentru on, or
+  to start: **Quick start** (see [First start](#first-start)), a made-up company to try incentru on, or
   the setup you saved on another computer. Once you use an AI tool, it lists the ready
   requests your systems' integrations bring (see [Tasks](connector-contract.md#tasks)), each with
   a Copy button to paste it into your AI tool; a request that changes something says you approve it
@@ -74,43 +74,43 @@ back to **Like this computer**.
 
 ![Settings](images/app-settings.png)
 
-## First run
+## First start
 
-The first time you open the app, and while you have no system, it offers to set itself up (`#start`).
-**Finish setup** stays in Tasks until it is done or skipped. It asks you to choose:
+The first time you open the app, it asks three questions (`#start`). **Skip** is on each of them and opens the app;
+**Finish setup** stays in Tasks until it is done or skipped. Beside the questions, the parts of the logo stand for your
+answers.
 
-- **Quick start**: three questions, about 2 minutes.
-- **Try it on a made-up company first**: starts the demo's sample directory, helpdesk, laptops, chat, shared files, website and
-  shop with invented people, so you can try incentru before connecting anything of yours.
-- **Bring my setup from another computer**: see [Your data](#your-data).
+1. **What should incentru look after first?** One field takes an address, the name of a system or an old script.
 
-Quick start (`#start/quick`) asks:
+   ![What should incentru look after first?](images/first-start-what.png)
 
-1. **What do you look after?** Tiles for a website, an online shop, Google Workspace, Microsoft 365,
-   shared files, a helpdesk, laptops and devices, or something else. Pick any number. Above them, type
-   an address to see what is there and add it at once, as in **Add a system**.
+   - An address: incentru says what is there, and adds it.
+   - A name, or a kind under the field, such as **a helpdesk**: choose the system and sign in. One from the marketplace is
+     brought to this computer first. A link opens the step-by-step guide, when there is one.
+   - A script, chosen or dropped anywhere in the window: incentru lists the systems it works with, each with its lines.
+     What the script says of a sign-in is filled in, and you add the rest. The script stays in memory: a reload forgets it.
 
-   ![What do you look after?](images/first-run-what.png)
+     ![The systems a script works with](images/first-start-script.png)
 
-2. **Sign in to each system you picked**, one at a time, with **Skip for now** on each. Sign-ins are
-   encrypted on this computer and are never sent anywhere else. A system that is in the marketplace
-   and not on this computer yet has **Set up**, which brings it here first.
+   - Add as many systems as you like. Sign-ins are encrypted on this computer and are never sent anywhere else.
+   - **Look around first** opens Example Org, an invented company with a directory, a helpdesk, laptops, a chat, files, a website
+     and a shop. While it is here, a line in Tasks says that it is invented and leads back to the questions.
+   - **I have incentru on another computer** brings its setup from a file: see [Your data](#your-data).
 
-   ![Sign in to a system](images/first-run-sign-in.png)
+2. **What should it do first?** The ready-made routines and tasks that fit what you connected, what your script does, or
+   **Nothing yet**.
 
-3. **Do you use an AI tool?** "No, not now" comes first and is chosen to begin with: everything in
-   the app works without AI. Below it are the AI tools found on this computer (Claude Desktop,
-   Claude Code, Cursor, VS Code, Codex, Gemini CLI, LM Studio) and "Another AI tool", with the text
-   to paste.
+   ![What should it do first?](images/first-start-task.png)
 
-   ![Do you use an AI tool?](images/first-run-ai.png)
+3. **Do you use an AI tool?** The AI tools found on this computer (Claude Desktop, Claude Code, Cursor, VS Code, Codex, Gemini
+   CLI, LM Studio), **Another one**, or **Not now**: everything in the app works without AI. **What you see** and **What your
+   AI sees** show the same invented record both ways.
 
-Finish adds incentru to the tool you picked, as `incentru setup <id> --write` does, and says how to
-restart the tool so it sees incentru. Then **You're set** turns on and runs the ready checks that
-need no answers. It shows, for each system you added, what its first check found (for a website: how fast
-it answers and until when its certificate and domain are valid), then what the ready checks and the
-health check found. A website also has the switch of **Tell me when the website is down**, which is on.
-**See what to fix** makes a [check-up](check-up.md) of the first of them. The other buttons open the app, run a task or two that answer at once, or add another system.
+   ![Do you use an AI tool?](images/first-start-ai.png)
+
+**Open incentru** adds incentru to the tool you picked, as `incentru setup <id> --write` does, and opens Tasks. The task you
+chose stands beside it, and incentru looks once by itself: a routine is turned on and asks before each change (adding a website already turned on **Tell me when the website is down**), a task is
+only previewed. Nothing is changed. A script opens as the start of a task.
 
 Settings, **Run the first questions again**, opens the questions once more; it only adds, and
 changes nothing that is already set up. A routine you turned off stays off. While the demo runs or its connections are kept, Settings has
@@ -356,7 +356,7 @@ See [Tasks](tasks.md) and [Routines](routines.md).
 ## Guides
 
 Step-by-step [guides](guides/README.md) open from the app: **Help** in Settings lists them all, each with a
-line on what it is for. When Quick start asks you to connect a website, a shop, Google Workspace,
+line on what it is for. When the first start asks you to sign in to a shop, Google Workspace,
 Microsoft 365 or a helpdesk, a link opens the guide for it. **Privacy** links to the one on what your AI
 may see. They open on the web in a new tab.
 

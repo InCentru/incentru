@@ -6,27 +6,30 @@
   // Found looks at an address the person typed, says which systems are there and adds the ticked
   // ones with one press: one approval on the site's own page serves all that share it.
   import { onDestroy, untrack } from "svelte";
-  import { ApiError, post } from "../lib/api";
+  import { ApiError, get, post } from "../lib/api";
   import { setSettings } from "../lib/draft";
   import { t } from "../lib/i18n";
   import { to } from "../lib/router";
   import { openWindow, signIn, Stopped } from "../lib/signin";
   import { refreshOverview } from "../lib/store.svelte";
-  import type { TestResult } from "../lib/systemtypes";
+  import type { ConnectorInfo, TestResult } from "../lib/systemtypes";
   import { nameFor, press, pressWords, ticked, way, type Found, type FoundSystem } from "../places/recognise";
   import { WEBSITE } from "../places/systems";
   import Button from "./Button.svelte";
+  import ConnectOne from "./ConnectOne.svelte";
   import Dot from "./Dot.svelte";
   import FailedChecks from "./FailedChecks.svelte";
   import ErrorBox from "./ErrorBox.svelte";
   import Mark from "./Mark.svelte";
   import SignInWait from "./SignInWait.svelte";
 
-  let { address, taken, onadded }: {
+  let { address, taken, inline = false, onadded }: {
     /** The address as the person typed it. */
     address: string;
     /** The names other systems already have. */
     taken: string[];
+    /** A system that needs a form shows it here, and nothing leads to another page. */
+    inline?: boolean;
     /** Called for each system added, with what its first check found. */
     onadded?: (name: string, key: string, result?: TestResult) => void;
   } = $props();
@@ -41,7 +44,7 @@
   let failed = $state<Record<string, string>>({});
   let busy = $state(false);
   let waiting = $state.raw<{ system: { sign_in_type?: string }; stop: AbortController } | null>(null);
-  let names: string[] = untrack(() => [...taken]);
+  let names = $state.raw(untrack(() => [...taken]));
 
   $effect(() => {
     const typed = address;
@@ -87,7 +90,7 @@
 
   async function save(s: FoundSystem, handle?: string) {
     const name = nameFor(s, found!.address, names);
-    names.push(name);
+    names = [...names, name];
     try {
       const saved = await post<{ name?: string }>("/api/connections", { name, connector: s.key, set: s.set, secrets: {}, sign_in: handle });
       const as = saved?.name || name;
@@ -139,12 +142,31 @@
     busy = false;
   }
 
+  /** The system whose form is open in the list. */
+  let open = $state.raw<ConnectorInfo | null>(null);
+  function filled(s: FoundSystem, name: string, result?: TestResult) {
+    open = null;
+    added[s.key] = { name, result };
+    names = [...names, name];
+    onadded?.(name, s.key, result);
+  }
+
   /** form opens a system's own form with what the address already says filled in. */
   async function form(s: FoundSystem) {
     busy = true;
     if (await bring(s)) {
-      setSettings(s.key, s.set, !!s.problem);
-      location.hash = to("connect", s.key);
+      if (inline) {
+        try {
+          const all = (await get<ConnectorInfo[] | null>("/api/connectors")) || [];
+          setSettings(s.key, s.set, !!s.problem);
+          open = all.find((c) => c.key === s.key) || null;
+        } catch (e) {
+          failed[s.key] = (e as Error).message;
+        }
+      } else {
+        setSettings(s.key, s.set, !!s.problem);
+        location.hash = to("connect", s.key);
+      }
     }
     busy = false;
   }
@@ -190,10 +212,11 @@
               {#if how === "approve" && !s.have && s.sign_in_note}<p>{s.sign_in_note}</p>{/if}
             {/if}
             {#if failed[s.key]}<ErrorBox text={failed[s.key]} />{/if}
+            {#if open?.key === s.key && !done}<ConnectOne connector={open} taken={names} bare ondone={(name, result) => filled(s, name, result)} />{/if}
           </div>
           {#if done || s.have}
-            <Button href={to("connections", done?.name || s.have!)}>{t("Open")}</Button>
-          {:else if how === "form" || failed[s.key]}
+            {#if !inline}<Button href={to("connections", done?.name || s.have!)}>{t("Open")}</Button>{/if}
+          {:else if open?.key !== s.key && (how === "form" || failed[s.key])}
             <Button disabled={busy} onclick={() => form(s)}>{s.key === WEBSITE || how === "form" && !s.problem ? t("Set up") : t("Set it up by hand")}</Button>
           {/if}
         </li>
