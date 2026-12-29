@@ -322,7 +322,8 @@ message HeldTask {
   string task_id = 1;
   uint32 attempt = 2;
   TaskState state = 3;
-  // A TaskFile's counts so far, as described on TaskFile. Only numbers and fixed words.
+  // A TaskFile's counts so far, the counts object described on TaskFile. In clear: it holds only
+  // numbers and fixed words.
   bytes progress_json = 4;
 }
 
@@ -401,7 +402,7 @@ message Released {
 message Cancelled {
   // True only when the agent is certain the task changed nothing outside the agent.
   bool no_side_effects = 1;
-  // For TaskFile, what was done before it stopped, in the same form as START.
+  // A TaskFile's START only: what was done before it stopped, in the form of START's output.
   bytes output_json = 2;
   // The blobs the markers in `output_json` stand for, as on Succeeded.
   map<string, SealedData> sealed = 3;
@@ -806,7 +807,7 @@ message Task {
   //   - Compute run_outputs_json: `{"outputs": {name: M, ...}}`, one blob per output; the names
   //     are the definition's and stay clear.
   //   - Poll: one blob per event, see Poll.
-  //   - TaskFile: one blob per field marked M in TaskFile.
+  //   - TaskFile, in Cancelled too: one blob for each M of the output, see TaskFile.
   //   - Compute data_op, any other kind, and Failed.output_json: `M`, one blob for the whole
   //     output.
   // With Compute.search_fields, value_json and run_outputs_json also carry `"key_id"` and
@@ -851,11 +852,11 @@ message Task {
 // and release_brake is false. Error texts that can hold a value go in TaskError.message_sealed
 // when the task seals, as for run steps.
 //
-// In output_json below, M is a run data value. When the task seals, M is a marker with its blob
-// in sealed (see Scope). The other fields stay clear and hold only numbers, fixed words, and
-// names that stand in the file.
+// In the outputs below, M is run data: a marker with its blob in `sealed` when the task seals
+// (see Task.seal_run_data), else the value itself. Everything that is not M stays clear, so it
+// holds only numbers, fixed words, and names that stand in the file.
 //
-// DESCRIBE never seals and calls no system. Its output has the following shape:
+// DESCRIBE says what the file does. It never seals and calls no system. Its output:
 //   {"name","version","inputs":[{"key","label","type","required","options","secret"}],
 //    "tables":[{"key","label","given","columns":[{"key","label","names","type","required"}]}],
 //    "systems":[{"system","integration","actions":[],"changes"}],
@@ -866,7 +867,7 @@ message Task {
 // The counts object has keys "things", "made", "changed", "turned_off", "removed", "already",
 // "left_out", "wrong", "failed", "check", "not_run" and "undone". A missing count is 0.
 //
-// CHECK output:
+// CHECK works out what would change and changes nothing. Its output:
 //   {"binding","changes","report","counts","lists":[{"step","read"}],
 //    "brake":null|{"rule","step","of","n","read","allowed"},"undo","preview":M,"things":M,"truncated"}
 // The binding is a 64-character hex HMAC over all that would change, under a key derived from
@@ -874,17 +875,22 @@ message Task {
 // The preview is {"steps":[{"key","system","title","counts",
 //                          "samples":[{"n","name","state","why","fields":[{"field","before","after"}]}]}]}.
 // It has at most 200 samples, with problems first.
+// "report" is true when no step of the task changes anything. "brake" is the stop_if rule that
+// stopped the check, or null.
 // The things value is {"rows":[{"n","step","name","state","why","changes"}]}, with problems
 // first. It is cut to 3 MiB, with truncated set to true if cut.
 //
-// START and Cancelled output:
-//   {"state":"done|failed|stopped|again","counts","undo","undo_for_ms","things":M,"rows":M,"truncated"}
-// "again" means the check no longer gives the approved binding. The agent changed nothing
-// and "check" holds a fresh CHECK output.
+// START makes the changes of the approved check. Its output, also in Cancelled.output_json:
+//   {"state":"done|failed|stopped|again","counts","undo","undo_for_ms","things":M,"rows":M,
+//    "truncated","check"}
+// "rows" is the run's result as a list of row objects, in the form tables_json takes.
+// "undo_for_ms" is how long the agent can still take the run back. "check" is there only with
+// the state "again", which means that the check no longer gives the approved binding: the agent
+// changed nothing, and "check" holds a fresh CHECK output, with its own M values.
 //
-// UNDO output:
+// UNDO takes back what the run changed. Its output:
 //   {"state":"undone|partly","counts","things":M,"truncated"}
-// The agent returns ERROR_CODE_NOT_FOUND when it no longer holds the run.
+// It fails with ERROR_CODE_NOT_FOUND when the agent no longer holds the run.
 message TaskFile {
   enum Op {
     OP_UNSPECIFIED = 0;
@@ -896,7 +902,7 @@ message TaskFile {
   Op op = 1;
   // The file, byte for byte. At most 64 KiB.
   bytes file = 2;
-  // Names the run on this node. The same key for CHECK, START and UNDO.
+  // Names the run on this agent: the same for its CHECK, START and UNDO.
   string run_key = 3;
   // One for each entry of the file's `systems`.
   repeated TaskSystem systems = 4;
@@ -908,12 +914,13 @@ message TaskFile {
   bytes stop_if_json = 7;
   // START only. The binding of the check that was approved.
   string binding = 8;
-  // START only. A person let a stopped run go on.
+  // START only. A person let the run go on although a brake stopped its check.
   bool release_brake = 9;
   // UNDO only. What to take back. Absent means everything.
   TaskUndo undo = 10;
 }
 
+// The connection that one of the file's systems stands for.
 message TaskSystem {
   // The short name the steps use.
   string system = 1;
@@ -925,9 +932,13 @@ message TaskSystem {
   Limits limits = 5;
 }
 
+// Picks the things of a run to take back. A thing has to match every field that is set.
 message TaskUndo {
+  // The key of the step that went through the things. Empty means every step.
   string block = 1;
+  // Only the things that ended in this state, as in the "things" of the output. Empty means any.
   string state = 2;
+  // Only the things with these numbers, the "n" of the output. Empty means all.
   repeated uint32 numbers = 3;
 }
 

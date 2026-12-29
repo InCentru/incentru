@@ -1952,7 +1952,8 @@ type HeldTask struct {
 	TaskId  string                 `protobuf:"bytes,1,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
 	Attempt uint32                 `protobuf:"varint,2,opt,name=attempt,proto3" json:"attempt,omitempty"`
 	State   TaskState              `protobuf:"varint,3,opt,name=state,proto3,enum=incentru.agent.v2.TaskState" json:"state,omitempty"`
-	// A TaskFile's counts so far, as described on TaskFile. Only numbers and fixed words.
+	// A TaskFile's counts so far, the counts object described on TaskFile. In clear: it holds only
+	// numbers and fixed words.
 	ProgressJson  []byte `protobuf:"bytes,4,opt,name=progress_json,json=progressJson,proto3" json:"progress_json,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2423,7 +2424,7 @@ type Cancelled struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// True only when the agent is certain the task changed nothing outside the agent.
 	NoSideEffects bool `protobuf:"varint,1,opt,name=no_side_effects,json=noSideEffects,proto3" json:"no_side_effects,omitempty"`
-	// For TaskFile, what was done before it stopped, in the same form as START.
+	// A TaskFile's START only: what was done before it stopped, in the form of START's output.
 	OutputJson []byte `protobuf:"bytes,2,opt,name=output_json,json=outputJson,proto3" json:"output_json,omitempty"`
 	// The blobs the markers in `output_json` stand for, as on Succeeded.
 	Sealed        map[string]*SealedData `protobuf:"bytes,3,rep,name=sealed,proto3" json:"sealed,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -4192,7 +4193,7 @@ type Task struct {
 	//   - Compute run_outputs_json: `{"outputs": {name: M, ...}}`, one blob per output; the names
 	//     are the definition's and stay clear.
 	//   - Poll: one blob per event, see Poll.
-	//   - TaskFile: one blob per field marked M in TaskFile.
+	//   - TaskFile, in Cancelled too: one blob for each M of the output, see TaskFile.
 	//   - Compute data_op, any other kind, and Failed.output_json: `M`, one blob for the whole
 	//     output.
 	// With Compute.search_fields, value_json and run_outputs_json also carry `"key_id"` and
@@ -4612,11 +4613,11 @@ func (*Task_TaskFile) isTask_Kind() {}
 // and release_brake is false. Error texts that can hold a value go in TaskError.message_sealed
 // when the task seals, as for run steps.
 //
-// In output_json below, M is a run data value. When the task seals, M is a marker with its blob
-// in sealed (see Scope). The other fields stay clear and hold only numbers, fixed words, and
-// names that stand in the file.
+// In the outputs below, M is run data: a marker with its blob in `sealed` when the task seals
+// (see Task.seal_run_data), else the value itself. Everything that is not M stays clear, so it
+// holds only numbers, fixed words, and names that stand in the file.
 //
-// DESCRIBE never seals and calls no system. Its output has the following shape:
+// DESCRIBE says what the file does. It never seals and calls no system. Its output:
 //
 //	{"name","version","inputs":[{"key","label","type","required","options","secret"}],
 //	 "tables":[{"key","label","given","columns":[{"key","label","names","type","required"}]}],
@@ -4628,7 +4629,7 @@ func (*Task_TaskFile) isTask_Kind() {}
 // The counts object has keys "things", "made", "changed", "turned_off", "removed", "already",
 // "left_out", "wrong", "failed", "check", "not_run" and "undone". A missing count is 0.
 //
-// CHECK output:
+// CHECK works out what would change and changes nothing. Its output:
 //
 //	{"binding","changes","report","counts","lists":[{"step","read"}],
 //	 "brake":null|{"rule","step","of","n","read","allowed"},"undo","preview":M,"things":M,"truncated"}
@@ -4640,27 +4641,32 @@ func (*Task_TaskFile) isTask_Kind() {}
 //	"samples":[{"n","name","state","why","fields":[{"field","before","after"}]}]}]}.
 //
 // It has at most 200 samples, with problems first.
+// "report" is true when no step of the task changes anything. "brake" is the stop_if rule that
+// stopped the check, or null.
 // The things value is {"rows":[{"n","step","name","state","why","changes"}]}, with problems
 // first. It is cut to 3 MiB, with truncated set to true if cut.
 //
-// START and Cancelled output:
+// START makes the changes of the approved check. Its output, also in Cancelled.output_json:
 //
-//	{"state":"done|failed|stopped|again","counts","undo","undo_for_ms","things":M,"rows":M,"truncated"}
+//	{"state":"done|failed|stopped|again","counts","undo","undo_for_ms","things":M,"rows":M,
+//	 "truncated","check"}
 //
-// "again" means the check no longer gives the approved binding. The agent changed nothing
-// and "check" holds a fresh CHECK output.
+// "rows" is the run's result as a list of row objects, in the form tables_json takes.
+// "undo_for_ms" is how long the agent can still take the run back. "check" is there only with
+// the state "again", which means that the check no longer gives the approved binding: the agent
+// changed nothing, and "check" holds a fresh CHECK output, with its own M values.
 //
-// UNDO output:
+// UNDO takes back what the run changed. Its output:
 //
 //	{"state":"undone|partly","counts","things":M,"truncated"}
 //
-// The agent returns ERROR_CODE_NOT_FOUND when it no longer holds the run.
+// It fails with ERROR_CODE_NOT_FOUND when the agent no longer holds the run.
 type TaskFile struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Op    TaskFile_Op            `protobuf:"varint,1,opt,name=op,proto3,enum=incentru.agent.v2.TaskFile_Op" json:"op,omitempty"`
 	// The file, byte for byte. At most 64 KiB.
 	File []byte `protobuf:"bytes,2,opt,name=file,proto3" json:"file,omitempty"`
-	// Names the run on this node. The same key for CHECK, START and UNDO.
+	// Names the run on this agent: the same for its CHECK, START and UNDO.
 	RunKey string `protobuf:"bytes,3,opt,name=run_key,json=runKey,proto3" json:"run_key,omitempty"`
 	// One for each entry of the file's `systems`.
 	Systems []*TaskSystem `protobuf:"bytes,4,rep,name=systems,proto3" json:"systems,omitempty"`
@@ -4672,7 +4678,7 @@ type TaskFile struct {
 	StopIfJson []byte `protobuf:"bytes,7,opt,name=stop_if_json,json=stopIfJson,proto3" json:"stop_if_json,omitempty"`
 	// START only. The binding of the check that was approved.
 	Binding string `protobuf:"bytes,8,opt,name=binding,proto3" json:"binding,omitempty"`
-	// START only. A person let a stopped run go on.
+	// START only. A person let the run go on although a brake stopped its check.
 	ReleaseBrake bool `protobuf:"varint,9,opt,name=release_brake,json=releaseBrake,proto3" json:"release_brake,omitempty"`
 	// UNDO only. What to take back. Absent means everything.
 	Undo          *TaskUndo `protobuf:"bytes,10,opt,name=undo,proto3" json:"undo,omitempty"`
@@ -4780,6 +4786,7 @@ func (x *TaskFile) GetUndo() *TaskUndo {
 	return nil
 }
 
+// The connection that one of the file's systems stands for.
 type TaskSystem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The short name the steps use.
@@ -4859,11 +4866,15 @@ func (x *TaskSystem) GetLimits() *Limits {
 	return nil
 }
 
+// Picks the things of a run to take back. A thing has to match every field that is set.
 type TaskUndo struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Block         string                 `protobuf:"bytes,1,opt,name=block,proto3" json:"block,omitempty"`
-	State         string                 `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
-	Numbers       []uint32               `protobuf:"varint,3,rep,packed,name=numbers,proto3" json:"numbers,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The key of the step that went through the things. Empty means every step.
+	Block string `protobuf:"bytes,1,opt,name=block,proto3" json:"block,omitempty"`
+	// Only the things that ended in this state, as in the "things" of the output. Empty means any.
+	State string `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
+	// Only the things with these numbers, the "n" of the output. Empty means all.
+	Numbers       []uint32 `protobuf:"varint,3,rep,packed,name=numbers,proto3" json:"numbers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
