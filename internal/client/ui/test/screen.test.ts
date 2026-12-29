@@ -17,6 +17,7 @@ import Tasks from "../src/places/Tasks.svelte";
 import Thing from "../src/places/Thing.svelte";
 import Waiting from "../src/places/Waiting.svelte";
 import { example } from "./example";
+import "./pages";
 
 Element.prototype.scrollIntoView = () => {}; // jsdom has none
 const asked: string[] = [];

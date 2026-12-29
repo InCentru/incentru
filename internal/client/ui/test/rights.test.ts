@@ -8,6 +8,7 @@ import { app, clearCache, go } from "../src/lib/store.svelte";
 import { rights } from "../src/lib/target.svelte";
 import type { Me } from "../src/lib/types";
 import { example } from "./example";
+import "./pages";
 
 Element.prototype.scrollIntoView = () => {}; // jsdom has none
 window.scrollTo = () => {};

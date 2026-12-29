@@ -66,11 +66,20 @@ func pageFiles() http.Handler {
 		}
 		return err
 	})
+	build, _ := fs.ReadFile(static, "app/build.txt")
+	mark := strings.TrimSpace(string(build))
 	files := http.FileServerFS(static)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/")
 		if name == "" {
 			name = appPage
+		}
+		// A window opened before an update asks for the parts of its own build. A part of another one
+		// does not fit the script it runs, so it gets none, and loads itself again.
+		if asked := r.URL.Query().Get("build"); asked != "" && asked != mark {
+			w.Header().Set("Cache-Control", "no-store")
+			http.NotFound(w, r)
+			return
 		}
 		if tag, ok := tags[name]; ok {
 			w.Header().Set("ETag", tag)
