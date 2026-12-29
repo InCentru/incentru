@@ -620,4 +620,6 @@ func TestBesideAFileWithNothingToCompare(t *testing.T) {
 	}
 	r.want(r.beside("own:try", "--file", file, "--by", "Login", "--column", "mark=", "--column", "note="), tasks.BesideSame, tasks.BesideCounts{Of: 1, Same: 1})
 	r.want(r.beside("again", "own:try"), tasks.BesideSame, tasks.BesideCounts{Of: 1, Same: 1})
+	// The next file of the script is compared in the same way.
+	r.want(r.beside("own:try", "--file", file), tasks.BesideSame, tasks.BesideCounts{Of: 1, Same: 1})
 }
