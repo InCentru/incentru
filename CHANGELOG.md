@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Rules about who may do what.** An organisation's administrators can sign [rules](docs/rules.md) that say which person
+  or group may look, ask or change in which system, with whose OK and until when. incentru keeps to them in the app, for AI
+  tools, in tasks and in routines, also without a connection. What somebody may not use isn't shown to them, and the
+  activity log records who asked for it anyway. Without rules nothing changes.
 - **New installations start with Hide everything.** Updates keep your choices. A new system
   follows your setting for every system, even when its connector recommends showing more.
   Privacy suggests up to two plain fields at a time. Show one from the next AI call or choose

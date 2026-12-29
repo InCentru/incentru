@@ -35,6 +35,19 @@ const maxKept = 4
 // Kinds are the lists of a connection's index entries somebody may see, by KindKey; nil is all.
 type Kinds map[string]bool
 
+// Has reports whether any list of things of kind is among k.
+func (k Kinds) Has(kind string) bool {
+	if k == nil {
+		return true
+	}
+	for key := range k {
+		if strings.HasPrefix(key, kind+"\x00") {
+			return true
+		}
+	}
+	return false
+}
+
 // KindKey names an index entry in Kinds, and MembersKey the list of a group's members.
 func KindKey(kind, label string) string { return kind + "\x00" + label }
 
@@ -83,7 +96,7 @@ func (c *Cache) SearcherOf(sees func(conn string) (Kinds, bool)) (*Searcher, err
 		if err != nil || s == nil {
 			continue // sealed under another key, or gone since: left out
 		}
-		snaps = append(snaps, s.only(kinds[id]))
+		snaps = append(snaps, s.Only(kinds[id]))
 	}
 	decisions, err := c.Store.Decisions()
 	if err != nil {
@@ -97,13 +110,24 @@ func (c *Cache) SearcherOf(sees func(conn string) (Kinds, bool)) (*Searcher, err
 	return s, nil
 }
 
-// only is the snapshot with the kinds of things somebody may see; it changes s, which nobody else
+// Shows reports whether the snapshot holds the things of kind that entry of its integration lists;
+// members asks about the members of its groups too.
+func (s *Snapshot) Shows(kind, entry string, members bool) bool {
+	return s.shows == nil || s.shows(kind, entry, members)
+}
+
+// Only is the snapshot with the kinds of things somebody may see; it changes s, which nobody else
 // has yet.
-func (s *Snapshot) only(kinds Kinds) *Snapshot {
+func (s *Snapshot) Only(kinds Kinds) *Snapshot {
 	if kinds == nil {
 		return s
 	}
-	sees := func(kind, entry string) bool { return kinds[KindKey(kind, s.EntryLabel(kind, entry))] }
+	labels := *s // with every entry, for their labels
+	labels.Entries = slices.Clone(s.Entries)
+	sees := func(kind, entry string) bool { return kinds[KindKey(kind, labels.EntryLabel(kind, entry))] }
+	s.shows = func(kind, entry string, members bool) bool {
+		return sees(kind, entry) && (!members || kinds[MembersKey])
+	}
 	people, groups := sees("person", ""), sees("group", "")
 	if !people {
 		s.Accounts = nil

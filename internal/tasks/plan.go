@@ -78,11 +78,13 @@ type Prepare func(conn string, inputs map[string]any) (map[string]any, error)
 // Plan is a task worked out before it runs: every step of every system, with what each change
 // does. It runs as it is.
 type Plan struct {
-	ID      string    `json:"id"`
-	Task    string    `json:"task"`
-	Title   string    `json:"title"`
-	Created time.Time `json:"created"`
-	Expires time.Time `json:"expires"`
+	// Who is who it was worked out for.
+	Who     rules.Caller `json:"who,omitzero"`
+	ID      string       `json:"id"`
+	Task    string       `json:"task"`
+	Title   string       `json:"title"`
+	Created time.Time    `json:"created"`
+	Expires time.Time    `json:"expires"`
 	// Inputs are the inputs as checked, before they are bound to a connection.
 	Inputs  map[string]any `json:"inputs,omitempty"`
 	Systems []*System      `json:"systems"`
@@ -544,6 +546,7 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 			delete(e.reports, k)
 		}
 	}
+	p.Who = rules.From(ctx)
 	e.plans[p.ID] = p
 	e.mu.Unlock()
 	return p, nil

@@ -57,6 +57,9 @@ func WithOK(ctx context.Context, people ...string) context.Context {
 	return context.WithValue(ctx, okKey{}, slices.Concat(okFrom(ctx), people))
 }
 
+// OKs are the people who gave their OK in ctx.
+func OKs(ctx context.Context) []string { return slices.Clone(okFrom(ctx)) }
+
 func okFrom(ctx context.Context) []string {
 	p, _ := ctx.Value(okKey{}).([]string)
 	return p

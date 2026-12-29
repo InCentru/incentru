@@ -23,6 +23,7 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -93,7 +94,7 @@ func (s *server) callTask(ctx context.Context, name string, args map[string]any)
 	}
 	id, _ := args["run"].(string)
 	r, err := s.cfg.Tasks.Get(id)
-	if set, who := s.rulesNow(); err == nil && set != nil && set.Asker(r.By.Who) != who {
+	if set, who := s.rulesNow(); err == nil && set != nil && (who == (rules.Caller{}) || set.Asker(r.By.Who) != who) {
 		err = tasks.ErrNotFound // another person's run
 	}
 	if errors.Is(err, tasks.ErrNotFound) {

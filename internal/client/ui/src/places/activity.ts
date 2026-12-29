@@ -327,7 +327,7 @@ export function rows(input: Input): Row[] {
   const runs = new Map((input.runs || []).map((r) => [r.id, r]));
   const byRoutine = new Set((input.routineRuns || []).map((r) => r.task_run).filter(Boolean));
   for (const r of input.runs || []) {
-    if (byRoutine.has(r.id) || r.by_kind === "routine" || r.state === "scheduled") continue;
+    if (byRoutine.has(r.id) || r.by_kind === "routine" || r.state === "scheduled" || r.state === "asked") continue;
     out.push(taskRow(r, names));
   }
   for (const r of input.routineRuns || []) out.push(routineRow(r, runs));

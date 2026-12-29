@@ -160,7 +160,7 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 		}
 		return 0
 	case "ready":
-		out, err := readyRoutines(ctx, lang, e, te)
+		out, err := readyRoutines(ctx, lang, e, te, func(routines.Item) bool { return true })
 		if err != nil {
 			return complain(stderr, 1, "%v", err)
 		}

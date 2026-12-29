@@ -383,8 +383,8 @@ func (e *Engine) conn(ctx context.Context, ref string) (Conn, bool) {
 	return Conn{}, false
 }
 
-// act sends a message through a way: it runs one action of its system as a task the routine runs, and waits for it: the owner's
-// locks apply.
+// act sends a message through a way: it runs one action of the way's system as a task and waits for
+// it. The locks apply.
 func (e *Engine) act(ctx context.Context, run *Run, conn, action string, inputs map[string]any) error {
 	ctx = rules.OnMachine(ctx)
 	by := tasks.By{Tool: activity.RoutineTool, RoutineRun: run.ID, Routine: run.Name, Message: true}
@@ -421,8 +421,13 @@ func (e *Engine) wayName(ctx context.Context, w local.ReachWay) i18n.Msg {
 	case local.ReachPhone:
 		return i18n.F("phone")
 	}
-	if c, ok := e.conn(ctx, w.Connection); ok {
-		return i18n.V(c.Name)
+	for _, c := range e.conns(ctx) {
+		if c.ID == w.Connection || c.Name == w.Connection {
+			return i18n.V(c.Name)
+		}
+	}
+	if e.cfg.Rules.Current() != nil {
+		return i18n.F("a chat") // a system this person may not know of
 	}
 	return i18n.V(w.Connection)
 }

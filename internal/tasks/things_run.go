@@ -18,6 +18,7 @@ import (
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/rules"
 )
 
 const (
@@ -671,6 +672,32 @@ func problemRank(state string) int {
 		return i
 	}
 	return len(problems)
+}
+
+// WhoseThings is who the plan or run with the block was made for.
+func (e *Engine) WhoseThings(block string) (rules.Caller, error) {
+	outer, _, _ := strings.Cut(block, "/")
+	has := func(p *Plan) bool {
+		return slices.ContainsFunc(p.Systems, func(s *System) bool { return s.Things != nil && s.Things.ID == outer })
+	}
+	e.mu.Lock()
+	for _, p := range e.plans {
+		if has(p) {
+			e.mu.Unlock()
+			return p.Who, nil
+		}
+	}
+	e.mu.Unlock()
+	runs, err := e.Runs()
+	if err != nil {
+		return rules.Caller{}, err
+	}
+	for _, r := range runs {
+		if has(r.Plan) {
+			return r.By.Who, nil
+		}
+	}
+	return rules.Caller{}, ErrNotFound
 }
 
 // ThingsResult is a spreadsheet, in format "csv" or "xlsx", with what happened to each thing of a
