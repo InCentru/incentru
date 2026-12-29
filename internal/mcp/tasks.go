@@ -75,6 +75,7 @@ func (s *server) taskTools() []tool {
 				"steps":   map[string]any{"type": "object", "description": "optional steps to turn on or off, by the id dry_run gives", "additionalProperties": map[string]any{"type": "boolean"}},
 				"systems": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "run only on these of its systems"},
 				"dry_run": map[string]any{"type": "boolean", "description": "show the changes without making them"},
+				"rows":    map[string]any{"description": "with dry_run: up to 20 rows to try, as objects by column. For several tables, {table: rows}"},
 				"at":      map[string]any{"type": "string", "format": "date-time", "description": "run at this time instead of now"},
 			}}})
 	}
@@ -425,15 +426,30 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	if err != nil {
 		return nil, err
 	}
+	var rowsFor map[string]tasks.TableGiven
+	if args["rows"] != nil {
+		if dry, _ := args["dry_run"].(bool); !dry {
+			return nil, invalid("rows only tries a task: give dry_run too. The user runs it for all rows, in the incentru app")
+		}
+		if len(d.Tables) == 0 {
+			return s.tryRows(ctx, d, args)
+		}
+		given, refusal, err := s.rowsOf(d, args["rows"])
+		if refusal != nil || err != nil {
+			return refusal, err
+		}
+		rowsFor = given
+		d.RowsFrom(rowsFor)
+	}
 	if d.Own != nil && (d.Written != nil && d.Written.OnlyUser || s.picksHidden(d)) {
 		answer := s.onlyUser(d)
 		given, _ := args["inputs"].(map[string]any)
 		s.taskNotes(answer, d, nil, given, "job")
 		return answer, nil
 	}
-	if given := d.GivenTables(); len(given) > 0 {
+	if given := d.GivenTables(); len(given) > 0 && rowsFor == nil {
 		return refuse("Not run: only the user can run this task, because they give the rows of " + strings.Join(given, " and ") +
-			", in the incentru app or with `incentru tasks run`. Nothing was read or changed."), nil
+			", in the incentru app or with `incentru tasks run`. Nothing was read or changed. To see what it would do, give some `rows` with dry_run."), nil
 	}
 	if d.Written != nil && args["at"] != nil {
 		return nil, invalid("a job runs at once: the user can save it and have it run on a schedule")
@@ -504,7 +520,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			}
 		}
 	}
-	req := tasks.Request{Only: only}
+	req := tasks.Request{Only: only, Tables: rowsFor}
 	// running says the run may ask from outside a call what the AI tool may see.
 	running := &atomic.Bool{}
 	if d.Own != nil {
@@ -898,6 +914,7 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 	out := map[string]any{"task": p.Task, "summary": p.Summary(), "report": p.Report}
 	addCuts(out, p)
 	addStopped(out, p)
+	s.addRows(out, p)
 	if systems != nil {
 		out["systems"] = systems
 	}
