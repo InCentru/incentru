@@ -323,6 +323,13 @@ func hiddenDef(d tasks.Def, hide func(string) string) tasks.Def {
 	return d
 }
 
+// lacksInput says that something the task must have was not given.
+func lacksInput(d tasks.Def, given map[string]any) bool {
+	return slices.ContainsFunc(d.Inputs, func(in contract.TaskInput) bool {
+		return in.Required && in.Default == nil && (given[in.Key] == nil || given[in.Key] == "")
+	})
+}
+
 // inputSchema is a task input as JSON Schema for an AI tool.
 func inputSchema(in contract.TaskInput) map[string]any {
 	p := map[string]any{"title": in.Label}
@@ -555,6 +562,8 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	var inErr *tasks.InputError
 	var problem *tasks.ProblemError
 	switch {
+	case d.Written != nil && errors.As(err, &inErr) && lacksInput(d, req.Inputs):
+		return s.jobAsks(d), nil
 	case d.Own != nil && errors.As(err, &inErr):
 		return nil, invalid("%s", s.ownWords()(inErr.Error()))
 	case errors.As(err, &problem):
