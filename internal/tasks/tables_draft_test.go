@@ -20,6 +20,7 @@ import (
 	"github.com/xuri/excelize/v2"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/rules"
 )
 
 // filesWith are the files under dir that have the text in them.
@@ -147,13 +148,13 @@ func TestAFileForATableIsMatchedBeforeTheCheck(t *testing.T) {
 func TestReadSourceOnlyReads(t *testing.T) {
 	w := newTeams()
 	w.people = []any{staffer("ana", "Ana A", "Oslo"), staffer("bo", "Bo B", "")}
-	e, _ := w.tables(t, tableTask(fromPeople("people", ""), eachLogin))
+	e, _ := w.tables(t, tableTask(fromPeople("by_cursor", ""), eachLogin))
 	conns, err := e.Conns(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, conn := context.Background(), conns[0].Name
-	d, err := e.ReadSource(ctx, conn, "people", nil, By{})
+	d, err := e.ReadSource(ctx, conn, "by_cursor", nil, By{})
 	if err != nil || len(d.Lists) != 1 {
 		t.Fatalf("%+v %v", d, err)
 	}
@@ -266,6 +267,34 @@ func TestLeavingOutWhileItStarts(t *testing.T) {
 		if len(w.groups) != 0 {
 			t.Fatalf("%d were made over the brake", len(w.groups))
 		}
+	}
+}
+
+func TestOnlyWhoMadeAPlanLeavesThingsOut(t *testing.T) {
+	w := newTeams()
+	e, _ := w.tables(t, tableTask(logins, eachLogin))
+	rulesOn(e)(rule(contract.LevelChange), contract.Rule{Who: contract.RuleWho{Person: "tomas"}, System: "c1", Level: contract.LevelChange})
+	priya, tomas := rules.For(context.Background(), rules.Caller{Person: "priya"}), rules.For(context.Background(), rules.Caller{Person: "tomas"})
+	dr, err := e.ReadTable(priya, PrefixOwn+"x", "staff", "", []byte("ana\nbo"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Given(tomas, dr.ID, nil); err == nil {
+		t.Error("somebody else uses the file")
+	}
+	given, err := e.Given(priya, dr.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := e.Plan(priya, PrefixOwn+"x", Request{Tables: map[string]TableGiven{"staff": given}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.LeaveOut(tomas, p.ID, "groups", []int{1}, true); !errors.Is(err, ErrNotFound) {
+		t.Errorf("somebody else changes the plan: %v", err)
+	}
+	if _, err := e.LeaveOut(priya, p.ID, "groups", []int{1}, true); err != nil {
+		t.Error(err)
 	}
 }
 

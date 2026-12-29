@@ -182,7 +182,9 @@ func matchTable(t contract.OwnTable, columns []string, remembered map[string]str
 	}
 	for _, c := range t.Columns {
 		for _, name := range c.Names() {
-			i := slices.IndexFunc(columns, func(x string) bool { return out[x] == "" && (x == name || FoldColumn(name) != "" && FoldColumn(x) == FoldColumn(name)) })
+			i := slices.IndexFunc(columns, func(x string) bool {
+				return out[x] == "" && (x == name || FoldColumn(name) != "" && FoldColumn(x) == FoldColumn(name))
+			})
 			if i >= 0 {
 				give(columns[i], c.Key)
 				break

@@ -4781,5 +4781,9 @@
  "The first that did not work:": "Primele care nu au mers:",
  "The whole result is attached.": "Rezultatul întreg este atașat.",
  "The whole result is in the app:": "Rezultatul întreg este în aplicație:",
- "What AI tools do not get is replaced in it. Only the computer that made it can put it back, from Copy safely.": "Ce nu primesc instrumentele AI este înlocuit în el. Doar calculatorul care l-a făcut poate pune valorile la loc, din Copiază în siguranță."
+ "What AI tools do not get is replaced in it. Only the computer that made it can put it back, from Copy safely.": "Ce nu primesc instrumentele AI este înlocuit în el. Doar calculatorul care l-a făcut poate pune valorile la loc, din Copiază în siguranță.",
+ "Two columns are chosen for the same thing: %s and %s.": "Două coloane sunt alese pentru același lucru: %s și %s.",
+ "Only": "Doar",
+ "The file is no longer in memory. Choose it again.": "Fișierul nu mai este în memorie. Alege-l din nou.",
+ "What “%s” did the last time it ran": "Ce a făcut „%s” ultima dată când a rulat"
 }

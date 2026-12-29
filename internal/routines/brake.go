@@ -82,11 +82,11 @@ func (e *Engine) HasTasks(ctx context.Context, r contract.Routine) bool {
 	})
 }
 
-// replaceStopped ends the earlier runs of the routine that still wait because their task would have
-// changed too much: the new run stands for them.
-func (e *Engine) replaceStopped(run *Run) {
+// replaceStopped ends the earlier runs of the routine that still wait because the task would have changed
+// too much: the new run, which has worked the task out again, stands for them.
+func (e *Engine) replaceStopped(run *Run, task string) {
 	for _, old := range e.st.runs(e.cfg.Now()) {
-		if old.Routine != run.Routine || old.ID == run.ID || old.State != StateWaiting || old.Waiting == nil || !old.Waiting.Stopped {
+		if old.Routine != run.Routine || old.ID == run.ID || old.State != StateWaiting || old.Waiting == nil || !old.Waiting.Stopped || old.Waiting.Task != task {
 			continue
 		}
 		if err := e.cfg.Approvals.Withdraw(Session, old.ApprovalID); err != nil {

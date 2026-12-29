@@ -35,6 +35,7 @@ type Ops interface {
 	CheckUpOps
 	TaskOps
 	ListOps
+	TableOps
 	ClientOps
 	OwnTaskOps
 	RoutineOps
@@ -637,6 +638,9 @@ type ApprovalSummary struct {
 	// Why is the sentence the AI tool gave for asking, with the real values for a change listed
 	// by ApprovalsNamed or shown in detail, and with placeholders otherwise.
 	Why string `json:"why,omitempty"`
+	// Stopped says the task stopped because it would change more than its rules allow, and how much. It
+	// names nobody.
+	Stopped string `json:"stopped,omitempty"`
 }
 
 // ApprovalDetail is one change with the real values filled in. ValuesKept is false when the
@@ -672,6 +676,10 @@ type ApprovalDetail struct {
 	Written *ApprovalWritten `json:"written,omitempty"`
 	// Reason is what the person wrote when they rejected the change.
 	Reason string `json:"reason,omitempty"`
+	// RoutineID is the routine that asks, and Runs how much the last runs of its task were to change,
+	// for a task that stopped.
+	RoutineID string     `json:"routine_id,omitempty"`
+	Runs      []BrakeRun `json:"runs,omitempty"`
 }
 
 // ApprovalList is a list the task of a change goes through.

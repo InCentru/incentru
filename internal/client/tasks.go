@@ -149,6 +149,11 @@ type TaskForm struct {
 	Lists []TaskList `json:"lists,omitempty"`
 	// Look says all a task an AI tool wrote does.
 	Look *OwnTaskLook `json:"look,omitempty"`
+	// Tables are the tables the task reads before its first step, Through says it goes through a list,
+	// and FailedLast is how many of its things did not work the last time.
+	Tables     []TaskTable `json:"tables,omitempty"`
+	Through    bool        `json:"through,omitempty"`
+	FailedLast int         `json:"failed_last,omitempty"`
 }
 
 // TaskList is a task that can run for every row of a spreadsheet, and its system.
@@ -281,6 +286,23 @@ type TaskRequest struct {
 	// meantime is out. Client is the id of the client whose systems it runs on.
 	Only   []string `json:"only,omitzero"`
 	Client string   `json:"client,omitempty"`
+	// Tables are the rows given for the task's tables, by their keys, and Pick takes only some of the
+	// things its lists have.
+	Tables map[string]TaskTableGiven `json:"tables,omitempty"`
+	Pick   *TaskPick                 `json:"pick,omitempty"`
+}
+
+// TaskTableGiven is what ReadTable read for a table, with the table's column for each of its columns, or
+// "" for one that is not used.
+type TaskTableGiven struct {
+	Draft string            `json:"draft"`
+	Match map[string]string `json:"match,omitempty"`
+}
+
+// TaskPick takes the first things only, or those that did not work the last time.
+type TaskPick struct {
+	First      int  `json:"first,omitempty"`
+	FailedLast bool `json:"failed_last,omitempty"`
 }
 
 // TaskFor is one of several people a task runs for. Systems limits it to these systems; without
@@ -474,6 +496,7 @@ type TaskUndoStep struct {
 }
 
 func (s *Server) taskRoutes(mux *http.ServeMux) {
+	s.tableRoutes(mux)
 	mux.HandleFunc("GET /api/tasks", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() ([]TaskSummary, error) { return s.ops.Tasks(r.Context(), r.URL.Query().Get("system")) }))
 	})

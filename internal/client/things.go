@@ -46,6 +46,8 @@ type ThingsSum struct {
 	Systems []string `json:"systems,omitempty"`
 	// Undo says whether the changes can be undone: "yes", "part", "no", or "" when there are none.
 	Undo string `json:"undo,omitempty"`
+	// LeftOut is how many of them the person left out after the check.
+	LeftOut int `json:"left_out,omitempty"`
 }
 
 // ThingCount is how many things are in a state, with its words.
@@ -78,6 +80,8 @@ type Thing struct {
 	Words   string `json:"words"`
 	Problem string `json:"problem,omitempty"`
 	CanUndo bool   `json:"can_undo,omitempty"`
+	// Out says the person left it out after the check.
+	Out bool `json:"out,omitempty"`
 }
 
 // ThingDetail is a thing with the steps that run for it.

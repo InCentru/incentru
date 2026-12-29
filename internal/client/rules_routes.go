@@ -85,6 +85,7 @@ var routeNeeds = map[string]string{
 	"GET /api/tasks": forPerson, "GET /api/actions": forPerson, "GET /api/tasks/{id}": forPerson,
 	"GET /api/connections/{name}/actions/{action}": forPerson, "POST /api/tasks/{id}/preview": forPerson,
 	"POST /api/tasks/{id}/suggest": forPerson, "POST /api/tasks/{id}/within": forPerson, "POST /api/tasks/run": forPerson,
+	"POST /api/tables/read": forPerson, "POST /api/tasks/leave-out": forPerson, "GET /api/tasks/{id}/brake": forPerson,
 	"GET /api/runs": forPerson, "GET /api/runs/{id}": forPerson, "POST /api/runs/{id}/undo": forPerson,
 	"DELETE /api/runs/{id}": forPerson, "POST /api/runs/{id}/stop": forPerson, "POST /api/runs/{id}/go-on": forPerson,
 	"POST /api/runs/{id}/passwords": forPerson, "GET /api/checks/{key}": forPerson,
