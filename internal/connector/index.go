@@ -72,6 +72,8 @@ type IndexRow struct {
 	Fields map[string]any
 	Facts  []IndexValue
 	Links  []IndexValue
+	// Raw is the row as the action gave it. ListIndex sets it.
+	Raw any
 }
 
 // IndexValue is a fact or a link of a row.
@@ -112,6 +114,7 @@ func ListIndex(ctx context.Context, k *contract.IndexKind, conn map[string]any, 
 			if err != nil {
 				return false, err
 			}
+			r.Raw = row
 			out = append(out, r)
 		}
 		return page(out), nil

@@ -61,6 +61,9 @@ type Config struct {
 	// Suggest records a need locally. ShowField gives the user a link or command.
 	Suggest   func(suggest.Entry)
 	ShowField func(system, field string) string
+	// Needed gives those of a connection's fields that something says an AI tool needs, the most
+	// needed first.
+	Needed func(c local.Connection, fields []string) []string
 	// Rows is how many items of a list a client gets at first; a longer list is sent compact, and
 	// the read_more tool gives the rest.
 	Rows int

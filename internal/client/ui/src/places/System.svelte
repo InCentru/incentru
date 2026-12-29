@@ -17,6 +17,7 @@
   import { when } from "../lib/when";
   import { updatedNow, updating } from "../lib/updateall.svelte";
   import ActionGroups from "../parts/ActionGroups.svelte";
+  import { type Offer, offers } from "../parts/suggestions";
   import Suggestions from "../parts/Suggestions.svelte";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
@@ -38,6 +39,7 @@
   let detail = $state<ConnectionDetail | null>(null);
   let connector = $state<ConnectorInfo | null>(null);
   let advice = $state<Advice[]>([]);
+  let offered = $state<Offer[]>([]);
   let tasks = $state.raw<TaskSummary[]>([]);
   let watches = $state.raw<SystemWatch[]>([]);
   let error = $state("");
@@ -48,11 +50,13 @@
   async function load(who: string) {
     error = "";
     try {
-      const [d, all] = await Promise.all([
+      const [d, all, o] = await Promise.all([
         get<ConnectionDetail>(`/api/connections/${encodeURIComponent(who)}`),
         get<ConnectorInfo[] | null>("/api/connectors"),
+        manages() && !detail ? offers(who) : null,
       ]);
       if (who !== name) return;
+      if (o) offered = o;
       detail = d;
       connector = (all || []).find((c) => c.key === d.connector) || null;
       if (manages()) get<Integrations>("/api/integrations").then((m) => { if (who === name) market = m.entries.find((e) => e.key === d.connector); }, () => {});
@@ -77,6 +81,7 @@
     void app.routeId;
     const who = name;
     detail = connector = null;
+    offered = [];
     checkedUp = undefined;
     market = undefined;
     watches = [];
@@ -222,7 +227,7 @@
 {#if error}<ErrorBox text={error} />{/if}
 
 {#if detail}
-  {#if manages()}{#key name + test?.tested}<Suggestions connection={name} changed={() => load(name)} />{/key}{/if}
+  {#if manages()}<Suggestions bind:entries={offered} changed={() => load(name)} />{/if}
   <Section id="doing" title={t("How it's doing")}>
     <div class="tiles">
       <div class="tile">
