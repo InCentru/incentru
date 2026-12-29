@@ -39,6 +39,8 @@ func ListTitle(do string) i18n.Msg {
 		return i18n.F("Count and add up a list")
 	case contract.ListLookup:
 		return i18n.F("Look up in another list")
+	case contract.ListCompare:
+		return i18n.F("Compare two lists")
 	}
 	return i18n.V(do)
 }
@@ -57,6 +59,9 @@ func ListWords(l contract.OwnList, label func(field string) i18n.Msg, from func(
 		}
 		return out
 	}
+	if l.Do == contract.ListCompare {
+		return compareWords(l, label, from)
+	}
 	out := []i18n.Msg{i18n.F("From %s", from(cmp.Or(l.Step, l.Table)))}
 	switch l.Do {
 	case contract.ListFilter:
@@ -70,7 +75,7 @@ func ListWords(l contract.OwnList, label func(field string) i18n.Msg, from func(
 			out = append(out, i18n.F("By %s", label(l.By)))
 		}
 	case contract.ListKeep:
-		out = append(out, i18n.F("Keeps %s", names(l.Fields)))
+		out = append(out, i18n.F("Keeps %s", names(l.Names())))
 	case contract.ListUnique:
 		if l.By == "" {
 			out = append(out, i18n.F("Keeps the first of those that are the same"))
@@ -116,7 +121,7 @@ func (s *System) runList(e *Engine, sc scope, now time.Time) (later bool) {
 	var out both
 	if s.Blocked == nil && !later {
 		var err error
-		out, err = s.workList(sc, now)
+		out, err = s.workList(e, sc, now)
 		if errors.Is(err, errWaits) {
 			later = true
 		} else if err != nil {
@@ -131,7 +136,9 @@ func (s *System) runList(e *Engine, sc scope, now time.Time) (later bool) {
 		it.State, it.Note = StateFailed, s.Blocked
 	} else {
 		it.Out, s.listSeen = out.real, out.seen
-		it.Shown = autoShow(s.Spec.Title, out.real, nil)
+		if it.Shown, it.Warnings = autoShow(s.Spec.Title, out.real, nil), s.warn; s.List.Do == contract.ListCompare {
+			it.Shown = s.shownCompared(out.real)
+		}
 		if m, _ := out.real.(map[string]any); s.Table != "" {
 			first := lengthOf(m, listItems)
 			for _, t := range append([]*Shown{it.Shown}, it.Shown.Parts...) {
@@ -184,8 +191,8 @@ func (sc scope) things(step, table, path string) (rowSet, error) {
 				return rows, err
 			}
 		}
-		if src.Table != "" && path == listItems {
-			t, err := sc.p.open.table(src.Table)
+		if id := src.tableAt(path); id != "" {
+			t, err := sc.p.open.table(id)
 			if err != nil {
 				return nil, whyNot(src.unreadMsg())
 			}
@@ -212,7 +219,7 @@ func (sc scope) source(step string) *System {
 }
 
 // listItems is where a list step gives its list.
-const listItems = "items"
+const listItems = contract.ListItems
 
 func tooManyMsg(n int) i18n.Msg {
 	return i18n.F("The list has %s things, and a task goes through at most %s: ask for fewer.", i18n.V(strconv.Itoa(n)), i18n.V(strconv.Itoa(contract.MaxOwnThings)))
@@ -248,8 +255,11 @@ func thingsAt(real, seen any, path []string) []both {
 
 // workList is what the list step gives: {"items", "count"}, or a total without a list. A list made
 // from a table goes into a table of its own, and the output has its count and its first rows.
-func (s *System) workList(sc scope, now time.Time) (both, error) {
+func (s *System) workList(e *Engine, sc scope, now time.Time) (both, error) {
 	l := *s.List
+	if l.Do == contract.ListCompare {
+		return s.compare(e, sc)
+	}
 	items, err := sc.things(l.Step, l.Table, l.List)
 	if err != nil {
 		return both{}, err
@@ -329,7 +339,7 @@ func (s *System) workRows(sc scope, items rowSet, now time.Time, put func(rowOf)
 		return pickRows(items, order, func(_ int, x rowOf) error { return put(x) })
 	case contract.ListKeep:
 		return eachRow(items, func(_ int, x rowOf) error {
-			x.both = kept(x.both, l.Fields)
+			x.both = kept(x.both, l.Names())
 			return put(x)
 		})
 	case contract.ListUnique:
@@ -362,6 +372,9 @@ func (s *System) lookUp(sc scope, items rowSet, put func(rowOf) error) error {
 			title = i18n.M(src.StageTitle)
 		}
 		return whyNot(i18n.F("%s gave nothing to look in, so everything would seem to be missing.", title))
+	}
+	if n := sc.setApartFrom(l.In.Step, l.In.List); n > 0 && sc.p.changing {
+		return whyNot(i18n.F("A comparison set %s apart, and here they would seem to be missing. Fix them, or leave them out with a filter before the comparison.", i18n.P(n, "%d row", "%d rows")))
 	}
 	found := map[string]int{}
 	if err := eachRow(in, func(i int, y rowOf) error {

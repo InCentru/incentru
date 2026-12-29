@@ -57,26 +57,27 @@ const writeFormat = `Send the job as ` + "`job`" + ` to run_task:
   "each":{"step":"list","list":"users","where":[{"field":"username","is":"looks","value":["random","number"]}]},
   "input":{"user_id":{"item":"user_id"},"reason":{"always":"spam"}}}],
  "results":{"list":["user_id"]}}
-- system: a connection's name. Steps run in order; one that fails ends the job.
-- Each input has one source: {"always": a value or a placeholder}; {"days_ago": n}, a date counted from the day it runs, so the job works again next time; {"from":{"step":"list","value":"users.email","take":"first" or "all"}}, from what an earlier step gave; {"item": a field}, in a step with each.
-- inputs: what the job asks for every time it runs, used in a step as {"ask":"person"}: "inputs":[{"key":"person","label":"Whose role","type":"person","required":true},{"key":"role","label":"New role","type":"choice"}]. Types: person, text, number, yes_no, date, list, choice (the options are the action's), or another kind of thing such as group, device or order. To try the job, give them in ` + "`inputs`" + ` of run_task.
-- A script that goes through a file of rows becomes a job for one row, with an input for each column it uses, keyed as the column is named. The user gives the job the file (.csv, .xlsx), and it runs once for each row. The job never asks for the file itself. A detail that takes several values gets a list input: {"ask":"members"} gives all of them. To run a step for each value, use a table with a list column.
-- each runs the step once for each thing in a list an earlier step gave, at most 200. where picks: all conditions must hold, and a list as value means any of them. is: is, is_not, contains, contains_not, starts_with, ends_with, empty, not_empty (no value), more_than, less_than, newer_than_days, older_than_days (a number), looks ("number", "random", "word and number", "word", "promotional word"), mail_domain ("public", "disposable", "own"; for an email address). A fact (a field of input facts) that is null is not known: only empty picks it.
+- system: a connection's name. Steps run in order; a failure ends the job.
+- Each input has one source: {"always": a value or a placeholder}; {"days_ago": n}, a date counted from the day it runs; {"from":{"step":"list","value":"users.email","take":"first" or "all"}}, from an earlier step; {"item": a field}, in a step with each.
+- inputs: what the job asks for at each run, used as {"ask":"person"}: "inputs":[{"key":"person","label":"Whose role","type":"person","required":true},{"key":"role","label":"New role","type":"choice"}]. Types: person, text, number, yes_no, date, list, choice (the options are the action's), or another kind of thing such as group, device or order. To try the job, give them in ` + "`inputs`" + ` of run_task.
+- A script over a file of rows becomes a job for one row, with an input for each column it uses, keyed like the column. The user, not the job, gives the file (.csv, .xlsx); it runs once for each row. A detail that takes several values gets a list input: {"ask":"members"} gives all of them. To run a step for each value, use a table with a list column.
+- each runs the step once for each thing in a list an earlier step gave, at most 200. where picks: all conditions must hold, a list as value means any of them. is: is, is_not, contains, contains_not, starts_with, ends_with, empty, not_empty (no value), more_than, less_than, newer_than_days, older_than_days (a number), looks ("number", "random", "word and number", "word", "promotional word"), mail_domain ("public", "disposable", "own"; for an email address). A fact (a field of input facts) that is null is not known: only empty picks it.
 - A field in hidden comes to you as placeholders. from and item may use it; a condition on it makes the job one that only the user can run, except looks and mail_domain on a field in hints.
 - results: the fields you get back, by step; [] is all of them. Without it, only the last step's result comes back.
 With "version":2 a job can decide and work things out:
 ` + writeExample + `
-- if: the step runs only when every condition holds. Each has from, item or ask, with is and value as in where.
+- if: the step runs only when all conditions hold. Each has from, item or ask, with is and value as in where.
 - {"text":"Hello {item.name}"} puts values in a text: {item.field}, {steps.key.field}, {ask.key}, {today}. In an LDAP filter or dn they are escaped.
 - {"formula":"plain(lower(item.first + '.' + item.last))"} is CEL over item, steps, ask and today, with lower, upper, capital, plain (no accents), trim, first(text, 3), part(text, from, to), split, join, replace, number, size, day(date, 7) and date(date, '%d.%m.%Y').
-- each.steps: several steps for each thing in a list, at most 10,000; as every action with each. It gives a list of {"item", "ended", "steps"}; ended is made, changed, already, read, left_out, failed or check. A thing that fails does not stop the others. A step in it with each can go through a list of the thing: {"step":"groups","list":"item.members"}.
+- each.steps: several steps for each thing in a list, at most 10,000. It gives a list of {"item", "ended", "steps"}; ended is made, changed, already, read, left_out, failed or check. One that fails does not stop the others. A step in it with each can go through a list of the thing: {"step":"groups","list":"item.members"}.
 - A step with list in place of an action: {"step", "list", "do"}: filter (where), sort (by, down), keep (fields), unique (by), group (by), total (by, add), lookup (by, "in": {"step","list","by"}, as). It gives {"items","count"}.
-- tables: read whole before the first step, up to 50,000 rows each: "tables":[{"key":"staff","label":"Staff","id":"login","columns":[{"key":"login","label":"Login","name":"uid","required":true}],"from":{"system":"site","action":"list_users","list":"users"}}]. name is the action's field, type text, number, yes_no, date or list (a cell with several values, also split at line ends, commas and semicolons), id the column that names a row. A table without from takes the rows of a file the user gives. "table":"staff" stands for "step" and "list" in each, list and in.
+- {"do":"compare","first":{"table":"staff","by":"login"},"second":{"step":"list","list":"users","by":"uid"},"fields":["title"]}: compare (by or formula, fields) gives only_first, only_second, different, same (each {first, second}) and counts. Acting on only_second needs stop_if.
+- tables: read whole before the first step, up to 50,000 rows each: "tables":[{"key":"staff","label":"Staff","id":"login","columns":[{"key":"login","label":"Login","name":"uid","required":true}],"from":{"system":"site","action":"list_users","list":"users"}}]. name is the action's field, type text, number, yes_no, date or list (several values, also split at line ends, commas and semicolons), id the column that names a row. A table without from takes the rows of a file the user gives. "table":"staff" stands for "step" and "list" in each, list and in.
 - "stop_if":[{"more_than":20,"of":"removed"},{"more_than_percent":10}] asks the user before the job changes more; of is made, changed, turned_off or removed.
-- from without take needs exactly one value, so a search that finds two people changes neither.
-- A hidden field may go whole into a text or a detail. A condition, order, sum or formula that looks into it makes the job one that only the user can run.
-- Everything in a list is checked first. When the answer is "checking", make the same call again.
-Reads run at once. A job that changes something waits for one approval by the user, for all of it. dry_run shows how many things it picks. With dry_run, rows tries up to 20 rows you make up: "rows":[{"name":"Sales","members":"ana;ion"}]. The user can keep the job and run it again without you, so write it for the next time too: days_ago in place of a date, conditions in place of a list of ids.`
+- from without take needs exactly one value, so a search that finds two changes neither.
+- A hidden field may go whole into a text or a detail. An order, sum or formula that looks into it, or comparing it with a plain field, leaves the job to the user.
+- When the answer is "checking", make the same call again.
+Reads run at once. A job that changes something waits for the user's one approval. dry_run shows how many things it picks. With rows it tries up to 20 you make up: "rows":[{"name":"Sales","members":"ana;ion"}]. The user can keep the job and run it again, so write it for next time too: days_ago, not a date; conditions, not a list of ids.`
 
 // maxWrite is the most actions one call asks the format for.
 const maxWrite = 12
@@ -662,6 +663,11 @@ func (s *server) fillJob(t contract.OwnTask, d tasks.Def) (out contract.OwnTask,
 		}
 		if step.List != nil {
 			list := *step.List
+			for _, x := range list.Lists() {
+				if len(masking.Tokens(x.Formula)) > 0 {
+					return invalid("the job: a formula cannot hold a placeholder: use a text, or let the job ask for the value")
+				}
+			}
 			list.Where = where(list.Where)
 			step.List = &list
 		}

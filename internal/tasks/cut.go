@@ -33,7 +33,7 @@ func (st Stage) wantsPart() bool {
 
 // wholeLists finds the lists that have to be read to their end: those a block goes through or a list
 // step works on, unless the step that reads them asks for a part. A list something is looked up in
-// is always one, since what is not in a part of it can still be there.
+// or that is compared is always one, since what is not in a part of it can still be there.
 func (b *ownBuild) wholeLists() {
 	if b.t.Version != contract.OwnTaskVersion {
 		return
@@ -56,6 +56,9 @@ func (b *ownBuild) wholeLists() {
 		switch {
 		case st == nil || st.Block != nil:
 		case st.List != nil:
+			if st.List.Do == contract.ListCompare {
+				return // both its lists are read to their end anyway
+			}
 			need(st.List.Step, st.List.List, all)
 		case list != "" && (all || !st.wantsPart()):
 			if a := st.Def.ActionOf(); a != nil && a.ReadOnly {
@@ -68,9 +71,8 @@ func (b *ownBuild) wholeLists() {
 			need(st.Each.Step, st.Each.List, false)
 		}
 		if st.List != nil {
-			need(st.List.Step, st.List.List, false)
-			if st.List.In != nil {
-				need(st.List.In.Step, st.List.In.List, true)
+			for i, x := range st.List.Lists() {
+				need(x.Step, x.List, i > 0 || st.List.Do == contract.ListCompare)
 			}
 		}
 	}

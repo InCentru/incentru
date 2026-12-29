@@ -61,6 +61,7 @@ Commands:
                              for a task with tables, the rows of one of them; without the name
                              when only one can be meant. --column and --save work as above
       --first <number>       only for so many things from the start of its list: try it with 1
+      --only VALUE           only for this one of the list, such as a login (repeatable)
       --only-failed          only for those that did not work the last time
   runs [--json]              recent and scheduled runs
   undo <run> [--step <id>]   undo a run's steps: all that can be undone, or the ones named;
@@ -139,6 +140,8 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	name := l.flags.String("name", "", "what to call the saved task")
 	at := l.flags.String("at", "", "run at this time")
 	first := l.flags.Int("first", 0, "run only for so many things from the start of the list")
+	var chosen repeated
+	l.flags.Var(&chosen, "only", "run only for the person or thing with this name in the list (repeatable)")
 	onlyFailed := l.flags.Bool("only-failed", false, "run only for the things that did not work the last time")
 	save := l.flags.String("save", "", "write what happened to each row to this file")
 	outcome := l.flags.String("outcome", "", "undo only the things that ended so: made, changed, failed or check")
@@ -264,6 +267,17 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 				return complain(stderr, 2, "--first and --only-failed are for a task with steps for each one in a list")
 			}
 			req.Pick = &tasks.Choice{First: *first, FailedLast: *onlyFailed}
+		}
+		if len(chosen) > 0 {
+			switch {
+			case req.Pick != nil:
+				return complain(stderr, 2, "--only is not together with --first or --only-failed")
+			case slices.ContainsFunc(chosen, func(x string) bool { return strings.TrimSpace(x) == "" }):
+				return complain(stderr, 2, "--only names one of the list, such as --only ana")
+			case !d.Picks():
+				return complain(stderr, 2, "--only is for a task with steps for each one in a list, or one that compares two lists")
+			}
+			req.Pick = &tasks.Choice{IDs: chosen}
 		}
 		if len(d.Tables) > 0 {
 			if req.Tables, err = givenTables(d, rows, columns); err != nil {

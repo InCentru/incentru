@@ -65,6 +65,9 @@ func TestTheAppGivesATableItsRowsAndLeavesSomeOut(t *testing.T) {
 	if plan := preview(client.TaskRequest{Tables: given, Pick: &client.TaskPick{First: 1}}); plan.Changes != 1 || plan.Brake != "" {
 		t.Errorf("only the first: %+v", plan)
 	}
+	if plan := preview(client.TaskRequest{Tables: given, Pick: &client.TaskPick{IDs: []string{"amara.okafor"}}}); plan.Changes != 1 || plan.Brake != "" {
+		t.Errorf("only one by name: %+v", plan)
+	}
 	plan := preview(client.TaskRequest{Tables: given})
 	if plan.Changes != 2 || !strings.Contains(plan.Brake, "At most 1") {
 		t.Fatalf("all: %d %q", plan.Changes, plan.Brake)

@@ -354,7 +354,7 @@ This one reads a spreadsheet of groups, makes those that are missing and sets th
   `steps`. `ended` is `made`, `changed`, `already`, `read`, `left_out`, `failed` or `check`.
 - **`list`** works on the list an earlier step gave: `filter` (`where`), `sort` (`by`, `down`), `keep` (`fields`),
   `unique` (`by`), `group` (`by`), `total` (`by`, `add`) and `lookup` (`by`, `in`, `as`), which finds each thing in another
-  list. It gives `items` and `count`.
+  list. It gives `items` and `count`. `compare` puts two lists side by side: see [Compare two lists](#compare-two-lists).
 - **`from` takes exactly one value**, unless it says `"take": "first"` or `"all"`. When a search finds two people, that
   thing can't be done, and neither of them is changed.
 
@@ -377,6 +377,58 @@ one way, or one thing.
 
 When you open such a file, incentru shows each condition, text and formula in it. **Try it on the first one** reads what
 the task reads and shows what they make for the first thing. Nothing is changed.
+
+### Compare two lists
+
+`compare` says what is only in the first list, what is only in the second, and what is in both but not the same. This task
+makes an account for everyone who has none, and turns off the accounts of those who left:
+
+```json
+"steps": [
+  {"key": "diff", "list": {"do": "compare",
+    "first": {"table": "staff", "by": "login"},
+    "second": {"table": "accounts", "by": "uid"},
+    "fields": ["title", {"first": "surname", "second": "sn"}]}},
+  {"key": "new", "each": {"step": "diff", "list": "only_first", "steps": [ ... ]}},
+  {"key": "gone", "each": {"step": "diff", "list": "only_second", "steps": [ ... ]}}
+],
+"stop_if": [{"more_than": 5, "of": "turned_off"}]
+```
+
+With only the first step, the task tells you what differs and changes nothing.
+
+- **`first`** and **`second`** are the lists: a `table`, or a `step` and its `list`.
+- **`by`** is the field that says two rows are about the same person or thing. Give it once when it has the same name in
+  both lists, or on each side. Spaces around it and capitals don't count. In place of `by`, a side can have a `formula` over
+  `item`, such as `"'uid=' + item.login + ',ou=people,dc=example,dc=org'"` to find people among the members of a group.
+- **`fields`** are what has to be the same, by name or as `{"first": ..., "second": ...}`. Capitals count here. Nothing is
+  the same as nothing, a number is the same as its text, and several values can be in any order. Without `fields`, nothing
+  is ever different.
+
+It gives:
+
+| List | Each row |
+|---|---|
+| `only_first`, `only_second` | The row, as in its list |
+| `different` | `first` and `second`, the two rows, and `fields`: each `field` that differs, with what is in `first` and in `second` |
+| `same` | `first` and `second` |
+
+`counts` has the number of rows in each, and of `first`, `second` and `apart`.
+
+**What is not certain is set apart**, and no step can use it: a row with nothing to compare by, one whose value is in its
+list twice, one that can't be read, and the row of the other list that goes with it. You see these rows and why.
+
+**A wrong list must not look like people who left.** So:
+
+- Both lists have to be whole. A task that changes something stops when one was cut short, or when the first is empty and the
+  second is not. An empty second list only gives a warning.
+- When rows of one list have nothing to compare by, nothing that seems to be missing from that list is turned off or removed:
+  it could be one of them. Correct them, or leave them out with a `filter` before the comparison.
+- A task that turns off or removes what a comparison found needs a [`stop_if`](#stop-when-too-much-would-change) for that, also
+  when it runs only once. So does one that changes what is in one list only. For a list inside a list, use `more_than`.
+
+**Only for one.** `incentru tasks run own:accounts --only ana.pop` compares both lists whole, then shows and changes only
+that one. Repeat `--only` for more.
 
 ### Stop when too much would change
 
@@ -570,7 +622,8 @@ did. This task makes the accounts in a staff file that are not in the directory 
   ran, by how they ended. Its columns are the fields of those things, and `ended`.
 - **Without `from`** you give the rows when you run the task: `incentru tasks run own:new-staff --rows staff.csv`.
   A column whose name says it holds email addresses, such as `email`, can name a person in every system.
-- **In the steps**, `table` stands where `step` and `list` would: in `each`, in `list` and in the `in` of a `lookup`.
+- **In the steps**, `table` stands where `step` and `list` would: in `each`, in `list`, in the `in` of a `lookup` and in
+  both sides of a `compare`.
 
 A task has at most 6 tables, each with at most 40 columns, 50,000 rows and 50 MB.
 
@@ -590,7 +643,7 @@ incentru tasks run own:new-staff --save result.xlsx
 incentru tasks run own:new-staff --only-failed
 ```
 
-`--first 1` tries the task with the first row. `--only-failed` takes the rows that did not work the last time. `--save`
+`--first 1` tries the task with the first row. `--only ana.pop` takes the row whose `id` is that. `--only-failed` takes the rows that did not work the last time. `--save`
 writes what happened to each row, also when the task only looks things up. `--rows staff=staff.csv` gives a table its rows from a file, also in place of the source
 in the task, and `--column "User=login"` says which column of the file is which column of the table.
 

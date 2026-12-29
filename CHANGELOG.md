@@ -4,6 +4,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A task can compare two lists**, such as the staff in a spreadsheet and the accounts in a directory. One step says who is only
+  in the first, who is only in the second, and whose details differ. The task can only tell you, or act on each of these
+  lists. See [Compare two lists](docs/tasks.md#compare-two-lists).
+  - A row with nothing to compare by, or whose value is there twice, is set apart and never acted on.
+  - A task that turns off or removes what it found needs a `stop_if`, and stops when a list is empty or was cut short.
+- **Run a task for only one of its list**: `incentru tasks run <task> --only <value>`.
 - A node can check and run a whole task file from InCentru Cloud. A stopped run can continue on
   the same node. You can undo all or part of it for 30 days after it ends.
 - **The app opens sooner.** It loads Tasks first and its other pages while the window is idle, or when you open them. A

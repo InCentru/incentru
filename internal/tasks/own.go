@@ -209,6 +209,18 @@ func (e *Engine) ownDef(ctx context.Context, d Def, t contract.OwnTask, cs []Con
 	}
 	d.Stages = b.stages
 	b.wholeLists()
+	for i, st := range d.Stages {
+		if !d.Version2() {
+			break
+		}
+		if problem := d.checkCompared(st); problem != nil {
+			problem = note(i18n.F("Step %s: %s", i18n.V(strconv.Itoa(i+1)), *problem))
+			d.Problems = append(d.Problems, *problem)
+			if d.Problem == nil {
+				d.Problem = problem
+			}
+		}
+	}
 	for _, in := range t.Inputs {
 		if x, ok := b.asks[in.Key]; ok {
 			d.Inputs = append(d.Inputs, x)
@@ -556,7 +568,7 @@ func (d Def) AskedBy(key string) []string {
 	var out []string
 	for _, st := range d.Stages {
 		if slices.ContainsFunc(allStages([]Stage{st}), func(x Stage) bool {
-			return slices.Contains(contract.OwnStep{Input: x.Input, If: x.If}.Asks(), key)
+			return slices.Contains(contract.OwnStep{Input: x.Input, If: x.If, List: x.List}.Asks(), key)
 		}) {
 			out = append(out, st.Key)
 		}

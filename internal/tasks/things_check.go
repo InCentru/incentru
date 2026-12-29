@@ -49,6 +49,10 @@ func (e *Engine) planBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 		s.Blocked = msgOf(err)
 		return nil
 	}
+	if why := sc.unsure(d.AllStages(), st); why != nil && rows.Len() > 0 {
+		s.Blocked = why
+		return nil
+	}
 	all := rows.Len()
 	k := s.picker(st.Each.Where, now)
 	if rows, err = chosen(rows, k); err != nil {
@@ -66,7 +70,7 @@ func (e *Engine) planBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 		rows, same = fresh, meet-fresh.Len()
 	}
 	left := rows.Len()
-	if p.in == nil && p.req.Pick != nil && left > 0 {
+	if p.in == nil && p.req.Pick != nil && left > 0 && !(len(p.req.Pick.IDs) > 0 && p.pickedBefore(st.Key)) {
 		if rows, err = e.pick(p, st, rows); err != nil {
 			s.Blocked = msgOf(err)
 			return nil

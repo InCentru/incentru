@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -460,6 +461,9 @@ func (p *Plan) tableIDs() []string {
 	for _, s := range p.Systems {
 		if s.Table != "" {
 			out = append(out, s.Table)
+		}
+		for _, name := range slices.Sorted(maps.Keys(s.Tables)) {
+			out = append(out, s.Tables[name])
 		}
 	}
 	return out
