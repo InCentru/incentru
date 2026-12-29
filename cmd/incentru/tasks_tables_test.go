@@ -1,0 +1,90 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/InCentru/incentru/internal/tasks"
+)
+
+const staffTask = `{"version":2,"name":"Staff in one group","systems":{"dir":{"integration":"ldap"}},
+ "tables":[{"key":"staff","label":"Staff","id":"login","columns":[{"key":"login","label":"Login","required":true}]},
+  {"key":"accounts","label":"Accounts","id":"uid","columns":[{"key":"uid","label":"Login"},{"key":"dn","label":"Entry"}],
+   "from":{"system":"dir","action":"search","list":"rows","input":{"filter":{"always":"(objectClass=inetOrgPerson)"},"page_size":{"always":5}}}}],
+ "steps":[
+ {"key":"group","system":"dir","action":"search","input":{"filter":{"always":"(&(objectClass=groupOfNames)(cn=engineering))"}}},
+ {"key":"found","list":{"table":"staff","do":"lookup","by":"login","in":{"table":"accounts","by":"uid"},"as":"account"}},
+ {"key":"each","each":{"step":"found","list":"items","steps":[
+   {"key":"add","system":"dir","action":"group_add_member","input":{"member_dn":{"item":"account.dn"},"group_dn":{"from":{"step":"group","value":"rows.dn"}}}}]}}]}`
+
+func TestATaskTakesTheRowsOfAFileFromTheCommandLine(t *testing.T) {
+	env, _ := startIndexedDemo(t)
+	files := filepath.Join(env["INCENTRU_STATE_DIR"], tasks.FilesDir)
+	write := func(name, text string) string {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(name), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return name
+	}
+	task := write(filepath.Join(files, "staff.json"), staffTask)
+	dir := t.TempDir()
+	for _, args := range [][]string{{"tasks", "show", "own:staff"}, {"tasks", "check", task}} {
+		if code, out, errOut := invoke(t, env, args...); code != 0 || !strings.Contains(out, "staff\tStaff, from a file you give: --rows staff=<file>") ||
+			!strings.Contains(out, "login\tLogin (text, names the row, required)") || !strings.Contains(out, "accounts\tAccounts, from ") {
+			t.Fatalf("%v: %d %s%s", args, code, out, errOut)
+		}
+	}
+	csv := write(filepath.Join(dir, "staff.csv"), "Person,Room\nomar.haddad,1\nnobody.here,2\namara.okafor,3\n,4\n")
+	result := filepath.Join(dir, "result.csv")
+	run := func(more ...string) (int, string) {
+		t.Helper()
+		code, out, errOut := invoke(t, env, append([]string{"tasks", "run", "own:staff"}, more...)...)
+		return code, out + errOut
+	}
+	for _, c := range []struct {
+		args string
+		code int
+		want string
+	}{
+		{"", 1, "Give the rows of Staff"},
+		{"--rows " + csv, 1, "Staff has no column Login. It has Person, Room."},
+		{"--rows " + csv + " --column Person", 2, "--column is"},
+		{"--rows " + csv + " --column Person=accounts.uid", 2, "for a table without --rows"},
+		{"--rows " + csv + " --rows staff=" + csv, 2, "twice"},
+		{"--rows " + csv + " --save result.txt", 2, ".xlsx or .csv"},
+		{"--first 1 --only-failed", 2, "not together"},
+		{"--rows " + csv + " --column Person=login --only-failed", 1, "nothing failed the last time"},
+	} {
+		if code, out := run(strings.Fields(c.args)...); code != c.code || !strings.Contains(out, c.want) {
+			t.Errorf("%s: %d %s", c.args, code, out)
+		}
+	}
+	code, out := run("--rows", csv, "--column", "Person=login", "--first", "1", "--yes")
+	if code != 0 || !strings.Contains(out, "Already so: 1, Not chosen: 3") {
+		t.Fatalf("the first one: %d %s", code, out)
+	}
+	code, out = run("--rows", "staff="+csv, "--column", "Person=staff.login", "--save", result, "--yes")
+	if code != 0 || !strings.Contains(out, "Staff: 4 rows from staff.csv") || !strings.Contains(out, "Accounts: 12 rows from ") ||
+		!strings.Contains(out, "Can't be done: 2, Changed: 1, Already so: 1") || !strings.Contains(out, "nobody.here (row 3)") {
+		t.Fatalf("all: %d %s", code, out)
+	}
+	b, err := os.ReadFile(result)
+	if err != nil || !strings.Contains(string(b), "4,amara.okafor,Changed") || !strings.Contains(string(b), "5,,Can't be done,There is nothing for Login.") {
+		t.Errorf("the result: %v\n%s", err, b)
+	}
+	if code, out := run("--rows", csv, "--column", "Person=login", "--save", result, "--yes"); code != 1 || !strings.Contains(out, "is there already") {
+		t.Errorf("a result over another: %d %s", code, out)
+	}
+	if code, out := run("--rows", csv, "--column", "Person=login", "--only-failed"); !strings.Contains(out, "Can't be done: 2, Not chosen: 2") {
+		t.Errorf("those that failed: %d %s", code, out)
+	}
+}

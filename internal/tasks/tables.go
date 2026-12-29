@@ -47,6 +47,34 @@ func (d Def) GivenTables() []string {
 	return out
 }
 
+// EachFrom is the title of the list the stage goes through, the name of the system it comes from and
+// the words for the fields of its things.
+func (d Def) EachFrom(st Stage) (title, conn string, label func(field string) i18n.Msg) {
+	for _, t := range d.Tables {
+		if t.Key != st.Each.Table {
+			continue
+		}
+		if t.Source != nil {
+			conn = strings.Join(t.Source.Def.Systems(), ", ")
+		}
+		return t.Label, conn, func(field string) i18n.Msg {
+			for _, c := range t.Columns {
+				if c.Key == field {
+					return i18n.V(c.Label)
+				}
+			}
+			return i18n.V(field)
+		}
+	}
+	var src Def
+	for _, x := range d.AllStages() {
+		if x.Key == st.Each.Step {
+			src = x.Def
+		}
+	}
+	return src.Title, strings.Join(src.Systems(), ", "), func(field string) i18n.Msg { return FieldLabel(src.ActionOf(), st.Each.List, field) }
+}
+
 // PlanTable is a table a plan was worked out from.
 type PlanTable struct {
 	Key   string `json:"key"`

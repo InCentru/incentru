@@ -4,6 +4,7 @@
 package tasks
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -677,7 +678,7 @@ func (e *Engine) ThingsResult(block, format string, say func(i18n.Msg) string) (
 	}
 	out := connector.Table{Name: say(i18n.F("Rows")), Columns: []string{say(i18n.F("Row")), say(i18n.F("Name")), say(i18n.F("What happened")), say(i18n.F("Why"))}}
 	for _, t := range all {
-		out.Rows = append(out.Rows, []string{fmt.Sprint(t.N), cellText(format, t.Name), say(ThingStateMsg(t.State)), cellText(format, t.WhyText(say))})
+		out.Rows = append(out.Rows, []string{fmt.Sprint(cmp.Or(t.Row, t.N)), cellText(format, t.Name), say(ThingStateMsg(t.State)), cellText(format, t.WhyText(say))})
 	}
 	return connector.WriteTable(format, []connector.Table{out})
 }

@@ -168,6 +168,9 @@ func (b *Things) Words() []i18n.Msg {
 			out = append(out, i18n.F("%s: %s", ThingStateMsg(s), i18n.V(plainText(float64(n)))))
 		}
 	}
+	if b.NotPicked > 0 {
+		out = append(out, i18n.F("Not chosen: %s", i18n.V(plainText(float64(b.NotPicked)))))
+	}
 	return out
 }
 
