@@ -159,13 +159,38 @@ func TestNodeSystemsChoiceAndRetry(t *testing.T) {
 	if m := systemsMessage(t, out); !m.Told || len(m.Systems)+len(m.Integrations) != 0 {
 		t.Fatal(m)
 	}
-	if err := os.WriteFile(store.Path(), []byte("{"), 0600); err != nil {
+	appDir := filepath.Join(dir, pairing.ServerDir)
+	if err := os.MkdirAll(appDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(appDir, "apps.json"), []byte("[]"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Apps = func() []pairing.App { return nil }
+	check(281, false)
+	if m := systemsMessage(t, out); len(m.Apps) != 0 || !m.Told {
+		t.Fatal(m)
+	}
+	if err := os.WriteFile(store.Path(), []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	check(300, false)
 	if len(out) != 0 {
 		t.Fatal("unreadable settings replaced the list")
 	}
+
+	// A choice changed during a slow integration check takes precedence.
+	save(true, c)
+	cfg.Installed = func() *connector.Registry {
+		save(false, c)
+		return connector.Builtin()
+	}
+	check(360, false)
+	if len(out) != 0 {
+		t.Fatal("sent names after the owner turned sharing off")
+	}
+	check(370, false)
+	off()
 }
 
 func TestNodeSystemsReadsUpdatedIntegration(t *testing.T) {
@@ -196,13 +221,15 @@ func TestNodeSystemsReadsUpdatedIntegration(t *testing.T) {
 				if add {
 					actions := m["actions"].(map[string]any)
 					actions["more_tickets"] = actions["list_tickets"]
+					schema := actions["more_tickets"].(map[string]any)["output_schema"].(map[string]any)
+					schema["properties"].(map[string]any)["total"] = map[string]any{"type": "integer"}
 				}
 				raw, err = json.Marshal(m)
 				if err != nil {
 					t.Fatal(err)
 				}
 			}
-			if err := os.WriteFile(filepath.Join(src, name), raw, 0600); err != nil {
+			if err := os.WriteFile(filepath.Join(src, name), raw, 0o600); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -233,7 +260,7 @@ func TestNodeSystemsReadsUpdatedIntegration(t *testing.T) {
 	install("1.1.0", true)
 	a.maybeSendSystems(now.Add(time.Minute), false)
 	next := systemsMessage(t, out).Integrations[0]
-	if next.Version != "1.1.0" || len(next.Actions) != len(first.Actions)+1 || !slices.ContainsFunc(next.Actions, func(a *agentv2.SystemAction) bool { return a.Key == "more_tickets" && a.Does == "look" }) {
+	if next.Version != "1.1.0" || !slices.Contains(next.Fields, "total") || len(next.Actions) != len(first.Actions)+1 || !slices.ContainsFunc(next.Actions, func(a *agentv2.SystemAction) bool { return a.Key == "more_tickets" && a.Does == "look" }) {
 		t.Fatal(next)
 	}
 }

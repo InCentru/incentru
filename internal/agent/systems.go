@@ -117,7 +117,7 @@ func (a *Agent) maybeSendSystems(now time.Time, force bool) {
 	if force {
 		*t = systemsTracker{}
 	}
-	if now.Sub(t.checked) < 10*time.Second {
+	if !force && now.Sub(t.checked) < 10*time.Second {
 		return
 	}
 	t.checked = now
@@ -128,9 +128,6 @@ func (a *Agent) maybeSendSystems(now time.Time, force bool) {
 	a.mu.Lock()
 	org := a.state.OrgID
 	a.mu.Unlock()
-	if org == "" {
-		return
-	}
 	store, err := local.Open(dir)
 	if err != nil {
 		a.log.Warn("cannot open the local systems", "error", err)
@@ -142,8 +139,8 @@ func (a *Agent) maybeSendSystems(now time.Time, force bool) {
 		return
 	}
 	m := &agentv2.NodeSystems{}
-	if cfg.Told(data, org) {
-		if now.Sub(t.sent) < time.Minute {
+	if org != "" && cfg.Told(data, org) {
+		if !t.sent.IsZero() && now.Sub(t.sent) < time.Minute {
 			return
 		}
 		var apps []pairing.App
@@ -151,6 +148,11 @@ func (a *Agent) maybeSendSystems(now time.Time, force bool) {
 			apps = cfg.Apps()
 		}
 		m = nodeSystems(data, cfg.Installed(), apps)
+		// Verifying installed integrations can take time. If the owner changed
+		// their choice in the meantime, read it again before sharing any names.
+		if stamp(store.Path()) != seen[store.Path()] {
+			return
+		}
 		omitted := 0
 		if proto.Size(m) > 3<<20 {
 			for _, in := range m.Integrations {

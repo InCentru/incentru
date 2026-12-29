@@ -83,5 +83,5 @@ func systemsNotice(on bool) string {
 	if on {
 		return "This computer sends system names and integration details to the organisation. To stop, run 'incentru settings organisation-systems off'."
 	}
-	return "This computer keeps system names private. To share them with the organisation, run 'incentru settings organisation-systems on'."
+	return "Sharing local system names for rules is off. To share them with the organisation, run 'incentru settings organisation-systems on'."
 }
