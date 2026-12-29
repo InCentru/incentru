@@ -267,6 +267,48 @@ func TestANightlyTaskWithHalfItsSourceChangesNothing(t *testing.T) {
 	}
 }
 
+func TestANewerRunStandsForTheStoppedOne(t *testing.T) {
+	o, id := newOffice(t, "")
+	saved, err := o.e.Save(t.Context(), nightly(id, false, atMost(3)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.set1(9, 18)
+	o.tick()
+	o.night()
+	stopped := o.last()
+	if stopped.State != StateWaiting {
+		t.Fatalf("half a list: %s", stopped.State)
+	}
+	again := func() *Run {
+		t.Helper()
+		o.set(o.clock().Add(time.Hour))
+		r, err := o.e.RunNow(t.Context(), saved.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	// A run that could not read its list says nothing about the one that waits.
+	o.set1(0, 18)
+	if r := again(); r.State != StateFailed {
+		t.Fatalf("an empty list: %s", r.State)
+	}
+	if r, _ := o.e.Run(stopped.ID); r.State != StateWaiting {
+		t.Fatalf("after a run that failed: %s", r.State)
+	}
+	// One that has the whole list again, with nothing to do, does.
+	o.set1(18, 18)
+	again()
+	o.settle()
+	if r, _ := o.e.Run(stopped.ID); r.State != StateExpired || !strings.Contains(said(r), "A newer run took its place.") {
+		t.Fatalf("after a run that is fine: %s", r.State)
+	}
+	if _, err := o.ap.Decide(stopped.ApprovalID, true, ""); err == nil || o.on() != 18 {
+		t.Errorf("the old run can still get its yes, %d accounts", o.on())
+	}
+}
+
 func TestAScheduleOfATaskThatTakesAwayNeedsARule(t *testing.T) {
 	o, id := newOffice(t, "")
 	ctx := t.Context()

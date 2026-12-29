@@ -591,6 +591,15 @@ func (e *Engine) Run(id string) (*Run, error) {
 	return r, nil
 }
 
+// StoppedTask is the task that stopped the run with the id, which waits for a person's OK, or "".
+func (e *Engine) StoppedTask(id string) string {
+	r, err := e.st.run(id)
+	if err != nil || r.Waiting == nil || !r.Waiting.Stopped {
+		return ""
+	}
+	return r.Waiting.Task
+}
+
 // idFrom makes a routine id from a name.
 func idFrom(name string) string {
 	var b strings.Builder

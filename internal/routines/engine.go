@@ -528,6 +528,7 @@ func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contr
 		run.Did = append(run.Did, i18n.F("Did not run %s: %s", title, blocked[0]))
 		return false
 	}
+	e.replaceStopped(run, d.ID)
 	run.Did = append(append(run.Did, p.Cuts()...), p.NotKnown()...)
 	changes, _ := p.Changes()
 	if p.Report {
@@ -775,7 +776,6 @@ func (e *Engine) ask(ctx context.Context, r contract.Routine, run *Run, id strin
 		c.Stopped = &m
 		c.Steps = slices.Insert(c.Steps, 0, approval.Preview{Summary: b.Msg.English(), SummaryMsg: &b.Msg})
 		run.Did = append(run.Did, i18n.F("%s stopped before it changed anything. %s", title, m))
-		e.replaceStopped(run)
 	}
 	added, err := e.cfg.Approvals.AddFor(c, ApprovalWait)
 	if err != nil {

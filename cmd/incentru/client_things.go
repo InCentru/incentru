@@ -72,7 +72,7 @@ func thingsView(lang string, s *tasks.System) *client.ThingsSum {
 		return nil
 	}
 	v := thingsSum(lang, s.Things.ID, s.Things.Of, s.Things.Counts)
-	v.Systems, v.Undo = s.Things.Conns, s.Things.Undo
+	v.Systems, v.Undo, v.LeftOut = s.Things.Conns, s.Things.Undo, s.Things.LeftOut
 	return &v
 }
 
@@ -136,7 +136,7 @@ func (o *nodeOps) ListThings(ctx context.Context, approval, id string, q client.
 	say := func(m i18n.Msg) string { return m.In(lang, nil) }
 	for _, t := range some {
 		v.Things = append(v.Things, client.Thing{N: t.N, Name: t.Name, State: t.State, Words: say(tasks.ThingStateMsg(t.State)),
-			Problem: t.WhyText(say), CanUndo: t.CanUndo()})
+			Problem: t.WhyText(say), CanUndo: t.CanUndo(), Out: t.Left != nil})
 	}
 	v.Found = found
 	if approval != "" && len(some) > 0 {

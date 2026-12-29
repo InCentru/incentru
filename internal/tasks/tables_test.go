@@ -347,7 +347,7 @@ func TestATaskRunsOnlySomeOfItsRows(t *testing.T) {
 	}
 	p := planOwnTask(t, e, "x", Request{Tables: rows})
 	before := p.Systems[0].Things.Digest
-	p, err := e.Keep(p.ID, "groups", []int{1, 3})
+	p, err := e.LeaveOut(context.Background(), p.ID, "groups", []int{2, 4}, true)
 	if err != nil {
 		t.Fatal(err)
 	}

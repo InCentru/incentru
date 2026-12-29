@@ -1,0 +1,143 @@
+{
+  "version": 2,
+  "name": "Keep Sales accounts as the staff table has them",
+  "systems": {
+    "staff": {
+      "integration": "sql"
+    },
+    "dir": {
+      "integration": "ldap"
+    }
+  },
+  "tables": [
+    {
+      "key": "staff",
+      "label": "Staff",
+      "id": "uid",
+      "columns": [
+        {"key": "uid", "label": "Login", "required": true},
+        {"key": "given_name", "label": "First name", "required": true},
+        {"key": "surname", "label": "Last name", "required": true},
+        {"key": "title", "label": "Title", "required": true}
+      ],
+      "from": {
+        "system": "staff",
+        "action": "query",
+        "list": "rows",
+        "input": {
+          "statement": {"always": "SELECT uid, given_name, surname, title FROM staff"}
+        }
+      }
+    },
+    {
+      "key": "accounts",
+      "label": "Accounts",
+      "id": "uid",
+      "columns": [
+        {"key": "uid", "label": "Login"},
+        {"key": "dn", "label": "Entry"},
+        {"key": "lock", "label": "Lock", "name": "pwdAccountLockedTime"}
+      ],
+      "from": {
+        "system": "dir",
+        "action": "search",
+        "list": "rows",
+        "input": {
+          "filter": {"always": "(departmentNumber=Sales)"},
+          "attributes": {"always": ["uid", "pwdAccountLockedTime"]}
+        }
+      }
+    }
+  ],
+  "stop_if": [
+    {"more_than": 2, "of": "turned_off"},
+    {"more_than_percent": 30, "of": "turned_off"},
+    {"more_than": 10}
+  ],
+  "steps": [
+    {
+      "key": "both",
+      "list": {"table": "staff", "do": "lookup", "by": "uid", "in": {"table": "accounts", "by": "uid"}, "as": "account"}
+    },
+    {
+      "key": "new",
+      "list": {"step": "both", "list": "items", "do": "filter", "where": [{"field": "account", "is": "empty"}]}
+    },
+    {
+      "key": "known",
+      "list": {"step": "both", "list": "items", "do": "filter", "where": [{"field": "account", "is": "not_empty"}]}
+    },
+    {
+      "key": "still",
+      "list": {"table": "accounts", "do": "lookup", "by": "uid", "in": {"table": "staff", "by": "uid"}, "as": "person"}
+    },
+    {
+      "key": "left",
+      "list": {
+        "step": "still",
+        "list": "items",
+        "do": "filter",
+        "where": [{"field": "person", "is": "empty"}, {"field": "lock", "is": "is_not", "value": "000001010000Z"}]
+      }
+    },
+    {
+      "key": "make",
+      "each": {
+        "step": "new",
+        "list": "items",
+        "steps": [
+          {
+            "key": "add",
+            "system": "dir",
+            "action": "add",
+            "input": {
+              "dn": {"text": "uid={item.uid},ou=people,dc=example,dc=org"},
+              "object_class": {"always": ["inetOrgPerson"]},
+              "attributes": {
+                "formula": "{'uid': item.uid, 'cn': item.given_name + ' ' + item.surname, 'sn': item.surname, 'givenName': item.given_name, 'mail': item.uid + '@example.org', 'departmentNumber': 'Sales', 'title': item.title}"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "change",
+      "each": {
+        "step": "known",
+        "list": "items",
+        "steps": [
+          {
+            "key": "title",
+            "system": "dir",
+            "action": "modify",
+            "input": {
+              "dn": {"item": "account.dn"},
+              "changes": {"formula": "{'title': {'op': 'replace', 'values': [item.title]}}"}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "turn_off",
+      "each": {
+        "step": "left",
+        "list": "items",
+        "steps": [
+          {
+            "key": "off",
+            "system": "dir",
+            "action": "disable",
+            "input": {"dn": {"item": "dn"}}
+          }
+        ]
+      }
+    }
+  ],
+  "result": {
+    "columns": [
+      {"name": "Login", "value": {"item": "uid"}}
+    ]
+  }
+}

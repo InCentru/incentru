@@ -474,6 +474,17 @@ func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTas
 		return out
 	}
 	look.Steps = steps(t.Steps, d.Stages)
+	for _, tb := range t.Tables {
+		look.Tables = append(look.Tables, o.lookAtTable(ctx, e, t, tb, d))
+	}
+	for _, r := range t.StopIf {
+		look.Stops = append(look.Stops, tasks.StopWords(r).In(lang, nil))
+	}
+	if t.Result != nil {
+		for _, c := range t.Result.Columns {
+			look.Result = append(look.Result, c.Name)
+		}
+	}
 	for _, in := range t.Inputs {
 		q := client.OwnTaskQuestion{Lines: in.Lines, Label: in.Label, Type: in.Type, Required: in.Required}
 		if in.Default != nil {

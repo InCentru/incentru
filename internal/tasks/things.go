@@ -35,6 +35,10 @@ type Things struct {
 	Conns   []string `json:"conns,omitempty"`
 	// Digest stands for all that the things will change, in their order.
 	Digest string `json:"digest,omitempty"`
+	// LeftOut is how many of the things a person left out after the check, and Base the digest from
+	// before that.
+	LeftOut int    `json:"left_out,omitempty"`
+	Base    string `json:"base,omitempty"`
 	// Kinds are the changes by their kind, Touched how many of the things have a change of each kind,
 	// and Read how many things the list had as it was read, before a step or a condition chose some,
 	// where From is what that list is called.
@@ -72,6 +76,8 @@ type Thing struct {
 	Changes int `json:"changes,omitempty"`
 	// Kinds are those changes by their kind.
 	Kinds Kinds `json:"kinds,omitzero"`
+	// Left is set while a person leaves the thing out.
+	Left *leftThing `json:"left,omitempty"`
 }
 
 // The states of a thing. The first ones are those of the check.
