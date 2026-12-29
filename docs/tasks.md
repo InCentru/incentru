@@ -46,6 +46,17 @@ When the list is longer, the check and the result say how many are included, suc
 A task is offered only for the systems you have added. Tasks are on the app's Tasks page, or
 from `incentru tasks list` on a server.
 
+## Start from a script
+
+[Check a copy locally](guides/replace-a-script.md) and ask an AI tool to write a task. On the task
+page, check what became a question and what was left out. A proposed change still needs your review.
+For a file of rows, run the task for a list and choose the file yourself.
+
+Task files of both versions can give `"script": {"name": "accounts.py", "id": "..."}` (the local
+id is optional), `"lines": "9-12"` on each input and step, and
+`"left_out": [{"lines":"7","what":"Pause for a key","why":"Review happens before the run"}]`.
+Give up to 20 omissions, with up to 200 characters per text. Sharing a task drops these details.
+
 ## Running a task
 
 In the app, open **Tasks**. "Do it now" lists the tasks your systems offer, grouped by the kind of
@@ -265,6 +276,35 @@ A step has at most 8 conditions.
 Without `"version": 2`, values are only values: nothing in the file is worked out as an expression. `incentru tasks check <file>`
 says what is wrong with a file, or what it would run on.
 
+### Everyday facts of an account
+
+Each type of directory keeps the last sign-in, a lock or an end date in a field of its own, written its own way.
+**Search entries** of the `ldap` connector gives them by name instead. Ask for them in `facts`, and use them in
+conditions like any other field:
+
+| Fact | What it is |
+|---|---|
+| `last_sign_in` | when the account last signed in |
+| `turned_off` | whether an administrator turned it off |
+| `locked_out` | whether it is locked after wrong passwords |
+| `pw_changed` | when its password was last changed |
+| `pw_must_change` | whether its password must be changed at the next sign-in |
+| `end_date` | when the account ends |
+| `created_at` | when it was made |
+
+```json
+{"key": "off", "system": "dir", "action": "disable",
+ "each": {"step": "list", "list": "rows", "where": [
+   {"field": "last_sign_in", "is": "older_than_days", "value": 180},
+   {"field": "turned_off", "is": "is", "value": false}]},
+ "input": {"dn": {"item": "dn"}}}
+```
+
+A fact is a date, or yes or no. When the directory doesn't say, it is not known, and then no condition on it holds
+except `empty`: an account is never picked because nobody knows when it last signed in. The check says how many things
+were left out for that, and when the directory doesn't keep a fact for anybody. The `discover` tool tells an AI tool
+which facts a directory keeps, where they are read from and how exact they are.
+
 ### Conditions, formulas and several steps for each thing
 
 With `"version": 2` a task can do what a short script does: go through the rows of a file, look each one up, make
@@ -337,6 +377,71 @@ one way, or one thing.
 
 When you open such a file, incentru shows each condition, text and formula in it. **Try it on the first one** reads what
 the task reads and shows what they make for the first thing. Nothing is changed.
+
+### Stop when too much would change
+
+A list that comes out empty or half as long can turn a good task into a bad one. `stop_if` says when to stop:
+
+```json
+"stop_if": [
+  {"more_than": 20, "of": "removed"},
+  {"more_than_percent": 10, "of": "turned_off"}
+]
+```
+
+- **`of`** is a kind of change: `made`, `changed`, `turned_off` or `removed`. Without it, every change counts.
+- **`more_than`** is a number of things. **`more_than_percent`** is a share of the list as it was read, before a step or a
+  condition chose some of it: 212 of 412 accounts are 52%.
+- The rules are looked at after the check and before anything changes. When one holds, the task stops and says why: "212
+  of 412 in Accounts would be removed. At most 20 are allowed. Last time it was 3."
+- **You can still say yes.** `incentru tasks run` asks "Do it anyway?", and `--yes` alone is not enough: add `--over-brake`.
+  A task a routine or an AI tool started waits in the app under **Waiting for you**. An AI tool can't let it go on.
+- Things you left out yourself, or didn't choose, don't count.
+- When incentru can't know before the run how much a step would take away, a rule about that kind stops the task too.
+- Empty lists have a rule of their own: when the rows to compare with come out empty, a task that changes something stops.
+
+What counts as what:
+
+- One call that changes many things at once, such as an SQL statement, counts as one change. A statement that isn't known to
+  only add or change counts for every rule.
+- Some actions can change a thing in several ways, such as editing any field of a directory entry. They count as `changed`,
+  also when the edit turns an account off. Use a rule without `of` when a task has such a step.
+
+A task on a schedule that can turn off or remove things needs such a rule: see
+[Routines](routines.md#a-task-that-can-take-things-away).
+
+### Only what is new or changed
+
+`"only": "changed"` in a block that goes through a table takes the rows that are new, or not as they were the last time:
+
+```json
+{"key": "each", "each": {"table": "staff", "only": "changed", "steps": [...]}}
+```
+
+- The table needs an `id`. A row counts as changed when a value in one of the table's columns changed.
+- A row that failed, wasn't reached or was left out by you comes again. So does one that left the table and came back.
+- When every row is as it was, there is nothing to do, and that is not a failure.
+- The answers you give the task count as well: with another answer, every row is new.
+- After you undo a change, its row doesn't come again until it changes. To do it at once, run the task without `only`.
+- A condition on something outside the table isn't looked at again while the row stays the same.
+- incentru keeps no values for this, only hashes ([What is kept](#what-is-kept)).
+
+### The result as a table
+
+`result` says which columns the table of what the task did has. **Save** on a run, `--save` and a
+[routine](routines.md#save-or-email-what-a-task-did) use it:
+
+```json
+"result": {"columns": [
+  {"name": "Login", "value": {"item": "login"}},
+  {"name": "Entry", "value": {"from": {"step": "make", "value": "dn"}}},
+  {"name": "Day", "value": {"text": "{today}"}}
+]}
+```
+
+After your columns come "What happened" and "Why". There is a row for each thing. A value that isn't there is an empty cell,
+and several stand next to each other with commas. `of` names the blocks to take, when the task has several. Without
+`result`, the columns are those of the table the block goes through, or the name of each thing.
 
 ## Someone is joining
 
@@ -453,14 +558,18 @@ did. This task makes the accounts in a staff file that are not in the directory 
 ```
 
 - **`columns`**: `key` is what the steps call the column, and `name` what it is called in the source, or its path with
-  dots; without `name` it is the key. `type` is `text`, `number`, `yes_no` or `date`. A row with nothing in a `required`
+  dots; without `name` it is the key. `type` is `text`, `number`, `yes_no`, `date` or `list`. A row with nothing in a `required`
   column can't be done.
+- **A `list` column** holds several values: `ana; ion, mei` in a cell, one on each line, or a list as a system gives it. A
+  detail that takes several values takes the whole column. To do steps for each value, put a block in the block:
+  `{"step": "groups", "list": "item.members"}`, where each value is `{item.value}`.
 - **`id`** is the column that names a row. When two rows have the same one, neither is done.
 - **`from`** is where the rows are read: a `system`, an `action` that only reads, its `input`, and the `list` the rows are
   in. Use `rows.values` for a spreadsheet and `rows` for an SQL query. Every page is read. In place of an action,
   `"result": {"task": "own:other", "ended": ["failed"]}` takes the things another task went through the last time it
   ran, by how they ended. Its columns are the fields of those things, and `ended`.
 - **Without `from`** you give the rows when you run the task: `incentru tasks run own:new-staff --rows staff.csv`.
+  A column whose name says it holds email addresses, such as `email`, can name a person in every system.
 - **In the steps**, `table` stands where `step` and `list` would: in `each`, in `list` and in the `in` of a `lookup`.
 
 A task has at most 6 tables, each with at most 40 columns, 50,000 rows and 50 MB.
@@ -482,7 +591,7 @@ incentru tasks run own:new-staff --only-failed
 ```
 
 `--first 1` tries the task with the first row. `--only-failed` takes the rows that did not work the last time. `--save`
-writes what happened to each row. `--rows staff=staff.csv` gives a table its rows from a file, also in place of the source
+writes what happened to each row, also when the task only looks things up. `--rows staff=staff.csv` gives a table its rows from a file, also in place of the source
 in the task, and `--column "User=login"` says which column of the file is which column of the table.
 
 ## Do it for a list
@@ -555,11 +664,19 @@ spreadsheet. The spreadsheet stays in memory for a day, so
 that the result can be saved, or until incentru stops. The [tables](#tables) of a task are kept encrypted until its run
 is over, or for a day when it doesn't run.
 
+To say what is usual, incentru keeps how many things the last 60 runs of a task changed. For
+[only what is new or changed](#only-what-is-new-or-changed), it keeps hashes of the rows that are done, no values. Both are
+encrypted, and deleted when the task hasn't run for 400 days.
+
 ## Locks and the activity record
 
 Each step goes through the same path as a call from an AI tool: your [locks](locks.md) apply (with
 the read-only lock on, a step that changes something is blocked), and every step is in the
 [activity record](client.md#checking-the-records) with the task, run and step it belongs to.
+
+With an organisation's [rules about who may do what](rules.md), you get only the tasks whose steps you may use. When a change
+needs somebody else's OK, the task waits for it before it starts, and its page says for whom. The rules are checked again
+when it starts, so a task planned for later doesn't run once you may no longer do what is in it.
 
 ## AI tools
 
@@ -572,7 +689,8 @@ approval lists the change of every step. See [AI tools](ai-tools.md#tasks).
 
 An AI tool can also write a job as steps, in the same format as your own tasks, and have incentru run it in
 one call. That is for a job no task does, above all one that goes through a list or comes back every week. A job can
-have [tables](#tables), read from your systems. The rows of a file you give a task yourself only you can give.
+have [tables](#tables), read from your systems. The rows of a file you give a task yourself only you can give. An AI
+tool can try such a task with up to 20 rows it makes up, which only checks and never changes anything.
 
 - **A job that changes something always waits for you**, also when you turned approvals off. The approval
   shows the whole job in words, then every change it makes now. A job that only reads runs at once.
@@ -598,7 +716,7 @@ have [tables](#tables), read from your systems. The rows of a file you give a ta
 ## Jobs your AI tool repeats
 
 When your AI tools did the same job at least three times in the last 30 days, on two different days
-or more, and a task does all of it, Home offers to do it without AI:
+or more, and a task does all of it, the Tasks page offers to do it without AI:
 
 - **Open the task** opens it as usual: you fill it in, see every change and approve it.
 - **Set up a routine** is offered instead when nothing is changed, nothing has to be filled in and the
@@ -606,7 +724,7 @@ or more, and a task does all of it, Home offers to do it without AI:
   until you turn it on.
 - **No thanks** removes the offer, and it does not come back.
 
-When no task does the job, and it had 2 to 12 different steps, Home offers to make one:
+When no task does the job, and it had 2 to 12 different steps, the Tasks page offers to make one:
 
 - **Make a task** opens the editor with those steps. incentru didn't keep what they were given, so you fill in
   the details.

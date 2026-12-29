@@ -8,15 +8,15 @@
   import { saveText } from "../lib/copies";
   import { takeMade, takeSteps } from "../lib/draft";
   import { t } from "../lib/i18n";
-  import { addStep, blank, missing, MOST_STEPS, move, remove, toModel, toTask, type Lost, type Model } from "../lib/owntask";
+  import { addStep, askFacts, blank, missing, MOST_STEPS, move, remove, toModel, toTask, type Lost, type Model } from "../lib/owntask";
   import { to } from "../lib/router";
   import { app, toast } from "../lib/store.svelte";
   import type { OwnTask, OwnTaskShared, TaskForm } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
-  import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import Slab from "../parts/Slab.svelte";
   import PickStep from "../parts/PickStep.svelte";
   import StepDetail from "../parts/StepDetail.svelte";
   import StepEach from "../parts/StepEach.svelte";
@@ -41,6 +41,9 @@
   let shared = $state.raw<OwnTaskShared>();
   let saved = $state("");
   let shareBox = $state<HTMLElement>();
+  $effect(() => {
+    if (model) askFacts(model);
+  });
 
   onMount(async () => {
     try {
@@ -156,10 +159,9 @@
   }
 </script>
 
-<a class="back" href={id ? to("task", "own:" + id) : written ? to("task", arg) : "#tasks"}><Icon name="back" size={18} />{id || written ? t("Back") : t("All tasks")}</a>
 
 {#if model || whole}
-  <PageHeader title={id ? own?.task.name || t("Your task") : t("New task")}
+  <PageHeader back={id || written ? { href: id ? to("task", "own:" + id) : to("task", arg), label: t("Back") } : undefined} title={id ? own?.task.name || t("Your task") : t("New task")}
     line={readOnly ? t("This task is written in a file on this computer. Change it there.") : t("Put together what your systems can do, step after step. Nothing runs until you run it.")} />
 
   {#if id}
@@ -204,7 +206,7 @@
       </section>
       {#if !readOnly}
         <div class="buttons">
-          <Button kind="primary" size="large" disabled={busy || !!problem || !changed} onclick={save}>{t("Save")}</Button>
+          <Button kind="primary" disabled={busy || !!problem || !changed} onclick={save}>{t("Save")}</Button>
           {#if problem}<span class="quiet">{problem}</span>{/if}
         </div>
       {/if}
@@ -229,7 +231,7 @@
     {#each model.steps as step, n (step.key)}
       <section class="panel" aria-labelledby={"step-" + (n + 1)}>
         <div class="step-head">
-          <h2 id={"step-" + (n + 1)} tabindex="-1"><span class="n">{n + 1}</span>{step.form?.title || step.base?.action || step.base?.task || step.base?.recipe}</h2>
+          <h2 id={"step-" + (n + 1)} tabindex="-1"><Slab state={step.form ? "done" : "wait"} /><span class="n">{n + 1}</span>{step.form?.title || step.base?.action || step.base?.task || step.base?.recipe}</h2>
           <div class="buttons">
             <Button kind="quiet" disabled={n === 0} onclick={() => (lost = move(model!, n, -1))}>{t("Move up")}</Button>
             <Button kind="quiet" disabled={n === model.steps.length - 1} onclick={() => (lost = move(model!, n, 1))}>{t("Move down")}</Button>
@@ -250,7 +252,7 @@
           <StepEach bind:model {n} />
           {#each inputs.filter((i) => !i.more || i.required) as input (input.key)}<StepDetail bind:model {n} {input} />{/each}
           {#if inputs.some((i) => i.more && !i.required)}
-            <details class="more" open={inputs.some((i) => i.more && !i.required && step.details[i.key])}>
+            <details class="fold more" open={inputs.some((i) => i.more && !i.required && step.details[i.key])}>
               <summary>{t("More options")}</summary>
               <div class="inner">{#each inputs.filter((i) => i.more && !i.required) as input (input.key)}<StepDetail bind:model {n} {input} />{/each}</div>
             </details>
@@ -283,7 +285,7 @@
         <div class="buttons"><Button onclick={() => (picking = true)}>{t("Add a step")}</Button></div>
       {/if}
       <div class="buttons">
-        <Button kind="primary" size="large" disabled={busy || !!problem || (!!id && !changed)} onclick={save}>{t("Save")}</Button>
+        <Button kind="primary" disabled={busy || !!problem || (!!id && !changed)} onclick={save}>{t("Save")}</Button>
         {#if problem}<span class="quiet">{problem}</span>{/if}
       </div>
     {/if}
@@ -295,22 +297,18 @@
 {/if}
 
 <style>
-  .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;color:var(--text-2);font-size:15px;text-decoration:none}
-  .back:hover{color:var(--text)}
+  #name{max-width:560px}
   .editor{display:flex;flex-direction:column;gap:20px;margin:0;padding:0;border:0;min-width:0}
   .editor:disabled{opacity:.75}
-  h2{display:flex;align-items:center;gap:12px;font-size:20px;font-weight:600}
+  h2{display:flex;align-items:center;gap:9px}
   h2:focus{outline:none}
-  .n{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex:none;border:1px solid var(--border-strong);border-radius:50%;font-size:15px}
+  .n{color:var(--t3);font-weight:400}
   .name{font-weight:500}
-  .tag{color:var(--text-2);font-weight:400}
-  .step-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
-  .checks{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;border:0}
-  .checks legend{margin-bottom:8px;font-weight:500}
-  .checks label{display:flex;align-items:center;gap:12px;cursor:pointer}
-  .more > summary{width:fit-content;min-height:44px;padding:10px 0;font-weight:500;cursor:pointer}
-  .more .inner{display:flex;flex-direction:column;gap:18px;padding-top:8px}
-  .problem{display:flex;align-items:center;gap:10px}
-  .confirm{display:flex;flex-direction:column;gap:14px;padding:18px 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2)}
+  .tag{color:var(--t2);font-weight:400}
+  .step-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
+  .checks{display:flex;flex-direction:column;gap:7px;margin:0;padding:0;border:0}
+  .checks legend{margin-bottom:6px;font-weight:500}
+  .checks label{display:flex;align-items:center;gap:8px;cursor:pointer}
+  .more .inner{display:flex;flex-direction:column;gap:12px;padding-top:6px}
   .confirm:focus{outline:none}
 </style>

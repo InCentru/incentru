@@ -23,6 +23,7 @@ import (
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/mcp"
 	"github.com/InCentru/incentru/internal/reveal"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -75,6 +76,9 @@ func approvalSummary(c approval.Change, lang string) client.ApprovalSummary {
 		if len(p.Rows) > 0 {
 			s.First = firstRow(p.Rows[0], lang)
 		}
+	}
+	if c.Stopped != nil {
+		s.Stopped = c.Stopped.In(lang, nil)
 	}
 	return s
 }
@@ -254,7 +258,11 @@ func approvalDetail(c approval.Change, inForce locks.Locks, lang string) client.
 	if d.Task == tasks.WrittenTitle {
 		d.Task = tasks.WrittenMsg().In(lang, nil)
 	}
+	stopped := stoppedStep(c)
 	for i := range c.Steps {
+		if i == stopped {
+			continue // Stopped says it
+		}
 		step, n := filledPreview(&c.Steps[i], values)
 		d.Filled += n
 		if step != nil {
@@ -286,6 +294,9 @@ func (o *nodeOps) Approvals(ctx context.Context) (client.ApprovalsView, error) {
 	}
 	in, lang := o.previewIn(ctx, inForce), i18n.From(ctx)
 	for _, c := range list {
+		if !o.sharesChange(ctx, c) {
+			continue
+		}
 		v.Changes = append(v.Changes, approvalSummary(in(c), lang))
 	}
 	return v, nil
@@ -307,6 +318,10 @@ func (o *nodeOps) ApprovalsNamed(ctx context.Context) (client.ApprovalsView, err
 	v := client.ApprovalsView{On: inForce.ApproveChanges, Changes: []client.ApprovalSummary{}}
 	in, lang := o.previewIn(ctx, inForce), i18n.From(ctx)
 	for _, c := range list {
+		if !o.sharesChange(ctx, c) {
+			continue
+		}
+		inForce := o.valuesFor(ctx, c, inForce)
 		c = in(c)
 		s := approvalSummary(c, lang)
 		if c.State == approval.Pending && !inForce.NoReveal {
@@ -395,9 +410,16 @@ func (o *nodeOps) Approval(ctx context.Context, id string) (client.ApprovalDetai
 	if err != nil {
 		return client.ApprovalDetail{}, err
 	}
+	if !o.sharesChange(ctx, c) {
+		return client.ApprovalDetail{}, errNoChange
+	}
+	inForce = o.valuesFor(ctx, c, inForce)
 	d := approvalDetail(o.previewIn(ctx, inForce)(c), inForce, i18n.From(ctx))
-	d.Session, d.N = o.approvalCall(id)
+	if o.isHere(ctx) {
+		d.Session, d.N = o.approvalCall(id) // the sessions are for the person of this computer
+	}
 	shown := d.Filled
+	o.stoppedRuns(ctx, c, &d)
 	if w := o.writtenOf(c); w != nil {
 		d.Written = o.approvalWritten(ctx, w)
 		shown += w.Filled
@@ -441,10 +463,13 @@ func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool, r
 		return client.ApprovalDetail{}, errNoChange
 	}
 	app, appKey := appBy(ctx)
-	c, err := st.DecideAs(id, approve, reason, approval.Decider{App: app, AppKey: appKey})
+	c, err := st.DecideAs(id, approve, reason, approval.Decider{App: app, AppKey: appKey,
+		Person: rules.From(ctx).Person, Rules: o.rulesInForce()})
 	switch {
 	case errors.Is(err, approval.ErrNotFound):
 		return client.ApprovalDetail{}, errNoChange
+	case errors.Is(err, approval.ErrNotYours):
+		return client.ApprovalDetail{}, client.Problemf(http.StatusForbidden, "Somebody else decides on this change.")
 	case errors.Is(err, approval.ErrDecided):
 		return client.ApprovalDetail{}, client.Problemf(http.StatusConflict, "This change was already decided.")
 	case errors.Is(err, approval.ErrExpired):
@@ -462,6 +487,12 @@ func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool, r
 	if c.Routine != "" {
 		o.kickRoutines()
 	}
+	if c.Run != "" {
+		if err := o.taskDecided(ctx, st, c); err != nil {
+			return client.ApprovalDetail{}, err
+		}
+	}
+	inForce = o.valuesFor(ctx, c, inForce)
 	d := approvalDetail(o.previewIn(ctx, inForce)(c), inForce, i18n.From(ctx))
 	return d, nil
 }

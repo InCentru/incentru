@@ -26,7 +26,7 @@ func misplaced(b []byte) error {
 }
 
 // one is what one thing of these lists is called.
-var one = map[string]string{"steps": "step", "inputs": "input", "if": "condition", "where": "condition"}
+var one = map[string]string{"steps": "step", "inputs": "input", "if": "condition", "where": "condition", "stop_if": "rule", "columns": "column", "tables": "table"}
 
 func misplacedIn(v any, t reflect.Type, where string) error {
 	for t.Kind() == reflect.Pointer {

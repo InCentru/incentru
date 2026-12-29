@@ -4,6 +4,75 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- A node can check and run a whole task file from InCentru Cloud. A stopped run can continue on
+  the same node. You can undo all or part of it for 30 days after it ends.
+- **The app opens sooner.** It loads Tasks first and its other pages while the window is idle, or when you open them. A
+  window that was open while incentru was updated loads again by itself when it needs to, on the page you opened. It asks
+  first when you started something that is not saved.
+- **A new first start.** Three questions, one at a time: what to look after, a first task, and an AI tool or none.
+  - One field takes an address, the name of a system or an old script. A script lists the systems it works with and fills
+    in what it says of their sign-ins.
+  - The first tasks offered are those that fit what you connected. The app then opens beside the one you chose, and looks once.
+    It changes nothing.
+  - Only the routine you choose is turned on, and the one that tells you when a website you added is down. The others wait in Tasks, **Runs by itself**.
+  - With nothing set up, the app opens on these questions. **Skip** opens Tasks.
+- **Four places and one box.** The app opens on **Tasks**. Next to it stand **Waiting for you**, with the number of things
+  that need you, **Activity** and **Systems**. Home is gone: what it showed is in these places, and links to it open Tasks.
+  - **Find or do** (Ctrl K) is on every page. One list has the people and things of all your systems, tasks, actions, pages
+    and settings. What you choose opens beside the page you are on. Paste several names to look for all of them at once.
+  - **Waiting for you** has the changes that wait for your OK, those on your servers, what routines found and the problems
+    you can fix. The menu and the tray show the same number.
+  - The menu says which AI tool is in use, what it sees now and whether it is paused.
+  - A button changes between dark and light, and the app keeps your choice on this computer.
+- **A directory's everyday facts, by name.** Search entries can give an account's last sign-in, whether it is turned off
+  or locked, when its password was changed and whether it must be, its end date and when it was made. They are the same
+  on Active Directory, OpenLDAP, 389 Directory Server and FreeIPA, as dates and yes or no.
+  - A [task's conditions](docs/tasks.md#everyday-facts-of-an-account) can use them. Somebody whose last sign-in is not
+    known is never picked as unused, and the check says how many were left out and why.
+  - `discover` says which facts a directory keeps, where they are read from and how exact they are. It also names the
+    attributes in use, never their values.
+  - The task that turns off unused accounts now works on Active Directory too.
+
+- **A task stops before it changes too much.** `stop_if` in a task's file says how many things, or how large a part of the
+  list, it may make, change, turn off or remove. When more would change, nothing happens until you say yes. See
+  [Stop when too much would change](docs/tasks.md#stop-when-too-much-would-change).
+  - A task that can turn off or remove things needs such a rule to run on a schedule. Saving the routine suggests one. A
+    routine you already have without a rule asks each time.
+  - `incentru tasks run --yes` doesn't go over a rule. Add `--over-brake` for that.
+  - A routine whose list came out empty fails and says so, and changes nothing.
+  - When a routine stopped and a newer run of the same task went through, the stopped one no longer waits for your OK.
+- **A task can take only the rows that are new or changed** since it last ran, with `"only": "changed"`. What failed comes
+  again.
+- **A routine can save or email what its task did**, as a CSV or Excel file with a row for each thing. Values AI tools don't
+  get are replaced by stand-ins, unless you choose to send them as they are.
+  - A task can name the [columns of its result](docs/tasks.md#the-result-as-a-table).
+  - `incentru tasks run --save` also saves the result of a task that only looks things up.
+  - An email address from a column of the rows you give, such as `Email`, can be looked up in every system.
+- **A table's column can hold several values**, such as the members of a group in one cell (`"type": "list"`).
+- **Two more [example scripts](examples/scripts/README.md) have their task**: look up addresses in three systems, and keep
+  the directory as a staff table in a database has it, every night, with a limit on what it turns off.
+- **An AI tool can try a task with a few made-up rows** and `dry_run`, to see how the columns are read. Only you run it with
+  the real file.
+- A step that only reads, goes through a list and has a condition on an earlier change now runs. It used to say that the task
+  had changed since it was planned.
+- An integration says which of its actions take something away (`removes`, `turns_off`), with `"language": 25`.
+
+- **Start from a script** in Tasks. Drop a file or paste text, check what was hidden and choose the
+  connections it uses. Hand the copy to any AI tool. Review the steps, questions and anything left
+  out before saving the task. [Try it on Example Org](docs/guides/replace-a-script.md).
+
+- **The app has a new look.** Smaller controls and lists from edge to edge show more of your systems on one screen, in a
+  dark and a light theme.
+  - The box at the top of the menu opens Find from everywhere, and the way back stands before each page's title.
+  - **What your AI gets** stays beside your choices in Privacy, so you see at once what a choice changes.
+  - In an AI session, **Show what the AI saw** changes each real value into its stand-in and back. A session opens with
+    the real values.
+  - Before something is deleted, the app asks in its own window. Escape says no.
+  - On a phone or a tablet, everything you press is large enough for a finger.
+- **Rules about who may do what.** An organisation's administrators can sign [rules](docs/rules.md) that say which person
+  or group may look, ask or change in which system, with whose OK and until when. incentru keeps to them in the app, for AI
+  tools, in tasks and in routines, also without a connection. What somebody may not use isn't shown to them, and the
+  activity log records who asked for it anyway. Without rules nothing changes.
 - **New installations start with Hide everything.** Updates keep your choices. A new system
   follows your setting for every system, even when its connector recommends showing more.
   Privacy suggests up to two plain fields at a time. Show one from the next AI call or choose
@@ -31,6 +100,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **Find says when a system gave only a part of its list.** Some directories give an account at most 500 entries. Find,
   the system's page and `incentru index status` now say so, with the number, and the page says what to ask whoever manages
   the directory for. **Who has access** does not take the people who were not given for people who left.
+- **Looking for broken links says when it ran out of time.** A page that starts to answer and never finishes no longer
+  counts as checked. The result says that the check stopped early.
 - **A new limit counts at once.** When you change how many things to keep from a system, incentru looks through it again
   within seconds, also when it was just reading it.
 - **Testing a directory fills in its type.** When you did not choose the type of directory and it says that it is Active

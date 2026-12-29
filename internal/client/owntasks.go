@@ -80,13 +80,28 @@ type OwnTaskFile struct {
 
 // OwnTaskLook is all a task's file says, in words.
 type OwnTaskLook struct {
+	Reads string `json:"reads,omitempty"`
 	// Task is the file's task with the chosen systems filled in, as it would be kept.
 	Task      contract.OwnTask  `json:"task"`
 	Systems   []OwnTaskSystem   `json:"systems"`
 	Questions []OwnTaskQuestion `json:"questions"`
 	Steps     []OwnTaskStep     `json:"steps"`
+	// Tables are what it reads before its first step, Stops say when it stops because it would change
+	// too much, and Result are the columns of the table of what it did.
+	Tables []OwnTaskTable `json:"tables,omitempty"`
+	Stops  []string       `json:"stops,omitempty"`
+	Result []string       `json:"result,omitempty"`
 	// Problem says why it cannot be added as it is.
 	Problem string `json:"problem,omitempty"`
+}
+
+// OwnTaskTable is a table the task reads. From says where, or is empty when the person gives its rows, and
+// Details what the action there is given.
+type OwnTaskTable struct {
+	Label   string       `json:"label"`
+	From    string       `json:"from,omitempty"`
+	Details []TaskDetail `json:"details,omitempty"`
+	Columns []string     `json:"columns"`
 }
 
 // OwnTaskSystem is a system the task needs: one of the integration.
@@ -102,6 +117,7 @@ type OwnTaskSystem struct {
 
 // OwnTaskQuestion is something the task asks for.
 type OwnTaskQuestion struct {
+	Lines    string `json:"lines,omitempty"`
 	Label    string `json:"label"`
 	Type     string `json:"type"`
 	Required bool   `json:"required,omitempty"`
@@ -111,6 +127,7 @@ type OwnTaskQuestion struct {
 
 // OwnTaskStep is a step of the task, by the title its integration gives it.
 type OwnTaskStep struct {
+	Lines string `json:"lines,omitempty"`
 	Title string `json:"title"`
 	// Known says the title is the integration's own. Otherwise the integration is not here, and
 	// the title is the key the file gives.

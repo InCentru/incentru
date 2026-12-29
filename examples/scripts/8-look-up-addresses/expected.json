@@ -1,7 +1,4 @@
 {
-  "missing": [
-    "The task needs to take a pasted list as its rows and save what it found in each system as a table."
-  ],
   "run": {
     "rows": "addresses.txt"
   },

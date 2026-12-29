@@ -4,11 +4,9 @@
 package tasks
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,8 +14,8 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/contract"
-	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/rules"
 )
 
 const (
@@ -52,10 +50,10 @@ type hand struct {
 	why  *i18n.Msg
 }
 
-func (e *Engine) handOf(r *Run) *hand {
+func (e *Engine) handOf(ctx context.Context, r *Run) *hand {
 	g := &hand{e: e, root: r, saved: e.cfg.Now(), conns: map[string]Conn{}}
 	if r.Plan.HasBlock() {
-		cs, _ := e.conns()
+		cs, _ := e.conns(ctx)
 		for _, c := range cs {
 			g.conns[c.Name] = c
 		}
@@ -74,7 +72,7 @@ func (s *System) isBlock() bool { return s.Each != nil && s.Conn == "" }
 func (g *hand) stopping() bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.halt = g.halt || g.e.cfg.Store.stopAsked(g.root.ID)
+	g.halt = g.halt || g.e.stopping() || g.e.cfg.Store.stopAsked(g.root.ID)
 	return g.halt
 }
 
@@ -141,6 +139,9 @@ func (e *Engine) runBlock(ctx context.Context, g *hand, r *Run, s *System) (paus
 		return over(StateFailed, note(i18n.V(err.Error())))
 	}
 	c := &clock{stop: ctx.Done()}
+	if e.cfg.Given != nil {
+		c.stop = e.cfg.Given.Stop
+	}
 	paced := withPace(ctx, &pace{clock: c})
 	fresh := r.Block == "" && !slices.ContainsFunc(all, func(t Thing) bool {
 		return !t.todo() && !slices.Contains([]string{ThingWrong, ThingAlready, ThingLeftOut, ThingRead}, t.State)
@@ -153,6 +154,11 @@ func (e *Engine) runBlock(ctx context.Context, g *hand, r *Run, s *System) (paus
 			continue
 		}
 		sem <- struct{}{}
+		if why := e.ruledOut(ctx, g.root.Plan); why != nil { // the plan of one thing has no uses
+			g.mu.Lock()
+			g.halt, g.why = true, why
+			g.mu.Unlock()
+		}
 		if g.stopping() || !c.wait(ctx) {
 			<-sem
 			break
@@ -168,7 +174,9 @@ func (e *Engine) runBlock(ctx context.Context, g *hand, r *Run, s *System) (paus
 			line, half := e.runThing(paced, g, r, s, sc, line)
 			g.mu.Lock()
 			defer g.mu.Unlock()
-			if !half {
+			if half && e.cfg.Given != nil {
+				all[i] = line
+			} else if !half {
 				all[i] = line
 				ran++
 				if line.State == ThingFailed || line.State == ThingCheck {
@@ -208,11 +216,7 @@ func (e *Engine) runBlock(ctx context.Context, g *hand, r *Run, s *System) (paus
 // changes is known before the run starts.
 func (e *Engine) planBlockNow(ctx context.Context, r *Run, s *System, sc scope) *i18n.Msg {
 	gone := note(i18n.F("The task changed since it was planned."))
-	cs, err := e.conns()
-	if err != nil {
-		return note(i18n.V(err.Error()))
-	}
-	d, err := e.find(r.Plan.Task, cs)
+	d, err := e.def(ctx, r.Plan.Task)
 	if err != nil {
 		return gone
 	}
@@ -224,7 +228,7 @@ func (e *Engine) planBlockNow(ctx context.Context, r *Run, s *System, sc scope) 
 	if st.Block == nil || st.changes() || !sameJSON(st.Each, &s.Each.OwnEach) || !slices.Equal(st.on(), s.Each.On) {
 		return gone
 	}
-	if err := e.planBlock(ctx, r.Plan, d, st, s, sc, e.searcher(), e.cfg.Now()); err != nil {
+	if err := e.planBlock(ctx, r.Plan, d, st, s, sc, e.searcher(ctx), e.cfg.Now()); err != nil {
 		return note(i18n.V(err.Error()))
 	}
 	if s.Later {
@@ -259,7 +263,7 @@ func (e *Engine) leaveThings(g *hand, s *System) {
 		return
 	}
 	for i := range all {
-		if t := &all[i]; t.State == ThingRunning {
+		if t := &all[i]; t.State == ThingRunning || e.cfg.Given != nil && t.todo() {
 			*t = e.cutThing(g, s, *t)
 		} else if t.todo() {
 			t.State, t.Changes = ThingNotRun, 0
@@ -279,6 +283,10 @@ func (e *Engine) cutThing(g *hand, s *System, line Thing) Thing {
 		return line
 	}
 	g.attach(t)
+	if t.State == RunPlanned {
+		line.State, line.Changes = ThingNotRun, 0
+		return line
+	}
 	if t.Over() {
 		return lineOf(t, line)
 	}
@@ -330,6 +338,10 @@ func (e *Engine) runThing(ctx context.Context, g *hand, r *Run, s *System, sc sc
 	t.State = RunRunning
 	t.again()
 	if e.runStages(ctx, g, t) {
+		if e.cfg.Given != nil {
+			line = lineOf(t, line)
+			line.State = ThingRunning
+		}
 		_ = e.save(t)
 		return line, true
 	}
@@ -367,7 +379,7 @@ func (r *Run) again() {
 
 // lineOf says how the run of a thing ended.
 func lineOf(r *Run, line Thing) Thing {
-	line.Changes, line.Undo = 0, undoOf(r)
+	line.Changes, line.Kinds, line.Undo = 0, r.ranKinds(), undoOf(r)
 	line.Why, line.Text = failure(r)
 	makes, same, could, check, lost := false, false, false, false, 0
 	var left *i18n.Msg
@@ -417,7 +429,7 @@ func lineOf(r *Run, line Thing) Thing {
 	case same:
 		line.State = ThingAlready
 	case could || r.Plan.HasBlock():
-		line.State, line.Why = ThingLeftOut, left
+		line.State, line.Why, line.Unmet = ThingLeftOut, left, r.Plan.unmet()
 	default:
 		line.State = ThingRead
 	}
@@ -532,6 +544,8 @@ func (e *Engine) GoOn(ctx context.Context, id string) (*Run, error) {
 		err = ErrNotPaused
 	case e.cfg.Now().Sub(r.Started) > GoOnFor:
 		err = ErrGoOnOver
+	default:
+		err = e.mayStart(e.as(ctx, r), r.Plan, r.By.OK, r.By)
 	}
 	unhold := func() {}
 	if err == nil {
@@ -566,9 +580,9 @@ func (e *Engine) goOnIfGone(ctx context.Context, id string) bool {
 	switch {
 	case err != nil || r.State != RunRunning && r.State != RunUndoing:
 	case r.State == RunUndoing:
-		e.undoCut(r)
+		e.undoCut(ctx, r)
 	case r.midChange():
-		e.endBlocks(r)
+		e.endBlocks(ctx, r)
 		e.stopped(r)
 	case r.Plan.BySeen:
 		// Only the AI tool's session knows what it may see of the values.
@@ -590,8 +604,8 @@ func (e *Engine) goOnIfGone(ctx context.Context, id string) bool {
 }
 
 // endBlocks marks the things of the run that will not run any more.
-func (e *Engine) endBlocks(r *Run) {
-	g := e.handOf(r)
+func (e *Engine) endBlocks(ctx context.Context, r *Run) {
+	g := e.handOf(ctx, r)
 	for _, s := range r.Plan.Systems {
 		if s.isBlock() && s.Next == 0 {
 			e.leaveThings(g, s)
@@ -602,8 +616,8 @@ func (e *Engine) endBlocks(r *Run) {
 }
 
 // endPaused ends a paused run: what did not run yet will not.
-func (e *Engine) endPaused(r *Run) error {
-	e.endBlocks(r)
+func (e *Engine) endPaused(ctx context.Context, r *Run) error {
+	e.endBlocks(ctx, r)
 	for _, s := range r.Plan.Systems {
 		for _, st := range s.Steps[min(s.Next, len(s.Steps)):] {
 			e.skip(st)
@@ -666,21 +680,30 @@ func problemRank(state string) int {
 	return len(problems)
 }
 
-// ThingsResult is a spreadsheet, in format "csv" or "xlsx", with what happened to each thing of a
-// block. say writes a message in the person's language.
-func (e *Engine) ThingsResult(block, format string, say func(i18n.Msg) string) ([]byte, error) {
-	if format != "csv" {
-		format = "xlsx"
+// WhoseThings is who the plan or run with the block was made for.
+func (e *Engine) WhoseThings(block string) (rules.Caller, error) {
+	outer, _, _ := strings.Cut(block, "/")
+	has := func(p *Plan) bool {
+		return slices.ContainsFunc(p.Systems, func(s *System) bool { return s.Things != nil && s.Things.ID == outer })
 	}
-	all, _, err := e.Things(block, ThingQuery{})
+	e.mu.Lock()
+	for _, p := range e.plans {
+		if has(p) {
+			e.mu.Unlock()
+			return p.Who, nil
+		}
+	}
+	e.mu.Unlock()
+	runs, err := e.Runs()
 	if err != nil {
-		return nil, err
+		return rules.Caller{}, err
 	}
-	out := connector.Table{Name: say(i18n.F("Rows")), Columns: []string{say(i18n.F("Row")), say(i18n.F("Name")), say(i18n.F("What happened")), say(i18n.F("Why"))}}
-	for _, t := range all {
-		out.Rows = append(out.Rows, []string{fmt.Sprint(cmp.Or(t.Row, t.N)), cellText(format, t.Name), say(ThingStateMsg(t.State)), cellText(format, t.WhyText(say))})
+	for _, r := range runs {
+		if has(r.Plan) {
+			return r.By.Who, nil
+		}
 	}
-	return connector.WriteTable(format, []connector.Table{out})
+	return rules.Caller{}, ErrNotFound
 }
 
 // WhyText is why the thing cannot be done, was left out or failed, with the system's own words.

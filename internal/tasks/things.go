@@ -26,13 +26,28 @@ type Things struct {
 	// Of is how many things the list has, and Counts how many of them are in each state.
 	Of int `json:"of"`
 	// NotPicked is how many more there are that the person did not choose.
-	NotPicked int            `json:"not_picked,omitempty"`
-	Counts    map[string]int `json:"counts,omitempty"`
+	NotPicked int `json:"not_picked,omitempty"`
+	// Same is how many more there are that are as they were the last time.
+	Same   int            `json:"same,omitempty"`
+	Counts map[string]int `json:"counts,omitempty"`
 	// Changes is how many changes will be made, or were, and Conns the connections they are in.
 	Changes int      `json:"changes,omitempty"`
 	Conns   []string `json:"conns,omitempty"`
 	// Digest stands for all that the things will change, in their order.
 	Digest string `json:"digest,omitempty"`
+	// LeftOut is how many of the things a person left out after the check, and Base the digest from
+	// before that.
+	LeftOut int    `json:"left_out,omitempty"`
+	Base    string `json:"base,omitempty"`
+	// Kinds are the changes by their kind, Touched how many of the things have a change of each kind,
+	// and Read how many things the list had as it was read, before a step or a condition chose some,
+	// where From is what that list is called.
+	Kinds   Kinds    `json:"kinds,omitzero"`
+	Touched Kinds    `json:"touched,omitzero"`
+	Read    int      `json:"read,omitempty"`
+	From    i18n.Msg `json:"from,omitzero"`
+	// Source is the step or table the list came from.
+	Source string `json:"source,omitempty"`
 	// AtOnce is how many things run at the same time.
 	AtOnce int `json:"at_once,omitempty"`
 	// Undo says whether what was changed, or before the run what will be, can be undone: see
@@ -55,8 +70,16 @@ type Thing struct {
 	Why  *i18n.Msg `json:"why,omitempty"`
 	Text string    `json:"text,omitempty"`
 	Undo string    `json:"undo,omitempty"`
+	// Same is the number of the thing it is the same as, so that it was not done itself, and Unmet
+	// says it was left out by the conditions of the steps alone.
+	Same  int  `json:"same,omitempty"`
+	Unmet bool `json:"unmet,omitempty"`
 	// Changes is how many changes it makes, or made.
 	Changes int `json:"changes,omitempty"`
+	// Kinds are those changes by their kind.
+	Kinds Kinds `json:"kinds,omitzero"`
+	// Left is set while a person leaves the thing out.
+	Left *leftThing `json:"left,omitempty"`
 }
 
 // The states of a thing. The first ones are those of the check.
@@ -137,11 +160,13 @@ func (t Thing) ended() string {
 
 // tally works out the counts of a block from its index.
 func (b *Things) tally(all []Thing) {
-	b.Counts, b.Changes = map[string]int{}, 0
+	b.Counts, b.Changes, b.Kinds, b.Touched = map[string]int{}, 0, Kinds{}, Kinds{}
 	can, not := false, false
 	for _, t := range all {
 		b.Counts[t.State]++
 		b.Changes += t.Changes
+		b.Kinds.add(t.Kinds)
+		b.Touched.add(t.Kinds.once())
 		can = can || t.Undo == "yes" || t.Undo == "part"
 		not = not || t.Undo == "no" || t.Undo == "part"
 	}
@@ -167,6 +192,9 @@ func (b *Things) Words() []i18n.Msg {
 		if n := b.Counts[s]; n > 0 {
 			out = append(out, i18n.F("%s: %s", ThingStateMsg(s), i18n.V(plainText(float64(n)))))
 		}
+	}
+	if b.Same > 0 {
+		out = append(out, sameMsg(b.Same))
 	}
 	if b.NotPicked > 0 {
 		out = append(out, i18n.F("Not chosen: %s", i18n.V(plainText(float64(b.NotPicked)))))
@@ -196,6 +224,11 @@ var plainWhys = []string{"There is nothing for %s.", "There are several values o
 
 // PlainWhy says a reason a thing was not done holds only names of systems, actions and details.
 func PlainWhy(m i18n.Msg) bool { return slices.Contains(plainWhys, m.Key) }
+
+// unmet says every step that is left out is so by its own conditions.
+func (p *Plan) unmet() bool {
+	return !slices.ContainsFunc(p.Systems, func(s *System) bool { return s.Off || s.LeftOut != nil && !s.unmet })
+}
 
 // Blocks are the systems of the plan that are blocks.
 func (p *Plan) Blocks() []*System {

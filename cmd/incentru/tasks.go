@@ -26,6 +26,7 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/named"
 	"github.com/InCentru/incentru/internal/preview"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -36,6 +37,8 @@ shows every change first, makes them one step at a time, and can undo them for 3
 same tasks are in the Client and, for AI tools, in incentru's MCP tools.
 
 Commands:
+  script FILE [--hide TEXT] [--show TEXT] [--hand] [--keep-original]
+                             check a local copy, or keep it and print a request for your AI
   list [--json]              the tasks you can run here
       --actions              every single action your systems have, instead
       --system <name>        only those of one system
@@ -47,6 +50,7 @@ Commands:
       --step <id>=on|off     turn an optional step on or off; repeat for each
       --at <time>            run later, such as 2026-05-31T18:00:00+02:00
       --yes                  run without asking
+      --over-brake           run it although it would change more than its rules (stop_if) allow
       --json                 print the run as JSON
   run <task> --rows <file>   run it for every row of a spreadsheet (.xlsx or .csv): all rows are
                              checked first, and a row that fails does not stop the others
@@ -110,7 +114,7 @@ func namedSystems(directory string, names []string, under string) (ids []string,
 		}
 		id, client = c.ID, c.Name
 	}
-	ids, err = ops.onlySystems(names, id)
+	ids, err = ops.onlySystems(rules.OnMachine(context.Background()), names, id)
 	return ids, client, err
 }
 
@@ -131,6 +135,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	l.flags.Var(&systems, "system", "only the tasks or actions of this system (run: only on it; repeatable)")
 	under := l.flags.String("client", "", "run only on the systems of this client")
 	yes := l.flags.Bool("yes", false, "run without asking")
+	overBrake := l.flags.Bool("over-brake", false, "run it although it would change more than its rules allow")
 	name := l.flags.String("name", "", "what to call the saved task")
 	at := l.flags.String("at", "", "run at this time")
 	first := l.flags.Int("first", 0, "run only for so many things from the start of the list")
@@ -143,11 +148,26 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	l.flags.Var(&columns, "column", "what a column of the spreadsheet fills in, as name=input")
 	l.flags.Var(&inputs, "input", "an input, as key=value")
 	l.flags.Var(&steps, "step", "a step, as id=on or id=off (undo: a step id)")
+	var hide, show repeated
+	var hand, keep bool
+	if cmd == "script" {
+		l.flags.Var(&hide, "hide", "hide every occurrence")
+		l.flags.Var(&show, "show", "show a false match")
+		l.flags.BoolVar(&hand, "hand", false, "keep the copy")
+		l.flags.BoolVar(&keep, "keep-original", false, "also keep the original encrypted")
+	}
 	positional, code, ok := l.parse(args[1:])
 	if !ok {
 		return code
 	}
 	directory := stateDir(*l.dir, getenv)
+	if cmd == "script" {
+		if len(positional) != 1 {
+			return complain(stderr, 2, "give one script file")
+		}
+		o := &nodeOps{directory: directory, locksFile: *l.locksFile, getenv: getenv, log: quietLog()}
+		return o.tasksScript(ctx, positional[0], hide, show, hand, keep, stdout, stderr)
+	}
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	// The first passwords a task makes are shown on a terminal only, never into a pipe or a file:
 	// without one, the app runs such a task and shows them.
@@ -176,7 +196,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		if len(positional) != 1 {
 			return complain(stderr, 2, "name the file: incentru tasks check <file>")
 		}
-		return tasksCheck(e, positional[0], stdout, stderr)
+		return tasksCheck(ctx, e, positional[0], stdout, stderr)
 	case "list":
 		if *actions {
 			return actionsList(ctx, e, systems.last(), *asJSON, stdout, stderr)
@@ -249,7 +269,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 			if req.Tables, err = givenTables(d, rows, columns); err != nil {
 				return complain(stderr, 2, "%v", err)
 			}
-			return tasksRun(ctx, e, id, req, when, *save, *yes, *asJSON, in, stdout, stderr)
+			return tasksRun(ctx, e, id, req, when, *save, *yes, *overBrake, *asJSON, in, stdout, stderr)
 		}
 		if len(rows) > 0 {
 			if len(rows) > 1 {
@@ -263,7 +283,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 			}
 			return tasksRunList(ctx, e, id, req, listFlags{rows.last(), *save, columns, *yes, *asJSON}, in, stdout, stderr)
 		}
-		return tasksRun(ctx, e, id, req, when, *save, *yes, *asJSON, in, stdout, stderr)
+		return tasksRun(ctx, e, id, req, when, *save, *yes, *overBrake, *asJSON, in, stdout, stderr)
 	case "runs":
 		return tasksRuns(e, *asJSON, stdout, stderr)
 	case "undo":
@@ -313,7 +333,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		if !ok {
 			return 2
 		}
-		r, err := e.Cancel(id)
+		r, err := e.Cancel(ctx, id)
 		if err != nil {
 			return complain(stderr, 1, "%v", err)
 		}
@@ -429,7 +449,7 @@ func tasksList(ctx context.Context, e *tasks.Engine, system string, asJSON bool,
 
 // tasksCheck says what is wrong with a task written as a file. Without any system here, only
 // the file itself is checked.
-func tasksCheck(e *tasks.Engine, path string, stdout, stderr io.Writer) int {
+func tasksCheck(ctx context.Context, e *tasks.Engine, path string, stdout, stderr io.Writer) int {
 	t, err := tasks.ReadOwnFile(path)
 	if err != nil {
 		return complain(stderr, 1, "%s: %v", path, err)
@@ -437,7 +457,7 @@ func tasksCheck(e *tasks.Engine, path string, stdout, stderr io.Writer) int {
 	if id := strings.TrimSuffix(filepath.Base(path), ".json"); !tasks.ValidOwnID(id) || filepath.Ext(path) != ".json" {
 		return complain(stderr, 1, "%s: name the file <id>.json, the id in lower-case letters, digits, - and _", path)
 	}
-	conns, err := e.Conns()
+	conns, err := e.Conns(ctx)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
@@ -445,7 +465,7 @@ func tasksCheck(e *tasks.Engine, path string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "%s: the file is right. No system is set up here, so what its steps run was not checked.\n", path)
 		return 0
 	}
-	d, err := e.OwnDef(t)
+	d, err := e.OwnDef(ctx, t)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
@@ -489,6 +509,12 @@ func tasksShow(ctx context.Context, e *tasks.Engine, id string, stdout, stderr i
 	fmt.Fprintln(stdout, "\nSteps:")
 	if d.Own != nil {
 		showStages(stdout, d)
+		if len(d.Own.StopIf) > 0 {
+			fmt.Fprintln(stdout, "\nIt stops before anything changes, and asks:")
+			for _, r := range d.Own.StopIf {
+				fmt.Fprintf(stdout, "  %s\n", tasks.StopWords(r).English())
+			}
+		}
 		return 0
 	}
 	showParts(stdout, d.Parts, "")
@@ -645,7 +671,7 @@ func showParts(w io.Writer, parts []tasks.Part, stage string) {
 	}
 }
 
-func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request, at time.Time, save string, yes, asJSON bool, in io.Reader, stdout, stderr io.Writer) int {
+func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request, at time.Time, save string, yes, overBrake, asJSON bool, in io.Reader, stdout, stderr io.Writer) int {
 	var out *os.File
 	saved := false
 	if save != "" {
@@ -690,17 +716,35 @@ func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request
 		fmt.Fprintf(stdout, "\n%s\n", tasks.NothingMsg().English())
 	}
 	if p.Report || changes == 0 {
+		e.Settled(p, tasks.By{Tool: activity.ClientTool})
+		if out != nil && len(p.Blocks()) > 0 {
+			// What the task went through is its result, also when it changes nothing.
+			if err := saveThings(ctx, e, &tasks.Run{Plan: p}, out); err != nil {
+				return complain(stderr, 1, "the result could not be saved: %v", err)
+			}
+			saved = true
+		}
 		return 0
 	}
+	if p.Brake != nil && !overBrake {
+		fmt.Fprintf(stdout, "\nStopped before anything changed. %s\n", p.Brake.Msg.English())
+		if yes {
+			return complain(stderr, 1, "nothing was changed: look at the list, and add --over-brake to run it all the same")
+		}
+	}
 	if !yes {
-		fmt.Fprintf(stdout, "\nMake %s? [y/N] ", p.Summary())
+		if p.Brake != nil {
+			fmt.Fprint(stdout, "Do it anyway? [y/N] ")
+		} else {
+			fmt.Fprintf(stdout, "\nMake %s? [y/N] ", p.Summary())
+		}
 		answer, _ := bufio.NewReader(in).ReadString('\n')
 		if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
 			fmt.Fprintln(stdout, "Nothing was changed.")
 			return 1
 		}
 	}
-	r, err := e.Start(ctx, p.ID, tasks.By{Tool: activity.ClientTool}, at)
+	r, err := e.Start(ctx, p.ID, tasks.By{Tool: activity.ClientTool, Released: p.Brake != nil}, at)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
@@ -710,7 +754,7 @@ func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request
 		}
 	}
 	if out != nil {
-		if err := saveThings(e, r, out); err != nil {
+		if err := saveThings(ctx, e, r, out); err != nil {
 			return complain(stderr, 1, "the result could not be saved: %v", err)
 		}
 		saved = true
@@ -893,9 +937,10 @@ func itemMessage(it *tasks.Item) string {
 	return it.Message
 }
 
-// printCuts says which steps leave out a part of their list.
+// printCuts says which steps leave out a part of their list, and what was left out because a fact is
+// not known.
 func printCuts(w io.Writer, p *tasks.Plan) {
-	for _, m := range p.Cuts() {
+	for _, m := range append(p.Cuts(), p.NotKnown()...) {
 		fmt.Fprintf(w, "Note: %s\n", m.English())
 	}
 }

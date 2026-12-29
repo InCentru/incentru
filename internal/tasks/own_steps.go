@@ -5,6 +5,7 @@ package tasks
 
 import (
 	"cmp"
+	"context"
 	"maps"
 	"slices"
 	"strings"
@@ -93,7 +94,7 @@ func (st Stage) ListThing(step, table, list string) *Shape {
 }
 
 // stage2 is stage for a step of version 2.
-func (b *ownBuild) stage2(s contract.OwnStep, in sees) (Stage, *i18n.Msg) {
+func (b *ownBuild) stage2(ctx context.Context, s contract.OwnStep, in sees) (Stage, *i18n.Msg) {
 	st := Stage{Key: s.Key, Optional: s.Optional || s.Off, Off: s.Off, Each: s.Each, Input: s.Input, If: s.If, List: s.List,
 		sees: sees{steps: maps.Clone(in.steps), item: in.item}, Gives: &Shape{Open: true}}
 	if problem := b.conditions2(st); problem != nil {
@@ -103,14 +104,15 @@ func (b *ownBuild) stage2(s contract.OwnStep, in sees) (Stage, *i18n.Msg) {
 	case s.List != nil:
 		return b.listStage(st)
 	case s.Each != nil:
-		return b.blockStage(st, s)
+		return b.blockStage(ctx, st, s)
 	}
-	st, problem := b.target(st, s)
+	st, problem := b.target(ctx, st, s)
 	if problem != nil {
 		return st, problem
 	}
+	st.facts = st.factsOf(nil)
 	if st.Def.Action {
-		st.Gives = actionShape(st.Def)
+		st.Gives = actionShape(st.Def, st.Input)
 	}
 	return st, b.details2(st)
 }
@@ -141,6 +143,7 @@ func (b *ownBuild) listStage(st Stage) (Stage, *i18n.Msg) {
 			return st, problem
 		}
 	}
+	st.facts = st.factsOf(item)
 	st.Gives = listShape(l, item, in)
 	st.Gives.Label = ListTitle(l.Do)
 	return st, nil
@@ -154,6 +157,9 @@ func hasFields(item *Shape, fields []string) *i18n.Msg {
 	for _, f := range fields {
 		if item.at(splitPath(f)) == nil {
 			return note(i18n.F("The things in the list have no %s.", i18n.V(f)))
+		}
+		if problem := item.at(splitPath(f)).unasked(); problem != nil {
+			return problem
 		}
 	}
 	return nil
@@ -191,7 +197,7 @@ func (b *ownBuild) names(st Stage, v contract.OwnValue) *i18n.Msg {
 		}
 		return note(i18n.F("%s gives no %s.", b.nameOf(r.Path[1]), i18n.V(strings.Join(r.Path[2:], "."))))
 	}
-	return nil
+	return st.useFact(v)
 }
 
 func (b *ownBuild) conditions2(st Stage) *i18n.Msg {
@@ -316,7 +322,7 @@ func (b *ownBuild) worked(st Stage, in contract.TaskInput, v contract.OwnValue) 
 	if from == nil || from.Mine || slices.Equal(st.Def.Systems(), []string{from.Conn.Name}) {
 		return nil
 	}
-	if in.Type != index.KindPerson || !strings.Contains(strings.ToLower(lastOf(from.Path)), "mail") {
+	if in.Type != index.KindPerson || !strings.Contains(strings.ToLower(cmp.Or(from.Given, lastOf(from.Path))), "mail") {
 		if from.Conn.Name == "" {
 			return note(i18n.F("%s cannot come from there: only a person's email address means the same in another system.", i18n.M(in.Label)))
 		}

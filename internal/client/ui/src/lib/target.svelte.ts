@@ -6,7 +6,9 @@
 // through this computer's incentru; requests about this app itself stay here.
 
 import { N_ } from "./i18n";
+import { SCREENS } from "./router";
 import { phone } from "./session";
+import type { Me } from "./types";
 
 /** PairedServer is a server this app is paired with, as /api/servers lists it. */
 export interface PairedServer {
@@ -64,6 +66,32 @@ export const serverApprovesOnly = () => {
 
 /** approvalsOnly says the app shows only the changes waiting for approval and their details. */
 export const approvalsOnly = () => phone() || serverApprovesOnly();
+
+/** rights are what the person may do in the incentru shown, by the rules about who may do what. */
+export const rights = $state({ now: {} as Partial<Me> });
+// The server enforces the rules on every request; these only leave out what would be refused.
+/** manages says they may change what the machine has: its systems, locks and settings. */
+export const manages = () => !rights.now.rules || !!rights.now.manages;
+/** keeps says they may use what is kept for the machine's own person: copies, reviews, own tasks. */
+export const keeps = () => manages() || !!rights.now.here;
+/** isTheirs says it is their own computer, with the runs of their own AI tools. */
+export const isTheirs = () => !rights.now.rules || !!rights.now.here;
+/** mayUse says the rules name them at all. */
+export const mayUse = () => manages() || !!rights.now.named;
+/** mayOpen says whether the person may see a screen. The settings of this app stay theirs. */
+export function mayOpen(name: string): boolean {
+  if (approvalsOnly() || name === "server" || name === "on" || (name === "settings" && !onServer())) return true;
+  if (!mayUse()) return false;
+  if (name === "settings") return manages();
+  switch (SCREENS[name].needs) {
+    case "manages": return manages();
+    case "keeps": return keeps();
+    case "theirs": return isTheirs();
+  }
+  return true;
+}
+/** whoseRights is where to ask what the person may do in the incentru shown. */
+export const whoseRights = () => (viewing.server ? `/api/servers/${encodeURIComponent(viewing.server.id)}/api/me` : "/api/me");
 
 /** ON_SERVER is what a button says it can't do while a server is shown. */
 export const ON_SERVER = N_("Do this on the server itself.");

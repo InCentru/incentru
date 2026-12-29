@@ -3,22 +3,27 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
-  // Activity: the changes that wait for you, then everything incentru did and noticed, newest
-  // first, with chips to show one kind. On a paired phone it shows only the changes that wait.
-  import { approvalsOnly } from "../lib/target.svelte";
+  import { sure } from "../lib/sure.svelte";
+  // Activity: everything incentru did and noticed, newest first, with chips to show one kind. On a paired phone it shows only the changes that wait.
+  import { approvalsOnly, isTheirs, keeps } from "../lib/target.svelte";
   import { onDestroy, onMount, untrack } from "svelte";
   import { api, get, post, put } from "../lib/api";
   import { decide, type Approval, type ApprovalList } from "../lib/approvals";
   import { N_, t, tn, locale } from "../lib/i18n";
-  import { app, overview, shownSystems, toast } from "../lib/store.svelte";
+  import { answers, app, ask, overview, shownSystems, toast } from "../lib/store.svelte";
   import type { AIUsage, Noticed, RoutineRun, TaskRun } from "../lib/types";
-  import { inClient } from "../lib/clients";
+  import { inClient, narrow } from "../lib/clients";
+  import Chip from "../parts/Chip.svelte";
+  import Seg from "../parts/Seg.svelte";
+  import PageHeader from "../parts/PageHeader.svelte";
+  import Button from "../parts/Button.svelte";
   import ClientPick from "../parts/ClientPick.svelte";
   import ApprovalCard from "../parts/ApprovalCard.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import UndoRun from "../parts/UndoRun.svelte";
   import Usage from "../parts/Usage.svelte";
-  import { CHIPS, counts, days, pick, requestWords, reason, rows, type ActivityLog, type Chip, type Row, type SessionSummary } from "./activity";
+  import { CHIPS, days, pick, requestWords, reason, rows, type ActivityLog, type Chip as Show, type Row, type SessionSummary } from "./activity";
+  import { today } from "./waiting";
   import { usageText, usageWords } from "./usage";
 
   interface ChatSource {
@@ -35,8 +40,8 @@
   }
 
   /** The chips' names in the address. */
-  const ADDRESS: Record<Chip, string> = { all: "", waiting: "waiting", you: "you", routine: "routines", ai: "ai", noticed: "noticed" };
-  const LABELS: Record<Chip, string> = {
+  const ADDRESS: Record<Show, string> = { all: "", waiting: "waiting", you: "you", routine: "routines", ai: "ai", noticed: "noticed" };
+  const LABELS: Record<Show, string> = {
     all: N_("Everything"),
     waiting: N_("Waiting for you"),
     you: N_("By you"),
@@ -53,7 +58,7 @@
     [168, N_("1 week")],
   ];
 
-  function chipOf(): Chip {
+  function chipOf(): Show {
     const r = app.route;
     if (r.name === "approvals") return "waiting";
     if (r.name === "sessions") return "ai";
@@ -61,7 +66,7 @@
     return found || "all";
   }
 
-  let chip = $state<Chip>(chipOf());
+  let chip = $state<Show>(chipOf());
   let reach = $state(0);
   let approvals = $state.raw<Approval[]>([]);
   let runs = $state.raw<TaskRun[]>([]);
@@ -76,6 +81,7 @@
   let opened = $state("");
   let batch = $state(false);
   let timer: ReturnType<typeof setInterval> | undefined;
+  const line = $derived(approvalsOnly() ? "" : today(narrow(answers(), shownSystems())));
 
   const waiting = $derived(approvals.filter((a) => a.state === "pending" && (approvalsOnly() || inClient(shownSystems(), [a.connection]))));
   const names = $derived.by(() => {
@@ -95,17 +101,9 @@
       names,
     }).filter((r) => approvalsOnly() || inClient(shownSystems(), r.systems)),
   );
-  const count = $derived(counts(all, waiting.length));
   const shown = $derived(chip === "waiting" ? [] : pick(all, chip));
-  const cards = $derived(
-    chip === "all" || chip === "waiting"
-      ? waiting
-      : chip === "ai"
-        ? waiting.filter((a) => !a.routine)
-        : chip === "routine"
-          ? waiting.filter((a) => a.routine)
-          : [],
-  );
+  // Beside the menu, what waits has a page of its own; an approver sees it here.
+  const cards = $derived(approvalsOnly() ? waiting : []);
 
   function sameDay(iso: string): boolean {
     return new Date(iso).toDateString() === new Date().toDateString();
@@ -129,7 +127,7 @@
         get<TaskRun[] | null>("/api/runs"),
         get<RoutineRun[] | null>("/api/routine-runs"),
         get<ActivityLog>("/api/activity?days=" + span),
-        get<SessionsView>("/api/sessions"),
+        isTheirs() ? get<SessionsView>("/api/sessions") : Promise.resolve(undefined),
         get<Noticed[] | null>("/api/noticed?since=" + encodeURIComponent(since)),
       ]);
       const after = (iso?: string) => !!iso && Date.parse(iso) >= Date.parse(since);
@@ -147,8 +145,9 @@
   onMount(() => {
     app.title = t("Activity");
     load();
+    if (!approvalsOnly()) ask("activity", "/api/activity?days=1").catch(() => {});
     // Asked once, as it opens every kept run. Without an answer there is no line.
-    if (!approvalsOnly()) get<AIUsage | null>("/api/ai-usage").then((v) => (usage = v), () => {});
+    if (!approvalsOnly() && keeps()) get<AIUsage | null>("/api/ai-usage").then((v) => (usage = v), () => {});
     timer = setInterval(() => {
       if (document.visibilityState === "visible") load();
     }, 30000);
@@ -163,7 +162,7 @@
     known = pending;
   });
 
-  function choose(c: Chip) {
+  function choose(c: Show) {
     chip = c;
     const hash = "#activity" + (ADDRESS[c] ? "/" + ADDRESS[c] : "");
     history.replaceState(null, "", hash);
@@ -197,7 +196,7 @@
 
   async function keepFor(h: number) {
     if (!sessions) return;
-    if (h === 0 && sessions.sessions?.length && !confirm(t("Stop keeping AI sessions? What is kept is deleted, and AI tools get no links to the Client."))) return;
+    if (h === 0 && sessions.sessions?.length && !(await sure(t("Stop keeping AI sessions? What is kept is deleted, and AI tools get no links to the Client."), t("Delete them now")))) return;
     try {
       sessions = await put<SessionsView>("/api/reveal", { keep_hours: h });
       toast(h === 0 ? t("AI sessions are no longer kept.") : t("AI sessions are kept for {time}.", { time: keepLabel(h) }));
@@ -214,7 +213,7 @@
     }
   }
   async function deleteAll() {
-    if (!confirm(t("Delete every kept AI session from this computer?"))) return;
+    if (!(await sure(t("Delete every kept AI session from this computer?"), t("Delete them now")))) return;
     try {
       await api("DELETE", "/api/sessions");
       toast(t("Every kept AI session is deleted."));
@@ -228,7 +227,7 @@
     return k ? t(k[1]).toLowerCase() : tn(h, "{n} hour", "{n} hours");
   }
 
-  const empty: Record<Chip, string> = {
+  const empty: Record<Show, string> = {
     all: N_("Nothing happened in this time. What you, your routines and your AI tools do shows here."),
     waiting: N_("Nothing waits for you. When an AI tool or a routine asks to change something, it shows here first."),
     you: N_("You ran no tasks in this time."),
@@ -241,7 +240,7 @@
   const moment = (iso: string) => new Date(iso).toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" });
 
   async function startNew(name: string, file: string) {
-    if (!confirm(t("incentru keeps the old log next to the new one as {file}. The new log starts with a note that you set the old one aside. Nothing is deleted.", { file }))) return;
+    if (!(await sure(t("incentru keeps the old log next to the new one as {file}. The new log starts with a note that you set the old one aside. Nothing is deleted.", { file }), t("Start a new log")))) return;
     starting = true;
     try {
       const path = await post<string>("/api/activity/new", { name, confirm: true });
@@ -255,26 +254,21 @@
   }
 </script>
 
-<header class="head">
-  <h1>{t("Activity")}</h1>
-  <p>
-    {approvalsOnly()
-      ? t("The changes that wait for your OK, and what you decided today.")
-      : t("Everything incentru did, and changes it noticed in your systems. Kept on this computer.")}
-  </p>
+<PageHeader back={null} title={t("Activity")} line={approvalsOnly()
+  ? t("The changes that wait for your OK, and what you decided today.")
+  : t("Everything incentru did, and changes it noticed in your systems. Kept on this computer.")}>
   {#if !approvalsOnly()}<ClientPick />{/if}
-</header>
+</PageHeader>
 
 {#if !approvalsOnly()}
   <div class="chips" role="group" aria-label={t("Show")}>
     {#each CHIPS as c (c)}
-      <button type="button" aria-pressed={chip === c} class:on={chip === c} onclick={() => choose(c)}>
-        {c === "waiting" && count.waiting ? `${t(LABELS[c])} · ${count.waiting}` : t(LABELS[c])}
-      </button>
+      <Chip on={chip === c} onclick={() => choose(c)} label={t(LABELS[c])} />
     {/each}
   </div>
 {/if}
 
+{#if line && chip === "all"}<p class="today">{line}</p>{/if}
 {#if usage && chip === "all"}<Usage words={usageWords(usage)} copy={usageText(usage)} />{/if}
 
 {#each errors as e (e)}<ErrorBox text={e} />{/each}
@@ -282,7 +276,7 @@
 {#if cards.length > 1}
   <div class="batch">
     <span>{tn(cards.length, "{n} change waits for you.", "{n} changes wait for you.")}</span>
-    <button type="button" class="second" disabled={batch} onclick={approveAll}>{tn(cards.length, "Approve {n}", "Approve all {n}")}</button>
+    <Button disabled={batch} onclick={approveAll}>{tn(cards.length, "Approve {n}", "Approve all {n}")}</Button>
   </div>
 {/if}
 {#each cards as c, i (c.id)}
@@ -297,18 +291,18 @@
   {#each days(shown) as d (d.label)}
     <section class="day" aria-label={d.label}>
       <h2>{d.label}</h2>
-      <ul>
+      <ul class="lines one">
         {#each d.rows as r (r.key)}
           <li>
             <span class="who">{r.who}</span>
             <span class="what"><span class="line">{r.what}</span>{#if r.detail}<span class="detail">{r.detail}</span>{/if}</span>
             <span class="time">{clock(r.time)}</span>
             <span class="acts">
-              {#if r.undoRun}<button type="button" class="second" onclick={() => (undoing = undoing === r.undoRun ? "" : r.undoRun!)}>{t("Undo")}</button>{/if}
+              {#if r.undoRun}<Button size="small" onclick={() => (undoing = undoing === r.undoRun ? "" : r.undoRun!)}>{t("Undo")}</Button>{/if}
               {#if r.requests}
-                <button type="button" class="second" aria-expanded={opened === r.key} onclick={() => act(r)}>{r.action?.label}</button>
+                <Button size="small" expanded={opened === r.key} onclick={() => act(r)}>{r.action?.label}</Button>
               {:else if r.action && !approvalsOnly()}
-                <a class="second" href={r.action.href}>{r.action.label}</a>
+                <Button size="small" href={r.action.href}>{r.action.label}</Button>
               {/if}
             </span>
             {#if undoing && undoing === r.undoRun}<UndoRun run={r.undoRun} onclose={() => ((undoing = ""), load())} />{/if}
@@ -334,19 +328,15 @@
     <p class="empty">{t(empty[chip])}</p>
   {/if}
   {#if loaded && !approvalsOnly() && reach < REACH.length - 1}
-    <div><button type="button" class="second" onclick={older}>{t("Show older")}</button></div>
+    <div><Button onclick={older}>{t("Show older")}</Button></div>
   {/if}
 {/if}
 
 {#if !approvalsOnly() && sessions && !sessions.locked}
-  <details class="sessions" id="ai-sessions">
+  <details class="fold sessions" id="ai-sessions">
     <summary>{t("AI sessions on this computer")}</summary>
     <div class="body">
-      <div class="seg" role="group" aria-label={t("Keep AI sessions for")}>
-        {#each KEEP as [h, label] (h)}
-          <button type="button" aria-pressed={sessions.keep_hours === h} class:on={sessions.keep_hours === h} onclick={() => keepFor(h)}>{t(label)}</button>
-        {/each}
-      </div>
+      <div><Seg label={t("Keep AI sessions for")} value={String(sessions.keep_hours)} options={KEEP.map(([h, label]) => ({ value: String(h), label: t(label) }))} onpick={(v) => keepFor(Number(v))} /></div>
       {#if sessions.keep_hours && sessions.chats?.length}
         <div class="chats" role="group" aria-label={t("Show your messages too, from")}>
           <span>{t("Show your messages too, from")}</span>
@@ -356,7 +346,7 @@
         </div>
       {/if}
       <p class="quiet">{t("Kept encrypted on this computer and deleted when the time runs out. Opening a session records in the activity log that you saw its details (how many, never which).")}</p>
-      <div><button type="button" class="second" disabled={!sessions.sessions?.length} onclick={deleteAll}>{t("Delete all sessions")}</button></div>
+      <div><Button disabled={!sessions.sessions?.length} onclick={deleteAll}>{t("Delete all sessions")}</Button></div>
     </div>
   </details>
 {/if}
@@ -389,13 +379,13 @@
           {/if}
         </p>
         <p>{t("incentru can't tell why. The file may have been edited, a line may have been removed, or a very old incentru may have written to it.")}</p>
-        <details>
+        <details class="fold">
           <summary>{t("Details")}</summary>
           <p>{t("{file}, line {line}", { file: b.file, line: b.line })}</p>
           {#if b.before}<p>{b.before}</p>{/if}
           <p>{b.entry || t("This entry can't be read.")}</p>
         </details>
-        <button type="button" class="second" disabled={starting} onclick={() => startNew(r.name, b.archive)}>{t("Start a new log")}</button>
+        <Button disabled={starting} onclick={() => startNew(r.name, b.archive)}>{t("Start a new log")}</Button>
       </section>
     {:else if r.intact && r.name === "activity" && r.entries && !r.cut?.length}
       <p class="quiet small">{t("The entries in the activity log fit together.")}</p>
@@ -406,46 +396,31 @@
         {cut.around ? t("One entry was cut off while incentru wrote it, around {time}.", { time: moment(cut.around) }) : t("One entry was cut off while incentru wrote it.")}
         {t("The computer may have lost power or the disk may have been full.")}
         {#if r.intact}{t("The other entries fit together.")}{/if}
-        <details><summary>{t("Details")}</summary>{t("{file}, line {line}", { file: cut.file, line: cut.line })}</details>
+        <details class="fold"><summary>{t("Details")}</summary>{t("{file}, line {line}", { file: cut.file, line: cut.line })}</details>
       </div>
     {/each}
   {/each}
 {/if}
 
 <style>
-  .head{display:flex;flex-direction:column;gap:6px}
-  h1{margin:0;font-size:34px;line-height:1.2;font-weight:600}
-  .head p{margin:0;font-size:16px;color:var(--text-2)}
-  .chips,.seg{display:flex;gap:8px;flex-wrap:wrap}
-  .chips button,.seg button{min-height:44px;padding:0 18px;border-radius:22px;font:inherit;font-size:15px;cursor:pointer;background:transparent;color:var(--text);border:1px solid var(--border-strong)}
-  .chips button.on,.seg button.on{background:var(--text);color:var(--ground);border-color:var(--text);font-weight:600}
-  .batch{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between}
-  .day{display:flex;flex-direction:column;gap:10px}
-  .day h2{margin:0;font-size:15px;font-weight:600;color:var(--text-2);text-transform:uppercase;letter-spacing:.06em}
-  .day ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;overflow:hidden}
-  .day > ul > li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:16px 20px;background:var(--surface);border-bottom:1px solid var(--border)}
-  .day > ul > li:last-child{border-bottom:0}
-  .who{width:96px;flex:none;font-size:13px;font-weight:500;color:var(--text-2)}
-  .what{flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:3px}
-  .line{font-size:16px;font-weight:500;overflow-wrap:anywhere}
-  .detail{font-size:14px;color:var(--text-2);overflow-wrap:anywhere}
-  .time{font-size:14px;color:var(--text-2);min-width:52px;text-align:right}
-  .acts{display:flex;gap:8px}
-  .second{display:inline-flex;align-items:center;min-height:42px;padding:0 16px;border-radius:10px;border:1px solid var(--border-strong);background:transparent;color:var(--text);font:inherit;font-size:14px;font-weight:500;cursor:pointer;text-decoration:none}
-  .second:disabled{opacity:.5;cursor:default}
-  .requests{flex-basis:100%;margin:0;padding:12px 0 0;list-style:none;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--border)}
-  .requests li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:14px}
-  .requests .time{min-width:44px;text-align:left}
-  .tag{padding:2px 8px;border-radius:10px;background:var(--surface-2);font-size:13px}
-  .empty{margin:0;color:var(--text-2);font-size:16px}
-  .sessions{border:1px solid var(--border);border-radius:16px;padding:14px 20px;background:var(--surface)}
-  .sessions summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
-  .sessions .body{display:flex;flex-direction:column;gap:14px;padding-top:12px}
-  .chats{display:flex;flex-direction:column;gap:8px}
-  .chats label{display:flex;align-items:center;gap:10px;min-height:32px}
-  .quiet{margin:0;font-size:14px;color:var(--text-2)}
-  .small{font-size:13px}
-  .broken{display:grid;gap:12px;justify-items:start;overflow-wrap:anywhere}
-  .broken h2,.broken p{margin:0}
-  .broken details{font-size:14px;color:var(--text-2)}
+  .chips{display:flex;gap:4px;flex-wrap:wrap}
+  .batch{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between}
+  .day{display:flex;flex-direction:column;gap:5px}
+  .day h2{color:var(--t3);font-size:var(--f-2);font-weight:400}
+  .time{order:-1;width:58px;flex:none;white-space:nowrap;color:var(--t3);font-size:var(--f-2);font-variant-numeric:tabular-nums}
+  .who{width:84px;flex:none;color:var(--t2);font-size:var(--f-2)}
+  .what{flex:1 1 320px;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
+  .line{font-weight:500;overflow-wrap:anywhere}
+  .detail{color:var(--t2);font-size:var(--f-2);overflow-wrap:anywhere}
+  .acts{display:flex;gap:6px}
+  .requests{flex-basis:100%;display:flex;flex-direction:column;gap:5px;padding:4px 0 6px 70px}
+  .requests li{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 9px;font-size:var(--f-2)}
+  .tag{color:var(--t3)}
+  .empty,.today{color:var(--t2)}
+  .sessions .body{display:flex;flex-direction:column;gap:10px;padding-top:4px}
+  .chats{display:flex;flex-direction:column;gap:3px}
+  .chats label{display:flex;align-items:center;gap:8px;min-height:var(--ctl-s)}
+  .small{font-size:var(--f-2)}
+  .broken{display:grid;gap:8px;justify-items:start;padding:12px 14px;border-radius:var(--r);background:var(--wa-w);overflow-wrap:anywhere}
+  .broken details{color:var(--t2)}
 </style>

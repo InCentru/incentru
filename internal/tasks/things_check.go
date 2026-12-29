@@ -50,17 +50,28 @@ func (e *Engine) planBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 		return nil
 	}
 	all := rows.Len()
-	if rows, err = chosen(rows, st.Each.Where, now); err != nil {
+	k := s.picker(st.Each.Where, now)
+	if rows, err = chosen(rows, k); err != nil {
 		s.Blocked = msgOf(err)
 		return nil
 	}
-	meet, picked := rows.Len(), 0
-	if p.in == nil && p.req.Pick != nil && meet > 0 {
+	s.NotKnown = k.out
+	meet, picked, same := rows.Len(), 0, 0
+	var fresh someRows
+	if st.Each.Only == contract.OnlyChanged && !p.req.sample {
+		if fresh, s.seen, err = e.unseen(p, d, st, rows); err != nil {
+			s.Blocked = msgOf(err)
+			return nil
+		}
+		rows, same = fresh, meet-fresh.Len()
+	}
+	left := rows.Len()
+	if p.in == nil && p.req.Pick != nil && left > 0 {
 		if rows, err = e.pick(p, st, rows); err != nil {
 			s.Blocked = msgOf(err)
 			return nil
 		}
-		picked = meet - rows.Len()
+		picked = left - rows.Len()
 	}
 	title := i18n.M(s.Each.Title)
 	switch {
@@ -70,6 +81,9 @@ func (e *Engine) planBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 	case meet == 0:
 		s.LeftOut = note(i18n.F("Nothing from %s meets the conditions.", title))
 		return nil
+	case left == 0:
+		s.LeftOut = note(i18n.F("Nothing in %s is new or changed. %s", title, sameMsg(same)))
+		return nil
 	case rows.Len() == 0:
 		s.LeftOut = note(i18n.F("None of those you chose is in %s.", title))
 		return nil
@@ -77,7 +91,11 @@ func (e *Engine) planBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 		s.Blocked = note(i18n.F("The task would go through more than %s things in one run: ask for fewer.", i18n.V(strconv.Itoa(contract.MaxOwnRun))))
 		return nil
 	}
-	s.Things = &Things{Of: rows.Len(), NotPicked: picked, AtOnce: st.atOnce()}
+	s.Things = &Things{Of: rows.Len(), NotPicked: picked, Same: same, AtOnce: st.atOnce()}
+	if s.Things.Read, s.Things.From, s.Things.Source, err = p.listOf(sc, st); err != nil {
+		s.Blocked, s.Things = msgOf(err), nil
+		return nil
+	}
 	if p.req.sample {
 		first, err := rows.At(0)
 		if err != nil {
@@ -97,6 +115,18 @@ func (e *Engine) planBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 	if err := e.cfg.Store.makeBlock(s.Things.ID); err != nil {
 		return err
 	}
+	if s.seen != nil {
+		for i := range rows.Len() {
+			from := i
+			if x, ok := rows.(someRows); ok && picked > 0 {
+				from = x.at[i]
+			}
+			s.seen.Things[fresh.at[from]] = i + 1
+		}
+		if err := e.cfg.Store.writeBlock(s.Things.ID, seenFile, s.seen, true); err != nil {
+			return err
+		}
+	}
 	if err := e.checkThings(ctx, p, d, st, s, sc, rows, searcher); err != nil || s.Things.Digest == "" {
 		e.cfg.Store.dropBlock(s.Things.ID)
 		s.Things = nil
@@ -108,7 +138,7 @@ func (e *Engine) planBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 // blockSystem is the block as a part of the plan. It runs on no system of its own.
 func blockSystem(p *Plan, st Stage, off bool, done map[string]*System) *System {
 	title := st.Def.Title
-	s := &System{Stage: st.Key, StageTitle: title, StageOptional: st.Optional, Off: off, Action: true, If: st.If, now: p.Created,
+	s := &System{Stage: st.Key, StageTitle: title, StageOptional: st.Optional, Off: off, Action: true, If: st.If, Facts: st.facts, now: p.Created,
 		Each: &EachOf{OwnEach: *st.Each, On: st.on()}, Spec: contract.Task{Title: title, Steps: []contract.Step{{Key: "run", Title: title}}}}
 	if i := slices.IndexFunc(p.Tables, func(t *PlanTable) bool { return t.Key == st.Each.Table }); i >= 0 {
 		s.Each.Title, s.Each.Conn = p.Tables[i].Label, p.Tables[i].Conn
@@ -124,6 +154,7 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 	n := rows.Len()
 	all, sums := make([]Thing, n), make([][sha256.Size]byte, n)
 	packs := newPacks(e.cfg.Store, s.Things.ID, n)
+	checked := 0
 	progress := progressOf(ctx)
 	if p.in == nil {
 		progress.add(n)
@@ -201,6 +232,12 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 			}
 			if p.in == nil {
 				progress.checked(1)
+				if g := e.cfg.Given; g != nil && g.Checked != nil {
+					checked++
+					if checked%100 == 0 || checked == n {
+						g.Checked(checked)
+					}
+				}
 			}
 		}()
 	}
@@ -220,7 +257,8 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 		line := &all[i]
 		if line.State == ThingWillMake || line.State == ThingWillChange {
 			if n, twice := first[sums[i]]; twice {
-				line.State, line.Why, line.Changes = ThingAlready, note(i18n.F("The same as number %s, so it is done once.", i18n.V(strconv.Itoa(n)))), 0
+				line.State, line.Why, line.Changes, line.Same = ThingAlready, note(i18n.F("The same as number %s, so it is done once.", i18n.V(strconv.Itoa(n)))), 0, n
+				line.Kinds = Kinds{}
 			} else {
 				first[sums[i]] = line.N
 			}
@@ -380,7 +418,7 @@ func judgeThing(p *Plan, err error) Thing {
 			makes = makes || n > 0 && a != nil && a.MakesNew(st.Action)
 		}
 	}
-	t.Changes = changes
+	t.Changes, t.Kinds = changes, p.thingKinds()
 	switch {
 	case makes:
 		t.State = ThingWillMake
@@ -389,7 +427,7 @@ func judgeThing(p *Plan, err error) Thing {
 	case same:
 		t.State = ThingAlready
 	case could:
-		t.State, t.Why = ThingLeftOut, left
+		t.State, t.Why, t.Unmet = ThingLeftOut, left, p.unmet()
 	default:
 		t.State = ThingRead
 	}

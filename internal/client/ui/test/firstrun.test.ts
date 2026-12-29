@@ -4,57 +4,39 @@
 import type { ReachSettings } from "../src/lib/types";
 import { expect, test } from "vitest";
 import type { ReadyRoutine, TaskSummary } from "../src/lib/types";
-import {
-  aiOptions, doneTitle, findings, foundLines, guideFor, KINDS, NO_AI, nextLine, nextTasks, offered, setupTool, signedLine, steps, toTurnOn,
-} from "../src/places/firstrun";
+import { aiOptions, fitting, guideFor, holds, jobs, names, nextTasks, NO_AI, setupTool, WORDS } from "../src/places/firstrun";
 import { settingsRows } from "../src/places/settings";
+import { picks } from "../src/places/systems";
 
-const connectors = [
-  { key: "website", name: "Website", category: "website" },
-  { key: "google_workspace", name: "Google Workspace", category: "directory" },
-  { key: "zendesk", name: "Zendesk", category: "helpdesk" },
-  { key: "desk", name: "Desk", category: "helpdesk" },
-  { key: "files", name: "File storage", category: "documents" },
-  { key: "nextcloud", name: "Nextcloud", category: "documents" },
-];
+const connector = (key: string, name: string, category: string) => ({ key, name, category });
+const all = picks([connector("website", "Website", "website"), connector("ldap", "LDAP", "directory"), connector("sso", "Sign-in", "identity"), connector("desk", "Desk", "helpdesk")],
+  [{ key: "sheets", name: "Sheets", category: "database", latest: "1.0.0" }], [], () => false);
 
-test("each kind picked becomes a sign-in, with the systems that fit it", () => {
-  const got = steps(["help", "google", "site", "devices", "other", "files"], connectors);
-  expect(got.map((s) => [s.kind.key, s.options.map((o) => o.key)])).toEqual([
-    ["site", ["website"]],
-    ["google", ["google_workspace"]],
-    ["files", ["nextcloud", "files"]],
-    ["help", ["zendesk", "desk"]],
-    ["devices", []], // nothing fits it here: the screen says it can't be added right now
-  ]);
-  expect(nextLine(got.slice(1, 4))).toBe("Next: Google Workspace, Shared files and A helpdesk. You can also add them later from Systems.");
-  expect(nextLine([])).toBe("");
-  expect(signedLine("google", [{ label: "People", n: 214 }, { label: "Shared drives", n: 3 }])).toBe("google is connected. Found 214 people and 3 shared drives.");
-  expect(signedLine("directory", [{ label: "People", n: 36000, more: true }, { label: "Groups", n: 5006 }])).toBe("directory is connected. Found more than 36,000 people and 5,006 groups.");
+test("a word lists the systems it stands for, also those of the marketplace", () => {
+  expect(fitting(all, "site").map((p) => p.key)).toEqual(["website"]);
+  expect(fitting(all, "people").map((p) => p.key)).toEqual(["ldap", "sso"]);
+  expect(fitting(all, "data").map((p) => p.key)).toEqual(["sheets"]);
+  expect(fitting(all, "other")).toHaveLength(all.length);
+  expect(WORDS).toHaveLength(7);
 });
 
-test("no AI comes first, and only a tool found here is set up", () => {
+test("what a system holds is said in two counts at most", () => {
+  expect(holds([{ label: "People", n: 214 }, { label: "Orders", n: 0 }, { label: "Shared drives", n: 3 }, { label: "Groups", n: 9 }])).toBe("214 people, 3 shared drives");
+  expect(holds(null)).toBe("");
+  expect(names(["a", "b", "c"])).toBe("a, b and c");
+});
+
+test("none is the last answer, and only a tool found here is set up", () => {
   const tools = [
     { id: "editor", name: "An editor", installed: true, can_write: true },
     { id: "absent", name: "Absent", installed: false, can_write: true },
     { id: "done", name: "Done", installed: true, can_write: true, configured: true },
   ];
-  expect(aiOptions(tools).map((o) => o.id)).toEqual([NO_AI, "editor", "done", "other"]);
+  expect(aiOptions(tools).map((o) => o.id)).toEqual(["editor", "done", "other", NO_AI]);
   expect(setupTool(NO_AI, tools)).toBeUndefined();
   expect(setupTool("other", tools)).toBeUndefined();
   expect(setupTool("editor", tools)?.id).toBe("editor");
   expect(setupTool("done", tools)).toBeUndefined();
-});
-
-test("the last screen lists what the first checks and the health check found", () => {
-  const run = { id: "1", routine: "r", name: "Sharing", trigger: "", started: "", headline: "", state: "found", state_words: "",
-    found: [{ system: "files", says: "3 files can be opened by anyone with the link", count: 3 }] };
-  const health = [{ id: "two-step", problem: true, text: "4 people have no 2-step sign-in" }];
-  const got = findings([run], health);
-  expect(got).toEqual(["3 files can be opened by anyone with the link", "4 people have no 2-step sign-in"]);
-  expect(doneTitle(got.length, 1)).toBe("You're set. incentru already found 2 things.");
-  expect(doneTitle(0, 1)).toBe("You're set. Nothing needs you right now.");
-  expect(doneTitle(0, 0)).toBe("You're set.");
 });
 
 const quietReach: ReachSettings = { here: { urgent: false, rest: false }, ways: [], quiet_from: "", quiet_to: "", summary_at: "08:30" };
@@ -83,63 +65,27 @@ test("Settings words a fresh install and a set-up one", () => {
   expect(row(set, "notifications").value).toBe("By email");
 });
 
-test("a system only the marketplace has is offered, unless it can't be brought here", () => {
-  const offers = offered([
-    { key: "microsoft_365", name: "Microsoft 365", category: "directory", latest: "1.0.0" },
-    { key: "zendesk", name: "Zendesk", category: "helpdesk", latest: "2.0.0" },
-    { key: "freshdesk", category: "helpdesk", latest: "1.0.0" },
-    { key: "broken", category: "helpdesk", latest: "1.0.0", problem: "bad" },
-    { key: "gone", category: "helpdesk", latest: "1.0.0", withdrawn: "unsafe" },
-    { key: "newer", category: "helpdesk" },
-  ], connectors);
-  const got = steps<{ key: string; category?: string }>(["microsoft", "help"], [...connectors, ...offers]);
-  expect(got.map((x) => x.options.map((o) => o.key))).toEqual([["microsoft_365"], ["zendesk", "freshdesk", "desk"]]);
-});
+const task = (id: string, system: string, more: Partial<TaskSummary> = {}): TaskSummary =>
+  ({ id, title: id, systems: [system], changes: false, report: true, steps: 1, ...more });
 
-test("no tile promises to update or back up a website", () => {
-  expect(KINDS.map((k) => k.hint).join(" ")).not.toMatch(/update|backup|calendar/i);
-});
-
-test("the last screen says what the first check of each system found", () => {
-  const checked = { works: true, counts: [{ label: "sites", n: 1 }], tested: "", checks: [
-    { title: "example.org answers in 0.6 seconds", ok: true }, { title: "The certificate for example.org ran out on 5 March", ok: false, fix: "Renew it." },
-  ] };
-  expect(foundLines({ name: "example.org", last_test: checked })).toEqual([
-    { state: "ok", text: "example.org answers in 0.6 seconds" }, { state: "bad", text: "The certificate for example.org ran out on 5 March", fix: "Renew it." },
-  ]);
-  expect(foundLines({ name: "shop", last_test: { works: true, counts: [{ label: "Orders", n: 3 }], tested: "" } })).toEqual([
-    { state: "ok", text: "shop is connected. Found 3 orders." }]);
-  expect(foundLines({ name: "shop", last_test: { works: false, title: "It can't be reached.", hint: "Check the address.", counts: null, tested: "" } }))
-    .toEqual([{ state: "bad", text: "It can't be reached. Check the address." }]);
-  expect(doneTitle(0, 1, 1)).toBe("You're set. Here is what incentru found.");
-});
-
-test("the next steps are what answers now on the systems just added", () => {
-  const k = (id: string, system: string, more: Partial<TaskSummary> = {}): TaskSummary =>
-    ({ id, title: id, systems: [system], changes: false, report: true, steps: 1, ...more });
-  const tasks = [
-    k("recipe:report", "site", { family: "reports" }), k("refund", "site", { changes: true }), k("look-up", "site", { picks: ["person"] }),
-    k("up", "old"), k("up", "site"), k("certificate", "site"), k("links", "site"),
-  ];
+test("the tasks offered answer now, on the systems just added", () => {
+  const tasks = [task("refund", "site", { changes: true }), task("look-up", "site", { picks: ["person"] }), task("up", "old"), task("up", "site"), task("certificate", "site"), task("links", "site")];
   expect(nextTasks(tasks, ["site"]).map((x) => x.id)).toEqual(["up", "certificate"]);
   expect(nextTasks(tasks, [])).toEqual([]);
-  const site = [k("task:site:up", "site"), k("task:site:certificate", "site"), k("task:site:links", "site")];
-  expect(nextTasks(site, ["site"], ["site"]).map((x) => x.id)).toEqual(["task:site:links"]);
 });
 
-test("a check the person turned off stays off", () => {
-  const r = (key: string, more: Partial<ReadyRoutine> = {}): ReadyRoutine => ({ key, name: key, description: "", available: true, on: false, ...more });
+test("a routine is offered when it needs no answers and the person did not turn it off", () => {
+  const r = (key: string, more: Partial<ReadyRoutine> = {}): ReadyRoutine => ({ key, name: key, description: "", when: "every day", available: true, on: false, ...more });
   const ready = [r("morning_check"), r("check_up"), r("site_down", { id: "site-down" }), r("weekly", { id: "weekly", on: true }), r("absent", { available: false }),
-    r("leaving", { task: "recipe:someone_leaving" }), r("asks", { inputs: [{ key: "to", label: "To", type: "emails", required: true }] })];
-  expect(toTurnOn(ready).map((x) => x.key)).toEqual(["morning_check", "check_up"]);
+    r("asks", { inputs: [{ key: "to", label: "To", type: "emails", required: true }] })];
+  const offered = (on: boolean) => jobs(ready.map((x) => (x.key === "site_down" ? { ...x, on } : x)), [task("up", "site")], ["site"]).map((j) => [j.kind, j.id, j.has]);
+  expect(offered(false)).toEqual([["routine", "morning_check", undefined], ["task", "up", undefined]]);
+  expect(offered(true)).toEqual([["routine", "site_down", "site-down"], ["routine", "morning_check", undefined], ["task", "up", undefined]]);
 });
 
-test("a tile's guide is the one that names it", () => {
-  const guides = [
-    { title: "Office", url: "https://example.org/office", kinds: ["google", "microsoft"] },
-    { title: "Accounts", url: "https://example.org/accounts" },
-  ];
-  expect(guideFor(guides, "microsoft")?.title).toBe("Office");
-  expect(guideFor(guides, "files")).toBeUndefined();
-  expect(guideFor([], "google")).toBeUndefined();
+test("a system's guide is the one that names its kind", () => {
+  const guides = [{ title: "Office", url: "https://example.org/office", kinds: ["google", "microsoft"] }, { title: "Desk", url: "https://example.org/desk", kinds: ["help"] }];
+  expect(guideFor(guides, "microsoft_365", "directory")?.title).toBe("Office");
+  expect(guideFor(guides, "desk", "helpdesk")?.title).toBe("Desk");
+  expect(guideFor(guides, "ldap", "directory")).toBeUndefined();
 });

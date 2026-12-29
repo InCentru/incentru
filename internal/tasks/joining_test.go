@@ -67,7 +67,7 @@ func joiningEngine(t *testing.T, store *Store, made *MadePasswords) (*Engine, *f
 	f.outs = map[string]any{"create": map[string]any{"id": "new1"}}
 	s := joiningIndex()
 	e.cfg.Conns = func() ([]Conn, error) { return conns, nil }
-	e.cfg.Index = func() (*index.Searcher, error) { return s, nil }
+	e.cfg.Index = func(context.Context) (*index.Searcher, error) { return s, nil }
 	e.cfg.Made = made
 	return e, f
 }
@@ -460,7 +460,7 @@ func joiningPart(t *testing.T, steps string, accounts ...index.Account) (*Engine
 	conns := []Conn{{Connection: local.Connection{ID: "c1", Name: "chat", Connector: "chat"}, C: fakeConn{m}}}
 	s := index.NewSearcher([]*index.Snapshot{{Conn: "c1", ConnName: "chat", Accounts: accounts}}, nil)
 	e.cfg.Conns = func() ([]Conn, error) { return conns, nil }
-	e.cfg.Index = func() (*index.Searcher, error) { return s, nil }
+	e.cfg.Index = func(context.Context) (*index.Searcher, error) { return s, nil }
 	return e, f
 }
 

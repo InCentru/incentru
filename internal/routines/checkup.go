@@ -51,7 +51,7 @@ type TestCheck struct {
 // other with its connection test, its watches and what its list of people says. The check-up is
 // not kept.
 func (e *Engine) CheckUp(ctx context.Context, conn string, by tasks.By) (*checkup.Page, error) {
-	conns := e.conns()
+	conns := e.conns(ctx)
 	i := slices.IndexFunc(conns, func(c Conn) bool { return c.ID == conn })
 	if i < 0 || conns[i].Module() == nil {
 		return nil, fmt.Errorf("connection %q: %w", conn, tasks.ErrNotFound)
@@ -71,7 +71,7 @@ func (e *Engine) CheckUp(ctx context.Context, conn string, by tasks.By) (*checku
 	}
 	if e.checkTest(ctx, c, p) {
 		e.checkWatches(ctx, c, p, by)
-		e.checkPeople(c, p)
+		e.checkPeople(ctx, c, p)
 	}
 	p.Sort()
 	return p, ctx.Err()
@@ -113,8 +113,8 @@ func (e *Engine) checkTest(ctx context.Context, c Conn, p *checkup.Page) bool {
 
 // checkWatches runs the system's watches that find what is so now.
 func (e *Engine) checkWatches(ctx context.Context, c Conn, p *checkup.Page, by tasks.By) {
-	v := e.view(e.cfg.Now())
-	for _, w := range e.allWatches() {
+	v := e.view(ctx, e.cfg.Now())
+	for _, w := range e.allWatches(ctx) {
 		if w.conn.ID != c.ID || !w.lasts() || checkup.Reports(w.w.Topic) {
 			continue
 		}
@@ -179,11 +179,11 @@ func (e *Engine) checkWatches(ctx context.Context, c Conn, p *checkup.Page, by t
 
 // checkPeople adds what the system's list of people says of a second step, unused accounts and
 // people who left, unless a watch of the system told of it.
-func (e *Engine) checkPeople(c Conn, p *checkup.Page) {
+func (e *Engine) checkPeople(ctx context.Context, c Conn, p *checkup.Page) {
 	if e.cfg.Index == nil || e.cfg.Index() == nil {
 		return
 	}
-	t, snaps, err := e.accessTable()
+	t, snaps, err := e.accessTable(ctx)
 	if err != nil || !slices.ContainsFunc(snaps, func(s *index.Snapshot) bool { return s.Conn == c.ID && len(s.Accounts) > 0 }) {
 		return
 	}
@@ -259,7 +259,7 @@ func anyAccount(t *access.Table, conn string, says func(*access.Cell) bool) bool
 func (e *Engine) HasClients() bool { return e.cfg.Clients != nil && len(e.cfg.Clients()) > 0 }
 
 // HasSystems says there is a system to check.
-func (e *Engine) HasSystems() bool { return len(e.conns()) > 0 }
+func (e *Engine) HasSystems(ctx context.Context) bool { return len(e.conns(ctx)) > 0 }
 
 // CheckUps are the check-ups kept on this machine, or nil when nothing can be kept.
 func (e *Engine) CheckUps() *checkup.Store {
@@ -270,9 +270,9 @@ func (e *Engine) CheckUps() *checkup.Store {
 }
 
 // toCheckUp are the systems d names, or all.
-func (e *Engine) toCheckUp(d contract.DoCheckUp) []Conn {
+func (e *Engine) toCheckUp(ctx context.Context, d contract.DoCheckUp) []Conn {
 	var conns []Conn
-	for _, c := range e.conns() {
+	for _, c := range e.conns(ctx) {
 		if c.Module() != nil && (len(d.Systems) == 0 || slices.Contains(d.Systems, c.ID) || slices.Contains(d.Systems, c.Name)) {
 			conns = append(conns, c)
 		}
@@ -284,7 +284,7 @@ func (e *Engine) toCheckUp(d contract.DoCheckUp) []Conn {
 // system where something was fixed or is new since the last one, or where the first one found
 // something to fix now.
 func (e *Engine) checkUps(ctx context.Context, run *Run, d contract.DoCheckUp) []found {
-	conns := e.toCheckUp(d)
+	conns := e.toCheckUp(ctx, d)
 	ctx, cancel := context.WithTimeout(ctx, max(checkUpsTime, checkUpsBatch*time.Duration((len(conns)+checkUpsParallel-1)/checkUpsParallel)))
 	defer cancel()
 	pages, errs := make([]*checkup.Page, len(conns)), make([]error, len(conns))

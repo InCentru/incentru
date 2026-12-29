@@ -156,10 +156,12 @@ type RoutineFinding struct {
 
 // ReadyRoutine is a ready-made routine, turned on with one switch.
 type ReadyRoutine struct {
-	Key         string                  `json:"key"`
-	Name        string                  `json:"name"`
-	Description string                  `json:"description"`
-	Inputs      []contract.RoutineInput `json:"inputs,omitempty"`
+	Key         string `json:"key"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	// When says when it starts, such as "every day at 08:00".
+	When   string                  `json:"when"`
+	Inputs []contract.RoutineInput `json:"inputs,omitempty"`
 	// Available says the person's systems offer what it needs; Needs says what is missing.
 	Available bool   `json:"available"`
 	Needs     string `json:"needs,omitempty"`

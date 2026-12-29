@@ -144,7 +144,7 @@ func TestClientOpensAGroupWithItsMembers(t *testing.T) {
 	env, directory := startIndexedDemo(t)
 	ops := &nodeOps{directory: directory, explicitDir: true, getenv: func(name string) string { return env[name] }, log: quietLog()}
 	ctx := context.Background()
-	s, _, err := ops.searcher()
+	s, _, err := ops.searcher(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestClientSplitsPeopleJoinedByMistake(t *testing.T) {
 	env, directory := startIndexedDemo(t)
 	ops := &nodeOps{directory: directory, explicitDir: true, getenv: func(name string) string { return env[name] }, log: quietLog()}
 	ctx := context.Background()
-	s, _, err := ops.searcher()
+	s, _, err := ops.searcher(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

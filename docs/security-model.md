@@ -79,9 +79,18 @@ The state directory holds what is listed here. It is `/var/lib/incentru` for a s
   same. What an action was given is compared while the call is made and is not kept.
   `ai-job-offers.json` holds which offers the app showed and the answers. Both are kept also when AI
   sessions are not, and neither leaves the machine.
+- `org-tasks/<run-id>/` holds the encrypted answers, tables, changes, results and undo details of an
+  [organisation's task](cloud.md#task-files-on-a-node) for 30 days after it ends. The node uses a random key
+  per run. It protects that key with an envelope derived from the org key using HKDF-SHA256 with
+  info `incentru/org-tasks/store/v1`. The approval binding uses HMAC-SHA256 under a separate key
+  derived with info `incentru/org-tasks/binding/v1`. Neither needs `local.key`. Retiring an org key
+  moves the run keys to the current org key. Leaving the organisation removes these records.
 - `tasks/written/`: the jobs AI tools wrote in the last 30 days, at most 100, with the real values their
   placeholders stand for. Each file is encrypted with `local.key`, and its name is random. Under the
   `no_reveal` lock a job cannot hold a placeholder, and those that do are deleted.
+- `tasks/counts/` and `tasks/seen/`: how many things the last 60 runs of a task changed, by kind, and hashes of the rows a
+  task is done with, which [only what is new or changed](tasks.md#only-what-is-new-or-changed) needs. Both are encrypted, hold
+  no value from your systems and are deleted when the task has not run for 400 days;
 - `tasks/lists/` and `tasks/list-columns`: for each [list](tasks.md#do-it-for-a-list) that ran in the last 30 days,
   the task, each row's number, name and what happened, and what was sent and changed for each row that ran, so
   that it can be undone; and which column names were matched to which inputs. Both are encrypted with `local.key`. The spreadsheet itself is never written there: it is held in memory for up to
@@ -107,6 +116,23 @@ never leaves the computer it was made on.
 The encryption protects copies of single files. Whoever controls the account that runs `incentru`, or
 root, holds `local.key` beside what it encrypts, and so holds every secret and every revealed value. A
 copied `history/` without the org key reveals nothing.
+
+### Rules about who may do what
+
+An organisation's [rules](rules.md) decide what each person may use through incentru. They are checked in three places: when
+incentru says what there is, when it prepares a call, and again in the last step before a system is asked, which every call on
+the machine goes through.
+
+- The rules are signed by an administrator's device and checked against the administrators' keys the machine already
+  trusts. InCentru Cloud only passes them on. It can hold a new document back, and the one in force then stays; it can't
+  change one or bring back an older one.
+- Rules that can't be read allow nothing.
+- Whoever has the account that owns the state directory, or root, has the machine: they can read the sign-ins and change
+  the files. Rules don't narrow them, and don't narrow commands typed there.
+- The machine's clock decides when a rule ends. Whoever can set the clock can make a rule last longer.
+- On a person's own computer, the rules decide what incentru does for them and their AI tool. They can still take the
+  sign-ins out of their own files. Give such a computer only systems that person may have the sign-in of, and keep the
+  others on a server.
 
 ### Commands typed as root
 
@@ -325,6 +351,20 @@ as untrusted:
 - **Not verified.** A module installed with `incentru integrations install --dev` passes the full
   check first, and is shown as not verified wherever incentru lists connectors.
 
+## Local script copies
+
+Previewing a script keeps no copy. The local owner can hand it over, which writes the cleaned
+text, system choices and non-secret stand-in values under the local key in `scripts/`. The
+original is encrypted and kept only on request. With `no_reveal` new copies omit both original
+and values. A saved task keeps its source. Other copies expire after 30 days or when more than
+50 accumulate. Deleting the computer's data removes the copies. Setup exports omit that folder.
+
+Rules look for credentials, people, servers and paths. Even an uncertain match is hidden.
+**Read the copy before sending it.** Rules can miss secrets, especially in unfamiliar syntax.
+A connected AI tool can read the cleaned text and the script name. The copied request also puts
+them on the clipboard, where other apps may read them. Change any password exposed in a file
+or chat. Deleting the local copy cannot take back text already sent.
+
 ## What the model can still learn
 
 Masking hides values, not the existence or the shape of the data. With Example Org's directory and
@@ -444,6 +484,8 @@ What still gets through:
 - **`lower`, `upper`, `capital`, `plain` and `trim` can show whether a value has capitals, accents or spaces at its ends**,
   because a value they leave as it is keeps its placeholder.
 - **How many things ended how**, such as how many of the rows were found.
+- **How many rows changed** since the last run, in a task that takes only those. A changed value in a hidden column counts
+  too, but the AI tool doesn't learn which row or column it was.
 
 ### Tasks with a filter of their own
 

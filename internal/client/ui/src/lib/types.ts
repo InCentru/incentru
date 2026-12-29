@@ -7,6 +7,15 @@
 export interface Me {
   scope: string;
   language: string;
+  /** There are rules about who may do what here; without them the rest is not set. */
+  rules?: boolean;
+  /** The rules name the person this session belongs to, and person is their name. */
+  named?: boolean;
+  person?: string;
+  /** They may change what this machine has: its systems, locks and settings. */
+  manages?: boolean;
+  /** It is their own computer. */
+  here?: boolean;
 }
 
 /** An incentru server found on the local network: GET /api/servers/nearby. */
@@ -24,6 +33,10 @@ export interface Overview {
   hides_all?: boolean;
   approve_changes: boolean;
   approvals_pending: number;
+  /** Everything that waits for the person. An older incentru does not say. */
+  waiting?: number;
+  /** What the AI gets to see: nothing, only these fields, or more when neither says so. */
+  ai_sees?: { none: boolean; fields?: string[] };
   ai_used: boolean;
   /** An AI tool uses incentru, or is set up to. */
   ai_connected?: boolean;
@@ -133,7 +146,7 @@ export interface HealthItem {
   text: string;
   fix?: Fix;
   more?: Fix;
-  /** A routine tells of this problem, so Home leaves it out. */
+  /** A routine tells of this problem, so Waiting for you leaves it out. */
   watched?: boolean;
 }
 
@@ -477,6 +490,9 @@ export interface TaskOutput {
   list?: string;
   list_label?: string;
   field?: string;
+  yes_no?: boolean;
+  /** The input of the action that has to ask for the value, by the last name in its path. */
+  fact?: string;
 }
 
 export interface TaskForm extends TaskSummary {
@@ -654,16 +670,31 @@ export interface UndoThings {
 
 /** OwnTaskFile is a task a person made, as its file has it. */
 export interface OwnTaskFile {
+  script?: { name: string; id?: string };
+  left_out?: { lines?: string; what: string; why?: string }[];
   /** 2 for a task with conditions, texts, formulas or steps on lists, which the editor does not take apart. */
   version?: number;
   name: string;
   description?: string;
   systems?: Record<string, { integration: string; id?: string; name?: string }>;
-  inputs?: { key: string; label: string; type: string; required?: boolean; default?: unknown }[];
+  inputs?: { key: string; label: string; type: string; required?: boolean; default?: unknown; lines?: string }[];
   steps: OwnTaskFileStep[];
+  /** When the task would change too much: version 2. */
+  stop_if?: StopRule[];
+  /** The columns of the table of what the task did: version 2. */
+  result?: { of?: string[]; columns: { name: string; value: OwnTaskValue }[] };
+}
+
+/** StopRule stops a task that would change more than a number of things, or than a part of its list. */
+export interface StopRule {
+  more_than?: number;
+  more_than_percent?: number;
+  /** Every change without it. */
+  of?: "made" | "changed" | "turned_off" | "removed";
 }
 
 export interface OwnTaskFileStep {
+  lines?: string;
   key: string;
   system?: string;
   systems?: string[];
@@ -725,14 +756,16 @@ export interface OwnTaskShared {
 
 /** OwnTaskLook is all a task's file says, in words. */
 export interface OwnTaskLook {
+  reads?: string;
   task: OwnTaskFile;
   systems: { key: string; integration: string; name: string; chosen: string; choices: string[] }[];
-  questions: { label: string; type: string; required?: boolean; preset?: string }[];
+  questions: { lines?: string; label: string; type: string; required?: boolean; preset?: string }[];
   steps: OwnTaskLookStep[];
   problem?: string;
 }
 
 export interface OwnTaskLookStep {
+  lines?: string;
   title: string;
   known: boolean;
   systems: string[];
@@ -777,6 +810,10 @@ export interface TaskPlan {
   blocked?: string[];
   /** Which steps go through only the first items of a longer list. */
   cut?: string[];
+  /** How many things were left out because a fact about them is not known. */
+  not_known?: string[];
+  /** Why the plan changes more than the task's rules allow: it runs only with over_brake. */
+  brake?: string;
   results?: TaskShown[];
   /** page is a report's page: figures compared with the period before. */
   page?: ReportPage;
@@ -840,6 +877,8 @@ export interface TaskRun {
   /** A step failed, also while the state is still "waiting" for other steps. */
   failed?: boolean;
   summary: string;
+  /** Who has to give their OK before it starts, while the state is "asked". */
+  waits_for?: string;
   by: string;
   /** Who started it in one word: you, an AI tool or a routine. */
   by_kind: "you" | "ai" | "routine";
@@ -850,6 +889,8 @@ export interface TaskRun {
   systems: TaskSystemView[] | null;
   /** Which steps went through only the first items of a longer list. */
   cut?: string[];
+  /** How many things were left out because a fact about them is not known. */
+  not_known?: string[];
   results?: TaskShown[];
   can_undo: boolean;
   /** The people and things the run was given. */
@@ -980,7 +1021,9 @@ export interface WhenFound {
 export interface Do {
   check?: { watches: string[] };
   tell?: { here?: boolean; summary?: boolean; email?: boolean; to?: string[]; level?: "" | "urgent" | "rest"; via?: string[] };
-  task?: { id: string; input?: Record<string, string>; systems?: string[]; steps?: Record<string, boolean> };
+  task?: { id: string; input?: Record<string, string>; systems?: string[]; steps?: Record<string, boolean>; stop_if?: StopRule[] };
+  /** Saves or emails the table of what the task before it did. */
+  result?: { save?: string; email?: boolean; to?: string[]; format?: "csv" | "xlsx"; as_they_are?: boolean };
   list?: { name: string; from: string; kinds?: string[]; systems?: string[]; text?: string };
   review?: { filter?: string; systems?: string[] };
   check_up?: { systems?: string[] };
@@ -1178,6 +1221,8 @@ export interface ReadyRoutine {
   key: string;
   name: string;
   description: string;
+  /** When it starts, such as "every day at 08:00". */
+  when: string;
   inputs?: RoutineInput[];
   available: boolean;
   needs?: string;

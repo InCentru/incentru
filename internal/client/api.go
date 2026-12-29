@@ -66,11 +66,20 @@ func pageFiles() http.Handler {
 		}
 		return err
 	})
+	build, _ := fs.ReadFile(static, "app/build.txt")
+	mark := strings.TrimSpace(string(build))
 	files := http.FileServerFS(static)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/")
 		if name == "" {
 			name = appPage
+		}
+		// A window opened before an update asks for the parts of its own build. A part of another one
+		// does not fit the script it runs, so it gets none, and loads itself again.
+		if asked := r.URL.Query().Get("build"); asked != "" && asked != mark {
+			w.Header().Set("Cache-Control", "no-store")
+			http.NotFound(w, r)
+			return
 		}
 		if tag, ok := tags[name]; ok {
 			w.Header().Set("ETag", tag)
@@ -163,7 +172,13 @@ func (s *Server) routes() http.Handler {
 		s.stopOnce.Do(func() { close(s.stop) })
 	})
 	mux.HandleFunc("GET /api/overview", func(w http.ResponseWriter, r *http.Request) {
-		answer(w, s, call(func() (Overview, error) { return s.ops.Overview(r.Context()) }))
+		answer(w, s, call(func() (Overview, error) {
+			v, err := s.ops.Overview(r.Context())
+			if err == nil {
+				v.Waiting = s.waitingFor(r, v.ApprovalsPending)
+			}
+			return v, err
+		}))
 	})
 	mux.HandleFunc("GET /api/guides", func(w http.ResponseWriter, r *http.Request) {
 		reply(w, guides(r.Context()))
@@ -341,6 +356,7 @@ func (s *Server) routes() http.Handler {
 	s.jobRoutes(mux)
 	s.usageRoutes(mux)
 	s.copyRoutes(mux)
+	s.scriptRoutes(mux)
 	s.clipRoutes(mux)
 	s.serverRoutes(mux)
 	mux.HandleFunc("GET /api/connections/{name}", func(w http.ResponseWriter, r *http.Request) {
@@ -891,10 +907,10 @@ func (s *Server) routes() http.Handler {
 		reply(w, map[string]int{"signed_out": s.endSessions(scope)})
 	})
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
-		answer(w, s, call(func() (health.View, error) { return s.ops.Health(r.Context(), s.healthLocal(), false) }))
+		answer(w, s, call(func() (health.View, error) { return s.learnProblems(s.ops.Health(r.Context(), s.healthLocal(), false)) }))
 	})
 	mux.HandleFunc("POST /api/health/check", func(w http.ResponseWriter, r *http.Request) {
-		answer(w, s, call(func() (health.View, error) { return s.ops.Health(r.Context(), s.healthLocal(), true) }))
+		answer(w, s, call(func() (health.View, error) { return s.learnProblems(s.ops.Health(r.Context(), s.healthLocal(), true)) }))
 	})
 	// Turning AI access back on and listening on the other address again are the server's
 	// own; every other fix is the node's.
@@ -926,7 +942,7 @@ func (s *Server) routes() http.Handler {
 				if err := statedir.SetPaused(s.stateDir, false); err != nil {
 					return health.View{}, err
 				}
-				v, err := s.ops.Health(r.Context(), s.healthLocal(), false)
+				v, err := s.learnProblems(s.ops.Health(r.Context(), s.healthLocal(), false))
 				v.Message = i18n.Tc(r.Context(), "AI access is on again.")
 				return v, err
 			case health.ActionRetryPhone:
@@ -936,11 +952,11 @@ func (s *Server) routes() http.Handler {
 						return health.View{}, Problemf(http.StatusConflict, "Phone access is still off: another program on this computer is using the address it needs.")
 					}
 				}
-				v, err := s.ops.Health(r.Context(), s.healthLocal(), false)
+				v, err := s.learnProblems(s.ops.Health(r.Context(), s.healthLocal(), false))
 				v.Message = i18n.Tc(r.Context(), "Phone access is on again.")
 				return v, err
 			default:
-				return s.ops.FixHealth(r.Context(), s.healthLocal(), in.Action, in.Subject)
+				return s.learnProblems(s.ops.FixHealth(r.Context(), s.healthLocal(), in.Action, in.Subject))
 			}
 		}))
 	})
@@ -1016,7 +1032,12 @@ func (s *Server) routes() http.Handler {
 	})
 	// What the session that asks may do: "" for everything, "approvals" for approving changes.
 	mux.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
-		reply(w, MeView{Scope: requestScope(r), Language: s.ops.Language(r.Context())})
+		v := MeView{Scope: requestScope(r), Language: s.ops.Language(r.Context())}
+		if x := rightsOf(r); x.Rules {
+			v.Rules, v.Person, v.Manages, v.Here = true, x.Name, x.Manages, x.Here
+			v.Named = x.Person != ""
+		}
+		reply(w, v)
 	})
 	// A language's translations, for the page to load before it shows anything. They are the
 	// same for everyone, so they need no session.
@@ -1313,6 +1334,14 @@ type MeView struct {
 	Scope string `json:"scope"`
 	// Language is the language chosen in Settings, or "" to follow the computer.
 	Language string `json:"language"`
+	// Rules says there are rules about who may do what here. Then Named says they name the person
+	// behind this session, Person is their name, Manages says whether they may change what this
+	// machine has, and Here whether this is their own computer.
+	Rules   bool   `json:"rules,omitempty"`
+	Named   bool   `json:"named,omitempty"`
+	Person  string `json:"person,omitempty"`
+	Manages bool   `json:"manages,omitempty"`
+	Here    bool   `json:"here,omitempty"`
 }
 
 // qrDataURL draws text as a QR code: a PNG image, as a data: URL.

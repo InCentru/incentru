@@ -121,7 +121,7 @@ var kinds = []struct {
 }
 
 // tokenRE matches a placeholder: "[email 2]", or "[email 2 part 1]" for a word of that value.
-var tokenRE = regexp.MustCompile(`\[(?:email|phone|name|group|id|value|text) \d+(?: part \d+)?\]`)
+var tokenRE = regexp.MustCompile(`\[(?:email|phone|name|group|id|value|text|password|key|server|login|file|folder|mail|person|number) \d+(?: part \d+)?\]`)
 
 // partRE matches a part placeholder, capturing its whole value's placeholder without brackets and
 // the part's number.
@@ -227,6 +227,11 @@ type Settings struct {
 	// as written. A value whose rule would send it as it is, or summarised, gets its placeholder
 	// instead, and free text gets record; only an organisational field still goes as it is.
 	Copy bool
+	// Allowed, when set, gives the fields of a connection the rules about who may do what let an AI
+	// tool of this person see (rules.Set.Fields). Only they go as written, and only where no field
+	// exception is stricter; settings that show more than the level layout don't count. all says the
+	// rules leave the connection to the other settings.
+	Allowed func(conn string) (fields []string, all bool)
 	// LeftOut is what a field that is never sent reads; "" is Withheld.
 	LeftOut string
 
@@ -320,6 +325,11 @@ func (s Settings) Rule(field, conn string) string {
 		return Never
 	}
 	r := s.rule(field, conn, class)
+	if s.Allowed != nil {
+		if fields, all := s.Allowed(conn); !all {
+			r = s.allowed(field, conn, class, fields)
+		}
+	}
 	if s.Floor != "" {
 		r = stricter(r, ruleAt(s.Floor, class))
 	}
@@ -331,6 +341,18 @@ func (s Settings) Rule(field, conn string) string {
 func (s Settings) Visible(field, conn string, number bool) bool {
 	s.number = number
 	return s.Rule(field, conn) == Real
+}
+
+// PathVisible is Visible for the field at a path with dots, where no part above it may be one that is
+// never sent.
+func (s Settings) PathVisible(path, conn string, number bool) bool {
+	keys := strings.Split(path, ".")
+	for _, k := range keys[:len(keys)-1] {
+		if s.Rule(k, conn) == Never {
+			return false
+		}
+	}
+	return s.Visible(keys[len(keys)-1], conn, number)
 }
 
 // forCopy is rule r for a field of class under Copy.
@@ -360,14 +382,31 @@ func (s Settings) withheld() string {
 	return Withheld
 }
 
-func (s Settings) rule(field, conn string, class Class) string {
-	name := strings.ToLower(field)
-	found := ""
+// allowed is rule where the rules about who may do what name the fields to show.
+func (s Settings) allowed(field, conn string, class Class, fields []string) string {
+	found := s.exception(field, conn)
+	if slices.ContainsFunc(fields, func(f string) bool { return strings.EqualFold(strings.TrimSpace(f), field) }) {
+		return stricter(found, Real)
+	}
+	if found == "" {
+		found, _ = s.classRule(class, conn)
+	}
+	return stricter(found, ruleAt(Layout, class))
+}
+
+// exception is the strictest exception that names the field, or "".
+func (s Settings) exception(field, conn string) string {
+	name, found := strings.ToLower(field), ""
 	for _, e := range s.Exceptions {
 		if e.Field == name && (e.Conn == "" || e.Conn == conn) {
 			found = stricter(found, e.Rule)
 		}
 	}
+	return found
+}
+
+func (s Settings) rule(field, conn string, class Class) string {
+	found := s.exception(field, conn)
 	if found != "" { // the strictest exception that names the field decides, over the level
 		return found
 	}
@@ -410,7 +449,7 @@ func stricter(a, b string) string {
 // Clear reports whether values go out as they are: the level is real, the floor allows it and no
 // exception or class rule hides a field.
 func (s Settings) Clear() bool {
-	if s.Level != Real || (s.Floor != "" && s.Floor != Real) {
+	if s.Allowed != nil || s.Level != Real || (s.Floor != "" && s.Floor != Real) {
 		return false
 	}
 	for _, e := range s.Exceptions {
@@ -514,6 +553,9 @@ func ParseTable(raw []byte) (*Table, error) {
 				t.parts[whole+"\x00"+s] = tok
 			}
 			t.partCount[whole] = max(t.partCount[whole], n)
+			continue
+		}
+		if ScriptToken(tok) {
 			continue
 		}
 		t.byVal[valueKey(v)] = tok
@@ -730,7 +772,7 @@ func (t *Table) RevealWhere(v any, reach Reach, allowed Flows) (any, []Stopped) 
 				if slices.Contains(from, c) {
 					continue
 				}
-				if allowed != nil && slices.ContainsFunc(from, func(f string) bool { return allowed(f, c, kind) }) {
+				if !ScriptToken(tok) && allowed != nil && slices.ContainsFunc(from, func(f string) bool { return allowed(f, c, kind) }) {
 					continue
 				}
 				denied = append(denied, c)
@@ -819,9 +861,44 @@ func (t *Table) Origins() map[string][]string {
 	return out
 }
 
+// ScriptToken reports whether the placeholder has a script's own kind.
+func ScriptToken(token string) bool {
+	switch KindOf(token) {
+	case "password", "key", "server", "login", "file", "folder", "mail", "person", "number":
+		return true
+	}
+	return false
+}
+
+// Adopt binds a script value only to the selected connections. A read of
+// the same value still gets its own placeholder and origins.
+func (t *Table) Adopt(token, value string, conns []string) {
+	if !ScriptToken(token) || value == "" || KindOf(token) == "password" || KindOf(token) == "key" {
+		return
+	}
+	if _, exists := t.m[token]; exists {
+		return
+	}
+	t.m[token] = value
+	t.from[token] = slices.Clone(conns)
+	t.known = nil
+}
+
+// Retire invalidates an ambiguous number for the rest of the session.
+func (t *Table) Retire(token string) {
+	if ScriptToken(token) {
+		delete(t.m, token)
+		delete(t.from, token)
+		t.known = nil
+	}
+}
+
 // AddOrigins records conns as connections the value behind token was read from. A token the
 // table does not hold and empty ids are ignored.
 func (t *Table) AddOrigins(token string, conns []string) {
+	if ScriptToken(token) {
+		return
+	}
 	if _, ok := t.m[token]; !ok {
 		return
 	}

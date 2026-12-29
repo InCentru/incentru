@@ -188,7 +188,7 @@ func TestAnActionsDefaultsApplyInTheApp(t *testing.T) {
 		`{"inputs":{"text":"Hi","private":"false","hours":"0","pinned":"no"}}`:       noteAsGiven,
 		`{"inputs":{"text":"Hi","private":true,"hours":2,"pinned":null},"steps":{}}`: noteAsDefault,
 	} {
-		r, err := ops.RunTask(ctx, plan("action:desk:add_note", body).ID, time.Time{})
+		r, err := ops.RunTask(ctx, plan("action:desk:add_note", body).ID, time.Time{}, false)
 		if err != nil {
 			t.Fatal(err)
 		}

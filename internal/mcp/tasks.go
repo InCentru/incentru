@@ -23,6 +23,7 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -57,10 +58,15 @@ func (s *server) taskTools() []tool {
 		schema: map[string]any{"type": "object", "properties": map[string]any{
 			"search": map[string]any{"type": "string"},
 			"write":  writeArg}}}}
+	if s.cfg.Locks.ReadOnly {
+		delete(tools[0].schema["properties"].(map[string]any), "write")
+		tools[0].description = strings.TrimSuffix(tools[0].description, aboutWriting)
+	}
 	if !s.cfg.Locks.ReadOnly {
+		tools[0].schema["properties"].(map[string]any)["script"] = map[string]any{"type": "string", "description": "Replace a script. Give its id, name or an empty string."}
 		tools = append(tools, tool{name: toolRunTask, title: "Run a task",
 			description: "Runs a task: search for it in `tasks` first, for its inputs. A task that changes " +
-				"something: " + askFirst(s.holds(), false) + " A person or a record is given as a placeholder, an " +
+				"something: " + askFirst(s.holds(), false, "") + " A person or a record is given as a placeholder, an " +
 				"email, a login or an id. A report task returns a page of figures.",
 			schema: map[string]any{"type": "object", "properties": map[string]any{
 				"task":    map[string]any{"type": "string", "description": "the task's id, from `tasks`"},
@@ -69,6 +75,7 @@ func (s *server) taskTools() []tool {
 				"steps":   map[string]any{"type": "object", "description": "optional steps to turn on or off, by the id dry_run gives", "additionalProperties": map[string]any{"type": "boolean"}},
 				"systems": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "run only on these of its systems"},
 				"dry_run": map[string]any{"type": "boolean", "description": "show the changes without making them"},
+				"rows":    map[string]any{"description": "with dry_run: up to 20 rows to try, as objects by column. For several tables, {table: rows}"},
 				"at":      map[string]any{"type": "string", "format": "date-time", "description": "run at this time instead of now"},
 			}}})
 	}
@@ -83,8 +90,11 @@ func (s *server) taskTools() []tool {
 func (s *server) callTask(ctx context.Context, name string, args map[string]any) (any, error) {
 	switch name {
 	case toolTasks:
+		if id, ok := args["script"].(string); ok && !s.cfg.Locks.ReadOnly {
+			return textResult(compactJSON(s.readScript(id)), false), nil
+		}
 		if list, ok := args["write"].([]any); ok && !s.cfg.Locks.ReadOnly {
-			return s.describeWriting(list)
+			return s.describeWriting(ctx, list)
 		}
 		search, _ := args["search"].(string)
 		return s.listTasks(ctx, search)
@@ -93,8 +103,11 @@ func (s *server) callTask(ctx context.Context, name string, args map[string]any)
 	}
 	id, _ := args["run"].(string)
 	r, err := s.cfg.Tasks.Get(id)
+	if set, who := s.rulesNow(); err == nil && set != nil && (who == (rules.Caller{}) || set.Asker(r.By.Who) != who) {
+		err = tasks.ErrNotFound // another person's run
+	}
 	if errors.Is(err, tasks.ErrNotFound) {
-		return nil, invalid("there is no run %q on this machine", id)
+		return nil, s.unknown("there is no run %q on this machine", id)
 	}
 	if err != nil {
 		return nil, err
@@ -389,7 +402,7 @@ func optionValues(in contract.TaskInput) []string {
 func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) {
 	writing := args["job"] != nil
 	if writing {
-		run, answer, err := s.writeJob(args)
+		run, answer, err := s.writeJob(ctx, args)
 		if err != nil {
 			return nil, err
 		}
@@ -399,15 +412,34 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		args = run
 	}
 	id, _ := args["task"].(string)
+	by := tasks.By{Tool: s.client, AITool: aiTool(s.client), Session: s.session}
 	d, err := s.cfg.Tasks.Def(ctx, id)
 	if err == nil && d.Written != nil && d.Written.Session != s.session {
 		err = tasks.ErrNotFound // a job is for the chat that wrote it
 	}
 	if errors.Is(err, tasks.ErrNotFound) {
+		if s.cfg.Rules.Current() != nil {
+			return nil, s.cfg.Tasks.Hidden(ctx, id, by)
+		}
 		return nil, invalid("there is no task %q: call `tasks` for the ids", id)
 	}
 	if err != nil {
 		return nil, err
+	}
+	var rowsFor map[string]tasks.TableGiven
+	if args["rows"] != nil {
+		if dry, _ := args["dry_run"].(bool); !dry {
+			return nil, invalid("rows only tries a task: give dry_run too. The user runs it for all rows, in the incentru app")
+		}
+		if len(d.Tables) == 0 {
+			return s.tryRows(ctx, d, args)
+		}
+		given, refusal, err := s.rowsOf(d, args["rows"])
+		if refusal != nil || err != nil {
+			return refusal, err
+		}
+		rowsFor = given
+		d.RowsFrom(rowsFor)
 	}
 	if d.Own != nil && (d.Written != nil && d.Written.OnlyUser || s.picksHidden(d)) {
 		answer := s.onlyUser(d)
@@ -415,9 +447,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		s.taskNotes(answer, d, nil, given, "job")
 		return answer, nil
 	}
-	if given := d.GivenTables(); len(given) > 0 {
+	if given := d.GivenTables(); len(given) > 0 && rowsFor == nil {
 		return refuse("Not run: only the user can run this task, because they give the rows of " + strings.Join(given, " and ") +
-			", in the incentru app or with `incentru tasks run`. Nothing was read or changed."), nil
+			", in the incentru app or with `incentru tasks run`. Nothing was read or changed. To see what it would do, give some `rows` with dry_run."), nil
 	}
 	if d.Written != nil && args["at"] != nil {
 		return nil, invalid("a job runs at once: the user can save it and have it run on a schedule")
@@ -488,7 +520,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			}
 		}
 	}
-	req := tasks.Request{Only: only}
+	req := tasks.Request{Only: only, Tables: rowsFor}
 	// running says the run may ask from outside a call what the AI tool may see.
 	running := &atomic.Bool{}
 	if d.Own != nil {
@@ -621,6 +653,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		}
 		return notRun(out, "Not run: "+m.English()+" Nothing was changed. This is what the check found:"), nil
 	}
+	if changes == 0 {
+		s.cfg.Tasks.Settled(plan, by)
+	}
 	if d.Written == nil && plan.Nothing() {
 		return textResult("Not run: everything is already the way this task would leave it, so there is nothing to change.", false), nil
 	}
@@ -632,7 +667,11 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	if d.Written != nil {
 		otherwise = writtenWaits
 	}
-	if changes > 0 && (s.mustHold() || alwaysApprove || d.Written != nil) {
+	otherwise = waitsWhy(len(plan.Needs) > 0, otherwise)
+	if plan.Brake != nil {
+		otherwise = "the task stopped before it changed anything, because it would change more than its rules allow, and only the user can let it go on"
+	}
+	if changes > 0 && (plan.Brake != nil || s.mustHold() || alwaysApprove || d.Written != nil || len(plan.Needs) > 0) {
 		if d.Written != nil {
 			d.Title = plan.Title
 		} else if d.Own != nil {
@@ -648,10 +687,15 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 				m := i18n.F("%s: %s", tasks.WrittenMsg(), plan.SummaryMsg())
 				c.Preview.SummaryMsg = &m // it holds no values
 			}
+			if plan.Brake != nil {
+				m := plan.Brake.Plain()
+				c.Stopped = &m
+				c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: &m}) // it holds no values
+			}
 			if m := plan.AtMsg(); m != nil {
 				c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
 			}
-			for _, m := range plan.Cuts() {
+			for _, m := range append(plan.Cuts(), plan.NotKnown()...) {
 				c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
 			}
 			things, lines := blockThings(plan)
@@ -689,21 +733,29 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			}
 		}
 		var answer map[string]any
-		if answer, approvalID = s.hold(toolRunTask, "", id, otherwise, args, raw, fill); answer != nil {
+		if answer, approvalID = s.hold(toolRunTask, "", id, otherwise, plan.Needs, args, raw, fill); answer != nil {
+			if plan.Brake != nil {
+				addNote(answer, "The task stopped before it changed anything: "+plan.Brake.Plain().English())
+			}
 			if d.Written != nil && answer[approvalKey] == activity.ApprovalRequested {
 				addNote(answer, fmt.Sprintf("The job is kept: once it is approved, call run_task with `task`: %q, and do not write it again.", id))
 			}
 			return answer, nil
 		}
-		if !s.useApproval(s.callHash(toolRunTask, "", id, raw), approvalID) {
+		var ok bool
+		if ctx, ok = s.useApproval(ctx, s.callHash(toolRunTask, "", id, raw), approvalID); !ok {
 			return refuse("Not run: the user's approval in the app was already used or expired; " +
 				"call again to ask anew. Nothing was changed."), nil
 		}
+		by.Released = plan.Brake != nil // the approval is for this plan, which says it was stopped
 	}
 	s.dropCheck(plan)
 	asks.Store(true)
-	by := tasks.By{Tool: s.client, AITool: aiTool(s.client), Session: s.session}
 	r, err := s.cfg.Tasks.Start(ctx, plan.ID, by, at)
+	var no *tasks.RulesError
+	if errors.As(err, &no) {
+		return nil, err
+	}
 	if err != nil {
 		return refuse("Not run: " + err.Error() + ". Nothing was changed."), nil
 	}
@@ -861,6 +913,8 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 	}
 	out := map[string]any{"task": p.Task, "summary": p.Summary(), "report": p.Report}
 	addCuts(out, p)
+	addStopped(out, p)
+	s.addRows(out, p)
 	if systems != nil {
 		out["systems"] = systems
 	}
@@ -878,7 +932,15 @@ func notRun(found map[string]any, why string) map[string]any {
 	return found
 }
 
-// addCuts tells the AI tool which steps leave out a part of their list.
+// addStopped tells the AI tool that the checked plan would change more than the task's rules allow.
+func addStopped(out map[string]any, p *tasks.Plan) {
+	if p.Brake != nil {
+		out["stopped"] = p.Brake.Plain().English() + " Run without dry_run, it waits for the user's approval in the app."
+	}
+}
+
+// addCuts tells the AI tool which steps leave out a part of their list, and how many things were left
+// out because a fact about them is not known.
 func addCuts(out map[string]any, p *tasks.Plan) {
 	var cut []string
 	for _, m := range p.Cuts() {
@@ -886,6 +948,13 @@ func addCuts(out map[string]any, p *tasks.Plan) {
 	}
 	if cut != nil {
 		out["cut"] = cut
+	}
+	var notKnown []string
+	for _, m := range p.NotKnown() {
+		notKnown = append(notKnown, m.English())
+	}
+	if notKnown != nil {
+		out["not_known"] = notKnown
 	}
 }
 

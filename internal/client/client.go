@@ -35,6 +35,7 @@ type Ops interface {
 	CheckUpOps
 	TaskOps
 	ListOps
+	TableOps
 	ClientOps
 	OwnTaskOps
 	RoutineOps
@@ -43,6 +44,7 @@ type Ops interface {
 	JobOps
 	UsageOps
 	CopyOps
+	ScriptOps
 	ClipOps
 	Overview(ctx context.Context) (Overview, error)
 	Connectors(ctx context.Context) ([]ConnectorInfo, error)
@@ -636,6 +638,9 @@ type ApprovalSummary struct {
 	// Why is the sentence the AI tool gave for asking, with the real values for a change listed
 	// by ApprovalsNamed or shown in detail, and with placeholders otherwise.
 	Why string `json:"why,omitempty"`
+	// Stopped says the task stopped because it would change more than its rules allow, and how much. It
+	// names nobody.
+	Stopped string `json:"stopped,omitempty"`
 }
 
 // ApprovalDetail is one change with the real values filled in. ValuesKept is false when the
@@ -671,6 +676,10 @@ type ApprovalDetail struct {
 	Written *ApprovalWritten `json:"written,omitempty"`
 	// Reason is what the person wrote when they rejected the change.
 	Reason string `json:"reason,omitempty"`
+	// RoutineID is the routine that asks, and Runs how much the last runs of its task were to change,
+	// for a task that stopped.
+	RoutineID string     `json:"routine_id,omitempty"`
+	Runs      []BrakeRun `json:"runs,omitempty"`
 }
 
 // ApprovalList is a list the task of a change goes through.
@@ -932,6 +941,11 @@ type Overview struct {
 	MaskingChosen bool `json:"masking_chosen"`
 	// ApprovalsPending counts the changes waiting for the user's decision in Approvals.
 	ApprovalsPending int `json:"approvals_pending"`
+	// Waiting counts everything that waits for the user, as the app's menu by the clock does: those
+	// changes, the ones on paired servers, what routines found, and the problems they can fix.
+	Waiting int `json:"waiting"`
+	// AISees says in short what an AI tool gets to see now.
+	AISees AISees `json:"ai_sees"`
 	// AIUsed says an AI tool has made a request through this machine: the activity log holds
 	// something.
 	AIUsed bool `json:"ai_used"`
@@ -947,6 +961,15 @@ type Overview struct {
 	// not joined an organisation links to.
 	CloudPage string `json:"cloud_page"`
 	Waitlist  string `json:"waitlist"`
+}
+
+// AISees is what an AI tool gets to see of the systems' values. With None false and no Fields, it
+// sees more than a few fields.
+type AISees struct {
+	// None says every value of every system goes as a placeholder.
+	None bool `json:"none"`
+	// Fields are the only fields whose values it sees.
+	Fields []string `json:"fields,omitempty"`
 }
 
 // Field is a connection field a connector reads, as its module describes it for the form.

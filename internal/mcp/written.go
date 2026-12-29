@@ -5,6 +5,7 @@ package mcp
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -59,8 +60,8 @@ const writeFormat = `Send the job as ` + "`job`" + ` to run_task:
 - system: a connection's name. Steps run in order; one that fails ends the job.
 - Each input has one source: {"always": a value or a placeholder}; {"days_ago": n}, a date counted from the day it runs, so the job works again next time; {"from":{"step":"list","value":"users.email","take":"first" or "all"}}, from what an earlier step gave; {"item": a field}, in a step with each.
 - inputs: what the job asks for every time it runs, used in a step as {"ask":"person"}: "inputs":[{"key":"person","label":"Whose role","type":"person","required":true},{"key":"role","label":"New role","type":"choice"}]. Types: person, text, number, yes_no, date, list, choice (the options are the action's), or another kind of thing such as group, device or order. To try the job, give them in ` + "`inputs`" + ` of run_task.
-- A script that goes through a file of rows becomes a job for one row, with an input for each column it uses, keyed as the column is named. The user gives the job the file (.csv, .xlsx): it runs once for each row, and all rows are checked before anything changes. The job never asks for the file itself.
-- each runs the step once for each thing in a list an earlier step gave, at most 200. where picks: all conditions must hold, and a list as value means any of them. is: is, is_not, contains, contains_not, starts_with, ends_with, empty, not_empty (no value), more_than, less_than, newer_than_days, older_than_days (a number), looks ("number", "random", "word and number", "word", "promotional word"), mail_domain ("public", "disposable", "own"; for an email address).
+- A script that goes through a file of rows becomes a job for one row, with an input for each column it uses, keyed as the column is named. The user gives the job the file (.csv, .xlsx), and it runs once for each row. The job never asks for the file itself. A detail that takes several values gets a list input: {"ask":"members"} gives all of them. To run a step for each value, use a table with a list column.
+- each runs the step once for each thing in a list an earlier step gave, at most 200. where picks: all conditions must hold, and a list as value means any of them. is: is, is_not, contains, contains_not, starts_with, ends_with, empty, not_empty (no value), more_than, less_than, newer_than_days, older_than_days (a number), looks ("number", "random", "word and number", "word", "promotional word"), mail_domain ("public", "disposable", "own"; for an email address). A fact (a field of input facts) that is null is not known: only empty picks it.
 - A field in hidden comes to you as placeholders. from and item may use it; a condition on it makes the job one that only the user can run, except looks and mail_domain on a field in hints.
 - results: the fields you get back, by step; [] is all of them. Without it, only the last step's result comes back.
 With "version":2 a job can decide and work things out:
@@ -68,20 +69,21 @@ With "version":2 a job can decide and work things out:
 - if: the step runs only when every condition holds. Each has from, item or ask, with is and value as in where.
 - {"text":"Hello {item.name}"} puts values in a text: {item.field}, {steps.key.field}, {ask.key}, {today}. In an LDAP filter or dn they are escaped.
 - {"formula":"plain(lower(item.first + '.' + item.last))"} is CEL over item, steps, ask and today, with lower, upper, capital, plain (no accents), trim, first(text, 3), part(text, from, to), split, join, replace, number, size, day(date, 7) and date(date, '%d.%m.%Y').
-- each.steps: several steps for each thing in a list, at most 10,000; every action with each works this way. It gives a list of {"item", "ended", "steps"}; ended is made, changed, already, read, left_out, failed or check. A thing that fails does not stop the others. A step in it with each can go through a list of the thing: {"step":"groups","list":"item.members"}.
+- each.steps: several steps for each thing in a list, at most 10,000; as every action with each. It gives a list of {"item", "ended", "steps"}; ended is made, changed, already, read, left_out, failed or check. A thing that fails does not stop the others. A step in it with each can go through a list of the thing: {"step":"groups","list":"item.members"}.
 - A step with list in place of an action: {"step", "list", "do"}: filter (where), sort (by, down), keep (fields), unique (by), group (by), total (by, add), lookup (by, "in": {"step","list","by"}, as). It gives {"items","count"}.
-- tables: read whole before the first step, up to 50,000 rows each: "tables":[{"key":"staff","label":"Staff","id":"login","columns":[{"key":"login","label":"Login","name":"uid","required":true}],"from":{"system":"site","action":"list_users","list":"users"}}]. name is the action's field, type text, number, yes_no or date, id the column that names a row. "table":"staff" stands for "step" and "list" in each, list and in.
+- tables: read whole before the first step, up to 50,000 rows each: "tables":[{"key":"staff","label":"Staff","id":"login","columns":[{"key":"login","label":"Login","name":"uid","required":true}],"from":{"system":"site","action":"list_users","list":"users"}}]. name is the action's field, type text, number, yes_no, date or list (a cell with several values, also split at line ends, commas and semicolons), id the column that names a row. A table without from takes the rows of a file the user gives. "table":"staff" stands for "step" and "list" in each, list and in.
+- "stop_if":[{"more_than":20,"of":"removed"},{"more_than_percent":10}] asks the user before the job changes more; of is made, changed, turned_off or removed.
 - from without take needs exactly one value, so a search that finds two people changes neither.
 - A hidden field may go whole into a text or a detail. A condition, order, sum or formula that looks into it makes the job one that only the user can run.
 - Everything in a list is checked first. When the answer is "checking", make the same call again.
-Reads run at once. A job that changes something waits for one approval by the user, for all of it. dry_run shows how many things it picks. The user can keep the job and run it again without you, so write it for the next time too: days_ago in place of a date, conditions in place of a list of ids.`
+Reads run at once. A job that changes something waits for one approval by the user, for all of it. dry_run shows how many things it picks. With dry_run, rows tries up to 20 rows you make up: "rows":[{"name":"Sales","members":"ana;ion"}]. The user can keep the job and run it again without you, so write it for the next time too: days_ago in place of a date, conditions in place of a list of ids.`
 
 // maxWrite is the most actions one call asks the format for.
 const maxWrite = 12
 
 // describeWriting is the format of a job, with what each of the actions, named
 // "<connection>/<action>", takes and gives.
-func (s *server) describeWriting(list []any) (any, error) {
+func (s *server) describeWriting(ctx context.Context, list []any) (any, error) {
 	if len(list) > maxWrite {
 		return nil, invalid("ask for at most %d actions at a time", maxWrite)
 	}
@@ -89,7 +91,7 @@ func (s *server) describeWriting(list []any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	conns, err := s.cfg.Tasks.Conns()
+	conns, err := s.cfg.Tasks.Conns(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -157,12 +159,20 @@ func (s *server) gives(c tasks.Conn, a *contract.Action) map[string]any {
 	}
 	// A list whose things are not described is named, so that it can be asked for whole.
 	props, _ := a.OutputSchema["properties"].(map[string]any)
-	for k, v := range props {
-		if p, _ := v.(map[string]any); p["type"] == "array" && lists[k] == nil {
+	more := []string{}
+	for _, k := range slices.Sorted(maps.Keys(props)) {
+		p, _ := props[k].(map[string]any)
+		if p["type"] == "array" && lists[k] == nil {
 			lists[k] = []string{}
+		}
+		if items, _ := p["items"].(map[string]any); items["additionalProperties"] == true {
+			more = append(more, k)
 		}
 	}
 	out := map[string]any{}
+	if len(more) > 0 {
+		out["also_gives"] = "each thing in " + strings.Join(more, " and ") + " also has the fields the input asks for by name"
+	}
 	if len(fields) > 0 {
 		out["gives"] = fields
 	}
@@ -182,15 +192,9 @@ func lastKey(path string) string { return path[strings.LastIndex(path, ".")+1:] 
 
 // visible says the AI tool gets every value at the path in what an action of the connection gives.
 func (s *server) visible(conn, path string, number bool) bool {
-	keys := strings.Split(path, ".")
-	for _, k := range keys[:len(keys)-1] {
-		if s.cfg.Masking.Rule(k, conn) == masking.Never {
-			return false
-		}
-	}
-	field := keys[len(keys)-1]
-	ok := s.cfg.Masking.Visible(field, conn, number)
-	if !ok && s.checkedFields != nil {
+	field := lastKey(path)
+	ok := s.cfg.Masking.PathVisible(path, conn, number)
+	if parents := strings.TrimSuffix(path, "."+field); !ok && s.checkedFields != nil && (parents == path || !s.never(conn, parents)) {
 		f := fieldRef{conn, strings.ToLower(field)}
 		if !slices.Contains(*s.checkedFields, f) {
 			*s.checkedFields = append(*s.checkedFields, f)
@@ -283,7 +287,7 @@ func (s *server) taskLink(id string) string {
 
 // writeJob checks a job the AI tool sent and keeps it, and returns the arguments that run it. The
 // answer, when there is one, is given in place of running it. Nothing is read from a system.
-func (s *server) writeJob(args map[string]any) (run, answer map[string]any, err error) {
+func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer map[string]any, err error) {
 	store := s.cfg.Tasks.Written()
 	if store == nil {
 		return nil, refuse("Not run: this machine cannot keep a job. Call the tools of its actions one by one instead."), nil
@@ -310,6 +314,9 @@ func (s *server) writeJob(args map[string]any) (run, answer map[string]any, err 
 		}
 	}
 	job = maps.Clone(job)
+	if err = s.scriptFields(job); err != nil {
+		return nil, nil, err
+	}
 	if w.Results, err = resultsOf(job["results"]); err != nil {
 		return nil, nil, err
 	}
@@ -321,7 +328,7 @@ func (s *server) writeJob(args map[string]any) (run, answer map[string]any, err 
 	if err != nil {
 		return nil, nil, invalid("the job: %s", strings.TrimPrefix(err.Error(), "the file cannot be read as a task: "))
 	}
-	conns, err := s.cfg.Tasks.Conns()
+	conns, err := s.cfg.Tasks.Conns(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -334,7 +341,7 @@ func (s *server) writeJob(args map[string]any) (run, answer map[string]any, err 
 			return nil, nil, invalid("the job: results names %q, which is not a step", k)
 		}
 	}
-	d, err := s.cfg.Tasks.OwnDef(t)
+	d, err := s.cfg.Tasks.OwnDef(ctx, t)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -364,7 +371,7 @@ func (s *server) writeJob(args map[string]any) (run, answer map[string]any, err 
 	if contract.CheckOwnTask(t) != nil {
 		return nil, nil, invalid("the job: a value behind a placeholder cannot be used where it stands")
 	}
-	if d, err = s.cfg.Tasks.OwnDef(t); err != nil {
+	if d, err = s.cfg.Tasks.OwnDef(ctx, t); err != nil {
 		return nil, nil, err
 	}
 	if problems := wordsOf(d); len(problems) > 0 {
@@ -373,12 +380,20 @@ func (s *server) writeJob(args map[string]any) (run, answer map[string]any, err 
 		}
 		return nil, nil, invalid("the job cannot run as it is. %s", strings.Join(problems, " "))
 	}
+	if w.ID == "" && t.Script != nil && t.Script.ID != "" {
+		for _, prior := range store.List() {
+			if prior.Session == w.Session && prior.Runs == 0 && prior.SavedAs == "" && !prior.Dismissed && prior.Task.Script != nil && prior.Task.Script.ID == t.Script.ID {
+				w.ID = prior.ID
+				break
+			}
+		}
+	}
 	w.Task = t
 	if w, err = store.Save(w); err != nil {
 		return nil, nil, err
 	}
 	run = map[string]any{"task": tasks.PrefixWritten + w.ID}
-	for _, k := range []string{"inputs", "steps", "dry_run", "at"} {
+	for _, k := range []string{"inputs", "steps", "dry_run", "at", "rows"} {
 		if args[k] != nil && args[k] != false {
 			run[k] = args[k]
 		}
@@ -554,6 +569,13 @@ func (s *server) fillJob(t contract.OwnTask, d tasks.Def) (out contract.OwnTask,
 			return text
 		}
 		return full
+	}
+	if t.Script != nil {
+		t.Script.Name = words(t.Script.Name, 200)
+	}
+	for i, x := range t.LeftOut {
+		t.LeftOut[i].What = words(x.What, 200)
+		t.LeftOut[i].Why = words(x.Why, 200)
 	}
 	t.Name, t.Description = words(t.Name, contract.MaxOwnName), words(t.Description, contract.MaxOwnDescription)
 	t.Inputs, t.Steps = slices.Clone(t.Inputs), slices.Clone(t.Steps)
@@ -853,6 +875,10 @@ func (s *server) jobResult(p *tasks.Plan, r *tasks.Run, results map[string][]str
 		}
 	}
 	out := map[string]any{"task": p.Task, "steps": steps}
+	if r == nil {
+		addStopped(out, p)
+		s.addRows(out, p)
+	}
 	addCuts(out, p)
 	if r != nil {
 		out["run"], out["state"] = r.ID, r.State

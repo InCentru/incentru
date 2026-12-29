@@ -13,9 +13,11 @@ import (
 
 // orgKey is one org key in each form the agent uses it.
 type orgKey struct {
-	material string
-	env      *secrets.Envelope
-	run      *rundata.Key
+	material  string
+	taskStore *secrets.Envelope
+	binding   []byte
+	env       *secrets.Envelope
+	run       *rundata.Key
 }
 
 func newOrgKey(material string) (*orgKey, error) {
@@ -27,7 +29,11 @@ func newOrgKey(material string) (*orgKey, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &orgKey{material: material, env: env, run: run}, nil
+	store, err := secrets.NewEnvelope(string(secrets.Derive(material, "incentru/org-tasks/store/v1")))
+	if err != nil {
+		return nil, err
+	}
+	return &orgKey{taskStore: store, binding: secrets.Derive(material, "incentru/org-tasks/binding/v1"), material: material, env: env, run: run}, nil
 }
 
 func (k *orgKey) id() string { return k.env.KeyID() }

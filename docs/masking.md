@@ -30,6 +30,14 @@ Masking also makes the copies you save to send to someone, with stricter rules: 
 holds a person's detail as written, whatever an AI tool may see (see
 [Share without names](share-without-names.md)).
 
+## Script copies
+
+[Start from a script](guides/replace-a-script.md) uses its own stand-ins. Passwords, keys and
+sign-in logins never fill in. Other values such as `[mail 1]`, `[server 1]`, `[folder 1]` and
+`[file 1]` can fill in only on connections chosen for the script. They do not grant flows to
+other systems. Read the copy again if a second script uses the same numbers in a chat.
+With `no_reveal`, ask for values as task inputs instead.
+
 ## What your AI may see
 
 You choose what the AI may see with a preset. Each one says what happens to four kinds of field:

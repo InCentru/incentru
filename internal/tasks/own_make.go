@@ -4,6 +4,7 @@
 package tasks
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -29,8 +30,10 @@ type Output struct {
 	// it stands in does.
 	Many bool
 	List string
-	// Number says it is a number.
-	Number bool
+	// Number says it is a number, and YesNo that it is yes or no.
+	Number, YesNo bool
+	// Fact is the key of the action's input that asks for it, when it is a fact.
+	Fact string
 }
 
 // maxOutputs is the most outputs listed for an action.
@@ -55,7 +58,9 @@ func Outputs(a *contract.Action) []Output {
 		props, _ := p["properties"].(map[string]any)
 		if len(props) == 0 {
 			if len(path) > 0 && !hasType(p, "object") && !hasType(p, "array") {
-				out = append(out, Output{strings.Join(path, "."), labels, many, list, hasType(p, "integer") || hasType(p, "number")})
+				fact, _ := p[contract.WordFact].(string)
+				out = append(out, Output{Path: strings.Join(path, "."), Labels: labels, Many: many, List: list,
+					Number: hasType(p, "integer") || hasType(p, "number"), YesNo: hasType(p, "boolean"), Fact: fact})
 			}
 			return
 		}
@@ -164,7 +169,7 @@ func freeKey(name, start string, taken func(string) bool) string {
 // runs what the run did. It guesses where each detail comes from: an earlier run's result, a
 // question for what is likely to differ next time, or else what it was. The task has the run's
 // name when there is one, and is not kept yet.
-func (e *Engine) OwnFromRuns(ids []string) (contract.OwnTask, error) {
+func (e *Engine) OwnFromRuns(ctx context.Context, ids []string) (contract.OwnTask, error) {
 	t := contract.OwnTask{Systems: map[string]contract.OwnSystem{}}
 	var runs []*Run
 	for _, id := range ids {
@@ -181,14 +186,14 @@ func (e *Engine) OwnFromRuns(ids []string) (contract.OwnTask, error) {
 		return t, &ProblemError{i18n.F("Choose between one and %s runs.", i18n.V(strconv.Itoa(contract.MaxOwnSteps)))}
 	}
 	slices.SortStableFunc(runs, func(a, b *Run) int { return a.Plan.Created.Compare(b.Plan.Created) })
-	cs, err := e.conns()
+	cs, err := e.conns(ctx)
 	if err != nil {
 		return t, err
 	}
 	var asks asker
 	var before []madeStep
 	for _, r := range runs {
-		s, err := e.stepFromRun(&t, r, cs, &asks, before)
+		s, err := e.stepFromRun(ctx, &t, r, cs, &asks, before)
 		if err != nil {
 			return t, err
 		}
@@ -208,13 +213,13 @@ type madeStep struct {
 	run  *Run
 }
 
-func (e *Engine) stepFromRun(t *contract.OwnTask, r *Run, cs []Conn, asks *asker, before []madeStep) (contract.OwnStep, error) {
+func (e *Engine) stepFromRun(ctx context.Context, t *contract.OwnTask, r *Run, cs []Conn, asks *asker, before []madeStep) (contract.OwnStep, error) {
 	p := r.Plan
 	title := i18n.V(p.Title)
 	if strings.HasPrefix(p.Task, PrefixOwn) {
 		return contract.OwnStep{}, &ProblemError{i18n.F("%s is a task you made: open it to change it.", title)}
 	}
-	d, err := e.find(p.Task, cs)
+	d, err := e.find(ctx, p.Task, cs)
 	if err != nil {
 		return contract.OwnStep{}, &ProblemError{i18n.F("%s can no longer run here.", title)}
 	}
@@ -492,6 +497,7 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 		return cutText(clean, most)
 	}
 	t := *d.Own
+	t.Script, t.LeftOut = nil, nil
 	t.ID, t.Name, t.Description = "", text(t.Name, contract.MaxOwnName), text(t.Description, contract.MaxOwnDescription)
 	slots, systems := map[string]string{}, map[string]contract.OwnSystem{}
 	use := func(keys ...string) {
@@ -514,6 +520,7 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 	inputs := map[string]string{}
 	var asks asker
 	for i, in := range t.Inputs {
+		in.Lines = ""
 		inputs[in.Key] = "q" + strconv.Itoa(i+1)
 		if in.Default != nil && (contract.IsIndexKind(in.Type) || own(in.Default)) {
 			in.Default = nil
@@ -593,6 +600,7 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 	var share func(st contract.OwnStep, stage Stage, n string) (contract.OwnStep, error)
 	share = func(st contract.OwnStep, stage Stage, n string) (contract.OwnStep, error) {
 		def, s := stage.Def, st
+		s.Lines = ""
 		if stage.Block != nil && len(st.Each.Steps) == 0 {
 			def = stage.Block[0].Def
 		}

@@ -186,7 +186,7 @@ const INVISIBLE = /[\p{Cf}\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}]/gu;
 export const showInvisible = (text: string): string =>
   text.replace(INVISIBLE, (c) => "⟨U+" + c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0") + "⟩");
 
-const TOKEN = /\[(?:email|phone|name|group|id|value|text) \d+(?: part \d+)?\]/g;
+const TOKEN = /\[(?:email|phone|name|group|id|value|text|password|key|server|login|file|folder|mail|person|number) \d+(?: part \d+)?\]/g;
 
 // Friendly names for common directory attributes; anything else goes through humanize.
 const LABELS: Record<string, string> = {

@@ -20,12 +20,14 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/keepalive"
 
+	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/history"
 	"github.com/InCentru/incentru/internal/identity"
@@ -34,6 +36,7 @@ import (
 	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/roster"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/update"
 	"github.com/InCentru/incentru/internal/values"
@@ -55,6 +58,7 @@ const (
 
 // Config is what an Agent runs with.
 type Config struct {
+	Activity func(activity.Entry)
 	Store    *identity.Store
 	State    identity.State
 	Registry *connector.Registry
@@ -100,6 +104,9 @@ type Config struct {
 	FieldModel FieldModel
 	// History is the node's local copy of sealed run data; nil keeps none.
 	History *history.Store
+	// Rules, when set, says who may do what: RunLocal and its kin refuse a call that the rules in
+	// force don't allow to the caller in its context (package rules).
+	Rules *rules.Source
 	// Admins is the node's trust in the administrators' keys, as saved in StateDir: its pin and
 	// verified head. The zero value is unpinned.
 	Admins roster.File
@@ -116,6 +123,8 @@ type key struct {
 }
 
 type task struct {
+	progress   atomic.Pointer[[]byte]
+	parent     *task
 	assign     *agentv2.Assign
 	cancel     context.CancelFunc
 	leaseUntil time.Time
@@ -145,6 +154,7 @@ type sentStatus struct {
 
 // Agent is a running agent.
 type Agent struct {
+	files      fileRuns
 	cfg        Config
 	log        *slog.Logger
 	instanceID string
@@ -194,6 +204,7 @@ type Agent struct {
 	// adminsMu guards admins and is taken before mu, never after it.
 	adminsMu sync.Mutex
 	admins   adminState
+	rules    rulesState
 
 	// imports throttles sending the owner's chosen imports; mu guards it.
 	imports importTracker
@@ -263,6 +274,8 @@ func (c *closed) Error() string { return fmt.Sprintf("closed (%s): %s", c.reason
 func (a *Agent) Run(ctx context.Context) error {
 	streamCtx, stopStreams := context.WithCancel(context.Background())
 	defer stopStreams()
+	swept := make(chan struct{})
+	go func() { defer close(swept); a.sweepFiles(streamCtx) }()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -280,6 +293,7 @@ func (a *Agent) Run(ctx context.Context) error {
 	a.waitAcks(5 * time.Second)
 	stopStreams()
 	<-done
+	<-swept
 	return nil
 }
 
@@ -375,6 +389,10 @@ func (a *Agent) session(parent context.Context) (bool, error) {
 		return false, err
 	}
 	defer conn.Close()
+	return a.connected(parent, state, conn)
+}
+
+func (a *Agent) connected(parent context.Context, state identity.State, conn *grpc.ClientConn) (bool, error) {
 
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
@@ -521,7 +539,8 @@ func (a *Agent) hello() *agentv2.Hello {
 	// ai-changes: `incentru mcp` on this node applies AgentConfig.ai_changes, the organisation's
 	// rule that changes AI tools make wait for an approver.
 	// field-classes: the node applies Masking.classes, so the control plane may send them.
-	capabilities := []string{"values", "admin-keys", "record-heads", "chat-reach", "text-summary", "masking-hints", "ai-changes", "field-classes"}
+	// rules: the node takes Rules, the organisation's signed rules about who may do what, and keeps to them.
+	capabilities := []string{"values", "admin-keys", "record-heads", "chat-reach", "text-summary", "masking-hints", "ai-changes", "field-classes", "rules"}
 	if a.cfg.Locks.OrgKey != locks.OrgKeyNever && !local {
 		// sealed-run-data: the node seals run data under the org key. The control
 		// plane sets Task.seal_run_data only for nodes that declare it. org-key-recovery: the node
@@ -551,7 +570,7 @@ func (a *Agent) hello() *agentv2.Hello {
 		// current or earlier.
 		// org-key-retire: the node takes Reseal, which moves sealed data to the current org key,
 		// and RetireOrgKey, which makes it forget an earlier key.
-		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "fingerprint-key-id", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "intake-edit", "sealed-message", "admit", "sealed-poll-events", "org-key-rotation", "org-key-retire")
+		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "fingerprint-key-id", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "intake-edit", "sealed-message", "admit", "sealed-poll-events", "org-key-rotation", "org-key-retire", "task-file")
 	}
 	if a.cfg.Updater != nil {
 		// self-update: the node takes UpdateOffer, downloads with FetchRelease and sends
@@ -569,6 +588,7 @@ func (a *Agent) hello() *agentv2.Hello {
 		Resources:    &agentv2.Resources{CpuCount: uint32(runtime.NumCPU())},
 		Locks:        a.cfg.Locks.Proto(),
 		AdminKeys:    a.AdminKeysStatus(),
+		Rules:        a.RulesStatus(),
 	}
 }
 
@@ -680,7 +700,11 @@ func (a *Agent) sendStatus() {
 		if t.result != nil {
 			state = agentv2.TaskState_TASK_STATE_FINISHED
 		}
-		st.Tasks = append(st.Tasks, &agentv2.HeldTask{TaskId: k.id, Attempt: k.attempt, State: state})
+		held := &agentv2.HeldTask{TaskId: k.id, Attempt: k.attempt, State: state}
+		if p := t.progress.Load(); p != nil && t.result == nil {
+			held.ProgressJson = *p
+		}
+		st.Tasks = append(st.Tasks, held)
 		listed = append(listed, k)
 	}
 	a.statuses[a.seq] = sentStatus{at: time.Now(), tasks: listed}
@@ -760,6 +784,8 @@ func (a *Agent) handle(m *agentv2.ControlMessage) error {
 		go a.onRetireOrgKey(k.RetireOrgKey)
 	case *agentv2.ControlMessage_AdminKeys:
 		a.onAdminKeys(k.AdminKeys)
+	case *agentv2.ControlMessage_Rules:
+		a.onRules(k.Rules)
 	case *agentv2.ControlMessage_ImportResult:
 		a.onImportResult(k.ImportResult)
 	case *agentv2.ControlMessage_UpdateOffer:

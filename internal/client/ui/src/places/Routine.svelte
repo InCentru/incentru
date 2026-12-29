@@ -16,7 +16,6 @@
   import Dot from "../parts/Dot.svelte";
   import DoTask from "../parts/DoTask.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
-  import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import ReportPage from "../parts/ReportPage.svelte";
   import ClientReports from "../parts/ClientReports.svelte";
@@ -192,7 +191,6 @@
   const runHref = (r: RoutineRun) => (r.task_run ? to("run", r.task_run) : r.approval_id ? to("approvals", r.approval_id) : "");
 </script>
 
-<a class="back" href="#routines"><Icon name="back" size={18} />{t("All routines")}</a>
 
 {#if model}
   <PageHeader title={id ? model.name || t("Routine") : t("New routine")}
@@ -451,7 +449,7 @@
 
     {#if !readOnly}
       <div class="buttons">
-        <Button kind="primary" size="large" disabled={busy || !!problem} onclick={save}>{id ? t("Save") : t("Save and turn on")}</Button>
+        <Button kind="primary" disabled={busy || !!problem} onclick={save}>{id ? t("Save") : t("Save and turn on")}</Button>
         {#if problem}<span class="quiet">{problem}</span>{/if}
       </div>
     {/if}
@@ -459,7 +457,7 @@
 
   {#if detail?.runs?.length}
     <Section id="runs" title={t("Lately")}>
-      <ul class="runs">
+      <ul class="runs lines">
         {#each detail.runs as r (r.id)}
           {@const href = runHref(r)}
           <li>
@@ -467,16 +465,16 @@
               <span>{r.headline}</span>
               <span class="quiet"><Dot state={dot(r.state)} />{r.state_words} · {ago(r.started)}</span>
             {/snippet}
-            {#if href}<a {href} class="run">{@render inside()}</a>{:else}<div class="run">{@render inside()}</div>{/if}
+            {#if href}<a {href} class="run whole">{@render inside()}</a>{:else}<div class="run whole">{@render inside()}</div>{/if}
             {#if r.found?.length && r.id !== last?.id}
-              <details class="list">
+              <details class="list fold">
                 <summary>{t("What it found")}</summary>
                 {@render findings(r)}
               </details>
             {/if}
             {#if r.list_copy}<div class="list"><SaveCopy source={{ list: r.list_copy }} label={t("Save a copy without names")} /></div>{/if}
             {#if r.page}
-              <details class="list">
+              <details class="list fold">
                 <summary>{t("See the report")}</summary>
                 <ReportPage page={r.page} />
               </details>
@@ -494,48 +492,43 @@
 {/if}
 
 {#snippet findings(r: RoutineRun)}
-  <ul class="runs">
+  <ul class="runs lines one">
     {#each foundIn(r) as f, i (i)}
-      <li><a class="run" href={f.href}><span>{f.says}</span>{#if f.names}<span class="quiet">{f.names}</span>{/if}</a></li>
+      <li><a class="run whole" href={f.href}><span>{f.says}</span>{#if f.names}<span class="quiet">{f.names}</span>{/if}</a></li>
     {/each}
   </ul>
 {/snippet}
 
 <style>
-  .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;color:var(--text-2);font-size:15px;text-decoration:none}
-  .back:hover{color:var(--text)}
+  #name{max-width:560px}
+  .run > span:first-child{flex:1 1 300px;min-width:0;overflow-wrap:anywhere}
+  .list{flex:1 0 100%;padding:0 var(--gut) 8px}
+  .dos > li + li{padding-top:12px;border-top:1px solid var(--ln)}
   .editor{display:flex;flex-direction:column;gap:20px;margin:0;padding:0;border:0;min-width:0}
   .editor:disabled{opacity:.75}
-  h2{display:flex;align-items:center;gap:12px;font-size:19px;font-weight:600}
-  .n{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--surface-2);font-size:15px}
+  h2{display:flex;align-items:center;gap:8px}
+  .n{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--btn);color:var(--t2);font-size:var(--f-2);font-weight:500}
   .name{font-weight:500}
-  .field{display:flex;flex-direction:column;gap:8px;max-width:560px}
+  .field{display:flex;flex-direction:column;gap:4px;max-width:420px}
   .field label{font-weight:500}
-  .radios,.checks{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;border:0}
-  .radios label,.checks label{display:flex;align-items:center;gap:12px;font-size:16px;cursor:pointer}
+  .radios,.checks{display:flex;flex-direction:column;gap:7px;margin:0;padding:0;border:0}
+  .radios label,.checks label{display:flex;align-items:center;gap:8px;cursor:pointer}
   .checks .told{flex-wrap:wrap;cursor:default}
-  .told .in{flex:0 1 320px;width:auto;min-width:0}
-  .checks legend{margin-bottom:10px;font-weight:500}
-  .row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
-  .row .in{flex:0 1 320px;width:auto;min-width:0}
-  .inline{display:flex;align-items:center;gap:10px;white-space:nowrap}
+  .told .in{flex:0 1 280px;width:auto;min-width:0}
+  .checks legend{margin-bottom:6px;font-weight:500}
+  .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .row .in{flex:0 1 260px;width:auto;min-width:0}
+  .inline{display:flex;align-items:center;gap:8px;white-space:nowrap}
   .inline .in{width:auto}
   .small{max-width:140px}
-  .days{display:flex;flex-wrap:wrap;gap:8px}
-  .days label{display:grid;place-items:center;min-width:64px;height:44px;padding:0 14px;border:1px solid var(--border-strong);border-radius:22px;cursor:pointer}
-  .days label.on{border-color:var(--primary);background:var(--primary);color:var(--on-primary);font-weight:600}
-  .days label:focus-within{outline:2px solid var(--focus);outline-offset:2px}
-  .dos{display:flex;flex-direction:column;gap:14px}
-  .dos > li{display:flex;flex-direction:column;gap:14px;padding:18px 20px;border:1px solid var(--border);border-radius:14px}
-  .do-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
-  .switch{display:flex;align-items:center;gap:12px;min-height:48px}
-  code{font-family:var(--mono);font-size:14px;overflow-wrap:anywhere}
-  .problem{display:flex;align-items:center;gap:8px}
-  .confirm{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2)}
-  .runs{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .runs li + li{border-top:1px solid var(--border)}
-  .list{padding:0 24px 16px}
-  .run{display:flex;flex-direction:column;gap:2px;padding:12px 24px;color:var(--text);text-decoration:none}
-  a.run:hover{background:var(--tile-over)}
-  .run .quiet{display:flex;align-items:center;gap:8px}
+  .days{display:flex;flex-wrap:wrap;gap:4px}
+  .days label{display:grid;place-items:center;min-height:var(--ctl-s);padding:0 9px;border-radius:var(--r-s);background:var(--btn);font-size:12.5px;font-weight:500;cursor:pointer}
+  .days label.on{background:var(--sel);color:var(--acl)}
+  .days label:focus-within{outline:2px solid var(--ac);outline-offset:1px}
+  .dos{display:flex;flex-direction:column}
+  .dos > li{display:flex;flex-direction:column;gap:9px;padding:0 0 14px}
+  .do-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
+  .switch{display:flex;align-items:center;gap:8px}
+  code{overflow-wrap:anywhere}
+  .run .quiet{display:flex;align-items:center;gap:7px}
 </style>

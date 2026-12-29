@@ -70,14 +70,19 @@ func (o *nodeOps) changeClient(do func(d *local.Data) (local.Customer, error)) (
 	return v, nil
 }
 
-func (o *nodeOps) Clients(context.Context) ([]client.CustomerView, error) {
-	_, d, err := o.open()
+func (o *nodeOps) Clients(ctx context.Context) ([]client.CustomerView, error) {
+	seen, err := o.seen(ctx)
 	if err != nil {
 		return nil, err
 	}
+	d := seen.data
 	out := []client.CustomerView{}
 	for _, c := range d.SortedClients() {
-		out = append(out, customerView(d, c))
+		v := customerView(d, c)
+		if len(v.Systems) == 0 && o.rulesInForce() != nil && !o.manages(ctx) {
+			continue // a client none of whose systems they may see
+		}
+		out = append(out, v)
 	}
 	return out, nil
 }

@@ -321,6 +321,8 @@ jobs:
           done
           echo "INCENTRU_TEST_AD={\"ldaps\":\"ldaps://localhost:10636\",\"ldap\":\"ldap://localhost:10389\",\"ca\":\"$dir/ca.pem\",\"password\":\"Test-Admin-Pass1\"}" >> "$GITHUB_ENV"
       - run: go test -count=1 -run 'Against|Through' -v ./internal/connector/
+      # The example scripts that need a database, and one of them as a routine for five nights.
+      - run: go test -count=1 -run 'TestNightlySync|TestScriptExamples' -v ./cmd/incentru
 
   # The Client's own sources: types, tests, and that the build committed in web/app is theirs.
   client:
@@ -442,6 +444,16 @@ jobs:
       - name: Start the app
         if: runner.os == 'Linux'
         run: dbus-run-session -- xvfb-run -a -s "-screen 0 1440x900x24" cmd/incentru-tray/testdata/smoke.sh "$RUNNER_TEMP/app" "$RUNNER_TEMP/shots" "import -window root"
+      - if: runner.os == 'Linux'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version-file: internal/client/ui/.node-version
+      - name: Look at every page in a browser
+        if: runner.os == 'Linux'
+        timeout-minutes: 8
+        run: |
+          (cd internal/client/ui && npm ci --ignore-scripts --no-audit --no-fund)
+          CHROME="$(command -v google-chrome)" internal/client/ui/scripts/look.sh "$RUNNER_TEMP/app/incentru"
       - name: Copy safely from a browser
         if: runner.os == 'Linux'
         timeout-minutes: 5

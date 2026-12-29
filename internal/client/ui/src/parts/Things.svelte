@@ -120,7 +120,7 @@
   {/if}
   {#if error}<ErrorBox text={error} />{/if}
   {#if view}
-    <ul class="rows" aria-label={label}>
+    <ul class="rows lines one" aria-label={label}>
       {#each view.things as x (x.n)}
         <li>
           <div class="row">
@@ -164,16 +164,12 @@
 </div>
 
 <style>
-  .things{display:flex;flex-direction:column;gap:14px}
-  .chips{display:flex;flex-wrap:wrap;gap:8px}
-  .rows{display:flex;flex-direction:column;max-height:560px;overflow-y:auto;border:1px solid var(--border);border-radius:14px}
-  .rows > li + li{border-top:1px solid var(--border)}
-  .row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:4px 16px}
-  .name{display:flex;flex:1 1 220px;flex-direction:column;gap:2px;min-width:0;min-height:44px;padding:10px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;overflow-wrap:anywhere;justify-content:center;cursor:pointer}
+  .things{display:flex;flex-direction:column;gap:10px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .rows{max-height:560px;overflow-y:auto}
+  .row{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:var(--row-1)}
+  .name{display:flex;flex:1 1 220px;flex-direction:column;min-width:0;padding:4px 0;border:0;background:none;text-align:left;overflow-wrap:anywhere;justify-content:center;cursor:pointer}
   .name:hover > span:first-child{text-decoration:underline}
-  .state{display:inline-flex;align-items:center;gap:8px;font-size:15px}
-  .note{color:var(--text-2);font-size:14px}
-  .none{padding:14px 16px}
-  .inside{display:flex;flex-direction:column;gap:12px;padding:4px 16px 16px}
-  .buttons{align-items:center}
+  .note{color:var(--t2);font-size:var(--f-2)}
+  .inside{flex:1 0 100%;display:flex;flex-direction:column;gap:8px;padding:0 0 10px 12px;animation:ic-in var(--in) var(--ease) both}
 </style>

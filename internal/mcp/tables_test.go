@@ -97,6 +97,53 @@ func TestOnlyTheUserGivesTheRowsOfATable(t *testing.T) {
 	}
 }
 
+// An AI tool tries rows it writes itself, which only ever checks.
+func TestAnAIToolTriesSomeRows(t *testing.T) {
+	cfg, _, j, _ := jobConfig(t)
+	save := func(doc string) string {
+		own, err := contract.ParseOwnTask([]byte(doc))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if own, err = cfg.Tasks.Own().Save(own); err != nil {
+			t.Fatal(err)
+		}
+		return tasks.PrefixOwn + own.ID
+	}
+	const head = `{"version":2,"systems":{"site":{"integration":"site","name":"site"}},`
+	table := save(head + `"name":"Greet the staff","tables":[{"key":"staff","label":"Staff","columns":[{"key":"login","label":"Login","required":true},{"key":"teams","label":"Teams","type":"list"}]}],
+	 "steps":[{"key":"each","each":{"table":"staff","where":[{"field":"login","is":"is_not","value":"skip"}],"steps":[
+	  {"key":"sub","each":{"step":"each","list":"item.teams","steps":[{"key":"post","system":"site","action":"write_post","input":{"title":{"item":"value"}}}]}}]}}]}`)
+	single := save(head + `"name":"Greet one","inputs":[{"key":"who","label":"Who","type":"text"},{"key":"teams","label":"Teams","type":"list"},{"key":"day","label":"Day","type":"date"}],
+	 "steps":[{"key":"post","system":"site","action":"write_post","input":{"title":{"formula":"ask.who + ask.day + join(ask.teams, '+')"}}}]}`)
+	try := func(id, rows string) string { return `{"task":"` + id + `","dry_run":true,"rows":` + rows + `}` }
+	got := stepSession(t, cfg, initialize,
+		call(2, "run_task", try(table, `[{"Login":"skip"},{"Login":"ana","teams":"a;b;c"},{"Login":"bo","teams":["x","y"]},{"teams":"z"}]`)),
+		call(3, "run_task", strings.Replace(try(table, `[{"login":"ana","teams":""}]`), `"dry_run":true,`, "", 1)),
+		call(4, "run_task", try(table, `[{"login":"[name 1]"}]`)),
+		call(5, "run_task", try(single, `[{"who":"Nobody Atall","day":"2026-03-04","teams":"a;b","colour":"red"},{"who":"ana","day":"soon"}]`)),
+		call(6, "run_task", try(table, `[`+strings.Repeat(`{"login":"a"},`, 20)+`{"login":"a"}]`)))
+	text, isErr := resultText(t, got[2])
+	if isErr || !strings.Contains(text, `"row":2,"step":"each","what":"Will`) || !strings.Contains(text, `"row":4`) || strings.Contains(text, `"row":1,`) {
+		t.Errorf("rows of a table: %s", text)
+	}
+	if !strings.Contains(compactJSON(got[3]), "rows only tries a task") {
+		t.Errorf("rows without dry_run: %s", compactJSON(got[3]))
+	}
+	if text, isErr = resultText(t, got[4]); !isErr || !strings.Contains(text, "a placeholder can't stand in rows") {
+		t.Errorf("a placeholder: %s", text)
+	}
+	if text, _ = resultText(t, got[5]); !strings.Contains(text, `"columns_not_used":["colour"]`) || strings.Count(text, `"row":`) != 2 || !strings.Contains(text, `"check":`) || !strings.Contains(text, `"not_run":"day: `) {
+		t.Errorf("rows of a task that asks: %s", text)
+	}
+	if !strings.Contains(compactJSON(got[6]), "at most 20 rows") {
+		t.Errorf("too many rows: %s", compactJSON(got[6]))
+	}
+	if n := len(j.changes()); n != 0 {
+		t.Errorf("%d changes", n)
+	}
+}
+
 func TestTheFormatOfAJobSaysHowToWriteATable(t *testing.T) {
 	_, rest, _ := strings.Cut(writeFormat, `"tables":[`)
 	table, _, ok := strings.Cut(rest, `]. name is`)

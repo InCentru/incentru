@@ -78,7 +78,17 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 		if err != nil {
 			return complain(stderr, 1, "%s: %v", positional[0], err)
 		}
-		fmt.Fprintf(stdout, "%s is a good routine: %s.\n", positional[0], routines.WhenWords(r).English())
+		note := ""
+		if r.When.Schedule != nil && slices.ContainsFunc(r.Do, func(d contract.Do) bool { return d.Task != nil }) {
+			checked, err := checkBrake(ctx, stateDir(*l.dir, getenv), *l.locksFile, getenv, r)
+			if err != nil {
+				return complain(stderr, 1, "%s: %v", positional[0], err)
+			}
+			if !checked {
+				note = "Its task is not on this machine, so it was not checked whether it needs stop_if.\n"
+			}
+		}
+		fmt.Fprintf(stdout, "%s is a good routine: %s.\n%s", positional[0], routines.WhenWords(r).English(), note)
 		return 0
 	}
 	directory := stateDir(*l.dir, getenv)
@@ -113,7 +123,7 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 		if *asJSON {
 			var out []any
 			for _, it := range items {
-				out = append(out, routineSummary(lang, e, it))
+				out = append(out, routineSummary(ctx, lang, e, it))
 			}
 			return printJSON(stdout, stderr, out)
 		}
@@ -131,7 +141,7 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 			case !it.On:
 				on = "off"
 			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", it.ID, on, routines.WhenWords(it.Routine).English(), e.LastWords(lang, it.Last))
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", it.ID, on, routines.WhenWords(it.Routine).English(), e.LastWords(ctx, lang, it.Last))
 		}
 		return flushed(tw, stderr)
 	case "show":
@@ -144,7 +154,7 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 			return complain(stderr, 1, "%v", err)
 		}
 		raw, _ := json.MarshalIndent(it.Routine, "", "  ")
-		fmt.Fprintf(stdout, "%s: %s. %s.\n", it.Name, routines.WhenWords(it.Routine).English(), e.LastWords(lang, it.Last))
+		fmt.Fprintf(stdout, "%s: %s. %s.\n", it.Name, routines.WhenWords(it.Routine).English(), e.LastWords(ctx, lang, it.Last))
 		if it.File != "" {
 			fmt.Fprintf(stdout, "Written in %s.\n", it.File)
 		}
@@ -156,11 +166,11 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 			if i == 10 {
 				break
 			}
-			fmt.Fprintf(stdout, "%s  %s  %s\n", r.ID, r.Started.Local().Format("2006-01-02 15:04"), e.Headline(lang, r))
+			fmt.Fprintf(stdout, "%s  %s  %s\n", r.ID, r.Started.Local().Format("2006-01-02 15:04"), e.Headline(ctx, lang, r))
 		}
 		return 0
 	case "ready":
-		out, err := readyRoutines(ctx, lang, e, te)
+		out, err := readyRoutines(ctx, lang, e, te, func(routines.Item) bool { return true })
 		if err != nil {
 			return complain(stderr, 1, "%v", err)
 		}
@@ -194,14 +204,14 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 				}
 				in[k] = v
 			}
-			r, err := e.FromReady(id, in)
+			r, err := e.FromReady(ctx, id, in)
 			if err != nil {
 				return complain(stderr, 1, "%v", err)
 			}
 			fmt.Fprintf(stdout, "%s is on, as %s: %s.\n", r.Name, r.ID, routines.WhenWords(r).English())
 			return 0
 		}
-		if err := e.SetOn(id, cmd == "on"); err != nil {
+		if err := e.SetOn(ctx, id, cmd == "on"); err != nil {
 			return complain(stderr, 1, "%v", err)
 		}
 		fmt.Fprintf(stdout, "%s is %s.\n", id, cmd)
@@ -226,14 +236,14 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 		if *asJSON {
 			var out []any
 			for _, r := range runs {
-				out = append(out, routineRun(lang, e, r))
+				out = append(out, routineRun(ctx, lang, e, r))
 			}
 			return printJSON(stdout, stderr, out)
 		}
 		tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
 		fmt.Fprintln(tw, "RUN\tROUTINE\tSTARTED\tWHAT CAME OF IT")
 		for _, r := range runs {
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", r.ID, r.Name, r.Started.Local().Format("2006-01-02 15:04"), e.Headline(lang, r))
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", r.ID, r.Name, r.Started.Local().Format("2006-01-02 15:04"), e.Headline(ctx, lang, r))
 		}
 		return flushed(tw, stderr)
 	case "approve", "decline":
@@ -253,6 +263,21 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 	}
 	fmt.Fprint(stderr, routinesUsage)
 	return 2
+}
+
+// checkBrake says what a routine lacks that runs a task on a schedule which can take many things away.
+// It is not checked when the task is not on this machine.
+func checkBrake(ctx context.Context, directory, locksFile string, getenv func(string) string, r contract.Routine) (checked bool, _ error) {
+	log := slog.New(slog.DiscardHandler)
+	te, err := newTaskEngine(directory, locksFile, getenv, log, nil, nil, nil)
+	if err != nil {
+		return false, err
+	}
+	e, err := newRoutineEngine(directory, locksFile, getenv, log, te, nil, false)
+	if err != nil {
+		return false, err
+	}
+	return e.HasTasks(ctx, r), e.CheckBrake(ctx, r)
 }
 
 // answerWait is how long approve and decline wait for another incentru that is running the
@@ -288,6 +313,10 @@ func afterAnswer(ctx context.Context, e *routines.Engine, r *routines.Run) (*rou
 // for.
 func endRoutineRun(ctx context.Context, stdout, stderr io.Writer, lang string, e *routines.Engine, te *tasks.Engine, r *routines.Run, began time.Time, asJSON bool) int {
 	defer endOthers(ctx, stderr, e, te)
+	r, err := e.Finish(ctx, r)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
 	var made []*tasks.Run
 	if r.TaskRun != "" {
 		all, err := te.Runs()
@@ -304,7 +333,7 @@ func endRoutineRun(ctx context.Context, stdout, stderr io.Writer, lang string, e
 			made = append(made, tr)
 		}
 	}
-	code := printRoutineRun(stdout, stderr, lang, e, r, made, asJSON)
+	code := printRoutineRun(ctx, stdout, stderr, lang, e, r, made, asJSON)
 	if slices.Contains([]string{routines.StateFailed, routines.StateBlocked, routines.StateExpired}, r.State) {
 		code = 1
 	}
@@ -334,8 +363,8 @@ func endOthers(ctx context.Context, stderr io.Writer, e *routines.Engine, te *ta
 	<-done
 }
 
-func printRoutineRun(stdout, stderr io.Writer, lang string, e *routines.Engine, r *routines.Run, made []*tasks.Run, asJSON bool) int {
-	v := routineRun(lang, e, r)
+func printRoutineRun(ctx context.Context, stdout, stderr io.Writer, lang string, e *routines.Engine, r *routines.Run, made []*tasks.Run, asJSON bool) int {
+	v := routineRun(ctx, lang, e, r)
 	if asJSON {
 		return printJSON(stdout, stderr, struct {
 			client.RoutineRun

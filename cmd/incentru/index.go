@@ -22,6 +22,7 @@ import (
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/rules"
 )
 
 // indexReadTime bounds one page an index refresh reads.
@@ -135,7 +136,7 @@ func indexRead(directory, locksFile string, getenv func(string) string) func(con
 		if err != nil {
 			return nil, err
 		}
-		r, err := runOnConnection(ctx, directory, locksFile, getenv, store, data, c, quietLog(), "local-index-",
+		r, err := runOnConnection(rules.Itself(ctx), directory, locksFile, getenv, store, data, c, quietLog(), "local-index-",
 			func(conn *agentv2.Connection) *agentv2.Task {
 				return &agentv2.Task{TimeoutMs: uint64(indexReadTime.Milliseconds()), MaxOutputBytes: agent.MaxLocalOutputBytes, Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
 					Connector: c.Connector, Action: action, InputJson: raw, Connection: conn}}}

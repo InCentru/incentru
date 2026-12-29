@@ -44,7 +44,7 @@ func (o *nodeOps) OwnTask(ctx context.Context, id string) (client.OwnTask, error
 	if err != nil {
 		return client.OwnTask{}, ownTaskProblem(ctx, err)
 	}
-	conns, err := e.Conns()
+	conns, err := e.Conns(ctx)
 	if err != nil {
 		return client.OwnTask{}, err
 	}
@@ -61,9 +61,9 @@ func (o *nodeOps) OwnTask(ctx context.Context, id string) (client.OwnTask, error
 	return v, o.addLook(ctx, e, &v)
 }
 
-// addLook adds what a task of version 2 does, in words. The editor shows the others.
+// addLook shows the whole file when the editor cannot take it apart without losing details.
 func (o *nodeOps) addLook(ctx context.Context, e *tasks.Engine, v *client.OwnTask) error {
-	if v.Task.Version < contract.OwnTaskVersion {
+	if v.Task.Version < contract.OwnTaskVersion && v.Task.Script == nil && len(v.Task.LeftOut) == 0 {
 		return nil
 	}
 	chosen := map[string]string{}
@@ -103,7 +103,7 @@ func (o *nodeOps) SaveOwnTask(ctx context.Context, id, written string, t contrac
 	if err != nil {
 		return client.OwnTask{}, err
 	}
-	conns, err := e.Conns()
+	conns, err := e.Conns(ctx)
 	if err != nil {
 		return client.OwnTask{}, err
 	}
@@ -114,7 +114,7 @@ func (o *nodeOps) SaveOwnTask(ctx context.Context, id, written string, t contrac
 			}
 		}
 	}
-	d, err := e.OwnDef(t)
+	d, err := e.OwnDef(ctx, t)
 	if err != nil {
 		return client.OwnTask{}, err
 	}
@@ -266,11 +266,11 @@ func (o *nodeOps) OwnTaskFromRuns(ctx context.Context, runs []string) (client.Ow
 	if err != nil {
 		return client.OwnTask{}, err
 	}
-	t, err := e.OwnFromRuns(runs)
+	t, err := e.OwnFromRuns(ctx, runs)
 	if err != nil {
 		return client.OwnTask{}, ownTaskProblem(ctx, err)
 	}
-	d, err := e.OwnDef(t)
+	d, err := e.OwnDef(ctx, t)
 	if err != nil {
 		return client.OwnTask{}, err
 	}
@@ -403,7 +403,7 @@ func sampleViews(tx texts, steps []tasks.SampleStep) []client.OwnTaskSampleStep 
 // integration is ignored: it is about another computer.
 func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTask, chosen map[string]string) (client.OwnTaskLook, error) {
 	lang := i18n.From(ctx)
-	conns, err := e.Conns()
+	conns, err := e.Conns(ctx)
 	if err != nil {
 		return client.OwnTaskLook{}, err
 	}
@@ -446,7 +446,7 @@ func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTas
 		look.Systems = append(look.Systems, s)
 	}
 	t.Systems = shown
-	d, err := e.OwnDef(t)
+	d, err := e.OwnDef(ctx, t)
 	if err != nil {
 		return look, err
 	}
@@ -474,8 +474,19 @@ func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTas
 		return out
 	}
 	look.Steps = steps(t.Steps, d.Stages)
+	for _, tb := range t.Tables {
+		look.Tables = append(look.Tables, o.lookAtTable(ctx, e, t, tb, d))
+	}
+	for _, r := range t.StopIf {
+		look.Stops = append(look.Stops, tasks.StopWords(r).In(lang, nil))
+	}
+	if t.Result != nil {
+		for _, c := range t.Result.Columns {
+			look.Result = append(look.Result, c.Name)
+		}
+	}
 	for _, in := range t.Inputs {
-		q := client.OwnTaskQuestion{Label: in.Label, Type: in.Type, Required: in.Required}
+		q := client.OwnTaskQuestion{Lines: in.Lines, Label: in.Label, Type: in.Type, Required: in.Required}
 		if in.Default != nil {
 			q.Preset = sayInput(lang, in.Type, in.Default)
 		}
@@ -492,7 +503,7 @@ func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTas
 func (o *nodeOps) lookAtStep(ctx context.Context, t contract.OwnTask, st contract.OwnStep, d tasks.Def, names map[string]string, stages []tasks.Stage) client.OwnTaskStep {
 	lang := i18n.From(ctx)
 	key := st.Action + st.Task + st.Recipe
-	v := client.OwnTaskStep{Title: key, Systems: d.Systems(), Changes: true, Optional: st.Optional || st.Off, Off: st.Off, Details: []client.TaskDetail{}}
+	v := client.OwnTaskStep{Lines: st.Lines, Title: key, Systems: d.Systems(), Changes: true, Optional: st.Optional || st.Off, Off: st.Off, Details: []client.TaskDetail{}}
 	tx := texts{lang: lang, module: d.Module()}
 	form := map[string]contract.TaskInput{}
 	switch {
@@ -702,7 +713,7 @@ func daysAgoWords(lang string, n int) string {
 
 // taskOutput is a value an action gives, for the editor.
 func taskOutput(t texts, out tasks.Output) client.TaskOutput {
-	v := client.TaskOutput{Path: out.Path, Label: outputLabel(t, out), Many: out.Many}
+	v := client.TaskOutput{Path: out.Path, Label: outputLabel(t, out), Many: out.Many, YesNo: out.YesNo, Fact: out.Fact}
 	if !out.Many {
 		return v
 	}

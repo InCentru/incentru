@@ -3,6 +3,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
+  import Value from "./Value.svelte";
   import { N_, t, tn } from "../lib/i18n";
 
   /** What the AI gets of one value: a stand-in, a text held back, a summary or the value itself. */
@@ -39,14 +40,14 @@
 {#if out === undefined || out === null}
   <span class="quiet italic">{t("left out")}</span>
 {:else if stand(out)}
-  <span class="ph">{out}</span>
+  <Value standin={String(out)} />
 {:else if o && typeof o.untrusted_text === "string"}
   <span class="mono">{o.untrusted_text}</span> <span class="quiet">{t("marked as data")}</span>
 {:else if o && stand(o.value)}
-  <span class="ph">{o.value}</span> <span class="quiet">{facts}</span>
+  <Value standin={o.value} /> <span class="quiet">{facts}</span>
 {:else if o && typeof o.text === "string"}
   <span class="stack">
-    <span><span class="ph">{o.text}</span> <span class="quiet">{facts}</span></span>
+    <span><Value standin={o.text} /> <span class="quiet">{facts}</span></span>
     {#if o.summary}
       <span class="stack">
         {#if o.summary.intent}<span>{o.summary.intent}</span>{/if}
@@ -60,10 +61,9 @@
 {/if}
 
 <style>
-  .quiet{color:var(--text-2);font-size:14px}
+  .quiet{color:var(--t2);font-size:var(--f-2)}
   .italic{font-style:italic}
-  .mono,.ph{font-family:var(--mono);overflow-wrap:anywhere}
-  .ph{padding:1px 6px;border-radius:6px;background:var(--surface-2)}
-  .stack{display:flex;flex-direction:column;gap:4px}
-  ul{padding-left:20px;list-style:disc}
+  .mono{font-family:var(--mono);font-size:.92em;overflow-wrap:anywhere}
+  .stack{display:flex;flex-direction:column;gap:3px}
+  ul{padding-left:14px;list-style:disc}
 </style>

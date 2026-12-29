@@ -1,0 +1,71 @@
+{
+  "version": 2,
+  "name": "Look up addresses",
+  "systems": {
+    "dir": {
+      "integration": "ldap"
+    },
+    "chat": {
+      "integration": "mattermost"
+    },
+    "website": {
+      "integration": "wordpress"
+    }
+  },
+  "tables": [
+    {
+      "key": "addresses",
+      "label": "Addresses",
+      "id": "email",
+      "columns": [
+        {"key": "email", "label": "Email", "required": true}
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "key": "look_up",
+      "each": {
+        "table": "addresses",
+        "steps": [
+          {
+            "key": "in_dir",
+            "system": "dir",
+            "action": "search",
+            "input": {
+              "filter": {"text": "(mail={item.email})"},
+              "attributes": {"always": ["uid"]}
+            }
+          },
+          {
+            "key": "in_chat",
+            "system": "chat",
+            "action": "find_user_by_email",
+            "input": {
+              "email": {"text": "{item.email}"}
+            }
+          },
+          {
+            "key": "in_website",
+            "system": "website",
+            "action": "find_users",
+            "input": {
+              "search": {"text": "{item.email}"}
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "result": {
+    "columns": [
+      {"name": "Email", "value": {"item": "email"}},
+      {
+        "name": "Systems",
+        "value": {
+          "formula": "size(steps.in_dir.rows) + size(steps.in_website.users) == 0 && !steps.in_chat.found ? 'not found' : ((size(steps.in_dir.rows) > 0 ? ['directory'] : []) + (steps.in_chat.found ? ['chat'] : []) + (size(steps.in_website.users) > 0 ? ['website'] : [])).join(', ')"
+        }
+      }
+    ]
+  }
+}

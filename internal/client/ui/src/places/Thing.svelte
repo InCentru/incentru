@@ -6,11 +6,12 @@
   import { onMount, untrack } from "svelte";
   import { get } from "../lib/api";
   import { t, tn } from "../lib/i18n";
+  import { to } from "../lib/router";
   import { answers, app, ask } from "../lib/store.svelte";
   import { number } from "../lib/things";
   import type { FindItem, TaskRun, ThingView } from "../lib/types";
   import { when } from "../lib/when";
-  import Back from "../parts/Back.svelte";
+  import { keeps } from "../lib/target.svelte";
   import Facts from "../parts/Facts.svelte";
   import Gone from "../parts/Gone.svelte";
   import Lately from "../parts/Lately.svelte";
@@ -21,12 +22,16 @@
   import Rows from "../parts/Rows.svelte";
   import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
+  import SideHead from "../parts/SideHead.svelte";
   import TaskButtons from "../parts/TaskButtons.svelte";
   import { actionsFor, fitting, runsAbout } from "./fits";
 
+  /** pane: it stands beside another page. */
+  let { id, pane = false }: { id: string; pane?: boolean } = $props();
+
   let thing = $state.raw<ThingView | null>(null);
   let error = $state("");
-  const ref = $derived(app.route.arg || "");
+  const ref = $derived(id);
 
   async function load(want: string, items = 0) {
     if (!want) {
@@ -76,9 +81,11 @@
   });
 </script>
 
-<Back />
 {#if error}
-  <Gone title={t("Details")} {error} />
+  <Gone title={t("Details")} {error} {pane} />
+{:else if pane}
+  <SideHead {above} title={thing?.title || t("Details")} line={thing?.detail} href={to("thing", id)} />
+  {#if thing}<OpenIn url={thing.url} system={thing.system} />{/if}
 {:else}
   <PageHeader {above} title={thing?.title || t("Details")} line={thing?.detail}>
     {#if thing}<OpenIn url={thing.url} system={thing.system} />{/if}
@@ -105,14 +112,14 @@
     {/each}
     <Points things={it.things} onall={() => load(it.ref, 200)} />
     <Lately noticed={it.noticed} runs={done} />
-    <Section id="copy" title={t("Send it to someone")}>
+    {#if keeps()}<Section id="copy" title={t("Send it to someone")}>
       <SaveCopy source={{ thing: it.ref }} label={t("Save a copy without names")} line={t("Need to send this to someone? Save a copy with names, email addresses and other details replaced. Only this computer can put them back.")} />
-    </Section>
+    </Section>{/if}
   {/key}
 {/if}
 
 <style>
-  .facts{padding:20px 22px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+  .facts{padding:0}
   li{overflow-wrap:anywhere}
-  p{color:var(--text-2);font-size:14px}
+  p{color:var(--t2);font-size:var(--f-2)}
 </style>

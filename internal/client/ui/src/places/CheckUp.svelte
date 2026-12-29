@@ -15,7 +15,6 @@
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
-  import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import ReadySwitch from "../parts/ReadySwitch.svelte";
   import SaveCopy from "../parts/SaveCopy.svelte";
@@ -96,7 +95,6 @@
   const again = $derived(view && (view.system ? { system: view.system } : { address: view.address }));
 </script>
 
-<a class="back" href="#checkups"><Icon name="back" size={18} />{t("Check-ups")}</a>
 {#if error}
   <ErrorBox text={error} />
   {#if system}<div><Button disabled={!!busy} onclick={() => start({ system })}>{t("Try again")}</Button></div>{/if}
@@ -132,8 +130,8 @@
 
   {#each shownGroups(v) as g (g.key)}
     <section aria-labelledby={g.key}>
-      <h2 id={g.key}><Dot state={DOTS[g.key]} size={12} />{g.title}<span class="quiet">{g.findings.length}</span></h2>
-      <ul class={["list", g.key]}>
+      <h2 id={g.key}><Dot state={DOTS[g.key]} />{g.title}<span class="quiet">{g.findings.length}</span></h2>
+      <ul class={["list", "lines", g.key]}>
         {#each g.findings as f, i (i)}
           {@const id = `${g.key}/${i}`}
           <li>
@@ -170,7 +168,7 @@
     {/if}
     {#if v.earlier.length}
       <Section id="earlier" title={t("Other check-ups")}>
-        <ul class="earlier">
+        <ul class="lines one">
           {#each v.earlier as c (c.id)}<li><a href={to("checkup", c.id)}>{new Date(c.made).toLocaleString(locale())}</a><span class="quiet">{c.words}{#if c.change}{" · " + c.change}{/if}</span></li>{/each}
         </ul>
       </Section>
@@ -187,30 +185,21 @@
 {/if}
 
 <style>
-  .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;color:var(--text-2);font-size:15px;text-decoration:none}
-  .back:hover{color:var(--text)}
-  .now{color:var(--text-2);font-size:16px}
-  .sum{display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}
-  .words{font-size:20px;font-weight:500}
-  .buttons{display:flex;flex-wrap:wrap;gap:10px}
-  .quiet{color:var(--text-2);font-size:14px;font-weight:400}
-  section{display:flex;flex-direction:column;gap:12px;min-width:0}
-  h2{display:flex;align-items:center;gap:12px;font-size:20px;font-weight:600}
-  h3{font-size:17px;font-weight:600;line-height:1.35}
-  ul{margin:0;padding:0;list-style:none}
-  .list{border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .list > li{display:flex;flex-direction:column;gap:8px;padding:18px 20px;overflow-wrap:anywhere}
+  .list h3{font-weight:500}
+  .list strong{font-weight:500}
+  .now{color:var(--t2)}
+  .sum{display:flex;flex-direction:column;gap:3px;overflow-wrap:anywhere}
+  .words{font-size:var(--f-t);font-weight:500}
+  .quiet{color:var(--t2);font-size:var(--f-2);font-weight:400}
+  section{display:flex;flex-direction:column;gap:8px;min-width:0}
+  h2{display:flex;align-items:center;gap:8px;font-weight:600}
+  .list > li{flex-direction:column;align-items:stretch;gap:3px;padding-block:9px;overflow-wrap:anywhere}
   .list > li > p{max-width:75ch}
-  .list > li + li{border-top:1px solid var(--border)}
-  .fine > li{padding:12px 20px}
-  .fine h3{font-size:16px;font-weight:400}
-  .site{display:block;color:var(--text-2);font-size:14px;font-weight:400}
-  .new{margin-left:10px;padding:2px 8px;border:1px solid var(--border-strong);border-radius:6px;font-size:13px;font-weight:500;white-space:nowrap}
-  .items{display:flex;flex-direction:column;gap:4px;padding-left:14px;border-left:2px solid var(--border);font-size:15px}
+  .fine > li{padding-block:7px}
+  .fine h3{font-weight:400}
+  .site{display:block;color:var(--t2);font-size:var(--f-2);font-weight:400}
+  .new{margin-left:7px;color:var(--acl);font-size:var(--f-2);font-weight:500;white-space:nowrap}
+  .items{display:flex;flex-direction:column;gap:3px;margin:3px 0;padding-left:10px;border-left:1px solid var(--ln2)}
   .items .quiet{display:block}
-  .skipped{display:flex;flex-direction:column;gap:6px;color:var(--text-2);font-size:15px}
-  .skipped h3{font-size:15px}
-  .earlier{display:flex;flex-direction:column;gap:10px}
-  .earlier li{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}
-  a{color:inherit;text-underline-offset:3px}
+  .skipped{display:flex;flex-direction:column;gap:4px;color:var(--t2)}
 </style>

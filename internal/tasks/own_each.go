@@ -21,6 +21,8 @@ import (
 // EachOf is the list a step of an own task goes through.
 type EachOf struct {
 	contract.OwnEach
+	// Read counts the source rows before conditions remove any.
+	Read int `json:"read,omitempty"`
 	// Title and Conn are the action the list comes from and its system.
 	Title string `json:"title"`
 	Conn  string `json:"conn"`
@@ -95,11 +97,16 @@ func (s *System) rows(p *Plan, now time.Time, source func(step string) *System) 
 		return nil, false
 	}
 	all := listAt(out, seen, splitPath(s.Each.List))
+	if strings.HasPrefix(p.Task, PrefixGiven) {
+		s.Each.Read = len(all)
+	}
+	k := s.picker(s.Each.Where, now)
 	for _, x := range all {
-		if !slices.ContainsFunc(s.Each.Where, func(w contract.OwnWhere) bool { return !meets(w, x, now) }) {
+		if k.meets(x) {
 			rows = append(rows, x)
 		}
 	}
+	s.NotKnown = k.out
 	switch {
 	case len(all) == 0:
 		s.LeftOut = note(i18n.F("Nothing came from %s.", i18n.M(s.Each.Title)))
@@ -210,9 +217,16 @@ func meets(w contract.OwnWhere, x both, now time.Time) bool {
 			if !scalar(real) {
 				return false
 			}
+			_, yesNo := real.(bool)
 			text := strings.ToLower(strings.TrimSpace(plainText(real)))
 			return slices.ContainsFunc(w.Values(), func(with any) bool {
-				return is(text, strings.ToLower(strings.TrimSpace(plainText(with))))
+				word := strings.ToLower(strings.TrimSpace(plainText(with)))
+				if yesNo && word == "yes" {
+					word = "true"
+				} else if yesNo && word == "no" {
+					word = "false"
+				}
+				return is(text, word)
 			})
 		}
 	}
@@ -431,6 +445,45 @@ func (b *ownBuild) eachDetails(s contract.OwnStep, d Def) *i18n.Msg {
 		}
 	}
 	return nil
+}
+
+// facts1 notes on a stage of version 1 the facts its conditions read. Using one its step does not
+// ask for is a problem.
+func (b *ownBuild) facts1(st Stage) (Stage, *i18n.Msg) {
+	of := func(step string) *Shape {
+		x := b.built(step)
+		if x == nil || x.Def.ActionOf() == nil {
+			return nil
+		}
+		return actionShape(x.Def, x.Input)
+	}
+	for _, k := range sortedOwn(st.Input) {
+		if from := st.Input[k].From; from != nil {
+			if problem := of(from.Step).At(from.Value).unasked(); problem != nil {
+				return st, problem
+			}
+		}
+	}
+	if st.Each == nil {
+		return st, nil
+	}
+	item := of(st.Each.Step).At(st.Each.List)
+	st.facts = factsIn(item, st.Each.Where)
+	paths := []string{}
+	for _, w := range st.Each.Where {
+		paths = append(paths, w.Field)
+	}
+	for _, k := range sortedOwn(st.Input) {
+		if at := st.Input[k].Item; at != "" {
+			paths = append(paths, at)
+		}
+	}
+	for _, path := range paths {
+		if problem := item.At(path).unasked(); problem != nil {
+			return st, problem
+		}
+	}
+	return st, nil
 }
 
 // schemaAt walks the action's output schema to the path, through lists. known is false where the

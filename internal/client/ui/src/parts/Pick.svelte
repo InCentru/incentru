@@ -184,17 +184,16 @@
 {/if}
 
 <style>
-  .chosen{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface-2)}
-  .who{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
-  .who span{color:var(--text-2);font-size:14px}
+  .chosen{display:flex;align-items:center;gap:9px;width:100%;min-height:var(--row);padding:4px 4px 4px 9px;border-radius:var(--r);background:var(--btn)}
+  .who{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
+  .who span{color:var(--t3);font-size:var(--f-2)}
   .who strong{font-weight:500}
-  .found{width:100%;border:1px solid var(--border);border-radius:12px;background:var(--surface);overflow:hidden}
-  .found li + li{border-top:1px solid var(--border)}
-  .found button{display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:10px 16px;border:0;background:none;text-align:left;cursor:pointer}
-  .found button:hover{background:var(--tile-over)}
-  .bad{color:var(--bad);font-size:14px}
-  .many{width:100%;display:flex;flex-direction:column;gap:8px}
-  .other{padding:0;border:0;background:none;color:var(--text-2);font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-  .other:hover{color:var(--text)}
-  .area{min-height:96px}
+  .found{width:100%;padding:4px;border-radius:var(--r);background:var(--up);box-shadow:var(--sh);animation:ic-in var(--in) var(--ease) both}
+  .found button{display:flex;align-items:center;gap:9px;width:100%;min-height:var(--row-1);padding:4px 8px;border:0;border-radius:var(--r-s);background:none;text-align:left;cursor:pointer}
+  .found button:hover{background:var(--sel)}
+  .bad{color:var(--ba);font-size:var(--f-2)}
+  .many{width:100%;display:flex;flex-direction:column;gap:5px}
+  .other{min-height:var(--ctl-s);padding:2px 0;border:0;background:none;color:var(--acl);font-size:var(--f-2);cursor:pointer}
+  .other:hover{text-decoration:underline}
+  .area{min-height:76px}
 </style>

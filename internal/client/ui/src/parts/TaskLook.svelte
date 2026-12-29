@@ -4,8 +4,9 @@
 -->
 <script lang="ts">
   import { t } from "../lib/i18n";
+  import { at } from "../lib/script";
   import type { OwnTaskLook, OwnTaskLookStep, OwnTaskSample, OwnTaskSampleStep } from "../lib/types";
-  import Dot from "./Dot.svelte";
+  import Slab from "./Slab.svelte";
   import Shown from "./Shown.svelte";
 
   /** All a task's file says: its steps by the titles their integrations give them, each value it holds, and what it asks for. */
@@ -18,24 +19,35 @@
 
 <div class="look">
   <dl class="top">
+    {#if look.task.script}<div><dt>{t("Replaces")}</dt><dd>{look.task.script.name}</dd></div>{/if}
     <div><dt>{t("Name")}</dt><dd>{look.task.name}</dd></div>
     {#if look.task.description}<div><dt>{t("Description")}</dt><dd>{look.task.description}</dd></div>{/if}
     <div><dt>{t("Asks for")}</dt><dd>
       {#if look.questions.length}
-        <ul>{#each look.questions as q, i (i)}<li>{q.label}{#if !q.required}<span class="note"> · {t("optional")}</span>{/if}{#if q.preset}<span class="note"> · {t("filled in beforehand with “{value}”", { value: q.preset })}</span>{/if}</li>{/each}</ul>
+        <ul>{#each look.questions as q, i (i)}<li>{q.label}<span class="note">{#if q.lines} · {at(q.lines)}{/if}</span>{#if !q.required}<span class="note"> · {t("optional")}</span>{/if}{#if q.preset}<span class="note"> · {t("filled in beforehand with “{value}”", { value: q.preset })}</span>{/if}</li>{/each}</ul>
       {:else}{t("Nothing")}{/if}
     </dd></div>
+    {#if look.task.left_out?.length}
+      <div><dt>{t("Left out")}</dt><dd><ul>
+        {#each look.task.left_out as x, i (i)}
+          <li>{x.what}{#if x.why} · {x.why}{/if}{#if x.lines} <span class="note">{at(x.lines)}</span>{/if}</li>
+        {/each}
+      </ul></dd></div>
+    {/if}
   </dl>
   {@render steps(look.steps, sample?.steps, "")}
 </div>
 
 {#snippet steps(list: OwnTaskLookStep[], came: OwnTaskSampleStep[] | undefined, before: string)}
-  <ol>
+  <ol class="steplist">
     {#each list as s, n (n)}
       <li>
+        <Slab state={s.off ? "dim" : s.known ? "done" : "wait"} />
+        <div class="step">
         <div class="head">
           <strong>{before}{n + 1}. {s.title}</strong>
-          <span class="note">{#if s.systems.length}{s.systems.join(", ")} · {/if}<Dot state={s.changes ? "warn" : "ok"} />{s.changes ? t("Makes a change") : t("Only looks")}</span>
+          {#if s.lines}<span class="note">{at(s.lines)}</span>{/if}
+          <span class="note">{#if s.systems.length}{s.systems.join(", ")} · {/if}{s.changes ? t("Makes a change") : t("Only looks")}</span>
         </div>
         {#if !s.known}<p class="note">{t("Its integration is not here, so this is the name the file gives.")}</p>{/if}
         {#if s.optional}<p class="note">{s.off ? t("Left out, unless you turn it on") : t("Can be left out")}</p>{/if}
@@ -72,28 +84,27 @@
           {/if}
         {/if}
         {#if s.steps?.length}{@render steps(s.steps, came?.[n]?.steps, `${before}${n + 1}.`)}{/if}
+        </div>
       </li>
     {/each}
   </ol>
 {/snippet}
 
 <style>
+  .step{grid-column:2/-1;min-width:0;display:flex;flex-direction:column;gap:5px}
+  .step > .steplist{margin-top:8px}
   .look{display:flex;flex-direction:column;gap:16px}
-  ol{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:14px}
-  ol > li{display:flex;flex-direction:column;gap:8px;padding:16px 18px}
-  ol > li + li{border-top:1px solid var(--border)}
-  .head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px}
-  .head strong{font-weight:600}
-  .head .note{display:inline-flex;align-items:center;gap:8px}
-  .note{color:var(--text-2);font-size:14px}
-  dl{display:flex;flex-direction:column;gap:6px;margin:0}
-  dl > div{display:grid;grid-template-columns:minmax(110px,200px) 1fr;gap:4px 16px}
-  dt{color:var(--text-2);font-size:15px;overflow-wrap:anywhere}
+  .head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
+  .head strong{font-weight:500}
+  .note{color:var(--t2);font-size:var(--f-2)}
+  dl{display:flex;flex-direction:column;gap:4px;margin:0}
+  dl > div{display:grid;grid-template-columns:minmax(110px,200px) 1fr;gap:4px 12px}
+  dt{color:var(--t3);overflow-wrap:anywhere}
   dd{margin:0;overflow-wrap:anywhere}
   .value{white-space:pre-wrap}
   .each{display:flex;flex-direction:column;gap:2px}
-  code{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
-  .came{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}
-  .parts{padding-left:18px;list-style:disc}
+  code{white-space:pre-wrap;overflow-wrap:anywhere}
+  .came{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:var(--r);background:var(--btn)}
+  .parts{padding-left:12px;list-style:disc}
   @media (max-width:640px){dl > div{grid-template-columns:1fr}}
 </style>

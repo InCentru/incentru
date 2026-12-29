@@ -55,7 +55,7 @@ func TestPeopleWhoLeftAndStillHaveAccessAreFound(t *testing.T) {
 	webAda.ID, webMei.ID, webMei.NotKnown = "10", "11", []string{"off"}
 
 	list("web", true, webAda, webMei)
-	if got := w.e.resolve(ref); len(got) != 0 {
+	if got := w.e.resolve(t.Context(), ref); len(got) != 0 {
 		t.Fatalf("offered with no main list of people: %+v", got)
 	}
 	list("dir", true, ada)
@@ -64,8 +64,8 @@ func TestPeopleWhoLeftAndStillHaveAccessAreFound(t *testing.T) {
 	at := w.clock()
 	look := func() string {
 		t.Helper()
-		fs, ok := w.e.check(context.Background(), ref, w.e.view(at), &Run{})
-		fresh, over := w.e.openAndOver(r, fs, ok, nil, at)
+		fs, ok := w.e.check(context.Background(), ref, w.e.view(t.Context(), at), &Run{})
+		fresh, over := w.e.openAndOver(t.Context(), r, fs, ok, nil, at)
 		at = at.Add(time.Hour)
 		var out []string
 		for _, f := range fresh {
@@ -73,10 +73,10 @@ func TestPeopleWhoLeftAndStillHaveAccessAreFound(t *testing.T) {
 			if strings.Contains(string(raw), "Mei Chen") || strings.Contains(string(raw), "mei@example.org") {
 				t.Errorf("a finding holds a name: %s", raw)
 			}
-			out = append(out, fmt.Sprintf("new: %s %v", w.e.Says("en", f.Finding), f.Items))
+			out = append(out, fmt.Sprintf("new: %s %v", w.e.Says(t.Context(), "en", f.Finding), f.Items))
 		}
 		for _, f := range over {
-			out = append(out, w.e.Says("en", f.Finding))
+			out = append(out, w.e.Says(t.Context(), "en", f.Finding))
 		}
 		return strings.Join(out, " | ")
 	}

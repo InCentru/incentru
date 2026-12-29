@@ -238,7 +238,7 @@ func TestPlanShowsChangesAndTheRunDoesExactlyThem(t *testing.T) {
 	if n != 3 {
 		t.Fatalf("activity: %+v", f.entries)
 	}
-	if _, err := e.Cancel(r.ID); err != nil {
+	if _, err := e.Cancel(t.Context(), r.ID); err != nil {
 		t.Fatal(err)
 	}
 	f.calls = nil

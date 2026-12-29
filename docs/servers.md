@@ -57,7 +57,7 @@ In the app on your computer, open **Settings**, **Server and team**, **Connect t
 
 A server found on the network only fills in the address. The code still proves which server answers, so another machine that claims the server's name can't pair in its place. A server listening only on a loopback address is never listed.
 
-The app then has a switch at the top of the rail. Switch to the server to see its Home, Find, Tasks, Systems, Routines and Activity, including the changes waiting for approval. What you do there runs on the server. The real values appear only in the app, never on the server's terminal, and the AI never sees them. When a routine on the server waits for approval, the app tells you. The server itself can tell you by email, in a chat or on your phone: see [How to reach you](routines.md#how-to-reach-you).
+The app then has a switch at the top of the rail. Switch to the server to see its Tasks, Waiting for you, Activity and Systems. What you do there runs on the server. The real values appear only in the app, never on the server's terminal, and the AI never sees them. When a routine on the server waits for approval, the app tells you. The server itself can tell you by email, in a chat or on your phone: see [How to reach you](routines.md#how-to-reach-you).
 
 To see and remove paired apps:
 
@@ -93,13 +93,20 @@ Signing in to a system with one button works from a paired app too. The system's
 
 A WordPress site sends a password instead of a code, so that password passes through the app's computer on its way to the server. The app hands it on once, only to the server that started the sign-in, and keeps nothing. A Nextcloud gives its password to the server directly, and the app may be open on any computer. See [Signing in with one button](security-model.md#signing-in-with-one-button).
 
+### Apps of different people
+
+In an organisation with [rules about who may do what](rules.md), each paired app belongs to a person. It shows only the
+systems, tasks, runs and routines that person may use, and the server refuses anything else it asks. Only an administrator's
+app can add systems or change the server's settings. An app the rules don't name shows one page that says so. An app
+paired with `--approve-only` stays as narrow as it is: it decides only on changes its person may give the OK for.
+
 ### Links from an AI tool on the server
 
 An AI tool that runs `incentru mcp` on the server's own folder gives links to the paired app, because an address on the
 server would open nothing on your computer:
 
 ```
-incentru://on/abcdefgh234567ab/approvals/k3m9p2xq (in the InCentru app: switch to the server office-server, then Activity, Waiting for you)
+incentru://on/abcdefgh234567ab/approvals/k3m9p2xq (in the InCentru app: switch to the server office-server, then Waiting for you)
 ```
 
 The link opens the app on your computer, which shows that server at that page. It names the server by the start of its

@@ -81,6 +81,10 @@ func NewOwnMatcher(words []Word) *OwnMatcher {
 // which may be nil, gives where text holds other details that the caller hides afterwards, as the
 // start and end of each; email addresses are known here.
 func (m *OwnMatcher) Replace(text string, details func(text string) [][]int, with func(Word) string) string {
+	return m.replace(text, details, func(w Word, _, _ int) string { return with(w) })
+}
+
+func (m *OwnMatcher) replace(text string, details func(string) [][]int, with func(Word, int, int) string) string {
 	if m == nil || len(m.first) == 0 {
 		return text
 	}
@@ -110,7 +114,7 @@ func (m *OwnMatcher) Replace(text string, details func(text string) [][]int, wit
 		if prev, _ := utf8.DecodeLastRuneInString(text[:i]); i == last || !wordRune(prev) || !wordRune(r) {
 			if w, n := m.at(text[i:]); n > 0 && !inDetail(i, i+n) {
 				b.WriteString(text[last:i])
-				b.WriteString(with(w))
+				b.WriteString(with(w, i, i+n))
 				i += n
 				last = i
 				continue

@@ -95,6 +95,9 @@ func (m *Module) Texts() []string {
 	for _, w := range m.Watches {
 		add(w.Title, w.Says)
 	}
+	for _, s := range m.ScriptSigns {
+		add(s.Is)
+	}
 	if r := m.Recognise; r != nil {
 		add(r.Is, r.With)
 	}

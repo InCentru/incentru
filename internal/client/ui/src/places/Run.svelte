@@ -11,11 +11,12 @@
   import { app, toast } from "../lib/store.svelte";
   import type { OwnTask, TaskRun, TaskUndo, UndoThings } from "../lib/types";
   import { when } from "../lib/when";
+  import { keeps } from "../lib/target.svelte";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
-  import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import LeftOut from "../parts/LeftOut.svelte";
   import MadePasswords from "../parts/MadePasswords.svelte";
   import RunSteps from "../parts/RunSteps.svelte";
   import RunThings from "../parts/RunThings.svelte";
@@ -48,7 +49,7 @@
   }
   function follow() {
     clearTimeout(timer);
-    if (run && !over(run) && run.state !== "scheduled") timer = setTimeout(read, run.state === "waiting" || run.state === "paused" ? 5000 : 1500);
+    if (run && !over(run) && run.state !== "scheduled") timer = setTimeout(read, ["waiting", "paused", "asked"].includes(run.state) ? 5000 : 1500);
   }
   onMount(read);
   onDestroy(() => clearTimeout(timer));
@@ -103,7 +104,6 @@
   }
 </script>
 
-<a class="back" href="#tasks"><Icon name="back" size={18} />{t("All tasks")}</a>
 
 {#if run}
   <PageHeader title={run.title} line={run.summary} />
@@ -115,10 +115,12 @@
     {#if run.finished}<div><dt>{t("Finished")}</dt><dd>{at(run.finished)}</dd></div>{/if}
   </dl>
   {#if run.late}<p class="quiet">{t("It started later than planned, because incentru wasn't running at the time.")}</p>{/if}
+  {#if run.waits_for}<p class="quiet">{t("It starts after an OK from: {who}.", { who: run.waits_for })}</p>{/if}
+  {#if run.why && !goesThrough}<p class="quiet">{run.why}</p>{/if}
   {#if error}<ErrorBox text={error} />{/if}
 
   {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
-  {#each run.cut || [] as c, i (i)}<p class="problem"><Dot state="warn" />{c}</p>{/each}
+  <LeftOut of={run} />
   {#if goesThrough}<RunThings {run} bind:undo={undoThings} onrun={(r) => { run = r; follow(); }} />{/if}
   <RunSteps systems={run.systems} onundo={run.can_undo && !goesThrough ? (s) => askUndo([s]) : undefined}
     onundothings={over(run) || run.state === "paused" ? (what) => (undoThings = what) : undefined} />
@@ -141,10 +143,10 @@
 
   <div class="buttons">
     {#if run.can_undo && !undo && !goesThrough}<Button disabled={busy} onclick={() => askUndo()}>{t("Undo all")}</Button>{/if}
-    {#if run.state === "scheduled"}<Button disabled={busy} onclick={cancel}>{t("Don't run it")}</Button>{/if}
+    {#if run.state === "scheduled" || run.state === "asked"}<Button disabled={busy} onclick={cancel}>{t("Don't run it")}</Button>{/if}
     {#if run.task}<Button href={"#task/" + encodeURIComponent(run.task)}>{t("Run it again")}</Button>{/if}
-    {#if run.task?.startsWith("written:")}<Button href={to("own-task", run.task)}>{t("Save it as your task")}</Button>
-    {:else if run.task && over(run) && !ownId(run.task)}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
+    {#if run.task?.startsWith("written:") && keeps()}<Button href={to("own-task", run.task)}>{t("Save it as your task")}</Button>
+    {:else if run.task && over(run) && !ownId(run.task) && keeps()}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
   </div>
 {:else if error}
   <PageHeader title={t("This run is not here")} line={t("Runs are kept for 30 days.")} />
@@ -152,12 +154,8 @@
 {/if}
 
 <style>
-  .problem{display:flex;align-items:center;gap:8px;color:var(--text-2);font-size:14px}
-  .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;color:var(--text-2);font-size:15px;text-decoration:none}
-  .back:hover{color:var(--text)}
-  .facts{display:grid;gap:10px 32px;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));margin:0}
-  .facts div{display:flex;flex-direction:column;gap:2px}
-  dt{color:var(--text-2);font-size:14px}
-  dd{display:flex;align-items:center;gap:8px;margin:0}
-  .confirm{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2)}
+  .facts{display:flex;flex-wrap:wrap;gap:8px 32px}
+  .facts div{display:flex;flex-direction:column}
+  dt{color:var(--t3);font-size:var(--f-2)}
+  dd{display:flex;align-items:center;gap:6px}
 </style>

@@ -2,7 +2,7 @@
 
 ![Who has access: someone who left Example Org and still has an account on its website](images/app-access.png)
 
-**Find**, then **Who has access**, shows everyone's accounts side by side: a row for each person, a
+**Systems**, then **Who has access**, shows everyone's accounts side by side: a row for each person, a
 column for each system. In each place it says whether the account is on, whether it is an
 administrator and through which group or role, whether it signs in with a second step, and the
 last sign-in. What a system does not say is shown as **not known**, never as "no". What it says of

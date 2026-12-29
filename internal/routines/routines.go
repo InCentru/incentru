@@ -32,6 +32,7 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -132,6 +133,12 @@ type Run struct {
 	Summary bool `json:"summary,omitempty"`
 	// Waiting is what the run does once the person says OK.
 	Waiting *waiting `json:"waiting,omitempty"`
+	// After is what the run does once the task it started is done.
+	After *after `json:"after,omitempty"`
+	// ResultOf is the task run a result of the routine is of, and checked the check of a task that only
+	// read, in its place.
+	ResultOf string `json:"result_of,omitempty"`
+	checked  *tasks.Run
 }
 
 // waiting is a run's task that waits for the person's OK, and what comes after it. It is
@@ -147,6 +154,8 @@ type waiting struct {
 	// was told of before the task is not told again after it.
 	Keys  [][]string `json:"keys,omitempty"`
 	Lasts []bool     `json:"lasts,omitempty"`
+	// Stopped says the task waits because it would change more than its rules allow.
+	Stopped bool `json:"stopped,omitempty"`
 }
 
 // Conn is a connection routines may use.
@@ -173,6 +182,8 @@ type Config struct {
 	Index func() *index.Store
 	// Approvals keeps the changes that wait for the person's OK.
 	Approvals *approval.Store
+	// Rules are the rules about who may do what.
+	Rules *rules.Source
 	// AskAlways says the owner's locks ask for an OK on every change.
 	AskAlways func() bool
 	// Notify, when set, shows the person a notification on this computer.
@@ -191,6 +202,9 @@ type Config struct {
 	Activity func(activity.Entry)
 	// Mask replaces people's details in a value with stand-ins, the way AI tools get it.
 	Mask func(v any) any
+	// Visible says AI tools get every value at the path in what an action of a connection gives, by the
+	// connection's id. Without it none counts as such.
+	Visible func(conn, path string, number bool) bool
 	// Lang is the person's language.
 	Lang func() string
 	Now  func() time.Time
@@ -236,7 +250,9 @@ func New(cfg Config) *Engine {
 // Item is a routine as lists show it.
 type Item struct {
 	contract.Routine
-	On bool `json:"on"`
+	// Owner is who turned it on.
+	Owner rules.Caller `json:"-"`
+	On    bool         `json:"on"`
 	// File is the file it is written in, when it is; Problem says why it cannot run.
 	File    string `json:"file,omitempty"`
 	Problem string `json:"problem,omitempty"`
@@ -248,6 +264,30 @@ type Item struct {
 	Unseen string `json:"unseen,omitempty"`
 	// Checked is when a routine that also tells what is over last looked and nothing was wrong.
 	Checked time.Time `json:"checked,omitzero"`
+}
+
+// noOwner is why a routine doesn't run that nobody the rules know turned on.
+const noOwner = "it isn't known whose routine this is, and here everything runs for somebody: turn it off and on again to make it yours"
+
+// owned returns ctx for the work of a routine of owner. ok is false when there are rules and it isn't
+// known who the owner is.
+func (e *Engine) owned(ctx context.Context, owner rules.Caller) (_ context.Context, ok bool) {
+	set := e.cfg.Rules.Current()
+	if set == nil {
+		return ctx, true
+	}
+	owner = set.Asker(owner)
+	return rules.For(ctx, owner), owner != (rules.Caller{})
+}
+
+// asOwner returns ctx for the work of the routine id.
+func (e *Engine) asOwner(ctx context.Context, id string) context.Context {
+	st, err := e.st.state()
+	if err != nil {
+		return rules.As(ctx, "") // nobody may do anything
+	}
+	ctx, _ = e.owned(ctx, st.of(id).Owner)
+	return ctx
 }
 
 // List is every routine: those made in the app, then those written as files.
@@ -263,11 +303,14 @@ func (e *Engine) List() ([]Item, error) {
 	var out []Item
 	add := func(r contract.Routine, file, problem string) {
 		s := st.of(r.ID)
-		it := Item{Routine: r, On: !s.Off && problem == "", File: file, Problem: problem, Ask: e.asks(r), Next: s.Next}
+		if _, ok := e.owned(context.Background(), s.Owner); !ok && problem == "" && !s.Off {
+			problem = noOwner
+		}
+		it := Item{Routine: r, Owner: s.Owner, On: !s.Off && problem == "", File: file, Problem: problem, Ask: e.asks(r), Next: s.Next}
 		if s.Last != "" {
 			it.Last, _ = e.st.run(s.Last)
 			if it.Last != nil {
-				it.Last.Waiting = nil
+				it.Last.Waiting, it.Last.After = nil, nil
 			}
 		}
 		if s.Told != "" && e.st.hasRun(s.Told) {
@@ -325,7 +368,7 @@ func (e *Engine) Unseen() ([]*Run, error) {
 		if err != nil {
 			continue
 		}
-		r.Waiting = nil
+		r.Waiting, r.After = nil, nil
 		// What is over already is not shown as if it still were so.
 		if open := st.of(it.ID).Open; len(open) > 0 {
 			r.Found = stillOpen(open)
@@ -334,6 +377,15 @@ func (e *Engine) Unseen() ([]*Run, error) {
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Started.After(out[j].Started) })
 	return out, nil
+}
+
+// Owner is who turned the routine id on; nobody for one that is gone.
+func (e *Engine) Owner(id string) rules.Caller {
+	st, err := e.st.state()
+	if err != nil {
+		return rules.Caller{}
+	}
+	return st.of(id).Owner
 }
 
 // Seen marks the run's findings as seen. A run already seen, or replaced by a newer one,
@@ -359,11 +411,14 @@ func (e *Engine) asks(r contract.Routine) bool {
 
 // Save keeps a routine made in the app, new or changed, and turns a new one on. A routine
 // without an id gets one from its name.
-func (e *Engine) Save(r contract.Routine) (contract.Routine, error) {
+func (e *Engine) Save(ctx context.Context, r contract.Routine) (contract.Routine, error) {
 	if r.ID == "" {
 		r.ID = idFrom(r.Name)
 	}
 	if err := Check(r); err != nil {
+		return r, err
+	}
+	if err := e.CheckBrake(ctx, r); err != nil {
 		return r, err
 	}
 	for _, f := range e.st.fromFiles() {
@@ -390,14 +445,14 @@ func (e *Engine) Save(r contract.Routine) (contract.Routine, error) {
 			*s = state{}
 			turnOn(s, now)
 		}
-		s.Next = time.Time{}
+		s.Next, s.Owner = time.Time{}, rules.From(ctx)
 		return nil
 	})
 }
 
 // Add keeps a routine brought from another computer, under its own id, on or off as given; on, it
 // starts from now. A routine with that id that is here already is ErrHere.
-func (e *Engine) Add(r contract.Routine, on bool) error {
+func (e *Engine) Add(ctx context.Context, r contract.Routine, on bool) error {
 	if err := Check(r); err != nil {
 		return err
 	}
@@ -422,7 +477,7 @@ func (e *Engine) Add(r contract.Routine, on bool) error {
 			return err
 		}
 		s := f.of(r.ID)
-		*s = state{}
+		*s = state{Owner: rules.From(ctx)}
 		turnOn(s, now)
 		s.Off = !on
 		return nil
@@ -430,7 +485,7 @@ func (e *Engine) Add(r contract.Routine, on bool) error {
 }
 
 // FromReady turns a ready-made routine on with the inputs: it becomes a routine of its own.
-func (e *Engine) FromReady(key string, inputs map[string]any) (contract.Routine, error) {
+func (e *Engine) FromReady(ctx context.Context, key string, inputs map[string]any) (contract.Routine, error) {
 	rr := contract.ReadyRoutineByKey(key)
 	if rr == nil {
 		return contract.Routine{}, fmt.Errorf("ready-made routine %q: %w", key, ErrNotFound)
@@ -455,7 +510,7 @@ func (e *Engine) FromReady(key string, inputs map[string]any) (contract.Routine,
 			r.AskFirst = it.AskFirst
 		}
 	}
-	return e.Save(r)
+	return e.Save(ctx, r)
 }
 
 // Delete removes a routine made in the app.
@@ -486,7 +541,7 @@ func (e *Engine) Delete(id string) error {
 
 // SetOn turns a routine on or off. One turned on starts from now: it does not make up for
 // the times it was off.
-func (e *Engine) SetOn(id string, on bool) error {
+func (e *Engine) SetOn(ctx context.Context, id string, on bool) error {
 	if _, err := e.Get(id); err != nil {
 		return err
 	}
@@ -496,9 +551,12 @@ func (e *Engine) SetOn(id string, on bool) error {
 		if on && s.Off {
 			turnOn(s, now)
 		}
+		if on {
+			s.Owner = rules.From(ctx)
+		}
 		s.Off = !on
 		if !on && len(s.Open) > 0 {
-			// Nothing would take what is open off Home once it is over.
+			// Nothing would take what is open off Waiting for you once it is over.
 			s.Told = ""
 		}
 		return nil
@@ -516,7 +574,7 @@ func (e *Engine) Runs(id string) []*Run {
 	var out []*Run
 	for _, r := range e.st.runs(e.cfg.Now()) {
 		if id == "" || r.Routine == id {
-			r.Waiting = nil
+			r.Waiting, r.After = nil, nil
 			out = append(out, r)
 		}
 	}
@@ -529,8 +587,17 @@ func (e *Engine) Run(id string) (*Run, error) {
 	if err != nil {
 		return nil, err
 	}
-	r.Waiting = nil
+	r.Waiting, r.After = nil, nil
 	return r, nil
+}
+
+// StoppedTask is the task that stopped the run with the id, which waits for a person's OK, or "".
+func (e *Engine) StoppedTask(id string) string {
+	r, err := e.st.run(id)
+	if err != nil || r.Waiting == nil || !r.Waiting.Stopped {
+		return ""
+	}
+	return r.Waiting.Task
 }
 
 // idFrom makes a routine id from a name.
@@ -618,14 +685,14 @@ func Check(r contract.Routine) error {
 			return fmt.Errorf("do %d: %w", i+1, err)
 		}
 		n := 0
-		for _, set := range []bool{d.Check != nil, d.Tell != nil, d.Task != nil, d.List != nil, d.Review != nil, d.CheckUp != nil, d.Reports != nil} {
+		for _, set := range []bool{d.Check != nil, d.Tell != nil, d.Task != nil, d.List != nil, d.Review != nil, d.CheckUp != nil, d.Reports != nil, d.Result != nil} {
 			if set {
 				n++
 			}
 		}
 		where := fmt.Sprintf("do %d", i+1)
 		if n != 1 {
-			return fmt.Errorf("%s: give exactly one of check, tell, task, list, review, check_up and reports", where)
+			return fmt.Errorf("%s: give exactly one of check, tell, task, list, review, check_up, reports and result", where)
 		}
 		switch {
 		case d.Check != nil && len(d.Check.Watches) == 0:
@@ -646,6 +713,13 @@ func Check(r contract.Routine) error {
 					return err
 				}
 			}
+			if err := contract.CheckOwnStops(d.Task.StopIf, true); err != nil {
+				return fmt.Errorf("%s: %w", where, err)
+			}
+		case d.Result != nil:
+			if err := checkResult(r.Do[:i], *d.Result); err != nil {
+				return fmt.Errorf("%s: %w", where, err)
+			}
 		case d.Review != nil && d.Review.Filter != "" && !slices.Contains(access.Filters, d.Review.Filter):
 			return fmt.Errorf("%s: a review's filter is one of %s", where, strings.Join(access.Filters, ", "))
 		case d.Reports != nil && d.Reports.Report != "" && !contract.IsReport(strings.TrimPrefix(d.Reports.Report, tasks.PrefixRecipe)):
@@ -655,6 +729,22 @@ func Check(r contract.Routine) error {
 		case d.List != nil && !ValidID(d.List.Name):
 			return fmt.Errorf("%s: a list's name is lower-case letters, digits, - and _", where)
 		}
+	}
+	return nil
+}
+
+func checkResult(before []contract.Do, d contract.DoResult) error {
+	switch {
+	case !slices.ContainsFunc(before, func(x contract.Do) bool { return x.Task != nil }):
+		return errors.New("a result comes after the task it is of")
+	case d.Save == "" && !d.Email:
+		return errors.New("a result has a name to save it by, or email, or both")
+	case d.Save != "" && !ValidID(d.Save):
+		return errors.New("the name a result is saved by is lower-case letters, digits, - and _")
+	case d.Format != "" && d.Format != "csv" && d.Format != "xlsx":
+		return errors.New("a result's format is csv or xlsx")
+	case len(d.To) > 0 && !d.Email:
+		return errors.New("a result with to has email too")
 	}
 	return nil
 }

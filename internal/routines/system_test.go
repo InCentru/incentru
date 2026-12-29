@@ -19,13 +19,13 @@ func systemWorld(t *testing.T, now time.Time) (*world, func(key string, on bool)
 	t.Helper()
 	people := `{"kind":"person","label":"People","action":"list_orders","rows":"out.people","fields":{"id":"row.id","title":"row.name"}},`
 	w := newWorldWith(t, now, strings.Replace(shopModule, `"index":{"kinds":[`, `"index":{"kinds":[`+people, 1))
-	conns, _ := w.tasks.Conns()
+	conns, _ := w.tasks.Conns(t.Context())
 	conn := conns[0]
 	w.tasks = tasks.New(tasks.Config{Conns: func() ([]tasks.Conn, error) { return []tasks.Conn{conn}, nil }, Run: w.run, Now: w.clock})
 	w.e.cfg.Tasks = w.tasks
 	return w, func(key string, on bool) []SystemWatch {
 		t.Helper()
-		err := w.e.SetSystemWatch("c1", key, "Watching Example Shop", on, func(off bool) error {
+		err := w.e.SetSystemWatch(t.Context(), "c1", key, "Watching Example Shop", on, func(off bool) error {
 			conn.WatchOff = slices.DeleteFunc(slices.Clone(conn.WatchOff), func(k string) bool { return k == key })
 			if off {
 				conn.WatchOff = append(conn.WatchOff, key)
@@ -35,7 +35,7 @@ func systemWorld(t *testing.T, now time.Time) (*world, func(key string, on bool)
 		if err != nil {
 			t.Fatal(err)
 		}
-		ws, err := w.e.SystemWatches("c1")
+		ws, err := w.e.SystemWatches(t.Context(), "c1")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -63,7 +63,7 @@ func TestAWatchTurnedOnForASystemLooksAndSaysWhen(t *testing.T) {
 		t.Fatalf("another one is on too: %+v", x)
 	}
 	w.tick()
-	ws, err := w.e.SystemWatches("c1")
+	ws, err := w.e.SystemWatches(t.Context(), "c1")
 	if err != nil || !watchOf(t, ws, "not_shipped").Last.Equal(now) || len(w.notes) != 1 {
 		t.Fatalf("looked: %+v %v, told %d", ws, err, len(w.notes))
 	}
@@ -88,7 +88,7 @@ func TestTheRoutineOfASystemKeepsWhatThePersonChanged(t *testing.T) {
 	}
 	r := it.Routine
 	r.Name, r.When.Found.Every, r.Do = "Shop", "2h", []contract.Do{{Tell: &contract.DoTell{Here: true, Email: true}}}
-	if _, err := w.e.Save(r); err != nil {
+	if _, err := w.e.Save(t.Context(), r); err != nil {
 		t.Fatal(err)
 	}
 	for _, on := range []bool{true, false} {
@@ -127,16 +127,16 @@ func TestAWatchTurnedOffForASystemIsLeftOutOfEveryRoutine(t *testing.T) {
 		{Found: &contract.WhenFound{Watches: []string{"orders_not_shipped"}}},
 		{Change: &contract.WhenChange{Watch: "paid_order"}},
 	} {
-		if _, err := w.e.Save(contract.Routine{Name: "R" + strings.Join(watchRefs(contract.Routine{When: when}), ""), When: when, Do: tell}); err != nil {
+		if _, err := w.e.Save(t.Context(), contract.Routine{Name: "R" + strings.Join(watchRefs(contract.Routine{When: when}), ""), When: when, Do: tell}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := w.e.Save(contract.Routine{Name: "Morning", When: contract.When{Schedule: &contract.Schedule{Every: "day", At: "08:00"}},
+	if _, err := w.e.Save(t.Context(), contract.Routine{Name: "Morning", When: contract.When{Schedule: &contract.Schedule{Every: "day", At: "08:00"}},
 		Do: append([]contract.Do{{Check: &contract.DoCheck{Watches: []string{"c1:not_shipped", "paid_order"}}}}, tell...)}); err != nil {
 		t.Fatal(err)
 	}
 	for _, key := range []string{"not_shipped", "paid"} {
-		ws, _ := w.e.SystemWatches("c1")
+		ws, _ := w.e.SystemWatches(t.Context(), "c1")
 		if !watchOf(t, ws, key).On {
 			t.Fatalf("%s is not on", key)
 		}
@@ -163,7 +163,7 @@ func TestNewAdminsAreWatchedForOneSystem(t *testing.T) {
 	ev := index.Event{Conn: "c1", Kind: index.AdminGiven, Item: index.EventItem{Kind: index.KindPerson, ID: "7"}}
 	hits := func(ref string) int {
 		n := 0
-		for _, x := range w.e.resolve([]string{ref}) {
+		for _, x := range w.e.resolve(t.Context(), []string{ref}) {
 			if x.matches(ev, map[string]any{}, "") {
 				n++
 			}
@@ -174,7 +174,7 @@ func TestNewAdminsAreWatchedForOneSystem(t *testing.T) {
 		t.Fatalf("on: %+v, %d hits", x, hits("c1:new_admins"))
 	}
 	set(NewAdmins, false)
-	if _, err := w.e.Save(contract.Routine{Name: "Admins", When: contract.When{Found: &contract.WhenFound{Watches: []string{"new_admin"}}},
+	if _, err := w.e.Save(t.Context(), contract.Routine{Name: "Admins", When: contract.When{Found: &contract.WhenFound{Watches: []string{"new_admin"}}},
 		Do: []contract.Do{{Tell: &contract.DoTell{Here: true}}}}); err != nil {
 		t.Fatal(err)
 	}

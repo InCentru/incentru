@@ -23,8 +23,9 @@ type TaskOps interface {
 	// PreviewTask works out every change the task makes with the person's choices, and changes
 	// nothing. A task that only reads returns its results.
 	PreviewTask(ctx context.Context, id string, req TaskRequest) (TaskPlan, error)
-	// RunTask runs a previewed plan exactly as shown: now, or at at when it is later.
-	RunTask(ctx context.Context, plan string, at time.Time) (TaskRun, error)
+	// RunTask runs a previewed plan exactly as shown: now, or at at when it is later. overBrake says
+	// the person saw that it changes more than its rules allow, and wants it all the same.
+	RunTask(ctx context.Context, plan string, at time.Time, overBrake bool) (TaskRun, error)
 	// SuggestTask works out a login and an address for the new person in the inputs, for a form
 	// that suggests them, and says where those the person typed are taken.
 	SuggestTask(ctx context.Context, id string, inputs map[string]any) (TaskSuggestion, error)
@@ -148,6 +149,11 @@ type TaskForm struct {
 	Lists []TaskList `json:"lists,omitempty"`
 	// Look says all a task an AI tool wrote does.
 	Look *OwnTaskLook `json:"look,omitempty"`
+	// Tables are the tables the task reads before its first step, Through says it goes through a list,
+	// and FailedLast is how many of its things did not work the last time.
+	Tables     []TaskTable `json:"tables,omitempty"`
+	Through    bool        `json:"through,omitempty"`
+	FailedLast int         `json:"failed_last,omitempty"`
 }
 
 // TaskList is a task that can run for every row of a spreadsheet, and its system.
@@ -165,6 +171,10 @@ type TaskOutput struct {
 	List      string `json:"list,omitempty"`
 	ListLabel string `json:"list_label,omitempty"`
 	Field     string `json:"field,omitempty"`
+	// YesNo says the value is yes or no. Fact is the input of the action that has to ask for the
+	// value by its name, the last one in Path.
+	YesNo bool   `json:"yes_no,omitempty"`
+	Fact  string `json:"fact,omitempty"`
 }
 
 // TaskSuggestion is a login and an address nobody has yet, "" when nothing can be suggested.
@@ -276,6 +286,23 @@ type TaskRequest struct {
 	// meantime is out. Client is the id of the client whose systems it runs on.
 	Only   []string `json:"only,omitzero"`
 	Client string   `json:"client,omitempty"`
+	// Tables are the rows given for the task's tables, by their keys, and Pick takes only some of the
+	// things its lists have.
+	Tables map[string]TaskTableGiven `json:"tables,omitempty"`
+	Pick   *TaskPick                 `json:"pick,omitempty"`
+}
+
+// TaskTableGiven is what ReadTable read for a table, with the table's column for each of its columns, or
+// "" for one that is not used.
+type TaskTableGiven struct {
+	Draft string            `json:"draft"`
+	Match map[string]string `json:"match,omitempty"`
+}
+
+// TaskPick takes the first things only, or those that did not work the last time.
+type TaskPick struct {
+	First      int  `json:"first,omitempty"`
+	FailedLast bool `json:"failed_last,omitempty"`
 }
 
 // TaskFor is one of several people a task runs for. Systems limits it to these systems; without
@@ -302,9 +329,14 @@ type TaskPlan struct {
 	Systems []TaskSystemView `json:"systems"`
 	// Blocked says why some steps cannot run on this computer; the plan cannot run then.
 	Blocked []string `json:"blocked,omitempty"`
+	// Brake says the plan changes more than the task's rules allow, and how much: it then runs only
+	// with over_brake.
+	Brake string `json:"brake,omitempty"`
 	// Cut says which steps go through only the first items of a longer list.
-	Cut     []string    `json:"cut,omitempty"`
-	Results []TaskShown `json:"results,omitempty"`
+	Cut []string `json:"cut,omitempty"`
+	// NotKnown says how many things were left out because a fact about them is not known.
+	NotKnown []string    `json:"not_known,omitempty"`
+	Results  []TaskShown `json:"results,omitempty"`
 	// Page is the report's page, for a report with a period: figures compared with the period
 	// before.
 	Page *ReportPage `json:"page,omitempty"`
@@ -396,6 +428,8 @@ type TaskRun struct {
 	// Failed says a step failed, also while the state is still "waiting" for other steps.
 	Failed  bool   `json:"failed,omitempty"`
 	Summary string `json:"summary"`
+	// WaitsFor names who has to give their OK before the run starts, while its state is "asked".
+	WaitsFor string `json:"waits_for,omitempty"`
 	// Why says why the run is paused, and CanStop that it can stop between two things of a list.
 	Why     string `json:"why,omitempty"`
 	CanStop bool   `json:"can_stop,omitempty"`
@@ -409,9 +443,11 @@ type TaskRun struct {
 	Late     bool             `json:"late,omitempty"`
 	Systems  []TaskSystemView `json:"systems"`
 	// Cut says which steps go through only the first items of a longer list.
-	Cut     []string    `json:"cut,omitempty"`
-	Results []TaskShown `json:"results,omitempty"`
-	CanUndo bool        `json:"can_undo"`
+	Cut []string `json:"cut,omitempty"`
+	// NotKnown says how many things were left out because a fact about them is not known.
+	NotKnown []string    `json:"not_known,omitempty"`
+	Results  []TaskShown `json:"results,omitempty"`
+	CanUndo  bool        `json:"can_undo"`
 	// About are the people and things the run was given.
 	About []TaskAbout `json:"about,omitempty"`
 	// Passwords says what became of the first passwords the run made: "ready" to be shown once
@@ -460,6 +496,7 @@ type TaskUndoStep struct {
 }
 
 func (s *Server) taskRoutes(mux *http.ServeMux) {
+	s.tableRoutes(mux)
 	mux.HandleFunc("GET /api/tasks", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() ([]TaskSummary, error) { return s.ops.Tasks(r.Context(), r.URL.Query().Get("system")) }))
 	})
@@ -511,13 +548,14 @@ func (s *Server) taskRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("POST /api/tasks/run", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
-			Plan string    `json:"plan"`
-			At   time.Time `json:"at"`
+			Plan      string    `json:"plan"`
+			At        time.Time `json:"at"`
+			OverBrake bool      `json:"over_brake"`
 		}
 		if !decode(w, r, &in) {
 			return
 		}
-		answer(w, s, call(func() (TaskRun, error) { return s.ops.RunTask(r.Context(), in.Plan, in.At) }))
+		answer(w, s, call(func() (TaskRun, error) { return s.ops.RunTask(r.Context(), in.Plan, in.At, in.OverBrake) }))
 	})
 	mux.HandleFunc("GET /api/runs", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() ([]TaskRun, error) { return s.ops.TaskRuns(r.Context()) }))

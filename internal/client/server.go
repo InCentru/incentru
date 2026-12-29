@@ -457,7 +457,8 @@ func (s *Server) deviceGuard(next http.Handler) http.Handler {
 			return
 		}
 		r = r.WithContext(context.WithValue(r.Context(), scopeKey{}, scope))
-		if !checkBody(w, r) {
+		var ok bool
+		if r, ok = s.ruled(w, r); !ok || !checkBody(w, r) {
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -574,7 +575,8 @@ func (s *Server) guard(next http.Handler) http.Handler {
 				}
 				r = r.WithContext(context.WithValue(r.Context(), scopeKey{}, scope))
 			}
-			if !checkBody(w, r) {
+			var ok bool
+			if r, ok = s.ruled(w, r); !ok || !checkBody(w, r) {
 				return
 			}
 		}
@@ -612,9 +614,11 @@ func checkBody(w http.ResponseWriter, r *http.Request) bool {
 		limit = maxImportBody // a whole setup file
 	case "/api/own-tasks", "/api/own-tasks/open", "/api/own-tasks/sample":
 		limit = 4 * contract.MaxOwnTask // a task's file, as text in JSON
+	case "/api/scripts/read", "/api/scripts":
+		limit = 1 << 20
 	case "/api/copies/open":
 		limit = maxCopyFile // a file to open
-	case "/api/lists/read", "/api/sites/read":
+	case "/api/lists/read", "/api/tables/read", "/api/sites/read":
 		limit = maxListBody // a spreadsheet
 	case "/api/copies/words":
 		limit = maxWordsBody

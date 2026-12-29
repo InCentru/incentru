@@ -53,18 +53,21 @@ func buildAccess(st *index.Store, s *index.Searcher, systems []access.System) (*
 }
 
 // accessTable is who has access to what, or nil when nothing was ever indexed on this machine.
-func (o *nodeOps) accessTable() (*access.Table, *index.Cache, *index.Searcher, error) {
+func (o *nodeOps) accessTable(ctx context.Context) (*access.Table, *index.Cache, *index.Searcher, error) {
 	c, err := o.index()
 	if err != nil || c == nil {
 		return nil, nil, nil, err
 	}
-	s, err := c.Searcher(nil)
+	s, err := seenIndex(ctx, c, o.ruleSource(), o.allConns)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 	conns, err := indexConns(o.directory, o.locksFile, o.getenv)()
 	if err != nil {
 		return nil, nil, nil, err
+	}
+	if o.rulesInForce() != nil {
+		conns = slices.DeleteFunc(slices.Clone(conns), func(c index.Conn) bool { return snapOf(s, c.ID) == nil })
 	}
 	systems := accessSystems(conns)
 	key := accessKey{s, c.Store.AccessStamp(), fmt.Sprint(systems)}
@@ -96,7 +99,7 @@ func leftWords(ctx context.Context, r *access.Row, main string) string {
 func (o *nodeOps) PeopleAccess(ctx context.Context, q client.PeopleAccessQuery) (client.PeopleAccessView, error) {
 	v := client.PeopleAccessView{Systems: []client.PeopleSystem{}, Filters: []client.AccessFilter{}, Rows: []client.AccessRow{},
 		NotSaid: []client.AccessNotSaid{}, Fine: []client.AccessFine{}}
-	t, c, s, err := o.accessTable()
+	t, c, s, err := o.accessTable(ctx)
 	if err != nil || t == nil {
 		return v, err
 	}
@@ -168,8 +171,8 @@ func (o *nodeOps) PeopleAccess(ctx context.Context, q client.PeopleAccessQuery) 
 	return v, nil
 }
 
-func (o *nodeOps) SetMainList(_ context.Context, system string) error {
-	t, c, _, err := o.accessTable()
+func (o *nodeOps) SetMainList(ctx context.Context, system string) error {
+	t, c, _, err := o.accessTable(ctx)
 	if err != nil {
 		return err
 	}
@@ -186,8 +189,8 @@ func (o *nodeOps) SetMainList(_ context.Context, system string) error {
 	return client.Problemf(http.StatusNotFound, "There is no list of people from %s.", system)
 }
 
-func (o *nodeOps) SetAccessFine(_ context.Context, edit client.AccessFineEdit) error {
-	t, c, _, err := o.accessTable()
+func (o *nodeOps) SetAccessFine(ctx context.Context, edit client.AccessFineEdit) error {
+	t, c, _, err := o.accessTable(ctx)
 	if err != nil {
 		return err
 	}

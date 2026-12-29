@@ -13,13 +13,14 @@
   import { answers, app, ask, client, shownSystems, toast } from "../lib/store.svelte";
   import type { CopyFile, OwnTask, ReadyRoutine, TaskForm, TaskFormStep, TaskFormSystem, TaskPlan, TaskInput, TaskRun, TaskSuggestion, TaskUndo, UndoThings } from "../lib/types";
   import { placed } from "../lib/within";
+  import { keeps } from "../lib/target.svelte";
   import Button from "../parts/Button.svelte";
   import ChangeLines from "../parts/ChangeLines.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
-  import Icon from "../parts/Icon.svelte";
   import Input from "../parts/Input.svelte";
   import PickSystems from "../parts/PickSystems.svelte";
+  import LeftOut from "../parts/LeftOut.svelte";
   import MadePasswords from "../parts/MadePasswords.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import RunSteps from "../parts/RunSteps.svelte";
@@ -41,8 +42,8 @@
   const back = (() => {
     const [screen, name] = app.from.slice(1).split("/");
     if (screen === "find") return { href: app.from, label: t("Back to results") };
-    if (screen === "person" || screen === "thing" || screen === "home" || screen === "people" || screen === "review") return { href: app.from, label: t("Back") };
-    if (screen === "connections" && name) return { href: app.from, label: t("Back to {name}", { name: decodeURIComponent(name) }) };
+    if (screen === "person" || screen === "thing" || screen === "people" || screen === "review") return { href: app.from, label: t("Back") };
+    if (screen === "connections" && name) return { href: app.from, label: decodeURIComponent(name) };
     return { href: "#tasks", label: t("All tasks") };
   })();
   let form = $state.raw<TaskForm>();
@@ -436,10 +437,10 @@
 </script>
 
 {#snippet stopped(p: TaskPlan)}
-  {#each p.cut || [] as c, i (i)}<p class="problem"><Dot state="warn" />{c}</p>{/each}
+  <LeftOut of={p} />
   {#each p.blocked || [] as b, i (i)}<p class="problem"><Dot state="bad" />{b}</p>{/each}
   {#if notOn.length > A_FEW}
-    <details class="more">
+    <details class="fold more">
       <summary>{tn(notOn.length, "Not on {n} system", "Not on {n} systems")}</summary>
       <ul class="inner">{#each notOn as s, i (i)}<li class="quiet">{[s.for?.name, s.stage_title, s.system].filter(Boolean).join(" · ")}: {s.left_out}</li>{/each}</ul>
     </details>
@@ -478,15 +479,16 @@
   <ErrorBox text={error} />
   <div class="buttons"><Button href="#tasks">{t("All tasks")}</Button></div>
 {:else if form}
+  <PageHeader {back} title={form.title} line={form.description || (form.changes ? t("Nothing changes until you say yes.") : "")}>
+    {#if own && step === 0}<Button href={to("own-task", own)}>{t("Change this task")}</Button>{/if}
+  </PageHeader>
   <div class="top" bind:this={top}>
-    <a class="back" href={back.href}><Icon name="back" size={18} />{back.label}</a>
-    <PageHeader title={form.title} line={form.description || (form.changes ? t("Nothing changes until you say yes.") : "")} />
+    {#if !form.written && form.look && step === 0}<section class="panel"><TaskLook look={form.look} /></section>{/if}
     {#if form.written && step === 0}
       <p class="quiet">{t("Your AI tool wrote this. Save it to keep it and run it again without an AI tool.")}</p>
       {#if form.look}<section class="panel"><TaskLook look={form.look} /></section>{/if}
       <div class="buttons"><Button href={to("own-task", id)}>{t("Save it as your task")}</Button></div>
     {/if}
-    {#if own && step === 0}<div class="buttons"><Button href={to("own-task", own)}>{t("Change this task")}</Button></div>{/if}
     {#if !onePage}<Steps steps={stops.map((s) => names[s])} now={stops.indexOf(step)} />{/if}
   </div>
 
@@ -504,7 +506,7 @@
       {#if group.length}
         <div class="group">
           <h3>{tn(group.length, "For {n} person", "For {n} people")}</h3>
-          <ul>
+          <ul class="lines one">
             {#each group as p (p)}
               <li>
                 <span>{p.item.title}{#if p.systems}<span class="note">{p.systems.join(", ")}</span>{/if}</span>
@@ -527,7 +529,7 @@
         <Input {input} system={input.system || system} note={noteFor(input)} id={"in-" + input.key} task={id} place={values[input.within || ""]} onchange={() => places.changed(input.key)} bind:value={values[input.key]} />
       {/each}
       {#if moreInputs.length}
-        <details class="more" bind:open={moreOpen}>
+        <details class="fold more" bind:open={moreOpen}>
           <summary>{t("More options")}</summary>
           <div class="inner">
             {#each moreInputs as input (input.key)}
@@ -548,10 +550,11 @@
         </fieldset>
       {/if}
       <div class="buttons">
-        <Button kind="primary" size="large" type="submit" disabled={!canGoOn || busy}>
+        {#if form.for_list && !group.length && form.look?.reads}<Button kind="primary" href={to("task-list", id)}>{t("Do it for {file}", { file: form.look.reads })}</Button>{/if}
+        <Button kind="primary" type="submit" disabled={!canGoOn || busy}>
           {onePage ? (busy ? t("Looking…") : t("Show")) : chooses ? t("Next") : form.report ? t("Next: see the results") : t("Next: check the changes")}
         </Button>
-        {#if form.for_list && !group.length}<Button href={to("task-list", id)}>{t("Do it for a list")}</Button>{/if}
+        {#if form.for_list && !group.length && !form.look?.reads}<Button href={to("task-list", id)}>{t("Do it for a list")}</Button>{/if}
         {#each group.length ? [] : form.lists || [] as l (l.id)}<Button href={to("task-list", l.id)}>{t("Do it for a list in {system}", { system: l.system })}</Button>{/each}
       </div>
     </form>
@@ -610,7 +613,7 @@
       {/each}
       <div class="buttons">
         {#if !straight}<Button onclick={() => show(0)}>{t("Back")}</Button>{/if}
-        <Button kind="primary" size="large" disabled={busy || (systems.length > 1 && !ticked.length)} onclick={toCheck}>{form.report ? t("Next: see the results") : t("Next: check the changes")}</Button>
+        <Button kind="primary" disabled={busy || (systems.length > 1 && !ticked.length)} onclick={toCheck}>{form.report ? t("Next: see the results") : t("Next: check the changes")}</Button>
       </div>
     </section>
   {:else if step === 2 && plan}
@@ -640,7 +643,7 @@
         {#if plan.at}<p>{t("It runs on {when}, while incentru is open.", { when: whenText })}</p>{/if}
         {#each left as l, i (i)}<p class="quiet">{t("Left out in {system}: administrator rights ({names})", { system: l.system, names: l.names })}</p>{/each}
         {#if through.length && plan.results?.length}
-          <details class="more">
+          <details class="fold more">
             <summary>{t("What the steps before it read")}</summary>
             <div class="inner">{#each plan.results as r, i (i)}<Shown shown={r} />{/each}</div>
           </details>
@@ -660,11 +663,11 @@
         <Button onclick={() => show(chooses ? 1 : 0)}>{t("Back")}</Button>
         {#if plan.report}
           {@render keepIt(plan)}
-          <Button kind="primary" size="large" href={back.href}>{t("Done")}</Button>
+          <Button kind="primary" href={back.href}>{t("Done")}</Button>
         {:else if nothing}
           <Button href={back.href}>{t("Done")}</Button>
         {:else}
-          <Button kind="primary" size="large" disabled={busy || !!plan.blocked?.length || !plan.changes} onclick={start}>
+          <Button kind="primary" disabled={busy || !!plan.blocked?.length || !plan.changes} onclick={start}>
             {plan.at || (later && at) ? t("Schedule for {when}", { when: whenText }) : tn(plan.changes, "Make the change", "Make the {n} changes")}
           </Button>
         {/if}
@@ -675,6 +678,7 @@
     <section class="panel">
       <h2>
         {#if run.state === "scheduled"}{t("Planned for {when}.", { when: whenText || new Date(run.at || "").toLocaleString(locale()) })}
+        {:else if run.state === "asked"}{t("It waits for an OK.")}
         {:else if run.state === "running"}{t("Working on it…")}
         {:else if run.state === "paused"}{t("Paused.")}
         {:else if run.state === "undoing"}{t("Undoing it…")}
@@ -684,8 +688,9 @@
         {:else if undone?.steps?.some((s) => s.ok)}{t("Partly undone.")}
         {:else}{t("Done.")} {run.summary}{/if}
       </h2>
+      {#if run.waits_for}<p class="quiet">{t("It starts after an OK from: {who}.", { who: run.waits_for })}</p>{/if}
       {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
-      {#each run.cut || [] as c, i (i)}<p class="problem"><Dot state="warn" />{c}</p>{/each}
+      <LeftOut of={run} />
       {#if goesThrough}<RunThings {run} bind:undo={undoThings} onrun={(r) => { run = r; follow(); }} />{/if}
       <RunSteps systems={run.systems} onundothings={over(run) || run.state === "paused" ? (what) => (undoThings = what) : undefined} />
       {#if run.welcome}<Welcome welcome={run.welcome} id={run.id} />{/if}
@@ -706,8 +711,8 @@
       {/if}
       <div class="buttons">
         {#if repeats && over(run) && run.state !== "undone" && !undone}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
-        {#if form.written}<Button href={to("own-task", id)}>{t("Save it as your task")}</Button>{/if}
-        {#if !form.own && !group.length && !form.alone && over(run) && run.state !== "undone"}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
+        {#if form.written && keeps()}<Button href={to("own-task", id)}>{t("Save it as your task")}</Button>{/if}
+        {#if !form.own && !group.length && !form.alone && keeps() && over(run) && run.state !== "undone"}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
         {#if run.can_undo && !undo && !goesThrough}
           {@const some = undoable(run)}
           {@const all = made(run)}
@@ -715,41 +720,31 @@
             ? tn(all, "Undo the change", "Undo {some} of the {n} changes", { some })
             : tn(some, "Undo the change", "Undo the {n} changes")}</Button>
         {/if}
-        {#if run.state === "scheduled"}<Button href={to("run", run.id)}>{t("See or cancel it")}</Button>{/if}
-        <Button kind="primary" size="large" href="#home">{t("Back to Home")}</Button>
+        {#if run.state === "scheduled" || run.state === "asked"}<Button href={to("run", run.id)}>{t("See or cancel it")}</Button>{/if}
+        <Button kind="primary" href="#tasks">{t("Back to Tasks")}</Button>
       </div>
     </section>
   {/if}
 {/if}
 
 <style>
-  .top{display:flex;flex-direction:column;gap:22px;scroll-margin-top:24px}
-  .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;color:var(--text-2);font-size:15px;text-decoration:none}
-  .back:hover{color:var(--text)}
-  h2{font-size:20px;font-weight:600}
-  h3{font-size:16px;font-weight:600}
-  fieldset{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;border:0}
-  legend{margin-bottom:12px;font-size:16px;font-weight:500}
-  .system{padding:18px 20px;border:1px solid var(--border);border-radius:14px}
-  .head{font-weight:600}
-  .stage{display:flex;align-items:baseline;gap:14px}
-  .stage .note{font-weight:400}
-  .more > summary{width:fit-content;min-height:44px;padding:10px 0;font-weight:500;cursor:pointer}
-  .more .inner{display:flex;flex-direction:column;gap:18px;padding-top:8px}
-  .results{scroll-margin-top:24px}
+  .top{display:flex;flex-direction:column;gap:14px;scroll-margin-top:calc(var(--head) + 12px)}
+  fieldset{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;border:0}
+  legend{margin-bottom:6px;font-weight:500}
+  .system{padding:6px 0}
+  .head{font-weight:500}
+  .stage .note{margin-left:7px;font-weight:400}
+  .more .inner{display:flex;flex-direction:column;gap:12px;padding-top:6px}
   .results:focus{outline:none}
-  .choice{display:flex;align-items:flex-start;gap:14px;font-size:16px;cursor:pointer}
+  .choice{display:flex;align-items:flex-start;gap:8px;min-height:var(--ctl-s);padding-top:2px;cursor:pointer}
   .choice.off{opacity:.55}
-  .what{display:flex;flex-direction:column;gap:2px}
-  .note{color:var(--text-2);font-size:14px}
-  .at{max-width:320px}
-  .group{display:flex;flex-direction:column;gap:8px}
-  .group ul{display:flex;flex-direction:column;max-height:320px;overflow-y:auto;border:1px solid var(--border);border-radius:14px}
-  .group li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:4px 16px}
-  .group li + li{border-top:1px solid var(--border)}
+  .what{display:flex;flex-direction:column}
+  .note{color:var(--t2);font-size:var(--f-2)}
+  .at{max-width:240px}
+  .group{display:flex;flex-direction:column;gap:6px}
+  .group ul{max-height:300px;overflow-y:auto}
+  .group li{justify-content:space-between}
   .group .note{display:block}
-  .problem{display:flex;align-items:center;gap:8px;margin-top:4px;color:var(--text-2);font-size:14px}
-  .far{display:flex;flex-direction:column;gap:8px}
-  .far progress{width:100%;height:8px;accent-color:var(--primary)}
-  .confirm{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2)}
+  .far{display:flex;flex-direction:column;gap:6px}
+  .far progress{width:100%;height:6px}
 </style>

@@ -236,7 +236,7 @@ func TestVersion2Refuses(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", want, err)
 		}
-		d, err := e.OwnDef(task)
+		d, err := e.OwnDef(t.Context(), task)
 		if err != nil || d.Problem == nil || !strings.Contains(d.Problem.English(), want) {
 			t.Errorf("%s: %v, %v", want, d.Problem, err)
 		}
@@ -268,11 +268,11 @@ func TestShareVersion2(t *testing.T) {
 	}
 	scan := func(s string) string { return strings.ReplaceAll(s, "Ana Pop", "[name]") }
 	share := func(words, is string) (Shared, error) {
-		task, err := contract.ParseOwnTask([]byte(own2(`{"key":"who","label":"Who","type":"text"}`, steps(words, is))))
+		task, err := contract.ParseOwnTask([]byte(strings.Replace(own2(`{"key":"who","label":"Who","type":"text","lines":"1"}`, steps(words, is)), "{", `{"script":{"name":"original.sh"},"left_out":[{"what":"print","lines":"4-8"}],`, 1)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		d, err := e.OwnDef(task)
+		d, err := e.OwnDef(t.Context(), task)
 		if err != nil || d.Problem != nil {
 			t.Fatalf("%v %v", err, d.Problem)
 		}
@@ -281,6 +281,9 @@ func TestShareVersion2(t *testing.T) {
 	got, err := share("Found", "x")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if got.Task.Script != nil || len(got.Task.LeftOut) > 0 || got.Task.Inputs[0].Lines != "" {
+		t.Fatal(got.Task)
 	}
 	st := got.Task.Steps
 	if v := st[2].Input; v["id"].Formula != "steps.s2.items[0].id + ask.q1 + 'x'" || v["text"].Text != "Found {steps.s2.count} {ask.q1}" ||

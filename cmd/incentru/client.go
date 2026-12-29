@@ -51,6 +51,7 @@ import (
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/roster"
 	"github.com/InCentru/incentru/internal/routines"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/statedir"
 	"github.com/InCentru/incentru/internal/tasks"
@@ -367,6 +368,10 @@ type nodeOps struct {
 	getenv               func(string) string
 	log                  *slog.Logger
 
+	// rules are those in force on this machine (rulesInForce).
+	rulesOnce sync.Once
+	rules     *rules.Source
+
 	// listed holds the changes the approvals list has shown with their values.
 	listedMu sync.Mutex
 	listed   map[string]bool
@@ -458,10 +463,11 @@ func (o *nodeOps) identity() (identity.State, error) {
 }
 
 func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
-	_, data, err := o.open()
+	seen, err := o.seen(ctx)
 	if err != nil {
 		return client.Overview{}, err
 	}
+	data := seen.data
 	state, err := o.identity()
 	if err != nil {
 		return client.Overview{}, err
@@ -479,6 +485,15 @@ func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
 	v.MaskingChosen = data.Settings.Masking != nil
 	preset, exact, _ := localSettings(data.Settings.Masking).PresetOn("")
 	v.HidesAll = exact && preset == masking.HideEverything
+	sees := masking.Default(inForce.MaskingFloor)
+	if data.Settings.Masking != nil {
+		sees = masking.From(data.Settings.Masking.Proto(), inForce.MaskingFloor)
+	}
+	conns := make([]string, len(data.Connections))
+	for i, c := range data.Connections {
+		conns[i] = c.ID
+	}
+	v.AISees = aiSees(sees, conns)
 	v.FirstRunClosed = data.Settings.FirstRun != local.FirstRunOpen
 	v.Paused = statedir.Paused(o.directory)
 	v.CloudPage, v.Waitlist = cloudPage, cloudWaitlist
@@ -630,10 +645,11 @@ func view(c local.Connection, ic importContext) client.ConnectionView {
 }
 
 func (o *nodeOps) Connections(ctx context.Context) ([]client.ConnectionView, error) {
-	_, data, err := o.open()
+	seen, err := o.seen(ctx)
 	if err != nil {
 		return nil, err
 	}
+	data := seen.data
 	ic, err := loadImportContext(o.directory)
 	if err != nil {
 		return nil, err
@@ -641,7 +657,7 @@ func (o *nodeOps) Connections(ctx context.Context) ([]client.ConnectionView, err
 	_, registry, rerr := nodeLocks(o.directory, o.locksFile, o.getenv)
 	out := []client.ConnectionView{}
 	for _, c := range data.Connections {
-		v := view(c, ic)
+		v := o.viewFor(ctx, c, ic)
 		if rerr == nil {
 			v.Logo = connectorLogo(registry, c.Connector)
 		}
@@ -696,7 +712,7 @@ func (o *nodeOps) SaveConnection(ctx context.Context, edit client.ConnectionEdit
 	}
 	if edit.TellDown && i < 0 {
 		// The system is saved whatever comes of this; the switch is on its page too.
-		if err := o.tellDown(c.ID); err != nil {
+		if err := o.tellDown(ctx, c.ID); err != nil {
 			o.log.Warn("the check that tells when the website is down could not be turned on", "error", err)
 		}
 	}
@@ -843,8 +859,12 @@ func (o *nodeOps) TestConnection(ctx context.Context, name string) (client.TestR
 		return client.TestResult{}, err
 	}
 	i := data.Find(name)
-	if i < 0 {
-		return client.TestResult{}, client.Problemf(http.StatusNotFound, "There is no system called %q.", name)
+	manages := o.manages(ctx)
+	if i < 0 || !manages && !o.sees(ctx, data.Connections[i].ID) {
+		return client.TestResult{}, noSystem(name)
+	}
+	if manages {
+		ctx = rules.Itself(ctx) // whether it answers says nothing of what is in it
 	}
 	r, err := o.test(ctx, store, data, data.Connections[i], true)
 	if err != nil {
@@ -877,7 +897,7 @@ func (o *nodeOps) TestDraft(ctx context.Context, edit client.ConnectionEdit) (cl
 	if err != nil {
 		return client.TestResult{}, err
 	}
-	return o.test(ctx, store, data, c, false)
+	return o.test(rules.Itself(ctx), store, data, c, false)
 }
 
 // test tests c and, when it works, counts what the target describes of itself. saved says that c is
@@ -1052,20 +1072,21 @@ func plainCounts(lang string, test []byte, described map[string]any) []client.Co
 }
 
 func (o *nodeOps) Connection(ctx context.Context, name string) (client.ConnectionDetail, error) {
-	_, data, err := o.open()
+	about, err := o.seen(ctx)
 	if err != nil {
 		return client.ConnectionDetail{}, err
 	}
+	data := about.data
 	i := data.Find(name)
 	if i < 0 {
-		return client.ConnectionDetail{}, client.Problemf(http.StatusNotFound, "There is no system called %q.", name)
+		return client.ConnectionDetail{}, noSystem(name)
 	}
 	ic, err := loadImportContext(o.directory)
 	if err != nil {
 		return client.ConnectionDetail{}, err
 	}
 	c := data.Connections[i]
-	d := client.ConnectionDetail{ConnectionView: view(c, ic), Fields: []client.FieldState{}, Actions: []client.ActionView{},
+	d := client.ConnectionDetail{ConnectionView: o.viewFor(ctx, c, ic), Fields: []client.FieldState{}, Actions: []client.ActionView{},
 		Description: c.Description}
 	inForce, registry, err := nodeLocks(o.directory, o.locksFile, o.getenv)
 	if err != nil {
@@ -1110,6 +1131,12 @@ func (o *nodeOps) Connection(ctx context.Context, name string) (client.Connectio
 	for _, f := range slices.Sorted(maps.Keys(c.Config)) {
 		field(f)
 	}
+	if o.rulesInForce() != nil && !o.manages(ctx) {
+		d.Fields = []client.FieldState{} // how it is set up is for who manages it
+		if conn, ok := registry.Get(c.Connector); ok {
+			d.Actions = o.actionViews(ctx, c, conn, d.Actions)
+		}
+	}
 	o.mu.Lock()
 	if r, ok := o.tests[name]; ok {
 		d.LastTest = &r
@@ -1136,6 +1163,9 @@ func (o *nodeOps) Activity(ctx context.Context, days int) (client.ActivityView, 
 	if err != nil {
 		return client.ActivityView{}, err
 	}
+	if entries, err = o.seenActivity(ctx, entries); err != nil {
+		return client.ActivityView{}, err
+	}
 	today := slices.IndexFunc(entries, func(e activity.Entry) bool { return !e.Time.Before(midnight) })
 	if today < 0 {
 		today = len(entries)
@@ -1153,6 +1183,9 @@ func (o *nodeOps) Activity(ctx context.Context, days int) (client.ActivityView, 
 		v.Entries = append(v.Entries, entries[i])
 	}
 	o.routineWords(ctx, &v)
+	if o.rulesInForce() != nil && !o.manages(ctx) {
+		return v, nil // the locks and the state of the log are for who manages the machine
+	}
 	refusals, err := locks.ReadRefusals(o.directory, since)
 	if err != nil {
 		return client.ActivityView{}, err

@@ -97,7 +97,7 @@ func TestCheckUpOfPeople(t *testing.T) {
 		return x
 	}
 	first := run()
-	if first.State != StateDone || len(first.Found) != 1 || !strings.HasSuffix(w.e.Says("en", first.Found[0]), ": 1 thing to fix now, 1 worth doing") {
+	if first.State != StateDone || len(first.Found) != 1 || !strings.HasSuffix(w.e.Says(t.Context(), "en", first.Found[0]), ": 1 thing to fix now, 1 worth doing") {
 		t.Fatalf("first run = %+v", first)
 	}
 	if raw, _ := json.Marshal(first); strings.Contains(string(raw), "Mei") {
@@ -109,7 +109,7 @@ func TestCheckUpOfPeople(t *testing.T) {
 	list("web", true, index.Account{ID: "10", Name: "Ada Example", Email: "ada@example.org", TwoStep: &no},
 		index.Account{ID: "11", Name: "Mei Chen", Email: "mei@example.org", Login: "mei", TwoStep: &yes, Off: true})
 	third := run()
-	if len(third.Found) != 1 || !strings.HasSuffix(w.e.Says("en", third.Found[0]), ": 2 fixed, 1 new") {
+	if len(third.Found) != 1 || !strings.HasSuffix(w.e.Says(t.Context(), "en", third.Found[0]), ": 2 fixed, 1 new") {
 		t.Fatalf("third run = %+v", third)
 	}
 	if p, err := w.e.CheckUps().Load(third.Found[0].CheckUp); err != nil || !p.Routine || len(p.Change.Fixed) != 2 {

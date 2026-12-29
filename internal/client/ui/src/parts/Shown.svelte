@@ -27,7 +27,7 @@
   {#if shown.columns?.length}
     {#if shown.rows?.length}
       <div class="scroll">
-        <table class:fields>
+        <table class={["t", "small", fields ? "fields" : "stack"]}>
           {#if !fields}<thead><tr>{#each shown.columns as c, i (i)}<th scope="col">{c}</th>{/each}</tr></thead>{/if}
           <tbody>
             {#each shown.rows as row, r (r)}
@@ -56,30 +56,11 @@
 </div>
 
 <style>
-  .shown{display:flex;flex-direction:column;gap:10px}
-  .shown :global(.shown){margin-top:10px}
-  h3{font-size:16px;font-weight:600}
+  .shown{display:flex;flex-direction:column;gap:8px}
+  .shown :global(.shown){margin-top:8px}
   .value{white-space:pre-wrap;overflow-wrap:anywhere}
-  .scroll{overflow-x:auto;border:1px solid var(--border);border-radius:12px}
-  table{width:100%;border-collapse:collapse;font-size:15px}
-  th,td{padding:10px 14px;text-align:left;vertical-align:top;border-top:1px solid var(--border);overflow-wrap:break-word}
-  th{border-top:0;color:var(--text-2);font-weight:500;background:var(--surface-2)}
-  tr:first-child td{border-top:0}
-  thead + tbody tr:first-child td{border-top:1px solid var(--border)}
-  .fields th{width:34%;border-top:1px solid var(--border);background:none}
-  .fields tr:first-child th{border-top:0}
-  a{color:var(--text);text-underline-offset:3px}
+  .fields th{width:34%;color:var(--t2)}
   @media (max-width:640px){
-    .scroll{overflow:visible}
-    thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-    tr{display:block;padding:8px 0;border-top:1px solid var(--border)}
-    tbody tr:first-child{border-top:0}
-    thead + tbody tr:first-child td{border-top:0}
-    .fields tr{display:grid;grid-template-columns:minmax(80px,38%) minmax(0,1fr);padding:0}
-    .fields th,.fields td{width:auto;display:block;padding:10px 14px}
-    .fields td::before{content:none}
-    table:not(.fields) td{display:grid;grid-template-columns:minmax(80px,30%) minmax(0,1fr);gap:12px;padding:4px 14px;border-top:0;overflow-wrap:anywhere}
-    table:not(.fields) td::before{content:attr(data-label);color:var(--text-2)}
-    table:not(.fields) td.none{display:none}
+    .stack td.none{display:none}
   }
 </style>

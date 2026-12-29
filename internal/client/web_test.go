@@ -46,22 +46,35 @@ func TestPageFilesFitTheContentSecurityPolicy(t *testing.T) {
 	}
 }
 
-// maxScript is the most the app's script may weigh, so the first screen stays quick.
-const maxScript = 850_000
+const (
+	// maxFirstScript is the most app.js may weigh. It is read whole before the first screen shows,
+	// so what only some pages need belongs in a part of its own: see ui/src/lib/parts.svelte.ts.
+	maxFirstScript = 216_000
+	// maxPart is the most any other script may weigh. It is read when one of its pages is opened
+	// before the idle window has loaded it, on a phone over a slow line too, so a part that
+	// outgrows this is split in two.
+	maxPart = 184_000
+)
 
-// The built app is what the sources in ui/ become: one page, one script and one stylesheet, all
-// served from here.
+// The built app is what the sources in ui/ become: one page, its first script, the parts that are
+// loaded when their pages are opened, one stylesheet and the small script that sets the theme
+// before anything is drawn, all served from here.
 func TestBuiltAppFitsTheContentSecurityPolicy(t *testing.T) {
 	files := webText(t)
 	page := files["web/app/index.html"]
 	if page == "" {
 		t.Fatal("web/app/index.html is missing: run npm run build in internal/client/ui")
 	}
-	if n := filesItNames(t, "web/app/index.html", page); n != 2 {
-		t.Errorf("the page names %d files, want its script and its stylesheet", n)
+	if n := filesItNames(t, "web/app/index.html", page); n != 3 {
+		t.Errorf("the page names %d files, want its script, its stylesheet and the one that sets the theme", n)
 	}
-	if regexp.MustCompile(`(?s)<script[^>]*>\s*\S+?.*?</script>`).MatchString(page) || strings.Contains(page, "style=") {
-		t.Error("the page has an inline script or style")
+	for _, m := range regexp.MustCompile(`(?s)<script[^>]*>(.*?)</script>`).FindAllStringSubmatch(page, -1) {
+		if strings.TrimSpace(m[1]) != "" {
+			t.Error("the page has an inline script")
+		}
+	}
+	if strings.Contains(page, "style=") {
+		t.Error("the page has an inline style")
 	}
 	// Svelte names its own help page in error texts, and the XML namespaces of SVG and MathML.
 	known := regexp.MustCompile(`https://svelte\.dev/e/|http://www\.w3\.org/`)
@@ -77,8 +90,50 @@ func TestBuiltAppFitsTheContentSecurityPolicy(t *testing.T) {
 			t.Errorf("%s names a remote address: %s", name, m)
 		}
 	}
-	if n := len(files["web/app/app.js"]); n == 0 || n > maxScript {
-		t.Errorf("app.js is %d bytes, want at most %d", n, maxScript)
+	mark := strings.TrimSpace(files["web/app/build.txt"])
+	if mark == "" {
+		t.Error("web/app/build.txt holds no mark")
+	}
+	imported := regexp.MustCompile("([\"'`])\\./([a-z0-9-]+\\.js)([^\"'`]*)[\"'`]")
+	needed := regexp.MustCompile(`(?:from|import)\s*["']`)
+	named := map[string]bool{"app.js": true, "theme.js": true}
+	for name, text := range files {
+		file := strings.TrimPrefix(name, "web/app/")
+		if file == name || path.Ext(name) != ".js" {
+			continue
+		}
+		most := maxPart
+		if file == "app.js" {
+			most = maxFirstScript
+			if m := needed.FindString(text); m != "" {
+				t.Errorf("app.js needs another script before it can run: %s", m)
+			}
+		}
+		if len(text) == 0 || len(text) > most {
+			t.Errorf("%s is %d bytes, want at most %d", file, len(text), most)
+		}
+		for _, m := range imported.FindAllStringSubmatch(text, -1) {
+			named[m[2]] = true
+			if files["web/app/"+m[2]] == "" {
+				t.Errorf("%s asks for %s, which is not served", file, m[2])
+			}
+			// The page asks for app.js without a mark; with one, a second app.js would run.
+			want := "?build=" + mark
+			if m[2] == "app.js" {
+				want = ""
+			}
+			if m[3] != want {
+				t.Errorf("%s asks for %s%s, want %q after the name", file, m[2], m[3], want)
+			}
+		}
+	}
+	for name := range files {
+		if file := strings.TrimPrefix(name, "web/app/"); file != name && path.Ext(file) == ".js" && !named[file] {
+			t.Errorf("nothing asks for %s", file)
+		}
+	}
+	if len(named) < 5 {
+		t.Errorf("the app has %d scripts, want one for each group of its pages", len(named))
 	}
 }
 

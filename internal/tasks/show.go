@@ -4,6 +4,7 @@
 package tasks
 
 import (
+	"context"
 	"fmt"
 	"regexp"
 	"slices"
@@ -263,12 +264,12 @@ func isID(key string) bool {
 // link gives each row of what is shown the person or thing it is about, when the index has it. The
 // rows of the action that fills an index list are that list's things; those of another action are
 // the things it is about, when each has the id the list reads.
-func (e *Engine) link(shown *Shown, s *System, action string, out any, order []string) {
+func (e *Engine) link(ctx context.Context, shown *Shown, s *System, action string, out any, order []string) {
 	m := s.conn.Module()
 	if m == nil || m.Index == nil || e.cfg.Index == nil {
 		return
 	}
-	searcher, err := e.cfg.Index()
+	searcher, err := e.cfg.Index(ctx)
 	if err != nil || searcher == nil {
 		return
 	}

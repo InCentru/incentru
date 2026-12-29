@@ -9,7 +9,7 @@
 </script>
 
 <article class="card">
-  {@render dot?.()}
+  {#if dot}<span class="sign">{@render dot()}</span>{/if}
   <div class="about">
     <h3>{title}</h3>
     {@render children?.()}
@@ -18,15 +18,12 @@
 </article>
 
 <style>
-  .card{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;padding:20px 24px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .about{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:4px;color:var(--text-2);font-size:15px;line-height:1.55;overflow-wrap:anywhere}
-  h3{font-size:18px;font-weight:600;line-height:1.35;color:var(--text)}
-  .buttons{display:flex;flex-wrap:wrap;gap:10px}
+  .card{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 12px;min-height:var(--row);padding:8px 0;border-bottom:1px solid var(--ln)}
+  /* The sign and the title stand in the middle of the first line, which is as high as a button. */
+  .sign{flex:none;display:flex;align-items:center;height:var(--ctl)}
+  .about{flex:1 1 300px;padding-top:calc((var(--ctl) - 1.45em) / 2);min-width:0;display:flex;flex-direction:column;gap:1px;color:var(--t2);overflow-wrap:anywhere}
+  h3{font-weight:500;color:var(--t1)}
   @media (max-width:640px){
-    .card{align-items:flex-start;padding:18px}
-    .card > :global(.dot){margin-top:7px}
-    .about{flex-basis:calc(100% - 36px)}
-    .buttons{width:100%}
-    .buttons :global(.button){flex:1 1 auto}
+    .about{flex-basis:calc(100% - 60px)}
   }
 </style>

@@ -166,6 +166,10 @@ type Action struct {
 	// say so (see MakesNew). Both are language 21, and any kind of module may have them.
 	AtOnce int  `json:"at_once,omitempty"`
 	Makes  bool `json:"makes,omitempty"`
+	// Removes and TurnsOff say the action removes something, or turns it off, where its key does not
+	// say so (see Kind). Both are language 25, and any kind of module may have them.
+	Removes  bool `json:"removes,omitempty"`
+	TurnsOff bool `json:"turns_off,omitempty"`
 	// Parts says how a list that is longer than one answer is read on, where the names of the
 	// inputs and outputs do not say it (see NextPart). Language 22, only for actions that read,
 	// and any kind of module may have it.
@@ -401,6 +405,22 @@ type NamedAction struct {
 // that needs it ("" when language 1 is enough).
 func (m *Module) LanguageNeeded() (int, string) {
 	for _, op := range m.Operations() {
+		switch {
+		case op.Action.Removes:
+			return KindsLanguage, "removes"
+		case op.Action.TurnsOff:
+			return KindsLanguage, "turns_off"
+		}
+	}
+	for _, op := range m.Operations() {
+		if hasWord(op.Action.OutputSchema, WordFact) {
+			return FactsLanguage, WordFact
+		}
+	}
+	if len(m.ScriptSigns) > 0 {
+		return ScriptSignsLanguage, "script_signs"
+	}
+	for _, op := range m.Operations() {
 		if op.Action.Parts != nil {
 			return PartsLanguage, "parts"
 		}
@@ -613,6 +633,11 @@ func requestFeature(r Request) string {
 // checkLanguage refuses language values a module cannot have: limits over the language's
 // limits, more than one body, unknown names.
 func (m *Module) checkLanguage() error {
+	for i, s := range m.ScriptSigns {
+		if err := s.Check(); err != nil {
+			return fmt.Errorf("script_signs %d: %w", i+1, err)
+		}
+	}
 	if r := m.Retry; r != nil {
 		if r.MaxRetries != nil && (*r.MaxRetries < 0 || *r.MaxRetries > MaxRetriesLimit) {
 			return fmt.Errorf("retry: max_retries is %d to %d", 0, MaxRetriesLimit)
@@ -736,6 +761,9 @@ func (m *Module) checkPreviews() error {
 			return fmt.Errorf("action %q: at_once is from 1 to %d", k, MaxAtOnce)
 		case a.Makes && a.ReadOnly:
 			return fmt.Errorf("action %q: makes is for actions that change something, not read_only ones", k)
+		}
+		if err := a.checkKinds(); err != nil {
+			return fmt.Errorf("action %q: %w", k, err)
 		}
 		if err := a.checkParts(); err != nil {
 			return fmt.Errorf("action %q: %w", k, err)

@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 10,
+  "language": 23,
   "kind": "builtin",
   "key": "smtp",
   "name": "SMTP mail",
@@ -10,6 +10,21 @@
   "description": "Send email through your mail server, from the address you choose.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#smtp",
   "logo": "logo.svg",
+  "script_signs": [
+    {
+      "is": "outgoing mail",
+      "words": [
+        "Send-MailMessage",
+        "smtplib",
+        "nodemailer",
+        "mailx"
+      ],
+      "options": {
+        "-SmtpServer": "host",
+        "-From": "from_address"
+      }
+    }
+  ],
   "connection": {
     "fields": [
       {
@@ -165,6 +180,7 @@
   },
   "translations": {
     "ro": {
+      "outgoing mail": "trimitere de e-mailuri",
       "Send email through your mail server, from the address you choose.": "Trimite email prin serverul tău de email, de la adresa pe care o alegi.",
       "Mail server address": "Adresa serverului de email",
       "The address of the server that sends your mail, for example smtp.example.org (an SMTP server). Your email provider or IT administrator can tell you.": "Adresa serverului care îți trimite emailurile, de exemplu smtp.example.org (un server SMTP). Furnizorul tău de email sau administratorul IT îți poate spune.",

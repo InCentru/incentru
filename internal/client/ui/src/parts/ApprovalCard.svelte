@@ -11,6 +11,8 @@
   import { decide, forWhom, minutesLeft, sentence, who, type Approval, type ApprovalDetail } from "../lib/approvals";
   import { t, tn, locale } from "../lib/i18n";
   import { split } from "../places/tasks";
+  import Dot from "./Dot.svelte";
+  import Button from "./Button.svelte";
   import ChangeFields from "./ChangeFields.svelte";
   import { toast } from "../lib/store.svelte";
 
@@ -66,7 +68,7 @@
 
 <article class="card" class:compact={compact && !open} aria-labelledby={"ap-" + change.id}>
   <div class="top">
-    <span class="pill"><span class="dot" aria-hidden="true"></span>{t("Waiting for you")}</span>
+    <span class="pill"><Dot state="warn" />{t("Waiting for you")}</span>
     <span class="quiet">
       {t("{tool} asked at {time}", { tool: name, time: clock(change.requested) })} ·
       {left ? tn(left, "it waits {n} more minute", "it waits {n} more minutes") : t("time is up")}
@@ -76,7 +78,7 @@
   {#if forWhom(change)}<p class="whom">{forWhom(change)}</p>{/if}
 
   {#if compact && !open}
-    <div class="buttons"><button type="button" class="second" onclick={() => ((open = true), load())}>{t("Review")}</button></div>
+    <div class="buttons"><Button onclick={() => ((open = true), load())}>{t("Review")}</Button></div>
   {:else}
     {#if read.length || why || detail?.steps?.length}
       <div class="boxes">
@@ -103,46 +105,35 @@
     {:else if declining}
       <label class="reason">
         <span>{t("Why not? Your AI tool reads this. You can leave it empty.")}</span>
-        <textarea rows="3" maxlength="500" bind:value={reason} placeholder={t("For example: not this person, the other one.")}></textarea>
+        <textarea class="in" rows="3" maxlength="500" bind:value={reason} placeholder={t("For example: not this person, the other one.")}></textarea>
       </label>
       <div class="buttons">
-        <button type="button" class="second big" disabled={busy} onclick={() => choose("reject")}>{t("Decline")}</button>
-        <button type="button" class="link" onclick={() => ((declining = false), (reason = ""))}>{t("Keep it waiting")}</button>
+        <Button disabled={busy} onclick={() => choose("reject")}>{t("Decline")}</Button>
+        <Button kind="quiet" onclick={() => ((declining = false), (reason = ""))}>{t("Keep it waiting")}</Button>
       </div>
     {:else}
       <div class="buttons">
-        <button type="button" class="first big" disabled={busy || !left} onclick={() => choose("approve")}>{t("Approve")}</button>
-        <button type="button" class="second big" disabled={busy || !left} onclick={() => (declining = true)}>{t("Decline")}</button>
-        {#if !approvalsOnly()}<a class="link" href={"#approvals/" + encodeURIComponent(change.id)}>{t("See the details")}</a>{/if}
+        <Button kind="primary" disabled={busy || !left} onclick={() => choose("approve")}>{t("Approve")}</Button>
+        <Button disabled={busy || !left} onclick={() => (declining = true)}>{t("Decline")}</Button>
+        {#if !approvalsOnly()}<Button kind="quiet" href={"#approvals/" + encodeURIComponent(change.id)}>{t("See the details")}</Button>{/if}
       </div>
     {/if}
   {/if}
 </article>
 
 <style>
-  .card{display:flex;flex-direction:column;gap:16px;padding:24px;background:var(--surface);border:1px solid var(--border-strong);border-radius:18px}
-  .card.compact{gap:10px;padding:18px 24px}
-  .top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
-  .pill{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:15px;background:var(--surface-2);font-size:14px;font-weight:500}
-  .dot{width:8px;height:8px;border-radius:50%;background:var(--warn)}
-  .quiet{font-size:14px;color:var(--text-2)}
-  h2{margin:0;font-size:21px;font-weight:600}
-  .compact h2{font-size:18px}
-  .whom{margin:0;font-size:17px;font-weight:600;overflow-wrap:anywhere}
-  .boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
-  .box{padding:14px 16px;background:var(--ground);border-radius:12px;display:flex;flex-direction:column;gap:4px;min-width:0}
-  .label{font-size:13px;color:var(--text-2)}
-  .value{font-size:17px;font-weight:600;overflow-wrap:anywhere}
-  .why{font-size:15px;overflow-wrap:anywhere}
-  .buttons{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-  button{font:inherit;cursor:pointer;border-radius:14px}
-  button:disabled{opacity:.5;cursor:default}
-  .big{height:56px;padding:0 28px;font-size:17px}
-  .first{border:0;background:var(--primary);color:var(--on-primary);font-weight:600}
-  .second{border:1px solid var(--border-strong);background:transparent;color:var(--text);font-weight:500;min-height:42px;padding:0 16px;font-size:15px;border-radius:10px}
-  .second.big{border-radius:14px;padding:0 26px;font-size:17px}
-  .link{display:inline-flex;align-items:center;min-height:44px;padding:0 8px;border:0;background:none;color:var(--text-2);font-size:15px}
-  .reason{display:flex;flex-direction:column;gap:6px;font-size:15px}
-  textarea{font:inherit;padding:10px 12px;border:1px solid var(--border-strong);border-radius:10px;background:var(--ground);color:var(--text)}
-  .result{margin:0;font-size:16px;font-weight:500}
+  .card{display:flex;flex-direction:column;gap:10px;margin:0 calc(-1 * var(--gut));padding:14px var(--gut);background:var(--wa-w)}
+  .card.compact{gap:6px;padding-block:10px}
+  .top{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 12px}
+  .pill{display:inline-flex;align-items:baseline;gap:7px;color:var(--wa);font-weight:500}
+  .quiet{color:var(--t2);font-size:var(--f-2)}
+  h2{font-size:var(--f-t);font-weight:600}
+  .whom{font-weight:500;overflow-wrap:anywhere}
+  .boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px 24px}
+  .box{display:flex;flex-direction:column;gap:1px;min-width:0}
+  .label{color:var(--t3);font-size:var(--f-2)}
+  .value{font-weight:500;overflow-wrap:anywhere}
+  .why{overflow-wrap:anywhere}
+  .reason{display:flex;flex-direction:column;gap:4px;max-width:560px}
+  .result{font-weight:500}
 </style>

@@ -17,13 +17,14 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/preview"
+	"github.com/InCentru/incentru/internal/rules"
 )
 
 // check works out the rows' plans, a few at a time.
 func (e *Engine) check(ctx context.Context, j *listJob, rr *rowReader, s *index.Searcher) {
 	defer e.drop(j)
-	conns, connsErr := e.conns()
-	from := planFrom{searcher: s, conns: func() ([]Conn, error) { return conns, connsErr }}
+	conns, connsErr := e.conns(ctx)
+	from := planFrom{searcher: s, conns: func(context.Context) ([]Conn, error) { return conns, connsErr }}
 	rows := make([]rowInputs, len(j.plans))
 	for i := range rows {
 		rows[i] = rr.row(i)
@@ -245,6 +246,10 @@ func judge(p *Plan, err error, in rowInputs) ListRow {
 		r.Why = &b[0]
 		return r
 	}
+	if p.Brake != nil {
+		r.Why = &p.Brake.Msg
+		return r
+	}
 	on := 0
 	var leftOut *i18n.Msg
 	for _, s := range p.Systems {
@@ -449,6 +454,16 @@ func (e *Engine) StartList(ctx context.Context, id string, without []int, by By)
 	if err := ready(); err != nil {
 		return nil, err
 	}
+	by.Who = rules.From(ctx)
+	by.OK = slices.Concat(by.OK, rules.OKs(ctx))
+	for i, p := range j.plans {
+		if p != nil && !slices.Contains(without, j.list.Rows[i].N) {
+			if err := e.mayStart(ctx, p, by.OK, by); err != nil {
+				return nil, err
+			}
+			break // the rows are plans of one task
+		}
+	}
 	if err := e.take(j); err != nil {
 		return nil, err
 	}
@@ -505,6 +520,9 @@ func (e *Engine) runList(ctx context.Context, j *listJob, unhold func()) {
 			continue
 		}
 		if j.stopping() || !c.wait(ctx) {
+			break
+		}
+		if problem = e.ruledOut(ctx, p); problem != nil {
 			break
 		}
 		if e.runRow(ctx, j, i, p) {
@@ -809,7 +827,7 @@ func (e *Engine) ListResult(id, format string, say func(i18n.Msg) string) ([]byt
 			add(say(i18n.F("Password in %s", i18n.V(s))))
 		}
 	}
-	own := func(s string) string { return cellText(format, s) }
+	own := func(s string) string { return CellText(format, s) }
 	for i, r := range l.Rows {
 		row := make([]string, len(out.Columns))
 		if src != nil {
@@ -829,9 +847,9 @@ func (e *Engine) ListResult(id, format string, say func(i18n.Msg) string) ([]byt
 	return connector.WriteTable(format, []connector.Table{out})
 }
 
-// cellText is a text for a cell. A spreadsheet program would run some texts from a CSV file as a
+// CellText is a text for a cell. A spreadsheet program would run some texts from a CSV file as a
 // formula.
-func cellText(format, s string) string {
+func CellText(format, s string) string {
 	if format == "csv" && s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
 		return "'" + s
 	}

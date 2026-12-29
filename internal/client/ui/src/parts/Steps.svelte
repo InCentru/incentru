@@ -12,17 +12,17 @@
 <ol class="steps">
   {#each steps as step, i (step)}
     <li class:done={i < now} class:now={i === now} aria-current={i === now ? "step" : undefined}>
-      <span class="number" aria-hidden="true">{#if i < now}<Icon name="done" size={16} />{:else}{i + 1}{/if}</span>
+      <span class="number" aria-hidden="true">{#if i < now}<Icon name="done" />{:else}{i + 1}{/if}</span>
       <span>{step}{#if i < now}<span class="sr"> {t("(done)")}</span>{/if}</span>
     </li>
   {/each}
 </ol>
 
 <style>
-  .steps{display:flex;flex-wrap:wrap;gap:12px 28px}
-  li{display:flex;align-items:center;gap:10px;color:var(--text-2);font-size:15px}
-  .number{display:grid;place-items:center;width:32px;height:32px;border:1px solid var(--border-strong);border-radius:50%;font-weight:600}
-  .done .number{border-color:var(--surface-2);background:var(--surface-2);color:var(--ok)}
-  .now{color:var(--text);font-weight:600}
-  .now .number{border-color:var(--primary);background:var(--primary);color:var(--on-primary)}
+  .steps{display:flex;flex-wrap:wrap;gap:6px 18px}
+  li{display:flex;align-items:center;gap:7px;color:var(--t2)}
+  .number{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--btn);font-size:var(--f-2);font-weight:500}
+  .number :global(path){stroke-dasharray:24;animation:ic-draw .26s ease-out both}
+  .now{color:var(--t1);font-weight:500}
+  .now .number{background:var(--sel);color:var(--acl)}
 </style>

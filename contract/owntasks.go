@@ -16,6 +16,17 @@ import (
 	"unicode/utf8"
 )
 
+type OwnScript struct {
+	ID   string `json:"id,omitempty"`
+	Name string `json:"name"`
+}
+
+type OwnLeftOut struct {
+	Lines string `json:"lines,omitempty"`
+	What  string `json:"what"`
+	Why   string `json:"why,omitempty"`
+}
+
 // OwnTask is a task a person put together from tasks and actions their systems already have. It
 // is kept as a JSON file, and the same file moves it to another computer.
 //
@@ -37,6 +48,12 @@ type OwnTask struct {
 	// Tables are the tables the task reads before its first step. Version 2.
 	Tables []OwnTable `json:"tables,omitempty"`
 	Steps  []OwnStep  `json:"steps"`
+	// StopIf says when the task would change too much, so that a person has to look at it first, and
+	// Result what the table of what it did has. Version 2.
+	StopIf  []OwnStop    `json:"stop_if,omitempty"`
+	Result  *OwnResult   `json:"result,omitempty"`
+	Script  *OwnScript   `json:"script,omitempty"`
+	LeftOut []OwnLeftOut `json:"left_out,omitempty"`
 }
 
 // OwnSystem says which system a step runs on: one of the integration, found by its id, else by
@@ -55,6 +72,7 @@ type OwnInput struct {
 	Type     string `json:"type"`
 	Required bool   `json:"required,omitempty"`
 	Default  any    `json:"default,omitempty"`
+	Lines    string `json:"lines,omitempty"`
 }
 
 // OwnStep runs one action, one task of a system, or one of the recipes incentru ships.
@@ -80,6 +98,7 @@ type OwnStep struct {
 	// Each makes the step run once for each thing in a list an earlier step found.
 	Each  *OwnEach            `json:"each,omitempty"`
 	Input map[string]OwnValue `json:"input,omitempty"`
+	Lines string              `json:"lines,omitempty"`
 }
 
 // OwnValue is where a detail of a step comes from. Exactly one of them is set.
@@ -177,6 +196,42 @@ func ReadOwnTask(b []byte) (OwnTask, error) {
 	return t, nil
 }
 
+var sourceLines = regexp.MustCompile(`^[1-9][0-9]{0,3}(-[1-9][0-9]{0,3})?(, *[1-9][0-9]{0,3}(-[1-9][0-9]{0,3})?)*$`)
+
+func checkScript(t OwnTask) error {
+	if x := t.Script; x != nil {
+		if err := ownText("script name", x.Name, 200, true, false); err != nil {
+			return err
+		}
+		if x.ID != "" && !ownTarget.MatchString(x.ID) {
+			return fmt.Errorf("invalid script id")
+		}
+	}
+	if len(t.LeftOut) > 20 {
+		return fmt.Errorf("give at most 20 things left out")
+	}
+	var err error
+	check := func(s string) {
+		if s != "" && (len(s) > 200 || !sourceLines.MatchString(s)) {
+			err = fmt.Errorf("give line numbers or ranges like 9-12")
+		}
+	}
+	for _, x := range t.LeftOut {
+		check(x.Lines)
+		if e := ownText("what was left out", x.What, 200, true, false); e != nil {
+			return e
+		}
+		if e := ownText("why", x.Why, 200, false, false); e != nil {
+			return e
+		}
+	}
+	for _, in := range t.Inputs {
+		check(in.Lines)
+	}
+	t.Walk(func(s OwnStep, _ int) { check(s.Lines) })
+	return err
+}
+
 // CheckOwnTask says what is wrong with an own task, as far as the task alone tells: whether the
 // systems have what its steps run is for the machine it is on.
 func CheckOwnTask(t OwnTask) error {
@@ -184,6 +239,9 @@ func CheckOwnTask(t OwnTask) error {
 		return err
 	} else if len(raw) > MaxOwnTask {
 		return fmt.Errorf("the task is larger than %d KB", MaxOwnTask>>10)
+	}
+	if err := checkScript(t); err != nil {
+		return err
 	}
 	if err := ownText("the name", t.Name, MaxOwnName, true, false); err != nil {
 		return err
@@ -232,6 +290,13 @@ func CheckOwnTask(t OwnTask) error {
 			used[k] = true
 		}
 	})
+	if t.Result != nil {
+		for _, c := range t.Result.Columns {
+			for _, k := range (OwnStep{Input: map[string]OwnValue{"": c.Value}}).Asks() {
+				asked[k] = true
+			}
+		}
+	}
 	for _, tb := range t.Tables {
 		for _, k := range tb.Asks() {
 			asked[k] = true
@@ -259,6 +324,9 @@ func checkOwnSteps1(t OwnTask, inputs map[string]OwnInput) error {
 	}
 	if len(t.Tables) > 0 {
 		return fmt.Errorf("tables need \"version\": %d in the task", OwnTaskVersion)
+	}
+	if len(t.StopIf) > 0 || t.Result != nil {
+		return fmt.Errorf("stop_if and result need \"version\": %d in the task", OwnTaskVersion)
 	}
 	if len(t.Steps) > MaxOwnSteps {
 		return fmt.Errorf("a task has at most %d steps", MaxOwnSteps)

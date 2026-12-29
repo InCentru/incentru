@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 10,
+  "language": 23,
   "kind": "builtin",
   "key": "spreadsheet",
   "name": "Spreadsheets",
@@ -10,6 +10,27 @@
   "description": "Read CSV and Excel files on this computer, find rows, and save lists and reports as new files.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/spreadsheets.md",
   "logo": "logo.svg",
+  "script_signs": [
+    {
+      "is": "a CSV file",
+      "words": [
+        "Import-Csv",
+        "Export-Csv",
+        "DictReader",
+        "read_csv"
+      ],
+      "given": true
+    },
+    {
+      "is": "an Excel file",
+      "words": [
+        "openpyxl",
+        "Import-Excel",
+        "read_excel"
+      ],
+      "given": true
+    }
+  ],
   "connection": {
     "fields": [
       {
@@ -592,6 +613,8 @@
   ],
   "translations": {
     "ro": {
+      "an Excel file": "un fișier Excel",
+      "a CSV file": "un fișier CSV",
       "Read CSV and Excel files on this computer, find rows, and save lists and reports as new files.": "Citește fișiere CSV și Excel de pe acest calculator, găsește rânduri și salvează liste și rapoarte ca fișiere noi.",
       "Where your spreadsheets are": "Unde sunt tabelele tale",
       "A spreadsheet, or a folder of them. In your file manager, right-click the file or folder and copy its path (on a Mac, hold Option and choose Copy as Pathname; on Windows, hold Shift, right-click and choose Copy as path), then paste it here.": "Un tabel sau un folder cu tabele. În managerul tău de fișiere, dă clic dreapta pe fișier sau pe folder și copiază-i calea (pe Mac, ține apăsat Option și alege Copy as Pathname; pe Windows, ține apăsat Shift, dă clic dreapta și alege Copy as path), apoi lipește-o aici.",

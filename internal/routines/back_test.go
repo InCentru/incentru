@@ -70,7 +70,7 @@ func newSites(t *testing.T) *sites {
 			return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: raw}}}, ""
 		}})
 	w.e.cfg.Tasks = w.tasks
-	if _, err := w.e.FromReady("site_down", nil); err != nil {
+	if _, err := w.e.FromReady(t.Context(), "site_down", nil); err != nil {
 		t.Fatal(err)
 	}
 	return s
@@ -109,12 +109,12 @@ func TestAWebsiteDownIsToldOnceAndBackOnce(t *testing.T) {
 	s.want("up", s.after(0), "")
 	s.want("down", s.after(quarter, "example.org"), "example.org is down")
 	s.want("still down", s.after(quarter, "example.org")+s.after(quarter, "example.org"), "")
-	if u, _ := s.e.Unseen(); len(u) != 1 || s.e.Headline(i18n.English, u[0]) != "example.org is down" {
-		t.Fatalf("Home shows %+v", u)
+	if u, _ := s.e.Unseen(); len(u) != 1 || s.e.Headline(t.Context(), i18n.English, u[0]) != "example.org is down" {
+		t.Fatalf("the app shows %+v", u)
 	}
 	s.want("back", s.after(quarter), "example.org is back. It was down for about 45 minutes.")
 	if u, _ := s.e.Unseen(); len(u) != 0 {
-		t.Fatalf("Home still shows %+v", u)
+		t.Fatalf("the app still shows %+v", u)
 	}
 	s.want("still up", s.after(quarter), "")
 	s.want("down again", s.after(quarter, "example.org"), "example.org is down")
@@ -144,8 +144,8 @@ func TestTwoWebsitesDownAreToldApart(t *testing.T) {
 	s.want("the other", s.after(quarter, "example.org", "example.com"), "example.com is down")
 	s.want("the other back", s.after(quarter, "example.org"), "example.com is back. It was down for about 15 minutes.")
 	u, _ := s.e.Unseen()
-	if len(u) != 1 || len(u[0].Found) != 1 || s.e.Says(i18n.English, u[0].Found[0]) != "example.org is down" {
-		t.Fatalf("Home shows %+v", u)
+	if len(u) != 1 || len(u[0].Found) != 1 || s.e.Says(t.Context(), i18n.English, u[0].Found[0]) != "example.org is down" {
+		t.Fatalf("the app shows %+v", u)
 	}
 	s.want("back", s.after(quarter), "example.org is back. It was down for about 45 minutes.")
 	s.want("both", s.after(quarter, "example.org", "example.com"), "example.org is down\nexample.com is down")
@@ -166,7 +166,7 @@ func TestACheckThatCannotRunSaysNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	if u, _ := s.e.Unseen(); len(u) != 1 {
-		t.Fatal("Home forgot the website that is down")
+		t.Fatal("the app forgot the website that is down")
 	}
 	s.fails = false
 	s.want("back", s.after(quarter), "example.org is back. It was down for about 30 minutes.")
@@ -177,14 +177,14 @@ func TestRunNowTellsOnce(t *testing.T) {
 	s.after(0)
 	s.down = []string{"example.org"}
 	r, err := s.e.RunNow(context.Background(), "site-down")
-	if err != nil || s.e.Headline(i18n.English, r) != "example.org is down" {
+	if err != nil || s.e.Headline(t.Context(), i18n.English, r) != "example.org is down" {
 		t.Fatalf("run now: %+v %v", r, err)
 	}
 	s.want("run now", s.told(), "example.org is down")
 	s.want("the next check", s.after(quarter, "example.org"), "")
 	s.down = nil
 	r, err = s.e.RunNow(context.Background(), "site-down")
-	if err != nil || s.e.Headline(i18n.English, r) != "example.org is back. It was down for about 15 minutes." {
+	if err != nil || s.e.Headline(t.Context(), i18n.English, r) != "example.org is back. It was down for about 15 minutes." {
 		t.Fatalf("run now: %+v %v", r, err)
 	}
 	s.told()
@@ -208,7 +208,7 @@ func TestTurnedOffForgetsWhatWasDown(t *testing.T) {
 	s := newSites(t)
 	s.want("down", s.after(quarter, "example.org"), "example.org is down")
 	for _, on := range []bool{false, true} {
-		if err := s.e.SetOn("site-down", on); err != nil {
+		if err := s.e.SetOn(t.Context(), "site-down", on); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -218,13 +218,13 @@ func TestTurnedOffForgetsWhatWasDown(t *testing.T) {
 func TestBeingBackRunsNoTask(t *testing.T) {
 	s := newSites(t)
 	no := false
-	if _, err := s.e.Save(contract.Routine{ID: "restart", Name: "Restart", AskFirst: &no,
+	if _, err := s.e.Save(t.Context(), contract.Routine{ID: "restart", Name: "Restart", AskFirst: &no,
 		When: contract.When{Found: &contract.WhenFound{Watches: []string{"site_down"}, Every: "15m", Back: true}},
 		If:   "size(found) > 0",
 		Do:   []contract.Do{{Task: &contract.DoTask{ID: "task:Website:restart"}}, {Tell: &contract.DoTell{Here: true}}}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.e.SetOn("site-down", false); err != nil {
+	if err := s.e.SetOn(t.Context(), "site-down", false); err != nil {
 		t.Fatal(err)
 	}
 	s.want("down", s.after(quarter, "example.org"), "example.org is down")
@@ -287,7 +287,7 @@ func TestTheRoutineSpeaksForTheWebsitesItWatches(t *testing.T) {
 	s := newSites(t)
 	speaks := func(what string, wantDown, wantLooked bool) {
 		t.Helper()
-		down, looked, err := s.e.SitesWatched()
+		down, looked, err := s.e.SitesWatched(t.Context())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -301,22 +301,22 @@ func TestTheRoutineSpeaksForTheWebsitesItWatches(t *testing.T) {
 	s.after(quarter, "example.org")
 	speaks("down", true, false)
 	if u, _ := s.e.Unseen(); len(u) != 1 {
-		t.Fatalf("Home shows %d cards", len(u))
+		t.Fatalf("the app shows %d cards", len(u))
 	}
 	s.after(quarter)
 	speaks("back", false, true)
-	if _, looked, _ := s.e.SitesWatched(); !looked["c1"].Equal(s.clock()) {
+	if _, looked, _ := s.e.SitesWatched(t.Context()); !looked["c1"].Equal(s.clock()) {
 		t.Fatalf("looked at %v, not %v", looked["c1"], s.clock())
 	}
 	s.after(quarter, "example.org")
-	if err := s.e.SetOn("site-down", false); err != nil {
+	if err := s.e.SetOn(t.Context(), "site-down", false); err != nil {
 		t.Fatal(err)
 	}
 	speaks("off", false, false)
 	if u, _ := s.e.Unseen(); len(u) != 0 {
-		t.Fatal("the card of a routine that is off stays on Home")
+		t.Fatal("the card of a routine that is off stays")
 	}
-	if err := s.e.SetOn("site-down", true); err != nil {
+	if err := s.e.SetOn(t.Context(), "site-down", true); err != nil {
 		t.Fatal(err)
 	}
 	speaks("on again, before a check", false, false)

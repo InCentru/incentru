@@ -347,7 +347,7 @@ func TestATaskRunsOnlySomeOfItsRows(t *testing.T) {
 	}
 	p := planOwnTask(t, e, "x", Request{Tables: rows})
 	before := p.Systems[0].Things.Digest
-	p, err := e.Keep(p.ID, "groups", []int{1, 3})
+	p, err := e.LeaveOut(context.Background(), p.ID, "groups", []int{2, 4}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -488,5 +488,18 @@ func TestATaskWithTablesIsShared(t *testing.T) {
 	if tb[0].Key != "t1" || tb[0].From.System != "teams" || tb[0].From.Input["team"].Ask == "" || tb[1].From != nil || len(out.Asked) != 2 ||
 		out.Task.Steps[0].List.Table != "t1" || out.Task.Steps[0].List.In.Table != "t2" || out.Task.Steps[1].Each.Table != "t1" || out.Task.Steps[1].Each.Steps[0].System != "teams" {
 		t.Errorf("shared as %+v, asking %q", out.Task, out.Asked)
+	}
+}
+
+func TestAColumnHoldsSeveralValues(t *testing.T) {
+	w := newTeams()
+	e, _ := w.tables(t, `{"version":2,"name":"Members","systems":{"dir":{"integration":"teams"}},
+	 "tables":[{"key":"staff","label":"Staff","id":"login","columns":[{"key":"login","label":"Login"},{"key":"teams","label":"Teams","type":"list"}]}],
+	 "steps":[{"key":"each","each":{"table":"staff","steps":[
+	  {"key":"sub","each":{"step":"each","list":"item.teams","steps":[{"key":"make","system":"dir","action":"create","input":{"name":{"text":"{item.value} of {steps.each.item.login}"}}}]}}]}}]}`)
+	p := planOwnTask(t, e, "x", Request{Tables: map[string]TableGiven{"staff": {Text: "login\tteams\nana\ta;b, c\nbo\t\ncy\td\n"}}})
+	startPlan(t, e, p)
+	if got := w.names(); !strings.Contains(got, "a of ana") || !strings.Contains(got, "c of ana") || !strings.Contains(got, "d of cy") || len(w.groups) != 4 {
+		t.Errorf("groups: %s", got)
 	}
 }

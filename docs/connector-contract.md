@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 to 22, and host API 1, and runs
+This version of incentru reads contract 1, declarative languages 1 to 24, and host API 1, and runs
 all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
 API.
 
@@ -221,6 +221,30 @@ browser back to this computer, so that button needs the app opened on it. Nextcl
 button works anywhere. See [Signing in with one
 button](security-model.md#signing-in-with-one-button) for who sees the password.
 
+## Recognising a script
+
+In language 23 a module can declare `script_signs`. Each sign describes one way to recognise
+a system locally. Translate `is` in the module's catalog.
+
+```json
+"script_signs": [{
+  "is": "an example directory",
+  "words": ["directory-client", "*-DirectoryUser"],
+  "addresses": ["directory.example.org", "*.directory.example.org"],
+  "paths": ["/directory/v1/"],
+  "options": {"--host": "host", "--password": "password"},
+  "set": {"directory_type": "standard"}
+}]
+```
+
+Give at least one of `words`, `addresses` or `paths`. Words match whole commands or module
+names in any case, with at least three letters and an optional `*` at one end. Addresses
+match a scheme ending in `://`, a host or a host suffix starting with `*.`. Paths match part
+of a web address. Options map the argument after a switch to a connection field. A secret
+field marks that value as a sign-in. Fixed settings in `set` must name non-secret fields.
+Use `given` for a file the person supplies, and `rest` for addresses no other sign claims.
+These lists contain no expressions and cannot run code.
+
 ## Recognising a system
 
 `recognise` lets incentru say which system answers at an address a person typed ("This is a
@@ -301,6 +325,7 @@ show a change before it runs and how to undo it, and `says`, the change in one s
 | `expert` | the action asks for something only a specialist knows, such as a raw request, a query or a directory name. The app shows it apart, under "For experts". Needs language 10 |
 | `at_once` | how many of the action may run at the same time in a task that goes through a list, from 1 to 8. Without it they run one after another, which every system can take. Needs language 21 |
 | `makes` | the action makes something new. Give it only where the key does not say so: an action named `create` or `add`, or whose name starts with `create_`, counts as one. A task then says "will be made" and not "will change". Needs language 21 |
+| `removes`, `turns_off` | the action removes something, or turns it off. Give one only where the key does not say so: an action with a word such as `delete`, `remove`, `revoke` or `cancel` in its key counts as one that removes, and one with `disable`, `deactivate`, `suspend`, `block`, `lock`, `archive` or `turn_off` as one that turns off. A task's [`stop_if`](tasks.md#stop-when-too-much-would-change) counts by it. Not for a `read_only` action or one that `makes`. Needs language 25 |
 | `parts` | how a list that is longer than one answer is read on, as `{"ask": "page", "first": "", "next": "next"}`: the input that asks for a part, what it holds for the first one, and the output that holds what to ask for next. Give it only where the names do not say so: an output `next_page` goes into an input `page` (and `next_cursor` into `cursor`, `next_offset` into `offset`), and `more` with an input `offset` skips what was read. A task that reads a [table](tasks.md#tables) reads every part. Needs language 22; only for `read_only` actions |
 
 A declarative action adds the keys of the declarative language (`defaults`, `require`, `checks`,
@@ -875,6 +900,33 @@ check` refuses an input that sends a `ref` from a list that maps `within` and ha
 What an action that reads returns is shown in the order of its `output_schema`, names first and ids
 last, so describe the fields a person wants to see first. A row links to the person or thing when the
 index has it.
+
+### Facts that come when asked for
+
+Some systems keep the same thing in different places, and some don't keep it at all: when somebody last
+signed in, for example. An action can give such things as facts. A list input asks for them by name, and
+each comes back under its own name:
+
+```json
+"input_schema": {"type": "object", "properties": {
+  "facts": {"title": "Facts", "type": "array", "items": {"type": "string", "enum": ["last_sign_in", "turned_off"]},
+            "x-options": {"last_sign_in": "Last sign-in", "turned_off": "Turned off"}}}},
+"output_schema": {"type": "object", "properties": {
+  "people": {"type": "array", "items": {"type": "object", "properties": {
+    "last_sign_in": {"title": "Last sign-in", "type": ["string", "null"], "format": "date-time", "x-fact": "facts"},
+    "turned_off": {"title": "Turned off", "type": ["boolean", "null"], "x-fact": "facts"}}}},
+  "not_kept": {"type": "object"}}}
+```
+
+`x-fact` (`"language": 24`) is the key of the input that asks. It tells incentru three things:
+
+- The property is there only when the input names it. A task that reads it without asking for it is
+  refused when it is saved.
+- `null` means that the system doesn't say. A task's condition on a fact that is `null` doesn't hold, not
+  even `is_not`, except for `empty`, and the task's check says how many things were left out for that.
+  Never give a stand-in such as `0`, 1970 or `false`.
+- `not_kept` in the output has `true` under the name of each fact that the system keeps for nobody, as in
+  `{"last_sign_in": true}`, so that a task can say so.
 
 ## Translations
 

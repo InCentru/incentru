@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -55,7 +57,7 @@ func (r *taskRunner) agent() (*agent.Agent, locks.Locks, error) {
 		Registry: registry, Log: r.log, Locks: inForce, Recorder: locks.NewRecorder(r.directory, quietLog()),
 		Secrets:    agent.LocalSecrets(r.getenv, r.getenv("INCENTRU_SECRETS_DIR")),
 		LocalStore: store, Masking: data.Settings.Masking.Proto(), FieldClassesDir: r.directory,
-		Changed: noteIndexChange(r.directory, r.log),
+		Changed: noteIndexChange(r.directory, r.log), Rules: rules.NewSource(r.directory),
 	}
 	if store.HasKey() {
 		if cfg.Local, err = store.Key(); err != nil {
@@ -93,6 +95,7 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 		return nil, err
 	}
 	runner := &taskRunner{directory: directory, locksFile: locksFile, getenv: getenv, log: log}
+	inRules := rules.NewSource(directory)
 	cfg := tasks.Config{
 		Conns:    func() ([]tasks.Conn, error) { return taskConns(store, directory, locksFile, getenv) },
 		Run:      runner.run,
@@ -109,6 +112,7 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 		Finished: finished,
 		Own:      ownTasks(directory, locksFile),
 		Made:     made,
+		Rules:    inRules,
 		Log:      log,
 	}
 	if store.HasKey() {
@@ -119,7 +123,9 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 		if cache == nil {
 			cache = &index.Cache{Store: index.NewStore(directory, env)}
 		}
-		cfg.Index = func() (*index.Searcher, error) { return cache.Searcher(nil) }
+		cfg.Index = func(ctx context.Context) (*index.Searcher, error) {
+			return seenIndex(ctx, cache, inRules, cfg.Conns)
+		}
 		cfg.Events = cache.Store.AllEvents
 		cfg.Store = tasks.NewStore(directory, env)
 		cfg.Written = tasks.NewWrittenStore(directory, env)
@@ -149,6 +155,26 @@ func taskConns(store *local.Store, directory, locksFile string, getenv func(stri
 		}
 	}
 	return out, nil
+}
+
+// seenIndex is the searcher over what the person in ctx may see of the index, by the rules in force.
+func seenIndex(ctx context.Context, cache *index.Cache, in *rules.Source, conns func() ([]tasks.Conn, error)) (*index.Searcher, error) {
+	set := in.Current()
+	if set == nil {
+		return cache.Searcher(nil)
+	}
+	cs, err := conns()
+	if err != nil {
+		return nil, err
+	}
+	who, now := rules.From(ctx), time.Now()
+	return cache.SearcherOf(func(id string) (index.Kinds, bool) {
+		i := slices.IndexFunc(cs, func(c tasks.Conn) bool { return c.ID == id })
+		if i < 0 {
+			return nil, who.Machine || who.Itself // kept from a connection that is gone
+		}
+		return set.Kinds(who, id, cs[i].Module(), now)
+	})
 }
 
 // runDue starts the tasks whose time has come, every minute and soon after the computer wakes,

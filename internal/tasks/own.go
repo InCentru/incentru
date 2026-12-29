@@ -43,6 +43,8 @@ type Stage struct {
 	Whole string
 	Gives *Shape
 	sees  sees
+	// facts are the facts its conditions read: see System.Facts.
+	facts map[string]Fact
 }
 
 // Given is where a detail of an own task's step comes from.
@@ -134,8 +136,8 @@ func (e *Engine) Own() *OwnStore { return e.cfg.Own }
 
 // OwnDef is the own task on this machine's systems, whether it is kept or not. Its Problem says
 // why it cannot run, when it cannot.
-func (e *Engine) OwnDef(t contract.OwnTask) (Def, error) {
-	cs, err := e.conns()
+func (e *Engine) OwnDef(ctx context.Context, t contract.OwnTask) (Def, error) {
+	cs, err := e.conns(ctx)
 	if err != nil {
 		return Def{}, err
 	}
@@ -143,20 +145,20 @@ func (e *Engine) OwnDef(t contract.OwnTask) (Def, error) {
 	if err := contract.CheckOwnTask(t); err != nil {
 		d.Problem = note(i18n.V(err.Error()))
 	}
-	return e.ownDef(d, t, cs), nil
+	return e.ownDef(ctx, d, t, cs), nil
 }
 
-func (e *Engine) ownFileDef(f OwnFile, cs []Conn) Def {
+func (e *Engine) ownFileDef(ctx context.Context, f OwnFile, cs []Conn) Def {
 	d := Def{File: f.Path}
 	if f.Problem != "" {
 		d.Problem = note(i18n.V(f.Problem))
 	}
-	return e.ownDef(d, f.Task, cs)
+	return e.ownDef(ctx, d, f.Task, cs)
 }
 
 // ownDef fills in d with the own task's stages, and with the first problem it finds. A stage
 // whose task or action is not here has a Def without parts.
-func (e *Engine) ownDef(d Def, t contract.OwnTask, cs []Conn) Def {
+func (e *Engine) ownDef(ctx context.Context, d Def, t contract.OwnTask, cs []Conn) Def {
 	d.ID, d.Title, d.Description, d.Own = PrefixOwn+t.ID, t.Name, t.Description, &t
 	if d.Problem != nil {
 		return d
@@ -169,7 +171,7 @@ func (e *Engine) ownDef(d Def, t contract.OwnTask, cs []Conn) Def {
 	})
 	all, top := sees{steps: map[string]*Shape{}}, &builder{changed: map[string]bool{}}
 	for _, tb := range t.Tables {
-		x, problem := b.table(tb)
+		x, problem := b.table(ctx, tb)
 		if problem != nil {
 			problem = note(i18n.F("%s: %s", i18n.V(tb.Label), *problem))
 			d.Problems = append(d.Problems, *problem)
@@ -187,12 +189,12 @@ func (e *Engine) ownDef(d Def, t contract.OwnTask, cs []Conn) Def {
 		var st Stage
 		var problem *i18n.Msg
 		if d.Version2() {
-			if st, problem = b.stage2(s, all); problem == nil {
+			if st, problem = b.stage2(ctx, s, all); problem == nil {
 				problem = b.when(top, &st)
 			}
 			all.steps[s.Key] = st.Gives
 		} else {
-			st, problem = b.stage(s)
+			st, problem = b.stage(ctx, s)
 		}
 		if problem != nil && d.Problem == nil {
 			d.Problem = note(i18n.F("Step %s: %s", i18n.V(strconv.Itoa(i+1)), *problem))
@@ -248,16 +250,19 @@ type ownBuild struct {
 	known map[string]known
 }
 
-func (b *ownBuild) stage(s contract.OwnStep) (Stage, *i18n.Msg) {
-	st, problem := b.target(Stage{Key: s.Key, Optional: s.Optional || s.Off, Off: s.Off, Each: s.Each, Input: s.Input}, s)
+func (b *ownBuild) stage(ctx context.Context, s contract.OwnStep) (Stage, *i18n.Msg) {
+	st, problem := b.target(ctx, Stage{Key: s.Key, Optional: s.Optional || s.Off, Off: s.Off, Each: s.Each, Input: s.Input}, s)
 	if problem != nil {
 		return st, problem
 	}
-	return st, b.details(s, st.Def)
+	if problem := b.details(s, st.Def); problem != nil {
+		return st, problem
+	}
+	return b.facts1(st)
 }
 
 // target finds what the step runs, and where.
-func (b *ownBuild) target(st Stage, s contract.OwnStep) (Stage, *i18n.Msg) {
+func (b *ownBuild) target(ctx context.Context, st Stage, s contract.OwnStep) (Stage, *i18n.Msg) {
 	slots := s.Systems
 	if s.Recipe == "" {
 		slots = []string{s.System}
@@ -285,7 +290,7 @@ func (b *ownBuild) target(st Stage, s contract.OwnStep) (Stage, *i18n.Msg) {
 			id = ""
 		}
 	}
-	d, err := b.e.find(id, conns)
+	d, err := b.e.find(ctx, id, conns)
 	switch {
 	case err != nil || len(d.Parts) == 0:
 		what := s.Action + s.Task + s.Recipe
@@ -623,7 +628,7 @@ func (e *Engine) planStages(ctx context.Context, p *Plan, d Def, stages []Stage,
 					s.Off = true
 				}
 			}
-			s.Given, s.If = given(st, d, p.scopeOf(done).step), st.If
+			s.Given, s.If, s.Facts = given(st, d, p.scopeOf(done).step), st.If, st.facts
 			if st.Each != nil {
 				src := done[st.Each.Step]
 				s.Each = &EachOf{OwnEach: *st.Each, Title: src.Spec.Title, Conn: src.Conn}
@@ -998,7 +1003,7 @@ func plainText(v any) string {
 // fillLater binds a stage whose details come from steps that have run by now. When it cannot,
 // the stage is left out, or fails.
 func (e *Engine) fillLater(ctx context.Context, r *Run, s *System) *i18n.Msg {
-	d, part, ok := e.stageAgain(r, s)
+	d, part, ok := e.stageAgain(ctx, r, s)
 	if !ok {
 		return note(i18n.F("The task changed since it was planned."))
 	}
@@ -1027,7 +1032,7 @@ func (e *Engine) fillLater(ctx context.Context, r *Run, s *System) *i18n.Msg {
 	}
 	// The person's choices are in the planned steps, not in the task as it is now.
 	part.Task = s.Spec
-	if err := e.fillAll(r.Plan, s, d, part, checked, left, rows, e.searcher()); err != nil {
+	if err := e.fillAll(r.Plan, s, d, part, checked, left, rows, e.searcher(ctx)); err != nil {
 		return problemOf(err)
 	}
 	if why := s.Blocked; why != nil {
@@ -1071,8 +1076,8 @@ func (s *System) action0() *contract.Action {
 
 // stageAgain finds the task or action of a planned stage, and reports whether its steps are
 // still those that were planned.
-func (e *Engine) stageAgain(r *Run, s *System) (Def, Part, bool) {
-	all, err := e.conns()
+func (e *Engine) stageAgain(ctx context.Context, r *Run, s *System) (Def, Part, bool) {
+	all, err := e.conns(ctx)
 	if err != nil {
 		return Def{}, Part{}, false
 	}
@@ -1082,7 +1087,7 @@ func (e *Engine) stageAgain(r *Run, s *System) (Def, Part, bool) {
 			conns = append(conns, c)
 		}
 	}
-	d, err := e.find(s.StageOf, conns)
+	d, err := e.find(ctx, s.StageOf, conns)
 	if err != nil {
 		return d, Part{}, false
 	}
