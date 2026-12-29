@@ -11,6 +11,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -118,6 +119,13 @@ func (e *Engine) counts(task string) []Counts {
 		}
 	}
 	return out
+}
+
+// History is how much the task's last runs were to change, the newest first.
+func (e *Engine) History(task string) []Counts {
+	all := slices.Clone(e.counts(task))
+	slices.Reverse(all)
+	return all[:min(len(all), suggestFrom)]
 }
 
 // lastCounts are those of the task's last run on all of its list.

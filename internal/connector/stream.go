@@ -324,6 +324,34 @@ func (t *textReader) fill() {
 // eitherNumber is a number that is another one where the point stands between thousands.
 var eitherNumber = regexp.MustCompile(`^-?\d{1,3}\.\d{3}$`)
 
+func visibleSheets(f *excelize.File) []Table {
+	var out []Table
+	for _, name := range f.GetSheetList() {
+		if visible, err := f.GetSheetVisible(name); err != nil || visible {
+			out = append(out, Table{Name: name})
+		}
+	}
+	return out
+}
+
+// SheetNames are the sheets of an Excel workbook, or nothing for a spreadsheet in another format, which
+// has only one. name gives the format by its extension.
+func SheetNames(name string, r io.Reader) ([]string, error) {
+	if tableKind(name) != "xlsx" {
+		return nil, nil
+	}
+	f, err := excelize.OpenReader(r, excelize.Options{UnzipSizeLimit: maxUnzipped, UnzipXMLSizeLimit: maxUnzipped})
+	if err != nil {
+		return nil, invalidf("%s can't be read: %v", filepath.Base(name), err)
+	}
+	defer f.Close()
+	var out []string
+	for _, t := range visibleSheets(f) {
+		out = append(out, t.Name)
+	}
+	return out, nil
+}
+
 func (g *tableParts) streamXLSX(r io.Reader, take func(rec, raw []string, number int) error) error {
 	// With both limits the same, a workbook is read in memory or not at all, never from a file.
 	f, err := excelize.OpenReader(r, excelize.Options{UnzipSizeLimit: maxUnzipped, UnzipXMLSizeLimit: maxUnzipped})
@@ -331,13 +359,7 @@ func (g *tableParts) streamXLSX(r io.Reader, take func(rec, raw []string, number
 		return err
 	}
 	defer f.Close()
-	var sheets []Table
-	for _, name := range f.GetSheetList() {
-		if visible, err := f.GetSheetVisible(name); err != nil || visible {
-			sheets = append(sheets, Table{Name: name})
-		}
-	}
-	t, err := pickSheet(sheets, str(g.in["sheet"]))
+	t, err := pickSheet(visibleSheets(f), str(g.in["sheet"]))
 	if err != nil {
 		return err
 	}

@@ -63,7 +63,7 @@ func TestABlockTakesOnlyTheChangedRows(t *testing.T) {
 		t.Errorf("it says %q, read %d", got, p.Systems[0].Things.Read)
 	}
 	// One that a person leaves out comes again too, also after a restart.
-	kept, err := e.Keep(p.ID, "each", []int{1})
+	kept, err := e.LeaveOut(context.Background(), p.ID, "each", []int{2}, true)
 	if err != nil {
 		t.Fatal(err)
 	}

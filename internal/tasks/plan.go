@@ -123,7 +123,7 @@ type Plan struct {
 	// rules are when the plan would change too much, and last the counts of the run before.
 	rules []contract.OwnStop
 	last  *Counts
-	// kept says a person left things out after the check (Keep).
+	// kept says a person left things out after the check (LeaveOut).
 	kept bool
 	by   By
 	// req and prepare are what the plan was made with, so a report can plan the period before.
@@ -567,6 +567,7 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 	p.Who = rules.From(ctx)
 	e.plans[p.ID] = p
 	e.mu.Unlock()
+	e.rememberTables(d.ID, req.Tables)
 	return p, nil
 }
 
