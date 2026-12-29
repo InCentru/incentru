@@ -189,6 +189,11 @@ export interface IntegrationEntry {
   source?: string;
   problem?: string;
   bundled?: string;
+  /** The version used now, and in a sentence why it is that one when there was a choice. */
+  current?: string;
+  why?: string;
+  /** Its version was asked for by its number. */
+  chosen?: boolean;
   update?: string;
   withdrawn?: string;
   releases?: IntegrationRelease[];

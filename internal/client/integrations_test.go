@@ -6,6 +6,7 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/InCentru/incentru/internal/integrations"
@@ -33,6 +34,24 @@ func (fakeOps) Integrations(_ context.Context, refresh bool) (IntegrationsView, 
 	return IntegrationsView{Cached: !refresh, Entries: []IntegrationEntry{{Key: "example"}}}, nil
 }
 
+func (fakeOps) IntegrationUpdates(_ context.Context, refresh bool) (UpdatesView, error) {
+	v := UpdatesView{Offers: []UpdateOffer{{Key: "example", Name: "Example", From: "1.0.0", To: "1.1.0"}}}
+	if refresh {
+		v.Problem = "The marketplace can't be reached."
+	}
+	return v, nil
+}
+
+func (fakeOps) UpdateIntegrations(_ context.Context, key string) (UpdateRun, error) {
+	return UpdateRun{State: UpdateRunning, Name: key}, nil
+}
+
+func (fakeOps) UpdateRun(context.Context) (UpdateRun, error) {
+	return UpdateRun{State: UpdateDone}, nil
+}
+
+func (fakeOps) ForgetUpdateRun(context.Context) error { return nil }
+
 func TestIntegrationRoutes(t *testing.T) {
 	h := newHarness(t)
 	auth := map[string]string{"Authorization": "Bearer " + h.session()}
@@ -58,6 +77,15 @@ func TestIntegrationRoutes(t *testing.T) {
 	if w.Code != 200 || w.Header().Get("Content-Type") != "image/svg+xml" ||
 		w.Header().Get("Content-Security-Policy") != "default-src 'none'; style-src 'unsafe-inline'" {
 		t.Fatalf("logo: %d %v", w.Code, w.Header())
+	}
+	for _, c := range [][4]string{
+		{"GET", "/api/integrations/updates", "", `"to":"1.1.0"`}, {"GET", "/api/integrations/updates?refresh=1", "", "can't be reached"},
+		{"POST", "/api/integrations/updates", `{"key":"example"}`, `"name":"example"`}, {"GET", "/api/integrations/updates/run", "", `"state":"done"`},
+		{"DELETE", "/api/integrations/updates/run", "{}", ""},
+	} {
+		if w := h.do(c[0], c[1], c[2], auth); w.Code != 200 || !strings.Contains(w.Body.String(), c[3]) {
+			t.Fatalf("%s %s: %d %s", c[0], c[1], w.Code, w.Body)
+		}
 	}
 	if w := h.do("DELETE", "/api/integrations/example", "{}", auth); w.Code != 200 {
 		t.Fatalf("remove: %d %s", w.Code, w.Body.String())

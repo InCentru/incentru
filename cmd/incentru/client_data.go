@@ -136,8 +136,10 @@ func (o *nodeOps) ExportSetup(ctx context.Context, passphrase string) (client.Se
 func (o *nodeOps) ImportSetup(ctx context.Context, file, passphrase string, preview, routinesOn bool) (client.ImportResult, error) {
 	pass := []byte(passphrase)
 	defer clear(pass)
-	install := func(ctx context.Context, key, version string) error {
-		_, err := integrations.Install(ctx, marketSource(o.directory, o.getenv), integrations.Dir(o.directory), key, version)
+	install := func(ctx context.Context, key, version string, chosen bool) error {
+		o.installMu.Lock()
+		defer o.installMu.Unlock()
+		_, err := integrations.Restore(ctx, marketSource(o.directory, o.getenv), integrations.Dir(o.directory), key, version, chosen)
 		return err
 	}
 	res, err := importSetup(ctx, o.directory, []byte(file), pass, preview, routinesOn, install)

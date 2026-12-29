@@ -4,12 +4,15 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -18,7 +21,6 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/marketplace"
-	"github.com/InCentru/incentru/internal/update"
 )
 
 const integrationsUsage = `Usage: incentru integrations <command> [options]
@@ -29,8 +31,9 @@ is signed; incentru checks the signature and every file when it installs one and
 loads it, and refuses one that does not match. A module installed from a folder with --dev is
 not verified, and incentru shows it as such wherever it lists connectors.
 
-An installed version stays until you install another: updates are offered, never applied by
-themselves. A running node picks up a change when it restarts.
+Updates are offered, never applied by themselves. When incentru itself brings a newer version of
+an integration than the one installed, it uses the newer one. A version installed by its number
+(<key>@<version>) stays until you choose another. A running node picks up a change when it restarts.
 
 Commands:
   search [<words>]               Search the marketplace
@@ -38,8 +41,9 @@ Commands:
   install <file>.tar.gz          Install a release from its files, with <file>.release.json and
                                  <file>.release.json.sig beside it, without the network
   install --dev <dir>            Check the module in <dir>, one you are writing, and install it
-  update [<key> | --all]         Show the updates on offer; with a key or --all, install them
-  list                           List the installed integrations
+  update [<key> | --all]         Show the updates on offer; with a key install that one, with
+                                 --all install every one shown
+  list                           List the installed integrations, and which version is used
   remove <key>                   Remove an installed integration
 
 Options:
@@ -49,34 +53,96 @@ Options:
 var integrationKeys = marketplace.TrustedKeys
 
 // knownConnectors are the connectors this machine has: those that ship with incentru, those
-// installed from the marketplace, which take the place of a bundled one with the same key, and
-// those installed from a folder. An installed one that does not load or verify, or one from a
-// folder with the key of another, is left out and logged.
+// installed from the marketplace, and those installed from a folder. Of an integration that both
+// ships and is installed from the marketplace, integrations.Use says which copy is used. An
+// installed one that does not load or verify, or one from a folder with the key of another, is
+// left out and logged.
 func knownConnectors(directory string, log *slog.Logger) *connector.Registry {
 	installed, errs := integrations.Load(integrations.Dir(directory), integrationKeys)
+	bundled := connector.Builtin()
+	used := usedHere(directory, installed, bundled)
 	var verified, dev []connector.Connector
-	for _, in := range installed {
+	for _, in := range used {
 		if in.Source == connector.SourceMarketplace {
 			verified = append(verified, in.Connector)
 		} else {
 			dev = append(dev, in.Connector)
 		}
 	}
-	reg, refused := connector.Builtin().WithVerified(verified...).With(dev...)
+	reg, refused := bundled.WithVerified(verified...).With(dev...)
 	reg = reg.KeepIn(directory)
 	if log != nil {
 		for _, err := range append(errs, refused...) {
 			log.Warn("an installed integration is left out", "problem", err)
 		}
 		// The index kept on this machine, without the network: a node starts as quickly offline.
-		src := integrations.Source{CacheDir: integrations.CacheDir(directory), Keys: integrationKeys}
-		if ix, err := src.Cached(); err == nil && ix != nil {
-			for _, w := range withdrawnInstalled(installed, ix) {
-				warnWithdrawn(log, w)
+		if ix := keptIndex(directory); ix != nil {
+			for _, w := range withdrawnInstalled(used, ix) {
+				warnWithdrawn(log, w, "incentru integrations update "+w.Key)
 			}
 		}
 	}
 	return reg
+}
+
+// usedHere leaves out of installed the marketplace integrations whose copy that ships with
+// incentru is used instead. It reads no network.
+func usedHere(directory string, installed []integrations.Installed, bundled *connector.Registry) []integrations.Installed {
+	withdrawn := func(key, version string) bool {
+		return integrations.WithdrawnIn(keptIndex(directory))(key, version)
+	}
+	var out []integrations.Installed
+	for _, in := range installed {
+		if b, ships := bundled.Get(in.Key); ships && in.Source == connector.SourceMarketplace {
+			if used, _ := integrations.Use(in, b.Manifest().Version, withdrawn); !used {
+				continue
+			}
+		}
+		out = append(out, in)
+	}
+	return out
+}
+
+// keptIndexes holds, by state directory, the index last read there with its file, so it is read and
+// verified again only after it changed.
+var keptIndexes sync.Map
+
+type indexFile struct {
+	info os.FileInfo
+	ix   *marketplace.Index
+}
+
+// keptIndex is the verified marketplace index kept on this machine, or nil when there is none.
+// Callers must not change it.
+func keptIndex(directory string) *marketplace.Index {
+	src := integrations.Source{CacheDir: integrations.CacheDir(directory), Keys: integrationKeys}
+	info, err := os.Stat(filepath.Join(src.CacheDir, "index.json"))
+	if err != nil {
+		return nil
+	}
+	if v, ok := keptIndexes.Load(directory); ok {
+		if f := v.(indexFile); os.SameFile(f.info, info) && f.info.ModTime().Equal(info.ModTime()) && f.info.Size() == info.Size() {
+			return f.ix
+		}
+	}
+	ix, err := src.Cached()
+	if err != nil || ix == nil {
+		return nil
+	}
+	keptIndexes.Store(directory, indexFile{info, ix})
+	return ix
+}
+
+// standing says how the integration key stands on this machine, going by ix, which may be nil.
+func standing(ix *marketplace.Index, key string, installed map[string]integrations.Installed, bundled *connector.Registry) integrations.Standing {
+	ships := ""
+	if b, ok := bundled.Get(key); ok {
+		ships = b.Manifest().Version
+	}
+	if in, ok := installed[key]; ok {
+		return integrations.Stand(ix, key, &in, ships)
+	}
+	return integrations.Stand(ix, key, nil, ships)
 }
 
 // withdrawn is an installed integration whose installed version the marketplace withdrew.
@@ -105,18 +171,19 @@ func withdrawnInstalled(installed []integrations.Installed, ix *marketplace.Inde
 // warnedWithdrawn holds the key@version of each withdrawn integration this process warned about.
 var warnedWithdrawn sync.Map
 
-// warnWithdrawn logs that w was withdrawn, once per version in a process.
-func warnWithdrawn(log *slog.Logger, w withdrawn) {
+// warnWithdrawn logs that w was withdrawn and what to do next, once per version in a process.
+func warnWithdrawn(log *slog.Logger, w withdrawn, next string) {
 	if _, done := warnedWithdrawn.LoadOrStore(w.Key+"@"+w.Version, true); done {
 		return
 	}
 	log.Warn("an installed integration was withdrawn", "integration", w.Key, "version", w.Version, "reason", w.Reason,
-		"next", "incentru integrations update "+w.Key)
+		"next", next)
 }
 
 // watchWithdrawn checks the marketplace index once a day while the node runs, and warns about
-// each installed integration whose version was withdrawn, once per version. A node with nothing
-// installed from the marketplace makes no requests.
+// each installed integration whose version was withdrawn, once per version. It leaves out one
+// whose copy that ships with incentru is used already. A node with nothing installed from the
+// marketplace makes no requests.
 func watchWithdrawn(ctx context.Context, directory string, getenv func(string) string, log *slog.Logger) {
 	fromMarket := func() []integrations.Installed {
 		installed, _ := integrations.Load(integrations.Dir(directory), integrationKeys)
@@ -124,6 +191,11 @@ func watchWithdrawn(ctx context.Context, directory string, getenv func(string) s
 	}
 	if len(fromMarket()) == 0 {
 		return
+	}
+	bundled := connector.Builtin()
+	running := map[string]bool{}
+	for _, in := range usedHere(directory, fromMarket(), bundled) {
+		running[in.Key+"@"+in.Version] = true
 	}
 	wait := time.Minute
 	for {
@@ -142,7 +214,14 @@ func watchWithdrawn(ctx context.Context, directory string, getenv func(string) s
 			log.Debug("the marketplace index kept on this machine is used", "problem", state.Problem)
 		}
 		for _, w := range withdrawnInstalled(fromMarket(), ix) {
-			warnWithdrawn(log, w)
+			next := "incentru integrations update " + w.Key
+			if _, ships := bundled.Get(w.Key); ships {
+				if !running[w.Key+"@"+w.Version] {
+					continue
+				}
+				next = "restart incentru: it then uses the version that ships with it"
+			}
+			warnWithdrawn(log, w, next)
 		}
 	}
 }
@@ -160,7 +239,7 @@ func runIntegrations(args []string, stdout, stderr io.Writer, getenv func(string
 	}
 	l := newLocalFlags("integrations "+args[0], stderr)
 	dev := l.flags.Bool("dev", false, "install a module you are writing, from its directory")
-	all := l.flags.Bool("all", false, "update every integration installed from the marketplace")
+	all := l.flags.Bool("all", false, "update every integration that has an update on offer")
 	l.flags.Usage = func() {
 		fmt.Fprint(l.flags.Output(), integrationsUsage)
 		l.flags.PrintDefaults()
@@ -253,13 +332,13 @@ func integrationsSearch(ctx context.Context, directory string, getenv func(strin
 	fmt.Fprintf(stdout, "%-24s %-24s %-14s %-10s %s\n", "KEY", "NAME", "CATEGORY", "LATEST", "INSTALLED")
 	for _, e := range found {
 		here := "-"
-		if in, ok := installed[e.Key]; ok {
-			here = in.Version
-			if in.Source == connector.SourceDev {
+		if s := standing(ix, e.Key, installed, bundled); s.ShipsUsed {
+			here = s.Current + " (ships with incentru)"
+		} else if s.Current != "" {
+			here = s.Current
+			if s.Dev {
 				here += " (from a folder)"
 			}
-		} else if b, ok := bundled.Get(e.Key); ok {
-			here = b.Manifest().Version + " (ships with incentru)"
 		}
 		latest := e.Latest
 		if latest == "" {
@@ -326,22 +405,48 @@ func integrationsInstall(ctx context.Context, l localFlags, getenv func(string) 
 	return 0
 }
 
+// restartNote says what picks up a change of integrations.
+const restartNote = "Restart a running node to use it; AI tools use it the next time they start incentru."
+
 func reportInstall(res integrations.Result, stdout io.Writer) {
+	if reportInstalled(res, stdout) {
+		fmt.Fprintln(stdout, " "+restartNote)
+	}
+}
+
+// reportInstalled says what an install did. It reports whether that changed what is used, and then
+// leaves the line open.
+func reportInstalled(res integrations.Result, stdout io.Writer) bool {
 	if res.Note != "" {
 		fmt.Fprintln(stdout, sentence(res.Note))
 	}
+	kept := ""
+	if res.Chosen {
+		kept = " It stays until you choose another version."
+	}
 	if res.Unchanged {
-		fmt.Fprintf(stdout, "%s %s is already installed.\n", res.Key, res.Version)
-		return
+		fmt.Fprintf(stdout, "%s %s is already installed.%s", res.Key, res.Version, kept)
+		if res.Behind != "" {
+			fmt.Fprintf(stdout, " It is not used: the %s %s that ships with incentru is newer.", res.Key, res.Behind)
+		}
+		if !res.Switched {
+			fmt.Fprintln(stdout)
+		}
+		return res.Switched
 	}
 	fmt.Fprintf(stdout, "Installed %s %s from the marketplace, verified (signed by key %s).", res.Key, res.Version, res.KeyID)
-	switch {
-	case res.Previous != "":
+	if res.Previous != "" {
 		fmt.Fprintf(stdout, " It replaces %s %s.", res.Key, res.Previous)
-	case res.Replaces != "":
+	}
+	if res.Behind != "" {
+		fmt.Fprintf(stdout, " It is not used: the %s %s that ships with incentru is newer.\n", res.Key, res.Behind)
+		return false
+	}
+	if res.Previous == "" && res.Replaces != "" {
 		fmt.Fprintf(stdout, " It takes the place of the %s %s that ships with incentru.", res.Key, res.Replaces)
 	}
-	fmt.Fprintln(stdout, " Restart a running node to use it; AI tools use it the next time they start incentru.")
+	fmt.Fprint(stdout, kept)
+	return true
 }
 
 func sentence(s string) string {
@@ -363,39 +468,34 @@ func warnLocked(l localFlags, getenv func(string) string, directory, key string,
 	}
 }
 
-// offer is an update on offer.
-type offer struct {
-	key, from, to, note string
-}
-
-// offers lists the updates on offer for the integrations installed from the marketplace and for
-// the connectors that ship with incentru, and the problems with what is installed.
-func offers(ix *marketplace.Index, installed map[string]integrations.Installed) []offer {
+// offers lists how the integrations on this machine stand that have an update on offer, and those
+// with something newer that updating everything leaves as they are.
+func offers(ix *marketplace.Index, installed map[string]integrations.Installed) (updates, stay []integrations.Standing) {
 	bundled := connector.Builtin()
-	var out []offer
 	for _, e := range ix.Integrations {
-		from, note := "", ""
-		if in, ok := installed[e.Key]; ok {
-			if in.Source != connector.SourceMarketplace {
-				continue
-			}
-			from = in.Version
-			if _, ir, ok := ix.Find(e.Key, in.Version); ok && ir.Withdrawn != nil {
-				note = "withdrawn: " + ir.Withdrawn.Reason
-			}
-		} else if b, ok := bundled.Get(e.Key); ok {
-			from, note = b.Manifest().Version, "ships with incentru"
-		} else {
-			continue
-		}
-		r, _, _, err := integrations.Pick(ix, e.Key, "")
-		if err == nil && update.Newer(r.Version, from) {
-			out = append(out, offer{e.Key, from, r.Version, note})
-		} else if strings.HasPrefix(note, "withdrawn") {
-			out = append(out, offer{e.Key, from, "", note})
+		s := standing(ix, e.Key, installed, bundled)
+		switch {
+		case s.Updates():
+			updates = append(updates, s)
+		case s.Current != "" && (s.Offered != "" || s.NeedsNewer != "" || s.Withdrawn != ""):
+			stay = append(stay, s)
 		}
 	}
-	return out
+	return updates, stay
+}
+
+// stays says why updating everything leaves s as it is, and what can be done.
+func stays(s integrations.Standing) string {
+	switch {
+	case s.Offered != "" && s.Withdrawn != "":
+		return fmt.Sprintf("%s stays at %s, the version you asked for, but it was withdrawn: %s. %s is out: incentru integrations update %s",
+			s.Key, s.Current, strings.TrimSuffix(s.Withdrawn, "."), s.Offered, s.Key)
+	case s.Offered != "":
+		return fmt.Sprintf("%s stays at %s, the version you asked for. %s is out: incentru integrations update %s", s.Key, s.Current, s.Offered, s.Key)
+	case s.NeedsNewer != "":
+		return fmt.Sprintf("%s stays at %s: %s needs a newer incentru (incentru update)", s.Key, s.Current, s.NeedsNewer)
+	}
+	return fmt.Sprintf("%s %s was withdrawn, and there is no newer version: %s", s.Key, s.Current, s.Withdrawn)
 }
 
 func integrationsUpdate(ctx context.Context, l localFlags, getenv func(string) string, directory string, keys []string, all bool, stdout, stderr io.Writer) int {
@@ -405,49 +505,107 @@ func integrationsUpdate(ctx context.Context, l localFlags, getenv func(string) s
 		return complain(stderr, 1, "%v", err)
 	}
 	installed, _ := installedByKey(directory)
-	if len(keys) == 0 && !all {
-		list := offers(ix, installed)
-		if len(list) == 0 {
-			fmt.Fprintln(stdout, "Everything installed is up to date.")
-			return 0
+	if len(keys) == 1 {
+		if in, ok := installed[keys[0]]; ok && in.Source != connector.SourceMarketplace {
+			return complain(stderr, 1, "%s is installed from a folder, not the marketplace", keys[0])
 		}
-		fmt.Fprintf(stdout, "%-24s %-10s %-10s %s\n", "KEY", "INSTALLED", "OFFERED", "NOTE")
-		for _, o := range list {
-			to := o.to
-			if to == "" {
-				to = "-"
-			}
-			fmt.Fprintf(stdout, "%-24s %-10s %-10s %s\n", o.key, o.from, to, o.note)
-		}
-		fmt.Fprintln(stdout, "\nNothing was changed. Install an update with: incentru integrations update <key> (or --all)")
-		return 0
-	}
-	if all {
-		for _, o := range offers(ix, installed) {
-			if _, ok := installed[o.key]; ok && o.to != "" {
-				keys = append(keys, o.key)
-			}
-		}
-		if len(keys) == 0 {
-			fmt.Fprintln(stdout, "Everything installed from the marketplace is up to date.")
-			return 0
-		}
-	}
-	code := 0
-	for _, key := range keys {
-		if in, ok := installed[key]; ok && in.Source != connector.SourceMarketplace {
-			code = complain(stderr, 1, "%s is installed from a folder, not the marketplace", key)
-			continue
-		}
-		res, err := integrations.Install(ctx, src, integrations.Dir(directory), key, "")
+		res, err := integrations.InstallNewest(ctx, src, ix, integrations.Dir(directory), keys[0])
 		if err != nil {
-			code = complain(stderr, 1, "%s: %v", key, err)
-			continue
+			return complain(stderr, 1, "%s: %v", keys[0], err)
 		}
 		reportInstall(res, stdout)
-		warnLocked(l, getenv, directory, key, stderr)
+		warnLocked(l, getenv, directory, keys[0], stderr)
+		return 0
+	}
+	list, stay := offers(ix, installed)
+	code := 0
+	switch {
+	case len(list) == 0 && len(stay) == 0:
+		fmt.Fprintln(stdout, "Everything installed is up to date.")
+	case len(list) == 0:
+		fmt.Fprintln(stdout, "There is nothing to update.")
+	case all:
+		code = updateAll(ctx, l, getenv, directory, src, ix, list, stdout, stderr)
+	default:
+		showOffers(list, stdout)
+	}
+	for _, s := range stay {
+		fmt.Fprintln(stdout, stays(s))
 	}
 	return code
+}
+
+func showOffers(list []integrations.Standing, stdout io.Writer) {
+	fmt.Fprintf(stdout, "%-24s %-10s %-10s %s\n", "KEY", "INSTALLED", "OFFERED", "NOTE")
+	for _, s := range list {
+		note := ""
+		if s.Withdrawn != "" {
+			note = "withdrawn: " + s.Withdrawn
+		} else if s.ShipsUsed {
+			note = "ships with incentru"
+		}
+		fmt.Fprintf(stdout, "%-24s %-10s %-10s %s\n", s.Key, s.Current, s.Offered, note)
+	}
+	fmt.Fprintln(stdout, "\nNothing was changed. Install an update with: incentru integrations update <key> (or --all)")
+}
+
+// updateAll installs the update on offer of every integration in list, one after another. One that
+// fails does not stop the others.
+func updateAll(ctx context.Context, l localFlags, getenv func(string) string, directory string, src *integrations.Source, ix *marketplace.Index, list []integrations.Standing, stdout, stderr io.Writer) int {
+	code, changed := 0, false
+	for _, s := range list {
+		res, err := integrations.InstallNewest(ctx, src, ix, integrations.Dir(directory), s.Key)
+		if err != nil {
+			code = complain(stderr, 1, "%s: %v", s.Key, err)
+			continue
+		}
+		if reportInstalled(res, stdout) {
+			fmt.Fprintln(stdout)
+			changed = true
+		}
+		warnLocked(l, getenv, directory, s.Key, stderr)
+	}
+	if changed {
+		fmt.Fprintln(stdout, strings.Replace(restartNote, " it;", " them;", 1))
+	}
+	return code
+}
+
+// listStatus says in the list whether an installed integration is verified, whether it is used and
+// why, and what is on offer.
+func listStatus(in integrations.Installed, s integrations.Standing, ix *marketplace.Index) string {
+	if in.Source != connector.SourceMarketplace {
+		status := "not verified"
+		if in.Info.From != "" {
+			status += ", from " + in.Info.From
+		}
+		if s.ShipsUsed {
+			status += "; left out: a connector that ships with incentru has its key"
+		}
+		return status
+	}
+	status := "verified"
+	if reason := cmp.Or(s.SetAside, s.Withdrawn); reason != "" && integrations.WithdrawnIn(ix)(in.Key, in.Version) {
+		status = "withdrawn: " + reason
+	}
+	switch {
+	case s.ShipsUsed && s.Why == integrations.WhyNewer:
+		status += "; not used: the " + s.Bundled + " that ships with incentru is newer"
+	case s.ShipsUsed:
+		status += "; not used: the " + s.Bundled + " that ships with incentru is used instead"
+	case s.Chosen && s.Bundled != "":
+		status += "; used instead of the " + s.Bundled + " that ships with incentru, because you asked for this version"
+	case s.Chosen:
+		status += "; stays, because you asked for this version"
+	case s.Why == integrations.WhyNewer:
+		status += "; used: newer than the " + s.Bundled + " that ships with incentru"
+	case s.Bundled != "":
+		status += "; used: the same version as the one that ships with incentru"
+	}
+	if s.Offered != "" {
+		status += "; update " + s.Offered + " on offer"
+	}
+	return status
 }
 
 func integrationsList(directory string, getenv func(string) string, stdout, stderr io.Writer) int {
@@ -462,25 +620,7 @@ func integrationsList(directory string, getenv func(string) string, stdout, stde
 	fmt.Fprintf(stdout, "%-24s %-24s %-11s %-8s %-11s %s\n", "KEY", "NAME", "KIND", "VERSION", "SOURCE", "STATUS")
 	for _, in := range list {
 		m := connector.ModuleOf(in.Connector)
-		status := "verified"
-		if in.Source != connector.SourceMarketplace {
-			status = "not verified, from " + in.Info.From
-			if in.Info.From == "" {
-				status = "not verified"
-			}
-			if _, ships := bundled.Get(in.Key); ships {
-				status += "; left out: a connector that ships with incentru has its key"
-			}
-		} else if ix != nil {
-			if _, ir, ok := ix.Find(in.Key, in.Version); ok && ir.Withdrawn != nil {
-				status = "withdrawn: " + ir.Withdrawn.Reason
-			} else if r, _, _, err := integrations.Pick(ix, in.Key, ""); err == nil && update.Newer(r.Version, in.Version) {
-				status = "verified, update " + r.Version + " on offer"
-			}
-		}
-		if b, ok := bundled.Get(in.Key); ok && in.Source == connector.SourceMarketplace {
-			status += "; in place of the bundled " + b.Manifest().Version
-		}
+		status := listStatus(in, standing(ix, in.Key, map[string]integrations.Installed{in.Key: in}, bundled), ix)
 		fmt.Fprintf(stdout, "%-24s %-24s %-11s %-8s %-11s %s\n", in.Key, m.Name, m.TheKind(), in.Version, in.Source, status)
 	}
 	for _, err := range errs {
@@ -502,7 +642,8 @@ func integrationsRemove(l localFlags, getenv func(string) string, directory, key
 	if !ok {
 		return complain(stderr, 1, "no integration %s is installed", key)
 	}
-	b, ships := connector.Builtin().Get(key)
+	bundled := connector.Builtin()
+	b, ships := bundled.Get(key)
 	if !ships {
 		_, data, _, err := l.open(getenv)
 		if err != nil {
@@ -520,10 +661,12 @@ func integrationsRemove(l localFlags, getenv func(string) string, directory, key
 				strings.Join(using, ", "), key)
 		}
 	}
+	installed, _ := installedByKey(directory)
+	unused := standing(keptIndex(directory), key, installed, bundled).ShipsUsed
 	if err := integrations.Remove(dir, key); err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
-	if ships && in.Source == connector.SourceMarketplace {
+	if ships && in.Source == connector.SourceMarketplace && !unused {
 		fmt.Fprintf(stdout, "Removed %s %s. The %s %s that ships with incentru is used again.\n", key, in.Version, key, b.Manifest().Version)
 		return 0
 	}

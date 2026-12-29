@@ -146,6 +146,9 @@ export interface Offer {
   needs_newer?: boolean;
   update?: string;
   withdrawn?: string;
+  /** Its version was chosen by its number, and why says so in a sentence. */
+  chosen?: boolean;
+  why?: string;
   problem?: string;
 }
 
@@ -166,6 +169,8 @@ export interface Pick {
   offer?: Offer;
   /** The version on offer for one on this computer. */
   update?: string;
+  /** Why its version stays, when it was chosen by its number. */
+  stays?: string;
   /** A plain line about something wrong or waiting. */
   note?: string;
   /** Set when it can't be added. */
@@ -232,7 +237,7 @@ export function picks<C extends Omit<Connector, "name"> & { name?: string }>(con
     out.push({
       key: c.key, name: c.name || c.key, logo: c.logo || o?.logo, line: c.description || o?.description || "",
       category: c.category || o?.category || "", here: true, count: count(c.key),
-      signIn: canSignIn(c) ? c.sign_in : undefined, note, update: o?.update || undefined,
+      signIn: canSignIn(c) ? c.sign_in : undefined, note, update: o?.update || undefined, stays: o?.chosen ? o.why : undefined,
     });
   }
   const known = new Set(connectors.map((c) => c.key));

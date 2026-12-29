@@ -5,6 +5,7 @@
 // the screen, so the words can be tested.
 
 import { N_, t, tn } from "../lib/i18n";
+import { newerWords } from "../lib/updateall.svelte";
 import { keyNames, shortcutWords } from "../lib/shortcuts";
 import type { ReachSettings, ReachWay, ShortcutsView } from "../lib/types";
 
@@ -20,6 +21,8 @@ export interface SettingsAnswers {
   machine?: { background?: boolean; background_problem?: string; desktop?: boolean; platform?: string; update_check?: boolean };
   shortcuts?: ShortcutsView;
   data?: { total: number };
+  /** How many integrations have a newer version. */
+  integrations?: number;
   /** The servers this app is paired with. */
   servers?: number;
   /** The name of the language chosen, or "" when the app follows the computer. */
@@ -203,7 +206,7 @@ export function settingsRows(a: SettingsAnswers): SettingsGroup[] {
     }
   }
   here.push(
-    { key: "update", name: t("Updates"), href: "#settings/update", value: t("See whether a newer version is out") },
+    { key: "update", name: t("Updates"), href: "#settings/update", value: a.integrations ? newerWords(a.integrations) : t("See whether a newer version is out") },
   );
   if (m?.update_check !== undefined) {
     here.push({

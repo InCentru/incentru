@@ -324,7 +324,7 @@ The other pages:
   - **Server and team**: **Run on a server**, and **InCentru Cloud**.
   - **Your data**: **Back up or move**, and **What incentru keeps** (see [Your data](#your-data)).
   - **This app**: **Language** (a list in the row), **Start when I sign in** (a switch, in the
-    desktop app only), **Updates** (checks, and offers **Install the update**), **Check for updates
+    desktop app only), **Updates** (checks, and offers **Install the update** and [**Update everything**](integrations.md#update-everything)), **Check for updates
     automatically** (a switch), **Help** (opens
     Health and help) and **Run the first questions again**. On a machine that joined an
     organisation, also the system service (installing it needs an administrator, so the app shows

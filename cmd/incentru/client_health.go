@@ -339,6 +339,7 @@ func (o *nodeOps) Diagnostics(ctx context.Context, local client.HealthLocal) ([]
 		d.Tools = append(d.Tools, health.DiagTool{ID: t.ID, Found: t.Found, Entry: t.Entry})
 	}
 	installed, _ := integrations.Load(integrations.Dir(o.directory), integrationKeys)
+	installed = usedHere(o.directory, installed, connector.Builtin())
 	o.mu.Lock()
 	for _, c := range data.Connections {
 		ds := health.DiagSystem{Connector: c.Connector}

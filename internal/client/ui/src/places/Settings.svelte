@@ -17,6 +17,8 @@
   import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Switch from "../parts/Switch.svelte";
+  import UpdateAll from "../parts/UpdateAll.svelte";
+  import { lookForUpdates, updates } from "../lib/updateall.svelte";
   import { APP, settingsRows, type SettingsAnswers, type SettingsRow } from "./settings";
 
   interface Machine {
@@ -70,8 +72,9 @@
     reach = rc;
     data = d;
     language = me?.language || "";
-    if (m?.desktop) await followShortcuts();
     if (app.route.arg === "update") void checkUpdate();
+    else void lookForUpdates();
+    if (m?.desktop) await followShortcuts();
   });
 
   const names = languages.names as Record<string, string>;
@@ -84,6 +87,7 @@
       machine,
       shortcuts,
       data,
+      integrations: updates().offers.length,
       servers: viewing.servers.length,
       language: language ? names[language] : "",
       systemLanguage: names[languages.system()],
@@ -170,7 +174,7 @@
   async function checkUpdate() {
     asked = true;
     updateBox?.scrollIntoView({ block: "nearest" });
-    await ask();
+    await Promise.all([ask(), lookForUpdates(true)]);
   }
 </script>
 
@@ -206,6 +210,11 @@
       <ErrorBox text={t("incentru did not start again. Open it again from your apps.")} />
     {/if}
   </section>
+{/if}
+
+{#if asked || updates().run.state}
+  {#if updates().problem}<p class="dim">{updates().problem}</p>{/if}
+  <UpdateAll />
 {/if}
 
 <div class="groups">

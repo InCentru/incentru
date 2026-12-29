@@ -15,6 +15,7 @@ import { NEEDS_ARG, SCREENS } from "./router";
 import type { Side } from "./store.svelte";
 import { keeps, manages, mayOpen, onServer } from "./target.svelte";
 import { number } from "./things";
+import { newerWords, updates, updating } from "./updateall.svelte";
 import type { AccessRow, FindGroup, FindItem, RoutineSummary } from "./types";
 
 export interface Hit {
@@ -30,7 +31,7 @@ export interface Hit {
   /** What the pane shows of it. Without one, choosing it opens its page. */
   side?: Side;
   /** What choosing it does, when it is no page. */
-  act?: "pause" | "resume" | "theme" | "all";
+  act?: "pause" | "resume" | "theme" | "all" | "update";
   /** More words that find it. */
   also?: string;
   off?: boolean;
@@ -47,12 +48,14 @@ const FIRST = 4; // of tasks and systems, before anything is typed
 
 /** deeds are the things to do that are no task of a system, as far as the person may do them. */
 export function deeds(paused: boolean): Hit[] {
+  const newer = updating() ? 0 : updates().offers.length;
   const all: (Hit | false)[] = [
     keeps() && !onServer() && { id: "do:script", title: t("Start from a script"), detail: t("PowerShell, Python, Bash and others"), href: "#script", slab: "run" },
     keeps() && { id: "do:copy", title: t("Copy safely"), detail: t("Text for any AI chat, email or forum, without names"), href: "#copy", slab: "done" },
     keeps() && { id: "do:task", title: t("Make a task"), detail: t("From steps you choose"), href: "#own-task/new", slab: "done" },
     { id: "do:routine", title: t("Make a routine"), detail: t("Something that runs by itself"), href: "#routine/new", slab: "done" },
     manages() && { id: "do:system", title: t("Add a system"), detail: t("A website, a shop, a helpdesk and more"), href: "#connect", slab: "done" },
+    newer > 0 && { id: "do:update-all", title: t("Update everything"), detail: newerWords(newer), act: "update", slab: "done", also: t("Updates") },
     keeps() && { id: "do:checkup", title: t("Check-up"), detail: t("See what to fix on a website or in a system"), href: "#checkups", slab: "done" },
     keeps() && { id: "do:open", title: t("Open a task from a file"), href: "#open-task", slab: "done" },
     manages() && { id: "do:sites", title: t("Add many websites"), href: "#add-sites", slab: "done" },

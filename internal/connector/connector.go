@@ -282,7 +282,7 @@ func (r *Registry) With(cs ...Connector) (*Registry, []error) {
 
 // WithVerified returns a registry with r's connectors and cs, integrations installed from signed
 // marketplace releases that the caller has verified. One with the key of a connector r has
-// replaces it: installing a release is the owner's choice of version.
+// replaces it, so the caller leaves out the ones whose copy in r is to be used.
 func (r *Registry) WithVerified(cs ...Connector) *Registry {
 	out := r.clone()
 	for _, c := range cs {
