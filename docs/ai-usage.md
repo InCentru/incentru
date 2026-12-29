@@ -204,8 +204,9 @@ people it does not come up.
 
 - **The jobs** are questions such as "Who in Example Org has no manager?", and changes such as unlocking an account,
   refunding an order, removing spam accounts and writing a job to run again next week.
-- **The first suggested fields** are what Privacy offers when a system is added, such as `status` on the helpdesk. All
-  of them were shown before the job started.
+- **The first suggested fields** were one or two plain fields of each system, such as `status` and `priority` on the
+  helpdesk. All of them were shown before the job started. Privacy chooses what it suggests by what the fields hold, so
+  it can offer you others.
 - **Done right** means that the systems' own log has every change the job needs and no other, and that the answer says
   what is true there. An answer that only links to the page with the real values counts as wrong when it leaves out
   what was asked. A program played the person, approved every change the AI asked for, and never showed a field during

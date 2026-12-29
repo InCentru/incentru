@@ -191,6 +191,7 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 				log.Warn("cannot save a privacy suggestion", "error", err)
 			}
 		}
+		cfg.Needed = neededFields(directory, *l.locksFile, registry)
 		cfg.ShowField = func(system, field string) string {
 			if _, server := links.server(); server {
 				return "incentru settings masking --exception " + field + "=real@" + system

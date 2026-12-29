@@ -478,23 +478,43 @@ test("the two field suggestions let the user show one and decline the other", as
   const { default: Suggestions } = await import("../src/parts/Suggestions.svelte");
   const posts: unknown[] = [];
   vi.stubGlobal("fetch", async (_path: string, init?: RequestInit) => {
-    if (init?.method === "POST") {
-      posts.push(JSON.parse(String(init.body)));
-      return new Response('""');
-    }
-    return new Response(JSON.stringify(["status", "priority", "state"].map((field) => ({ connection: "helpdesk", field, moment: "added" }))));
+    posts.push(JSON.parse(String(init!.body)));
+    return new Response('""');
   });
-  const page = await show(Suggestions);
-  expect(page.textContent).toContain("status");
-  expect(page.textContent).not.toContain("state");
+  const page = await show(Suggestions, { entries: [
+    { connection: "helpdesk", field: "status", moment: "added", label: "Status", values: ["open", "pending", "closed"], total: 5 },
+    { connection: "helpdesk", field: "c3", moment: "added", check: true },
+  ] });
+  const [status, c3] = [...page.querySelectorAll("section")].map((s) => s.textContent.replace(/\s+/g, " "));
+  expect(status).toContain("helpdesk · Status status");
+  expect(status).toContain("It says nothing about a person. It would get: open, pending, closed (5 in all)");
+  expect(c3).toContain("sees c3. Check that its values say nothing about a person.");
+  expect(c3).not.toContain("It would get");
   for (const word of ["Show", "No thanks"]) {
     [...page.querySelectorAll("button")].find((b) => b.textContent.trim() === word)!.click();
     await vi.waitFor(() => expect(page.querySelectorAll("section")).toHaveLength(word === "Show" ? 1 : 0));
   }
   expect(posts).toEqual([
     { connection: "helpdesk", field: "status", answer: "show" },
-    { connection: "helpdesk", field: "priority", answer: "no" },
+    { connection: "helpdesk", field: "c3", answer: "no" },
   ]);
+});
+
+test("offers open with the page, only for the asked field, and are left out when they come late", async () => {
+  const { offers } = await import("../src/parts/suggestions");
+  const three = ["status", "priority", "state"].map((field) => ({ connection: "helpdesk", field, moment: "added" }));
+  client({ "/api/suggestions": three });
+  expect((await offers("helpdesk")).map((o) => o.field)).toEqual(["status", "priority"]);
+  expect((await offers("helpdesk", "state")).map((o) => o.field)).toEqual(["state"]);
+  vi.useFakeTimers();
+  try {
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
+    const late = offers("helpdesk");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await late).toEqual([]);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("a privacy link selects the field and the system line follows unsaved edits", async () => {
