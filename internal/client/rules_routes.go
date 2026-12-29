@@ -74,6 +74,8 @@ var routeNeeds = map[string]string{
 	"POST /api/openapi/summary": forManager, "POST /api/email/find": forManager, "POST /api/email/add": forManager,
 	"POST /api/sites/read": forManager, "POST /api/sites": forManager,
 	"GET /api/integrations": forManager, "POST /api/integrations/install": forManager, "DELETE /api/integrations/{key}": forManager,
+	"GET /api/integrations/updates": forManager, "POST /api/integrations/updates": forManager,
+	"GET /api/integrations/updates/run": forManager, "DELETE /api/integrations/updates/run": forManager,
 	"GET /api/find": forPerson, "GET /api/people/{id}": forPerson, "GET /api/things/{ref}": forPerson,
 	"POST /api/people/{id}/split": forOwner, "POST /api/people/{id}/same": forOwner,
 	"GET /api/index": forPerson, "GET /api/noticed": forPerson,

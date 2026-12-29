@@ -33,6 +33,7 @@ type Ops interface {
 	PeopleAccessOps
 	ReviewOps
 	CheckUpOps
+	UpdateOps
 	TaskOps
 	ListOps
 	TableOps
@@ -392,9 +393,14 @@ type IntegrationEntry struct {
 	Problem   string `json:"problem,omitempty"`
 	// Bundled is the version of the copy that ships with incentru, if any.
 	Bundled string `json:"bundled,omitempty"`
+	// Current is the version used now: the installed one or the bundled one. Why says in a sentence
+	// why it is that one, when there are two or it was chosen by its number, which sets Chosen.
+	Current string `json:"current,omitempty"`
+	Why     string `json:"why,omitempty"`
+	Chosen  bool   `json:"chosen,omitempty"`
 	// Update is the release on offer to replace what is used now.
 	Update string `json:"update,omitempty"`
-	// Withdrawn is why the installed release was withdrawn.
+	// Withdrawn is why the release used now was withdrawn.
 	Withdrawn string               `json:"withdrawn,omitempty"`
 	Releases  []IntegrationRelease `json:"releases,omitempty"`
 	// System and Tested are the system versions the latest release was tested against.

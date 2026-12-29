@@ -9,6 +9,7 @@
   import { choose, type Hit, local, meant, MOST, type Named, several, step, together, who } from "../lib/palette";
   import { answers, app, ask, find, looking, openSide, setPaused, toast } from "../lib/store.svelte";
   import { flipTheme } from "../lib/theme.svelte";
+  import { lookForUpdates, runIsShown, updateEverything } from "../lib/updateall.svelte";
   import type { FindGroup, FindResult, RoutineSummary } from "../lib/types";
   import { plain } from "../places/actions";
   import Button from "./Button.svelte";
@@ -38,6 +39,7 @@
     box?.showModal();
     field?.focus();
     for (const part of ["connections", "tasks", "actions", "index", "connectors"] as const) ask(part, `/api/${part}`).catch(() => {});
+    void lookForUpdates();
     get<RoutineSummary[] | null>("/api/routines").then((r) => (routines = r || []), () => {});
     return () => {
       clearTimeout(timer);
@@ -156,6 +158,10 @@
     await tick();
     if (hit.act === "all") find(words);
     else if (hit.act === "theme") flipTheme();
+    else if (hit.act === "update") {
+      void updateEverything();
+      if (!runIsShown()) location.hash = "#settings/update"; // where it says how far it is
+    }
     else if (hit.act) setPaused(hit.act === "pause").catch((e: Error) => toast(e.message, true));
     else if (hit.side && !page) openSide(hit.side);
     else if (hit.href) location.hash = hit.href;

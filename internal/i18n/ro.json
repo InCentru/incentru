@@ -4675,6 +4675,7 @@
  },
  "What this task did the last time cannot be read, so the changed rows cannot be told.": "Nu se poate citi ce a făcut sarcina data trecută, așa că nu se pot afla rândurile schimbate.",
  "Nothing in %s is new or changed. %s": "Nimic din %s nu este nou sau modificat. %s",
+ "%s has only a part of its things in this run, so the others would seem to be missing from it.": "%s are în această rulare doar o parte din elemente, așa că ar părea că celelalte lipsesc.",
  "%s gave nothing to look in, so everything would seem to be missing.": "%s nu a dat nimic în care să se caute, așa că ar părea că lipsește totul.",
  "%s stopped before it changed anything. %s": "%s s-a oprit înainte să schimbe ceva. %s",
  "%s stopped before it changed anything: %s": "%s s-a oprit înainte să schimbe ceva: %s",
@@ -4864,5 +4865,51 @@
  "%s One of them could be what seems to be missing, so nothing is taken away. Fix them, or leave them out with a filter before the comparison.": "%s Unul dintre ele ar putea fi chiar cel care pare să lipsească, așa că nu se elimină nimic. Corectează-le sau lasă-le deoparte cu un filtru înainte de comparație.",
  "A comparison set %s apart, and here they would seem to be missing. Fix them, or leave them out with a filter before the comparison.": "O comparație a pus deoparte %s, iar aici ar părea că lipsesc. Corectează-le sau lasă-le deoparte cu un filtru înainte de comparație.",
  "It changes what a comparison found, so the task needs a rule that stops it when that is too much. Add this to the task, with the number you want: %s": "Modifică ce a găsit o comparație, așa că sarcina are nevoie de o regulă care o oprește când este prea mult. Adaugă asta în sarcină, cu numărul dorit: %s",
- "It takes away everything a comparison found at once, so nothing can count it. Go through the list with each, one at a time.": "Elimină deodată tot ce a găsit o comparație, așa că nimic nu poate număra. Parcurge lista cu each, pe rând."
+ "It takes away everything a comparison found at once, so nothing can count it. Go through the list with each, one at a time.": "Elimină deodată tot ce a găsit o comparație, așa că nimic nu poate număra. Parcurge lista cu each, pe rând.",
+ "Version %s, which comes with incentru, is used. Version %s was withdrawn by its maker: %s": "Se folosește versiunea %s, care vine cu incentru. Versiunea %s a fost retrasă de autorul ei: %s",
+ "Version %s, which comes with incentru, is used, because it is newer than version %s from the marketplace.": "Se folosește versiunea %s, care vine cu incentru, pentru că este mai nouă decât versiunea %s din marketplace.",
+ "Version %s from the marketplace is used, because it is newer than version %s, which comes with incentru.": "Se folosește versiunea %s din marketplace, pentru că este mai nouă decât versiunea %s, care vine cu incentru.",
+ "Version %s is used because it was chosen by its number. It stays until you update it.": "Se folosește versiunea %s pentru că a fost aleasă după număr. Rămâne până când o actualizezi.",
+ "{n} integrations have a newer version": {
+  "one": "{n} integrare are o versiune mai nouă",
+  "few": "{n} integrări au o versiune mai nouă",
+  "other": "{n} de integrări au o versiune mai nouă"
+ },
+ "{n} integrations your systems use have a newer version": {
+  "one": "{n} integrare folosită de sistemele tale are o versiune mai nouă",
+  "few": "{n} integrări folosite de sistemele tale au o versiune mai nouă",
+  "other": "{n} de integrări folosite de sistemele tale au o versiune mai nouă"
+ },
+ "{n} integrations are updated.": {
+  "one": "{n} integrare este actualizată.",
+  "few": "{n} integrări sunt actualizate.",
+  "other": "{n} de integrări sunt actualizate."
+ },
+ "“Update everything” also updates {n} integrations that no system uses yet.": {
+  "one": "„Actualizează tot” actualizează și {n} integrare pe care nu o folosește încă niciun sistem.",
+  "few": "„Actualizează tot” actualizează și {n} integrări pe care nu le folosește încă niciun sistem.",
+  "other": "„Actualizează tot” actualizează și {n} de integrări pe care nu le folosește încă niciun sistem."
+ },
+ "These systems don't answer as expected now: {names}.": {
+  "one": "Acest sistem nu răspunde acum cum ar trebui: {names}.",
+  "few": "Aceste sisteme nu răspund acum cum ar trebui: {names}.",
+  "other": "Aceste sisteme nu răspund acum cum ar trebui: {names}."
+ },
+ "Checking the systems that use them…": "Se verifică sistemele care le folosesc…",
+ "Getting the list of new versions…": "Se aduce lista versiunilor noi…",
+ "Updating {n} of {all}: {name}": "Se actualizează {n} din {all}: {name}",
+ "No integration was updated.": "Nicio integrare nu a fost actualizată.",
+ "Everything is up to date.": "Totul este la zi.",
+ "Newer versions of integrations": "Versiuni mai noi ale integrărilor",
+ "You can go on using incentru.": "Poți folosi incentru în continuare.",
+ "Update everything": "Actualizează tot",
+ "Not updated": "Neactualizate",
+ "Try {name} again": "Încearcă din nou {name}",
+ "See Systems": "Vezi Sisteme",
+ "See which": "Vezi care",
+ "Updated to version {version}.": "Actualizată la versiunea {version}.",
+ "Version {from} now, {to} available": "Acum versiunea {from}, disponibilă {to}",
+ "These stay as they are": "Acestea rămân cum sunt",
+ "Version {version} was chosen by its number, so it stays. {newer} is available.": "Versiunea {version} a fost aleasă după număr, așa că rămâne. Este disponibilă {newer}.",
+ "Its maker withdrew version {version}, and there is no newer one: {reason}": "Autorul a retras versiunea {version} și nu există una mai nouă: {reason}"
 }

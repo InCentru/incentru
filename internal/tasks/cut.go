@@ -54,7 +54,11 @@ func (b *ownBuild) wholeLists() {
 	need = func(step, list string, all bool) {
 		st := find(b.stages, step)
 		switch {
-		case st == nil || st.Block != nil:
+		case st == nil:
+		case st.Block != nil:
+			if all {
+				need(st.Each.Step, st.Each.List, true)
+			}
 		case st.List != nil:
 			if st.List.Do == contract.ListCompare {
 				return // both its lists are read to their end anyway

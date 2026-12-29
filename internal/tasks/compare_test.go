@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/i18n"
 )
 
 const (
@@ -444,5 +445,61 @@ func TestAPlanKeepsTheTablesOfAComparison(t *testing.T) {
 	var again System
 	if err := json.Unmarshal(raw, &again); err != nil || again.tableAt(contract.ListSame) != "t2" || slices.Contains([]string{again.tableAt(listItems)}, "t2") {
 		t.Errorf("a comparison: %v, %s", err, raw)
+	}
+}
+
+// The things a run leaves out of a block are not missing from what the block gives.
+func TestAComparisonOfWhatABlockGives(t *testing.T) {
+	block := func(step string) string {
+		doc := compareTask("", stopRemoved, dropOld)
+		doc = strings.Replace(doc, `{"key":"diff"`, `{"key":"each","each":{"table":"staff","steps":[`+step+`]}},{"key":"diff"`, 1)
+		return strings.Replace(doc, `"first":{"table":"staff","by":"login"}`, `"first":{"step":"each","by":"item.login"}`, 1)
+	}
+	const looks = `{"key":"look","system":"dir","action":"search","input":{"name":{"item":"login"}}}`
+	given := both2("ana,,\nbo,,\ncy,,", "ana,,\nbo,,\ncy,,\ndi,,")
+	start := func() *teams {
+		w := newTeams()
+		w.groups["a1"], w.groups["a2"], w.groups["a3"], w.groups["a4"] = &team{name: "ana"}, &team{name: "bo"}, &team{name: "cy"}, &team{name: "di"}
+		return w
+	}
+
+	// A block that only reads goes through everything, so only what is really too much is removed.
+	w := start()
+	e, _ := w.tables(t, block(looks))
+	p := planOwnTask(t, e, "x", Request{Tables: given, Pick: &Choice{First: 1}})
+	if got := numbersOf(t, p, "diff"); got != "3 4 0 1 0 3 0" {
+		t.Errorf("found %s", got)
+	}
+	if startPlan(t, e, p); w.names() != "ana=, bo=, cy=" {
+		t.Errorf("it leaves %s", w.names())
+	}
+
+	// One that goes through what changed gives only that, and then nothing is removed.
+	doc := strings.Replace(block(looks), `"each":{"table":"staff"`, `"each":{"only":"changed","table":"staff"`, 1)
+	w = start()
+	e, _ = w.tables(t, strings.Replace(doc, `"label":"Staff",`, `"label":"Staff","id":"login",`, 1))
+	if startPlan(t, e, planOwnTask(t, e, "x", Request{Tables: given})); w.names() != "ana=, bo=, cy=" {
+		t.Errorf("the first run leaves %s", w.names())
+	}
+	p = planOwnTask(t, e, "x", Request{Tables: both2("ana,,\nbo,Bo,\ncy,,", "ana,,\nbo,,\ncy,,")})
+	if b := p.source("diff").Blocked; b == nil || !strings.Contains(b.English(), "has only a part of its things in this run") {
+		t.Errorf("a part of a block: %v", b)
+	}
+}
+
+func TestWhichReasonsQuoteAValue(t *testing.T) {
+	label := i18n.V("Login")
+	for _, c := range []struct {
+		why  i18n.Msg
+		want bool
+	}{
+		{rowMsg(3, i18n.F("There is nothing for %s.", label)), false},
+		{rowMsg(3, i18n.F("Several rows have the same %s, so it is not clear which one counts.", label)), false},
+		{rowMsg(3, i18n.F(`"%s" is not a number.`, i18n.V("many"))), true},
+		{i18n.F("The list"), false},
+	} {
+		if SaysValue(c.why) != c.want {
+			t.Errorf("%s: %v", c.why.English(), !c.want)
+		}
 	}
 }

@@ -124,6 +124,9 @@ func (s *System) compare(e *Engine, sc scope) (both, error) {
 		return both{}, whyNot(i18n.F("%s gave nothing to compare with, so everything in %s would seem to be too much.", first.name, second.name))
 	}
 	for _, side := range c.sides {
+		if sc.p.changing && sc.partOf(side.Step, side.List) {
+			return both{}, whyNot(i18n.F("%s has only a part of its things in this run, so the others would seem to be missing from it.", side.name))
+		}
 		if err := c.index(e, side); err != nil {
 			return both{}, err
 		}
@@ -265,7 +268,7 @@ func (c *comparison) holes() {
 			}
 		}
 		var hole *i18n.Msg
-		switch missing := c.sc.missingFrom(side.Step, side.Table, side.List); {
+		switch missing := c.sc.missingFrom(side.Step, side.List); {
 		case side.lack > 0 && side.f != nil:
 			hole = note(i18n.F("%s from %s cannot be compared, because nothing is in what the formula reads.", i18n.P(side.lack, "%d row", "%d rows"), side.name))
 		case side.lack > 0:
@@ -289,41 +292,48 @@ func (c *comparison) holes() {
 	}
 }
 
-// missingFrom is how many things the steps the list went through left out because they were not
-// sure of them.
-func (sc scope) missingFrom(step, table, path string) int {
+// madeFrom finds what the steps of the run go through and what their lists are made from.
+func (sc scope) madeFrom() madeFrom {
+	return func(step string) (*contract.OwnEach, *contract.OwnList) {
+		switch s := sc.source(step); {
+		case s == nil:
+		case s.Each != nil:
+			return &s.Each.OwnEach, nil
+		default:
+			return nil, s.List
+		}
+		return nil, nil
+	}
+}
+
+// missingFrom is how many things the steps the list came from left out because they were not sure of
+// them.
+func (sc scope) missingFrom(step, path string) int {
 	n := 0
-	for table == "" {
-		s := sc.source(step)
-		if s == nil || s.List == nil {
-			break
-		}
-		for _, k := range s.NotKnown {
-			n += k.Count
-		}
-		if s.List.Do == contract.ListCompare {
+	for _, key := range sc.madeFrom().behind(step, path) {
+		if s := sc.source(key); s != nil {
+			for _, k := range s.NotKnown {
+				n += k.Count
+			}
 			n += s.Apart
 		}
-		from, ok := s.List.From(path)
-		if !ok {
-			break
-		}
-		step, table, path = from.Step, from.Table, from.List
 	}
 	return n
 }
 
+// partOf says the list came from a block that went through only a part of its things.
+func (sc scope) partOf(step, path string) bool {
+	return slices.ContainsFunc(sc.madeFrom().behind(step, path), func(key string) bool {
+		s := sc.source(key)
+		return s != nil && s.Part
+	})
+}
+
 // setApartFrom is how many rows the comparisons the list came from set apart.
 func (sc scope) setApartFrom(step, path string) int {
-	n, been := 0, map[string]bool{}
-	for _, c := range madeFrom(func(step string) (*contract.OwnEach, *contract.OwnList) {
-		if s := sc.source(step); s != nil {
-			return nil, s.List
-		}
-		return nil, nil
-	}).comparisons(step, path) {
-		if s := sc.source(c.step); s != nil && !been[c.step] {
-			been[c.step] = true
+	n := 0
+	for _, key := range sc.madeFrom().behind(step, path) {
+		if s := sc.source(key); s != nil {
 			n += s.Apart
 		}
 	}
@@ -482,8 +492,8 @@ func (c *comparison) put(list string, x both) error {
 func (c *comparison) setApart(side *comparedSide, x both, why apartWhy) {
 	c.nApart++
 	if len(c.apart) < firstShown {
-		words := why.why.English()
-		c.apart = append(c.apart, both{map[string]any{"side": side.word, "why": words, contract.BlockItem: x.real}, map[string]any{"side": side.word, "why": words, contract.BlockItem: x.seen}})
+		// The reason can quote the row, so an AI tool gets only which kind of reason it is.
+		c.apart = append(c.apart, both{map[string]any{"side": side.word, "why": why.why.English(), contract.BlockItem: x.real}, map[string]any{"side": side.word, "why": why.group.English(), contract.BlockItem: x.seen}})
 	}
 	g := c.reasons[why.group.Key]
 	if g == nil {

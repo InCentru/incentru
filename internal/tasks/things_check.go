@@ -70,13 +70,14 @@ func (e *Engine) planBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 		rows, same = fresh, meet-fresh.Len()
 	}
 	left := rows.Len()
-	if p.in == nil && p.req.Pick != nil && left > 0 && !(len(p.req.Pick.IDs) > 0 && p.pickedBefore(st.Key)) {
+	if p.in == nil && p.req.Pick != nil && left > 0 && !(len(p.req.Pick.IDs) > 0 && p.pickedBefore(st.Key)) && !(p.req.Pick.Block == "" && p.gathers[st.Key]) {
 		if rows, err = e.pick(p, st, rows); err != nil {
 			s.Blocked = msgOf(err)
 			return nil
 		}
 		picked = left - rows.Len()
 	}
+	s.Part = same > 0 || picked > 0
 	title := i18n.M(s.Each.Title)
 	switch {
 	case all == 0:

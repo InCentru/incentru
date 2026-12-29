@@ -95,6 +95,7 @@ func inMemory(rs rowSet) ([]both, error) {
 	return out, err
 }
 
+// rowMsg is why a row cannot be read. SaysValue knows its text and those that quote no cell.
 func rowMsg(n int, why i18n.Msg) i18n.Msg {
 	return i18n.F("Row %s: %s", i18n.V(strconv.Itoa(n)), why)
 }

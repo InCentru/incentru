@@ -69,6 +69,60 @@ func (from madeFrom) comparisons(step, path string) []compared {
 	return out
 }
 
+// behind are the steps the list at the path came from, with the step itself first. A row that one of
+// them left out is missing from the list. What a lookup looks in is not among them, because a lookup
+// keeps every row.
+func (from madeFrom) behind(step, path string) []string {
+	var out []string
+	been := map[[2]string]bool{}
+	var walk func(step, path string)
+	walk = func(step, path string) {
+		if step == "" || been[[2]string{step, path}] {
+			return
+		}
+		been[[2]string{step, path}] = true
+		if !slices.Contains(out, step) {
+			out = append(out, step)
+		}
+		each, list := from(step)
+		switch {
+		case each != nil:
+			walk(each.Step, each.List)
+		case list == nil:
+		default:
+			for i, x := range list.Lists() {
+				if list.Do != contract.ListCompare && i == 0 || list.Do == contract.ListCompare &&
+					(i == 0 && path != contract.ListOnlySecond || i == 1 && path != contract.ListOnlyFirst) {
+					walk(x.Step, x.List)
+				}
+			}
+		}
+	}
+	walk(step, path)
+	return out
+}
+
+// gathers are the blocks that change nothing and whose things a comparison works on. They go through
+// everything, also when a person chose some: with a part the comparison would find the rest missing.
+func (d Def) gathers() map[string]bool {
+	all := allStages(d.Stages)
+	from, out := madeFromStages(all), map[string]bool{}
+	for _, st := range all {
+		if st.List == nil || st.List.Do != contract.ListCompare {
+			continue
+		}
+		for _, x := range st.List.Lists() {
+			for _, key := range from.behind(x.Step, x.List) {
+				i := slices.IndexFunc(all, func(b Stage) bool { return b.Key == key })
+				if i >= 0 && all[i].Block != nil && len(all[i].changesOf()) == 0 {
+					out[key] = true
+				}
+			}
+		}
+	}
+	return out
+}
+
 // change is a kind of change a step makes. sure is false when it can be any.
 type change struct {
 	kind   string

@@ -10,6 +10,17 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   - A row with nothing to compare by, or whose value is there twice, is set apart and never acted on.
   - A task that turns off or removes what it found needs a `stop_if`, and stops when a list is empty or was cut short.
 - **Run a task for only one of its list**: `incentru tasks run <task> --only <value>`.
+- **Update everything.** When integrations have a newer version, one button updates all of them. It is in **Add a system**,
+  in **Settings**, **Updates**, in **Find or do**, and in **Systems** when a connected system uses one of them.
+  - They are updated one after another while you go on working. One that fails doesn't stop the others, and says why.
+  - Then every connected system whose integration changed is tested once, so you see at once if one stopped working.
+  - `incentru integrations update --all` now updates everything `incentru integrations update` lists, also the
+    integrations that ship with incentru.
+- **The newer integration wins.** When incentru brings a newer version of an integration than the one you installed, it uses
+  the newer one. Before, the installed one was always used. A version you asked for by its number
+  (`incentru integrations install <key>@<version>`) stays until you choose another; if you did that with an earlier version
+  of incentru, do it once more. A withdrawn version no longer takes the place of the one that ships with incentru. See
+  [Which version is used](docs/integrations.md#which-version-is-used).
 - A node can check and run a whole task file from InCentru Cloud. A stopped run can continue on
   the same node. You can undo all or part of it for 30 days after it ends.
 - **The app opens sooner.** It loads Tasks first and its other pages while the window is idle, or when you open them. A

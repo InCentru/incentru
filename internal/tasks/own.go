@@ -126,8 +126,12 @@ type ProblemError struct{ Msg i18n.Msg }
 func (e *ProblemError) Error() string { return e.Msg.English() }
 
 // SaysValue says a reason a plan is blocked holds a value a system gave. Any other holds only
-// names of systems, actions and details.
+// names of systems, actions and details. Why a row cannot be read quotes its cell, unless the cell is
+// empty or the row is there twice.
 func SaysValue(m i18n.Msg) bool {
+	if m.Key == "Row %s: %s" && len(m.Args) == 2 {
+		return m.Args[1].Key != "There is nothing for %s." && m.Args[1].Key != "Several rows have the same %s, so it is not clear which one counts."
+	}
 	return m.Key == "%s is not an email address, and only an address names a person in another system."
 }
 

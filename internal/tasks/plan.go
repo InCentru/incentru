@@ -146,6 +146,8 @@ type Plan struct {
 	budget *atomic.Int64
 	// picksIn is that of the task (Def.picksIn).
 	picksIn map[string][]string
+	// gathers are those of the task (Def.gathers).
+	gathers map[string]bool
 	// open are the kept tables, and changing says the task changes something.
 	open     *openTables
 	changing bool
@@ -206,6 +208,8 @@ type System struct {
 	Picked bool                `json:"picked,omitempty"`
 	// Apart is how many rows a comparison was not sure of, whether the person chose them or not.
 	Apart int `json:"apart,omitempty"`
+	// Part says a block went through only a part of its things: those a person chose, or the changed ones.
+	Part bool `json:"part,omitempty"`
 	// Whole is the list of the output a later step goes through or looks something up in, so it is
 	// read to its end, and CutAt how many things were read when that did not work.
 	Whole string `json:"whole,omitempty"`
@@ -658,7 +662,7 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 		file = fileSum(d.Own)
 	}
 	p := &Plan{File: file, ID: newID(), Uses: uses, Needs: needs, store: e.cfg.Store, Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
-		req: req, prepare: prepare, seen: req.Seen, carry: req.Carry, worked: req.Worked, Version2: d.Version2(), BySeen: req.Seen != nil, ByCarry: req.Carry != nil, form: d.Inputs, changing: d.Version2() && d.Changes(), picksIn: d.picksIn(),
+		req: req, prepare: prepare, seen: req.Seen, carry: req.Carry, worked: req.Worked, Version2: d.Version2(), BySeen: req.Seen != nil, ByCarry: req.Carry != nil, form: d.Inputs, changing: d.Version2() && d.Changes(), picksIn: d.picksIn(), gathers: d.gathers(),
 		Person: from.person, open: newOpenTables(nil)}
 	for _, in := range d.Inputs {
 		switch {

@@ -80,3 +80,21 @@ func TestTheResultOfAComparisonNamesItsLists(t *testing.T) {
 		t.Errorf("an empty list: %s", text)
 	}
 }
+
+// Why a row could not be read can quote a hidden cell.
+func TestWhyARowIsSetApartTellsNoHiddenValue(t *testing.T) {
+	cfg, _, _, _ := jobConfig(t)
+	job := `{"job":{"version":2,"name":"Compare","tables":[{"key":"people","label":"People","id":"number","columns":[
+	  {"key":"number","label":"Number","name":"user_id","type":"number"},{"key":"seats","label":"Seats","name":"username","type":"number"}],
+	  "from":{"system":"site","action":"list_users","list":"users"}}],"steps":[{"key":"shop","system":"shop","action":"list_users"},
+	  {"key":"diff","list":{"do":"compare","first":{"table":"people","by":"number"},"second":{"step":"shop","list":"users","by":"user_id"}}}],
+	  "results":{"diff":["apart.why","apart.side","apart.item.number"]}}}`
+	got := stepSession(t, cfg, initialize, call(2, "run_task", job))
+	text, isErr := resultText(t, got[2])
+	if isErr || !strings.Contains(text, `"apart":`) || strings.Contains(text, `"apart":0`) {
+		t.Fatalf("nothing is set apart: %s", text)
+	}
+	if all := compactJSON(got[2]["result"]); strings.Contains(all, "janedoe") || strings.Contains(all, "xk7qzp92") {
+		t.Errorf("the answer holds a hidden value: %s", all)
+	}
+}

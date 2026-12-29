@@ -15,6 +15,7 @@
   import type { ConnectionDetail, ConnectorInfo, IntegrationEntry, Integrations, TestResult as Result } from "../lib/systemtypes";
   import type { CheckUpSummary, Health, IndexView, TaskSummary } from "../lib/types";
   import { when } from "../lib/when";
+  import { updatedNow, updating } from "../lib/updateall.svelte";
   import ActionGroups from "../parts/ActionGroups.svelte";
   import Suggestions from "../parts/Suggestions.svelte";
   import Button from "../parts/Button.svelte";
@@ -244,6 +245,7 @@
         {/each}
       </ul>
     {/if}
+    {#if market?.why && !updatedNow(market.key)}<p class="note">{market.why}</p>{/if}
     {#if test && !test.works}<TestResult result={test} />{/if}
     {#if failed.check}<ErrorBox text={failed.check} />{/if}
     <div class="buttons">
@@ -253,13 +255,13 @@
     {#if checkedUp}<p class="note">{t("Check-up")} {when(checkedUp.made)}: <a href={to("checkup", checkedUp.id)}>{checkedUp.words}</a>{#if checkedUp.change}{" · " + checkedUp.change}{/if}</p>{/if}
   </Section>
 
-  {#if market?.update}
+  {#if market?.update && !updatedNow(market.key)}
     <article class="problem offer">
-      <p>{t("A newer version of the {name} integration is available. You have {version}.", { name: market.name, version: market.installed || market.bundled || "" })}</p>
+      <p>{t("A newer version of the {name} integration is available. You have {version}.", { name: market.name, version: market.current || market.installed || market.bundled || "" })}</p>
       {#if market.withdrawn}<p>{t("Its maker withdrew it: {reason}", { reason: market.withdrawn })}</p>{/if}
       {#if failed.update}<ErrorBox text={failed.update} />{/if}
       <div class="buttons">
-        <Button disabled={!!busy} onclick={update}>{busy === "update" ? t("Working…") : t("Update to {version}", { version: market.update })}</Button>
+        <Button disabled={!!busy || updating()} onclick={update}>{busy === "update" ? t("Working…") : t("Update to {version}", { version: market.update })}</Button>
       </div>
     </article>
   {:else if failed.update}<ErrorBox text={failed.update} />{/if}

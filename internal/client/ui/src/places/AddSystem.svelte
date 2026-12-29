@@ -13,6 +13,7 @@
   import { app, refreshOverview, toast } from "../lib/store.svelte";
   import type { ConnectorInfo, Integrations } from "../lib/systemtypes";
   import type { Connection } from "../lib/types";
+  import { lookForUpdates, updatedNow, updates, updating } from "../lib/updateall.svelte";
   import Button from "../parts/Button.svelte";
   import Chip from "../parts/Chip.svelte";
   import EmailSetup from "../parts/EmailSetup.svelte";
@@ -21,6 +22,7 @@
   import Mark from "../parts/Mark.svelte";
   import NeedsNewer from "../parts/NeedsNewer.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import UpdateAll from "../parts/UpdateAll.svelte";
   import { looksLikeEmail } from "./email";
   import { looksLikeAddress } from "./recognise";
   import { looksLikeAddresses } from "./sites";
@@ -49,9 +51,15 @@
     }
     loaded = true;
   }
+  // The list above brings the newest list of versions, so what can be updated is asked after it.
   $effect(() => {
     void app.routeId;
-    untrack(load);
+    untrack(() => void load().then(() => lookForUpdates()));
+  });
+  // Once everything is updated, the rows say what is here now.
+  const over = $derived(updates().run.state === "done");
+  $effect(() => {
+    if (over) untrack(() => loaded && void load());
   });
 
   const oneButton = (c: ConnectorInfo) => !!c.sign_in && canSignIn(c);
@@ -151,6 +159,8 @@
   {/if}
 </div>
 
+{#if !looked}<UpdateAll />{/if}
+
 {#if looked && isEmail}
   {#key looked}<EmailSetup given={looked} />{/key}
 {:else if looked && loaded}
@@ -166,13 +176,15 @@
           <h2>{p.name}</h2>
           {#if p.line}<p>{p.line}</p>{/if}
           {#if p.count}<p>{p.count === 1 ? t("You have one already.") : t("You have {n} already.", { n: p.count })}</p>{/if}
-          {#if p.update}<p>{t("Update available: version {version}.", { version: p.update })}</p>{/if}
+          {#if updatedNow(p.key)}<p>{t("Updated to version {version}.", { version: updatedNow(p.key)! })}</p>
+          {:else if p.update}<p>{t("Update available: version {version}.", { version: p.update })}</p>{/if}
+          {#if p.stays}<p>{p.stays}</p>{/if}
           {#if p.note}<p class="warn">{p.note}</p>{/if}
           {#if p.needsNewer}<NeedsNewer more={to("connect", p.key)} />{/if}
           {#if failed[p.key]}<ErrorBox text={failed[p.key]} />{/if}
         </div>
         <div class="buttons">
-          {#if p.update}<Button disabled={!!busy} onclick={() => update(p)}>{busy === p.key ? t("Working…") : t("Update")}</Button>{/if}
+          {#if p.update && !updatedNow(p.key)}<Button disabled={!!busy || updating()} onclick={() => update(p)}>{busy === p.key ? t("Working…") : t("Update")}</Button>{/if}
           {#if p.key === WEBSITE}
             <Button href={to("connect", WEBSITE)}>{t("Add its address")}</Button>
           {:else if p.blocked}

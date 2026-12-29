@@ -421,7 +421,8 @@ list twice, one that can't be read, and the row of the other list that goes with
 **A wrong list must not look like people who left.** So:
 
 - Both lists have to be whole. A task that changes something stops when one was cut short, or when the first is empty and the
-  second is not. An empty second list only gives a warning.
+  second is not. An empty second list only gives a warning. It also stops when a list comes from an `each` step that
+  goes through only some of its things in this run, such as with `"only": "changed"`.
 - When rows of one list have nothing to compare by, nothing that seems to be missing from that list is turned off or removed:
   it could be one of them. Correct them, or leave them out with a `filter` before the comparison.
 - A task that turns off or removes what a comparison found needs a [`stop_if`](#stop-when-too-much-would-change) for that, also

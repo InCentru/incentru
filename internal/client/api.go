@@ -348,6 +348,7 @@ func (s *Server) routes() http.Handler {
 	s.peopleAccessRoutes(mux)
 	s.reviewRoutes(mux)
 	s.checkUpRoutes(mux)
+	s.updateRoutes(mux)
 	s.taskRoutes(mux)
 	s.listRoutes(mux)
 	s.clientRoutes(mux)
