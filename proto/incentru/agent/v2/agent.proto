@@ -322,6 +322,8 @@ message HeldTask {
   string task_id = 1;
   uint32 attempt = 2;
   TaskState state = 3;
+  // A TaskFile's counts so far, as described on TaskFile. Only numbers and fixed words.
+  bytes progress_json = 4;
 }
 
 enum TaskState {
@@ -399,6 +401,10 @@ message Released {
 message Cancelled {
   // True only when the agent is certain the task changed nothing outside the agent.
   bool no_side_effects = 1;
+  // For TaskFile, what was done before it stopped, in the same form as START.
+  bytes output_json = 2;
+  // The blobs the markers in `output_json` stand for, as on Succeeded.
+  map<string, SealedData> sealed = 3;
 }
 
 // A connection secret a target replaced while a task ran, such as a refresh token the provider
@@ -781,7 +787,8 @@ message Task {
   // maximum; 0 means its own maximum.
   uint64 max_output_bytes = 8;
   // What the unresolved forms resolve against: Invoke.config_json, Surface.config_json,
-  // ForEach.items_json, Branch and Compute. Absent for tasks in resolved form.
+  // ForEach.items_json, Branch, Compute, TaskFile.answers_json and TaskFile.tables_json.
+  // Absent for tasks in resolved form.
   Scope scope = 9;
   // Report the task's run data sealed under the org key (see SealedData). The agent seals when
   // this is true or Scope.sealed is not empty, so ciphertext that came in never leaves in clear.
@@ -789,7 +796,8 @@ message Task {
   // RELEASE_REASON_ORG_KEY_UNAVAILABLE when it holds no current key, or a blob in Scope.sealed
   // names a key it holds neither as current nor as earlier. The control plane sets it only for
   // agents that declare the capability "sealed-run-data", and only on run steps (Invoke, ForEach,
-  // Surface, Branch, Compute) and, for agents that also declare "sealed-poll-events", on Poll;
+  // Surface, Branch, Compute), TaskFile operations other than DESCRIBE and, for agents that also
+  // declare "sealed-poll-events", on Poll;
   // never on Seal, Discover, TestConnection, Search, Chat, Preview, Fingerprint, View, Intake or
   // Reseal.
   //
@@ -798,6 +806,7 @@ message Task {
   //   - Compute run_outputs_json: `{"outputs": {name: M, ...}}`, one blob per output; the names
   //     are the definition's and stay clear.
   //   - Poll: one blob per event, see Poll.
+  //   - TaskFile: one blob per field marked M in TaskFile.
   //   - Compute data_op, any other kind, and Failed.output_json: `M`, one blob for the whole
   //     output.
   // With Compute.search_fields, value_json and run_outputs_json also carry `"key_id"` and
@@ -827,8 +836,99 @@ message Task {
     View view = 29;
     Intake intake = 30;
     Reseal reseal = 31;
+    TaskFile task_file = 32;
   }
   reserved 11, 12, 18;
+}
+
+// Work on a whole task file (contract.OwnTask) with the agent's own task engine. Sent only to
+// agents that declare "task-file". May carry seal_run_data and a Scope, as a run step does.
+//
+// START and UNDO are safe to send again. With the same run_key, the agent continues the run it
+// holds or returns the same result. It never makes a change twice. A change whose outcome is
+// unknown is counted under "check".
+// START fails with ERROR_CODE_CONFLICT and no_side_effects when the check stopped at a brake
+// and release_brake is false. Error texts that can hold a value go in TaskError.message_sealed
+// when the task seals, as for run steps.
+//
+// In output_json below, M is a run data value. When the task seals, M is a marker with its blob
+// in sealed (see Scope). The other fields stay clear and hold only numbers, fixed words, and
+// names that stand in the file.
+//
+// DESCRIBE never seals and calls no system. Its output has the following shape:
+//   {"name","version","inputs":[{"key","label","type","required","options","secret"}],
+//    "tables":[{"key","label","given","columns":[{"key","label","names","type","required"}]}],
+//    "systems":[{"system","integration","actions":[],"changes"}],
+//    "steps":[{"key","system","title","says","depth"}],
+//    "kinds":["made","changed","turned_off","removed"],"may_take_away","stop_if":[],
+//    "undo":"yes|partly|no","problems":[{"step","text"}]}
+//
+// The counts object has keys "things", "made", "changed", "turned_off", "removed", "already",
+// "left_out", "wrong", "failed", "check", "not_run" and "undone". A missing count is 0.
+//
+// CHECK output:
+//   {"binding","changes","report","counts","lists":[{"step","read"}],
+//    "brake":null|{"rule","step","of","n","read","allowed"},"undo","preview":M,"things":M,"truncated"}
+// The binding is a 64-character hex HMAC over all that would change, under a key derived from
+// the org key, so individual equal values cannot be recognised from it.
+// The preview is {"steps":[{"key","system","title","counts",
+//                          "samples":[{"n","name","state","why","fields":[{"field","before","after"}]}]}]}.
+// It has at most 200 samples, with problems first.
+// The things value is {"rows":[{"n","step","name","state","why","changes"}]}, with problems
+// first. It is cut to 3 MiB, with truncated set to true if cut.
+//
+// START and Cancelled output:
+//   {"state":"done|failed|stopped|again","counts","undo","undo_for_ms","things":M,"rows":M,"truncated"}
+// "again" means the check no longer gives the approved binding. The agent changed nothing
+// and "check" holds a fresh CHECK output.
+//
+// UNDO output:
+//   {"state":"undone|partly","counts","things":M,"truncated"}
+// The agent returns ERROR_CODE_NOT_FOUND when it no longer holds the run.
+message TaskFile {
+  enum Op {
+    OP_UNSPECIFIED = 0;
+    OP_DESCRIBE = 1;
+    OP_CHECK = 2;
+    OP_START = 3;
+    OP_UNDO = 4;
+  }
+  Op op = 1;
+  // The file, byte for byte. At most 64 KiB.
+  bytes file = 2;
+  // Names the run on this node. The same key for CHECK, START and UNDO.
+  string run_key = 3;
+  // One for each entry of the file's `systems`.
+  repeated TaskSystem systems = 4;
+  // Input key to value, with value references resolved against Task.scope.
+  bytes answers_json = 5;
+  // Table key to the list of row objects a person gave, resolved as for answers_json.
+  bytes tables_json = 6;
+  // Replaces the file's stop_if. Empty means the file's own.
+  bytes stop_if_json = 7;
+  // START only. The binding of the check that was approved.
+  string binding = 8;
+  // START only. A person let a stopped run go on.
+  bool release_brake = 9;
+  // UNDO only. What to take back. Absent means everything.
+  TaskUndo undo = 10;
+}
+
+message TaskSystem {
+  // The short name the steps use.
+  string system = 1;
+  string connector = 2;
+  // What people call the connection.
+  string name = 3;
+  // Absent for DESCRIBE.
+  Connection connection = 4;
+  Limits limits = 5;
+}
+
+message TaskUndo {
+  string block = 1;
+  string state = 2;
+  repeated uint32 numbers = 3;
 }
 
 // The run data a task's values resolve against. Each entry is its own JSON value.
