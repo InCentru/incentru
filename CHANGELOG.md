@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **The app opens sooner.** It loads Tasks first and its other pages while the window is idle, or when you open them. A
+  window that was open while incentru was updated loads again by itself when it needs to, on the page you opened. It asks
+  first when you started something that is not saved.
 - **A new first start.** Three questions, one at a time: what to look after, a first task, and an AI tool or none.
   - One field takes an address, the name of a system or an old script. A script lists the systems it works with and fills
     in what it says of their sign-ins.

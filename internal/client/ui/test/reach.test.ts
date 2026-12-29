@@ -10,6 +10,7 @@ import { NEEDS_ARG, SCREENS } from "../src/lib/router";
 import { app, clearCache, go } from "../src/lib/store.svelte";
 import type { Overview } from "../src/lib/types";
 import { example } from "./example";
+import "./pages";
 
 Element.prototype.scrollIntoView = () => {}; // jsdom has none
 window.scrollTo = () => {};

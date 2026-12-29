@@ -7,6 +7,7 @@
 import { api } from "../../lib/api";
 import { t } from "../../lib/i18n";
 import { source, type ScriptView, type Source } from "../../lib/script";
+import { holds } from "../../lib/unsaved";
 import type { Job } from "../firstrun";
 
 const KEY = "incentru.start";
@@ -56,6 +57,7 @@ class First {
   busy = $state(false);
 }
 export const first = new First();
+holds(() => !!(first.script || first.reading));
 
 /** open brings back what was answered in this window. */
 export const open = () => {
