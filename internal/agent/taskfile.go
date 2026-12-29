@@ -102,6 +102,25 @@ func (a *Agent) keepFileRotations(t *task, s *tasks.Store, id string) error {
 			a.log.Warn("cannot save the replaced credentials of a task run", "run", id)
 		}
 	}
+	// A later assignment with a new reference confirms the replacement
+	// or supersedes it. Never send an old rotation for another target.
+	n := len(t.rotated.list)
+	t.rotated.list = slices.DeleteFunc(t.rotated.list, func(r *agentv2.RotatedSecret) bool {
+		for _, sys := range t.assign.Task.GetTaskFile().Systems {
+			var cfg fileObject
+			if sys.Connection.Id == r.ConnectionId && json.Unmarshal(sys.Connection.ConfigJson, &cfg) == nil {
+				field, _ := cfg[r.Field].(fileObject)
+				ref, _ := field["secret_ref"].(string)
+				if slices.Contains(r.ReplacedRefs, ref) {
+					return false
+				}
+			}
+		}
+		return true
+	})
+	if n != len(t.rotated.list) {
+		t.rotated.save(t.rotated.list)
+	}
 	return nil
 }
 
@@ -223,6 +242,18 @@ func (a *Agent) runFile(ctx context.Context, t *task, f *agentv2.TaskFile) *agen
 	if err = a.keepFileRotations(t, s, id); err != nil {
 		return fileFault(err)
 	}
+	// Check every credential before the first change. Once a run is
+	// finished, replaying its answer needs no access to the systems.
+	if r == nil || !r.Over() || f.Op == agentv2.TaskFile_OP_UNDO {
+		for _, sys := range f.Systems {
+			if _, err := a.connection(t.rotated.latest(sys.Connection), &filled{}); err != nil {
+				if errors.Is(err, errSecretUnavailable) {
+					return released(agentv2.ReleaseReason_RELEASE_REASON_SECRET_UNAVAILABLE)
+				}
+				return fileBad(err.Error())
+			}
+		}
+	}
 	hash := sha256.New()
 	hash.Write(target[:])
 	enc := json.NewEncoder(hash)
@@ -277,7 +308,7 @@ func (a *Agent) runFile(ctx context.Context, t *task, f *agentv2.TaskFile) *agen
 		if p.plan == nil {
 			p.plan, err = p.engine.Plan(ctx, tasks.PrefixGiven+id, req, nil)
 			if ctx.Err() != nil {
-				return fileInterrupted(ctx)
+				return fileInterrupted(ctx, f.Op)
 			}
 			if err != nil {
 				return fileBad(err.Error())
@@ -317,7 +348,7 @@ func (a *Agent) runFile(ctx context.Context, t *task, f *agentv2.TaskFile) *agen
 			return failed(agentv2.ErrorCode_ERROR_CODE_CONFLICT, "This check stopped at a brake. Review the changes before releasing it.", 0, true)
 		}
 		if ctx.Err() != nil {
-			return fileInterrupted(ctx)
+			return fileInterrupted(ctx, f.Op)
 		}
 		slot.timer.Stop()
 		slot.live = nil
@@ -340,7 +371,17 @@ func (a *Agent) runFile(ctx context.Context, t *task, f *agentv2.TaskFile) *agen
 	return fileOK(out)
 }
 
-func fileInterrupted(ctx context.Context) *agentv2.Result {
+func fileInterrupted(ctx context.Context, op agentv2.TaskFile_Op) *agentv2.Result {
+	if op == agentv2.TaskFile_OP_START {
+		// START can be cancelled during the fresh check, before there
+		// is a saved run to report.
+		out := fileObject{"state": "stopped", "counts": fileCounts{}, "undo": "no", "undo_for_ms": 0, "things": fileObject{"rows": []fileRow{}}, "rows": []fileObject{}, "truncated": false}
+		if errors.Is(context.Cause(ctx), errTimeout) {
+			return fileOK(out)
+		}
+		raw, _ := json.Marshal(out)
+		return &agentv2.Result{Outcome: &agentv2.Result_Cancelled{Cancelled: &agentv2.Cancelled{NoSideEffects: true, OutputJson: raw}}}
+	}
 	if errors.Is(context.Cause(ctx), errTimeout) {
 		return failed(agentv2.ErrorCode_ERROR_CODE_TIMEOUT, "The check took too long.", 0, true)
 	}

@@ -241,13 +241,27 @@ func (in *fileInput) request(t *agentv2.Task, keys *keyring) (tasks.Request, err
 	if json.Unmarshal(raw, &rows) != nil || rows == nil {
 		return req, errors.New("Give the tables as an object.")
 	}
+	// The entire tables object may itself come from the scope. Values
+	// returned by a reference are data and must not be resolved twice.
+	var tag string
+	_ = json.Unmarshal(rows["ref"], &tag)
+	resolved := values.IsRef(fileObject{"ref": tag})
+	if resolved {
+		raw, err = fileValue(raw, sc)
+		if err != nil {
+			return req, err
+		}
+		rows = nil
+		if json.Unmarshal(raw, &rows) != nil || rows == nil {
+			return req, errors.New("Give the tables as an object.")
+		}
+	}
 	for k, v := range rows {
 		if !slices.ContainsFunc(in.file.Tables, func(tb contract.OwnTable) bool { return tb.Key == k && tb.From == nil }) {
 			return req, errors.New("Give rows only for a table the task asks for.")
 		}
-		// Resolve literal lists one row at a time in the table reader.
-		if !bytes.HasPrefix(bytes.TrimSpace(v), []byte("[")) || bytes.Contains(v, []byte(`"ref"`)) || bytes.Contains(v, []byte("\\u")) {
-			v, err = fileValue(v, sc)
+		if !resolved {
+			v, err = fileRows(v, sc)
 			if err != nil {
 				return req, err
 			}
@@ -263,4 +277,37 @@ func (in *fileInput) request(t *agentv2.Task, keys *keyring) (tasks.Request, err
 		err = contract.CheckOwnStops(req.StopIf, slices.ContainsFunc(in.file.Steps, func(s contract.OwnStep) bool { return s.Each != nil }))
 	}
 	return req, err
+}
+
+// Keep literal lists as bytes for the streaming table reader. Even when
+// cells contain references, only one row needs decoding at a time.
+func fileRows(raw []byte, sc *values.Scope) ([]byte, error) {
+	if !bytes.HasPrefix(bytes.TrimSpace(raw), []byte("[")) {
+		return fileValue(raw, sc)
+	}
+	if !bytes.Contains(raw, []byte(`"ref"`)) && !bytes.Contains(raw, []byte(`\u`)) {
+		return raw, nil
+	}
+	d := json.NewDecoder(bytes.NewReader(raw))
+	if _, err := d.Token(); err != nil {
+		return nil, err
+	}
+	var out bytes.Buffer
+	out.WriteByte('[')
+	for d.More() {
+		var row json.RawMessage
+		if err := d.Decode(&row); err != nil {
+			return nil, err
+		}
+		v, err := fileValue(row, sc)
+		if err != nil {
+			return nil, err
+		}
+		if out.Len() > 1 {
+			out.WriteByte(',')
+		}
+		out.Write(v)
+	}
+	out.WriteByte(']')
+	return out.Bytes(), nil
 }

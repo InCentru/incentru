@@ -46,6 +46,8 @@ type Things struct {
 	Touched Kinds    `json:"touched,omitzero"`
 	Read    int      `json:"read,omitempty"`
 	From    i18n.Msg `json:"from,omitzero"`
+	// Source is the step or table the list came from.
+	Source string `json:"source,omitempty"`
 	// AtOnce is how many things run at the same time.
 	AtOnce int `json:"at_once,omitempty"`
 	// Undo says whether what was changed, or before the run what will be, can be undone: see

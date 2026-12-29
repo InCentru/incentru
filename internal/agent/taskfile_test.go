@@ -23,6 +23,7 @@ import (
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/connector"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/rundata"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -31,6 +32,7 @@ const fileModule = `{"contract":1,"key":"desk","name":"Example Desk","kind":"bui
 "actions":{
  "note":{"title":"Add a note","undo":"unnote","input_schema":{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}},
  "unnote":{"title":"Take a note back"},
+ "reset":{"title":"Set password","undo":false,"input_schema":{"type":"object","properties":{"id":{"type":"string"},"password":{"type":"string"}},"required":["id","password"]}},
  "list":{"title":"List notes","read_only":true,"input_schema":{"type":"object","properties":{"id":{"type":"string"}}},"output_schema":{"type":"object","properties":{"rows":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"}}}}}}}
 }}`
 const plainFile = `{"name":"Notes","systems":{"desk":{"integration":"desk"}},"inputs":[{"key":"who","type":"text","label":"Who"}],"steps":[
@@ -51,6 +53,9 @@ func (d *noteDesk) Manifest() connector.Manifest { return connector.ManifestOf(d
 func (d *noteDesk) Invoke(ctx context.Context, c connector.Call) (fileObject, error) {
 	if c.Action == "list" {
 		return fileObject{"rows": []any{fileObject{"id": "a"}, fileObject{"id": "b"}}}, nil
+	}
+	if c.Action == "reset" && c.Input["password"] != "secret-to-restore" {
+		return nil, fmt.Errorf("missing password")
 	}
 	d.mu.Lock()
 	d.changes = append(d.changes, fmt.Sprint(c.Action, " ", c.Input["id"]))
@@ -215,7 +220,11 @@ func TestTaskFileCancelAndResume(t *testing.T) {
 		if len(status.Tasks) != 1 || len(status.Tasks[0].ProgressJson) == 0 {
 			t.Fatal(status)
 		}
-		_ = s.handle(&agentv2.ControlMessage{Kind: &agentv2.ControlMessage_Cancel{Cancel: &agentv2.Cancel{TaskId: id, Attempt: 1}}})
+		if file == plainFile {
+			s.expireLeases(time.Now().Add(time.Hour))
+		} else {
+			_ = s.handle(&agentv2.ControlMessage{Kind: &agentv2.ControlMessage_Cancel{Cancel: &agentv2.Cancel{TaskId: id, Attempt: 1}}})
+		}
 		close(d.release)
 		stopped := s.receive(t)
 		checkPrivate(t, stopped)
@@ -258,6 +267,12 @@ func TestTaskFileBrakeAndNewBinding(t *testing.T) {
 		t.Fatal(check)
 	}
 	s.f.Binding = check["binding"].(string)
+	// Lose the in-memory plan. The same check must still hit the brake.
+	old := s.orgKeys().cur()
+	s.Agent, s.out = keyHolder(t, "agt_1", s.cfg)
+	if err := s.setOrgKey(old.material); err != nil {
+		t.Fatal(err)
+	}
 	s.sendFile(t, agentv2.TaskFile_OP_START, true)
 	if r := s.receive(t); r.GetFailed().GetError().GetCode() != agentv2.ErrorCode_ERROR_CODE_CONFLICT || !r.GetFailed().NoSideEffects {
 		t.Fatal(r)
@@ -389,5 +404,186 @@ func TestTaskFileUncertainChangeIsNeverRepeated(t *testing.T) {
 	got := s.op(t, agentv2.TaskFile_OP_START, false)
 	if got["state"] != "stopped" || got["counts"].(fileObject)["check"] != float64(1) || len(s.desk.changes) != 2 {
 		t.Fatal(got, s.desk.changes)
+	}
+}
+
+func TestTaskFileReleasesAKeylessCheckAndDescribesWithoutAKey(t *testing.T) {
+	s := testFileStream(t, plainFile)
+	s.Agent, s.out = newAgent(t, "agt_1", s.cfg)
+	s.f.Systems[0].Connection = nil
+	if d := s.op(t, agentv2.TaskFile_OP_DESCRIBE, false); len(d["problems"].([]any)) != 0 {
+		t.Fatal(d)
+	}
+	s.sendFile(t, agentv2.TaskFile_OP_DESCRIBE, true)
+	if r := s.receive(t); r.GetReleased().GetReason() != agentv2.ReleaseReason_RELEASE_REASON_UNSUPPORTED {
+		t.Fatal(r)
+	}
+	s.sendFile(t, agentv2.TaskFile_OP_CHECK, false)
+	if r := s.receive(t); r.GetReleased().GetReason() != agentv2.ReleaseReason_RELEASE_REASON_ORG_KEY_UNAVAILABLE {
+		t.Fatal(r)
+	}
+}
+
+func TestTaskFileRejectsUnsupportedStepsWithoutRunningThem(t *testing.T) {
+	for _, file := range []string{
+		`{"name":"Example","systems":{"desk":{"integration":"desk"}},"steps":[{"key":"send","recipe":"leaver","systems":["desk"]}]}`,
+		strings.Replace(blockFile, `"columns"`, `"from":{"result":{"task":"own:previous"}},"columns"`, 1),
+	} {
+		s := testFileStream(t, file)
+		got := s.op(t, agentv2.TaskFile_OP_DESCRIBE, false)
+		if len(got["problems"].([]any)) == 0 {
+			t.Fatal(got)
+		}
+		s.sendFile(t, agentv2.TaskFile_OP_CHECK, true)
+		r := s.receive(t)
+		checkPrivate(t, r)
+		if r.GetFailed().GetError().GetCode() != agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT || !r.GetFailed().NoSideEffects || r.GetFailed().GetError().MessageSealed == nil || len(s.desk.changes) != 0 {
+			t.Fatal(r)
+		}
+	}
+}
+
+func TestTaskFileUsesOnlyItsOwnStore(t *testing.T) {
+	s := testFileStream(t, plainFile)
+	for _, name := range []string{"tasks", "routines"} {
+		dir := filepath.Join(s.cfg.StateDir, name)
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "example"), []byte("local"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, key := range []string{"one", "two"} {
+		s.f.RunKey = key
+		s.f.AnswersJson = []byte(fmt.Sprintf(`{"who":"private-example-value-%s"}`, key))
+		s.f.Binding = s.op(t, agentv2.TaskFile_OP_CHECK, true)["binding"].(string)
+		s.op(t, agentv2.TaskFile_OP_START, true)
+	}
+	s.f.RunKey = "one"
+	s.op(t, agentv2.TaskFile_OP_UNDO, true)
+	if !slices.Contains(s.desk.changes, "unnote private-example-value-one") || slices.Contains(s.desk.changes, "unnote private-example-value-two") {
+		t.Fatal(s.desk.changes)
+	}
+	for _, name := range []string{"tasks", "routines"} {
+		dir := filepath.Join(s.cfg.StateDir, name)
+		entries, err := os.ReadDir(dir)
+		if err != nil || len(entries) != 1 {
+			t.Fatal(entries, err)
+		}
+		if raw, err := os.ReadFile(filepath.Join(dir, "example")); err != nil || string(raw) != "local" {
+			t.Fatal(string(raw), err)
+		}
+	}
+}
+
+func TestTaskFileResumesWithThePasswordFromStart(t *testing.T) {
+	file := strings.Replace(plainFile, `"inputs":[`, `"inputs":[{"key":"pw","label":"Password","type":"password","required":true},`, 1)
+	file = strings.Replace(file, `"action":"note","input":{"id":{"always":"second"}}`, `"action":"reset","input":{"id":{"always":"second"},"password":{"ask":"pw"}}`, 1)
+	s := testFileStream(t, file)
+	s.f.TablesJson = nil
+	s.f.AnswersJson = []byte(`{"who":"one","pw":"secret-to-restore"}`)
+	s.f.Binding = s.op(t, agentv2.TaskFile_OP_CHECK, false)["binding"].(string)
+	s.desk.entered, s.desk.release = make(chan struct{}), make(chan struct{})
+	id := s.sendFile(t, agentv2.TaskFile_OP_START, true)
+	select {
+	case <-s.desk.entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no change")
+	}
+	s.stop(key{id, 1}, "cancelled")
+	close(s.desk.release)
+	if r := s.receive(t); r.GetCancelled() == nil {
+		t.Fatal(r)
+	}
+	runID := fileID(s.f.RunKey)
+	store, err := s.fileStore(runID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := store.Load(runID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(r)
+	if bytes.Contains(raw, []byte("secret-to-restore")) {
+		t.Fatal("password kept on disk")
+	}
+	start := s.op(t, agentv2.TaskFile_OP_START, false)
+	if start["state"] != "done" || len(s.desk.changes) != 2 {
+		t.Fatal(start)
+	}
+}
+
+func TestTaskFileAnswerTypes(t *testing.T) {
+	s := testFileStream(t, plainFile)
+	m, err := contract.Parse([]byte(strings.Replace(fileModule, `"type":"string"`, `"type":"string","x-kind":"person"`, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.desk.m = m
+	s.f.File = bytes.Replace(s.f.File, []byte(`"type":"text"`), []byte(`"type":"person"`), 1)
+	s.f.Op = agentv2.TaskFile_OP_CHECK
+	in, err := s.fileInput(context.Background(), s.f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	task := &agentv2.Task{Kind: &agentv2.Task_TaskFile{TaskFile: s.f}}
+	s.f.AnswersJson = []byte(`{"who":"one-123","n":7,"window":{"from":"2026-03-01","to":"2026-03-15"},"optional":null}`)
+	req, err := in.request(task, s.orgKeys())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, set := req.Inputs["optional"]; set || req.Inputs["who"] != "one-123" || req.Inputs["n"] != float64(7) || req.Inputs["window"].(fileObject)["from"] != "2026-03-01" {
+		t.Fatal(req.Inputs)
+	}
+	s.f.AnswersJson = []byte(`{"who":"First Last"}`)
+	if _, err := in.request(task, s.orgKeys()); err == nil || err.Error() != needID {
+		t.Fatal(err)
+	}
+	s.f.Systems[0].Connection.ConfigJson = []byte(`{"token":{"secret_ref":"unavailable"}}`)
+	s.f.AnswersJson = []byte(`{"who":"one-123"}`)
+	s.sendFile(t, agentv2.TaskFile_OP_CHECK, false)
+	if r := s.receive(t); r.GetReleased().GetReason() != agentv2.ReleaseReason_RELEASE_REASON_SECRET_UNAVAILABLE {
+		t.Fatal(r)
+	}
+}
+
+func TestTaskFileTableReferences(t *testing.T) {
+	s := testFileStream(t, blockFile)
+	s.f.Op = agentv2.TaskFile_OP_CHECK
+	in, err := s.fileInput(context.Background(), s.f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	task := &agentv2.Task{Kind: &agentv2.Task_TaskFile{TaskFile: s.f}, Scope: &agentv2.Scope{InputsJson: []byte(`{"one":"abc","all":{"people":[{"uid":"abc"}]}}`)}}
+	for _, raw := range []string{`{"ref":"input","name":"all"}`, `{"people":[{"uid":{"ref":"input","name":"one"}}]}`} {
+		s.f.TablesJson = []byte(raw)
+		req, err := in.request(task, s.orgKeys())
+		if err != nil || string(req.Tables["people"].Rows) != `[{"uid":"abc"}]` {
+			t.Fatal(string(req.Tables["people"].Rows), err)
+		}
+	}
+}
+
+func TestTaskFileSealsErrorsAndAnInterruptedCheck(t *testing.T) {
+	s := testFileStream(t, plainFile)
+	s.f.File = bytes.Replace(s.f.File, []byte(`"integration":"desk"`), []byte(`"integration":"private-example-value"`), 1)
+	s.f.Systems[0].Connector = "private-example-value"
+	s.sendFile(t, agentv2.TaskFile_OP_CHECK, true)
+	r := s.receive(t)
+	checkPrivate(t, r)
+	message, err := rundata.Open(s.orgKeys().cur().run, r.GetFailed().GetError().GetMessageSealed())
+	if err != nil || !bytes.Contains(message, []byte("private-example-value")) || bytes.Contains(s.logs.Bytes(), []byte("private-example-value")) {
+		t.Fatal("expected the integration name only in the sealed error", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	task := &agentv2.Task{Kind: &agentv2.Task_TaskFile{TaskFile: s.f}}
+	r = sealResult(task, s.orgKeys().cur(), fileInterrupted(ctx, agentv2.TaskFile_OP_START))
+	var out fileObject
+	if !r.GetCancelled().GetNoSideEffects() || len(r.GetCancelled().GetSealed()) != 2 || json.Unmarshal(r.GetCancelled().GetOutputJson(), &out) != nil || out["state"] != "stopped" {
+		t.Fatal(r)
 	}
 }

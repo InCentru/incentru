@@ -47,23 +47,7 @@ func (e *Engine) ContinueGiven(ctx context.Context, r *Run, end bool, inputs map
 		}
 		r.again()
 		r.Why = nil
-		if len(r.Plan.Passwords) == 1 {
-			key := r.Plan.Passwords[0]
-			if pw, ok := inputs[key].(string); ok && pw != "" {
-				r.Plan.Inputs[key] = pw
-				for _, s := range r.Plan.Systems {
-					for _, st := range s.Steps {
-						for _, it := range st.Items {
-							for k, v := range it.Input {
-								if v == Redacted {
-									it.Input[k] = pw
-								}
-							}
-						}
-					}
-				}
-			}
-		}
+		r.Plan.restorePassword(inputs)
 		if !e.claim(r.ID) {
 			return nil, ErrRunning
 		}
@@ -104,3 +88,41 @@ func (e *Engine) VisitThings(b *Things, visit func(Thing)) error {
 // UndoWord describes how much of a plan or a run can be undone.
 func (p *Plan) UndoWord() string { return undoWord(undosIn(p)) }
 func (r *Run) UndoWord() string  { return undoOf(r) }
+
+// restorePassword fills only the password fields that the file explicitly
+// takes from the answer. A literal redaction marker elsewhere is never a
+// request for the password.
+func (p *Plan) restorePassword(inputs map[string]any) {
+	if len(p.Passwords) != 1 {
+		return
+	}
+	key := p.Passwords[0]
+	pw, _ := inputs[key].(string)
+	if pw == "" || pw == Redacted {
+		return
+	}
+	if p.Inputs == nil {
+		p.Inputs = map[string]any{}
+	}
+	p.Inputs[key] = pw
+	for _, s := range p.Systems {
+		for _, g := range s.Given {
+			if g.Ask != key {
+				continue
+			}
+			if s.Bound[g.Key] == Redacted {
+				s.Bound[g.Key] = pw
+			}
+			if s.Known[g.Key] == Redacted {
+				s.Known[g.Key] = pw
+			}
+			for _, st := range s.Steps {
+				for _, it := range st.Items {
+					if it.Input[g.Key] == Redacted {
+						it.Input[g.Key] = pw
+					}
+				}
+			}
+		}
+	}
+}

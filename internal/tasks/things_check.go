@@ -92,7 +92,7 @@ func (e *Engine) planBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 		return nil
 	}
 	s.Things = &Things{Of: rows.Len(), NotPicked: picked, Same: same, AtOnce: st.atOnce()}
-	if s.Things.Read, s.Things.From, err = p.listOf(sc, st); err != nil {
+	if s.Things.Read, s.Things.From, s.Things.Source, err = p.listOf(sc, st); err != nil {
 		s.Blocked, s.Things = msgOf(err), nil
 		return nil
 	}

@@ -242,13 +242,20 @@ func (in *fileInput) output(e *tasks.Engine, p *tasks.Plan, check bool) (fileObj
 	groups := map[string]fileObject{}
 	preview := []fileObject{}
 	lists := []fileObject{}
+	listed := map[string]bool{}
+	addList := func(key string, n int) {
+		if key != "" && !listed[key] {
+			lists = append(lists, fileObject{"step": key, "read": n})
+			listed[key] = true
+		}
+	}
 	short := map[string]string{}
 	in.file.Walk(func(s contract.OwnStep, _ int) { short[s.Key] = s.System })
 	for _, s := range p.Systems {
 		if s.Things != nil {
-			lists = append(lists, fileObject{"step": s.Stage, "read": s.Things.Read})
+			addList(s.Things.Source, s.Things.Read)
 		} else if s.Each != nil {
-			lists = append(lists, fileObject{"step": s.Stage, "read": s.Each.Read})
+			addList(s.Each.Step, s.Each.Read)
 		}
 		if check && groups[s.Stage] == nil {
 			g := fileObject{"key": s.Stage, "system": short[s.Stage], "title": cutText(s.StageTitle, 200), "counts": fileCounts{}, "samples": []fileObject{}}

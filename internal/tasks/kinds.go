@@ -182,7 +182,7 @@ func (r *Run) ranKinds() Kinds {
 
 // listOf is where the list of the block was read: how many things it had before a step chose some of
 // them, and what a person calls it.
-func (p *Plan) listOf(sc scope, st Stage) (n int, title i18n.Msg, err error) {
+func (p *Plan) listOf(sc scope, st Stage) (n int, title i18n.Msg, source string, err error) {
 	table, step, path := st.Each.Table, st.Each.Step, st.Each.List
 	for table == "" {
 		s := sc.source(step)
@@ -198,15 +198,15 @@ func (p *Plan) listOf(sc scope, st Stage) (n int, title i18n.Msg, err error) {
 	if table != "" {
 		_, t, err := p.tableOf(table)
 		if err != nil {
-			return 0, title, err
+			return 0, title, "", err
 		}
-		return t.Count, i18n.V(t.Label), nil
+		return t.Count, i18n.V(t.Label), table, nil
 	}
 	rows, err := sc.things(step, "", path)
 	if err != nil {
-		return 0, title, err
+		return 0, title, "", err
 	}
-	return rows.Len(), title, nil
+	return rows.Len(), title, step, nil
 }
 
 // TakesAway are the kinds of change of the task that take something away (contract.KindTurnedOff and
