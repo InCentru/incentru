@@ -557,7 +557,7 @@ func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contr
 	if changes > 0 && asks {
 		return e.ask(ctx, r, run, d.ID, title, p, req, vars, at, fs)
 	}
-	return e.start(ctx, r, run, p, title, nil)
+	return e.start(ctx, r, run, p, title, nil, "")
 }
 
 // nameOf is a task's title: incentru's own words for a recipe, the person's for a task they
@@ -572,10 +572,10 @@ func nameOf(id, title string) i18n.Msg {
 	return i18n.M(title)
 }
 
-func (e *Engine) start(ctx context.Context, r contract.Routine, run *Run, p *tasks.Plan, title i18n.Msg, ok []string) bool {
+func (e *Engine) start(ctx context.Context, r contract.Routine, run *Run, p *tasks.Plan, title i18n.Msg, ok []string, approval string) bool {
 	what := p.SummaryMsg() // read before the run starts, which fills in the plan's later steps
 	by := e.by(r, run)
-	by.OK, by.Released = ok, p.Brake != nil // who said yes saw that it was stopped
+	by.OK, by.Approval, by.Released = ok, approval, p.Brake != nil // who said yes saw that it was stopped
 	tr, err := e.cfg.Tasks.Start(ctx, p.ID, by, time.Time{})
 	if err != nil {
 		run.State = StateFailed
@@ -907,7 +907,7 @@ func (e *Engine) approved(ctx context.Context, r contract.Routine, run *Run, c a
 	}
 	fs := foundOf(run)
 	run.State, run.Waiting = "", nil
-	if !e.start(ctx, r, run, p, title, c.OKs()) {
+	if !e.start(ctx, r, run, p, title, c.OKs(), c.ID) {
 		e.finishRun(run, foundOf(run))
 		return
 	}

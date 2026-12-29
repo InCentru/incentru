@@ -19,6 +19,7 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/integrations/testmarket"
+	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/marketplace"
 )
 
@@ -101,6 +102,13 @@ func TestUpdateEverything(t *testing.T) {
 	m.Bundles[matrix.Release.Bundle.Name] = ntfy.Bundle
 	m.Unlock()
 	v, err := ops.IntegrationUpdates(ctx, true)
+	uses := func(key string) local.Data { return local.Data{Connections: []local.Connection{{Connector: key}}} }
+	if w := withdrawnInUse(ops.directory, uses("example_helpdesk")); len(w) != 1 || w[0].Version != "1.0.0" || w[0].Reason != "It posted comments twice." {
+		t.Errorf("withdrawn: %+v", w)
+	}
+	if w := withdrawnInUse(ops.directory, uses("jira")); len(w) != 0 {
+		t.Errorf("withdrawn, but no system uses it: %+v", w)
+	}
 	if err != nil || keysOf(v.Offers) != "gitea 9.1.0, matrix 9.2.0, ntfy 9.0.0" || strings.Join(v.Offers[2].Systems, " ") != "alerts" {
 		t.Fatalf("offers: %+v %v", v, err)
 	}

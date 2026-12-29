@@ -70,7 +70,7 @@ func (o *nodeOps) recordActivity(e activity.Entry) {
 func approvalSummary(c approval.Change, lang string) client.ApprovalSummary {
 	s := client.ApprovalSummary{ID: c.ID, AITool: c.AITool, Tool: c.Tool, Connection: c.Connection,
 		Action: c.Action, Title: c.Title, Requested: c.Requested, Expires: c.Expires, Decided: c.Decided, State: c.State, DecidedBy: c.DecidedBy,
-		AIToolName: aitools.DisplayName(c.AITool), Routine: c.Routine, Why: c.Why}
+		AIToolName: aitools.DisplayName(c.AITool), Routine: c.Routine, Why: c.Why, Tell: c.Tell, Simple: simple(c), Kind: kindOf(c)}
 	if p := c.Preview; p != nil {
 		s.Summary, s.Undo = p.Summary, p.Undo
 		if len(p.Rows) > 0 {
@@ -297,7 +297,9 @@ func (o *nodeOps) Approvals(ctx context.Context) (client.ApprovalsView, error) {
 		if !o.sharesChange(ctx, c) {
 			continue
 		}
-		v.Changes = append(v.Changes, approvalSummary(in(c), lang))
+		s := approvalSummary(in(c), lang)
+		o.whoseOK(ctx, c, &s)
+		v.Changes = append(v.Changes, s)
 	}
 	return v, nil
 }
@@ -324,6 +326,7 @@ func (o *nodeOps) ApprovalsNamed(ctx context.Context) (client.ApprovalsView, err
 		inForce := o.valuesFor(ctx, c, inForce)
 		c = in(c)
 		s := approvalSummary(c, lang)
+		o.whoseOK(ctx, c, &s)
 		if c.State == approval.Pending && !inForce.NoReveal {
 			s.Names = changeNames(c)
 			s.Why, _, _ = reveal.Fill(c.Why, c.Values)
@@ -415,9 +418,19 @@ func (o *nodeOps) Approval(ctx context.Context, id string) (client.ApprovalDetai
 	}
 	inForce = o.valuesFor(ctx, c, inForce)
 	d := approvalDetail(o.previewIn(ctx, inForce)(c), inForce, i18n.From(ctx))
-	if o.isHere(ctx) {
-		d.Session, d.N = o.approvalCall(id) // the sessions are for the person of this computer
+	o.whoseOK(ctx, c, &d.ApprovalSummary)
+	seenByAI(c, &d)
+	d.Result = o.approvalResult(ctx, c)
+	if o.isHere(ctx) { // the sessions are for the person of this computer
+		if s, i := o.approvalCall(id); s != nil {
+			d.Session, d.N = s.ID, s.Lines[i].N
+			d.Story = o.approvalStory(ctx, s, i)
+			if d.Result != nil && d.Result.OK == nil && d.Result.Run == "" {
+				d.Result.OK = approvedCall(s, id)
+			}
+		}
 	}
+	d.Field = o.approvalField(ctx, c)
 	shown := d.Filled
 	o.stoppedRuns(ctx, c, &d)
 	if w := o.writtenOf(c); w != nil {
@@ -430,31 +443,38 @@ func (o *nodeOps) Approval(ctx context.Context, id string) (client.ApprovalDetai
 	return d, nil
 }
 
-// approvalCall finds the kept AI session and call that asked for change id, if any.
-func (o *nodeOps) approvalCall(id string) (string, int) {
+// approvalCall finds the kept AI session that asked for change id and the place of that call in its
+// lines, if any.
+func (o *nodeOps) approvalCall(id string) (*reveal.Session, int) {
 	keep, _, env, err := o.revealState()
 	if err != nil || env == nil || keep <= 0 {
-		return "", 0
+		return nil, 0
 	}
 	list, err := reveal.List(o.directory, env, keep, o.now)
 	if err != nil {
-		return "", 0
+		return nil, 0
 	}
 	for _, s := range list {
 		full, err := reveal.Open(o.directory, s.ID, env, keep, o.now)
 		if err != nil {
 			continue
 		}
-		for _, l := range full.Lines {
-			if l.ApprovalID == id {
-				return s.ID, l.N
-			}
+		if i := slices.IndexFunc(full.Lines, func(l reveal.Line) bool { return l.ApprovalID == id }); i >= 0 {
+			return &full, i
 		}
 	}
-	return "", 0
+	return nil, 0
 }
 
 func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool, reason string) (client.ApprovalDetail, error) {
+	return o.decideApproval(ctx, id, approve, reason, false)
+}
+
+func (o *nodeOps) TellApproval(ctx context.Context, id, words string) (client.ApprovalDetail, error) {
+	return o.decideApproval(ctx, id, false, words, true)
+}
+
+func (o *nodeOps) decideApproval(ctx context.Context, id string, approve bool, reason string, tell bool) (client.ApprovalDetail, error) {
 	st, inForce, err := o.approvals()
 	if err != nil {
 		return client.ApprovalDetail{}, err
@@ -464,7 +484,7 @@ func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool, r
 	}
 	app, appKey := appBy(ctx)
 	c, err := st.DecideAs(id, approve, reason, approval.Decider{App: app, AppKey: appKey,
-		Person: rules.From(ctx).Person, Rules: o.rulesInForce()})
+		Person: rules.From(ctx).Person, Rules: o.rulesInForce(), Tell: tell})
 	switch {
 	case errors.Is(err, approval.ErrNotFound):
 		return client.ApprovalDetail{}, errNoChange
@@ -494,5 +514,6 @@ func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool, r
 	}
 	inForce = o.valuesFor(ctx, c, inForce)
 	d := approvalDetail(o.previewIn(ctx, inForce)(c), inForce, i18n.From(ctx))
+	o.whoseOK(ctx, c, &d.ApprovalSummary)
 	return d, nil
 }

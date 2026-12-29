@@ -747,6 +747,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			return refuse("Not run: the user's approval in the app was already used or expired; " +
 				"call again to ask anew. Nothing was changed."), nil
 		}
+		by.Approval = approvalID
 		by.Released = plan.Brake != nil // the approval is for this plan, which says it was stopped
 	}
 	s.dropCheck(plan)

@@ -714,7 +714,7 @@ func (s *Server) WatchServers(ctx context.Context, every time.Duration, notify f
 				continue
 			}
 			for _, c := range changes {
-				if c.State != "pending" {
+				if c.State != "pending" || c.NotYours {
 					continue
 				}
 				waiting++

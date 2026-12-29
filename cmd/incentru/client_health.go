@@ -193,7 +193,26 @@ func (o *nodeOps) healthState(ctx context.Context, here client.HealthLocal) (hea
 		s.Systems = append(s.Systems, sys)
 	}
 	o.mu.Unlock()
+	s.Withdrawn = withdrawnInUse(o.directory, data)
 	return s, nil
+}
+
+// withdrawnInUse are the integrations of the machine's connections whose version was withdrawn, by
+// the marketplace's index as it was last fetched.
+func withdrawnInUse(directory string, data local.Data) []health.Withdrawn {
+	ix := keptIndex(directory)
+	if ix == nil {
+		return nil
+	}
+	installed, _ := installedByKey(directory)
+	_, stay := offers(ix, installed)
+	var out []health.Withdrawn
+	for _, s := range stay {
+		if s.Withdrawn != "" && slices.ContainsFunc(data.Connections, func(c local.Connection) bool { return c.Connector == s.Key }) {
+			out = append(out, health.Withdrawn{Name: s.Name, Version: s.Current, Reason: s.Withdrawn})
+		}
+	}
+	return out
 }
 
 // sitesWatched is what the routines that tell when a website is down say of the connections.

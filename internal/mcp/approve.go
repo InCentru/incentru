@@ -123,6 +123,11 @@ func (s *server) hold(tool, conn, action, otherwise string, needs []rules.Need, 
 				}
 			case approval.Rejected:
 				delete(s.heldCalls, key)
+				if c.Tell && c.Reason != "" {
+					return s.approvalAnswer(activity.ApprovalRejected, id, "Not run: the user answered instead of approving. "+
+						"Their answer: "+cut(s.table.HideKnown(c.Reason), maxComment, "…")+
+						" You may ask again with a change that follows it."), ""
+				}
 				text := "Not run: " + rejecter(needs) + " rejected this change in the app. Do not try it again unless the user asks."
 				if c.Reason != "" {
 					text += " Their reason: " + cut(s.table.HideKnown(c.Reason), maxComment, "…")

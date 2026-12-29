@@ -101,7 +101,7 @@ func (s *server) offer(c local.Connection, field, moment, action, why string) st
 	}
 	s.noted[f] = true
 	if s.cfg.Suggest != nil {
-		e := suggest.Entry{Connection: c.ID, Field: f.field, Moment: moment, Action: action}
+		e := suggest.Entry{Connection: c.ID, Field: f.field, Moment: moment, Action: action, Session: s.session}
 		if !s.cfg.Locks.NoReveal {
 			e.Details = suggest.Details{Examples: s.examples[f], Why: why}
 		}
