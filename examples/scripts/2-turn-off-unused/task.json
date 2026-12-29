@@ -12,12 +12,17 @@
       "action": "search",
       "input": {
         "filter": {
-          "always": "(&(objectClass=inetOrgPerson)(authTimestamp=*)(!(pwdAccountLockedTime=*)))"
+          "always": "(|(&(objectCategory=person)(objectClass=user))(objectClass=inetOrgPerson))"
+        },
+        "facts": {
+          "always": [
+            "last_sign_in",
+            "turned_off"
+          ]
         },
         "attributes": {
           "always": [
-            "uid",
-            "authTimestamp"
+            "uid"
           ]
         }
       }
@@ -31,9 +36,14 @@
         "list": "rows",
         "where": [
           {
-            "field": "authTimestamp",
+            "field": "last_sign_in",
             "is": "older_than_days",
             "value": 180
+          },
+          {
+            "field": "turned_off",
+            "is": "is",
+            "value": false
           }
         ]
       },

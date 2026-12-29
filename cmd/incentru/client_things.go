@@ -165,7 +165,7 @@ func (o *nodeOps) ListThing(ctx context.Context, approval, id string, n int) (cl
 	if approval != "" {
 		o.recordReveal(ctx, "approval", "", 1)
 	}
-	return client.ThingDetail{Systems: o.systemViews(ctx, r.Plan), Cut: o.cutViews(ctx, r.Plan)}, nil
+	return client.ThingDetail{Systems: o.systemViews(ctx, r.Plan), Cut: o.noteViews(ctx, r.Plan, r.Plan.Cuts())}, nil
 }
 
 func (o *nodeOps) ThingsResult(ctx context.Context, id, format string) (client.CopyFile, error) {

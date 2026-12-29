@@ -3,7 +3,7 @@
 
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
-import { addStep, blank, goThrough, items, lists, missing, move, remove, sources, suiting, toModel, toTask } from "../src/lib/owntask";
+import { addStep, askFacts, blank, goThrough, items, lists, missing, move, remove, sources, suiting, toModel, toTask } from "../src/lib/owntask";
 import type { OwnTask, OwnTaskLook, TaskForm, TaskInput } from "../src/lib/types";
 import { app } from "../src/lib/store.svelte";
 import OpenTask from "../src/places/OpenTask.svelte";
@@ -316,4 +316,29 @@ test("the approval of a job shows all of it", async () => {
   await settle();
   expect(document.body.textContent).toContain("Only when State is “open”");
   expect(document.querySelector('a[href="#own-task/written%3Aw1"]')).not.toBeNull();
+});
+
+test("using a fact makes the step that gives it ask for it", () => {
+  const search: TaskForm = {
+    ...form("action:dir:search", "dir", [input("facts", { type: "list", options: [{ value: "last_sign_in", label: "Last sign-in" }, { value: "turned_off", label: "Turned off" }] })]),
+    outputs: [
+      { path: "rows.last_sign_in", label: "Rows · Last sign-in", many: true, list: "rows", list_label: "Rows", field: "last_sign_in", fact: "facts" },
+      { path: "rows.turned_off", label: "Rows · Turned off", many: true, list: "rows", list_label: "Rows", field: "turned_off", fact: "facts", yes_no: true },
+      { path: "rows.dn", label: "Rows · Dn", many: true, list: "rows", list_label: "Rows", field: "dn" },
+    ],
+  };
+  const m = blank();
+  addStep(m, search);
+  addStep(m, form("action:dir:disable", "dir", [input("dn", { required: true })]));
+  const list = lists(m, 1)[0];
+  expect(list.fields.map((f) => [f.label, !!f.yesNo])).toEqual([["Last sign-in", false], ["Turned off", true], ["Dn", false]]);
+  goThrough(m, 1, list);
+  m.steps[1].details.dn = { kind: "item", field: "dn" };
+  askFacts(m);
+  expect(m.steps[0].details.facts).toBeUndefined();
+  m.steps[1].each!.where = [{ field: "last_sign_in", is: "older_than_days", values: "180" }, { field: "turned_off", is: "is", values: "no" }];
+  askFacts(m);
+  askFacts(m);
+  expect(m.steps[0].details.facts).toEqual({ kind: "always", value: ["last_sign_in", "turned_off"] });
+  expect(toTask({ ...m, name: "Unused" }).steps[0].input).toEqual({ facts: { always: ["last_sign_in", "turned_off"] } });
 });

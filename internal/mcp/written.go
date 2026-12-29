@@ -61,7 +61,7 @@ const writeFormat = `Send the job as ` + "`job`" + ` to run_task:
 - Each input has one source: {"always": a value or a placeholder}; {"days_ago": n}, a date counted from the day it runs, so the job works again next time; {"from":{"step":"list","value":"users.email","take":"first" or "all"}}, from what an earlier step gave; {"item": a field}, in a step with each.
 - inputs: what the job asks for every time it runs, used in a step as {"ask":"person"}: "inputs":[{"key":"person","label":"Whose role","type":"person","required":true},{"key":"role","label":"New role","type":"choice"}]. Types: person, text, number, yes_no, date, list, choice (the options are the action's), or another kind of thing such as group, device or order. To try the job, give them in ` + "`inputs`" + ` of run_task.
 - A script that goes through a file of rows becomes a job for one row, with an input for each column it uses, keyed as the column is named. The user gives the job the file (.csv, .xlsx): it runs once for each row, and all rows are checked before anything changes. The job never asks for the file itself.
-- each runs the step once for each thing in a list an earlier step gave, at most 200. where picks: all conditions must hold, and a list as value means any of them. is: is, is_not, contains, contains_not, starts_with, ends_with, empty, not_empty (no value), more_than, less_than, newer_than_days, older_than_days (a number), looks ("number", "random", "word and number", "word", "promotional word"), mail_domain ("public", "disposable", "own"; for an email address).
+- each runs the step once for each thing in a list an earlier step gave, at most 200. where picks: all conditions must hold, and a list as value means any of them. is: is, is_not, contains, contains_not, starts_with, ends_with, empty, not_empty (no value), more_than, less_than, newer_than_days, older_than_days (a number), looks ("number", "random", "word and number", "word", "promotional word"), mail_domain ("public", "disposable", "own"; for an email address). A fact (a field of input facts) that is null is not known: only empty picks it.
 - A field in hidden comes to you as placeholders. from and item may use it; a condition on it makes the job one that only the user can run, except looks and mail_domain on a field in hints.
 - results: the fields you get back, by step; [] is all of them. Without it, only the last step's result comes back.
 With "version":2 a job can decide and work things out:
@@ -158,12 +158,20 @@ func (s *server) gives(c tasks.Conn, a *contract.Action) map[string]any {
 	}
 	// A list whose things are not described is named, so that it can be asked for whole.
 	props, _ := a.OutputSchema["properties"].(map[string]any)
-	for k, v := range props {
-		if p, _ := v.(map[string]any); p["type"] == "array" && lists[k] == nil {
+	more := []string{}
+	for _, k := range slices.Sorted(maps.Keys(props)) {
+		p, _ := props[k].(map[string]any)
+		if p["type"] == "array" && lists[k] == nil {
 			lists[k] = []string{}
+		}
+		if items, _ := p["items"].(map[string]any); items["additionalProperties"] == true {
+			more = append(more, k)
 		}
 	}
 	out := map[string]any{}
+	if len(more) > 0 {
+		out["also_gives"] = "each thing in " + strings.Join(more, " and ") + " also has the fields the input asks for by name"
+	}
 	if len(fields) > 0 {
 		out["gives"] = fields
 	}

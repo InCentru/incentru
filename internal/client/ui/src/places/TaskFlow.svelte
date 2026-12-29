@@ -437,6 +437,7 @@
 
 {#snippet stopped(p: TaskPlan)}
   {#each p.cut || [] as c, i (i)}<p class="problem"><Dot state="warn" />{c}</p>{/each}
+  {#each p.not_known || [] as c, i (i)}<p>{c}</p>{/each}
   {#each p.blocked || [] as b, i (i)}<p class="problem"><Dot state="bad" />{b}</p>{/each}
   {#if notOn.length > A_FEW}
     <details class="fold more">
@@ -690,6 +691,7 @@
       {#if run.waits_for}<p class="quiet">{t("It starts after an OK from: {who}.", { who: run.waits_for })}</p>{/if}
       {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
       {#each run.cut || [] as c, i (i)}<p class="problem"><Dot state="warn" />{c}</p>{/each}
+      {#each run.not_known || [] as c, i (i)}<p>{c}</p>{/each}
       {#if goesThrough}<RunThings {run} bind:undo={undoThings} onrun={(r) => { run = r; follow(); }} />{/if}
       <RunSteps systems={run.systems} onundothings={over(run) || run.state === "paused" ? (what) => (undoThings = what) : undefined} />
       {#if run.welcome}<Welcome welcome={run.welcome} id={run.id} />{/if}

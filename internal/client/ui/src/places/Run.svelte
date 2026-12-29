@@ -120,6 +120,7 @@
 
   {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
   {#each run.cut || [] as c, i (i)}<p class="problem"><Dot state="warn" />{c}</p>{/each}
+  {#each run.not_known || [] as c, i (i)}<p>{c}</p>{/each}
   {#if goesThrough}<RunThings {run} bind:undo={undoThings} onrun={(r) => { run = r; follow(); }} />{/if}
   <RunSteps systems={run.systems} onundo={run.can_undo && !goesThrough ? (s) => askUndo([s]) : undefined}
     onundothings={over(run) || run.state === "paused" ? (what) => (undoThings = what) : undefined} />

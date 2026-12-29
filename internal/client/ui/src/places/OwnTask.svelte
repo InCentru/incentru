@@ -8,7 +8,7 @@
   import { saveText } from "../lib/copies";
   import { takeMade, takeSteps } from "../lib/draft";
   import { t } from "../lib/i18n";
-  import { addStep, blank, missing, MOST_STEPS, move, remove, toModel, toTask, type Lost, type Model } from "../lib/owntask";
+  import { addStep, askFacts, blank, missing, MOST_STEPS, move, remove, toModel, toTask, type Lost, type Model } from "../lib/owntask";
   import { to } from "../lib/router";
   import { app, toast } from "../lib/store.svelte";
   import type { OwnTask, OwnTaskShared, TaskForm } from "../lib/types";
@@ -41,6 +41,9 @@
   let shared = $state.raw<OwnTaskShared>();
   let saved = $state("");
   let shareBox = $state<HTMLElement>();
+  $effect(() => {
+    if (model) askFacts(model);
+  });
 
   onMount(async () => {
     try {

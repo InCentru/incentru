@@ -30,8 +30,10 @@ type Output struct {
 	// it stands in does.
 	Many bool
 	List string
-	// Number says it is a number.
-	Number bool
+	// Number says it is a number, and YesNo that it is yes or no.
+	Number, YesNo bool
+	// Fact is the key of the action's input that asks for it, when it is a fact.
+	Fact string
 }
 
 // maxOutputs is the most outputs listed for an action.
@@ -56,7 +58,9 @@ func Outputs(a *contract.Action) []Output {
 		props, _ := p["properties"].(map[string]any)
 		if len(props) == 0 {
 			if len(path) > 0 && !hasType(p, "object") && !hasType(p, "array") {
-				out = append(out, Output{strings.Join(path, "."), labels, many, list, hasType(p, "integer") || hasType(p, "number")})
+				fact, _ := p[contract.WordFact].(string)
+				out = append(out, Output{Path: strings.Join(path, "."), Labels: labels, Many: many, List: list,
+					Number: hasType(p, "integer") || hasType(p, "number"), YesNo: hasType(p, "boolean"), Fact: fact})
 			}
 			return
 		}

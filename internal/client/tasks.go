@@ -165,6 +165,10 @@ type TaskOutput struct {
 	List      string `json:"list,omitempty"`
 	ListLabel string `json:"list_label,omitempty"`
 	Field     string `json:"field,omitempty"`
+	// YesNo says the value is yes or no. Fact is the input of the action that has to ask for the
+	// value by its name, the last one in Path.
+	YesNo bool   `json:"yes_no,omitempty"`
+	Fact  string `json:"fact,omitempty"`
 }
 
 // TaskSuggestion is a login and an address nobody has yet, "" when nothing can be suggested.
@@ -303,8 +307,10 @@ type TaskPlan struct {
 	// Blocked says why some steps cannot run on this computer; the plan cannot run then.
 	Blocked []string `json:"blocked,omitempty"`
 	// Cut says which steps go through only the first items of a longer list.
-	Cut     []string    `json:"cut,omitempty"`
-	Results []TaskShown `json:"results,omitempty"`
+	Cut []string `json:"cut,omitempty"`
+	// NotKnown says how many things were left out because a fact about them is not known.
+	NotKnown []string    `json:"not_known,omitempty"`
+	Results  []TaskShown `json:"results,omitempty"`
 	// Page is the report's page, for a report with a period: figures compared with the period
 	// before.
 	Page *ReportPage `json:"page,omitempty"`
@@ -411,9 +417,11 @@ type TaskRun struct {
 	Late     bool             `json:"late,omitempty"`
 	Systems  []TaskSystemView `json:"systems"`
 	// Cut says which steps go through only the first items of a longer list.
-	Cut     []string    `json:"cut,omitempty"`
-	Results []TaskShown `json:"results,omitempty"`
-	CanUndo bool        `json:"can_undo"`
+	Cut []string `json:"cut,omitempty"`
+	// NotKnown says how many things were left out because a fact about them is not known.
+	NotKnown []string    `json:"not_known,omitempty"`
+	Results  []TaskShown `json:"results,omitempty"`
+	CanUndo  bool        `json:"can_undo"`
 	// About are the people and things the run was given.
 	About []TaskAbout `json:"about,omitempty"`
 	// Passwords says what became of the first passwords the run made: "ready" to be shown once

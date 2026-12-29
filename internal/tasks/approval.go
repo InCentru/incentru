@@ -10,7 +10,7 @@ func (p *Plan) Describe(c *approval.Change) {
 	if m := p.AtMsg(); m != nil {
 		c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: m})
 	}
-	for _, m := range p.Cuts() {
+	for _, m := range append(p.Cuts(), p.NotKnown()...) {
 		c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: &m})
 	}
 	for _, sys := range p.Systems {

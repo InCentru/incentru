@@ -702,7 +702,7 @@ func daysAgoWords(lang string, n int) string {
 
 // taskOutput is a value an action gives, for the editor.
 func taskOutput(t texts, out tasks.Output) client.TaskOutput {
-	v := client.TaskOutput{Path: out.Path, Label: outputLabel(t, out), Many: out.Many}
+	v := client.TaskOutput{Path: out.Path, Label: outputLabel(t, out), Many: out.Many, YesNo: out.YesNo, Fact: out.Fact}
 	if !out.Many {
 		return v
 	}
