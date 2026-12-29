@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- A node can check and run a whole task file from InCentru Cloud. A stopped run can continue on
+  the same node. You can undo all or part of it for 30 days after it ends.
+
 - **A new first start.** Three questions, one at a time: what to look after, a first task, and an AI tool or none.
   - One field takes an address, the name of a system or an old script. A script lists the systems it works with and fills
     in what it says of their sign-ins.

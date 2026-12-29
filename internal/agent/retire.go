@@ -54,6 +54,10 @@ func (a *Agent) onRetireOrgKey(m *agentv2.RetireOrgKey) {
 	a.mu.Unlock()
 
 	if old := ring.find(id); old != nil {
+		if err := a.moveTaskKeys(old, ring.cur()); err != nil {
+			answer(retireNotSaved)
+			return
+		}
 		if err := a.moveHistory(old, ring.cur()); err != nil {
 			// Kept, so nothing the history holds is lost; the control plane asks again.
 			a.log.Warn("did not retire an org key: cannot move the run history to the current key", "key_id", id, "error", err)
