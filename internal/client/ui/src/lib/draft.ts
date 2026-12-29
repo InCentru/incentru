@@ -7,6 +7,7 @@
 
 import type { Source } from "./script";
 import type { OwnTask, Routine } from "./types";
+import { holds } from "./unsaved";
 
 let held: Routine | undefined;
 type Settings = { set: Record<string, unknown>; byHand: boolean; lines?: Record<string, number> };
@@ -92,3 +93,5 @@ export function takeSites(): string {
   sites = "";
   return s;
 }
+
+holds(() => !!(held || settings || script || made || steps.length || sites));

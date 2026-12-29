@@ -9,6 +9,7 @@ import { app, clearCache, go, looking } from "../src/lib/store.svelte";
 import { rights } from "../src/lib/target.svelte";
 import type { FindItem } from "../src/lib/types";
 import { example } from "./example";
+import "./pages";
 
 const person = (id: string, title: string, detail = ""): FindItem => ({ kind: "person", id, title, detail, systems: ["Staff"] });
 const titles = (q: string, key: string) => local(example(), q).find((g) => g.key === key)?.hits.map((h) => h.title) || [];

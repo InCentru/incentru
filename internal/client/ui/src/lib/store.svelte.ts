@@ -9,10 +9,12 @@ import { get, post, put } from "./api";
 import * as cache from "./cache";
 import { chosenClient, EVERY, systemsOf, type Systems } from "./clients";
 import { t } from "./i18n";
+import { need, partOf } from "./parts.svelte";
 import { parse, SCREENS, type Route } from "./router";
 import { phone } from "./session";
-import { approvalsOnly, choose, rights, viewing, whoseRights, type Chosen, type PairedServer } from "./target.svelte";
+import { approvalsOnly, choose, mayOpen, rights, viewing, whoseRights, type Chosen, type PairedServer } from "./target.svelte";
 import type { AccessRow, FindGroup, FindResult, Me, Overview } from "./types";
+import { holds } from "./unsaved";
 
 /** Side is what the pane beside a page shows. title and line are what is known of it already. */
 export interface Side {
@@ -127,6 +129,9 @@ class Looking {
   }
 }
 export const looking = new Looking();
+// The names searched for and the people ticked are in no address.
+holds(() => looking.ticked.length > 0 || (app.route.name === "find" && !!(finding.text || finding.system)));
+
 /** find looks for text, on Find. */
 export function find(text: string): void {
   finding.clear();
@@ -235,6 +240,12 @@ export function whileOpen(again: () => void): () => void {
   return () => clearInterval(timer);
 }
 
+/** loadPage loads the part of the app that has the screen shown, unless it is there or the person may not open it. */
+export function loadPage(): Promise<void> | undefined {
+  const part = partOf(app.route);
+  return part && mayOpen(app.route.name) ? need(part, () => partOf(app.route) === part) : undefined;
+}
+
 /** go shows the screen at the window's address. */
 export async function go(): Promise<void> {
   const before = app.route.hash;
@@ -250,14 +261,20 @@ export async function go(): Promise<void> {
   app.route = next;
   if (before !== next.hash) app.side = null;
   app.title = t(SCREENS[next.name].title);
-  app.routeId++;
+  const id = ++app.routeId;
+  const loading = loadPage();
   // After moving to another screen, someone using a keyboard or a screen reader starts at its
   // title.
-  if (app.routeId > 1 && before !== next.hash) {
+  const moved = id > 1 && before !== next.hash;
+  const top = async () => {
     await tick();
     document.getElementById("title")?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
-  }
+  };
+  if (moved) await top();
+  if (!loading) return;
+  await loading;
+  if (moved && app.routeId === id) await top();
 }
 /** redraw draws the same screen again, with new answers. */
 export const redraw = () => {

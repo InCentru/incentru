@@ -6,6 +6,7 @@
 // form's picked people and things are sent.
 
 import type { FindItem, TaskInput } from "./types";
+import { holds } from "./unsaved";
 
 let held: { task: string; item: FindItem } | undefined;
 
@@ -55,6 +56,8 @@ export function takeFilled(task: string): Record<string, unknown> {
   filledIn = undefined;
   return f?.task === task ? f.values : {};
 }
+
+holds(() => !!(held || group || filledIn));
 
 /** kindsOf are the kinds an input picks from; none when it takes no person or thing. */
 export const kindsOf = (i: TaskInput): string[] => (i.kinds?.length ? i.kinds : i.pick ? [i.pick] : []);
