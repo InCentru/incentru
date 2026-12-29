@@ -312,7 +312,7 @@ func (e *Engine) start(ctx context.Context, planID string, by By, at, until time
 	now := e.cfg.Now()
 	e.mu.Lock()
 	p := e.plans[planID]
-	if p == nil || now.After(p.Expires) {
+	if p == nil || now.After(p.Expires) || p.req.beside != nil {
 		e.mu.Unlock()
 		return nil, fmt.Errorf("plan %q: %w", planID, ErrNotFound)
 	}
@@ -1316,6 +1316,7 @@ func (e *Engine) Due(ctx context.Context) error {
 	e.cfg.Store.dropOldChecks(used, now)
 	e.cfg.Store.dropOldTables(tables, now)
 	e.cfg.Store.dropOldNotes(now)
+	e.cfg.Store.dropOldBeside(now)
 	return e.dueLists(now)
 }
 

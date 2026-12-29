@@ -91,7 +91,7 @@ func (s *server) callTask(ctx context.Context, name string, args map[string]any)
 	switch name {
 	case toolTasks:
 		if id, ok := args["script"].(string); ok && !s.cfg.Locks.ReadOnly {
-			return textResult(compactJSON(s.readScript(id)), false), nil
+			return textResult(compactJSON(s.readScript(ctx, id)), false), nil
 		}
 		if list, ok := args["write"].([]any); ok && !s.cfg.Locks.ReadOnly {
 			return s.describeWriting(ctx, list)

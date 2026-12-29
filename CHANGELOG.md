@@ -4,6 +4,15 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Try a task beside the script it replaces.** `incentru tasks beside` shows whether the two do the same, before the task takes
+  over. It only reads.
+  - Give it the file the script wrote, or let it look before and after the script runs.
+  - It lists what is the same, different, only the script's and only the task's, and says what the differences have in
+    common, such as "The script cuts at 20 letters."
+  - Your AI tool can read the differences, with a placeholder for every value, and correct the task.
+    `incentru tasks save <written task> --over <task>` puts the corrected one in its place.
+  - What it read is kept encrypted for 7 days, or until you delete it. See
+    [Try it beside the script](docs/tasks.md#try-it-beside-the-script).
 - **Update everything.** When integrations have a newer version, one button updates all of them. It is in **Add a system**,
   in **Settings**, **Updates**, in **Find or do**, and in **Systems** when a connected system uses one of them.
   - They are updated one after another while you go on working. One that fails doesn't stop the others, and says why.

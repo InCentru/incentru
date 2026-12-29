@@ -25,6 +25,14 @@ type RunFunc func(context.Context, *agentv2.Task) (*agentv2.Result, string)
 // change's preview, and returns its output. It reports failed when the action is not a read, or
 // the read fails or takes longer than ReadTimeout. id is the call's task id.
 func ReadBefore(ctx context.Context, run RunFunc, c connector.Connector, conn *local.Connection, action string, input map[string]any, id string) (map[string]any, bool) {
+	out, _, failed := ReadCode(ctx, run, c, conn, action, input, id)
+	return out, failed
+}
+
+// ReadCode is ReadBefore that also gives the code of the error when the read ran and failed, which
+// tells a thing that isn't there from a read that didn't work.
+func ReadCode(ctx context.Context, run RunFunc, c connector.Connector, conn *local.Connection, action string, input map[string]any, id string) (map[string]any, agentv2.ErrorCode, bool) {
+	const none = agentv2.ErrorCode_ERROR_CODE_UNSPECIFIED
 	readOnly := false
 	for _, a := range c.Manifest().Actions {
 		if a.Key == action {
@@ -32,15 +40,15 @@ func ReadBefore(ctx context.Context, run RunFunc, c connector.Connector, conn *l
 		}
 	}
 	if !readOnly || run == nil {
-		return nil, true
+		return nil, none, true
 	}
 	raw, err := json.Marshal(input)
 	if err != nil {
-		return nil, true
+		return nil, none, true
 	}
 	pc, err := conn.Proto()
 	if err != nil {
-		return nil, true
+		return nil, none, true
 	}
 	ctx, cancel := context.WithTimeout(ctx, ReadTimeout)
 	defer cancel()
@@ -49,11 +57,11 @@ func ReadBefore(ctx context.Context, run RunFunc, c connector.Connector, conn *l
 	r, _ := run(ctx, task)
 	ok := r.GetSucceeded()
 	if ok == nil {
-		return nil, true
+		return nil, r.GetFailed().GetError().GetCode(), true
 	}
 	var out map[string]any
 	if err := json.Unmarshal(ok.GetOutputJson(), &out); err != nil || out == nil {
-		return nil, true
+		return nil, none, true
 	}
-	return out, false
+	return out, none, false
 }

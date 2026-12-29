@@ -38,6 +38,8 @@ type ResultRow struct {
 	// WhyHidden says the same of Why.
 	WhyHidden bool
 	Problem   bool
+	// State is what became of the thing: ThingDone and the others.
+	State string
 }
 
 // Clear says AI tools get every value of the shape as it is. visible says that of the values at a path
@@ -218,7 +220,7 @@ func (e *Engine) visitResult(ctx context.Context, r *Run, block string, say func
 				return nil, err
 			}
 			t.Plan.adopt(&p, sc, b.Stage, t.Thing.both())
-			row := ResultRow{What: say(ThingStateMsg(line.State)), Why: line.WhyText(say), Problem: problemRank(line.State) < problemRank(ThingRunning)}
+			row := ResultRow{State: line.State, What: say(ThingStateMsg(line.State)), Why: line.WhyText(say), Problem: problemRank(line.State) < problemRank(ThingRunning)}
 			row.WhyHidden = line.Text != "" || line.Why != nil && !PlainWhy(*line.Why)
 			inner := t.scope()
 			for i, c := range cols {
