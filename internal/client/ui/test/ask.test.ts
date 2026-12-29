@@ -273,3 +273,16 @@ test("a hidden field the AI needed can be shown to it from the change", async ()
   expect(sent[0]).toEqual({ path: "/api/suggestions", body: { connection: "Staff", field: "department", answer: "show" } });
   expect(button("Approve")).toBeDefined();
 });
+
+test("how it got here ends with this request, and names an earlier one by its title", async () => {
+  await show(change("a", { story: { started: soon(-9), reads: 1, changes: 0, steps: [
+    { at: soon(-8), kind: "read", title: "Search people", connection: "Staff", times: 2, found: 1 },
+    { at: soon(-5), kind: "asked", title: "Unlock an account", connection: "Staff", times: 1 },
+  ] } }));
+  const steps = [...document.querySelectorAll(".story li")].map((l) => l.textContent!.replace(/\s+/g, " "));
+  expect(steps).toHaveLength(3);
+  expect(steps[0]).toContain("Search people");
+  expect(steps[1]).toContain("Unlock an account");
+  expect(steps[1]).toContain("it asked for this too");
+  expect(steps[2]).toContain("It asked for this change");
+});

@@ -9,17 +9,14 @@
   import { hour } from "../places/entries";
   import Slab from "./Slab.svelte";
 
-  let { story, link }: { story: Story; link?: string } = $props();
+  let { story, asked, link }: { story: Story; asked: string; link?: string } = $props();
 
-  const title = (s: StoryStep): string => {
-    if (s.kind === "asked") return t("It asked for this change");
-    return s.title || (s.kind === "read" ? t("It read something") : t("A change"));
-  };
+  const title = (s: StoryStep): string => s.title || (s.kind === "read" ? t("It read something") : t("A change"));
   const line = (s: StoryStep): string => [
     s.connection,
     s.times > 1 ? tn(s.times, "{n} time", "{n} times") : "",
     s.found ? tn(s.found, "{n} found", "{n} found") : "",
-    s.kind === "failed" ? t("it failed") : s.kind === "refused" ? t("it was refused") : s.kind === "change" ? t("a change") : "",
+    s.kind === "failed" ? t("it failed") : s.kind === "refused" ? t("it was refused") : s.kind === "asked" ? t("it asked for this too") : s.kind === "change" ? t("a change") : "",
   ].filter(Boolean).join(" · ");
 </script>
 
@@ -34,6 +31,11 @@
         <time class="sub" datetime={s.at}>{hour(s.at)}</time>
       </li>
     {/each}
+    <li>
+      <Slab state="ask" />
+      <span class="what"><span class="name">{t("It asked for this change")}</span></span>
+      <time class="sub" datetime={asked}>{hour(asked)}</time>
+    </li>
   </ol>
   {#if link}<p><a href={link}>{t("See the conversation")}</a></p>{/if}
 </section>

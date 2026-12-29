@@ -56,7 +56,7 @@ const change = (id, more) => ({
     { field: "Department", before: "Helpdesk", has_before: true, after: "Platform", change: true }] },
   preview_ai: { target: "[name 1]", rows: [{ before: "Support engineer", after: "Senior support engineer" }, { before_hidden: true, after: "Platform" }] },
   story: { started: ago(9), reads: 2, changes: 0, steps: [
-    { at: ago(8), kind: "read", title: "Search people", connection: "staff-directory", times: 2, found: 1 }, { at: ago(2), kind: "asked", times: 1 }] },
+    { at: ago(8), kind: "read", title: "Search people", connection: "staff-directory", times: 2, found: 1 }] },
   field: { connection: "staff-directory", field: "department", moment: "pick", examples: ["Helpdesk"] },
   ...more,
 });

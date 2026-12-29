@@ -295,7 +295,7 @@
         {/if}
         {#if error}<ErrorBox text={error} />{/if}
       </div>
-      {#if c.story?.steps?.length}<AskStory story={c.story} link={conversation} />{/if}
+      {#if c.story?.steps?.length}<AskStory story={c.story} asked={c.requested} link={conversation} />{/if}
     {/if}
 
     <details class="fold">

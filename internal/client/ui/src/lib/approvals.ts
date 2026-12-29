@@ -83,7 +83,7 @@ export interface StoryStep {
   found?: number;
 }
 
-/** Story is what the AI session did before it asked. */
+/** Story is what the AI session did before it asked. A step of the kind "asked" is an earlier request. */
 export interface Story {
   started: string;
   reads: number;
