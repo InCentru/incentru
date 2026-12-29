@@ -327,6 +327,9 @@ func thingName(v any) string {
 	if inner, ok := m[contract.BlockItem].(map[string]any); ok {
 		return thingName(inner)
 	}
+	if first, ok := m[contract.SideFirst].(map[string]any); ok && m[contract.SideSecond] != nil {
+		return thingName(first) // two rows a comparison found to belong together
+	}
 	if x := m["key"]; m["items"] != nil && m["count"] != nil && scalar(x) && !empty(x) {
 		return cutText(plainText(x), 80) // a group of things is called what they share
 	}
@@ -373,7 +376,7 @@ func uses(s contract.OwnStep, key string) bool {
 	if slices.ContainsFunc(s.If, func(c contract.OwnCondition) bool { return reads(c.Source()) }) {
 		return true
 	}
-	if l := s.List; l != nil && (l.Step == key || l.Table == key || l.In != nil && (l.In.Step == key || l.In.Table == key)) {
+	if l := s.List; l != nil && slices.ContainsFunc(l.Lists(), func(x contract.OwnSide) bool { return x.Step == key || x.Table == key }) {
 		return true
 	}
 	return s.Each != nil && (s.Each.Step == key || s.Each.Table == key || slices.ContainsFunc(s.Each.Steps, func(x contract.OwnStep) bool { return uses(x, key) }))

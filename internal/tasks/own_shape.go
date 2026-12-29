@@ -35,6 +35,8 @@ type Shape struct {
 	// Given is what a column is called of a table whose rows a person gives, by its key and its label:
 	// nothing else says what it holds.
 	Given string
+	// OneOf are the shapes the value can have, when it is not known which.
+	OneOf []*Shape
 }
 
 func mine(label i18n.Msg) *Shape { return &Shape{Mine: true, Label: label} }
@@ -127,6 +129,13 @@ func (s *Shape) thing(path []string) *Shape {
 
 // Leaves are the values in it that have no known parts.
 func (s *Shape) Leaves() []*Shape {
+	if len(s.OneOf) > 0 {
+		var out []*Shape
+		for _, x := range s.OneOf {
+			out = append(out, x.Leaves()...)
+		}
+		return out
+	}
 	if s.Items != nil {
 		return s.Items.Leaves()
 	}
@@ -196,7 +205,7 @@ func listShape(l contract.OwnList, item, in *Shape) *Shape {
 	switch l.Do {
 	case contract.ListKeep:
 		kept := &Shape{Conn: item.Conn, Path: item.Path, Label: item.Label}
-		for _, f := range l.Fields {
+		for _, f := range l.Names() {
 			kept.put(splitPath(f), field(item, f))
 		}
 		item = kept

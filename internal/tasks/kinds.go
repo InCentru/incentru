@@ -190,10 +190,14 @@ func (p *Plan) listOf(sc scope, st Stage) (n int, title i18n.Msg, source string,
 			break
 		}
 		title = i18n.M(s.StageTitle)
-		if s.List == nil || path != listItems || s.List.Do == contract.ListGroup || s.List.Do == contract.ListTotal {
+		if s.List == nil {
 			break
 		}
-		table, step, path = s.List.Table, s.List.Step, s.List.List
+		from, ok := s.List.From(path)
+		if !ok {
+			break
+		}
+		table, step, path = from.Table, from.Step, from.List
 	}
 	if table != "" {
 		_, t, err := p.tableOf(table)

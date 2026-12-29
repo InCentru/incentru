@@ -10,6 +10,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   session did before, and what came of the change after your yes. Under rules about who may do what, it says whose change it is and whose OK is
   missing, and a change that only somebody else can approve no longer counts as waiting for you.
 - **Waiting for you** and **Systems** say when a system uses a version of an integration that was withdrawn.
+- **A task can compare two lists**, such as the staff in a spreadsheet and the accounts in a directory. One step says who is only
+  in the first, who is only in the second, and whose details differ. The task can only tell you, or act on each of these
+  lists. See [Compare two lists](docs/tasks.md#compare-two-lists).
+  - A row with nothing to compare by, or whose value is there twice, is set apart and never acted on.
+  - A task that turns off or removes what it found needs a `stop_if`, and stops when a list is empty or was cut short.
+- **Run a task for only one of its list**: `incentru tasks run <task> --only <value>`.
 - **Update everything.** When integrations have a newer version, one button updates all of them. It is in **Add a system**,
   in **Settings**, **Updates**, in **Find or do**, and in **Systems** when a connected system uses one of them.
   - They are updated one after another while you go on working. One that fails doesn't stop the others, and says why.
