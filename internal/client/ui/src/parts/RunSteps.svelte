@@ -27,6 +27,7 @@
   function slab(state?: string) {
     if (state === "running" || state === "undoing") return "run";
     if (!state || state === "read") return "done";
+    if (state === "pending" || state === "scheduled") return "dim";
     return ({ ok: "done", warn: "wait", bad: "wait", none: "dim" } as const)[dot(state)];
   }
 

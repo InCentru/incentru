@@ -263,8 +263,8 @@ test("the first run starts with three choices, and a quick start asks what you l
   const page = await show(FirstRun);
   expect(page.querySelector("h1")!.textContent).toBe("Look after all your systems from one place.");
   const choices = [...page.querySelectorAll<HTMLElement>(".choices > *")];
-  expect(choices.map((c) => c.querySelector(".name")!.textContent)).toEqual(["Quick start", "Try it on a made-up company first", "Bring my setup from another computer"]);
-  choices[0].click();
+  expect(choices.map((c) => c.querySelector(".name")!.textContent)).toEqual(["3 questions, about 2 minutes.", "Try it on a made-up company first", "Bring my setup from another computer"]);
+  choices[0].querySelector("button")!.click();
   flushSync();
   expect(page.querySelector("h1")!.textContent).toBe("What do you look after?");
   expect(page.textContent).toContain("Question 1 of 3");

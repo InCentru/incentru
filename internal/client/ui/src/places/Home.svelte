@@ -190,7 +190,7 @@
         <Card title={need.title}>
           {#snippet dot()}<Dot state={need.dot} />{/snippet}
           {#if need.lines.length}
-            <ul class="lines">{#each need.lines as line, i (i)}<li>{line}</li>{/each}</ul>
+            <ul class="what">{#each need.lines as line, i (i)}<li>{line}</li>{/each}</ul>
           {/if}
           {#if failed[need.key]}<ErrorBox text={failed[need.key]} />{/if}
           {#snippet buttons()}
@@ -293,7 +293,7 @@
 {/if}
 
 <style>
-  .lines{padding-left:14px;list-style:disc}
+  .what{padding-left:14px;list-style:disc}
   .jobs,.systems,.choices{display:grid;gap:0 20px}
   .jobs{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
   .systems{grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr))}

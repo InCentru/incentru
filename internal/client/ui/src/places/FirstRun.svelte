@@ -286,9 +286,10 @@
           <p>{t("Find people, fix accounts and get told when something needs you. Your sign-ins and data stay on this computer. Use it with an AI tool if you like; it works without one.")}</p>
         </div>
         <div class="choices">
-          <button type="button" class="choice main" onclick={() => go(1)}>
-            <span class="name">{t("Quick start")}</span><span class="hint">{t("3 questions, about 2 minutes. You can change everything later.")}</span>
-          </button>
+          <div class="choice first">
+            <span class="about"><span class="name">{t("3 questions, about 2 minutes.")}</span><span class="hint">{t("You can change everything later.")}</span></span>
+            <Button kind="primary" onclick={() => go(1)}>{t("Quick start")}</Button>
+          </div>
           <button type="button" class="choice" disabled={!!busy} onclick={madeUp}>
             <span class="name">{busy === "company" ? t("Working…") : t("Try it on a made-up company first")}</span><span class="hint">{t("Invented people, tickets, laptops, a chat, files, a website and a shop. Nothing real is touched.")}</span>
           </button>
@@ -460,11 +461,10 @@
   .choices,.tiles{display:flex;flex-direction:column;border-top:1px solid var(--ln)}
   .choice,.tile{display:flex;flex-direction:column;justify-content:center;gap:1px;width:100%;min-height:56px;padding:8px 10px;border:0;border-bottom:1px solid var(--ln);background:none;color:var(--t1);text-align:left;text-decoration:none;cursor:pointer;transition:background var(--fast)}
   .choice:hover,.tile:hover{background:var(--hov)}
-  .choice.main{border:0;border-radius:var(--r);background:var(--ac);color:var(--acx)}
-  .choice.main:hover{background:var(--ach)}
+  .choice.first{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;background:none;cursor:auto}
+  .about{display:flex;flex-direction:column;gap:1px;min-width:0}
   .name{font-weight:500}
   .hint{color:var(--t2);font-size:var(--f-2)}
-  .choice.main .hint{color:inherit}
   .tile{position:relative;padding-right:36px}
   .tile[aria-pressed="true"],.tile[aria-checked="true"]{background:var(--sel)}
   .tile[aria-pressed="true"]::after,.tile[aria-checked="true"]::after{content:"";position:absolute;right:13px;top:50%;width:10px;height:5px;margin-top:-5px;border:solid var(--acl);border-width:0 0 2px 2px;rotate:-45deg}

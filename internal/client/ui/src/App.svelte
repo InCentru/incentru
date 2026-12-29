@@ -5,7 +5,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { t } from "./lib/i18n";
-    import { app, overview, refreshOverview, search, whileOpen } from "./lib/store.svelte";
+  import { app, overview, refreshOverview, search, whileOpen } from "./lib/store.svelte";
   import { approvalsOnly, onServer, serverApprovesOnly } from "./lib/target.svelte";
   import Dialog from "./parts/Dialog.svelte";
   import Gate from "./parts/Gate.svelte";

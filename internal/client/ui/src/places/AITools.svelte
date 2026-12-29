@@ -95,11 +95,7 @@
               {#if tool.configured && tool.restart}<p class="quiet">{tool.restart}</p>{/if}
               {#if failed[tool.id]}<ErrorBox text={failed[tool.id]} />{/if}
             </div>
-            {#if !tool.configured}
-              <Button kind="primary" disabled={!!busy || !tool.can_write} onclick={() => add(tool)}>{t("Add incentru to it")}</Button>
-            {:else}
-              <Button disabled={!!busy || !tool.can_write} onclick={() => add(tool)}>{t("Add incentru to it")}</Button>
-            {/if}
+            <Button disabled={!!busy || !tool.can_write} onclick={() => add(tool)}>{t("Add incentru to it")}</Button>
           </div>
         {/each}
       </section>

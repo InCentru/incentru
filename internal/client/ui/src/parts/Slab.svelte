@@ -4,10 +4,15 @@
 -->
 <script lang="ts">
   /** The slab of the logo as the sign of a step. Words always stand next to it. */
-  let { state = "done", settle = false }: { state?: "dim" | "run" | "done" | "wait"; settle?: boolean } = $props();
+  let { state: look = "done" }: { state?: "dim" | "run" | "done" | "wait" } = $props();
+  // One that ran while someone looked settles into its place.
+  let ran = $state(false);
+  $effect(() => {
+    if (look === "run") ran = true;
+  });
 </script>
 
-<span class={["slab", state, settle && "settle"]} aria-hidden="true"></span>
+<span class={["slab", look, ran && look !== "run" && "settle"]} aria-hidden="true"></span>
 
 <style>
   .slab{--top:var(--st);--left:var(--sl);--right:var(--sr);position:relative;flex:none;display:block;width:22px;height:14px;background:linear-gradient(90deg,var(--left) 50%,var(--right) 50%);clip-path:polygon(50% 0,100% 39.3%,100% 60.7%,50% 100%,0 60.7%,0 39.3%)}

@@ -150,8 +150,8 @@
 {/if}
 
 <style>
-  .facts{display:grid;gap:8px 24px;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));margin:0}
+  .facts{display:flex;flex-wrap:wrap;gap:8px 32px}
   .facts div{display:flex;flex-direction:column}
   dt{color:var(--t3);font-size:var(--f-2)}
-  dd{display:flex;align-items:center;gap:6px;margin:0}
+  dd{display:flex;align-items:center;gap:6px}
 </style>
