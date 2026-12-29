@@ -181,8 +181,9 @@ func warnWithdrawn(log *slog.Logger, w withdrawn, next string) {
 }
 
 // watchWithdrawn checks the marketplace index once a day while the node runs, and warns about
-// each installed integration whose version was withdrawn, once per version. A node with nothing
-// installed from the marketplace makes no requests.
+// each installed integration whose version was withdrawn, once per version. It leaves out one
+// whose copy that ships with incentru is used already. A node with nothing installed from the
+// marketplace makes no requests.
 func watchWithdrawn(ctx context.Context, directory string, getenv func(string) string, log *slog.Logger) {
 	fromMarket := func() []integrations.Installed {
 		installed, _ := integrations.Load(integrations.Dir(directory), integrationKeys)
@@ -192,6 +193,10 @@ func watchWithdrawn(ctx context.Context, directory string, getenv func(string) s
 		return
 	}
 	bundled := connector.Builtin()
+	running := map[string]bool{}
+	for _, in := range usedHere(directory, fromMarket(), bundled) {
+		running[in.Key+"@"+in.Version] = true
+	}
 	wait := time.Minute
 	for {
 		select {
@@ -211,6 +216,9 @@ func watchWithdrawn(ctx context.Context, directory string, getenv func(string) s
 		for _, w := range withdrawnInstalled(fromMarket(), ix) {
 			next := "incentru integrations update " + w.Key
 			if _, ships := bundled.Get(w.Key); ships {
+				if !running[w.Key+"@"+w.Version] {
+					continue
+				}
 				next = "restart incentru: it then uses the version that ships with it"
 			}
 			warnWithdrawn(log, w, next)
@@ -417,8 +425,14 @@ func reportInstalled(res integrations.Result, stdout io.Writer) bool {
 		kept = " It stays until you choose another version."
 	}
 	if res.Unchanged {
-		fmt.Fprintf(stdout, "%s %s is already installed.%s\n", res.Key, res.Version, kept)
-		return false
+		fmt.Fprintf(stdout, "%s %s is already installed.%s", res.Key, res.Version, kept)
+		if res.Behind != "" {
+			fmt.Fprintf(stdout, " It is not used: the %s %s that ships with incentru is newer.", res.Key, res.Behind)
+		}
+		if !res.Switched {
+			fmt.Fprintln(stdout)
+		}
+		return res.Switched
 	}
 	fmt.Fprintf(stdout, "Installed %s %s from the marketplace, verified (signed by key %s).", res.Key, res.Version, res.KeyID)
 	if res.Previous != "" {
@@ -473,6 +487,9 @@ func offers(ix *marketplace.Index, installed map[string]integrations.Installed) 
 // stays says why updating everything leaves s as it is, and what can be done.
 func stays(s integrations.Standing) string {
 	switch {
+	case s.Offered != "" && s.Withdrawn != "":
+		return fmt.Sprintf("%s stays at %s, the version you asked for, but it was withdrawn: %s. %s is out: incentru integrations update %s",
+			s.Key, s.Current, strings.TrimSuffix(s.Withdrawn, "."), s.Offered, s.Key)
 	case s.Offered != "":
 		return fmt.Sprintf("%s stays at %s, the version you asked for. %s is out: incentru integrations update %s", s.Key, s.Current, s.Offered, s.Key)
 	case s.NeedsNewer != "":

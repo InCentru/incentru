@@ -41,7 +41,7 @@
         <li>
           <span class="name">{s.name}</span>
           {#if s.why === "needs_newer"}<NeedsNewer more="#settings/update" />
-          {:else if s.why === "chosen"}<span class="sub">{t("Version {version} was chosen by its number, so it stays. {newer} is available.", { version: s.version, newer: s.newer || "" })}</span>
+          {:else if s.why === "chosen"}<span class="sub">{t("Version {version} was chosen by its number, so it stays. {newer} is available.", { version: s.version, newer: s.newer || "" })}{#if s.reason}{" " + t("Its maker withdrew it: {reason}", { reason: s.reason })}{/if}</span>
           {:else}<span class="sub">{t("Its maker withdrew version {version}, and there is no newer one: {reason}", { version: s.version, reason: s.reason || "" })}</span>{/if}
         </li>
       {/each}

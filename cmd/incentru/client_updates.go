@@ -164,8 +164,7 @@ func (o *nodeOps) UpdateIntegrations(ctx context.Context, key string) (client.Up
 			u.failed = map[string]error{}
 		} else {
 			// Trying one again adds to what the run before it came to.
-			u.run.Done, u.run.Broken = last.Done, last.Broken
-			u.run.Failed = slices.DeleteFunc(slices.Clone(last.Failed), func(f client.UpdateFailed) bool { return f.Key == key })
+			u.run.Done, u.run.Failed, u.run.Broken = last.Done, last.Failed, last.Broken
 		}
 		go o.updateAll(i18n.WithLang(o.runCtx(ctx), i18n.From(ctx)), key)
 	}
@@ -195,9 +194,19 @@ func (o *nodeOps) updateAll(ctx context.Context, only string) {
 		err = integrations.ErrUnreachable
 	}
 	if err != nil {
-		edit(func(*client.UpdateRun) { u.problem = err })
+		edit(func(*client.UpdateRun) {
+			if u.failed[only] != nil {
+				u.failed[only] = err // it stays among those that failed, to be tried again
+				return
+			}
+			u.problem = err
+		})
 		return
 	}
+	edit(func(r *client.UpdateRun) {
+		r.Failed = slices.DeleteFunc(slices.Clone(r.Failed), func(f client.UpdateFailed) bool { return f.Key == only })
+		delete(u.failed, only)
+	})
 	installed, _ := installedByKey(o.directory)
 	list, _ := offers(ix, installed)
 	if only != "" {
@@ -211,15 +220,17 @@ func (o *nodeOps) updateAll(ctx context.Context, only string) {
 		}
 		edit(func(r *client.UpdateRun) { r.At, r.Of, r.Name = i+1, len(list), s.Name })
 		one := client.UpdateOffer{Key: s.Key, Name: s.Name, From: s.Current, To: s.Offered}
-		err := o.updateOne(ctx, src, ix, s)
+		updated, err := o.updateOne(ctx, src, ix, s)
 		edit(func(r *client.UpdateRun) {
 			if err != nil {
 				u.failed[s.Key] = err
 				r.Failed = append(r.Failed, client.UpdateFailed{UpdateOffer: one})
 				return
 			}
-			changed[s.Key] = true
-			r.Done = append(r.Done, one)
+			if updated {
+				changed[s.Key] = true
+				r.Done = append(r.Done, one)
+			}
 		})
 	}
 	if len(changed) > 0 {
@@ -234,16 +245,16 @@ func (o *nodeOps) updateAll(ctx context.Context, only string) {
 }
 
 // updateOne installs the update on offer for s, unless somebody changed the integration since the
-// run began.
-func (o *nodeOps) updateOne(ctx context.Context, src *integrations.Source, ix *marketplace.Index, s integrations.Standing) error {
+// run began. It reports whether it did.
+func (o *nodeOps) updateOne(ctx context.Context, src *integrations.Source, ix *marketplace.Index, s integrations.Standing) (bool, error) {
 	o.installMu.Lock()
 	defer o.installMu.Unlock()
 	installed, _ := installedByKey(o.directory)
 	if now := standing(ix, s.Key, installed, connector.Builtin()); !now.Updates() {
-		return nil
+		return false, nil
 	}
 	_, err := integrations.InstallNewest(ctx, src, ix, integrations.Dir(o.directory), s.Key)
-	return err
+	return err == nil, err
 }
 
 // testUsing tests, once, each connected system whose integration is one of keys, and gives the

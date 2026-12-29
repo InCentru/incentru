@@ -56,7 +56,7 @@ type UpdateStay struct {
 	Name    string `json:"name"`
 	Version string `json:"version"`
 	Why     string `json:"why"`
-	// Newer is the newer version there is, if any, and Reason why the maker withdrew this one.
+	// Newer is the newer version there is, if any, and Reason why the maker withdrew Version, if they did.
 	Newer  string `json:"newer,omitempty"`
 	Reason string `json:"reason,omitempty"`
 }

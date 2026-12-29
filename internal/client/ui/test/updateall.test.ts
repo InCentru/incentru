@@ -18,7 +18,7 @@ const chat = { key: "chat", name: "Chat", from: "2.0.0", to: "2.1.0" };
 const stays = [
   { key: "till", name: "Till", version: "1.0.0", why: "needs_newer", newer: "2.0.0" },
   { key: "desk", name: "Desk", version: "1.0.0", why: "withdrawn", reason: "It lost notes." },
-  { key: "mail", name: "Mail", version: "1.0.0", why: "chosen", newer: "1.5.0" },
+  { key: "mail", name: "Mail", version: "1.0.0", why: "chosen", newer: "1.5.0", reason: "It sent twice." },
 ];
 
 let answers: Record<string, unknown>;
@@ -68,7 +68,7 @@ test("the line counts what can be updated, and names what stays", async () => {
   expect(text()).toContain("Version 1.0.0 now, 1.1.0 available");
   expect(text()).toContain("It needs a newer incentru.");
   expect(text()).toContain("there is no newer one: It lost notes.");
-  expect(text()).toContain("so it stays. 1.5.0 is available.");
+  expect(text()).toContain("so it stays. 1.5.0 is available. Its maker withdrew it: It sent twice.");
 });
 
 test("on Systems it counts the connected ones and says that the others are updated too", async () => {

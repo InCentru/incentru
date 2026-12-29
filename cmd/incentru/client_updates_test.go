@@ -139,8 +139,20 @@ func TestUpdateEverything(t *testing.T) {
 		}
 	}
 
+	// Trying it again without a connection leaves it among those that failed.
+	m.Lock()
+	m.Down = true
+	m.Unlock()
+	if _, err := ops.UpdateIntegrations(ctx, "matrix"); err != nil {
+		t.Fatal(err)
+	}
+	if r := finished(t, ops); len(r.Done) != 2 || len(r.Failed) != 1 || r.Failed[0].Message != installUnreachable || r.Problem != "" {
+		t.Fatalf("again without a connection: %+v", r)
+	}
+
 	// Trying the one that failed again keeps what was done.
 	m.Lock()
+	m.Down = false
 	m.Bundles[matrix.Release.Bundle.Name] = matrix.Bundle
 	m.Unlock()
 	if _, err := ops.UpdateIntegrations(ctx, "matrix"); err != nil {
@@ -248,5 +260,32 @@ func TestUpdateAllTakesWhatUpdateLists(t *testing.T) {
 	}
 	if _, ok := integrations.Read(integrations.Dir(getenv("INCENTRU_STATE_DIR")), "gitea"); ok {
 		t.Fatal("an integration that failed its checks was installed")
+	}
+}
+
+// Asking by its number for the version that is installed already puts it in use again, and says what
+// picks that up.
+func TestAskingForTheInstalledVersionByItsNumber(t *testing.T) {
+	m := testmarket.New(t)
+	m.PublishIndex(1, nil, m.Publish(t, testmarket.Module(t, bundledModules+"ntfy", "0.9.0")))
+	ops, getenv := updateOps(t, m)
+	ships := connector.Builtin().Module("ntfy").Version
+	for _, c := range []struct {
+		args         string
+		used, says   string
+		needsRestart bool
+	}{
+		{"install ntfy", ships, "It is not used", false},
+		{"install ntfy@0.9.0", "0.9.0", "already installed. It stays", true},
+		{"install ntfy@0.9.0", "0.9.0", "already installed. It stays", false},
+		{"update ntfy", ships, "already installed. It is not used", true},
+	} {
+		out, errs, code := integrationsCmd(t, getenv, strings.Fields(c.args)...)
+		if code != 0 || !strings.Contains(out, c.says) || strings.Contains(out, "Restart a running node") != c.needsRestart {
+			t.Errorf("%s: %d %s %s", c.args, code, out, errs)
+		}
+		if got := knownConnectors(ops.directory, nil).Module("ntfy").Version; got != c.used {
+			t.Errorf("%s: %s is used, want %s", c.args, got, c.used)
+		}
 	}
 }

@@ -39,6 +39,9 @@ type Result struct {
 	Chosen bool `json:"chosen,omitempty"`
 	// KeyID is the marketplace key that signed the release.
 	KeyID string `json:"key_id,omitempty"`
+	// Switched is true when that release was already installed, and asking for it by its number, or
+	// no longer doing so, changed which copy is used: it or the one that ships with incentru.
+	Switched bool `json:"switched,omitempty"`
 	// Unchanged is true when that release was already installed.
 	Unchanged bool `json:"unchanged,omitempty"`
 	// Note is something worth telling, such as a newer release that needs a newer incentru.
@@ -79,11 +82,17 @@ func installFrom(ctx context.Context, src *Source, ix *marketplace.Index, dir, k
 		return Result{}, err
 	}
 	if res, done, err := installed(dir, r, src.Keys); done || err != nil {
-		if err == nil {
-			err = setChosen(dir, key, chosen)
-			res.Chosen = chosen
+		if err != nil {
+			return res, err
 		}
-		return res, err
+		was, _ := Read(dir, key)
+		res.Chosen = chosen
+		if _, behind := besideBundled(key, r.Version, chosen); behind != "" {
+			res.Behind, res.Switched = behind, was.Chosen
+		} else if _, behind := besideBundled(key, r.Version, was.Chosen); behind != "" {
+			res.Switched = true
+		}
+		return res, setChosen(dir, key, chosen)
 	}
 	fsys, err := src.Bundle(ctx, ir, r)
 	if err != nil {
@@ -188,13 +197,7 @@ func installRelease(dir string, r *marketplace.Release, doc json.RawMessage, sig
 	if prev, ok := Read(dir, r.Key); ok {
 		res.Previous = prev.Version
 	}
-	if b, ok := connector.Builtin().Get(r.Key); ok {
-		if v := b.Manifest().Version; !chosen && update.Newer(v, r.Version) {
-			res.Behind = v
-		} else {
-			res.Replaces = v
-		}
-	}
+	res.Replaces, res.Behind = besideBundled(r.Key, r.Version, chosen)
 	in := Installation{Source: connector.SourceMarketplace, From: from, Version: r.Version,
 		Installed: time.Now().UTC().Truncate(time.Second), Chosen: chosen, Digest: Digest(c),
 		Release: compact.Bytes(), Signature: &sig}
@@ -202,6 +205,21 @@ func installRelease(dir string, r *marketplace.Release, doc json.RawMessage, sig
 		return Result{}, err
 	}
 	return res, nil
+}
+
+// besideBundled gives the version of the copy of key that ships with incentru, if one does: as
+// replaces when the release version takes its place, and as behind when that copy is newer and
+// stays in use.
+func besideBundled(key, version string, chosen bool) (replaces, behind string) {
+	b, ok := connector.Builtin().Get(key)
+	if !ok {
+		return "", ""
+	}
+	v := b.Manifest().Version
+	if !chosen && update.Newer(v, version) {
+		return "", v
+	}
+	return v, ""
 }
 
 // InstallDev checks the module in the folder from, one someone is writing, and installs it
