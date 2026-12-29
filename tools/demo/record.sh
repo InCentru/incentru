@@ -7,11 +7,8 @@
 # session-review-change.png: what the AI saw in that session, field by field; and home.png and
 # home-approval.png: the Client's Home after the session, and with its changes waiting for approval.
 #
-# The session is tools/demo/session.json: the request typed into an AI tool, the model's own words,
-# the person's reply and the tool calls the model made, recorded once from a real MCP session. This
-# script needs no model: it starts `incentru demo`, sends the recorded calls to `incentru mcp` in
-# the same order, and shows the answers incentru gives now. Placeholders are numbered per session,
-# so the same calls in the same order give the same placeholders.
+# Replay the example conversation's calls through a fresh demo and MCP session. The calls and
+# masking settings determine the placeholder numbers used in the plan and the changes.
 #
 # Needs Go, Node, Playwright with Chromium (`npm i playwright && npx playwright install chromium`).
 # CHROME may name a Chrome or Chromium to use instead of Playwright's own. Run it from
@@ -38,13 +35,20 @@ export INCENTRU_STATE_DIR="$work/state" INCENTRU_LOCKS_FILE="$work/locks.json"
 (cd "$repo" && go build -o "$work/incentru" ./cmd/incentru)
 
 # Free ports, so that the script also runs beside a demo you have open.
-"$work/incentru" demo --directory-address 127.0.0.1:0 --api-address 127.0.0.1:0 >"$work/demo.log" 2>&1 &
-pids="$pids $!"
-i=0
-until grep -q 'Stop with Ctrl-C' "$work/demo.log"; do
-  i=$((i + 1)); [ "$i" -lt 100 ] || { cat "$work/demo.log" >&2; exit 1; }
-  sleep 0.2
-done
+start_demo() {
+  : >"$work/demo.log"
+  "$work/incentru" demo --directory-address 127.0.0.1:0 --api-address 127.0.0.1:0 --site-address 127.0.0.1:0 >"$work/demo.log" 2>&1 &
+  demo_pid=$!
+  pids="$demo_pid"
+  i=0
+  until grep -q 'Stop with Ctrl-C' "$work/demo.log"; do
+    i=$((i + 1)); [ "$i" -lt 100 ] || { cat "$work/demo.log" >&2; exit 1; }
+    sleep 0.2
+  done
+}
+start_demo
+
+"$work/incentru" settings masking --preset hide-people
 
 # Replay the recorded calls through the MCP server and keep its answers.
 node "$here/replay.cjs" "$here/session.json" >"$work/requests.jsonl"
@@ -52,12 +56,17 @@ node "$here/replay.cjs" "$here/session.json" >"$work/requests.jsonl"
 
 # The session changes both systems; the demo prints what each one received.
 for system in directory helpdesk; do
-  grep -q "$system: changed" "$work/demo.log" ||
-    { echo "the recorded session changed nothing in the demo $system" >&2; cat "$work/demo.log" >&2; exit 1; }
+  [ "$(grep -c "$system: changed" "$work/demo.log")" -eq 2 ] ||
+    { echo "the recorded session did not make both changes in the demo $system" >&2; cat "$work/demo.log" >&2; exit 1; }
 done
 
 # The reveal session the Client shows: the only one in this fresh state directory.
 session=$(ls "$work/state/reveal")
+
+# Restore the sample data for the approval replay. Both people need to lack a manager again.
+kill "$demo_pid"
+wait "$demo_pid" || true
+start_demo
 
 "$work/incentru" client -no-browser -port 0 >"$work/client.log" 2>&1 &
 pids="$pids $!"

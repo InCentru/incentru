@@ -3,19 +3,6 @@
   "steps": [
     {
       "call": {
-        "name": "read_helpdesk__request",
-        "arguments": {
-          "input": {
-            "path": "/tickets",
-            "query": {
-              "status": "open"
-            }
-          }
-        }
-      }
-    },
-    {
-      "call": {
         "name": "read_staff-directory__search",
         "arguments": {
           "input": {
@@ -26,6 +13,86 @@
               "title",
               "departmentNumber"
             ]
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "name": "read_helpdesk__search_tickets",
+        "arguments": {
+          "input": {
+            "status": "unsolved"
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "name": "read_helpdesk__get_ticket",
+        "arguments": {
+          "input": {
+            "ticket_id": "[id 5]"
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "name": "read_helpdesk__get_ticket",
+        "arguments": {
+          "input": {
+            "ticket_id": "[id 7]"
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "name": "read_helpdesk__get_ticket",
+        "arguments": {
+          "input": {
+            "ticket_id": "[id 10]"
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "name": "read_helpdesk__get_ticket",
+        "arguments": {
+          "input": {
+            "ticket_id": "[id 12]"
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "name": "read_helpdesk__get_ticket",
+        "arguments": {
+          "input": {
+            "ticket_id": "[id 14]"
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "name": "read_helpdesk__get_ticket",
+        "arguments": {
+          "input": {
+            "ticket_id": "[id 16]"
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "name": "read_helpdesk__get_ticket",
+        "arguments": {
+          "input": {
+            "ticket_id": "[id 18]"
           }
         }
       }
@@ -49,12 +116,12 @@
         "name": "show_user",
         "arguments": {
           "title": "Plan",
-          "text": "1. [name 2] (Engineering, ticket [id 3]): make [name 4] their manager, and note on the ticket: \"[name 4] now owns this ticket as [name 2]'s manager.\"\n2. [name 3] (Sales, ticket [id 4]): make [name 5] their manager, and note on the ticket: \"[name 5] now owns this ticket as [name 3]'s manager.\"\n[name 1] (Management) has no manager either, but no open ticket, so the plan leaves them out."
+          "text": "1. [name 2] (Engineering, ticket [id 14]): make [name 7] their manager, and note on the ticket: \"[name 7] now owns this ticket as [name 2]'s manager.\"\n2. [name 3] (Sales, ticket [id 7]): make [name 6] their manager, and note on the ticket: \"[name 6] now owns this ticket as [name 3]'s manager.\"\n[name 1] (Management) has no manager either, but no open ticket, so the plan leaves them out."
         }
       }
     },
     {
-      "say": "Two people have an open ticket and no manager: [name 2] in Engineering (ticket [id 3]) and [name 3] in Sales (ticket [id 4]). I'd make their department heads, [name 4] and [name 5], their managers, and note on each ticket who now owns it. The plan with the real names is in the Client: http://127.0.0.1:7437/#sessions/zw7szec3/4\n\nShall I go ahead?"
+      "say": "Two people have an open ticket and no manager: [name 2] in Engineering (ticket [id 14]) and [name 3] in Sales (ticket [id 7]). I'd make their department heads, [name 7] and [name 6], their managers, and note on each ticket who now owns it. The plan with the real names is in the Client.\n\nShall I go ahead?"
     },
     {
       "you": "Yes, go ahead."
@@ -64,12 +131,12 @@
         "name": "staff-directory__modify",
         "arguments": {
           "input": {
-            "dn": "[id 6]",
+            "dn": "[id 2]",
             "changes": {
               "manager": {
                 "op": "replace",
                 "values": [
-                  "[id 8]"
+                  "[id 19]"
                 ]
               }
             }
@@ -82,12 +149,12 @@
         "name": "staff-directory__modify",
         "arguments": {
           "input": {
-            "dn": "[id 7]",
+            "dn": "[id 3]",
             "changes": {
               "manager": {
                 "op": "replace",
                 "values": [
-                  "[id 9]"
+                  "[id 20]"
                 ]
               }
             }
@@ -97,34 +164,30 @@
     },
     {
       "call": {
-        "name": "helpdesk__request",
+        "name": "helpdesk__update_ticket",
         "arguments": {
           "input": {
-            "method": "PATCH",
-            "path": "/tickets/[id 3]",
-            "json": {
-              "note": "[name 4] now owns this ticket as [name 2]'s manager."
-            }
+            "ticket_id": "[id 14]",
+            "comment": "[name 7] now owns this ticket as [name 2]'s manager.",
+            "public": false
           }
         }
       }
     },
     {
       "call": {
-        "name": "helpdesk__request",
+        "name": "helpdesk__update_ticket",
         "arguments": {
           "input": {
-            "method": "PATCH",
-            "path": "/tickets/[id 4]",
-            "json": {
-              "note": "[name 5] now owns this ticket as [name 3]'s manager."
-            }
+            "ticket_id": "[id 7]",
+            "comment": "[name 6] now owns this ticket as [name 3]'s manager.",
+            "public": false
           }
         }
       }
     },
     {
-      "say": "Done. [name 2] now reports to [name 4] and [name 3] to [name 5], and tickets [id 3] and [id 4] each have a note saying who owns them. The Client shows every change with the real names."
+      "say": "Done. [name 2] now reports to [name 7] and [name 3] to [name 6], and tickets [id 14] and [id 7] each have a note saying who owns them. The Client shows every change with the real names."
     }
   ]
 }
