@@ -82,6 +82,9 @@ The state directory holds what is listed here. It is `/var/lib/incentru` for a s
 - `tasks/written/`: the jobs AI tools wrote in the last 30 days, at most 100, with the real values their
   placeholders stand for. Each file is encrypted with `local.key`, and its name is random. Under the
   `no_reveal` lock a job cannot hold a placeholder, and those that do are deleted.
+- `tasks/counts/` and `tasks/seen/`: how many things the last 60 runs of a task changed, by kind, and hashes of the rows a
+  task is done with, which [only what is new or changed](tasks.md#only-what-is-new-or-changed) needs. Both are encrypted, hold
+  no value from your systems and are deleted when the task has not run for 400 days;
 - `tasks/lists/` and `tasks/list-columns`: for each [list](tasks.md#do-it-for-a-list) that ran in the last 30 days,
   the task, each row's number, name and what happened, and what was sent and changed for each row that ran, so
   that it can be undone; and which column names were matched to which inputs. Both are encrypted with `local.key`. The spreadsheet itself is never written there: it is held in memory for up to
@@ -475,6 +478,8 @@ What still gets through:
 - **`lower`, `upper`, `capital`, `plain` and `trim` can show whether a value has capitals, accents or spaces at its ends**,
   because a value they leave as it is keeps its placeholder.
 - **How many things ended how**, such as how many of the rows were found.
+- **How many rows changed** since the last run, in a task that takes only those. A changed value in a hidden column counts
+  too, but the AI tool doesn't learn which row or column it was.
 
 ### Tasks with a filter of their own
 

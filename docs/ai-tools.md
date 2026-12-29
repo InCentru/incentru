@@ -168,6 +168,12 @@ A task is a job done in your systems in a few steps ([Tasks](tasks.md)). Three t
   runs once. A task that only reads runs at once. A task that makes first passwords, such as "Someone is
   joining", runs in the app, which shows them to the person: the AI tool never gets them.
   In place of a task it takes a `job` the AI tool writes, as below.
+- With `dry_run`, `run_task` also takes `rows`: up to 20 made-up rows, as objects by column, to see how a task reads them.
+  A task with [tables](tasks.md#tables) whose rows the person gives says for each row what would happen. Any other task is
+  checked once for each row, and nobody is looked up by the names in it. A placeholder can't stand in the rows of a table. Only
+  the person runs the task with a real file.
+- When a task [would change too much](tasks.md#stop-when-too-much-would-change), `dry_run` says so in `stopped`. The run then
+  waits for the person, also with `approve_changes` off.
 - An input that filters by a value hidden from the AI tool, such as a word the usernames contain, is for the
   person to give. `tasks` names it under `only_the_user_fills_in`, and `run_task` refuses it before anything is
   read. See [Tasks with a filter of their own](security-model.md#tasks-with-a-filter-of-their-own).

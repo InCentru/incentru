@@ -87,7 +87,7 @@ func TestAnAccessReviewEndsInOneTaskAndAFile(t *testing.T) {
 	if len(plan.Systems) == 0 || plan.Systems[0].For == nil || !leaving[plan.Systems[0].For.Name] {
 		t.Fatalf("plan: %+v", plan.Systems)
 	}
-	run, err := ops.RunTask(ctx, plan.ID, time.Time{})
+	run, err := ops.RunTask(ctx, plan.ID, time.Time{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}

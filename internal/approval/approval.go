@@ -126,6 +126,8 @@ type Change struct {
 	// each change the task makes, like Preview.
 	Task  string    `json:"task,omitempty"`
 	Steps []Preview `json:"steps,omitempty"`
+	// Stopped says a task would change more than its rules allow, and by how much. It names nobody.
+	Stopped *i18n.Msg `json:"stopped,omitempty"`
 	// Things are the lists the task goes through, one change or more for each thing in them.
 	Things []Things `json:"things,omitempty"`
 	// Reason is what the person wrote when they rejected the change, for the AI tool to read.
@@ -520,6 +522,28 @@ func (s *Store) DecideAs(id string, approve bool, reason string, by Decider) (Ch
 		}
 	}
 	return c, s.write(c)
+}
+
+// Withdraw ends the change id of session that still waits for its decision, as if nobody had
+// answered in time.
+func (s *Store) Withdraw(session, id string) error {
+	unlock, err := s.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	c, err := s.read(session, id)
+	if err != nil {
+		return err
+	}
+	if c.State != Pending {
+		return ErrDecided
+	}
+	if now := s.now(); now.Before(c.Expires) {
+		c.Expires = now
+		return s.write(c)
+	}
+	return nil
 }
 
 // Use marks the approved change id of session as used, once: the caller then runs it.

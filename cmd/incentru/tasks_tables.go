@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -96,12 +97,11 @@ func showTables(w io.Writer, d tasks.Def) {
 }
 
 // saveThings writes what happened to each thing the run went through to out.
-func saveThings(e *tasks.Engine, r *tasks.Run, out *os.File) error {
-	blocks := r.Plan.Blocks()
-	if len(blocks) == 0 {
+func saveThings(ctx context.Context, e *tasks.Engine, r *tasks.Run, out *os.File) error {
+	if len(r.Plan.Blocks()) == 0 {
 		return errors.New("the run went through no list, so there is no result to save")
 	}
-	b, err := e.ThingsResult(blocks[0].Things.ID, strings.TrimPrefix(strings.ToLower(filepath.Ext(out.Name())), "."), i18n.Msg.English)
+	b, err := e.RunResult(ctx, r, strings.TrimPrefix(strings.ToLower(filepath.Ext(out.Name())), "."), i18n.Msg.English)
 	if err != nil {
 		return err
 	}

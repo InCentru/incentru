@@ -23,8 +23,9 @@ type TaskOps interface {
 	// PreviewTask works out every change the task makes with the person's choices, and changes
 	// nothing. A task that only reads returns its results.
 	PreviewTask(ctx context.Context, id string, req TaskRequest) (TaskPlan, error)
-	// RunTask runs a previewed plan exactly as shown: now, or at at when it is later.
-	RunTask(ctx context.Context, plan string, at time.Time) (TaskRun, error)
+	// RunTask runs a previewed plan exactly as shown: now, or at at when it is later. overBrake says
+	// the person saw that it changes more than its rules allow, and wants it all the same.
+	RunTask(ctx context.Context, plan string, at time.Time, overBrake bool) (TaskRun, error)
 	// SuggestTask works out a login and an address for the new person in the inputs, for a form
 	// that suggests them, and says where those the person typed are taken.
 	SuggestTask(ctx context.Context, id string, inputs map[string]any) (TaskSuggestion, error)
@@ -306,6 +307,9 @@ type TaskPlan struct {
 	Systems []TaskSystemView `json:"systems"`
 	// Blocked says why some steps cannot run on this computer; the plan cannot run then.
 	Blocked []string `json:"blocked,omitempty"`
+	// Brake says the plan changes more than the task's rules allow, and how much: it then runs only
+	// with over_brake.
+	Brake string `json:"brake,omitempty"`
 	// Cut says which steps go through only the first items of a longer list.
 	Cut []string `json:"cut,omitempty"`
 	// NotKnown says how many things were left out because a fact about them is not known.
@@ -521,13 +525,14 @@ func (s *Server) taskRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("POST /api/tasks/run", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
-			Plan string    `json:"plan"`
-			At   time.Time `json:"at"`
+			Plan      string    `json:"plan"`
+			At        time.Time `json:"at"`
+			OverBrake bool      `json:"over_brake"`
 		}
 		if !decode(w, r, &in) {
 			return
 		}
-		answer(w, s, call(func() (TaskRun, error) { return s.ops.RunTask(r.Context(), in.Plan, in.At) }))
+		answer(w, s, call(func() (TaskRun, error) { return s.ops.RunTask(r.Context(), in.Plan, in.At, in.OverBrake) }))
 	})
 	mux.HandleFunc("GET /api/runs", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() ([]TaskRun, error) { return s.ops.TaskRuns(r.Context()) }))

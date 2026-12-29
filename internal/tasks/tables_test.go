@@ -490,3 +490,16 @@ func TestATaskWithTablesIsShared(t *testing.T) {
 		t.Errorf("shared as %+v, asking %q", out.Task, out.Asked)
 	}
 }
+
+func TestAColumnHoldsSeveralValues(t *testing.T) {
+	w := newTeams()
+	e, _ := w.tables(t, `{"version":2,"name":"Members","systems":{"dir":{"integration":"teams"}},
+	 "tables":[{"key":"staff","label":"Staff","id":"login","columns":[{"key":"login","label":"Login"},{"key":"teams","label":"Teams","type":"list"}]}],
+	 "steps":[{"key":"each","each":{"table":"staff","steps":[
+	  {"key":"sub","each":{"step":"each","list":"item.teams","steps":[{"key":"make","system":"dir","action":"create","input":{"name":{"text":"{item.value} of {steps.each.item.login}"}}}]}}]}}]}`)
+	p := planOwnTask(t, e, "x", Request{Tables: map[string]TableGiven{"staff": {Text: "login\tteams\nana\ta;b, c\nbo\t\ncy\td\n"}}})
+	startPlan(t, e, p)
+	if got := w.names(); !strings.Contains(got, "a of ana") || !strings.Contains(got, "c of ana") || !strings.Contains(got, "d of cy") || len(w.groups) != 4 {
+		t.Errorf("groups: %s", got)
+	}
+}

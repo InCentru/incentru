@@ -18,11 +18,17 @@ type OwnEach struct {
 	Table string `json:"table,omitempty"`
 	// List is where the list stands in what the step gave, as names with dots between them; empty
 	// when the step gave the list itself.
-	List  string     `json:"list,omitempty"`
+	List string `json:"list,omitempty"`
+	// Only is OnlyChanged to take the rows of the table that are new or not as they were the last
+	// time the task was done with them. Version 2.
+	Only  string     `json:"only,omitempty"`
 	Where []OwnWhere `json:"where,omitempty"`
 	// Steps run in order for each thing, in place of an action of the step's own. Version 2.
 	Steps []OwnStep `json:"steps,omitempty"`
 }
+
+// OnlyChanged is what OwnEach.Only can be.
+const OnlyChanged = "changed"
 
 // OwnWhere is one condition on a field of a thing in the list. It is a word of a closed list with
 // a value to compare with: nothing in it is worked out.

@@ -58,6 +58,8 @@ type Request struct {
 	Tables map[string]TableGiven `json:"-"`
 	// Pick, when set, takes only some of the things of the task's list.
 	Pick *Choice `json:"pick,omitempty"`
+	// StopIf, when not nil, is when the plan would change too much, in place of what the task says.
+	StopIf []contract.OwnStop `json:"stop_if,omitempty"`
 	// Seen, when set, is what whoever asks for the plan may see of what a step gives. The
 	// conditions of an own task's steps are then judged on that.
 	Seen Seen `json:"-"`
@@ -107,14 +109,23 @@ type Plan struct {
 	ByCarry bool `json:"by_carry,omitempty"`
 	// Version2 says the plan is of a task of version 2 (contract.OwnTaskVersion).
 	Version2 bool `json:"version2,omitempty"`
+	// File stands for what the task's file said when the plan was made: see fileSum.
+	File string `json:"file,omitempty"`
 	// Uses are the actions the plan may run, and Needs whose OK its changes wait for, one entry for
 	// each set of people: see package rules.
 	Uses  []Use        `json:"uses"`
 	Needs []rules.Need `json:"needs,omitempty"`
 	// Tables are those the task read before its first step.
 	Tables []*PlanTable `json:"tables,omitempty"`
+	// Brake says the plan would change too much, when it would: it then starts only with By.Released.
+	Brake *Braked `json:"brake,omitempty"`
 
-	by By
+	// rules are when the plan would change too much, and last the counts of the run before.
+	rules []contract.OwnStop
+	last  *Counts
+	// kept says a person left things out after the check (Keep).
+	kept bool
+	by   By
 	// req and prepare are what the plan was made with, so a report can plan the period before.
 	req     Request
 	prepare Prepare
@@ -199,7 +210,9 @@ type System struct {
 	// sampled are the details as they were worked out for a sample.
 	sampled map[string]any
 	// unmet says a condition left the step out, and gives what a block gave, once it was needed.
-	unmet  bool
+	unmet bool
+	// seen are the rows of a block that takes only the changed ones.
+	seen   *blockSeen
 	gives  *both
 	copied *both
 
@@ -543,6 +556,7 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 		return nil, err
 	}
 	now := e.cfg.Now()
+	p.Expires = now.Add(PlanTTL) // the check itself can take long
 	e.mu.Lock()
 	for k, old := range e.plans {
 		if now.After(old.Expires) {
@@ -618,7 +632,11 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 		d.Title = WrittenTitle
 	}
 	searcher := from.searcher
-	p := &Plan{ID: newID(), Uses: uses, Needs: needs, store: e.cfg.Store, Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
+	file := ""
+	if d.Own != nil && d.Version2() {
+		file = fileSum(d.Own)
+	}
+	p := &Plan{File: file, ID: newID(), Uses: uses, Needs: needs, store: e.cfg.Store, Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
 		req: req, prepare: prepare, seen: req.Seen, carry: req.Carry, worked: req.Worked, Version2: d.Version2(), BySeen: req.Seen != nil, ByCarry: req.Carry != nil, form: d.Inputs, changing: d.Version2() && d.Changes(),
 		Person: from.person, open: newOpenTables(nil)}
 	for _, in := range d.Inputs {
@@ -678,6 +696,13 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 	p.Report = changes == 0 && !slices.ContainsFunc(p.Systems, func(s *System) bool {
 		return slices.ContainsFunc(s.Steps, func(st *Step) bool { return st.Changes })
 	})
+	if p.rules = req.StopIf; p.rules == nil && d.Own != nil {
+		p.rules = d.Own.StopIf
+	}
+	if len(p.rules) > 0 {
+		p.last = e.lastCounts(p.Task)
+		p.Brake = p.brake(p.rules, p.last)
+	}
 	return p, nil
 }
 
@@ -1496,6 +1521,9 @@ func (p *Plan) Binding() []any {
 	}
 	if p.Person != nil && p.Person.Start != "" {
 		out = append(out, map[string]any{"start": p.Person.Start})
+	}
+	if b := p.Brake; b != nil {
+		out = append(out, map[string]any{"brake": b.Rule, "n": b.N})
 	}
 	return out
 }

@@ -36,7 +36,7 @@ func TestATaskWithTablesIsChecked(t *testing.T) {
 		"version 1":           {strings.Replace(task(staff, each), `"version":2,`, "", 1), `"version": 2`},
 		"no columns":          {in(`[{"key":"login","label":"Login","required":true},{"key":"start","label":"Start","type":"date"}]`, `[]`), "name its columns"},
 		"a column twice":      {in(`"key":"start"`, `"key":"login"`), "is there twice"},
-		"a type":              {in(`"date"`, `"money"`), "the type is one of text, number, yes_no, date"},
+		"a type":              {in(`"date"`, `"money"`), "the type is one of text, number, yes_no, date, list"},
 		"the id":              {in(`"id":"login"`, `"id":"mail"`), `no column "mail"`},
 		"the system":          {in(`"system":"hr"`, `"system":"crm"`), `no system "crm"`},
 		"a step in the input": {in(`{ask.since}`, `{steps.make.id}`), "is not an earlier step"},

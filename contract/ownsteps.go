@@ -246,6 +246,8 @@ func (s OwnStep) newWord() string {
 		return "each.steps"
 	case s.Each != nil && s.Each.Table != "":
 		return "each.table"
+	case s.Each != nil && s.Each.Only != "":
+		return "each.only"
 	}
 	for _, v := range s.Input {
 		switch {
@@ -285,6 +287,12 @@ func checkOwnSteps2(t OwnTask, inputs map[string]OwnInput) error {
 	}
 	if err := o.steps(t.Steps); err != nil {
 		return err
+	}
+	if err := CheckOwnStops(t.StopIf, t.hasBlock()); err != nil {
+		return err
+	}
+	if err := o.result(); err != nil {
+		return fmt.Errorf("result: %w", err)
 	}
 	return t.checkTablesUsed()
 }
@@ -374,6 +382,15 @@ func (o ownSight) block(s OwnStep) error {
 	}
 	if err := checkOwnWheres(s.Each.Where); err != nil {
 		return err
+	}
+	switch s.Each.Only {
+	case "":
+	case OnlyChanged:
+		if o.tables[s.Each.Table].ID == "" {
+			return errors.New("each: only takes the rows of a table that has an id, the column that names a row")
+		}
+	default:
+		return fmt.Errorf("each: only is %q, or is left out", OnlyChanged)
 	}
 	inside := map[string]OwnStep{s.Key: s}
 	for k, x := range o.inside {

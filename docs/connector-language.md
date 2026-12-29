@@ -35,6 +35,7 @@ contract](connector-contract.md) describes the rest of the file.
 | 22 | Language 21, plus `parts` on [actions](connector-contract.md#actions): how a list that is longer than one answer is read on. |
 | 23 | Language 22, plus [`script_signs`](connector-contract.md#recognising-a-script) for recognising systems in local scripts. |
 | 24 | Language 23, plus `x-fact` in an [action's output](connector-contract.md#facts-that-come-when-asked-for): a fact that comes only when the action is asked for it, and that can be not known. |
+| 25 | Language 24, plus `removes` and `turns_off` on [actions](connector-contract.md#actions): what kind of change an action makes. |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:

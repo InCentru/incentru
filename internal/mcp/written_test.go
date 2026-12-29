@@ -455,7 +455,7 @@ func TestTheFormatIsExplainedWhenAskedFor(t *testing.T) {
 		!slices.Equal(a.Hints, []string{"users.username"}) || !strings.Contains(text, "not_found") {
 		t.Fatalf("explained: %s", text)
 	}
-	if n := utf8.RuneCountInString(writeFormat); n > 5500 {
+	if n := utf8.RuneCountInString(writeFormat); n > 6000 {
 		t.Errorf("the format takes %d characters", n)
 	}
 	for _, w := range slices.Concat(contract.OwnConditions, contract.OwnLooks, contract.OwnMailDomains) {

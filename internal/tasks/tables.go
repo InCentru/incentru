@@ -126,6 +126,15 @@ func (b *ownBuild) table(ctx context.Context, t contract.OwnTable) (TableDef, *i
 		}
 		y := *x
 		y.Label, y.Number = i18n.V(c.Label), c.Kind() == "number"
+		if c.Kind() == contract.ColumnList {
+			// Each value of the column comes from the same place.
+			of := y
+			for of.Items != nil {
+				of = *of.Items
+			}
+			of.Label, of.Number, of.Fact, of.Fields = y.Label, false, nil, nil
+			y = Shape{Conn: of.Conn, Path: of.Path, Label: y.Label, Items: &of}
+		}
 		if x.Fact != nil {
 			f := *x.Fact
 			f.Label = y.Label
@@ -213,6 +222,18 @@ func (c *tableColumn) value(v any, raw string) (any, *i18n.Msg) {
 	wrong := func(why *i18n.Msg) *i18n.Msg { return note(i18n.F("%s: %s", i18n.V(c.Label), *why)) }
 	switch x := v.(type) {
 	case []any:
+		if c.Kind() == contract.ColumnList {
+			out := []any{}
+			for _, y := range x {
+				if !scalar(y) {
+					return nil, wrong(note(i18n.F("it is not a plain value.")))
+				}
+				if !empty(y) {
+					out = append(out, plainText(y))
+				}
+			}
+			return out, nil
+		}
 		if len(x) == 1 {
 			return c.value(x[0], raw)
 		}
@@ -776,4 +797,25 @@ func (t *PlanTable) Words() i18n.Msg {
 		return i18n.F("%s: %s from %s", i18n.V(t.Label), rows, i18n.V(t.Title))
 	}
 	return i18n.F("%s: %s from %s in %s", i18n.V(t.Label), rows, i18n.M(t.Title), i18n.V(t.Conn))
+}
+
+// RowsFrom marks the columns of the tables a person gives as said by whoever asks for the plan, who gives
+// their rows in this one: they are no secret to them.
+func (d Def) RowsFrom(tables map[string]TableGiven) {
+	for _, t := range d.Tables {
+		if _, ok := tables[t.Key]; ok && t.From == nil {
+			for _, x := range t.Row.Fields {
+				for _, y := range append(x.Leaves(), x) {
+					y.Mine = true
+				}
+			}
+		}
+	}
+}
+
+// GivenFor is what was given for the table the things of the block are rows of, some of them or all. Each
+// then has the line of its row.
+func (p *Plan) GivenFor(s *System) (TableGiven, bool) {
+	g, ok := p.req.Tables[p.tableBehind(s)]
+	return g, ok
 }

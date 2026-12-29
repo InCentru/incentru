@@ -343,6 +343,18 @@ func (s Settings) Visible(field, conn string, number bool) bool {
 	return s.Rule(field, conn) == Real
 }
 
+// PathVisible is Visible for the field at a path with dots, where no part above it may be one that is
+// never sent.
+func (s Settings) PathVisible(path, conn string, number bool) bool {
+	keys := strings.Split(path, ".")
+	for _, k := range keys[:len(keys)-1] {
+		if s.Rule(k, conn) == Never {
+			return false
+		}
+	}
+	return s.Visible(keys[len(keys)-1], conn, number)
+}
+
 // forCopy is rule r for a field of class under Copy.
 func (s Settings) forCopy(r string, class Class) string {
 	if !s.Copy || class == Organisational {
