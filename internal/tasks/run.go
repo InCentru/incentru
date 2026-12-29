@@ -340,7 +340,7 @@ func (e *Engine) start(ctx context.Context, planID string, by By, at, until time
 		e.mu.Unlock()
 		return nil, fmt.Errorf("plan %q: %w", planID, ErrNotFound)
 	}
-	if at.IsZero() {
+	if at.IsZero() && e.cfg.Given == nil {
 		at = p.At
 	}
 	later := at.After(now.Add(time.Minute)) || !until.IsZero()
@@ -357,7 +357,10 @@ func (e *Engine) start(ctx context.Context, planID string, by By, at, until time
 	}
 	delete(e.plans, planID)
 	r := &Run{ID: newID(), Plan: p, By: by, State: RunRunning}
-	if strings.HasPrefix(p.Task, PrefixWritten) {
+	if g := e.cfg.Given; g != nil {
+		r.ID = g.ID
+	}
+	if strings.HasPrefix(p.Task, PrefixWritten) || e.cfg.Given != nil {
 		changes, _ := p.Changes()
 		r.ReadOnly = changes == 0
 	}
@@ -396,6 +399,10 @@ func (e *Engine) start(ctx context.Context, planID string, by By, at, until time
 		unhold()
 		e.release(r.ID)
 		return nil, err
+	}
+	if e.cfg.Given != nil {
+		e.execute(context.WithoutCancel(ctx), r, false, unhold)
+		return e.Get(r.ID)
 	}
 	e.Settled(p, by)
 	if later {
@@ -513,6 +520,9 @@ func (e *Engine) Runs() ([]*Run, error) {
 // save keeps the run. Only the goroutine that changes a run saves it.
 func (e *Engine) save(r *Run) error {
 	r.Beat = e.cfg.Now()
+	if g := e.cfg.Given; g != nil && g.Progress != nil && r.Block == "" {
+		g.Progress(r)
+	}
 	if r.Block != "" {
 		return e.cfg.Store.saveThing(r, r.midChange())
 	}
@@ -581,7 +591,9 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 	if r.Plan.HasBlock() {
 		e.cfg.Store.clearStop(r.ID)
 	}
-	e.keepSeen(r.Plan)
+	if e.cfg.Given == nil {
+		e.keepSeen(r.Plan)
+	}
 	if err := e.save(r); err != nil {
 		e.cfg.Log.Warn("a task run could not be saved", "run", r.ID, "err", err)
 	}
@@ -598,6 +610,9 @@ func (e *Engine) runStages(ctx context.Context, g *hand, r *Run) (paused bool) {
 	failed := false
 	stage, stopped := "", false
 	for _, s := range r.Plan.Systems {
+		if e.stopping() {
+			return true
+		}
 		if s.Stage != stage {
 			// In an own task, a step that failed ends the task: no later step starts.
 			stage, stopped = s.Stage, failed
@@ -647,6 +662,9 @@ func (e *Engine) runStages(ctx context.Context, g *hand, r *Run) (paused bool) {
 		if e.runSystem(ctx, r, s) {
 			failed = true
 		}
+		if e.stopping() && s.Next < len(s.Steps) {
+			return true
+		}
 	}
 	r.Lost = r.Lost || failed
 	return false
@@ -680,6 +698,9 @@ func (e *Engine) runSystem(ctx context.Context, r *Run, s *System) (failed bool)
 		failed = failed || s.Steps[i].State == StateFailed
 	}
 	for i := s.Next; i < len(s.Steps); i++ {
+		if e.stopping() {
+			return failed
+		}
 		st := s.Steps[i]
 		cs, ok := specOf(specs, st.Key)
 		if !ok {
@@ -708,6 +729,9 @@ func (e *Engine) runSystem(ctx context.Context, r *Run, s *System) (failed bool)
 			}
 			if e.runStep(ctx, r, s, st, cs, results) {
 				failed = true
+			}
+			if e.stopping() && slices.ContainsFunc(st.Items, func(it *Item) bool { return it.State == StatePending }) {
+				return failed
 			}
 		}
 		results[st.Key] = doneResult(specs, st)
@@ -761,7 +785,7 @@ func UnapprovedChangeMsg() i18n.Msg {
 // runStep runs one step's items and reports whether it failed.
 func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs contract.Step, results map[string]any) bool {
 	vars := s.vars(results, nil)
-	if st.Later {
+	if st.Later && !st.Begun {
 		if cs.When != "" {
 			ok, err := connector.EvalTask(cs.When, vars)
 			if err != nil {
@@ -785,6 +809,9 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 			it.Names = e.namesFor(ctx, r.Plan, s, cs, it.Item, it.Input)
 		}
 		st.Items = items
+		if e.cfg.Given != nil {
+			st.Begun = true
+		}
 	}
 	if len(st.Items) == 0 {
 		st.State = StateDone
@@ -792,7 +819,11 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 	}
 	failed := false
 	for _, it := range st.Items {
+		if e.stopping() {
+			return failed
+		}
 		if it.State != StatePending {
+			failed = failed || it.State == StateFailed
 			continue
 		}
 		if it.Same {
@@ -1096,6 +1127,9 @@ func (e *Engine) undoRun(ctx context.Context, r *Run, ids []string, previewOnly 
 	sort.SliceStable(list, func(i, j int) bool { return list[i].it.Ended.After(list[j].it.Ended) })
 	var out []UndoStep
 	for _, t := range list {
+		if e.stopping() {
+			break
+		}
 		if t.s.conn.C == nil {
 			if err := e.attach(ctx, t.s); err != nil {
 				out = append(out, UndoStep{ID: t.it.ID, For: t.s.For, Conn: t.s.Conn, Title: t.st.Title,
@@ -1134,8 +1168,21 @@ func (e *Engine) undoRun(ctx context.Context, r *Run, ids []string, previewOnly 
 		by.App, by.AppKey = who[0], who[1]
 		info := r.info(t.it.ID, by)
 		info.undo = true
+		unsure := false
+		if e.cfg.Given != nil {
+			// Saved as unknown first: when the reply is lost, the change is never sent twice.
+			info.unsure = &unsure
+			t.it.State, t.it.Note = StateStopped, undoUnsure(t.s)
+			if err := e.save(r); err != nil {
+				t.it.State, t.it.Note = StateDone, nil
+				return out, r, err
+			}
+		}
 		_, msg := e.call(rules.UndoOf(ctx, t.st.Action), t.s, in, t.it.UndoAction, false, info)
 		u.OK, u.Message = msg == "", msg
+		if e.cfg.Given != nil && !unsure {
+			t.it.State, t.it.Note, t.it.Message = StateDone, nil, msg
+		}
 		if u.OK {
 			t.it.State = StateUndone
 			if hasMade(t.it.Input) {

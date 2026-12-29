@@ -120,6 +120,39 @@ new runs are not recorded. Change it with `incentru settings history --keep-days
 
 Reading encrypted data needs a connected node that holds the org key.
 
+## Task files on a node
+
+A node with the `task-file` capability can describe a task file without calling any system.
+Checking, starting and undoing a run need the organisation's key. The control plane sends the
+file and connections with each request. When an input picks a person or record, give its id.
+The node does not search the local index for it.
+
+A check reads the systems and shows what would change. The node keeps the plan in memory for
+30 minutes. If the plan is gone when the run starts, the node checks again. If the changes
+differ, it returns the new check for approval. A run that exceeds a brake also needs an explicit
+release. The owner's [locks](locks.md) apply throughout.
+
+A stop lets calls in progress finish. The node reports what it did and can continue for 24 hours
+from the start. Restarting the node starts no work on its own. Send the same run key to the same
+node to continue. If a call may have made a change before the node stopped, the node flags it
+for a person to check in the system and never sends it again.
+
+The node keeps encrypted run records under `<state-dir>/org-tasks/<run-id>/`. They include
+answers, rows, calls, results and the details needed to continue or undo the run. A replacement
+credential can stay there as an encrypted reference for the control plane. Connection settings
+and sign-ins come with each request. The activity record names the task and run.
+
+You can undo the whole run or select things by step, state or number. An undo that the system
+refused can be tried again. When it isn't known whether an undo worked, the node flags the change
+for a person to check and doesn't undo it again. The node keeps the run
+for 30 days after it ends. It checks for expired runs on startup and hourly, and removes checks
+that never started after 25 hours. Leaving the organisation removes the folder. These records
+are separate from the run history and from local tasks and routines.
+
+Each run has its own encryption key protected by the organisation's key. A rotation keeps earlier
+runs readable. Before retiring an earlier key, the node protects the run keys again with the
+current key. If there is no current key or a run key cannot be opened, it deletes that run.
+
 ## Fingerprints
 
 InCentru Cloud can ask a node that holds the org key for keyed fingerprints of values, to

@@ -138,7 +138,7 @@ func (o *nodeOps) SetNode(ctx context.Context, on bool) (client.NodeView, error)
 var joinedFiles = []string{
 	roster.FileName, locks.AddedFile, locks.InForceFile, agent.MaskingInForceFile, agent.AIChangesInForceFile,
 	local.ImportsFile, rules.FileName,
-	update.Dir, "history", agent.HealthFile,
+	update.Dir, "history", agent.OrgTasksDir, agent.HealthFile,
 }
 
 func (o *nodeOps) Leave(ctx context.Context, confirm string) (client.Overview, error) {

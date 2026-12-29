@@ -13,6 +13,7 @@ import (
 
 // Braked says which rule a plan is over, and by how much.
 type Braked struct {
+	Step string           `json:"step,omitempty"`
 	Rule contract.OwnStop `json:"rule"`
 	// N is how many things the change counts for, of the Read of its list when the rule is about a
 	// share or when only one list has such changes; List is what that list is called.
@@ -81,24 +82,42 @@ func (p *Plan) overNumber(r contract.OwnStop, all Kinds) *Braked {
 		return nil
 	}
 	// The list is named when all of them are in it.
-	for _, s := range p.Blocks() {
-		if !s.Off && s.LeftOut == nil && s.Things.Kinds.of(r.Of) == n && s.Things.Touched.of(r.Of) == n {
-			b.Read, b.List = s.Things.Read, s.Things.From
+	for _, s := range p.Systems {
+		if s.Off || s.LeftOut != nil {
+			continue
+		}
+		t := s.listCounts()
+		if t != nil && t.Kinds.of(r.Of) == n && t.Touched.of(r.Of) == n {
+			b.Step = s.Stage
+			b.Read, b.List = t.Read, t.From
 		}
 	}
 	return b
 }
 
+// listCounts includes a single action repeated for each item in a supplied
+// version 1 file. Its denominator is the source before filtering.
+func (s *System) listCounts() *Things {
+	if s.Things != nil || s.Each == nil || s.Each.Read == 0 {
+		return s.Things
+	}
+	k := (&Plan{Systems: []*System{s}}).kinds()
+	return &Things{Read: s.Each.Read, From: i18n.M(s.Each.Title), Kinds: k, Touched: k}
+}
+
 // overShare judges each list by itself.
 func (p *Plan) overShare(r contract.OwnStop) *Braked {
-	for _, s := range p.Blocks() {
+	for _, s := range p.Systems {
 		if s.Off || s.LeftOut != nil {
 			continue
 		}
-		t := s.Things
+		t := s.listCounts()
+		if t == nil {
+			continue
+		}
 		n, read := t.Touched.of(r.Of), max(t.Read, 1)
 		over := func(n int) bool { return n*100 > *r.MoreThanPercent*read }
-		b := &Braked{Rule: r, N: n, Read: t.Read, List: t.From}
+		b := &Braked{Rule: r, N: n, Read: t.Read, List: t.From, Step: s.Stage}
 		switch {
 		case over(n):
 			return b

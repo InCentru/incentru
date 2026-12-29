@@ -80,6 +80,10 @@ type Prepare func(conn string, inputs map[string]any) (map[string]any, error)
 // Plan is a task worked out before it runs: every step of every system, with what each change
 // does. It runs as it is.
 type Plan struct {
+	// GivenTarget is a hash of a supplied file and the ids of its connections, and GivenSettings
+	// one that also covers the settings of the connections.
+	GivenTarget   string `json:"given_target,omitempty"`
+	GivenSettings string `json:"given_settings,omitempty"`
 	// Who is who it was worked out for.
 	Who     rules.Caller `json:"who,omitzero"`
 	ID      string       `json:"id"`
@@ -238,6 +242,7 @@ type Step struct {
 	WaitDays int    `json:"wait_days,omitempty"`
 	// Later says the step's input is worked out when it runs, from a step before it.
 	Later bool `json:"later,omitempty"`
+	Begun bool `json:"begun,omitempty"`
 	// Names are what the step goes through, such as the groups it adds someone to, when that is
 	// known although the rest of its input is worked out when it runs.
 	Names []string `json:"names,omitempty"`
@@ -701,7 +706,9 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 		p.rules = d.Own.StopIf
 	}
 	if len(p.rules) > 0 {
-		p.last = e.lastCounts(p.Task)
+		if e.cfg.Given == nil {
+			p.last = e.lastCounts(p.Task)
+		}
 		p.Brake = p.brake(p.rules, p.last)
 	}
 	return p, nil
@@ -1253,6 +1260,8 @@ type callInfo struct {
 	task, run, step string
 	by              By
 	undo            bool
+	// unsure, when set, is told that a call failed and may still have changed something.
+	unsure *bool
 }
 
 // call runs one action on the system, as a dry run when dry is set. It returns the output, and
@@ -1311,6 +1320,9 @@ func (e *Engine) callTask(ctx context.Context, s *System, input map[string]any, 
 			msg += ": " + d
 		}
 		_ = json.Unmarshal(f.GetOutputJson(), &out)
+	}
+	if info.unsure != nil {
+		*info.unsure = !refusedWhole(r.GetFailed(), s.action(action))
 	}
 	if !dry && info.task != "" {
 		e.record(info, s, action, !s.readOnly(action), false, false)

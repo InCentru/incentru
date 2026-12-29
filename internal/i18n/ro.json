@@ -1779,6 +1779,7 @@
  "%s is no longer set up on this computer.": "%s nu mai este configurat pe acest calculator.",
  "This step needs a password to be undone. Undo it in the system itself.": "Pentru a anula acest pas e nevoie de o parolă. Anulează-l direct în sistem.",
  "The task changed since it was planned.": "Sarcina s-a schimbat de când a fost pregătită.",
+ "It is not known whether this was undone: check it in %s.": "Nu se știe dacă această modificare a fost anulată: verifică în %s.",
  "incentru stopped while this step ran: check it in %s.": "incentru s-a oprit în timp ce rula acest pas: verifică în %s.",
  "Update the website safely": "Actualizează site-ul în siguranță",
  "Back up the site, install the updates, check that it still opens, and roll back if it doesn't.": "Fă o copie de rezervă a site-ului, instalează actualizările, verifică dacă se mai deschide și revino la versiunea veche dacă nu.",

@@ -143,6 +143,23 @@ func (a *Agent) check(t *agentv2.Task) agentv2.ReleaseReason {
 		return agentv2.ReleaseReason_RELEASE_REASON_UNSUPPORTED
 	}
 	switch k := t.GetKind().(type) {
+	case *agentv2.Task_TaskFile:
+		f := k.TaskFile
+		switch f.GetOp() {
+		case agentv2.TaskFile_OP_DESCRIBE:
+			if t.GetSealRunData() || t.GetScope() != nil {
+				return agentv2.ReleaseReason_RELEASE_REASON_UNSUPPORTED
+			}
+		case agentv2.TaskFile_OP_CHECK, agentv2.TaskFile_OP_START, agentv2.TaskFile_OP_UNDO:
+			if a.orgKeys().cur() == nil {
+				return agentv2.ReleaseReason_RELEASE_REASON_ORG_KEY_UNAVAILABLE
+			}
+			if t.GetDryRun() && f.Op != agentv2.TaskFile_OP_CHECK {
+				return agentv2.ReleaseReason_RELEASE_REASON_UNSUPPORTED
+			}
+		default:
+			return agentv2.ReleaseReason_RELEASE_REASON_UNSUPPORTED
+		}
 	case *agentv2.Task_Invoke:
 		if _, _, ok := a.cfg.Registry.Action(k.Invoke.GetConnector(), k.Invoke.GetAction()); !ok {
 			return agentv2.ReleaseReason_RELEASE_REASON_UNSUPPORTED
@@ -263,7 +280,10 @@ func (a *Agent) run(ctx context.Context, t *task) *agentv2.Result {
 
 	f := &filled{local: t.local, parts: t.parts}
 	defer func() { t.streamed = f.streamed }()
-	if !t.local { // a RunLocal task saves a replaced credential in the local store instead
+	if t.parent != nil {
+		f.rotated = &t.parent.rotated
+		ctx = a.reportRotated(ctx, f.rotated)
+	} else if !t.local { // a RunLocal task saves a replaced credential in the local store instead
 		f.rotated = &t.rotated
 		ctx = a.reportRotated(ctx, &t.rotated)
 	}
@@ -281,6 +301,8 @@ func (a *Agent) run(ctx context.Context, t *task) *agentv2.Result {
 	var branch string
 	var sealedOut map[string]*agentv2.SealedData
 	switch k := task.GetKind().(type) {
+	case *agentv2.Task_TaskFile:
+		return a.runFile(ctx, t, k.TaskFile)
 	case *agentv2.Task_Branch:
 		branch, err = runBranch(task, k.Branch, t.keys)
 	case *agentv2.Task_Compute:
@@ -371,13 +393,13 @@ func (a *Agent) run(ctx context.Context, t *task) *agentv2.Result {
 		var egress *connector.EgressRefused
 		refused := ran.wasRefused() || errors.As(err, &egress) // a lock stopped it, before any connection
 		switch {
-		case errors.As(err, &ce) && t.local:
+		case errors.As(err, &ce) && (t.local || t.parent != nil):
 			// A local run keeps the target's text apart, for the caller to show or hold back.
 			res = failed(ce.Code, say(ce.Message), ce.RetryAfter, ce.NoSideEffects)
 			t.detail = f.scrub(ce.Detail)
 		case errors.As(err, &ce):
 			res = failed(ce.Code, say(ce.Text()), ce.RetryAfter, ce.NoSideEffects)
-		case t.local && !refused:
+		case (t.local || t.parent != nil) && !refused:
 			// An error the connector did not type can carry anything the target said.
 			res = failed(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "the connector failed", 0, false)
 			t.detail = f.scrub(err.Error())
@@ -428,7 +450,7 @@ func (a *Agent) run(ctx context.Context, t *task) *agentv2.Result {
 		return failed(agentv2.ErrorCode_ERROR_CODE_AGENT, say("the output cannot be encoded: "+err.Error()), 0, false)
 	}
 	limit := uint64(MaxOutputBytes)
-	if m := task.GetMaxOutputBytes(); m > 0 && (m < limit || t.local && m <= MaxLocalOutputBytes) {
+	if m := task.GetMaxOutputBytes(); m > 0 && (m < limit || (t.local || t.parent != nil) && m <= MaxLocalOutputBytes) {
 		limit = m
 	}
 	if uint64(len(raw)) > limit {
