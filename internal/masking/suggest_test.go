@@ -26,13 +26,20 @@ func TestShowingAPlainFieldPreservesPersonalPlaceholders(t *testing.T) {
 func TestSuggestible(t *testing.T) {
 	s := Default("")
 	s.Level = Layout
-	if !s.Suggestible("status", "c") {
-		t.Fatal("status")
+	for _, f := range []string{"status", "department"} {
+		if !s.Suggestible(f, "c") {
+			t.Fatal(f)
+		}
 	}
 	for _, f := range []string{"name", "email", "id", "user_id", "comment", "password", "api_key", "order_number"} {
 		if s.Suggestible(f, "c") {
 			t.Fatal(f)
 		}
+	}
+	// A connector can say that a number holds a department.
+	s.Schemas = fixedSchemas{"c": {"departmentnumber": {Class: Organisational}, "ordernumber": {Class: Organisational}}}
+	if !s.Suggestible("departmentNumber", "c") || s.Suggestible("orderNumber", "c") {
+		t.Fatal("numbers")
 	}
 	s.Floor = Layout
 	if s.Suggestible("status", "c") {

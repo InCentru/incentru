@@ -109,6 +109,8 @@
   const connector = $derived(chosen && !("offer" in chosen) ? chosen : undefined);
   const guide = $derived(here && guideFor(guides, here.kind.key));
   const options = $derived(aiOptions(tools));
+  // An installation that had choices before may show the AI more than a new one does.
+  const hidesAll = $derived(!!answers().overview?.hides_all);
 
   function go(step: number) {
     error = "";
@@ -387,7 +389,7 @@
             </button>
           {/each}
         </div>
-        {#if s.ai !== NO_AI}
+        {#if s.ai !== NO_AI && hidesAll}
           <p>{t("Your AI starts with field names and counts only, and you choose what else it sees.")}</p>
           <PrivacyRecord example={{ name: "Mei", status: "open" }} masked={{ name: "[name 1]", status: "[value 1]" }} />
         {/if}

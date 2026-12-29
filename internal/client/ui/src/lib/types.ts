@@ -20,6 +20,8 @@ export interface NearbyServer {
 export interface Overview {
   connections: number;
   masking_chosen: boolean;
+  /** The AI gets no values but where a system's own settings say so. */
+  hides_all?: boolean;
   approve_changes: boolean;
   approvals_pending: number;
   ai_used: boolean;

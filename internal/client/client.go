@@ -915,6 +915,8 @@ type Overview struct {
 	ControlPlane string `json:"control_plane,omitempty"`
 	Connections  int    `json:"connections"`
 	Masking      string `json:"masking"`
+	// HidesAll says the AI gets no values of any system but where a system's own settings say so.
+	HidesAll     bool   `json:"hides_all"`
 	MaskingFloor string `json:"masking_floor,omitempty"`
 	Locks        string `json:"locks"`
 	// ApproveChanges is set when every change an AI tool asks for waits for the user's approval

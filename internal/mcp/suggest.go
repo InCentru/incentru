@@ -107,7 +107,11 @@ func (s *server) offer(c local.Connection, field, moment, action, why string) st
 		"job":       ", so only the user can start this job",
 		"not_found": ". Do not guess its values",
 	}[moment]
-	return fmt.Sprintf("`%s` is hidden from you on %s%s. The user can show it to you here: %s. It counts from your next call.", f.field, c.Name, effect, s.cfg.ShowField(c.Name, f.field))
+	where, how := s.cfg.ShowField(c.Name, f.field), "here"
+	if strings.HasPrefix(where, "incentru ") {
+		how = "with this command"
+	}
+	return fmt.Sprintf("`%s` is hidden from you on %s%s. The user can show it to you %s: %s. It counts from your next call.", f.field, c.Name, effect, how, where)
 }
 
 var comparison = regexp.MustCompile(`\b([a-zA-Z_][a-zA-Z_0-9.-]*)\s*=\s*([^)&|,]+)`)

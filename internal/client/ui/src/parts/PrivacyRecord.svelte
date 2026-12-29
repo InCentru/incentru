@@ -10,19 +10,19 @@
   const text = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
 </script>
 
-    <div class="rows" role="table" aria-label={t("Field, value on this computer, value the AI gets")}>
-      <div class="row head" role="row">
-        <span role="columnheader">{t("Field")}</span><span role="columnheader">{t("Stays on this computer")}</span><span></span><span role="columnheader">{t("Your AI gets")}</span>
-      </div>
-      {#each Object.entries(example || {}) as [field, src] (field)}
-        <div class="row" role="row">
-          <span class="mono" role="cell">{field}</span>
-          <span class="mono quiet" role="cell">{text(src)}</span>
-          <span class="quiet" aria-hidden="true">→</span>
-          <span role="cell"><Value out={(masked || {})[field]} /></span>
-        </div>
-      {/each}
+<div class="rows" role="table" aria-label={t("Field, value on this computer, value the AI gets")}>
+  <div class="row head" role="row">
+    <span role="columnheader">{t("Field")}</span><span role="columnheader">{t("Stays on this computer")}</span><span></span><span role="columnheader">{t("Your AI gets")}</span>
+  </div>
+  {#each Object.entries(example || {}) as [field, src] (field)}
+    <div class="row" role="row">
+      <span class="mono" role="cell">{field}</span>
+      <span class="mono quiet" role="cell">{text(src)}</span>
+      <span class="quiet" aria-hidden="true">→</span>
+      <span role="cell"><Value out={(masked || {})[field]} /></span>
     </div>
+  {/each}
+</div>
 
 <style>
   .rows{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:12px}

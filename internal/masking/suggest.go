@@ -24,14 +24,17 @@ var idField = regexp.MustCompile(`(?i)id$`)
 
 // Suggestible limits offers to plain fields the person can choose to show.
 func (s Settings) Suggestible(field, conn string) bool {
-	if !simpleField.MatchString(field) || SecretShaped(field) || notCount.MatchString(field) || idField.MatchString(field) || s.hasException(field, conn) {
+	// A department number is no number of one thing: directories keep the department's name in it.
+	numbered := notCount.MatchString(field) && !slices.Contains(NeededMost, strings.ToLower(field))
+	if !simpleField.MatchString(field) || SecretShaped(field) || numbered || idField.MatchString(field) || s.hasException(field, conn) {
 		return false
 	}
 	if rule, _ := s.ClassRuleOn(Organisational, conn); rule != Standin || s.Floor == Layout {
 		return false
 	}
 	s = s.forConn(conn)
-	if s.Class(field, conn).Class != Organisational || s.Kind(field, conn) != "value" || personKinds[kindOf(field)] {
+	kind := s.Kind(field, conn) // a department or a team has the kind group
+	if s.Class(field, conn).Class != Organisational || kind != "value" && kind != "group" || personKinds[kindOf(field)] {
 		return false
 	}
 	rule, by, allowed := s.RuleChoices(field, conn)

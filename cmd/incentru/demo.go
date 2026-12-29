@@ -507,8 +507,9 @@ Then ask it:
 The model sees placeholders such as [name 1] and [email 2], never the people, and incentru fills
 them in only on the system they came from: %s may send emails and names to
 %s, %s and %s ("incentru connection show %s"), and every other
-value stays where it is. The helpdesk's help articles are sample text, so they go to the model as
-written, names hidden ("incentru settings"). What each system really receives is printed below.
+value stays where it is. On a new installation every value is hidden from the model:
+"incentru settings suggestions" lists plain fields worth showing it, such as a ticket's status.
+What each system really receives is printed below.
 Stop with Ctrl-C; "incentru demo --remove" removes the demo connections.
 
 `, dirName, s.directoryAddress, apiName, s.apiAddress, demoName(data, "devices"), demoName(data, "chat"), demoName(data, "files"),
