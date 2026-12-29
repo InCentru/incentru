@@ -13,6 +13,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
     `incentru tasks save <written task> --over <task>` puts the corrected one in its place.
   - What it read is kept encrypted for 7 days, or until you delete it. See
     [Try it beside the script](docs/tasks.md#try-it-beside-the-script).
+- **A task can compare two lists**, such as the staff in a spreadsheet and the accounts in a directory. One step says who is only
+  in the first, who is only in the second, and whose details differ. The task can only tell you, or act on each of these
+  lists. See [Compare two lists](docs/tasks.md#compare-two-lists).
+  - A row with nothing to compare by, or whose value is there twice, is set apart and never acted on.
+  - A task that turns off or removes what it found needs a `stop_if`, and stops when a list is empty or was cut short.
+- **Run a task for only one of its list**: `incentru tasks run <task> --only <value>`.
 - **Update everything.** When integrations have a newer version, one button updates all of them. It is in **Add a system**,
   in **Settings**, **Updates**, in **Find or do**, and in **Systems** when a connected system uses one of them.
   - They are updated one after another while you go on working. One that fails doesn't stop the others, and says why.

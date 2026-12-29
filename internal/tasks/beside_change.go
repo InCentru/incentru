@@ -42,6 +42,8 @@ type besideListed struct {
 	Title string `json:"title"`
 	// ID is the field that names a row in it, or "" when none does.
 	ID string `json:"id,omitempty"`
+	// Compared is the step that compared two lists to make this one, if one did.
+	Compared string `json:"compared,omitempty"`
 }
 
 // besideEntry is one thing the task goes through, as it was before the script ran.
@@ -170,7 +172,11 @@ func (e *Engine) readBefore(ctx context.Context, d Def, h *besideHead, g BesideG
 		ask := &besideAsk{all: true, lists: func(st Stage, id string, rows rowSet) (bool, error) {
 			name, err := besideIDIn(rows, id)
 			if err == nil && !e.besideGiven(p, st) {
-				h.Change.Lists = append(h.Change.Lists, besideListed{Stage: st.Key, Title: st.Def.Title, ID: name})
+				l := besideListed{Stage: st.Key, Title: st.Def.Title, ID: name}
+				if c := madeFromStages(d.AllStages()).comparisons(st.Each.Step, st.Each.List); len(c) > 0 {
+					l.Compared = c[0].step
+				}
+				h.Change.Lists = append(h.Change.Lists, l)
 			}
 			return false, err
 		}}
@@ -760,7 +766,24 @@ type besideShared struct {
 type besideListsNow struct {
 	rows  map[int][]besideExtra
 	gone  map[int]string
-	fresh []besideThing
+	fresh []besideFresh
+	// dealt are the rows that left a list of a comparison because of a change to them. The next
+	// comparison can find them in another of its lists.
+	dealt map[string]bool
+}
+
+// besideFresh is a thing that wasn't in the list before.
+type besideFresh struct {
+	thing besideThing
+	in    string // the row, by besideListed.row
+}
+
+// row is a row in any of the lists of the same comparison, or "" when nothing says so.
+func (l besideListed) row(mark string) string {
+	if l.Compared == "" || !strings.HasPrefix(mark, "id:") {
+		return ""
+	}
+	return l.Compared + "\x1f" + mark
 }
 
 // besideKeyOf is an input as text, the same for equal inputs.
@@ -841,7 +864,13 @@ func (a *besideAfter) compare(ctx context.Context, d Def) error {
 	if err := flush(); err != nil {
 		return err
 	}
-	for _, x := range append(a.lists.fresh, a.leftOver()...) {
+	var rest []besideThing
+	for _, f := range a.lists.fresh {
+		if !a.lists.dealt[f.in] {
+			rest = append(rest, f.thing)
+		}
+	}
+	for _, x := range append(rest, a.leftOver()...) {
 		if err := add(x); err != nil {
 			return err
 		}
@@ -1058,6 +1087,8 @@ type besideSeen struct {
 	// the script made one of them.
 	covered map[string][]besideCell
 	moved   map[string]bool
+	// unseen says the task would make a change that can't be read back, so the script may have made it.
+	unseen bool
 }
 
 type besideMade struct {
@@ -1096,6 +1127,7 @@ func (a *besideAfter) see(ctx context.Context, x besideEntry) *besideSeen {
 			s.cells = append(s.cells, cell)
 			if made.task {
 				s.mine = append(s.mine, made)
+				s.unseen = s.unseen || c.Kind != ""
 			}
 			continue
 		}
@@ -1541,7 +1573,7 @@ func (a *besideAfter) relist(ctx context.Context, d Def) error {
 	if err != nil {
 		return err
 	}
-	a.lists.rows, a.lists.gone = map[int][]besideExtra{}, map[int]string{}
+	a.lists.rows, a.lists.gone, a.lists.dealt = map[int][]besideExtra{}, map[int]string{}, map[string]bool{}
 	ask := &besideAsk{lists: func(st Stage, _ string, rows rowSet) (bool, error) {
 		l, ok := want[st.Key]
 		if !ok {
@@ -1627,8 +1659,8 @@ func (a *besideAfter) relisted(ctx context.Context, l besideListed, rows rowSet)
 		if err != nil {
 			return err
 		}
-		a.lists.fresh = append(a.lists.fresh, besideThing{Key: thingName(x.real), Look: besideLooks(x.real),
-			Cells: []besideCell{{Field: i18n.F("In the list").English(), What: l.Title, Script: besideValue{Text: i18n.F("yes").English()}, State: BesideOnlyScript}}})
+		a.lists.fresh = append(a.lists.fresh, besideFresh{in: l.row(markOf(x.real, l.ID)), thing: besideThing{Key: thingName(x.real), Look: besideLooks(x.real),
+			Cells: []besideCell{{Field: i18n.F("In the list").English(), What: l.Title, Script: besideValue{Text: i18n.F("yes").English()}, State: BesideOnlyScript}}}})
 	}
 	return nil
 }
@@ -1639,8 +1671,15 @@ func (a *besideAfter) rowCells(at int, x besideEntry, s *besideSeen) []besideCel
 		return nil
 	}
 	if title, gone := a.lists.gone[at]; gone {
-		if len(s.moved) > 0 {
-			return nil // the change that both made took it out of the list
+		if len(s.moved) > 0 || s.unseen {
+			if i := slices.IndexFunc(a.h.Change.Lists, func(l besideListed) bool { return l.Stage == x.Stage }); i >= 0 {
+				if in := a.h.Change.Lists[i].row(x.Mark); in != "" {
+					a.mu.Lock()
+					a.lists.dealt[in] = true
+					a.mu.Unlock()
+				}
+			}
+			return nil // the change that both made, or may have made, took it out of the list
 		}
 		return []besideCell{{Field: i18n.F("In the list").English(), What: title, Start: besideValue{Text: i18n.F("yes").English()}, State: BesideOnlyScript}}
 	}

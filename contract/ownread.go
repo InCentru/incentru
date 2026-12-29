@@ -32,6 +32,12 @@ func misplacedIn(v any, t reflect.Type, where string) error {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
+	if t == reflect.TypeFor[OwnField]() {
+		if _, ok := v.(string); ok {
+			return nil
+		}
+		t = reflect.TypeFor[fieldPair]()
+	}
 	wrong := func(needs string) error {
 		return fmt.Errorf("%sthis is %s and has to be %s", where, kindOf(v), needs)
 	}

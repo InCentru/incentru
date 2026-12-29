@@ -146,8 +146,8 @@ func noSpaces(s string) string {
 
 // sameNumber says two texts are one number written in two ways: 1234.50, 1 234.5 and 1,234.5.
 func sameNumber(a, b string) bool {
-	for _, x := range numbersOf(a) {
-		for _, y := range numbersOf(b) {
+	for _, x := range numbersIn(a) {
+		for _, y := range numbersIn(b) {
 			if x.Cmp(y) == 0 {
 				return true
 			}
@@ -158,9 +158,9 @@ func sameNumber(a, b string) bool {
 
 var numberText = regexp.MustCompile(`^-?\d+(\.\d+)?$`)
 
-// numbersOf are the numbers a text can be read as. Signs that can only be between thousands, or
+// numbersIn are the numbers a text can be read as. Signs that can only be between thousands, or
 // only before the decimals, are read that way.
-func numbersOf(s string) []*big.Rat {
+func numbersIn(s string) []*big.Rat {
 	s, ok := plainNumber(s)
 	if !ok || len(s) > 40 {
 		return nil

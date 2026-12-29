@@ -235,9 +235,8 @@ func (t OwnTask) checkTablesUsed() error {
 			used[s.Each.Table] = true
 		}
 		if s.List != nil {
-			used[s.List.Table] = true
-			if s.List.In != nil {
-				used[s.List.In.Table] = true
+			for _, x := range s.List.Lists() {
+				used[x.Table] = true
 			}
 		}
 	})

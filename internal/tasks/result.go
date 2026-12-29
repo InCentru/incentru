@@ -117,13 +117,17 @@ func (p *Plan) tableBehind(b *System) string {
 	if b.Each == nil {
 		return ""
 	}
-	key, step := b.Each.Table, b.Each.Step
+	key, step, path := b.Each.Table, b.Each.Step, b.Each.List
 	for key == "" {
 		s := p.source(step)
-		if s == nil || s.List == nil || s.List.Do == contract.ListGroup || s.List.Do == contract.ListTotal {
+		if s == nil || s.List == nil {
 			return ""
 		}
-		key, step = s.List.Table, s.List.Step
+		from, ok := s.List.From(path)
+		if !ok || path == contract.ListDifferent || path == contract.ListSame {
+			return "" // their things hold the rows, and are not rows themselves
+		}
+		key, step, path = from.Table, from.Step, from.List
 	}
 	return key
 }
