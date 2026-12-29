@@ -36,6 +36,17 @@ type TableGiven struct {
 	Columns map[string]string `json:"columns,omitempty"`
 }
 
+// GivenTables are the labels of the task's tables whose rows a person gives.
+func (d Def) GivenTables() []string {
+	var out []string
+	for _, t := range d.Tables {
+		if t.From == nil {
+			out = append(out, t.Label)
+		}
+	}
+	return out
+}
+
 // PlanTable is a table a plan was worked out from.
 type PlanTable struct {
 	Key   string `json:"key"`
@@ -504,6 +515,10 @@ func (e *Engine) readSource(ctx context.Context, p *Plan, d Def, t TableDef, src
 		return whyNot(i18n.F("%s could not be read in %s.", i18n.V(t.Label), i18n.V(s.Conn)))
 	}
 	if it := s.Steps[0].Items[0]; it.Message != "" {
+		if p.BySeen {
+			// The system's own words can hold a value.
+			return whyNot(i18n.F("%s could not be read in %s.", i18n.V(t.Label), i18n.V(s.Conn)))
+		}
 		return whyNot(i18n.F("%s could not be read in %s: %s", i18n.V(t.Label), i18n.V(s.Conn), i18n.V(it.Message)))
 	}
 	return nil

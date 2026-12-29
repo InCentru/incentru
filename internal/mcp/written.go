@@ -560,26 +560,23 @@ func (s *server) fillJob(t contract.OwnTask, d tasks.Def) (out contract.OwnTask,
 		}
 		return list
 	}
-	t, err = t.EditSteps(func(step *contract.OwnStep) error {
-		if answer != nil {
-			return nil
-		}
-		st, in := stages[step.Key], maps.Clone(step.Input)
+	details := func(key string, input map[string]contract.OwnValue) (map[string]contract.OwnValue, error) {
+		st, in := stages[key], maps.Clone(input)
 		for k, v := range in {
 			var err error
 			switch {
 			case v.Formula != "":
 				if len(masking.Tokens(v.Formula)) > 0 {
-					return invalid("the job: a formula cannot hold a placeholder: use a text, or let the job ask for the value")
+					return in, invalid("the job: a formula cannot hold a placeholder: use a text, or let the job ask for the value")
 				}
 			case v.Text != "":
 				if v.Text, answer, err = fillText(v.Text, st.QueryOf(k), func(tok string) (any, map[string]any, error) { return reveal(st, tok) }); err != nil || answer != nil {
-					return err
+					return in, err
 				}
 				in[k] = v
 			case v.Always != nil:
 				if v.Always, answer, err = reveal(st, v.Always); err != nil || answer != nil {
-					return err
+					return in, err
 				}
 				in[k] = v
 			case v.Ask != "":
@@ -589,10 +586,35 @@ func (s *server) fillJob(t contract.OwnTask, d tasks.Def) (out contract.OwnTask,
 				}
 				for _, tok := range masking.Tokens(compactJSON(t.Inputs[j].Default)) {
 					if s.table.Reveal(tok) != any(tok) {
-						return invalid("the job: a default cannot hold a placeholder: give the value with always")
+						return in, invalid("the job: a default cannot hold a placeholder: give the value with always")
 					}
 				}
 			}
+		}
+		return in, nil
+	}
+	t.Tables = slices.Clone(t.Tables)
+	for i, tb := range t.Tables {
+		tb.Label, tb.Columns = words(tb.Label, contract.MaxOwnLabel), slices.Clone(tb.Columns)
+		for j, c := range tb.Columns {
+			tb.Columns[j].Label = words(c.Label, contract.MaxOwnLabel)
+		}
+		if tb.From != nil {
+			from := *tb.From
+			if from.Input, err = details(tb.Key, from.Input); err != nil || answer != nil {
+				return t, false, answer, err
+			}
+			tb.From = &from
+		}
+		t.Tables[i] = tb
+	}
+	t, err = t.EditSteps(func(step *contract.OwnStep) error {
+		if answer != nil {
+			return nil
+		}
+		in, err := details(step.Key, step.Input)
+		if err != nil || answer != nil {
+			return err
 		}
 		step.Input, step.If = in, slices.Clone(step.If)
 		for j, c := range step.If {

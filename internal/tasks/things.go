@@ -187,7 +187,7 @@ func ThingsMsg(s *System) i18n.Msg {
 
 // plainWhys are the reasons that hold no value a system gave.
 var plainWhys = []string{"There is nothing for %s.", "There are several values of %s, and only one can be used here.",
-	"The same as number %s, so it is done once.", "Nothing came from %s.", "A value from %s may not be used in %s.",
+	"The same as number %s, so it is done once.", twiceThere, "Nothing came from %s.", "A value from %s may not be used in %s.",
 	"incentru stopped while this step ran: check it in %s.", "incentru stopped while this was undone: check it in %s."}
 
 // PlainWhy says a reason a thing was not done holds only names of systems, actions and details.
@@ -209,8 +209,17 @@ func (d Def) HasBlock() bool {
 	return slices.ContainsFunc(d.Stages, func(st Stage) bool { return st.Block != nil })
 }
 
-// AllStages are the task's stages, those of a block after the block's own.
-func (d Def) AllStages() []Stage { return allStages(d.Stages) }
+// AllStages are what reads the task's tables and then its stages, those of a block after the
+// block's own.
+func (d Def) AllStages() []Stage {
+	var out []Stage
+	for _, t := range d.Tables {
+		if t.Source != nil {
+			out = append(out, *t.Source)
+		}
+	}
+	return append(out, allStages(d.Stages)...)
+}
 
 func allStages(stages []Stage) []Stage {
 	var out []Stage

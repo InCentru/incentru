@@ -409,3 +409,25 @@ func TestLargeTableStaysFlat(t *testing.T) {
 		t.Errorf("5,000 rows take %d MB, 50,000 take %d MB", small>>20, large>>20)
 	}
 }
+
+func TestATaskWithTablesIsShared(t *testing.T) {
+	w := newTeams()
+	doc := tableTask(strings.Replace(fromPeople("by_cursor", `,"input":{"team":{"always":"ann@example.org"}}`), `"key":"staff"`, `"key":"ann_staff"`, 1)+`,
+	  {"key":"before","label":"Before","columns":[{"key":"login","label":"Login"}],"from":{"result":{"task":"own:other"}}}`,
+		`{"key":"with","list":{"table":"ann_staff","do":"lookup","by":"login","in":{"table":"before","by":"login"}}},`+
+			strings.Replace(eachLogin, `"table":"staff"`, `"table":"ann_staff"`, 1))
+	e, _ := w.tables(t, doc)
+	d, err := e.Def(context.Background(), PrefixOwn+"x")
+	if err != nil || d.Problem != nil {
+		t.Fatal(err, d.Problem)
+	}
+	out, err := d.Share(func(s string) string { return strings.ReplaceAll(s, "ann@example.org", "[email 1]") })
+	if err != nil {
+		t.Fatal(err)
+	}
+	tb := out.Task.Tables
+	if tb[0].Key != "t1" || tb[0].From.System != "teams" || tb[0].From.Input["team"].Ask == "" || tb[1].From != nil || len(out.Asked) != 2 ||
+		out.Task.Steps[0].List.Table != "t1" || out.Task.Steps[0].List.In.Table != "t2" || out.Task.Steps[1].Each.Table != "t1" || out.Task.Steps[1].Each.Steps[0].System != "teams" {
+		t.Errorf("shared as %+v, asking %q", out.Task, out.Asked)
+	}
+}

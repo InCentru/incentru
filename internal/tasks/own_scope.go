@@ -68,6 +68,9 @@ func (sc scope) gave(key string) (both, error) {
 	if src.Each != nil {
 		return sc.blockGave(src)
 	}
+	if src.Table != "" {
+		return sc.allOf(src)
+	}
 	out, state := src.output()
 	switch state {
 	case StatePending:
@@ -80,6 +83,26 @@ func (sc scope) gave(key string) (both, error) {
 		return both{}, whyNot(i18n.F("The task changed since it was planned."))
 	}
 	return both{out, seen}, nil
+}
+
+// allOf is what a list step gave, with every thing of its kept table.
+func (sc scope) allOf(s *System) (both, error) {
+	s.copyLock.Lock()
+	defer s.copyLock.Unlock()
+	if s.gives != nil {
+		return *s.gives, nil
+	}
+	t, err := sc.p.open.table(s.Table)
+	if err != nil {
+		return both{}, whyNot(s.unreadMsg())
+	}
+	all, err := inMemory(t)
+	if err != nil {
+		return both{}, err
+	}
+	x := listOut(all)
+	s.gives = &x
+	return x, nil
 }
 
 // unreadMsg says a later step cannot have what this one gives.

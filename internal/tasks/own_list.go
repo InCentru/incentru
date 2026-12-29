@@ -132,28 +132,17 @@ func (s *System) runList(e *Engine, sc scope, now time.Time) (later bool) {
 	} else {
 		it.Out, s.listSeen = out.real, out.seen
 		it.Shown = autoShow(s.Spec.Title, out.real, nil)
-		if s.Table != "" {
-			// The rows are in a table of their own.
-			first, err := sc.p.firstOf(s)
-			if err != nil {
-				s.Blocked = msgOf(err)
-			}
-			it.Shown = autoShow(s.Spec.Title, withField(first.real, "count", out.real.(map[string]any)["count"]), nil)
+		if m, _ := out.real.(map[string]any); s.Table != "" {
+			first := lengthOf(m, listItems)
 			for _, t := range append([]*Shown{it.Shown}, it.Shown.Parts...) {
-				if len(t.Rows) > 0 && len(t.Rows)+t.More == s.count(first.real) {
-					t.More += s.count(out.real) - s.count(first.real)
+				if len(t.Rows) > 0 && len(t.Rows)+t.More == first {
+					t.More += int(asNumber(m["count"])) - first
 				}
 			}
 		}
 	}
 	st.State, st.Items, st.Later = it.State, []*Item{it}, false
 	return false
-}
-
-// count is how many things a list step gave.
-func (s *System) count(out any) int {
-	m, _ := out.(map[string]any)
-	return int(asNumber(m["count"]))
 }
 
 // runListStep does a list step that waited for a step before it, and reports whether it failed.
@@ -258,7 +247,7 @@ func thingsAt(real, seen any, path []string) []both {
 }
 
 // workList is what the list step gives: {"items", "count"}, or a total without a list. A list made
-// from a table goes into a table of its own, and the output has its count.
+// from a table goes into a table of its own, and the output has its count and its first rows.
 func (s *System) workList(sc scope, now time.Time) (both, error) {
 	l := *s.List
 	items, err := sc.things(l.Step, l.Table, l.List)
@@ -273,7 +262,12 @@ func (s *System) workList(sc scope, now time.Time) (both, error) {
 	var w *tableWriter
 	if _, small := items.(memRows); !small {
 		w = newTable(sc.p.open.files, tableHead{})
-		put = w.put
+		put = func(x rowOf) error {
+			if len(out) < firstShown {
+				out = append(out, x.both)
+			}
+			return w.put(x)
+		}
 	}
 	if err := s.workRows(sc, items, now, put); err != nil {
 		if w != nil {
@@ -291,9 +285,12 @@ func (s *System) workList(sc scope, now time.Time) (both, error) {
 	}
 	sc.p.open.add(t)
 	s.Table = t.id
-	n := map[string]any{"count": float64(t.Len())}
-	return both{n, n}, nil
+	first, n := listOut(out), float64(t.Len())
+	return both{withField(first.real, "count", n), withField(first.seen, "count", n)}, nil
 }
+
+// firstShown is how many rows of a kept table a plan has.
+const firstShown = 100
 
 // workRows does what the list step says with each thing, and gives put those of its list.
 func (s *System) workRows(sc scope, items rowSet, now time.Time, put func(rowOf) error) error {
@@ -487,24 +484,6 @@ func kept(x both, fields []string) both {
 		keepAt(out.seen.(map[string]any), x.seen, path)
 	}
 	return out
-}
-
-// firstShown is how many rows of a kept table are shown.
-const firstShown = 100
-
-// firstOf is what a list step gave, with the first rows of its kept table.
-func (p *Plan) firstOf(s *System) (both, error) {
-	t, err := p.open.table(s.Table)
-	if err != nil {
-		return both{}, whyNot(s.unreadMsg())
-	}
-	at := make([]int, min(firstShown, t.Len()))
-	for i := range at {
-		at[i] = i
-	}
-	var first []both
-	err = eachRow(someRows{t, at}, func(_ int, x rowOf) error { first = append(first, x.both); return nil })
-	return listOut(first), err
 }
 
 func listOut(items []both) both {
