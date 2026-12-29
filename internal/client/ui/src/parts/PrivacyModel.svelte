@@ -127,7 +127,7 @@
   <p class="quiet">{t("A small AI model on this computer reads long texts, such as tickets and messages, and gives your AI a short summary without the names in them; the texts never leave this computer.")}</p>
 
   {#snippet manual()}
-    <details open={!!tried}>
+    <details class="fold" open={!!tried}>
       <summary>{t("Use another model server")}</summary>
       <div class="form">
         <p class="quiet">{t("Any OpenAI-compatible server on this computer or the local network, such as a small model on Ollama or the llama.cpp server. Saving tries it on an invented text first.")}</p>
@@ -186,7 +186,7 @@
         {has(choices.find((c) => c.id === choice) || ({} as Choice)) ? t("Turn on summaries") : t("Download and turn on summaries")}
       </Button>
     </div>
-    <details>
+    <details class="fold">
       <summary>{t("Choose another model")}</summary>
       <div class="form" role="radiogroup" aria-label={t("Model")}>
         {#each choices as c (c.id)}
@@ -201,14 +201,10 @@
 </div>
 
 <style>
-  .model{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding-top:16px;border-top:1px solid var(--border)}
-  h3{font-size:17px;font-weight:600}
-  .quiet{color:var(--text-2);font-size:15px}
-  .form{display:flex;flex-direction:column;gap:12px;padding-top:12px;max-width:520px}
-  label{display:flex;flex-direction:column;gap:6px;font-weight:500}
-  .radio{flex-direction:row;align-items:center;gap:10px;min-height:44px;font-weight:400}
-  .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;width:100%}
-  .buttons{display:flex;flex-wrap:wrap;gap:12px}
-  progress{width:100%;max-width:520px}
-  summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+  .model{display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding-top:12px;border-top:1px solid var(--ln)}
+  .form{display:flex;flex-direction:column;gap:9px;padding-top:4px;max-width:460px}
+  label{display:flex;flex-direction:column;gap:4px;font-weight:500}
+  .radio{flex-direction:row;align-items:center;gap:8px;min-height:var(--ctl-s);font-weight:400}
+  .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;width:100%}
+  progress{width:100%;max-width:460px;height:4px;accent-color:var(--ac)}
 </style>

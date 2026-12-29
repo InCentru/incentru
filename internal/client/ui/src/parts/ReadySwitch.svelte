@@ -55,9 +55,8 @@
 </div>
 
 <style>
-  .ready{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:18px 20px;background:var(--surface);border:1px solid var(--border);border-radius:14px}
-  .words{display:flex;flex-direction:column;gap:4px;min-width:0}
-  .what{font-size:16px;font-weight:500}
-  .note{font-size:14px;line-height:1.45;color:var(--text-2)}
-  a{color:inherit;text-underline-offset:3px}
+  .ready{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:var(--row);padding:6px 0;border-block:1px solid var(--ln)}
+  .words{display:flex;flex-direction:column;min-width:0}
+  .what{font-weight:500}
+  .note{font-size:var(--f-2);color:var(--t2)}
 </style>

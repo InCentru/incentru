@@ -111,13 +111,13 @@
 </div>
 
 <style>
-  .detail{display:flex;flex-direction:column;gap:8px;align-items:flex-start;max-width:640px}
-  .label{font-size:16px;font-weight:500}
-  .tag{color:var(--text-2);font-weight:400}
-  .kind{max-width:320px}
-  .days{display:flex;align-items:center;gap:12px}
-  .days .in{width:110px}
-  .ask{color:var(--text-2);font-size:14px}
+  .detail{display:flex;flex-direction:column;gap:4px;align-items:flex-start;max-width:460px}
+  .label{font-weight:500}
+  .tag{color:var(--t2);font-weight:400}
+  .kind{max-width:280px}
+  .days{display:flex;align-items:center;gap:8px}
+  .days .in{width:80px}
+  .ask{color:var(--t2);font-size:var(--f-2)}
   /* The detail's name stands above already. */
   .value{width:100%}
   .value :global(.field > label){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

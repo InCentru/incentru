@@ -84,17 +84,15 @@
   }
 </script>
 
-<PageHeader title={t("Routines")} line={t("Routines run by themselves: on a schedule, or when something changes in a system. A routine that changes something asks you first, unless you tell it not to.")} />
+<PageHeader title={t("Routines")} line={t("Routines run by themselves: on a schedule, or when something changes in a system. A routine that changes something asks you first, unless you tell it not to.")}>
+  <Button onclick={toReady}>{t("Ready-made routines")}</Button>
+  <Button kind="primary" href={to("routine", "new")}>{t("New routine")}</Button>
+</PageHeader>
 
 {#if error}<ErrorBox text={error} />{/if}
 
-<div class="buttons">
-  <Button kind="primary" size="large" href={to("routine", "new")}>{t("New routine")}</Button>
-  <Button onclick={toReady}>{t("Ready-made routines")}</Button>
-</div>
-
 {#if routines.length}
-  <ul class="list" aria-label={t("Your routines")}>
+  <ul class="lines" aria-label={t("Your routines")}>
     {#each routines as r (r.id)}
       <li>
         <a class="about" href={to("routine", r.id)}>
@@ -112,7 +110,7 @@
 {/if}
 
 <Section id="ready" title={t("Ready-made routines")}>
-  <ul class="list">
+  <ul class="lines">
     {#each ready as r (r.key)}
       <li class:off={!r.available}>
         <div class="about">
@@ -153,17 +151,14 @@
 <p class="quiet">{t("Routines run while incentru runs on this computer.")} <a href={to("server")}>{t("Run them day and night on a server")}</a></p>
 
 <style>
-  .list{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .list > li{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;padding:18px 24px}
-  .list > li + li{border-top:1px solid var(--border)}
-  .off .about{opacity:.6}
-  .about{flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:4px;color:var(--text);text-decoration:none;overflow-wrap:anywhere}
+  .off .about span{color:var(--t3)}
+  .off .about{color:var(--t3)}
+  .about{flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:1px;padding:3px 0;color:var(--t1);text-decoration:none;overflow-wrap:anywhere}
   a.about:hover strong{text-decoration:underline}
-  strong{font-size:17px;font-weight:600}
-  .about span{color:var(--text-2);font-size:15px}
-  .last,.problem{display:flex;align-items:center;gap:8px}
-  .switch{display:flex;align-items:center;gap:12px;min-height:48px}
-  .turn-on{flex:1 1 100%;display:flex;flex-direction:column;gap:16px;padding:18px 20px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2)}
-  .field{display:flex;flex-direction:column;gap:8px;max-width:480px}
+  .about span{color:var(--t2);font-size:var(--f-2)}
+  .last,.problem{display:flex;align-items:center;gap:7px}
+  .switch{display:flex;align-items:center;gap:8px;min-height:var(--ctl)}
+  .turn-on{flex:1 1 100%;display:flex;flex-direction:column;gap:10px;max-width:480px;padding:6px 0 10px;animation:ic-in var(--in) var(--ease) both}
+  .field{display:flex;flex-direction:column;gap:4px}
   label{font-weight:500}
 </style>

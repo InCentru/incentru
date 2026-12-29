@@ -32,5 +32,5 @@
 {/if}
 
 <style>
-  .tasks{display:flex;flex-wrap:wrap;gap:12px}
+  .tasks{display:flex;flex-wrap:wrap;gap:8px}
 </style>

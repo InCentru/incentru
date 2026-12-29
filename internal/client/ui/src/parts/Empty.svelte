@@ -11,15 +11,14 @@
 </script>
 
 <div class="empty">
-  <IconBox name={icon} />
-  <h2>{title}</h2>
+  <h2><IconBox name={icon} />{title}</h2>
   {#if children}<p>{@render children()}</p>{/if}
   {#if buttons}<div class="buttons">{@render buttons()}</div>{/if}
 </div>
 
 <style>
-  .empty{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:32px;border:1px dashed var(--border-strong);border-radius:16px}
-  h2{font-size:20px;font-weight:600}
-  p{max-width:60ch;color:var(--text-2)}
-  .buttons{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+  .empty{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:4px 0}
+  h2{display:flex;align-items:center;gap:9px}
+  p{max-width:62ch;color:var(--t2)}
+  .buttons{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 </style>

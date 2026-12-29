@@ -12,7 +12,6 @@
   import Chip from "../parts/Chip.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
-  import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
@@ -148,7 +147,6 @@
   const day = (iso: string) => new Date(iso).toLocaleDateString(locale(), { dateStyle: "long" });
 </script>
 
-<a class="back" href="#reviews"><Icon name="back" size={18} />{t("Access reviews")}</a>
 {#if error}<ErrorBox text={error} />{/if}
 
 {#if view}
@@ -174,7 +172,7 @@
         {#if view.by_hand.length}
           <h3>{t("Do this by hand")}</h3>
           <p class="quiet">{t("incentru has no task that takes accounts away in these systems. Tick each one when you have done it.")}</p>
-          <ul class="hand">
+          <ul class="hand lines one">
             {#each view.by_hand as h (h.account)}
               <li><label><input type="checkbox" checked={h.done} onchange={(e) => byHand(h.account, e.currentTarget.checked)}><span>{h.name} · {h.system}{#if h.login && h.login !== h.name}<span class="quiet">{h.login}</span>{/if}</span></label></li>
             {/each}
@@ -206,7 +204,7 @@
   </div>
 
   {#if view.rows.length}
-    <ul class="people">
+    <ul class="people lines">
       {#each view.rows as row (row.id)}
         <li>
           <div class="who">
@@ -256,27 +254,20 @@
 {/if}
 
 <style>
-  .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;color:var(--text-2);font-size:15px;text-decoration:none}
-  .back:hover{color:var(--text)}
-  h2{font-size:20px;font-weight:600}
-  h3{font-size:17px;font-weight:600}
-  .quiet{color:var(--text-2);font-size:14px;font-weight:400;overflow-wrap:anywhere}
-  .state{display:flex;align-items:center;gap:8px;font-size:15px}
-  .tools{display:flex;flex-direction:column;gap:14px}
-  .chips,.narrow,.buttons,.marks{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
-  .marks{gap:8px}
+  .who strong,.facts b{font-weight:500}
+  .quiet{color:var(--t2);font-size:var(--f-2);font-weight:400;overflow-wrap:anywhere}
+  .state{display:flex;align-items:center;gap:6px}
+  .tools{display:flex;flex-direction:column;gap:8px}
+  .chips,.narrow,.buttons,.marks{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+  .marks{gap:6px}
   .narrow input{flex:1 1 260px;max-width:420px}
-  ul{margin:0;padding:0;list-style:none}
-  .people{border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .people > li{display:grid;grid-template-columns:minmax(200px,1fr) 2.4fr;gap:12px 24px;padding:16px 20px}
-  .people > li + li{border-top:1px solid var(--border)}
+  .people > li{display:grid;grid-template-columns:minmax(180px,1fr) 2.4fr;align-items:start;gap:6px 16px;padding-block:8px}
   .who,.facts{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
-  .accounts{display:flex;flex-direction:column;gap:14px}
-  .account{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 20px}
+  .accounts{display:flex;flex-direction:column;gap:7px}
+  .account{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:6px 14px}
   .facts{flex:1 1 220px}
-  .hand{display:flex;flex-direction:column}
-  .hand label{display:flex;align-items:center;gap:12px;min-height:48px}
+  .hand label{display:flex;align-items:center;gap:8px;min-height:var(--ctl)}
   .hand .quiet{display:block}
-  .by{display:flex;flex-direction:column;gap:6px;max-width:420px;font-weight:500}
-  @media (max-width:640px){.people > li{grid-template-columns:1fr;padding:16px 18px}}
+  .by{display:flex;flex-direction:column;gap:4px;max-width:420px;font-weight:500}
+  @media (max-width:640px){.people > li{grid-template-columns:1fr}}
 </style>

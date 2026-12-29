@@ -13,6 +13,7 @@
   import type { ConnectionDetail, ConnectorInfo, Integrations, TestResult } from "../lib/systemtypes";
   import type { Connection, ReadyRoutine, RoutineRun, RoutineSummary, TaskSummary } from "../lib/types";
   import PrivacyRecord from "../parts/PrivacyRecord.svelte";
+  import Slab from "../parts/Slab.svelte";
   import Suggestions from "../parts/Suggestions.svelte";
   import Button from "../parts/Button.svelte";
   import ConnectOne from "../parts/ConnectOne.svelte";
@@ -285,9 +286,10 @@
           <p>{t("Find people, fix accounts and get told when something needs you. Your sign-ins and data stay on this computer. Use it with an AI tool if you like; it works without one.")}</p>
         </div>
         <div class="choices">
-          <button type="button" class="choice main" onclick={() => go(1)}>
-            <span class="name">{t("Quick start")}</span><span class="hint">{t("3 questions, about 2 minutes. You can change everything later.")}</span>
-          </button>
+          <div class="choice first">
+            <span class="about"><span class="name">{t("3 questions, about 2 minutes.")}</span><span class="hint">{t("You can change everything later.")}</span></span>
+            <Button kind="primary" onclick={() => go(1)}>{t("Quick start")}</Button>
+          </div>
           <button type="button" class="choice" disabled={!!busy} onclick={madeUp}>
             <span class="name">{busy === "company" ? t("Working…") : t("Try it on a made-up company first")}</span><span class="hint">{t("Invented people, tickets, laptops, a chat, files, a website and a shop. Nothing real is touched.")}</span>
           </button>
@@ -305,7 +307,7 @@
         <form class="ask" onsubmit={lookAt}>
           <label for="quick-address">{t("Have a website or a system with an address? Type it, and incentru says what is there.")}</label>
           <div>
-            <input id="quick-address" type="text" inputmode="url" bind:value={typed} oninput={() => (looked = "")} placeholder={t("example.org")} autocomplete="off" autocapitalize="off" spellcheck="false" />
+            <input id="quick-address" class="in" type="text" inputmode="url" bind:value={typed} oninput={() => (looked = "")} placeholder={t("example.org")} autocomplete="off" autocapitalize="off" spellcheck="false" />
             <Button type="submit" disabled={!looksLikeAddress(typed)}>{t("See what is there")}</Button>
           </div>
         </form>
@@ -318,8 +320,8 @@
           {/each}
         </div>
         <div class="nav">
-          <Button size="large" onclick={back}>{t("Back")}</Button>
-          <Button kind="primary" size="large" onclick={next}>{s.picked.length || s.added.length ? t("Next") : t("Skip for now")}</Button>
+          <Button onclick={back}>{t("Back")}</Button>
+          <Button kind="primary" onclick={next}>{s.picked.length || s.added.length ? t("Next") : t("Skip for now")}</Button>
         </div>
       </section>
     {:else if s.step === 2}
@@ -340,7 +342,7 @@
           </div>
           {#if s.signed[here.kind.key]}
             <div class="said" role="status">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+              <Slab state="done" />
               <span>{s.signed[here.kind.key]}</span>
             </div>
           {:else}
@@ -356,7 +358,7 @@
             {:else if offer}
               <div class="bring">
                 <p><strong>{offer.name || offer.key}</strong>{#if offer.description}<span class="dim">{offer.description}</span>{/if}</p>
-                <Button kind="primary" size="large" disabled={!!busy} onclick={() => bring(offer)}>{busy === "bring" ? t("Working…") : t("Set up")}</Button>
+                <Button kind="primary" disabled={!!busy} onclick={() => bring(offer)}>{busy === "bring" ? t("Working…") : t("Set up")}</Button>
               </div>
             {/if}
           {/if}
@@ -369,11 +371,11 @@
             <h1>{t("Add your other systems")}</h1>
             <p>{t("Pick them from all the systems incentru can connect. You can do it now or later from Systems.")}</p>
           </div>
-          <Button size="large" href="#connect">{t("Add a system")}</Button>
+          <Button href="#connect">{t("Add a system")}</Button>
         {/if}
         <div class="nav">
-          <Button size="large" onclick={back}>{t("Back")}</Button>
-          <Button kind={here && !s.signed[here.kind.key] ? "secondary" : "primary"} size="large" onclick={next}>{here && !s.signed[here.kind.key] ? t("Skip for now") : t("Next")}</Button>
+          <Button onclick={back}>{t("Back")}</Button>
+          <Button kind={here && !s.signed[here.kind.key] ? "secondary" : "primary"} onclick={next}>{here && !s.signed[here.kind.key] ? t("Skip for now") : t("Next")}</Button>
         </div>
       </section>
     {:else if s.step === 3}
@@ -394,8 +396,8 @@
           <PrivacyRecord example={{ name: "Mei", status: "open" }} masked={{ name: "[name 1]", status: "[value 1]" }} />
         {/if}
         <div class="nav">
-          <Button size="large" onclick={back}>{t("Back")}</Button>
-          <Button kind="primary" size="large" disabled={!!busy} onclick={finish}>{busy === "finish" ? t("Working…") : t("Finish")}</Button>
+          <Button onclick={back}>{t("Back")}</Button>
+          <Button kind="primary" disabled={!!busy} onclick={finish}>{busy === "finish" ? t("Working…") : t("Finish")}</Button>
         </div>
       </section>
     {:else}
@@ -413,7 +415,7 @@
           <ul class="added" aria-label={t("Systems you added")}>
             {#each cards as c (c.name)}
               <li>
-                <Mark url={c.logo} label={c.name} size={48} />
+                <Mark url={c.logo} label={c.name} />
                 <div>
                   <h2>{c.name}</h2>
                   <ul>
@@ -426,18 +428,18 @@
         {/if}
         {#if !checking && found.length}
           <ul class="found">
-            {#each found as line, i (i)}<li><span class="dot" aria-hidden="true"></span>{line}</li>{/each}
+            {#each found as line, i (i)}<li><Dot state="warn" />{line}</li>{/each}
           </ul>
         {/if}
         {#if website && !checking}<SiteDown several={websites > 1} />{/if}
         <div class="end">
-          {#if first}<Button kind="primary" size="large" href={newCheckUp(first)} onclick={done}>{t("See what to fix")}</Button>{/if}
-          <Button kind={first ? "secondary" : "primary"} size="large" href="#home" onclick={done}>{t("Open incentru")}</Button>
+          {#if first}<Button kind="primary" href={newCheckUp(first)} onclick={done}>{t("See what to fix")}</Button>{/if}
+          <Button kind={first ? "secondary" : "primary"} href="#home" onclick={done}>{t("Open incentru")}</Button>
           {#if cards.length && !checking}
-            {#each todo as k (k.id)}<Button size="large" href={to("task", k.id)} onclick={done}>{k.title}</Button>{/each}
-            <Button size="large" href="#connect" onclick={done}>{t("Add another system")}</Button>
+            {#each todo as k (k.id)}<Button href={to("task", k.id)} onclick={done}>{k.title}</Button>{/each}
+            <Button href="#connect" onclick={done}>{t("Add another system")}</Button>
           {/if}
-          {#if s.ai === OTHER_AI}<Button size="large" href="#ai-tools" onclick={done}>{t("Add incentru to your AI tool")}</Button>{/if}
+          {#if s.ai === OTHER_AI}<Button href="#ai-tools" onclick={done}>{t("Add incentru to your AI tool")}</Button>{/if}
         </div>
       </section>
     {/if}
@@ -446,54 +448,45 @@
 </div>
 
 <style>
-  .page{min-height:100vh;box-sizing:border-box;padding:48px 24px;display:flex;justify-content:center}
-  .column{width:100%;max-width:780px;display:flex;flex-direction:column;gap:30px}
-  .top{display:flex;align-items:center;justify-content:space-between;gap:16px}
-  .brand{display:flex;align-items:center;gap:12px;font-size:18px;font-weight:600}
-  .count{font-size:15px;color:var(--text-2)}
-  section{display:flex;flex-direction:column;gap:22px}
-  .words{display:flex;flex-direction:column;gap:8px}
-  h1{margin:0;font-size:32px;line-height:1.2;font-weight:600}
-  h1.big{font-size:40px;line-height:1.15}
-  .words p{margin:0;font-size:17px;line-height:1.5;color:var(--text-2)}
-  .guide{align-self:flex-start;font-size:15px;color:var(--text-2)}
-  .choices{display:flex;flex-direction:column;gap:12px}
-  .choice,.tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;box-sizing:border-box;font:inherit;text-align:left;cursor:pointer;color:var(--text);text-decoration:none}
-  .choice{padding:20px 24px;border-radius:16px;border:1px solid var(--border-strong);background:var(--surface)}
-  .choice:hover{background:var(--tile-over)}
-  .choice.main{padding:22px 24px;border:0;background:var(--primary);color:var(--on-primary)}
-  .choice.main:hover{background:var(--primary-over)}
-  .choice .name{font-size:18px;font-weight:600}
-  .choice.main .name{font-size:19px}
-  .choice .hint{font-size:15px;color:var(--text-2)}
-  .choice.main .hint{color:var(--on-primary);opacity:.8}
-  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
-  .tile{min-height:84px;padding:16px 18px;border-radius:14px;background:var(--surface);border:2px solid var(--border)}
-  .tile[aria-pressed="true"],.tile[aria-checked="true"]{background:var(--surface-2);border-color:var(--text)}
-  .tile .name{font-size:17px;font-weight:600}
-  .tile .hint{font-size:14px;color:var(--text-2)}
-  .ask{display:flex;flex-direction:column;gap:10px;font-size:15px;color:var(--text-2)}
-  .ask div{display:flex;flex-wrap:wrap;gap:12px}
-  .ask input{flex:1 1 280px;min-width:0;box-sizing:border-box;height:52px;padding:0 16px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface-2);color:var(--text);font:inherit;font-size:17px}
-  .which{display:flex;flex-wrap:wrap;gap:10px}
-  .tile.small{min-height:52px;justify-content:center;padding:10px 18px}
-  .nav{display:flex;justify-content:space-between;gap:12px}
-  .said{display:flex;align-items:center;gap:14px;padding:18px 20px;background:var(--surface);border:1px solid var(--border);border-radius:14px;font-size:17px}
-  .dim{margin:0;font-size:15px;color:var(--text-2)}
+  .page{display:flex;justify-content:center;min-height:100vh;padding:9vh var(--gut) 40px}
+  .column{width:100%;max-width:620px;display:flex;flex-direction:column;gap:24px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:600}
+  .count{color:var(--t3);font-size:var(--f-2)}
+  section{display:flex;flex-direction:column;gap:16px;animation:ic-in var(--in) var(--ease) both}
+  .words{display:flex;flex-direction:column;gap:5px}
+  h1{font-size:var(--f-k);line-height:1.25;font-weight:600}
+  .words p{color:var(--t2)}
+  .guide{align-self:flex-start}
+  .choices,.tiles{display:flex;flex-direction:column;border-top:1px solid var(--ln)}
+  .choice,.tile{display:flex;flex-direction:column;justify-content:center;gap:1px;width:100%;min-height:56px;padding:8px 10px;border:0;border-bottom:1px solid var(--ln);background:none;color:var(--t1);text-align:left;text-decoration:none;cursor:pointer;transition:background var(--fast)}
+  .choice:hover,.tile:hover{background:var(--hov)}
+  .choice.first{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;background:none;cursor:auto}
+  .about{display:flex;flex-direction:column;gap:1px;min-width:0}
+  .name{font-weight:500}
+  .hint{color:var(--t2);font-size:var(--f-2)}
+  .tile{position:relative;padding-right:36px}
+  .tile[aria-pressed="true"],.tile[aria-checked="true"]{background:var(--sel)}
+  .tile[aria-pressed="true"]::after,.tile[aria-checked="true"]::after{content:"";position:absolute;right:13px;top:50%;width:10px;height:5px;margin-top:-5px;border:solid var(--acl);border-width:0 0 2px 2px;rotate:-45deg}
+  .ask{display:flex;flex-direction:column;gap:6px;color:var(--t2)}
+  .ask div{display:flex;flex-wrap:wrap;gap:6px}
+  .ask input{flex:1 1 280px;min-width:0}
+  .which{display:flex;flex-wrap:wrap;gap:4px}
+  .tile.small{width:auto;min-height:var(--ctl);border:0;border-radius:var(--r);background:var(--btn);padding:4px 11px}
+  .tile.small[aria-pressed="true"]{background:var(--sel);color:var(--acl)}
+  .tile.small::after{display:none}
+  .nav{display:flex;justify-content:space-between;gap:8px}
+  .said{display:flex;align-items:center;gap:9px}
+  .dim{color:var(--t2)}
   .dim:empty{display:none}
-  .found{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
-  .found li{display:flex;align-items:center;gap:14px;padding:18px 20px;background:var(--surface);border:1px solid var(--border);border-radius:14px;font-size:17px}
-  .added,.added ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-  .added{gap:12px}
-  .added > li{display:flex;gap:18px;padding:20px;background:var(--surface);border:1px solid var(--border);border-radius:14px}
-  .added > li > div{min-width:0;display:flex;flex-direction:column;gap:10px}
-  .added h2{margin:0;font-size:18px;font-weight:600;overflow-wrap:anywhere}
-  .added ul{gap:8px}
-  .added ul li{display:flex;align-items:baseline;gap:12px;font-size:16px;line-height:1.4;overflow-wrap:anywhere}
-  .added .fix{display:block;font-size:15px;color:var(--text-2)}
-  .bring{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:20px 24px;background:var(--surface);border:1px solid var(--border);border-radius:14px}
-  .bring p{margin:0;flex:1 1 320px;display:flex;flex-direction:column;gap:4px;font-size:17px}
-  .dot{width:10px;height:10px;border-radius:50%;background:var(--warn);flex:none}
-  .end{display:flex;flex-wrap:wrap;gap:12px}
-  @media (max-width:640px){.page{padding:24px 16px} h1{font-size:26px} h1.big{font-size:30px}}
+  .found,.added,.added ul{display:flex;flex-direction:column;gap:7px}
+  .found li,.added ul li{display:flex;align-items:baseline;gap:8px;overflow-wrap:anywhere}
+  .added > li{display:flex;gap:11px;padding:9px 0;border-top:1px solid var(--ln)}
+  .added > li > div{min-width:0;display:flex;flex-direction:column;gap:5px}
+  .added h2{overflow-wrap:anywhere}
+  .added .fix{display:block;color:var(--t2)}
+  .bring{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+  .bring p{flex:1 1 320px;display:flex;flex-direction:column}
+  .end{display:flex;flex-wrap:wrap;gap:6px}
+  @media (max-width:640px){.page{padding-top:24px}}
 </style>

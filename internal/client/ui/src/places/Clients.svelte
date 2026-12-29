@@ -39,15 +39,13 @@
   const line = (c: Customer) => [tn(c.systems.length, "{n} system", "{n} systems"), c.emails.length ? t("Reports go to {list}", { list: c.emails.join(", ") }) : ""].filter(Boolean).join(" · ");
 </script>
 
-<PageHeader title={t("Clients")} line={t("Who you look after systems for. AI tools are not told who they are.")}>
-  <Button href="#systems">{t("Back to systems")}</Button>
-</PageHeader>
+<PageHeader title={t("Clients")} line={t("Who you look after systems for. AI tools are not told who they are.")} />
 
 {#if error}<ErrorBox text={error} />{/if}
 {#if list?.length}
-  <ul class="rows">
+  <ul class="rows lines one">
     {#each list as c (c.id)}
-      <li><a href={to("client", c.id)}><span class="name">{c.name}</span><span class="line">{line(c)}</span></a></li>
+      <li><a class="whole" href={to("client", c.id)}><span class="name">{c.name}</span><span class="line">{line(c)}</span></a></li>
     {/each}
   </ul>
 {:else if list}
@@ -61,18 +59,14 @@
     <span class="label">{t("Add a client")}</span>
     <input class="in" bind:value={name} maxlength="80" placeholder={t("Such as Example Org")} autocomplete="off" />
   </label>
-  <Button kind="primary" size="large" type="submit" disabled={busy || !name.trim()}>{busy ? t("Working…") : t("Add")}</Button>
+  <Button kind="primary" type="submit" disabled={busy || !name.trim()}>{busy ? t("Working…") : t("Add")}</Button>
 </form>
 {#if problem}<ErrorBox text={problem} />{/if}
 
 <style>
-  .rows{border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .rows li + li{border-top:1px solid var(--border)}
-  .rows a{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:64px;padding:10px 24px;text-decoration:none}
-  .rows a:hover{background:var(--tile-over)}
-  .name{font-weight:500;overflow-wrap:anywhere}
-  .line{font-size:15px;color:var(--text-2);overflow-wrap:anywhere}
-  .add{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
-  .field{flex:1 1 280px;max-width:480px;display:flex;flex-direction:column;gap:8px}
+  .name{flex:0 1 320px;overflow-wrap:anywhere}
+  .line{color:var(--t2);overflow-wrap:anywhere}
+  .add{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
+  .field{flex:1 1 240px;max-width:360px;display:flex;flex-direction:column;gap:4px}
   .label{font-weight:500}
 </style>

@@ -12,7 +12,8 @@
   } from "../places/privacy.svelte";
   import Caution from "./PrivacyCaution.svelte";
   import Fields from "./PrivacyFields.svelte";
-  import PrivacySeg from "./PrivacySeg.svelte";
+  import Button from "./Button.svelte";
+  import Seg from "./Seg.svelte";
 
   let { arg, field }: { arg: string; field?: string } = $props();
 
@@ -102,10 +103,10 @@
     {#each guides as g}<a href={g.url} target="_blank" rel="noopener noreferrer">{g.title}</a>{/each}
   {:else}
     <p class="quiet">{t("Choose what the AI may see from each system. Passwords and keys are never sent, and neither are values shaped like keys, access codes or webhook addresses, whatever field holds them.")}</p>
-    <div class="pick" role="group" aria-label={t("System")}>
+    <div class="pick lines one" role="group" aria-label={t("System")}>
       {#each p.systems as c (c.name)}
         {@const n = reviewCount(c.name)}
-        <button type="button" aria-pressed={c.name === p.sel} title={c.connector_name || c.connector} onclick={() => pick(c.name)}>
+        <button type="button" class="whole" aria-pressed={c.name === p.sel} title={c.connector_name || c.connector} onclick={() => pick(c.name)}>
           {c.name} · {visibility(c.name)}{#if n}<span class="tag">{t("{n} to review", { n })}</span>{/if}
         </button>
       {/each}
@@ -127,7 +128,7 @@
             {:else if Object.keys(rec.why || {}).length}{t("Recommended for {system}: {preset}, with changes for this kind of system.", { system: who, preset: presetTitle(rec.preset) })}
             {:else}{t("Recommended for {system}: {preset}.", { system: who, preset: presetTitle(rec.preset) })}{/if}
           </span>
-          {#if !inForce}<button type="button" class="small" onclick={useRecommended}>{t("Use the recommended settings")}</button>{/if}
+          {#if !inForce}<Button size="small" onclick={useRecommended}>{t("Use the recommended settings")}</Button>{/if}
         </div>
       {/if}
       {#each RULED as cls (cls)}
@@ -135,7 +136,7 @@
         {@const rule = classRuleOn(cls, p.sel)}
         <div class="rule">
           <div class="who"><span>{info.title}</span><span class="quiet">{why(cls, rule, info.why)}</span></div>
-          <PrivacySeg options={options(cls, rule)} value={rule} label={t("{kind} on {system}", { kind: info.title, system: p.sel })} onpick={(r) => setClass(cls, r)} />
+          <Seg options={options(cls, rule)} value={rule} label={t("{kind} on {system}", { kind: info.title, system: p.sel })} onpick={(r) => setClass(cls, r)} />
         </div>
         {#if cls === "text" && loose(rule)}<Caution />{/if}
       {/each}
@@ -156,7 +157,7 @@
               <span class="quiet">{ctl.help || ctl.fields.join(", ")}</span>
               {#if ctl.default}<span class="quiet">{t("Recommended: {rule}.", { rule: ruleLabel(ctl.default).toLowerCase() })}</span>{/if}
             </div>
-            <PrivacySeg
+            <Seg
               options={[...ctl.rules.map((r) => ({ value: r, label: ruleLabel(r) })), { value: "each", label: t("Each field") }]}
               value={cur} label={ctl.title} onpick={(r) => setControl(ctl, r)} />
           </div>
@@ -171,19 +172,12 @@
 </section>
 
 <style>
-  .panel{display:flex;flex-direction:column;gap:16px;padding:20px 24px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  h2{font-size:20px;font-weight:600}
-  h3{font-size:17px;font-weight:600}
-  .quiet{color:var(--text-2);font-size:15px}
-  .pick{display:flex;flex-direction:column;gap:8px}
-  .pick button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 16px;border:1px solid var(--border-strong);border-radius:12px;background:transparent;font-size:15px;cursor:pointer}
-  .pick button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary);font-weight:600}
-  .tag{padding:2px 8px;border:1px solid currentColor;border-radius:8px;font-size:13px}
-  .block{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding-top:16px;border-top:1px solid var(--border)}
-  .rule{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;width:100%}
-  .who{display:flex;flex-direction:column;gap:4px;flex:1 1 260px;min-width:0}
-  .line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
-  .small{min-height:44px;padding:4px 14px;border:1px solid var(--border-strong);border-radius:10px;background:transparent;font-size:15px;cursor:pointer}
-  .small:hover{background:var(--surface-2)}
-  .never{color:var(--text-2)}
+  .block > .in{max-width:460px}
+  .pick button[aria-pressed="true"]{background:var(--sel)}
+  .tag{margin-left:auto;color:var(--wa);font-size:var(--f-2);white-space:nowrap}
+  .block{display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding-top:12px}
+  .rule{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px;width:100%;min-height:var(--row);padding:5px 0;border-top:1px solid var(--ln)}
+  .who{display:flex;flex-direction:column;flex:1 1 220px;min-width:0}
+  .line{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+  .never{color:var(--t2)}
 </style>

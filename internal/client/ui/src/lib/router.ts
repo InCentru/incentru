@@ -76,6 +76,16 @@ export const PARTS: Partial<Record<Place, { name: string; label: string }[]>> = 
   ],
 };
 
+/** UP is the screen above another one, which its bar leads back to. */
+export const UP: Record<string, string> = {
+  reviews: "people", review: "reviews", person: "find", thing: "find", copy: "home",
+  task: "tasks", run: "tasks", "task-list": "tasks", list: "activity", "own-task": "tasks", "open-task": "tasks",
+  checkups: "tasks", checkup: "checkups", routine: "routines", approvals: "activity", sessions: "activity",
+  connections: "systems", connect: "systems", "add-sites": "systems", clients: "systems", client: "clients",
+  health: "settings", privacy: "settings", "ai-tools": "settings", data: "settings", server: "settings", cloud: "settings",
+  safety: "settings", notifications: "settings",
+};
+
 export interface Route {
   name: string;
   arg: string | null;

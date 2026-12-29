@@ -66,7 +66,7 @@ const [demoLink, freshLink, dir] = process.argv.slice(2);
       await page.locator("button.tile", { hasText: tile }).click();
       await page.getByRole("button", { name: "Next", exact: true }).click();
       const bring = page.getByRole("button", { name: "Set up", exact: true });
-      const form = page.getByRole("button", { name: /^Add / });
+      const form = page.getByRole("button", { name: /^(Add|Sign in with) / }).first();
       await bring.or(form).first().waitFor();
       if (await bring.count()) await bring.click();
       await form.waitFor();
@@ -85,7 +85,7 @@ const [demoLink, freshLink, dir] = process.argv.slice(2);
       shot(fresh, "office-google-connect", "start/quick", quick("Google Workspace")),
       shot(fresh, "office-microsoft-connect", "start/quick", quick("Microsoft 365")),
       shot(fresh, "helpdesk-connect", "start/quick", quick("A helpdesk")),
-      shot(fresh, "site-connect", "connect/wordpress", async (page) => button(page, "Add WordPress")),
+      shot(fresh, "site-connect", "connect/wordpress", async (page) => button(page, /^(Add|Sign in with) WordPress/)),
     ];
     const checkUps = [
       shot(demo, "site-check-up", "checkups", checkUp("website")),

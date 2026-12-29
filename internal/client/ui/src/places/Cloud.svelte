@@ -14,8 +14,8 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Facts from "../parts/Facts.svelte";
   import HereOnly from "../parts/HereOnly.svelte";
+  import Seg from "../parts/Seg.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
-  import ToSettings from "../parts/ToSettings.svelte";
 
   interface Cloud {
     enrolled: boolean; org_id?: string; agent_id?: string; agent_name?: string; control_plane?: string;
@@ -95,7 +95,6 @@
   );
 </script>
 
-<ToSettings />
 <PageHeader title={t("InCentru Cloud")} line={t("For organisations: shared approvals, many servers, one record of everything.")} />
 
 {#if onServer()}
@@ -131,14 +130,11 @@
             <h2 id="stay">{t("Stay connected")}</h2>
             <p class="quiet">{t("Keeps incentru running in the background after every sign-in, so your organisation can reach this computer.")}</p>
           </div>
-          <div class="seg" role="group" aria-label={t("Stay connected")}>
-            <button type="button" aria-pressed={node.on} disabled={!!node.problem || !!busy} onclick={() => stay(true)}>{t("On")}</button>
-            <button type="button" aria-pressed={!node.on} disabled={!!node.problem || !!busy} onclick={() => stay(false)}>{t("Off")}</button>
-          </div>
+          <Seg label={t("Stay connected")} value={node.on ? "on" : "off"} options={[["on", t("On")], ["off", t("Off")]].map(([value, label]) => ({ value: value!, label: label!, disabled: !!node!.problem || !!busy }))} onpick={(v) => stay(v === "on")} />
         </div>
         <p class="quiet">{node.status}</p>
         {#if node.problem}<p class="quiet">{node.problem}</p>{/if}
-        {#if node.command}<details><summary>{t("Details")}</summary><pre>{node.command}</pre></details>{/if}
+        {#if node.command}<details class="fold"><summary>{t("Details")}</summary><pre>{node.command}</pre></details>{/if}
       </section>
     {/if}
   {:else}
@@ -178,20 +174,13 @@
 {/if}
 
 <style>
-  .panel{display:flex;flex-direction:column;align-items:flex-start;gap:16px;max-width:760px;padding:20px 24px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .panel p{margin:0;max-width:65ch}
+  .panel{align-items:flex-start;max-width:760px}
+  .panel p{max-width:75ch}
   .panel :global(dl){width:100%}
-  h2{font-size:20px;font-weight:600}
-  .quiet{color:var(--text-2);font-size:15px}
-  ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
-  .field{display:flex;flex-direction:column;gap:8px;width:100%;max-width:480px;font-weight:500}
+  ul{padding-left:14px;list-style:disc;display:flex;flex-direction:column;gap:3px}
+  .field{display:flex;flex-direction:column;gap:4px;width:100%;max-width:460px;font-weight:500}
   .field .quiet{font-weight:400}
-  .buttons{display:flex;flex-wrap:wrap;gap:12px}
-  .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px;width:100%}
-  .about{flex:1 1 320px;display:flex;flex-direction:column;gap:6px}
-  .seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:12px;overflow:hidden}
-  .seg button{min-height:44px;padding:0 20px;border:0;background:transparent;font:inherit;font-size:15px;cursor:pointer}
-  .seg button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary)}
-  .seg button:disabled{opacity:.55;cursor:default}
-  pre{margin:0;font-family:var(--mono);font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;width:100%}
+  .about{flex:1 1 320px;display:flex;flex-direction:column;gap:2px}
+  pre{font-size:var(--f-2);white-space:pre-wrap;overflow-wrap:anywhere}
 </style>

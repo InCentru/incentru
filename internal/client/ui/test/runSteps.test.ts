@@ -24,3 +24,14 @@ test("a waiting step shows its local run date and time even among many systems",
     await unmount(view);
   }
 });
+
+test("the slab of a step is dim until it runs, and stands out only when it needs a look", async () => {
+  const states = { pending: "dim", scheduled: "dim", skipped: "dim", running: "run", done: "done", read: "done", waiting: "wait", failed: "wait" };
+  const steps = Object.keys(states).map((state) => ({ id: state, title: state, on: true, optional: false, changes: true, can_undo: false, state, items: [] }));
+  const view = mount(RunSteps, { target: document.body, props: { systems: [{ system: "Chat", steps }] } });
+  try {
+    expect([...document.querySelectorAll(".slab")].map((s) => s.classList[1])).toEqual(Object.values(states));
+  } finally {
+    await unmount(view);
+  }
+});

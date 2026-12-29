@@ -143,7 +143,7 @@
   <section class="panel" aria-labelledby="ways">
     <h2 id="ways">{t("Where you hear from incentru")}</h2>
     <div class="scroll">
-      <table>
+      <table class="t">
         <thead>
           <tr><th scope="col">{t("Way")}</th><th scope="col">{t("What can't wait")}</th><th scope="col">{t("The rest")}</th><td></td></tr>
         </thead>
@@ -275,42 +275,33 @@
 {/snippet}
 
 <style>
-  .panel{display:flex;flex-direction:column;align-items:flex-start;gap:16px;max-width:760px;padding:20px 24px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .panel p{max-width:65ch;margin:0}
-  h2{font-size:20px;font-weight:600}
-  h3{font-size:17px;font-weight:600}
-  .quiet{color:var(--text-2);font-size:15px}
-  .scroll{width:100%;overflow-x:auto}
-  table{width:100%;border-collapse:collapse}
-  thead th{padding:0 12px 8px 0;font-size:14px;font-weight:500;color:var(--text-2);text-align:left}
-  tbody tr{border-top:1px solid var(--border)}
-  tbody th{padding:14px 12px 14px 0;font-size:16px;font-weight:500;text-align:left;overflow-wrap:anywhere}
-  tbody th span{display:block;margin-top:2px;font-weight:400}
-  td{padding:8px 12px 8px 0}
-  input[type="checkbox"]{width:22px;height:22px}
-  .box{display:inline-flex;align-items:center;gap:10px;min-height:44px}
+  .panel{align-items:flex-start;max-width:760px}
+  .panel p{max-width:75ch}
+  .scroll{width:100%}
+  tbody th{font-weight:500;overflow-wrap:anywhere}
+  tbody th span{display:block;font-weight:400}
+  .box{display:inline-flex;align-items:center;gap:7px;min-height:var(--ctl-s)}
   .box span{display:none}
-  .bad{color:var(--bad);font-size:15px}
+  .bad{color:var(--ba)}
   .acts{padding-right:0;text-align:right;white-space:nowrap}
-  .buttons{display:flex;flex-wrap:wrap;gap:12px}
-  .add{display:flex;flex-direction:column;gap:16px;width:100%}
-  .field{display:flex;flex-direction:column;gap:6px;width:100%;max-width:480px}
-  .line{display:flex;align-items:center;gap:12px;min-height:44px}
-  .in.time{width:auto;max-width:160px}
-  .switches{display:flex;flex-direction:column;gap:12px;width:100%}
+  .add{display:flex;flex-direction:column;gap:10px;width:100%}
+  .field{display:flex;flex-direction:column;gap:4px;width:100%;max-width:460px}
+  .line{display:flex;align-items:center;gap:8px;min-height:var(--ctl-s)}
+  .in.time{width:auto;max-width:140px}
+  .switches{display:flex;flex-direction:column;width:100%}
   .switches:empty{display:none}
-  .mail{display:flex;flex-direction:column;align-items:flex-start;gap:16px;width:100%;padding-top:16px;border-top:1px solid var(--border)}
-  .phone{display:flex;flex-direction:column;gap:12px;width:100%;padding-top:16px;border-top:1px solid var(--border)}
-  ol{list-style:decimal;display:flex;flex-direction:column;gap:14px;margin:0;padding-left:22px}
-  img{display:block;margin-top:10px}
-  .url{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:8px}
-  code{font-family:var(--mono);font-size:15px;overflow-wrap:anywhere}
+  .mail{display:flex;flex-direction:column;align-items:flex-start;gap:10px;width:100%;padding-top:12px;border-top:1px solid var(--ln)}
+  .phone{display:flex;flex-direction:column;gap:8px;width:100%;padding-top:12px;border-top:1px solid var(--ln)}
+  ol{list-style:decimal;display:flex;flex-direction:column;gap:8px;padding-left:16px}
+  img{display:block;margin-top:8px}
+  .url{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}
+  code{overflow-wrap:anywhere}
   @media (max-width:640px){
     thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-    tbody tr{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px;padding:8px 0}
+    tbody tr{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;padding:6px 0}
     tbody th{flex:1 0 100%;padding-bottom:4px}
     .box span{display:inline}
     .acts{flex:1 0 100%}
-    .acts{display:flex;flex-wrap:wrap;gap:8px;white-space:normal}
+    .acts{display:flex;flex-wrap:wrap;gap:6px;white-space:normal}
   }
 </style>

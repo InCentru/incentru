@@ -424,7 +424,7 @@
         {#if problem}
           <p class="err" role="alert">{problem}</p>
           {#if problemDetail}
-            <details><summary>{t("Show details")}</summary><p class="mono">{problemDetail}</p></details>
+            <details class="fold"><summary>{t("Show details")}</summary><p class="mono">{problemDetail}</p></details>
           {/if}
         {/if}
       {/if}
@@ -495,7 +495,7 @@
 
       {#if f.help}<span class="help">{f.help}</span>{/if}
       {#if f.where}
-        <details><summary>{t("Where do I find this?")}</summary><p class="where">{f.where}</p></details>
+        <details class="fold"><summary>{t("Where do I find this?")}</summary><p class="where">{f.where}</p></details>
       {/if}
       {#if href && f.link}
         <a class="link" {href} target="_blank" rel="noopener noreferrer">{f.link.label} ↗</a>
@@ -522,7 +522,7 @@
     {@render field(f)}
   {/each}
   {#if advanced.length}
-    <details class="advanced" bind:open={advOpen}>
+    <details class="fold advanced" bind:open={advOpen}>
       <summary>{t("Advanced settings")} · {advanced.length}</summary>
       <div class="inner">
         {#each advanced as f (f.name)}
@@ -537,31 +537,24 @@
 </div>
 
 <style>
-  .form,.inner{display:grid;gap:22px}
-  .field{display:grid;gap:8px;justify-items:start}
-  .head{display:flex;align-items:baseline;gap:10px}
-  label{font-size:15px;font-weight:500}
-  .tag{font-size:13px;color:var(--text-2)}
-  .in{width:100%;box-sizing:border-box;height:48px;padding:0 14px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface-2);color:var(--text);font:inherit;font-size:16px}
-  .in:focus{border-color:var(--focus);outline:1px solid var(--focus)}
-  .in[aria-invalid="true"]{border-color:var(--bad)}
-  .in:disabled{opacity:.6}
-  .area{height:auto;min-height:110px;padding:12px 14px;font-family:var(--mono);font-size:14px;line-height:1.5;resize:vertical}
-  .help,.note{font-size:13px;color:var(--text-2);line-height:1.45}
-  .mono{font-family:var(--mono)}
-  .bad,.err{font-size:14px;color:var(--bad)}
-  .err{margin:0}
-  .switch{display:flex;align-items:center;gap:14px}
-  .kept{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0;font-size:15px}
-  .signin{display:grid;gap:10px;justify-items:start;padding:18px 20px;margin:0;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
-  .signin p{margin:0}
-  .actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
-  details{font-size:14px}
-  summary{cursor:pointer;color:var(--text-2)}
-  .where{margin:8px 0 0;font-size:14px;line-height:1.5}
-  .link{font-size:14px;color:var(--text);text-decoration:underline}
-  .advanced{padding-top:4px}
-  .advanced>summary{font-size:15px;font-weight:500;color:var(--text)}
-  .advanced .inner{margin-top:18px}
-  details .mono{margin:8px 0 0;font-size:13px;overflow-wrap:anywhere}
+  .link:hover{text-decoration:underline}
+  .form,.inner{display:grid;gap:14px}
+  .field{display:grid;gap:4px;justify-items:start}
+  .head{display:flex;align-items:baseline;gap:8px}
+  label{font-weight:500}
+  .tag{font-size:var(--f-2);color:var(--t2)}
+  .in[aria-invalid="true"]{border-color:var(--ba)}
+  .area{min-height:96px;font-family:var(--mono);font-size:var(--f-2)}
+  .help,.note{font-size:var(--f-2);color:var(--t2)}
+  .bad,.err{font-size:var(--f-2);color:var(--ba)}
+  .switch{display:flex;align-items:center;gap:9px}
+  .kept{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .signin{display:grid;gap:8px;justify-items:start}
+  .actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  details{font-size:var(--f-2)}
+  .where{margin-top:4px;font-size:var(--f-2)}
+  .link{font-size:var(--f-2);color:var(--acl);text-decoration:none}
+  .advanced{font-size:var(--f)}
+  .advanced .inner{margin-top:8px}
+  details .mono{margin-top:4px;overflow-wrap:anywhere}
 </style>

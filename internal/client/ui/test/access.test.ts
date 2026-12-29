@@ -123,7 +123,7 @@ test("the people ticked go to one task, however the list is searched", async () 
   await settle();
   box("Mia Berg").click();
   flushSync();
-  const bar = page.querySelector<HTMLElement>(".bar")!;
+  const bar = page.querySelector<HTMLElement>(".bar[role=region]")!;
   expect(bar.textContent).toContain("2 people chosen");
   expect(bar.textContent).not.toContain("For one");
   [...bar.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Someone is leaving")!.click();

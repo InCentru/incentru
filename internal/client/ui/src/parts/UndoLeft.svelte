@@ -21,6 +21,6 @@
 {/if}
 
 <style>
-  ul{display:flex;flex-direction:column;gap:8px}
-  li{display:flex;align-items:center;gap:8px}
+  ul{display:flex;flex-direction:column;gap:6px}
+  li{display:flex;align-items:baseline;gap:7px}
 </style>

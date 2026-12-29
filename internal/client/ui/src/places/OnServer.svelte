@@ -54,7 +54,7 @@
 {#if result === "unknown"}
   <PageHeader title={t("This link is for a server your app isn't paired with")} />
   <p>{t("It opens only in an app that is paired with that server. On the server, run sudo incentru server pair, then connect to it here.")}</p>
-  <div class="buttons"><Button kind="primary" size="large" href={to("server", "connect")}>{t("Connect to a server")}</Button></div>
+  <div class="buttons"><Button kind="primary" href={to("server", "connect")}>{t("Connect to a server")}</Button></div>
 {:else if result === "failed"}
   <PageHeader title={t("On a server")} />
   <ErrorBox text={error} />
@@ -63,6 +63,5 @@
 {/if}
 
 <style>
-  p{max-width:65ch;margin:0}
-  .buttons{display:flex;flex-wrap:wrap;gap:12px}
+  p{max-width:75ch}
 </style>

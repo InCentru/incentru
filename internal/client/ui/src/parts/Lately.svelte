@@ -45,7 +45,7 @@
 
 <Section id="lately" title={t("What happened lately")}>
   {#if rows.length}
-    <ul>
+    <ul class="lines one">
       {#each rows as row (row.key)}
         <li>
           <span class="what">
@@ -62,12 +62,8 @@
 </Section>
 
 <style>
-  ul{border:1px solid var(--border);border-radius:16px;overflow:hidden}
-  li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;padding:14px 20px;background:var(--surface);font-size:15px}
-  li + li{border-top:1px solid var(--border)}
-  .what{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
-  .what span,.when,p{color:var(--text-2)}
-  .what span,.when{font-size:14px}
-  a{color:inherit;text-underline-offset:3px}
-  p{font-size:15px}
+  li{justify-content:space-between}
+  .what{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
+  .what span,.when,p{color:var(--t3)}
+  .what span,.when{font-size:var(--f-2)}
 </style>

@@ -15,7 +15,6 @@
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
-  import Icon from "../parts/Icon.svelte";
   import Input from "../parts/Input.svelte";
   import ListRows from "../parts/ListRows.svelte";
   import ListRun from "../parts/ListRun.svelte";
@@ -168,7 +167,7 @@
 </script>
 
 {#snippet file(label: string, primary: boolean)}
-  <label class={["pick", { primary }]}>
+  <label class={["pickfile", { primary }]}>
     <input type="file" accept=".csv,.tsv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onchange={choose} disabled={busy} />
     <span>{label}</span>
   </label>
@@ -192,9 +191,8 @@
   <PageHeader title={form.title} line={t("This task cannot be done for a list.")} />
   <div class="buttons"><Button href={to("task", id)}>{t("Back")}</Button></div>
 {:else if form}
+  <PageHeader back={{ href: to("task", id), label: t("Do it once") }} title={form.title} line={t("For every row of a spreadsheet. Nothing changes until you say yes.")} />
   <div class="top" bind:this={top}>
-    <a class="back" href={to("task", id)}><Icon name="back" size={18} />{t("Do it once")}</a>
-    <PageHeader title={form.title} line={t("For every row of a spreadsheet. Nothing changes until you say yes.")} />
     <Steps steps={[t("Rows"), t("Columns"), t("Check"), t("Done")]} now={step} />
   </div>
   {#if error}<ErrorBox text={error} />{/if}
@@ -250,7 +248,7 @@
       {/if}
       <div class="buttons">
         <Button onclick={() => show(0)}>{t("Back")}</Button>
-        <Button kind="primary" size="large" disabled={busy || !canCheck} onclick={check}>{t("Next: check every row")}</Button>
+        <Button kind="primary" disabled={busy || !canCheck} onclick={check}>{t("Next: check every row")}</Button>
       </div>
     </section>
   {:else if step === 2 && list}
@@ -268,7 +266,7 @@
         <div class="buttons">
           <Button onclick={() => show(1)}>{t("Back")}</Button>
           {@render file(t("Choose the file again"), false)}
-          <Button kind="primary" size="large" disabled={busy || runs < 1} onclick={start}>{tn(runs, "Do it for {n} row", "Do it for {n} rows")}</Button>
+          <Button kind="primary" disabled={busy || runs < 1} onclick={start}>{tn(runs, "Do it for {n} row", "Do it for {n} rows")}</Button>
           {#if aside}<span class="quiet">{aside}</span>{/if}
         </div>
       {/if}
@@ -280,25 +278,15 @@
 {/if}
 
 <style>
-  .top{display:flex;flex-direction:column;gap:22px;scroll-margin-top:24px}
-  .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;color:var(--text-2);font-size:15px;text-decoration:none}
-  .back:hover{color:var(--text)}
-  h2{font-size:20px;font-weight:600}
-  .over{border-color:var(--focus);outline:1px solid var(--focus)}
-  .field{display:flex;flex-direction:column;gap:8px;align-items:flex-start;max-width:640px}
-  .field > label,legend{font-size:16px;font-weight:500}
-  .tag{color:var(--text-2);font-weight:400}
-  .same{width:100%;padding-left:20px;border-left:2px solid var(--border)}
-  fieldset{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;border:0}
-  legend{margin-bottom:12px}
-  .choice{display:flex;align-items:flex-start;gap:14px;font-size:16px;font-weight:400;cursor:pointer}
-  .inner{padding-left:34px}
-  progress{width:100%;height:8px;accent-color:var(--primary)}
-  .problem{display:flex;align-items:baseline;gap:8px}
-  .pick{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:8px 24px;border:1px solid var(--border-strong);border-radius:12px;font-size:16px;font-weight:500;cursor:pointer}
-  .pick:hover{background:var(--surface-2)}
-  .pick.primary{border-color:transparent;background:var(--primary);color:var(--on-primary);font-weight:600}
-  .pick.primary:hover{background:var(--primary-over)}
-  .pick:focus-within{outline:2px solid var(--focus);outline-offset:2px}
-  .pick input{position:absolute;width:1px;height:1px;opacity:0}
+  .top{display:flex;flex-direction:column;gap:14px;scroll-margin-top:calc(var(--head) + 12px)}
+  .over{border-radius:var(--r);outline:2px dashed var(--ac);outline-offset:6px}
+  .field{display:flex;flex-direction:column;gap:4px;align-items:flex-start;max-width:460px}
+  .field > label,legend{font-weight:500}
+  .tag{color:var(--t2);font-weight:400}
+  .same{width:100%;padding-left:12px;border-left:1px solid var(--ln2)}
+  fieldset{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;border:0}
+  legend{margin-bottom:6px}
+  .choice{display:flex;align-items:flex-start;gap:8px;min-height:22px;padding-top:2px;cursor:pointer}
+  .inner{padding-left:24px}
+  progress{width:100%;height:6px}
 </style>

@@ -1,0 +1,173 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+// The app's pages, for look.mjs. A page is its name, its address, and what to do there before it
+// is looked at. The demo of `incentru demo` has the data they show; prepare adds the rest.
+
+import { execFileSync } from "node:child_process";
+
+const button = (page, name) => page.locator("main").getByRole("button", { name }).first();
+const person = (uid) => `uid=${uid},ou=people,dc=example,dc=org`;
+
+/** ask sends tool calls to `incentru mcp`, as an AI tool does. */
+function ask(incentru, ...calls) {
+  const lines = [
+    { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "your AI tool", version: "1" } } },
+    { jsonrpc: "2.0", method: "notifications/initialized" },
+    ...calls.map(([name, args], i) => ({ jsonrpc: "2.0", id: i + 2, method: "tools/call", params: { name, arguments: args } })),
+  ];
+  execFileSync(incentru, ["mcp"], { input: lines.map((l) => JSON.stringify(l)).join("\n") + "\n", stdio: ["pipe", "pipe", "ignore"] });
+}
+
+const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+/**
+ * prepare makes what pages with an argument show, and returns their addresses. call(method, path,
+ * body) asks the app. What cannot be made is told, and its page is left out.
+ */
+export async function prepare(call, incentru) {
+  const at = {};
+  const make = async (name, f) => {
+    try {
+      const got = await f();
+      if (got) at[name] = got;
+    } catch (e) {
+      console.log(`not prepared: ${name}: ${e.message.split("\n")[0]}`);
+    }
+  };
+  // A demo that has just started is still being listed.
+  for (let i = 0; i < 40; i++) {
+    const { systems } = await call("GET", "/api/index");
+    if (systems?.length >= 6 && systems.every((s) => s.state === "idle" && s.last)) break;
+    await pause(500);
+  }
+  if (incentru) {
+    await make("approval", async () => {
+      if (!(await call("GET", "/api/approvals")).changes?.length) {
+        ask(incentru, ["staff-directory__search", { input: { filter: "(uid=mei.chen)" } }],
+          ["staff-directory__unlock", { input: { dn: person("priya.nair") } }],
+          ["staff-directory__modify", { input: { dn: person("mei.chen"), changes: { title: { op: "replace", values: ["Senior support engineer"] } } } }]);
+        ask(incentru, ["run_task", { task: "recipe:someone_leaving", inputs: { person: "felix.novak@example.org" } }]);
+      }
+      const { changes } = await call("GET", "/api/approvals");
+      if (changes[2]) at["approval-task"] = "approvals/" + changes.find((c) => c.task || c.tool === "run_task" || /leaving/i.test(JSON.stringify(c)))?.id;
+      return "approvals/" + changes[0].id;
+    });
+    await make("session", async () => {
+      const { sessions } = await call("GET", "/api/sessions");
+      return "sessions/" + encodeURIComponent(sessions[0].id);
+    });
+  }
+  await make("run", async () => {
+    let runs = await call("GET", "/api/runs");
+    if (!runs?.length) {
+      const plan = await call("POST", `/api/tasks/${encodeURIComponent("task:staff-directory:unlock")}/preview`, { inputs: { person: person("priya.nair") } });
+      await call("POST", "/api/tasks/run", { plan: plan.id });
+      const report = await call("POST", `/api/tasks/${encodeURIComponent("recipe:administrators")}/preview`, { inputs: {} });
+      await call("POST", "/api/tasks/run", { plan: report.id });
+      await pause(4000);
+      runs = await call("GET", "/api/runs");
+    }
+    const report = runs.find((r) => /administrator/i.test(r.title || r.task));
+    if (report) at["run-report"] = "run/" + report.id;
+    return "run/" + (runs.find((r) => r !== report) || runs[0]).id;
+  });
+  await make("review", async () => {
+    const all = await call("GET", "/api/access/reviews");
+    return "review/" + (all?.[0] || (await call("POST", "/api/access/reviews", {}))).id;
+  });
+  await make("checkup", async () => {
+    const all = await call("GET", "/api/check-ups");
+    if (all?.length) return "checkup/" + all[0].id;
+    const site = (await call("GET", "/api/connections")).find((c) => c.connector === "website");
+    const { id } = await call("POST", "/api/check-ups", { system: site.name });
+    await pause(9000);
+    return "checkup/" + id;
+  });
+  await make("routine", async () => {
+    let all = await call("GET", "/api/routines");
+    if (!all?.length) {
+      await call("POST", "/api/routines", { ready: "morning_check", inputs: {}, ask_first: true });
+      all = await call("GET", "/api/routines");
+    }
+    return all?.length ? "routine/" + encodeURIComponent(all[0].id) : undefined;
+  });
+  return at;
+}
+
+const task = (id) => "task/" + encodeURIComponent(id);
+
+/** pages lists every page: [name, address, what to do there]. */
+export function pages(at) {
+  const unlock = async (p) => {
+    await p.locator("main form input").first().fill("Priya Nair");
+    await p.locator("main button", { hasText: "Priya Nair" }).first().click();
+  };
+  const all = [
+    ["home", "home"],
+    ["find", "find"],
+    ["find-results", "find", async (p) => { await p.locator("main input").first().fill("Priya Nair"); await p.waitForTimeout(900); }],
+    ["find-nothing", "find", async (p) => { await p.locator("main input").first().fill("Zzyzx"); await p.waitForTimeout(900); }],
+    ["person", "find", async (p) => {
+      await p.locator("main input").first().fill("Priya Nair");
+      await p.locator("main a", { hasText: "Priya Nair" }).first().click();
+      await p.waitForTimeout(900);
+    }],
+    ["thing", "find", async (p) => {
+      await p.locator("main input").first().fill("laptop");
+      await p.locator("main a[href^='#thing']").first().click();
+      await p.waitForTimeout(900);
+    }],
+    ["people", "people"],
+    ["people-left", "people/left"],
+    ["reviews", "reviews"],
+    ["review", at.review],
+    ["copy", "copy"],
+    ["copy-done", "copy", async (p) => {
+      await p.locator("textarea").first().fill("Hi, Mei Chen (mei.chen@example.org, +40 721 555 014) can't open the shared calendar. Any idea what to check?");
+      await p.locator("main button.primary").first().click();
+      await p.waitForTimeout(900);
+    }],
+    ["tasks", "tasks"],
+    ["task", task("task:staff-directory:unlock")],
+    ["task-big", task("recipe:someone_leaving")],
+    ["task-check", task("task:staff-directory:unlock"), async (p) => { await unlock(p); await p.locator("main button.primary").first().click(); await p.waitForTimeout(1200); }],
+    ["task-list", "task-list/" + encodeURIComponent("task:staff-directory:unlock")],
+    ["run", at.run],
+    ["run-report", at["run-report"]],
+    ["own-task", "own-task/new"],
+    ["open-task", "open-task"],
+    ["checkups", "checkups"],
+    ["checkup", at.checkup],
+    ["routines", "routines"],
+    ["routine-new", "routine/new"],
+    ["routine", at.routine],
+    ["activity", "activity"],
+    ["activity-waiting", "activity/waiting"],
+    ["activity-sessions", "sessions"],
+    ["approval", at.approval],
+    ["approval-task", at["approval-task"]],
+    ["session", at.session],
+    ["systems", "systems"],
+    ["system", "connections/staff-directory"],
+    ["system-shop", "connections/shop"],
+    ["connect", "connect"],
+    ["connect-one", "connect/zendesk"],
+    ["connect-website", "connect/website"],
+    ["add-sites", "add-sites"],
+    ["clients", "clients"],
+    ["settings", "settings"],
+    ["privacy", "privacy"],
+    ["privacy-system", "privacy/staff-directory"],
+    ["ai-tools", "ai-tools"],
+    ["safety", "safety"],
+    ["notifications", "notifications"],
+    ["data", "data"],
+    ["server", "server"],
+    ["cloud", "cloud"],
+    ["help", "health"],
+    ["start", "start"],
+    ["start-what", "start/quick"],
+  ];
+  return all.filter(([, address]) => address).map(([name, address, press]) => ({ name, address, press }));
+}

@@ -10,7 +10,7 @@
   import { when } from "../lib/when";
   import Button from "./Button.svelte";
   import ErrorBox from "./ErrorBox.svelte";
-  import Seg from "./PrivacySeg.svelte";
+  import Seg from "./Seg.svelte";
 
   interface Call { time: string; tool: string; connection: string; action?: string; lock: string; why: string }
   interface Trial {
@@ -93,11 +93,7 @@
       <select class="in" aria-label={t("From system")} bind:value={from}>{#each names() as n}<option value={n}>{n}</option>{/each}</select>
       <span aria-hidden="true">→</span>
       <select class="in" aria-label={t("To system")} bind:value={to}>{#each names() as n}<option value={n}>{n}</option>{/each}</select>
-      <div class="kinds" role="group" aria-label={t("Kinds of value")}>
-        {#each kinds as k}
-          <button type="button" aria-pressed={chosen.includes(k)} onclick={() => (chosen = chosen.includes(k) ? chosen.filter((x) => x !== k) : [...chosen, k])}>{k}</button>
-        {/each}
-      </div>
+      <Seg label={t("Kinds of value")} value={""} options={kinds.map((k) => ({ value: k, label: k }))} onpick={(k) => (chosen = chosen.includes(k) ? chosen.filter((x) => x !== k) : [...chosen, k])} {chosen} />
       <Button kind="primary" onclick={allow}>{t("Allow")}</Button>
       <Button kind="quiet" onclick={() => (adding = false)}>{t("Cancel")}</Button>
     </div>
@@ -106,7 +102,7 @@
   {#if !p.flows.length}
     <p class="quiet">{t("No flows: every value stays in the system it came from.")}</p>
   {:else}
-    <ul class="flows">
+    <ul class="flows lines">
       {#each p.flows as f, i (f.from + ">" + f.to)}
         <li>
           <span class="who"><span class="mono">{f.from} → {f.to}</span><span class="quiet">{t("values filled in on {system}", { system: f.to })}</span></span>
@@ -149,20 +145,12 @@
 </section>
 
 <style>
-  .panel{display:flex;flex-direction:column;gap:14px;padding:20px 24px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  h2{flex:1 1 200px;font-size:20px;font-weight:600}
-  .top{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
-  .quiet{color:var(--text-2);font-size:15px}
-  .mono{font-family:var(--mono)}
-  .tag{padding:2px 8px;border:1px solid var(--border-strong);border-radius:8px;font-size:13px;color:var(--text-2)}
-  .add{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px;border:1px solid var(--border);border-radius:12px}
-  .kinds{display:inline-flex;flex-wrap:wrap;gap:6px}
-  .kinds button{min-height:44px;padding:6px 14px;border:1px solid var(--border-strong);border-radius:10px;background:transparent;cursor:pointer}
-  .kinds button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary)}
-  .flows{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:12px}
-  .flows > li{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:12px 16px}
-  .flows > li + li{border-top:1px solid var(--border)}
-  .who{display:flex;flex-direction:column;gap:4px;flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
-  .trial{display:flex;flex-direction:column;gap:10px}
-  .calls{display:flex;flex-direction:column;gap:8px}
+  .add .in{width:auto}
+  h2{flex:1 1 200px}
+  .top{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .tag{color:var(--t2);font-size:var(--f-2);font-weight:500}
+  .add{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:10px 12px;border-radius:var(--r);background:var(--btn)}
+  .who{display:flex;flex-direction:column;flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+  .trial{display:flex;flex-direction:column;gap:8px}
+  .calls{display:flex;flex-direction:column;gap:6px}
 </style>
