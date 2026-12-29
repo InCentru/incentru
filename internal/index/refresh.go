@@ -76,8 +76,11 @@ type Refresher struct {
 	// Changed is when the connections last changed, so that one just added is read within
 	// seconds. Without it, that is seen at the next minute.
 	Changed func() time.Time
-	Log     *slog.Logger
-	Now     func() time.Time
+	// KeepValues says the most frequent values of fields may be kept, sealed, to show them to the
+	// person. Without it only how many there are is kept.
+	KeepValues func() bool
+	Log        *slog.Logger
+	Now        func() time.Time
 }
 
 func (r *Refresher) now() time.Time {
@@ -265,7 +268,9 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 		refused, failed          error
 		unread                   []UnreadKind
 		lists                    []ListStatus
+		values                   = valuesFile{} // of the lists read whole now
 	)
+	keepValues := r.KeepValues != nil && r.KeepValues()
 	// keep puts what the previous snapshot had of the i-th entry into next.
 	keep := func(i int, l ListStatus) {
 		k, entry := &c.Spec.Kinds[i], entryOf(c.Spec.Kinds, i)
@@ -335,6 +340,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 			since = l.Read.Add(-overlap)
 		}
 		var rows []connector.IndexRow
+		counted := newValueCounter()
 		room, cut, n, membersRefused := limit-fetched, false, 0, ""
 		got, err := connector.ListIndex(ctx, k, c.Config, since, read, func(page []connector.IndexRow) bool {
 			if r.Changed != nil {
@@ -347,6 +353,12 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 			}
 			if left := room - len(rows); len(page) > left {
 				page, cut = page[:max(left, 0)], true
+			}
+			for i := range page {
+				if !incremental {
+					counted.add("", page[i].Raw)
+				}
+				page[i].Raw = nil
 			}
 			rows = append(rows, page...)
 			st.Fetched = fetched + len(rows)
@@ -404,6 +416,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 			changesOnly = true
 		} else {
 			l.Whole = start
+			values[KindKey(k.Kind, entry)] = counted.done(keepValues)
 		}
 		whole[listed{k.Kind, entry}] = got.Whole && !incremental
 		next.Partial = cut
@@ -468,6 +481,9 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 	if err := r.Store.Save(next); err != nil {
 		r.setStatus(c, st, StateFailed, err.Error())
 		return err
+	}
+	if err := r.Store.saveValues(c, values, keepValues); err != nil {
+		r.log().Warn("the counts of field values could not be saved", "connection", c.Name, "error", err)
 	}
 	st.People, st.Groups, st.Records = len(next.Accounts), len(next.Groups), len(next.Records)
 	st.LastFull, st.Partial = next.LastFull, next.Partial

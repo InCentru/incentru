@@ -194,6 +194,10 @@ func newRefresher(directory, locksFile string, getenv func(string) string, log *
 	}
 	return &index.Refresher{Store: st, Activity: directory, Log: log, Changed: dataChanged(directory),
 		Conns: indexConns(directory, locksFile, getenv), Read: indexRead(directory, locksFile, getenv),
+		KeepValues: func() bool {
+			locks, _, err := nodeLocks(directory, locksFile, getenv)
+			return err == nil && !locks.NoReveal
+		},
 		Every: func() time.Duration {
 			store, err := local.Open(directory)
 			if err != nil {

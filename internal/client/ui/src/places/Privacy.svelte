@@ -3,11 +3,12 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
   import { get, put } from "../lib/api";
   import { t } from "../lib/i18n";
   import { app, refreshOverview, toast } from "../lib/store.svelte";
   import { onServer } from "../lib/target.svelte";
+  import { type Offer, offers } from "../parts/suggestions";
   import Suggestions from "../parts/Suggestions.svelte";
   import Button from "../parts/Button.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
@@ -26,7 +27,18 @@
   let error = $state("");
   let saving = $state(false);
   let advice = $state<Advice[]>([]);
+  let offered = $state<Offer[]>([]);
   const [arg, field] = $derived((app.route.arg || "").split(":"));
+  let asked = "";
+  /** The offers for the page's address: a link to one field shows only that field's. */
+  async function readOffers() {
+    const address = (asked = app.route.arg || "");
+    const o = await offers(field ? arg : "", field);
+    if (address === asked) offered = o;
+  }
+  $effect(() => {
+    if (loaded && (app.route.arg || "") !== asked) untrack(readOffers);
+  });
 
   async function reload() {
     load(await get<Masking>("/api/masking"));
@@ -37,7 +49,7 @@
   onMount(async () => {
     if (onServer()) return;
     try {
-      const [m, lm] = await Promise.all([get<Masking>("/api/masking"), get<LocalModel | null>("/api/local-model")]);
+      const [m, lm] = await Promise.all([get<Masking>("/api/masking"), get<LocalModel | null>("/api/local-model"), readOffers()]);
       load(m);
       p.lm = lm || { set: false };
       p.dirty = false;
@@ -99,9 +111,7 @@
 {:else if error}
   <ErrorBox text={error} />
 {:else}
-  {#key app.route.arg}
-    <Suggestions connection={field ? arg : ""} {field} disabled={p.dirty || saving} changed={reload} />
-  {/key}
+  <Suggestions bind:entries={offered} disabled={p.dirty || saving} changed={reload} />
   {#if advice.length}
     <section class="advice" aria-label={t("Recommended next steps")}>
       <span class="quiet">{t("Recommended")}</span>

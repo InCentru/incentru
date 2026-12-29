@@ -121,13 +121,16 @@ func (s *Store) Load(conn string) (*Snapshot, error) {
 	return &snap, nil
 }
 
-// Remove deletes the connection's snapshot, and what the main list of people kept of it.
+// Remove deletes the connection's snapshot with the counts of its field values, and what the main
+// list of people kept of it.
 func (s *Store) Remove(conn string) error {
-	err := os.Remove(filepath.Join(s.dir(), conn+snapExt))
-	if errors.Is(err, fs.ErrNotExist) {
-		err = nil
+	var errs []error
+	for _, ext := range []string{snapExt, valuesExt} {
+		if err := os.Remove(filepath.Join(s.dir(), conn+ext)); !errors.Is(err, fs.ErrNotExist) {
+			errs = append(errs, err)
+		}
 	}
-	return errors.Join(err, s.forgetAccess(conn))
+	return errors.Join(append(errs, s.forgetAccess(conn))...)
 }
 
 // Stamps are the snapshot files' modification times by connection id: a cheap way to tell
