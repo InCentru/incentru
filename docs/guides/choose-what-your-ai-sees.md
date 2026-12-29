@@ -9,7 +9,8 @@ Passwords and keys are never sent to any AI, whatever you choose.
 ## 1. Pick a starting point
 
 You start with **Hide everything**. New systems follow your choice for every system. Updates
-keep the choices you already have.
+keep the choices you already have: if you installed version 0.4.4 or earlier, you started with
+**Hide people**.
 
 Open **Privacy**. When you add a system, you may see one or two suggestions. Suppose your AI
 counts tickets and reports four with `[value 1]` and two with `[value 2]`. It cannot tell which
