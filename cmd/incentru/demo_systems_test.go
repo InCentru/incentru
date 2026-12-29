@@ -386,7 +386,7 @@ func TestDemoSomeoneIsJoiningEverywhere(t *testing.T) {
 	if !slices.Equal(on, []string{"chat", "devices", "helpdesk", demoDirectoryName, "website-admin"}) {
 		t.Fatalf("systems: %v", on)
 	}
-	run, err := r.ops.RunTask(ctx, plan.ID, time.Time{})
+	run, err := r.ops.RunTask(ctx, plan.ID, time.Time{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -435,7 +435,7 @@ func TestDemoSomeoneIsJoiningWithoutALaptop(t *testing.T) {
 	if err != nil || len(plan.Blocked) > 0 {
 		t.Fatalf("plan: %v %+v", err, plan.Blocked)
 	}
-	run, err := r.ops.RunTask(ctx, plan.ID, time.Time{})
+	run, err := r.ops.RunTask(ctx, plan.ID, time.Time{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -698,7 +698,7 @@ func TestUndoingALeaverNamesThem(t *testing.T) {
 	r := exampleOrg(t)
 	ctx := context.Background()
 	p := r.checkStep("en", "recipe:someone_leaving", map[string]any{"person": "felix.novak@example.org", "successor": "priya.nair@example.org"})
-	run, err := r.ops.RunTask(ctx, p.ID, time.Time{})
+	run, err := r.ops.RunTask(ctx, p.ID, time.Time{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -733,7 +733,7 @@ func TestAPartThatIsAlreadySoIsNotCountedSentOrUndone(t *testing.T) {
 	if p.Changes != before-1 {
 		t.Fatalf("%d changes before, %d with the account off already", before, p.Changes)
 	}
-	run, err := r.ops.RunTask(ctx, p.ID, time.Time{})
+	run, err := r.ops.RunTask(ctx, p.ID, time.Time{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -792,7 +792,7 @@ func TestAPartThatIsNoLongerSoWhenTheTaskRunsIsMade(t *testing.T) {
 	r.run("action:staff-directory:disable", dn)
 	p := r.checkStep("en", "recipe:someone_leaving", map[string]any{"person": "felix.novak@example.org"})
 	r.run("action:staff-directory:enable", dn)
-	run, err := r.ops.RunTask(context.Background(), p.ID, time.Time{})
+	run, err := r.ops.RunTask(context.Background(), p.ID, time.Time{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}

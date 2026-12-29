@@ -45,6 +45,9 @@ type By struct {
 	Who rules.Caller `json:"who,omitzero"`
 	// OK are the people who gave their OK for the run's changes.
 	OK []string `json:"ok,omitempty"`
+	// Released says a person let the run go on although it changes more than its rules allow
+	// (Plan.Brake).
+	Released bool `json:"released,omitempty"`
 }
 
 // undoKey holds, in Undo's context, the paired app that asks for the undo.
@@ -317,6 +320,10 @@ func (e *Engine) start(ctx context.Context, planID string, by By, at, until time
 		e.mu.Unlock()
 		return nil, ErrBlocked
 	}
+	if p.Brake != nil && !by.Released {
+		e.mu.Unlock()
+		return nil, &BrakeError{p.Brake.Msg}
+	}
 	by.Who = rules.From(ctx)
 	by.OK = slices.Concat(by.OK, rules.OKs(ctx)) // the run can start or go on without ctx
 	if e.cfg.Rules.Current() != nil && p.Who != by.Who {
@@ -390,6 +397,7 @@ func (e *Engine) start(ctx context.Context, planID string, by By, at, until time
 		e.release(r.ID)
 		return nil, err
 	}
+	e.Settled(p, by)
 	if later {
 		var c Run
 		return &c, json.Unmarshal(b, &c)
@@ -537,6 +545,9 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 		e.mu.Unlock()
 		e.doneMaking(r.ID)
 		unhold()
+		if f := e.ended.Load(); f != nil && r.List == "" {
+			(*f)()
+		}
 	}()
 	ctx = e.as(ctx, r)
 	if r.Started.IsZero() {
@@ -570,6 +581,7 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 	if r.Plan.HasBlock() {
 		e.cfg.Store.clearStop(r.ID)
 	}
+	e.keepSeen(r.Plan)
 	if err := e.save(r); err != nil {
 		e.cfg.Log.Warn("a task run could not be saved", "run", r.ID, "err", err)
 	}
@@ -1256,6 +1268,7 @@ func (e *Engine) Due(ctx context.Context) error {
 	}
 	e.cfg.Store.dropOldChecks(used, now)
 	e.cfg.Store.dropOldTables(tables, now)
+	e.cfg.Store.dropOldNotes(now)
 	return e.dueLists(now)
 }
 

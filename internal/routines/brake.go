@@ -1,0 +1,99 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package routines
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/i18n"
+)
+
+// kindWords say in an error what a kind of change does.
+var kindWords = map[string]string{contract.KindRemoved: "removes", contract.KindTurnedOff: "turns off"}
+
+// unbraked are the kinds of change that take something away which the routine's task can make for
+// many things, and no rule of the routine or of the task stops.
+func (e *Engine) unbraked(ctx context.Context, d contract.DoTask) []string {
+	if e.cfg.Tasks == nil {
+		return nil
+	}
+	t, err := e.cfg.Tasks.Def(ctx, d.ID)
+	if err != nil {
+		return nil
+	}
+	rules := d.StopIf
+	if len(rules) == 0 && t.Own != nil {
+		rules = t.Own.StopIf
+	}
+	lists := t.HasBlock()
+	return slices.DeleteFunc(t.TakesAway(), func(kind string) bool {
+		return slices.ContainsFunc(rules, func(r contract.OwnStop) bool {
+			// A share is one of a list the task goes through with several steps: without one it never stops.
+			return (r.MoreThan != nil || lists) && (r.Of == "" || r.Of == kind)
+		})
+	})
+}
+
+// CheckBrake says what a routine with a schedule lacks when its task can take away many things and
+// nothing says how many are too many. A task that is not on this machine is not looked at.
+func (e *Engine) CheckBrake(ctx context.Context, r contract.Routine) error {
+	if r.When.Schedule == nil {
+		return nil
+	}
+	for i, d := range r.Do {
+		if d.Task == nil {
+			continue
+		}
+		kinds := e.unbraked(ctx, *d.Task)
+		if len(kinds) == 0 {
+			continue
+		}
+		var words []string
+		for _, k := range kinds {
+			words = append(words, kindWords[k])
+		}
+		stops, err := e.cfg.Tasks.SuggestStop(ctx, d.Task.ID, nil)
+		if err != nil {
+			return err
+		}
+		stops = slices.DeleteFunc(stops, func(s contract.OwnStop) bool { return !slices.Contains(kinds, s.Of) })
+		raw, _ := json.Marshal(stops)
+		return fmt.Errorf("do %d: this task %s things, and on a schedule nobody looks first: say in stop_if when that is too much. "+
+			"Such as \"stop_if\": %s", i+1, strings.Join(words, " and "), raw)
+	}
+	return nil
+}
+
+// HasTasks says whether every task of the routine is on this machine, so that CheckBrake could look
+// at it.
+func (e *Engine) HasTasks(ctx context.Context, r contract.Routine) bool {
+	return !slices.ContainsFunc(r.Do, func(d contract.Do) bool {
+		if d.Task == nil || e.cfg.Tasks == nil {
+			return d.Task != nil
+		}
+		_, err := e.cfg.Tasks.Def(ctx, d.Task.ID)
+		return err != nil
+	})
+}
+
+// replaceStopped ends the earlier runs of the routine that still wait because their task would have
+// changed too much: the new run stands for them.
+func (e *Engine) replaceStopped(run *Run) {
+	for _, old := range e.st.runs(e.cfg.Now()) {
+		if old.Routine != run.Routine || old.ID == run.ID || old.State != StateWaiting || old.Waiting == nil || !old.Waiting.Stopped {
+			continue
+		}
+		if err := e.cfg.Approvals.Withdraw(Session, old.ApprovalID); err != nil {
+			continue // it has its answer, and goes on with that
+		}
+		old.State = StateExpired
+		old.Did = append(old.Did, i18n.F("A newer run took its place."))
+		e.finishRun(old, foundOf(old))
+	}
+}

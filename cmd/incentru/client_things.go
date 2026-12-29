@@ -179,7 +179,7 @@ func (o *nodeOps) ThingsResult(ctx context.Context, id, format string) (client.C
 	if err := o.myBlock(ctx, e, blockFromID(id)); err != nil {
 		return client.CopyFile{}, thingProblem(ctx, err)
 	}
-	b, err := e.ThingsResult(blockFromID(id), format, func(m i18n.Msg) string { return m.In(i18n.From(ctx), nil) })
+	b, err := e.ThingsResult(ctx, blockFromID(id), format, func(m i18n.Msg) string { return m.In(i18n.From(ctx), nil) })
 	if err != nil {
 		return client.CopyFile{}, thingProblem(ctx, err)
 	}

@@ -807,3 +807,61 @@ func cutName(s string) string {
 	}
 	return s
 }
+
+// InputsOf are the task's inputs for each row, for an AI tool that tries some rows. The columns go to the
+// inputs by their names, and unused are those that go to none. Nobody is looked up: a person or a thing
+// stays as it is written. A row that cannot be read has why in place of its inputs.
+func (e *Engine) InputsOf(ctx context.Context, d Def, columns []string, rows [][]string) (inputs []map[string]any, why []*i18n.Msg, unused []string) {
+	t := &connector.Table{Columns: columns, Rows: rows}
+	match := guess(d, nil, columns, nil, sayer(ctx, d))
+	inputs, why = make([]map[string]any, len(rows)), make([]*i18n.Msg, len(rows))
+	for i := range rows {
+		inputs[i] = map[string]any{}
+	}
+	for at, c := range columns {
+		to := match[c]
+		if to == "" {
+			unused = append(unused, c)
+			continue
+		}
+		if to == FullName || to == FullNameTurns {
+			for i := range rows {
+				if x := listCellOf(t, i, at); x.text != "" {
+					inputs[i]["first_name"], inputs[i]["last_name"] = splitFull(x.text, to == FullNameTurns)
+				}
+			}
+			continue
+		}
+		in := d.Inputs[slices.IndexFunc(d.Inputs, func(in contract.TaskInput) bool { return in.Key == to })]
+		r := &colReader{in: in, lang: i18n.From(ctx), words: sayer(ctx, d), whole: takesWhole(d, in)}
+		var cells []listCell
+		for i := range rows {
+			if x := listCellOf(t, i, at); x.text != "" {
+				cells = append(cells, x)
+			}
+		}
+		r.learn(cells)
+		for i := range rows {
+			x := listCellOf(t, i, at)
+			var v any
+			var bad *i18n.Msg
+			switch {
+			case x.text == "":
+				continue
+			case contract.IsIndexKind(in.Type) && in.Many:
+				v = parts(x.full())
+			case contract.IsIndexKind(in.Type):
+				v = x.full()
+			default:
+				v, _, bad = r.read(x)
+			}
+			if bad != nil && why[i] == nil {
+				why[i] = note(i18n.F("%s: %s", i18n.V(c), *bad))
+			}
+			if bad == nil {
+				inputs[i][to] = v
+			}
+		}
+	}
+	return inputs, why, unused
+}

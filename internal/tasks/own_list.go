@@ -355,6 +355,14 @@ func (s *System) lookUp(sc scope, items rowSet, put func(rowOf) error) error {
 	if err != nil {
 		return err
 	}
+	if in.Len() == 0 && items.Len() > 0 && sc.p.changing && sc.p.in == nil {
+		// An empty answer is more often a broken one, and here it would make everything look gone.
+		title := i18n.M("")
+		if src := sc.source(l.In.Step); src != nil {
+			title = i18n.M(src.StageTitle)
+		}
+		return whyNot(i18n.F("%s gave nothing to look in, so everything would seem to be missing.", title))
+	}
 	found := map[string]int{}
 	if err := eachRow(in, func(i int, y rowOf) error {
 		named := false

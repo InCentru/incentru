@@ -450,6 +450,13 @@ func (e *Engine) askOutside(now time.Time) {
 }
 
 func (e *Engine) askLine(lang string, c approval.Change) string {
+	if c.Stopped != nil {
+		who := plainName(c.Routine)
+		if who == "" {
+			who = i18n.T(lang, "Your AI tool")
+		}
+		return i18n.T(lang, "%s stopped before it changed anything: %s", who, c.Stopped.In(lang, nil))
+	}
 	who := plainName(c.Routine)
 	if who == "" {
 		who = plainName(c.AITool)

@@ -78,7 +78,17 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 		if err != nil {
 			return complain(stderr, 1, "%s: %v", positional[0], err)
 		}
-		fmt.Fprintf(stdout, "%s is a good routine: %s.\n", positional[0], routines.WhenWords(r).English())
+		note := ""
+		if r.When.Schedule != nil && slices.ContainsFunc(r.Do, func(d contract.Do) bool { return d.Task != nil }) {
+			checked, err := checkBrake(ctx, stateDir(*l.dir, getenv), *l.locksFile, getenv, r)
+			if err != nil {
+				return complain(stderr, 1, "%s: %v", positional[0], err)
+			}
+			if !checked {
+				note = "Its task is not on this machine, so it was not checked whether it needs stop_if.\n"
+			}
+		}
+		fmt.Fprintf(stdout, "%s is a good routine: %s.\n%s", positional[0], routines.WhenWords(r).English(), note)
 		return 0
 	}
 	directory := stateDir(*l.dir, getenv)
@@ -255,6 +265,21 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 	return 2
 }
 
+// checkBrake says what a routine lacks that runs a task on a schedule which can take many things away.
+// It is not checked when the task is not on this machine.
+func checkBrake(ctx context.Context, directory, locksFile string, getenv func(string) string, r contract.Routine) (checked bool, _ error) {
+	log := slog.New(slog.DiscardHandler)
+	te, err := newTaskEngine(directory, locksFile, getenv, log, nil, nil, nil)
+	if err != nil {
+		return false, err
+	}
+	e, err := newRoutineEngine(directory, locksFile, getenv, log, te, nil, false)
+	if err != nil {
+		return false, err
+	}
+	return e.HasTasks(ctx, r), e.CheckBrake(ctx, r)
+}
+
 // answerWait is how long approve and decline wait for another incentru that is running the
 // routines.
 const answerWait = time.Minute
@@ -288,6 +313,10 @@ func afterAnswer(ctx context.Context, e *routines.Engine, r *routines.Run) (*rou
 // for.
 func endRoutineRun(ctx context.Context, stdout, stderr io.Writer, lang string, e *routines.Engine, te *tasks.Engine, r *routines.Run, began time.Time, asJSON bool) int {
 	defer endOthers(ctx, stderr, e, te)
+	r, err := e.Finish(ctx, r)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
 	var made []*tasks.Run
 	if r.TaskRun != "" {
 		all, err := te.Runs()

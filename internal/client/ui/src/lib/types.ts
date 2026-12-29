@@ -679,6 +679,18 @@ export interface OwnTaskFile {
   systems?: Record<string, { integration: string; id?: string; name?: string }>;
   inputs?: { key: string; label: string; type: string; required?: boolean; default?: unknown; lines?: string }[];
   steps: OwnTaskFileStep[];
+  /** When the task would change too much: version 2. */
+  stop_if?: StopRule[];
+  /** The columns of the table of what the task did: version 2. */
+  result?: { of?: string[]; columns: { name: string; value: OwnTaskValue }[] };
+}
+
+/** StopRule stops a task that would change more than a number of things, or than a part of its list. */
+export interface StopRule {
+  more_than?: number;
+  more_than_percent?: number;
+  /** Every change without it. */
+  of?: "made" | "changed" | "turned_off" | "removed";
 }
 
 export interface OwnTaskFileStep {
@@ -800,6 +812,8 @@ export interface TaskPlan {
   cut?: string[];
   /** How many things were left out because a fact about them is not known. */
   not_known?: string[];
+  /** Why the plan changes more than the task's rules allow: it runs only with over_brake. */
+  brake?: string;
   results?: TaskShown[];
   /** page is a report's page: figures compared with the period before. */
   page?: ReportPage;
@@ -1007,7 +1021,9 @@ export interface WhenFound {
 export interface Do {
   check?: { watches: string[] };
   tell?: { here?: boolean; summary?: boolean; email?: boolean; to?: string[]; level?: "" | "urgent" | "rest"; via?: string[] };
-  task?: { id: string; input?: Record<string, string>; systems?: string[]; steps?: Record<string, boolean> };
+  task?: { id: string; input?: Record<string, string>; systems?: string[]; steps?: Record<string, boolean>; stop_if?: StopRule[] };
+  /** Saves or emails the table of what the task before it did. */
+  result?: { save?: string; email?: boolean; to?: string[]; format?: "csv" | "xlsx"; as_they_are?: boolean };
   list?: { name: string; from: string; kinds?: string[]; systems?: string[]; text?: string };
   review?: { filter?: string; systems?: string[] };
   check_up?: { systems?: string[] };

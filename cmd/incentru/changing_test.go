@@ -70,7 +70,7 @@ func TestSomeoneChangesTeamOnTheDemoDirectory(t *testing.T) {
 	if a := steps["join_admin"]; a.On || !slices.Equal(a.Left, []string{"administrators"}) {
 		t.Fatalf("administrator rights: %+v", a)
 	}
-	run, err := ops.RunTask(ctx, p.ID, time.Time{})
+	run, err := ops.RunTask(ctx, p.ID, time.Time{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}

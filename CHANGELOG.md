@@ -21,6 +21,25 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
     attributes in use, never their values.
   - The task that turns off unused accounts now works on Active Directory too.
 
+- **A task stops before it changes too much.** `stop_if` in a task's file says how many things, or how large a part of the
+  list, it may make, change, turn off or remove. When more would change, nothing happens until you say yes. See
+  [Stop when too much would change](docs/tasks.md#stop-when-too-much-would-change).
+  - A task that can turn off or remove things needs such a rule to run on a schedule. Saving the routine suggests one. A
+    routine you already have without a rule asks each time.
+  - `incentru tasks run --yes` doesn't go over a rule. Add `--over-brake` for that.
+  - A routine whose list came out empty fails and says so, and changes nothing.
+- **A task can take only the rows that are new or changed** since it last ran, with `"only": "changed"`. What failed comes
+  again.
+- **A routine can save or email what its task did**, as a CSV or Excel file with a row for each thing. Values AI tools don't
+  get are replaced by stand-ins, unless you choose to send them as they are.
+  - A task can name the [columns of its result](docs/tasks.md#the-result-as-a-table).
+- **A table's column can hold several values**, such as the members of a group in one cell (`"type": "list"`).
+- **An AI tool can try a task with a few made-up rows** and `dry_run`, to see how the columns are read. Only you run it with
+  the real file.
+- A step that only reads, goes through a list and has a condition on an earlier change now runs. It used to say that the task
+  had changed since it was planned.
+- An integration says which of its actions take something away (`removes`, `turns_off`), with `"language": 25`.
+
 - **Start from a script** in Tasks. Drop a file or paste text, check what was hidden and choose the
   connections it uses. Hand the copy to any AI tool. Review the steps, questions and anything left
   out before saving the task. [Try it on Example Org](docs/guides/replace-a-script.md).

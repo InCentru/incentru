@@ -6,20 +6,27 @@ package routines
 import (
 	"context"
 	"path/filepath"
+	"strings"
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/tasks"
 )
 
 // longOver is how many systems or clients make a run long: it then goes on by itself while the
 // other routines keep their times.
 const longOver = 10
 
-// long says whether the routine's run looks over many systems or reports to many clients.
+// long says whether the routine's run looks over many systems, reports to many clients or runs a task
+// that goes through a list.
 func (e *Engine) long(ctx context.Context, r contract.Routine) bool {
 	for _, d := range r.Do {
 		switch {
+		case d.Task != nil && e.cfg.Tasks != nil && strings.HasPrefix(d.Task.ID, tasks.PrefixOwn):
+			if t, err := e.cfg.Tasks.Def(ctx, d.Task.ID); err == nil && (t.HasBlock() || len(t.Tables) > 0) {
+				return true
+			}
 		case d.CheckUp != nil && len(e.toCheckUp(ctx, *d.CheckUp)) > longOver:
 			return true
 		case d.Reports != nil:
@@ -75,17 +82,21 @@ func (e *Engine) endLeft() {
 		return
 	}
 	for _, it := range items {
-		for _, run := range e.Runs(it.ID) {
-			if run.State != StateRunning {
-				continue
+		for _, run := range e.st.runs(e.cfg.Now()) {
+			if run.Routine != it.ID || run.State != StateRunning || run.After != nil {
+				continue // one that waits for its task goes on in goOn
 			}
 			unlock, err := e.longLock(it.Routine)
 			if err != nil {
 				break // it still goes on, in another process
 			}
-			run.State = StateFailed
-			run.Did = append(run.Did, i18n.F("incentru stopped before this was finished."))
-			run.Finished = e.cfg.Now()
+			if run.Waiting != nil {
+				run.State = StateWaiting // goOn looks at its answer again
+			} else {
+				run.State = StateFailed
+				run.Did = append(run.Did, i18n.F("incentru stopped before this was finished."))
+				run.Finished = e.cfg.Now()
+			}
 			if err := e.st.saveRun(run); err != nil {
 				e.cfg.Log.Warn("the routine run cannot be kept", "error", err)
 			}

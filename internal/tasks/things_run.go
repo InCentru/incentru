@@ -4,11 +4,9 @@
 package tasks
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,7 +14,6 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/contract"
-	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/rules"
 )
@@ -214,11 +211,7 @@ func (e *Engine) runBlock(ctx context.Context, g *hand, r *Run, s *System) (paus
 // changes is known before the run starts.
 func (e *Engine) planBlockNow(ctx context.Context, r *Run, s *System, sc scope) *i18n.Msg {
 	gone := note(i18n.F("The task changed since it was planned."))
-	cs, err := e.conns(ctx)
-	if err != nil {
-		return note(i18n.V(err.Error()))
-	}
-	d, err := e.find(ctx, r.Plan.Task, cs)
+	d, err := e.def(ctx, r.Plan.Task)
 	if err != nil {
 		return gone
 	}
@@ -373,7 +366,7 @@ func (r *Run) again() {
 
 // lineOf says how the run of a thing ended.
 func lineOf(r *Run, line Thing) Thing {
-	line.Changes, line.Undo = 0, undoOf(r)
+	line.Changes, line.Kinds, line.Undo = 0, r.ranKinds(), undoOf(r)
 	line.Why, line.Text = failure(r)
 	makes, same, could, check, lost := false, false, false, false, 0
 	var left *i18n.Msg
@@ -423,7 +416,7 @@ func lineOf(r *Run, line Thing) Thing {
 	case same:
 		line.State = ThingAlready
 	case could || r.Plan.HasBlock():
-		line.State, line.Why = ThingLeftOut, left
+		line.State, line.Why, line.Unmet = ThingLeftOut, left, r.Plan.unmet()
 	default:
 		line.State = ThingRead
 	}
@@ -698,23 +691,6 @@ func (e *Engine) WhoseThings(block string) (rules.Caller, error) {
 		}
 	}
 	return rules.Caller{}, ErrNotFound
-}
-
-// ThingsResult is a spreadsheet, in format "csv" or "xlsx", with what happened to each thing of a
-// block. say writes a message in the person's language.
-func (e *Engine) ThingsResult(block, format string, say func(i18n.Msg) string) ([]byte, error) {
-	if format != "csv" {
-		format = "xlsx"
-	}
-	all, _, err := e.Things(block, ThingQuery{})
-	if err != nil {
-		return nil, err
-	}
-	out := connector.Table{Name: say(i18n.F("Rows")), Columns: []string{say(i18n.F("Row")), say(i18n.F("Name")), say(i18n.F("What happened")), say(i18n.F("Why"))}}
-	for _, t := range all {
-		out.Rows = append(out.Rows, []string{fmt.Sprint(cmp.Or(t.Row, t.N)), cellText(format, t.Name), say(ThingStateMsg(t.State)), cellText(format, t.WhyText(say))})
-	}
-	return connector.WriteTable(format, []connector.Table{out})
 }
 
 // WhyText is why the thing cannot be done, was left out or failed, with the system's own words.

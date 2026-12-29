@@ -32,20 +32,10 @@ import (
 
 // clear says the AI tool gets every value of the shape as it is.
 func (s *server) clear(sh *tasks.Shape) bool {
-	return sh != nil && !slices.ContainsFunc(sh.Leaves(), func(x *tasks.Shape) bool { return !s.leafClear(x) })
+	return sh != nil && sh.Clear(s.visible)
 }
 
-func (s *server) leafClear(x *tasks.Shape) bool {
-	switch {
-	case x.Mine:
-		return true
-	case x.Conn.ID == "" || x.Path == "":
-		return false
-	case x.Open && x.Fields != nil:
-		return false // an object that can have more than what is described
-	}
-	return s.visible(x.Conn.ID, x.Path, x.Number)
-}
+func (s *server) leafClear(x *tasks.Shape) bool { return x.LeafClear(s.visible) }
 
 // hinted says the AI tool gets hints of what each value looks like, and nothing else of it.
 func (s *server) hinted(x *tasks.Shape) bool {

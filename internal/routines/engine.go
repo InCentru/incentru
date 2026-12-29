@@ -90,6 +90,7 @@ func (e *Engine) Tick(ctx context.Context) error {
 	defer unlock()
 	e.leftOnce.Do(e.endLeft)
 	e.goOn(ctx)
+	e.goOnParked(ctx)
 	items, err := e.List()
 	if err != nil {
 		return err
@@ -445,6 +446,10 @@ func (e *Engine) continueRun(ctx context.Context, r contract.Routine, run *Run, 
 			if len(f) > 0 {
 				e.tell(ctx, r, run, contract.DoTell{Here: true}, f)
 			}
+		case d.Result != nil:
+			if !e.result(ctx, r, run, *d.Result, vars, i, fs) {
+				return
+			}
 		case d.Reports != nil:
 			e.clientReports(ctx, r, run, *d.Reports)
 		case d.Task != nil:
@@ -495,6 +500,7 @@ func (e *Engine) finishRun(run *Run, fs []found) {
 // task plans the task and runs it, or asks for the person's OK. It says whether the routine
 // goes on with what comes after.
 func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contract.DoTask, vars map[string]any, at int, fs []found) bool {
+	run.ResultOf, run.checked = "", nil
 	req, err := e.request(ctx, r, d, vars)
 	if err != nil {
 		run.State = StateFailed
@@ -510,11 +516,15 @@ func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contr
 	}
 	title := nameOf(d.ID, p.Title)
 	blocked := p.Blocked()
-	if strings.HasPrefix(d.ID, tasks.PrefixAction) || strings.HasPrefix(d.ID, tasks.PrefixOwn) {
+	// With an empty list a task of version 2 had nothing to do, and its run says so.
+	if strings.HasPrefix(d.ID, tasks.PrefixAction) || strings.HasPrefix(d.ID, tasks.PrefixOwn) && !p.Version2 {
 		blocked = append(blocked, p.NothingRuns()...)
 	}
 	if len(blocked) > 0 {
 		run.State = StateBlocked
+		if p.Version2 {
+			run.State = StateFailed // a list could not be read, or nothing in it can be done
+		}
 		run.Did = append(run.Did, i18n.F("Did not run %s: %s", title, blocked[0]))
 		return false
 	}
@@ -522,7 +532,7 @@ func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contr
 	changes, _ := p.Changes()
 	if p.Report {
 		run.Did = append(run.Did, i18n.F("Made %s.", title))
-		run.Summary, run.Worked = true, true
+		run.Summary, run.Worked, run.checked = true, true, &tasks.Run{Plan: p}
 		vars["report"] = reportOf(p)
 		if page := e.cfg.Tasks.Report(ctx, p); page != nil {
 			e.reportPage(run, page)
@@ -532,10 +542,18 @@ func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contr
 		return true
 	}
 	if p.Nothing() {
+		e.cfg.Tasks.Settled(p, req.By)
 		run.Did = append(run.Did, i18n.F("Did not run %s: %s", title, tasks.NothingMsg()))
 		return true
 	}
-	if changes > 0 && (e.asks(r) || len(p.Needs) > 0) {
+	asks := e.asks(r) || len(p.Needs) > 0 || p.Brake != nil
+	if changes > 0 && r.When.Schedule != nil {
+		if kinds := e.unbraked(ctx, d); len(kinds) > 0 {
+			asks = true
+			run.Did = append(run.Did, i18n.F("%s can take things away and nothing says when that is too much, so on a schedule it always asks. Add stop_if to the routine.", title))
+		}
+	}
+	if changes > 0 && asks {
 		return e.ask(ctx, r, run, d.ID, title, p, req, vars, at, fs)
 	}
 	return e.start(ctx, r, run, p, title, nil)
@@ -556,14 +574,14 @@ func nameOf(id, title string) i18n.Msg {
 func (e *Engine) start(ctx context.Context, r contract.Routine, run *Run, p *tasks.Plan, title i18n.Msg, ok []string) bool {
 	what := p.SummaryMsg() // read before the run starts, which fills in the plan's later steps
 	by := e.by(r, run)
-	by.OK = ok
+	by.OK, by.Released = ok, p.Brake != nil // who said yes saw that it was stopped
 	tr, err := e.cfg.Tasks.Start(ctx, p.ID, by, time.Time{})
 	if err != nil {
 		run.State = StateFailed
 		run.Did = append(run.Did, i18n.F("Could not start %s: %s", title, i18n.V(err.Error())))
 		return false
 	}
-	run.TaskRun = tr.ID
+	run.TaskRun, run.ResultOf = tr.ID, tr.ID
 	run.Did = append(run.Did, i18n.F("Started %s: %s.", title, what))
 	return true
 }
@@ -572,6 +590,9 @@ func (e *Engine) start(ctx context.Context, r contract.Routine, run *Run, p *tas
 // it runs on.
 func (e *Engine) request(ctx context.Context, r contract.Routine, d contract.DoTask, vars map[string]any) (tasks.Request, error) {
 	req := tasks.Request{Inputs: map[string]any{}, Steps: d.Steps}
+	if len(d.StopIf) > 0 {
+		req.StopIf = d.StopIf // an empty list leaves the task its own rules
+	}
 	scope := withScope(vars)
 	for _, k := range sortedKeys(d.Input) {
 		v, err := connector.EvalTask(d.Input[k], scope)
@@ -749,6 +770,13 @@ func (e *Engine) ask(ctx context.Context, r contract.Routine, run *Run, id strin
 		c.Title = title.English()
 	}
 	p.Describe(&c)
+	if b := p.Brake; b != nil {
+		m := b.Plain()
+		c.Stopped = &m
+		c.Steps = slices.Insert(c.Steps, 0, approval.Preview{Summary: b.Msg.English(), SummaryMsg: &b.Msg})
+		run.Did = append(run.Did, i18n.F("%s stopped before it changed anything. %s", title, m))
+		e.replaceStopped(run)
+	}
 	added, err := e.cfg.Approvals.AddFor(c, ApprovalWait)
 	if err != nil {
 		run.State = StateFailed
@@ -756,7 +784,7 @@ func (e *Engine) ask(ctx context.Context, r contract.Routine, run *Run, id strin
 		return false
 	}
 	run.State, run.ApprovalID = StateWaiting, added.ID
-	run.Waiting = &waiting{Task: id, Title: p.Title, Request: req, Binding: p.Bound(), Next: at + 1, Vars: vars}
+	run.Waiting = &waiting{Task: id, Title: p.Title, Request: req, Binding: p.Bound(), Next: at + 1, Vars: vars, Stopped: p.Brake != nil}
 	for _, f := range fs {
 		run.Waiting.Keys = append(run.Waiting.Keys, f.keys)
 		run.Waiting.Lasts = append(run.Waiting.Lasts, f.lasts)
@@ -797,9 +825,7 @@ func (e *Engine) goOn(ctx context.Context) {
 			continue
 		}
 		r := item.Routine
-		w := run.Waiting
 		ctx := e.asOwner(ctx, r.ID)
-		title := nameOf(w.Task, w.Title)
 		switch {
 		case c.State == approval.Rejected:
 			run.State = StateDeclined
@@ -809,43 +835,87 @@ func (e *Engine) goOn(ctx context.Context) {
 			run.State = StateExpired
 			run.Did = append(run.Did, i18n.F("Nobody said OK in time: nothing was changed."))
 			e.finishRun(run, foundOf(run))
+		case c.State == approval.Used:
+			// incentru stopped between the yes and the start of the task, or just after it.
+			run.State = StateFailed
+			run.Did = append(run.Did, i18n.F("incentru stopped before this was finished."))
+			e.finishRun(run, foundOf(run))
 		case c.State == approval.Approved:
-			req := w.Request
-			req.By = e.by(r, run)
-			p, err := e.cfg.Tasks.Plan(ctx, w.Task, req, nil)
-			if err != nil {
-				run.State = StateFailed
-				run.Did = append(run.Did, i18n.F("Could not prepare the task: %s", i18n.V(err.Error())))
-				e.finishRun(run, foundOf(run))
+			if !e.long(ctx, r) {
+				e.approved(ctx, r, run, c)
 				continue
 			}
-			if p.Bound() != w.Binding {
-				run.Waiting.Binding = p.Bound()
-				note := i18n.F("The changes are different now, so the routine asks again.")
-				run.Note = &note
-				e.ask(ctx, r, run, w.Task, title, p, req, w.Vars, w.Next-1, foundOf(run))
-				e.finishRun(run, foundOf(run))
-				continue
-			}
-			if _, err := e.cfg.Approvals.Use(Session, c.ID); err != nil {
-				run.State = StateExpired
-				run.Did = append(run.Did, i18n.F("Nobody said OK in time: nothing was changed."))
-				e.finishRun(run, foundOf(run))
-				continue
-			}
-			fs := foundOf(run)
-			run.State, run.Waiting = "", nil
-			if e.start(ctx, r, run, p, title, c.OKs()) {
-				vars := w.Vars
-				if vars == nil {
-					vars = e.vars(r, nil, now)
+			// The run keeps what it waits for, so that it goes on from there when incentru stops.
+			e.aside(r, func() bool {
+				run.State = StateRunning
+				if err := e.st.saveRun(run); err != nil {
+					e.cfg.Log.Warn("the routine run cannot be kept", "error", err)
+					return false
 				}
-				e.continueRun(ctx, r, run, vars, fs, w.Next)
-			} else {
-				e.finishRun(run, foundOf(run))
-			}
+				return true
+			}, func() {
+				run.State = StateWaiting
+				e.approved(ctx, r, run, c)
+			})
 		}
 	}
+}
+
+// aside does what takes long apart from the caller, unless a run of the routine is still going on or
+// ready says no.
+func (e *Engine) aside(r contract.Routine, ready func() bool, do func()) {
+	unlock, err := e.longLock(r)
+	if err != nil {
+		return
+	}
+	if !ready() {
+		unlock()
+		return
+	}
+	e.apartRuns.Go(func() {
+		defer unlock()
+		do()
+	})
+}
+
+// approved goes on with a run whose change c got its yes, when the task still changes the same.
+func (e *Engine) approved(ctx context.Context, r contract.Routine, run *Run, c approval.Change) {
+	w := run.Waiting
+	title := nameOf(w.Task, w.Title)
+	req := w.Request
+	req.By = e.by(r, run)
+	p, err := e.cfg.Tasks.Plan(ctx, w.Task, req, nil)
+	if err != nil {
+		run.State = StateFailed
+		run.Did = append(run.Did, i18n.F("Could not prepare the task: %s", i18n.V(err.Error())))
+		e.finishRun(run, foundOf(run))
+		return
+	}
+	if p.Bound() != w.Binding {
+		run.Waiting.Binding = p.Bound()
+		note := i18n.F("The changes are different now, so the routine asks again.")
+		run.Note = &note
+		e.ask(ctx, r, run, w.Task, title, p, req, w.Vars, w.Next-1, foundOf(run))
+		e.finishRun(run, foundOf(run))
+		return
+	}
+	if _, err := e.cfg.Approvals.Use(Session, c.ID); err != nil {
+		run.State = StateExpired
+		run.Did = append(run.Did, i18n.F("Nobody said OK in time: nothing was changed."))
+		e.finishRun(run, foundOf(run))
+		return
+	}
+	fs := foundOf(run)
+	run.State, run.Waiting = "", nil
+	if !e.start(ctx, r, run, p, title, c.OKs()) {
+		e.finishRun(run, foundOf(run))
+		return
+	}
+	vars := w.Vars
+	if vars == nil {
+		vars = e.vars(r, nil, e.cfg.Now())
+	}
+	e.continueRun(ctx, r, run, vars, fs, w.Next)
 }
 
 func foundOf(run *Run) []found {
@@ -854,6 +924,9 @@ func foundOf(run *Run) []found {
 		x := found{Finding: f}
 		if w := run.Waiting; w != nil && i < len(w.Keys) && i < len(w.Lasts) {
 			x.keys, x.lasts = w.Keys[i], w.Lasts[i]
+		}
+		if a := run.After; a != nil && i < len(a.Keys) && i < len(a.Lasts) {
+			x.keys, x.lasts = a.Keys[i], a.Lasts[i]
 		}
 		out = append(out, x)
 	}
@@ -1135,7 +1208,7 @@ func (e *Engine) listCopy(run *Run, listName, name, dir string, cols []string, t
 
 // ListPath is the path of a saved list, or an error when there is none by the name.
 func (e *Engine) ListPath(name string) (string, error) {
-	if name != filepath.Base(name) || !strings.HasSuffix(name, ".csv") || strings.HasPrefix(name, ".") {
+	if name != filepath.Base(name) || !strings.HasSuffix(name, "."+copies.CSV) && !strings.HasSuffix(name, "."+copies.XLSX) || strings.HasPrefix(name, ".") {
 		return "", fmt.Errorf("list %q: %w", name, ErrNotFound)
 	}
 	p := filepath.Join(e.cfg.State, ListsDir, name)

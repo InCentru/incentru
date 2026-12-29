@@ -32,6 +32,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/InCentru/incentru/contract"
@@ -105,6 +106,9 @@ type Config struct {
 // Engine plans, runs and undoes tasks.
 type Engine struct {
 	cfg Config
+
+	// ended, when set, is told whenever a run is over or paused.
+	ended atomic.Pointer[func()]
 
 	mu    sync.Mutex
 	plans map[string]*Plan
@@ -315,6 +319,9 @@ func (e *Engine) Def(ctx context.Context, id string) (Def, error) {
 	}
 	return d, err
 }
+
+// OnEnded has f called whenever a run in this process is over or paused.
+func (e *Engine) OnEnded(f func()) { e.ended.Store(&f) }
 
 func (e *Engine) visible(ctx context.Context) []Conn {
 	cs, _ := e.conns(ctx)
