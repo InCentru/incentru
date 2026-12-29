@@ -25,8 +25,8 @@ func TestAnApprovalShowsWhatTheAIToolKnows(t *testing.T) {
 	ops := testOps(t, map[string]string{"INCENTRU_APPROVE_CHANGES": "true"})
 	msg := func(m i18n.Msg) *i18n.Msg { return &m }
 	c := keepChange(t, ops, approval.Change{Session: approval.NewID(), Tool: "directory__modify", Connection: "directory", Action: "modify",
-		Input:  `{"dn":"[id 1]","title":"Team lead","tags":["a","b"],"count":3}`,
-		Values: map[string]any{"[id 1]": "uid=ada,dc=example,dc=org"},
+		Input:  `{"dn":"[id 1]","title":"Team lead","tags":["a","b"],"count":3,"role":"Senior support engineer"}`,
+		Values: map[string]any{"[id 1]": "uid=ada,dc=example,dc=org", "[value 1]": "Support Engineer"},
 		Preview: &approval.Preview{Summary: "Change Ada Example", Target: "Ada Example", Rows: []approval.PreviewRow{
 			{Field: "Title", Before: "Secret agent", After: "Team lead", HasBefore: true},
 			{Field: "Account", Before: "locked", After: "unlocked", HasBefore: true, BeforeMsg: msg(i18n.F("locked")), AfterMsg: msg(i18n.F("unlocked"))},
@@ -35,7 +35,9 @@ func TestAnApprovalShowsWhatTheAIToolKnows(t *testing.T) {
 			{Field: "Phone", After: "555-0100", AfterMsg: msg(i18n.M("555-0100"))},
 			{Field: "Note", After: "Moved by Bo", AfterMsg: msg(i18n.F("Moved by %s", i18n.V("Bo")))},
 			{Field: "New id", After: tasks.MadeMarker},
-			{Field: "Count", After: "3"},
+			{Field: "Count", Before: "3", After: "3", HasBefore: true},
+			{Field: "Role", Before: "[value 1]", After: "Senior [value 1]", HasBefore: true},
+			{Field: "Desk", After: "Junior [value 1]"},
 		}}})
 	d, err := ops.Approval(context.Background(), c.ID)
 	if err != nil || d.PreviewAI == nil || len(d.PreviewAI.Rows) != len(d.Preview.Rows) {
@@ -49,7 +51,8 @@ func TestAnApprovalShowsWhatTheAIToolKnows(t *testing.T) {
 	}
 	r := d.PreviewAI.Rows
 	if !d.PreviewAI.TargetHidden || !r[0].BeforeHidden || r[0].After != "Team lead" || r[1].Before != "locked" || r[1].After != "unlocked" ||
-		!r[2].BeforeHidden || r[2].After != "[id 1]" || r[3].After != "a, b" || !r[4].AfterHidden || !r[5].AfterHidden || r[6].AfterHidden || r[7].After != "3" {
+		!r[2].BeforeHidden || r[2].After != "[id 1]" || r[3].After != "a, b" || !r[4].AfterHidden || !r[5].AfterHidden || r[6].AfterHidden || r[7].After != "3" ||
+		!r[7].BeforeHidden || r[8].Before != "[value 1]" || r[8].After != "Senior support engineer" || !r[9].AfterHidden {
 		t.Errorf("rows: %s", kept)
 	}
 }

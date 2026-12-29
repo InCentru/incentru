@@ -86,7 +86,8 @@ func (o *nodeOps) whoseOK(ctx context.Context, c approval.Change, s *client.Appr
 // seenByAI fills in what the AI tool knows of change c, next to what d shows the person. A
 // preview is made on this machine, with values it read for the person that the AI tool never got.
 // So a cell is shown only when it is certain that the AI tool knows it: it holds nothing but
-// placeholders, the AI tool sent it, or it is a sentence of incentru without a value.
+// placeholders, it is what the AI tool sent, or it is a sentence of incentru without a value. A value
+// from before the change was never sent, also when the AI tool sent the same text for something else.
 func seenByAI(c approval.Change, d *client.ApprovalDetail) {
 	sent := sentTexts(c.Input)
 	if c.Preview != nil && d.Preview != nil {
@@ -103,32 +104,45 @@ func seenByAI(c approval.Change, d *client.ApprovalDetail) {
 	}
 }
 
-func seenPreview(p, shown *approval.Preview, sent func(string) bool) client.ApprovalSeen {
-	knows := func(s string) bool { return onlyPlaceholders(s) || sent(s) }
+func seenPreview(p, shown *approval.Preview, sent func(string) (string, bool)) client.ApprovalSeen {
 	var v client.ApprovalSeen
-	if p.Target != "" {
-		if knows(p.Target) {
-			v.Target = masking.ShowInvisible(p.Target)
-		} else {
-			v.TargetHidden = true
-		}
-	}
-	cell := func(s string, m *i18n.Msg, show string) (string, bool) {
-		switch {
-		case s != "" && (s == tasks.MadeMarker || m != nil && onlyWords(*m)):
-			return show, false
-		case s != "" && knows(s):
+	// text is s as the AI tool knows it. filled is s with the values in it: a value the AI tool met
+	// before is a placeholder in s, also inside a text that it wrote itself.
+	text := func(s, filled string) (string, bool) {
+		if onlyPlaceholders(s) {
 			return masking.ShowInvisible(s), false
 		}
+		for _, one := range []string{s, filled} {
+			if t, ok := sent(one); ok {
+				return masking.ShowInvisible(t), false
+			}
+		}
 		return "", true
+	}
+	if p.Target != "" {
+		v.Target, v.TargetHidden = text(p.Target, "")
+	}
+	words := func(s string, m *i18n.Msg) bool {
+		return s != "" && (s == tasks.MadeMarker || m != nil && onlyWords(*m))
 	}
 	for i, r := range p.Rows {
 		var row client.ApprovalSeenRow
 		if r.HasBefore {
-			row.Before, row.BeforeHidden = cell(r.Before, r.BeforeMsg, shown.Rows[i].Before)
+			switch {
+			case words(r.Before, r.BeforeMsg):
+				row.Before = shown.Rows[i].Before
+			case onlyPlaceholders(r.Before):
+				row.Before = masking.ShowInvisible(r.Before)
+			default:
+				row.BeforeHidden = true
+			}
 		}
 		if r.After != "" {
-			row.After, row.AfterHidden = cell(r.After, r.AfterMsg, shown.Rows[i].After)
+			if words(r.After, r.AfterMsg) {
+				row.After = shown.Rows[i].After
+			} else {
+				row.After, row.AfterHidden = text(r.After, shown.Rows[i].After)
+			}
 		}
 		v.Rows = append(v.Rows, row)
 	}
@@ -153,9 +167,10 @@ func onlyPlaceholders(s string) bool {
 // minCut is the shortest text cut with "…" that is taken for the start of one the AI tool sent.
 const minCut = 20
 
-// sentTexts says of a text whether it is a value of the call's input, or a list of them.
-func sentTexts(input string) func(string) bool {
-	texts := map[string]bool{}
+// sentTexts finds a text among the values of the call's input and the lists of them, whatever its
+// case, and gives it as it was sent.
+func sentTexts(input string) func(string) (string, bool) {
+	texts := map[string]string{}
 	var walk func(v any) string
 	walk = func(v any) string {
 		s := ""
@@ -177,7 +192,7 @@ func sentTexts(input string) func(string) bool {
 			s = fmt.Sprint(x)
 		}
 		if s != "" {
-			texts[s] = true
+			texts[strings.ToLower(s)] = s
 		}
 		return s
 	}
@@ -187,20 +202,20 @@ func sentTexts(input string) func(string) bool {
 	if dec.Decode(&in) == nil {
 		walk(in)
 	}
-	return func(s string) bool {
-		if texts[s] {
-			return true
+	return func(s string) (string, bool) {
+		if t, ok := texts[strings.ToLower(s)]; ok {
+			return t, true
 		}
 		start, cut := strings.CutSuffix(s, "…")
 		if !cut || len(start) < minCut {
-			return false
+			return "", false
 		}
-		for t := range texts {
+		for _, t := range texts {
 			if strings.HasPrefix(t, start) {
-				return true
+				return s, true
 			}
 		}
-		return false
+		return "", false
 	}
 }
 
