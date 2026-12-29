@@ -61,6 +61,7 @@ const ScopeDeviceApprovals = "device-approvals"
 // scopeRoutes; any path under /api/server and /api/servers is refused too, so a server is never
 // a hop to another one.
 var deviceDenied = []string{
+	"POST /api/scripts/read", "POST /api/scripts", "GET /api/scripts/{id}", "DELETE /api/scripts/{id}",
 	// Launch-key routes, for incentru processes on the server.
 	"POST /api/session", "POST /api/link", "POST /api/stop", "GET /api/app", "POST /api/app/approve",
 	"POST /api/app/copy-safe", "POST /api/app/names-back", "POST /api/app/shortcuts",

@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 to 22, and host API 1, and runs
+This version of incentru reads contract 1, declarative languages 1 to 23, and host API 1, and runs
 all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
 API.
 
@@ -220,6 +220,30 @@ address that is not encrypted (except on the local network), or no login flow. W
 browser back to this computer, so that button needs the app opened on it. Nextcloud does not, so its
 button works anywhere. See [Signing in with one
 button](security-model.md#signing-in-with-one-button) for who sees the password.
+
+## Recognising a script
+
+In language 23 a module can declare `script_signs`. Each sign describes one way to recognise
+a system locally. Translate `is` in the module's catalog.
+
+```json
+"script_signs": [{
+  "is": "an example directory",
+  "words": ["directory-client", "*-DirectoryUser"],
+  "addresses": ["directory.example.org", "*.directory.example.org"],
+  "paths": ["/directory/v1/"],
+  "options": {"--host": "host", "--password": "password"},
+  "set": {"directory_type": "standard"}
+}]
+```
+
+Give at least one of `words`, `addresses` or `paths`. Words match whole commands or module
+names in any case, with at least three letters and an optional `*` at one end. Addresses
+match a scheme ending in `://`, a host or a host suffix starting with `*.`. Paths match part
+of a web address. Options map the argument after a switch to a connection field. A secret
+field marks that value as a sign-in. Fixed settings in `set` must name non-secret fields.
+Use `given` for a file the person supplies, and `rest` for addresses no other sign claims.
+These lists contain no expressions and cannot run code.
 
 ## Recognising a system
 

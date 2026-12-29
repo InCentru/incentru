@@ -18,13 +18,21 @@
 
 <div class="look">
   <dl class="top">
+    {#if look.task.script}<div><dt>{t("Replaces")}</dt><dd>{look.task.script.name}</dd></div>{/if}
     <div><dt>{t("Name")}</dt><dd>{look.task.name}</dd></div>
     {#if look.task.description}<div><dt>{t("Description")}</dt><dd>{look.task.description}</dd></div>{/if}
     <div><dt>{t("Asks for")}</dt><dd>
       {#if look.questions.length}
-        <ul>{#each look.questions as q, i (i)}<li>{q.label}{#if !q.required}<span class="note"> · {t("optional")}</span>{/if}{#if q.preset}<span class="note"> · {t("filled in beforehand with “{value}”", { value: q.preset })}</span>{/if}</li>{/each}</ul>
+        <ul>{#each look.questions as q, i (i)}<li>{q.label}<span class="note">{#if q.lines} · {t("Lines {lines}", { lines: q.lines })}{/if}</span>{#if !q.required}<span class="note"> · {t("optional")}</span>{/if}{#if q.preset}<span class="note"> · {t("filled in beforehand with “{value}”", { value: q.preset })}</span>{/if}</li>{/each}</ul>
       {:else}{t("Nothing")}{/if}
     </dd></div>
+    {#if look.task.left_out?.length}
+      <div><dt>{t("Left out")}</dt><dd><ul>
+        {#each look.task.left_out as x, i (i)}
+          <li>{x.what}{#if x.why} · {x.why}{/if}{#if x.lines} <span class="note">{t("Lines {lines}", { lines: x.lines })}</span>{/if}</li>
+        {/each}
+      </ul></dd></div>
+    {/if}
   </dl>
   {@render steps(look.steps, sample?.steps, "")}
 </div>
@@ -37,6 +45,7 @@
         <div class="step">
         <div class="head">
           <strong>{before}{n + 1}. {s.title}</strong>
+          {#if s.lines}<span class="note">{t("Lines {lines}", { lines: s.lines })}</span>{/if}
           <span class="note">{#if s.systems.length}{s.systems.join(", ")} · {/if}{s.changes ? t("Makes a change") : t("Only looks")}</span>
         </div>
         {#if !s.known}<p class="note">{t("Its integration is not here, so this is the name the file gives.")}</p>{/if}

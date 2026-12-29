@@ -61,9 +61,9 @@ func (o *nodeOps) OwnTask(ctx context.Context, id string) (client.OwnTask, error
 	return v, o.addLook(ctx, e, &v)
 }
 
-// addLook adds what a task of version 2 does, in words. The editor shows the others.
+// addLook shows the whole file when the editor cannot take it apart without losing details.
 func (o *nodeOps) addLook(ctx context.Context, e *tasks.Engine, v *client.OwnTask) error {
-	if v.Task.Version < contract.OwnTaskVersion {
+	if v.Task.Version < contract.OwnTaskVersion && v.Task.Script == nil && len(v.Task.LeftOut) == 0 {
 		return nil
 	}
 	chosen := map[string]string{}
@@ -475,7 +475,7 @@ func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTas
 	}
 	look.Steps = steps(t.Steps, d.Stages)
 	for _, in := range t.Inputs {
-		q := client.OwnTaskQuestion{Label: in.Label, Type: in.Type, Required: in.Required}
+		q := client.OwnTaskQuestion{Lines: in.Lines, Label: in.Label, Type: in.Type, Required: in.Required}
 		if in.Default != nil {
 			q.Preset = sayInput(lang, in.Type, in.Default)
 		}
@@ -492,7 +492,7 @@ func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTas
 func (o *nodeOps) lookAtStep(ctx context.Context, t contract.OwnTask, st contract.OwnStep, d tasks.Def, names map[string]string, stages []tasks.Stage) client.OwnTaskStep {
 	lang := i18n.From(ctx)
 	key := st.Action + st.Task + st.Recipe
-	v := client.OwnTaskStep{Title: key, Systems: d.Systems(), Changes: true, Optional: st.Optional || st.Off, Off: st.Off, Details: []client.TaskDetail{}}
+	v := client.OwnTaskStep{Lines: st.Lines, Title: key, Systems: d.Systems(), Changes: true, Optional: st.Optional || st.Off, Off: st.Off, Details: []client.TaskDetail{}}
 	tx := texts{lang: lang, module: d.Module()}
 	form := map[string]contract.TaskInput{}
 	switch {

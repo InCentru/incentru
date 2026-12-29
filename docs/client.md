@@ -343,6 +343,11 @@ chart never do).
 
 ## Tasks and routines
 
+On this computer, **Tasks → Start from a script** accepts a file or pasted text. Review what the AI
+will see, correct the stand-ins and choose connections. **Hand it to your AI** copies a request for
+any AI tool. With a connected tool, the page waits for a task to review. [Walk through an
+example](guides/replace-a-script.md). This page is unavailable when viewing a paired server.
+
 **Tasks** has two parts. **Do it now** holds the jobs your systems offer, grouped by the kind of
 work, each a short flow: who or what, what happens when there is something to choose, a check of
 every change with its value now and after, and done, with undo. Something that only looks shows its

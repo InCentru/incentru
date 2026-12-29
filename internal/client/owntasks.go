@@ -80,6 +80,7 @@ type OwnTaskFile struct {
 
 // OwnTaskLook is all a task's file says, in words.
 type OwnTaskLook struct {
+	Reads string `json:"reads,omitempty"`
 	// Task is the file's task with the chosen systems filled in, as it would be kept.
 	Task      contract.OwnTask  `json:"task"`
 	Systems   []OwnTaskSystem   `json:"systems"`
@@ -102,6 +103,7 @@ type OwnTaskSystem struct {
 
 // OwnTaskQuestion is something the task asks for.
 type OwnTaskQuestion struct {
+	Lines    string `json:"lines,omitempty"`
 	Label    string `json:"label"`
 	Type     string `json:"type"`
 	Required bool   `json:"required,omitempty"`
@@ -111,6 +113,7 @@ type OwnTaskQuestion struct {
 
 // OwnTaskStep is a step of the task, by the title its integration gives it.
 type OwnTaskStep struct {
+	Lines string `json:"lines,omitempty"`
 	Title string `json:"title"`
 	// Known says the title is the integration's own. Otherwise the integration is not here, and
 	// the title is the key the file gives.

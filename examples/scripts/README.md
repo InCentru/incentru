@@ -4,6 +4,11 @@ These are invented scripts for Example Org. They show what goes wrong when a scr
 password in its text, works from a fixed path or changes accounts before you can see which ones.
 **Don't run the scripts.** Read them, and run the task beside each one on Example Org instead.
 
+To [start from a script](../../docs/guides/replace-a-script.md), drop a `script.*` file into
+**Tasks → Start from a script**. Check the copy and the suggested systems. For the Python example
+that adds people to a channel, choose the chat connection yourself. A matching name is a hint.
+You can also inspect a copy with `incentru tasks script 3-group-to-channel/script.py` from here.
+
 The PowerShell scripts for accounts and groups use the Active Directory commands most such scripts
 use. Example Org's directory is an LDAP directory, and the tasks do the same work there.
 

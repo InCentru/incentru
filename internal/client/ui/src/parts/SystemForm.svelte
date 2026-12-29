@@ -20,12 +20,13 @@
   import Switch from "./Switch.svelte";
 
   /** The settings of one system, built from what its integration declares: simple fields first, advanced ones folded away, secrets only ever written, and sign-in through the system's own page where it offers one. Adding and editing use the same form. */
-  let { connector, mode, detail, given = {}, disabled = false, name = "", byHand = $bindable(false), signing = $bindable(false), onchange }: {
+  let { connector, mode, detail, given = {}, lines, disabled = false, name = "", byHand = $bindable(false), signing = $bindable(false), onchange }: {
     connector: ConnectorInfo;
     mode: "new" | "edit";
     detail?: ConnectionDetail;
     /** Settings a new system starts with. */
     given?: Record<string, unknown>;
+    lines?: Record<string, number>;
     disabled?: boolean;
     name?: string;
     /** Whether the person types the sign-in details of a system that also has a sign-in button. */
@@ -115,7 +116,7 @@
   const start: Record<string, string | boolean> = {};
   for (const f of rows) {
     if (f.secret) {
-      secretVals[f.name] = "";
+      secretVals[f.name] = untrack(() => !edit && lines?.[f.name] ? String(given[f.name] || "") : "");
       replacing[f.name] = !(edit && isSet.get(f.name));
     } else {
       vals[f.name] = initial(f);
@@ -434,6 +435,7 @@
     <div class="field">
       <span class="head">
         <label for={id}>{label(f)}</label>
+        {#if lines?.[f.name]}<span class="tag">{t("From line {n} of your script", { n: lines[f.name] })}</span>{/if}
         <span class="tag">{f.required ? t("Required") : t("optional")}</span>
       </span>
 

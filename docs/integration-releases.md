@@ -98,6 +98,10 @@ list or whose hash differs.
 
 ## The index
 
+The index carries [script signs](connector-contract.md#recognising-a-script), translated system
+names and the names of secret fields. This lets the app recognise a system before its integration
+is installed. A release declaring signs requires an incentru release that reads language 23.
+
 `https://github.com/InCentru/integrations/releases/download/index/index.json`, with
 `index.json.sig` next to it, lists every release (schema `incentru-integrations-index/1`):
 

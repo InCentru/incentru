@@ -43,6 +43,7 @@ type Ops interface {
 	JobOps
 	UsageOps
 	CopyOps
+	ScriptOps
 	ClipOps
 	Overview(ctx context.Context) (Overview, error)
 	Connectors(ctx context.Context) ([]ConnectorInfo, error)

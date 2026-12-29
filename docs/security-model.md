@@ -342,6 +342,20 @@ as untrusted:
 - **Not verified.** A module installed with `incentru integrations install --dev` passes the full
   check first, and is shown as not verified wherever incentru lists connectors.
 
+## Local script copies
+
+Previewing a script keeps no copy. The local owner can hand it over, which writes the cleaned
+text, system choices and non-secret stand-in values under the local key in `scripts/`. The
+original is encrypted and kept only on request. With `no_reveal` new copies omit both original
+and values. A saved task keeps its source. Other copies expire after 30 days or when more than
+50 accumulate. Deleting the computer's data removes the copies. Setup exports omit that folder.
+
+Rules look for credentials, people, servers and paths. Even an uncertain match is hidden.
+**Read the copy before sending it.** Rules can miss secrets, especially in unfamiliar syntax.
+A connected AI tool can read the cleaned text and the script name. The copied request also puts
+them on the clipboard, where other apps may read them. Change any password exposed in a file
+or chat. Deleting the local copy cannot take back text already sent.
+
 ## What the model can still learn
 
 Masking hides values, not the existence or the shape of the data. With Example Org's directory and
