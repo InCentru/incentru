@@ -78,7 +78,9 @@ test("a routine is offered when it needs no answers and the person did not turn 
   const r = (key: string, more: Partial<ReadyRoutine> = {}): ReadyRoutine => ({ key, name: key, description: "", when: "every day", available: true, on: false, ...more });
   const ready = [r("morning_check"), r("check_up"), r("site_down", { id: "site-down" }), r("weekly", { id: "weekly", on: true }), r("absent", { available: false }),
     r("asks", { inputs: [{ key: "to", label: "To", type: "emails", required: true }] })];
-  expect(jobs(ready, [task("up", "site")], ["site"]).map((j) => [j.kind, j.id, j.has])).toEqual([["routine", "weekly", "weekly"], ["routine", "morning_check", undefined], ["task", "up", undefined]]);
+  const offered = (on: boolean) => jobs(ready.map((x) => (x.key === "site_down" ? { ...x, on } : x)), [task("up", "site")], ["site"]).map((j) => [j.kind, j.id, j.has]);
+  expect(offered(false)).toEqual([["routine", "morning_check", undefined], ["task", "up", undefined]]);
+  expect(offered(true)).toEqual([["routine", "site_down", "site-down"], ["routine", "morning_check", undefined], ["task", "up", undefined]]);
 });
 
 test("a system's guide is the one that names its kind", () => {

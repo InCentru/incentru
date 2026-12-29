@@ -78,13 +78,18 @@ export interface Job {
 
 const ROUTINES = 5;
 
+/** SITE_DOWN is the ready routine that adding a website turns on. It only tells. */
+const SITE_DOWN = "site_down";
+
 /**
  * jobs are the first tasks that fit what is connected: ready-made routines that need no answers,
- * those that adding a system turned on first, but none the person turned off; then tasks that answer at once. The check-up is left out, because it
- * reads whole websites and the first look should answer soon.
+ * then tasks that answer at once. Of the routines the person has already, only the one that adding
+ * a website turned on is offered: another one may be set not to ask before a change, and the first
+ * look changes nothing. The check-up is left out, because it reads whole websites and the first
+ * look should answer soon.
  */
 export function jobs(ready: ReadyRoutine[], tasks: TaskSummary[], added: string[]): Job[] {
-  const routines = ready.filter((r) => r.available && (r.on || !r.id) && r.key !== CHECK_UP && !(r.inputs || []).some((i) => i.required));
+  const routines = ready.filter((r) => r.available && (!r.id || (r.on && r.key === SITE_DOWN)) && r.key !== CHECK_UP && !(r.inputs || []).some((i) => i.required));
   routines.sort((a, b) => Number(b.on) - Number(a.on));
   return [
     ...routines.slice(0, ROUTINES).map((r): Job => ({ kind: "routine", id: r.key, title: r.name, line: r.description, when: r.when, has: r.on ? r.id : undefined })),
