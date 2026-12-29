@@ -7,11 +7,13 @@
   import { to } from "../lib/router";
   import { answers, browse, type Side } from "../lib/store.svelte";
   import { names } from "../lib/when";
+  import { look } from "../places/first/begin";
   import { homeRows } from "../places/systems";
   import Button from "./Button.svelte";
   import Dot from "./Dot.svelte";
   import Facts from "./Facts.svelte";
   import SideHead from "./SideHead.svelte";
+  import Slab from "./Slab.svelte";
 
   /** A task, an action, a routine or a system in short: what it is, and where to go on with it. */
   let { side }: { side: Side } = $props();
@@ -42,9 +44,26 @@
   <div class="buttons">
     <Button kind="primary" href={to(side.kind, side.id)}>{side.kind === "routine" ? t("Open its page") : t("Open the task")}</Button>
   </div>
+  {#if side.check}
+    {@const check = side.check}
+    <section class="check" aria-label={t("The first look")} aria-live="polite" aria-busy={check.busy}>
+      <Slab state={check.busy ? "run" : check.bad ? "wait" : "done"} />
+      <div>
+        {#if check.busy}<p>{t("Looking. Nothing is changed.")}</p>
+        {:else}
+          {#each check.says as line, i (i)}<p>{line}</p>{/each}
+          <p class="quiet">{t("It only looked. Nothing has changed.")}</p>
+          <div><Button size="small" onclick={() => look(side)}>{t("Check again")}</Button></div>
+        {/if}
+      </div>
+    </section>
+  {/if}
   {#if facts.length}<Facts {facts} />{/if}
 {/if}
 
 <style>
   .state{display:flex;align-items:center;gap:7px;color:var(--t2)}
+  .check{display:flex;align-items:flex-start;gap:12px;padding-block:14px;border-block:1px solid var(--ln)}
+  .check > div{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}
+  .quiet{color:var(--t3)}
 </style>

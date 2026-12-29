@@ -4,6 +4,13 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A new first start.** Three questions, one at a time: what to look after, a first task, and an AI tool or none.
+  - One field takes an address, the name of a system or an old script. A script lists the systems it works with and fills
+    in what it says of their sign-ins.
+  - The first tasks offered are those that fit what you connected. The app then opens beside the one you chose, and looks once.
+    It changes nothing.
+  - Only the routine you choose is turned on, and the one that tells you when a website you added is down. The others wait in Tasks, **Runs by itself**.
+  - With nothing set up, the app opens on these questions. **Skip** opens Tasks.
 - **Four places and one box.** The app opens on **Tasks**. Next to it stand **Waiting for you**, with the number of things
   that need you, **Activity** and **Systems**. Home is gone: what it showed is in these places, and links to it open Tasks.
   - **Find or do** (Ctrl K) is on every page. One list has the people and things of all your systems, tasks, actions, pages

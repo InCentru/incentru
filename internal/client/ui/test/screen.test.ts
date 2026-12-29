@@ -8,7 +8,6 @@ import { takeDraft } from "../src/lib/draft";
 import { app, clearCache, finding, go, refreshOverview } from "../src/lib/store.svelte";
 import ApprovalCard from "../src/parts/ApprovalCard.svelte";
 import Find from "../src/places/Find.svelte";
-import FirstRun from "../src/places/FirstRun.svelte";
 import Person from "../src/places/Person.svelte";
 import Routine from "../src/places/Routine.svelte";
 import System from "../src/places/System.svelte";
@@ -258,20 +257,6 @@ test("no name ends up in the address, the window's title or the browser's storag
   const left = [location.href, document.title, JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })].join(" ");
   expect(left).not.toMatch(/priya|nair/i);
   expect(document.title).toContain("Person");
-});
-
-test("the first run starts with three choices, and a quick start asks what you look after", async () => {
-  sessionStorage.clear();
-  client({ "/api/connectors": [], "/api/connections": [], "/api/mcp": { tools: [] } });
-  const page = await show(FirstRun);
-  expect(page.querySelector("h1")!.textContent).toBe("Look after all your systems from one place.");
-  const choices = [...page.querySelectorAll<HTMLElement>(".choices > *")];
-  expect(choices.map((c) => c.querySelector(".name")!.textContent)).toEqual(["3 questions, about 2 minutes.", "Try it on a made-up company first", "Bring my setup from another computer"]);
-  choices[0].querySelector("button")!.click();
-  flushSync();
-  expect(page.querySelector("h1")!.textContent).toBe("What do you look after?");
-  expect(page.textContent).toContain("Question 1 of 3");
-  expect(page.querySelectorAll(".tiles [aria-pressed]").length).toBe(8);
 });
 
 test("Settings shows six groups with their values in words", async () => {

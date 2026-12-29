@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Takes the screenshots of the app that the README and docs/ show, on `incentru demo`:
-// the places, a person's page, who has access, an access review, a task at its check step, what a shop can do, a check-up, a safe copy, and the three first-run questions.
+// the places, a person's page, who has access, an access review, a task at its check step, what a shop can do, a check-up, a safe copy, and the first start.
 //
 // Usage: node shoot-app.cjs <client link> <out dir>
 // Start the demo with `incentru demo --directory-address 127.0.0.1:0 --api-address 127.0.0.1:0`
 // and the app with `incentru client -no-browser -port 0`, which prints the link.
+// SITE is a website this computer can reach, for the first start (example.org when not given).
 // CHROME may name a Chrome or Chromium to use instead of Playwright's own.
 const { chromium } = require("playwright");
 
@@ -101,16 +102,30 @@ const [link, dir] = process.argv.slice(2);
     await open("settings");
     await shot("app-settings", { fullPage: true });
 
-    // The first run, with nothing saved in this browser yet.
+    // The first start, with nothing saved in this browser yet: the field, then a script dropped on it.
     await open("start/quick", "h1");
-    await page.locator("button.tile", { hasText: "A website" }).click();
-    await shot("first-run-what");
-    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await shot("first-start-what");
+    await page.evaluate(() => {
+      const text = 'Import-Module ActiveDirectory\n$server = "dc01.example.org"\n$user = "svc-sync"\n$password = "Winter2019!"\nGet-ADUser -Server $server -Filter * | Export-Csv "\\\\files01\\lists\\people.csv"\nSend-MailMessage -SmtpServer mail.example.org -To it-team@example.org -Subject "Accounts"\n';
+      const files = new DataTransfer();
+      files.items.add(new File([text], "nightly-accounts.ps1"));
+      window.dispatchEvent(new DragEvent("drop", { dataTransfer: files, cancelable: true }));
+    });
+    await page.waitForTimeout(1500);
+    await shot("first-start-script");
+    await page.getByRole("button", { name: "Remove" }).click();
+    await page.getByRole("button", { name: "a website" }).click();
+    await page.getByRole("button", { name: /Any website/ }).click();
+    await page.locator("input[type=url]").fill(process.env.SITE || "example.org");
+    await page.getByRole("button", { name: "Add the website" }).click();
+    await page.getByRole("button", { name: /^(Go on|Add it anyway)$/ }).first().waitFor({ timeout: 30000 });
+    await page.getByRole("button", { name: "Go on" }).click();
     await page.waitForTimeout(1000);
-    await shot("first-run-sign-in");
-    await page.getByRole("button", { name: "Skip for now" }).click();
+    await page.getByRole("radio").first().click();
+    await shot("first-start-task");
+    await page.getByRole("button", { name: "Start with this" }).click();
     await page.waitForTimeout(800);
-    await shot("first-run-ai");
+    await shot("first-start-ai");
   } finally {
     await browser.close();
   }

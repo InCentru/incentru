@@ -1221,6 +1221,8 @@ export interface ReadyRoutine {
   key: string;
   name: string;
   description: string;
+  /** When it starts, such as "every day at 08:00". */
+  when: string;
   inputs?: RoutineInput[];
   available: boolean;
   needs?: string;
