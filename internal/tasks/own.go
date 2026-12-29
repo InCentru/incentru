@@ -43,6 +43,8 @@ type Stage struct {
 	Whole string
 	Gives *Shape
 	sees  sees
+	// facts are the facts its conditions read: see System.Facts.
+	facts map[string]Fact
 }
 
 // Given is where a detail of an own task's step comes from.
@@ -253,7 +255,10 @@ func (b *ownBuild) stage(ctx context.Context, s contract.OwnStep) (Stage, *i18n.
 	if problem != nil {
 		return st, problem
 	}
-	return st, b.details(s, st.Def)
+	if problem := b.details(s, st.Def); problem != nil {
+		return st, problem
+	}
+	return b.facts1(st)
 }
 
 // target finds what the step runs, and where.
@@ -623,7 +628,7 @@ func (e *Engine) planStages(ctx context.Context, p *Plan, d Def, stages []Stage,
 					s.Off = true
 				}
 			}
-			s.Given, s.If = given(st, d, p.scopeOf(done).step), st.If
+			s.Given, s.If, s.Facts = given(st, d, p.scopeOf(done).step), st.If, st.facts
 			if st.Each != nil {
 				src := done[st.Each.Step]
 				s.Each = &EachOf{OwnEach: *st.Each, Title: src.Spec.Title, Conn: src.Conn}

@@ -120,9 +120,17 @@ func (b *ownBuild) table(ctx context.Context, t contract.OwnTable) (TableDef, *i
 			if x = columnShape(item, c.SourceName()); x == nil {
 				return d, note(i18n.F("%s gives no %s.", i18n.M(d.Source.Def.Title), i18n.V(c.SourceName())))
 			}
+			if problem := x.unasked(); problem != nil {
+				return d, problem
+			}
 		}
 		y := *x
 		y.Label, y.Number = i18n.V(c.Label), c.Kind() == "number"
+		if x.Fact != nil {
+			f := *x.Fact
+			f.Label = y.Label
+			y.Fact = &f
+		}
 		d.Row.Fields[c.Key] = &y
 	}
 	return d, nil

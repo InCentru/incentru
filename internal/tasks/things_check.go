@@ -50,10 +50,12 @@ func (e *Engine) planBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 		return nil
 	}
 	all := rows.Len()
-	if rows, err = chosen(rows, st.Each.Where, now); err != nil {
+	k := s.picker(st.Each.Where, now)
+	if rows, err = chosen(rows, k); err != nil {
 		s.Blocked = msgOf(err)
 		return nil
 	}
+	s.NotKnown = k.out
 	meet, picked := rows.Len(), 0
 	if p.in == nil && p.req.Pick != nil && meet > 0 {
 		if rows, err = e.pick(p, st, rows); err != nil {
@@ -108,7 +110,7 @@ func (e *Engine) planBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 // blockSystem is the block as a part of the plan. It runs on no system of its own.
 func blockSystem(p *Plan, st Stage, off bool, done map[string]*System) *System {
 	title := st.Def.Title
-	s := &System{Stage: st.Key, StageTitle: title, StageOptional: st.Optional, Off: off, Action: true, If: st.If, now: p.Created,
+	s := &System{Stage: st.Key, StageTitle: title, StageOptional: st.Optional, Off: off, Action: true, If: st.If, Facts: st.facts, now: p.Created,
 		Each: &EachOf{OwnEach: *st.Each, On: st.on()}, Spec: contract.Task{Title: title, Steps: []contract.Step{{Key: "run", Title: title}}}}
 	if i := slices.IndexFunc(p.Tables, func(t *PlanTable) bool { return t.Key == st.Each.Table }); i >= 0 {
 		s.Each.Title, s.Each.Conn = p.Tables[i].Label, p.Tables[i].Conn

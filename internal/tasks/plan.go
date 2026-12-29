@@ -175,6 +175,10 @@ type System struct {
 	// connection: Conn is empty.
 	If   []contract.OwnCondition `json:"if,omitempty"`
 	List *contract.OwnList       `json:"list,omitempty"`
+	// Facts are the facts the conditions read, by the field on a thing of the list or conditionKey,
+	// and NotKnown how many things were left out only because one of them is not known.
+	Facts    map[string]Fact `json:"facts,omitempty"`
+	NotKnown []NotKnown      `json:"not_known,omitempty"`
 	// Table is the id of the kept table with what a list step gave, when that is not in the plan.
 	Table string `json:"table,omitempty"`
 	// Whole is the list of the output a later step goes through or looks something up in, so it is

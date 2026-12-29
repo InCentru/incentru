@@ -95,7 +95,7 @@ func ListWords(l contract.OwnList, label func(field string) i18n.Msg, from func(
 // planList works out a list step. It reads no system, so it is done as soon as its list is there.
 func (e *Engine) planList(p *Plan, st Stage, off bool, sc scope) *System {
 	title := ListTitle(st.List.Do).English()
-	s := &System{Stage: st.Key, StageTitle: title, StageOptional: st.Optional, Off: off, Action: true, List: st.List, If: st.If, now: p.Created,
+	s := &System{Stage: st.Key, StageTitle: title, StageOptional: st.Optional, Off: off, Action: true, List: st.List, If: st.If, Facts: st.facts, now: p.Created,
 		Spec: contract.Task{Title: title, Steps: []contract.Step{{Key: "run", Title: title, Action: listAction}}}}
 	s.Steps = []*Step{{ID: s.name() + "/run", Key: "run", Title: title, Action: listAction, On: true}}
 	if off {
@@ -305,12 +305,15 @@ func (s *System) workRows(sc scope, items rowSet, now time.Time, put func(rowOf)
 	l := *s.List
 	switch l.Do {
 	case contract.ListFilter:
-		return eachRow(items, func(_ int, x rowOf) error {
-			if !x.meetsAll(l.Where, now) {
+		k := s.picker(l.Where, now)
+		err := eachRow(items, func(_ int, x rowOf) error {
+			if !x.meetsAll(k) {
 				return nil
 			}
 			return put(x)
 		})
+		s.NotKnown = k.out
+		return err
 	case contract.ListSort:
 		keys := make([]any, 0, items.Len())
 		if err := eachRow(items, func(_ int, x rowOf) error {
@@ -440,9 +443,7 @@ func pickRows(rs rowSet, places []int, visit func(i int, x rowOf) error) error {
 
 // meetsAll says the thing meets every condition. One that cannot be read meets them all, so that it
 // is shown with what is wrong with it and not left out unseen.
-func (x rowOf) meetsAll(where []contract.OwnWhere, now time.Time) bool {
-	return x.why != nil || !slices.ContainsFunc(where, func(w contract.OwnWhere) bool { return !meets(w, x.both, now) })
-}
+func (x rowOf) meetsAll(k *picker) bool { return x.why != nil || k.meets(x.both) }
 
 // workGroups is what a group or a total step gives. It is worked out in memory.
 func (s *System) workGroups(items rowSet) (both, error) {

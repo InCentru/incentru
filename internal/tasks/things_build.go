@@ -44,6 +44,7 @@ func (b *ownBuild) blockStage(ctx context.Context, st Stage, s contract.OwnStep)
 	if problem := hasFields(item, fields); problem != nil {
 		return st, problem
 	}
+	st.facts = st.factsOf(item)
 	in := sees{steps: maps.Clone(st.sees.steps), item: item}
 	in.steps[st.Key] = &Shape{Fields: map[string]*Shape{contract.BlockItem: item}}
 	outer := b.known
