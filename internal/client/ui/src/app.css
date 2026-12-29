@@ -77,7 +77,7 @@ summary{cursor:pointer}
 h1:focus,main:focus{outline:none}
 /* What the page scrolls to stays clear of the bar at its top. */
 [id]{scroll-margin-top:calc(var(--head) + 12px)}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .mono,code,pre{font-family:var(--mono);font-size:.92em}
 .mono,code{overflow-wrap:anywhere}
 

@@ -85,7 +85,11 @@ export async function prepare(call, incentru) {
     return "checkup/" + id;
   });
   await make("routine", async () => {
-    const all = await call("GET", "/api/routines");
+    let all = await call("GET", "/api/routines");
+    if (!all?.length) {
+      await call("POST", "/api/routines", { ready: "morning_check", inputs: {}, ask_first: true });
+      all = await call("GET", "/api/routines");
+    }
     return all?.length ? "routine/" + encodeURIComponent(all[0].id) : undefined;
   });
   return at;

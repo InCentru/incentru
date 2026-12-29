@@ -52,11 +52,17 @@ async function each(list, options, f) {
       page.setDefaultTimeout(15000);
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
+      // Some parts of a page arrive after the rest, so the page counts as open once nothing is being fetched.
+      const open = new Set();
+      let quiet = Date.now();
+      page.on("request", (r) => r.resourceType() === "fetch" && open.add(r));
+      for (const end of ["requestfinished", "requestfailed"]) page.on(end, (r) => open.delete(r) && (quiet = Date.now()));
       try {
         await page.goto(`${origin}/#${one.address}`);
         await page.waitForSelector("h1");
         await page.waitForFunction(() => !/Loading…|Se încarcă/.test(document.body.innerText)).catch(() => {});
         await page.waitForTimeout(what === "pictures" ? 700 : 400);
+        for (const until = Date.now() + 10000; (open.size || Date.now() - quiet < 200) && Date.now() < until; ) await page.waitForTimeout(50);
         if (one.press) await one.press(page);
         await (one.f || f)(page, one);
       } catch (e) {
@@ -77,7 +83,7 @@ if (what === "pictures") {
       for (const width of (process.env.WIDTHS || "1440,1024").split(",").map(Number)) {
         await page.emulateMedia({ colorScheme });
         await page.setViewportSize({ width, height: 900 });
-        await page.waitForTimeout(250);
+        await page.waitForTimeout(500);
         await page.screenshot({ path: `${dir}/${one.name}-${colorScheme}-${width}.png`, fullPage: true });
       }
   });
