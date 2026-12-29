@@ -21,9 +21,13 @@ const client: ProxyOptions = {
 // The build is committed in ../web/app and embedded in incentru, so it has fixed names, one
 // script, one stylesheet and no source maps, and two builds of the same sources are the same
 // bytes.
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode, command }) => ({
   base: "/app/",
-  plugins: [svelte({ configFile: false, compilerOptions: { runes: true } })],
+  plugins: [svelte({ configFile: false, compilerOptions: {
+    runes: true,
+    // The scope class occurs on thousands of elements. Keep its full hash with a short prefix.
+    ...(command === "build" ? { cssHash: ({ hash, filename, css }) => "s-" + hash(filename || css) } : {}),
+  } })],
   // Tests mount components, which needs Svelte's browser side.
   resolve: mode === "test" ? { conditions: ["browser"] } : undefined,
   build: {

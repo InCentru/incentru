@@ -37,6 +37,7 @@ import (
 	"github.com/InCentru/incentru/internal/repeats"
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/roster"
+	"github.com/InCentru/incentru/internal/suggest"
 	"github.com/InCentru/incentru/internal/tasks"
 	"github.com/InCentru/incentru/internal/version"
 )
@@ -53,6 +54,11 @@ type Config struct {
 	// target's own text about a failure.
 	Run     func(context.Context, *agentv2.Task) (*agentv2.Result, string)
 	Masking masking.Settings
+	// Refresh reads changed privacy settings before each call.
+	Refresh func() (masking.Settings, bool)
+	// Suggest records a need locally. ShowField gives the user a link or command.
+	Suggest   func(suggest.Entry)
+	ShowField func(system, field string) string
 	// Rows is how many items of a list a client gets at first; a longer list is sent compact, and
 	// the read_more tool gives the rest.
 	Rows int
@@ -194,9 +200,16 @@ func Serve(ctx context.Context, r io.Reader, w io.Writer, cfg Config) error {
 }
 
 type server struct {
-	cfg   Config
-	table *masking.Table
-	tasks int
+	cfg       Config
+	dismissed []string
+	offered   map[fieldRef]bool
+	// noted are the fields an answer has said are hidden, since the privacy settings last changed.
+	noted    map[fieldRef]bool
+	examples map[fieldRef][]string
+	// checkedFields collects the fields tested by a privacy check on proposed settings.
+	checkedFields *[]fieldRef
+	table         *masking.Table
+	tasks         int
 	// plainIDs are the ids the AI tool got in plain, plainLinks the numbered places in the links it
 	// got (articles/7), and warnedReads the hashes (callHash) of the
 	// reads refused once for the number of a placeholder.
@@ -267,6 +280,9 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 	case "ping":
 		return struct{}{}, nil
 	case "tools/list":
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.refresh()
 		tools, err := s.tools()
 		if err != nil {
 			return nil, err
@@ -347,6 +363,7 @@ func (s *server) usable() ([]local.Connection, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.dismissed = data.Settings.Dismissed
 	var out []local.Connection
 	for _, c := range data.Connections {
 		if _, ok := s.cfg.Registry.Get(c.Connector); ok && c.Connector != "secret" {
@@ -385,6 +402,11 @@ func (s *server) tools() ([]tool, error) {
 				"entity":     map[string]any{"type": "string", "description": "the kind of entity; empty for the connector's default"},
 				"limit":      map[string]any{"type": "integer", "minimum": 1, "maximum": maxLimit, "description": "at most this many results (default 20)"},
 			}, "required": []string{"connection", "query"}}},
+	}
+	if s.cfg.ShowField != nil && s.cfg.NodeID == "" {
+		tools = append(tools, tool{name: toolAsk, title: "Ask to see a field", readOnly: true, unlisted: !s.canAsk(conns),
+			description: "Ask the user to show one hidden plain field you need. Only the user can change it.",
+			schema:      map[string]any{"type": "object", "properties": map[string]any{"connection": connArg, "field": map[string]any{"type": "string"}, "why": map[string]any{"type": "string", "maxLength": 200}}, "required": []string{"connection", "field", "why"}}})
 	}
 	if s.cfg.Index != nil {
 		tools = append(tools, findTool())
@@ -606,6 +628,7 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.refresh()
 	args := map[string]any{}
 	if len(p.Arguments) > 0 && string(p.Arguments) != "null" {
 		dec := json.NewDecoder(bytes.NewReader(p.Arguments))
@@ -642,6 +665,10 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 			s.reach(&e, conn, c, "")
 		}
 		out, err = s.connectionOp(ctx, tools, t.name, args)
+	case toolAsk:
+		e.Action = t.name
+		e.Connection, _ = args["connection"].(string)
+		out, err = s.askToSee(args)
 	case toolShow:
 		e.Action = t.name
 		out, err = s.showUser(args)
@@ -1147,7 +1174,11 @@ func (s *server) connectionOp(ctx context.Context, tools []tool, op string, args
 		t.Kind = &agentv2.Task_Search{Search: &agentv2.Search{Connector: conn.Connector, Connection: pc,
 			Entity: entity, Query: fmt.Sprint(revealed), Limit: uint32(limit)}}
 	}
-	return withCarried(s.run(ctx, conn, t, view{}), carried), nil
+	v := view{}
+	if op == toolSearch {
+		v.action, v.input = op, args
+	}
+	return withCarried(s.run(ctx, conn, t, v), carried), nil
 }
 
 // lookupAdvice is the answer to op, `search` or `discover`, on a connection that does not have it. It
@@ -1347,7 +1378,9 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 	var v view
 	if t.readOnly {
 		var err error
-		if v, err = s.viewOf(args); err != nil {
+		v, err = s.viewOf(args)
+		v.input, v.action = undocumented(input, t.schema), t.action.Key
+		if err != nil {
 			return nil, err
 		}
 	}
@@ -1490,16 +1523,27 @@ func (s *server) run(ctx context.Context, conn *local.Connection, t *agentv2.Tas
 			text, _ := s.maskOutput(conn, ok.GetOutputJson(), outputDryRun)
 			return textResult(text, false)
 		}
+		var empty bool
+		v.empty = &empty
 		text, rep, err := s.maskView(conn, ok.GetOutputJson(), v)
 		if err != nil {
 			return textResult(err.Error(), true)
 		}
 		read.rep = rep
-		return withRead(textResult(text, false))
+		res := textResult(text, false)
+		if empty {
+			s.missed(res, conn, v)
+		}
+		s.hiddenNote(res, conn, v, rep)
+		return withRead(res)
 	}
 	text, held, rep := s.failure(conn, t.GetTaskId(), r, detail)
 	read.rep = rep
 	res := textResult(text, true)
+	switch r.GetFailed().GetError().GetCode() {
+	case agentv2.ErrorCode_ERROR_CODE_NOT_FOUND, agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT:
+		s.missed(res, conn, v)
+	}
 	if held {
 		res[detailKey] = detail
 	}

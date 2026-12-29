@@ -188,7 +188,15 @@ func (s *server) visible(conn, path string, number bool) bool {
 			return false
 		}
 	}
-	return s.cfg.Masking.Visible(keys[len(keys)-1], conn, number)
+	field := keys[len(keys)-1]
+	ok := s.cfg.Masking.Visible(field, conn, number)
+	if !ok && s.checkedFields != nil {
+		f := fieldRef{conn, strings.ToLower(field)}
+		if !slices.Contains(*s.checkedFields, f) {
+			*s.checkedFields = append(*s.checkedFields, f)
+		}
+	}
+	return ok
 }
 
 // never says some part of the path is never given to an AI tool.
@@ -348,7 +356,11 @@ func (s *server) writeJob(args map[string]any) (run, answer map[string]any, err 
 	if t, w.OnlyUser, answer, err = s.fillJob(t, d); answer != nil || err != nil {
 		return nil, answer, err
 	}
-	w.OnlyUser = w.OnlyUser || tells
+	// Conditions filled from placeholders always stay user-only. A field rule
+	// can instead be checked again at run time, on the saved definition.
+	if tells && !w.OnlyUser {
+		w.OnlyUser = len(s.fixes(func(p *server) bool { return p.picksHidden(d) })) == 0
+	}
 	if contract.CheckOwnTask(t) != nil {
 		return nil, nil, invalid("the job: a value behind a placeholder cannot be used where it stands")
 	}

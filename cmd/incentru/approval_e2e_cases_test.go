@@ -464,6 +464,7 @@ func TestApprovalGatesEveryChange(t *testing.T) {
 		"discover":                      {"connection": demoAPIName},
 		"search":                        {"connection": demoDirectoryName, "query": "mei"},
 		"find":                          {"query": "mei"},
+		"ask_to_see":                    {"connection": demoAPIName, "field": "status", "why": "count the tickets"},
 		"read_" + dir("search"):         in(map[string]any{"filter": "(uid=mei.chen)"}),
 		"read_" + dir("find_available"): in(map[string]any{"attribute": "uid", "candidate": "mei.chen"}),
 		"read_" + requestTool:           in(map[string]any{"path": "/"}),

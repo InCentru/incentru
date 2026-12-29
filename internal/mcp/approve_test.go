@@ -38,6 +38,8 @@ func (s *steps) Read(p []byte) (int, error) {
 		switch v := item.(type) {
 		case string:
 			s.buf = []byte(v + "\n")
+		case func() string:
+			s.buf = []byte(v() + "\n")
 		case func():
 			v()
 		}

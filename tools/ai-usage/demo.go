@@ -75,6 +75,10 @@ func startDemo(ctx context.Context, bin, work, size string) (*Demo, error) {
 		d.stop()
 		return nil, err
 	}
+	if _, err := d.incentru("settings", "masking", "--preset", "hide-people"); err != nil {
+		d.stop()
+		return nil, err
+	}
 	if _, err := d.incentru("index", "refresh"); err != nil {
 		d.stop()
 		return nil, err

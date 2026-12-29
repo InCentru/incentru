@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/statedir"
+	"github.com/InCentru/incentru/internal/suggest"
 )
 
 type fakeOps struct{ Ops }
@@ -44,6 +45,8 @@ func (fakeOps) CancelLocalModelSetup(context.Context) (LocalModelSetupView, erro
 func (fakeOps) SessionFields(context.Context, string) (SessionFields, error) {
 	return SessionFields{}, nil
 }
+func (fakeOps) Suggestions(context.Context, string) ([]suggest.Entry, error) { return nil, nil }
+func (fakeOps) AnswerSuggestion(context.Context, SuggestionAnswer) error     { return nil }
 func (fakeOps) CorrectField(context.Context, FieldCorrection) (MaskingView, error) {
 	return MaskingView{Level: "masked"}, nil
 }

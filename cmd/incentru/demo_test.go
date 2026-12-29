@@ -24,6 +24,7 @@ import (
 
 func TestDemoAnswersThroughMCPWithPlaceholders(t *testing.T) {
 	env := standaloneEnv(t)
+	useHidePeople(t, env)
 	getenv := func(name string) string { return env[name] }
 	directory := stateDir("", getenv)
 	store, err := local.Open(directory)
@@ -332,6 +333,7 @@ func tool(name string, input any) string {
 // departments come through as they are while people stay placeholders.
 func TestDemoRunsTheManagerPrompt(t *testing.T) {
 	env, received := demoSession(t)
+	useHidePeople(t, env)
 	parse := func(text string) map[string]any {
 		var m map[string]any
 		if err := json.Unmarshal([]byte(text), &m); err != nil {

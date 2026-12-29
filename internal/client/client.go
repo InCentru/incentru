@@ -24,6 +24,7 @@ import (
 	"github.com/InCentru/incentru/internal/health"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/locktrial"
+	"github.com/InCentru/incentru/internal/suggest"
 )
 
 // Ops are what the Client can do on the node. Every call reads the node's state afresh.
@@ -107,6 +108,8 @@ type Ops interface {
 	// SessionFields is what one AI session got of each field of each system, with the choice in
 	// force for it and corrections worth a look.
 	SessionFields(ctx context.Context, id string) (SessionFields, error)
+	Suggestions(ctx context.Context, connection string) ([]suggest.Entry, error)
+	AnswerSuggestion(ctx context.Context, answer SuggestionAnswer) error
 	// CorrectField sets what the AI gets of one field, on one system or on every system, as an
 	// exception in the masking settings.
 	CorrectField(ctx context.Context, c FieldCorrection) (MaskingView, error)
@@ -912,6 +915,8 @@ type Overview struct {
 	ControlPlane string `json:"control_plane,omitempty"`
 	Connections  int    `json:"connections"`
 	Masking      string `json:"masking"`
+	// HidesAll says the AI gets no values of any system but where a system's own settings say so.
+	HidesAll     bool   `json:"hides_all"`
 	MaskingFloor string `json:"masking_floor,omitempty"`
 	Locks        string `json:"locks"`
 	// ApproveChanges is set when every change an AI tool asks for waits for the user's approval
@@ -1682,4 +1687,10 @@ type RecommendationsView struct {
 // PauseState says whether AI access is paused on this machine.
 type PauseState struct {
 	Paused bool `json:"paused"`
+}
+
+type SuggestionAnswer struct {
+	Connection string `json:"connection"`
+	Field      string `json:"field"`
+	Answer     string `json:"answer"`
 }

@@ -410,7 +410,10 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		return nil, err
 	}
 	if d.Own != nil && (d.Written != nil && d.Written.OnlyUser || s.picksHidden(d)) {
-		return s.onlyUser(d), nil
+		answer := s.onlyUser(d)
+		given, _ := args["inputs"].(map[string]any)
+		s.taskNotes(answer, d, nil, given, "job")
+		return answer, nil
 	}
 	if given := d.GivenTables(); len(given) > 0 {
 		return refuse("Not run: only the user can run this task, because they give the rows of " + strings.Join(given, " and ") +
@@ -449,12 +452,14 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		}
 	}
 	if answer := s.filterRefused(d, only, given); answer != nil {
+		s.taskNotes(answer, d, only, given, "pick")
 		return answer, nil
 	}
 	if answer := s.checkPlaceholders(given); answer != nil {
 		return answer, nil
 	}
 	if answer := s.worksWithHidden(d, given); answer != nil {
+		s.taskNotes(answer, d, only, given, "job")
 		return answer, nil
 	}
 	gate := s.orgGate()

@@ -42,6 +42,7 @@ func withStdin(t *testing.T, text string) {
 
 func TestLocalConnectionsAreKeptTestedAndRemoved(t *testing.T) {
 	env := standaloneEnv(t)
+	useHidePeople(t, env)
 	withStdin(t, "secret-prefix:\n")
 	if code, out, errOut := invoke(t, env, "connection", "add", "echo", "--name", "demo",
 		"--set", "greeting=hello", "--secret", "prefix"); code != 0 || !strings.HasPrefix(out, "added demo\nprivacy: Hide people;") {
@@ -133,7 +134,7 @@ func TestArticlesSettingSendsOneConnectionsHelpArticles(t *testing.T) {
 		t.Fatalf("warning: %q", errOut)
 	}
 	if code, out, _ = invoke(t, env, "settings", "masking", "--articles", "kb=real"); code != 0 ||
-		strings.Count(out, "on kb") != 3 || !strings.Contains(out, "article_url=real on kb") {
+		strings.Count(out, "=real on kb") != 3 || !strings.Contains(out, "article_url=real on kb") {
 		t.Fatalf("replaced: code %d, %q", code, out)
 	}
 	if code, out, errOut = invoke(t, env, "settings", "masking", "--articles", "kb=standin"); code != 0 ||

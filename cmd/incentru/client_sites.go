@@ -336,7 +336,6 @@ func (o *nodeOps) AddSites(ctx context.Context, req client.SitesRequest) (client
 	for i := range req.Rows {
 		req.Rows[i].Client = cmp.Or(strings.TrimSpace(req.Rows[i].Client), req.Client)
 	}
-	known := knownConnectors(o.directory, nil)
 	res := client.SitesAdded{Added: []string{}, Clients: []string{}, Left: []client.SiteRow{}}
 	var first string
 	err = store.Change(func(now *local.Data) error {
@@ -375,7 +374,6 @@ func (o *nodeOps) AddSites(ctx context.Context, req client.SitesRequest) (client
 				c.Client = k.ID
 			}
 			d.Connections = append(d.Connections, c)
-			applyRecommended(&d, c, known)
 			res.Added = append(res.Added, c.Name)
 			first = cmp.Or(first, c.ID)
 		}

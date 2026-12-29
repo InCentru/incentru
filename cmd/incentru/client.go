@@ -477,6 +477,8 @@ func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
 		ApproveChanges: inForce.ApproveChanges,
 	}
 	v.MaskingChosen = data.Settings.Masking != nil
+	preset, exact, _ := localSettings(data.Settings.Masking).PresetOn("")
+	v.HidesAll = exact && preset == masking.HideEverything
 	v.FirstRunClosed = data.Settings.FirstRun != local.FirstRunOpen
 	v.Paused = statedir.Paused(o.directory)
 	v.CloudPage, v.Waitlist = cloudPage, cloudWaitlist
@@ -686,7 +688,6 @@ func (o *nodeOps) SaveConnection(ctx context.Context, edit client.ConnectionEdit
 	}
 	if i < 0 {
 		data.Connections = append(data.Connections, c)
-		applyRecommended(&data, c, knownConnectors(o.directory, nil))
 	} else {
 		data.Connections[i] = c
 	}

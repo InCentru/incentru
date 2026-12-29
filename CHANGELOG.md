@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **New installations start with Hide everything.** Updates keep your choices. A new system
+  follows your setting for every system, even when its connector recommends showing more.
+  Privacy suggests up to two plain fields at a time. Show one from the next AI call or choose
+  No thanks to keep it hidden. You can also use `incentru settings suggestions`.
 - **A task can take its rows from a table.** A task with `"version": 2` in its file can name the
   [tables](docs/tasks.md#tables) it works on, each up to 50,000 rows: a spreadsheet in your file storage, an SQL query,
   any action that gives a list, or what another task did the last time. You say once which column is what.

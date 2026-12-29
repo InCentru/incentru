@@ -207,6 +207,7 @@ func TestWebURLTakesOnlyWebAddresses(t *testing.T) {
 
 func TestFindToolAnswersWithPlaceholders(t *testing.T) {
 	env, _ := startIndexedDemo(t)
+	useHidePeople(t, env)
 	withStdin(t, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`+"\n"+
 		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"find","arguments":{"query":"mei chen"}}}`+"\n"+
 		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"find","arguments":{"query":"laptop","kinds":["ticket"]}}}`+"\n")

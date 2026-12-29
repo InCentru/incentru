@@ -484,3 +484,45 @@ test("a routine's page starts with what its last run found, each with a link to 
   expect(last.compareDocumentPosition(page.querySelector("fieldset.editor")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(older.querySelectorAll("details").length).toBe(1);
 });
+
+test("the two field suggestions let the user show one and decline the other", async () => {
+  const { default: Suggestions } = await import("../src/parts/Suggestions.svelte");
+  const posts: unknown[] = [];
+  vi.stubGlobal("fetch", async (_path: string, init?: RequestInit) => {
+    if (init?.method === "POST") {
+      posts.push(JSON.parse(String(init.body)));
+      return new Response('""');
+    }
+    return new Response(JSON.stringify(["status", "priority", "state"].map((field) => ({ connection: "helpdesk", field, moment: "added" }))));
+  });
+  const page = await show(Suggestions);
+  expect(page.textContent).toContain("status");
+  expect(page.textContent).not.toContain("state");
+  for (const word of ["Show", "No thanks"]) {
+    [...page.querySelectorAll("button")].find((b) => b.textContent.trim() === word)!.click();
+    await vi.waitFor(() => expect(page.querySelectorAll("section")).toHaveLength(word === "Show" ? 1 : 0));
+  }
+  expect(posts).toEqual([
+    { connection: "helpdesk", field: "status", answer: "show" },
+    { connection: "helpdesk", field: "priority", answer: "no" },
+  ]);
+});
+
+test("a privacy link selects the field and the system line follows unsaved edits", async () => {
+  const { default: Privacy } = await import("../src/places/Privacy.svelte");
+  const { p, visibility } = await import("../src/places/privacy.svelte");
+  client({
+    "/api/masking": { level: "layout", connections: [{ name: "site" }, { name: "helpdesk" }],
+      fields: [{ connection: "helpdesk", field: "status", class: "organisational", rule: "standin", rules: ["real", "standin"] }] },
+    "/api/local-model": null, "/api/masking/preview": {}, "/api/suggestions": [],
+  });
+  app.route = { name: "privacy", arg: "helpdesk:status", hash: "#privacy/helpdesk:status" };
+  await show(Privacy);
+  expect(p.sel).toBe("helpdesk");
+  expect(document.activeElement?.id).toBe("privacy-field-status");
+  expect(visibility(p.sel)).toBe("Nothing");
+  p.exceptions.push({ field: "status", connection: p.sel, rule: "real" });
+  flushSync();
+  expect(document.body.textContent).toContain("Nothing but status");
+  expect(visibility("site")).toBe("Nothing");
+});

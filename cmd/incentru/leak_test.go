@@ -607,6 +607,9 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 	ai.tool("search", map[string]any{"connection": dir, "query": aMail})
 	ai.tool("search", map[string]any{"connection": dir, "query": markedDepartment, "limit": 5})
 	ai.tool("search", map[string]any{"connection": api, "query": aMail})
+	for _, f := range []string{"mail", "departmentNumber"} {
+		ai.tool("ask_to_see", map[string]any{"connection": dir, "field": f, "why": "find " + aMail + " in " + markedDepartment})
+	}
 	ai.tool("find", map[string]any{"query": aMail})
 	ai.tool("find", map[string]any{"query": markedDepartment})
 	ai.tool("find", map[string]any{"query": "e", "limit": 50})

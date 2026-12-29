@@ -77,6 +77,9 @@ func (s *server) instructions() string {
 		tools = nil // the rules still go out; tools/list gives the error
 	}
 	text := aboutServer + aboutPlaceholders + aboutResults + aboutLists
+	if listed(tools, toolAsk) {
+		text += "If a hidden plain field, such as a status or a date, matters to the answer or to which records you pick, call ask_to_see and give the user its link. Never guess what a placeholder stands for: write it in your answer as it is, and the user sees the value. "
+	}
 	if s.sendsHints() {
 		text += aboutSigns
 	}

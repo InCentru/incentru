@@ -58,7 +58,10 @@ const (
 	ShowEverything = "show-everything"
 )
 
-// RecommendedPreset is the preset a new installation starts with: it is what level masked does.
+// StartPreset is the choice for a new installation.
+const StartPreset = HideEverything
+
+// RecommendedPreset fills in a module's missing recommendation.
 const RecommendedPreset = HidePeople
 
 // Presets lists the presets, strictest first.

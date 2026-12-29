@@ -44,7 +44,7 @@
   <div class="levels">
     {#each presets() as x (x.key)}
       <button type="button" class="level" aria-pressed={now[1] && now[0] === x.key} disabled={!x.allowed} onclick={() => choose(x)}>
-        <span class="title">{x.title}{#if x.key === "hide-people"}<span class="tag">{t("recommended")}</span>{/if}</span>
+        <span class="title">{x.title}{#if x.key === "hide-everything"}<span class="tag">{t("where you start")}</span>{/if}</span>
         <span class="help">{x.help}</span>
       </button>
     {/each}

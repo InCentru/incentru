@@ -21,7 +21,7 @@ import (
 // maxTokenLine bounds the API token read from standard input.
 const maxTokenLine = 4096
 
-const settingsUsage = `Usage: incentru settings [masking|history|reveal|workflows|local-model [options]]
+const settingsUsage = `Usage: incentru settings [masking|suggestions|history|reveal|workflows|local-model [options]]
 
 With no command, prints this node's own settings. Once the node is enrolled, InCentru Cloud's
 settings take their place while it runs; these stay as they are.
@@ -32,9 +32,9 @@ settings take their place while it runs; these stay as they are.
                    [--class field=class[@connection]]... [--articles connection[=rule]]...
                    [--clear-exceptions] [--clear-classes]
       What the node may hand to a model. A preset says it in one word:
-        hide-everything  no values, only field names and how many records there are
+        hide-everything  no values, only field names and how many records there are (the default)
         hide-people      names, contact details, logins, ids and text people wrote are hidden;
-                         plain fields such as status and dates are shown (the default)
+                         plain fields such as status and dates are shown
         hide-personal    names and contact details are hidden; logins and ids are shown, and
                          text people wrote is shown with the names it holds replaced
         show-everything  everything but passwords and keys is shown
@@ -59,6 +59,9 @@ settings take their place while it runs; these stay as they are.
       text. The strictest class any source gives a field wins (the node's own rules, the
       connector, the system's schema, you); a credential is never sent, and at level masked only
       an organisational field is sent as it is.
+
+  settings suggestions [--show field@system | --no field@system] [--json]
+      See which plain fields would help your AI. Show one from the next call or decline it.
 
   settings history [--keep-days N] [--max-mb M]
       How long (default 30 days, 0 turns it off) and how much (default 1024 MB) of the encrypted
@@ -89,6 +92,8 @@ settings take their place while it runs; these stay as they are.
 func runSettings(args []string, stdin io.Reader, stdout, stderr io.Writer, getenv func(string) string) int {
 	if len(args) > 0 {
 		switch args[0] {
+		case "suggestions":
+			return settingsSuggestions(args[1:], stdout, stderr, getenv)
 		case "masking":
 			return settingsMasking(args[1:], stdout, stderr, getenv)
 		case "history":
@@ -129,7 +134,7 @@ func printSettings(w io.Writer, data local.Data, floor string) {
 	s := localSettings(m)
 	fmt.Fprintf(w, "privacy:        %s\n", privacySummary(s, ""))
 	for _, c := range data.Connections {
-		if m != nil && slices.ContainsFunc(m.ClassRules, func(r local.ClassRule) bool { return r.ConnectionID == c.ID }) {
+		if m != nil && (slices.ContainsFunc(m.ClassRules, func(r local.ClassRule) bool { return r.ConnectionID == c.ID }) || slices.ContainsFunc(m.Exceptions, func(e local.Exception) bool { return e.ConnectionID == c.ID })) {
 			fmt.Fprintf(w, "privacy on %s: %s\n", c.Name, privacySummary(s, c.ID))
 		}
 	}

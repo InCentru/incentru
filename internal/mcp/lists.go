@@ -34,6 +34,9 @@ const (
 // A view chooses from the masked answer: every item is masked whole first, so a name one field
 // gives away is hidden in the others even when only those are sent.
 type view struct {
+	input   map[string]any
+	action  string
+	empty   *bool
 	fields  []string
 	countBy string
 	rows    int
@@ -181,6 +184,10 @@ func (s *server) maskLists(conn *local.Connection, read any, v view) (any, maski
 		ms.OnCut = func(items []any, field string) string { return s.keepList(conn, field, items, v.fields, rows) }
 	}
 	masked, rep := masking.MaskReport(read, s.table, ms, conn.ID, "", rows)
+	s.sample(conn.ID, read)
+	if v.empty != nil {
+		*v.empty = len(lists) > 0 && !slices.ContainsFunc(lists, func(l listAt) bool { return len(l.items) > 0 })
+	}
 
 	// Only a list that masking sent can be shaped: one it left out has no fields to name.
 	lists = slices.DeleteFunc(lists, func(l listAt) bool {
@@ -509,6 +516,8 @@ func (s *server) readMore(e *activity.Entry, args map[string]any) (any, error) {
 	}
 	s.rememberIDs(conn.ID, out)
 	res := textResult(compactJSON(out), false)
+	v.action = toolReadMore
+	s.hiddenNote(res, conn, v, read.rep)
 	res[readKey] = read
 	return res, nil
 }

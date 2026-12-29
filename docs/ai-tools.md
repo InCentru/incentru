@@ -92,9 +92,19 @@ the `approve_changes` lock is on: see [Approving changes](#approving-changes));
 `dry_run` checks a write without sending it. An HTTP connection's `request` comes as two tools:
 `read_<connection>__request` takes GET and HEAD, `<connection>__request` takes POST, PUT, PATCH and
 DELETE. To let reads run without asking, allow `connections`, `test_connection`, `discover`,
-`search`, `find`, `show_user`, `tasks`, `task_result`, `workflows`, `run_result` and every tool whose name starts with `read_`;
+`search`, `find`, `ask_to_see`, `show_user`, `tasks`, `task_result`, `workflows`, `run_result` and every tool whose name starts with `read_`;
 `incentru setup <tool>` prints how, and writes the rules for Claude Code, including `show_user`.
 With the `read_only` lock on, write actions are not offered at all.
+
+### When a field is hidden
+
+A new installation starts with **Hide everything**. If your AI tries to count or pick by a
+hidden plain field, asks for one such as `status` by name, writes a job only you can start because
+of it, or guesses an unsuccessful filter, the answer can point to that field in Privacy. On a server it gives a command.
+The read-only tool `ask_to_see` takes `connection`, `field` and `why` when a hidden plain field
+can be suggested. It asks for your choice and never changes a setting. A session can suggest
+at most two fields. **Show** applies from the next call. **No thanks** also stops future
+sessions asking for that field on that system.
 
 ### The short tool list
 

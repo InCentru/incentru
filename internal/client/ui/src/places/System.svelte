@@ -14,6 +14,7 @@
   import type { CheckUpSummary, Health, IndexView, TaskSummary } from "../lib/types";
   import { when } from "../lib/when";
   import ActionGroups from "../parts/ActionGroups.svelte";
+  import Suggestions from "../parts/Suggestions.svelte";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
@@ -217,6 +218,7 @@
 {#if error}<ErrorBox text={error} />{/if}
 
 {#if detail}
+  {#key name + test?.tested}<Suggestions connection={name} changed={() => load(name)} />{/key}
   <Section id="doing" title={t("How it's doing")}>
     <div class="tiles">
       <div class="tile">
