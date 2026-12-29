@@ -169,6 +169,16 @@ func clearColumns(d Def, p *Plan, b *System, cols []resultColumn, visible func(c
 // message in the person's language. visible says what AI tools get as it is, as Shape.Clear takes it;
 // without it every value counts as hidden.
 func (e *Engine) Result(ctx context.Context, r *Run, block string, say func(i18n.Msg) string, visible func(conn, path string, number bool) bool) (*Result, error) {
+	return e.visitResult(ctx, r, block, say, visible, nil)
+}
+
+// VisitResult streams result rows until visit returns false.
+func (e *Engine) VisitResult(ctx context.Context, r *Run, say func(i18n.Msg) string, visit func([]string, ResultRow) bool) error {
+	_, err := e.visitResult(ctx, r, "", say, nil, visit)
+	return err
+}
+
+func (e *Engine) visitResult(ctx context.Context, r *Run, block string, say func(i18n.Msg) string, visible func(string, string, bool) bool, visit func([]string, ResultRow) bool) (*Result, error) {
 	if e.cfg.Store == nil {
 		return nil, ErrNotFound
 	}
@@ -223,7 +233,11 @@ func (e *Engine) Result(ctx context.Context, r *Run, block string, say func(i18n
 				}
 				row.Cells, row.Hidden = append(row.Cells, cell), append(row.Hidden, cell != "" && !clear[i])
 			}
-			out.Rows = append(out.Rows, row)
+			if visit == nil {
+				out.Rows = append(out.Rows, row)
+			} else if !visit(out.Columns, row) {
+				return out, nil
+			}
 		}
 	}
 	return out, nil

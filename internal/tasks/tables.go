@@ -24,6 +24,8 @@ import (
 // TableGiven is what a person gives for a table of a task when they run it: a spreadsheet, or rows
 // as text. Without one the table is read where the task says.
 type TableGiven struct {
+	// Rows is a JSON list of objects, read a row at a time.
+	Rows json.RawMessage `json:"-"`
 	// Open opens the spreadsheet, Name gives its format by its extension, and Sheet is the sheet to
 	// read, the first one when it is empty.
 	Open  func() (io.ReadCloser, error) `json:"-"`
@@ -615,6 +617,38 @@ func withoutStored(out any) any {
 
 // read puts what the person gave into the table, and says what it is.
 func (g TableGiven) read(ctx context.Context, src *tableSource) (string, error) {
+	if g.Rows != nil {
+		dec := json.NewDecoder(bytes.NewReader(g.Rows))
+		if tok, err := dec.Token(); err != nil || tok != json.Delim('[') {
+			return "", errors.New("give a list of rows")
+		}
+		for _, c := range src.of.Columns {
+			src.names[c.Key] = append([]string{c.Key}, c.Names()...)
+		}
+		for dec.More() {
+			if ctx.Err() != nil {
+				return "", ctx.Err()
+			}
+			var row map[string]any
+			if err := dec.Decode(&row); err != nil || row == nil {
+				return "", errors.New("give each row as an object")
+			}
+			for _, c := range src.of.Columns {
+				if at := columnAt(row, src.names[c.Key], false); at != nil {
+					v := thingAtPath(both{row, row}, at).real
+					if v == "" {
+						v = nil
+					}
+					row[c.Key] = v
+					src.at[c.Key] = []string{c.Key}
+				}
+			}
+			if err := src.row(both{row, row}, 0, nil); err != nil {
+				return "", err
+			}
+		}
+		return src.of.Label, nil
+	}
 	take := func(part map[string]any) error {
 		raw, err := json.Marshal(part)
 		if err != nil {

@@ -19,12 +19,17 @@ type UndoWhat struct {
 	// State takes back only the things that ended so, and Numbers only those things.
 	State   string
 	Numbers []int
+	// Picks uses the index of each block separately. Items names plain changes.
+	Picks map[string]map[int]bool
+	Items map[string]bool
 }
 
-func (w UndoWhat) all() bool { return w.Block == "" && w.State == "" && len(w.Numbers) == 0 }
+func (w UndoWhat) all() bool {
+	return w.Picks == nil && w.Items == nil && w.Block == "" && w.State == "" && len(w.Numbers) == 0
+}
 
 func (w UndoWhat) picks(s *System, t Thing) bool {
-	return t.canUndo() && (w.Block == "" || w.Block == s.Stage) && (w.State == "" || w.State == t.State) &&
+	return t.canUndo() && (w.Picks == nil || w.Picks[s.Things.ID][t.N]) && (w.Block == "" || w.Block == s.Stage) && (w.State == "" || w.State == t.State) &&
 		(len(w.Numbers) == 0 || slices.Contains(w.Numbers, t.N))
 }
 
@@ -66,7 +71,7 @@ func (e *Engine) readyUndo(ctx context.Context, id string, what UndoWhat) (*Run,
 	if !r.Finished.IsZero() && e.cfg.Now().Sub(r.Finished) > UndoFor {
 		return nil, nil, ErrTooLate
 	}
-	found := what.all() && slices.ContainsFunc(r.Plan.Systems, func(s *System) bool {
+	found := len(what.Items) > 0 || what.all() && slices.ContainsFunc(r.Plan.Systems, func(s *System) bool {
 		return slices.ContainsFunc(s.Steps, func(st *Step) bool { return slices.ContainsFunc(st.Items, (*Item).CanUndo) })
 	})
 	for _, s := range r.Plan.Blocks() {
@@ -145,12 +150,18 @@ func (e *Engine) undoSystems(ctx context.Context, g *hand, r *Run, what UndoWhat
 			}
 			continue
 		}
-		if !what.all() {
+		if !what.all() && len(what.Items) == 0 {
 			continue
 		}
 		var ids []string
 		for _, st := range s.Steps {
-			if slices.ContainsFunc(st.Items, (*Item).CanUndo) {
+			if !what.all() {
+				for _, it := range st.Items {
+					if what.Items[it.ID] && it.CanUndo() {
+						ids = append(ids, it.ID)
+					}
+				}
+			} else if slices.ContainsFunc(st.Items, (*Item).CanUndo) {
 				ids = append(ids, st.ID)
 			}
 		}
@@ -178,6 +189,9 @@ func (e *Engine) undoThings(ctx context.Context, g *hand, s *System, what UndoWh
 		return 1
 	}
 	c := &clock{stop: ctx.Done()}
+	if e.cfg.Given != nil {
+		c.stop = e.cfg.Given.Stop
+	}
 	paced := withPace(ctx, &pace{clock: c})
 	saved := e.cfg.Now()
 	for i := range slices.Backward(all) {

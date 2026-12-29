@@ -80,6 +80,8 @@ type Prepare func(conn string, inputs map[string]any) (map[string]any, error)
 // Plan is a task worked out before it runs: every step of every system, with what each change
 // does. It runs as it is.
 type Plan struct {
+	// GivenTarget binds a supplied file to its systems across restarts.
+	GivenTarget string `json:"given_target,omitempty"`
 	// Who is who it was worked out for.
 	Who     rules.Caller `json:"who,omitzero"`
 	ID      string       `json:"id"`
@@ -238,6 +240,7 @@ type Step struct {
 	WaitDays int    `json:"wait_days,omitempty"`
 	// Later says the step's input is worked out when it runs, from a step before it.
 	Later bool `json:"later,omitempty"`
+	Begun bool `json:"begun,omitempty"`
 	// Names are what the step goes through, such as the groups it adds someone to, when that is
 	// known although the rest of its input is worked out when it runs.
 	Names []string `json:"names,omitempty"`
@@ -700,7 +703,9 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 		p.rules = d.Own.StopIf
 	}
 	if len(p.rules) > 0 {
-		p.last = e.lastCounts(p.Task)
+		if e.cfg.Given == nil {
+			p.last = e.lastCounts(p.Task)
+		}
 		p.Brake = p.brake(p.rules, p.last)
 	}
 	return p, nil

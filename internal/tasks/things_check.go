@@ -154,6 +154,7 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 	n := rows.Len()
 	all, sums := make([]Thing, n), make([][sha256.Size]byte, n)
 	packs := newPacks(e.cfg.Store, s.Things.ID, n)
+	checked := 0
 	progress := progressOf(ctx)
 	if p.in == nil {
 		progress.add(n)
@@ -231,6 +232,12 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 			}
 			if p.in == nil {
 				progress.checked(1)
+				if g := e.cfg.Given; g != nil && g.Checked != nil {
+					checked++
+					if checked%100 == 0 || checked == n {
+						g.Checked(checked)
+					}
+				}
 			}
 		}()
 	}

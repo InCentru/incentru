@@ -18,9 +18,7 @@
 // The person fills in the task's inputs and chooses its steps. Plan works out every change and
 // shows it before anything changes; Start runs exactly what was shown, step by step, now or at a
 // later time; Undo takes back the steps that can be undone. Runs are kept on the machine, sealed
-// under the local key, for 30 days.
-//
-// This is not agentv2.Task, which is one call sent to a node.
+// for 30 days. Supplied files use a separate store for each run.
 package tasks
 
 import (
@@ -63,6 +61,7 @@ type PartsFunc func(ctx context.Context, t *agentv2.Task, each func(part []byte)
 
 // Config is what an Engine needs.
 type Config struct {
+	Given *GivenFile
 	// Conns returns the connections tasks may use: those whose connector the owner's locks
 	// leave, without the secret store.
 	Conns func() ([]Conn, error)
@@ -332,6 +331,11 @@ func (e *Engine) def(ctx context.Context, id string) (Def, error) {
 	cs, err := e.conns(ctx)
 	if err != nil {
 		return Def{}, err
+	}
+	if g := e.cfg.Given; g != nil && id == PrefixGiven+g.ID {
+		d, err := e.OwnDef(ctx, g.File)
+		d.ID = id
+		return d, err
 	}
 	if own, ok := strings.CutPrefix(id, PrefixOwn); ok && e.cfg.Own != nil {
 		f, err := e.cfg.Own.Get(own)
