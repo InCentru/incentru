@@ -49,7 +49,7 @@
     if (app.phase === "in" && open && part && !Page) untrack(loadPage);
   });
   // The other pages load while the window is idle, so opening one does not wait.
-  const ahead = $derived(app.phase === "in" ? partsFor(mayOpen).join() : "");
+  const ahead = $derived(app.phase === "in" ? partsFor(approvalsOnly() ? (name) => name === "approvals" : mayOpen).join() : "");
   $effect(() => (ahead ? untrack(() => loadAhead(ahead.split(",") as Part[])) : undefined));
 
   function keys(e: KeyboardEvent) {
