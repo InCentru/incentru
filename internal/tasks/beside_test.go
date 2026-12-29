@@ -294,3 +294,32 @@ func TestBesideAListCutShortIsNotSure(t *testing.T) {
 		}
 	}
 }
+
+// A comparison that is stopped halfway can be started again from what was read before the script.
+func TestBesideStoppedHalfway(t *testing.T) {
+	w, e, _, _ := besideTeams(t)
+	id := startBefore(t, e)
+	w.script(map[string]string{"r": "Crimson", "g": "Olive"})
+	run, reached := e.cfg.Run, make(chan struct{}, 100)
+	e.cfg.Run = func(ctx context.Context, task *agentv2.Task) (*agentv2.Result, string) {
+		if task.GetInvoke().GetAction() == "get" {
+			reached <- struct{}{}
+			<-ctx.Done()
+		}
+		return run(ctx, task)
+	}
+	if err := e.StartAfter(t.Context(), id); err != nil {
+		t.Fatal(err)
+	}
+	<-reached
+	if err := e.StopBeside(t.Context(), id); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := e.GetBeside(t.Context(), id); err != nil || b.State != BesideWaiting || b.Verdict != "" {
+		t.Fatalf("%v %+v", err, b)
+	}
+	e.cfg.Run = run
+	if b := startAfter(t, e, id); b.Verdict != BesideSame || b.Same != 2 {
+		t.Errorf("%s %+v %v", b.Verdict, b.BesideCounts, b.Why)
+	}
+}
