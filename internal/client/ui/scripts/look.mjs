@@ -4,6 +4,7 @@
 // Looks at every page of the app in a browser.
 //
 //   node scripts/look.mjs <a one-time Client link> pictures <folder> [page...]
+//        WIDTHS, THEMES choose what is taken; SCREEN=1 takes only what fits the window
 //   node scripts/look.mjs <a one-time Client link> audit [page...]
 //   node scripts/look.mjs <a one-time Client link> keys [page...]
 //   node scripts/look.mjs <a one-time Client link> check [page...]     both
@@ -84,7 +85,7 @@ if (what === "pictures") {
         await page.emulateMedia({ colorScheme });
         await page.setViewportSize({ width, height: 900 });
         await page.waitForTimeout(500);
-        await page.screenshot({ path: `${dir}/${one.name}-${colorScheme}-${width}.png`, fullPage: true, animations: "disabled" });
+        await page.screenshot({ path: `${dir}/${one.name}-${colorScheme}-${width}.png`, fullPage: !process.env.SCREEN, animations: "disabled" });
       }
   });
 }

@@ -24,7 +24,7 @@ have a client.
 
 ## One client at a time
 
-Once you have a client, **Home**, **Systems**, **Tasks** and **Activity** have a **Client** list:
+Once you have a client, **Tasks**, **Waiting for you**, **Activity** and **Systems** have a **Client** list:
 **All clients**, one of your clients, or **No client**. With one chosen, those pages show that
 client's systems, and the changes that wait for your OK on them. Choose **All clients** to see
 everything again.

@@ -3,17 +3,19 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { t } from "./lib/i18n";
   import { SCREENS } from "./lib/router";
-  import { app, overview, refreshOverview, search, whileOpen } from "./lib/store.svelte";
-  import { approvalsOnly, isTheirs, keeps, manages, mayUse, onServer, serverApprovesOnly } from "./lib/target.svelte";
+  import { app, refreshOverview, search, waitingNow, whileOpen } from "./lib/store.svelte";
+  import { approvalsOnly, mayOpen, onServer, serverApprovesOnly, viewing } from "./lib/target.svelte";
   import Dialog from "./parts/Dialog.svelte";
   import Gate from "./parts/Gate.svelte";
   import HereOnly from "./parts/HereOnly.svelte";
   import NotForYou from "./parts/NotForYou.svelte";
+  import Palette from "./parts/Palette.svelte";
   import Rail from "./parts/Rail.svelte";
   import ServerBar from "./parts/ServerBar.svelte";
+  import Side from "./parts/Side.svelte";
   import Toast from "./parts/Toast.svelte";
   import Access from "./places/Access.svelte";
   import Activity from "./places/Activity.svelte";
@@ -32,7 +34,6 @@
   import Approval from "./places/Approval.svelte";
   import CopySafely from "./places/CopySafely.svelte";
   import Find from "./places/Find.svelte";
-  import Home from "./places/Home.svelte";
   import Person from "./places/Person.svelte";
   import Server from "./places/Server.svelte";
   import SetUp from "./places/SetUp.svelte";
@@ -56,26 +57,28 @@
   import Script from "./places/Script.svelte";
   import Tasks from "./places/Tasks.svelte";
   import Thing from "./places/Thing.svelte";
+  import Waiting from "./places/Waiting.svelte";
 
   const screen = $derived(SCREENS[app.route.name]);
-  const waiting = $derived(approvalsOnly() ? 0 : overview()?.approvals_pending || 0);
-  // What the rules about who may do what leave this person. The settings of this app stay theirs.
-  const settings = $derived(app.route.name === "server" || app.route.name === "on" || (app.route.name === "settings" && !onServer()));
-  const open = $derived(
-    approvalsOnly() || settings || (mayUse() && (app.route.name === "settings" ? manages() : screen.needs === "manages" ? manages() : screen.needs === "keeps" ? keeps() : screen.needs === "theirs" ? isTheirs() : true)),
-  );
+  const waiting = $derived(approvalsOnly() ? 0 : waitingNow());
+  const open = $derived(mayOpen(app.route.name));
+  // The first start is a page of its own, without the menu and the box.
+  const setup = $derived(app.route.name === "start" && !onServer() && open);
   let main = $state<HTMLElement>();
 
   // An AI tool or a routine can ask for a change while any screen is open, and the menu says so.
-  // Home asks for itself.
+  $effect(() => {
+    void viewing.server?.id;
+    if (app.phase === "in" && !approvalsOnly()) untrack(() => refreshOverview().catch(() => {}));
+  });
   onMount(() =>
     whileOpen(() => {
-      if (app.route.name !== "home" && !approvalsOnly()) refreshOverview().catch(() => {});
+      if (!approvalsOnly()) refreshOverview().catch(() => {});
     }),
   );
 
   function keys(e: KeyboardEvent) {
-    if (app.phase !== "in" || approvalsOnly() || e.key.toLowerCase() !== "k" || e.ctrlKey === e.metaKey || e.altKey || e.shiftKey) return;
+    if (app.phase !== "in" || approvalsOnly() || setup || e.key.toLowerCase() !== "k" || e.ctrlKey === e.metaKey || e.altKey || e.shiftKey) return;
     e.preventDefault();
     search();
   }
@@ -93,7 +96,7 @@
 
 {#if app.phase === "out"}
   <Gate />
-{:else if app.phase === "in" && app.route.name === "start" && !onServer() && open}
+{:else if app.phase === "in" && setup}
   <FirstRun />
 {:else if app.phase === "in"}
   <div class="app">
@@ -102,13 +105,12 @@
     <main id="main" tabindex="-1" bind:this={main}>
       {#if serverApprovesOnly()}<ServerBar />{/if}
       {#if !open}<NotForYou title={t(screen.title)} />
-      {:else if app.route.name === "home"}<Home />
       {:else if app.route.name === "find"}<Find />
       {:else if app.route.name === "people"}<Access />
       {:else if app.route.name === "reviews"}<Reviews />
       {:else if app.route.name === "review"}{#key app.route.arg}<Review />{/key}
-      {:else if app.route.name === "person"}<Person />
-      {:else if app.route.name === "thing"}<Thing />
+      {:else if app.route.name === "person"}<Person id={app.route.arg || ""} />
+      {:else if app.route.name === "thing"}<Thing id={app.route.arg || ""} />
       {:else if app.route.name === "copy"}<CopySafely />
       {:else if app.route.name === "script" && !onServer()}{#key app.route.arg}<Script />{/key}
       {:else if app.route.name === "tasks"}<Tasks />
@@ -132,6 +134,7 @@
       {:else if app.route.name === "server"}<Server />
       {:else if app.route.name === "on"}{#key app.route.arg}<OnServer />{/key}
       {:else if (app.route.name === "approvals" || app.route.name === "sessions") && app.route.arg}{#key app.route.arg}{#if app.route.name === "approvals"}<Approval />{:else}<Session />{/if}{/key}
+      {:else if app.route.name === "approvals" && !approvalsOnly()}<Waiting />
       {:else if ["activity", "approvals", "sessions"].includes(app.route.name)}{#key app.route.name}<Activity />{/key}
       {:else if app.route.name === "settings"}{#key app.route.arg}<Settings />{/key}
       {:else if app.route.name === "safety"}<Safety />
@@ -143,7 +146,9 @@
       {:else if app.route.name === "health"}<Help />
       {:else if app.route.name === "start"}<HereOnly />{/if}
     </main>
+    {#if !approvalsOnly()}<Side />{/if}
   </div>
+  {#if app.box && !approvalsOnly()}<Palette />{/if}
 {/if}
 <Dialog />
 <Toast />

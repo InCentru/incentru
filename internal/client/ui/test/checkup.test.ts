@@ -7,7 +7,7 @@ import { go } from "../src/lib/store.svelte";
 import type { CheckUpFinding, CheckUpSummary, CheckUpView } from "../src/lib/types";
 import CheckUp from "../src/places/CheckUp.svelte";
 import { asksCheckUp, newCheckUp, rows, toStart } from "../src/places/checkup";
-import { homeView } from "../src/places/home";
+import { needs } from "../src/places/waiting";
 import { example } from "./example";
 
 const summary = (id: string, o: Partial<CheckUpSummary> = {}): CheckUpSummary => ({ id, website: true, made: "2026-10-05T08:30:00Z", fix_now: 1, worth_doing: 0, fine: 1, words: "1 thing to fix now", ...o });
@@ -77,9 +77,9 @@ test("Find offers the check-up for what it tells", () => {
   expect(["", "se", "anna"].map(asksCheckUp)).toEqual([false, false, false]);
 });
 
-test("a routine's check-up opens from Home", () => {
+test("a routine's check-up opens from Waiting for you", () => {
   const found = { system: "website", topic: "", says: "website: 2 fixed, 1 new", count: 1, check_up: "a1" };
   const run = { id: "r", routine: "check-up", name: "Check-up", trigger: "schedule", started: "2026-01-05T08:30:00Z", state: "found", found: [found] };
-  const need = homeView({ ...example(), findings: [run as never] }, new Date(2026, 0, 5, 9)).needs.find((n) => n.key === "routine:r");
+  const need = needs({ ...example(), findings: [run as never] }).find((n) => n.key === "routine:r");
   expect(need?.button).toEqual({ label: "Open the check-up", href: "#checkup/a1" });
 });

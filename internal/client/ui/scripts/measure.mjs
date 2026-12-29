@@ -1,7 +1,7 @@
 // Copyright 2026 The InCentru owners
 // SPDX-License-Identifier: Apache-2.0
 
-// Measures how soon Home is there: from opening the page to the moment its systems are drawn, the
+// Measures how soon Tasks is there: from opening the page to the moment its tasks are drawn, the
 // median of ten loads, with nothing kept from before, with what the last visit kept, and in
 // Romanian. It needs Playwright, which is not a dependency of this folder:
 //
@@ -16,23 +16,23 @@ const LOADS = 10;
 const link = process.argv[2];
 if (!link) throw new Error("usage: node scripts/measure.mjs <a one-time Client link>");
 
-const home = new URL(link).origin + "/#home";
+const tasks = new URL(link).origin + "/#tasks";
 const browser = await chromium.launch();
 const first = await browser.newContext();
 const page = await first.newPage();
 await page.goto(link);
-await page.waitForFunction(() => performance.getEntriesByName("home").length);
+await page.waitForFunction(() => performance.getEntriesByName("tasks").length);
 await page.waitForTimeout(1000);
 const storageState = await first.storageState();
 
-/** load opens Home in a new browser profile and returns the milliseconds until it is drawn. */
+/** load opens Tasks in a new browser profile and returns the milliseconds until it is drawn. */
 async function load(change) {
   const state = structuredClone(storageState);
   for (const o of state.origins) o.localStorage = change(o.localStorage);
   const context = await browser.newContext({ storageState: state });
   const p = await context.newPage();
-  await p.goto(home);
-  const at = await p.waitForFunction(() => performance.getEntriesByName("home")[0]?.startTime);
+  await p.goto(tasks);
+  const at = await p.waitForFunction(() => performance.getEntriesByName("tasks")[0]?.startTime);
   const ms = await at.jsonValue();
   await context.close();
   return ms;

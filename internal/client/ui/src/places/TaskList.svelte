@@ -273,7 +273,7 @@
     </section>
     {#if list.state !== "checking" && list.rows?.length}<ListRows rows={list.rows} bind:without disabled={busy} />{/if}
   {:else if step === 3 && list}
-    <ListRun bind:list buttons={[{ label: t("Back to Home"), href: "#home" }]} />
+    <ListRun bind:list buttons={[{ label: t("Back to Tasks"), href: "#tasks" }]} />
   {/if}
 {/if}
 

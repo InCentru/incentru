@@ -5,61 +5,57 @@ The desktop app: what it shows, and how it handles real values.
 The app is the way to look after your systems with incentru, with or without an AI tool. It opens in
 its own window and sits in the tray (the menu bar on a Mac), starts when you sign in to your
 computer, updates itself and tells you when something needs you. Where an AI tool has worked in your
-systems, it also shows that work with the real values filled in. The app has five places, and Settings at the bottom:
-**Home**, **Find**, **Tasks**, **Activity** and **Systems**. Wherever a system or an AI tool
-appears, it carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.md)).
+systems, it also shows that work with the real values filled in. The app has four places, **Tasks**,
+**Waiting for you**, **Activity** and **Systems**, and one box, **Find or do**. Wherever a system or an
+AI tool appears, it carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.md)).
 
-![Home, on the demo](images/app-home.png)
+At the foot of the menu stand the AI tool in use and what it sees now, whether it is paused, the
+button between dark and light, and **Settings**. The app looks like your computer until you press that
+button, and then keeps your choice on this computer. **Settings**, **This app**, **Colours** has the way
+back to **Like this computer**.
 
-- **Home** opens with what matters now:
-  - The search field: type a name or a few words and press Enter to look in every system at once.
-    **Ctrl K** (⌘K on a Mac) puts you in it from any page.
-  - **Needs you**: the changes that wait for your OK, with the real names, and each problem found
-    in your systems or on this computer, with the button that fixes it. Showing the names is
-    recorded as a reveal, and under `no_reveal` no names are shown. An AI tool that isn't connected
-    is never listed here: you don't need one. When nothing needs you, this part isn't there.
-  - When your AI tools did the same job several times in the last 30 days and a task covers all of
-    it, a card offers it: **Open the task**, or **Set up a routine** for a job that only reads and was
-    done every day or every week. The routine opens filled in and is off until you turn it on.
-    When no task covers it, the card offers to make one of its steps, or to save the job your AI tool wrote.
-    **No thanks** removes the offer for good. See
-    [Jobs your AI tool repeats](tasks.md#jobs-your-ai-tool-repeats).
-  - **Do something**: the jobs at hand, such as finding a person, adding a system or checking that
-    your systems still work, and the ready requests of your systems once you use an AI tool.
-  - **Your systems**: each with its state in words and how much is in it, such as "Working ·
-    214 people". With more than 12 systems, Home shows those that need you and a few others, with
-    a link to the rest.
-  - What your AI tools did today, with a link to Activity.
+- **Find or do** opens over any page with its button at the top of the menu or with **Ctrl K** (⌘K on a
+  Mac). It lists the people and things of all your systems, your tasks, what your systems can do, and
+  every page and setting.
+  - The arrows choose, Enter opens a person, a thing, a system or a task beside the page you are on, and
+    Ctrl+Enter opens its own page. Escape closes.
+  - Paste several names at once, one on each line or parted by semicolons or commas. incentru looks for each one,
+    asks you who is meant when several fit, and leads on to what can be done for all of them.
+  - The names you look for and find stay in memory. They are never written to the disk or the address.
 
-  With no system yet, Home offers three ways to start: **Quick start** (the first-run setup,
-  see [First run](#first-run)), a made-up company to try incentru on, or the setup you saved on
-  another computer.
-
-  ![Home with no system yet](images/guide-home-start.png)
-
-  ![Home, with a change that waits and two systems](images/home-approval.png)
-- **Find** looks for people and things in all your systems at once, and shows them by kind. It also
+  ![Find or do, open over Tasks](images/app-find-or-do.png)
+- **Find**, the page behind the box, shows everything found by kind. It also
   finds what you can do, such as "refund". Each
   person, group and thing has a page of its own (see [Find people and things](find.md)). A page or
   a list of results can be saved without names, to send to someone (see
-  [Share without names](share-without-names.md)). **Copy safely**, from Home, does the same with
+  [Share without names](share-without-names.md)). **Copy safely**, in Tasks, does the same with
   any text you paste, for any chat, email or forum, and puts the names back in the answer.
-- **Tasks** is the place for everyday jobs in your systems. Once you use an AI tool, it lists the ready
+- **Waiting for you** holds all that needs you, and the menu says how many things that is, as the tray does:
+  - the changes that wait for your OK, with the real names. Showing the names is
+    recorded as a reveal, and under `no_reveal` no names are shown;
+  - how many changes wait on each server the app is paired with;
+  - what a routine that tells you "here" found, until you press **Got it**;
+  - each problem found in your systems or on this computer, with the button that fixes it. An AI tool
+    that isn't connected is never listed: you don't need one.
+- **Tasks** is where the app opens, and the place for everyday jobs in your systems. When your AI tools did
+  the same job several times in the last 30 days and a task covers all of it, a card offers it (see
+  [Jobs your AI tool repeats](tasks.md#jobs-your-ai-tool-repeats)). With no system yet, it offers three ways
+  to start: **Quick start** (see [First run](#first-run)), a made-up company to try incentru on, or
+  the setup you saved on another computer. Once you use an AI tool, it lists the ready
   requests your systems' integrations bring (see [Tasks](connector-contract.md#tasks)), each with
   a Copy button to paste it into your AI tool; a request that changes something says you approve it
   first when every change waits for approval. [Routines](routines.md) run tasks and checks by
   themselves; the app's menu says when the next one runs, and a change a routine asks for waits
   in **Waiting for you** like any other, under the routine's name. What a routine that tells you
-  "here" found shows on Home under **Needs you** until you press **Got it**.
+  "here" found shows there too, until you press **Got it**.
 - **Activity** is one list of everything that happened, newest first, grouped by day. Buttons at the
-  top narrow it: **Everything**, **Waiting for you** (with how many), **By you**, **By routines**,
-  **By AI tools** and **Noticed in systems**. **Show older** reaches back 2, then 7, then 30 days.
-  The menu shows on Activity how many changes wait. See Activity below. If you use an AI tool, a line
+  top narrow it: **Everything**, **By you**, **By routines**, **By AI tools** and **Noticed in systems**. **Show older** reaches back 2, then 7, then 30 days.
+  A line says what your AI tools did today. See Activity below. If you use an AI tool, a line
   under **Everything** says how many jobs your tasks and routines did without AI in the last 30 days,
   and about how many tokens asking an AI tool each time would have used. It opens to say how that is
   worked out, with **Copy** for a text with no names in it. See
   [What the app shows](ai-usage.md#what-the-app-shows).
-- **Clients**: if you look after systems for others, **Home**, **Systems**, **Tasks** and
+- **Clients**: if you look after systems for others, **Tasks**, **Waiting for you**, **Systems** and
   **Activity** can show one client's at a time. See [Clients](clients.md).
 - **Settings** is one page of groups of rows, each row with its value in words (see below).
   Every screen opened from Settings has a **Settings** link at the top to come back.
@@ -81,7 +77,7 @@ appears, it carries its mark: the logo, a neutral glyph or its initials (see [Lo
 ## First run
 
 The first time you open the app, and while you have no system, it offers to set itself up (`#start`).
-**Finish setup** stays at the bottom of Home until it is done or skipped. It asks you to choose:
+**Finish setup** stays in Tasks until it is done or skipped. It asks you to choose:
 
 - **Quick start**: three questions, about 2 minutes.
 - **Try it on a made-up company first**: starts the demo's sample directory, helpdesk, laptops, chat, shared files, website and
@@ -122,16 +118,14 @@ Stop and Remove for it. The demo starts again with the app until it is stopped.
 
 ## The pages in detail
 
-Home draws at once from what it showed last time, then brings itself up to date. What it keeps for
+The app draws at once from what it showed last time, then brings itself up to date. What it keeps for
 that, in your browser, is the names and state of your systems, what the checks said, and counts:
 never a person's name, what a change does or anything found in a system. A phone, or a browser on
 another device, keeps nothing.
 
 The other pages:
 
-- **Activity**: one list, newest first, grouped by day (Today, Yesterday, then dates).
-  - **Waiting for you** stands at the top of the list. The menu shows how many wait, and so does
-    the page's title in the browser tab, "(2) Home". With the `approve_changes` lock on (it is,
+- **Waiting for you**: the page's title in the browser tab says how many things wait too, "(2) Tasks". With the `approve_changes` lock on (it is,
     until you turn it off), the changes AI tools asked for wait here. Each one says what changes
     ("Unlock Priya Nair’s account in Example Directory — Account: locked → unlocked"), the value now
     and after, which AI tool asked and how long it has left, and why your AI tool asked, when it
@@ -356,7 +350,7 @@ results under its form. **Check-up**, first on the page, tells what to fix on a 
 can save to a file for somebody else ([Making your own](tasks.md#making-your-own)). **Written by your AI tool** is there when an
 AI tool wrote a job for incentru: save it to run it again without the AI tool
 ([Jobs an AI tool writes](tasks.md#jobs-an-ai-tool-writes)). **Runs by itself** holds your routines, each with a switch, and the
-ready-made ones. Home shows a few tasks under **Do something**. None of this needs an AI tool.
+ready-made ones. None of this needs an AI tool.
 See [Tasks](tasks.md) and [Routines](routines.md).
 
 ## Guides
@@ -486,9 +480,9 @@ exclamation mark when something needs you.
 Problems incentru can solve itself have a button: **Fix it** or **Connect** writes the AI tool's
 settings, **Try again** checks a system again, **Turn AI access back on**, **Open clock settings**
 and **Update now**. Others link to the page where you fix them, such as **Sign in again** on the
-system's page. Home and Systems show the same problems, each with its button.
+system's page. Waiting for you and Systems show the same problems, each with its button.
 
-The checks that reach your systems and the internet run when you open Home and at most every ten
+The checks that reach your systems and the internet run when you open Waiting for you or Systems and at most every ten
 minutes after that, and when you click **Check again**. Without internet access, the clock and
 update rows say nothing is wrong rather than guess. The same goes for the clock when the automatic
 check for updates is off.

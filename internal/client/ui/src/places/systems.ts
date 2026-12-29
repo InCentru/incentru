@@ -1,7 +1,7 @@
 // Copyright 2026 The InCentru owners
 // SPDX-License-Identifier: Apache-2.0
 
-// What Systems, Home and the picker show of each system, worked out from the Client's answers.
+// What Systems, "Find or do" and the picker show of each system, worked out from the Client's answers.
 // Nothing here draws or asks for anything.
 
 import type { Answers } from "../lib/cache";
@@ -10,7 +10,7 @@ import { to } from "../lib/router";
 import type { Connector, Customer, Fix, HealthItem, IndexSystem } from "../lib/types";
 import { names, when } from "../lib/when";
 
-/** SystemRow is a system on Home: its dot and a few words. */
+/** SystemRow is a system in short: its dot and a few words. */
 export interface SystemRow {
   name: string;
   logo?: string;
@@ -54,7 +54,7 @@ export function trouble(id: string): string {
   }
 }
 
-/** homeRows are the systems on Home. */
+/** homeRows are the systems in short. */
 export function homeRows(a: Answers): SystemRow[] {
   const items = said(a);
   const lists = new Map((a.index?.systems || []).map((s) => [s.system, s]));

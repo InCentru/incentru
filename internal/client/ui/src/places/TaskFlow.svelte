@@ -42,7 +42,7 @@
   const back = (() => {
     const [screen, name] = app.from.slice(1).split("/");
     if (screen === "find") return { href: app.from, label: t("Back to results") };
-    if (screen === "person" || screen === "thing" || screen === "home" || screen === "people" || screen === "review") return { href: app.from, label: t("Back") };
+    if (screen === "person" || screen === "thing" || screen === "people" || screen === "review") return { href: app.from, label: t("Back") };
     if (screen === "connections" && name) return { href: app.from, label: decodeURIComponent(name) };
     return { href: "#tasks", label: t("All tasks") };
   })();
@@ -721,7 +721,7 @@
             : tn(some, "Undo the change", "Undo the {n} changes")}</Button>
         {/if}
         {#if run.state === "scheduled" || run.state === "asked"}<Button href={to("run", run.id)}>{t("See or cancel it")}</Button>{/if}
-        <Button kind="primary" href="#home">{t("Back to Home")}</Button>
+        <Button kind="primary" href="#tasks">{t("Back to Tasks")}</Button>
       </div>
     </section>
   {/if}

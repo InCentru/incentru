@@ -616,7 +616,6 @@
  "Hide personal details only": "Ascunde doar datele personale",
  "Hide the other fields": "Ascunde celelalte câmpuri",
  "Holds": "Conține",
- "Home": "Acasă",
  "How incentru is doing": "Cum merge incentru",
  "How to fix it:": "Cum rezolvi:",
  "How to update": "Cum actualizezi",
@@ -1869,9 +1868,6 @@
  "Close window": "Închide fereastra",
  "Everything": "Tot",
  "This computer": "Acest computer",
- "AI on": "AI pornit",
- "AI paused": "AI în pauză",
- "incentru, home": "incentru, acasă",
  "Find a person, a thing or something to do": "Caută o persoană, un lucru sau ceva de făcut",
  "(done)": "(gata)",
  "Add a system first. incentru then keeps a list of the people and things in it, so you can find them here.": "Adaugă mai întâi un sistem. incentru ține apoi o listă cu oamenii și lucrurile din el, ca să le găsești aici.",
@@ -1954,7 +1950,6 @@
  "Quick start": "Pornire rapidă",
  "See activity": "Vezi activitatea",
  "Try it on a made-up company first": "Încearcă mai întâi cu o firmă inventată",
- "A change in {system}": "O modificare în {system}",
  "{n} changes wait for your OK": {
   "one": "{n} modificare așteaptă acordul tău",
   "few": "{n} modificări așteaptă acordul tău",
@@ -1971,9 +1966,6 @@
  },
  "Nothing has happened yet today.": "Astăzi nu s-a întâmplat încă nimic.",
  "You or a routine made changes today.": "Astăzi ai făcut modificări, tu sau o rutină.",
- "Review it": "Vezi modificarea",
- "Review them": "Vezi modificările",
- "{summary} · {tool} asked": "{summary} · cerută de {tool}",
  "Today your AI tools made {n} requests.": {
   "one": "Astăzi instrumentele tale AI au făcut {n} cerere.",
   "few": "Astăzi instrumentele tale AI au făcut {n} cereri.",
@@ -1996,27 +1988,6 @@
  "Tasks": "Sarcini",
  "Tasks will appear here": "Sarcinile vor apărea aici",
  "Activity": "Activitate",
- "Good morning.": "Bună dimineața.",
- "Good morning. Nothing needs you right now.": "Bună dimineața. Nimic nu are nevoie de tine acum.",
- "Good morning. {n} things need you.": {
-  "one": "Bună dimineața. {n} lucru are nevoie de tine.",
-  "few": "Bună dimineața. {n} lucruri au nevoie de tine.",
-  "other": "Bună dimineața. {n} de lucruri au nevoie de tine."
- },
- "Good afternoon.": "Bună ziua.",
- "Good afternoon. Nothing needs you right now.": "Bună ziua. Nimic nu are nevoie de tine acum.",
- "Good afternoon. {n} things need you.": {
-  "one": "Bună ziua. {n} lucru are nevoie de tine.",
-  "few": "Bună ziua. {n} lucruri au nevoie de tine.",
-  "other": "Bună ziua. {n} de lucruri au nevoie de tine."
- },
- "Good evening.": "Bună seara.",
- "Good evening. Nothing needs you right now.": "Bună seara. Nimic nu are nevoie de tine acum.",
- "Good evening. {n} things need you.": {
-  "one": "Bună seara. {n} lucru are nevoie de tine.",
-  "few": "Bună seara. {n} lucruri au nevoie de tine.",
-  "other": "Bună seara. {n} de lucruri au nevoie de tine."
- },
  "All fine": "Totul e în regulă",
  "(and %d more findings)": {
   "one": "(și încă %d constatare)",
@@ -2360,7 +2331,6 @@
  "Runs on %s": "Rulează pe %s",
  "By email": "Prin e-mail",
  "Detail": "Detaliu",
- "Back to Home": "Înapoi la Acasă",
  "Tasks for {system}": "Sarcini pentru {system}",
  "Thu": "Joi",
  "Showing the first {n}.": {
@@ -3014,7 +2984,6 @@
  "You get your first password in person or by phone. Choose your own when you first sign in.": "Primești prima parolă personal sau la telefon. Alege-ți propria parolă la prima autentificare.",
  "Your email address is %s.": "Adresa ta de email este %s.",
  "Who has access": "Cine are acces",
- "Search": "Căutare",
  "Everyone": "Toată lumea",
  "Left, still has access": "Plecați, dar încă au acces",
  "Administrators": "Administratori",
@@ -4781,5 +4750,73 @@
  "The first that did not work:": "Primele care nu au mers:",
  "The whole result is attached.": "Rezultatul întreg este atașat.",
  "The whole result is in the app:": "Rezultatul întreg este în aplicație:",
- "What AI tools do not get is replaced in it. Only the computer that made it can put it back, from Copy safely.": "Ce nu primesc instrumentele AI este înlocuit în el. Doar calculatorul care l-a făcut poate pune valorile la loc, din Copiază în siguranță."
+ "What AI tools do not get is replaced in it. Only the computer that made it can put it back, from Copy safely.": "Ce nu primesc instrumentele AI este înlocuit în el. Doar calculatorul care l-a făcut poate pune valorile la loc, din Copiază în siguranță.",
+ "Back to Tasks": "Înapoi la Sarcini",
+ "AI tools can't use your systems until you turn it back on": "Uneltele AI nu-ți pot folosi sistemele până nu pornești accesul la loc",
+ "On your servers": "Pe serverele tale",
+ "Not found": "Negăsit",
+ "Resume AI access": "Reia accesul AI",
+ "Kept on this computer.": "Se păstrează pe acest computer.",
+ "Open its page": "Deschide pagina",
+ "Find or do": "Caută sau fă",
+ "Nothing waits for you in the systems shown. The menu counts every client.": "Nimic nu te așteaptă în sistemele afișate. Meniul numără toți clienții.",
+ "Nothing waits for you. When an AI tool or a routine asks to change something, or something needs you, it shows here.": "Nimic nu te așteaptă. Când o unealtă AI sau o rutină cere să schimbe ceva, sau ceva are nevoie de tine, apare aici.",
+ "Beside the page": "Lângă pagină",
+ "Something that runs by itself": "Ceva care rulează singur",
+ "Look for updates": "Caută actualizări",
+ "{n} things wait for you.": {
+  "one": "{n} lucru te așteaptă.",
+  "few": "{n} lucruri te așteaptă.",
+  "other": "{n} de lucruri te așteaptă."
+ },
+ "{theme}. Change between dark and light": "{theme}. Schimbă între întunecat și luminos",
+ "What was found": "Ce s-a găsit",
+ "{n} people found": {
+  "one": "{n} persoană găsită",
+  "few": "{n} persoane găsite",
+  "other": "{n} de persoane găsite"
+ },
+ "incentru, tasks": "incentru, sarcini",
+ "Colours": "Culori",
+ "A person, a task, a system, or what you want to do": "O persoană, o sarcină, un sistem sau ce vrei să faci",
+ "paused": "în pauză",
+ "From steps you choose": "Din pași aleși de tine",
+ "Show everything found for “{text}”": "Arată tot ce s-a găsit pentru „{text}”",
+ "What it can do": "Ce poate face",
+ "sees some values": "vede unele valori",
+ "The names you pasted": "Numele lipite",
+ "Choose what to do for these {n} people": {
+  "one": "Alege ce faci pentru această persoană",
+  "few": "Alege ce faci pentru aceste {n} persoane",
+  "other": "Alege ce faci pentru aceste {n} de persoane"
+ },
+ "Make a routine": "Fă o rutină",
+ "Change between dark and light": "Schimbă între întunecat și luminos",
+ "Only the first {n} names are looked for.": "Se caută doar primele {n} nume.",
+ "the app works without one": "aplicația merge și fără",
+ "Pages and settings": "Pagini și setări",
+ "No AI tool": "Nicio unealtă AI",
+ "Works on": "Lucrează pe",
+ "See what is in it": "Vezi ce conține",
+ "{n} fit: choose who is meant": {
+  "one": "{n} se potrivește: alege",
+  "few": "{n} se potrivesc: alege persoana",
+  "other": "{n} se potrivesc: alege persoana"
+ },
+ "Light": "Luminos",
+ "Dark": "Întunecat",
+ "Changes": "Schimbări",
+ "Like this computer": "Ca acest computer",
+ "{n} things": {
+  "one": "{n} lucru",
+  "few": "{n} lucruri",
+  "other": "{n} de lucruri"
+ },
+ "PowerShell, Python, Bash and others": "PowerShell, Python, Bash și altele",
+ "Could not be looked for": "Nu s-a putut căuta",
+ "Found and to fix": "Găsite și de reparat",
+ "sees only {fields}": "vede doar {fields}",
+ "Changes that wait for your OK": "Schimbări care îți așteaptă aprobarea",
+ "None of them was found": "Nu s-a găsit niciuna",
+ "sees no values": "nu vede nicio valoare"
 }

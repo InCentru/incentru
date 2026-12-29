@@ -5,7 +5,7 @@
 # Checks every page of the app on Example Org: what fits, what can be read, what a finger and the
 # Tab key reach. It starts a demo and an app of its own, in a new folder, and stops them after.
 #
-# Usage: scripts/look.sh <incentru binary>     CHROME names a browser to use.
+# Usage: scripts/look.sh <incentru binary> [page...]     CHROME names a browser to use.
 set -euo pipefail
 export INCENTRU; INCENTRU="$(realpath "$1")"
 export INCENTRU_STATE_DIR; INCENTRU_STATE_DIR="$(mktemp -d)"
@@ -22,4 +22,4 @@ for _ in $(seq 60); do
   sleep 1
 done
 [ -n "$link" ] || { cat "$log/demo" "$log/client"; exit 1; }
-node scripts/look.mjs "$link" check
+node scripts/look.mjs "$link" check "${@:2}"

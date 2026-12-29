@@ -47,21 +47,26 @@ func TestPageFilesFitTheContentSecurityPolicy(t *testing.T) {
 }
 
 // maxScript is the most the app's script may weigh, so the first screen stays quick.
-const maxScript = 860_000
+const maxScript = 890_000
 
-// The built app is what the sources in ui/ become: one page, one script and one stylesheet, all
-// served from here.
+// The built app is what the sources in ui/ become: one page, one script, one stylesheet and the
+// small script that sets the theme before anything is drawn, all served from here.
 func TestBuiltAppFitsTheContentSecurityPolicy(t *testing.T) {
 	files := webText(t)
 	page := files["web/app/index.html"]
 	if page == "" {
 		t.Fatal("web/app/index.html is missing: run npm run build in internal/client/ui")
 	}
-	if n := filesItNames(t, "web/app/index.html", page); n != 2 {
-		t.Errorf("the page names %d files, want its script and its stylesheet", n)
+	if n := filesItNames(t, "web/app/index.html", page); n != 3 {
+		t.Errorf("the page names %d files, want its script, its stylesheet and the one that sets the theme", n)
 	}
-	if regexp.MustCompile(`(?s)<script[^>]*>\s*\S+?.*?</script>`).MatchString(page) || strings.Contains(page, "style=") {
-		t.Error("the page has an inline script or style")
+	for _, m := range regexp.MustCompile(`(?s)<script[^>]*>(.*?)</script>`).FindAllStringSubmatch(page, -1) {
+		if strings.TrimSpace(m[1]) != "" {
+			t.Error("the page has an inline script")
+		}
+	}
+	if strings.Contains(page, "style=") {
+		t.Error("the page has an inline style")
 	}
 	// Svelte names its own help page in error texts, and the XML namespaces of SVG and MathML.
 	known := regexp.MustCompile(`https://svelte\.dev/e/|http://www\.w3\.org/`)

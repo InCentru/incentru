@@ -6,6 +6,7 @@
 // through this computer's incentru; requests about this app itself stay here.
 
 import { N_ } from "./i18n";
+import { SCREENS } from "./router";
 import { phone } from "./session";
 import type { Me } from "./types";
 
@@ -77,6 +78,18 @@ export const keeps = () => manages() || !!rights.now.here;
 export const isTheirs = () => !rights.now.rules || !!rights.now.here;
 /** mayUse says the rules name them at all. */
 export const mayUse = () => manages() || !!rights.now.named;
+/** mayOpen says whether the person may see a screen. The settings of this app stay theirs. */
+export function mayOpen(name: string): boolean {
+  if (approvalsOnly() || name === "server" || name === "on" || (name === "settings" && !onServer())) return true;
+  if (!mayUse()) return false;
+  if (name === "settings") return manages();
+  switch (SCREENS[name].needs) {
+    case "manages": return manages();
+    case "keeps": return keeps();
+    case "theirs": return isTheirs();
+  }
+  return true;
+}
 /** whoseRights is where to ask what the person may do in the incentru shown. */
 export const whoseRights = () => (viewing.server ? `/api/servers/${encodeURIComponent(viewing.server.id)}/api/me` : "/api/me");
 
