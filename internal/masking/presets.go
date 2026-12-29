@@ -158,6 +158,11 @@ func (s Settings) classRule(class Class, conn string) (rule, from string) {
 // connection), before field exceptions and the floor, and where that comes from: FromConnection,
 // FromEverySystem or FromLevel.
 func (s Settings) ClassRuleOn(class Class, conn string) (rule, from string) {
+	if s.Allowed != nil {
+		if _, all := s.Allowed(conn); !all {
+			return s.allowed("", conn, class, nil), FromLevel
+		}
+	}
 	if r, from := s.classRule(class, conn); r != "" {
 		return s.forCopy(r, class), from
 	}

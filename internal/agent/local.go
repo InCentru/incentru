@@ -55,6 +55,10 @@ func (a *Agent) RunLocalParts(ctx context.Context, t *agentv2.Task, each func(pa
 		a.cfg.Recorder.Record(locks.Refusal{Lock: lock, What: what, TaskID: t.GetTaskId()})
 		return refusedResult(lock, what), "", false
 	}
+	if text, why := a.rulesRefusal(ctx, t); text != "" {
+		a.log.Warn("the rules don't allow a call", "task", t.GetTaskId(), "why", why)
+		return failed(agentv2.ErrorCode_ERROR_CODE_LOCAL_POLICY, text, 0, true), "", false
+	}
 	if a.check(t) != agentv2.ReleaseReason_RELEASE_REASON_UNSPECIFIED {
 		return failed(agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT, "this node cannot run the task: its connector "+
 			"or action is unknown, or the owner's locks leave it out", 0, true), "", false

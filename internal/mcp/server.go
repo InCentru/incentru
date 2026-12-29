@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -37,6 +38,7 @@ import (
 	"github.com/InCentru/incentru/internal/repeats"
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/roster"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/suggest"
 	"github.com/InCentru/incentru/internal/tasks"
 	"github.com/InCentru/incentru/internal/version"
@@ -91,6 +93,8 @@ type Config struct {
 	// owner's approve_changes lock is on, or once the session read text from a connection holding
 	// outside content. With either and Approvals nil, every change is refused.
 	Approvals *approval.Store
+	// Rules are the rules about who may do what. The session belongs to the person of this computer.
+	Rules *rules.Source
 	// ApprovalLink returns the Client's address for the held change id.
 	ApprovalLink func(id string) string
 	// Initialized, when set, is called once, on the first initialize request: the server has
@@ -141,9 +145,14 @@ var protocolVersions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
 // askFirst is what a tool that changes a target says about asking the user: localHold when the
 // user approves each change in the app, orgHold when an approver of the organisation
 // approves it in InCentru Cloud.
-func askFirst(localHold, orgHold bool) string {
+// whose, when set, is who has to approve in the app instead of the user.
+func askFirst(localHold, orgHold bool, whose string) string {
 	const how = "then make the same call again)."
 	switch {
+	case whose != "" && orgHold:
+		return "it runs only once " + whose + " approves it in the app and then an approver in InCentru Cloud (each answers with a link; " + how
+	case whose != "":
+		return "it runs only once " + whose + " approves it in the app (" + how
 	case localHold && orgHold:
 		return "it runs only once the user approves it in the app and then an approver in InCentru Cloud (each answers with a link; " + how
 	case orgHold:
@@ -252,6 +261,7 @@ type server struct {
 }
 
 func (s *server) handle(ctx context.Context, method string, params json.RawMessage) (any, error) {
+	ctx = s.as(ctx)
 	switch method {
 	case "initialize":
 		var p struct {
@@ -338,6 +348,11 @@ type tool struct {
 	// of tools/list.
 	orgHeld bool
 	blocked string
+	// asks says the rules about who may do what let the change run only after an OK, the one in need.
+	// whose is that in words.
+	asks  bool
+	need  rules.Need
+	whose string
 }
 
 func (t tool) describe() map[string]any {
@@ -364,9 +379,10 @@ func (s *server) usable() ([]local.Connection, error) {
 		return nil, err
 	}
 	s.dismissed = data.Settings.Dismissed
+	set, who := s.rulesNow()
 	var out []local.Connection
 	for _, c := range data.Connections {
-		if _, ok := s.cfg.Registry.Get(c.Connector); ok && c.Connector != "secret" {
+		if _, ok := s.cfg.Registry.Get(c.Connector); ok && c.Connector != "secret" && set.Sees(who, c.ID, time.Now()) {
 			out = append(out, c)
 		}
 	}
@@ -403,12 +419,26 @@ func (s *server) tools() ([]tool, error) {
 				"limit":      map[string]any{"type": "integer", "minimum": 1, "maximum": maxLimit, "description": "at most this many results (default 20)"},
 			}, "required": []string{"connection", "query"}}},
 	}
-	if s.cfg.ShowField != nil && s.cfg.NodeID == "" {
+	set, who := s.rulesNow()
+	now := time.Now()
+	if set != nil {
+		tools = slices.DeleteFunc(tools, func(t tool) bool {
+			switch t.name {
+			case toolTest, toolDiscover:
+				return len(conns) == 0
+			case toolSearch:
+				return !slices.ContainsFunc(conns, func(c local.Connection) bool { return set.Searches(who, c.ID, now) })
+			}
+			return false
+		})
+	}
+	// Under rules the person's AI tool sees the fields they name, and asking for more changes nothing.
+	if s.cfg.ShowField != nil && s.cfg.NodeID == "" && set == nil {
 		tools = append(tools, tool{name: toolAsk, title: "Ask to see a field", readOnly: true, unlisted: !s.canAsk(conns),
 			description: "Ask the user to show one hidden plain field you need. Only the user can change it.",
 			schema:      map[string]any{"type": "object", "properties": map[string]any{"connection": connArg, "field": map[string]any{"type": "string"}, "why": map[string]any{"type": "string", "maxLength": 200}}, "required": []string{"connection", "field", "why"}}})
 	}
-	if s.cfg.Index != nil {
+	if s.cfg.Index != nil && (set == nil || len(conns) > 0) {
 		tools = append(tools, findTool())
 	}
 	if s.cfg.Reveal != nil {
@@ -436,7 +466,7 @@ func (s *server) tools() ([]tool, error) {
 	}
 	// With the owner's read_only lock on, actions that change a target are left out; an action
 	// that may read or change keeps its read half.
-	changes := !s.cfg.Locks.ReadOnly
+	readOnly := s.cfg.Locks.ReadOnly
 	gate := s.orgGate()
 	for i := range conns {
 		conn := &conns[i]
@@ -445,18 +475,31 @@ func (s *server) tools() ([]tool, error) {
 		orgHeld, blocked := gate(conn)
 		changeTool := func(t tool) tool {
 			t.orgHeld, t.blocked = orgHeld, blocked
+			a := set.May(who, conn.ID, t.action.Key, false, now)
+			if t.asks = a.Asks(); t.asks {
+				t.need, t.whose = a.Need, approvers(set, []rules.Need{a.Need})
+			}
 			return t
 		}
 		for _, a := range c.Manifest().Actions {
+			reads := set.May(who, conn.ID, a.Key, true, now).Allowed()
+			changes := !readOnly && set.May(who, conn.ID, a.Key, false, now).Allowed()
 			switch {
 			case a.ReadOnly:
-				tools = append(tools, actionTool(name(readPrefix+conn.Name, a.Key), "", "", conn, c, a))
+				if reads {
+					tools = append(tools, actionTool(name(readPrefix+conn.Name, a.Key), "", "", conn, c, a))
+				}
 			case split:
-				read, change := name(readPrefix+conn.Name, a.Key), ""
+				read, change := "", ""
+				if reads {
+					read = name(readPrefix+conn.Name, a.Key)
+				}
 				if changes {
 					change = name(conn.Name, a.Key)
 				}
-				tools = append(tools, actionTool(read, halfRead, change, conn, c, a))
+				if reads {
+					tools = append(tools, actionTool(read, halfRead, change, conn, c, a))
+				}
 				if changes {
 					tools = append(tools, changeTool(actionTool(change, halfChange, read, conn, c, a)))
 				}
@@ -579,7 +622,7 @@ func actionDescription(t tool, localHold bool) string {
 	if does != "" {
 		desc += " " + does
 	}
-	ask := askFirst(localHold || t.action.AlwaysApprove, t.orgHeld)
+	ask := askFirst(localHold || t.action.AlwaysApprove, t.orgHeld, t.whose)
 	switch {
 	case t.half == halfRead && t.peer != "":
 		desc += " Only reads (for HTTP: GET and HEAD); for POST, PUT, PATCH or DELETE use " + t.peer + "."
@@ -643,10 +686,16 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 	}
 	i := slices.IndexFunc(tools, func(t tool) bool { return t.name == p.Name })
 	if i < 0 {
-		return nil, invalid("unknown tool %s", p.Name)
+		if err := s.unknown("unknown tool %s", p.Name); !errors.Is(err, errRuled) {
+			return nil, err
+		}
+		return s.refuseRuled(p.Name, args), nil
 	}
 	t := tools[i]
 	if t.name == toolReadAction || t.name == toolRunAction {
+		if s.cfg.Rules.Current() != nil && !offers(tools, args) {
+			return s.refuseRuled(t.name, args), nil
+		}
 		if t, args, err = resolve(tools, t, args); err != nil {
 			return nil, err
 		}
@@ -704,6 +753,9 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		} else {
 			out, err = s.invoke(ctx, t, args)
 		}
+	}
+	if answer, ok := s.ruled(&e, err); ok {
+		out, err = answer, nil
 	}
 	m, _ := out.(map[string]any)
 	if m[recordedKey] != true {
@@ -1018,6 +1070,8 @@ func (s *server) log(e activity.Entry) {
 	if e.Tool == "" {
 		e.Tool = activity.ToolName("")
 	}
+	_, who := s.rulesNow()
+	e.Person = who.Person
 	e.Time = time.Now()
 	s.cfg.Activity(e)
 }
@@ -1047,12 +1101,13 @@ func (s *server) listConnections(tools []tool) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	set, who := s.rulesNow()
 	out := []*entry{}
 	for i := range conns {
 		conn := &conns[i]
 		c, _ := s.cfg.Registry.Get(conn.Connector)
 		e := &entry{Name: conn.Name, Connector: conn.Connector, About: conn.Description,
-			Test: supports(c, "test"), Discover: supports(c, "discover"), Search: supports(c, "search"),
+			Test: supports(c, "test"), Discover: supports(c, "discover"), Search: supports(c, "search") && set.Searches(who, conn.ID, time.Now()),
 			OutsideContent: outsideContent(conn, c)}
 		for _, t := range tools {
 			if t.conn == nil || t.conn.Name != conn.Name || t.blocked != "" {
@@ -1075,7 +1130,9 @@ func (s *server) listConnections(tools []tool) (any, error) {
 		return nil, err
 	}
 	for _, e := range out {
-		e.Flows = flows(data, e.Name)
+		e.Flows = slices.DeleteFunc(flows(data, e.Name), func(f flow) bool {
+			return !slices.ContainsFunc(out, func(o *entry) bool { return o.Name == f.To })
+		})
 	}
 	res := map[string]any{"connections": out}
 	if usual := s.usualJobs(); len(usual) > 0 {
@@ -1132,13 +1189,16 @@ func (s *server) find(args map[string]any) (*local.Connection, error) {
 			return &conns[i], nil
 		}
 	}
-	return nil, invalid("there is no connection %q on this node; call `connections` to see them", name)
+	return nil, s.unknown("there is no connection %q on this node; call `connections` to see them", name)
 }
 
 func (s *server) connectionOp(ctx context.Context, tools []tool, op string, args map[string]any) (any, error) {
 	conn, err := s.find(args)
 	if err != nil {
 		return nil, err
+	}
+	if set, who := s.rulesNow(); op == toolSearch && !set.Searches(who, conn.ID, time.Now()) {
+		return nil, errRuled
 	}
 	if c, ok := s.cfg.Registry.Get(conn.Connector); ok && op != toolTest && !supports(c, op) {
 		return textResult(lookupAdvice(tools, conn.Name, op), true), nil
@@ -1408,7 +1468,11 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 	// sent on a held call, so no value was carried.
 	approvalID := ""
 	filled, _ := revealed.(map[string]any)
-	if (s.mustHold() || t.action.AlwaysApprove) && !t.readOnly && !dryRun {
+	var needs []rules.Need
+	if t.asks {
+		needs = append(needs, t.need)
+	}
+	if (s.mustHold() || t.action.AlwaysApprove || t.asks) && !t.readOnly && !dryRun {
 		var answer map[string]any
 		// The user sees values the AI tool knows by a placeholder as that placeholder. When the
 		// owner keeps no values (no_reveal), nothing is read.
@@ -1417,7 +1481,7 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 			c.Preview = s.preview(ctx, t, filled, !s.cfg.Locks.NoReveal, s.table.HideKnown)
 			c.Why = whyText(args)
 		}
-		if answer, approvalID = s.hold(t.name, t.conn.Name, t.action.Key, alwaysWaits, input, raw, fill); answer != nil {
+		if answer, approvalID = s.hold(t.name, t.conn.Name, t.action.Key, waitsWhy(t.asks, alwaysWaits), needs, input, raw, fill); answer != nil {
 			return answer, nil
 		}
 	}
@@ -1428,7 +1492,8 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 			return answer, nil
 		}
 	}
-	if approvalID != "" && !s.useApproval(s.callHash(t.name, t.conn.Name, t.action.Key, raw), approvalID) {
+	ctx, approvedNow := s.useApproval(ctx, s.callHash(t.name, t.conn.Name, t.action.Key, raw), approvalID)
+	if !approvedNow {
 		if orgID != "" {
 			s.orgOutcome(ctx, orgID, false, "not_run")
 		}

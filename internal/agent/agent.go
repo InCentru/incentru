@@ -34,6 +34,7 @@ import (
 	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/roster"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/update"
 	"github.com/InCentru/incentru/internal/values"
@@ -100,6 +101,9 @@ type Config struct {
 	FieldModel FieldModel
 	// History is the node's local copy of sealed run data; nil keeps none.
 	History *history.Store
+	// Rules, when set, says who may do what: RunLocal and its kin refuse a call that the rules in
+	// force don't allow to the caller in its context (package rules).
+	Rules *rules.Source
 	// Admins is the node's trust in the administrators' keys, as saved in StateDir: its pin and
 	// verified head. The zero value is unpinned.
 	Admins roster.File

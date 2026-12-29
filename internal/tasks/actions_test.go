@@ -61,7 +61,7 @@ func store(t *testing.T, outs map[string]any) (*Engine, *fake) {
 		Labels: map[string]string{"order": "Orders", "post": "Posts"}}
 	s := index.NewSearcher([]*index.Snapshot{snap}, nil)
 	return New(Config{Conns: func() ([]Conn, error) { return []Conn{conn}, nil }, Run: f.run,
-		Index: func() (*index.Searcher, error) { return s, nil }}), f
+		Index: func(context.Context) (*index.Searcher, error) { return s, nil }}), f
 }
 
 func TestAnActionsFormIsInTheAuthorsOrder(t *testing.T) {
@@ -104,7 +104,7 @@ func TestAPickedOrTypedThingBecomesWhatTheActionTakes(t *testing.T) {
 	ctx := context.Background()
 	e, _ := store(t, nil)
 	person := ""
-	s, _ := e.cfg.Index()
+	s, _ := e.cfg.Index(t.Context())
 	person = s.People.List[0].ID
 	for name, c := range map[string]struct {
 		action, input string

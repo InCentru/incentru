@@ -5,6 +5,7 @@ package mcp
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -81,7 +82,7 @@ const maxWrite = 12
 
 // describeWriting is the format of a job, with what each of the actions, named
 // "<connection>/<action>", takes and gives.
-func (s *server) describeWriting(list []any) (any, error) {
+func (s *server) describeWriting(ctx context.Context, list []any) (any, error) {
 	if len(list) > maxWrite {
 		return nil, invalid("ask for at most %d actions at a time", maxWrite)
 	}
@@ -89,7 +90,7 @@ func (s *server) describeWriting(list []any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	conns, err := s.cfg.Tasks.Conns()
+	conns, err := s.cfg.Tasks.Conns(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -283,7 +284,7 @@ func (s *server) taskLink(id string) string {
 
 // writeJob checks a job the AI tool sent and keeps it, and returns the arguments that run it. The
 // answer, when there is one, is given in place of running it. Nothing is read from a system.
-func (s *server) writeJob(args map[string]any) (run, answer map[string]any, err error) {
+func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer map[string]any, err error) {
 	store := s.cfg.Tasks.Written()
 	if store == nil {
 		return nil, refuse("Not run: this machine cannot keep a job. Call the tools of its actions one by one instead."), nil
@@ -321,7 +322,7 @@ func (s *server) writeJob(args map[string]any) (run, answer map[string]any, err 
 	if err != nil {
 		return nil, nil, invalid("the job: %s", strings.TrimPrefix(err.Error(), "the file cannot be read as a task: "))
 	}
-	conns, err := s.cfg.Tasks.Conns()
+	conns, err := s.cfg.Tasks.Conns(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -334,7 +335,7 @@ func (s *server) writeJob(args map[string]any) (run, answer map[string]any, err 
 			return nil, nil, invalid("the job: results names %q, which is not a step", k)
 		}
 	}
-	d, err := s.cfg.Tasks.OwnDef(t)
+	d, err := s.cfg.Tasks.OwnDef(ctx, t)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -364,7 +365,7 @@ func (s *server) writeJob(args map[string]any) (run, answer map[string]any, err 
 	if contract.CheckOwnTask(t) != nil {
 		return nil, nil, invalid("the job: a value behind a placeholder cannot be used where it stands")
 	}
-	if d, err = s.cfg.Tasks.OwnDef(t); err != nil {
+	if d, err = s.cfg.Tasks.OwnDef(ctx, t); err != nil {
 		return nil, nil, err
 	}
 	if problems := wordsOf(d); len(problems) > 0 {

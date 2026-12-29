@@ -309,7 +309,7 @@ func (e *Engine) ReadList(ctx context.Context, id, name string, b []byte, sheet 
 	if e.cfg.Store != nil {
 		remembered = e.cfg.Store.columns()[d.ID]
 	}
-	dr.Match = guess(d, e.searcher(), t.Columns, remembered, sayer(ctx, d))
+	dr.Match = guess(d, e.searcher(ctx), t.Columns, remembered, sayer(ctx, d))
 	e.lists.mu.Lock()
 	defer e.lists.mu.Unlock()
 	e.pruneLists(now)
@@ -435,7 +435,7 @@ func (e *Engine) CheckList(ctx context.Context, req ListRequest) (*RowList, erro
 			}
 		}
 	}
-	searcher := e.searcher()
+	searcher := e.searcher(ctx)
 	rr, err := newRowReader(ctx, d, dr, req, searcher)
 	if err != nil {
 		return nil, err

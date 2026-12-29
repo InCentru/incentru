@@ -58,8 +58,8 @@ func overOnly(fs []found) bool {
 // gives what is new and what is over. A watch that could not run changes nothing, and neither a
 // watch that is gone nor changed settings make anything over. ok says which watches ran, and rest
 // those whose turn it was not: what they found stays as it was.
-func (e *Engine) openAndOver(r contract.Routine, fs []found, ok, rest map[string]bool, now time.Time) (fresh, over []found) {
-	settings := e.settingsPrints()
+func (e *Engine) openAndOver(ctx context.Context, r contract.Routine, fs []found, ok, rest map[string]bool, now time.Time) (fresh, over []found) {
+	settings := e.settingsPrints(ctx)
 	// Each item with a sentence of its own can be told of again, by itself, once it is over.
 	alone := map[string]found{}
 	for _, f := range fs {
@@ -184,7 +184,7 @@ func (e *Engine) tellOver(ctx context.Context, r contract.Routine, trigger strin
 // SitesWatched says for which connections a routine that is on tells here when a website is down
 // and when it is back. Those in down have a website that was down at the last check; looked is
 // when the others were last checked.
-func (e *Engine) SitesWatched() (down map[string]bool, looked map[string]time.Time, err error) {
+func (e *Engine) SitesWatched(ctx context.Context) (down map[string]bool, looked map[string]time.Time, err error) {
 	items, err := e.List()
 	if err != nil {
 		return nil, nil, err
@@ -205,7 +205,7 @@ func (e *Engine) SitesWatched() (down map[string]bool, looked map[string]time.Ti
 				down[o.Finding.Conn] = true
 			}
 		}
-		for _, w := range e.resolve(it.When.Found.Watches) {
+		for _, w := range e.resolve(ctx, it.When.Found.Watches) {
 			// A check from before the routine was turned on is not one it tells of.
 			if at := st.Looked[w.ref()]; w.w.Topic == siteDown && at.After(st.of(it.ID).Since) {
 				looked[w.conn.ID] = at

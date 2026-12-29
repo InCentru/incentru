@@ -31,6 +31,7 @@ import (
 	"github.com/InCentru/incentru/internal/repeats"
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/roster"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/statedir"
 	"github.com/InCentru/incentru/internal/suggest"
@@ -85,11 +86,12 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		return complain(stderr, 1, "%v", err)
 	}
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	inRules := rules.NewSource(directory)
 	a := agent.New(agent.Config{
 		Registry: registry, Log: log, Locks: inForce, Recorder: locks.NewRecorder(directory, quietLog()),
 		Secrets: agent.LocalSecrets(getenv, getenv("INCENTRU_SECRETS_DIR")),
 		Local:   env, LocalStore: store, Masking: settings, Summarizer: summarizer, FieldModel: fieldModel(summarizer),
-		FieldClassesDir: directory, Changed: noteIndexChange(directory, log),
+		FieldClassesDir: directory, Changed: noteIndexChange(directory, log), Rules: inRules,
 	})
 	declareFieldClasses(a, data)
 	connector.SetRefusalHook(a.RecordRefusal)
@@ -108,6 +110,7 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		Seal: func(values map[string][]byte) (map[string]*agentv2.SealedData, error) {
 			return control.Seal(filepath.Join(directory, control.SocketFile), values)
 		},
+		Rules:       inRules,
 		Trust:       func() (roster.File, error) { return roster.Load(directory) },
 		Initialized: func() { confirmStandalone(directory, log) },
 		Paused:      func() bool { return statedir.Paused(directory) },
@@ -129,12 +132,15 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		Activity: cfg.Activity,
 		ReadOnly: func() bool { return inForce.ReadOnly },
 		Own:      ownTasks(directory, *l.locksFile),
+		Rules:    inRules,
 		Log:      log,
 	}
 	if env != nil {
 		// Without a local key, nothing was ever indexed here, and runs are not kept.
 		cfg.Index = &index.Cache{Store: index.NewStore(directory, env)}
-		taskCfg.Index = func() (*index.Searcher, error) { return cfg.Index.Searcher(nil) }
+		taskCfg.Index = func(ctx context.Context) (*index.Searcher, error) {
+			return seenIndex(ctx, cfg.Index, inRules, taskCfg.Conns)
+		}
 		taskCfg.Events = cfg.Index.Store.AllEvents
 		taskCfg.Store = tasks.NewStore(directory, env)
 	}

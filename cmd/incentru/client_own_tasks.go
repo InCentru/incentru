@@ -44,7 +44,7 @@ func (o *nodeOps) OwnTask(ctx context.Context, id string) (client.OwnTask, error
 	if err != nil {
 		return client.OwnTask{}, ownTaskProblem(ctx, err)
 	}
-	conns, err := e.Conns()
+	conns, err := e.Conns(ctx)
 	if err != nil {
 		return client.OwnTask{}, err
 	}
@@ -103,7 +103,7 @@ func (o *nodeOps) SaveOwnTask(ctx context.Context, id, written string, t contrac
 	if err != nil {
 		return client.OwnTask{}, err
 	}
-	conns, err := e.Conns()
+	conns, err := e.Conns(ctx)
 	if err != nil {
 		return client.OwnTask{}, err
 	}
@@ -114,7 +114,7 @@ func (o *nodeOps) SaveOwnTask(ctx context.Context, id, written string, t contrac
 			}
 		}
 	}
-	d, err := e.OwnDef(t)
+	d, err := e.OwnDef(ctx, t)
 	if err != nil {
 		return client.OwnTask{}, err
 	}
@@ -266,11 +266,11 @@ func (o *nodeOps) OwnTaskFromRuns(ctx context.Context, runs []string) (client.Ow
 	if err != nil {
 		return client.OwnTask{}, err
 	}
-	t, err := e.OwnFromRuns(runs)
+	t, err := e.OwnFromRuns(ctx, runs)
 	if err != nil {
 		return client.OwnTask{}, ownTaskProblem(ctx, err)
 	}
-	d, err := e.OwnDef(t)
+	d, err := e.OwnDef(ctx, t)
 	if err != nil {
 		return client.OwnTask{}, err
 	}
@@ -403,7 +403,7 @@ func sampleViews(tx texts, steps []tasks.SampleStep) []client.OwnTaskSampleStep 
 // integration is ignored: it is about another computer.
 func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTask, chosen map[string]string) (client.OwnTaskLook, error) {
 	lang := i18n.From(ctx)
-	conns, err := e.Conns()
+	conns, err := e.Conns(ctx)
 	if err != nil {
 		return client.OwnTaskLook{}, err
 	}
@@ -446,7 +446,7 @@ func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTas
 		look.Systems = append(look.Systems, s)
 	}
 	t.Systems = shown
-	d, err := e.OwnDef(t)
+	d, err := e.OwnDef(ctx, t)
 	if err != nil {
 		return look, err
 	}

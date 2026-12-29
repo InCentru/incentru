@@ -48,7 +48,7 @@ func TestWatcherNotifiesOncePerNewChange(t *testing.T) {
 		t.Fatalf("three changes: %v", got)
 	}
 
-	if err := ops.saveReach(local.Reach{}); err != nil {
+	if err := ops.saveReach(t.Context(), local.Reach{}); err != nil {
 		t.Fatal(err)
 	}
 	got = nil

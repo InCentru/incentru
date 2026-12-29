@@ -5,6 +5,7 @@ package tasks
 
 import (
 	"cmp"
+	"context"
 	"maps"
 	"slices"
 
@@ -27,7 +28,7 @@ const (
 )
 
 // blockStage builds a step that goes through a list, with the steps it runs for each thing.
-func (b *ownBuild) blockStage(st Stage, s contract.OwnStep) (Stage, *i18n.Msg) {
+func (b *ownBuild) blockStage(ctx context.Context, st Stage, s contract.OwnStep) (Stage, *i18n.Msg) {
 	st.Def = Def{Title: i18n.F("For each one in a list").English()}
 	each := *s.Each
 	each.Steps = s.Block()
@@ -51,7 +52,7 @@ func (b *ownBuild) blockStage(st Stage, s contract.OwnStep) (Stage, *i18n.Msg) {
 	gives := map[string]*Shape{}
 	inner := &builder{changed: map[string]bool{}, block: true}
 	for _, x := range each.Steps {
-		y, problem := b.stage2(x, in)
+		y, problem := b.stage2(ctx, x, in)
 		if problem == nil {
 			problem = b.when(inner, &y)
 		}

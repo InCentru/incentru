@@ -4,6 +4,7 @@
 package tasks
 
 import (
+	"context"
 	"slices"
 	"strings"
 
@@ -15,8 +16,8 @@ import (
 
 // adminParts are the connections the index lists people of: those the recipe for administrators
 // answers for. It has no steps of a module.
-func (e *Engine) adminParts(cs []Conn) []Part {
-	s := e.searcher()
+func (e *Engine) adminParts(ctx context.Context, cs []Conn) []Part {
+	s := e.searcher(ctx)
 	var out []Part
 	for _, c := range cs {
 		if snap := snapOf(s, c); c.Module() != nil && snap != nil && len(snap.Accounts) > 0 {

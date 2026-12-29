@@ -65,7 +65,7 @@ func newJobs(t *testing.T, store *Store) (*Engine, func() []jobCall) {
 			Groups:   []index.Group{{ID: "editors-" + id, Name: "Editors"}}})
 	}
 	e := New(Config{Store: store, Conns: func() ([]Conn, error) { return slices.Clone(conns), nil },
-		Index: func() (*index.Searcher, error) { return index.NewSearcher(snaps, nil), nil },
+		Index: func(context.Context) (*index.Searcher, error) { return index.NewSearcher(snaps, nil), nil },
 		Run: func(_ context.Context, x *agentv2.Task) (*agentv2.Result, string) {
 			if inv := x.GetInvoke(); !x.GetDryRun() {
 				mu.Lock()

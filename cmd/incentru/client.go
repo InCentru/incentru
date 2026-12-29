@@ -51,6 +51,7 @@ import (
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/roster"
 	"github.com/InCentru/incentru/internal/routines"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/statedir"
 	"github.com/InCentru/incentru/internal/tasks"
@@ -366,6 +367,10 @@ type nodeOps struct {
 	explicitDir          bool // the state directory was chosen, by flag or INCENTRU_STATE_DIR
 	getenv               func(string) string
 	log                  *slog.Logger
+
+	// rules are those in force on this machine (rulesInForce).
+	rulesOnce sync.Once
+	rules     *rules.Source
 
 	// listed holds the changes the approvals list has shown with their values.
 	listedMu sync.Mutex
@@ -696,7 +701,7 @@ func (o *nodeOps) SaveConnection(ctx context.Context, edit client.ConnectionEdit
 	}
 	if edit.TellDown && i < 0 {
 		// The system is saved whatever comes of this; the switch is on its page too.
-		if err := o.tellDown(c.ID); err != nil {
+		if err := o.tellDown(ctx, c.ID); err != nil {
 			o.log.Warn("the check that tells when the website is down could not be turned on", "error", err)
 		}
 	}
@@ -1289,6 +1294,12 @@ func appBy(ctx context.Context) (name, key string) {
 		return a.Name, a.Fingerprint
 	}
 	return "", ""
+}
+
+// rulesInForce are the rules about who may do what, or nil without any.
+func (o *nodeOps) rulesInForce() *rules.Set {
+	o.rulesOnce.Do(func() { o.rules = rules.NewSource(o.directory) })
+	return o.rules.Current()
 }
 
 // recordReveal notes in the activity log that the person was shown n values; never which.
