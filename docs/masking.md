@@ -70,7 +70,15 @@ the connector's recommendation. A connector can never recommend Show everything,
 details or passwords. The machine's minimum still applies.
 
 **Show one field.** For a week after you add a system, Privacy can suggest up to two useful
-plain fields from its recommendation. Testing the connection may reveal which fields it has.
+plain fields. It chooses them by what they hold, in any language, in this order: fields whose possible
+values the integration names or that one of its actions searches by, fields in which a few values repeat
+over many records, and fields that a task uses in a condition. The repeating values come from the lists
+incentru reads on this computer for Find, so such a suggestion can come after the first reading.
+A suggestion says what your AI would get: up to four of the most frequent values and how many there are.
+You see them; your AI does not. Values never make a field less hidden by themselves. When nothing but its
+values speaks for a field, the suggestion asks you to check that they say nothing about a person. A field
+with only one value or with too many is not suggested, nor one that holds people's names. With the
+`no_reveal` lock no values are kept or shown.
 If a hidden field gets in the way during a session, incentru can tell you what your AI tried
 and show an example. **Show** makes an exception for that system from the next call. **No thanks**
 stops suggestions for that field on that system, including in later chats. You can still change

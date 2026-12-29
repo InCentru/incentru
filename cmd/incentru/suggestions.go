@@ -12,40 +12,16 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"time"
+	"sync"
 
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/i18n"
-	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/suggest"
 )
-
-// firstFields chooses a fixed pair before checking answers. Declining one
-// should not immediately bring up a different field.
-func firstFields(dir string, c local.Connection, reg *connector.Registry, ms masking.Settings) []string {
-	if time.Since(c.Created) > 7*24*time.Hour {
-		return nil
-	}
-	rules, ex, _ := recommendedPrivacy(reg.Module(c.Connector), c.ID)
-	rec := localSettings(&local.Masking{Level: masking.Masked, ClassRules: rules, Exceptions: ex})
-	rec.Schemas = ms.Schemas
-	rows := agent.Catalogue(i18n.English, dir, reg, c.ID, c.Connector, connectionSchema(c), ms)
-	var fields []string
-	for _, f := range masking.NeededMost {
-		if slices.ContainsFunc(rows, func(row agent.CatalogueRow) bool {
-			return strings.EqualFold(row.Field, f) && len(row.From) > 0 && row.Type != "boolean" && row.Type != "bool"
-		}) && rec.Rule(f, c.ID) == masking.Real {
-			fields = append(fields, f)
-			if len(fields) == 2 {
-				break
-			}
-		}
-	}
-	return fields
-}
 
 func (o *nodeOps) Suggestions(ctx context.Context, connection string) ([]suggest.Entry, error) {
 	out := []suggest.Entry{}
@@ -66,33 +42,74 @@ func (o *nodeOps) Suggestions(ctx context.Context, connection string) ([]suggest
 			return nil, err
 		}
 	}
-	settings := map[string]masking.Settings{}
+	settings, types := map[string]masking.Settings{}, map[string]map[string]string{}
 	ms := localSettings(data.Settings.Masking)
 	ms.Floor = locks.MaskingFloor
+	preview := agent.Previews(o.directory, reg)
 	for _, c := range data.Connections {
-		ms.Schemas = agent.PreviewSchemas(o.directory, reg, c.ID, c.Connector, connectionSchema(c))
+		ms.Schemas, types[c.ID] = preview(c.ID, c.Connector, connectionSchema(c))
 		settings[c.ID] = ms
 	}
-	keep := func(conn, field string) bool {
-		ms, ok := settings[conn]
-		return ok && !slices.Contains(data.Settings.Dismissed, suggest.Key(conn, field)) && ms.Suggestible(field, conn)
+	dismissed := func(conn, field string) bool {
+		return slices.Contains(data.Settings.Dismissed, suggest.Key(conn, field))
 	}
-	open, err := db.Open(keep)
+	open, err := db.Open(func(conn, field string) bool {
+		ms, ok := settings[conn]
+		return ok && !dismissed(conn, field) && ms.Suggestible(field, conn)
+	})
 	if err != nil {
 		return nil, err
 	}
+	cache, err := o.index()
+	if err != nil {
+		return nil, err
+	}
+	people := sync.OnceValue(func() map[string]bool {
+		s, err := cache.Searcher(nil)
+		if err != nil {
+			return nil
+		}
+		return index.PeopleNames(s.Snaps)
+	})
+	own := ownTasks(o.directory, o.locksFile).List()
 	for _, c := range data.Connections {
 		if connection != "" && c.Name != connection {
 			continue
 		}
-		entries := open[c.ID]
-		for _, f := range firstFields(o.directory, c, reg, settings[c.ID]) {
-			if len(entries) < 2 && keep(c.ID, f) && !slices.ContainsFunc(entries, func(e suggest.Entry) bool { return e.Field == f }) {
-				entries = append(entries, suggest.Entry{Field: f, Moment: "added"})
+		f := fieldEvidence{uses: connector.FieldUses(reg.Module(c.Connector)), own: ownConditions(own, c)}
+		if cache != nil {
+			if f.values, err = cache.Store.Values(c.ID); err != nil {
+				o.log.Warn("the counts of field values cannot be read", "connection", c.Name, "error", err)
 			}
+		}
+		if locks.NoReveal || !o.readsAll(ctx, c, reg) {
+			for name, v := range f.values {
+				v.People = v.People || len(v.Top) > 0 && v.NamePeople(people())
+				v.Top = nil
+				f.values[name] = v
+			}
+		}
+		named := func(v index.FieldValues) bool { return v.People || len(v.Top) > 0 && v.NamePeople(people()) }
+		ms := settings[c.ID]
+		entries := slices.DeleteFunc(open[c.ID], func(e suggest.Entry) bool { return named(f.values[strings.ToLower(e.Field)]) })
+		for _, name := range firstFields(c, reg, ms, types[c.ID], f, named) {
+			check := !ms.Suggestible(name, c.ID)
+			if len(entries) == 2 || dismissed(c.ID, name) || check && !ms.SuggestibleByValues(name, c.ID) ||
+				slices.ContainsFunc(entries, func(e suggest.Entry) bool { return strings.EqualFold(e.Field, name) }) {
+				continue
+			}
+			entries = append(entries, suggest.Entry{Field: name, Moment: "added", Shown: suggest.Shown{Check: check}})
 		}
 		for _, e := range entries {
 			e.Connection = c.Name
+			name := strings.ToLower(e.Field)
+			e.Label = reg.Module(c.Connector).T(i18n.From(ctx), f.uses[name].Label)
+			if v := f.values[name]; v.Plain() && len(v.Top) > 0 {
+				e.Total = v.Distinct
+				for _, x := range v.Top[:min(shownValues, len(v.Top))] {
+					e.Values = append(e.Values, x.Value)
+				}
+			}
 			out = append(out, e)
 		}
 	}
@@ -133,7 +150,17 @@ func (o *nodeOps) AnswerSuggestion(ctx context.Context, answer client.Suggestion
 
 func printSuggestions(w io.Writer, entries []suggest.Entry) {
 	for _, e := range entries {
-		fmt.Fprintf(w, "%s: your AI works better if it sees %s. It says nothing about a person.\n", e.Connection, e.Field)
+		field, judge := e.Field, "It says nothing about a person."
+		if e.Label != "" {
+			field = fmt.Sprintf("%s (%s)", e.Label, e.Field)
+		}
+		if e.Check {
+			judge = "Check that its values say nothing about a person."
+		}
+		fmt.Fprintf(w, "%s: your AI works better if it sees %s. %s\n", e.Connection, field, judge)
+		if len(e.Values) > 0 {
+			fmt.Fprintf(w, "  It would get: %s (%d in all)\n", strings.Join(e.Values, ", "), e.Total)
+		}
 		if e.Moment != "added" {
 			tried := map[string]string{
 				"count":     "tried to count by this field",
