@@ -488,7 +488,8 @@ in the task, and `--column "User=login"` says which column of the file is which 
 ## Do it for a list
 
 A task that changes something can run once for every row of a spreadsheet, such as new stock for 50 products
-or accounts for 20 new people. Open the task and choose **Do it for a list**.
+or accounts for 20 new people. Open the task and choose **Do it for a list**. A job your AI tool wrote can too,
+before you save it.
 
 1. **Choose the rows.** An Excel or CSV file, or rows you paste, with the names of the columns in the
    first row. A list has at most 1,000 rows and 10 MB. When the file has several sheets, you pick one.
@@ -585,8 +586,8 @@ have [tables](#tables), read from your systems. The rows of a file you give a ta
   incentru keeps the latest 100.
 - **It can ask you for something each time**, such as a person and their new role. When you hand the AI tool an
   old script that goes through a file, it writes the job for one row, and you give the job the file, CSV or
-  Excel: all rows are checked first, then it runs once for each. The AI tool can hand over such a job without
-  trying it on real values.
+  Excel, with [**Do it for a list**](#do-it-for-a-list): all rows are checked first, then it runs once for
+  each. The AI tool can hand over such a job without trying it on real values.
 - **Some jobs only you can run**: those that pick things by a detail hidden from the AI tool, such as a name.
   What such a job finds would tell the AI tool what is behind the placeholder. It gets a link
   to give you, and nothing is read until you run the job. See
