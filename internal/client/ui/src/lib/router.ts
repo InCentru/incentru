@@ -29,6 +29,7 @@ export const SCREENS: Record<string, Screen> = {
   tasks: { place: "tasks", title: N_("Tasks") },
   script: { place: "tasks", title: N_("Start from a script"), needs: "keeps" },
   task: { place: "tasks", title: N_("Task") },
+  beside: { place: "tasks", title: N_("Beside the script"), needs: "keeps" },
   run: { place: "tasks", title: N_("Task") },
   "task-list": { place: "tasks", title: N_("Do it for a list") },
   list: { place: "tasks", title: N_("List") },
@@ -65,7 +66,7 @@ export const SCREENS: Record<string, Screen> = {
 export const MOVED: Record<string, string> = { home: "tasks", waiting: "approvals", "what-ai-sees": "privacy", machine: "settings" };
 
 /** NEEDS_ARG are the screens that show nothing without the name of what they are about. */
-export const NEEDS_ARG = new Set(["review", "person", "thing", "task", "run", "task-list", "list", "own-task", "checkup", "routine", "connections", "client", "on"]);
+export const NEEDS_ARG = new Set(["review", "person", "thing", "task", "beside", "run", "task-list", "list", "own-task", "checkup", "routine", "connections", "client", "on"]);
 
 /** PARTS are the chips above the screens of a place that has several. */
 export const PARTS: Partial<Record<Place, { name: string; label: string }[]>> = {
@@ -82,7 +83,7 @@ export const PARTS: Partial<Record<Place, { name: string; label: string }[]>> = 
 /** UP is the screen above another one, which its bar leads back to. */
 export const UP: Record<string, string> = {
   find: "systems", reviews: "people", review: "reviews", person: "find", thing: "find", copy: "tasks",
-  script: "tasks", task: "tasks", run: "tasks", "task-list": "tasks", list: "activity", "own-task": "tasks", "open-task": "tasks",
+  script: "tasks", task: "tasks", beside: "tasks", run: "tasks", "task-list": "tasks", list: "activity", "own-task": "tasks", "open-task": "tasks",
   checkups: "tasks", checkup: "checkups", routine: "routines", approvals: "approvals", sessions: "activity",
   connections: "systems", connect: "systems", "add-sites": "systems", clients: "systems", client: "clients",
   health: "settings", privacy: "settings", "ai-tools": "settings", data: "settings", server: "settings", cloud: "settings",

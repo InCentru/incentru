@@ -104,8 +104,56 @@ export async function prepare(call, incentru) {
     return all?.length ? "routine/" + encodeURIComponent(all[0].id) : undefined;
   });
   await make("script", async () => "script/" + (await call("POST", "/api/scripts", { Name: "unused-accounts.ps1", Raw: Buffer.from(oldScript).toString("base64") })).ID);
+  // A task beside its script: one that waits for the columns, and one of each kind that is done.
+  const beside = async (task, start, end) => {
+    const { id } = await call("POST", "/api/own-tasks", { id: "", written: "", task });
+    const follow = async (b) => {
+      for (let i = 0; i < 60 && (b.state === "reading" || b.state === "checking"); i++) {
+        await pause(250);
+        b = await call("GET", "/api/beside/" + b.id);
+      }
+      return b;
+    };
+    const all = `/api/tasks/${encodeURIComponent("own:" + id)}/beside/`;
+    const b = await follow(await start(all));
+    if (end) await follow(await end(all, b));
+    return "beside/" + encodeURIComponent("own:" + id);
+  };
+  const file = (all) => call("POST", all + "read", { name: "people.csv", text: "user,name\nmei.chen,Chen\nines.duarte,DUARTE\njonas.berg,BERG\nnoor.haddad,Haddad\n" });
+  await make("beside-start", async () => "beside/" + encodeURIComponent("own:" + (await call("POST", "/api/own-tasks", { id: "", written: "", task: { ...setTeams, name: "Set teams" } })).id));
+  await make("beside-columns", () => beside({ ...exportPeople, name: "Export people" }, file));
+  await make("beside-file", () => beside({ ...exportPeople, name: "Export all people" }, file,
+    (all, b) => call("POST", all + "file", { id: b.id, by: "Login", columns: { user: "Login", name: "Family name" }, inputs: {} })));
+  const before = async (all) => {
+    const id = decodeURIComponent(all.split("/")[3]);
+    const d = await call("POST", "/api/tables/read", { task: id, table: "people", name: "people.csv", data: Buffer.from("login,team\nmei.chen,Research\nhana.sato,\n").toString("base64") });
+    return call("POST", all + "before", { inputs: {}, tables: { people: { draft: d.draft, match: d.match } } });
+  };
+  await make("beside-wait", () => beside({ ...setTeams, name: "Set the teams of people" }, before));
+  await make("beside", () => beside({ ...setTeams, name: "Set what people do" }, before, (all, b) => call("POST", `/api/beside/${b.id}/after`, {})));
   return at;
 }
+
+const setTeams = {
+  version: 2,
+  script: { name: "set-teams.ps1" },
+  systems: { dir: { integration: "ldap" } },
+  tables: [{ key: "people", label: "People", id: "login", columns: [{ key: "login", label: "Login", required: true }, { key: "team", label: "Team" }] }],
+  steps: [{ key: "each", each: { table: "people", steps: [{ key: "set", system: "dir", action: "modify", input: {
+    dn: { text: "uid={item.login},ou=people,dc=example,dc=org" },
+    changes: { formula: "{'description': {'op': 'replace', 'values': ['Works in ' + (item.team == null ? '' : item.team)]}}" },
+  } }] } }],
+};
+const exportPeople = {
+  version: 2,
+  script: { name: "export-people.ps1" },
+  systems: { dir: { integration: "ldap" } },
+  steps: [
+    { key: "people", system: "dir", action: "search", input: { filter: { always: "(objectClass=inetOrgPerson)" }, attributes: { always: ["uid", "sn", "departmentNumber"] } } },
+    { key: "each", each: { step: "people", list: "rows", steps: [{ key: "one", system: "dir", action: "search", input: { filter: { text: "(uid={item.uid})" }, attributes: { always: ["uid"] } } }] } },
+  ],
+  result: { columns: [{ name: "Login", value: { item: "uid" } }, { name: "Family name", value: { formula: "item.sn" } }] },
+};
 
 const oldScript = `# Turns off accounts nobody used for half a year
 Import-Module ActiveDirectory
@@ -184,6 +232,11 @@ export function pages(at) {
     ["run", at.run],
     ["run-report", at["run-report"]],
     ["own-task", "own-task/new"],
+    ["beside", at.beside],
+    ["beside-wait", at["beside-wait"]],
+    ["beside-start", at["beside-start"]],
+    ["beside-file", at["beside-file"]],
+    ["beside-columns", at["beside-columns"]],
     ["open-task", "open-task"],
     ["script", "script"],
     ["script-copy", "script", checkScript],

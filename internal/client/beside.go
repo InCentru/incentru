@@ -235,14 +235,14 @@ func (s *Server) besideRoutes(mux *http.ServeMux) {
 			answer(w, s, call(func() (BesideView, error) { return s.ops.BesideBefore(r.Context(), r.PathValue("id"), in) }))
 		}
 	})
-	for path, do := range map[string]func(BesideOps, context.Context, string) (BesideView, error){
-		"GET /api/beside/{id}": BesideOps.Beside, "POST /api/beside/{id}/after": BesideOps.BesideAfter,
-		"POST /api/beside/{id}/again": BesideOps.BesideAgain,
-	} {
-		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+	one := func(do func(BesideOps, context.Context, string) (BesideView, error)) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
 			answer(w, s, call(func() (BesideView, error) { return do(s.ops, r.Context(), r.PathValue("id")) }))
-		})
+		}
 	}
+	mux.HandleFunc("GET /api/beside/{id}", one(BesideOps.Beside))
+	mux.HandleFunc("POST /api/beside/{id}/after", one(BesideOps.BesideAfter))
+	mux.HandleFunc("POST /api/beside/{id}/again", one(BesideOps.BesideAgain))
 	mux.HandleFunc("GET /api/beside/{id}/rows", func(w http.ResponseWriter, r *http.Request) {
 		group, err := strconv.Atoi(r.FormValue("group"))
 		from, err2 := strconv.Atoi(r.FormValue("from"))

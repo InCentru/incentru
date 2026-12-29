@@ -30,7 +30,7 @@ export type Part = keyof typeof PARTS;
 
 /** OF says which part has a screen. The screens that are not here are in the first script. */
 const OF: Record<string, Part> = {
-  task: "run", "task-list": "run", list: "run", run: "run", "open-task": "run", copy: "run",
+  task: "run", beside: "run", "task-list": "run", list: "run", run: "run", "open-task": "run", copy: "run",
   activity: "activity", approvals: "activity", sessions: "activity",
   systems: "systems", connections: "systems", connect: "systems", "add-sites": "systems", clients: "systems", client: "systems",
   find: "people", people: "people", reviews: "people", review: "people",
