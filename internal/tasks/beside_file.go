@@ -89,6 +89,11 @@ func (e *Engine) ReadScriptFile(ctx context.Context, task, name string, b []byte
 	}
 	h.TaskColumns = besideColumnsOf(d)
 	h.By, h.Columns = n.By, matchBeside(h.ScriptColumns, h.TaskColumns, n.Columns)
+	for _, c := range h.ScriptColumns {
+		if to, none := n.Columns[c]; none && to == "" {
+			h.Columns[c] = "" // the person said it has none
+		}
+	}
 	if h.By == "" {
 		h.By = besideIDOf(d, h)
 	}
