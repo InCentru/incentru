@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -24,7 +25,7 @@ import (
 )
 
 // teamsModule is a directory of groups, and the file they come from.
-const teamsModule = `{"contract":1,"key":"teams","name":"Example Teams","kind":"builtin","version":"1","language":21,"actions":{
+const teamsModule = `{"contract":1,"key":"teams","name":"Example Teams","kind":"builtin","version":"1","language":22,"actions":{
  "rows":{"title":"Read a file","read_only":true,"input_schema":{"type":"object","properties":{}},"output_schema":{"type":"object","properties":{
    "rows":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"about":{"type":"string"},"members":{"type":"array","items":{"type":"string"}}}}}}}},
  "search":{"title":"Find a group","read_only":true,"input_schema":{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]},
@@ -39,7 +40,16 @@ const teamsModule = `{"contract":1,"key":"teams","name":"Example Teams","kind":"
  "restore":{"title":"Put the text back","input_schema":{"type":"object","properties":{"id":{"type":"string"},"about":{"type":"string"}},"required":["id"]}},
  "join":{"title":"Add a member","undo":"leave","input_schema":{"type":"object","properties":{"id":{"type":"string"},"who":{"type":"string"}},"required":["id","who"]}},
  "leave":{"title":"Remove a member","input_schema":{"type":"object","properties":{"id":{"type":"string"},"who":{"type":"string"}},"required":["id","who"]}},
+ "by_cursor":{"title":"People by cursor","read_only":true,"input_schema":{"type":"object","properties":{"cursor":{"type":"string"},"team":{"type":"string"}}},"output_schema":PEOPLE},
+ "by_offset":{"title":"People by offset","read_only":true,"input_schema":{"type":"object","properties":{"offset":{"type":"integer"},"limit":{"type":"integer","default":2}}},"output_schema":PEOPLE},
+ "by_page":{"title":"People by page","read_only":true,"parts":{"ask":"page","first":"","next":"next"},"input_schema":{"type":"object","properties":{"page":{"type":"string"}}},"output_schema":PEOPLE},
+ "stuck":{"title":"The same people","read_only":true,"input_schema":{"type":"object","properties":{"cursor":{"type":"string"}}},"output_schema":PEOPLE},
+ "cut":{"title":"The first people","read_only":true,"input_schema":{"type":"object","properties":{}},"output_schema":PEOPLE},
  "say":{"title":"Send a message","undo":false,"input_schema":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}}}}`
+
+const peopleOut = `{"type":"object","properties":{"people":{"type":"array","items":{"type":"object","properties":{
+  "name":{"type":"string"},"login":{"type":"string"},"home":{"type":"object","properties":{"city":{"type":"string"}}}}}},
+  "next_cursor":{"type":"string"},"next":{"type":"string"},"more":{"type":"boolean"}}}`
 
 // teamsConn shows what changing a group changes.
 type teamsConn struct{ fakeConn }
@@ -62,6 +72,8 @@ type teams struct {
 	next   int
 	said   []string
 	calls  map[string]int
+	// people are what the actions that list people give, two at a time.
+	people []any
 	// stop, when set, is asked before a call: an answer is the error the call gives.
 	stop func(action string, in map[string]any) string
 }
@@ -114,6 +126,31 @@ func (w *teams) run(_ context.Context, t *agentv2.Task) (*agentv2.Result, string
 			}
 		}
 		out["found"] = found
+	case "by_cursor", "by_offset", "by_page", "stuck", "cut":
+		from, _ := in["offset"].(float64)
+		for _, k := range []string{"cursor", "page"} {
+			if n, err := strconv.Atoi(text(k)); err == nil {
+				from = float64(n)
+			}
+		}
+		if a == "stuck" {
+			from = 0
+		}
+		if _, asked := in["page"]; a == "by_page" && !asked {
+			return fail("a list this long is read in pages")
+		}
+		end := min(int(from)+2, len(w.people))
+		out["people"] = w.people[int(from):end]
+		if end < len(w.people) {
+			switch a {
+			case "by_cursor", "stuck":
+				out["next_cursor"] = strconv.Itoa(end)
+			case "by_page":
+				out["next"] = strconv.Itoa(end)
+			default:
+				out["more"] = true
+			}
+		}
 	case "say":
 		if !t.GetDryRun() {
 			w.said = append(w.said, text("text"))
@@ -176,7 +213,7 @@ func row(name, about string, members ...any) map[string]any {
 // for another process, or the next one.
 func (w *teams) engine(t *testing.T, dir string, env *secrets.Envelope) *Engine {
 	t.Helper()
-	m, err := contract.Parse([]byte(teamsModule))
+	m, err := contract.Parse([]byte(strings.ReplaceAll(teamsModule, "PEOPLE", peopleOut)))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -215,9 +215,10 @@ type tableSource struct {
 	fields []string
 	// listed says the source names its columns itself.
 	listed bool
-	rows   int
-	size   int
-	hide   bool
+	// hide leaves the names a row has out of what is said, since they can be values.
+	hide bool
+	rows int
+	size int
 }
 
 var errTableLimit = errors.New("the table is too large")
@@ -578,7 +579,7 @@ func (g TableGiven) read(ctx context.Context, src *tableSource) (string, error) 
 			return name, errTableLimit
 		}
 		if key := src.alone(text); key != "" {
-			src.names[key] = []string{contract.PlainThing}
+			src.names[key], src.hide = []string{contract.PlainThing}, true
 			text = contract.PlainThing + "\n" + quoted(text)
 		}
 		return name, connector.StreamTable(ctx, "rows.csv", strings.NewReader(text), in, take)

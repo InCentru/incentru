@@ -26,18 +26,23 @@ const (
 	idleParts = 100
 )
 
-// errPart is why a list that is read in parts cannot be read to its end.
+// Why a list that is read in parts cannot be read to its end.
 var (
 	errSamePart = errors.New("the system gave the same part of the list twice")
 	errCutPart  = errors.New("the system gave only the first part of a longer list")
 	errParts    = errors.New("the list takes too many parts to read")
 )
 
-// partsLeft says the part that in gave as out, which has n things, is not the last one although it
-// names no next one.
+// partsLeft says the part that in gave as out, which has n things, is not the last one, for an
+// action that has no way to ask for the next one.
 func partsLeft(a *contract.Action, in, out map[string]any, n int) bool {
 	if out["more"] == true || out["truncated"] == true {
 		return true
+	}
+	for k, v := range out {
+		if strings.HasPrefix(k, "next_") && !empty(v) && v != false {
+			return true
+		}
 	}
 	return n > 0 && cutList(a, in, out, n)
 }
