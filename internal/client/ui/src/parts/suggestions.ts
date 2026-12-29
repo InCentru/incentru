@@ -2,13 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { get } from "../lib/api";
+import type { Suggestion } from "../lib/suggest";
 import { onServer } from "../lib/target.svelte";
 
-/** A hidden field the person may show to their AI, with the values it holds on this computer. */
-export interface Offer {
-  connection: string; field: string; moment: string; action?: string; examples?: string[]; why?: string;
-  label?: string; values?: string[]; total?: number; check?: boolean;
-}
+export type Offer = Suggestion;
 
 /** How long a page waits for its offers before it opens without them. */
 const patience = 1000;

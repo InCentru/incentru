@@ -31,7 +31,7 @@ back to **Like this computer**.
   [Share without names](share-without-names.md)). **Copy safely**, in Tasks, does the same with
   any text you paste, for any chat, email or forum, and puts the names back in the answer.
 - **Waiting for you** holds all that needs you, and the menu says how many things that is, as the tray does:
-  - the changes that wait for your OK, with the real names. Showing the names is
+  - the changes that wait for your OK, the newest first, with the real names. Showing the names is
     recorded as a reveal, and under `no_reveal` no names are shown;
   - how many changes wait on each server the app is paired with;
   - what a routine that tells you "here" found, until you press **Got it**;
@@ -126,56 +126,44 @@ another device, keeps nothing.
 The other pages:
 
 - **Waiting for you**: the page's title in the browser tab says how many things wait too, "(2) Tasks". With the `approve_changes` lock on (it is,
-    until you turn it off), the changes AI tools asked for wait here. Each one says what changes
-    ("Unlock Priya Nair’s account in Example Directory — Account: locked → unlocked"), the value now
-    and after, which AI tool asked and how long it has left, and why your AI tool asked, when it
-    said why. **Approve** and **Decline** are right under it. When several wait, **Approve all**
-    approves them at once. A change waits 10 minutes for a decision.
-  - The rows below are the tasks you ran (with **Undo** when the system allows it), what your
-    routines did, what your AI tools did, the changes people decided, the changes a safety rule
-    stopped, and changes **noticed in systems** that were not made through incentru. A row for AI
-    tools is one per kept AI session: **Read it** opens the conversation, each call in plain words,
-    with the real values behind the placeholders the AI tool received, shown only to the person at
-    this machine (see Reveals below). The AI's replies are shown with their formatting: headings,
-    lists, tables, code and links. A free text that went with a summary is shown as the original
-    text next to the summary the AI got. For Claude Code, Codex CLI, Gemini CLI, VS Code and
-    Cursor, a session can also be shown as the whole chat: your messages and the AI's replies with
-    the real values (see Chats below). Requests with no kept session are grouped, and **See the
-    requests** lists them (tool, connection, action, whether it changed something, how many values
-    were hidden; never the values).
-  - At the bottom, a collapsed **AI sessions on this computer** section sets how long sessions are
-    kept, whether your own messages show too, and deletes them all. A line says the activity record
-    is intact, or what was changed in it.
-  - A phone paired with this computer shows only the changes waiting and today's decisions.
-  - The addresses `#activity`, `#activity/waiting` (also `you`, `routines`, `ai` and `noticed`),
-    `#approvals`, `#approvals/<id>` (one change), `#sessions` and `#sessions/<id>` (one AI
-    session) open the matching part.
+    until you turn it off), the changes AI tools asked for wait here. The list is on the left and the
+    one you chose is next to it; in a narrow window it opens over the list. It says who asked and what
+    changes, each value now and after, how long it has left, and why your AI tool asked, when it
+    said why. A change waits 10 minutes for a decision, or a day when somebody else has to say yes.
+  - **What you see** and **What your AI tool sees** show the same change twice: with the actual values, and with
+    what the AI tool has of them. A value it doesn't have says "hidden".
+  - **Approve** lets the AI tool go ahead once, and the page says when it did and whether it worked. **Refuse** ends the
+    request. **Tell it something** also ends it, and the AI tool reads your words and may ask again.
+    After a task that can be undone, **Take it back** undoes it.
+  - Requests of the same kind stand together as one line, such as "Unlock an account: 18 requests". One button approves
+    those you ticked, once you have looked at each one that does more than its line says. If one fails, its row says why
+    and the others go on.
+  - A task that [stopped because too much would change](tasks.md#stop-when-too-much-would-change) shows what its last runs
+    were to change. **Read the list again** runs the routine again, **Leave it this time** changes nothing, and
+    **Do it anyway** asks once more first.
+  - When a hidden field kept your AI tool from its work, the change offers to show it that field.
+  - **How it got here** lists what the AI tool read and changed before it asked.
+  - What you answered stays in the list, with your answer, until you leave the page. Nothing opens by itself: a link
+    leads to the next one. A change that ended, or was answered on your phone, says so.
 
-  ![Two changes waiting, each with its value now and after](images/approvals-list.png)
+  ![Requests of the same kind, answered together](images/approvals-list.png)
 
-  **See the details** on a change opens **What changes**: each value incentru read, now and after, and under **Details** the others the
-  change sends. To show
-  the value now, incentru reads it from the system just before the change waits (for a directory:
+  To show the value now, incentru reads it from the system just before the change waits (for a directory:
   the entry's account state, the attributes a change sets, or whether someone is in a group),
   with the time it read it. The read is recorded in Activity under "incentru" and its result never
   goes to the AI. When it can't read the values, it says so and shows only the new ones. An
   integration describes its own changes with `preview` (see
   [the declarative language](connector-language.md#showing-a-change-before-it-runs)); for others,
-  such as a web request, the screen lists what the change sends. Below the table: what the change
-  touches, and whether it can be undone ("Can be undone: set the old values back", "Can’t be
-  undone: a deleted entry can’t be brought back", or "incentru can’t tell"). Names and details are
+  such as a web request, the screen lists what the change sends. Below the table: whether it can be undone ("Can be undone. Set the old values back.", "Can’t be
+  undone. A deleted entry can’t be brought back.", or that incentru can’t tell). Names and details are
   shown as they are, unless the owner keeps none (`no_reveal`), and opening a change is recorded
   as a reveal (how many values, never which). "See the conversation" opens the AI session that
   asked, when it is kept; its chat also has Approve and Decline on the change.
 
-  ![A change with its values now and after](images/approvals-detail.png)
+  ![A change as the AI tool sees it, and how it came to it](images/approvals-detail.png)
 
-  **Decline…** asks why. The reason is optional and goes to the AI tool with its answer ("Not run:
-  the user declined this change … Their reason: …"), so it can try something else. If the reason
-  names someone the AI only knows by a stand-in, the AI reads the stand-in, not the name. A declined
-  change shows the reason you gave.
-
-  ![Declining a change with a reason](images/approvals-reject.png)
+  What you write under **Tell it something** goes to the AI tool with its answer, so it can try something else. If they name someone the AI only knows
+  by a stand-in, the AI reads the stand-in, not the name. The change then shows the words you gave.
 
   When a change starts waiting, the computer shows a notification, "A change waits for your
   approval", saying which AI tool asks for what kind of change in which system (never names or
@@ -191,6 +179,26 @@ The other pages:
   In the session's chat, the change says which of the session's calls read such text, with links
   to them. Invisible characters in a held
   change's input, and in values filled in in a chat, are shown written out, as ⟨U+202E⟩.
+- **Activity**:
+  - The rows are the tasks you ran (with **Undo** when the system allows it), what your
+    routines did, what your AI tools did, the changes people decided, the changes a safety rule
+    stopped, and changes **noticed in systems** that were not made through incentru. A row for AI
+    tools is one per kept AI session: **Read it** opens the conversation, each call in plain words,
+    with the real values behind the placeholders the AI tool received, shown only to the person at
+    this machine (see Reveals below). The AI's replies are shown with their formatting: headings,
+    lists, tables, code and links. A free text that went with a summary is shown as the original
+    text next to the summary the AI got. For Claude Code, Codex CLI, Gemini CLI, VS Code and
+    Cursor, a session can also be shown as the whole chat: your messages and the AI's replies with
+    the real values (see Chats below). Requests with no kept session are grouped, and **See the
+    requests** lists them (tool, connection, action, whether it changed something, how many values
+    were hidden; never the values).
+  - At the bottom, a collapsed **AI sessions on this computer** section sets how long sessions are
+    kept, whether your own messages show too, and deletes them all. A line says the activity record
+    is intact, or what was changed in it.
+  - A phone paired with this computer shows only the changes waiting and those answered in the last day.
+  - The addresses `#activity`, `#activity/waiting` (also `you`, `routines`, `ai` and `noticed`),
+    `#approvals`, `#approvals/<id>` (one change), `#sessions` and `#sessions/<id>` (one AI
+    session) open the matching part.
 - **Systems** lists every system incentru looks after, each with its state in words (Working,
   Stopped or Not checked yet) and a line about it, such as "214 people and 3 groups. Listed 2 minutes
   ago." A stopped system says why in a sentence and has the button that fixes it, such as **Sign in
@@ -757,8 +765,8 @@ changes waiting for you, and nothing else:
    any other under Open from another device) and save.
 2. Click "Show a code for your phone" and scan the code with the phone's camera, or open the link
    under it. The code works once, for 10 minutes.
-3. The phone opens a page with only the changes waiting for you, today's decisions and each
-   change's detail, with Approve and Decline. It checks for new changes every few seconds; it cannot show notifications. For those, set up the phone under
+3. The phone opens a page with only the changes waiting for you, those answered in the last day and each
+   change's detail, with the same answers. It checks for new changes every few seconds; it cannot show notifications. For those, set up the phone under
    [How to reach you](routines.md#how-to-reach-you).
 
 ![Approve from your phone](images/approvals-settings-phone.png)

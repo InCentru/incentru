@@ -3,9 +3,9 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
-  import { post } from "../lib/api";
   import { t } from "../lib/i18n";
   import { toast } from "../lib/store.svelte";
+  import { answerField, reason, shown } from "../lib/suggest";
   import Button from "./Button.svelte";
   import type { Offer } from "./suggestions";
 
@@ -17,7 +17,7 @@
   async function answer(e: Offer, choice: "show" | "no") {
     busy = true;
     try {
-      await post("/api/suggestions", { connection: e.connection, field: e.field, answer: choice });
+      await answerField(e, choice);
       entries = entries.filter((other) => other !== e);
       if (choice === "show") {
         await changed?.();
@@ -29,20 +29,6 @@
       busy = false;
     }
   }
-
-  function reason(e: Offer) {
-    const field = e.label || e.field;
-    switch (e.moment) {
-      case "count": return t("Your AI tried to count by {field}.", { field });
-      case "pick": return t("Your AI tried to pick records by {field}.", { field });
-      case "job": return t("Your AI wrote a job that uses {field}. Only you can start it while this field is hidden.", { field });
-      case "not_found": return t("Your AI tried a value for {field} and found nothing.", { field });
-      case "asked": return t("Your AI asked to see {field}.", { field });
-      default: return e.check
-        ? t("Your AI works better if it sees {field}. Check that its values say nothing about a person.", { field })
-        : t("Your AI works better if it sees {field}. It says nothing about a person.", { field });
-    }
-  }
 </script>
 
 {#each entries as e (e.connection + ":" + e.field)}
@@ -51,10 +37,8 @@
       <strong>{e.connection} · {#if e.label}{e.label + " "}{/if}<code>{e.field}</code></strong>
       <p>{reason(e)}</p>
       {#if e.why}<blockquote>“{e.why}”</blockquote>{/if}
-      {#if e.values?.length}
-        <p>{t("It would get: {values} ({total} in all)", { values: e.values.join(", "), total: String(e.total) })}</p>
-      {:else if e.examples?.length}
-        <p>{t("You see {value}. Your AI sees [value 1] until you show it.", { value: e.examples[0] })}</p>
+      {#if shown(e)}
+        <p>{shown(e)}</p>
       {/if}
     </div>
     <div class="buttons">

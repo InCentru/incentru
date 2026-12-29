@@ -8,7 +8,7 @@ import type { OwnTask, OwnTaskLook, TaskForm, TaskInput } from "../src/lib/types
 import { app } from "../src/lib/store.svelte";
 import OpenTask from "../src/places/OpenTask.svelte";
 import OwnTaskPage from "../src/places/OwnTask.svelte";
-import ApprovalPage from "../src/places/Approval.svelte";
+import Ask from "../src/parts/Ask.svelte";
 import TasksPage from "../src/places/Tasks.svelte";
 import { choosing, chosen, groups, needed, stages } from "../src/places/tasks";
 
@@ -312,7 +312,7 @@ test("the approval of a job shows all of it", async () => {
   const each = { ...look, steps: [{ ...look.steps[0], each: ["For each one from “List orders” in North", "Only when State is “open”"] }] };
   client({ "/api/approvals/c1": { id: "c1", state: "pending", input: "{}", input_ai: "{}", filled: 0, values_kept: true, connection: "", tool: "run_task", requested: "2026-05-01T10:00:00Z", expires: "2026-05-01T10:10:00Z", written: { id: "w1", look: each } } });
   app.route = { name: "approvals", arg: "c1", hash: "#approvals/c1" };
-  page = mount(ApprovalPage, { target: document.body });
+  page = mount(Ask, { target: document.body, props: { id: "c1" } });
   await settle();
   expect(document.body.textContent).toContain("Only when State is “open”");
   expect(document.querySelector('a[href="#own-task/written%3Aw1"]')).not.toBeNull();
