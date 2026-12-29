@@ -45,12 +45,12 @@
   }
   /** A yes or no is compared with one of the two. */
   const yesNo = (c: Condition) => !!list?.fields.find((f) => f.field === c.field)?.yesNo;
-  const answer = (c: Condition) => (/^(yes|true)$/i.test(c.values.trim()) ? "yes" : /^(no|false)$/i.test(c.values.trim()) ? "no" : "");
+  const answer = (c: Condition) => ({ yes: "yes", true: "yes", no: "no", false: "no" })[c.values.trim().toLowerCase()] || "";
   function setField(c: Condition, field: string) {
     c.field = field;
     if (yesNo(c) && valueOf(c.is) !== "none") {
-      if (c.is !== "is" && c.is !== "is_not") setIs(c, "is");
-      if (!answer(c)) c.values = "";
+      if (!c.is.startsWith("is")) c.is = "is";
+      c.values = answer(c);
     }
   }
   function tick(c: Condition, word: string, on: boolean) {
@@ -86,7 +86,7 @@
             </div>
           {:else if kind === "texts" && yesNo(c)}
             <select class="in" aria-label={t("Compared with")} value={answer(c)} onchange={(e) => (c.values = e.currentTarget.value)}>
-              {#if !answer(c)}<option value="" disabled>{t("Choose…")}</option>{/if}
+              <option value="" disabled>{t("Choose…")}</option>
               <option value="yes">{t("Yes")}</option>
               <option value="no">{t("No")}</option>
             </select>

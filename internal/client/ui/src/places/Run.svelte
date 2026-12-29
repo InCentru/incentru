@@ -16,6 +16,7 @@
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import LeftOut from "../parts/LeftOut.svelte";
   import MadePasswords from "../parts/MadePasswords.svelte";
   import RunSteps from "../parts/RunSteps.svelte";
   import RunThings from "../parts/RunThings.svelte";
@@ -119,8 +120,7 @@
   {#if error}<ErrorBox text={error} />{/if}
 
   {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
-  {#each run.cut || [] as c, i (i)}<p class="problem"><Dot state="warn" />{c}</p>{/each}
-  {#each run.not_known || [] as c, i (i)}<p>{c}</p>{/each}
+  <LeftOut of={run} />
   {#if goesThrough}<RunThings {run} bind:undo={undoThings} onrun={(r) => { run = r; follow(); }} />{/if}
   <RunSteps systems={run.systems} onundo={run.can_undo && !goesThrough ? (s) => askUndo([s]) : undefined}
     onundothings={over(run) || run.state === "paused" ? (what) => (undoThings = what) : undefined} />

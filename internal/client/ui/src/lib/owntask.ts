@@ -312,7 +312,7 @@ export function lists(m: Model, n: number): List[] {
       let l = out.find((x) => x.step === s.key && x.list === (o.list || ""));
       if (!l) out.push((l = { step: s.key, n: at + 1, title: s.form!.title, list: o.list || "", label: o.list_label || "", fields: [] }));
       const inList = o.list_label && o.label.startsWith(o.list_label + " · ") ? o.label.slice(o.list_label.length + 3) : o.label;
-      l.fields.push({ field: o.field, label: inList, ...(o.yes_no ? { yesNo: true } : {}) });
+      l.fields.push({ field: o.field, label: inList, yesNo: o.yes_no });
     }
   });
   return out;
@@ -331,19 +331,19 @@ export const listOf = (m: Model, n: number): List | undefined => {
 export function askFacts(m: Model): void {
   const use = (step: string, path: string) => {
     const s = m.steps.find((x) => x.key === step);
-    const o = s?.form?.outputs?.find((x) => x.path === path);
-    if (!s || !o?.fact) return;
-    const name = path.slice(path.lastIndexOf(".") + 1);
-    const d = s.details[o.fact];
+    const fact = s?.form?.outputs?.find((x) => x.path === path)?.fact;
+    if (!s || !fact) return;
+    const d = s.details[fact];
     if (d && d.kind !== "always") return; // an answer or an earlier step says which
     const now = Array.isArray(d?.value) ? d.value : [];
-    if (!now.includes(name)) s.details[o.fact] = { kind: "always", value: [...now, name] };
+    const name = path.split(".").pop()!;
+    if (!now.includes(name)) s.details[fact] = { kind: "always", value: [...now, name] };
   };
-  for (const s of m.steps) {
-    const at = (field: string) => (s.each?.list ? `${s.each.list}.${field}` : field);
-    for (const w of s.each?.where || []) if (s.each && w.field) use(s.each.step, at(w.field));
-    for (const d of Object.values(s.details)) {
-      if (d.kind === "item" && s.each && d.field) use(s.each.step, at(d.field));
+  for (const { each: e, details } of m.steps) {
+    const ofEach = (field: string) => e && use(e.step, e.list ? `${e.list}.${field}` : field);
+    e?.where.forEach((w) => ofEach(w.field));
+    for (const d of Object.values(details)) {
+      if (d.kind === "item") ofEach(d.field);
       else if (d.kind === "from") use(d.step, d.value);
     }
   }
