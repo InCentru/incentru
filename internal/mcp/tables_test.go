@@ -96,3 +96,16 @@ func TestOnlyTheUserGivesTheRowsOfATable(t *testing.T) {
 		t.Errorf("the run says %s", text)
 	}
 }
+
+func TestTheFormatOfAJobSaysHowToWriteATable(t *testing.T) {
+	_, rest, _ := strings.Cut(writeFormat, `"tables":[`)
+	table, _, ok := strings.Cut(rest, `]. name is`)
+	if !ok {
+		t.Fatal("the format has no example of a table")
+	}
+	task := `{"version":2,"name":"Work","systems":{"site":{"integration":"site"}},"tables":[` + table + `],
+	 "steps":[{"key":"some","list":{"table":"staff","do":"unique","by":"login"}}]}`
+	if _, err := contract.ParseOwnTask([]byte(task)); err != nil {
+		t.Errorf("%v: %s", err, task)
+	}
+}
