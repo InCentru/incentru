@@ -470,6 +470,9 @@ gives no rows (`"may_be_empty": true` allows that), or when it can't be read to 
 read, such as a word in a column of numbers, shows under "Can't be done" with its number in the file, and the others go
 on.
 
+Some systems, such as directories, leave a field out when it has no value. When no row has it, incentru can't tell that
+from a wrong name, and the column is empty. Mark it `required` if a row can't do without it.
+
 On a server:
 
 ```sh
