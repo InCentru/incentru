@@ -99,6 +99,8 @@ type stateFile struct {
 	Reach    reachState        `json:"reach,omitzero"`
 	// Looked is when each watch last ran, by its ref, in whichever routine.
 	Looked map[string]time.Time `json:"looked,omitempty"`
+	// Parked are the runs that go on once the task they started is done.
+	Parked []string `json:"parked,omitempty"`
 }
 
 func (f *stateFile) of(id string) *state {

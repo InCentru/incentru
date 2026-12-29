@@ -75,6 +75,7 @@ func (s *server) taskTools() []tool {
 				"steps":   map[string]any{"type": "object", "description": "optional steps to turn on or off, by the id dry_run gives", "additionalProperties": map[string]any{"type": "boolean"}},
 				"systems": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "run only on these of its systems"},
 				"dry_run": map[string]any{"type": "boolean", "description": "show the changes without making them"},
+				"rows":    map[string]any{"description": "with dry_run: up to 20 rows to try, as objects by column. For several tables, {table: rows}"},
 				"at":      map[string]any{"type": "string", "format": "date-time", "description": "run at this time instead of now"},
 			}}})
 	}
@@ -425,15 +426,30 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	if err != nil {
 		return nil, err
 	}
+	var rowsFor map[string]tasks.TableGiven
+	if args["rows"] != nil {
+		if dry, _ := args["dry_run"].(bool); !dry {
+			return nil, invalid("rows only tries a task: give dry_run too. The user runs it for all rows, in the incentru app")
+		}
+		if len(d.Tables) == 0 {
+			return s.tryRows(ctx, d, args)
+		}
+		given, refusal, err := s.rowsOf(d, args["rows"])
+		if refusal != nil || err != nil {
+			return refusal, err
+		}
+		rowsFor = given
+		d.RowsFrom(rowsFor)
+	}
 	if d.Own != nil && (d.Written != nil && d.Written.OnlyUser || s.picksHidden(d)) {
 		answer := s.onlyUser(d)
 		given, _ := args["inputs"].(map[string]any)
 		s.taskNotes(answer, d, nil, given, "job")
 		return answer, nil
 	}
-	if given := d.GivenTables(); len(given) > 0 {
+	if given := d.GivenTables(); len(given) > 0 && rowsFor == nil {
 		return refuse("Not run: only the user can run this task, because they give the rows of " + strings.Join(given, " and ") +
-			", in the incentru app or with `incentru tasks run`. Nothing was read or changed."), nil
+			", in the incentru app or with `incentru tasks run`. Nothing was read or changed. To see what it would do, give some `rows` with dry_run."), nil
 	}
 	if d.Written != nil && args["at"] != nil {
 		return nil, invalid("a job runs at once: the user can save it and have it run on a schedule")
@@ -504,7 +520,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			}
 		}
 	}
-	req := tasks.Request{Only: only}
+	req := tasks.Request{Only: only, Tables: rowsFor}
 	// running says the run may ask from outside a call what the AI tool may see.
 	running := &atomic.Bool{}
 	if d.Own != nil {
@@ -637,6 +653,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		}
 		return notRun(out, "Not run: "+m.English()+" Nothing was changed. This is what the check found:"), nil
 	}
+	if changes == 0 {
+		s.cfg.Tasks.Settled(plan, by)
+	}
 	if d.Written == nil && plan.Nothing() {
 		return textResult("Not run: everything is already the way this task would leave it, so there is nothing to change.", false), nil
 	}
@@ -649,7 +668,10 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		otherwise = writtenWaits
 	}
 	otherwise = waitsWhy(len(plan.Needs) > 0, otherwise)
-	if changes > 0 && (s.mustHold() || alwaysApprove || d.Written != nil || len(plan.Needs) > 0) {
+	if plan.Brake != nil {
+		otherwise = "the task stopped before it changed anything, because it would change more than its rules allow, and only the user can let it go on"
+	}
+	if changes > 0 && (plan.Brake != nil || s.mustHold() || alwaysApprove || d.Written != nil || len(plan.Needs) > 0) {
 		if d.Written != nil {
 			d.Title = plan.Title
 		} else if d.Own != nil {
@@ -664,6 +686,11 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			if d.Written != nil {
 				m := i18n.F("%s: %s", tasks.WrittenMsg(), plan.SummaryMsg())
 				c.Preview.SummaryMsg = &m // it holds no values
+			}
+			if plan.Brake != nil {
+				m := plan.Brake.Plain()
+				c.Stopped = &m
+				c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: &m}) // it holds no values
 			}
 			if m := plan.AtMsg(); m != nil {
 				c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
@@ -707,6 +734,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		}
 		var answer map[string]any
 		if answer, approvalID = s.hold(toolRunTask, "", id, otherwise, plan.Needs, args, raw, fill); answer != nil {
+			if plan.Brake != nil {
+				addNote(answer, "The task stopped before it changed anything: "+plan.Brake.Plain().English())
+			}
 			if d.Written != nil && answer[approvalKey] == activity.ApprovalRequested {
 				addNote(answer, fmt.Sprintf("The job is kept: once it is approved, call run_task with `task`: %q, and do not write it again.", id))
 			}
@@ -717,6 +747,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			return refuse("Not run: the user's approval in the app was already used or expired; " +
 				"call again to ask anew. Nothing was changed."), nil
 		}
+		by.Released = plan.Brake != nil // the approval is for this plan, which says it was stopped
 	}
 	s.dropCheck(plan)
 	asks.Store(true)
@@ -882,6 +913,8 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 	}
 	out := map[string]any{"task": p.Task, "summary": p.Summary(), "report": p.Report}
 	addCuts(out, p)
+	addStopped(out, p)
+	s.addRows(out, p)
 	if systems != nil {
 		out["systems"] = systems
 	}
@@ -897,6 +930,13 @@ func notRun(found map[string]any, why string) map[string]any {
 	found["content"] = append([]map[string]any{{"type": "text", "text": why}}, parts...)
 	found["isError"], found[refusedKey] = true, true
 	return found
+}
+
+// addStopped tells the AI tool that the checked plan would change more than the task's rules allow.
+func addStopped(out map[string]any, p *tasks.Plan) {
+	if p.Brake != nil {
+		out["stopped"] = p.Brake.Plain().English() + " Run without dry_run, it waits for the user's approval in the app."
+	}
 }
 
 // addCuts tells the AI tool which steps leave out a part of their list, and how many things were left

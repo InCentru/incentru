@@ -99,7 +99,7 @@ func runApply(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 	}
 	routineJSON := map[string][]byte{}
 	for _, r := range file.Routines {
-		b, err := checkRoutine(r)
+		b, err := checkRoutine(ctx, *l.dir, *l.locksFile, getenv, r)
 		if err != nil {
 			return complain(stderr, 1, "routine %s: %v", r.ID, err)
 		}
@@ -308,7 +308,7 @@ func readSecrets(s applyfile.System, getenv func(string) string) (map[string]str
 
 // checkRoutine turns a routine of the file into the JSON of a routine file and checks it the way
 // `incentru routines check` does.
-func checkRoutine(r applyfile.Routine) ([]byte, error) {
+func checkRoutine(ctx context.Context, dir, locksFile string, getenv func(string) string, r applyfile.Routine) ([]byte, error) {
 	b, err := r.JSON()
 	if err != nil {
 		return nil, err
@@ -322,6 +322,15 @@ func checkRoutine(r applyfile.Routine) ([]byte, error) {
 	parsed.ID = r.ID
 	if err := routines.Check(parsed); err != nil {
 		return nil, err
+	}
+	directory := machineDir(dir, getenv)
+	if _, err := os.Stat(directory); err != nil {
+		return b, nil // a new machine has none of the tasks yet
+	}
+	if parsed.When.Schedule != nil && slices.ContainsFunc(parsed.Do, func(d contract.Do) bool { return d.Task != nil }) {
+		if _, err := checkBrake(ctx, directory, locksFile, getenv, parsed); err != nil {
+			return nil, err
+		}
 	}
 	return b, nil
 }

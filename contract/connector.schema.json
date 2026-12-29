@@ -1644,6 +1644,14 @@
           "type": "boolean",
           "description": "The action makes something new. Give it only where the key does not say so: one named create or add, or whose name starts with create_, does. Language 21; not for read_only actions."
         },
+        "removes": {
+          "type": "boolean",
+          "description": "The action removes something. Give it only where the key does not say so: one with the word delete, remove, revoke, cancel, purge or wipe does. Language 25; not for read_only actions."
+        },
+        "turns_off": {
+          "type": "boolean",
+          "description": "The action turns something off. Give it only where the key does not say so: one with the word disable, deactivate, suspend, block, lock or archive, or with turn_off, does. Language 25; not for read_only actions."
+        },
         "parts": {
           "$ref": "#/$defs/Parts"
         }

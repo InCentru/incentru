@@ -126,6 +126,10 @@ func taskProblem(ctx context.Context, err error) error {
 	case errors.Is(err, tasks.ErrRunning):
 		return client.Problemf(http.StatusConflict, "This task is still running. Wait until it is done.")
 	}
+	var stop *tasks.BrakeError
+	if errors.As(err, &stop) {
+		return client.Problemf(http.StatusConflict, "%s", stop.Msg.In(i18n.From(ctx), nil))
+	}
 	var ruled *tasks.RulesError
 	if errors.As(err, &ruled) {
 		return client.Problemf(http.StatusForbidden, "%s", ruled.Msg.In(i18n.From(ctx), nil))
@@ -571,6 +575,9 @@ func (o *nodeOps) planView(ctx context.Context, p *tasks.Plan) client.TaskPlan {
 	for _, b := range p.Blocked() {
 		v.Blocked = append(v.Blocked, b.In(lang, o.wordsOf(lang, p)))
 	}
+	if p.Brake != nil {
+		v.Brake = p.Brake.Msg.In(lang, o.wordsOf(lang, p))
+	}
 	v.Cut, v.NotKnown = o.noteViews(ctx, p, p.Cuts()), o.noteViews(ctx, p, p.NotKnown())
 	v.Results = o.shownViews(ctx, p)
 	if e, err := o.taskEngine(); err == nil && p.Report {
@@ -864,12 +871,12 @@ func (o *nodeOps) TaskPasswords(ctx context.Context, id string) ([]client.TaskPa
 	return out, nil
 }
 
-func (o *nodeOps) RunTask(ctx context.Context, plan string, at time.Time) (client.TaskRun, error) {
+func (o *nodeOps) RunTask(ctx context.Context, plan string, at time.Time, overBrake bool) (client.TaskRun, error) {
 	e, err := o.taskEngine()
 	if err != nil {
 		return client.TaskRun{}, err
 	}
-	by := tasks.By{Tool: activity.ClientTool}
+	by := tasks.By{Tool: activity.ClientTool, Released: overBrake}
 	by.App, by.AppKey = appBy(ctx) // read before runCtx, which may not carry the request's values
 	who := rules.From(ctx)
 	rctx := o.runCtx(ctx)

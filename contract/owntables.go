@@ -42,7 +42,11 @@ type OwnColumn struct {
 }
 
 // OwnColumnTypes are the types a column can have.
-var OwnColumnTypes = []string{"text", "number", "yes_no", "date"}
+var OwnColumnTypes = []string{"text", "number", "yes_no", "date", ColumnList}
+
+// ColumnList is the type of a column that holds several values: a text with one on each line or
+// with commas or semicolons between them, or a list.
+const ColumnList = "list"
 
 // Kind is the column's type.
 func (c OwnColumn) Kind() string {

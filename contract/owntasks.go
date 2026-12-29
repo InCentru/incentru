@@ -46,8 +46,12 @@ type OwnTask struct {
 	Systems map[string]OwnSystem `json:"systems,omitempty"`
 	Inputs  []OwnInput           `json:"inputs,omitempty"`
 	// Tables are the tables the task reads before its first step. Version 2.
-	Tables  []OwnTable   `json:"tables,omitempty"`
-	Steps   []OwnStep    `json:"steps"`
+	Tables []OwnTable `json:"tables,omitempty"`
+	Steps  []OwnStep  `json:"steps"`
+	// StopIf says when the task would change too much, so that a person has to look at it first, and
+	// Result what the table of what it did has. Version 2.
+	StopIf  []OwnStop    `json:"stop_if,omitempty"`
+	Result  *OwnResult   `json:"result,omitempty"`
 	Script  *OwnScript   `json:"script,omitempty"`
 	LeftOut []OwnLeftOut `json:"left_out,omitempty"`
 }
@@ -286,6 +290,13 @@ func CheckOwnTask(t OwnTask) error {
 			used[k] = true
 		}
 	})
+	if t.Result != nil {
+		for _, c := range t.Result.Columns {
+			for _, k := range (OwnStep{Input: map[string]OwnValue{"": c.Value}}).Asks() {
+				asked[k] = true
+			}
+		}
+	}
 	for _, tb := range t.Tables {
 		for _, k := range tb.Asks() {
 			asked[k] = true
@@ -313,6 +324,9 @@ func checkOwnSteps1(t OwnTask, inputs map[string]OwnInput) error {
 	}
 	if len(t.Tables) > 0 {
 		return fmt.Errorf("tables need \"version\": %d in the task", OwnTaskVersion)
+	}
+	if len(t.StopIf) > 0 || t.Result != nil {
+		return fmt.Errorf("stop_if and result need \"version\": %d in the task", OwnTaskVersion)
 	}
 	if len(t.Steps) > MaxOwnSteps {
 		return fmt.Errorf("a task has at most %d steps", MaxOwnSteps)
