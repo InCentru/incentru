@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "incentru rules",
+  "description": "Who may do what in which system. What the document doesn't allow is not allowed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "org", "number", "created_at"],
+  "properties": {
+    "v": { "type": "integer", "enum": [1], "description": "The version of this format." },
+    "org": { "type": "string", "minLength": 1, "description": "The id of the organisation the rules are for." },
+    "number": { "type": "integer", "minimum": 1, "maximum": 9007199254740991, "description": "Grows with every document of the organisation. An older document is refused." },
+    "created_at": { "type": "string", "format": "date-time" },
+    "open": { "type": "boolean", "description": "No rules are in force: everything is open to whoever reaches incentru. Such a document holds no groups, people, systems or rules." },
+    "groups": { "type": "array", "items": { "$ref": "#/$defs/RuleGroup" } },
+    "people": { "type": "array", "items": { "$ref": "#/$defs/RulePerson" } },
+    "systems": { "type": "array", "items": { "$ref": "#/$defs/RuleSystem" }, "description": "The systems the rules are about. Any other system is closed, except on a person's own computer, where it is open to that person." },
+    "rules": { "type": "array", "items": { "$ref": "#/$defs/Rule" }, "description": "Several rules for one person add up, and the widest wins." }
+  },
+  "$defs": {
+    "RuleGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 }
+      }
+    },
+    "RulePerson": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "The person's id in the organisation, the one the administrators' list uses." },
+        "name": { "type": "string", "minLength": 1 },
+        "groups": { "type": "array", "items": { "type": "string" }, "description": "The ids of the groups the person is in." },
+        "apps": { "type": "array", "items": { "type": "string", "pattern": "^[A-Z2-7]{52}$" }, "description": "The key fingerprints of the person's paired apps, without spaces. An app belongs to one person." },
+        "nodes": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "The ids of the person's own computers. Whoever uses incentru there is this person." }
+      }
+    },
+    "RuleSystem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "integration", "version", "actions"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "The id of the connection." },
+        "name": { "type": "string", "minLength": 1 },
+        "integration": { "type": "string", "minLength": 1, "description": "The key of the integration the actions were read from." },
+        "version": { "type": "string", "minLength": 1, "description": "The version of that integration." },
+        "actions": {
+          "type": "object",
+          "additionalProperties": { "type": "string", "enum": ["look", "change", "both"] },
+          "description": "All actions the integration had, by key, and what each does. An action that is missing here counts as look when it only reads, and is not allowed when it changes something."
+        }
+      }
+    },
+    "Rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "who", "system", "level"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "who": { "$ref": "#/$defs/RuleWho" },
+        "system": { "type": "string", "description": "The id of one of the document's systems." },
+        "level": { "type": "string", "enum": ["nothing", "look", "ask", "change"], "description": "ask allows a change after somebody's OK." },
+        "actions": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "The keys of the actions the rule is about. Without it, all of them." },
+        "fields": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "The fields of the system whose values an AI tool of the person may see. None by default." },
+        "ok": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/RuleWho" }, "description": "Who may give the OK of a rule with the level ask. Without it, the person gives it themselves." },
+        "until": { "type": "string", "format": "date-time", "description": "When the rule ends. At that moment it no longer holds." }
+      }
+    },
+    "RuleWho": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1,
+      "description": "A person or a group, by id: one of the two.",
+      "properties": {
+        "person": { "type": "string", "minLength": 1 },
+        "group": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

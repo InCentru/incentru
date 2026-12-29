@@ -141,6 +141,7 @@ message AgentMessage {
     AdmitNode admit_node = 11;
     RecordHead record_head = 12;
     OrgKeyRetired org_key_retired = 13;
+    RulesStatus rules_status = 14;
   }
 }
 
@@ -186,6 +187,9 @@ message Hello {
   //
   // Agents declaring the capability "ai-changes" apply AgentConfig.ai_changes.
   AdminKeysStatus admin_keys = 10;
+  // Which rules this node applies; see Rules. Agents declaring the capability "rules" take Rules
+  // and apply them.
+  RulesStatus rules = 11;
 }
 
 // Settings a node's owner fixes on the machine, in a local file or with install flags. Setup
@@ -589,6 +593,7 @@ message ControlMessage {
     AdmitResult admit_result = 18;
     RotateOrgKey rotate_org_key = 19;
     RetireOrgKey retire_org_key = 20;
+    Rules rules = 21;
   }
 }
 
@@ -1719,6 +1724,42 @@ message UpdateReport {
 // org. A node with no pin keeps no head.
 message AdminKeys {
   repeated SignedStatement versions = 1;
+}
+
+// ─── Who may do what ────────────────────────────────────────────────────────────────────────
+//
+// The rules document is the JSON statement that `contract/rules.schema.json` in the agent's
+// repository describes, signed by one administrator's device under the context
+// `incentru-rules:v1`.
+
+// The organisation's newest rules document. The control plane sends it after Welcome to agents
+// declaring the capability "rules", and again whenever there is a new one.
+//
+// The agent takes the document when its one signer is an administrator device of the head it
+// verified (see AdminKeys), it is for the agent's org and its number is higher than the number of
+// the document in force. The document it has already is no error and changes nothing. It refuses
+// any other: an older number, the same number with other bytes, or a statement it can't read
+// completely. A refused document leaves the one in force as it is. The agent tries a document
+// whose signer it doesn't know again when the administrators' keys change, so the two may arrive
+// in any order. A node with no pin takes no rules.
+//
+// The agent keeps the document on disk and applies it also while it has no connection, until a
+// newer one replaces it or the node leaves the org. A document that is no longer its signer's to
+// sign, because that administrator left, stays in force. An absent document changes nothing: only
+// a newer document that says so ends the rules.
+message Rules {
+  SignedStatement document = 1;
+}
+
+// Where this node stands with the rules. The agent sends it in Hello and again after it processes
+// each Rules.
+message RulesStatus {
+  // The number of the document in force, or 0 when the node has none.
+  uint64 number = 1;
+  // The lowercase hex SHA-256 of that document's statement, or "" for none.
+  string digest = 2;
+  // Why the node refused the last document, or can't read the one it has, or "".
+  string problem = 3;
 }
 
 // Answers ImportConnections. The agent records each outcome by local_id.

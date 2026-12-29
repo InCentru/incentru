@@ -194,6 +194,7 @@ type Agent struct {
 	// adminsMu guards admins and is taken before mu, never after it.
 	adminsMu sync.Mutex
 	admins   adminState
+	rules    rulesState
 
 	// imports throttles sending the owner's chosen imports; mu guards it.
 	imports importTracker
@@ -569,6 +570,7 @@ func (a *Agent) hello() *agentv2.Hello {
 		Resources:    &agentv2.Resources{CpuCount: uint32(runtime.NumCPU())},
 		Locks:        a.cfg.Locks.Proto(),
 		AdminKeys:    a.AdminKeysStatus(),
+		Rules:        a.RulesStatus(),
 	}
 }
 
@@ -760,6 +762,8 @@ func (a *Agent) handle(m *agentv2.ControlMessage) error {
 		go a.onRetireOrgKey(k.RetireOrgKey)
 	case *agentv2.ControlMessage_AdminKeys:
 		a.onAdminKeys(k.AdminKeys)
+	case *agentv2.ControlMessage_Rules:
+		a.onRules(k.Rules)
 	case *agentv2.ControlMessage_ImportResult:
 		a.onImportResult(k.ImportResult)
 	case *agentv2.ControlMessage_UpdateOffer:
