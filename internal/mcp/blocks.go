@@ -131,6 +131,9 @@ func (s *server) blockResult(p *tasks.Plan, sys *tasks.System, fields []string, 
 		}
 		for _, t := range some {
 			x := map[string]any{"n": t.N, "ended": t.State, "why": thingWhy(t.Thing)}
+			if t.Row > 0 {
+				x["row"] = t.Row
+			}
 			if t.Name != "" {
 				x["thing"] = t.Name
 			}

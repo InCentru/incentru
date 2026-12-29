@@ -40,7 +40,7 @@ func (e *Engine) planBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 	}
 	// A condition that waits for a change before the block can only leave out what is shown.
 	s.Later = waits
-	rows, err := sc.things(st.Each.Step, st.Each.List)
+	rows, err := sc.things(st.Each.Step, st.Each.Table, st.Each.List)
 	switch {
 	case errors.Is(err, errWaits):
 		s.Later, step.Later = true, true
@@ -49,25 +49,42 @@ func (e *Engine) planBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 		s.Blocked = msgOf(err)
 		return nil
 	}
-	all := len(rows)
-	rows = slices.DeleteFunc(rows, func(x both) bool {
-		return slices.ContainsFunc(st.Each.Where, func(w contract.OwnWhere) bool { return !meets(w, x, now) })
-	})
+	all := rows.Len()
+	if rows, err = chosen(rows, st.Each.Where, now); err != nil {
+		s.Blocked = msgOf(err)
+		return nil
+	}
+	meet, picked := rows.Len(), 0
+	if p.in == nil && p.req.Pick != nil && meet > 0 {
+		if rows, err = e.pick(p, st, rows); err != nil {
+			s.Blocked = msgOf(err)
+			return nil
+		}
+		picked = meet - rows.Len()
+	}
 	title := i18n.M(s.Each.Title)
 	switch {
 	case all == 0:
 		s.LeftOut = note(i18n.F("Nothing came from %s.", title))
 		return nil
-	case len(rows) == 0:
+	case meet == 0:
 		s.LeftOut = note(i18n.F("Nothing from %s meets the conditions.", title))
 		return nil
-	case !p.spend(len(rows)):
+	case rows.Len() == 0:
+		s.LeftOut = note(i18n.F("None of those you chose is in %s.", title))
+		return nil
+	case !p.spend(rows.Len()):
 		s.Blocked = note(i18n.F("The task would go through more than %s things in one run: ask for fewer.", i18n.V(strconv.Itoa(contract.MaxOwnRun))))
 		return nil
 	}
-	s.Things = &Things{Of: len(rows), AtOnce: st.atOnce()}
+	s.Things = &Things{Of: rows.Len(), NotPicked: picked, AtOnce: st.atOnce()}
 	if p.req.sample {
-		return e.sampleBlock(ctx, p, d, st, s, sc, rows[0], searcher)
+		first, err := rows.At(0)
+		if err != nil {
+			s.Blocked = msgOf(err)
+			return nil
+		}
+		return e.sampleBlock(ctx, p, d, st, s, sc, first.both, searcher)
 	}
 	if e.cfg.Store == nil {
 		s.Blocked = note(noStoreMsg())
@@ -93,7 +110,9 @@ func blockSystem(p *Plan, st Stage, off bool, done map[string]*System) *System {
 	title := st.Def.Title
 	s := &System{Stage: st.Key, StageTitle: title, StageOptional: st.Optional, Off: off, Action: true, If: st.If, now: p.Created,
 		Each: &EachOf{OwnEach: *st.Each, On: st.on()}, Spec: contract.Task{Title: title, Steps: []contract.Step{{Key: "run", Title: title}}}}
-	if src := p.scopeOf(done).step(st.Each.Step); src != nil {
+	if i := slices.IndexFunc(p.Tables, func(t *PlanTable) bool { return t.Key == st.Each.Table }); i >= 0 {
+		s.Each.Title, s.Each.Conn = p.Tables[i].Label, p.Tables[i].Conn
+	} else if src := p.scopeOf(done).step(st.Each.Step); src != nil {
 		s.Each.Title, s.Each.Conn = src.StageTitle, src.Conn
 	}
 	s.Steps = []*Step{{ID: s.name() + "/run", Key: "run", Title: title, On: !off, Changes: st.changes()}}
@@ -101,11 +120,13 @@ func blockSystem(p *Plan, st Stage, off bool, done map[string]*System) *System {
 }
 
 // checkThings plans the things in rows and writes the index.
-func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *System, sc scope, rows []both, searcher *index.Searcher) error {
-	all, sums := make([]Thing, len(rows)), make([][sha256.Size]byte, len(rows))
+func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *System, sc scope, rows rowSet, searcher *index.Searcher) error {
+	n := rows.Len()
+	all, sums := make([]Thing, n), make([][sha256.Size]byte, n)
+	packs := newPacks(e.cfg.Store, s.Things.ID, n)
 	progress := progressOf(ctx)
 	if p.in == nil {
-		progress.add(len(rows))
+		progress.add(n)
 	}
 	conns := map[string]bool{}
 	can, not := false, false // some change can be undone, some cannot
@@ -114,7 +135,7 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 		mu     sync.Mutex
 		sem    = make(chan struct{}, checkParallel)
 		clk    = &clock{stop: ctx.Done()}
-		early  = make([]string, min(listGivesUp, len(rows))) // what could not be read, for the first things
+		early  = make([]string, min(listGivesUp, n)) // what could not be read, for the first things
 		seen   = 0
 		broken error
 	)
@@ -124,7 +145,14 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 		}
 		return !slices.ContainsFunc(early, func(x string) bool { return x != early[0] })
 	}
-	for i, row := range rows {
+	for i := range n {
+		row, err := rows.At(i)
+		if err != nil {
+			mu.Lock()
+			broken = err
+			mu.Unlock()
+			break
+		}
 		sem <- struct{}{}
 		mu.Lock()
 		stop := broken != nil || down()
@@ -137,14 +165,23 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
-			t, err := e.planThing(ctx, clk, p, d, st, s, sc, row, searcher)
+			var t *Plan
+			var err error
+			if row.why != nil {
+				err = &InputError{Msg: *row.why}
+			} else {
+				t, err = e.planThing(ctx, clk, p, d, st, s, sc, row.both, searcher)
+			}
 			line := judgeThing(t, err)
 			line.N, line.Name = i+1, thingName(row.real)
+			if row.n != line.N {
+				line.Row = row.n
+			}
 			if t == nil {
-				t = p.inner(sc, st.Key, row)
+				t = p.inner(sc, st.Key, row.both)
 			}
 			sums[i] = sumOf(line.State, t.Binding())
-			saveErr := e.cfg.Store.saveThing(&Run{ID: newID(), Plan: t, State: RunPlanned, Block: s.Things.ID, Row: i + 1, Thing: keepPair(row)}, false)
+			saveErr := packs.save(&Run{ID: newID(), Plan: t, State: RunPlanned, Block: s.Things.ID, Row: i + 1, Thing: keepPair(row.both)}, line.todo())
 			mu.Lock()
 			defer mu.Unlock()
 			all[i] = line
@@ -152,7 +189,9 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 				broken = saveErr
 			}
 			if i < len(early) {
-				early[i] = unread(t, err)
+				if row.why == nil {
+					early[i] = unread(t, err)
+				}
 				seen++
 			}
 			changesIn(t, conns)

@@ -153,6 +153,7 @@ func TestDemoAnswersEveryReadOfItsIntegrations(t *testing.T) {
 		"chat:list_channels":           {"team_id": "TEAM"},
 		"shared-files:latest_backup":   {},
 		"shared-files:list":            {"recursive": true},
+		"shared-files:read_table":      {"path": "reports/staff.csv"},
 		"shared-files:watch_new_files": {},
 	}
 	channels := r.read("chat:list_team_channels", nil)

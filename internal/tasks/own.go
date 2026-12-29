@@ -39,6 +39,8 @@ type Stage struct {
 	List *contract.OwnList
 	// Block are the steps that run for each thing in the list of Each.
 	Block []Stage
+	// Whole is the list of the output that has to be read to its end: see System.Whole.
+	Whole string
 	Gives *Shape
 	sees  sees
 }
@@ -72,6 +74,9 @@ func (p *Plan) Details(s *System) []i18n.Msg {
 		out = append(out, ListWords(*s.List, func(f string) i18n.Msg { return i18n.V(preview.Humanize(f)) }, func(step string) i18n.Msg {
 			if src := p.source(step); src != nil {
 				return i18n.M(src.StageTitle)
+			}
+			if i := slices.IndexFunc(p.Tables, func(t *PlanTable) bool { return t.Key == step }); i >= 0 {
+				return i18n.V(p.Tables[i].Label)
 			}
 			return i18n.V(step)
 		})...)
@@ -163,6 +168,21 @@ func (e *Engine) ownDef(d Def, t contract.OwnTask, cs []Conn) Def {
 		}
 	})
 	all, top := sees{steps: map[string]*Shape{}}, &builder{changed: map[string]bool{}}
+	for _, tb := range t.Tables {
+		x, problem := b.table(tb)
+		if problem != nil {
+			problem = note(i18n.F("%s: %s", i18n.V(tb.Label), *problem))
+			d.Problems = append(d.Problems, *problem)
+			if d.Problem == nil {
+				d.Problem = problem
+			}
+		}
+		if x.Source != nil {
+			d.Parts = append(d.Parts, x.Source.Def.Parts...)
+		}
+		d.Tables = append(d.Tables, x)
+		all.steps[tb.Key] = &Shape{Items: x.Row, Label: i18n.V(tb.Label)}
+	}
 	for i, s := range t.Steps {
 		var st Stage
 		var problem *i18n.Msg
@@ -186,6 +206,7 @@ func (e *Engine) ownDef(d Def, t contract.OwnTask, cs []Conn) Def {
 		}
 	}
 	d.Stages = b.stages
+	b.wholeLists()
 	for _, in := range t.Inputs {
 		if x, ok := b.asks[in.Key]; ok {
 			d.Inputs = append(d.Inputs, x)
@@ -559,6 +580,9 @@ func (d Def) Needed(steps map[string]bool) []contract.TaskInput {
 
 // planOwn works out the stages of an own task, one after the other.
 func (e *Engine) planOwn(ctx context.Context, p *Plan, d Def, searcher *index.Searcher, jobs *previews) error {
+	if err := e.readTables(ctx, p, d, searcher); err != nil {
+		return err
+	}
 	return e.planStages(ctx, p, d, d.Stages, searcher, jobs)
 }
 
@@ -593,7 +617,7 @@ func (e *Engine) planStages(ctx context.Context, p *Plan, d Def, stages []Stage,
 		var here []*System
 		for _, part := range st.Def.Parts {
 			s := &System{Conn: part.Conn.Name, ConnID: part.Conn.ID, Connector: part.Conn.Connector, Action: st.Def.Action, conn: part.Conn,
-				Stage: st.Key, StageOf: st.Def.ID, StageTitle: st.Def.Title, StageOptional: st.Optional, Off: off, after: changed[part.Conn.ID]}
+				Stage: st.Key, StageOf: st.Def.ID, StageTitle: st.Def.Title, StageOptional: st.Optional, Off: off, after: changed[part.Conn.ID], Whole: st.Whole}
 			for _, k := range []string{s.Conn, s.name()} {
 				if on, ok := p.req.Systems[k]; ok && !on {
 					s.Off = true

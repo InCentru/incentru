@@ -24,8 +24,10 @@ type Things struct {
 	// folder of the outer block.
 	ID string `json:"id"`
 	// Of is how many things the list has, and Counts how many of them are in each state.
-	Of     int            `json:"of"`
-	Counts map[string]int `json:"counts,omitempty"`
+	Of int `json:"of"`
+	// NotPicked is how many more there are that the person did not choose.
+	NotPicked int            `json:"not_picked,omitempty"`
+	Counts    map[string]int `json:"counts,omitempty"`
 	// Changes is how many changes will be made, or were, and Conns the connections they are in.
 	Changes int      `json:"changes,omitempty"`
 	Conns   []string `json:"conns,omitempty"`
@@ -43,8 +45,10 @@ type Things struct {
 
 // Thing is the line of the index about one thing.
 type Thing struct {
-	N     int    `json:"n"`
-	Name  string `json:"name"`
+	N    int    `json:"n"`
+	Name string `json:"name"`
+	// Row is the number of its row in the table it comes from, when that is another one.
+	Row   int    `json:"row,omitempty"`
 	State string `json:"state"`
 	// Why says why the thing cannot be done, was left out or failed; Text is the system's own
 	// words about it.
@@ -164,6 +168,9 @@ func (b *Things) Words() []i18n.Msg {
 			out = append(out, i18n.F("%s: %s", ThingStateMsg(s), i18n.V(plainText(float64(n)))))
 		}
 	}
+	if b.NotPicked > 0 {
+		out = append(out, i18n.F("Not chosen: %s", i18n.V(plainText(float64(b.NotPicked)))))
+	}
 	return out
 }
 
@@ -183,7 +190,8 @@ func ThingsMsg(s *System) i18n.Msg {
 
 // plainWhys are the reasons that hold no value a system gave.
 var plainWhys = []string{"There is nothing for %s.", "There are several values of %s, and only one can be used here.",
-	"The same as number %s, so it is done once.", "Nothing came from %s.", "A value from %s may not be used in %s.",
+	"The same as number %s, so it is done once.",
+	"Several rows have the same %s, so it is not clear which one counts.", "Nothing came from %s.", "A value from %s may not be used in %s.",
 	"incentru stopped while this step ran: check it in %s.", "incentru stopped while this was undone: check it in %s."}
 
 // PlainWhy says a reason a thing was not done holds only names of systems, actions and details.
@@ -205,8 +213,17 @@ func (d Def) HasBlock() bool {
 	return slices.ContainsFunc(d.Stages, func(st Stage) bool { return st.Block != nil })
 }
 
-// AllStages are the task's stages, those of a block after the block's own.
-func (d Def) AllStages() []Stage { return allStages(d.Stages) }
+// AllStages are what reads the task's tables and then its stages, those of a block after the
+// block's own.
+func (d Def) AllStages() []Stage {
+	var out []Stage
+	for _, t := range d.Tables {
+		if t.Source != nil {
+			out = append(out, *t.Source)
+		}
+	}
+	return append(out, allStages(d.Stages)...)
+}
 
 func allStages(stages []Stage) []Stage {
 	var out []Stage
@@ -256,6 +273,7 @@ func (p *Plan) adopt(from *Plan, sc scope, key string, item both) {
 	p.BySeen, p.ByCarry = from.BySeen, from.ByCarry
 	p.Inputs, p.Kinds, p.by, p.req, p.prepare = from.Inputs, from.Kinds, from.by, from.req, from.prepare
 	p.seen, p.carry, p.worked, p.form, p.budget, p.store = from.seen, from.carry, from.worked, from.form, from.budget, from.store
+	p.open, p.changing = from.open, from.changing
 	p.in = &inside{outer: sc, key: key, item: item}
 }
 
@@ -322,8 +340,8 @@ func uses(s contract.OwnStep, key string) bool {
 	if slices.ContainsFunc(s.If, func(c contract.OwnCondition) bool { return reads(c.Source()) }) {
 		return true
 	}
-	if l := s.List; l != nil && (l.Step == key || l.In != nil && l.In.Step == key) {
+	if l := s.List; l != nil && (l.Step == key || l.Table == key || l.In != nil && (l.In.Step == key || l.In.Table == key)) {
 		return true
 	}
-	return s.Each != nil && (s.Each.Step == key || slices.ContainsFunc(s.Each.Steps, func(x contract.OwnStep) bool { return uses(x, key) }))
+	return s.Each != nil && (s.Each.Step == key || s.Each.Table == key || slices.ContainsFunc(s.Each.Steps, func(x contract.OwnStep) bool { return uses(x, key) }))
 }

@@ -463,6 +463,12 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 		r.Started = e.cfg.Now()
 	}
 	r.State, r.Plan.store = RunRunning, e.cfg.Store
+	if r.Plan.open == nil {
+		r.Plan.open = newOpenTables(e.cfg.Store)
+	}
+	r.Plan.changing = slices.ContainsFunc(r.Plan.Systems, func(s *System) bool {
+		return slices.ContainsFunc(s.Steps, func(st *Step) bool { return st.Changes })
+	})
 	_ = e.save(r)
 	g := e.handOf(r)
 	paused := e.runStages(ctx, g, r)
@@ -477,6 +483,7 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 		r.State = RunDone
 	}
 	if r.State != RunWaiting && !paused {
+		r.Plan.dropTables()
 		r.Finished = e.cfg.Now()
 		r.forgetPasswords()
 	}
@@ -725,7 +732,12 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 			continue
 		}
 		in, pw := e.sent(r, s, cs, it.Input)
-		out, msg := e.call(ctx, s, in, st.Action, false, r.info(it.ID, r.By))
+		out, msg := any(nil), ""
+		if st.Changes {
+			out, msg = e.call(ctx, s, in, st.Action, false, r.info(it.ID, r.By))
+		} else {
+			out, msg = e.readItem(ctx, s, st.Action, in, r.info(it.ID, r.By))
+		}
 		if pw != "" {
 			out, msg = unmade(out, pw), unmade(msg, pw).(string)
 		}
@@ -1116,8 +1128,13 @@ func (e *Engine) Due(ctx context.Context) error {
 		return err
 	}
 	now := e.cfg.Now()
-	used := map[string]bool{}
+	used, tables := map[string]bool{}, map[string]bool{}
 	for _, r := range runs {
+		if !r.Over() {
+			for _, id := range r.Plan.tableIDs() {
+				tables[id] = true
+			}
+		}
 		for _, b := range r.Plan.Blocks() {
 			used[b.Things.ID] = true
 		}
@@ -1150,6 +1167,7 @@ func (e *Engine) Due(ctx context.Context) error {
 		e.release(r.ID)
 	}
 	e.cfg.Store.dropOldChecks(used, now)
+	e.cfg.Store.dropOldTables(tables, now)
 	return e.dueLists(now)
 }
 

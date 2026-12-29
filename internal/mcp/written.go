@@ -70,6 +70,7 @@ With "version":2 a job can decide and work things out:
 - {"formula":"plain(lower(item.first + '.' + item.last))"} is CEL over item, steps, ask and today, with lower, upper, capital, plain (no accents), trim, first(text, 3), part(text, from, to), split, join, replace, number, size, day(date, 7) and date(date, '%d.%m.%Y').
 - each.steps: several steps for each thing in a list, at most 10,000; every action with each works this way. It gives a list of {"item", "ended", "steps"}; ended is made, changed, already, read, left_out, failed or check. A thing that fails does not stop the others. A step in it with each can go through a list of the thing: {"step":"groups","list":"item.members"}.
 - A step with list in place of an action: {"step", "list", "do"}: filter (where), sort (by, down), keep (fields), unique (by), group (by), total (by, add), lookup (by, "in": {"step","list","by"}, as). It gives {"items","count"}.
+- tables: read whole before the first step, up to 50,000 rows each: "tables":[{"key":"staff","label":"Staff","id":"login","columns":[{"key":"login","label":"Login","name":"uid","required":true}],"from":{"system":"site","action":"list_users","list":"users"}}]. name is the action's field, type text, number, yes_no or date, id the column that names a row. "table":"staff" stands for "step" and "list" in each, list and in.
 - from without take needs exactly one value, so a search that finds two people changes neither.
 - A hidden field may go whole into a text or a detail. A condition, order, sum or formula that looks into it makes the job one that only the user can run.
 - Everything in a list is checked first. When the answer is "checking", make the same call again.
@@ -574,26 +575,23 @@ func (s *server) fillJob(t contract.OwnTask, d tasks.Def) (out contract.OwnTask,
 		}
 		return list
 	}
-	t, err = t.EditSteps(func(step *contract.OwnStep) error {
-		if answer != nil {
-			return nil
-		}
-		st, in := stages[step.Key], maps.Clone(step.Input)
+	details := func(key string, input map[string]contract.OwnValue) (map[string]contract.OwnValue, error) {
+		st, in := stages[key], maps.Clone(input)
 		for k, v := range in {
 			var err error
 			switch {
 			case v.Formula != "":
 				if len(masking.Tokens(v.Formula)) > 0 {
-					return invalid("the job: a formula cannot hold a placeholder: use a text, or let the job ask for the value")
+					return in, invalid("the job: a formula cannot hold a placeholder: use a text, or let the job ask for the value")
 				}
 			case v.Text != "":
 				if v.Text, answer, err = fillText(v.Text, st.QueryOf(k), func(tok string) (any, map[string]any, error) { return reveal(st, tok) }); err != nil || answer != nil {
-					return err
+					return in, err
 				}
 				in[k] = v
 			case v.Always != nil:
 				if v.Always, answer, err = reveal(st, v.Always); err != nil || answer != nil {
-					return err
+					return in, err
 				}
 				in[k] = v
 			case v.Ask != "":
@@ -603,10 +601,35 @@ func (s *server) fillJob(t contract.OwnTask, d tasks.Def) (out contract.OwnTask,
 				}
 				for _, tok := range masking.Tokens(compactJSON(t.Inputs[j].Default)) {
 					if s.table.Reveal(tok) != any(tok) {
-						return invalid("the job: a default cannot hold a placeholder: give the value with always")
+						return in, invalid("the job: a default cannot hold a placeholder: give the value with always")
 					}
 				}
 			}
+		}
+		return in, nil
+	}
+	t.Tables = slices.Clone(t.Tables)
+	for i, tb := range t.Tables {
+		tb.Label, tb.Columns = words(tb.Label, contract.MaxOwnLabel), slices.Clone(tb.Columns)
+		for j, c := range tb.Columns {
+			tb.Columns[j].Label = words(c.Label, contract.MaxOwnLabel)
+		}
+		if tb.From != nil {
+			from := *tb.From
+			if from.Input, err = details(tb.Key, from.Input); err != nil || answer != nil {
+				return t, false, answer, err
+			}
+			tb.From = &from
+		}
+		t.Tables[i] = tb
+	}
+	t, err = t.EditSteps(func(step *contract.OwnStep) error {
+		if answer != nil {
+			return nil
+		}
+		in, err := details(step.Key, step.Input)
+		if err != nil || answer != nil {
+			return err
 		}
 		step.Input, step.If = in, slices.Clone(step.If)
 		for j, c := range step.If {

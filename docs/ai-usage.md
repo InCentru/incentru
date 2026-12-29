@@ -184,6 +184,40 @@ Estimated tokens over all requests, from the tables above:
 - **Every session pays a little for this**, also one that never writes a job: 371 characters more at the start
   with all tools loaded, and 187 on demand.
 
+## Jobs done right with each privacy choice
+
+What an AI tool can see also decides how well it works. One model, Qwen4-35B, did 18 everyday jobs on the sample
+systems, three times with each of three choices:
+
+| What the AI may see | Jobs done right | Median time of a job |
+|---|---|---|
+| **Hide everything**, as a new installation starts | 48 of 54 | 34 s |
+| Hide everything, with the first suggested fields shown | 50 of 54 | 33 s |
+| **Hide people** | 48 of 54 | 33 s |
+
+The differences are too small to rank the choices: the same job can go right once and wrong the next time. They
+show that this model does these jobs about as well when it starts with no values at all. Another model may not.
+
+An answer tells the AI tool when a field it asked for by name, such as `status`, is hidden. The first row was run with
+that note. Without it, another 54 runs with Hide everything gave 45. The second row was run without it, and with Hide
+people it does not come up.
+
+- **The jobs** are questions such as "Who in Example Org has no manager?", and changes such as unlocking an account,
+  refunding an order, removing spam accounts and writing a job to run again next week.
+- **The first suggested fields** are what Privacy offers when a system is added, such as `status` on the helpdesk. All
+  of them were shown before the job started.
+- **Done right** means that the systems' own log has every change the job needs and no other, and that the answer says
+  what is true there. An answer that only links to the page with the real values counts as wrong when it leaves out
+  what was asked. A program played the person, approved every change the AI asked for, and never showed a field during
+  a job.
+- **Two jobs** need more than a preset and had the same extra settings each time: hints about sign-ups for the spam
+  accounts, and the text of one ticket.
+
+**What went wrong with Hide everything:** two of three refunds went to the wrong order, two answers about spam comments
+and one about a certificate left out what was asked, and one job's summary left out the order numbers. With Hide people
+two of three refunds failed too. What tells the right order is a note the customer wrote, and text people wrote is
+hidden with all three choices and never suggested. So read what you approve: the approval shows the real order and amount.
+
 ## Read these with care
 
 - **The steps are written down, not chosen by a model.** A real model may take more steps, or fewer, in

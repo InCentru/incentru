@@ -106,7 +106,7 @@ func (s *server) tellsHidden(d tasks.Def, asked map[string]bool) bool {
 				return true
 			}
 		}
-		if st.List != nil && s.listTells(st) || st.Each != nil && s.whereTells(st.ListThing(st.Each.Step, st.Each.List), st.Each.Where) {
+		if st.List != nil && s.listTells(st) || st.Each != nil && s.whereTells(st.ListThing(st.Each.Step, st.Each.Table, st.Each.List), st.Each.Where) {
 			return true
 		}
 		for _, in := range st.Def.Inputs {
@@ -126,7 +126,7 @@ func (s *server) whereTells(thing *tasks.Shape, where []contract.OwnWhere) bool 
 // allowed: equal values have the same placeholder already.
 func (s *server) listTells(st tasks.Stage) bool {
 	l := st.List
-	thing := st.ListThing(l.Step, l.List)
+	thing := st.ListThing(l.Step, l.Table, l.List)
 	switch l.Do {
 	case contract.ListFilter:
 		return s.whereTells(thing, l.Where)

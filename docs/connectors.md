@@ -316,6 +316,7 @@ Key `files`, builtin module, version 1.0.0, published by incentru. Capabilities:
 | `latest_backup` (Look at the newest backup) | reads | Finds the newest file in the backup folder and tells how old it is, whether that is recent enough, and whether it is less than half the size of the one before. |
 | `list` (List files) | reads | Lists the files and folders in a folder, with their sizes and when they last changed, or every file under it. |
 | `old_files` (Find old files) | reads | Finds the files not changed for a number of days, oldest first. |
+| `read_table` (Read a spreadsheet) | reads | Reads the rows of a spreadsheet or CSV file in the files. Picks rows whose columns hold given values (exact, ignoring case), or rows with a word in any cell, and only the columns asked for. |
 | `upload` (Upload a file) | changes | Uploads text as a new file, such as a report. A file that is already there is replaced only when asked. |
 | `usage` (Count files and space) | reads | Counts the files and folders under a folder and the space they take. Stops counting after 100,000. |
 | `watch_backup_old` (Watch: backup missing or old) | reads | Finds whether the newest backup is missing, older than it should be, or much smaller than the one before. |
@@ -323,8 +324,10 @@ Key `files`, builtin module, version 1.0.0, published by incentru. Capabilities:
 
 **Privacy defaults** on this connector's connections
 
-- identifier: `folder`, `name`, `path`
-- organisational: `age_hours`, `bytes`, `count`, `entries`, `files`, `first_check`, `folders`, `found`, `items`, `modified`, `more`, `newest`, `partial`, `previous_size`, `recent`, `says`, `size_text`, `size`, `smaller_than_previous`
+- personal: `email`, `name`
+- identifier: `folder`, `id`, `path`
+- text: `title`
+- organisational: `age_hours`, `amount`, `brand`, `bytes`, `category`, `change`, `color`, `colour`, `columns`, `cost`, `count`, `currency`, `discount`, `entries`, `files`, `first_check`, `folders`, `format`, `found`, `in stock`, `items`, `model`, `modified`, `more`, `newest`, `partial`, `people`, `previous_size`, `price`, `prices`, `problem`, `product`, `qty`, `quantity`, `recent`, `row`, `rows`, `says`, `sheet`, `sheets`, `size_text`, `size`, `sku`, `smaller_than_previous`, `stock`, `tax`, `things`, `total`, `unit price`, `unit`, `values`, `vat`, `weight`
 - recommended preset for new connections: `hide-people`
 
 <a id="freshdesk"></a>

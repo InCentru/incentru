@@ -10,10 +10,12 @@ import (
 	"strings"
 )
 
-// OwnEach makes a step run once for each thing in a list an earlier step found, or for those of
-// them that meet every condition of Where.
+// OwnEach makes a step run once for each thing in a list an earlier step found or in a table of the
+// task, or for those of them that meet every condition of Where.
 type OwnEach struct {
-	Step string `json:"step"`
+	Step string `json:"step,omitempty"`
+	// Table is the key of the table, in place of Step. Version 2.
+	Table string `json:"table,omitempty"`
 	// List is where the list stands in what the step gave, as names with dots between them; empty
 	// when the step gave the list itself.
 	List  string     `json:"list,omitempty"`

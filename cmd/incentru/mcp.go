@@ -125,6 +125,7 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 	taskCfg := tasks.Config{
 		Conns:    func() ([]tasks.Conn, error) { return taskConns(store, directory, *l.locksFile, getenv) },
 		Run:      a.RunLocalDetail,
+		RunParts: a.RunLocalParts,
 		Activity: cfg.Activity,
 		ReadOnly: func() bool { return inForce.ReadOnly },
 		Own:      ownTasks(directory, *l.locksFile),

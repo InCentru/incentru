@@ -166,6 +166,10 @@ type Action struct {
 	// say so (see MakesNew). Both are language 21, and any kind of module may have them.
 	AtOnce int  `json:"at_once,omitempty"`
 	Makes  bool `json:"makes,omitempty"`
+	// Parts says how a list that is longer than one answer is read on, where the names of the
+	// inputs and outputs do not say it (see NextPart). Language 22, only for actions that read,
+	// and any kind of module may have it.
+	Parts *Parts `json:"parts,omitempty"`
 
 	// InputOrder are the keys of the inputs in the order the module's file writes them.
 	// OutputOrder are the fields of the output the same way, a nested one as "orders.id".
@@ -396,6 +400,11 @@ type NamedAction struct {
 // LanguageNeeded is the oldest language version the module's keys are in, and the first key
 // that needs it ("" when language 1 is enough).
 func (m *Module) LanguageNeeded() (int, string) {
+	for _, op := range m.Operations() {
+		if op.Action.Parts != nil {
+			return PartsLanguage, "parts"
+		}
+	}
 	for _, op := range m.Operations() {
 		switch {
 		case op.Action.AtOnce != 0:
@@ -727,6 +736,9 @@ func (m *Module) checkPreviews() error {
 			return fmt.Errorf("action %q: at_once is from 1 to %d", k, MaxAtOnce)
 		case a.Makes && a.ReadOnly:
 			return fmt.Errorf("action %q: makes is for actions that change something, not read_only ones", k)
+		}
+		if err := a.checkParts(); err != nil {
+			return fmt.Errorf("action %q: %w", k, err)
 		}
 		if err := checkQueryWord(a.InputSchema); err != nil {
 			return fmt.Errorf("action %q: %w", k, err)

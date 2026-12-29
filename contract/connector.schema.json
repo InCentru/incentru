@@ -48,7 +48,8 @@
         18,
         19,
         20,
-        21
+        21,
+        22
       ]
     },
     "host": {
@@ -1634,6 +1635,9 @@
         "makes": {
           "type": "boolean",
           "description": "The action makes something new. Give it only where the key does not say so: one named create or add, or whose name starts with create_, does. Language 21; not for read_only actions."
+        },
+        "parts": {
+          "$ref": "#/$defs/Parts"
         }
       },
       "additionalProperties": false
@@ -1687,6 +1691,28 @@
           "const": false
         }
       ]
+    },
+    "Parts": {
+      "type": "object",
+      "description": "How a list that is longer than one answer is read on. Give it only where the names do not say so: an output next_page goes into an input page, next_cursor into cursor, and more with an input offset skips what was read. Language 22; only for read_only actions.",
+      "properties": {
+        "ask": {
+          "type": "string",
+          "description": "The input that asks for a part."
+        },
+        "first": {
+          "description": "What that input holds for the first part, when it cannot be left out."
+        },
+        "next": {
+          "type": "string",
+          "description": "The output that holds what to put into the input for the next part. It is empty or missing after the last one."
+        }
+      },
+      "required": [
+        "ask",
+        "next"
+      ],
+      "additionalProperties": false
     },
     "Preview": {
       "type": "object",

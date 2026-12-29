@@ -4,6 +4,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -449,7 +450,10 @@ func (o *nodeOps) lookAt(ctx context.Context, e *tasks.Engine, t contract.OwnTas
 	if err != nil {
 		return look, err
 	}
-	names, all := map[string]string{}, d.AllStages() // the titles of the steps so far, by key
+	names, all := map[string]string{}, d.AllStages() // the titles of the tables and of the steps so far, by key
+	for _, tb := range t.Tables {
+		names[tb.Key] = tb.Label
+	}
 	var steps func(list []contract.OwnStep, stages []tasks.Stage) []client.OwnTaskStep
 	steps = func(list []contract.OwnStep, stages []tasks.Stage) []client.OwnTaskStep {
 		out := []client.OwnTaskStep{}
@@ -546,9 +550,21 @@ func (o *nodeOps) lookAtStep(ctx context.Context, t contract.OwnTask, st contrac
 	}
 	// The step it goes through the things of, whose words name their fields.
 	var from tasks.Def
+	field := func(field string) i18n.Msg { return tasks.FieldLabel(from.ActionOf(), st.Each.List, field) }
 	if st.Each != nil {
+		source := cmp.Or(st.Each.Step, st.Each.Table)
+		if tb, ok := t.Table(st.Each.Table); ok {
+			field = func(field string) i18n.Msg {
+				for _, c := range tb.Columns {
+					if c.Key == field {
+						return i18n.V(c.Label)
+					}
+				}
+				return i18n.V(field)
+			}
+		}
 		for _, s := range stages {
-			if s.Key == st.Each.Step {
+			if s.Key == source {
 				from = s.Def
 			}
 		}
@@ -557,15 +573,13 @@ func (o *nodeOps) lookAtStep(ctx context.Context, t contract.OwnTask, st contrac
 			conn = from.Parts[0].Conn.Name
 		}
 		words := texts{lang: lang, module: from.Module()}.fn()
-		for _, m := range tasks.EachWords(*st.Each, i18n.V("“"+names[st.Each.Step]+"”"), conn, func(field string) i18n.Msg {
-			return tasks.FieldLabel(from.ActionOf(), st.Each.List, field)
-		}) {
+		for _, m := range tasks.EachWords(*st.Each, i18n.V("“"+names[source]+"”"), conn, field) {
 			v.Each = append(v.Each, m.In(lang, words))
 		}
 	}
 	for _, k := range keys {
 		if item := st.Input[k].Item; item != "" && st.Each != nil {
-			name := tasks.FieldLabel(from.ActionOf(), st.Each.List, item).In(lang, texts{lang: lang, module: from.Module()}.fn())
+			name := field(item).In(lang, texts{lang: lang, module: from.Module()}.fn())
 			v.Details = append(v.Details, client.TaskDetail{Label: detailLabel(tx, form[k], k), Kind: "from", Says: i18n.T(lang, "“%s” of each one", name)})
 			continue
 		}

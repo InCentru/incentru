@@ -86,7 +86,11 @@ func printThings(w io.Writer, e *tasks.Engine, s *tasks.System) {
 			continue
 		}
 		for _, t := range some {
-			fmt.Fprintf(w, "  ! %d %s: %s: %s\n", t.N, t.Name, tasks.ThingStateMsg(state).English(), thingWhy(t))
+			name := t.Name
+			if t.Row > 0 {
+				name = strings.TrimSpace(fmt.Sprintf("%s (row %d)", name, t.Row))
+			}
+			fmt.Fprintf(w, "  ! %d %s: %s: %s\n", t.N, name, tasks.ThingStateMsg(state).English(), thingWhy(t))
 		}
 		if n > len(some) {
 			fmt.Fprintf(w, "    and %d more\n", n-len(some))
@@ -204,8 +208,8 @@ func tasksUndoThings(ctx context.Context, e *tasks.Engine, r *tasks.Run, outcome
 }
 
 // showInside prints the steps a block runs for each thing.
-func showInside(w io.Writer, all []tasks.Stage, st tasks.Stage, titles map[string]string, indent string) {
+func showInside(w io.Writer, d tasks.Def, st tasks.Stage, titles map[string]string, indent string) {
 	for _, x := range st.Block {
-		showStage(w, all, x, titles, indent)
+		showStage(w, d, x, titles, indent)
 	}
 }

@@ -14,7 +14,7 @@ import (
 
 // Version 2 of an own task's file. Besides what version 1 has, a step can have conditions, a
 // detail can be put together with a text or a formula, a step can work on a list without a system,
-// and several steps can run for each thing in a list.
+// several steps can run for each thing in a list, and a task can read tables (see OwnTable).
 
 // OwnTaskVersion is the newest version of an own task's file. A file without a version is of
 // version 1.
@@ -39,7 +39,10 @@ func (c OwnCondition) Source() OwnValue { return OwnValue{Ask: c.Ask, From: c.Fr
 
 // OwnList is a step that works on a list an earlier step gave, without a system.
 type OwnList struct {
-	Step string `json:"step"`
+	// Step is the step that gave the list, and Table the table of the task it is. One of them is
+	// set, as in OwnEach and OwnIn.
+	Step  string `json:"step,omitempty"`
+	Table string `json:"table,omitempty"`
 	// List is where the list stands, as in OwnEach.
 	List string `json:"list,omitempty"`
 	// Do is one of OwnListWords.
@@ -60,9 +63,10 @@ type OwnList struct {
 
 // OwnIn is a list to look something up in, and the field that has to be the same.
 type OwnIn struct {
-	Step string `json:"step"`
-	List string `json:"list,omitempty"`
-	By   string `json:"by"`
+	Step  string `json:"step,omitempty"`
+	Table string `json:"table,omitempty"`
+	List  string `json:"list,omitempty"`
+	By    string `json:"by"`
 }
 
 // What OwnList.Do can be.
@@ -130,9 +134,10 @@ const PlainThing = "value"
 // Limits on a task of version 2.
 const (
 	MaxOwnSteps2 = 40
-	// MaxOwnThings is the most things in a list, and MaxOwnRun the most in one run.
+	// MaxOwnThings is the most things in a list a step gives, and MaxOwnRun the most all blocks of
+	// one run go through together. A table can have more (MaxOwnRows).
 	MaxOwnThings = 10_000
-	MaxOwnRun    = 50_000
+	MaxOwnRun    = 100_000
 	MaxOwnDepth  = 2
 	MaxOwnFields = 20
 )
@@ -239,6 +244,8 @@ func (s OwnStep) newWord() string {
 		return "list"
 	case s.Each != nil && len(s.Each.Steps) > 0:
 		return "each.steps"
+	case s.Each != nil && s.Each.Table != "":
+		return "each.table"
 	}
 	for _, v := range s.Input {
 		switch {
@@ -261,8 +268,9 @@ type ownSight struct {
 	// item says the step runs for a thing, and depth in how many blocks it is.
 	item  bool
 	depth int
-	// all are the keys of every step so far.
-	all map[string]bool
+	// all are the keys of every table and every step so far, and tables the task's tables.
+	all    map[string]bool
+	tables map[string]OwnTable
 }
 
 func checkOwnSteps2(t OwnTask, inputs map[string]OwnInput) error {
@@ -271,7 +279,14 @@ func checkOwnSteps2(t OwnTask, inputs map[string]OwnInput) error {
 	if n > MaxOwnSteps2 {
 		return fmt.Errorf("a task has at most %d steps, with those in its blocks", MaxOwnSteps2)
 	}
-	return ownSight{t: t, inputs: inputs, before: map[string]OwnStep{}, inside: map[string]OwnStep{}, all: map[string]bool{}}.steps(t.Steps)
+	o := ownSight{t: t, inputs: inputs, before: map[string]OwnStep{}, inside: map[string]OwnStep{}, all: map[string]bool{}, tables: map[string]OwnTable{}}
+	if err := o.checkTables(); err != nil {
+		return err
+	}
+	if err := o.steps(t.Steps); err != nil {
+		return err
+	}
+	return t.checkTablesUsed()
 }
 
 func (o ownSight) steps(steps []OwnStep) error {
@@ -354,7 +369,7 @@ func (o ownSight) block(s OwnStep) error {
 	if o.depth == MaxOwnDepth {
 		return fmt.Errorf("blocks stand at most %d deep in each other", MaxOwnDepth)
 	}
-	if err := o.listOf("each", s.Each.Step, s.Each.List); err != nil {
+	if err := o.listOf("each", s.Each.Step, s.Each.Table, s.Each.List); err != nil {
 		return err
 	}
 	if err := checkOwnWheres(s.Each.Where); err != nil {
@@ -516,8 +531,23 @@ func (o ownSight) gives(key string) error {
 	return nil
 }
 
-// listOf checks the list at the path in what a step gives.
-func (o ownSight) listOf(word, step, path string) error {
+// listOf checks the list at the path in what a step gives, or the table a list is.
+func (o ownSight) listOf(word, step, table, path string) error {
+	if (step == "") == (table == "") {
+		return fmt.Errorf("%s: give either the step or the table the list comes from", word)
+	}
+	if table != "" {
+		if o.depth > 0 {
+			return fmt.Errorf("%s: a step of a block cannot go through a table, which would be read again for each thing: do it before the block", word)
+		}
+		if _, ok := o.tables[table]; !ok {
+			return fmt.Errorf("%s: the task has no table %q", word, table)
+		}
+		if path != "" {
+			return fmt.Errorf("%s: a table is a list itself, so it has no list", word)
+		}
+		return nil
+	}
 	if err := o.gives(step); err != nil {
 		return fmt.Errorf("%s: %w", word, err)
 	}
@@ -583,7 +613,7 @@ func (o ownSight) list(l OwnList) error {
 	if !ok {
 		return fmt.Errorf("list: %q is not something to do: use one of %s", l.Do, strings.Join(OwnListWords, ", "))
 	}
-	if err := o.listOf("list", l.Step, l.List); err != nil {
+	if err := o.listOf("list", l.Step, l.Table, l.List); err != nil {
 		return err
 	}
 	for _, w := range []struct {
@@ -609,8 +639,11 @@ func (o ownSight) list(l OwnList) error {
 		fields = append(fields, l.By)
 	}
 	if l.In != nil {
-		if err := o.listOf("list: in", l.In.Step, l.In.List); err != nil {
+		if err := o.listOf("list: in", l.In.Step, l.In.Table, l.In.List); err != nil {
 			return err
+		}
+		if o.tables[l.In.Table].MayBeEmpty {
+			return fmt.Errorf("list: the table %q may be empty, and then nothing would be found in it: leave out may_be_empty", l.In.Table)
 		}
 		fields = append(fields, l.In.By)
 	}

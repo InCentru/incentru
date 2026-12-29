@@ -202,6 +202,12 @@ func (s *server) listTasks(ctx context.Context, search string) (any, error) {
 		if d.Own != nil && s.picksHidden(d) {
 			runBy = "the user only: it picks by a value hidden from you"
 		}
+		if len(d.Tables) > 0 {
+			t["tables"] = tablesOf(d)
+			if given := d.GivenTables(); len(given) > 0 && runBy == "" {
+				runBy = "the user only: they give the rows of " + strings.Join(given, " and ")
+			}
+		}
 		if runBy != "" {
 			t["run_by"] = runBy
 		}
@@ -211,6 +217,26 @@ func (s *server) listTasks(ctx context.Context, search string) (any, error) {
 		out = append(out, t)
 	}
 	return textResult(compactJSON(map[string]any{"tasks": out}), false), nil
+}
+
+// tablesOf says which tables a task goes through, and where their rows come from.
+func tablesOf(d tasks.Def) []map[string]any {
+	var out []map[string]any
+	for _, t := range d.Tables {
+		columns := make([]string, len(t.Columns))
+		for i, c := range t.Columns {
+			columns[i] = c.Label
+		}
+		from := "the user gives the rows"
+		switch {
+		case t.Source != nil && len(t.Source.Def.Parts) > 0:
+			from = t.Source.Def.Parts[0].Conn.Name + "/" + t.From.Action
+		case t.From != nil && t.From.Result != nil:
+			from = "the last run of the task " + t.From.Result.Task
+		}
+		out = append(out, map[string]any{"table": t.Label, "columns": columns, "from": from})
+	}
+	return out
 }
 
 // manySystems is how many systems have the same task when it is listed once for all of them.
@@ -388,6 +414,10 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		given, _ := args["inputs"].(map[string]any)
 		s.taskNotes(answer, d, nil, given, "job")
 		return answer, nil
+	}
+	if given := d.GivenTables(); len(given) > 0 {
+		return refuse("Not run: only the user can run this task, because they give the rows of " + strings.Join(given, " and ") +
+			", in the incentru app or with `incentru tasks run`. Nothing was read or changed."), nil
 	}
 	if d.Written != nil && args["at"] != nil {
 		return nil, invalid("a job runs at once: the user can save it and have it run on a schedule")
@@ -872,7 +902,7 @@ func carries(p *tasks.Plan) map[string]bool {
 			// A value can come through a list, a text or a formula, so any earlier step counts.
 			out[sys.Stage] = slices.ContainsFunc(p.Systems, func(x *tasks.System) bool {
 				return x.Stage != sys.Stage && (x.Conn != sys.Conn || out[x.Stage]) && sys.TakesFrom(x.Stage)
-			})
+			}) || slices.ContainsFunc(p.Tables, func(t *tasks.PlanTable) bool { return t.Conn != sys.Conn && sys.TakesFrom(t.Key) })
 			continue
 		}
 		for _, g := range sys.Given {
@@ -1160,6 +1190,12 @@ func (s *server) listShown(sys *tasks.System, p *tasks.Plan, conns []local.Conne
 
 // taintedByReads is taintedBy for what a step made from the outputs of earlier ones.
 func (s *server) taintedByReads(p *tasks.Plan, conns []local.Connection, taint **readInfo) {
+	for _, t := range p.Tables {
+		// Its rows are not in the plan: any of them can have a text somebody else wrote.
+		if i := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == t.Conn }); i >= 0 {
+			s.taintedBy(&conns[i], masking.Report{Written: 1}, taint)
+		}
+	}
 	for _, sys := range p.Systems {
 		i := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == sys.Conn })
 		if i < 0 {

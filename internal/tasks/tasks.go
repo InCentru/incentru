@@ -56,12 +56,18 @@ func (c Conn) Module() *contract.Module { return connector.ModuleOf(c.C) }
 // target's own text about a failure.
 type RunFunc func(context.Context, *agentv2.Task) (*agentv2.Result, string)
 
+// PartsFunc is RunFunc for an action that reads a long list: agent.(*Agent).RunLocalParts.
+type PartsFunc func(ctx context.Context, t *agentv2.Task, each func(part []byte) error) (r *agentv2.Result, detail string, streamed bool)
+
 // Config is what an Engine needs.
 type Config struct {
 	// Conns returns the connections tasks may use: those whose connector the owner's locks
 	// leave, without the secret store.
 	Conns func() ([]Conn, error)
 	Run   RunFunc
+	// RunParts, when set, reads the tables of a task from the systems that can give a long list in
+	// parts. Others are read page by page with Run.
+	RunParts PartsFunc
 	// Activity, when set, is told of every call a task makes.
 	Activity func(activity.Entry)
 	// Index, when set, returns the index's searcher, which binds people and records.
@@ -156,8 +162,10 @@ type Def struct {
 	// Own is set on a task a person made. Stages are its steps, whose parts are in Parts too,
 	// File the file it is written in when it was not made in the app, and Problem why it cannot
 	// run here, when it cannot. Problems are those of all its steps, one for each at most.
-	Own      *contract.OwnTask
-	Stages   []Stage
+	Own    *contract.OwnTask
+	Stages []Stage
+	// Tables are what the task reads before its first step.
+	Tables   []TableDef
 	File     string
 	Problem  *i18n.Msg
 	Problems []i18n.Msg

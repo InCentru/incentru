@@ -4,6 +4,7 @@
 package mcp
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -247,11 +248,19 @@ func (s *server) checkTaskIDs(d tasks.Def, only []string, args map[string]any) m
 		}
 		// The things a step runs for can be chosen by their id.
 		for _, w := range st.Each.Where {
+			field := w.Field
+			if t, ok := d.Own.Table(st.Each.Table); ok {
+				for _, c := range t.Columns {
+					if c.Key == w.Field {
+						field = c.SourceName()
+					}
+				}
+			}
 			for _, from := range d.AllStages() {
-				if from.Key != st.Each.Step {
+				if from.Key != cmp.Or(st.Each.Step, st.Each.Table) {
 					continue
 				}
-				if refusal := check(from.Def.Parts, map[string]any{lastKey(w.Field): w.Value}, nil); refusal != nil {
+				if refusal := check(from.Def.Parts, map[string]any{lastKey(field): w.Value}, nil); refusal != nil {
 					return refusal
 				}
 			}

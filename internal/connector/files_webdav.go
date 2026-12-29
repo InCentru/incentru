@@ -88,7 +88,7 @@ func (w *webdavStore) do(ctx context.Context, method, target string, body io.Rea
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
 		resp.Body.Close()
-		return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED, NoSideEffects: method == "PROPFIND",
+		return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED, NoSideEffects: method == "PROPFIND" || method == http.MethodGet,
 			Message: "the WebDAV server refused the user name or password"}
 	case resp.StatusCode == http.StatusNotFound:
 		resp.Body.Close()
@@ -180,6 +180,14 @@ func (w *webdavStore) List(ctx context.Context, dir string) ([]fileEntry, error)
 		out = append(out, e)
 	}
 	return out, nil
+}
+
+func (w *webdavStore) Get(ctx context.Context, p string) (io.ReadCloser, error) {
+	resp, err := w.do(ctx, http.MethodGet, w.at(p, false), nil, -1, nil)
+	if err != nil {
+		return nil, err
+	}
+	return resp.Body, nil
 }
 
 func (w *webdavStore) Put(ctx context.Context, p string, r io.Reader, size int64) error {

@@ -4,6 +4,7 @@
 package tasks
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"strings"
@@ -86,9 +87,9 @@ func withoutHidden(v any) any {
 	return v
 }
 
-// ListThing is the shape of a thing in a list an earlier step gave, or nil.
-func (st Stage) ListThing(step, list string) *Shape {
-	return st.sees.steps[step].thing(splitPath(list))
+// ListThing is the shape of a thing in a list an earlier step gave, or in a table, or nil.
+func (st Stage) ListThing(step, table, list string) *Shape {
+	return st.sees.steps[cmp.Or(step, table)].thing(splitPath(list))
 }
 
 // stage2 is stage for a step of version 2.
@@ -117,9 +118,9 @@ func (b *ownBuild) stage2(s contract.OwnStep, in sees) (Stage, *i18n.Msg) {
 func (b *ownBuild) listStage(st Stage) (Stage, *i18n.Msg) {
 	l := *st.List
 	st.Def = Def{Title: ListTitle(l.Do).English()}
-	item := st.ListThing(l.Step, l.List)
+	item := st.ListThing(l.Step, l.Table, l.List)
 	if item == nil {
-		return st, noListMsg(b, l.Step, l.List)
+		return st, noListMsg(b, cmp.Or(l.Step, l.Table), l.List)
 	}
 	fields := append(append([]string{}, l.Fields...), l.Add...)
 	if l.By != "" {
@@ -133,8 +134,8 @@ func (b *ownBuild) listStage(st Stage) (Stage, *i18n.Msg) {
 	}
 	var in *Shape
 	if l.In != nil {
-		if in = st.ListThing(l.In.Step, l.In.List); in == nil {
-			return st, noListMsg(b, l.In.Step, l.In.List)
+		if in = st.ListThing(l.In.Step, l.In.Table, l.In.List); in == nil {
+			return st, noListMsg(b, cmp.Or(l.In.Step, l.In.Table), l.In.List)
 		}
 		if problem := hasFields(in, []string{l.In.By}); problem != nil {
 			return st, problem
@@ -172,6 +173,9 @@ func (b *ownBuild) built(step string) *Stage {
 func (b *ownBuild) nameOf(step string) i18n.Msg {
 	if x := b.built(step); x != nil && x.Def.Title != "" {
 		return i18n.M(x.Def.Title)
+	}
+	if t, ok := b.t.Table(step); ok {
+		return i18n.V(t.Label)
 	}
 	return i18n.V(step)
 }
