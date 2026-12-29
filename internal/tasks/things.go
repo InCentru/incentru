@@ -26,8 +26,10 @@ type Things struct {
 	// Of is how many things the list has, and Counts how many of them are in each state.
 	Of int `json:"of"`
 	// NotPicked is how many more there are that the person did not choose.
-	NotPicked int            `json:"not_picked,omitempty"`
-	Counts    map[string]int `json:"counts,omitempty"`
+	NotPicked int `json:"not_picked,omitempty"`
+	// Same is how many more there are that are as they were the last time.
+	Same   int            `json:"same,omitempty"`
+	Counts map[string]int `json:"counts,omitempty"`
 	// Changes is how many changes will be made, or were, and Conns the connections they are in.
 	Changes int      `json:"changes,omitempty"`
 	Conns   []string `json:"conns,omitempty"`
@@ -62,6 +64,10 @@ type Thing struct {
 	Why  *i18n.Msg `json:"why,omitempty"`
 	Text string    `json:"text,omitempty"`
 	Undo string    `json:"undo,omitempty"`
+	// Same is the number of the thing it is the same as, so that it was not done itself, and Unmet
+	// says it was left out by the conditions of the steps alone.
+	Same  int  `json:"same,omitempty"`
+	Unmet bool `json:"unmet,omitempty"`
 	// Changes is how many changes it makes, or made.
 	Changes int `json:"changes,omitempty"`
 	// Kinds are those changes by their kind.
@@ -179,6 +185,9 @@ func (b *Things) Words() []i18n.Msg {
 			out = append(out, i18n.F("%s: %s", ThingStateMsg(s), i18n.V(plainText(float64(n)))))
 		}
 	}
+	if b.Same > 0 {
+		out = append(out, sameMsg(b.Same))
+	}
 	if b.NotPicked > 0 {
 		out = append(out, i18n.F("Not chosen: %s", i18n.V(plainText(float64(b.NotPicked)))))
 	}
@@ -207,6 +216,11 @@ var plainWhys = []string{"There is nothing for %s.", "There are several values o
 
 // PlainWhy says a reason a thing was not done holds only names of systems, actions and details.
 func PlainWhy(m i18n.Msg) bool { return slices.Contains(plainWhys, m.Key) }
+
+// unmet says every step that is left out is so by its own conditions.
+func (p *Plan) unmet() bool {
+	return !slices.ContainsFunc(p.Systems, func(s *System) bool { return s.Off || s.LeftOut != nil && !s.unmet })
+}
 
 // Blocks are the systems of the plan that are blocks.
 func (p *Plan) Blocks() []*System {

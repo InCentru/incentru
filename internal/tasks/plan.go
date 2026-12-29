@@ -109,6 +109,8 @@ type Plan struct {
 	ByCarry bool `json:"by_carry,omitempty"`
 	// Version2 says the plan is of a task of version 2 (contract.OwnTaskVersion).
 	Version2 bool `json:"version2,omitempty"`
+	// File stands for what the task's file said when the plan was made: see fileSum.
+	File string `json:"file,omitempty"`
 	// Uses are the actions the plan may run, and Needs whose OK its changes wait for, one entry for
 	// each set of people: see package rules.
 	Uses  []Use        `json:"uses"`
@@ -208,7 +210,9 @@ type System struct {
 	// sampled are the details as they were worked out for a sample.
 	sampled map[string]any
 	// unmet says a condition left the step out, and gives what a block gave, once it was needed.
-	unmet  bool
+	unmet bool
+	// seen are the rows of a block that takes only the changed ones.
+	seen   *blockSeen
 	gives  *both
 	copied *both
 
@@ -628,7 +632,11 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 		d.Title = WrittenTitle
 	}
 	searcher := from.searcher
-	p := &Plan{ID: newID(), Uses: uses, Needs: needs, store: e.cfg.Store, Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
+	file := ""
+	if d.Own != nil && d.Version2() {
+		file = fileSum(d.Own)
+	}
+	p := &Plan{File: file, ID: newID(), Uses: uses, Needs: needs, store: e.cfg.Store, Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
 		req: req, prepare: prepare, seen: req.Seen, carry: req.Carry, worked: req.Worked, Version2: d.Version2(), BySeen: req.Seen != nil, ByCarry: req.Carry != nil, form: d.Inputs, changing: d.Version2() && d.Changes(),
 		Person: from.person, open: newOpenTables(nil)}
 	for _, in := range d.Inputs {

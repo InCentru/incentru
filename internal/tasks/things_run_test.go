@@ -266,3 +266,14 @@ func TestTheSameChecksGiveTheSameBinding(t *testing.T) {
 		w.rows, w.groups = manyRows(3), map[string]*team{}
 	}
 }
+
+func TestABlockThatReadsAfterAChangeRuns(t *testing.T) {
+	w := newTeams(row("a", "x"))
+	e, _, _ := w.with(t, `{"key":"make","system":"dir","action":"create","input":{"name":{"always":"n"}}},`+rowsStep+`,`+
+		strings.Replace(forEach("look", "rows", "rows", `{"key":"find","system":"dir","action":"search","input":{"name":{"item":"name"}}}`),
+			`"key":"look"`, `"key":"look","if":[{"from":{"step":"make","value":"id"},"is":"not_empty"}]`, 1))
+	r := startPlan(t, e, planOwnTask(t, e, "x", Request{}))
+	if s := r.Plan.Systems[2]; r.State != RunDone || s.Things == nil || s.Things.Of != 1 {
+		t.Errorf("%s: %+v", r.State, s)
+	}
+}

@@ -154,6 +154,7 @@ func (p *Plan) countsOf() Counts {
 // Settled keeps the counts of a plan that was started, or that had nothing to change: Start calls
 // it, and whoever ends at a plan with nothing to change does.
 func (e *Engine) Settled(p *Plan, by By) {
+	e.keepSeen(p)
 	if e.cfg.Store == nil || p.Report || strings.HasPrefix(p.Task, PrefixWritten) {
 		return
 	}

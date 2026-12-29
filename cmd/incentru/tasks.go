@@ -747,7 +747,7 @@ func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request
 		}
 	}
 	if out != nil {
-		if err := saveThings(e, r, out); err != nil {
+		if err := saveThings(ctx, e, r, out); err != nil {
 			return complain(stderr, 1, "the result could not be saved: %v", err)
 		}
 		saved = true

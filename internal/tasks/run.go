@@ -581,6 +581,7 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 	if r.Plan.HasBlock() {
 		e.cfg.Store.clearStop(r.ID)
 	}
+	e.keepSeen(r.Plan)
 	if err := e.save(r); err != nil {
 		e.cfg.Log.Warn("a task run could not be saved", "run", r.ID, "err", err)
 	}
