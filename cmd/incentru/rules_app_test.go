@@ -8,8 +8,10 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -245,5 +247,77 @@ func TestWhoTheAppIsFor(t *testing.T) {
 	ops := &nodeOps{directory: t.TempDir(), explicitDir: true, log: quietLog()}
 	if _, got := ops.Who(theirs("another")); got != (client.Rights{}) {
 		t.Errorf("without rules: %+v", got)
+	}
+}
+
+func TestTwoPairedAppsEachGetTheirOwn(t *testing.T) {
+	env, directory := startIndexedDemo(t)
+	ops := &nodeOps{directory: directory, explicitDir: true, getenv: func(name string) string { return env[name] }, log: quietLog()}
+	conns, err := ops.Connections(t.Context())
+	if err != nil || len(conns) < 2 {
+		t.Fatalf("%d systems: %v", len(conns), err)
+	}
+	side, err := pairing.OpenServer(t.TempDir(), "office")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := client.Start(client.Config{Ops: ops, Log: quietLog(), StateDir: t.TempDir(), Pair: side, PairListen: "127.0.0.1:0", ServerName: "Office"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { defer close(done); _ = s.Serve(ctx) }()
+	t.Cleanup(func() { cancel(); <-done })
+	address := s.PairAddress().(*net.TCPAddr).String()
+
+	// app pairs an app and returns its key's fingerprint and what asks the server for the systems.
+	app := func(name string) (string, func() (int, string)) {
+		t.Helper()
+		id, err := pairing.LoadIdentity(filepath.Join(t.TempDir(), "app.pem"), name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		code, _, err := side.NewCode("")
+		if err != nil {
+			t.Fatal(err)
+		}
+		server, err := pairing.Pair(t.Context(), id, name, address, code, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := &http.Client{Transport: pairing.Transport(id, server.Fingerprint, nil), Timeout: 10 * time.Second}
+		t.Cleanup(c.CloseIdleConnections)
+		return id.Fingerprint, func() (int, string) {
+			t.Helper()
+			res, err := c.Get("https://" + address + "/api/connections")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer res.Body.Close()
+			b, _ := io.ReadAll(res.Body)
+			return res.StatusCode, string(b)
+		}
+	}
+	priyas, priya := app("Priya's laptop")
+	tomass, tomas := app("Tomas's laptop")
+	_, another := app("Another laptop")
+	for name, ask := range map[string]func() (int, string){"priya": priya, "another": another} {
+		if code, got := ask(); code != 200 || !strings.Contains(got, conns[0].Name) || !strings.Contains(got, conns[1].Name) {
+			t.Errorf("%s without rules: %d %s", name, code, got)
+		}
+	}
+
+	signRulesFor(t, directory, 1, []contract.RulePerson{{ID: "priya", Name: "Priya Nair", Apps: []string{priyas}}, {ID: "tomas", Name: "Tomas Berg", Apps: []string{tomass}}},
+		contract.Rule{Who: contract.RuleWho{Person: "priya"}, System: conns[0].Name, Level: contract.LevelLook},
+		contract.Rule{Who: contract.RuleWho{Person: "tomas"}, System: conns[1].Name, Level: contract.LevelLook})
+	if code, got := priya(); code != 200 || !strings.Contains(got, conns[0].Name) || strings.Contains(got, conns[1].Name) {
+		t.Errorf("priya: %d %s", code, got)
+	}
+	if code, got := tomas(); code != 200 || !strings.Contains(got, conns[1].Name) || strings.Contains(got, conns[0].Name) {
+		t.Errorf("tomas: %d %s", code, got)
+	}
+	if code, got := another(); code != http.StatusForbidden || strings.Contains(got, conns[0].Name) || strings.Contains(got, conns[1].Name) {
+		t.Errorf("an app the rules don't name: %d %s", code, got)
 	}
 }

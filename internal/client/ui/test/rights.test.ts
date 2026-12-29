@@ -60,6 +60,14 @@ test("somebody who doesn't manage incentru is not offered what only a manager ma
   expect(asked).not.toContain("/api/demo");
 });
 
+test("Home offers only what they may do", async () => {
+  await open("#home", hers);
+  for (const href of ["#copy", "#connect", "#start"]) expect(document.querySelector(`a[href="${href}"]`), href).toBeNull();
+  expect(document.querySelector('a[href^="#task/"]')).not.toBeNull();
+  await open("#home", { ...hers, here: true });
+  expect(document.querySelector('a[href="#copy"]')).not.toBeNull();
+});
+
 test("a screen for managers says so to anybody else", async () => {
   await open("#privacy", hers);
   expect(document.body.textContent).toContain("Only the people who look after incentru can do this.");

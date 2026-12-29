@@ -295,7 +295,7 @@
   {:else if view.today}
     <p class="today">{view.today} <a href="#activity">{t("See activity")}</a></p>
   {/if}
-  {#if view.unfinished}<p class="today"><a href="#start">{t("Finish setup")}</a></p>{/if}
+  {#if view.unfinished && manages()}<p class="today"><a href="#start">{t("Finish setup")}</a></p>{/if}
 {/if}
 
 <style>

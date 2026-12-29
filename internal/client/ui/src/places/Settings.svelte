@@ -8,7 +8,7 @@
   import { languages, t } from "../lib/i18n";
   import { app, overview, refreshOverview, setPaused, toast } from "../lib/store.svelte";
   import { keysOf } from "../lib/shortcuts";
-  import { manages, viewing } from "../lib/target.svelte";
+  import { keeps, manages, viewing } from "../lib/target.svelte";
   import { ask, install, update as shared } from "../lib/update.svelte";
   import type { ShortcutsView } from "../lib/types";
   import Button from "../parts/Button.svelte";
@@ -47,7 +47,7 @@
   onMount(async () => {
     void refreshOverview().catch(() => undefined);
     if (!manages()) {
-      const [me, s] = await Promise.all([quiet(get<{ language: string }>("/api/me")), quiet(get<ShortcutsView>("/api/machine/shortcuts"))]);
+      const [me, s] = await Promise.all([quiet(get<{ language: string }>("/api/me")), keeps() ? quiet(get<ShortcutsView>("/api/machine/shortcuts")) : undefined]);
       language = me?.language || "";
       shortcuts = s;
       return;
