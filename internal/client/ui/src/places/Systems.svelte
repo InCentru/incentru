@@ -23,6 +23,8 @@
   import Mark from "../parts/Mark.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Section from "../parts/Section.svelte";
+  import UpdateAll from "../parts/UpdateAll.svelte";
+  import { lookForUpdates } from "../lib/updateall.svelte";
   import { cards, FEW, folds, type SystemCard } from "./systems";
 
   interface Demo {
@@ -59,6 +61,7 @@
     learnRights().catch(() => {}).then(() => {
       if (!manages()) return;
       load("health", "/api/health");
+      void lookForUpdates();
       get<Demo>("/api/demo").then((d) => (demo = d), () => (demo = null));
     });
   }
@@ -153,6 +156,8 @@
 {#each new Set([errors.connections, errors.health, errors.index].filter((e) => e !== undefined)) as text (text)}
   <ErrorBox {text} />
 {/each}
+
+{#if answers().connections?.length}<UpdateAll connected />{/if}
 
 {#if answers().connections?.length === 0 && !manages()}
   <Empty icon="plug" title={t("No system yet")}><p>{t("The people who look after incentru have not given you a system yet.")}</p></Empty>

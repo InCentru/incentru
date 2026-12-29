@@ -4,6 +4,17 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Update everything.** When integrations have a newer version, one button updates all of them. It is in **Add a system**,
+  in **Settings**, **Updates**, in **Find or do**, and in **Systems** when a connected system uses one of them.
+  - They are updated one after another while you go on working. One that fails doesn't stop the others, and says why.
+  - Then every connected system whose integration changed is tested once, so you see at once if one stopped working.
+  - `incentru integrations update --all` now updates everything `incentru integrations update` lists, also the
+    integrations that ship with incentru.
+- **The newer integration wins.** When incentru brings a newer version of an integration than the one you installed, it uses
+  the newer one. Before, the installed one was always used. A version you asked for by its number
+  (`incentru integrations install <key>@<version>`) stays until you choose another; if you did that with an earlier version
+  of incentru, do it once more. A withdrawn version no longer takes the place of the one that ships with incentru. See
+  [Which version is used](docs/integrations.md#which-version-is-used).
 - **The app opens sooner.** It loads Tasks first and its other pages while the window is idle, or when you open them. A
   window that was open while incentru was updated loads again by itself when it needs to, on the page you opened. It asks
   first when you started something that is not saved.

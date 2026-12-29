@@ -380,6 +380,11 @@ type nodeOps struct {
 	checkUpsMu sync.Mutex
 	checkUps   map[string]*checkUpRun
 
+	// installMu is held while an integration is installed or removed, and updates is the run that
+	// updates all of them.
+	installMu sync.Mutex
+	updates   integrationUpdates
+
 	mu     sync.Mutex
 	tested map[string]time.Time         // when each connection was last tested
 	tests  map[string]client.TestResult // each connection's last test, while the Client runs

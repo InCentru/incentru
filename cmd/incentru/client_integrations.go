@@ -9,8 +9,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,7 +21,6 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/marketplace"
-	"github.com/InCentru/incentru/internal/update"
 )
 
 // integrationsNote says what picks up a change of integrations.
@@ -82,7 +83,8 @@ func (o *nodeOps) Integrations(ctx context.Context, refresh bool) (client.Integr
 		}
 		m := connector.ModuleOf(in.Connector)
 		v.Entries = append(v.Entries, client.IntegrationEntry{Key: key, Name: m.Name, Category: m.Category,
-			Description: m.T(i18n.From(ctx), m.Description), Publisher: m.Publisher, Installed: in.Version, Source: in.Source})
+			Description: m.T(i18n.From(ctx), m.Description), Publisher: m.Publisher, Installed: in.Version, Source: in.Source,
+			Current: standing(ix, key, installed, bundled).Current})
 	}
 	for _, err := range errs {
 		var le *integrations.LoadError
@@ -125,43 +127,41 @@ func integrationEntry(ix *marketplace.Index, e *marketplace.IndexEntry, installe
 		}
 		out.Releases = append(out.Releases, ir)
 	}
-	current := ""
-	if b, ok := bundled.Get(e.Key); ok {
-		out.Bundled = b.Manifest().Version
-		current = out.Bundled
-	}
+	s := standing(ix, e.Key, installed, bundled)
+	out.Bundled, out.Installed, out.Current = s.Bundled, s.Installed, s.Current
 	if in, ok := installed[e.Key]; ok {
-		out.Installed, out.Source = in.Version, in.Source
-		current = in.Version
-		if in.Source != connector.SourceMarketplace {
-			current = "" // installed from a folder: nothing to offer over it
-		}
-		if _, ir, ok := ix.Find(e.Key, in.Version); ok && ir.Withdrawn != nil {
-			out.Withdrawn = ir.Withdrawn.Reason
-		}
+		out.Source = in.Source
 	}
-	if current != "" && update.Newer(out.Latest, current) {
-		out.Update = out.Latest
-	}
+	out.Update, out.Withdrawn, out.Chosen, out.Why = s.Offered, s.Withdrawn, s.Chosen, whyUsed(lang, s)
 	return out
+}
+
+// whyUsed says in a sentence which version of an integration is used and why, or nothing when
+// there was nothing to choose between.
+func whyUsed(lang string, s integrations.Standing) string {
+	switch {
+	case s.Dev:
+	case s.ShipsUsed && s.SetAside != "":
+		return i18n.T(lang, "Version %s, which comes with incentru, is used. Version %s was withdrawn by its maker: %s", s.Bundled, s.Installed, s.SetAside)
+	case s.ShipsUsed && s.Installed != "":
+		return i18n.T(lang, "Version %s, which comes with incentru, is used, because it is newer than version %s from the marketplace.", s.Bundled, s.Installed)
+	case s.Chosen:
+		return i18n.T(lang, "Version %s is used because it was chosen by its number. It stays until you update it.", s.Current)
+	case s.Why == integrations.WhyNewer:
+		return i18n.T(lang, "Version %s from the marketplace is used, because it is newer than version %s, which comes with incentru.", s.Installed, s.Bundled)
+	}
+	return ""
 }
 
 func (o *nodeOps) InstallIntegration(ctx context.Context, key, version string) (client.IntegrationResult, error) {
 	if !integrations.ValidKey(key) {
 		return client.IntegrationResult{}, client.Problemf(http.StatusBadRequest, "%q is not a known integration.", key)
 	}
+	o.installMu.Lock()
 	res, err := integrations.Install(ctx, marketSource(o.directory, o.getenv), integrations.Dir(o.directory), key, version)
+	o.installMu.Unlock()
 	if err != nil {
-		msg := installFailed
-		switch {
-		case errors.Is(err, integrations.ErrUnreachable):
-			msg = installUnreachable
-		case errors.Is(err, integrations.ErrNotVerified):
-			msg = installNotVerified
-		case errors.Is(err, integrations.ErrNeedsNewer):
-			msg = installNeedsNewer
-		}
-		return client.IntegrationResult{}, &client.Problem{Status: http.StatusConflict, Message: i18n.Tc(ctx, msg), Detail: err.Error()}
+		return client.IntegrationResult{}, &client.Problem{Status: http.StatusConflict, Message: i18n.Tc(ctx, installProblem(err)), Detail: err.Error()}
 	}
 	name := firstNonEmpty(res.Name, key)
 	msg := i18n.Tc(ctx, "%s is installed and checked.", name) + " " + i18n.Tc(ctx, integrationsNote)
@@ -172,6 +172,19 @@ func (o *nodeOps) InstallIntegration(ctx context.Context, key, version string) (
 		msg += " " + sentence(res.Note)
 	}
 	return client.IntegrationResult{Result: res, Message: msg}, nil
+}
+
+// installProblem is why an install failed, in words for the app.
+func installProblem(err error) string {
+	switch {
+	case errors.Is(err, integrations.ErrUnreachable):
+		return installUnreachable
+	case errors.Is(err, integrations.ErrNotVerified):
+		return installNotVerified
+	case errors.Is(err, integrations.ErrNeedsNewer):
+		return installNeedsNewer
+	}
+	return installFailed
 }
 
 func (o *nodeOps) IntegrationLogo(_ context.Context, key string) ([]byte, error) {
@@ -192,7 +205,8 @@ func (o *nodeOps) RemoveIntegration(ctx context.Context, key string) (client.Int
 	if !ok {
 		return client.IntegrationResult{}, client.Problemf(http.StatusNotFound, "%s is not installed.", key)
 	}
-	b, ships := connector.Builtin().Get(key)
+	bundled := connector.Builtin()
+	b, ships := bundled.Get(key)
 	if !ships {
 		_, data, err := o.open()
 		if err != nil {
@@ -210,17 +224,22 @@ func (o *nodeOps) RemoveIntegration(ctx context.Context, key string) (client.Int
 		}
 	}
 	name := key
-	if l, _ := installedByKey(o.directory); l[key].Connector != nil {
-		if m := connector.ModuleOf(l[key].Connector); m != nil {
+	installed, _ := installedByKey(o.directory)
+	if installed[key].Connector != nil {
+		if m := connector.ModuleOf(installed[key].Connector); m != nil {
 			name = firstNonEmpty(m.Name, key)
 		}
 	}
-	if err := integrations.Remove(dir, key); err != nil {
+	unused := standing(keptIndex(o.directory), key, installed, bundled).ShipsUsed
+	o.installMu.Lock()
+	err := integrations.Remove(dir, key)
+	o.installMu.Unlock()
+	if err != nil {
 		return client.IntegrationResult{}, err
 	}
 	res := client.IntegrationResult{Result: integrations.Result{Key: key, Previous: in.Version}}
 	res.Message = i18n.Tc(ctx, "%s is removed.", name) + " " + i18n.Tc(ctx, integrationsNote)
-	if ships && in.Source == connector.SourceMarketplace {
+	if ships && in.Source == connector.SourceMarketplace && !unused {
 		res.Replaces = b.Manifest().Version
 		res.Message = i18n.Tc(ctx, "%s %s is removed, and the version that comes with incentru (%s) is used again.",
 			name, in.Version, b.Manifest().Version) + " " + i18n.Tc(ctx, integrationsNote)
@@ -233,9 +252,13 @@ func (o *nodeOps) RemoveIntegration(ctx context.Context, key string) (client.Int
 // release with the same version and digest in the index kept on this machine. It reads what is
 // installed and the kept index once.
 func releases(directory string, getenv func(string) string) func(key string) *marketplace.Release {
-	installed, _ := installedByKey(directory)
+	all, _ := installedByKey(directory)
 	ix, _ := marketSource(directory, getenv).Cached()
 	bundled := connector.Builtin()
+	installed := map[string]integrations.Installed{}
+	for _, in := range usedHere(directory, slices.Collect(maps.Values(all)), bundled) {
+		installed[in.Key] = in
+	}
 	return func(key string) *marketplace.Release {
 		if in, ok := installed[key]; ok {
 			return in.Release

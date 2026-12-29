@@ -20,6 +20,7 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/marketplace"
 	"github.com/InCentru/incentru/internal/named"
+	"github.com/InCentru/incentru/internal/update"
 )
 
 // Result says what an install did.
@@ -30,8 +31,12 @@ type Result struct {
 	// Previous is the version installed before, if any.
 	Previous string `json:"previous,omitempty"`
 	// Replaces is the version of the copy that ships with incentru, when the integration takes
-	// its place.
+	// its place, and Behind is that version when the copy that ships stays in use, being newer.
 	Replaces string `json:"replaces,omitempty"`
+	Behind   string `json:"behind,omitempty"`
+	// Chosen is true when the version was asked for by its number, so it stays until another is
+	// chosen.
+	Chosen bool `json:"chosen,omitempty"`
 	// KeyID is the marketplace key that signed the release.
 	KeyID string `json:"key_id,omitempty"`
 	// Unchanged is true when that release was already installed.
@@ -42,27 +47,49 @@ type Result struct {
 
 // Install installs the release of key at version from the marketplace into dir, or with no
 // version the newest one it can. The release must be signed by a trusted key and its bundle
-// must match it; nothing is written otherwise.
+// must match it; nothing is written otherwise. A version given is one somebody asked for by its
+// number: it stays until another is chosen.
 func Install(ctx context.Context, src *Source, dir, key, version string) (Result, error) {
+	return Restore(ctx, src, dir, key, version, version != "")
+}
+
+// Restore is Install for a version that comes from a record of another machine, not from
+// somebody's choice now: chosen says whether it was asked for by its number there.
+func Restore(ctx context.Context, src *Source, dir, key, version string, chosen bool) (Result, error) {
 	ix, state, err := src.Index(ctx)
 	if err != nil {
 		return Result{}, err
 	}
+	res, err := installFrom(ctx, src, ix, dir, key, version, chosen)
+	if err == nil && res.Note == "" && !res.Unchanged && state.Problem != "" {
+		res.Note = "the marketplace index kept on this machine was used: " + state.Problem
+	}
+	return res, err
+}
+
+// InstallNewest installs the newest release of key it can, as Install does, by an index src has
+// read already. Several updates then read it once.
+func InstallNewest(ctx context.Context, src *Source, ix *marketplace.Index, dir, key string) (Result, error) {
+	return installFrom(ctx, src, ix, dir, key, "", false)
+}
+
+func installFrom(ctx context.Context, src *Source, ix *marketplace.Index, dir, key, version string, chosen bool) (Result, error) {
 	r, ir, note, err := Pick(ix, key, version)
 	if err != nil {
 		return Result{}, err
 	}
 	if res, done, err := installed(dir, r, src.Keys); done || err != nil {
+		if err == nil {
+			err = setChosen(dir, key, chosen)
+			res.Chosen = chosen
+		}
 		return res, err
 	}
 	fsys, err := src.Bundle(ctx, ir, r)
 	if err != nil {
 		return Result{}, err
 	}
-	res, err := installRelease(dir, r, ir.Release, ir.Signature, fsys, src.URL)
-	if note == "" && state.Problem != "" {
-		note = "the marketplace index kept on this machine was used: " + state.Problem
-	}
+	res, err := installRelease(dir, r, ir.Release, ir.Signature, fsys, src.URL, chosen)
 	res.Note = note
 	return res, err
 }
@@ -110,7 +137,7 @@ func InstallFile(dir, bundlePath string, keys map[string]ed25519.PublicKey, ix *
 	var sig marketplace.Signature
 	_ = json.Unmarshal(sigBytes, &sig) // VerifyRelease read it
 	abs, _ := filepath.Abs(bundlePath)
-	return installRelease(dir, r, doc, sig, fsys, abs)
+	return installRelease(dir, r, doc, sig, fsys, abs, false)
 }
 
 // installed checks what is installed under r's key: one installed from a folder is refused, and
@@ -134,7 +161,7 @@ func installed(dir string, r *marketplace.Release, keys map[string]ed25519.Publi
 
 // installRelease writes a release's module, whose files fsys holds and match r, after checking
 // it meets the contract and is the module r describes.
-func installRelease(dir string, r *marketplace.Release, doc json.RawMessage, sig marketplace.Signature, fsys fs.FS, from string) (Result, error) {
+func installRelease(dir string, r *marketplace.Release, doc json.RawMessage, sig marketplace.Signature, fsys fs.FS, from string, chosen bool) (Result, error) {
 	problems := connector.Released(connector.CheckModule(fsys))
 	if connector.Failed(problems) {
 		var msgs []string
@@ -157,15 +184,19 @@ func installRelease(dir string, r *marketplace.Release, doc json.RawMessage, sig
 	for _, f := range r.Files {
 		files = append(files, f.Path)
 	}
-	res := Result{Key: r.Key, Name: r.Name, Version: r.Version, KeyID: sig.KeyID}
+	res := Result{Key: r.Key, Name: r.Name, Version: r.Version, KeyID: sig.KeyID, Chosen: chosen}
 	if prev, ok := Read(dir, r.Key); ok {
 		res.Previous = prev.Version
 	}
 	if b, ok := connector.Builtin().Get(r.Key); ok {
-		res.Replaces = b.Manifest().Version
+		if v := b.Manifest().Version; !chosen && update.Newer(v, r.Version) {
+			res.Behind = v
+		} else {
+			res.Replaces = v
+		}
 	}
 	in := Installation{Source: connector.SourceMarketplace, From: from, Version: r.Version,
-		Installed: time.Now().UTC().Truncate(time.Second), Digest: Digest(c),
+		Installed: time.Now().UTC().Truncate(time.Second), Chosen: chosen, Digest: Digest(c),
 		Release: compact.Bytes(), Signature: &sig}
 	if err := write(dir, r.Key, fsys, files, in); err != nil {
 		return Result{}, err

@@ -41,7 +41,8 @@ on the local network, with its name. On a server that joined InCentru Cloud, upd
 - **Update incentru:** the files come from github.com.
 - **Open the page to add a system or a system's own page, or install or update an integration:** the
   marketplace's list and the integration come from github.com. Opening a page fetches the list only when
-  the one kept on your computer is more than a day old.
+  the one kept on your computer is more than a day old. **Systems**, **Settings** and **Find or do** fetch it the
+  same way, to say what can be updated, unless **Check for updates automatically** is off.
 - **Add a system by its web address:** that website, and the one it sends visitors to.
 - **Add a mailbox by its email address:** for a provider incentru doesn't know, the name servers of the
   address's domain and the settings page mail programs look for at that domain and at its mail provider.
