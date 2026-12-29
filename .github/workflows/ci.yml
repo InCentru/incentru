@@ -321,6 +321,8 @@ jobs:
           done
           echo "INCENTRU_TEST_AD={\"ldaps\":\"ldaps://localhost:10636\",\"ldap\":\"ldap://localhost:10389\",\"ca\":\"$dir/ca.pem\",\"password\":\"Test-Admin-Pass1\"}" >> "$GITHUB_ENV"
       - run: go test -count=1 -run 'Against|Through' -v ./internal/connector/
+      # The example scripts that need a database, and one of them as a routine for five nights.
+      - run: go test -count=1 -run 'TestNightlySync|TestScriptExamples' -v ./cmd/incentru
 
   # The Client's own sources: types, tests, and that the build committed in web/app is theirs.
   client:

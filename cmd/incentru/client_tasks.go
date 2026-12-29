@@ -358,6 +358,10 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 	lang := i18n.From(ctx)
 	t := texts{lang, d.Module(), d.Own != nil}
 	f := client.TaskForm{TaskSummary: taskSummary(ctx, d), Inputs: []client.TaskInput{}, StepsBySystem: []client.TaskFormSystem{}, Choose: d.Job != nil}
+	f.Tables, f.Through = taskTables(ctx, d), d.HasBlock()
+	if f.Through {
+		f.FailedLast = e.FailedLast(id)
+	}
 	for _, l := range d.Lists() {
 		f.Lists = append(f.Lists, client.TaskList{ID: l[0], System: l[1]})
 	}
@@ -510,6 +514,12 @@ func (o *nodeOps) PreviewTask(ctx context.Context, id string, req client.TaskReq
 		each = append(each, tasks.Each{Person: x.Person, Systems: x.Systems})
 	}
 	in := tasks.Request{Inputs: req.Inputs, Steps: req.Steps, Systems: req.Systems, Each: each, Only: only, Client: o.clientName(req.Client)}
+	if in.Tables, err = rowsFor(ctx, e, id, req.Tables); err != nil {
+		return client.TaskPlan{}, taskProblem(ctx, err)
+	}
+	if req.Pick != nil && (req.Pick.First > 0 || req.Pick.FailedLast) {
+		in.Pick = &tasks.Choice{First: req.Pick.First, FailedLast: req.Pick.FailedLast}
+	}
 	if d, err := e.Def(ctx, id); err == nil && d.HasBlock() {
 		return o.startCheck(ctx, e, id, in)
 	}

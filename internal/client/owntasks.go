@@ -86,8 +86,22 @@ type OwnTaskLook struct {
 	Systems   []OwnTaskSystem   `json:"systems"`
 	Questions []OwnTaskQuestion `json:"questions"`
 	Steps     []OwnTaskStep     `json:"steps"`
+	// Tables are what it reads before its first step, Stops say when it stops because it would change
+	// too much, and Result are the columns of the table of what it did.
+	Tables []OwnTaskTable `json:"tables,omitempty"`
+	Stops  []string       `json:"stops,omitempty"`
+	Result []string       `json:"result,omitempty"`
 	// Problem says why it cannot be added as it is.
 	Problem string `json:"problem,omitempty"`
+}
+
+// OwnTaskTable is a table the task reads. From says where, or is empty when the person gives its rows, and
+// Details what the action there is given.
+type OwnTaskTable struct {
+	Label   string       `json:"label"`
+	From    string       `json:"from,omitempty"`
+	Details []TaskDetail `json:"details,omitempty"`
+	Columns []string     `json:"columns"`
 }
 
 // OwnTaskSystem is a system the task needs: one of the integration.

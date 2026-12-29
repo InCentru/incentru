@@ -38,12 +38,17 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
     routine you already have without a rule asks each time.
   - `incentru tasks run --yes` doesn't go over a rule. Add `--over-brake` for that.
   - A routine whose list came out empty fails and says so, and changes nothing.
+  - When a routine stopped and a newer run of the same task went through, the stopped one no longer waits for your OK.
 - **A task can take only the rows that are new or changed** since it last ran, with `"only": "changed"`. What failed comes
   again.
 - **A routine can save or email what its task did**, as a CSV or Excel file with a row for each thing. Values AI tools don't
   get are replaced by stand-ins, unless you choose to send them as they are.
   - A task can name the [columns of its result](docs/tasks.md#the-result-as-a-table).
+  - `incentru tasks run --save` also saves the result of a task that only looks things up.
+  - An email address from a column of the rows you give, such as `Email`, can be looked up in every system.
 - **A table's column can hold several values**, such as the members of a group in one cell (`"type": "list"`).
+- **Two more [example scripts](examples/scripts/README.md) have their task**: look up addresses in three systems, and keep
+  the directory as a staff table in a database has it, every night, with a limit on what it turns off.
 - **An AI tool can try a task with a few made-up rows** and `dry_run`, to see how the columns are read. Only you run it with
   the real file.
 - A step that only reads, goes through a list and has a condition on an earlier change now runs. It used to say that the task

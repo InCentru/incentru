@@ -322,7 +322,7 @@ func (b *ownBuild) worked(st Stage, in contract.TaskInput, v contract.OwnValue) 
 	if from == nil || from.Mine || slices.Equal(st.Def.Systems(), []string{from.Conn.Name}) {
 		return nil
 	}
-	if in.Type != index.KindPerson || !strings.Contains(strings.ToLower(lastOf(from.Path)), "mail") {
+	if in.Type != index.KindPerson || !strings.Contains(strings.ToLower(cmp.Or(from.Given, lastOf(from.Path))), "mail") {
 		if from.Conn.Name == "" {
 			return note(i18n.F("%s cannot come from there: only a person's email address means the same in another system.", i18n.M(in.Label)))
 		}

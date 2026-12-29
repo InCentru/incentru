@@ -91,7 +91,7 @@ func TestATaskStopsWhenItWouldChangeTooMuch(t *testing.T) {
 		t.Errorf("one that was chosen stops it: %+v", q.Brake)
 	}
 	kept := planOwnTask(t, e, "x", Request{Tables: firstOf(9)})
-	if kept, err := e.Keep(kept.ID, "left", []int{1, 2}); err != nil || kept.Brake != nil {
+	if kept, err := e.LeaveOut(ctx, kept.ID, "left", []int{3, 4, 5, 6, 7, 8, 9}, true); err != nil || kept.Brake != nil {
 		t.Errorf("two that were kept: %v %+v", err, kept.Brake)
 	}
 	r, err := e.Start(ctx, p.ID, By{Released: true}, time.Time{})

@@ -36,6 +36,11 @@ type TableGiven struct {
 	Text string `json:"text,omitempty"`
 	// Columns name the column to use for a column of the table, by its key.
 	Columns map[string]string `json:"columns,omitempty"`
+	// Chosen says Columns has every column to use: one it does not name has no values.
+	Chosen bool `json:"chosen,omitempty"`
+
+	// draft is what the rows were read for before, when they were (ReadTable).
+	draft *TableDraft
 }
 
 // GivenTables are the labels of the task's tables whose rows a person gives.
@@ -127,6 +132,9 @@ func (b *ownBuild) table(ctx context.Context, t contract.OwnTable) (TableDef, *i
 			}
 		}
 		y := *x
+		if t.From == nil {
+			y.Given = c.Key + " " + c.Label
+		}
 		y.Label, y.Number = i18n.V(c.Label), c.Kind() == "number"
 		if c.Kind() == contract.ColumnList {
 			// Each value of the column comes from the same place.
@@ -280,6 +288,8 @@ type tableSource struct {
 	of    contract.OwnTable
 	path  []string
 	names map[string][]string
+	// none are the columns the rows have nothing for.
+	none map[string]bool
 	// at is where each column stands in a row, once one had it, and fields the names a row has.
 	at     map[string][]string
 	fields []string
@@ -321,7 +331,7 @@ func (t *tableSource) take(real, seen any) error {
 
 // has says one of the names is the column's.
 func (t *tableSource) has(c contract.OwnColumn, names []string) bool {
-	return slices.ContainsFunc(t.names[c.Key], func(want string) bool {
+	return t.none[c.Key] || slices.ContainsFunc(t.names[c.Key], func(want string) bool {
 		first, _, _ := strings.Cut(want, ".")
 		return slices.ContainsFunc(names, func(n string) bool { return n == want || n == first || !t.hide && FoldColumn(n) == FoldColumn(want) })
 	})
@@ -394,6 +404,9 @@ func (t *tableSource) row(x both, n int, stored map[string]any) error {
 	k := keptRow{N: n}
 	real, seen := make(map[string]any, len(t.of.Columns)), make(map[string]any, len(t.of.Columns))
 	for _, c := range t.of.Columns {
+		if t.none[c.Key] {
+			continue
+		}
 		path := t.at[c.Key]
 		if path == nil {
 			if path = columnAt(from, t.names[c.Key], t.hide); path == nil {
@@ -473,7 +486,7 @@ func (e *Engine) readTable(ctx context.Context, p *Plan, d Def, t TableDef, sear
 			return nil, &InputError{Msg: i18n.F("%s has no column %s.", i18n.V(t.Label), i18n.V(k))}
 		}
 	}
-	src := &tableSource{of: t.OwnTable, names: map[string][]string{}, at: map[string][]string{}, hide: p.BySeen}
+	src := &tableSource{of: t.OwnTable, names: map[string][]string{}, none: map[string]bool{}, at: map[string][]string{}, hide: p.BySeen}
 	head := tableHead{ID: t.OwnTable.ID}
 	for _, c := range t.Columns {
 		head.Columns = append(head.Columns, &tableColumn{OwnColumn: c})
@@ -483,6 +496,11 @@ func (e *Engine) readTable(ctx context.Context, p *Plan, d Def, t TableDef, sear
 		}
 		if name := given.Columns[c.Key]; name != "" {
 			src.names[c.Key] = []string{name}
+		} else if given.Chosen {
+			if c.Required || c.Key == t.OwnTable.ID {
+				return nil, &InputError{Msg: i18n.F("%s has no column %s.", i18n.V(t.Label), i18n.V(c.Label))}
+			}
+			src.none[c.Key] = true
 		}
 	}
 	src.w = newTable(p.open.files, head)
@@ -509,8 +527,7 @@ func (e *Engine) readTable(ctx context.Context, p *Plan, d Def, t TableDef, sear
 	case errors.As(err, &why):
 		return nil, &InputError{Msg: why.msg}
 	case errors.Is(err, errTableLimit):
-		return nil, &InputError{Msg: i18n.F("%s is too large: a table has at most %s rows and %s MB.", i18n.V(t.Label),
-			i18n.V(strconv.Itoa(contract.MaxOwnRows)), i18n.V(strconv.Itoa(contract.MaxOwnTableBytes>>20)))}
+		return nil, &InputError{Msg: tooLarge(t.Label)}
 	case err != nil:
 		return nil, &InputError{Msg: partsWhy(err, t.Label, src.rows)}
 	}
@@ -533,6 +550,11 @@ func (e *Engine) readTable(ctx context.Context, p *Plan, d Def, t TableDef, sear
 	kept = true
 	out.ID, out.Count = table.id, table.head.Count
 	return out, nil
+}
+
+func tooLarge(label string) i18n.Msg {
+	return i18n.F("%s is too large: a table has at most %s rows and %s MB.", i18n.V(label),
+		i18n.V(strconv.Itoa(contract.MaxOwnRows)), i18n.V(strconv.Itoa(contract.MaxOwnTableBytes>>20)))
 }
 
 // readSource reads the table with its action.
@@ -649,7 +671,8 @@ func (g TableGiven) read(ctx context.Context, src *tableSource) (string, error) 
 		}
 		return src.of.Label, nil
 	}
-	take := func(part map[string]any) error {
+	src.path = []string{"rows", "values"}
+	return g.parts(ctx, src, func(part map[string]any) error {
 		raw, err := json.Marshal(part)
 		if err != nil {
 			return err
@@ -659,8 +682,12 @@ func (g TableGiven) read(ctx context.Context, src *tableSource) (string, error) 
 			return err
 		}
 		return src.take(out, out)
-	}
-	src.path = []string{"rows", "values"}
+	})
+}
+
+// parts gives the rows to take, part after part, and says what they are called. Rows of a single
+// column without a name are for the column of src that alone names.
+func (g TableGiven) parts(ctx context.Context, src *tableSource, take func(part map[string]any) error) (string, error) {
 	in := map[string]any{"sheet": g.Sheet}
 	name, r := g.Name, io.ReadCloser(nil)
 	if g.Open != nil {

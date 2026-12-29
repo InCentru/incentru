@@ -118,6 +118,8 @@ type Engine struct {
 	snaps  map[string][]byte
 	active map[string]bool
 	lists  lists
+	// tables are the rows read for a task's tables that no plan was made with yet.
+	tables tableDrafts
 	// making are the passwords of the runs in hand here, by run and connection, so that every
 	// step of a system sends the same one.
 	making map[string]string

@@ -618,7 +618,7 @@ func checkBody(w http.ResponseWriter, r *http.Request) bool {
 		limit = 1 << 20
 	case "/api/copies/open":
 		limit = maxCopyFile // a file to open
-	case "/api/lists/read", "/api/sites/read":
+	case "/api/lists/read", "/api/tables/read", "/api/sites/read":
 		limit = maxListBody // a spreadsheet
 	case "/api/copies/words":
 		limit = maxWordsBody

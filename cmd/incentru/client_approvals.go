@@ -77,6 +77,9 @@ func approvalSummary(c approval.Change, lang string) client.ApprovalSummary {
 			s.First = firstRow(p.Rows[0], lang)
 		}
 	}
+	if c.Stopped != nil {
+		s.Stopped = c.Stopped.In(lang, nil)
+	}
 	return s
 }
 
@@ -255,7 +258,11 @@ func approvalDetail(c approval.Change, inForce locks.Locks, lang string) client.
 	if d.Task == tasks.WrittenTitle {
 		d.Task = tasks.WrittenMsg().In(lang, nil)
 	}
+	stopped := stoppedStep(c)
 	for i := range c.Steps {
+		if i == stopped {
+			continue // Stopped says it
+		}
 		step, n := filledPreview(&c.Steps[i], values)
 		d.Filled += n
 		if step != nil {
@@ -412,6 +419,7 @@ func (o *nodeOps) Approval(ctx context.Context, id string) (client.ApprovalDetai
 		d.Session, d.N = o.approvalCall(id) // the sessions are for the person of this computer
 	}
 	shown := d.Filled
+	o.stoppedRuns(ctx, c, &d)
 	if w := o.writtenOf(c); w != nil {
 		d.Written = o.approvalWritten(ctx, w)
 		shown += w.Filled

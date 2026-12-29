@@ -32,6 +32,9 @@ type Shape struct {
 	Fact *Fact
 	// Mine says incentru made the value: it says nothing a system holds.
 	Mine bool
+	// Given is what a column is called of a table whose rows a person gives, by its key and its label:
+	// nothing else says what it holds.
+	Given string
 }
 
 func mine(label i18n.Msg) *Shape { return &Shape{Mine: true, Label: label} }
