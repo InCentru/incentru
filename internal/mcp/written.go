@@ -192,15 +192,9 @@ func lastKey(path string) string { return path[strings.LastIndex(path, ".")+1:] 
 
 // visible says the AI tool gets every value at the path in what an action of the connection gives.
 func (s *server) visible(conn, path string, number bool) bool {
-	keys := strings.Split(path, ".")
-	for _, k := range keys[:len(keys)-1] {
-		if s.cfg.Masking.Rule(k, conn) == masking.Never {
-			return false
-		}
-	}
-	field := keys[len(keys)-1]
-	ok := s.cfg.Masking.Visible(field, conn, number)
-	if !ok && s.checkedFields != nil {
+	field := lastKey(path)
+	ok := s.cfg.Masking.PathVisible(path, conn, number)
+	if parents := strings.TrimSuffix(path, "."+field); !ok && s.checkedFields != nil && (parents == path || !s.never(conn, parents)) {
 		f := fieldRef{conn, strings.ToLower(field)}
 		if !slices.Contains(*s.checkedFields, f) {
 			*s.checkedFields = append(*s.checkedFields, f)

@@ -41,6 +41,9 @@ type office struct {
 	// slow, when set, holds up reading the staff list.
 	slow chan struct{}
 	mail []map[string]any
+	// busy, when set, holds up turning off an account, and fail is why none can be.
+	busy chan struct{}
+	fail string
 }
 
 func (o *office) set1(staff, accounts int) {
@@ -66,8 +69,16 @@ func (o *office) on() int {
 func (o *office) invoke(_ context.Context, t *agentv2.Task) (*agentv2.Result, string) {
 	inv := t.GetInvoke()
 	o.mu.Lock()
-	slow := o.slow
+	slow, busy, fail := o.slow, o.busy, o.fail
 	o.mu.Unlock()
+	if inv.GetAction() == "disable_user" && !t.GetDryRun() {
+		if busy != nil {
+			<-busy
+		}
+		if fail != "" {
+			return &agentv2.Result{Outcome: &agentv2.Result_Failed{Failed: &agentv2.Failed{Error: &agentv2.TaskError{Message: fail}}}}, ""
+		}
+	}
 	if slow != nil && inv.GetAction() == "staff" {
 		<-slow
 	}
@@ -119,7 +130,8 @@ func newOffice(t *testing.T, more string) (*office, string) {
 	}
 	conns, _ := o.tasks.Conns(t.Context())
 	o.tasks = tasks.New(tasks.Config{Conns: func() ([]tasks.Conn, error) { return conns, nil }, Run: o.invoke, Now: o.clock, Own: own,
-		Store: tasks.NewStore(o.dir, o.e.cfg.Env), Ended: func(*tasks.Run) { o.e.Kick() }})
+		Store: tasks.NewStore(o.dir, o.e.cfg.Env)})
+	o.tasks.OnEnded(func() { o.e.Kick() })
 	o.e.cfg.Tasks = o.tasks
 	return o, tasks.PrefixOwn + task.ID
 }

@@ -827,7 +827,7 @@ func (e *Engine) ListResult(id, format string, say func(i18n.Msg) string) ([]byt
 			add(say(i18n.F("Password in %s", i18n.V(s))))
 		}
 	}
-	own := func(s string) string { return cellText(format, s) }
+	own := func(s string) string { return CellText(format, s) }
 	for i, r := range l.Rows {
 		row := make([]string, len(out.Columns))
 		if src != nil {
@@ -847,9 +847,9 @@ func (e *Engine) ListResult(id, format string, say func(i18n.Msg) string) ([]byt
 	return connector.WriteTable(format, []connector.Table{out})
 }
 
-// cellText is a text for a cell. A spreadsheet program would run some texts from a CSV file as a
+// CellText is a text for a cell. A spreadsheet program would run some texts from a CSV file as a
 // formula.
-func cellText(format, s string) string {
+func CellText(format, s string) string {
 	if format == "csv" && s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
 		return "'" + s
 	}

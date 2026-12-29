@@ -194,3 +194,27 @@ func TestRejectionKeepsReasonAndPreview(t *testing.T) {
 		t.Fatalf("preview: %+v", got.Preview)
 	}
 }
+
+func TestWithdrawnGetsNoYes(t *testing.T) {
+	s, _, _ := newStore(t)
+	session := NewID()
+	c, err := s.Add(sample(session))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Withdraw(session, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Decide(c.ID, true, ""); err == nil {
+		t.Error("it still got a yes")
+	}
+	if c, err = s.Add(sample(session)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Decide(c.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Withdraw(session, c.ID); !errors.Is(err, ErrDecided) {
+		t.Errorf("one with an answer was withdrawn: %v", err)
+	}
+}

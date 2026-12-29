@@ -288,9 +288,9 @@ func (t *Result) File(format string, say func(i18n.Msg) string) ([]byte, error) 
 	for _, r := range t.Rows {
 		var cells []string
 		for _, c := range r.Cells {
-			cells = append(cells, cellText(format, c))
+			cells = append(cells, CellText(format, c))
 		}
-		out.Rows = append(out.Rows, append(cells, r.What, cellText(format, r.Why)))
+		out.Rows = append(out.Rows, append(cells, r.What, CellText(format, r.Why)))
 	}
 	return connector.WriteTable(format, []connector.Table{out})
 }

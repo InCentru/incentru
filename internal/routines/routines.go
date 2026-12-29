@@ -135,14 +135,10 @@ type Run struct {
 	Waiting *waiting `json:"waiting,omitempty"`
 	// After is what the run does once the task it started is done.
 	After *after `json:"after,omitempty"`
-}
-
-// after is what comes after a run's task that has to be done first.
-type after struct {
-	Next  int            `json:"next"`
-	Vars  map[string]any `json:"vars,omitempty"`
-	Keys  [][]string     `json:"keys,omitempty"`
-	Lasts []bool         `json:"lasts,omitempty"`
+	// ResultOf is the task run a result of the routine is of, and checked the check of a task that only
+	// read, in its place.
+	ResultOf string `json:"result_of,omitempty"`
+	checked  *tasks.Run
 }
 
 // waiting is a run's task that waits for the person's OK, and what comes after it. It is
@@ -206,6 +202,9 @@ type Config struct {
 	Activity func(activity.Entry)
 	// Mask replaces people's details in a value with stand-ins, the way AI tools get it.
 	Mask func(v any) any
+	// Visible says AI tools get every value at the path in what an action of a connection gives, by the
+	// connection's id. Without it none counts as such.
+	Visible func(conn, path string, number bool) bool
 	// Lang is the person's language.
 	Lang func() string
 	Now  func() time.Time

@@ -313,6 +313,10 @@ func afterAnswer(ctx context.Context, e *routines.Engine, r *routines.Run) (*rou
 // for.
 func endRoutineRun(ctx context.Context, stdout, stderr io.Writer, lang string, e *routines.Engine, te *tasks.Engine, r *routines.Run, began time.Time, asJSON bool) int {
 	defer endOthers(ctx, stderr, e, te)
+	r, err := e.Finish(ctx, r)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
 	var made []*tasks.Run
 	if r.TaskRun != "" {
 		all, err := te.Runs()

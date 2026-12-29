@@ -90,6 +90,7 @@ func (e *Engine) Tick(ctx context.Context) error {
 	defer unlock()
 	e.leftOnce.Do(e.endLeft)
 	e.goOn(ctx)
+	e.goOnParked(ctx)
 	items, err := e.List()
 	if err != nil {
 		return err
@@ -445,6 +446,10 @@ func (e *Engine) continueRun(ctx context.Context, r contract.Routine, run *Run, 
 			if len(f) > 0 {
 				e.tell(ctx, r, run, contract.DoTell{Here: true}, f)
 			}
+		case d.Result != nil:
+			if !e.result(ctx, r, run, *d.Result, vars, i, fs) {
+				return
+			}
 		case d.Reports != nil:
 			e.clientReports(ctx, r, run, *d.Reports)
 		case d.Task != nil:
@@ -495,6 +500,7 @@ func (e *Engine) finishRun(run *Run, fs []found) {
 // task plans the task and runs it, or asks for the person's OK. It says whether the routine
 // goes on with what comes after.
 func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contract.DoTask, vars map[string]any, at int, fs []found) bool {
+	run.ResultOf, run.checked = "", nil
 	req, err := e.request(ctx, r, d, vars)
 	if err != nil {
 		run.State = StateFailed
@@ -526,7 +532,7 @@ func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contr
 	changes, _ := p.Changes()
 	if p.Report {
 		run.Did = append(run.Did, i18n.F("Made %s.", title))
-		run.Summary, run.Worked = true, true
+		run.Summary, run.Worked, run.checked = true, true, &tasks.Run{Plan: p}
 		vars["report"] = reportOf(p)
 		if page := e.cfg.Tasks.Report(ctx, p); page != nil {
 			e.reportPage(run, page)
@@ -575,7 +581,7 @@ func (e *Engine) start(ctx context.Context, r contract.Routine, run *Run, p *tas
 		run.Did = append(run.Did, i18n.F("Could not start %s: %s", title, i18n.V(err.Error())))
 		return false
 	}
-	run.TaskRun = tr.ID
+	run.TaskRun, run.ResultOf = tr.ID, tr.ID
 	run.Did = append(run.Did, i18n.F("Started %s: %s.", title, what))
 	return true
 }
@@ -916,6 +922,9 @@ func foundOf(run *Run) []found {
 		if w := run.Waiting; w != nil && i < len(w.Keys) && i < len(w.Lasts) {
 			x.keys, x.lasts = w.Keys[i], w.Lasts[i]
 		}
+		if a := run.After; a != nil && i < len(a.Keys) && i < len(a.Lasts) {
+			x.keys, x.lasts = a.Keys[i], a.Lasts[i]
+		}
 		out = append(out, x)
 	}
 	return out
@@ -1196,7 +1205,7 @@ func (e *Engine) listCopy(run *Run, listName, name, dir string, cols []string, t
 
 // ListPath is the path of a saved list, or an error when there is none by the name.
 func (e *Engine) ListPath(name string) (string, error) {
-	if name != filepath.Base(name) || !strings.HasSuffix(name, ".csv") || strings.HasPrefix(name, ".") {
+	if name != filepath.Base(name) || !strings.HasSuffix(name, "."+copies.CSV) && !strings.HasSuffix(name, "."+copies.XLSX) || strings.HasPrefix(name, ".") {
 		return "", fmt.Errorf("list %q: %w", name, ErrNotFound)
 	}
 	p := filepath.Join(e.cfg.State, ListsDir, name)

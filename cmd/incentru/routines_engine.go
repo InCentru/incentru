@@ -145,5 +145,15 @@ func newRoutineEngine(directory, locksFile string, getenv func(string) string, l
 			return nil, err
 		}
 	}
-	return routines.New(cfg), nil
+	cfg.Visible = func(conn, path string, number bool) bool {
+		data, err := store.Load()
+		if err != nil {
+			return false
+		}
+		s, err := maskingHere(directory, locksFile, getenv, data)
+		return err == nil && s.PathVisible(path, conn, number)
+	}
+	e := routines.New(cfg)
+	te.OnEnded(e.Kick) // a routine can wait for its task's result
+	return e, nil
 }
