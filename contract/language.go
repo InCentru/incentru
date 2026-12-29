@@ -166,6 +166,10 @@ type Action struct {
 	// say so (see MakesNew). Both are language 21, and any kind of module may have them.
 	AtOnce int  `json:"at_once,omitempty"`
 	Makes  bool `json:"makes,omitempty"`
+	// Removes and TurnsOff say the action removes something, or turns it off, where its key does not
+	// say so (see Kind). Both are language 25, and any kind of module may have them.
+	Removes  bool `json:"removes,omitempty"`
+	TurnsOff bool `json:"turns_off,omitempty"`
 	// Parts says how a list that is longer than one answer is read on, where the names of the
 	// inputs and outputs do not say it (see NextPart). Language 22, only for actions that read,
 	// and any kind of module may have it.
@@ -400,6 +404,14 @@ type NamedAction struct {
 // LanguageNeeded is the oldest language version the module's keys are in, and the first key
 // that needs it ("" when language 1 is enough).
 func (m *Module) LanguageNeeded() (int, string) {
+	for _, op := range m.Operations() {
+		switch {
+		case op.Action.Removes:
+			return KindsLanguage, "removes"
+		case op.Action.TurnsOff:
+			return KindsLanguage, "turns_off"
+		}
+	}
 	for _, op := range m.Operations() {
 		if hasWord(op.Action.OutputSchema, WordFact) {
 			return FactsLanguage, WordFact
@@ -749,6 +761,9 @@ func (m *Module) checkPreviews() error {
 			return fmt.Errorf("action %q: at_once is from 1 to %d", k, MaxAtOnce)
 		case a.Makes && a.ReadOnly:
 			return fmt.Errorf("action %q: makes is for actions that change something, not read_only ones", k)
+		}
+		if err := a.checkKinds(); err != nil {
+			return fmt.Errorf("action %q: %w", k, err)
 		}
 		if err := a.checkParts(); err != nil {
 			return fmt.Errorf("action %q: %w", k, err)
