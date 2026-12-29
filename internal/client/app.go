@@ -171,7 +171,7 @@ func (s *Server) appState(ctx context.Context) AppState {
 	if v, err := s.ops.Approvals(ctx); err == nil {
 		var waiting []ApprovalSummary
 		for _, c := range v.Changes {
-			if c.State == approval.Pending {
+			if c.State == approval.Pending && !c.NotYours {
 				waiting = append(waiting, c)
 			}
 		}

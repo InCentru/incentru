@@ -132,6 +132,9 @@ type Change struct {
 	Things []Things `json:"things,omitempty"`
 	// Reason is what the person wrote when they rejected the change, for the AI tool to read.
 	Reason string `json:"reason,omitempty"`
+	// Tell says Reason is an answer to the AI tool rather than why the person said no: the change
+	// does not run, and the AI tool may ask again for one that follows it.
+	Tell bool `json:"tell,omitempty"`
 	// DecidedBy and DecidedByKey are set when an app paired with the server decided the change:
 	// the app's name and its key's fingerprint. Both are empty when it was decided on the server.
 	DecidedBy    string `json:"decided_by,omitempty"`
@@ -187,6 +190,18 @@ func (c Change) MayDecide(set *rules.Set, person string) bool {
 		return true
 	}
 	return person != "" && person == c.Asker || len(c.may(set, person)) > 0
+}
+
+// MayApprove reports whether an OK of person counts for c under set. Who asked may always reject
+// their change, also when only others can approve it.
+func (c Change) MayApprove(set *rules.Set, person string) bool {
+	if set == nil {
+		return true
+	}
+	if len(c.Needs) == 0 {
+		c.Needs = []Need{{Need: rules.Need{Self: true}}}
+	}
+	return c.MayDecide(set, person) && len(c.may(set, person)) > 0
 }
 
 // may are the places in Needs of the OKs person may give.
@@ -470,6 +485,8 @@ type Decider struct {
 	// change decides on it.
 	Person string
 	Rules  *rules.Set
+	// Tell says the reason of a rejection is an answer for the AI tool to follow.
+	Tell bool
 }
 
 // DecideAs is Decide, recording who decided on the change.
@@ -512,6 +529,7 @@ func (s *Store) DecideAs(id string, approve bool, reason string, by Decider) (Ch
 	c.DecidedBy, c.DecidedByKey = by.App, by.AppKey
 	if !approve {
 		c.Reason = cutReason(reason)
+		c.Tell = by.Tell && c.Reason != ""
 	}
 	if approve {
 		c.State = Approved

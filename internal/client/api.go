@@ -615,7 +615,13 @@ func (s *Server) routes() http.Handler {
 		if !ok {
 			return
 		}
-		answer(w, s, call(func() (ApprovalDetail, error) { return s.ops.Approval(r.Context(), id) }))
+		answer(w, s, call(func() (ApprovalDetail, error) {
+			d, err := s.ops.Approval(r.Context(), id)
+			if scope := requestScope(r); scope == ScopeApprovals || scope == ScopeDeviceApprovals {
+				d.Story, d.Field = nil, nil // these see the change alone
+			}
+			return d, err
+		}))
 	})
 	mux.HandleFunc("POST /api/approvals/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id, ok := approvalID(w, r)
@@ -625,6 +631,7 @@ func (s *Server) routes() http.Handler {
 		var in struct {
 			Decision string `json:"decision"`
 			Reason   string `json:"reason"`
+			Tell     bool   `json:"tell"`
 		}
 		if !decode(w, r, &in) {
 			return
@@ -633,10 +640,14 @@ func (s *Server) routes() http.Handler {
 			fail(w, http.StatusBadRequest, `the decision is "approve" or "reject"`)
 			return
 		}
+		if in.Tell && (in.Decision != "reject" || strings.TrimSpace(in.Reason) == "") {
+			fail(w, http.StatusBadRequest, "write what to tell the AI tool, and don't approve the change")
+			return
+		}
 		s.write.Lock()
 		defer s.write.Unlock()
 		answer(w, s, call(func() (ApprovalDetail, error) {
-			return s.ops.DecideApproval(r.Context(), id, in.Decision == "approve", in.Reason)
+			return s.decide(r.Context(), id, in.Decision == "approve", in.Reason, in.Tell)
 		}))
 	})
 	// Several changes at once: each is decided on its own, and the answer says how each went.
@@ -645,12 +656,17 @@ func (s *Server) routes() http.Handler {
 			IDs      []string `json:"ids"`
 			Decision string   `json:"decision"`
 			Reason   string   `json:"reason"`
+			Tell     bool     `json:"tell"`
 		}
 		if !decode(w, r, &in) {
 			return
 		}
 		if in.Decision != "approve" && in.Decision != "reject" {
 			fail(w, http.StatusBadRequest, `the decision is "approve" or "reject"`)
+			return
+		}
+		if in.Tell && (in.Decision != "reject" || strings.TrimSpace(in.Reason) == "") {
+			fail(w, http.StatusBadRequest, "write what to tell the AI tool, and don't approve the change")
 			return
 		}
 		if len(in.IDs) == 0 || len(in.IDs) > maxDecide {
@@ -669,7 +685,7 @@ func (s *Server) routes() http.Handler {
 				out.Results = append(out.Results, res)
 				continue
 			}
-			d, err := s.ops.DecideApproval(r.Context(), id, in.Decision == "approve", in.Reason)
+			d, err := s.decide(r.Context(), id, in.Decision == "approve", in.Reason, in.Tell)
 			var p *Problem
 			switch {
 			case err == nil:
@@ -1363,4 +1379,12 @@ func writeLogo(w http.ResponseWriter, svg []byte) {
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
 	w.Header().Set("Cache-Control", "no-cache")
 	_, _ = w.Write(svg)
+}
+
+// decide answers the change id: yes, no, or no with words for the AI tool to follow.
+func (s *Server) decide(ctx context.Context, id string, approve bool, reason string, tell bool) (ApprovalDetail, error) {
+	if tell {
+		return s.ops.TellApproval(ctx, id, reason)
+	}
+	return s.ops.DecideApproval(ctx, id, approve, reason)
 }

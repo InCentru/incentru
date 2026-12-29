@@ -33,6 +33,8 @@ type Entry struct {
 	Action     string    `json:"action,omitempty"`
 	Times      int       `json:"times,omitempty"`
 	Last       time.Time `json:"last,omitzero"`
+	// Session is the last AI session that met the field.
+	Session string `json:"session,omitempty"`
 	Details
 }
 

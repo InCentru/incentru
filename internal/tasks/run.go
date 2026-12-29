@@ -45,6 +45,8 @@ type By struct {
 	Who rules.Caller `json:"who,omitzero"`
 	// OK are the people who gave their OK for the run's changes.
 	OK []string `json:"ok,omitempty"`
+	// Approval is the id of the change a person approved for the run, when it waited for that.
+	Approval string `json:"approval,omitempty"`
 	// Released says a person let the run go on although it changes more than its rules allow
 	// (Plan.Brake).
 	Released bool `json:"released,omitempty"`

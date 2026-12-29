@@ -4,6 +4,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Answers for your AI tool.** The app's API can answer a change with words instead of a yes: the change doesn't run, and the
+  AI tool reads your answer and may ask again with a change that follows it.
+- **More about each change that waits.** The app's API says what the AI tool knows of a change next to what you see, what its
+  session did before, and what came of the change after your yes. Under rules about who may do what, it says whose change it is and whose OK is
+  missing, and a change that only somebody else can approve no longer counts as waiting for you.
+- **Waiting for you** and **Systems** say when a system uses a version of an integration that was withdrawn.
 - **Update everything.** When integrations have a newer version, one button updates all of them. It is in **Add a system**,
   in **Settings**, **Updates**, in **Find or do**, and in **Systems** when a connected system uses one of them.
   - They are updated one after another while you go on working. One that fails doesn't stop the others, and says why.
