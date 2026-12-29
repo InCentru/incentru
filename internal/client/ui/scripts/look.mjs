@@ -84,7 +84,7 @@ if (what === "pictures") {
         await page.emulateMedia({ colorScheme });
         await page.setViewportSize({ width, height: 900 });
         await page.waitForTimeout(500);
-        await page.screenshot({ path: `${dir}/${one.name}-${colorScheme}-${width}.png`, fullPage: true });
+        await page.screenshot({ path: `${dir}/${one.name}-${colorScheme}-${width}.png`, fullPage: true, animations: "disabled" });
       }
   });
 }
