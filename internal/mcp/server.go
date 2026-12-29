@@ -203,7 +203,9 @@ type server struct {
 	cfg       Config
 	dismissed []string
 	offered   map[fieldRef]bool
-	examples  map[fieldRef][]string
+	// noted are the fields an answer has said are hidden, since the privacy settings last changed.
+	noted    map[fieldRef]bool
+	examples map[fieldRef][]string
 	// checkedFields collects the fields tested by a privacy check on proposed settings.
 	checkedFields *[]fieldRef
 	table         *masking.Table
@@ -1377,7 +1379,7 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 	if t.readOnly {
 		var err error
 		v, err = s.viewOf(args)
-		v.input, v.action = input, t.action.Key
+		v.input, v.action = undocumented(input, t.schema), t.action.Key
 		if err != nil {
 			return nil, err
 		}

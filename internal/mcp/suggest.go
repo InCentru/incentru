@@ -94,12 +94,20 @@ func (s *server) offer(c local.Connection, field, moment, action, why string) st
 		s.offered = map[fieldRef]bool{}
 	}
 	s.offered[f] = true
+	again := s.noted[f] && (moment == "count" || moment == "not_found") // the result says enough by itself
+	if s.noted == nil {
+		s.noted = map[fieldRef]bool{}
+	}
+	s.noted[f] = true
 	if s.cfg.Suggest != nil {
 		e := suggest.Entry{Connection: c.ID, Field: f.field, Moment: moment, Action: action}
 		if !s.cfg.Locks.NoReveal {
 			e.Details = suggest.Details{Examples: s.examples[f], Why: why}
 		}
 		s.cfg.Suggest(e)
+	}
+	if again {
+		return ""
 	}
 	effect := map[string]string{
 		"count":     ", so the groups use placeholders",
@@ -115,6 +123,26 @@ func (s *server) offer(c local.Connection, field, moment, action, why string) st
 }
 
 var comparison = regexp.MustCompile(`\b([a-zA-Z_][a-zA-Z_0-9.-]*)\s*=\s*([^)&|,]+)`)
+
+// undocumented is input without the values its action's schema lists: the AI tool read those, it did
+// not guess them.
+func undocumented(input, schema map[string]any) map[string]any {
+	props, _ := schema["properties"].(map[string]any)
+	of, _ := props["input"].(map[string]any)
+	fields, _ := of["properties"].(map[string]any)
+	out := maps.Clone(input)
+	maps.DeleteFunc(out, func(k string, v any) bool {
+		field, _ := fields[k].(map[string]any)
+		switch listed := field["enum"].(type) {
+		case []any:
+			return slices.ContainsFunc(listed, func(x any) bool { return fmt.Sprint(x) == fmt.Sprint(v) })
+		case []string:
+			return slices.Contains(listed, fmt.Sprint(v))
+		}
+		return false
+	})
+	return out
+}
 
 func (s *server) missed(res map[string]any, c *local.Connection, v view) {
 	if s.cfg.ShowField == nil {
@@ -271,7 +299,7 @@ func (s *server) taskNotes(res map[string]any, d tasks.Def, only []string, given
 func (s *server) refresh() {
 	if s.cfg.Refresh != nil {
 		if ms, ok := s.cfg.Refresh(); ok {
-			s.cfg.Masking = ms
+			s.cfg.Masking, s.noted = ms, nil
 		}
 	}
 }

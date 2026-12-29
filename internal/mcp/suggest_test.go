@@ -123,3 +123,26 @@ func TestCountingBooleansNeedsNoSuggestion(t *testing.T) {
 		t.Fatal(*entries, got[2])
 	}
 }
+
+func TestADocumentedValueIsNoGuess(t *testing.T) {
+	schema := map[string]any{"properties": map[string]any{"input": map[string]any{"properties": map[string]any{
+		"status": map[string]any{"enum": []any{"hold", "spam"}}, "kind": map[string]any{"type": "string"}}}}}
+	got := undocumented(map[string]any{"status": "hold", "kind": "hold"}, schema)
+	if len(got) != 1 || got["kind"] != "hold" {
+		t.Fatal(got)
+	}
+	if got := undocumented(map[string]any{"status": "opened"}, schema); got["status"] != "opened" {
+		t.Fatal(got)
+	}
+}
+
+func TestAnAnswerSaysOnceThatAFieldIsHidden(t *testing.T) {
+	cfg, _, _, _ := jobConfig(t)
+	entries := collectSuggestions(&cfg)
+	count := func(i int) string { return call(i, "read_site__list_users", `{"count_by":"registered"}`) }
+	got := session(t, cfg, initialize, count(2), count(3))
+	first, second := compactJSON(got[2]), compactJSON(got[3])
+	if !strings.Contains(first, "privacy/site:registered") || strings.Contains(second, "privacy/site:registered") || len(*entries) != 2 {
+		t.Fatal(first, second, *entries)
+	}
+}

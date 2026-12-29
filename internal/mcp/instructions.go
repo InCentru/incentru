@@ -78,7 +78,7 @@ func (s *server) instructions() string {
 	}
 	text := aboutServer + aboutPlaceholders + aboutResults + aboutLists
 	if listed(tools, toolAsk) {
-		text += "If you need a hidden plain field to choose or count records, use ask_to_see instead of guessing its values. "
+		text += "If a hidden plain field, such as a status or a date, matters to the answer or to which records you pick, call ask_to_see and give the user its link. Never guess what a placeholder stands for: write it in your answer as it is, and the user sees the value. "
 	}
 	if s.sendsHints() {
 		text += aboutSigns
