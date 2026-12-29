@@ -553,3 +553,21 @@ func TestWhatAThingIsWithinIsChecked(t *testing.T) {
 		}
 	}
 }
+
+func TestScriptSignsNameConnectionFields(t *testing.T) {
+	m, logo := exampleModule(t)
+	m["language"] = 23
+	sign := map[string]any{"is": "a helpdesk", "words": []string{"deskclient"}, "options": map[string]string{"--url": "base_url"}}
+	m["script_signs"] = []any{sign}
+	if got := checkMap(t, m, logo); Failed(got) {
+		t.Fatal(got)
+	}
+	for k, v := range map[string]any{"words": []string{"ab*"}, "options": map[string]string{"-a": "missing"}, "set": map[string]string{"api_token": "value"}, "is": ""} {
+		before := sign[k]
+		sign[k] = v
+		if !Failed(checkMap(t, m, logo)) {
+			t.Error(k)
+		}
+		sign[k] = before
+	}
+}

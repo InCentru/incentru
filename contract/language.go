@@ -400,6 +400,9 @@ type NamedAction struct {
 // LanguageNeeded is the oldest language version the module's keys are in, and the first key
 // that needs it ("" when language 1 is enough).
 func (m *Module) LanguageNeeded() (int, string) {
+	if len(m.ScriptSigns) > 0 {
+		return ScriptSignsLanguage, "script_signs"
+	}
 	for _, op := range m.Operations() {
 		if op.Action.Parts != nil {
 			return PartsLanguage, "parts"
@@ -613,6 +616,11 @@ func requestFeature(r Request) string {
 // checkLanguage refuses language values a module cannot have: limits over the language's
 // limits, more than one body, unknown names.
 func (m *Module) checkLanguage() error {
+	for i, s := range m.ScriptSigns {
+		if err := s.Check(); err != nil {
+			return fmt.Errorf("script_signs %d: %w", i+1, err)
+		}
+	}
 	if r := m.Retry; r != nil {
 		if r.MaxRetries != nil && (*r.MaxRetries < 0 || *r.MaxRetries > MaxRetriesLimit) {
 			return fmt.Errorf("retry: max_retries is %d to %d", 0, MaxRetriesLimit)

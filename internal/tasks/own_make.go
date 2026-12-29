@@ -493,6 +493,7 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 		return cutText(clean, most)
 	}
 	t := *d.Own
+	t.Script, t.LeftOut = nil, nil
 	t.ID, t.Name, t.Description = "", text(t.Name, contract.MaxOwnName), text(t.Description, contract.MaxOwnDescription)
 	slots, systems := map[string]string{}, map[string]contract.OwnSystem{}
 	use := func(keys ...string) {
@@ -515,6 +516,7 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 	inputs := map[string]string{}
 	var asks asker
 	for i, in := range t.Inputs {
+		in.Lines = ""
 		inputs[in.Key] = "q" + strconv.Itoa(i+1)
 		if in.Default != nil && (contract.IsIndexKind(in.Type) || own(in.Default)) {
 			in.Default = nil
@@ -594,6 +596,7 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 	var share func(st contract.OwnStep, stage Stage, n string) (contract.OwnStep, error)
 	share = func(st contract.OwnStep, stage Stage, n string) (contract.OwnStep, error) {
 		def, s := stage.Def, st
+		s.Lines = ""
 		if stage.Block != nil && len(st.Each.Steps) == 0 {
 			def = stage.Block[0].Def
 		}

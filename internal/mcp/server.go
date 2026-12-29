@@ -209,6 +209,7 @@ func Serve(ctx context.Context, r io.Reader, w io.Writer, cfg Config) error {
 }
 
 type server struct {
+	scripts   scriptSession
 	cfg       Config
 	dismissed []string
 	offered   map[fieldRef]bool
@@ -283,12 +284,17 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		s.sizes.addStart(instructions)
 		return map[string]any{
 			"protocolVersion": v,
-			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
+			"capabilities":    map[string]any{"prompts": map[string]any{}, "tools": map[string]any{"listChanged": false}},
 			"serverInfo":      map[string]any{"name": "incentru", "version": version.Version},
 			"instructions":    instructions,
 		}, nil
 	case "ping":
 		return struct{}{}, nil
+	case "prompts/list", "prompts/get":
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.refresh()
+		return s.scriptPrompt(method, params)
 	case "tools/list":
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -982,6 +988,20 @@ func (s *server) checkPlaceholders(input any) map[string]any {
 
 // refuseUnknown is the refusal that names the unknown ones of tokens, or nil when there are none.
 func (s *server) refuseUnknown(tokens []string) map[string]any {
+	for _, tok := range tokens {
+		if s.scripts.blocked[tok] {
+			return refuse("Not run: " + tok + " belonged to two scripts. Read the script again with tasks and use the new numbers.")
+		}
+		if masking.ScriptToken(tok) {
+			if _, ok := s.table.Map()[tok]; !ok {
+				if masking.KindOf(tok) == "password" || masking.KindOf(tok) == "key" || s.scripts.signIn[tok] {
+					return refuse("Not run: a password of the script is never filled in. The connection signs in by itself.")
+				}
+				return refuse("Not run: call tasks with script first. Ask the person for unavailable values. For literal text like [file 1], use words without square brackets.")
+			}
+		}
+	}
+
 	unknown := s.unknownPlaceholders(tokens)
 	if len(unknown) == 0 {
 		return nil
@@ -1352,6 +1372,12 @@ func (s *server) carried(data local.Data, to string, v any, stopped []masking.St
 // refused is the answer to a call that would carry values to a connection they did not come
 // from. It names the placeholders, the connections and the flow to allow, never a value.
 func refused(data local.Data, to string, stopped []masking.Stopped) map[string]any {
+	for _, st := range stopped {
+		if masking.ScriptToken(st.Token) {
+			return refuse("Not run: " + st.Token + " may not be used in " + to + ". Script values work only on the connections chosen for the script. Ask the person for this value as a task input.")
+		}
+	}
+
 	name := func(id string) string {
 		if i := data.FindID(id); i >= 0 {
 			return data.Connections[i].Name

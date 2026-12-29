@@ -1,0 +1,25 @@
+# Example of an old script. Don't run it.
+# Copyright 2026 The InCentru owners
+# SPDX-License-Identifier: Apache-2.0
+
+import subprocess
+
+import requests
+
+chat = "https://[server 1]/api"
+headers = {"Authorization": "Bearer [key 1]"}
+channel = "sales"
+# channel = "engineering"
+output = subprocess.check_output([
+    "ldapsearch", "-x", "-LLL", "-H", "ldap://[server 2]",
+    "-D", "[login 1]", "-w", "[password 1]",
+    "-b", "[folder 1]",
+    "(memberOf=[folder 2])", "mail",
+], text=True)
+count = 0
+for line in output.splitlines():
+    if line.startswith("mail: "):
+        email = line[6:]
+        user = requests.get(f"{chat}/users", params={"email": email}, headers=headers).json()
+        requests.post(f"{chat}/channels/{channel}/members", json={"user_id": user["id"]}, headers=headers)
+        count += 1
