@@ -1,4 +1,5 @@
 {
+ "%s %s was withdrawn: %s": "%s %s a fost retrasă: %s",
  "The copy changed. Check it again before handing it over.": "Copia s-a schimbat. Verific-o din nou înainte să o trimiți.",
  "%d changes wait for your approval": {
   "one": "%d modificare așteaptă aprobarea ta",
@@ -361,6 +362,7 @@
  "Turn a suspended account back on, or give someone a new password.": "Reactivează un cont suspendat sau dă-i cuiva o parolă nouă.",
  "Listed {when}": "Listat {when}",
  "Listed {when}.": "Listat {when}.",
+ "write what to tell the AI tool, and don't approve the change": "scrie ce să-i spui instrumentului AI și nu aproba modificarea",
  "{label}: listed {when}": "{label}: listat {when}",
  "{label}: not listed yet": "{label}: încă nelistat",
  "{label}: listed {when}, at most every {n} hours": {

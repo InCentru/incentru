@@ -13,6 +13,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
     `incentru tasks save <written task> --over <task>` puts the corrected one in its place.
   - What it read is kept encrypted for 7 days, or until you delete it. See
     [Try it beside the script](docs/tasks.md#try-it-beside-the-script).
+- **Answers for your AI tool.** The app's API can answer a change with words instead of a yes: the change doesn't run, and the
+  AI tool reads your answer and may ask again with a change that follows it.
+- **More about each change that waits.** The app's API says what the AI tool knows of a change next to what you see, what its
+  session did before, and what came of the change after your yes. Under rules about who may do what, it says whose change it is and whose OK is
+  missing, and a change that only somebody else can approve no longer counts as waiting for you.
+- **Waiting for you** and **Systems** say when a system uses a version of an integration that was withdrawn.
 - **A task can compare two lists**, such as the staff in a spreadsheet and the accounts in a directory. One step says who is only
   in the first, who is only in the second, and whose details differ. The task can only tell you, or act on each of these
   lists. See [Compare two lists](docs/tasks.md#compare-two-lists).

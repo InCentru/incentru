@@ -38,7 +38,7 @@ func TestAskToSeeRespectsDismissalAndSessionLimit(t *testing.T) {
 			t.Fatalf("%d: %s", i, out)
 		}
 	}
-	if len(*entries) != 2 || (*entries)[0].Moment != "asked" {
+	if len(*entries) != 2 || (*entries)[0].Moment != "asked" || (*entries)[0].Session == "" || (*entries)[1].Session != (*entries)[0].Session {
 		t.Fatal(*entries)
 	}
 }

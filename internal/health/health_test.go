@@ -57,6 +57,9 @@ func TestProblems(t *testing.T) {
 		{"stale", func(s *State) { s.Tools[0].Entry = EntryStale }, "ai-stale", ActionUpdateAITool},
 		{"stale, added by command", func(s *State) { s.Tools[0].Entry, s.Tools[0].Writable = EntryStale, false }, "ai-stale", "#ai-tools"},
 		{"unreachable", func(s *State) { s.Systems[1] = System{Name: "Example Wiki", Tested: true, Problem: "timeout"} }, "system-unreachable", ActionTestSystem},
+		{"withdrawn", func(s *State) {
+			s.Withdrawn = []Withdrawn{{Name: "Example Wiki", Version: "1.2.0", Reason: "It lost pages."}}
+		}, "integration-withdrawn", "#systems"},
 		{"denied", func(s *State) { s.Systems[1] = System{Name: "Example Wiki", Tested: true, Problem: "denied"} }, "system-signin", "#connections/Example%20Wiki"},
 		{"no system", func(s *State) { s.Systems = nil }, "system-none", "#connect"},
 	}

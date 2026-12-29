@@ -51,6 +51,7 @@ type State struct {
 	ClockKnown bool
 	Tools      []Tool
 	Systems    []System
+	Withdrawn  []Withdrawn
 	Update     Update
 	Checked    time.Time
 	// Lang is the language the texts are written in; English when empty.
@@ -82,6 +83,13 @@ type System struct {
 	// Watched says a routine that tells when a website is down speaks for it: it told that the
 	// website is down, or saw it answer after the check ran.
 	Watched bool
+}
+
+// Withdrawn is an integration in use here whose version was withdrawn.
+type Withdrawn struct {
+	Name, Version string
+	// Reason is why, as its publisher wrote it.
+	Reason string
 }
 
 // Update is what incentru knows about newer releases.
@@ -308,6 +316,11 @@ func systems(s State) Area {
 		summary = i18n.N(l, total, "%d of %d system answers so far.", "%d of %d systems answer so far.", works, total)
 	default:
 		summary = i18n.N(l, len(items), "%d of %d systems has a problem.", "%d of %d systems have a problem.", len(items), total)
+	}
+	for _, w := range s.Withdrawn {
+		items = append(items, Item{ID: "integration-withdrawn", Subject: w.Name, Problem: true,
+			Text: i18n.T(l, "%s %s was withdrawn: %s", w.Name, w.Version, w.Reason),
+			Fix:  &Fix{Label: i18n.T(l, "Open Systems"), Link: "#systems"}})
 	}
 	return area("systems", title, summary, append(items, notes...))
 }
