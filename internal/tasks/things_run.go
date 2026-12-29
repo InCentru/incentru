@@ -425,48 +425,76 @@ func lineOf(r *Run, line Thing) Thing {
 
 // blockGave is what the block gave: a list with each thing, how it ended and what its steps gave.
 func (sc scope) blockGave(s *System) (both, error) {
-	step := s.Steps[0]
-	switch {
-	case s.Off || s.LeftOut != nil || step.State == StateSkipped || step.State == StateCancelled:
-		return both{[]any{}, []any{}}, nil
-	case s.Blocked != nil || step.State == StateFailed && s.Things == nil:
-		return both{}, whyNot(s.unreadMsg())
-	case s.Things == nil || !slices.Contains([]string{StateRead, StateDone, StateFailed, StateStopped, StateUndone}, step.State):
-		return both{}, errWaits
+	rows, err := sc.blockRows(s)
+	if err != nil {
+		return both{}, err
 	}
 	s.copyLock.Lock()
 	defer s.copyLock.Unlock()
 	if s.gives != nil {
 		return *s.gives, nil
 	}
-	store := sc.p.store
-	if store == nil {
-		return both{}, errWaits
-	}
-	all, err := store.loadIndex(s.Things.ID)
-	if err != nil {
-		return both{}, whyNot(s.unreadMsg())
-	}
-	real, seen := make([]any, len(all)), make([]any, len(all))
-	for i, line := range all {
-		t, err := store.loadThing(s.Things.ID, line.N)
-		if err != nil {
-			return both{}, whyNot(s.unreadMsg())
-		}
-		item := t.Thing.both()
-		t.Plan.adopt(sc.p, sc, s.Stage, item)
-		inner := t.scope()
-		a, b := map[string]any{}, map[string]any{}
-		for _, x := range t.Plan.Systems {
-			if out, err := inner.gave(x.Stage); err == nil {
-				a[x.Stage], b[x.Stage] = out.real, out.seen
-			}
-		}
-		real[i] = map[string]any{contract.BlockItem: item.real, contract.BlockEnded: line.ended(), contract.BlockSteps: a}
-		seen[i] = map[string]any{contract.BlockItem: item.seen, contract.BlockEnded: line.ended(), contract.BlockSteps: b}
+	real, seen := make([]any, rows.Len()), make([]any, rows.Len())
+	if err := eachRow(rows, func(i int, x rowOf) error {
+		real[i], seen[i] = x.real, x.seen
+		return nil
+	}); err != nil {
+		return both{}, err
 	}
 	s.gives = &both{real, seen}
 	return *s.gives, nil
+}
+
+// blockRows is what the block gave, thing by thing.
+func (sc scope) blockRows(s *System) (rowSet, error) {
+	step := s.Steps[0]
+	switch {
+	case s.Off || s.LeftOut != nil || step.State == StateSkipped || step.State == StateCancelled:
+		return memRows{}, nil
+	case s.Blocked != nil || step.State == StateFailed && s.Things == nil:
+		return nil, whyNot(s.unreadMsg())
+	case s.Things == nil || !slices.Contains([]string{StateRead, StateDone, StateFailed, StateStopped, StateUndone}, step.State):
+		return nil, errWaits
+	}
+	store := sc.p.store
+	if store == nil {
+		return nil, errWaits
+	}
+	all, err := store.loadIndex(s.Things.ID)
+	if err != nil {
+		return nil, whyNot(s.unreadMsg())
+	}
+	return ranThings{sc, s, all}, nil
+}
+
+// ranThings are the things of a block that ran, each read from the store when it is needed.
+type ranThings struct {
+	sc    scope
+	s     *System
+	lines []Thing
+}
+
+func (r ranThings) Len() int { return len(r.lines) }
+
+func (r ranThings) At(i int) (rowOf, error) {
+	line := r.lines[i]
+	t, err := r.sc.p.store.loadThing(r.s.Things.ID, line.N)
+	if err != nil {
+		return rowOf{}, whyNot(r.s.unreadMsg())
+	}
+	item := t.Thing.both()
+	t.Plan.adopt(r.sc.p, r.sc, r.s.Stage, item)
+	inner := t.scope()
+	a, b := map[string]any{}, map[string]any{}
+	for _, x := range t.Plan.Systems {
+		if out, err := inner.gave(x.Stage); err == nil {
+			a[x.Stage], b[x.Stage] = out.real, out.seen
+		}
+	}
+	return rowOf{n: line.N, both: both{
+		map[string]any{contract.BlockItem: item.real, contract.BlockEnded: line.ended(), contract.BlockSteps: a},
+		map[string]any{contract.BlockItem: item.seen, contract.BlockEnded: line.ended(), contract.BlockSteps: b},
+	}}, nil
 }
 
 // Stop asks a run to stop after the things in hand, in whatever process it runs. GoOn goes on with

@@ -4,6 +4,8 @@
 package tasks
 
 import (
+	"cmp"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -55,7 +57,7 @@ func ListWords(l contract.OwnList, label func(field string) i18n.Msg, from func(
 		}
 		return out
 	}
-	out := []i18n.Msg{i18n.F("From %s", from(l.Step))}
+	out := []i18n.Msg{i18n.F("From %s", from(cmp.Or(l.Step, l.Table)))}
 	switch l.Do {
 	case contract.ListFilter:
 		for _, w := range l.Where {
@@ -85,7 +87,7 @@ func ListWords(l contract.OwnList, label func(field string) i18n.Msg, from func(
 			out = append(out, i18n.F("Adds up %s", names(l.Add)))
 		}
 	case contract.ListLookup:
-		out = append(out, i18n.F("Finds the first one from %s whose %s is the same as %s", from(l.In.Step), i18n.V(preview.Humanize(l.In.By)), label(l.By)))
+		out = append(out, i18n.F("Finds the first one from %s whose %s is the same as %s", from(cmp.Or(l.In.Step, l.In.Table)), i18n.V(preview.Humanize(l.In.By)), label(l.By)))
 	}
 	return out
 }
@@ -130,9 +132,28 @@ func (s *System) runList(e *Engine, sc scope, now time.Time) (later bool) {
 	} else {
 		it.Out, s.listSeen = out.real, out.seen
 		it.Shown = autoShow(s.Spec.Title, out.real, nil)
+		if s.Table != "" {
+			// The rows are in a table of their own.
+			first, err := sc.p.firstOf(s)
+			if err != nil {
+				s.Blocked = msgOf(err)
+			}
+			it.Shown = autoShow(s.Spec.Title, withField(first.real, "count", out.real.(map[string]any)["count"]), nil)
+			for _, t := range append([]*Shown{it.Shown}, it.Shown.Parts...) {
+				if len(t.Rows) > 0 && len(t.Rows)+t.More == s.count(first.real) {
+					t.More += s.count(out.real) - s.count(first.real)
+				}
+			}
+		}
 	}
 	st.State, st.Items, st.Later = it.State, []*Item{it}, false
 	return false
+}
+
+// count is how many things a list step gave.
+func (s *System) count(out any) int {
+	m, _ := out.(map[string]any)
+	return int(asNumber(m["count"]))
 }
 
 // runListStep does a list step that waited for a step before it, and reports whether it failed.
@@ -155,9 +176,33 @@ func (e *Engine) runListStep(r *Run, s *System) (failed bool) {
 	return failed
 }
 
-// things are those of the list at the path in what a step gave. A plain value in the list is a
-// thing with the field contract.PlainThing.
-func (sc scope) things(step, path string) ([]both, error) {
+// things are those of a table, or of the list at the path in what a step gave. A plain value in a
+// list is a thing with the field contract.PlainThing.
+func (sc scope) things(step, table, path string) (rowSet, error) {
+	if table != "" {
+		t, _, err := sc.p.tableOf(table)
+		if err != nil {
+			return nil, err
+		}
+		return t, nil
+	}
+	if src := sc.source(step); src != nil {
+		if src.CutAt > 0 && sc.p.changing {
+			return nil, whyNot(cutMsg(src.Spec.Title, src.CutAt))
+		}
+		if src.Each != nil && path == "" {
+			if rows, err := sc.blockRows(src); err != nil || rows.Len() > contract.MaxOwnThings {
+				return rows, err
+			}
+		}
+		if src.Table != "" && path == listItems {
+			t, err := sc.p.open.table(src.Table)
+			if err != nil {
+				return nil, whyNot(src.unreadMsg())
+			}
+			return t, nil
+		}
+	}
 	x, err := sc.gave(step)
 	if err != nil {
 		return nil, err
@@ -166,8 +211,19 @@ func (sc scope) things(step, path string) ([]both, error) {
 	if len(all) > contract.MaxOwnThings {
 		return nil, whyNot(tooManyMsg(len(all)))
 	}
-	return all, nil
+	return memRows(all), nil
 }
+
+// source is the system of an earlier step, or nil for a block the step is in.
+func (sc scope) source(step string) *System {
+	if _, in := sc.hands[step]; in {
+		return nil
+	}
+	return sc.step(step)
+}
+
+// listItems is where a list step gives its list.
+const listItems = "items"
 
 func tooManyMsg(n int) i18n.Msg {
 	return i18n.F("The list has %s things, and a task goes through at most %s: ask for fewer.", i18n.V(strconv.Itoa(n)), i18n.V(strconv.Itoa(contract.MaxOwnThings)))
@@ -201,83 +257,254 @@ func thingsAt(real, seen any, path []string) []both {
 	return nil
 }
 
-// workList is what the list step gives: {"items", "count"}, or a total without a list.
+// workList is what the list step gives: {"items", "count"}, or a total without a list. A list made
+// from a table goes into a table of its own, and the output has its count.
 func (s *System) workList(sc scope, now time.Time) (both, error) {
 	l := *s.List
-	items, err := sc.things(l.Step, l.List)
+	items, err := sc.things(l.Step, l.Table, l.List)
 	if err != nil {
 		return both{}, err
 	}
+	if l.Do == contract.ListGroup || l.Do == contract.ListTotal {
+		return s.workGroups(items)
+	}
+	var out memRows
+	put := func(x rowOf) error { out = append(out, x.both); return nil }
+	var w *tableWriter
+	if _, small := items.(memRows); !small {
+		w = newTable(sc.p.open.files, tableHead{})
+		put = w.put
+	}
+	if err := s.workRows(sc, items, now, put); err != nil {
+		if w != nil {
+			w.drop()
+		}
+		return both{}, err
+	}
+	if w == nil {
+		return listOut(out), nil
+	}
+	t, err := w.done()
+	if err != nil {
+		w.drop()
+		return both{}, err
+	}
+	sc.p.open.add(t)
+	s.Table = t.id
+	n := map[string]any{"count": float64(t.Len())}
+	return both{n, n}, nil
+}
+
+// workRows does what the list step says with each thing, and gives put those of its list.
+func (s *System) workRows(sc scope, items rowSet, now time.Time, put func(rowOf) error) error {
+	l := *s.List
 	switch l.Do {
 	case contract.ListFilter:
-		items = slices.DeleteFunc(items, func(x both) bool {
-			return slices.ContainsFunc(l.Where, func(w contract.OwnWhere) bool { return !meets(w, x, now) })
+		return eachRow(items, func(_ int, x rowOf) error {
+			if !x.meetsAll(l.Where, now) {
+				return nil
+			}
+			return put(x)
 		})
 	case contract.ListSort:
-		order, err := orderBy(items, l.By, l.Down)
+		keys := make([]any, 0, items.Len())
+		if err := eachRow(items, func(_ int, x rowOf) error {
+			keys = append(keys, firstAt(x.real, l.By))
+			return nil
+		}); err != nil {
+			return err
+		}
+		order, err := orderBy(keys, l.Down)
 		if err != nil {
-			return both{}, err
+			return err
 		}
-		sorted := make([]both, len(items))
-		for i, j := range order {
-			sorted[i] = items[j]
-		}
-		items = sorted
+		return pickRows(items, order, func(_ int, x rowOf) error { return put(x) })
 	case contract.ListKeep:
-		for i, x := range items {
-			kept := both{map[string]any{}, map[string]any{}}
-			for _, f := range l.Fields {
-				path := splitPath(f)
-				keepAt(kept.real.(map[string]any), x.real, path)
-				keepAt(kept.seen.(map[string]any), x.seen, path)
-			}
-			items[i] = kept
-		}
-	case contract.ListUnique:
-		seen := map[string]bool{}
-		items = slices.DeleteFunc(items, func(x both) bool {
-			k := sameKey(x.real, l.By)
-			if k == "" {
-				return false // one without a value is the same as no other
-			}
-			was := seen[k]
-			seen[k] = true
-			return was
+		return eachRow(items, func(_ int, x rowOf) error {
+			x.both = kept(x.both, l.Fields)
+			return put(x)
 		})
-	case contract.ListGroup, contract.ListTotal:
-		if l.Do == contract.ListTotal && l.By == "" {
-			real, seen, err := totals(items, l.Add)
-			return both{real, seen}, err
-		}
-		if items, err = grouped(items, l); err != nil {
-			return both{}, err
-		}
-	case contract.ListLookup:
-		in, err := sc.things(l.In.Step, l.In.List)
-		if err != nil {
-			return both{}, err
-		}
-		found := map[string]both{}
-		for _, y := range in {
-			for _, v := range bothAt(y, splitPath(l.In.By)) {
-				if k := foldKey(v.real); k != "" {
-					if _, ok := found[k]; !ok {
-						found[k] = y
-					}
+	case contract.ListUnique:
+		seen := map[[sha256.Size]byte]bool{}
+		return eachRow(items, func(_ int, x rowOf) error {
+			if k := sameKey(x.real, l.By); k != "" { // one without a value is the same as no other
+				sum := sha256.Sum256([]byte(k))
+				if seen[sum] {
+					return nil
+				}
+				seen[sum] = true
+			}
+			return put(x)
+		})
+	}
+	return s.lookUp(sc, items, put)
+}
+
+// lookUp puts, into each thing, the first thing of the other list with the same value.
+func (s *System) lookUp(sc scope, items rowSet, put func(rowOf) error) error {
+	l := *s.List
+	in, err := sc.things(l.In.Step, l.In.Table, l.In.List)
+	if err != nil {
+		return err
+	}
+	found := map[string]int{}
+	if err := eachRow(in, func(i int, y rowOf) error {
+		named := false
+		for _, v := range bothAt(y.both, splitPath(l.In.By)) {
+			if k := foldKey(v.real); k != "" {
+				named = true
+				if _, ok := found[k]; !ok {
+					found[k] = i
 				}
 			}
 		}
-		for i, x := range items {
-			match := both{}
-			for _, v := range bothAt(x, splitPath(l.By)) {
-				if y, ok := found[foldKey(v.real)]; ok && match.real == nil {
-					match = y
+		if !named && y.why != nil {
+			// What the row stands for would look as if it were not there.
+			return whyNot(rowMsg(y.n, *y.why))
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	// Some things at a time, so that each part of the other list is read once for them.
+	for from := 0; from < items.Len(); from += lookAtOnce {
+		some := make([]rowOf, 0, lookAtOnce)
+		places, who := []int{}, []int{}
+		for i := from; i < min(from+lookAtOnce, items.Len()); i++ {
+			x, err := items.At(i)
+			if err != nil {
+				return err
+			}
+			for _, v := range bothAt(x.both, splitPath(l.By)) {
+				if at, ok := found[foldKey(v.real)]; ok {
+					places, who = append(places, at), append(who, len(some))
+					break
 				}
 			}
-			items[i] = both{withField(x.real, l.Match(), match.real), withField(x.seen, l.Match(), match.seen)}
+			some = append(some, x)
+		}
+		match := make([]both, len(some))
+		if err := pickRows(in, places, func(i int, y rowOf) error {
+			match[who[i]] = y.both
+			return nil
+		}); err != nil {
+			return err
+		}
+		for i, x := range some {
+			x.both = both{withField(x.real, l.Match(), match[i].real), withField(x.seen, l.Match(), match[i].seen)}
+			if err := put(x); err != nil {
+				return err
+			}
 		}
 	}
-	return listOut(items), nil
+	return nil
+}
+
+// lookAtOnce is how many things are in memory while something is looked up for them, or while they
+// are sorted.
+const lookAtOnce = 5000
+
+// pickRows visits the things of the list at the places, in the order of places. A kept table is read
+// in its own order, some things at a time.
+func pickRows(rs rowSet, places []int, visit func(i int, x rowOf) error) error {
+	if _, small := rs.(memRows); small {
+		return eachRow(someRows{rs, places}, visit)
+	}
+	for from := 0; from < len(places); from += lookAtOnce {
+		some := places[from:min(from+lookAtOnce, len(places))]
+		order := make([]int, len(some))
+		for i := range order {
+			order[i] = i
+		}
+		slices.SortFunc(order, func(a, b int) int { return some[a] - some[b] })
+		rows := make([]rowOf, len(some))
+		for _, i := range order {
+			var err error
+			if rows[i], err = rs.At(some[i]); err != nil {
+				return err
+			}
+		}
+		for i, x := range rows {
+			if err := visit(from+i, x); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// meetsAll says the thing meets every condition. One that cannot be read meets them all, so that it
+// is shown with what is wrong with it and not left out unseen.
+func (x rowOf) meetsAll(where []contract.OwnWhere, now time.Time) bool {
+	return x.why != nil || !slices.ContainsFunc(where, func(w contract.OwnWhere) bool { return !meets(w, x.both, now) })
+}
+
+// workGroups is what a group or a total step gives. It is worked out in memory.
+func (s *System) workGroups(items rowSet) (both, error) {
+	l := *s.List
+	all, small := items.(memRows)
+	if !small {
+		if l.Do == contract.ListGroup && items.Len() > contract.MaxOwnThings {
+			return both{}, whyNot(tooManyMsg(items.Len()))
+		}
+		fields := append([]string{}, l.Add...)
+		if l.By != "" {
+			fields = append(fields, l.By)
+		}
+		if err := eachRow(items, func(_ int, x rowOf) error {
+			if x.why != nil {
+				return whyNot(rowMsg(x.n, *x.why))
+			}
+			if l.Do == contract.ListTotal {
+				x.both = kept(x.both, fields)
+			}
+			all = append(all, x.both)
+			return nil
+		}); err != nil {
+			return both{}, err
+		}
+	}
+	if l.Do == contract.ListTotal && l.By == "" {
+		real, seen, err := totals(all, l.Add)
+		return both{real, seen}, err
+	}
+	out, err := grouped(all, l)
+	if err != nil {
+		return both{}, err
+	}
+	if len(out) > contract.MaxOwnThings {
+		return both{}, whyNot(tooManyMsg(len(out)))
+	}
+	return listOut(out), nil
+}
+
+// kept is the thing with only the fields.
+func kept(x both, fields []string) both {
+	out := both{map[string]any{}, map[string]any{}}
+	for _, f := range fields {
+		path := splitPath(f)
+		keepAt(out.real.(map[string]any), x.real, path)
+		keepAt(out.seen.(map[string]any), x.seen, path)
+	}
+	return out
+}
+
+// firstShown is how many rows of a kept table are shown.
+const firstShown = 100
+
+// firstOf is what a list step gave, with the first rows of its kept table.
+func (p *Plan) firstOf(s *System) (both, error) {
+	t, err := p.open.table(s.Table)
+	if err != nil {
+		return both{}, whyNot(s.unreadMsg())
+	}
+	at := make([]int, min(firstShown, t.Len()))
+	for i := range at {
+		at[i] = i
+	}
+	var first []both
+	err = eachRow(someRows{t, at}, func(_ int, x rowOf) error { first = append(first, x.both); return nil })
+	return listOut(first), err
 }
 
 func listOut(items []both) both {
@@ -289,13 +516,13 @@ func listOut(items []both) both {
 	return both{map[string]any{"items": real, "count": n}, map[string]any{"items": seen, "count": n}}
 }
 
-// orderBy is the order of the things sorted by the field: numbers by their value, then texts
+// orderBy is the order of the things sorted by their values of a field: numbers by their value, then texts
 // without regard to capitals, then those without one.
-func orderBy(items []both, by string, down bool) ([]int, error) {
-	keys := make([]any, len(items))
-	for i, x := range items {
+func orderBy(by []any, down bool) ([]int, error) {
+	keys := make([]any, len(by))
+	for i, v := range by {
 		k := map[string]any{"n": int64(i)}
-		if v := firstAt(x.real, by); v != nil {
+		if v != nil {
 			k["k"] = v
 		}
 		keys[i] = k
@@ -304,7 +531,7 @@ func orderBy(items []both, by string, down bool) ([]int, error) {
 	if err != nil {
 		return nil, err
 	}
-	order := make([]int, 0, len(items))
+	order := make([]int, 0, len(by))
 	for _, x := range out["items"].([]any) {
 		order = append(order, int(x.(map[string]any)["n"].(int64)))
 	}

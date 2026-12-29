@@ -537,6 +537,9 @@ func (o ownSight) listOf(word, step, table, path string) error {
 		return fmt.Errorf("%s: give either the step or the table the list comes from", word)
 	}
 	if table != "" {
+		if o.depth > 0 {
+			return fmt.Errorf("%s: a step of a block cannot go through a table, which would be read again for each thing: do it before the block", word)
+		}
 		if _, ok := o.tables[table]; !ok {
 			return fmt.Errorf("%s: the task has no table %q", word, table)
 		}

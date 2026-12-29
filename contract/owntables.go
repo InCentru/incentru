@@ -32,7 +32,8 @@ type OwnTable struct {
 type OwnColumn struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`
-	// Name is the column's name in the source; without it the label is, or else the key.
+	// Name is the column's name in the source, or its path with dots; without it the key is. In a
+	// table a person gives, the label is a name too.
 	Name string `json:"name,omitempty"`
 	// Type is one of OwnColumnTypes, and "text" when it is empty.
 	Type string `json:"type,omitempty"`
@@ -51,10 +52,18 @@ func (c OwnColumn) Kind() string {
 	return c.Type
 }
 
-// Names are the names the column can have in the source, the best one first.
+// SourceName is the column's name in the table's own source.
+func (c OwnColumn) SourceName() string {
+	if c.Name != "" {
+		return c.Name
+	}
+	return c.Key
+}
+
+// Names are the names the column can have in a table a person gives, the best one first.
 func (c OwnColumn) Names() []string {
 	if c.Name != "" {
-		return []string{c.Name}
+		return []string{c.Name, c.Label, c.Key}
 	}
 	return []string{c.Label, c.Key}
 }

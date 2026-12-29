@@ -36,7 +36,7 @@ type OwnTask struct {
 	Inputs  []OwnInput           `json:"inputs,omitempty"`
 	// Tables are the tables the task reads before its first step. Version 2.
 	Tables []OwnTable `json:"tables,omitempty"`
-	Steps   []OwnStep            `json:"steps"`
+	Steps  []OwnStep  `json:"steps"`
 }
 
 // OwnSystem says which system a step runs on: one of the integration, found by its id, else by

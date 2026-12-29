@@ -33,6 +33,7 @@ type Store struct {
 	mu sync.Mutex
 	// quick, for tests, leaves out waiting for the disk.
 	quick bool
+	pack  lastPack
 }
 
 // NewStore returns the store of the state directory state.

@@ -52,6 +52,10 @@ type Request struct {
 	// Each are the people the task runs for, one after the other, in place of its one person
 	// input. The other inputs, steps and systems are the same for everyone. See Def.Many.
 	Each []Each `json:"each,omitempty"`
+	// Tables are what a person gives for the tables of the task, by their keys.
+	Tables map[string]TableGiven `json:"-"`
+	// Pick, when set, takes only some of the things of the task's list.
+	Pick *Choice `json:"pick,omitempty"`
 	// Seen, when set, is what whoever asks for the plan may see of what a step gives. The
 	// conditions of an own task's steps are then judged on that.
 	Seen Seen `json:"-"`
@@ -99,6 +103,8 @@ type Plan struct {
 	ByCarry bool `json:"by_carry,omitempty"`
 	// Version2 says the plan is of a task of version 2 (contract.OwnTaskVersion).
 	Version2 bool `json:"version2,omitempty"`
+	// Tables are those the task read before its first step.
+	Tables []*PlanTable `json:"tables,omitempty"`
 
 	by By
 	// req and prepare are what the plan was made with, so a report can plan the period before.
@@ -115,6 +121,9 @@ type Plan struct {
 	in     *inside
 	store  *Store
 	budget *atomic.Int64
+	// open are the kept tables, and changing says the task changes something.
+	open     *openTables
+	changing bool
 }
 
 // System is the task's steps on one connection, for one person when the plan is for several.
@@ -158,11 +167,19 @@ type System struct {
 	// connection: Conn is empty.
 	If   []contract.OwnCondition `json:"if,omitempty"`
 	List *contract.OwnList       `json:"list,omitempty"`
+	// Table is the id of the kept table with what a list step gave, when that is not in the plan.
+	Table string `json:"table,omitempty"`
+	// Whole is the list of the output a later step goes through or looks something up in, so it is
+	// read to its end, and CutAt how many things were read when that did not work.
+	Whole string `json:"whole,omitempty"`
+	CutAt int    `json:"cut_at,omitempty"`
 	// Things is what a block does for each thing in its list. Conn is empty then, too.
 	Things *Things `json:"things,omitempty"`
 	// Answers are those a text or a formula needs that is worked out when the step runs.
 	Answers map[string]Answer `json:"answers,omitempty"`
 
+	// read reads a table in place of the stage's one action.
+	read func(ctx context.Context, action string, in map[string]any, info callInfo) string
 	// listSeen is the copy of what a list step gave that whoever asked for the plan may see, and
 	// copied that of any other step, once something needed it.
 	listSeen any
@@ -582,8 +599,8 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 	}
 	searcher := from.searcher
 	p := &Plan{ID: newID(), store: e.cfg.Store, Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
-		req: req, prepare: prepare, seen: req.Seen, carry: req.Carry, worked: req.Worked, Version2: d.Version2(), BySeen: req.Seen != nil, ByCarry: req.Carry != nil, form: d.Inputs,
-		Person: from.person}
+		req: req, prepare: prepare, seen: req.Seen, carry: req.Carry, worked: req.Worked, Version2: d.Version2(), BySeen: req.Seen != nil, ByCarry: req.Carry != nil, form: d.Inputs, changing: d.Version2() && d.Changes(),
+		Person: from.person, open: newOpenTables(nil)}
 	for _, in := range d.Inputs {
 		switch {
 		case in.Type == "password":
@@ -1050,7 +1067,7 @@ func (e *Engine) readNow(ctx context.Context, p *Plan, s *System, st *Step, cs c
 	var outs []any
 	ok := true
 	for _, it := range st.Items {
-		out, msg := e.call(ctx, s, it.Input, cs.Action, false, callInfo{task: p.Task, step: it.ID, by: p.by})
+		out, msg := e.readItem(ctx, s, cs.Action, it.Input, callInfo{task: p.Task, step: it.ID, by: p.by})
 		it.State, it.Out, it.Message = StateRead, out, msg
 		if msg != "" {
 			it.State, ok = StateFailed, false
@@ -1070,6 +1087,26 @@ func (e *Engine) readNow(ctx context.Context, p *Plan, s *System, st *Step, cs c
 		st.State = StateFailed
 	}
 	results[cs.Key] = stepResult(cs, ok, true, outs)
+}
+
+// readItem runs a read action, and reads its list to the end when a later step needs all of it.
+func (e *Engine) readItem(ctx context.Context, s *System, action string, in map[string]any, info callInfo) (out any, msg string) {
+	switch {
+	case s.read != nil:
+		return nil, s.read(ctx, action, in, info)
+	case s.Whole == "" || !s.readOnly(action):
+		return e.call(ctx, s, in, action, false, info)
+	}
+	in = s.action(action).FirstPart(in)
+	if out, msg = e.call(ctx, s, in, action, false, info); msg != "" {
+		return out, msg
+	}
+	all, cut, msg := e.readWhole(ctx, s, action, s.Whole, in, out, info)
+	if cut {
+		m, _ := all.(map[string]any)
+		s.CutAt = max(1, lengthOf(m, s.Whole))
+	}
+	return all, msg
 }
 
 // takenHere is why the task cannot run on the system, by what the step read about the new
@@ -1175,30 +1212,51 @@ type callInfo struct {
 // call runs one action on the system, as a dry run when dry is set. It returns the output, and
 // a message in plain words when the call failed.
 func (e *Engine) call(ctx context.Context, s *System, input map[string]any, action string, dry bool, info callInfo) (any, string) {
+	out, msg, _ := e.callTask(ctx, s, input, action, dry, info, &agentv2.Task{}, nil)
+	return out, msg
+}
+
+// callParts runs an action that gives a long list, or a part of one. each gets the parts, as JSON,
+// when the action's connector gives them one by one; streamed says so. Otherwise out is what it
+// gave.
+func (e *Engine) callParts(ctx context.Context, s *System, input map[string]any, action string, info callInfo, each func(part []byte) error) (out any, msg string, streamed bool) {
+	return e.callTask(ctx, s, input, action, false, info, &agentv2.Task{TimeoutMs: uint64(listTime.Milliseconds()), MaxOutputBytes: listBytes}, each)
+}
+
+// callTask runs the action as the task t, whose limits it keeps.
+func (e *Engine) callTask(ctx context.Context, s *System, input map[string]any, action string, dry bool, info callInfo, t *agentv2.Task, each func(part []byte) error) (any, string, bool) {
 	if input == nil {
 		input = map[string]any{}
 	}
 	raw, err := json.Marshal(input)
 	if err != nil {
-		return nil, err.Error()
+		return nil, err.Error(), false
 	}
 	pc, err := s.conn.Proto()
 	if err != nil {
-		return nil, err.Error()
+		return nil, err.Error(), false
 	}
 	e.mu.Lock()
 	e.seq++
 	id := fmt.Sprintf("task-%d", e.seq)
 	e.mu.Unlock()
-	r, detail := e.run(ctx, &agentv2.Task{TaskId: id, DryRun: dry, Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
-		Connector: s.Connector, Action: action, InputJson: raw, Connection: pc}}}, sentOnce(s.action(action)))
+	t.TaskId, t.DryRun, t.Kind = id, dry, &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{Connector: s.Connector, Action: action, InputJson: raw, Connection: pc}}
+	var r *agentv2.Result
+	var detail string
+	streamed := false
+	if each != nil && e.cfg.RunParts != nil {
+		r, detail, streamed = e.cfg.RunParts(ctx, t, each)
+	}
+	if r == nil || !streamed && r.GetFailed().GetError().GetCode() == agentv2.ErrorCode_ERROR_CODE_RATE_LIMITED {
+		r, detail = e.run(ctx, t, sentOnce(s.action(action)))
+	}
 	var out any
 	if ok := r.GetSucceeded(); ok != nil {
 		_ = json.Unmarshal(ok.GetOutputJson(), &out)
 		if !dry && info.task != "" {
 			e.record(info, s, action, !s.readOnly(action), true, false)
 		}
-		return out, ""
+		return out, "", streamed
 	}
 	msg := "the step gave no result"
 	if f := r.GetFailed(); f != nil {
@@ -1211,7 +1269,7 @@ func (e *Engine) call(ctx context.Context, s *System, input map[string]any, acti
 	if !dry && info.task != "" {
 		e.record(info, s, action, !s.readOnly(action), false, false)
 	}
-	return out, msg
+	return out, msg, streamed
 }
 
 func (s *System) readOnly(action string) bool {
