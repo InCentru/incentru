@@ -7,6 +7,8 @@ import (
 	"context"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/i18n"
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
 // GivenFile belongs to a single run in its own store. Its caller serializes
@@ -47,7 +49,7 @@ func (e *Engine) ContinueGiven(ctx context.Context, r *Run, end bool, inputs map
 		}
 		r.again()
 		r.Why = nil
-		r.Plan.restorePassword(inputs)
+		r.Plan.restorePasswords(inputs)
 		if !e.claim(r.ID) {
 			return nil, ErrRunning
 		}
@@ -89,18 +91,51 @@ func (e *Engine) VisitThings(b *Things, visit func(Thing)) error {
 func (p *Plan) UndoWord() string { return undoWord(undosIn(p)) }
 func (r *Run) UndoWord() string  { return undoOf(r) }
 
-// restorePassword fills only the password fields that the file explicitly
+// undoUnsure is what a person reads of a change whose undo gave no clear answer.
+func undoUnsure(s *System) *i18n.Msg {
+	return note(i18n.F("It is not known whether this was undone: check it in %s.", i18n.V(s.Conn)))
+}
+
+// unknown says why nobody can tell the outcome of a change of the run, or nil when all are known.
+func (r *Run) unknown() *i18n.Msg {
+	for _, s := range r.Plan.Systems {
+		for _, st := range s.Steps {
+			for _, it := range st.Items {
+				if st.Changes && it.State == StateStopped {
+					return it.Note
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// refusedWhole says that the failed call of the action a changed nothing: the connector says so, or
+// the system refused the one request of the action that changes something.
+func refusedWhole(f *agentv2.Failed, a *contract.Action) bool {
+	if f.GetNoSideEffects() {
+		return true
+	}
+	switch f.GetError().GetCode() {
+	case agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT, agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED,
+		agentv2.ErrorCode_ERROR_CODE_NOT_FOUND, agentv2.ErrorCode_ERROR_CODE_CONFLICT, agentv2.ErrorCode_ERROR_CODE_RATE_LIMITED:
+		return sentOnce(a)
+	}
+	return false
+}
+
+// restorePasswords fills only the password fields that the file explicitly
 // takes from the answer. A literal redaction marker elsewhere is never a
 // request for the password.
-func (p *Plan) restorePassword(inputs map[string]any) {
-	if len(p.Passwords) != 1 {
-		return
+func (p *Plan) restorePasswords(inputs map[string]any) {
+	for _, key := range p.Passwords {
+		if pw, _ := inputs[key].(string); pw != "" && pw != Redacted {
+			p.fillPassword(key, pw)
+		}
 	}
-	key := p.Passwords[0]
-	pw, _ := inputs[key].(string)
-	if pw == "" || pw == Redacted {
-		return
-	}
+}
+
+func (p *Plan) fillPassword(key, pw string) {
 	if p.Inputs == nil {
 		p.Inputs = map[string]any{}
 	}

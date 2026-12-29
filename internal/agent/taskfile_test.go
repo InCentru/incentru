@@ -46,6 +46,7 @@ type noteDesk struct {
 	mu               sync.Mutex
 	changes          []string
 	entered, release chan struct{}
+	refuse           func(action string) error
 }
 
 func (d *noteDesk) Module() *contract.Module     { return d.m }
@@ -56,6 +57,11 @@ func (d *noteDesk) Invoke(ctx context.Context, c connector.Call) (fileObject, er
 	}
 	if c.Action == "reset" && c.Input["password"] != "secret-to-restore" {
 		return nil, fmt.Errorf("missing password")
+	}
+	if d.refuse != nil {
+		if err := d.refuse(c.Action); err != nil {
+			return nil, err
+		}
 	}
 	d.mu.Lock()
 	d.changes = append(d.changes, fmt.Sprint(c.Action, " ", c.Input["id"]))
@@ -302,6 +308,103 @@ func TestTaskFileBrakeAndNewBinding(t *testing.T) {
 	}
 	s.sendFile(t, agentv2.TaskFile_OP_UNDO, false)
 	if r := s.receive(t); r.GetFailed().GetError().GetCode() != agentv2.ErrorCode_ERROR_CODE_NOT_FOUND {
+		t.Fatal(r)
+	}
+}
+
+// again starts the node anew on the same folder and with the same key.
+func (s *fileStream) again(t *testing.T) {
+	t.Helper()
+	old := s.orgKeys().cur()
+	s.Agent, s.out = keyHolder(t, "agt_1", s.cfg)
+	if err := s.setOrgKey(old.material); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTaskFileBrakeOverEveryKindAndList(t *testing.T) {
+	s := testFileStream(t, plainFile)
+	s.f.StopIfJson = []byte(`[{"more_than":1}]`)
+	b := s.op(t, agentv2.TaskFile_OP_CHECK, false)["brake"].(fileObject)
+	for _, k := range []string{"of", "step", "read"} {
+		if v, there := b[k]; !there || v != nil {
+			t.Errorf("%s is %v, want null", k, v)
+		}
+	}
+	if b["rule"] != "more_than" || b["n"] != float64(2) || b["allowed"] != float64(1) {
+		t.Error(b)
+	}
+}
+
+func TestTaskFileStartsAfterARestartWhenNothingChanged(t *testing.T) {
+	for _, file := range []string{plainFile, blockFile} {
+		s := testFileStream(t, file)
+		s.f.Binding = s.op(t, agentv2.TaskFile_OP_CHECK, true)["binding"].(string)
+		s.again(t)
+		if got := s.op(t, agentv2.TaskFile_OP_START, true); got["state"] != "done" || len(s.desk.changes) != 2 {
+			t.Fatal(got, s.desk.changes)
+		}
+	}
+}
+
+func TestTaskFileDoneBeforeTheStop(t *testing.T) {
+	s := testFileStream(t, plainFile)
+	s.f.File = []byte(`{"name":"Note","systems":{"desk":{"integration":"desk"}},"steps":[{"key":"only","system":"desk","action":"note","input":{"id":{"always":"one"}}}]}`)
+	s.f.AnswersJson = nil
+	s.f.Binding = s.op(t, agentv2.TaskFile_OP_CHECK, false)["binding"].(string)
+	s.desk.entered, s.desk.release = make(chan struct{}), make(chan struct{})
+	id := s.sendFile(t, agentv2.TaskFile_OP_START, false)
+	<-s.desk.entered
+	s.stop(key{id, 1}, "cancelled")
+	close(s.desk.release)
+	var out fileObject
+	if r := s.receive(t); json.Unmarshal(r.GetSucceeded().GetOutputJson(), &out) != nil || out["state"] != "done" {
+		t.Fatal(r)
+	}
+}
+
+func TestTaskFileUndoThatFails(t *testing.T) {
+	for _, file := range []string{plainFile, blockFile} {
+		for _, sure := range []bool{true, false} {
+			s := testFileStream(t, file)
+			s.f.Binding = s.op(t, agentv2.TaskFile_OP_CHECK, false)["binding"].(string)
+			s.op(t, agentv2.TaskFile_OP_START, false)
+			sent := 0
+			s.desk.refuse = func(string) error {
+				sent++
+				return &connector.Error{Code: agentv2.ErrorCode_ERROR_CODE_UNREACHABLE, Message: "no answer", NoSideEffects: sure}
+			}
+			got := s.op(t, agentv2.TaskFile_OP_UNDO, false)
+			unknown, _ := got["counts"].(fileObject)["check"].(float64)
+			if got["state"] != "partly" || sent != 2 || (unknown == 2) == sure {
+				t.Fatal(sure, sent, got)
+			}
+			for _, row := range got["things"].(fileObject)["rows"].([]any) {
+				if row.(fileObject)["why"] == "" {
+					t.Error("no reason given", row)
+				}
+			}
+			s.desk.refuse = nil
+			s.again(t)
+			got = s.op(t, agentv2.TaskFile_OP_UNDO, false)
+			if sure && (got["state"] != "undone" || len(s.desk.changes) != 4) || !sure && (got["state"] != "partly" || len(s.desk.changes) != 2) {
+				t.Fatal(sure, got, s.desk.changes)
+			}
+		}
+	}
+}
+
+func TestTaskFileUndoAfterAConnectionWasEdited(t *testing.T) {
+	s := testFileStream(t, blockFile)
+	s.f.Binding = s.op(t, agentv2.TaskFile_OP_CHECK, false)["binding"].(string)
+	s.op(t, agentv2.TaskFile_OP_START, false)
+	s.f.Systems[0].Connection.ConfigJson = []byte(`{"note":"edited"}`)
+	if got := s.op(t, agentv2.TaskFile_OP_UNDO, false); got["state"] != "undone" || len(s.desk.changes) != 4 {
+		t.Fatal(got, s.desk.changes)
+	}
+	s.f.Systems[0].Connection.Id = "other"
+	s.sendFile(t, agentv2.TaskFile_OP_UNDO, false)
+	if r := s.receive(t); r.GetFailed().GetError().GetCode() != agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT {
 		t.Fatal(r)
 	}
 }

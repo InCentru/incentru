@@ -80,8 +80,10 @@ type Prepare func(conn string, inputs map[string]any) (map[string]any, error)
 // Plan is a task worked out before it runs: every step of every system, with what each change
 // does. It runs as it is.
 type Plan struct {
-	// GivenTarget binds a supplied file to its systems across restarts.
-	GivenTarget string `json:"given_target,omitempty"`
+	// GivenTarget is a hash of a supplied file and the ids of its connections, and GivenSettings
+	// one that also covers the settings of the connections.
+	GivenTarget   string `json:"given_target,omitempty"`
+	GivenSettings string `json:"given_settings,omitempty"`
 	// Who is who it was worked out for.
 	Who     rules.Caller `json:"who,omitzero"`
 	ID      string       `json:"id"`
@@ -1258,6 +1260,8 @@ type callInfo struct {
 	task, run, step string
 	by              By
 	undo            bool
+	// unsure, when set, is told that a call failed and may still have changed something.
+	unsure *bool
 }
 
 // call runs one action on the system, as a dry run when dry is set. It returns the output, and
@@ -1316,6 +1320,9 @@ func (e *Engine) callTask(ctx context.Context, s *System, input map[string]any, 
 			msg += ": " + d
 		}
 		_ = json.Unmarshal(f.GetOutputJson(), &out)
+	}
+	if info.unsure != nil {
+		*info.unsure = !refusedWhole(r.GetFailed(), s.action(action))
 	}
 	if !dry && info.task != "" {
 		e.record(info, s, action, !s.readOnly(action), false, false)

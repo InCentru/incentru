@@ -142,7 +142,9 @@ answers, rows, calls, results and the details needed to continue or undo the run
 credential can stay there as an encrypted reference for the control plane. Connection settings
 and sign-ins come with each request. The activity record names the task and run.
 
-You can undo the whole run or select things by step, state or number. The node keeps the run
+You can undo the whole run or select things by step, state or number. An undo that the system
+refused can be tried again. When it isn't known whether an undo worked, the node flags the change
+for a person to check and doesn't undo it again. The node keeps the run
 for 30 days after it ends. It checks for expired runs on startup and hourly, and removes checks
 that never started after 25 hours. Leaving the organisation removes the folder. These records
 are separate from the run history and from local tasks and routines.

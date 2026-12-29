@@ -55,6 +55,7 @@ func (a *Agent) onRetireOrgKey(m *agentv2.RetireOrgKey) {
 
 	if old := ring.find(id); old != nil {
 		if err := a.moveTaskKeys(old, ring.cur()); err != nil {
+			a.log.Warn("did not retire an org key: cannot move the task runs to the current key", "key_id", id, "error", err)
 			answer(retireNotSaved)
 			return
 		}

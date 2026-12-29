@@ -124,6 +124,12 @@ func (a *Agent) keepFileRotations(t *task, s *tasks.Store, id string) error {
 	return nil
 }
 
+func jsonHash(parts ...any) string {
+	raw, _ := json.Marshal(parts)
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}
+
 func fileBad(s string) *agentv2.Result {
 	return failed(agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT, cutText(s, maxMessage), 0, true)
 }
@@ -233,10 +239,14 @@ func (a *Agent) runFile(ctx context.Context, t *task, f *agentv2.TaskFile) *agen
 			return fileBad(err.Error())
 		}
 	}
-	// Never attach a saved change or undo to a different target.
-	raw, _ := json.Marshal([]any{f.File, in.settings})
-	target := sha256.Sum256(raw)
-	if r != nil && r.Plan.GivenTarget != hex.EncodeToString(target[:]) {
+	// Never attach a saved change or undo to a different target. The settings of a connection may
+	// have been edited since, which matters for what is still to be changed but not for an undo.
+	ids := map[string]string{}
+	for short, sys := range in.systems {
+		ids[short] = sys.GetConnection().GetId()
+	}
+	target, exact := jsonHash(f.File, ids), jsonHash(f.File, in.settings)
+	if r != nil && (r.Plan.GivenTarget != target || !r.Over() && f.Op == agentv2.TaskFile_OP_START && r.Plan.GivenSettings != exact) {
 		return fileBad("Use the file and connections this run started with.")
 	}
 	if err = a.keepFileRotations(t, s, id); err != nil {
@@ -255,7 +265,7 @@ func (a *Agent) runFile(ctx context.Context, t *task, f *agentv2.TaskFile) *agen
 		}
 	}
 	hash := sha256.New()
-	hash.Write(target[:])
+	hash.Write([]byte(exact))
 	enc := json.NewEncoder(hash)
 	_ = enc.Encode(req.Inputs)
 	_ = enc.Encode(req.StopIf)
@@ -297,12 +307,13 @@ func (a *Agent) runFile(ctx context.Context, t *task, f *agentv2.TaskFile) *agen
 	initial := []byte(`{"things":0}`)
 	t.progress.Store(&initial)
 	if r != nil {
+		cut := r.State == tasks.RunUndoing
 		r, err = p.engine.ContinueGiven(ctx, r, f.Op == agentv2.TaskFile_OP_UNDO, req.Inputs)
 		if err != nil {
 			return fileFault(err)
 		}
 		if f.Op == agentv2.TaskFile_OP_UNDO {
-			return in.undo(ctx, p.engine, r, f.Undo)
+			return in.undo(ctx, p.engine, r, f.Undo, cut)
 		}
 	} else {
 		if p.plan == nil {
@@ -323,7 +334,7 @@ func (a *Agent) runFile(ctx context.Context, t *task, f *agentv2.TaskFile) *agen
 			if len(why) > 0 {
 				return fileBad(strings.Join(why, " "))
 			}
-			p.plan.GivenTarget = hex.EncodeToString(target[:])
+			p.plan.GivenTarget, p.plan.GivenSettings = target, exact
 			slot.live = p
 			slot.timer = time.AfterFunc(time.Until(p.plan.Expires), func() {
 				run, release := a.files.acquire(id)
@@ -361,10 +372,8 @@ func (a *Agent) runFile(ctx context.Context, t *task, f *agentv2.TaskFile) *agen
 	if err != nil {
 		return fileFault(err)
 	}
-	if ctx.Err() != nil {
-		out["state"] = "stopped"
-	}
-	if ctx.Err() != nil && !errors.Is(context.Cause(ctx), errTimeout) {
+	// A run that ended before the stop reached it is answered as what it is.
+	if ctx.Err() != nil && !r.Over() && !errors.Is(context.Cause(ctx), errTimeout) {
 		raw, _ := json.Marshal(out)
 		return &agentv2.Result{Outcome: &agentv2.Result_Cancelled{Cancelled: &agentv2.Cancelled{OutputJson: raw}}}
 	}
@@ -388,10 +397,15 @@ func fileInterrupted(ctx context.Context, op agentv2.TaskFile_Op) *agentv2.Resul
 	return &agentv2.Result{Outcome: &agentv2.Result_Cancelled{Cancelled: &agentv2.Cancelled{NoSideEffects: true}}}
 }
 
-func (in *fileInput) undo(ctx context.Context, e *tasks.Engine, r *tasks.Run, pick *agentv2.TaskUndo) *agentv2.Result {
+// undo takes back what pick names. cut says an earlier undo of the run was interrupted: what it left
+// to check no longer has the state pick asks for, and still isn't undone.
+func (in *fileInput) undo(ctx context.Context, e *tasks.Engine, r *tasks.Run, pick *agentv2.TaskUndo, cut bool) *agentv2.Result {
 	w := tasks.UndoWhat{Items: map[string]bool{}, Picks: map[string]map[int]bool{}}
 	wanted := map[int]bool{}
 	err := in.walk(e, r.Plan, false, func(row fileRow) {
+		if cut && row.State == "check" && row.matches(&agentv2.TaskUndo{Block: pick.GetBlock(), Numbers: pick.GetNumbers()}) {
+			wanted[row.N] = true
+		}
 		if !row.matches(pick) {
 			return
 		}

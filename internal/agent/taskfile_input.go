@@ -266,6 +266,9 @@ func (in *fileInput) request(t *agentv2.Task, keys *keyring) (tasks.Request, err
 				return req, err
 			}
 		}
+		if string(bytes.TrimSpace(v)) == "null" {
+			continue // not given, as for an answer
+		}
 		req.Tables[k] = tasks.TableGiven{Rows: v}
 	}
 	if len(f.StopIfJson) > 0 {

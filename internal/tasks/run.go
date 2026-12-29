@@ -1168,16 +1168,21 @@ func (e *Engine) undoRun(ctx context.Context, r *Run, ids []string, previewOnly 
 		by.App, by.AppKey = who[0], who[1]
 		info := r.info(t.it.ID, by)
 		info.undo = true
+		unsure := false
 		if e.cfg.Given != nil {
-			// A lost undo reply is ambiguous too. Never send that change twice.
-			t.it.State = StateStopped
+			// Saved as unknown first: when the reply is lost, the change is never sent twice.
+			info.unsure = &unsure
+			t.it.State, t.it.Note = StateStopped, undoUnsure(t.s)
 			if err := e.save(r); err != nil {
-				t.it.State = StateDone
+				t.it.State, t.it.Note = StateDone, nil
 				return out, r, err
 			}
 		}
 		_, msg := e.call(rules.UndoOf(ctx, t.st.Action), t.s, in, t.it.UndoAction, false, info)
 		u.OK, u.Message = msg == "", msg
+		if e.cfg.Given != nil && !unsure {
+			t.it.State, t.it.Note, t.it.Message = StateDone, nil, msg
+		}
 		if u.OK {
 			t.it.State = StateUndone
 			if hasMade(t.it.Input) {

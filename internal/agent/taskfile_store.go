@@ -174,8 +174,12 @@ func (a *Agent) moveTaskKeys(old, cur *orgKey) error {
 			return err
 		}
 		var w wrappedKey
-		if err = json.Unmarshal(raw, &w); err != nil {
-			return err
+		if json.Unmarshal(raw, &w) != nil {
+			// No key opens it, so the run is lost already.
+			if err = os.RemoveAll(dir); err != nil {
+				return err
+			}
+			continue
 		}
 		if w.KeyID != old.id() {
 			continue

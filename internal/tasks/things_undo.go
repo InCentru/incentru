@@ -241,6 +241,9 @@ func (e *Engine) undoThing(ctx context.Context, g *hand, s *System, line Thing) 
 	t.State = was
 	line.Why, line.Text = e.undoSystems(ctx, g, t, UndoWhat{})
 	line.Undo = undoOf(t)
+	if why := t.unknown(); e.cfg.Given != nil && why != nil {
+		line.State, line.Why, line.Text = ThingCheck, why, ""
+	}
 	if line.Why == nil && line.Text == "" && !line.canUndo() {
 		line.State, t.State = ThingUndone, RunUndone
 		if line.Undo != "" {

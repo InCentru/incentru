@@ -323,7 +323,18 @@ func (in *fileInput) output(e *tasks.Engine, p *tasks.Plan, check bool) (fileObj
 		if b.Rule.MoreThanPercent != nil {
 			rule, n = "more_than_percent", b.Rule.MoreThanPercent
 		}
-		out["brake"] = fileObject{"rule": rule, "step": b.Step, "of": b.Rule.Of, "n": b.N, "read": b.Read, "allowed": *n}
+		brake := fileObject{"rule": rule, "step": nil, "of": nil, "n": b.N, "read": nil, "allowed": *n}
+		// A rule over every kind of change, or over things of several lists, has none of these.
+		if b.Step != "" {
+			brake["step"] = b.Step
+		}
+		if b.Rule.Of != "" {
+			brake["of"] = b.Rule.Of
+		}
+		if b.Read > 0 {
+			brake["read"] = b.Read
+		}
+		out["brake"] = brake
 	}
 	size := 0
 	for i, r := range append(bad, good...) {
