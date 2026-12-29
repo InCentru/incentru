@@ -7,8 +7,8 @@ import "./app.css";
 import { get, onSignedOut } from "./lib/api";
 import { languages, t, lang, useLanguage } from "./lib/i18n";
 import { elsewhere, getSession, keepAfter, phone, readLink, setScope, setSession, takeAfter } from "./lib/session";
-import { app, clearCache, drawFromCache, go, loadServers, toast, view } from "./lib/store.svelte";
-import { viewing } from "./lib/target.svelte";
+import { app, clearCache, drawFromCache, go, learnRights, loadServers, toast, view } from "./lib/store.svelte";
+import { rights, viewing } from "./lib/target.svelte";
 import type { Me } from "./lib/types";
 
 /** gate shows the page that says how to open the Client, with what went wrong. */
@@ -79,6 +79,8 @@ async function start(): Promise<void> {
   try {
     const me = await get<Me>("/api/me");
     setScope(me.scope || "");
+    if (!viewing.server) rights.now = me;
+    else learnRights().catch(() => {});
     if ((me.language || "") !== languages.saved()) {
       languages.keep(me.language || "");
       await useLanguage(me.language || "");

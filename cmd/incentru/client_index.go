@@ -41,13 +41,13 @@ func (o *nodeOps) index() (*index.Cache, error) {
 	return o.indexCache, nil
 }
 
-// searcher is the searcher over every system, or nil with nothing indexed.
-func (o *nodeOps) searcher() (*index.Searcher, *connector.Registry, error) {
+// searcher is the searcher over what the person in ctx may see of every system, or nil with nothing indexed.
+func (o *nodeOps) searcher(ctx context.Context) (*index.Searcher, *connector.Registry, error) {
 	c, err := o.index()
 	if err != nil || c == nil {
 		return nil, nil, err
 	}
-	s, err := c.Searcher(nil)
+	s, err := seenIndex(ctx, c, o.ruleSource(), o.allConns)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -147,7 +147,7 @@ func (o *nodeOps) Find(ctx context.Context, q string, kinds, systems []string, l
 	if strings.TrimSpace(q) == "" && len(systems) == 0 {
 		return res, nil
 	}
-	s, registry, err := o.searcher()
+	s, registry, err := o.searcher(ctx)
 	if err != nil || s == nil {
 		return res, err
 	}
@@ -184,7 +184,7 @@ const (
 )
 
 func (o *nodeOps) Person(ctx context.Context, id string, limit int) (client.PersonView, error) {
-	s, registry, err := o.searcher()
+	s, registry, err := o.searcher(ctx)
 	if err != nil {
 		return client.PersonView{}, err
 	}
@@ -300,7 +300,7 @@ func pointing(ctx context.Context, registry *connector.Registry, snaps []*index.
 func pageLimit(limit int) int { return min(cmp.Or(limit, pageItems), maxPageItems) }
 
 func (o *nodeOps) Thing(ctx context.Context, ref string, limit int) (client.ThingView, error) {
-	s, registry, err := o.searcher()
+	s, registry, err := o.searcher(ctx)
 	if err != nil {
 		return client.ThingView{}, err
 	}
@@ -437,7 +437,7 @@ func snapOf(s *index.Searcher, conn string) *index.Snapshot {
 }
 
 func (o *nodeOps) SamePerson(ctx context.Context, id, other string, same bool) (client.PersonView, error) {
-	s, _, err := o.searcher()
+	s, _, err := o.searcher(ctx)
 	if err != nil {
 		return client.PersonView{}, err
 	}
@@ -453,7 +453,7 @@ func (o *nodeOps) SamePerson(ctx context.Context, id, other string, same bool) (
 	if err := c.Store.Decide(index.Decision{A: first.Key(), B: b.Accounts[0].Key(), Same: same, At: time.Now().UTC()}); err != nil {
 		return client.PersonView{}, err
 	}
-	s, _, err = o.searcher()
+	s, _, err = o.searcher(ctx)
 	if err != nil {
 		return client.PersonView{}, err
 	}
@@ -484,7 +484,7 @@ func (o *nodeOps) joinedBy(p *index.Person) ([]index.Decision, error) {
 }
 
 func (o *nodeOps) SplitPerson(ctx context.Context, id string) (client.PersonView, error) {
-	s, _, err := o.searcher()
+	s, _, err := o.searcher(ctx)
 	if err != nil {
 		return client.PersonView{}, err
 	}
@@ -509,7 +509,7 @@ func (o *nodeOps) SplitPerson(ctx context.Context, id string) (client.PersonView
 		}
 	}
 	first := p.Accounts[0]
-	if s, _, err = o.searcher(); err != nil {
+	if s, _, err = o.searcher(ctx); err != nil {
 		return client.PersonView{}, err
 	}
 	return o.Person(ctx, s.People.Of(first.Snap.Conn, first.Account.ID).ID, 0)
@@ -520,7 +520,7 @@ func (o *nodeOps) IndexStatus(ctx context.Context) (client.IndexView, error) {
 	if err != nil {
 		return client.IndexView{}, err
 	}
-	conns, err := indexConns(o.directory, o.locksFile, o.getenv)()
+	conns, err := o.seenConns(ctx)
 	if err != nil {
 		return client.IndexView{}, err
 	}
@@ -529,7 +529,7 @@ func (o *nodeOps) IndexStatus(ctx context.Context) (client.IndexView, error) {
 	var registry *connector.Registry
 	if c, err := o.index(); err == nil && c != nil {
 		all = c.Store.Statuses()
-		searcher, registry, _ = o.searcher()
+		searcher, registry, _ = o.searcher(ctx)
 	}
 	v := client.IndexView{Systems: []client.IndexSystem{},
 		EveryMinutes: cmp.Or(data.Settings.IndexEveryMinutes, int(index.DefaultEvery/time.Minute))}
@@ -555,6 +555,19 @@ func (o *nodeOps) IndexStatus(ctx context.Context) (client.IndexView, error) {
 					label = moduleText(ctx, registry, snap, k.Label)
 				}
 				sys.Kinds = append(sys.Kinds, client.KindCount{Kind: k.Kind, Label: label, Count: k.Count})
+			}
+			if o.rulesInForce() != nil { // only what the person may see is counted
+				sys.People, sys.Groups, sys.Things = 0, 0, 0
+				for _, k := range sys.Kinds {
+					switch k.Kind {
+					case index.KindPerson:
+						sys.People += k.Count
+					case index.KindGroup:
+						sys.Groups += k.Count
+					default:
+						sys.Things += k.Count
+					}
+				}
 			}
 		}
 		var snap *index.Snapshot
@@ -696,7 +709,7 @@ func (o *nodeOps) noticed(ctx context.Context, since time.Time, limit int, match
 	if err != nil || c == nil {
 		return out, err
 	}
-	s, registry, err := o.searcher()
+	s, registry, err := o.searcher(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -709,6 +722,9 @@ func (o *nodeOps) noticed(ctx context.Context, since time.Time, limit int, match
 		var snap *index.Snapshot
 		if s != nil {
 			snap = snapOf(s, e.Conn)
+			if o.rulesInForce() != nil && (snap == nil || !snap.Shows(e.Item.Kind, e.Item.Entry, len(e.Added)+len(e.Removed) > 0)) {
+				continue
+			}
 			if e.Item.Kind == index.KindPerson {
 				if p := s.People.Of(e.Conn, e.Item.ID); p != nil {
 					n.Person = p.ID

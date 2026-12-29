@@ -12,6 +12,7 @@
   import type { OwnTask, RoutineSummary, TaskRun, WrittenTask } from "../lib/types";
   import { when } from "../lib/when";
   import { narrow } from "../lib/clients";
+  import { keeps, manages } from "../lib/target.svelte";
   import ClientPick from "../parts/ClientPick.svelte";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
@@ -31,7 +32,7 @@
     refreshOverview().catch(() => {});
     get<RoutineSummary[] | null>("/api/routines").then((r) => (app.routinesOn = (r || []).filter((x) => x.on).length), () => {});
     get<TaskRun[] | null>("/api/runs").then((r) => (runs = r || []), () => {});
-    get<WrittenTask[] | null>("/api/written-tasks").then((w) => (written = w || []), () => {});
+    if (keeps()) get<WrittenTask[] | null>("/api/written-tasks").then((w) => (written = w || []), () => {});
     try {
       await ask("tasks", "/api/tasks");
     } catch (e) {
@@ -84,7 +85,7 @@
 
 {#if error}<ErrorBox text={error} />{/if}
 
-{#if !system}
+{#if !system && keeps()}
   <ul class="tiles">
     <li><a class="tile" href="#checkups">
       <span class="name">{t("Check-up")}</span>
@@ -96,13 +97,13 @@
 {#if none}
   <Empty icon="task" title={t("Tasks will appear here")}>
     {t("Each system you add brings its own tasks, such as turning off an account or refunding an order. Each one shows what will change before it does anything.")}
-    {#snippet buttons()}<Button kind="primary" size="large" href="#connect">{t("Add a system")}</Button>{/snippet}
+    {#snippet buttons()}{#if manages()}<Button kind="primary" size="large" href="#connect">{t("Add a system")}</Button>{/if}{/snippet}
   </Empty>
 {:else}
   {#if system}
     <p class="filter">{t("Tasks for {system}", { system })} · <a href="#tasks">{t("Show all")}</a></p>
   {/if}
-  {#if !system}
+  {#if !system && keeps()}
     <div class="buttons">
       <Button href={to("own-task", "new")}>{t("Make a task")}</Button>
       <Button kind="quiet" href="#open-task">{t("Open a task from a file")}</Button>
@@ -154,7 +155,7 @@
   {:else}
     {#if loaded && !error}<p class="quiet">{system ? t("{system} offers no tasks yet.", { system }) : t("Your systems offer no tasks yet.")}</p>{/if}
   {/each}
-  <p class="quiet">{t("Each system you add brings its own tasks.")} <a href="#connect">{t("Add a system")}</a></p>
+  {#if manages()}<p class="quiet">{t("Each system you add brings its own tasks.")} <a href="#connect">{t("Add a system")}</a></p>{/if}
   {#if answers().overview?.ai_used}<p class="quiet">{t("Your AI tool can run these tasks too, under the same approvals.")}</p>{/if}
 {/if}
 

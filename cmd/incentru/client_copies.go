@@ -341,7 +341,7 @@ func (o *nodeOps) findCopy(ctx context.Context, cs *copyState, m *copies.Masker,
 	if strings.TrimSpace(f.Q) == "" && len(f.Systems) == 0 {
 		return client.Problemf(http.StatusBadRequest, "Search for something first.")
 	}
-	s, registry, err := o.searcher()
+	s, registry, err := o.searcher(ctx)
 	if err != nil {
 		return err
 	}

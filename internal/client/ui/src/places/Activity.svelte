@@ -5,7 +5,7 @@
 <script lang="ts">
   // Activity: the changes that wait for you, then everything incentru did and noticed, newest
   // first, with chips to show one kind. On a paired phone it shows only the changes that wait.
-  import { approvalsOnly } from "../lib/target.svelte";
+  import { approvalsOnly, isTheirs, keeps } from "../lib/target.svelte";
   import { onDestroy, onMount, untrack } from "svelte";
   import { api, get, post, put } from "../lib/api";
   import { decide, type Approval, type ApprovalList } from "../lib/approvals";
@@ -129,7 +129,7 @@
         get<TaskRun[] | null>("/api/runs"),
         get<RoutineRun[] | null>("/api/routine-runs"),
         get<ActivityLog>("/api/activity?days=" + span),
-        get<SessionsView>("/api/sessions"),
+        isTheirs() ? get<SessionsView>("/api/sessions") : Promise.resolve(undefined),
         get<Noticed[] | null>("/api/noticed?since=" + encodeURIComponent(since)),
       ]);
       const after = (iso?: string) => !!iso && Date.parse(iso) >= Date.parse(since);
@@ -148,7 +148,7 @@
     app.title = t("Activity");
     load();
     // Asked once, as it opens every kept run. Without an answer there is no line.
-    if (!approvalsOnly()) get<AIUsage | null>("/api/ai-usage").then((v) => (usage = v), () => {});
+    if (!approvalsOnly() && keeps()) get<AIUsage | null>("/api/ai-usage").then((v) => (usage = v), () => {});
     timer = setInterval(() => {
       if (document.visibilityState === "visible") load();
     }, 30000);

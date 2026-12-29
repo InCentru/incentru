@@ -93,6 +93,13 @@ Signing in to a system with one button works from a paired app too. The system's
 
 A WordPress site sends a password instead of a code, so that password passes through the app's computer on its way to the server. The app hands it on once, only to the server that started the sign-in, and keeps nothing. A Nextcloud gives its password to the server directly, and the app may be open on any computer. See [Signing in with one button](security-model.md#signing-in-with-one-button).
 
+### Apps of different people
+
+In an organisation with [rules about who may do what](rules.md), each paired app belongs to a person. It shows only the
+systems, tasks, runs and routines that person may use, and the server refuses anything else it asks. Only an administrator's
+app can add systems or change the server's settings. An app the rules don't name shows one page that says so. An app
+paired with `--approve-only` stays as narrow as it is: it decides only on changes its person may give the OK for.
+
 ### Links from an AI tool on the server
 
 An AI tool that runs `incentru mcp` on the server's own folder gives links to the paired app, because an address on the

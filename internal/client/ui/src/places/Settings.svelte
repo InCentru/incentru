@@ -8,7 +8,7 @@
   import { languages, t } from "../lib/i18n";
   import { app, overview, refreshOverview, setPaused, toast } from "../lib/store.svelte";
   import { keysOf } from "../lib/shortcuts";
-  import { viewing } from "../lib/target.svelte";
+  import { manages, viewing } from "../lib/target.svelte";
   import { ask, install, update as shared } from "../lib/update.svelte";
   import type { ShortcutsView } from "../lib/types";
   import Button from "../parts/Button.svelte";
@@ -46,6 +46,12 @@
 
   onMount(async () => {
     void refreshOverview().catch(() => undefined);
+    if (!manages()) {
+      const [me, s] = await Promise.all([quiet(get<{ language: string }>("/api/me")), quiet(get<ShortcutsView>("/api/machine/shortcuts"))]);
+      language = me?.language || "";
+      shortcuts = s;
+      return;
+    }
     const [m, l, mcp, rc, d, me] = await Promise.all([
       get<Machine>("/api/machine").catch((e: Error) => {
         error = e.message;
@@ -68,6 +74,8 @@
   });
 
   const names = languages.names as Record<string, string>;
+  // Without managing incentru, only what is about the app itself.
+  const APP = ["server", "language", "shortcuts", "keys-safe", "keys-back"];
   const groups = $derived(
     settingsRows({
       overview: overview() as SettingsAnswers["overview"],
@@ -80,7 +88,7 @@
       servers: viewing.servers.length,
       language: language ? names[language] : "",
       systemLanguage: names[languages.system()],
-    }),
+    }).map((g) => (manages() ? g : { ...g, rows: g.rows.filter((r) => APP.includes(r.key)) })).filter((g) => g.rows.length),
   );
 
   async function flip(row: SettingsRow, on: boolean) {

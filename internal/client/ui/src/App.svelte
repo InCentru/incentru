@@ -7,10 +7,11 @@
   import { t } from "./lib/i18n";
   import { PARTS, SCREENS } from "./lib/router";
   import { app, overview, refreshOverview, search, whileOpen } from "./lib/store.svelte";
-  import { approvalsOnly, onServer, serverApprovesOnly } from "./lib/target.svelte";
+  import { approvalsOnly, isTheirs, keeps, manages, mayUse, onServer, serverApprovesOnly } from "./lib/target.svelte";
   import Chip from "./parts/Chip.svelte";
   import Gate from "./parts/Gate.svelte";
   import HereOnly from "./parts/HereOnly.svelte";
+  import NotForYou from "./parts/NotForYou.svelte";
   import PausedBar from "./parts/PausedBar.svelte";
   import Rail from "./parts/Rail.svelte";
   import ServerBar from "./parts/ServerBar.svelte";
@@ -59,6 +60,11 @@
   const screen = $derived(SCREENS[app.route.name]);
   const parts = $derived(approvalsOnly() ? undefined : PARTS[screen.place]);
   const waiting = $derived(approvalsOnly() ? 0 : overview()?.approvals_pending || 0);
+  // What the rules about who may do what leave this person. The settings of this app stay theirs.
+  const settings = $derived(app.route.name === "server" || app.route.name === "on" || (app.route.name === "settings" && !onServer()));
+  const open = $derived(
+    approvalsOnly() || settings || (mayUse() && (app.route.name === "settings" ? manages() : screen.needs === "manages" ? manages() : screen.needs === "keeps" ? keeps() : screen.needs === "theirs" ? isTheirs() : true)),
+  );
   let main = $state<HTMLElement>();
 
   // An AI tool or a routine can ask for a change while any screen is open, and the menu says so.
@@ -99,7 +105,7 @@
 
 {#if app.phase === "out"}
   <Gate />
-{:else if app.phase === "in" && app.route.name === "start" && !onServer()}
+{:else if app.phase === "in" && app.route.name === "start" && !onServer() && open}
   <FirstRun />
 {:else if app.phase === "in"}
   <div class="app">
@@ -107,13 +113,14 @@
     {#if !approvalsOnly()}<Rail />{/if}
     <main id="main" tabindex="-1" bind:this={main}>
       {#if serverApprovesOnly()}<ServerBar />{/if}
-      {#if overview()?.paused && !approvalsOnly()}<PausedBar />{/if}
-      {#if parts}
+      {#if overview()?.paused && !approvalsOnly() && manages()}<PausedBar />{/if}
+      {#if parts && mayUse()}
         <nav class="parts" bind:this={chips} aria-label={t(SCREENS[screen.place].title)}>
           {#each parts as part (part.name)}<Chip label={chip(part.name, part.label)} href={`#${part.name}`} on={part.name === app.route.name || (part.name === "tasks" && (app.route.name === "task" || app.route.name === "run" || app.route.name === "own-task" || app.route.name === "open-task" || app.route.name === "checkups" || app.route.name === "checkup")) || (part.name === "routines" && app.route.name === "routine") || (part.name === "find" && app.route.name === "thing") || (part.name === "people" && (app.route.name === "reviews" || app.route.name === "review"))} />{/each}
         </nav>
       {/if}
-      {#if app.route.name === "home"}<Home />
+      {#if !open}<NotForYou title={t(screen.title)} />
+      {:else if app.route.name === "home"}<Home />
       {:else if app.route.name === "find"}<Find />
       {:else if app.route.name === "people"}<Access />
       {:else if app.route.name === "reviews"}<Reviews />

@@ -287,6 +287,9 @@ func (o *nodeOps) Approvals(ctx context.Context) (client.ApprovalsView, error) {
 	}
 	in, lang := o.previewIn(ctx, inForce), i18n.From(ctx)
 	for _, c := range list {
+		if !o.sharesChange(ctx, c) {
+			continue
+		}
 		v.Changes = append(v.Changes, approvalSummary(in(c), lang))
 	}
 	return v, nil
@@ -308,6 +311,10 @@ func (o *nodeOps) ApprovalsNamed(ctx context.Context) (client.ApprovalsView, err
 	v := client.ApprovalsView{On: inForce.ApproveChanges, Changes: []client.ApprovalSummary{}}
 	in, lang := o.previewIn(ctx, inForce), i18n.From(ctx)
 	for _, c := range list {
+		if !o.sharesChange(ctx, c) {
+			continue
+		}
+		inForce := o.valuesFor(ctx, c, inForce)
 		c = in(c)
 		s := approvalSummary(c, lang)
 		if c.State == approval.Pending && !inForce.NoReveal {
@@ -396,8 +403,14 @@ func (o *nodeOps) Approval(ctx context.Context, id string) (client.ApprovalDetai
 	if err != nil {
 		return client.ApprovalDetail{}, err
 	}
+	if !o.sharesChange(ctx, c) {
+		return client.ApprovalDetail{}, errNoChange
+	}
+	inForce = o.valuesFor(ctx, c, inForce)
 	d := approvalDetail(o.previewIn(ctx, inForce)(c), inForce, i18n.From(ctx))
-	d.Session, d.N = o.approvalCall(id)
+	if o.isHere(ctx) {
+		d.Session, d.N = o.approvalCall(id) // the sessions are for the person of this computer
+	}
 	shown := d.Filled
 	if w := o.writtenOf(c); w != nil {
 		d.Written = o.approvalWritten(ctx, w)
@@ -471,6 +484,7 @@ func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool, r
 			return client.ApprovalDetail{}, err
 		}
 	}
+	inForce = o.valuesFor(ctx, c, inForce)
 	d := approvalDetail(o.previewIn(ctx, inForce)(c), inForce, i18n.From(ctx))
 	return d, nil
 }

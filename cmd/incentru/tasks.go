@@ -26,6 +26,7 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/named"
 	"github.com/InCentru/incentru/internal/preview"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -110,7 +111,7 @@ func namedSystems(directory string, names []string, under string) (ids []string,
 		}
 		id, client = c.ID, c.Name
 	}
-	ids, err = ops.onlySystems(names, id)
+	ids, err = ops.onlySystems(rules.OnMachine(context.Background()), names, id)
 	return ids, client, err
 }
 

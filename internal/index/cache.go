@@ -97,13 +97,24 @@ func (c *Cache) SearcherOf(sees func(conn string) (Kinds, bool)) (*Searcher, err
 	return s, nil
 }
 
+// Shows reports whether the snapshot holds the things of kind that entry of its integration lists;
+// members asks about the members of its groups too.
+func (s *Snapshot) Shows(kind, entry string, members bool) bool {
+	return s.shows == nil || s.shows(kind, entry, members)
+}
+
 // only is the snapshot with the kinds of things somebody may see; it changes s, which nobody else
 // has yet.
 func (s *Snapshot) only(kinds Kinds) *Snapshot {
 	if kinds == nil {
 		return s
 	}
-	sees := func(kind, entry string) bool { return kinds[KindKey(kind, s.EntryLabel(kind, entry))] }
+	labels := *s // with every entry, for their labels
+	labels.Entries = slices.Clone(s.Entries)
+	sees := func(kind, entry string) bool { return kinds[KindKey(kind, labels.EntryLabel(kind, entry))] }
+	s.shows = func(kind, entry string, members bool) bool {
+		return sees(kind, entry) && (!members || kinds[MembersKey])
+	}
 	people, groups := sees("person", ""), sees("group", "")
 	if !people {
 		s.Accounts = nil

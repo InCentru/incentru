@@ -386,6 +386,7 @@ const STATES: Record<string, string> = {
   partly: N_("Partly undone"),
   cancelled: N_("Cancelled"),
   scheduled: N_("Planned"),
+  asked: N_("Waits for an OK"),
   paused: N_("Paused"),
   undoing: N_("Being undone"),
 };
@@ -397,7 +398,7 @@ export const stateWords = (state?: string): string => (state && STATES[state] ? 
 export function dot(state?: string): "ok" | "warn" | "bad" | "none" {
   if (state === "done" || state === "read") return "ok";
   if (state === "failed" || state === "stopped") return "bad";
-  if (state === "waiting" || state === "running" || state === "pending" || state === "scheduled" || state === "partly" || state === "paused" || state === "undoing") return "warn";
+  if (state === "waiting" || state === "running" || state === "pending" || state === "scheduled" || state === "asked" || state === "partly" || state === "paused" || state === "undoing") return "warn";
   return "none";
 }
 
@@ -430,7 +431,7 @@ export function runWords(run: TaskRun): string {
 }
 
 /** over says a run will run no more steps. */
-export const over = (run: TaskRun): boolean => !["scheduled", "running", "waiting", "paused", "undoing"].includes(run.state);
+export const over = (run: TaskRun): boolean => !["scheduled", "asked", "running", "waiting", "paused", "undoing"].includes(run.state);
 
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const pad = (n: number) => String(n).padStart(2, "0");

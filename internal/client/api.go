@@ -1016,7 +1016,12 @@ func (s *Server) routes() http.Handler {
 	})
 	// What the session that asks may do: "" for everything, "approvals" for approving changes.
 	mux.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
-		reply(w, MeView{Scope: requestScope(r), Language: s.ops.Language(r.Context())})
+		v := MeView{Scope: requestScope(r), Language: s.ops.Language(r.Context())}
+		if x := rightsOf(r); x.Rules {
+			v.Rules, v.Person, v.Manages, v.Here = true, x.Name, x.Manages, x.Here
+			v.Named = x.Person != ""
+		}
+		reply(w, v)
 	})
 	// A language's translations, for the page to load before it shows anything. They are the
 	// same for everyone, so they need no session.
@@ -1313,6 +1318,14 @@ type MeView struct {
 	Scope string `json:"scope"`
 	// Language is the language chosen in Settings, or "" to follow the computer.
 	Language string `json:"language"`
+	// Rules says there are rules about who may do what here. Then Named says they name the person
+	// behind this session, Person is their name, Manages says whether they may change what this
+	// machine has, and Here whether this is their own computer.
+	Rules   bool   `json:"rules,omitempty"`
+	Named   bool   `json:"named,omitempty"`
+	Person  string `json:"person,omitempty"`
+	Manages bool   `json:"manages,omitempty"`
+	Here    bool   `json:"here,omitempty"`
 }
 
 // qrDataURL draws text as a QR code: a PNG image, as a data: URL.

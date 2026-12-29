@@ -92,7 +92,7 @@ func (o *nodeOps) runDue(ctx context.Context) {
 
 func (o *nodeOps) runCtx(ctx context.Context) context.Context {
 	if o.base != nil {
-		return o.base
+		return rules.For(o.base, rules.From(ctx))
 	}
 	return context.WithoutCancel(ctx)
 }
@@ -481,7 +481,7 @@ func (o *nodeOps) PreviewTask(ctx context.Context, id string, req client.TaskReq
 	if err != nil {
 		return client.TaskPlan{}, err
 	}
-	only, err := o.onlySystems(req.Only, req.Client)
+	only, err := o.onlySystems(ctx, req.Only, req.Client)
 	if err != nil {
 		return client.TaskPlan{}, err
 	}
@@ -515,14 +515,15 @@ func (o *nodeOps) clientName(id string) string {
 
 // onlySystems are the ids of the connections a task may run on: those of the client with the id
 // under, and of them those called names. It is nil when neither is given, which is every system.
-func (o *nodeOps) onlySystems(names []string, under string) ([]string, error) {
+func (o *nodeOps) onlySystems(ctx context.Context, names []string, under string) ([]string, error) {
 	if names == nil && under == "" {
 		return nil, nil
 	}
-	_, d, err := o.open()
+	seen, err := o.seen(ctx)
 	if err != nil {
 		return nil, err
 	}
+	d := seen.data
 	ids := []string{}
 	if under != "" {
 		if _, ok := d.Client(under); !ok {
@@ -537,7 +538,7 @@ func (o *nodeOps) onlySystems(names []string, under string) ([]string, error) {
 	for _, n := range names {
 		i := d.Find(n)
 		if i < 0 {
-			return nil, client.Problemf(http.StatusNotFound, "There is no system called %q.", n)
+			return nil, noSystem(n)
 		}
 		if id := d.Connections[i].ID; under == "" || slices.Contains(ids, id) {
 			out = append(out, id)
@@ -723,6 +724,9 @@ func (o *nodeOps) runView(ctx context.Context, r *tasks.Run) client.TaskRun {
 	if r.Why != nil {
 		v.Why = r.Why.In(i18n.From(ctx), nil)
 	}
+	if r.State == tasks.RunAsked {
+		v.WaitsFor = o.waitsFor(r)
+	}
 	v.CanStop = r.Plan.HasBlock() && (r.State == tasks.RunRunning || r.State == tasks.RunUndoing)
 	if e, err := o.taskEngine(); err == nil {
 		v.Passwords = e.PasswordsState(r)
@@ -830,6 +834,9 @@ func (o *nodeOps) TaskPasswords(ctx context.Context, id string) ([]client.TaskPa
 	if err != nil {
 		return nil, err
 	}
+	if err := o.myRun(ctx, e, id); err != nil {
+		return nil, taskProblem(ctx, err)
+	}
 	made, err := e.ShowPasswords(id)
 	if err != nil {
 		return nil, taskProblem(ctx, err)
@@ -849,7 +856,7 @@ func (o *nodeOps) RunTask(ctx context.Context, plan string, at time.Time) (clien
 	by := tasks.By{Tool: activity.ClientTool}
 	by.App, by.AppKey = appBy(ctx) // read before runCtx, which may not carry the request's values
 	who := rules.From(ctx)
-	rctx := rules.For(o.runCtx(ctx), who)
+	rctx := o.runCtx(ctx)
 	if who.Person != "" {
 		by.OK = []string{who.Person} // their click is the OK they may give themselves
 	}
@@ -942,6 +949,9 @@ func (o *nodeOps) TaskRuns(ctx context.Context) ([]client.TaskRun, error) {
 	out := []client.TaskRun{}
 	created := map[string]int64{}
 	for _, r := range runs {
+		if !o.sharesRun(ctx, r) {
+			continue
+		}
 		out = append(out, o.runView(ctx, r))
 		created[r.ID] = r.Plan.Created.UnixNano()
 	}
@@ -952,6 +962,9 @@ func (o *nodeOps) TaskRun(ctx context.Context, id string) (client.TaskRun, error
 	e, err := o.taskEngine()
 	if err != nil {
 		return client.TaskRun{}, err
+	}
+	if err := o.myRun(ctx, e, id); err != nil {
+		return client.TaskRun{}, taskProblem(ctx, err)
 	}
 	r, err := e.Get(id)
 	if err != nil {
@@ -964,6 +977,9 @@ func (o *nodeOps) UndoTaskRun(ctx context.Context, id string, steps []string, pr
 	e, err := o.taskEngine()
 	if err != nil {
 		return client.TaskUndo{}, err
+	}
+	if err := o.myRun(ctx, e, id); err != nil {
+		return client.TaskUndo{}, taskProblem(ctx, err)
 	}
 	app, appKey := appBy(ctx)
 	done, r, err := e.Undo(tasks.UndoneBy(ctx, app, appKey), id, steps, preview)
@@ -1000,6 +1016,9 @@ func (o *nodeOps) CancelTaskRun(ctx context.Context, id string) (client.TaskRun,
 	e, err := o.taskEngine()
 	if err != nil {
 		return client.TaskRun{}, err
+	}
+	if err := o.myRun(ctx, e, id); err != nil {
+		return client.TaskRun{}, taskProblem(ctx, err)
 	}
 	r, err := e.Cancel(ctx, id)
 	if err != nil {
