@@ -356,7 +356,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn, dueOnly bool) error 
 			}
 			for i := range page {
 				if !incremental {
-					counted.add("", page[i].Raw)
+					counted.record(page[i].Raw)
 				}
 				page[i].Raw = nil
 			}

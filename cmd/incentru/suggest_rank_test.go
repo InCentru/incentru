@@ -21,6 +21,7 @@ import (
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/suggest"
 )
 
@@ -72,6 +73,7 @@ func tableRig(t *testing.T) (o *nodeOps, env map[string]string, refresh func(), 
 			if r.URL.Path == "/reparatii" {
 				row["stare_cont"] = []string{"În lucru zqa", "Suspendat zqb", "Gata zqc"}[i%3]
 				row["owner"] = []string{"zqada", "zqben", "zqcora"}[i%3]
+				row["closedBy"] = []string{"zqada", "zqben"}[i%2]
 				row["tara"] = "Utopia"
 				row["cod"] = fmt.Sprintf("zq%d", i)
 			} else {
@@ -147,7 +149,14 @@ func TestOffersInAnyLanguage(t *testing.T) {
 
 	answers := mcpCalls(t, env, `"method":"tools/list"`,
 		`"method":"tools/call","params":{"name":"ask_to_see","arguments":{"connection":"reparatii","field":"stare_cont","why":"to count them"}}`,
-		`"method":"tools/call","params":{"name":"ask_to_see","arguments":{"connection":"coloane","field":"c3","why":"to count them"}}`)
+		`"method":"tools/call","params":{"name":"ask_to_see","arguments":{"connection":"coloane","field":"c3","why":"to count them"}}`,
+		`"method":"tools/call","params":{"name":"read_reparatii__request","arguments":{"input":{"method":"GET","path":"/reparatii"}}}`,
+		`"method":"tools/call","params":{"name":"read_coloane__request","arguments":{"input":{"method":"GET","path":"/coloane"}}}`)
+	for _, id := range []float64{5, 6} {
+		if text := callText(t, answers[id]); !strings.Contains(text, "[value ") {
+			t.Errorf("the reading action gave no stand-ins: %.300s", text)
+		}
+	}
 	said, _ := json.Marshal(answers)
 	secret := func(where string, text []byte) {
 		for _, value := range []string{"zqa", "zqb", "zqc", "zqnord", "zqsud"} {
@@ -174,6 +183,18 @@ func TestOffersInAnyLanguage(t *testing.T) {
 	}
 	if got, err := o.Suggestions(t.Context(), "reparatii"); err != nil || len(got) != 0 {
 		t.Errorf("after No thanks: %+v %v", got, err)
+	}
+
+	if err := o.AnswerSuggestion(t.Context(), client.SuggestionAnswer{Connection: "coloane", Field: "c3", Answer: "show"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := o.Suggestions(t.Context(), "coloane"); err != nil || len(got) != 0 {
+		t.Errorf("after Show: %+v %v", got, err)
+	}
+	if _, data, err := o.open(); err != nil || data.Settings.Masking == nil || !slices.ContainsFunc(data.Settings.Masking.Exceptions, func(e local.Exception) bool {
+		return e.Field == "c3" && e.Rule == masking.Real
+	}) {
+		t.Errorf("Show left no exception: %v", err)
 	}
 
 	o.locksFile = filepath.Join(t.TempDir(), "locks.json")

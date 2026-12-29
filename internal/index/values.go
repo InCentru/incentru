@@ -53,6 +53,8 @@ type FieldValues struct {
 	Number bool `json:"number,omitempty"`
 	Odd    bool `json:"odd,omitempty"`
 	People bool `json:"people,omitempty"`
+	// Who says the field's name, or that of a thing it is part of, tells who did or has something.
+	Who bool `json:"who,omitempty"`
 	// Top are the values, the most frequent first. It is empty when they are not kept.
 	Top []ValueCount `json:"top,omitempty"`
 }
@@ -76,7 +78,8 @@ func (v FieldValues) Plain() bool { return v.Distinct > 1 && !v.Many && !v.Odd &
 func (v FieldValues) with(o FieldValues) FieldValues {
 	kept := len(v.Top) == v.Distinct && len(o.Top) == o.Distinct
 	v.Read += o.Read
-	v.Many, v.Number, v.Odd, v.People = v.Many || o.Many, v.Number || o.Number, v.Odd || o.Odd, v.People || o.People
+	v.Many, v.Number, v.Odd = v.Many || o.Many, v.Number || o.Number, v.Odd || o.Odd
+	v.People, v.Who = v.People || o.People, v.Who || o.Who
 	if !kept || v.Many || v.Odd {
 		v.Distinct, v.Top = max(v.Distinct, o.Distinct), nil
 		return v
@@ -115,27 +118,32 @@ func newValueCounter() *valueCounter {
 	return &valueCounter{fields: map[string]*FieldValues{}, times: map[string]map[string]int{}, names: map[string]bool{}}
 }
 
-// add counts the values of one record.
-func (c *valueCounter) add(field string, v any) {
+// record counts the values of one record.
+func (c *valueCounter) record(v any) { c.add("", false, v) }
+
+// add counts the values of a field, or of what is in it. who says its name, or that of a thing it is
+// part of, tells who did or has something.
+func (c *valueCounter) add(field string, who bool, v any) {
 	switch x := v.(type) {
 	case map[string]any:
 		for k, item := range x {
-			c.add(strings.ToLower(k), item)
+			// The name as the system writes it: "closedBy" says more than "closedby".
+			c.add(strings.ToLower(k), who || masking.SaysWho(k), item)
 		}
 	case []any:
 		for _, item := range x {
-			c.add(field, item)
+			c.add(field, who, item)
 		}
 	case string:
 		if x = strings.TrimSpace(x); x != "" {
-			c.count(field, x, amount.MatchString(x))
+			c.count(field, who, x, amount.MatchString(x))
 		}
 	case float64:
-		c.count(field, strconv.FormatFloat(x, 'f', -1, 64), true)
+		c.count(field, who, strconv.FormatFloat(x, 'f', -1, 64), true)
 	}
 }
 
-func (c *valueCounter) count(field, value string, number bool) {
+func (c *valueCounter) count(field string, who bool, value string, number bool) {
 	f := c.fields[field]
 	if f == nil {
 		if field == "" || len(c.fields) >= maxValueFields {
@@ -145,6 +153,7 @@ func (c *valueCounter) count(field, value string, number bool) {
 		c.fields[field], c.times[field] = f, map[string]int{}
 	}
 	f.Read++
+	f.Who = f.Who || who
 	if number {
 		f.Number = true
 	}

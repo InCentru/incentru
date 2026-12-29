@@ -92,7 +92,7 @@ func firstFields(c local.Connection, reg *connector.Registry, ms masking.Setting
 			continue
 		}
 		classed := ms.Suggestible(name, c.ID) && rec.Rule(name, c.ID) == masking.Real
-		judged := len(v.Top) > 0 && v.Repeats() && !v.LooksNamed() && ms.SuggestibleByValues(name, c.ID)
+		judged := len(v.Top) > 0 && v.Repeats() && !v.Who && !v.LooksNamed() && ms.SuggestibleByValues(name, c.ID)
 		if !classed && !judged || named(v) {
 			continue
 		}

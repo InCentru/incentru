@@ -17,17 +17,18 @@ import (
 func TestFieldValues(t *testing.T) {
 	c := newValueCounter()
 	for i := range 600 {
-		c.add("", map[string]any{
-			"Stare": []string{"On hold", "În lucru", "Gata"}[i%3],
-			"code":  fmt.Sprintf("X%d", i),
-			"one":   "same",
-			"level": float64(i % 3),
-			"size":  fmt.Sprintf("%d.5 GB", i%3),
-			"day":   "2026-03-0" + fmt.Sprint(i%3+1),
-			"owner": []string{"ada", "Ben", "cora.test"}[i%3],
-			"mail":  []string{"ada.example@example.org", "ben@example.org", "cora.test@example.org"}[i%3],
-			"tags":  []any{"a", map[string]any{"deep": []string{"x", "y"}[i%2]}},
-			"none":  nil, "yes": true, "empty": " ",
+		c.record(map[string]any{
+			"Stare":    []string{"On hold", "În lucru", "Gata"}[i%3],
+			"code":     fmt.Sprintf("X%d", i),
+			"one":      "same",
+			"level":    float64(i % 3),
+			"size":     fmt.Sprintf("%d.5 GB", i%3),
+			"day":      "2026-03-0" + fmt.Sprint(i%3+1),
+			"owner":    []string{"ada", "Ben", "cora.test"}[i%3],
+			"mail":     []string{"ada.example@example.org", "ben@example.org", "cora.test@example.org"}[i%3],
+			"closedBy": []string{"x", "y"}[i%2], "agent": map[string]any{"state": []string{"x", "y"}[i%2]}, "assignee": []any{map[string]any{"short": []string{"x", "y"}[i%2]}},
+			"tags": []any{"a", map[string]any{"deep": []string{"x", "y"}[i%2]}},
+			"none": nil, "yes": true, "empty": " ",
 		})
 	}
 	got := c.done(true)
@@ -46,6 +47,11 @@ func TestFieldValues(t *testing.T) {
 	}
 	if v := got["stare"]; v.Distinct != 3 || len(v.Top) != 3 || v.Top[0].Times != 200 {
 		t.Errorf("stare: %+v", v)
+	}
+	for name, who := range map[string]bool{"closedby": true, "short": true, "state": false, "stare": false} {
+		if got[name].Who != who {
+			t.Errorf("%s: %+v", name, got[name])
+		}
 	}
 	if v := got["code"]; !v.Many || v.Top != nil {
 		t.Errorf("code: %+v", v)
