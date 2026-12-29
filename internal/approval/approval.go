@@ -524,6 +524,28 @@ func (s *Store) DecideAs(id string, approve bool, reason string, by Decider) (Ch
 	return c, s.write(c)
 }
 
+// Withdraw ends the change id of session that still waits for its decision, as if nobody had
+// answered in time.
+func (s *Store) Withdraw(session, id string) error {
+	unlock, err := s.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	c, err := s.read(session, id)
+	if err != nil {
+		return err
+	}
+	if c.State != Pending {
+		return ErrDecided
+	}
+	if now := s.now(); now.Before(c.Expires) {
+		c.Expires = now
+		return s.write(c)
+	}
+	return nil
+}
+
 // Use marks the approved change id of session as used, once: the caller then runs it.
 func (s *Store) Use(session, id string) (Change, error) {
 	unlock, err := s.lock()

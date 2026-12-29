@@ -545,6 +545,9 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold fun
 		e.mu.Unlock()
 		e.doneMaking(r.ID)
 		unhold()
+		if e.cfg.Ended != nil && r.List == "" && (r.Over() || r.State == RunPaused) {
+			e.cfg.Ended(r)
+		}
 	}()
 	ctx = e.as(ctx, r)
 	if r.Started.IsZero() {

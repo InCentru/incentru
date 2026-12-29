@@ -133,6 +133,16 @@ type Run struct {
 	Summary bool `json:"summary,omitempty"`
 	// Waiting is what the run does once the person says OK.
 	Waiting *waiting `json:"waiting,omitempty"`
+	// After is what the run does once the task it started is done.
+	After *after `json:"after,omitempty"`
+}
+
+// after is what comes after a run's task that has to be done first.
+type after struct {
+	Next  int            `json:"next"`
+	Vars  map[string]any `json:"vars,omitempty"`
+	Keys  [][]string     `json:"keys,omitempty"`
+	Lasts []bool         `json:"lasts,omitempty"`
 }
 
 // waiting is a run's task that waits for the person's OK, and what comes after it. It is
@@ -148,6 +158,8 @@ type waiting struct {
 	// was told of before the task is not told again after it.
 	Keys  [][]string `json:"keys,omitempty"`
 	Lasts []bool     `json:"lasts,omitempty"`
+	// Stopped says the task waits because it would change more than its rules allow.
+	Stopped bool `json:"stopped,omitempty"`
 }
 
 // Conn is a connection routines may use.
@@ -299,7 +311,7 @@ func (e *Engine) List() ([]Item, error) {
 		if s.Last != "" {
 			it.Last, _ = e.st.run(s.Last)
 			if it.Last != nil {
-				it.Last.Waiting = nil
+				it.Last.Waiting, it.Last.After = nil, nil
 			}
 		}
 		if s.Told != "" && e.st.hasRun(s.Told) {
@@ -357,7 +369,7 @@ func (e *Engine) Unseen() ([]*Run, error) {
 		if err != nil {
 			continue
 		}
-		r.Waiting = nil
+		r.Waiting, r.After = nil, nil
 		// What is over already is not shown as if it still were so.
 		if open := st.of(it.ID).Open; len(open) > 0 {
 			r.Found = stillOpen(open)
@@ -405,6 +417,9 @@ func (e *Engine) Save(ctx context.Context, r contract.Routine) (contract.Routine
 		r.ID = idFrom(r.Name)
 	}
 	if err := Check(r); err != nil {
+		return r, err
+	}
+	if err := e.CheckBrake(ctx, r); err != nil {
 		return r, err
 	}
 	for _, f := range e.st.fromFiles() {
@@ -560,7 +575,7 @@ func (e *Engine) Runs(id string) []*Run {
 	var out []*Run
 	for _, r := range e.st.runs(e.cfg.Now()) {
 		if id == "" || r.Routine == id {
-			r.Waiting = nil
+			r.Waiting, r.After = nil, nil
 			out = append(out, r)
 		}
 	}
@@ -573,7 +588,7 @@ func (e *Engine) Run(id string) (*Run, error) {
 	if err != nil {
 		return nil, err
 	}
-	r.Waiting = nil
+	r.Waiting, r.After = nil, nil
 	return r, nil
 }
 
@@ -662,14 +677,14 @@ func Check(r contract.Routine) error {
 			return fmt.Errorf("do %d: %w", i+1, err)
 		}
 		n := 0
-		for _, set := range []bool{d.Check != nil, d.Tell != nil, d.Task != nil, d.List != nil, d.Review != nil, d.CheckUp != nil, d.Reports != nil} {
+		for _, set := range []bool{d.Check != nil, d.Tell != nil, d.Task != nil, d.List != nil, d.Review != nil, d.CheckUp != nil, d.Reports != nil, d.Result != nil} {
 			if set {
 				n++
 			}
 		}
 		where := fmt.Sprintf("do %d", i+1)
 		if n != 1 {
-			return fmt.Errorf("%s: give exactly one of check, tell, task, list, review, check_up and reports", where)
+			return fmt.Errorf("%s: give exactly one of check, tell, task, list, review, check_up, reports and result", where)
 		}
 		switch {
 		case d.Check != nil && len(d.Check.Watches) == 0:
@@ -690,6 +705,13 @@ func Check(r contract.Routine) error {
 					return err
 				}
 			}
+			if err := contract.CheckOwnStops(d.Task.StopIf, true); err != nil {
+				return fmt.Errorf("%s: %w", where, err)
+			}
+		case d.Result != nil:
+			if err := checkResult(r.Do[:i], *d.Result); err != nil {
+				return fmt.Errorf("%s: %w", where, err)
+			}
 		case d.Review != nil && d.Review.Filter != "" && !slices.Contains(access.Filters, d.Review.Filter):
 			return fmt.Errorf("%s: a review's filter is one of %s", where, strings.Join(access.Filters, ", "))
 		case d.Reports != nil && d.Reports.Report != "" && !contract.IsReport(strings.TrimPrefix(d.Reports.Report, tasks.PrefixRecipe)):
@@ -699,6 +721,22 @@ func Check(r contract.Routine) error {
 		case d.List != nil && !ValidID(d.List.Name):
 			return fmt.Errorf("%s: a list's name is lower-case letters, digits, - and _", where)
 		}
+	}
+	return nil
+}
+
+func checkResult(before []contract.Do, d contract.DoResult) error {
+	switch {
+	case !slices.ContainsFunc(before, func(x contract.Do) bool { return x.Task != nil }):
+		return errors.New("a result comes after the task it is of")
+	case d.Save == "" && !d.Email:
+		return errors.New("a result has a name to save it by, or email, or both")
+	case d.Save != "" && !ValidID(d.Save):
+		return errors.New("the name a result is saved by is lower-case letters, digits, - and _")
+	case d.Format != "" && d.Format != "csv" && d.Format != "xlsx":
+		return errors.New("a result's format is csv or xlsx")
+	case len(d.To) > 0 && !d.Email:
+		return errors.New("a result with to has email too")
 	}
 	return nil
 }

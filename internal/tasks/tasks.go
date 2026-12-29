@@ -97,6 +97,8 @@ type Config struct {
 	// Finished, when set, is told of a scheduled or waiting run that finished, and of a run
 	// that failed.
 	Finished func(*Run)
+	// Ended, when set, is told of every run that is over or paused.
+	Ended func(*Run)
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 	Log *slog.Logger
