@@ -58,6 +58,8 @@ type Request struct {
 	Tables map[string]TableGiven `json:"-"`
 	// Pick, when set, takes only some of the things of the task's list.
 	Pick *Choice `json:"pick,omitempty"`
+	// StopIf, when not nil, is when the plan would change too much, in place of what the task says.
+	StopIf []contract.OwnStop `json:"stop_if,omitempty"`
 	// Seen, when set, is what whoever asks for the plan may see of what a step gives. The
 	// conditions of an own task's steps are then judged on that.
 	Seen Seen `json:"-"`
@@ -113,8 +115,15 @@ type Plan struct {
 	Needs []rules.Need `json:"needs,omitempty"`
 	// Tables are those the task read before its first step.
 	Tables []*PlanTable `json:"tables,omitempty"`
+	// Brake says the plan would change too much, when it would: it then starts only with By.Released.
+	Brake *Braked `json:"brake,omitempty"`
 
-	by By
+	// rules are when the plan would change too much, and last the counts of the run before.
+	rules []contract.OwnStop
+	last  *Counts
+	// kept says a person left things out after the check (Keep).
+	kept bool
+	by   By
 	// req and prepare are what the plan was made with, so a report can plan the period before.
 	req     Request
 	prepare Prepare
@@ -543,6 +552,7 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 		return nil, err
 	}
 	now := e.cfg.Now()
+	p.Expires = now.Add(PlanTTL) // the check itself can take long
 	e.mu.Lock()
 	for k, old := range e.plans {
 		if now.After(old.Expires) {
@@ -678,6 +688,13 @@ func (e *Engine) plan(ctx context.Context, d Def, req Request, prepare Prepare, 
 	p.Report = changes == 0 && !slices.ContainsFunc(p.Systems, func(s *System) bool {
 		return slices.ContainsFunc(s.Steps, func(st *Step) bool { return st.Changes })
 	})
+	if p.rules = req.StopIf; p.rules == nil && d.Own != nil {
+		p.rules = d.Own.StopIf
+	}
+	if len(p.rules) > 0 {
+		p.last = e.lastCounts(p.Task)
+		p.Brake = p.brake(p.rules, p.last)
+	}
 	return p, nil
 }
 
@@ -1496,6 +1513,9 @@ func (p *Plan) Binding() []any {
 	}
 	if p.Person != nil && p.Person.Start != "" {
 		out = append(out, map[string]any{"start": p.Person.Start})
+	}
+	if b := p.Brake; b != nil {
+		out = append(out, map[string]any{"brake": b.Rule, "n": b.N})
 	}
 	return out
 }

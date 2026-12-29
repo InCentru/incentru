@@ -150,6 +150,7 @@ func (e *Engine) Keep(planID, block string, numbers []int) (*Plan, error) {
 		t := &all[j]
 		if keep := slices.Contains(numbers, t.N); t.todo() && !keep {
 			t.State, t.Changes, t.Why = ThingLeftOut, 0, note(i18n.F("You left it out."))
+			t.Kinds = Kinds{}
 			digest.Write([]byte(t.Name + "\n"))
 		}
 	}
@@ -157,5 +158,9 @@ func (e *Engine) Keep(planID, block string, numbers []int) (*Plan, error) {
 	undo := b.Undo
 	b.tally(all)
 	b.Undo = undo
-	return p, e.cfg.Store.saveIndex(b.ID, all)
+	if err := e.cfg.Store.saveIndex(b.ID, all); err != nil {
+		return nil, err
+	}
+	p.kept, p.Brake = true, p.brake(p.rules, p.last)
+	return p, nil
 }

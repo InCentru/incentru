@@ -80,6 +80,10 @@ func (e *Engine) planBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 		return nil
 	}
 	s.Things = &Things{Of: rows.Len(), NotPicked: picked, AtOnce: st.atOnce()}
+	if s.Things.Read, s.Things.From, err = p.listOf(sc, st); err != nil {
+		s.Blocked, s.Things = msgOf(err), nil
+		return nil
+	}
 	if p.req.sample {
 		first, err := rows.At(0)
 		if err != nil {
@@ -223,6 +227,7 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 		if line.State == ThingWillMake || line.State == ThingWillChange {
 			if n, twice := first[sums[i]]; twice {
 				line.State, line.Why, line.Changes = ThingAlready, note(i18n.F("The same as number %s, so it is done once.", i18n.V(strconv.Itoa(n)))), 0
+				line.Kinds = Kinds{}
 			} else {
 				first[sums[i]] = line.N
 			}
@@ -382,7 +387,7 @@ func judgeThing(p *Plan, err error) Thing {
 			makes = makes || n > 0 && a != nil && a.MakesNew(st.Action)
 		}
 	}
-	t.Changes = changes
+	t.Changes, t.Kinds = changes, p.thingKinds()
 	switch {
 	case makes:
 		t.State = ThingWillMake

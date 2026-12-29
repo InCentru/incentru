@@ -33,6 +33,13 @@ type Things struct {
 	Conns   []string `json:"conns,omitempty"`
 	// Digest stands for all that the things will change, in their order.
 	Digest string `json:"digest,omitempty"`
+	// Kinds are the changes by their kind, Touched how many of the things have a change of each kind,
+	// and Read how many things the list had as it was read, before a step or a condition chose some,
+	// where From is what that list is called.
+	Kinds   Kinds    `json:"kinds,omitzero"`
+	Touched Kinds    `json:"touched,omitzero"`
+	Read    int      `json:"read,omitempty"`
+	From    i18n.Msg `json:"from,omitzero"`
 	// AtOnce is how many things run at the same time.
 	AtOnce int `json:"at_once,omitempty"`
 	// Undo says whether what was changed, or before the run what will be, can be undone: see
@@ -57,6 +64,8 @@ type Thing struct {
 	Undo string    `json:"undo,omitempty"`
 	// Changes is how many changes it makes, or made.
 	Changes int `json:"changes,omitempty"`
+	// Kinds are those changes by their kind.
+	Kinds Kinds `json:"kinds,omitzero"`
 }
 
 // The states of a thing. The first ones are those of the check.
@@ -137,11 +146,13 @@ func (t Thing) ended() string {
 
 // tally works out the counts of a block from its index.
 func (b *Things) tally(all []Thing) {
-	b.Counts, b.Changes = map[string]int{}, 0
+	b.Counts, b.Changes, b.Kinds, b.Touched = map[string]int{}, 0, Kinds{}, Kinds{}
 	can, not := false, false
 	for _, t := range all {
 		b.Counts[t.State]++
 		b.Changes += t.Changes
+		b.Kinds.add(t.Kinds)
+		b.Touched.add(t.Kinds.once())
 		can = can || t.Undo == "yes" || t.Undo == "part"
 		not = not || t.Undo == "no" || t.Undo == "part"
 	}

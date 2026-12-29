@@ -246,6 +246,10 @@ func judge(p *Plan, err error, in rowInputs) ListRow {
 		r.Why = &b[0]
 		return r
 	}
+	if p.Brake != nil {
+		r.Why = &p.Brake.Msg
+		return r
+	}
 	on := 0
 	var leftOut *i18n.Msg
 	for _, s := range p.Systems {

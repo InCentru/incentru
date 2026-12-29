@@ -373,7 +373,7 @@ func (r *Run) again() {
 
 // lineOf says how the run of a thing ended.
 func lineOf(r *Run, line Thing) Thing {
-	line.Changes, line.Undo = 0, undoOf(r)
+	line.Changes, line.Kinds, line.Undo = 0, r.ranKinds(), undoOf(r)
 	line.Why, line.Text = failure(r)
 	makes, same, could, check, lost := false, false, false, false, 0
 	var left *i18n.Msg
