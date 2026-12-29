@@ -482,6 +482,7 @@
     {#if own && step === 0}<Button href={to("own-task", own)}>{t("Change this task")}</Button>{/if}
   </PageHeader>
   <div class="top" bind:this={top}>
+    {#if !form.written && form.look && step === 0}<section class="panel"><TaskLook look={form.look} /></section>{/if}
     {#if form.written && step === 0}
       <p class="quiet">{t("Your AI tool wrote this. Save it to keep it and run it again without an AI tool.")}</p>
       {#if form.look}<section class="panel"><TaskLook look={form.look} /></section>{/if}
@@ -548,10 +549,11 @@
         </fieldset>
       {/if}
       <div class="buttons">
+        {#if form.for_list && !group.length && form.look?.reads}<Button kind="primary" href={to("task-list", id)}>{t("Do it for {file}", { file: form.look.reads })}</Button>{/if}
         <Button kind="primary" type="submit" disabled={!canGoOn || busy}>
           {onePage ? (busy ? t("Looking…") : t("Show")) : chooses ? t("Next") : form.report ? t("Next: see the results") : t("Next: check the changes")}
         </Button>
-        {#if form.for_list && !group.length}<Button href={to("task-list", id)}>{t("Do it for a list")}</Button>{/if}
+        {#if form.for_list && !group.length && !form.look?.reads}<Button href={to("task-list", id)}>{t("Do it for a list")}</Button>{/if}
         {#each group.length ? [] : form.lists || [] as l (l.id)}<Button href={to("task-list", l.id)}>{t("Do it for a list in {system}", { system: l.system })}</Button>{/each}
       </div>
     </form>

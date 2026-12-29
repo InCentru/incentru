@@ -311,6 +311,9 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 		}
 	}
 	job = maps.Clone(job)
+	if err = s.scriptFields(job); err != nil {
+		return nil, nil, err
+	}
 	if w.Results, err = resultsOf(job["results"]); err != nil {
 		return nil, nil, err
 	}
@@ -373,6 +376,14 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 			problems[i] = s.table.HideKnown(p)
 		}
 		return nil, nil, invalid("the job cannot run as it is. %s", strings.Join(problems, " "))
+	}
+	if w.ID == "" && t.Script != nil && t.Script.ID != "" {
+		for _, prior := range store.List() {
+			if prior.Session == w.Session && prior.Runs == 0 && prior.SavedAs == "" && !prior.Dismissed && prior.Task.Script != nil && prior.Task.Script.ID == t.Script.ID {
+				w.ID = prior.ID
+				break
+			}
+		}
 	}
 	w.Task = t
 	if w, err = store.Save(w); err != nil {
@@ -555,6 +566,13 @@ func (s *server) fillJob(t contract.OwnTask, d tasks.Def) (out contract.OwnTask,
 			return text
 		}
 		return full
+	}
+	if t.Script != nil {
+		t.Script.Name = words(t.Script.Name, 200)
+	}
+	for i, x := range t.LeftOut {
+		t.LeftOut[i].What = words(x.What, 200)
+		t.LeftOut[i].Why = words(x.Why, 200)
 	}
 	t.Name, t.Description = words(t.Name, contract.MaxOwnName), words(t.Description, contract.MaxOwnDescription)
 	t.Inputs, t.Steps = slices.Clone(t.Inputs), slices.Clone(t.Steps)

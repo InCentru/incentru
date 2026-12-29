@@ -62,3 +62,6 @@ func HideSecrets(text string) string { return secretShapes.ReplaceAllLiteralStri
 func ReplaceSecrets(text, with string) string {
 	return secretShapes.ReplaceAllLiteralString(text, with)
 }
+
+// SecretSpans returns byte offsets so a local preview can mark each secret in place.
+func SecretSpans(text string) [][]int { return secretShapes.FindAllStringIndex(text, -1) }

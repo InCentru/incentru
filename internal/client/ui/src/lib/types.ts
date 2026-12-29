@@ -663,16 +663,19 @@ export interface UndoThings {
 
 /** OwnTaskFile is a task a person made, as its file has it. */
 export interface OwnTaskFile {
+  script?: { name: string; id?: string };
+  left_out?: { lines?: string; what: string; why?: string }[];
   /** 2 for a task with conditions, texts, formulas or steps on lists, which the editor does not take apart. */
   version?: number;
   name: string;
   description?: string;
   systems?: Record<string, { integration: string; id?: string; name?: string }>;
-  inputs?: { key: string; label: string; type: string; required?: boolean; default?: unknown }[];
+  inputs?: { key: string; label: string; type: string; required?: boolean; default?: unknown; lines?: string }[];
   steps: OwnTaskFileStep[];
 }
 
 export interface OwnTaskFileStep {
+  lines?: string;
   key: string;
   system?: string;
   systems?: string[];
@@ -734,14 +737,16 @@ export interface OwnTaskShared {
 
 /** OwnTaskLook is all a task's file says, in words. */
 export interface OwnTaskLook {
+  reads?: string;
   task: OwnTaskFile;
   systems: { key: string; integration: string; name: string; chosen: string; choices: string[] }[];
-  questions: { label: string; type: string; required?: boolean; preset?: string }[];
+  questions: { lines?: string; label: string; type: string; required?: boolean; preset?: string }[];
   steps: OwnTaskLookStep[];
   problem?: string;
 }
 
 export interface OwnTaskLookStep {
+  lines?: string;
   title: string;
   known: boolean;
   systems: string[];

@@ -127,12 +127,19 @@ func TestASharedTaskHoldsNothingOfItsMaker(t *testing.T) {
 	scan := func(s string) string {
 		return strings.NewReplacer("mei@example.org", "[email 1]", "Mei", "[name 1]").Replace(s)
 	}
+	d.Own.Script = &contract.OwnScript{Name: "mei.py"}
+	d.Own.LeftOut = []contract.OwnLeftOut{{What: "print", Lines: "1"}}
+	d.Own.Steps[0].Lines = "2"
+	d.Own.Inputs[0].Lines = "3"
+	if err := contract.CheckOwnTask(*d.Own); err != nil {
+		t.Fatal(err)
+	}
 	got, err := d.Share(scan)
 	if err != nil {
 		t.Fatal(err)
 	}
 	raw, _ := json.Marshal(got.Task)
-	for _, s := range []string{"mei", "Mei", `"id":"c`, `"name":"desk"`} {
+	for _, s := range []string{"mei", "Mei", "left_out", "lines", "script", `"id":"c`, `"name":"desk"`} {
 		if strings.Contains(string(raw), s) {
 			t.Errorf("the file holds %s: %s", s, raw)
 		}

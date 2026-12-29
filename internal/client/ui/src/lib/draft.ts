@@ -5,10 +5,28 @@
 // they just ran, or the settings of a system to add. In memory only: a routine may hold the names
 // the task was run with.
 
+import type { Source } from "./script";
 import type { OwnTask, Routine } from "./types";
 
 let held: Routine | undefined;
-let settings: { connector: string; set: Record<string, unknown>; byHand: boolean } | undefined;
+type Settings = { set: Record<string, unknown>; byHand: boolean; lines?: Record<string, number> };
+let settings: (Settings & { connector: string }) | undefined;
+let script: { source: Source; connector: string } | undefined;
+
+export function holdScript(source: Source, connector: string) {
+  script = { source, connector };
+}
+
+export function fromScript(key: string) {
+  return script?.connector === key;
+}
+
+export function takeScript() {
+  const src = script?.source;
+  script = undefined;
+  settings = undefined;
+  return src;
+}
 
 export function setDraft(r: Routine): void {
   held = r;
@@ -50,15 +68,15 @@ export function takeSteps(): string[] {
 }
 
 /** setSettings keeps what is already known of a system the person is about to add. byHand says its sign-in button can't work, so its form opens with the fields to type. */
-export function setSettings(connector: string, set: Record<string, unknown>, byHand = false): void {
-  settings = { connector, set, byHand };
+export function setSettings(connector: string, set: Record<string, unknown>, byHand = false, lines?: Record<string, number>): void {
+  settings = { connector, set, byHand, lines };
 }
 
 /** takeSettings gives what waits for a system of connector, once. */
-export function takeSettings(connector: string): { set: Record<string, unknown>; byHand: boolean } {
+export function takeSettings(connector: string): Settings {
   const s = settings;
   settings = undefined;
-  return s?.connector === connector ? { set: s.set, byHand: s.byHand } : { set: {}, byHand: false };
+  return s?.connector === connector ? { set: s.set, byHand: s.byHand, lines: s.lines } : { set: {}, byHand: false };
 }
 
 let sites = "";

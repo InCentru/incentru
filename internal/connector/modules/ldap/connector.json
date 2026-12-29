@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 22,
+  "language": 23,
   "kind": "builtin",
   "key": "ldap",
   "name": "LDAP and Active Directory",
@@ -10,6 +10,62 @@
   "description": "Look up and change people, groups and passwords in Active Directory or another LDAP directory.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#ldap",
   "logo": "logo.svg",
+  "script_signs": [
+    {
+      "is": "Active Directory",
+      "words": [
+        "*-ADUser",
+        "*-ADGroup",
+        "*-ADGroupMember",
+        "*-ADPrincipalGroupMembership",
+        "*-ADComputer",
+        "*-ADObject",
+        "*-ADAccount",
+        "*-ADAccountPassword",
+        "*-ADOrganizationalUnit",
+        "ActiveDirectory",
+        "DirectorySearcher",
+        "DirectoryEntry",
+        "ADSISearcher",
+        "dsquery",
+        "dsget",
+        "dsadd",
+        "dsmod",
+        "dsmove",
+        "dsrm"
+      ],
+      "set": {
+        "directory_type": "active_directory"
+      },
+      "options": {
+        "-Server": "uri",
+        "-SearchBase": "base_dn"
+      }
+    },
+    {
+      "is": "an LDAP directory",
+      "words": [
+        "ldapsearch",
+        "ldapmodify",
+        "ldapadd",
+        "ldapdelete",
+        "ldappasswd",
+        "ldap3",
+        "ldapjs"
+      ],
+      "options": {
+        "-H": "uri",
+        "-h": "uri",
+        "-D": "bind_dn",
+        "-w": "bind_password",
+        "-b": "base_dn"
+      },
+      "addresses": [
+        "ldap://",
+        "ldaps://"
+      ]
+    }
+  ],
   "connection": {
     "fields": [
       {
@@ -764,6 +820,7 @@
   },
   "translations": {
     "ro": {
+      "an LDAP directory": "un director LDAP",
       "Change their directory groups": "Schimbă-i grupurile din director",
       "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
       "Take away their administrator rights": "Ia-i drepturile de administrator",

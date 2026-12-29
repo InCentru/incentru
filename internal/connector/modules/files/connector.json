@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 10,
+  "language": 23,
   "kind": "builtin",
   "key": "files",
   "name": "File storage",
@@ -10,6 +10,22 @@
   "description": "See what's in a file server, cloud storage or a folder: sizes, old and large files, whether the newest backup is there, and upload reports.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/file-storage.md",
   "logo": "logo.svg",
+  "script_signs": [
+    {
+      "is": "a file server",
+      "words": [
+        "sftp",
+        "paramiko",
+        "pysftp",
+        "smbclient",
+        "boto3"
+      ],
+      "addresses": [
+        "sftp://",
+        "s3://"
+      ]
+    }
+  ],
   "connection": {
     "fields": [
       {
@@ -957,6 +973,7 @@
   ],
   "translations": {
     "ro": {
+      "a file server": "un server de fișiere",
       "See what's in a file server, cloud storage or a folder: sizes, old and large files, whether the newest backup is there, and upload reports.": "Vezi ce se află pe un server de fișiere, într-un spațiu de stocare în cloud sau într-un folder: dimensiuni, fișiere vechi și mari, dacă cea mai nouă copie de siguranță există și încărcarea de rapoarte.",
       "Where the files are": "Unde sunt fișierele",
       "One of these: a file server, such as sftp://files.example.org/srv/backups; web storage (WebDAV, such as Nextcloud), such as https://cloud.example.org/remote.php/dav/files/alex/; S3 storage, such as s3://example-backups/daily; or a folder on this computer, such as /srv/backups or ~/Backups.": "Una dintre acestea: un server de fișiere, de exemplu sftp://files.example.org/srv/backups; un spațiu de stocare web (WebDAV, precum Nextcloud), de exemplu https://cloud.example.org/remote.php/dav/files/alex/; un spațiu de stocare S3, de exemplu s3://example-backups/daily; sau un folder de pe acest calculator, de exemplu /srv/backups sau ~/Backups.",

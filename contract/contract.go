@@ -36,7 +36,7 @@ const Version = 1
 // LanguageVersion is the newest version of the declarative language this package reads, and
 // MinLanguage the oldest. Every version in between is read too.
 const (
-	LanguageVersion = 22
+	LanguageVersion = 23
 	MinLanguage     = 1
 )
 
@@ -183,7 +183,8 @@ type Module struct {
 	Index *Index `json:"index,omitempty"`
 	// Watches are what is worth telling a person about that incentru can look for in the
 	// system. Routines run them.
-	Watches []Watch `json:"watches,omitempty"`
+	Watches     []Watch      `json:"watches,omitempty"`
+	ScriptSigns []ScriptSign `json:"script_signs,omitempty"`
 	// Recognise says how the system shows itself at an address. Any kind of module may have it.
 	Recognise *Recognise `json:"recognise,omitempty"`
 

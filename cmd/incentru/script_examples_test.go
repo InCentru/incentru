@@ -58,6 +58,14 @@ type scriptExpected struct {
 // TestScriptExamples runs the task of each example in examples/scripts on the demo's systems. The scripts
 // are only read, never run.
 func TestScriptExamples(t *testing.T) {
+	testScriptExamples(t, false)
+}
+
+func TestScriptHandoffExamples(t *testing.T) {
+	testScriptExamples(t, true)
+}
+
+func testScriptExamples(t *testing.T, hand bool) {
 	root := filepath.Join("..", "..", "examples", "scripts")
 	readme := string(readScriptExampleFile(t, filepath.Join(root, "README.md")))
 	dirs, err := filepath.Glob(filepath.Join(root, "[1-9]-*"))
@@ -65,6 +73,9 @@ func TestScriptExamples(t *testing.T) {
 		t.Fatalf("want nine example folders, got %v: %v", dirs, err)
 	}
 	for _, dir := range dirs {
+		if hand && !strings.ContainsAny(filepath.Base(dir)[:1], "237") {
+			continue
+		}
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			if !strings.Contains(readme, filepath.Base(dir)) {
 				t.Fatal("example is missing from README.md")
@@ -121,16 +132,21 @@ func TestScriptExamples(t *testing.T) {
 
 			spec := readScriptExampleFile(t, taskPath)
 			r := exampleOrg(t)
-			tasksDir := filepath.Join(r.ops.directory, "tasks.d")
-			if err := os.MkdirAll(tasksDir, 0o700); err != nil {
-				t.Fatal(err)
-			}
-			path := filepath.Join(tasksDir, "example.json")
-			if err := os.WriteFile(path, spec, 0o600); err != nil {
-				t.Fatal(err)
-			}
-			if code, out, errOut := invoke(t, r.env, "tasks", "check", path); code != 0 {
-				t.Fatalf("check: %d %s%s", code, out, errOut)
+			taskID := "own:example"
+			if hand {
+				taskID = saveExampleScript(t, r, scripts[0], script, spec)
+			} else {
+				tasksDir := filepath.Join(r.ops.directory, "tasks.d")
+				if err := os.MkdirAll(tasksDir, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				path := filepath.Join(tasksDir, "example.json")
+				if err := os.WriteFile(path, spec, 0o600); err != nil {
+					t.Fatal(err)
+				}
+				if code, out, errOut := invoke(t, r.env, "tasks", "check", path); code != 0 {
+					t.Fatalf("check: %d %s%s", code, out, errOut)
+				}
 			}
 			for _, action := range want.Start {
 				r.run("action:"+action.System+":"+action.Action, scriptInputs(t, action.Input)...)
@@ -143,7 +159,7 @@ func TestScriptExamples(t *testing.T) {
 				}
 			}
 
-			args := []string{"tasks", "run", "own:example", "--yes"}
+			args := []string{"tasks", "run", taskID, "--yes"}
 			for _, input := range scriptInputs(t, want.Run.Input) {
 				args = append(args, "--input", input)
 			}
@@ -175,7 +191,7 @@ func TestScriptExamples(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				i := slices.IndexFunc(runs, func(run client.TaskRun) bool { return run.Task == "own:example" })
+				i := slices.IndexFunc(runs, func(run client.TaskRun) bool { return run.Task == taskID })
 				if i < 0 {
 					t.Fatal("example run was not saved")
 				}

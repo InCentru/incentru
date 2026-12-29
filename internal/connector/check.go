@@ -346,6 +346,22 @@ func (c *checker) form(m *Module) {
 	if s := m.Connection.SignIn; s != nil {
 		c.signIn(m, s)
 	}
+	for i, s := range m.ScriptSigns {
+		where := fmt.Sprintf("script_signs %d", i+1)
+		if err := s.Check(); err != nil {
+			c.errorf(where, "%v", err)
+		}
+		for opt, key := range s.Options {
+			if _, ok := m.Field(key); !ok || strings.TrimSpace(opt) == "" {
+				c.errorf(where+".options", "%q must name a connection field", opt)
+			}
+		}
+		for key := range s.Set {
+			if f, ok := m.Field(key); !ok || f.Secret {
+				c.errorf(where+".set", "%q must name a non-secret connection field", key)
+			}
+		}
+	}
 	if m.Recognise != nil {
 		c.recognise(m, *m.Recognise)
 	}

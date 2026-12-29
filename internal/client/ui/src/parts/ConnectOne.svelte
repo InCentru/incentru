@@ -8,7 +8,8 @@
   import { onMount, untrack } from "svelte";
   import { NONE } from "../lib/clients";
   import { fullAddress } from "../lib/address";
-  import { post } from "../lib/api";
+  import { api } from "../lib/api";
+  import { onServer } from "../lib/target.svelte";
   import { takeSettings } from "../lib/draft";
   import { t } from "../lib/i18n";
   import { canSignIn, openWindow } from "../lib/signin";
@@ -32,7 +33,7 @@
   const website = $derived(key === WEBSITE);
 
   // What an address the person typed already said of the system.
-  const given = untrack(() => takeSettings(connector.key));
+  const given = untrack(() => takeSettings(onServer() ? "" : connector.key));
 
   let form = $state<SystemForm>();
   // byHand is set once the person types the sign-in details instead of using the button.
@@ -72,6 +73,12 @@
   let under = $state(untrack(() => (client() === NONE ? "" : client())));
   const clients = $derived(answers().clients || []);
   onMount(() => void ask("clients", "/api/clients").catch(() => {}));
+
+  // A change of server while a check is in flight must never redirect a
+  // sign-in from a local script to a paired machine.
+  function post<T>(path: string, data: unknown) {
+    return api<T>("POST", path, data, given.lines !== undefined);
+  }
 
   function body() {
     if (website) return { name: shownName, connector: WEBSITE, set: { addresses: fullAddress(address) }, secrets: {}, client: under };
@@ -153,7 +160,7 @@
       <input class="in" type="url" inputmode="url" bind:value={address} oninput={() => { result = null; anyway = false; }} placeholder={t("example.org")} autocomplete="off" spellcheck="false" />
     </label>
   {:else}
-    {#key connector}<SystemForm bind:this={form} bind:byHand bind:signing {connector} given={given.set} mode="new" name={shownName} onchange={() => { result = null; anyway = false; }} />{/key}
+    {#key connector}<SystemForm bind:this={form} bind:byHand bind:signing {connector} given={given.set} lines={given.lines} mode="new" name={shownName} onchange={() => { result = null; anyway = false; }} />{/key}
   {/if}
 
   {#if clients.length}

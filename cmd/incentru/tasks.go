@@ -37,6 +37,8 @@ shows every change first, makes them one step at a time, and can undo them for 3
 same tasks are in the Client and, for AI tools, in incentru's MCP tools.
 
 Commands:
+  script FILE [--hide TEXT] [--show TEXT] [--hand] [--keep-original]
+                             check a local copy, or keep it and print a request for your AI
   list [--json]              the tasks you can run here
       --actions              every single action your systems have, instead
       --system <name>        only those of one system
@@ -144,11 +146,26 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	l.flags.Var(&columns, "column", "what a column of the spreadsheet fills in, as name=input")
 	l.flags.Var(&inputs, "input", "an input, as key=value")
 	l.flags.Var(&steps, "step", "a step, as id=on or id=off (undo: a step id)")
+	var hide, show repeated
+	var hand, keep bool
+	if cmd == "script" {
+		l.flags.Var(&hide, "hide", "hide every occurrence")
+		l.flags.Var(&show, "show", "show a false match")
+		l.flags.BoolVar(&hand, "hand", false, "keep the copy")
+		l.flags.BoolVar(&keep, "keep-original", false, "also keep the original encrypted")
+	}
 	positional, code, ok := l.parse(args[1:])
 	if !ok {
 		return code
 	}
 	directory := stateDir(*l.dir, getenv)
+	if cmd == "script" {
+		if len(positional) != 1 {
+			return complain(stderr, 2, "give one script file")
+		}
+		o := &nodeOps{directory: directory, locksFile: *l.locksFile, getenv: getenv, log: quietLog()}
+		return o.tasksScript(ctx, positional[0], hide, show, hand, keep, stdout, stderr)
+	}
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	// The first passwords a task makes are shown on a terminal only, never into a pipe or a file:
 	// without one, the app runs such a task and shows them.

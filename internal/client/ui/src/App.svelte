@@ -53,6 +53,7 @@
   import List from "./places/List.svelte";
   import TaskFlow from "./places/TaskFlow.svelte";
   import TaskList from "./places/TaskList.svelte";
+  import Script from "./places/Script.svelte";
   import Tasks from "./places/Tasks.svelte";
   import Thing from "./places/Thing.svelte";
 
@@ -109,6 +110,7 @@
       {:else if app.route.name === "person"}<Person />
       {:else if app.route.name === "thing"}<Thing />
       {:else if app.route.name === "copy"}<CopySafely />
+      {:else if app.route.name === "script" && !onServer()}{#key app.route.arg}<Script />{/key}
       {:else if app.route.name === "tasks"}<Tasks />
       {:else if app.route.name === "checkups"}<CheckUps />
       {:else if app.route.name === "checkup"}{#key app.route.arg}<CheckUp />{/key}

@@ -46,6 +46,17 @@ When the list is longer, the check and the result say how many are included, suc
 A task is offered only for the systems you have added. Tasks are on the app's Tasks page, or
 from `incentru tasks list` on a server.
 
+## Start from a script
+
+[Check a copy locally](guides/replace-a-script.md) and ask an AI tool to write a task. On the task
+page, check what became a question and what was left out. A proposed change still needs your review.
+For a file of rows, run the task for a list and choose the file yourself.
+
+Task files of both versions can give `"script": {"name": "accounts.py", "id": "..."}` (the local
+id is optional), `"lines": "9-12"` on each input and step, and
+`"left_out": [{"lines":"7","what":"Pause for a key","why":"Review happens before the run"}]`.
+Give up to 20 omissions, with up to 200 characters per text. Sharing a task drops these details.
+
 ## Running a task
 
 In the app, open **Tasks**. "Do it now" lists the tasks your systems offer, grouped by the kind of

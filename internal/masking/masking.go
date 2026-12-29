@@ -121,7 +121,7 @@ var kinds = []struct {
 }
 
 // tokenRE matches a placeholder: "[email 2]", or "[email 2 part 1]" for a word of that value.
-var tokenRE = regexp.MustCompile(`\[(?:email|phone|name|group|id|value|text) \d+(?: part \d+)?\]`)
+var tokenRE = regexp.MustCompile(`\[(?:email|phone|name|group|id|value|text|password|key|server|login|file|folder|mail|person|number) \d+(?: part \d+)?\]`)
 
 // partRE matches a part placeholder, capturing its whole value's placeholder without brackets and
 // the part's number.
@@ -543,6 +543,9 @@ func ParseTable(raw []byte) (*Table, error) {
 			t.partCount[whole] = max(t.partCount[whole], n)
 			continue
 		}
+		if ScriptToken(tok) {
+			continue
+		}
 		t.byVal[valueKey(v)] = tok
 		t.Reserve([]string{tok})
 	}
@@ -757,7 +760,7 @@ func (t *Table) RevealWhere(v any, reach Reach, allowed Flows) (any, []Stopped) 
 				if slices.Contains(from, c) {
 					continue
 				}
-				if allowed != nil && slices.ContainsFunc(from, func(f string) bool { return allowed(f, c, kind) }) {
+				if !ScriptToken(tok) && allowed != nil && slices.ContainsFunc(from, func(f string) bool { return allowed(f, c, kind) }) {
 					continue
 				}
 				denied = append(denied, c)
@@ -846,9 +849,44 @@ func (t *Table) Origins() map[string][]string {
 	return out
 }
 
+// ScriptToken reports whether the placeholder has a script's own kind.
+func ScriptToken(token string) bool {
+	switch KindOf(token) {
+	case "password", "key", "server", "login", "file", "folder", "mail", "person", "number":
+		return true
+	}
+	return false
+}
+
+// Adopt binds a script value only to the selected connections. A read of
+// the same value still gets its own placeholder and origins.
+func (t *Table) Adopt(token, value string, conns []string) {
+	if !ScriptToken(token) || value == "" || KindOf(token) == "password" || KindOf(token) == "key" {
+		return
+	}
+	if _, exists := t.m[token]; exists {
+		return
+	}
+	t.m[token] = value
+	t.from[token] = slices.Clone(conns)
+	t.known = nil
+}
+
+// Retire invalidates an ambiguous number for the rest of the session.
+func (t *Table) Retire(token string) {
+	if ScriptToken(token) {
+		delete(t.m, token)
+		delete(t.from, token)
+		t.known = nil
+	}
+}
+
 // AddOrigins records conns as connections the value behind token was read from. A token the
 // table does not hold and empty ids are ignored.
 func (t *Table) AddOrigins(token string, conns []string) {
+	if ScriptToken(token) {
+		return
+	}
 	if _, ok := t.m[token]; !ok {
 		return
 	}

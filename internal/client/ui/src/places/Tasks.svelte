@@ -12,7 +12,7 @@
   import type { OwnTask, RoutineSummary, TaskRun, WrittenTask } from "../lib/types";
   import { when } from "../lib/when";
   import { narrow } from "../lib/clients";
-  import { keeps, manages } from "../lib/target.svelte";
+  import { keeps, manages, onServer } from "../lib/target.svelte";
   import ClientPick from "../parts/ClientPick.svelte";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
@@ -85,6 +85,7 @@
   {#if !system}
     <ClientPick />
     {#if keeps()}
+      {#if !onServer() && !none}<Button kind="primary" href="#script">{t("Start from a script")}</Button>{/if}
       <Button kind="quiet" href="#open-task">{t("Open a task from a file")}</Button>
       <Button href={to("own-task", "new")}>{t("Make a task")}</Button>
     {/if}
@@ -93,7 +94,7 @@
 
 {#if error}<ErrorBox text={error} />{/if}
 
-{#if !system && keeps()}
+{#if !system && keeps() && !none}
   <ul class="lines one">
     <li><a class="whole tile" href="#checkups">
       <span class="name">{t("Check-up")}</span>
@@ -105,7 +106,7 @@
 {#if none}
   <Empty icon="task" title={t("Tasks will appear here")}>
     {t("Each system you add brings its own tasks, such as turning off an account or refunding an order. Each one shows what will change before it does anything.")}
-    {#snippet buttons()}{#if manages()}<Button kind="primary" href="#connect">{t("Add a system")}</Button>{/if}{/snippet}
+    {#snippet buttons()}{#if keeps() && !onServer()}<Button kind="primary" href="#script">{t("Start from a script")}</Button>{/if}{#if manages()}<Button href="#connect">{t("Add a system")}</Button>{/if}{/snippet}
   </Empty>
 {:else}
   {#if system}

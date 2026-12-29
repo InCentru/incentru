@@ -7,6 +7,8 @@
   import { get, post } from "../lib/api";
   import { t } from "../lib/i18n";
   import { to } from "../lib/router";
+  import { fromScript } from "../lib/draft";
+  import { onServer } from "../lib/target.svelte";
   import { app, toast } from "../lib/store.svelte";
   import type { ConnectorInfo } from "../lib/systemtypes";
   import type { Connection } from "../lib/types";
@@ -82,6 +84,7 @@
 
   function added(as: string) {
     toast(t("{name} is added.", { name: as }));
+    if (!onServer() && fromScript(key)) { location.hash = "#script"; return; }
     // A website is checked at once: its address is all that needs.
     location.hash = website ? newCheckUp(as) : to("connections", as);
   }
@@ -106,7 +109,7 @@
 {:else if loaded && !connector && found}
   {#if unreachable}<p>{t("The marketplace can't be reached. Check this computer's internet connection and try again.")}</p>{/if}
   <ErrorBox text={t("There is no system called {name} on this computer.", { name: key })} />
-{:else if connector && mail}
+{:else if connector && mail && !fromScript(key)}
   {#key connector}<EmailSetup reading={key === "mailbox"} {byHand} />{/key}
 {:else if connector}
   <div class={{ split: !website }}>

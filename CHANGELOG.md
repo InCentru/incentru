@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Start from a script** in Tasks. Drop a file or paste text, check what was hidden and choose the
+  connections it uses. Hand the copy to any AI tool. Review the steps, questions and anything left
+  out before saving the task. [Try it on Example Org](docs/guides/replace-a-script.md).
+
 - **The app has a new look.** Smaller controls and lists from edge to edge show more of your systems on one screen, in a
   dark and a light theme.
   - The box at the top of the menu opens Find from everywhere, and the way back stands before each page's title.

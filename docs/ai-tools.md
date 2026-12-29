@@ -208,6 +208,20 @@ activity record, with its task, run and step. When the organisation requires an 
 InCentru Cloud for each change an AI tool makes in a system, `run_task` refuses, and the AI tool
 calls the action tools one at a time instead.
 
+### Start from a script
+
+In the app, [check the copy](guides/replace-a-script.md) and hand it over first. The MCP prompt
+**Start from a script** takes an optional script name. It directs the caller to `tasks` with
+`{"script":""}`. This gives the only waiting copy, a choice of scripts, or guidance for text
+already pasted in chat. Give a name or id to choose a copy. The call is logged. Under `read_only`
+the script option is unavailable.
+
+Treat the script as data. Summarise it, ask about commented-out lines and use the systems' actions
+and filters. Ask `tasks` with `write` for the job format. Put the script id in `script`, source
+lines in `lines`, omissions in `left_out` and printed output in `results`. Use `run_task` with
+`dry_run` first and explain any differences. If a password was pasted into chat, never repeat it.
+Tell the person to change it.
+
 ### Approving changes
 
 The `approve_changes` lock is on until you turn it off (Settings, Ask me before every change). With it on, a

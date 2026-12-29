@@ -8,6 +8,7 @@ import (
 	"errors"
 	"maps"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -24,6 +25,7 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/rules"
+	"github.com/InCentru/incentru/internal/scripts"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -396,6 +398,20 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 			f.Look = &look
 		}
 		o.revealedJob(ctx, d.Written)
+	} else if d.Own != nil && (d.Own.Script != nil || len(d.Own.LeftOut) > 0) {
+		if look, err := o.lookAtWritten(ctx, e, *d.Own); err == nil {
+			f.Look = &look
+		}
+	}
+	if f.Look != nil && f.Look.Task.Script != nil && f.Look.Task.Script.ID != "" && e.Written() != nil {
+		store := scripts.Store{WrittenStore: e.Written()}
+		for _, x := range store.Find(f.Look.Task.Script.ID) {
+			for _, m := range x.Marks {
+				if m.Token == x.Reads && m.Value != "" {
+					f.Look.Reads = filepath.Base(strings.ReplaceAll(m.Value, "\\", "/"))
+				}
+			}
+		}
 	}
 	return f, nil
 }

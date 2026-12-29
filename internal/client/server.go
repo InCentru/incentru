@@ -614,6 +614,8 @@ func checkBody(w http.ResponseWriter, r *http.Request) bool {
 		limit = maxImportBody // a whole setup file
 	case "/api/own-tasks", "/api/own-tasks/open", "/api/own-tasks/sample":
 		limit = 4 * contract.MaxOwnTask // a task's file, as text in JSON
+	case "/api/scripts/read", "/api/scripts":
+		limit = 1 << 20
 	case "/api/copies/open":
 		limit = maxCopyFile // a file to open
 	case "/api/lists/read", "/api/sites/read":
