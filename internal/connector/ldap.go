@@ -4,12 +4,14 @@
 package connector
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/url"
 	"regexp"
@@ -1048,8 +1050,8 @@ func friendlyPath(dn string) string {
 	return strings.Join(parts, " / ")
 }
 
-// Discover describes the directory's structure: naming contexts, containers, object classes and
-// attributes. Never records.
+// Discover describes the directory's structure: naming contexts, containers, object classes,
+// attributes and which everyday facts it keeps about an account. Never records.
 func (l LDAP) Discover(ctx context.Context, conn map[string]any) (map[string]any, error) {
 	c, err := l.open(ctx, conn)
 	if err != nil {
@@ -1057,7 +1059,7 @@ func (l LDAP) Discover(ctx context.Context, conn map[string]any) (map[string]any
 	}
 	defer c.Close()
 	root, err := c.Search(ldap.NewSearchRequest("", ldap.ScopeBaseObject, ldap.NeverDerefAliases, 1, 0,
-		false, "(objectClass=*)", []string{"namingContexts", "subschemaSubentry"}, nil))
+		false, "(objectClass=*)", []string{"namingContexts", "defaultNamingContext", "subschemaSubentry"}, nil))
 	if err != nil || len(root.Entries) == 0 {
 		return nil, ldapError("read the root DSE", err)
 	}
@@ -1123,8 +1125,79 @@ func (l LDAP) Discover(ctx context.Context, conn map[string]any) (map[string]any
 	if contexts == nil {
 		contexts = []string{}
 	}
-	return map[string]any{"naming_contexts": contexts, "containers": containers,
-		"object_classes": classes, "attributes": attributes}, nil
+	out := map[string]any{"naming_contexts": contexts, "containers": containers,
+		"object_classes": classes, "attributes": attributes}
+	base := cmp.Or(str(conn["base_dn"]), wholeDirectory(root.Entries[0]))
+	if base == "" {
+		return out, nil
+	}
+	out["facts"] = describeFacts(ctx, c, conn, base)
+	if len(attributes) == 0 {
+		if names := namesInUse(c, base); len(names) > 0 {
+			// One text: a long list would be cut short on its way to an AI tool.
+			out["attributes_in_use"] = strings.Join(names, ", ")
+		}
+	}
+	return out, nil
+}
+
+// describeFacts says, for each everyday fact, whether this directory keeps it, in which attributes
+// and how exact it is.
+func describeFacts(ctx context.Context, c ldapReader, conn map[string]any, base string) map[string]any {
+	kept := keptOf(conn, base)
+	_ = kept.look(ctx, func() (ldapReader, error) { return c, nil }, base, ldapFactNames())
+	out := map[string]any{}
+	for _, f := range ldapFacts {
+		from, has, sure := kept.sources(f)
+		about := map[string]any{"is_kept": has}
+		switch {
+		case has:
+			var names, exact []string
+			for _, s := range from {
+				names = append(names, s.attr)
+				if s.exact != "" {
+					exact = append(exact, s.attr+": "+s.exact)
+				}
+			}
+			about["read_from"] = strings.Join(names, ", ")
+			if len(names) == 0 {
+				about["read_from"] = strings.Join(f.shownBy, ", ")
+			}
+			if len(exact) > 0 {
+				about["how_exact"] = strings.Join(exact, " ")
+			}
+		case !sure:
+			about["is_kept"] = nil
+			about["why_not"] = "The directory did not say in time whether it keeps " + f.words + "."
+		case kept.kerberos() && ipaNotKept[f.name] != "":
+			about["why_not"] = ipaNotKept[f.name]
+		default:
+			about["why_not"] = "This directory does not keep " + f.words + ", or the sign-in account may not read it."
+		}
+		out[f.name] = about
+	}
+	return out
+}
+
+// namesInUse are the names of the attributes that a sample of people has, for a directory that
+// doesn't publish its schema. It reads names, never values.
+func namesInUse(c ldapReader, base string) []string {
+	res, err := c.Search(ldap.NewSearchRequest(base, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 50,
+		int(factLook/time.Second), true, "(|(objectClass=person)(objectClass=user)(objectClass=posixAccount))", []string{"*", "+"}, nil))
+	if !usable(res, err) {
+		return nil
+	}
+	seen := map[string]string{}
+	for _, e := range res.Entries {
+		for _, a := range e.Attributes {
+			if low := strings.ToLower(a.Name); !credentialAttrs[low] {
+				seen[low] = a.Name
+			}
+		}
+	}
+	names := slices.Collect(maps.Values(seen))
+	slices.Sort(names)
+	return names[:min(len(names), discoveryMax)]
 }
 
 // Search finds entries whose common identity attributes contain the query, escaped.

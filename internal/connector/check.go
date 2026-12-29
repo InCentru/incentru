@@ -544,6 +544,7 @@ func (c *checker) actions(m *Module) {
 		}
 		c.schema(where+".input_schema", a.InputSchema)
 		c.schema(where+".output_schema", a.OutputSchema)
+		c.facts(where+".output_schema", "", a.OutputSchema, a)
 		for f, class := range a.Classes {
 			f = strings.ToLower(f)
 			if classed[f] == nil {
@@ -562,6 +563,22 @@ func (c *checker) actions(m *Module) {
 			c.warnf("actions", "actions give %q different classes (%s); the strictest applies on every action",
 				f, strings.Join(slices.Sorted(maps.Keys(classed[f])), ", "))
 		}
+	}
+}
+
+// facts checks that each fact of an output is one that an input asks for.
+func (c *checker) facts(where, key string, p map[string]any, a *contract.Action) {
+	if v, ok := p[contract.WordFact]; ok {
+		input, _ := v.(string)
+		asks := a.InputProperty(input)
+		items, _ := asks["items"].(map[string]any)
+		names, _ := items["enum"].([]any)
+		if input == "" || asks["type"] != "array" || !slices.Contains(names, any(key)) {
+			c.errorf(where, "%s names the input that asks for %q: a list whose items have an enum with %q in it", contract.WordFact, key, key)
+		}
+	}
+	for _, in := range contract.InnerProperties(p) {
+		c.facts(where+"."+in.Path, strings.TrimPrefix(in.Path, "properties."), in.Schema, a)
 	}
 }
 

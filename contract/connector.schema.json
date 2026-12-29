@@ -50,7 +50,8 @@
         20,
         21,
         22,
-        23
+        23,
+        24
       ]
     },
     "host": {
@@ -1542,7 +1543,7 @@
         },
         "output_schema": {
           "type": "object",
-          "description": "A JSON Schema object describing the action's output."
+          "description": "A JSON Schema object describing the action's output. From language 24, a property may carry x-fact: it is a fact that comes only when the action is asked for it, and x-fact is the key of the input that asks, a list whose items' enum has the property's name. A fact that is null is not known. The output's not_kept, a list of names, says which facts the system keeps for nobody."
         },
         "classes": {
           "type": "object",

@@ -400,6 +400,11 @@ type NamedAction struct {
 // LanguageNeeded is the oldest language version the module's keys are in, and the first key
 // that needs it ("" when language 1 is enough).
 func (m *Module) LanguageNeeded() (int, string) {
+	for _, op := range m.Operations() {
+		if hasWord(op.Action.OutputSchema, WordFact) {
+			return FactsLanguage, WordFact
+		}
+	}
 	if len(m.ScriptSigns) > 0 {
 		return ScriptSignsLanguage, "script_signs"
 	}

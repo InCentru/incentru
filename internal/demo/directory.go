@@ -262,6 +262,7 @@ func (d *Directory) search(op *ber.Packet, bound bool) []*ber.Packet {
 	base := text(child(op, 0))
 	scope, _ := child(op, 1).Value.(int64)
 	limit, _ := child(op, 3).Value.(int64)
+	namesOnly, _ := child(op, 5).Value.(bool)
 	filter := child(op, 6)
 	var wanted []string
 	for _, a := range child(op, 7).Children {
@@ -273,7 +274,7 @@ func (d *Directory) search(op *ber.Packet, bound bool) []*ber.Packet {
 		if !matches(rootDSE, filter) {
 			return []*ber.Packet{done(ldap.LDAPResultSuccess, "")}
 		}
-		return []*ber.Packet{entryPacket(rootDSE, wanted), done(ldap.LDAPResultSuccess, "")}
+		return []*ber.Packet{entryPacket(rootDSE, wanted, namesOnly), done(ldap.LDAPResultSuccess, "")}
 	}
 	if !bound {
 		return []*ber.Packet{done(ldap.LDAPResultInsufficientAccessRights, "bind first")}
@@ -318,7 +319,7 @@ func (d *Directory) search(op *ber.Packet, bound bool) []*ber.Packet {
 			d.log("directory: search %s under %s: more than %d entries", filterText(filter), base, limit)
 			return append(out, done(ldap.LDAPResultSizeLimitExceeded, ""))
 		}
-		out = append(out, entryPacket(e, wanted))
+		out = append(out, entryPacket(e, wanted, namesOnly))
 	}
 	d.log("directory: search %s under %s: %d entries", filterText(filter), base, len(out))
 	return append(out, done(ldap.LDAPResultSuccess, ""))
@@ -329,8 +330,8 @@ func (d *Directory) search(op *ber.Packet, bound bool) []*ber.Packet {
 var keptByDirectory = []string{"pwdChangedTime", "authTimestamp", "memberOf"}
 
 // entryPacket is a SearchResultEntry with the attributes asked for: all user attributes for none
-// or "*", none for "1.1". userPassword is never returned.
-func entryPacket(e *entry, wanted []string) *ber.Packet {
+// or "*", none for "1.1". namesOnly leaves their values out. userPassword is never returned.
+func entryPacket(e *entry, wanted []string, namesOnly bool) *ber.Packet {
 	all := len(wanted) == 0 || slices.Contains(wanted, "*")
 	p := ber.Encode(ber.ClassApplication, ber.TypeConstructed, ldap.ApplicationSearchResultEntry, nil, "entry")
 	p.AppendChild(ber.NewString(ber.ClassUniversal, ber.TypePrimitive, ber.TagOctetString, e.dn, "dn"))
@@ -350,6 +351,9 @@ func entryPacket(e *entry, wanted []string) *ber.Packet {
 		pa.AppendChild(ber.NewString(ber.ClassUniversal, ber.TypePrimitive, ber.TagOctetString, a.name, "type"))
 		vals := ber.Encode(ber.ClassUniversal, ber.TypeConstructed, ber.TagSet, nil, "values")
 		for _, v := range a.values {
+			if namesOnly {
+				break
+			}
 			vals.AppendChild(ber.NewString(ber.ClassUniversal, ber.TypePrimitive, ber.TagOctetString, v, "value"))
 		}
 		pa.AppendChild(vals)
