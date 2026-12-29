@@ -29,7 +29,7 @@
 
 <section class="field" aria-label={t("A field your AI needed")}>
   <div class="about">
-    <p><strong>{field.connection} · <code>{field.field}</code></strong></p>
+    <p><strong>{field.connection} · {#if field.label}{field.label + " "}{/if}<code>{field.field}</code></strong></p>
     <p class="quiet" aria-live="polite">{said || [reason(field), shown(field)].filter(Boolean).join(" ")}</p>
     {#if field.why && !said}<p class="quiet">“{field.why}”</p>{/if}
     {#if error}<ErrorBox text={error} />{/if}

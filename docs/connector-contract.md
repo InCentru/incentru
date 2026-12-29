@@ -405,8 +405,11 @@ builtin module has what its Go code implements, and the check compares the two.
 - A control's **`default`** is the rule recommended for it, one of its `rules`.
 
 New connections follow the owner's choice for every system, initially Hide everything. The app
-can suggest up to two plain fields the recommendation would show. A missing preset means Hide
-people for this purpose. The owner can apply the full recommendation with "Use the recommended
+can suggest up to two plain fields the recommendation would show. A field is suggested when its schema
+has an `enum`, when a reading action takes it as an input and lists records with a field of that name (dates and
+`x-kind` inputs don't count),
+or when a ready-made task uses it in a condition. Its `title` is the name the person reads. A missing
+preset means Hide people for this purpose. The owner can apply the full recommendation with "Use the recommended
 settings". Recommended per kind of system
 (`category`):
 

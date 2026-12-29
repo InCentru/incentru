@@ -52,6 +52,30 @@ func TestSuggestible(t *testing.T) {
 	}
 }
 
+func TestSuggestibleByValues(t *testing.T) {
+	s := Default("")
+	s.Level = Layout
+	s.Schemas = fixedSchemas{"c": {"nota": {Class: FreeText, Source: SourceConnector}, "marca": {Class: Personal, Source: SourceConnector}}}
+	for _, f := range []string{"stare_cont", "c3", "hobby"} {
+		if !s.SuggestibleByValues(f, "c") || s.Suggestible(f, "c") {
+			t.Error(f)
+		}
+	}
+	for _, f := range []string{"nota", "marca", "status", "owner", "created_by", "closedBy", "user", "email", "phone", "id", "account_id", "order_number", "password"} {
+		if s.SuggestibleByValues(f, "c") {
+			t.Error(f)
+		}
+	}
+	s.Exceptions = []Exception{{Field: "c3", Conn: "c", Rule: Standin}}
+	if s.SuggestibleByValues("c3", "c") {
+		t.Error("exception")
+	}
+	s.Floor = Layout
+	if s.SuggestibleByValues("stare_cont", "c") {
+		t.Error("floor")
+	}
+}
+
 func TestOnlyPlainFieldsCanLoseTheirPlaceholder(t *testing.T) {
 	s := Default("")
 	s.Level = Layout

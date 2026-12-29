@@ -317,14 +317,20 @@ func (s *server) hiddenNote(res map[string]any, c *local.Connection, v view, rep
 		}
 		return
 	}
-	for _, need := range masking.NeededMost {
-		for _, name := range v.fields {
-			if got := rep.Fields[name]; strings.EqualFold(name, need) && got != nil && got.Hidden > 0 {
-				if note := s.offer(*c, name, "asked", v.action, ""); note != "" {
-					addNote(res, note)
-					return
-				}
-			}
+	if s.cfg.Needed == nil {
+		return
+	}
+	hidden := slices.DeleteFunc(slices.Clone(v.fields), func(name string) bool {
+		got := rep.Fields[name]
+		return got == nil || got.Hidden == 0 || !s.eligible(fieldRef{c.ID, strings.ToLower(name)})
+	})
+	if len(hidden) == 0 {
+		return
+	}
+	for _, name := range s.cfg.Needed(*c, hidden) {
+		if note := s.offer(*c, name, "asked", v.action, ""); note != "" {
+			addNote(res, note)
+			return
 		}
 	}
 }
