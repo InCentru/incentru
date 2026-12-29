@@ -1,12 +1,5 @@
 {
-  "missing": [
-    "The task needs rows from a database query, comparison of two lists and a limit on how many accounts it can turn off."
-  ],
-  "run": {
-    "input": {
-      "query": "SELECT uid, given_name, surname, title FROM staff"
-    }
-  },
+  "needs": "sql",
   "after": [
     {
       "system": "staff-directory",

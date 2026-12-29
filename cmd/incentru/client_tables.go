@@ -162,9 +162,7 @@ func (o *nodeOps) stoppedRuns(ctx context.Context, c approval.Change, d *client.
 		if _, err := o.myRoutineRun(ctx, re, r.ID); err == nil {
 			d.RoutineID = r.Routine
 		}
-		if r.Waiting != nil {
-			in.Task = r.Waiting.Task
-		}
+		in.Task = re.StoppedTask(r.ID)
 	}
 	if in.Task != "" {
 		d.Runs = brakeRuns(e, in.Task)

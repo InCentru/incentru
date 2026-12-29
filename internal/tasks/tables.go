@@ -130,6 +130,9 @@ func (b *ownBuild) table(ctx context.Context, t contract.OwnTable) (TableDef, *i
 			}
 		}
 		y := *x
+		if t.From == nil {
+			y.Given = c.Key + " " + c.Label
+		}
 		y.Label, y.Number = i18n.V(c.Label), c.Kind() == "number"
 		if c.Kind() == contract.ColumnList {
 			// Each value of the column comes from the same place.

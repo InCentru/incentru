@@ -300,6 +300,7 @@ func TestANewerRunStandsForTheStoppedOne(t *testing.T) {
 	// One that has the whole list again, with nothing to do, does.
 	o.set1(18, 18)
 	again()
+	o.settle()
 	if r, _ := o.e.Run(stopped.ID); r.State != StateExpired || !strings.Contains(said(r), "A newer run took its place.") {
 		t.Fatalf("after a run that is fine: %s", r.State)
 	}

@@ -717,6 +717,13 @@ func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request
 	}
 	if p.Report || changes == 0 {
 		e.Settled(p, tasks.By{Tool: activity.ClientTool})
+		if out != nil && len(p.Blocks()) > 0 {
+			// What the task went through is its result, also when it changes nothing.
+			if err := saveThings(ctx, e, &tasks.Run{Plan: p}, out); err != nil {
+				return complain(stderr, 1, "the result could not be saved: %v", err)
+			}
+			saved = true
+		}
 		return 0
 	}
 	if p.Brake != nil && !overBrake {

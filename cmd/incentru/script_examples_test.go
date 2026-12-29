@@ -9,14 +9,19 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/jackc/pgx/v5"
 )
 
 // scriptAction is an action on one of the demo's systems.
@@ -40,6 +45,9 @@ type scriptRead struct {
 
 // scriptExpected is an example's expected.json.
 type scriptExpected struct {
+	// Needs says what the example needs besides the demo: "sql" is a database with the table of its
+	// staff.sql (INCENTRU_TEST_SQL). Without it the example is checked and not run.
+	Needs string `json:"needs"`
 	// Missing says what incentru cannot do yet. The example then has no task.json.
 	Missing []string `json:"missing"`
 	// Start is changed in the demo first.
@@ -131,7 +139,13 @@ func testScriptExamples(t *testing.T, hand bool) {
 			}
 
 			spec := readScriptExampleFile(t, taskPath)
+			if _, err := contract.ParseOwnTask(spec); err != nil {
+				t.Fatal(err)
+			}
 			r := exampleOrg(t)
+			if want.Needs == "sql" && !staffDatabase(t, r, dir) {
+				t.Skip("INCENTRU_TEST_SQL is not set, so only the file of the task was checked")
+			}
 			taskID := "own:example"
 			if hand {
 				taskID = saveExampleScript(t, r, scripts[0], script, spec)
@@ -209,6 +223,71 @@ func testScriptExamples(t *testing.T, hand bool) {
 	}
 }
 
+// staffDatabase makes the table of the example's staff.sql in a database of its own, and adds that to the
+// demo as the system staff-db. It says false when there is no database server to use.
+func staffDatabase(t *testing.T, r *demoRig, dir string) bool {
+	t.Helper()
+	conn := testDatabase(t, r)
+	if conn == nil {
+		return false
+	}
+	for _, statement := range strings.Split(string(readScriptExampleFile(t, filepath.Join(dir, "staff.sql"))), ";") {
+		if strings.TrimSpace(statement) != "" {
+			conn(statement)
+		}
+	}
+	return true
+}
+
+// testDatabase makes an empty database on the PostgreSQL server of INCENTRU_TEST_SQL and adds it to the demo
+// as the system staff-db. What it gives runs a statement there. It is nil without a server.
+func testDatabase(t *testing.T, r *demoRig) func(statement string) {
+	t.Helper()
+	var servers []map[string]any
+	if raw := os.Getenv("INCENTRU_TEST_SQL"); raw != "" {
+		if err := json.Unmarshal([]byte(raw), &servers); err != nil {
+			t.Fatal(err)
+		}
+	}
+	i := slices.IndexFunc(servers, func(c map[string]any) bool { return c["dialect"] == "postgresql" })
+	if i < 0 {
+		return nil
+	}
+	server := servers[i]
+	// Making a database goes with no other statement, so it is done without the connector.
+	cfg, err := pgx.ParseConfig("sslmode=disable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port, _ := server["port"].(float64)
+	cfg.Host, cfg.Port, cfg.Database = fmt.Sprint(server["host"]), uint16(port), fmt.Sprint(server["database"])
+	cfg.User, cfg.Password = fmt.Sprint(server["user"]), fmt.Sprint(server["password"])
+	execute := func(database, statement string) {
+		t.Helper()
+		ctx, c := context.Background(), cfg.Copy()
+		c.Database = database
+		db, err := pgx.ConnectConfig(ctx, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close(ctx)
+		if _, err := db.Exec(ctx, statement); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+	name := "staff_" + approval.NewID()
+	execute(cfg.Database, "CREATE DATABASE "+name)
+	t.Cleanup(func() { execute(cfg.Database, "DROP DATABASE "+name+" WITH (FORCE)") })
+	set := maps.Clone(server)
+	set["database"] = name
+	delete(set, "password")
+	if _, err := r.ops.SaveConnection(context.Background(), client.ConnectionEdit{New: true, Name: "staff-db", Connector: "sql", Set: set,
+		Secrets: map[string]string{"password": cfg.Password}}); err != nil {
+		t.Fatal(err)
+	}
+	return func(statement string) { execute(name, statement) }
+}
+
 func readScriptExampleFile(t *testing.T, path string) []byte {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -277,7 +356,7 @@ func scriptResultRows(r *demoRig, read scriptRead) [][]string {
 // scriptSavedRows is the named columns of a CSV file a task saved.
 func scriptSavedRows(t *testing.T, path string, names []string) [][]string {
 	t.Helper()
-	records, err := csv.NewReader(bytes.NewReader(readScriptExampleFile(t, path))).ReadAll()
+	records, err := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(readScriptExampleFile(t, path), []byte("\ufeff")))).ReadAll()
 	if err != nil || len(records) == 0 {
 		t.Fatalf("saved CSV: %v, %v", records, err)
 	}
