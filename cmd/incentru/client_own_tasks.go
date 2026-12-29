@@ -170,7 +170,7 @@ func (o *nodeOps) WrittenTask(ctx context.Context, id string) (client.OwnTask, e
 		return client.OwnTask{}, ownTaskProblem(ctx, err)
 	}
 	o.revealedJob(ctx, d.Written)
-	v := client.OwnTask{Task: d.Written.Task, Forms: stageForms(d)}
+	v := client.OwnTask{Task: d.Written.Task, Forms: stageForms(d), Over: newerThan(e, &d.Written.Task)}
 	return v, o.addLook(ctx, e, &v)
 }
 

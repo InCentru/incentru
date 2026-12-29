@@ -105,6 +105,13 @@ var routeNeeds = map[string]string{
 	"POST /api/own-tasks/sample": forOwner, "POST /api/own-tasks/open": forOwner,
 	"GET /api/written-tasks": forOwner, "GET /api/written-tasks/{id}": forOwner, "DELETE /api/written-tasks/{id}": forOwner,
 
+	// A task beside the script it replaces: its values are kept on the machine.
+	"GET /api/tasks/{id}/beside": forOwner, "POST /api/tasks/{id}/beside/read": forOwner,
+	"POST /api/tasks/{id}/beside/file": forOwner, "POST /api/tasks/{id}/beside/before": forOwner,
+	"GET /api/beside/{id}": forOwner, "POST /api/beside/{id}/after": forOwner, "POST /api/beside/{id}/again": forOwner,
+	"POST /api/beside/{id}/stop": forOwner, "GET /api/beside/{id}/rows": forOwner, "POST /api/beside/{id}/choice": forOwner,
+	"POST /api/beside/{id}/save": forOwner, "DELETE /api/beside/{id}": forOwner,
+
 	// Routines.
 	"GET /api/routines": forPerson, "GET /api/routines/ready": forPerson, "GET /api/routines/{id}": forPerson,
 	"POST /api/routines": forPerson, "PUT /api/routines/{id}/on": forPerson, "POST /api/routines/{id}/run": forPerson,
