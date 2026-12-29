@@ -271,8 +271,8 @@ func brokenStatus(code int) bool {
 
 // crawl reads up to lim.pages pages of the site, one at a time and at least Pause apart (or the
 // robots.txt Crawl-delay), never a page robots.txt keeps out, and checks the links they hold.
-// It stops at the deadline, and a request that is cut short then says nothing about its link. Links to
-// other sites are checked with HEAD, at most lim.outside of them.
+// It stops at the deadline, and a request that is cut short then says nothing about its link, also when
+// part of an answer arrived. Links to other sites are checked with HEAD, at most lim.outside of them.
 func (w Website) crawl(ctx context.Context, s site, lim crawlLimits) siteLinks {
 	ctx, cancel := context.WithDeadline(ctx, lim.deadline)
 	defer cancel()
@@ -324,7 +324,7 @@ func (w Website) crawl(ctx context.Context, s site, lim crawlLimits) siteLinks {
 			break
 		}
 		resp, body, err := w.fetch(ctx, c, http.MethodGet, u.String())
-		if err != nil && ctx.Err() != nil {
+		if ctx.Err() != nil {
 			res.Stopped = true
 			break
 		}
@@ -377,7 +377,7 @@ func (w Website) crawl(ctx context.Context, s site, lim crawlLimits) siteLinks {
 	head := w.client(true)
 	for _, l := range outside {
 		code, err := w.linkStatus(ctx, head, l.String())
-		if err != nil && ctx.Err() != nil {
+		if ctx.Err() != nil {
 			res.Stopped = true
 			break
 		}

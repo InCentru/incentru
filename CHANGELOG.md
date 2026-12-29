@@ -43,6 +43,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **Find says when a system gave only a part of its list.** Some directories give an account at most 500 entries. Find,
   the system's page and `incentru index status` now say so, with the number, and the page says what to ask whoever manages
   the directory for. **Who has access** does not take the people who were not given for people who left.
+- **Looking for broken links says when it ran out of time.** A page that starts to answer and never finishes no longer
+  counts as checked. The result says that the check stopped early.
 - **A new limit counts at once.** When you change how many things to keep from a system, incentru looks through it again
   within seconds, also when it was just reading it.
 - **Testing a directory fills in its type.** When you did not choose the type of directory and it says that it is Active
