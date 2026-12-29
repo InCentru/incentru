@@ -162,6 +162,26 @@ func TestATaskInTheAppWaitsForSomebodyElsesOK(t *testing.T) {
 	if c.Run != run.ID || c.Asker != "priya" || len(c.Steps) == 0 {
 		t.Errorf("asked with %+v", c)
 	}
+	for ctx, notYours := range map[context.Context]bool{priya: true, tomas: false} {
+		v, err := ops.Approvals(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(v.Changes, func(s client.ApprovalSummary) bool { return s.ID == c.ID })
+		if i < 0 {
+			t.Fatal("the change is not in the list")
+		}
+		if s := v.Changes[i]; s.NotYours != notYours || s.MayRefuse != notYours || s.For == "" || len(s.NeedsOK) == 0 || len(s.OKBy) != 0 {
+			t.Errorf("whose OK: %+v", s)
+		}
+		n := 1
+		if notYours {
+			n = 0
+		}
+		if o, err := ops.Overview(ctx); err != nil || o.ApprovalsPending != n {
+			t.Errorf("%d changes counted, want %d: %v", o.ApprovalsPending, n, err)
+		}
+	}
 	if _, err := ops.DecideApproval(priya, c.ID, true, ""); err == nil || !strings.Contains(err.Error(), "Somebody else decides") {
 		t.Errorf("her own OK: %v", err)
 	}
@@ -171,6 +191,9 @@ func TestATaskInTheAppWaitsForSomebodyElsesOK(t *testing.T) {
 	done, err := e.Wait(t.Context(), run.ID)
 	if err != nil || done.State != tasks.RunDone {
 		t.Fatalf("after his OK: %+v %v", done, err)
+	}
+	if d, err := ops.Approval(priya, c.ID); err != nil || d.Result == nil || d.Result.Run != run.ID || d.Result.OK == nil || !*d.Result.OK || len(d.OKBy) != 1 || len(d.NeedsOK) != 0 {
+		t.Errorf("what came of it: %+v %+v %v", d.Result, d.ApprovalSummary, err)
 	}
 
 	// Cancelled, and refused: nothing is left to decide, and nothing changes.

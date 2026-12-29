@@ -143,6 +143,9 @@ type Ops interface {
 	// DecideApproval approves or rejects a pending change, and records that in the activity log.
 	// A rejection keeps reason, which the AI tool reads.
 	DecideApproval(ctx context.Context, id string, approve bool, reason string) (ApprovalDetail, error)
+	// TellApproval answers a pending change with words for the AI tool instead of a yes: the change
+	// does not run, and the AI tool may ask again for one that follows them.
+	TellApproval(ctx context.Context, id, words string) (ApprovalDetail, error)
 
 	// Demo is the sample systems: whether they run, where, and the last requests they received.
 	Demo(ctx context.Context) (DemoView, error)
@@ -648,6 +651,22 @@ type ApprovalSummary struct {
 	// Stopped says the task stopped because it would change more than its rules allow, and how much. It
 	// names nobody.
 	Stopped string `json:"stopped,omitempty"`
+	// For is the name of the person whose change it is, under the rules about who may do what.
+	For string `json:"for,omitempty"`
+	// NeedsOK names the people and groups whose OK is still missing, and OKBy who gave theirs.
+	NeedsOK []string `json:"needs_ok,omitempty"`
+	OKBy    []string `json:"ok_by,omitempty"`
+	// NotYours is set when a yes of the person who asks for the list would not count. MayRefuse is
+	// set next to it when they can still say no, because the change is theirs.
+	NotYours  bool `json:"not_yours,omitempty"`
+	MayRefuse bool `json:"may_refuse,omitempty"`
+	// Simple is set when First and Summary show everything the change does.
+	Simple bool `json:"simple,omitempty"`
+	// Kind is the same for changes of the same kind from the same asker, which can be answered
+	// together. It is empty for a task that stopped.
+	Kind string `json:"kind,omitempty"`
+	// Tell is set when the person answered the AI tool with words instead of a yes or a no.
+	Tell bool `json:"tell,omitempty"`
 }
 
 // ApprovalDetail is one change with the real values filled in. ValuesKept is false when the
@@ -687,6 +706,62 @@ type ApprovalDetail struct {
 	// for a task that stopped.
 	RoutineID string     `json:"routine_id,omitempty"`
 	Runs      []BrakeRun `json:"runs,omitempty"`
+	// PreviewAI and StepsAI are Preview and Steps as far as the AI tool knows them, step by step and
+	// row by row in the same order.
+	PreviewAI *ApprovalSeen  `json:"preview_ai,omitempty"`
+	StepsAI   []ApprovalSeen `json:"steps_ai,omitempty"`
+	// Story is what the AI session did before it asked, when the session is kept.
+	Story *ApprovalStory `json:"story,omitempty"`
+	// Result is what came of the change once it was used.
+	Result *ApprovalResult `json:"result,omitempty"`
+	// Field is the hidden field the AI session needed most lately on the change's system.
+	Field *suggest.Entry `json:"field,omitempty"`
+}
+
+// ApprovalSeen is what the AI tool knows of one change: Target and Rows hold placeholders and
+// what it sent itself. TargetHidden, BeforeHidden and AfterHidden mark what it does not know.
+type ApprovalSeen struct {
+	Target       string            `json:"target,omitempty"`
+	TargetHidden bool              `json:"target_hidden,omitempty"`
+	Rows         []ApprovalSeenRow `json:"rows,omitempty"`
+}
+
+// ApprovalSeenRow is a row of ApprovalSeen.
+type ApprovalSeenRow struct {
+	Before       string `json:"before,omitempty"`
+	BeforeHidden bool   `json:"before_hidden,omitempty"`
+	After        string `json:"after,omitempty"`
+	AfterHidden  bool   `json:"after_hidden,omitempty"`
+}
+
+// ApprovalStory is what an AI session did before it asked for a change: how often it read and
+// changed something, and its last steps, oldest first. Earlier counts the steps left out.
+type ApprovalStory struct {
+	Started time.Time           `json:"started"`
+	Reads   int                 `json:"reads"`
+	Changes int                 `json:"changes"`
+	Earlier int                 `json:"earlier,omitempty"`
+	Steps   []ApprovalStoryStep `json:"steps"`
+}
+
+// ApprovalStoryStep is one or more calls in a row that did the same. Kind is read, change, failed,
+// refused or asked.
+type ApprovalStoryStep struct {
+	At         time.Time `json:"at"`
+	Kind       string    `json:"kind"`
+	Title      string    `json:"title,omitempty"`
+	Connection string    `json:"connection,omitempty"`
+	Times      int       `json:"times"`
+	// Found counts the records it read, when its answers were lists.
+	Found int `json:"found,omitempty"`
+}
+
+// ApprovalResult is what came of a change that was used. OK is absent while that is not known.
+type ApprovalResult struct {
+	OK *bool `json:"ok,omitempty"`
+	// Run is the task run that made the change, and UndoUntil is until when it can be taken back.
+	Run       string    `json:"run,omitempty"`
+	UndoUntil time.Time `json:"undo_until,omitzero"`
 }
 
 // ApprovalList is a list the task of a change goes through.

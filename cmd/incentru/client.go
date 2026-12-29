@@ -507,7 +507,7 @@ func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
 		return client.Overview{}, err
 	}
 	for _, c := range ap.Changes {
-		if c.State == approval.Pending {
+		if c.State == approval.Pending && !c.NotYours {
 			v.ApprovalsPending++
 		}
 	}

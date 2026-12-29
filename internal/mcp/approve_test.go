@@ -226,6 +226,25 @@ func TestApproveChangesRejected(t *testing.T) {
 	}
 }
 
+func TestApproveChangesAnsweredWithWords(t *testing.T) {
+	ran := 0
+	cfg, st, _ := holding(t, &people{}, &ran)
+	tell := func() {
+		list, err := st.List()
+		if err != nil || len(list) != 1 {
+			t.Fatalf("changes: %+v %v", list, err)
+		}
+		if _, err := st.DecideAs(list[0].ID, false, "Write to ann@example.com first.", approval.Decider{Tell: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := stepSession(t, cfg, initialize, call(2, "read_crm__find", find), call(3, "crm__remove", removeAnn), tell, call(4, "crm__remove", removeAnn))
+	text, isErr := resultText(t, got[4])
+	if !isErr || !strings.Contains(text, "Their answer: Write to [email 1] first. You may ask again") || strings.Contains(text, "Do not try it again") || ran != 1 {
+		t.Fatalf("answer: %s", text)
+	}
+}
+
 func TestUnknownPlaceholdersStopChangesBeforeApproval(t *testing.T) {
 	ran := 0
 	cfg, st, _ := holding(t, &people{}, &ran)
