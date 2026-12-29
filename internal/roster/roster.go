@@ -19,6 +19,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/InCentru/incentru/internal/strictjson"
 )
 
 const (
@@ -136,29 +138,29 @@ func ParseVersion(statement []byte) (*Version, error) {
 	if len(statement) > MaxStatement {
 		return nil, errors.New("the roster version is too large")
 	}
-	o, err := parseObject(statement, what)
+	o, err := strictjson.Parse(statement, what)
 	if err != nil {
 		return nil, err
 	}
-	if err := onlyFields(o, what, "v", "org", "seq", "prev", "admins", "made_at"); err != nil {
+	if err := strictjson.OnlyFields(o, what, "v", "org", "seq", "prev", "admins", "made_at"); err != nil {
 		return nil, err
 	}
-	if !isOne(o, "v") {
+	if !strictjson.IsOne(o, "v") {
 		return nil, errors.New("the roster version is not v1")
 	}
-	seq, ok := integer(o, "seq")
+	seq, ok := strictjson.Integer(o, "seq")
 	if !ok || seq < 1 {
 		return nil, errors.New("the roster version's seq is not a positive integer")
 	}
-	org, err := str(o, "org", what)
+	org, err := strictjson.Str(o, "org", what)
 	if err != nil {
 		return nil, err
 	}
-	prev, err := str(o, "prev", what)
+	prev, err := strictjson.Str(o, "prev", what)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := str(o, "made_at", what); err != nil {
+	if _, err := strictjson.Str(o, "made_at", what); err != nil {
 		return nil, err
 	}
 	list, ok := o["admins"].([]any)
@@ -172,35 +174,35 @@ func ParseVersion(statement []byte) (*Version, error) {
 	ids := map[string]bool{}
 	devices, kits := 0, 0
 	for _, raw := range list {
-		e, ok := raw.(object)
+		e, ok := raw.(strictjson.Object)
 		if !ok {
 			return nil, errors.New("a roster entry is not an object")
 		}
 		const what = "roster entry"
-		id, err := str(e, "id", what)
+		id, err := strictjson.Str(e, "id", what)
 		if err != nil {
 			return nil, err
 		}
 		isDevice := strings.HasPrefix(id, DevicePrefix)
 		if isDevice {
-			err = onlyFields(e, what, "id", "user", "encryption_public_key", "signing_public_key")
+			err = strictjson.OnlyFields(e, what, "id", "user", "encryption_public_key", "signing_public_key")
 		} else {
-			err = onlyFields(e, what, "id", "encryption_public_key", "signing_public_key")
+			err = strictjson.OnlyFields(e, what, "id", "encryption_public_key", "signing_public_key")
 		}
 		if err != nil {
 			return nil, err
 		}
-		encKey, err := str(e, "encryption_public_key", what)
+		encKey, err := strictjson.Str(e, "encryption_public_key", what)
 		if err != nil {
 			return nil, err
 		}
-		sigKey, err := str(e, "signing_public_key", what)
+		sigKey, err := strictjson.Str(e, "signing_public_key", what)
 		if err != nil {
 			return nil, err
 		}
 		h := Holder{ID: id}
 		if isDevice {
-			if h.User, err = str(e, "user", what); err != nil {
+			if h.User, err = strictjson.Str(e, "user", what); err != nil {
 				return nil, err
 			}
 			if h.User == "" {

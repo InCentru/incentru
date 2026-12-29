@@ -1,0 +1,67 @@
+{
+  "v": 1,
+  "org": "org-example",
+  "number": 4,
+  "created_at": "2026-12-29T09:00:00Z",
+  "people": [
+    {
+      "id": "u-17",
+      "name": "Priya Nair"
+    }
+  ],
+  "systems": [
+    {
+      "id": "conn-shop",
+      "name": "Example Shop",
+      "integration": "woocommerce",
+      "version": "1.16.0",
+      "actions": {
+        "count_orders": "look",
+        "find_orders": "look",
+        "get_order": "look",
+        "change_order_status": "change",
+        "add_order_note": "change",
+        "refund_order": "change",
+        "find_customers": "look",
+        "get_customer": "look",
+        "find_products": "look",
+        "list_options": "look",
+        "get_product": "look",
+        "low_stock": "look",
+        "set_stock": "change",
+        "change_stock": "change",
+        "update_product": "change",
+        "restore_product": "change",
+        "list_coupons": "look",
+        "get_coupon": "look",
+        "create_coupon": "change",
+        "update_coupon": "change",
+        "delete_coupon": "change",
+        "list_reviews": "look",
+        "get_review": "look",
+        "set_review_status": "change",
+        "orders_to_ship": "look",
+        "mark_orders_shipped": "change",
+        "sales_report": "look"
+      }
+    }
+  ],
+  "rules": [
+    {
+      "id": "r-1",
+      "who": {
+        "person": "u-17"
+      },
+      "system": "conn-shop",
+      "level": "change",
+      "actions": [
+        "find_products",
+        "set_stock"
+      ],
+      "fields": [
+        "product",
+        "stock"
+      ]
+    }
+  ]
+}

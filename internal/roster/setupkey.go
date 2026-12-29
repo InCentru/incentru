@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/InCentru/incentru/internal/strictjson"
 )
 
 // SetupKeyContext signs an administrator's statement about a setup key they made in the
@@ -63,19 +65,19 @@ func parseSetupKey(statement []byte) (SetupKey, error) {
 	if len(statement) > MaxStatement {
 		return SetupKey{}, errors.New("the setup key is too large")
 	}
-	o, err := parseObject(statement, what)
+	o, err := strictjson.Parse(statement, what)
 	if err != nil {
 		return SetupKey{}, err
 	}
-	if err := onlyFields(o, what, "v", "org", "key_id", "public_key", "tags", "locks", "created_at", "expires_at"); err != nil {
+	if err := strictjson.OnlyFields(o, what, "v", "org", "key_id", "public_key", "tags", "locks", "created_at", "expires_at"); err != nil {
 		return SetupKey{}, err
 	}
-	if !isOne(o, "v") {
+	if !strictjson.IsOne(o, "v") {
 		return SetupKey{}, errors.New("the setup key is not v1")
 	}
 	var f [4]string
 	for i, key := range []string{"org", "key_id", "public_key", "created_at"} {
-		if f[i], err = str(o, key, what); err != nil {
+		if f[i], err = strictjson.Str(o, key, what); err != nil {
 			return SetupKey{}, err
 		}
 	}
@@ -102,7 +104,7 @@ func parseSetupKey(statement []byte) (SetupKey, error) {
 		}
 		k.Tags = append(k.Tags, s)
 	}
-	locks, ok := o["locks"].(object)
+	locks, ok := o["locks"].(strictjson.Object)
 	if !ok {
 		return SetupKey{}, errors.New("the setup key's locks are not an object")
 	}
@@ -110,7 +112,7 @@ func parseSetupKey(statement []byte) (SetupKey, error) {
 		return SetupKey{}, errors.New("the setup key's locks can't be read")
 	}
 	if _, present := o["expires_at"]; present {
-		s, err := str(o, "expires_at", what)
+		s, err := strictjson.Str(o, "expires_at", what)
 		if err != nil {
 			return SetupKey{}, err
 		}
