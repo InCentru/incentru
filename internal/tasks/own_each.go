@@ -21,6 +21,8 @@ import (
 // EachOf is the list a step of an own task goes through.
 type EachOf struct {
 	contract.OwnEach
+	// Read counts the source rows before conditions remove any.
+	Read int `json:"read,omitempty"`
 	// Title and Conn are the action the list comes from and its system.
 	Title string `json:"title"`
 	Conn  string `json:"conn"`
@@ -95,6 +97,9 @@ func (s *System) rows(p *Plan, now time.Time, source func(step string) *System) 
 		return nil, false
 	}
 	all := listAt(out, seen, splitPath(s.Each.List))
+	if strings.HasPrefix(p.Task, PrefixGiven) {
+		s.Each.Read = len(all)
+	}
 	k := s.picker(s.Each.Where, now)
 	for _, x := range all {
 		if k.meets(x) {

@@ -15,6 +15,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   (`incentru integrations install <key>@<version>`) stays until you choose another; if you did that with an earlier version
   of incentru, do it once more. A withdrawn version no longer takes the place of the one that ships with incentru. See
   [Which version is used](docs/integrations.md#which-version-is-used).
+- A node can check and run a whole task file from InCentru Cloud. A stopped run can continue on
+  the same node. You can undo all or part of it for 30 days after it ends.
 - **The app opens sooner.** It loads Tasks first and its other pages while the window is idle, or when you open them. A
   window that was open while incentru was updated loads again by itself when it needs to, on the page you opened. It asks
   first when you started something that is not saved.

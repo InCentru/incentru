@@ -92,7 +92,7 @@ func (e *Engine) planBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 		return nil
 	}
 	s.Things = &Things{Of: rows.Len(), NotPicked: picked, Same: same, AtOnce: st.atOnce()}
-	if s.Things.Read, s.Things.From, err = p.listOf(sc, st); err != nil {
+	if s.Things.Read, s.Things.From, s.Things.Source, err = p.listOf(sc, st); err != nil {
 		s.Blocked, s.Things = msgOf(err), nil
 		return nil
 	}
@@ -154,6 +154,7 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 	n := rows.Len()
 	all, sums := make([]Thing, n), make([][sha256.Size]byte, n)
 	packs := newPacks(e.cfg.Store, s.Things.ID, n)
+	checked := 0
 	progress := progressOf(ctx)
 	if p.in == nil {
 		progress.add(n)
@@ -231,6 +232,12 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 			}
 			if p.in == nil {
 				progress.checked(1)
+				if g := e.cfg.Given; g != nil && g.Checked != nil {
+					checked++
+					if checked%100 == 0 || checked == n {
+						g.Checked(checked)
+					}
+				}
 			}
 		}()
 	}

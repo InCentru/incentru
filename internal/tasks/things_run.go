@@ -72,7 +72,7 @@ func (s *System) isBlock() bool { return s.Each != nil && s.Conn == "" }
 func (g *hand) stopping() bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.halt = g.halt || g.e.cfg.Store.stopAsked(g.root.ID)
+	g.halt = g.halt || g.e.stopping() || g.e.cfg.Store.stopAsked(g.root.ID)
 	return g.halt
 }
 
@@ -139,6 +139,9 @@ func (e *Engine) runBlock(ctx context.Context, g *hand, r *Run, s *System) (paus
 		return over(StateFailed, note(i18n.V(err.Error())))
 	}
 	c := &clock{stop: ctx.Done()}
+	if e.cfg.Given != nil {
+		c.stop = e.cfg.Given.Stop
+	}
 	paced := withPace(ctx, &pace{clock: c})
 	fresh := r.Block == "" && !slices.ContainsFunc(all, func(t Thing) bool {
 		return !t.todo() && !slices.Contains([]string{ThingWrong, ThingAlready, ThingLeftOut, ThingRead}, t.State)
@@ -171,7 +174,9 @@ func (e *Engine) runBlock(ctx context.Context, g *hand, r *Run, s *System) (paus
 			line, half := e.runThing(paced, g, r, s, sc, line)
 			g.mu.Lock()
 			defer g.mu.Unlock()
-			if !half {
+			if half && e.cfg.Given != nil {
+				all[i] = line
+			} else if !half {
 				all[i] = line
 				ran++
 				if line.State == ThingFailed || line.State == ThingCheck {
@@ -258,7 +263,7 @@ func (e *Engine) leaveThings(g *hand, s *System) {
 		return
 	}
 	for i := range all {
-		if t := &all[i]; t.State == ThingRunning {
+		if t := &all[i]; t.State == ThingRunning || e.cfg.Given != nil && t.todo() {
 			*t = e.cutThing(g, s, *t)
 		} else if t.todo() {
 			t.State, t.Changes = ThingNotRun, 0
@@ -278,6 +283,10 @@ func (e *Engine) cutThing(g *hand, s *System, line Thing) Thing {
 		return line
 	}
 	g.attach(t)
+	if t.State == RunPlanned {
+		line.State, line.Changes = ThingNotRun, 0
+		return line
+	}
 	if t.Over() {
 		return lineOf(t, line)
 	}
@@ -329,6 +338,10 @@ func (e *Engine) runThing(ctx context.Context, g *hand, r *Run, s *System, sc sc
 	t.State = RunRunning
 	t.again()
 	if e.runStages(ctx, g, t) {
+		if e.cfg.Given != nil {
+			line = lineOf(t, line)
+			line.State = ThingRunning
+		}
 		_ = e.save(t)
 		return line, true
 	}

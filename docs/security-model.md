@@ -79,6 +79,12 @@ The state directory holds what is listed here. It is `/var/lib/incentru` for a s
   same. What an action was given is compared while the call is made and is not kept.
   `ai-job-offers.json` holds which offers the app showed and the answers. Both are kept also when AI
   sessions are not, and neither leaves the machine.
+- `org-tasks/<run-id>/` holds the encrypted answers, tables, changes, results and undo details of an
+  [organisation's task](cloud.md#task-files-on-a-node) for 30 days after it ends. The node uses a random key
+  per run. It protects that key with an envelope derived from the org key using HKDF-SHA256 with
+  info `incentru/org-tasks/store/v1`. The approval binding uses HMAC-SHA256 under a separate key
+  derived with info `incentru/org-tasks/binding/v1`. Neither needs `local.key`. Retiring an org key
+  moves the run keys to the current org key. Leaving the organisation removes these records.
 - `tasks/written/`: the jobs AI tools wrote in the last 30 days, at most 100, with the real values their
   placeholders stand for. Each file is encrypted with `local.key`, and its name is random. Under the
   `no_reveal` lock a job cannot hold a placeholder, and those that do are deleted.
