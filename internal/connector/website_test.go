@@ -516,39 +516,59 @@ func TestWebsiteTasksShowWhatTheyFound(t *testing.T) {
 	}
 }
 
-// A link that never answers doesn't make the search for broken links outlast its limit, and is not
-// called broken when the limit cuts it short.
+// A link that never answers, or never finishes its answer, doesn't make the search for broken links
+// outlast its limit. When the limit cuts it short it says nothing: neither that the link is broken nor
+// that it works.
 func TestWebsiteBrokenLinksKeepToTheirTime(t *testing.T) {
-	stop := make(chan struct{})
-	ts := httptest.NewTLSServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		rw.Header().Set("Content-Type", "text/html")
-		switch r.URL.Path {
-		case "/":
-			fmt.Fprint(rw, `<a href="/slow">Slow</a>`)
-		case "/slow":
-			select {
-			case <-stop:
-			case <-r.Context().Done():
-			}
-		default:
-			http.NotFound(rw, r)
+	slow := func(rw http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			rw.WriteHeader(http.StatusMethodNotAllowed)
+			return
 		}
-	}))
-	defer ts.Close()
-	defer close(stop)
-	w := testWebsite(t, ts)
-	start := time.Now()
-	out, err := w.Invoke(context.Background(), Call{Action: "broken_links",
-		Connection: map[string]any{"addresses": ts.URL}, Input: map[string]any{"max_seconds": 1}})
-	if err != nil {
-		t.Fatal(err)
+		rw.Header().Set("Content-Type", "text/html")
+		if r.URL.Path == "/endless" {
+			fmt.Fprint(rw, "<p>The start of a page")
+			rw.(http.Flusher).Flush()
+		}
+		<-r.Context().Done()
 	}
-	if took := time.Since(start); took > 5*time.Second {
-		t.Errorf("took %s with a limit of 1 second", took)
-	}
-	got := plain(out).(map[string]any)
-	site := got["sites"].([]any)[0].(map[string]any)
-	if len(got["broken"].([]any)) != 0 || site["stopped"] != true || fmt.Sprint(site["pages_checked"]) != "1" {
-		t.Errorf("got %v", got)
+	other := httptest.NewTLSServer(http.HandlerFunc(slow))
+	t.Cleanup(other.Close)
+	for name, link := range map[string]string{
+		"no answer":                        "/silent",
+		"half an answer":                   "/endless",
+		"half an answer from another site": other.URL + "/endless",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ts := httptest.NewTLSServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/":
+					rw.Header().Set("Content-Type", "text/html")
+					fmt.Fprintf(rw, `<a href="%s">Slow</a>`, link)
+				case link:
+					slow(rw, r)
+				default:
+					http.NotFound(rw, r)
+				}
+			}))
+			defer ts.Close()
+			w := testWebsite(t, ts)
+			start := time.Now()
+			out, err := w.Invoke(context.Background(), Call{Action: "broken_links",
+				Connection: map[string]any{"addresses": ts.URL}, Input: map[string]any{"max_seconds": 1}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if took := time.Since(start); took > 5*time.Second {
+				t.Errorf("took %s with a limit of 1 second", took)
+			}
+			got := plain(out).(map[string]any)
+			site := got["sites"].([]any)[0].(map[string]any)
+			if len(got["broken"].([]any)) != 0 || site["stopped"] != true ||
+				fmt.Sprint(site["pages_checked"], site["links_checked"]) != "1 1" {
+				t.Errorf("got %v", got)
+			}
+		})
 	}
 }
