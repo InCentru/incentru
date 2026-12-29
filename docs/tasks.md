@@ -508,6 +508,10 @@ one call. That is for a job no task does, above all one that goes through a list
   editor, and then it is a task of your own: run it, change it or make it a routine, without the AI tool and
   without using AI. **No thanks** takes it off the list. A job you don't save is deleted after 30 days, and
   incentru keeps the latest 100.
+- **It can ask you for something each time**, such as a person and their new role. When you hand the AI tool an
+  old script that goes through a file, it writes the job for one row, and you give the job the file, CSV or
+  Excel: all rows are checked first, then it runs once for each. The AI tool can hand over such a job without
+  trying it on real values.
 - **Some jobs only you can run**: those that pick things by a detail hidden from the AI tool, such as a name.
   What such a job finds would tell the AI tool what is behind the placeholder. It gets a link
   to give you, and nothing is read until you run the job. See

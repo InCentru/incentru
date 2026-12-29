@@ -164,6 +164,9 @@ func ReadOwnTask(b []byte) (OwnTask, error) {
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&t); err != nil {
+		if m := misplaced(b); m != nil {
+			err = m
+		}
 		return t, fmt.Errorf("the file cannot be read as a task: %w", err)
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
@@ -278,7 +281,9 @@ func checkOwnInputs(list []OwnInput) (map[string]OwnInput, error) {
 		}
 		switch {
 		case in.Type == NewPassword || !slices.Contains(InputTypes, in.Type) && !IsIndexKind(in.Type):
-			return nil, fmt.Errorf("%s: unknown type %q", where, in.Type)
+			return nil, fmt.Errorf("%s: unknown type %q: the types are %s, %s", where, in.Type,
+				strings.Join(slices.DeleteFunc(slices.Clone(InputTypes), func(t string) bool { return t == NewPassword }), ", "),
+				strings.Join(IndexKinds, ", "))
 		case in.Type == "password" && in.Default != nil:
 			return nil, fmt.Errorf("%s: a password is never kept in a task", where)
 		}
