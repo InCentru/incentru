@@ -4,15 +4,13 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { get, post } from "../lib/api";
+  import { get } from "../lib/api";
   import { t } from "../lib/i18n";
   import { toast } from "../lib/store.svelte";
   import { onServer } from "../lib/target.svelte";
+  import { answerField, reason, shown, type Suggestion as Entry } from "../lib/suggest";
   import Button from "./Button.svelte";
 
-  interface Entry {
-    connection: string; field: string; moment: string; action?: string; examples?: string[]; why?: string;
-  }
   let { connection = "", field = "", disabled = false, changed }: {
     connection?: string; field?: string; disabled?: boolean; changed?: () => Promise<void>;
   } = $props();
@@ -27,7 +25,7 @@
   async function answer(e: Entry, choice: "show" | "no") {
     busy = true;
     try {
-      await post("/api/suggestions", { connection: e.connection, field: e.field, answer: choice });
+      await answerField(e, choice);
       entries = entries.filter((other) => other !== e);
       if (choice === "show") {
         await changed?.();
@@ -44,17 +42,6 @@
     const values: Record<string, string> = { status: "open", state: "active", type: "ticket", priority: "high", stage: "pending", kind: "request", category: "support", department: "Sales", created: "2026-03-01", registered: "2026-03-01", count: "12", total: "24" };
     return Object.hasOwn(values, field) ? values[field] : "";
   }
-
-  function reason(e: Entry) {
-    switch (e.moment) {
-      case "count": return t("Your AI tried to count by {field}.", { field: e.field });
-      case "pick": return t("Your AI tried to pick records by {field}.", { field: e.field });
-      case "job": return t("Your AI wrote a job that uses {field}. Only you can start it while this field is hidden.", { field: e.field });
-      case "not_found": return t("Your AI tried a value for {field} and found nothing.", { field: e.field });
-      case "asked": return t("Your AI asked to see {field}.", { field: e.field });
-      default: return t("Your AI works better if it sees {field}. It says nothing about a person.", { field: e.field });
-    }
-  }
 </script>
 
 {#each entries as e (e.connection + ":" + e.field)}
@@ -64,7 +51,7 @@
       <p>{reason(e)}</p>
       {#if e.why}<blockquote>“{e.why}”</blockquote>{/if}
       {#if e.examples?.length}
-        <p>{t("You see {value}. Your AI sees [value 1] until you show it.", { value: e.examples[0] })}</p>
+        <p>{shown(e)}</p>
       {:else if e.moment !== "added" && example(e.field)}
         <p>{t("For example, your AI could see “{value}” instead of [value 1].", { value: example(e.field) })}</p>
       {/if}

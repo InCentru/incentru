@@ -72,8 +72,8 @@ work, make it stricter for a moment:
 3. Under **Do**, choose **Run a task**, then **Turn off unused accounts**.
 4. Leave **Ask me first** on and choose **Save and turn on**.
 
-When the routine finds accounts to turn off, it changes nothing until you say so: open **Activity →
-Waiting for you**, read the list and approve it. See
+When the routine finds accounts to turn off, it changes nothing until you say so: open **Waiting for
+you**, read the list and approve it. See
 [Asking first, and locks](../routines.md#asking-first-and-locks) for what happens when the list has
 changed by then, or when nobody answers.
 

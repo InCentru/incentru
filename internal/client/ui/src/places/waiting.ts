@@ -6,7 +6,7 @@
 import { isOwn, type Answers } from "../lib/cache";
 import { t, tn } from "../lib/i18n";
 import { to } from "../lib/router";
-import type { HealthItem, JobOffer } from "../lib/types";
+import type { HealthItem, JobOffer, RoutineRun } from "../lib/types";
 
 /** Need is one card of Waiting for you that is no change: a problem, or what a routine found. */
 export interface Need {
@@ -21,6 +21,8 @@ export interface Need {
   item?: HealthItem;
   /** The routine run whose findings a "Got it" button marks as seen. */
   seen?: string;
+  /** When the routine found it. A problem has no time. */
+  at?: string;
 }
 
 /** Offer is the card about a job AI tools did several times that incentru can do without AI. */
@@ -49,50 +51,52 @@ export const toolName = (name?: string): string => (!name || name === "your AI t
 
 /** routineNeeds are what routines found and told of here, one card per routine, until marked as seen. */
 function routineNeeds(a: Answers): Need[] {
-  return (a.findings || []).map((r) => {
-    const found = r.found || [];
-    const lines = found.slice(0, SHOWN_FINDINGS).map((f) => f.says);
-    if (found.length > SHOWN_FINDINGS) lines.push(tn(found.length - SHOWN_FINDINGS, "and {n} more", "and {n} more"));
-    const systems = new Set(found.map((f) => f.system));
-    const [system] = systems;
-    const review = found.find((f) => f.review)?.review;
-    if (review) {
-      return {
-        key: `routine:${r.id}`, dot: "warn", title: t("An access review is ready"), lines,
-        button: { label: t("Go through it"), href: to("review", review) }, seen: r.id,
-      };
-    }
-    const checked = found.filter((f) => f.check_up);
-    if (checked.length) {
-      return {
-        key: `routine:${r.id}`, dot: "warn", title: t("The check-up has news"), lines,
-        button: checked.length === 1 ? { label: t("Open the check-up"), href: to("checkup", checked[0].check_up) } : { label: t("Open the check-ups"), href: "#checkups" },
-        seen: r.id,
-      };
-    }
-    const left = found.filter((f) => f.topic === "left_with_access");
-    if (left.length && left.length === found.length) {
-      return {
-        key: `routine:${r.id}`,
-        dot: "warn",
-        title: t("{routine} found something", { routine: r.name }),
-        lines,
-        button: { label: left.length === 1 && left[0].count === 1 ? t("Take their access away") : t("See who still has access"), href: to("people", "left") },
-        left: left.length === 1 && left[0].count === 1,
-        seen: r.id,
-      };
-    }
+  return (a.findings || []).map((r) => ({ ...routineNeed(r), at: r.finished || r.started }));
+}
+
+function routineNeed(r: RoutineRun): Need {
+  const found = r.found || [];
+  const lines = found.slice(0, SHOWN_FINDINGS).map((f) => f.says);
+  if (found.length > SHOWN_FINDINGS) lines.push(tn(found.length - SHOWN_FINDINGS, "and {n} more", "and {n} more"));
+  const systems = new Set(found.map((f) => f.system));
+  const [system] = systems;
+  const review = found.find((f) => f.review)?.review;
+  if (review) {
+    return {
+      key: `routine:${r.id}`, dot: "warn", title: t("An access review is ready"), lines,
+      button: { label: t("Go through it"), href: to("review", review) }, seen: r.id,
+    };
+  }
+  const checked = found.filter((f) => f.check_up);
+  if (checked.length) {
+    return {
+      key: `routine:${r.id}`, dot: "warn", title: t("The check-up has news"), lines,
+      button: checked.length === 1 ? { label: t("Open the check-up"), href: to("checkup", checked[0].check_up) } : { label: t("Open the check-ups"), href: "#checkups" },
+      seen: r.id,
+    };
+  }
+  const left = found.filter((f) => f.topic === "left_with_access");
+  if (left.length && left.length === found.length) {
     return {
       key: `routine:${r.id}`,
       dot: "warn",
       title: t("{routine} found something", { routine: r.name }),
       lines,
-      button: systems.size === 1 && system
-        ? { label: t("Open {system}", { system }), href: to("connections", system) }
-        : { label: t("See the routine"), href: to("routine", r.routine) },
+      button: { label: left.length === 1 && left[0].count === 1 ? t("Take their access away") : t("See who still has access"), href: to("people", "left") },
+      left: left.length === 1 && left[0].count === 1,
       seen: r.id,
     };
-  });
+  }
+  return {
+    key: `routine:${r.id}`,
+    dot: "warn",
+    title: t("{routine} found something", { routine: r.name }),
+    lines,
+    button: systems.size === 1 && system
+      ? { label: t("Open {system}", { system }), href: to("connections", system) }
+      : { label: t("See the routine"), href: to("routine", r.routine) },
+    seen: r.id,
+  };
 }
 
 /** today says in one line what AI tools did today. */
