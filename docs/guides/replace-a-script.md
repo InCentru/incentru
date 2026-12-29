@@ -29,7 +29,7 @@ it turned off, so nobody can turn the right ones back on.
 ## Make it a task
 
 - **With an [AI tool connected](../ai-tools.md)**, ask it to turn your script into a task without
-  changing anything. It can read the cleaned copy itself. Ask which sign-in field it can use and
+  changing anything. It can read the cleaned copy itself. Ask how exact your directory's last sign-in is and
   whether it noticed the alternative cutoff in the comment. Review the questions and **Left out**
   before you save the task. Check the proposed changes against the old script.
 - **With any other AI tool**, paste the copied request. It can explain the script and draft steps.
@@ -37,12 +37,19 @@ it turned off, so nobody can turn the right ones back on.
   [task file](../../examples/scripts/2-turn-off-unused/task.json). Go to **Tasks → Open a task from a
   file** and choose it. Read its steps and choose **Add this task**.
 
-The ready-made task has two steps. The first lists the accounts in the directory that have a last
-sign-in and are not turned off already. The second turns off those whose last sign-in is more than
-180 days ago. Accounts that never signed in are left alone.
+The ready-made task has two steps. The first lists the people in the directory, each with their last
+sign-in and whether the account is turned off. The second turns off those whose last sign-in is more
+than 180 days ago and who are not turned off already.
 
-The file fits the sample directory. Active Directory keeps the last sign-in in another field, so
-there the ready-made task finds nobody.
+The last sign-in is one of the [everyday facts](../tasks.md#everyday-facts-of-an-account) that
+incentru reads the same way from Active Directory and other directories, so the file doesn't change
+with yours. Two things to know before you run it on a real directory:
+
+- An account whose last sign-in is not known is left alone, such as one that never signed in. The
+  check says how many were left out. When the directory doesn't keep sign-ins at all, it says so and
+  nobody is picked.
+- In Active Directory the date can be up to 14 days behind the real last sign-in. Keep the number
+  of days well above that.
 
 ## Check, run and undo
 

@@ -24,5 +24,4 @@ func TestAnAIToolReadsWhichFactsADirectoryKeeps(t *testing.T) {
 	found := ai.call("read_"+demoDirectoryName+"__search", map[string]any{"input": map[string]any{
 		"filter": "(uid=mei.chen)", "facts": []any{"last_sign_in", "turned_off", "end_date"}, "attributes": []any{"uid"}}}).text
 	want(t, "search", found, `"turned_off":false`, `"not_kept":{"end_date":true}`)
-	t.Log(out, found)
 }

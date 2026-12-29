@@ -8,10 +8,12 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-ldap/ldap/v3"
 
@@ -97,9 +99,36 @@ func TestLDAPAgainstActiveDirectory(t *testing.T) {
 		}
 	})
 
+	t.Run("everyday facts", func(t *testing.T) {
+		a := ad.at(t)
+		if err := a.bindAs(ann, pw2); err != nil {
+			t.Fatal(err)
+		}
+		start := time.Now().Add(-10 * time.Minute)
+		row := a.facts(conn, ann)
+		for _, f := range []string{"last_sign_in", "pw_changed", "created_at"} {
+			if at, err := time.Parse(time.RFC3339, fmt.Sprint(row[f])); err != nil || at.Before(start) {
+				t.Errorf("%s: %v", f, row[f])
+			}
+		}
+		if row["turned_off"] != false || row["locked_out"] != false || row["pw_must_change"] != false || row["end_date"] != nil {
+			t.Errorf("a new account that signed in: %v", row)
+		}
+		a.do(conn, "modify", map[string]any{"dn": ann, "changes": map[string]any{
+			"accountExpires": map[string]any{"op": "replace", "values": []any{"134111520000000000"}}}})
+		if row := a.facts(conn, ann); row["end_date"] != "2025-12-25T16:00:00Z" {
+			t.Errorf("with an end date: %v", row)
+		}
+		a.do(conn, "modify", map[string]any{"dn": ann, "changes": map[string]any{
+			"accountExpires": map[string]any{"op": "replace", "values": []any{"0"}}}})
+	})
+
 	t.Run("disable and enable", func(t *testing.T) {
 		a := ad.at(t)
 		a.do(conn, "disable", map[string]any{"dn": ann})
+		if row := a.facts(conn, ann); row["turned_off"] != true {
+			t.Errorf("turned off: %v", row)
+		}
 		if uac := a.uac(conn, ann); uac&2 == 0 {
 			t.Fatalf("disable left userAccountControl %d", uac)
 		}
@@ -119,6 +148,9 @@ func TestLDAPAgainstActiveDirectory(t *testing.T) {
 		}
 		if v := a.attr(conn, ann, "lockoutTime"); v == "" || v == "0" {
 			t.Fatalf("three wrong passwords did not lock the account: lockoutTime %q", v)
+		}
+		if row := a.facts(conn, ann); row["locked_out"] != true || row["turned_off"] != false {
+			t.Errorf("locked: %v", row)
 		}
 		if a.bindAs(ann, pw2) == nil {
 			t.Fatal("a locked account signed in")
@@ -413,8 +445,27 @@ func (a *adLive) row(conn map[string]any, filter string, attrs ...string) map[st
 }
 
 // attr is one attribute of the entry at dn, as text ("" when it has none).
+// facts reads every everyday fact of an account.
+func (a *adLive) facts(conn map[string]any, dn string) map[string]any {
+	a.t.Helper()
+	var names []any
+	for _, n := range ldapFactNames() {
+		names = append(names, n)
+	}
+	out := a.do(conn, "search", map[string]any{"base_dn": dn, "filter": "(objectClass=user)", "facts": names})
+	rows, _ := out["rows"].([]any)
+	if len(rows) != 1 {
+		a.t.Fatalf("facts of %s: %v", dn, out)
+	}
+	return rows[0].(map[string]any)
+}
+
 func (a *adLive) attr(conn map[string]any, dn, name string) string {
 	a.t.Helper()
+	var names []any
+	for _, n := range ldapFactNames() {
+		names = append(names, n)
+	}
 	out := a.do(conn, "search", map[string]any{"base_dn": dn, "scope": "base", "filter": "(objectClass=*)",
 		"attributes": []any{name}})
 	rows, _ := out["rows"].([]any)

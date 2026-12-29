@@ -5,9 +5,11 @@ package connector
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
@@ -93,6 +95,15 @@ func TestLDAPAgainstADirectory(t *testing.T) {
 	found := do("search", map[string]any{"filter": "(uid=ann)"})
 	if found["count"] != 1 || found["rows"].([]any)[0].(map[string]any)["mail"] != "ann@example.org" {
 		t.Fatalf("search: %v", found)
+	}
+	// This directory keeps when an entry was made and no sign-ins.
+	known := do("search", map[string]any{"filter": "(uid=ann)", "facts": []any{"created_at", "last_sign_in"}})
+	row := known["rows"].([]any)[0].(map[string]any)
+	if at, err := time.Parse(time.RFC3339, fmt.Sprint(row["created_at"])); err != nil || time.Since(at) > time.Hour || row["last_sign_in"] != nil {
+		t.Fatalf("facts: %v", row)
+	}
+	if not := known["not_kept"].(map[string]any); len(not) != 1 || not["last_sign_in"] != true {
+		t.Fatalf("not kept: %v", not)
 	}
 	mod := do("modify", map[string]any{"dn": ann, "changes": map[string]any{
 		"title": map[string]any{"op": "replace", "values": []any{"Engineer"}}}})
