@@ -517,8 +517,8 @@ func (o *nodeOps) PreviewTask(ctx context.Context, id string, req client.TaskReq
 	if in.Tables, err = rowsFor(ctx, e, id, req.Tables); err != nil {
 		return client.TaskPlan{}, taskProblem(ctx, err)
 	}
-	if req.Pick != nil && (req.Pick.First > 0 || req.Pick.FailedLast) {
-		in.Pick = &tasks.Choice{First: req.Pick.First, FailedLast: req.Pick.FailedLast}
+	if req.Pick != nil && (req.Pick.First > 0 || req.Pick.FailedLast || len(req.Pick.IDs) > 0) {
+		in.Pick = &tasks.Choice{First: req.Pick.First, FailedLast: req.Pick.FailedLast, IDs: req.Pick.IDs}
 	}
 	if d, err := e.Def(ctx, id); err == nil && d.HasBlock() {
 		return o.startCheck(ctx, e, id, in)

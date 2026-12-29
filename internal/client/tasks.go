@@ -299,10 +299,12 @@ type TaskTableGiven struct {
 	Match map[string]string `json:"match,omitempty"`
 }
 
-// TaskPick takes the first things only, or those that did not work the last time.
+// TaskPick takes the first things only, those that did not work the last time, or those named.
 type TaskPick struct {
 	First      int  `json:"first,omitempty"`
 	FailedLast bool `json:"failed_last,omitempty"`
+	// IDs name the things, as in the column that names a row or that two lists are matched by.
+	IDs []string `json:"ids,omitempty"`
 }
 
 // TaskFor is one of several people a task runs for. Systems limits it to these systems; without

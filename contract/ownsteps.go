@@ -4,6 +4,9 @@
 package contract
 
 import (
+	"bytes"
+	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -49,16 +52,19 @@ type OwnList struct {
 	Do string `json:"do"`
 	// Where are the conditions of ListFilter.
 	Where []OwnWhere `json:"where,omitempty"`
-	// By is the field ListSort, ListUnique, ListGroup, ListTotal and ListLookup go by, and Down
-	// sorts from the last to the first.
+	// By is the field ListSort, ListUnique, ListGroup, ListTotal, ListLookup and ListCompare go
+	// by, and Down sorts from the last to the first.
 	By   string `json:"by,omitempty"`
 	Down bool   `json:"down,omitempty"`
-	// Fields are those ListKeep keeps, and Add those ListTotal adds up.
-	Fields []string `json:"fields,omitempty"`
-	Add    []string `json:"add,omitempty"`
+	// Fields are those ListKeep keeps or ListCompare compares, and Add those ListTotal adds up.
+	Fields []OwnField `json:"fields,omitempty"`
+	Add    []string   `json:"add,omitempty"`
 	// In is the list ListLookup looks in, and As the name of the field it puts what it found in.
 	In *OwnIn `json:"in,omitempty"`
 	As string `json:"as,omitempty"`
+	// First and Second are the lists ListCompare compares. It has no Step, Table and List.
+	First  *OwnSide `json:"first,omitempty"`
+	Second *OwnSide `json:"second,omitempty"`
 }
 
 // OwnIn is a list to look something up in, and the field that has to be the same.
@@ -69,19 +75,148 @@ type OwnIn struct {
 	By    string `json:"by"`
 }
 
+// OwnSide is one of the two lists ListCompare compares, and what says which of its rows is which:
+// the step's By, or By or Formula here when the other list has it under another name or writes it
+// in another way.
+type OwnSide struct {
+	Step  string `json:"step,omitempty"`
+	Table string `json:"table,omitempty"`
+	List  string `json:"list,omitempty"`
+	By    string `json:"by,omitempty"`
+	// Formula is worked out for each row, which it reads as item.
+	Formula string `json:"formula,omitempty"`
+}
+
+// OwnField is a field of a list step. ListCompare can compare a field with one of another name:
+// First is its name in the first list and Second the one in the second. In a file a field with one
+// name is only that name.
+type OwnField struct {
+	First, Second string
+}
+
+// OneField is a field with one name.
+func OneField(name string) OwnField { return OwnField{name, name} }
+
+func (f OwnField) MarshalJSON() ([]byte, error) {
+	if f.First == f.Second {
+		return json.Marshal(f.First)
+	}
+	return json.Marshal(fieldPair(f))
+}
+
+type fieldPair struct {
+	First  string `json:"first"`
+	Second string `json:"second"`
+}
+
+func (f *OwnField) UnmarshalJSON(raw []byte) error {
+	var name string
+	if json.Unmarshal(raw, &name) == nil {
+		*f = OneField(name)
+		return nil
+	}
+	var pair fieldPair
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&pair); err != nil {
+		return fmt.Errorf(`a field is its name, or {"first": its name in the first list, "second": the one in the second}: %w`, err)
+	}
+	*f = OwnField(pair)
+	return nil
+}
+
+// Lists are the lists the step reads: the one it goes through, the one it looks in, or the two it
+// compares.
+func (l OwnList) Lists() []OwnSide {
+	if l.Do == ListCompare {
+		var out []OwnSide
+		for _, x := range []*OwnSide{l.First, l.Second} {
+			if x != nil {
+				out = append(out, *x)
+			}
+		}
+		return out
+	}
+	out := []OwnSide{{Step: l.Step, Table: l.Table, List: l.List, By: l.By}}
+	if l.In != nil {
+		out = append(out, OwnSide{Step: l.In.Step, Table: l.In.Table, List: l.In.List, By: l.In.By})
+	}
+	return out
+}
+
+// From is the list the things at path come from, in what the step gives. ok is false when they are
+// something else, such as groups. The things of ListDifferent and ListSame hold a row of each list,
+// and count as things of the first.
+func (l OwnList) From(path string) (from OwnSide, ok bool) {
+	switch {
+	case l.Do == ListGroup || l.Do == ListTotal:
+	case l.Do != ListCompare:
+		return l.Lists()[0], path == ListItems
+	case path == ListOnlySecond && l.Second != nil:
+		return *l.Second, true
+	case slices.Contains(ListsCompared, path) && l.First != nil:
+		return *l.First, true
+	}
+	return OwnSide{}, false
+}
+
+// Names are the fields of ListKeep.
+func (l OwnList) Names() []string {
+	out := make([]string, len(l.Fields))
+	for i, f := range l.Fields {
+		out[i] = f.First
+	}
+	return out
+}
+
+// MatchOf is what says which row of the side is which: a field, or a formula.
+func (l OwnList) MatchOf(x OwnSide) (by, formula string) {
+	if x.Formula != "" {
+		return "", x.Formula
+	}
+	return cmp.Or(x.By, l.By), ""
+}
+
+// ListItems is where a list step gives its list, unless it compares two.
+const ListItems = "items"
+
+// What ListCompare gives: the rows only one list has, those that differ and those that do not,
+// each with both rows, those that could not be compared, and how many there are of each.
+const (
+	ListOnlyFirst  = "only_first"
+	ListOnlySecond = "only_second"
+	ListDifferent  = "different"
+	ListSame       = "same"
+	ListApart      = "apart"
+	ListCounts     = "counts"
+)
+
+// ListsCompared are the lists ListCompare gives that a later step can go through.
+var ListsCompared = []string{ListOnlyFirst, ListOnlySecond, ListDifferent, ListSame}
+
+// The fields of a thing in ListDifferent and ListSame: the row of each list, and in ListDifferent
+// what differs, with the field and both values.
+const (
+	SideFirst  = "first"
+	SideSecond = "second"
+	DiffFields = "fields"
+	DiffField  = "field"
+)
+
 // What OwnList.Do can be.
 const (
-	ListFilter = "filter"
-	ListSort   = "sort"
-	ListKeep   = "keep"
-	ListUnique = "unique"
-	ListGroup  = "group"
-	ListTotal  = "total"
-	ListLookup = "lookup"
+	ListFilter  = "filter"
+	ListSort    = "sort"
+	ListKeep    = "keep"
+	ListUnique  = "unique"
+	ListGroup   = "group"
+	ListTotal   = "total"
+	ListLookup  = "lookup"
+	ListCompare = "compare"
 )
 
 // OwnListWords are the words OwnList.Do can be.
-var OwnListWords = []string{ListFilter, ListSort, ListKeep, ListUnique, ListGroup, ListTotal, ListLookup}
+var OwnListWords = []string{ListFilter, ListSort, ListKeep, ListUnique, ListGroup, ListTotal, ListLookup, ListCompare}
 
 // ListMatch is the field ListLookup puts what it found in, when the step names none.
 const ListMatch = "match"
@@ -216,7 +351,7 @@ func (v OwnValue) Reads() []values.Named {
 	return nil
 }
 
-// Asks are the keys of the inputs the step's own details and conditions use.
+// Asks are the keys of the inputs the step's own details, conditions and comparison use.
 func (s OwnStep) Asks() []string {
 	var out []string
 	add := func(v OwnValue) {
@@ -231,6 +366,11 @@ func (s OwnStep) Asks() []string {
 	}
 	for _, c := range s.If {
 		add(c.Source())
+	}
+	if s.List != nil {
+		for _, x := range s.List.Lists() {
+			add(OwnValue{Formula: x.Formula})
+		}
 	}
 	return out
 }
@@ -421,7 +561,8 @@ func (s OwnStep) usesItem(block string) bool {
 		}
 	}
 	return slices.ContainsFunc(s.If, func(c OwnCondition) bool { return uses(c.Source()) }) ||
-		s.Each != nil && s.Each.Step == block || s.List != nil && s.List.Step == block
+		s.Each != nil && s.Each.Step == block ||
+		s.List != nil && slices.ContainsFunc(s.List.Lists(), func(x OwnSide) bool { return x.Step == block })
 }
 
 func (o ownSight) details(s OwnStep) error {
@@ -616,13 +757,14 @@ func checkOwnWheres(where []OwnWhere) error {
 
 // listUses says which words each kind of list step takes, and "!" before one it needs.
 var listUses = map[string][]string{
-	ListFilter: {"!where"},
-	ListSort:   {"!by", "down"},
-	ListKeep:   {"!fields"},
-	ListUnique: {"by"},
-	ListGroup:  {"!by"},
-	ListTotal:  {"by", "add"},
-	ListLookup: {"!by", "!in", "as"},
+	ListFilter:  {"!where"},
+	ListSort:    {"!by", "down"},
+	ListKeep:    {"!fields"},
+	ListUnique:  {"by"},
+	ListGroup:   {"!by"},
+	ListTotal:   {"by", "add"},
+	ListLookup:  {"!by", "!in", "as"},
+	ListCompare: {"!first", "!second", "by", "fields"},
 }
 
 func (o ownSight) list(l OwnList) error {
@@ -630,13 +772,18 @@ func (o ownSight) list(l OwnList) error {
 	if !ok {
 		return fmt.Errorf("list: %q is not something to do: use one of %s", l.Do, strings.Join(OwnListWords, ", "))
 	}
-	if err := o.listOf("list", l.Step, l.Table, l.List); err != nil {
-		return err
+	if l.Do != ListCompare {
+		if err := o.listOf("list", l.Step, l.Table, l.List); err != nil {
+			return err
+		}
+	} else if l.Step != "" || l.Table != "" || l.List != "" {
+		return errors.New("list: compare takes its two lists as first and second, so it has no step, table and list of its own")
 	}
 	for _, w := range []struct {
 		word string
 		set  bool
-	}{{"where", len(l.Where) > 0}, {"by", l.By != ""}, {"down", l.Down}, {"fields", len(l.Fields) > 0}, {"add", len(l.Add) > 0}, {"in", l.In != nil}, {"as", l.As != ""}} {
+	}{{"where", len(l.Where) > 0}, {"by", l.By != ""}, {"down", l.Down}, {"fields", len(l.Fields) > 0}, {"add", len(l.Add) > 0}, {"in", l.In != nil}, {"as", l.As != ""},
+		{"first", l.First != nil}, {"second", l.Second != nil}} {
 		needs := slices.Contains(uses, "!"+w.word)
 		switch {
 		case needs && !w.set:
@@ -648,8 +795,20 @@ func (o ownSight) list(l OwnList) error {
 	if err := checkOwnWheres(l.Where); err != nil {
 		return err
 	}
-	fields := append(slices.Clone(l.Fields), l.Add...)
-	if len(fields) > MaxOwnFields {
+	fields := slices.Clone(l.Add)
+	for _, f := range l.Fields {
+		if l.Do == ListCompare {
+			if f.First == "" || f.Second == "" {
+				return errors.New(`list: a field to compare needs its name in both lists: {"first": ..., "second": ...}`)
+			}
+			fields = append(fields, f.First, f.Second)
+		} else if f.First == f.Second {
+			fields = append(fields, f.First)
+		} else {
+			return fmt.Errorf("list: a field of %s has one name: only compare can compare two", l.Do)
+		}
+	}
+	if len(l.Fields)+len(l.Add) > MaxOwnFields {
 		return fmt.Errorf("list: at most %d fields", MaxOwnFields)
 	}
 	if l.By != "" {
@@ -664,6 +823,20 @@ func (o ownSight) list(l OwnList) error {
 		}
 		fields = append(fields, l.In.By)
 	}
+	if l.Do == ListCompare {
+		for i, x := range l.Lists() {
+			word := []string{SideFirst, SideSecond}[i]
+			if err := o.side("list: "+word, l, x); err != nil {
+				return err
+			}
+			if x.By != "" {
+				fields = append(fields, x.By)
+			}
+		}
+		if o.tables[l.First.Table].MayBeEmpty {
+			return fmt.Errorf("list: the table %q may be empty, and then everything in the second list would seem to be too much: leave out may_be_empty", l.First.Table)
+		}
+	}
 	for _, f := range fields {
 		if err := CheckOwnPath(f); err != nil {
 			return fmt.Errorf("list: %w", err)
@@ -671,6 +844,49 @@ func (o ownSight) list(l OwnList) error {
 	}
 	if l.As != "" && !ownKey.MatchString(l.As) {
 		return errors.New("list: as is lower-case letters, digits and _, starting with a letter")
+	}
+	return nil
+}
+
+// side checks one of the two lists of a comparison and what says which of its rows is which.
+func (o ownSight) side(word string, l OwnList, x OwnSide) error {
+	if err := o.listOf(word, x.Step, x.Table, x.List); err != nil {
+		return err
+	}
+	n := 0
+	for _, set := range []string{l.By, x.By, x.Formula} {
+		if set != "" {
+			n++
+		}
+	}
+	if n != 1 {
+		return fmt.Errorf("%s: what is the same in both lists is either by for the two of them, or by or formula in each", word)
+	}
+	if x.Formula == "" {
+		return nil
+	}
+	if err := ownPlainValue("the formula", x.Formula); err != nil {
+		return fmt.Errorf("%s: %w", word, err)
+	}
+	f, err := values.ParseFormula(x.Formula)
+	if err != nil {
+		return fmt.Errorf("%s: the formula: %w", word, err)
+	}
+	item := false
+	for _, r := range f.Refs {
+		switch r.Path[0] {
+		case values.NameItem:
+			item = true
+		case values.NameAsk:
+			if err := o.asked(r.Path[1]); err != nil {
+				return fmt.Errorf("%s: %w", word, err)
+			}
+		case values.NameSteps:
+			return fmt.Errorf("%s: the formula is worked out for each row, so it reads only item, ask and today", word)
+		}
+	}
+	if !item {
+		return fmt.Errorf("%s: the formula has to read a field of the row, such as item.name", word)
 	}
 	return nil
 }

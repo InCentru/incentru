@@ -6,6 +6,7 @@ package tasks
 import (
 	"context"
 	"errors"
+	"maps"
 	"reflect"
 	"slices"
 	"strconv"
@@ -68,7 +69,7 @@ func (sc scope) gave(key string) (both, error) {
 	if src.Each != nil {
 		return sc.blockGave(src)
 	}
-	if src.Table != "" {
+	if src.Table != "" || src.Tables != nil {
 		return sc.allOf(src)
 	}
 	out, state := src.output()
@@ -92,15 +93,32 @@ func (sc scope) allOf(s *System) (both, error) {
 	if s.gives != nil {
 		return *s.gives, nil
 	}
-	t, err := sc.p.open.table(s.Table)
-	if err != nil {
-		return both{}, whyNot(s.unreadMsg())
+	read := func(id string) ([]both, error) {
+		t, err := sc.p.open.table(id)
+		if err != nil {
+			return nil, whyNot(s.unreadMsg())
+		}
+		return inMemory(t)
 	}
-	all, err := inMemory(t)
-	if err != nil {
-		return both{}, err
+	var x both
+	if s.Tables == nil {
+		all, err := read(s.Table)
+		if err != nil {
+			return both{}, err
+		}
+		x = listOut(all)
+	} else {
+		out, _ := s.output()
+		x = both{out, s.listSeen}
+		for _, name := range slices.Sorted(maps.Keys(s.Tables)) {
+			all, err := read(s.Tables[name])
+			if err != nil {
+				return both{}, err
+			}
+			list := listOut(all)
+			x = both{withField(x.real, name, fieldOf(list.real, listItems)), withField(x.seen, name, fieldOf(list.seen, listItems))}
+		}
 	}
-	x := listOut(all)
 	s.gives = &x
 	return x, nil
 }
@@ -246,6 +264,13 @@ func (sc scope) root(e *Engine, path []string, s *System) (both, []string, error
 	case values.NameAsk:
 		x, err := sc.answer(e, path[1], s)
 		return x, path[2:], err
+	}
+	if len(path) > 2 && path[2] == contract.ListCounts {
+		// The numbers are in the plan, however long the lists are.
+		if src := sc.source(path[1]); src != nil && src.Tables != nil {
+			out, _ := src.output()
+			return both{out, src.listSeen}, path[2:], nil
+		}
 	}
 	x, err := sc.gave(path[1])
 	return x, path[2:], err
@@ -452,13 +477,21 @@ func (sc scope) formula(ctx context.Context, e *Engine, g Given, s *System) (bot
 	if err != nil {
 		return both{}, err
 	}
+	out, read, err := sc.work(ctx, e, f, s)
+	if err != nil {
+		return both{}, err
+	}
+	return sc.result(out, g.Key, read, f.Texts), nil
+}
+
+// work is what the formula comes to, for the system s, and the values it read.
+func (sc scope) work(ctx context.Context, e *Engine, f *values.Formula, s *System) (out any, read []both, err error) {
 	asked, steps := map[string]any{}, map[string]any{}
 	names := map[string]any{values.NameAsk: asked, values.NameSteps: steps}
-	var read []both
 	for _, r := range f.Refs {
 		x, rest, err := sc.root(e, r.Path, s)
 		if err != nil {
-			return both{}, err
+			return nil, nil, err
 		}
 		switch r.Path[0] {
 		case values.NameAsk:
@@ -473,21 +506,20 @@ func (sc scope) formula(ctx context.Context, e *Engine, g Given, s *System) (bot
 			continue // how many there are is no value of theirs
 		}
 		if v.hides() && !f.Whole {
-			return both{}, whyNot(apartMsg())
+			return nil, nil, whyNot(apartMsg())
 		}
 		if err := sc.p.may(v, s); err != nil {
-			return both{}, err
+			return nil, nil, err
 		}
 		read = append(read, v)
 	}
-	var out any
 	if slices.ContainsFunc(read, both.hides) {
 		if slices.ContainsFunc(read, both.tooLong) {
-			return both{}, whyNot(i18n.F("A value that is hidden from the AI tool is too long for a formula."))
+			return nil, nil, whyNot(i18n.F("A value that is hidden from the AI tool is too long for a formula."))
 		}
 		var blanked map[string]any
 		if blanked, err = sc.blanked(e, f, s); err != nil {
-			return both{}, err
+			return nil, nil, err
 		}
 		out, err = f.EvalWhole(ctx, names, blanked)
 	} else {
@@ -495,11 +527,11 @@ func (sc scope) formula(ctx context.Context, e *Engine, g Given, s *System) (bot
 	}
 	if err != nil {
 		if ctx.Err() != nil {
-			return both{}, ctx.Err()
+			return nil, nil, ctx.Err()
 		}
-		return both{}, whyNot(i18n.F("The formula %s cannot be worked out: %s.", i18n.V("“"+cutText(f.Source, 120)+"”"), formulaWhy(err)))
+		return nil, nil, whyNot(i18n.F("The formula %s cannot be worked out: %s.", i18n.V("“"+cutText(f.Source, 120)+"”"), formulaWhy(err)))
 	}
-	return sc.result(out, g.Key, read, f.Texts), nil
+	return out, read, nil
 }
 
 // tooLong says a hidden value in x is longer than a formula takes.

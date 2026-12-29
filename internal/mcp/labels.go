@@ -124,8 +124,42 @@ func (s *server) listTells(st tasks.Stage) bool {
 		return !s.clear(thing.At(l.By))
 	case contract.ListTotal:
 		return slices.ContainsFunc(l.Add, func(f string) bool { return !s.clear(thing.At(f)) })
+	case contract.ListCompare:
+		return s.compareTells(st)
 	}
 	return false
+}
+
+// compareTells says a comparison tells the AI tool something of a hidden value. Whether two hidden
+// values are the same shows in their placeholders already. Beside a value it can read, the answer
+// would say what the hidden one is.
+func (s *server) compareTells(st tasks.Stage) bool {
+	l := st.List
+	var match [2]bool // hidden, on each side
+	var things [2]*tasks.Shape
+	for i, x := range l.Lists() {
+		things[i] = st.ListThing(x.Step, x.Table, x.List)
+		by, formula := l.MatchOf(x)
+		if formula == "" {
+			match[i] = !s.clear(things[i].At(by))
+			continue
+		}
+		f, err := vals.ParseFormula(formula)
+		if err != nil {
+			return true
+		}
+		for _, r := range f.Refs {
+			if r.Path[0] == vals.NameItem && !s.clear(things[i].At(strings.Join(r.Path[1:], "."))) {
+				match[i] = true
+			}
+		}
+		if match[i] && !f.Whole {
+			return true
+		}
+	}
+	return match[0] != match[1] || slices.ContainsFunc(l.Fields, func(f contract.OwnField) bool {
+		return s.clear(things[0].At(f.First)) != s.clear(things[1].At(f.Second))
+	})
 }
 
 func (s *server) detailTells(st tasks.Stage, v contract.OwnValue, query string, asked map[string]bool) bool {
@@ -253,6 +287,9 @@ func (s *server) listResult(sys *tasks.System, p *tasks.Plan, fields []string) a
 		return nil
 	}
 	out, isMap := seen.(map[string]any)
+	if isMap && sys.List.Do == contract.ListCompare {
+		return s.compareResult(out, fields)
+	}
 	list, _ := out["items"].([]any)
 	if !isMap || list == nil {
 		return seen
@@ -266,13 +303,58 @@ func (s *server) listResult(sys *tasks.System, p *tasks.Plan, fields []string) a
 		answer["not_shown"] = len(list) - most
 		list = list[:most]
 	}
+	answer["items"] = rowsWith(list, "items.", fields)
+	return json.RawMessage(compactJSON(answer))
+}
+
+// compareResult is what a comparison gave: its numbers, and each list with how many of it are not
+// shown. fields name a list, as "only_second", or a field of one, as "only_second.uid". All lists
+// together have as many rows as one list of another step.
+func (s *server) compareResult(out map[string]any, fields []string) any {
+	left := maxListRows
+	if s.cfg.Rows > 0 {
+		left = min(left, s.cfg.Rows)
+	}
+	counts, _ := out[contract.ListCounts].(map[string]any)
+	answer := map[string]any{contract.ListCounts: counts}
+	for _, name := range []string{contract.ListOnlyFirst, contract.ListOnlySecond, contract.ListDifferent, contract.ListApart, contract.ListSame} {
+		var some []string
+		whole := len(fields) == 0
+		for _, f := range fields {
+			if f == name {
+				whole = true
+			} else if strings.HasPrefix(f, name+".") {
+				some = append(some, f)
+			}
+		}
+		list, _ := out[name].([]any)
+		if !whole && some == nil || len(list) == 0 {
+			continue
+		}
+		if whole {
+			some = nil
+		}
+		list = list[:min(len(list), left)]
+		left -= len(list)
+		m := map[string]any{"rows": rowsWith(list, name+".", some)}
+		if n, ok := counts[name].(float64); ok && int(n) > len(list) {
+			m["not_shown"] = int(n) - len(list)
+		}
+		answer[name] = m
+	}
+	return json.RawMessage(compactJSON(answer))
+}
+
+// rowsWith are the rows with only the fields, or whole without any. prefix may come before the
+// name of a field.
+func rowsWith(list []any, prefix string, fields []string) []any {
 	rows := make([]any, len(list))
 	for i, x := range list {
 		rows[i] = x
 		if m, ok := x.(map[string]any); ok && len(fields) > 0 {
 			row := map[string]any{}
 			for _, f := range fields {
-				f = strings.TrimPrefix(f, "items.")
+				f = strings.TrimPrefix(f, prefix)
 				if v, ok := m[f]; ok {
 					row[f] = v
 				} else if v := deep(m, strings.Split(f, ".")); v != nil {
@@ -282,8 +364,7 @@ func (s *server) listResult(sys *tasks.System, p *tasks.Plan, fields []string) a
 			rows[i] = row
 		}
 	}
-	answer["items"] = rows
-	return json.RawMessage(compactJSON(answer))
+	return rows
 }
 
 func deep(v any, path []string) any {
