@@ -44,6 +44,8 @@ func (o *nodeOps) waitCheck(ctx context.Context, e *tasks.Engine, key string, wa
 	switch {
 	case err != nil:
 		return client.TaskPlan{}, taskProblem(ctx, err)
+	case p != nil && !o.mine(ctx, p.Who):
+		return client.TaskPlan{}, taskProblem(ctx, tasks.ErrNotFound)
 	case p == nil:
 		return client.TaskPlan{Systems: []client.TaskSystemView{}, Checking: &client.TaskChecking{Key: key, Checked: at.Checked, Of: at.Of}}, nil
 	}

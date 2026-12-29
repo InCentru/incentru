@@ -35,6 +35,19 @@ const maxKept = 4
 // Kinds are the lists of a connection's index entries somebody may see, by KindKey; nil is all.
 type Kinds map[string]bool
 
+// Has reports whether any list of things of kind is among k.
+func (k Kinds) Has(kind string) bool {
+	if k == nil {
+		return true
+	}
+	for key := range k {
+		if strings.HasPrefix(key, kind+"\x00") {
+			return true
+		}
+	}
+	return false
+}
+
 // KindKey names an index entry in Kinds, and MembersKey the list of a group's members.
 func KindKey(kind, label string) string { return kind + "\x00" + label }
 
@@ -83,7 +96,7 @@ func (c *Cache) SearcherOf(sees func(conn string) (Kinds, bool)) (*Searcher, err
 		if err != nil || s == nil {
 			continue // sealed under another key, or gone since: left out
 		}
-		snaps = append(snaps, s.only(kinds[id]))
+		snaps = append(snaps, s.Only(kinds[id]))
 	}
 	decisions, err := c.Store.Decisions()
 	if err != nil {
@@ -103,9 +116,9 @@ func (s *Snapshot) Shows(kind, entry string, members bool) bool {
 	return s.shows == nil || s.shows(kind, entry, members)
 }
 
-// only is the snapshot with the kinds of things somebody may see; it changes s, which nobody else
+// Only is the snapshot with the kinds of things somebody may see; it changes s, which nobody else
 // has yet.
-func (s *Snapshot) only(kinds Kinds) *Snapshot {
+func (s *Snapshot) Only(kinds Kinds) *Snapshot {
 	if kinds == nil {
 		return s
 	}

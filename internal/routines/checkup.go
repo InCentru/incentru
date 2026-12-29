@@ -113,7 +113,7 @@ func (e *Engine) checkTest(ctx context.Context, c Conn, p *checkup.Page) bool {
 
 // checkWatches runs the system's watches that find what is so now.
 func (e *Engine) checkWatches(ctx context.Context, c Conn, p *checkup.Page, by tasks.By) {
-	v := e.view(e.cfg.Now())
+	v := e.view(ctx, e.cfg.Now())
 	for _, w := range e.allWatches(ctx) {
 		if w.conn.ID != c.ID || !w.lasts() || checkup.Reports(w.w.Topic) {
 			continue

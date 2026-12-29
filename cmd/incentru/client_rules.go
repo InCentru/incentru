@@ -155,7 +155,7 @@ func (o *nodeOps) seenActivity(ctx context.Context, all []activity.Entry) ([]act
 		names[c.Name] = true
 	}
 	who := rules.From(ctx).Person
-	return slices.DeleteFunc(slices.Clone(all), func(e activity.Entry) bool {
+	out := slices.DeleteFunc(slices.Clone(all), func(e activity.Entry) bool {
 		if e.RefusedBy == activity.RefusedByRules {
 			return true // it can name a system that is kept from them
 		}
@@ -163,7 +163,18 @@ func (o *nodeOps) seenActivity(ctx context.Context, all []activity.Entry) ([]act
 			return !names[e.Connection]
 		}
 		return e.Person != who
-	}), nil
+	})
+	for i := range out { // values can come from a system that is kept from them
+		var carried []activity.Carry
+		for _, c := range out[i].Carried {
+			c.From = slices.DeleteFunc(slices.Clone(c.From), func(name string) bool { return !names[name] })
+			if len(c.From) > 0 {
+				carried = append(carried, c)
+			}
+		}
+		out[i].Carried = carried
+	}
+	return out, nil
 }
 
 // noSystem is the answer about a system that isn't there, or that the person may not know of.

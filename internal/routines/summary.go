@@ -101,7 +101,7 @@ func (e *Engine) SummaryText(ctx context.Context, lang string, sum summaryState,
 		b.WriteString(i18n.N(lang, waiting, "%d change waits for your OK in the incentru app.",
 			"%d changes wait for your OK in the incentru app.", waiting) + "\n")
 	}
-	if n := len(e.view(sum.Cursor).events); n > 0 {
+	if n := len(e.view(ctx, sum.Cursor).events); n > 0 {
 		b.WriteString(i18n.N(lang, n, "incentru noticed %d change in your systems.", "incentru noticed %d changes in your systems.", n) + "\n")
 	}
 	return b.String()

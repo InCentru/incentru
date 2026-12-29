@@ -59,6 +59,8 @@ Search shows only the kinds of things whose list the person may read.
 - **Routines** run for the person who turned them on, with what that person may do at that moment. A routine from
   before there were rules, on a machine that isn't one person's own, has nobody to run for. It says so, and runs again once
   somebody turns it off and on.
+  It learns only of changes its owner may see. It can tell its owner in the ways chosen in Settings and email the
+  addresses there and those of the clients; any other address takes the right to send with that email system.
 - **Runs, lists, routines and changes that wait** show to the person who started them. A change also shows to who may
   give its OK.
 

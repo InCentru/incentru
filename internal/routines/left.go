@@ -26,8 +26,15 @@ var errNotWhole = errors.New("the main list of people was not read to its end")
 func (e *Engine) peopleSystems(ctx context.Context, st *index.Store) []access.System {
 	statuses := st.Statuses()
 	var out []access.System
+	sees := func(string) (index.Kinds, bool) { return nil, true }
+	if e.cfg.Tasks != nil {
+		sees = e.cfg.Tasks.Kinds(ctx)
+	}
 	for _, c := range e.conns(ctx) {
 		m := c.Module()
+		if kinds, ok := sees(c.ID); !ok || !kinds.Has(index.KindPerson) {
+			continue
+		}
 		if s := statuses[c.ID]; m != nil && s.People > 0 && s.State != index.StateOff {
 			out = append(out, access.System{ID: c.ID, Name: c.Name, Connector: m.Key, Category: m.Category, People: s.People})
 		}
