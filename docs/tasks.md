@@ -569,6 +569,7 @@ did. This task makes the accounts in a staff file that are not in the directory 
   `"result": {"task": "own:other", "ended": ["failed"]}` takes the things another task went through the last time it
   ran, by how they ended. Its columns are the fields of those things, and `ended`.
 - **Without `from`** you give the rows when you run the task: `incentru tasks run own:new-staff --rows staff.csv`.
+  A column whose name says it holds email addresses, such as `email`, can name a person in every system.
 - **In the steps**, `table` stands where `step` and `list` would: in `each`, in `list` and in the `in` of a `lookup`.
 
 A task has at most 6 tables, each with at most 40 columns, 50,000 rows and 50 MB.
@@ -590,7 +591,7 @@ incentru tasks run own:new-staff --only-failed
 ```
 
 `--first 1` tries the task with the first row. `--only-failed` takes the rows that did not work the last time. `--save`
-writes what happened to each row. `--rows staff=staff.csv` gives a table its rows from a file, also in place of the source
+writes what happened to each row, also when the task only looks things up. `--rows staff=staff.csv` gives a table its rows from a file, also in place of the source
 in the task, and `--column "User=login"` says which column of the file is which column of the table.
 
 ## Do it for a list
