@@ -124,7 +124,12 @@ if (what === "audit" || what === "check") {
 
 if (what === "keys" || what === "check") {
   await each(picked, { viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, async (page, one) => {
-    await page.evaluate(() => { document.activeElement?.blur(); getSelection()?.removeAllRanges(); });
+    await page.evaluate(() => {
+      document.activeElement?.blur();
+      getSelection()?.removeAllRanges();
+      // What comes up while the key goes round may stand behind it, so only what is here now counts.
+      for (const e of document.querySelectorAll("body *")) e.dataset && (e.dataset.there = "1");
+    });
     const seen = new Set();
     // The first round may start in the middle of the page, and ends at the window itself.
     for (let i = 0, rounds = 0, last = ""; i < 900 && rounds < 2; i++) {

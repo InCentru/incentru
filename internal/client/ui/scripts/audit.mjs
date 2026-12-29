@@ -98,7 +98,7 @@ export async function focused() {
 export function missed() {
   const out = [];
   for (const e of document.querySelectorAll("a[href],button:enabled,input:enabled,select:enabled,textarea:enabled,summary,[tabindex='0']")) {
-    if (e.dataset.reached || e.tabIndex < 0 || e.type === "radio" || !e.checkVisibility({ visibilityProperty: true })) continue;
+    if (!e.dataset.there || e.dataset.reached || e.tabIndex < 0 || e.type === "radio" || !e.checkVisibility({ visibilityProperty: true })) continue;
     out.push((e.getAttribute("aria-label") || e.textContent || e.id || e.tagName).trim().replace(/\s+/g, " ").slice(0, 40));
   }
   return out;
