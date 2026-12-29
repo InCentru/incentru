@@ -4,16 +4,6 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
-- **Waiting for you is one list.** All that needs you stands in one list, newest first, and what you choose opens next to it.
-  - A change shows each value now and after, as you see it and as your AI tool sees it, and how the AI tool came to it. When
-    a hidden field held it up, you can show it that field right there.
-  - After your yes, the page says whether the change was made. A task that can be undone has **Take it back**.
-  - **Tell it something** answers an AI tool with words instead of a yes. It reads them and may ask again.
-  - Requests of the same kind are answered together, after you looked at each one that does more than its line says. This
-    takes the place of **Approve all**.
-  - A task that stopped because too much would change shows what its last runs were to change. You can read the list again,
-    leave it, or do it anyway.
-  - What you answered stays until you leave the page, and a change that ended or was answered elsewhere says so.
 - **Answers for your AI tool.** The app's API can answer a change with words instead of a yes: the change doesn't run, and the
   AI tool reads your answer and may ask again with a change that follows it.
 - **More about each change that waits.** The app's API says what the AI tool knows of a change next to what you see, what its
@@ -31,6 +21,16 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   (`incentru integrations install <key>@<version>`) stays until you choose another; if you did that with an earlier version
   of incentru, do it once more. A withdrawn version no longer takes the place of the one that ships with incentru. See
   [Which version is used](docs/integrations.md#which-version-is-used).
+- **Waiting for you is one list.** All that needs you stands in one list, newest first, and what you choose opens next to it.
+  - A change shows each value now and after, as you see it and as your AI tool sees it, and how the AI tool came to it. When
+    a hidden field held it up, you can show it that field right there.
+  - After your yes, the page says whether the change was made. A task that can be undone has **Take it back**.
+  - **Tell it something** answers an AI tool with words instead of a yes. It reads them and may ask again.
+  - Requests of the same kind are answered together, after you looked at each one that does more than its line says. This
+    takes the place of **Approve all**.
+  - A task that stopped because too much would change shows what its last runs were to change. You can read the list again,
+    leave it, or do it anyway.
+  - What you answered stays until you leave the page, and a change that ended or was answered elsewhere says so.
 - A node can check and run a whole task file from InCentru Cloud. A stopped run can continue on
   the same node. You can undo all or part of it for 30 days after it ends.
 - **The app opens sooner.** It loads Tasks first and its other pages while the window is idle, or when you open them. A
