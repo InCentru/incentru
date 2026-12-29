@@ -110,8 +110,9 @@ func (b *ownBuild) stage2(ctx context.Context, s contract.OwnStep, in sees) (Sta
 	if problem != nil {
 		return st, problem
 	}
+	st.facts = st.factsOf(nil)
 	if st.Def.Action {
-		st.Gives = actionShape(st.Def)
+		st.Gives = actionShape(st.Def, st.Input)
 	}
 	return st, b.details2(st)
 }
@@ -142,6 +143,7 @@ func (b *ownBuild) listStage(st Stage) (Stage, *i18n.Msg) {
 			return st, problem
 		}
 	}
+	st.facts = st.factsOf(item)
 	st.Gives = listShape(l, item, in)
 	st.Gives.Label = ListTitle(l.Do)
 	return st, nil
@@ -155,6 +157,9 @@ func hasFields(item *Shape, fields []string) *i18n.Msg {
 	for _, f := range fields {
 		if item.at(splitPath(f)) == nil {
 			return note(i18n.F("The things in the list have no %s.", i18n.V(f)))
+		}
+		if problem := item.at(splitPath(f)).unasked(); problem != nil {
+			return problem
 		}
 	}
 	return nil
@@ -192,7 +197,7 @@ func (b *ownBuild) names(st Stage, v contract.OwnValue) *i18n.Msg {
 		}
 		return note(i18n.F("%s gives no %s.", b.nameOf(r.Path[1]), i18n.V(strings.Join(r.Path[2:], "."))))
 	}
-	return nil
+	return st.useFact(v)
 }
 
 func (b *ownBuild) conditions2(st Stage) *i18n.Msg {

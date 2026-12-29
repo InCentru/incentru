@@ -43,6 +43,16 @@
     if (valueOf(c.is) !== valueOf(is) || WORDS[c.is] !== WORDS[is]) c.values = "";
     c.is = is;
   }
+  /** A yes or no is compared with one of the two. */
+  const yesNo = (c: Condition) => !!list?.fields.find((f) => f.field === c.field)?.yesNo;
+  const answer = (c: Condition) => ({ yes: "yes", true: "yes", no: "no", false: "no" })[c.values.trim().toLowerCase()] || "";
+  function setField(c: Condition, field: string) {
+    c.field = field;
+    if (yesNo(c) && valueOf(c.is) !== "none") {
+      if (!c.is.startsWith("is")) c.is = "is";
+      c.values = answer(c);
+    }
+  }
   function tick(c: Condition, word: string, on: boolean) {
     const now = c.values.split("\n").filter((x) => x && x !== word);
     c.values = [...now, ...(on ? [word] : [])].join("\n");
@@ -61,7 +71,7 @@
       {#each step.each.where as c, i (i)}
         {@const kind = valueOf(c.is)}
         <div class="where" role="group" aria-label={t("Condition {n}", { n: i + 1 })}>
-          <select class="in" aria-label={t("What to look at")} bind:value={c.field}>
+          <select class="in" aria-label={t("What to look at")} value={c.field} onchange={(e) => setField(c, e.currentTarget.value)}>
             {#if !list?.fields.some((f) => f.field === c.field)}<option value={c.field}>{c.field || t("Choose…")}</option>{/if}
             {#each list?.fields || [] as f (f.field)}<option value={f.field}>{f.label}</option>{/each}
           </select>
@@ -74,6 +84,12 @@
                 <label><input type="checkbox" checked={c.values.split("\n").includes(word)} onchange={(e) => tick(c, word, e.currentTarget.checked)} />{t(words)}</label>
               {/each}
             </div>
+          {:else if kind === "texts" && yesNo(c)}
+            <select class="in" aria-label={t("Compared with")} value={answer(c)} onchange={(e) => (c.values = e.currentTarget.value)}>
+              <option value="" disabled>{t("Choose…")}</option>
+              <option value="yes">{t("Yes")}</option>
+              <option value="no">{t("No")}</option>
+            </select>
           {:else if kind === "texts"}
             <textarea class="in" rows="1" aria-label={t("Compared with")} placeholder={t("One on each line")} bind:value={c.values}></textarea>
           {:else if kind !== "none"}

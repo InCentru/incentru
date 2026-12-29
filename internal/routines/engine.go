@@ -518,7 +518,7 @@ func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contr
 		run.Did = append(run.Did, i18n.F("Did not run %s: %s", title, blocked[0]))
 		return false
 	}
-	run.Did = append(run.Did, p.Cuts()...)
+	run.Did = append(append(run.Did, p.Cuts()...), p.NotKnown()...)
 	changes, _ := p.Changes()
 	if p.Report {
 		run.Did = append(run.Did, i18n.F("Made %s.", title))

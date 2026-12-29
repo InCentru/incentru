@@ -911,9 +911,10 @@ func itemMessage(it *tasks.Item) string {
 	return it.Message
 }
 
-// printCuts says which steps leave out a part of their list.
+// printCuts says which steps leave out a part of their list, and what was left out because a fact is
+// not known.
 func printCuts(w io.Writer, p *tasks.Plan) {
-	for _, m := range p.Cuts() {
+	for _, m := range append(p.Cuts(), p.NotKnown()...) {
 		fmt.Fprintf(w, "Note: %s\n", m.English())
 	}
 }

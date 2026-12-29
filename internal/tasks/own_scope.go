@@ -825,7 +825,7 @@ func sizeAt(v any, path []string) (n int, ok bool) {
 // judge leaves the step out when one of its conditions does not hold. It reports whether one of
 // them waits for a step that has not run yet.
 func (s *System) judge(e *Engine, sc scope, now time.Time) (later bool) {
-	for _, c := range s.If {
+	for i, c := range s.If {
 		x, rest, err := sc.root(e, sourcePath(c.Source()), nil)
 		switch {
 		case errors.Is(err, errWaits):
@@ -833,6 +833,10 @@ func (s *System) judge(e *Engine, sc scope, now time.Time) (later bool) {
 			continue
 		case err != nil:
 			s.Blocked = msgOf(err)
+			return false
+		}
+		if f, ok := s.Facts[conditionKey(i)]; ok && unknownAt(c.Where(), x.real, rest) {
+			s.LeftOut, s.unmet = note(i18n.F("%s is not known.", f.Label)), true
 			return false
 		}
 		list := bothAt(x, rest)

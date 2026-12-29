@@ -412,8 +412,8 @@ func (s *server) tools() ([]tool, error) {
 			schema: map[string]any{"type": "object", "properties": map[string]any{"connection": connArg},
 				"required": []string{"connection"}}},
 		{name: toolDiscover, title: "Discover a target", readOnly: true,
-			description: "Describes a connection's target: its kinds of entity, attributes and " +
-				"containers. Structure only, never records.",
+			description: "Describes a connection's target: its kinds of entity, attributes, " +
+				"containers and which everyday facts it keeps. Structure only, never records.",
 			schema: map[string]any{"type": "object", "properties": map[string]any{"connection": connArg},
 				"required": []string{"connection"}}},
 		{name: toolSearch, title: "Search a target", readOnly: true,

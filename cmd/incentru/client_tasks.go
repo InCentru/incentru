@@ -571,7 +571,7 @@ func (o *nodeOps) planView(ctx context.Context, p *tasks.Plan) client.TaskPlan {
 	for _, b := range p.Blocked() {
 		v.Blocked = append(v.Blocked, b.In(lang, o.wordsOf(lang, p)))
 	}
-	v.Cut = o.cutViews(ctx, p)
+	v.Cut, v.NotKnown = o.noteViews(ctx, p, p.Cuts()), o.noteViews(ctx, p, p.NotKnown())
 	v.Results = o.shownViews(ctx, p)
 	if e, err := o.taskEngine(); err == nil && p.Report {
 		v.Page = reportView(lang, e.Report(ctx, p), o.moduleOf)
@@ -579,10 +579,10 @@ func (o *nodeOps) planView(ctx context.Context, p *tasks.Plan) client.TaskPlan {
 	return v
 }
 
-// cutViews are the plan's Cuts in the person's language.
-func (o *nodeOps) cutViews(ctx context.Context, p *tasks.Plan) []string {
+// noteViews are notes on the plan in the person's language.
+func (o *nodeOps) noteViews(ctx context.Context, p *tasks.Plan, notes []i18n.Msg) []string {
 	var out []string
-	for _, m := range p.Cuts() {
+	for _, m := range notes {
 		out = append(out, m.In(i18n.From(ctx), o.wordsOf(i18n.From(ctx), p)))
 	}
 	return out
@@ -736,7 +736,7 @@ func (o *nodeOps) runView(ctx context.Context, r *tasks.Run) client.TaskRun {
 	}
 	v := client.TaskRun{ID: r.ID, Task: r.Plan.Task, Title: o.taskTitle(ctx, r.Plan), State: r.State, Failed: r.Failed(),
 		Summary: summary, At: r.At, Started: r.Started, Finished: r.Finished,
-		Late: r.Late, Systems: o.systemViews(ctx, r.Plan), Cut: o.cutViews(ctx, r.Plan), Results: o.shownViews(ctx, r.Plan), About: about(r.Plan)}
+		Late: r.Late, Systems: o.systemViews(ctx, r.Plan), Cut: o.noteViews(ctx, r.Plan, r.Plan.Cuts()), NotKnown: o.noteViews(ctx, r.Plan, r.Plan.NotKnown()), Results: o.shownViews(ctx, r.Plan), About: about(r.Plan)}
 	if r.Why != nil {
 		v.Why = r.Why.In(i18n.From(ctx), nil)
 	}

@@ -276,6 +276,35 @@ A step has at most 8 conditions.
 Without `"version": 2`, values are only values: nothing in the file is worked out as an expression. `incentru tasks check <file>`
 says what is wrong with a file, or what it would run on.
 
+### Everyday facts of an account
+
+Each type of directory keeps the last sign-in, a lock or an end date in a field of its own, written its own way.
+**Search entries** of the `ldap` connector gives them by name instead. Ask for them in `facts`, and use them in
+conditions like any other field:
+
+| Fact | What it is |
+|---|---|
+| `last_sign_in` | when the account last signed in |
+| `turned_off` | whether an administrator turned it off |
+| `locked_out` | whether it is locked after wrong passwords |
+| `pw_changed` | when its password was last changed |
+| `pw_must_change` | whether its password must be changed at the next sign-in |
+| `end_date` | when the account ends |
+| `created_at` | when it was made |
+
+```json
+{"key": "off", "system": "dir", "action": "disable",
+ "each": {"step": "list", "list": "rows", "where": [
+   {"field": "last_sign_in", "is": "older_than_days", "value": 180},
+   {"field": "turned_off", "is": "is", "value": false}]},
+ "input": {"dn": {"item": "dn"}}}
+```
+
+A fact is a date, or yes or no. When the directory doesn't say, it is not known, and then no condition on it holds
+except `empty`: an account is never picked because nobody knows when it last signed in. The check says how many things
+were left out for that, and when the directory doesn't keep a fact for anybody. The `discover` tool tells an AI tool
+which facts a directory keeps, where they are read from and how exact they are.
+
 ### Conditions, formulas and several steps for each thing
 
 With `"version": 2` a task can do what a short script does: go through the rows of a file, look each one up, make

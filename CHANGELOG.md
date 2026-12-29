@@ -4,6 +4,15 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A directory's everyday facts, by name.** Search entries can give an account's last sign-in, whether it is turned off
+  or locked, when its password was changed and whether it must be, its end date and when it was made. They are the same
+  on Active Directory, OpenLDAP, 389 Directory Server and FreeIPA, as dates and yes or no.
+  - A [task's conditions](docs/tasks.md#everyday-facts-of-an-account) can use them. Somebody whose last sign-in is not
+    known is never picked as unused, and the check says how many were left out and why.
+  - `discover` says which facts a directory keeps, where they are read from and how exact they are. It also names the
+    attributes in use, never their values.
+  - The task that turns off unused accounts now works on Active Directory too.
+
 - **Start from a script** in Tasks. Drop a file or paste text, check what was hidden and choose the
   connections it uses. Hand the copy to any AI tool. Review the steps, questions and anything left
   out before saving the task. [Try it on Example Org](docs/guides/replace-a-script.md).

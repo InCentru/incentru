@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 23,
+  "language": 24,
   "kind": "builtin",
   "key": "ldap",
   "name": "LDAP and Active Directory",
@@ -190,9 +190,11 @@
       "departmentnumber": "organisational",
       "description": "text",
       "employeetype": "organisational",
+      "how_exact": "organisational",
       "info": "text",
       "o": "organisational",
-      "ou": "organisational"
+      "ou": "organisational",
+      "why_not": "organisational"
     },
     "kinds": {"cn": "name", "uid": "name"}
   },
@@ -245,7 +247,7 @@
   "actions": {
     "search": {
       "title": "Search entries",
-      "description": "Searches the directory with a filter and returns the matching entries and their attributes. Password attributes are never returned.",
+      "description": "Searches the directory with a filter and returns the matching entries and their attributes. For the last sign-in, turned off, locked, password age and end date of accounts, use facts: they are the same on every type of directory. Password attributes are never returned.",
       "expert": true,
       "read_only": true,
       "parts": {
@@ -277,9 +279,17 @@
             "enum": ["base", "level", "subtree"],
             "type": "string"
           },
+          "facts": {
+            "title": "Facts",
+            "x-help": "What a directory knows about an account, whatever type of directory it is.",
+            "x-options": {"last_sign_in": "Last sign-in", "turned_off": "Turned off", "locked_out": "Locked", "pw_changed": "Password changed", "pw_must_change": "Password must be changed", "end_date": "End date", "created_at": "Created"},
+            "description": "everyday facts about each account, the same on every type of directory: last_sign_in (LastLogonDate, lastLogon, lastLogonTimestamp, authTimestamp), turned_off (Enabled is the opposite), locked_out (LockedOut), pw_changed (PasswordLastSet), pw_must_change (PasswordExpired), end_date (AccountExpirationDate), created_at (whenCreated). Each is a date, true or false, or null when not known; never read null as an old date or as no",
+            "items": {"enum": ["last_sign_in", "turned_off", "locked_out", "pw_changed", "pw_must_change", "end_date", "created_at"], "type": "string"},
+            "type": "array"
+          },
           "attributes": {
             "title": "Attributes",
-            "description": "the attributes to return; all when not given",
+            "description": "the attributes to return, by the directory's own names; all when not given. For what facts has, use facts",
             "items": {"type": "string"},
             "type": "array"
           },
@@ -314,26 +324,49 @@
               "type": "object",
               "properties": {
                 "dn": {"type": "string"},
+                "facts": {
+                  "type": "object",
+                  "description": "the facts asked for",
+                  "properties": {
+                    "last_sign_in": {"title": "Last sign-in", "x-fact": "facts", "description": "when the person last signed in; null when not known", "type": ["string", "null"], "format": "date-time"},
+                    "turned_off": {"title": "Turned off", "x-fact": "facts", "description": "whether the account is turned off; null when not known", "type": ["boolean", "null"]},
+                    "locked_out": {"title": "Locked", "x-fact": "facts", "description": "whether the account is locked after failed sign-ins; null when not known", "type": ["boolean", "null"]},
+                    "pw_changed": {"title": "Password changed", "x-fact": "facts", "description": "when the password was last changed; null when not known", "type": ["string", "null"], "format": "date-time"},
+                    "pw_must_change": {"title": "Password must be changed", "x-fact": "facts", "description": "whether the person has to choose a new password; null when not known", "type": ["boolean", "null"]},
+                    "end_date": {"title": "End date", "x-fact": "facts", "description": "when the account stops working by itself; null when not known", "type": ["string", "null"], "format": "date-time"},
+                    "created_at": {"title": "Created", "x-fact": "facts", "description": "when the account was created; null when not known", "type": ["string", "null"], "format": "date-time"}
+                  }
+                },
                 "attributes": {"type": "object", "description": "attribute name to a list of values"},
-                "more_values": {
-                  "type": "array",
-                  "description": "attributes with more values than are given here; reading in pages gives them all",
-                  "items": {"type": "string"}
-                }
+                "more_values": {"type": "array", "description": "attributes with more values than are given here; reading in pages gives them all", "items": {"type": "string"}}
               }
             }
           },
           "rows": {
             "type": "array",
-            "description": "each match flattened: dn and one key per attribute",
-            "items": {"type": "object"}
+            "description": "each match flattened: dn, one key per fact asked for and one key per attribute",
+            "items": {
+              "type": "object",
+              "properties": {
+                "last_sign_in": {"title": "Last sign-in", "x-fact": "facts", "description": "when the person last signed in; null when not known", "type": ["string", "null"], "format": "date-time"},
+                "turned_off": {"title": "Turned off", "x-fact": "facts", "description": "whether the account is turned off; null when not known", "type": ["boolean", "null"]},
+                "locked_out": {"title": "Locked", "x-fact": "facts", "description": "whether the account is locked after failed sign-ins; null when not known", "type": ["boolean", "null"]},
+                "pw_changed": {"title": "Password changed", "x-fact": "facts", "description": "when the password was last changed; null when not known", "type": ["string", "null"], "format": "date-time"},
+                "pw_must_change": {"title": "Password must be changed", "x-fact": "facts", "description": "whether the person has to choose a new password; null when not known", "type": ["boolean", "null"]},
+                "end_date": {"title": "End date", "x-fact": "facts", "description": "when the account stops working by itself; null when not known", "type": ["string", "null"], "format": "date-time"},
+                "created_at": {"title": "Created", "x-fact": "facts", "description": "when the account was created; null when not known", "type": ["string", "null"], "format": "date-time"},
+                "dn": {"type": "string"}
+              },
+              "additionalProperties": true
+            }
           },
           "count": {"type": "integer"},
           "more": {"type": "boolean", "description": "more entries match than are given here"},
+          "not_kept": {"type": "object", "description": "the facts asked for that this directory keeps for nobody, or that the sign-in account may not read, each as {\"end_date\": true}"},
           "next": {"type": "string", "description": "the page to ask for next, when reading in pages"}
         }
       },
-      "classes": {"dn": "identifier", "attributes": "personal", "rows": "personal", "more": "organisational", "more_values": "organisational", "next": "organisational"}
+      "classes": {"attributes": "personal", "created_at": "organisational", "dn": "identifier", "end_date": "personal", "last_sign_in": "personal", "locked_out": "organisational", "more": "organisational", "more_values": "organisational", "next": "organisational", "not_kept": "organisational", "pw_changed": "personal", "pw_must_change": "organisational", "rows": "personal", "turned_off": "organisational"}
     },
     "add": {
       "title": "Add an entry",
@@ -768,7 +801,8 @@
         "action": "search",
         "input": {
           "filter": "get(conn, 'directory_type') == 'active_directory' ? '(&(objectCategory=person)(objectClass=user))' : '(|(&(objectCategory=person)(objectClass=user))(objectClass=inetOrgPerson)(objectClass=posixAccount))'",
-          "attributes": "['cn', 'displayName', 'mail', 'uid', 'sAMAccountName', 'userPrincipalName', 'userAccountControl', 'adminCount', 'lastLogonTimestamp', 'pwdAccountLockedTime', 'pwdChangedTime', 'pwdLastSuccess', 'authTimestamp', 'title', 'department', 'departmentNumber']",
+          "facts": "['last_sign_in', 'turned_off']",
+          "attributes": "['cn', 'displayName', 'mail', 'uid', 'sAMAccountName', 'userPrincipalName', 'adminCount', 'title', 'department', 'departmentNumber']",
           "size_limit": "5000",
           "page_size": "1000",
           "page": "''"
@@ -780,9 +814,9 @@
           "title": "first(asList(get(row, 'attributes.displayName')) + asList(get(row, 'attributes.cn')))",
           "email": "first(asList(get(row, 'attributes.mail')) + asList(get(row, 'attributes.userPrincipalName')))",
           "login": "first(asList(get(row, 'attributes.sAMAccountName')) + asList(get(row, 'attributes.uid')))",
-          "off": "present(get(row, 'attributes.userAccountControl')) ? dyn((int(first(asList(get(row, 'attributes.userAccountControl')))) / 2) % 2 == 1) : get(conn, 'directory_type') == 'active_directory' ? dyn(null) : (present(get(row, 'attributes.pwdAccountLockedTime')) ? dyn(first(asList(get(row, 'attributes.pwdAccountLockedTime'))) == '000001010000Z') : present(get(row, 'attributes.pwdChangedTime')) ? dyn(false) : dyn(null))",
+          "off": "dyn(get(row, 'facts.turned_off'))",
           "admin": "get(conn, 'directory_type') == 'active_directory' ? dyn(first(asList(get(row, 'attributes.adminCount'))) == '1') : dyn(null)",
-          "last_sign_in": "present(get(row, 'attributes.lastLogonTimestamp')) && first(asList(get(row, 'attributes.lastLogonTimestamp'))) != '0' ? dyn(int(first(asList(get(row, 'attributes.lastLogonTimestamp')))) / 10000000 - 11644473600) : cel.bind(at, first(asList(get(row, 'attributes.pwdLastSuccess')) + asList(get(row, 'attributes.authTimestamp'))), text(at).matches('^[0-9]{14}') ? dyn(text(at).substring(0, 4) + '-' + text(at).substring(4, 6) + '-' + text(at).substring(6, 8) + 'T' + text(at).substring(8, 10) + ':' + text(at).substring(10, 12) + ':' + text(at).substring(12, 14) + 'Z') : dyn(null))"
+          "last_sign_in": "dyn(get(row, 'facts.last_sign_in'))"
         },
         "facts": [
           {
@@ -821,6 +855,15 @@
   "translations": {
     "ro": {
       "an LDAP directory": "un director LDAP",
+      "Facts": "Informații despre cont",
+      "What a directory knows about an account, whatever type of directory it is.": "Ce știe directorul despre un cont, indiferent de tipul directorului.",
+      "Last sign-in": "Ultima conectare",
+      "Turned off": "Dezactivat",
+      "Locked": "Blocat",
+      "Password changed": "Parola schimbată",
+      "Password must be changed": "Parola trebuie schimbată",
+      "End date": "Data de expirare",
+      "Created": "Creat",
       "Change their directory groups": "Schimbă-i grupurile din director",
       "Take them out of the old team's groups": "Scoate-l din grupurile echipei vechi",
       "Take away their administrator rights": "Ia-i drepturile de administrator",
@@ -935,14 +978,14 @@
       "Directly under it": "Direct sub el",
       "Everything under it": "Tot ce e sub el",
       "Attributes": "Atribute",
-      "the attributes to return; all when not given": "atributele de arătat; toate când nu alegi",
+      "the attributes to return, by the directory's own names; all when not given. For what facts has, use facts": "atributele care se întorc, cu numele din director; toate, dacă lipsește. Pentru ce știe facts, folosește facts",
       "How many at most": "Cel mult câte",
       "the most entries to return (default 1000); more in the result says that others match too": "cel mult câte intrări să întoarcă (implicit 1000); more din rezultat spune că se potrivesc și altele",
       "to read everything in pages: empty for the first page, then next from the page before, within two minutes": "pentru a citi tot, pe pagini: gol pentru prima pagină, apoi next din pagina dinainte, în cel mult două minute",
       "Entries per page": "Intrări pe pagină",
       "Page": "Pagina",
       "entries per page read from the directory (default 500)": "câte intrări se citesc o dată din director (implicit 500)",
-      "Searches the directory with a filter and returns the matching entries and their attributes. Password attributes are never returned.": "Caută în director cu un filtru și arată intrările potrivite și atributele lor. Atributele cu parole nu sunt arătate niciodată.",
+      "Searches the directory with a filter and returns the matching entries and their attributes. For the last sign-in, turned off, locked, password age and end date of accounts, use facts: they are the same on every type of directory. Password attributes are never returned.": "Caută în director cu un filtru și arată intrările potrivite și atributele lor. Pentru ultima conectare, dezactivat, blocat, vechimea parolei și data de expirare ale conturilor, folosește facts: sunt la fel la orice tip de director. Atributele cu parole nu sunt arătate niciodată.",
       "Full name (DN)": "Nume complet (DN)",
       "the new entry's DN, such as CN=Ann Example,OU=People,DC=example,DC=org": "DN-ul noii intrări, de exemplu CN=Ann Example,OU=People,DC=example,DC=org",
       "Object classes": "Clase de obiect",

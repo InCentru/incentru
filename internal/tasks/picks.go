@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"slices"
-	"time"
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/i18n"
@@ -27,13 +26,13 @@ type Choice struct {
 }
 
 // chosen are the things that meet every condition.
-func chosen(rows rowSet, where []contract.OwnWhere, now time.Time) (rowSet, error) {
-	if len(where) == 0 {
+func chosen(rows rowSet, k *picker) (rowSet, error) {
+	if len(k.where) == 0 {
 		return rows, nil
 	}
 	var at []int
 	err := eachRow(rows, func(i int, x rowOf) error {
-		if x.meetsAll(where, now) {
+		if x.meetsAll(k) {
 			at = append(at, i)
 		}
 		return nil

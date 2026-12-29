@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 to 23, and host API 1, and runs
+This version of incentru reads contract 1, declarative languages 1 to 24, and host API 1, and runs
 all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
 API.
 
@@ -899,6 +899,33 @@ check` refuses an input that sends a `ref` from a list that maps `within` and ha
 What an action that reads returns is shown in the order of its `output_schema`, names first and ids
 last, so describe the fields a person wants to see first. A row links to the person or thing when the
 index has it.
+
+### Facts that come when asked for
+
+Some systems keep the same thing in different places, and some don't keep it at all: when somebody last
+signed in, for example. An action can give such things as facts. A list input asks for them by name, and
+each comes back under its own name:
+
+```json
+"input_schema": {"type": "object", "properties": {
+  "facts": {"title": "Facts", "type": "array", "items": {"type": "string", "enum": ["last_sign_in", "turned_off"]},
+            "x-options": {"last_sign_in": "Last sign-in", "turned_off": "Turned off"}}}},
+"output_schema": {"type": "object", "properties": {
+  "people": {"type": "array", "items": {"type": "object", "properties": {
+    "last_sign_in": {"title": "Last sign-in", "type": ["string", "null"], "format": "date-time", "x-fact": "facts"},
+    "turned_off": {"title": "Turned off", "type": ["boolean", "null"], "x-fact": "facts"}}}},
+  "not_kept": {"type": "object"}}}
+```
+
+`x-fact` (`"language": 24`) is the key of the input that asks. It tells incentru three things:
+
+- The property is there only when the input names it. A task that reads it without asking for it is
+  refused when it is saved.
+- `null` means that the system doesn't say. A task's condition on a fact that is `null` doesn't hold, not
+  even `is_not`, except for `empty`, and the task's check says how many things were left out for that.
+  Never give a stand-in such as `0`, 1970 or `false`.
+- `not_kept` in the output has `true` under the name of each fact that the system keeps for nobody, as in
+  `{"last_sign_in": true}`, so that a task can say so.
 
 ## Translations
 

@@ -28,6 +28,8 @@ type Shape struct {
 	Items  *Shape
 	Open   bool
 	Number bool
+	// Fact is set when the value is a fact, which can be not known.
+	Fact *Fact
 	// Mine says incentru made the value: it says nothing a system holds.
 	Mine bool
 }
@@ -40,6 +42,9 @@ func shapeOf(c Conn, p map[string]any, path string) *Shape {
 	s := &Shape{Conn: c, Path: path, Label: i18n.V(preview.Humanize(key))}
 	if label, _ := p[contract.WordTitle].(string); label != "" {
 		s.Label = i18n.M(label)
+	}
+	if input, _ := p[contract.WordFact].(string); input != "" {
+		s.Fact = &Fact{Name: key, Label: s.Label, Conn: c.Name, input: input}
 	}
 	if items, ok := p["items"].(map[string]any); ok {
 		s.Items = shapeOf(c, items, path)
@@ -144,8 +149,9 @@ func sortedShape(m map[string]*Shape) []string {
 	return out
 }
 
-// actionShape is what the one action of a stage gives, or a shape nothing is known of.
-func actionShape(d Def) *Shape {
+// actionShape is what the one action of a stage with this input gives, or a shape nothing is known
+// of.
+func actionShape(d Def, input map[string]contract.OwnValue) *Shape {
 	a := d.ActionOf()
 	if a == nil {
 		return &Shape{Open: true}
@@ -156,6 +162,7 @@ func actionShape(d Def) *Shape {
 	}
 	s := shapeOf(c, a.OutputSchema, "")
 	s.Label = i18n.M(d.Title)
+	s.askFacts(d, input)
 	return s
 }
 
@@ -176,7 +183,7 @@ func listShape(l contract.OwnList, item, in *Shape) *Shape {
 	}
 	for _, f := range l.Add {
 		sum := *field(item, f)
-		sum.Number, sum.Items, sum.Fields, sum.Open = true, nil, nil, false
+		sum.Number, sum.Items, sum.Fields, sum.Open, sum.Fact = true, nil, nil, false, nil
 		sums.Fields[lastOf(f)] = &sum
 	}
 	group := map[string]*Shape{"count": count}

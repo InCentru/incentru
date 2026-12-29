@@ -486,6 +486,9 @@ export interface TaskOutput {
   list?: string;
   list_label?: string;
   field?: string;
+  yes_no?: boolean;
+  /** The input of the action that has to ask for the value, by the last name in its path. */
+  fact?: string;
 }
 
 export interface TaskForm extends TaskSummary {
@@ -791,6 +794,8 @@ export interface TaskPlan {
   blocked?: string[];
   /** Which steps go through only the first items of a longer list. */
   cut?: string[];
+  /** How many things were left out because a fact about them is not known. */
+  not_known?: string[];
   results?: TaskShown[];
   /** page is a report's page: figures compared with the period before. */
   page?: ReportPage;
@@ -866,6 +871,8 @@ export interface TaskRun {
   systems: TaskSystemView[] | null;
   /** Which steps went through only the first items of a longer list. */
   cut?: string[];
+  /** How many things were left out because a fact about them is not known. */
+  not_known?: string[];
   results?: TaskShown[];
   can_undo: boolean;
   /** The people and things the run was given. */

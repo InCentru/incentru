@@ -668,7 +668,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			if m := plan.AtMsg(); m != nil {
 				c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
 			}
-			for _, m := range plan.Cuts() {
+			for _, m := range append(plan.Cuts(), plan.NotKnown()...) {
 				c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
 			}
 			things, lines := blockThings(plan)
@@ -899,7 +899,8 @@ func notRun(found map[string]any, why string) map[string]any {
 	return found
 }
 
-// addCuts tells the AI tool which steps leave out a part of their list.
+// addCuts tells the AI tool which steps leave out a part of their list, and how many things were left
+// out because a fact about them is not known.
 func addCuts(out map[string]any, p *tasks.Plan) {
 	var cut []string
 	for _, m := range p.Cuts() {
@@ -907,6 +908,13 @@ func addCuts(out map[string]any, p *tasks.Plan) {
 	}
 	if cut != nil {
 		out["cut"] = cut
+	}
+	var notKnown []string
+	for _, m := range p.NotKnown() {
+		notKnown = append(notKnown, m.English())
+	}
+	if notKnown != nil {
+		out["not_known"] = notKnown
 	}
 }
 
