@@ -66,16 +66,18 @@ func (e *Engine) pick(p *Plan, st Stage, rows rowSet) (rowSet, error) {
 		return foldKey(thingName(x))
 	}
 	if c.FailedLast {
-		_, b, err := e.lastRun(p.Task, st.Key)
+		last, b, err := e.lastRun(p.Task, st.Key)
 		if err != nil {
 			return nil, err
 		}
-		if b == nil {
+		if last == nil {
 			return nil, whyNot(i18n.F("The task has no finished run yet, so nothing failed the last time."))
 		}
-		all, _, err := e.Things(b.ID, ThingQuery{})
-		if err != nil {
-			return nil, err
+		var all []Thing
+		if b != nil {
+			if all, _, err = e.Things(b.ID, ThingQuery{}); err != nil {
+				return nil, err
+			}
 		}
 		for _, line := range all {
 			if !slices.Contains([]string{ThingFailed, ThingCheck, ThingWrong}, line.State) {

@@ -33,9 +33,11 @@ var (
 	errParts    = errors.New("the list takes too many parts to read")
 )
 
-// partsLeft says the part that in gave as out, which has n things, is not the last one, for an
-// action that has no way to ask for the next one.
-func partsLeft(a *contract.Action, in, out map[string]any, n int) bool {
+// partsLeft says the part that in gave as out, which has n things, is not the last one, though out
+// names no next one. Only the first part of an action that does not declare its parts can be as long
+// as its limit because the rest is missing: a later one, or one that says how to go on, can be full
+// and still be the last.
+func partsLeft(a *contract.Action, in, out map[string]any, n int, first bool) bool {
 	if out["more"] == true || out["truncated"] == true {
 		return true
 	}
@@ -44,7 +46,7 @@ func partsLeft(a *contract.Action, in, out map[string]any, n int) bool {
 			return true
 		}
 	}
-	return n > 0 && cutList(a, in, out, n)
+	return first && n > 0 && (a == nil || a.Parts == nil) && cutList(a, in, out, n)
 }
 
 // lengthOf is how many things the list with the key has.
@@ -89,7 +91,7 @@ func (e *Engine) readOn(ctx context.Context, s *System, action, key string, in m
 		read += n
 		next, ok := a.NextPart(in, out, n)
 		if !ok {
-			if partsLeft(a, in, out, n) {
+			if partsLeft(a, in, out, n, parts == 1) {
 				return "", errCutPart
 			}
 			return "", nil

@@ -240,6 +240,49 @@ func TestATaskUsesWhatFailedInAnotherOne(t *testing.T) {
 	}
 }
 
+// What failed in an older run is not what the last one did, also when that one had nothing to do.
+func TestTheLastRunCountsWhenItHadNothingToDo(t *testing.T) {
+	w := newTeams()
+	e, _ := w.tables(t, tableTask(strings.Replace(logins, `"id":"login"`, `"id":"login","may_be_empty":true`, 1), eachLogin))
+	saveOwn(t, e, "again", strings.Replace(tableTask(`{"key":"staff","label":"Not done","columns":[{"key":"login","label":"Login"}],
+	  "from":{"result":{"task":"own:x","ended":["failed"]}}}`, eachLogin), "Groups from a table", "Again", 1))
+	w.stop = func(action string, _ map[string]any) string {
+		if action == "create" {
+			return "not now"
+		}
+		return ""
+	}
+	startPlan(t, e, planOwnTask(t, e, "x", Request{Tables: map[string]TableGiven{"staff": {Text: "ana\nbo"}}}))
+	w.stop = nil
+	w.at(time.Minute)
+	startPlan(t, e, planOwnTask(t, e, "x", Request{Tables: map[string]TableGiven{"staff": {Text: "login\n"}}}))
+	if _, err := e.Plan(context.Background(), PrefixOwn+"again", Request{}, nil); err == nil || !strings.Contains(err.Error(), "has no rows") {
+		t.Errorf("after a run with nothing to do: %v", err)
+	}
+	p := planOwnTask(t, e, "x", Request{Tables: map[string]TableGiven{"staff": {Text: "ana\nbo"}}, Pick: &Choice{FailedLast: true}})
+	if p.Systems[0].Things != nil || p.Systems[0].LeftOut == nil {
+		t.Errorf("only those that failed: %+v", p.Systems[0].Things)
+	}
+}
+
+// A list step in a block works on a list made from a table for each thing, and keeps no table.
+func TestAListStepInABlockKeepsNoTable(t *testing.T) {
+	w := newTeams()
+	e, dir := w.tables(t, tableTask(logins, `{"key":"all","list":{"table":"staff","do":"unique","by":"login"}},
+	  {"key":"groups","each":{"table":"staff","steps":[
+	    {"key":"some","list":{"step":"all","list":"items","do":"filter","where":[{"field":"login","is":"is","value":"bo"}]}},
+	    {"key":"make","system":"dir","action":"create","input":{"name":{"text":"{item.login}-{steps.some.count}"}}}]}}`))
+	p := planOwnTask(t, e, "x", Request{Tables: map[string]TableGiven{"staff": {Text: "ana\nbo\ncy"}}})
+	kept, err := os.ReadDir(filepath.Join(dir, Dir, tablesDir))
+	if err != nil || len(kept) != 2 {
+		t.Errorf("%d tables are kept, not the task's and that of its first step: %v", len(kept), err)
+	}
+	startPlan(t, e, p)
+	if w.names() != "ana-1=, bo-1=, cy-1=" {
+		t.Errorf("made %s", w.names())
+	}
+}
+
 func TestALongListIsReadToItsEndOrNothingChanges(t *testing.T) {
 	each := `,{"key":"groups","each":{"step":"list","list":"people","steps":[{"key":"make","system":"dir","action":"create","input":{"name":{"text":"{item.login}"}}}]}}`
 	list := func(action, input string) string {
@@ -261,6 +304,19 @@ func TestALongListIsReadToItsEndOrNothingChanges(t *testing.T) {
 			t.Errorf("%s %s: %s, not %s", c.action, c.input, got, c.want)
 		}
 	}
+	// A last part that is as long as a part can be is still the last one.
+	five := w.people
+	for _, c := range []struct {
+		action string
+		n      int
+	}{{"by_page", 2}, {"by_page", 4}, {"by_offset", 4}, {"by_cursor", 4}} {
+		w.people = five[:c.n]
+		e, _ := w.tables(t, list(c.action, ""))
+		if got, want := counts(t, planOwnTask(t, e, "x", Request{}).Systems[1]), fmt.Sprintf("will_make %d", c.n); got != want {
+			t.Errorf("%s with %d: %s", c.action, c.n, got)
+		}
+	}
+	w.people = five
 	e, _ := w.tables(t, list("cut", ""))
 	p := planOwnTask(t, e, "x", Request{})
 	if b := p.Systems[1].Blocked; b == nil || !strings.Contains(b.English(), "gave only the first 2 of a longer list, so nothing was changed") {

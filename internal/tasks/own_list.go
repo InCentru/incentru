@@ -257,6 +257,14 @@ func (s *System) workList(sc scope, now time.Time) (both, error) {
 	if l.Do == contract.ListGroup || l.Do == contract.ListTotal {
 		return s.workGroups(items)
 	}
+	if sc.p.in != nil {
+		// Each thing of a block works the list out again, so no table is kept for it.
+		all, err := inMemory(items)
+		if err != nil {
+			return both{}, err
+		}
+		items = memRows(all)
+	}
 	var out memRows
 	put := func(x rowOf) error { out = append(out, x.both); return nil }
 	var w *tableWriter

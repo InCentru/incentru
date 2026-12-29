@@ -14,12 +14,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   - `incentru tasks run` takes a file for a table (`--rows staff=staff.csv`), tries the task with the first row
     (`--first 1`), runs only what did not work the last time (`--only-failed`) and saves what happened to each row
     (`--save`).
-- **A task no longer takes the first page of a list for all of it.** When a list comes in parts, a version 2 task that
-  goes through it reads every part. When the rest can't be read, a task that changes something stops before it does.
+- **A task goes through all of a long list.** When a list comes in parts, a version 2 task that goes through it reads
+  every part. When the rest can't be read, a task that changes something stops before it does.
 - **Read a spreadsheet from your file storage.** The new action `read_table` gives the rows of an Excel or CSV file on a
   file server, in WebDAV storage such as Nextcloud, in S3 storage or in a folder.
-- **A task with steps for each thing in a list can be saved to a file** to give to somebody else. It used to fail with
-  "there is no system".
+- **A task with steps for each thing in a list can be saved to a file** to give to somebody else.
 - An integration can say how a long list is read part by part (`parts`), with `"language": 22`.
 - **A guide to replacing an old script.** [Replace a script](docs/guides/replace-a-script.md) goes from a script to a
   task you check first, can undo and can run every morning. Nine [example scripts](examples/scripts/) show other everyday

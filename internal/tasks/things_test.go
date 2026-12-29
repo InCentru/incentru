@@ -42,7 +42,7 @@ const teamsModule = `{"contract":1,"key":"teams","name":"Example Teams","kind":"
  "leave":{"title":"Remove a member","input_schema":{"type":"object","properties":{"id":{"type":"string"},"who":{"type":"string"}},"required":["id","who"]}},
  "by_cursor":{"title":"People by cursor","read_only":true,"input_schema":{"type":"object","properties":{"cursor":{"type":"string"},"team":{"type":"string"}}},"output_schema":PEOPLE},
  "by_offset":{"title":"People by offset","read_only":true,"input_schema":{"type":"object","properties":{"offset":{"type":"integer"},"limit":{"type":"integer","default":2}}},"output_schema":PEOPLE},
- "by_page":{"title":"People by page","read_only":true,"parts":{"ask":"page","first":"","next":"next"},"input_schema":{"type":"object","properties":{"page":{"type":"string"}}},"output_schema":PEOPLE},
+ "by_page":{"title":"People by page","read_only":true,"parts":{"ask":"page","first":"","next":"next"},"input_schema":{"type":"object","properties":{"page":{"type":"string"},"page_size":{"type":"integer","default":2}}},"output_schema":PEOPLE},
  "stuck":{"title":"The same people","read_only":true,"input_schema":{"type":"object","properties":{"cursor":{"type":"string"}}},"output_schema":PEOPLE},
  "cut":{"title":"The first people","read_only":true,"input_schema":{"type":"object","properties":{}},"output_schema":PEOPLE},
  "say":{"title":"Send a message","undo":false,"input_schema":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}}}}`

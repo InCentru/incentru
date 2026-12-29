@@ -685,7 +685,9 @@ func (e *Engine) readResult(p *Plan, f contract.OwnResultOf, src *tableSource) (
 	if r == nil {
 		return name, none
 	}
-	name = r.Plan.Title
+	if name = r.Plan.Title; b == nil {
+		return name, nil
+	}
 	all, err := e.cfg.Store.loadIndex(b.ID)
 	if err != nil {
 		return name, err
@@ -717,7 +719,8 @@ func (e *Engine) readResult(p *Plan, f contract.OwnResultOf, src *tableSource) (
 	return name, nil
 }
 
-// lastRun is the task's last run that is over, with its block with the key, or the first one it has.
+// lastRun is the task's last run that is over and got to its block with the key, or to its first one,
+// with what the block went through: nil when there was nothing to go through.
 func (e *Engine) lastRun(task, block string) (*Run, *Things, error) {
 	runs, err := e.Runs()
 	if err != nil {
@@ -729,11 +732,17 @@ func (e *Engine) lastRun(task, block string) (*Run, *Things, error) {
 		if r.Plan.Task != task || !r.Over() || last != nil && !r.Started.After(last.Started) {
 			continue
 		}
-		for _, s := range r.Plan.Blocks() {
-			if s.Things.ID != "" && (block == "" || s.Stage == block) {
-				last, things = r, s.Things
-				break
-			}
+		i := slices.IndexFunc(r.Plan.Systems, func(s *System) bool {
+			return s.Each != nil && s.Conn == "" && (block == "" || s.Stage == block)
+		})
+		if i < 0 {
+			continue
+		}
+		switch s := r.Plan.Systems[i]; {
+		case s.Things != nil && s.Things.ID != "":
+			last, things = r, s.Things
+		case !s.Off && s.Blocked == nil && s.LeftOut != nil:
+			last, things = r, nil
 		}
 	}
 	return last, things, nil
