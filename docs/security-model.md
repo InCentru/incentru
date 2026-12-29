@@ -108,6 +108,23 @@ The encryption protects copies of single files. Whoever controls the account tha
 root, holds `local.key` beside what it encrypts, and so holds every secret and every revealed value. A
 copied `history/` without the org key reveals nothing.
 
+### Rules about who may do what
+
+An organisation's [rules](rules.md) decide what each person may use through incentru. They are checked in three places: when
+incentru says what there is, when it prepares a call, and again in the last step before a system is asked, which every call on
+the machine goes through.
+
+- The rules are signed by an administrator's device and checked against the administrators' keys the machine already
+  trusts. InCentru Cloud only passes them on. It can hold a new document back, and the one in force then stays; it can't
+  change one or bring back an older one.
+- Rules that can't be read allow nothing.
+- Whoever has the account that owns the state directory, or root, has the machine: they can read the sign-ins and change
+  the files. Rules don't narrow them, and don't narrow commands typed there.
+- The machine's clock decides when a rule ends. Whoever can set the clock can make a rule last longer.
+- On a person's own computer, the rules decide what incentru does for them and their AI tool. They can still take the
+  sign-ins out of their own files. Give such a computer only systems that person may have the sign-in of, and keep the
+  others on a server.
+
 ### Commands typed as root
 
 On a server the state directory belongs to the service's user. If somebody takes over that account, an

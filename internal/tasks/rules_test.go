@@ -15,6 +15,7 @@ import (
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/index"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/secrets"
@@ -331,5 +332,81 @@ func TestATaskOverThingsPausesWhenTheRuleEnds(t *testing.T) {
 	var no *RulesError
 	if _, err := e.GoOn(ctx, r.ID); !errors.As(err, &no) {
 		t.Errorf("it went on: %v", err)
+	}
+}
+
+func TestARunKeepsEveryOKItWasGiven(t *testing.T) {
+	env, err := secrets.NewEnvelope(secrets.NewOrgKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine, theirs := rule(contract.LevelAsk, "find", "disable"), rule(contract.LevelAsk, "update")
+	theirs.OK = []contract.RuleWho{{Group: "leads"}}
+	e, f, _ := ruled(t, NewStore(t.TempDir(), env), mine, theirs)
+	ctx := rules.As(t.Context(), "priya")
+	plan := func() *Plan {
+		t.Helper()
+		p, err := e.Plan(ctx, follow, Request{Inputs: map[string]any{"who": "ana"}}, nil)
+		if err != nil || len(p.Needs) != 2 {
+			t.Fatalf("%+v %v", p, err)
+		}
+		return p
+	}
+
+	// She gives her own OK when she starts it, and somebody in Leads gives theirs later.
+	r, err := e.Ask(ctx, plan().ID, By{OK: []string{"priya"}}, time.Time{}, e.cfg.Now().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Allow(r.ID, []string{"tomas"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Due(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := wait(t, e, r.ID); got.State != RunDone || len(f.changes()) != 2 {
+		t.Errorf("with both OKs it is %s, why %v: %v", got.State, got.Why, f.changes())
+	}
+
+	// A change an AI tool asked for has its OKs in the context, and can start later.
+	r, err = e.Start(rules.WithOK(ctx, "priya", "tomas"), plan().ID, By{}, e.cfg.Now().Add(time.Hour))
+	if err != nil || r.State != RunScheduled {
+		t.Fatalf("%+v %v", r, err)
+	}
+	f.mu.Lock()
+	f.now = f.now.Add(2 * time.Hour)
+	f.mu.Unlock()
+	if err := e.Due(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := wait(t, e, r.ID); got.State != RunDone || len(f.changes()) != 4 {
+		t.Errorf("later it is %s, why %v: %v", got.State, got.Why, f.changes())
+	}
+}
+
+func TestNobodyStartsWhatWasPreparedForSomebodyElse(t *testing.T) {
+	too := rule(contract.LevelChange)
+	too.Who = contract.RuleWho{Person: "tomas"}
+	e, f, _ := ruled(t, nil, rule(contract.LevelChange), too)
+	p, err := e.Plan(rules.As(t.Context(), "priya"), follow, Request{Inputs: map[string]any{"who": "ana"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Start(rules.As(t.Context(), "tomas"), p.ID, By{}, time.Time{}); !errors.Is(err, ErrNotFound) || len(f.changes()) != 0 {
+		t.Errorf("he started hers: %v, %v", err, f.changes())
+	}
+}
+
+func TestAReportCountsOnlyThePeopleOneMaySee(t *testing.T) {
+	at := time.Date(2026, 2, 3, 10, 0, 0, 0, time.Local)
+	e := reportEngine(t, []index.Event{
+		{Time: at, Conn: "c3", ConnName: "Directory", Kind: index.Added, Item: index.EventItem{Kind: index.KindPerson, Title: "Ana Pop"}},
+		{Time: at, Conn: "c4", ConnName: "Hidden payroll", Kind: index.Added, Item: index.EventItem{Kind: index.KindPerson, Title: "Dan Ionescu"}},
+	})
+	rulesOn(e)(rule(contract.LevelLook))
+	month := Period{From: "2026-02-01", To: "2026-02-28"}
+	sec := e.peopleSection(rules.As(t.Context(), "priya"), month, PeriodBefore(month), nil)
+	if raw := fmt.Sprintf("%+v", *sec.Lists[0]); sec.Figures[0].Value != "1" || strings.Contains(raw, "payroll") || strings.Contains(raw, "Dan") {
+		t.Errorf("%s joined: %s", sec.Figures[0].Value, raw)
 	}
 }

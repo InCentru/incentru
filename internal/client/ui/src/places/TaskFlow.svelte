@@ -13,6 +13,7 @@
   import { answers, app, ask, client, shownSystems, toast } from "../lib/store.svelte";
   import type { CopyFile, OwnTask, ReadyRoutine, TaskForm, TaskFormStep, TaskFormSystem, TaskPlan, TaskInput, TaskRun, TaskSuggestion, TaskUndo, UndoThings } from "../lib/types";
   import { placed } from "../lib/within";
+  import { keeps } from "../lib/target.svelte";
   import Button from "../parts/Button.svelte";
   import ChangeLines from "../parts/ChangeLines.svelte";
   import Dot from "../parts/Dot.svelte";
@@ -674,6 +675,7 @@
     <section class="panel">
       <h2>
         {#if run.state === "scheduled"}{t("Planned for {when}.", { when: whenText || new Date(run.at || "").toLocaleString(locale()) })}
+        {:else if run.state === "asked"}{t("It waits for an OK.")}
         {:else if run.state === "running"}{t("Working on it…")}
         {:else if run.state === "paused"}{t("Paused.")}
         {:else if run.state === "undoing"}{t("Undoing it…")}
@@ -683,6 +685,7 @@
         {:else if undone?.steps?.some((s) => s.ok)}{t("Partly undone.")}
         {:else}{t("Done.")} {run.summary}{/if}
       </h2>
+      {#if run.waits_for}<p class="quiet">{t("It starts after an OK from: {who}.", { who: run.waits_for })}</p>{/if}
       {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
       {#each run.cut || [] as c, i (i)}<p class="problem"><Dot state="warn" />{c}</p>{/each}
       {#if goesThrough}<RunThings {run} bind:undo={undoThings} onrun={(r) => { run = r; follow(); }} />{/if}
@@ -705,8 +708,8 @@
       {/if}
       <div class="buttons">
         {#if repeats && over(run) && run.state !== "undone" && !undone}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
-        {#if form.written}<Button href={to("own-task", id)}>{t("Save it as your task")}</Button>{/if}
-        {#if !form.own && !group.length && !form.alone && over(run) && run.state !== "undone"}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
+        {#if form.written && keeps()}<Button href={to("own-task", id)}>{t("Save it as your task")}</Button>{/if}
+        {#if !form.own && !group.length && !form.alone && keeps() && over(run) && run.state !== "undone"}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
         {#if run.can_undo && !undo && !goesThrough}
           {@const some = undoable(run)}
           {@const all = made(run)}
@@ -714,7 +717,7 @@
             ? tn(all, "Undo the change", "Undo {some} of the {n} changes", { some })
             : tn(some, "Undo the change", "Undo the {n} changes")}</Button>
         {/if}
-        {#if run.state === "scheduled"}<Button href={to("run", run.id)}>{t("See or cancel it")}</Button>{/if}
+        {#if run.state === "scheduled" || run.state === "asked"}<Button href={to("run", run.id)}>{t("See or cancel it")}</Button>{/if}
         <Button kind="primary" href="#home">{t("Back to Home")}</Button>
       </div>
     </section>

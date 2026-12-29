@@ -11,8 +11,8 @@ import { chosenClient, EVERY, systemsOf, type Systems } from "./clients";
 import { t } from "./i18n";
 import { parse, SCREENS, type Route } from "./router";
 import { phone } from "./session";
-import { approvalsOnly, choose, viewing, type Chosen, type PairedServer } from "./target.svelte";
-import type { AccessRow, FindGroup, FindResult, Overview } from "./types";
+import { approvalsOnly, choose, rights, viewing, whoseRights, type Chosen, type PairedServer } from "./target.svelte";
+import type { AccessRow, FindGroup, FindResult, Me, Overview } from "./types";
 
 export const app = $state({
   /** "" while starting, "in" once signed in, "out" for the page that says how to open the Client. */
@@ -130,6 +130,13 @@ export function clearCache(): void {
   cache.clear();
 }
 
+/** learnRights asks what the person may do in the incentru shown. */
+export async function learnRights(): Promise<void> {
+  const before = cleared;
+  const got = await get<Me>(whoseRights());
+  if (before === cleared) rights.now = got;
+}
+
 /**
  * view shows a server's incentru, or this computer's when server is null, starting at Home or at
  * page, an address. What the screens showed belongs to the other one, so it is dropped.
@@ -137,6 +144,8 @@ export function clearCache(): void {
 export function view(server: Chosen, page = ""): void {
   choose(server);
   cleared++;
+  rights.now = {};
+  learnRights().catch(() => {});
   held = cache.load();
   picked = pickedBefore();
   finding.clear();

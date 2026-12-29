@@ -11,6 +11,7 @@
   import { app, toast } from "../lib/store.svelte";
   import type { OwnTask, TaskRun, TaskUndo, UndoThings } from "../lib/types";
   import { when } from "../lib/when";
+  import { keeps } from "../lib/target.svelte";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
@@ -47,7 +48,7 @@
   }
   function follow() {
     clearTimeout(timer);
-    if (run && !over(run) && run.state !== "scheduled") timer = setTimeout(read, run.state === "waiting" || run.state === "paused" ? 5000 : 1500);
+    if (run && !over(run) && run.state !== "scheduled") timer = setTimeout(read, ["waiting", "paused", "asked"].includes(run.state) ? 5000 : 1500);
   }
   onMount(read);
   onDestroy(() => clearTimeout(timer));
@@ -113,6 +114,8 @@
     {#if run.finished}<div><dt>{t("Finished")}</dt><dd>{at(run.finished)}</dd></div>{/if}
   </dl>
   {#if run.late}<p class="quiet">{t("It started later than planned, because incentru wasn't running at the time.")}</p>{/if}
+  {#if run.waits_for}<p class="quiet">{t("It starts after an OK from: {who}.", { who: run.waits_for })}</p>{/if}
+  {#if run.why && !goesThrough}<p class="quiet">{run.why}</p>{/if}
   {#if error}<ErrorBox text={error} />{/if}
 
   {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
@@ -139,10 +142,10 @@
 
   <div class="buttons">
     {#if run.can_undo && !undo && !goesThrough}<Button disabled={busy} onclick={() => askUndo()}>{t("Undo all")}</Button>{/if}
-    {#if run.state === "scheduled"}<Button disabled={busy} onclick={cancel}>{t("Don't run it")}</Button>{/if}
+    {#if run.state === "scheduled" || run.state === "asked"}<Button disabled={busy} onclick={cancel}>{t("Don't run it")}</Button>{/if}
     {#if run.task}<Button href={"#task/" + encodeURIComponent(run.task)}>{t("Run it again")}</Button>{/if}
-    {#if run.task?.startsWith("written:")}<Button href={to("own-task", run.task)}>{t("Save it as your task")}</Button>
-    {:else if run.task && over(run) && !ownId(run.task)}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
+    {#if run.task?.startsWith("written:") && keeps()}<Button href={to("own-task", run.task)}>{t("Save it as your task")}</Button>
+    {:else if run.task && over(run) && !ownId(run.task) && keeps()}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
   </div>
 {:else if error}
   <PageHeader title={t("This run is not here")} line={t("Runs are kept for 30 days.")} />

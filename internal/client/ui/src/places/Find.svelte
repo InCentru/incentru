@@ -10,6 +10,7 @@
   import { answers, ask, finding, keep } from "../lib/store.svelte";
   import type { FindGroup, FindResult, IndexView } from "../lib/types";
   import { names, when } from "../lib/when";
+  import { keeps, manages } from "../lib/target.svelte";
   import ActionRows from "../parts/ActionRows.svelte";
   import Button from "../parts/Button.svelte";
   import Card from "../parts/Card.svelte";
@@ -186,7 +187,7 @@
 </script>
 
 {#snippet toDo()}
-  {#if asksCheckUp(finding.text) && !finding.chip}
+  {#if keeps() && asksCheckUp(finding.text) && !finding.chip}
     <Section id="check-up" title={t("Check-up")}>
       <p><a href="#checkups">{t("See what to fix on a website or in a system")}</a></p>
     </Section>
@@ -221,7 +222,7 @@
 {#if none}
   <Empty icon="plug" title={t("No system to look in yet")}>
     {t("Add a system first. incentru then keeps a list of the people and things in it, so you can find them here.")}
-    {#snippet buttons()}<Button kind="primary" href="#connect">{t("Add a system")}</Button>{/snippet}
+    {#snippet buttons()}{#if manages()}<Button kind="primary" href="#connect">{t("Add a system")}</Button>{/if}{/snippet}
   </Empty>
 {:else}
   {#if browsing}

@@ -164,6 +164,9 @@ type Snapshot struct {
 	Labels map[string]string `json:"labels,omitempty"`
 	// Entries are the module's index entries, in order, with whether this refresh could read them.
 	Entries []SnapshotEntry `json:"entries,omitempty"`
+
+	// shows is set when only some of the kinds were kept, and tells which.
+	shows func(kind, entry string, members bool) bool
 }
 
 // SnapshotEntry is one entry of the module's index section.

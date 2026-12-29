@@ -11,6 +11,7 @@
   import { answers, app, ask, finding } from "../lib/store.svelte";
   import type { Account, FindItem, PersonView, TaskRun } from "../lib/types";
   import { names, when } from "../lib/when";
+  import { keeps } from "../lib/target.svelte";
   import Button from "../parts/Button.svelte";
   import Card from "../parts/Card.svelte";
   import Dot from "../parts/Dot.svelte";
@@ -200,9 +201,9 @@
 
     <Points things={who.things} links onall={() => load(who.id, 200)} />
     <Lately noticed={who.noticed} runs={done} />
-    <Section id="copy" title={t("Send it to someone")}>
+    {#if keeps()}<Section id="copy" title={t("Send it to someone")}>
       <SaveCopy source={{ person: who.id }} label={t("Save a copy without names")} line={t("Need to send this to someone? Save a copy with names, email addresses and other details replaced. Only this computer can put them back.")} />
-    </Section>
+    </Section>{/if}
   {/key}
 {/if}
 

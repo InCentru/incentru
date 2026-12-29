@@ -265,10 +265,12 @@ func (e *Engine) Ask(ctx context.Context, planID string, by By, at, until time.T
 	return e.start(ctx, planID, by, at, until)
 }
 
-// Allow gives the run that waits for an OK the one of people, the ids of who gave it. Due starts it.
+// Allow gives the run that waits for an OK the one of people, the ids of who gave it, beside those it
+// has. Due starts it.
 func (e *Engine) Allow(id string, people []string) error {
 	return e.answer(id, func(r *Run) {
-		r.State, r.By.OK = RunScheduled, people
+		r.State = RunScheduled
+		r.By.OK = slices.Concat(r.By.OK, people)
 		if now := e.cfg.Now(); r.At.Before(now) {
 			r.At = now
 		}
@@ -316,6 +318,11 @@ func (e *Engine) start(ctx context.Context, planID string, by By, at, until time
 		return nil, ErrBlocked
 	}
 	by.Who = rules.From(ctx)
+	by.OK = slices.Concat(by.OK, rules.OKs(ctx)) // the run can start or go on without ctx
+	if e.cfg.Rules.Current() != nil && p.Who != by.Who {
+		e.mu.Unlock()
+		return nil, fmt.Errorf("plan %q: %w", planID, ErrNotFound) // worked out for somebody else
+	}
 	e.mu.Unlock()
 	var needs *NeedsOKError
 	if err := e.mayStart(ctx, p, by.OK, by); err != nil && (until.IsZero() || !errors.As(err, &needs)) {

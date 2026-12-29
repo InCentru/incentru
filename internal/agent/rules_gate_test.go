@@ -5,6 +5,7 @@ package agent
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/InCentru/incentru/contract"
@@ -93,5 +94,12 @@ func TestTheLastGateKeepsToTheRules(t *testing.T) {
 		if c.want != "" && len(desk.ran) > 0 {
 			t.Errorf("%s: refused, but it ran %v", c.name, desk.ran)
 		}
+	}
+}
+
+func TestTheNodeSaysItKeepsToRules(t *testing.T) {
+	a, _ := newAgent(t, "agt_1", Config{StateDir: t.TempDir()})
+	if !slices.Contains(a.hello().GetCapabilities(), "rules") {
+		t.Errorf("capabilities %v", a.hello().GetCapabilities())
 	}
 }

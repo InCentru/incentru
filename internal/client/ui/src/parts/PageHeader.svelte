@@ -7,7 +7,7 @@
   import { t } from "../lib/i18n";
   import { PARTS, SCREENS, UP } from "../lib/router";
   import { app, finding, overview } from "../lib/store.svelte";
-  import { approvalsOnly, onServer, serverApprovesOnly } from "../lib/target.svelte";
+  import { approvalsOnly, manages, mayUse, onServer, serverApprovesOnly } from "../lib/target.svelte";
   import Chip from "./Chip.svelte";
   import PausedBar from "./PausedBar.svelte";
   import ServerBar from "./ServerBar.svelte";
@@ -35,7 +35,7 @@
     if (!over) return undefined;
     return { href: "#" + over, label: over === "find" && finding.text ? t("Back to results") : t(SCREENS[over].title) };
   });
-  const parts = $derived(approvalsOnly() ? [] : (PARTS[SCREENS[name].place] || []));
+  const parts = $derived(approvalsOnly() || !mayUse() ? [] : (PARTS[SCREENS[name].place] || []));
   const tabs = $derived(parts.some((p) => p.name === name) ? parts : []);
   // The tab of what runs by itself says how many are on, as the tray does.
   const tab = (part: { name: string; label: string }) => (part.name === "routines" && app.routinesOn ? `${t(part.label)} · ${app.routinesOn}` : t(part.label));
@@ -63,7 +63,7 @@
 </header>
 <!-- While only the approvals of a server are shown, the app draws the bar above every screen. -->
 {#if onServer() && !serverApprovesOnly()}<ServerBar />{/if}
-{#if overview()?.paused && !approvalsOnly()}<PausedBar />{/if}
+{#if overview()?.paused && !approvalsOnly() && manages()}<PausedBar />{/if}
 {#if key || above || line}
   <div class="lead">
     {#if above}<p class="above">{above}</p>{/if}

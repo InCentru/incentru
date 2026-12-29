@@ -6,7 +6,7 @@
   import { t, tn } from "../lib/i18n";
   import { SCREENS, type Place } from "../lib/router";
   import { app, overview, search, view } from "../lib/store.svelte";
-  import { viewing } from "../lib/target.svelte";
+  import { manages, onServer, viewing } from "../lib/target.svelte";
   import Dot from "./Dot.svelte";
   import Count from "./Count.svelte";
   import Icon from "./Icon.svelte";
@@ -63,7 +63,7 @@
       <Dot state={overview()?.paused ? "warn" : "ok"} /><span class="label">{overview()?.paused ? t("AI paused") : t("AI on")}</span>
     </a>
   {/if}
-  {@render item("settings", "settings")}
+  {#if manages() || !onServer()}{@render item("settings", "settings")}{/if}
 </nav>
 
 <style>

@@ -561,6 +561,10 @@ Each step goes through the same path as a call from an AI tool: your [locks](loc
 the read-only lock on, a step that changes something is blocked), and every step is in the
 [activity record](client.md#checking-the-records) with the task, run and step it belongs to.
 
+With an organisation's [rules about who may do what](rules.md), you get only the tasks whose steps you may use. When a change
+needs somebody else's OK, the task waits for it before it starts, and its page says for whom. The rules are checked again
+when it starts, so a task planned for later doesn't run once you may no longer do what is in it.
+
 ## AI tools
 
 AI tools get three tools: `tasks` to see what can run, `run_task` to run one, and `task_result` to

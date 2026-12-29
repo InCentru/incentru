@@ -11,6 +11,7 @@
   import { to } from "../lib/router";
   import { canSignIn, openWindow, signIn, Stopped } from "../lib/signin";
   import { answers, app, ask, browse, keep, refreshOverview, toast } from "../lib/store.svelte";
+  import { keeps, manages } from "../lib/target.svelte";
   import type { ConnectionDetail, ConnectorInfo, IntegrationEntry, Integrations, TestResult as Result } from "../lib/systemtypes";
   import type { CheckUpSummary, Health, IndexView, TaskSummary } from "../lib/types";
   import { when } from "../lib/when";
@@ -53,7 +54,7 @@
       if (who !== name) return;
       detail = d;
       connector = (all || []).find((c) => c.key === d.connector) || null;
-      get<Integrations>("/api/integrations").then((m) => { if (who === name) market = m.entries.find((e) => e.key === d.connector); }, () => {});
+      if (manages()) get<Integrations>("/api/integrations").then((m) => { if (who === name) market = m.entries.find((e) => e.key === d.connector); }, () => {});
     } catch (e) {
       error = (e as Error).message;
     }
@@ -62,11 +63,12 @@
     ask("connections", "/api/connections").catch(() => {});
     ask("clients", "/api/clients").catch(() => {});
     ask("actions", "/api/actions").catch(() => {});
-    if (!answers().health) ask("health", "/api/health").catch(() => {});
+    if (manages() && !answers().health) ask("health", "/api/health").catch(() => {});
     get<TaskSummary[] | null>(`/api/tasks?system=${encodeURIComponent(who)}`).then((k) => (tasks = todo(k || [])), () => (tasks = []));
     get<SystemWatch[] | null>(`/api/connections/${encodeURIComponent(who)}/watches`).then((l) => { if (who === name) watches = l || []; }, () => {});
-    get<CheckUpSummary[] | null>("/api/check-ups").then((l) => (checkedUp = (l || []).find((c) => c.system === who)), () => {});
-    get<{ items: Advice[] | null }>("/api/recommendations")
+    if (keeps()) get<CheckUpSummary[] | null>("/api/check-ups").then((l) => (checkedUp = (l || []).find((c) => c.system === who)), () => {});
+    if (!manages()) advice = [];
+    else get<{ items: Advice[] | null }>("/api/recommendations")
       // Advice that only leads back to this page says nothing the page doesn't already show.
       .then((r) => (advice = (r.items || []).filter((a) => a.subject === who && !a.dismissed && a.link !== to("connections", who))), () => (advice = []));
   }
@@ -94,7 +96,7 @@
   /** An AI tool is connected, so what it sees and does here matters. */
   const ai = $derived(!!answers().overview?.ai_connected);
   const broken = $derived(failedChecks(test));
-  const toFix = $derived(!!card?.fix || broken.length > 0 || advice.length > 0);
+  const toFix = $derived((!!card?.fix && manages()) || broken.length > 0 || advice.length > 0);
 
   let busy = $state("");
   let failed = $state<Record<string, string>>({});
@@ -118,7 +120,7 @@
     if (detail) detail = { ...detail, last_test: r };
     const now = await get<ConnectionDetail>(`/api/connections/${encodeURIComponent(who)}`);
     if (who === name) detail = { ...now, last_test: r };
-    keep({ health: await get<Health>("/api/health") });
+    if (manages()) keep({ health: await get<Health>("/api/health") });
   });
 
   // update puts the marketplace's version of the integration in place, then checks the system with it.
@@ -219,7 +221,7 @@
 {#if error}<ErrorBox text={error} />{/if}
 
 {#if detail}
-  {#key name + test?.tested}<Suggestions connection={name} changed={() => load(name)} />{/key}
+  {#if manages()}{#key name + test?.tested}<Suggestions connection={name} changed={() => load(name)} />{/key}{/if}
   <Section id="doing" title={t("How it's doing")}>
     <div class="tiles">
       <div class="tile">
@@ -246,7 +248,7 @@
     {#if failed.check}<ErrorBox text={failed.check} />{/if}
     <div class="buttons">
       <Button disabled={!!busy} onclick={check}>{busy === "check" ? t("Checking…") : t("Check now")}</Button>
-      {#if !toFix}<Button href={newCheckUp(name)}>{t("See what to fix")}</Button>{/if}
+      {#if !toFix && keeps()}<Button href={newCheckUp(name)}>{t("See what to fix")}</Button>{/if}
     </div>
     {#if checkedUp}<p class="note">{t("Check-up")} {when(checkedUp.made)}: <a href={to("checkup", checkedUp.id)}>{checkedUp.words}</a>{#if checkedUp.change}{" · " + checkedUp.change}{/if}</p>{/if}
   </Section>
@@ -264,7 +266,7 @@
 
   {#if toFix}
     <Section id="fix" title={t("What needs a fix")}>
-    {#if card?.fix}
+    {#if card?.fix && manages()}
       <article class="problem">
         <p>{card.line}</p>
         {#if failed.fix}<ErrorBox text={failed.fix} />{/if}
@@ -284,7 +286,7 @@
           {/each}
         </ul>
       {/if}
-      <div class="buttons"><Button href={newCheckUp(name)}>{t("See what to fix")}</Button></div>
+      {#if keeps()}<div class="buttons"><Button href={newCheckUp(name)}>{t("See what to fix")}</Button></div>{/if}
     </Section>
   {/if}
 
@@ -323,6 +325,7 @@
     </Section>
   {/if}
 
+  {#if manages()}
   <Section id="watch" title={t("What incentru watches here")} more={{ label: t("All routines"), href: "#routines" }}>
     <div class="rows lines">
       <div class="row">
@@ -436,6 +439,7 @@
       <div><Button kind="quiet" disabled={!!busy} onclick={remove}>{t("Remove this system")}</Button></div>
     </div>
   </details>
+  {/if}
 {/if}
 
 <style>

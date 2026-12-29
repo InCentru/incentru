@@ -451,6 +451,7 @@ func (e *Engine) StartList(ctx context.Context, id string, without []int, by By)
 		return nil, err
 	}
 	by.Who = rules.From(ctx)
+	by.OK = slices.Concat(by.OK, rules.OKs(ctx))
 	for i, p := range j.plans {
 		if p != nil && !slices.Contains(without, j.list.Rows[i].N) {
 			if err := e.mayStart(ctx, p, by.OK, by); err != nil {

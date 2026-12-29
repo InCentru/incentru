@@ -5,11 +5,13 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { t } from "./lib/i18n";
+  import { SCREENS } from "./lib/router";
   import { app, overview, refreshOverview, search, whileOpen } from "./lib/store.svelte";
-  import { approvalsOnly, onServer, serverApprovesOnly } from "./lib/target.svelte";
+  import { approvalsOnly, isTheirs, keeps, manages, mayUse, onServer, serverApprovesOnly } from "./lib/target.svelte";
   import Dialog from "./parts/Dialog.svelte";
   import Gate from "./parts/Gate.svelte";
   import HereOnly from "./parts/HereOnly.svelte";
+  import NotForYou from "./parts/NotForYou.svelte";
   import Rail from "./parts/Rail.svelte";
   import ServerBar from "./parts/ServerBar.svelte";
   import Toast from "./parts/Toast.svelte";
@@ -54,7 +56,13 @@
   import Tasks from "./places/Tasks.svelte";
   import Thing from "./places/Thing.svelte";
 
+  const screen = $derived(SCREENS[app.route.name]);
   const waiting = $derived(approvalsOnly() ? 0 : overview()?.approvals_pending || 0);
+  // What the rules about who may do what leave this person. The settings of this app stay theirs.
+  const settings = $derived(app.route.name === "server" || app.route.name === "on" || (app.route.name === "settings" && !onServer()));
+  const open = $derived(
+    approvalsOnly() || settings || (mayUse() && (app.route.name === "settings" ? manages() : screen.needs === "manages" ? manages() : screen.needs === "keeps" ? keeps() : screen.needs === "theirs" ? isTheirs() : true)),
+  );
   let main = $state<HTMLElement>();
 
   // An AI tool or a routine can ask for a change while any screen is open, and the menu says so.
@@ -84,7 +92,7 @@
 
 {#if app.phase === "out"}
   <Gate />
-{:else if app.phase === "in" && app.route.name === "start" && !onServer()}
+{:else if app.phase === "in" && app.route.name === "start" && !onServer() && open}
   <FirstRun />
 {:else if app.phase === "in"}
   <div class="app">
@@ -92,7 +100,8 @@
     {#if !approvalsOnly()}<Rail />{/if}
     <main id="main" tabindex="-1" bind:this={main}>
       {#if serverApprovesOnly()}<ServerBar />{/if}
-      {#if app.route.name === "home"}<Home />
+      {#if !open}<NotForYou title={t(screen.title)} />
+      {:else if app.route.name === "home"}<Home />
       {:else if app.route.name === "find"}<Find />
       {:else if app.route.name === "people"}<Access />
       {:else if app.route.name === "reviews"}<Reviews />

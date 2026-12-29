@@ -10,12 +10,13 @@
   import { setDraft, setSteps } from "../lib/draft";
   import { locale, t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
-  import { answers, app, ask, find, keep, redraw, refreshOverview, shownSystems, toast, tryCompany as startCompany, whileOpen } from "../lib/store.svelte";
+  import { answers, app, ask, find, keep, learnRights, redraw, refreshOverview, shownSystems, toast, tryCompany as startCompany, whileOpen } from "../lib/store.svelte";
   import type { Fix, Health, HealthItem, Routine } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import ClientPick from "../parts/ClientPick.svelte";
   import Card from "../parts/Card.svelte";
   import Dot from "../parts/Dot.svelte";
+  import Empty from "../parts/Empty.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import IconBox from "../parts/IconBox.svelte";
   import Mark from "../parts/Mark.svelte";
@@ -23,7 +24,7 @@
   import SearchField from "../parts/SearchField.svelte";
   import Section from "../parts/Section.svelte";
   import Tile from "../parts/Tile.svelte";
-  import { onServer } from "../lib/target.svelte";
+  import { isTheirs, manages, onServer } from "../lib/target.svelte";
   import { leavingFor } from "./access";
   import { homeView, type Offer } from "./home";
 
@@ -67,9 +68,11 @@
     load("index", "/api/index");
     load("activity", "/api/activity?days=1");
     load("findings", "/api/routine-findings");
-    load("offer", "/api/ai-job-offer");
-    // Testing the systems can take seconds: the last answer stays on the screen until then.
-    load("health", "/api/health");
+    learnRights().catch(() => {}).then(() => {
+      if (isTheirs()) load("offer", "/api/ai-job-offer");
+      // Testing the systems can take seconds: the last answer stays on the screen until then.
+      if (manages()) load("health", "/api/health");
+    });
   }
   $effect(() => {
     void app.routeId;
@@ -215,7 +218,10 @@
 
 <PageHeader key above={date} title={view.title}>{#if !view.empty}<ClientPick />{/if}</PageHeader>
 
-{#if view.empty}
+{#if view.empty && !manages()}
+  <Empty icon="plug" title={t("No system yet")}><p>{t("The people who look after incentru have not given you a system yet.")}</p></Empty>
+  {@render needs()}
+{:else if view.empty}
   <section class="start" aria-labelledby="start">
     <h2 id="start">{t("Look after all your systems from one place.")}</h2>
     {#if onServer()}
@@ -289,7 +295,7 @@
   {:else if view.today}
     <p class="today">{view.today} <a href="#activity">{t("See activity")}</a></p>
   {/if}
-  {#if view.unfinished}<p class="today"><a href="#start">{t("Finish setup")}</a></p>{/if}
+  {#if view.unfinished && manages()}<p class="today"><a href="#start">{t("Finish setup")}</a></p>{/if}
 {/if}
 
 <style>

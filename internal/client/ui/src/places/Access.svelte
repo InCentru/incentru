@@ -9,6 +9,7 @@
   import { to } from "../lib/router";
   import { answers, app, ask, looking, toast } from "../lib/store.svelte";
   import type { AccessCell, AccessRow, AccessView, ReviewSummary } from "../lib/types";
+  import { keeps, manages } from "../lib/target.svelte";
   import Button from "../parts/Button.svelte";
   import Card from "../parts/Card.svelte";
   import Chip from "../parts/Chip.svelte";
@@ -121,7 +122,7 @@
 {#if view && !view.systems.length}
   <Empty icon="find" title={view.filling ? t("incentru is still listing the people in your systems") : t("No system's people are listed yet")}>
     {t("Add a system with accounts, such as a staff directory or a website. incentru then keeps a list of its people on this computer.")}
-    {#snippet buttons()}<Button kind="primary" href="#connect">{t("Add a system")}</Button>{/snippet}
+    {#snippet buttons()}{#if manages()}<Button kind="primary" href="#connect">{t("Add a system")}</Button>{/if}{/snippet}
   </Empty>
 {:else if view}
   {#if !main}
@@ -183,7 +184,7 @@
                   {/each}
                   <span class="do">
                     {#if leaving(tasks, row)}<Button onclick={() => (location.hash = pickLeaver(row))}>{t("Someone is leaving")}</Button>{/if}
-                    <Button kind="quiet" disabled={busy} onclick={() => fine(row)}>{t("This is fine")}</Button>
+                    {#if manages()}<Button kind="quiet" disabled={busy} onclick={() => fine(row)}>{t("This is fine")}</Button>{/if}
                   </span>
                 {:else if filter && filter !== "left" && foundIn(tasks, row).length}
                   <span class="do"><Button onclick={() => (location.hash = takeFound(tasks, row))}>{t("Take access away")}</Button></span>
@@ -223,7 +224,7 @@
   {#if view.rows.length}
     <div class="buttons">
       <Button disabled={busy} onclick={review}>{t("Start an access review")}</Button>
-      <Button kind="quiet" href="#reviews">{t("Access reviews")}</Button>
+      {#if keeps()}<Button kind="quiet" href="#reviews">{t("Access reviews")}</Button>{/if}
     </div>
     {#key JSON.stringify(source)}<SaveCopy {source} label={t("Save this list")} names />{/key}
   {/if}

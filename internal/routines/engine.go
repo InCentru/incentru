@@ -105,13 +105,14 @@ func (e *Engine) Tick(ctx context.Context) error {
 			oldest = s.Cursor
 		}
 	}
-	v := e.view(oldest)
+	v := e.view(rules.Itself(ctx), oldest)
 	for _, it := range items {
 		if !it.On || ctx.Err() != nil {
 			continue
 		}
 		s := *st.of(it.ID)
 		ctx, _ := e.owned(ctx, s.Owner)
+		v := e.narrow(ctx, v)
 		switch w := it.When; {
 		case w.Schedule != nil:
 			e.scheduled(ctx, it.Routine, s, now)
@@ -208,6 +209,9 @@ func (e *Engine) changed(ctx context.Context, r contract.Routine, s state, v *in
 			items[ev.ID] = item
 		}
 	}
+	if v.latest.After(cursor) {
+		cursor = v.latest // what the person may not see now doesn't start it later either
+	}
 	e.setState(r.ID, func(x *state) { x.Cursor = cursor })
 	for i, ev := range hits {
 		if i == maxChangeRuns {
@@ -230,7 +234,7 @@ func (e *Engine) checkFound(ctx context.Context, r contract.Routine, s state, v 
 	ws := e.resolve(ctx, r.When.Found.Watches)
 	t := e.turn(s, ws, gap, now)
 	e.setState(r.ID, func(x *state) { x.Next = now.Add(gap) })
-	wv := e.view(s.Cursor)
+	wv := e.view(ctx, s.Cursor)
 	run := e.newRun(r, TriggerFound, now)
 	fs, ok := e.checkAll(ctx, t.now, wv, run)
 	e.setState(r.ID, func(x *state) { t.done(x, ok, now) })
@@ -300,7 +304,7 @@ func (e *Engine) RunNow(ctx context.Context, id string) (*Run, error) {
 	var pre, over []found
 	if f := it.When.Found; f != nil {
 		var ok map[string]bool
-		pre, ok = e.check(ctx, f.Watches, e.view(now.Add(-24*time.Hour)), run)
+		pre, ok = e.check(ctx, f.Watches, e.view(ctx, now.Add(-24*time.Hour)), run)
 		if tellsBack(it.Routine) {
 			lasting, _ := splitLasting(pre)
 			_, over = e.openAndOver(ctx, it.Routine, lasting, ok, nil, now)
@@ -415,7 +419,7 @@ func (e *Engine) continueRun(ctx context.Context, r contract.Routine, run *Run, 
 		switch {
 		case d.Check != nil:
 			checked = true
-			more, _ := e.check(ctx, d.Check.Watches, e.view(run.Started.Add(-24*time.Hour)), run)
+			more, _ := e.check(ctx, d.Check.Watches, e.view(ctx, run.Started.Add(-24*time.Hour)), run)
 			fs = append(fs, more...)
 			vars["found"] = foundList(fs)
 		case d.Tell != nil:
@@ -966,11 +970,40 @@ func (e *Engine) email(ctx context.Context, run *Run, w local.ReachWay, to []str
 	case len(to) == 0:
 		return errors.New(i18n.T(lang, "no address to send it to"))
 	}
+	if err := e.mayWrite(ctx, c, to); err != nil {
+		return err
+	}
 	inputs := map[string]any{"to": strings.Join(to, ", "), "subject": subject, "body": body}
 	if len(files) > 0 && e.canAttach(ctx, w) {
 		inputs["attachments"] = files
 	}
 	return e.act(ctx, run, c.Name, "send", inputs)
+}
+
+// mayWrite says why the person in ctx may not send an email to the addresses in to. Whoever looks after
+// this machine chose those in Settings and those of the clients; any other address takes the right
+// to send with the email connection c.
+func (e *Engine) mayWrite(ctx context.Context, c Conn, to []string) error {
+	set := e.cfg.Rules.Current()
+	if set == nil {
+		return nil
+	}
+	var chosen []string
+	for _, w := range e.reach().Ways {
+		chosen = append(chosen, w.To...)
+	}
+	if e.cfg.Clients != nil {
+		for _, x := range e.cfg.Clients() {
+			chosen = append(chosen, x.Emails...)
+		}
+	}
+	other := slices.ContainsFunc(to, func(a string) bool {
+		return !slices.ContainsFunc(chosen, func(x string) bool { return strings.EqualFold(x, a) })
+	})
+	if other && set.May(rules.From(ctx), c.ID, "send", false, e.cfg.Now()).Level != contract.LevelChange {
+		return errors.New(i18n.T(e.cfg.Lang(), "you may send email only to the addresses in Settings and those of the clients"))
+	}
+	return nil
 }
 
 // saveList writes a list, people's details replaced, to the lists folder.
@@ -982,7 +1015,7 @@ func (e *Engine) saveList(ctx context.Context, r contract.Routine, run *Run, l c
 			rows = append(rows, f.items...)
 		}
 	case "index":
-		v := e.view(run.Started)
+		v := e.view(ctx, run.Started)
 		if v.st != nil {
 			for _, c := range e.conns(ctx) {
 				if len(l.Systems) > 0 && !slices.Contains(l.Systems, c.ID) && !slices.Contains(l.Systems, c.Name) {

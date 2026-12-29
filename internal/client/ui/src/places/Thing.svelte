@@ -10,6 +10,7 @@
   import { number } from "../lib/things";
   import type { FindItem, TaskRun, ThingView } from "../lib/types";
   import { when } from "../lib/when";
+  import { keeps } from "../lib/target.svelte";
   import Facts from "../parts/Facts.svelte";
   import Gone from "../parts/Gone.svelte";
   import Lately from "../parts/Lately.svelte";
@@ -103,9 +104,9 @@
     {/each}
     <Points things={it.things} onall={() => load(it.ref, 200)} />
     <Lately noticed={it.noticed} runs={done} />
-    <Section id="copy" title={t("Send it to someone")}>
+    {#if keeps()}<Section id="copy" title={t("Send it to someone")}>
       <SaveCopy source={{ thing: it.ref }} label={t("Save a copy without names")} line={t("Need to send this to someone? Save a copy with names, email addresses and other details replaced. Only this computer can put them back.")} />
-    </Section>
+    </Section>{/if}
   {/key}
 {/if}
 

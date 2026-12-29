@@ -526,7 +526,8 @@ func (a *Agent) hello() *agentv2.Hello {
 	// ai-changes: `incentru mcp` on this node applies AgentConfig.ai_changes, the organisation's
 	// rule that changes AI tools make wait for an approver.
 	// field-classes: the node applies Masking.classes, so the control plane may send them.
-	capabilities := []string{"values", "admin-keys", "record-heads", "chat-reach", "text-summary", "masking-hints", "ai-changes", "field-classes"}
+	// rules: the node takes Rules, the organisation's signed rules about who may do what, and keeps to them.
+	capabilities := []string{"values", "admin-keys", "record-heads", "chat-reach", "text-summary", "masking-hints", "ai-changes", "field-classes", "rules"}
 	if a.cfg.Locks.OrgKey != locks.OrgKeyNever && !local {
 		// sealed-run-data: the node seals run data under the org key. The control
 		// plane sets Task.seal_run_data only for nodes that declare it. org-key-recovery: the node

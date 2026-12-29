@@ -31,6 +31,12 @@ import (
 // The people are priya, and tomas in the group leads.
 func signRules(t *testing.T, directory string, number int64, rs ...contract.Rule) {
 	t.Helper()
+	signRulesFor(t, directory, number, []contract.RulePerson{{ID: "priya", Name: "Priya Nair"}, {ID: "tomas", Name: "Tomas Berg", Groups: []string{"leads"}}}, rs...)
+}
+
+// signRulesFor is signRules for other people.
+func signRulesFor(t *testing.T, directory string, number int64, people []contract.RulePerson, rs ...contract.Rule) {
+	t.Helper()
 	store, err := local.Open(directory)
 	if err != nil {
 		t.Fatal(err)
@@ -41,7 +47,7 @@ func signRules(t *testing.T, directory string, number int64, rs ...contract.Rule
 	}
 	doc := contract.RulesDocument{V: 1, Org: "org-example", Number: number, CreatedAt: time.Date(2026, 12, 29, 9, 0, 0, 0, time.UTC),
 		Groups: []contract.RuleGroup{{ID: "leads", Name: "Leads"}},
-		People: []contract.RulePerson{{ID: "priya", Name: "Priya Nair"}, {ID: "tomas", Name: "Tomas Berg", Groups: []string{"leads"}}}, Rules: rs}
+		People: people, Rules: rs}
 	for _, c := range conns {
 		sys := contract.RuleSystem{ID: c.ID, Name: c.Name, Integration: c.Connector, Version: "1.0.0", Actions: map[string]contract.ActionDoes{}}
 		for _, a := range c.C.Manifest().Actions {

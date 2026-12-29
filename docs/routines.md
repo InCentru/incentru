@@ -92,6 +92,9 @@ Your [locks](locks.md) always apply. With "approve every change" on, a routine a
 you turned asking off for it. With "read only" on, a routine that would change something stops,
 and its run says which lock stopped it.
 
+With an organisation's [rules about who may do what](rules.md), a routine runs for the person who turned it on, and does only
+what they may do when it runs. Only they see it.
+
 ## When the computer was asleep
 
 A scheduled routine that was due while the computer slept, or while incentru was not running, runs

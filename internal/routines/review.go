@@ -80,9 +80,10 @@ func (e *Engine) accessTable(ctx context.Context) (*access.Table, []*index.Snaps
 	if err != nil {
 		return nil, nil, err
 	}
+	v := e.view(ctx, e.cfg.Now())
 	var snaps []*index.Snapshot
 	for _, s := range systems {
-		if snap, err := st.Load(s.ID); err == nil && snap != nil {
+		if snap := v.snap(s.ID); snap != nil {
 			snaps = append(snaps, snap)
 		}
 	}

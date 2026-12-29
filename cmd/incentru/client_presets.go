@@ -237,8 +237,8 @@ func (o *nodeOps) Sample(ctx context.Context, name, action string) (client.Sampl
 		return client.SampleView{}, err
 	}
 	i := data.Find(name)
-	if i < 0 {
-		return client.SampleView{}, client.Problemf(http.StatusNotFound, "There is no system called %q.", name)
+	if i < 0 || !o.manages(ctx) && !o.sees(ctx, data.Connections[i].ID) {
+		return client.SampleView{}, noSystem(name)
 	}
 	c := data.Connections[i]
 	_, registry, err := nodeLocks(o.directory, o.locksFile, o.getenv)

@@ -5,12 +5,13 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { get, post, put } from "../lib/api";
+  import { manages } from "../lib/target.svelte";
   import type { Answers } from "../lib/cache";
   import { inClient } from "../lib/clients";
   import { t } from "../lib/i18n";
   import { to } from "../lib/router";
   import { canSignIn, openWindow, signIn, Stopped } from "../lib/signin";
-  import { answers, app, ask, client, keep, redraw, refreshOverview, shownSystems, toast } from "../lib/store.svelte";
+  import { answers, app, ask, client, keep, learnRights, redraw, refreshOverview, shownSystems, toast } from "../lib/store.svelte";
   import type { Connector, Health, HealthItem } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import ClientPick from "../parts/ClientPick.svelte";
@@ -55,8 +56,11 @@
     load("connections", "/api/connections");
     load("index", "/api/index");
     load("connectors", "/api/connectors");
-    load("health", "/api/health");
-    get<Demo>("/api/demo").then((d) => (demo = d), () => (demo = null));
+    learnRights().catch(() => {}).then(() => {
+      if (!manages()) return;
+      load("health", "/api/health");
+      get<Demo>("/api/demo").then((d) => (demo = d), () => (demo = null));
+    });
   }
   $effect(() => {
     void app.routeId;
@@ -122,7 +126,8 @@
     {#if failed[s.name]}<ErrorBox text={failed[s.name]} />{/if}
     {#if waiting && busy === s.name}<SignInWait system={waiting.system} onstop={() => waiting?.stop.abort()} />{/if}
     {#snippet buttons()}
-      {#if s.fix?.signIn}
+      {#if !manages()}<!-- Whoever looks after incentru mends it. -->
+      {:else if s.fix?.signIn}
         <Button kind="primary" disabled={!!busy} onclick={() => signInAgain(s)}>{busy === s.name ? t("Waiting for the sign-in…") : s.fix.label}</Button>
       {:else if s.fix?.action && s.item}
         {@const item = s.item}
@@ -131,7 +136,7 @@
       {:else if s.fix?.href}
         <Button kind="primary" href={s.fix.href}>{s.fix.label}</Button>
       {/if}
-      {#if s.fix}
+      {#if s.fix && manages()}
         <Button kind="quiet" onclick={() => (why[s.name] = !why[s.name])}>{t("Why did this happen?")}</Button>
       {/if}
       <Button href={to("connections", s.name)}>{t("Open")}</Button>
@@ -141,15 +146,17 @@
 
 <PageHeader title={t("Systems")} line={t("What incentru looks after. Sign-ins stay encrypted on this computer.")}>
   <ClientPick />
-  {#if list.length || clients.length}<Button href="#clients">{t("Clients")}</Button>{/if}
-  {#if list.length || clients.length}<Button kind="primary" href="#connect">{t("Add a system")}</Button>{/if}
+  {#if manages() && (list.length || clients.length)}<Button href="#clients">{t("Clients")}</Button>{/if}
+  {#if manages() && (list.length || clients.length)}<Button kind="primary" href="#connect">{t("Add a system")}</Button>{/if}
 </PageHeader>
 
 {#each new Set([errors.connections, errors.health, errors.index].filter((e) => e !== undefined)) as text (text)}
   <ErrorBox {text} />
 {/each}
 
-{#if answers().connections?.length === 0}
+{#if answers().connections?.length === 0 && !manages()}
+  <Empty icon="plug" title={t("No system yet")}><p>{t("The people who look after incentru have not given you a system yet.")}</p></Empty>
+{:else if answers().connections?.length === 0}
   <Empty icon="plug" title={t("No system yet")}>
     <p>{t("Add the first system incentru should look after: a website, a shop, a helpdesk, mail and more.")}</p>
     {#snippet buttons()}<Button kind="primary" href="#connect">{t("Add a system")}</Button>{/snippet}

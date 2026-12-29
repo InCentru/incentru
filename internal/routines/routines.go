@@ -239,7 +239,9 @@ func New(cfg Config) *Engine {
 // Item is a routine as lists show it.
 type Item struct {
 	contract.Routine
-	On bool `json:"on"`
+	// Owner is who turned it on.
+	Owner rules.Caller `json:"-"`
+	On    bool         `json:"on"`
 	// File is the file it is written in, when it is; Problem says why it cannot run.
 	File    string `json:"file,omitempty"`
 	Problem string `json:"problem,omitempty"`
@@ -293,7 +295,7 @@ func (e *Engine) List() ([]Item, error) {
 		if _, ok := e.owned(context.Background(), s.Owner); !ok && problem == "" && !s.Off {
 			problem = noOwner
 		}
-		it := Item{Routine: r, On: !s.Off && problem == "", File: file, Problem: problem, Ask: e.asks(r), Next: s.Next}
+		it := Item{Routine: r, Owner: s.Owner, On: !s.Off && problem == "", File: file, Problem: problem, Ask: e.asks(r), Next: s.Next}
 		if s.Last != "" {
 			it.Last, _ = e.st.run(s.Last)
 			if it.Last != nil {
@@ -364,6 +366,15 @@ func (e *Engine) Unseen() ([]*Run, error) {
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Started.After(out[j].Started) })
 	return out, nil
+}
+
+// Owner is who turned the routine id on; nobody for one that is gone.
+func (e *Engine) Owner(id string) rules.Caller {
+	st, err := e.st.state()
+	if err != nil {
+		return rules.Caller{}
+	}
+	return st.of(id).Owner
 }
 
 // Seen marks the run's findings as seen. A run already seen, or replaced by a newer one,

@@ -233,6 +233,24 @@ func (e *Engine) conns(ctx context.Context) ([]Conn, error) {
 	return cs, nil
 }
 
+// Kinds says of a connection, by its id, whether the person in ctx may know of it, and which lists of
+// its index entries they may see; nil is all.
+func (e *Engine) Kinds(ctx context.Context) func(conn string) (index.Kinds, bool) {
+	set := e.cfg.Rules.Current()
+	if set == nil {
+		return func(string) (index.Kinds, bool) { return nil, true }
+	}
+	who, now := rules.From(ctx), e.cfg.Now()
+	cs, _ := e.conns(ctx)
+	return func(conn string) (index.Kinds, bool) {
+		i := slices.IndexFunc(cs, func(c Conn) bool { return c.ID == conn })
+		if i < 0 {
+			return nil, who.Machine || who.Itself // kept from a connection that is gone
+		}
+		return set.Kinds(who, conn, cs[i].Module(), now)
+	}
+}
+
 // List returns each recipe that at least one connection joins, then the jobs several connections
 // have a task for, then the other module tasks that run on several connections at once, then each
 // module task with steps on each connection, then the tasks people made.

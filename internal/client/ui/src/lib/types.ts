@@ -7,6 +7,15 @@
 export interface Me {
   scope: string;
   language: string;
+  /** There are rules about who may do what here; without them the rest is not set. */
+  rules?: boolean;
+  /** The rules name the person this session belongs to, and person is their name. */
+  named?: boolean;
+  person?: string;
+  /** They may change what this machine has: its systems, locks and settings. */
+  manages?: boolean;
+  /** It is their own computer. */
+  here?: boolean;
 }
 
 /** An incentru server found on the local network: GET /api/servers/nearby. */
@@ -840,6 +849,8 @@ export interface TaskRun {
   /** A step failed, also while the state is still "waiting" for other steps. */
   failed?: boolean;
   summary: string;
+  /** Who has to give their OK before it starts, while the state is "asked". */
+  waits_for?: string;
   by: string;
   /** Who started it in one word: you, an AI tool or a routine. */
   by_kind: "you" | "ai" | "routine";
