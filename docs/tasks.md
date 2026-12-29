@@ -273,6 +273,9 @@ difference. A list as `value` means any of them, and for `is_not` and `contains_
 
 A step has at most 8 conditions.
 
+Without `"version": 2`, values are only values: nothing in the file is worked out as an expression. `incentru tasks check <file>`
+says what is wrong with a file, or what it would run on.
+
 ### Everyday facts of an account
 
 Each type of directory keeps the last sign-in, a lock or an end date in a field of its own, written its own way.
@@ -301,9 +304,6 @@ A fact is a date, or yes or no. When the directory doesn't say, it is not known,
 except `empty`: an account is never picked because nobody knows when it last signed in. The check says how many things
 were left out for that, and when the directory doesn't keep a fact for anybody. The `discover` tool tells an AI tool
 which facts a directory keeps, where they are read from and how exact they are.
-
-Without `"version": 2`, values are only values: nothing in the file is worked out as an expression. `incentru tasks check <file>`
-says what is wrong with a file, or what it would run on.
 
 ### Conditions, formulas and several steps for each thing
 

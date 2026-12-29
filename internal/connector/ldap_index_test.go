@@ -11,8 +11,6 @@ import (
 	"github.com/go-ldap/ldap/v3"
 )
 
-// The directory's list of people says whether an account is off or an administrator's only where
-// the directory does.
 // foundEntry is an entry as a search gives it when it is asked for the facts Find shows.
 func foundEntry(dn string, attributes map[string]any) map[string]any {
 	raw := map[string][]string{}
@@ -24,6 +22,8 @@ func foundEntry(dn string, attributes map[string]any) map[string]any {
 		"last_sign_in": facts["last_sign_in"], "turned_off": facts["turned_off"]}}
 }
 
+// The directory's list of people says whether an account is off or an administrator's only where
+// the directory does.
 func TestLDAPIndexTellsNotKnownFromNo(t *testing.T) {
 	k := &Builtin().Module("ldap").Index.Kinds[0]
 	for _, c := range []struct {
