@@ -6,10 +6,12 @@ package mcp
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"strings"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/scripts"
 )
 
@@ -146,6 +148,17 @@ func (s *server) readScript(key string) map[string]any {
 	return out
 }
 
+// signInWords lets a text about the script name a password that is never filled in: "[password 1]"
+// becomes "password 1".
+func (s *server) signInWords(text string) string {
+	for _, tok := range masking.Tokens(text) {
+		if k := masking.KindOf(tok); k == "password" || k == "key" || s.scripts.signIn[tok] {
+			text = strings.ReplaceAll(text, tok, strings.Trim(tok, "[]"))
+		}
+	}
+	return text
+}
+
 func (s *server) scriptFields(job map[string]any) error {
 	if raw, ok := job["script"].(string); ok {
 		ref := contract.OwnScript{Name: raw}
@@ -163,8 +176,17 @@ func (s *server) scriptFields(job map[string]any) error {
 		entries := make([]any, len(list))
 		for i, x := range list {
 			entries[i] = x
-			if text, ok := x.(string); ok {
-				entries[i] = contract.OwnLeftOut{What: text}
+			switch x := x.(type) {
+			case string:
+				entries[i] = contract.OwnLeftOut{What: s.signInWords(x)}
+			case map[string]any:
+				x = maps.Clone(x)
+				for _, k := range []string{"what", "why"} {
+					if text, ok := x[k].(string); ok {
+						x[k] = s.signInWords(text)
+					}
+				}
+				entries[i] = x
 			}
 		}
 		job["left_out"] = entries

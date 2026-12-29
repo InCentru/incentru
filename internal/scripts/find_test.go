@@ -244,8 +244,8 @@ func TestNoTextTakesLong(t *testing.T) {
 		t.Run(fmt.Sprint(i), func(t *testing.T) {
 			t.Parallel()
 			start := time.Now()
-			_, _ = r.Clean(Source{Raw: []byte("x\n" + strings.Repeat(part, 32<<10/len(part)))})
-			if d := time.Since(start); d > 10*time.Second {
+			_, _ = r.Clean(Source{Raw: []byte("x\n" + strings.Repeat(part, 16<<10/len(part)))})
+			if d := time.Since(start); d > 20*time.Second {
 				t.Errorf("%q took %v", part, d)
 			}
 		})

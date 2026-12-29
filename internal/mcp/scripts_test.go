@@ -27,7 +27,7 @@ func TestScriptNumbersAreLocalToTheirConnectionsAndNeverAmbiguous(t *testing.T) 
 	save("one.py", "firstMarker")
 	save("two.py", "secondMarker")
 	job := func(target, tok string) string {
-		return fmt.Sprintf(`{"dry_run":true,"job":{"script":"one.py","name":"Post","left_out":["Wait"],"steps":[{"key":"post","lines":"2","system":%q,"action":"write_post","input":{"title":{"always":%q}}}]}}`, target, tok)
+		return fmt.Sprintf(`{"dry_run":true,"job":{"script":"one.py","name":"Post","left_out":["Wait",{"what":"Sign in with [password 1]","why":"The connection does"}],"steps":[{"key":"post","lines":"2","system":%q,"action":"write_post","input":{"title":{"always":%q}}}]}}`, target, tok)
 	}
 	got := stepSession(t, cfg, initialize,
 		call(2, "tasks", `{"script":"one.py"}`),
@@ -48,6 +48,9 @@ func TestScriptNumbersAreLocalToTheirConnectionsAndNeverAmbiguous(t *testing.T) 
 		}
 	}
 	jobs := st.WrittenStore.List()
+	if len(jobs) == 1 && (len(jobs[0].Task.LeftOut) != 2 || jobs[0].Task.LeftOut[1].What != "Sign in with password 1") {
+		t.Errorf("left out: %v", jobs[0].Task.LeftOut)
+	}
 	if len(jobs) != 1 || jobs[0].Task.Script == nil || jobs[0].Task.Script.ID == "" || !strings.Contains(compactJSON(jobs[0].Task), "firstMarker") {
 		t.Fatalf("jobs %v: %v", jobs, got[4])
 	}

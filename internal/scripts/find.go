@@ -15,7 +15,8 @@ import (
 
 const (
 	quotes  = "\"'\x60"
-	longest = 4096 // what a value or a statement is read up to, so that no text takes long
+	longest = 4096 // what a value is read up to, so that no text takes long
+	stretch = 1024 // the same for a statement
 )
 
 var (
@@ -282,7 +283,7 @@ func (s *search) chain(i int, kind string) {
 func (s *search) expression(i int) span {
 	depth := 0
 	t := s.text
-	limit := min(len(t), i+longest)
+	limit := min(len(t), i+stretch)
 	for j := i; j < limit; j++ {
 		switch c := t[j]; c {
 		case '"', '\'', '\x60':
