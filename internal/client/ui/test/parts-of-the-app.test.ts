@@ -103,6 +103,28 @@ test("a page left before the answer came does not load the window again", async 
   expect(w.store.app.route.name).toBe("tasks");
 });
 
+test("a page that comes late takes the focus only from someone who did not move on", async () => {
+  for (const movedOn of [false, true]) {
+    const w = await start(false);
+    let come = () => {};
+    const slow = new Promise<void>((done) => (come = done));
+    vi.doMock("../src/pages/Settings.svelte", async () => { await slow; return { default: () => {} }; });
+    const title = '<h1 id="title" tabindex="-1"></h1>';
+    document.body.innerHTML = `<main>${title}</main><input>`;
+    history.replaceState(null, "", "#tasks");
+    await w.store.go();
+    history.replaceState(null, "", "#safety");
+    const going = w.store.go();
+    await vi.waitFor(() => expect(document.activeElement?.id).toBe("title"));
+    if (movedOn) document.querySelector("input")!.focus();
+    document.querySelector("main")!.innerHTML = title;
+    expect(document.activeElement?.id).toBe("");
+    come();
+    await going;
+    expect(document.activeElement?.tagName).toBe(movedOn ? "INPUT" : "H1");
+  }
+});
+
 test("every screen has a page, and only those a person may open load ahead", async () => {
   const { partOf, partsFor } = (await start(false)).parts;
   const { SCREENS } = await import("../src/lib/router");

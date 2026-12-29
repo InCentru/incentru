@@ -274,7 +274,11 @@ export async function go(): Promise<void> {
   if (moved) await top();
   if (!loading) return;
   await loading;
-  if (moved && app.routeId === id) await top();
+  await tick();
+  // The title that had the focus is gone with the stand-in page. Someone who moved on meanwhile, to
+  // the menu or to Find or do, stays there.
+  const on = document.activeElement;
+  if (moved && app.routeId === id && (!on || on === document.body)) await top();
 }
 /** redraw draws the same screen again, with new answers. */
 export const redraw = () => {
