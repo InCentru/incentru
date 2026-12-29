@@ -359,6 +359,15 @@ func Complete(t *contract.OwnTask, conns []Conn) {
 	}
 	taken := map[string]bool{}
 	t.Walk(func(s contract.OwnStep, _ int) { taken[s.Key] = true })
+	t.Tables = slices.Clone(t.Tables)
+	for i, tb := range t.Tables {
+		taken[tb.Key] = true
+		if tb.From != nil && tb.From.System != "" {
+			from := *tb.From
+			from.System = slot(from.System)
+			t.Tables[i].From = &from
+		}
+	}
 	*t, _ = t.EditSteps(func(s *contract.OwnStep) error {
 		choices := map[string]bool{}
 		for k, on := range s.Choices {
@@ -485,15 +494,21 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 	t := *d.Own
 	t.ID, t.Name, t.Description = "", text(t.Name, contract.MaxOwnName), text(t.Description, contract.MaxOwnDescription)
 	slots, systems := map[string]string{}, map[string]contract.OwnSystem{}
-	t.Walk(func(st contract.OwnStep, _ int) {
-		for _, k := range append([]string{st.System}, st.Systems...) {
+	use := func(keys ...string) {
+		for _, k := range keys {
 			if k == "" || slots[k] != "" {
 				continue
 			}
 			slot := freeKey(t.Systems[k].Integration, "s", func(k string) bool { _, ok := systems[k]; return ok })
 			slots[k], systems[slot] = slot, contract.OwnSystem{Integration: t.Systems[k].Integration}
 		}
-	})
+	}
+	for _, tb := range t.Tables {
+		if tb.From != nil {
+			use(tb.From.System)
+		}
+	}
+	t.Walk(func(st contract.OwnStep, _ int) { use(append([]string{st.System}, st.Systems...)...) })
 	t.Systems = systems
 
 	inputs := map[string]string{}
@@ -519,10 +534,68 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 		}
 		return key
 	}
-	t.Steps = slices.Clone(t.Steps)
-	for i, st := range t.Steps {
-		def := d.Stages[i].Def
-		s := st
+	details := func(def Def, from map[string]contract.OwnValue) (to map[string]contract.OwnValue) {
+		for _, in := range def.Inputs {
+			v, ok := from[in.Key]
+			if !ok {
+				continue
+			}
+			switch {
+			case v.Ask != "":
+				v = contract.OwnValue{Ask: inputs[v.Ask]}
+			case v.From != nil:
+				x := *v.From
+				x.Step = steps[x.Step]
+				v = contract.OwnValue{From: &x}
+			case v.Text != "":
+				v = contract.OwnValue{Text: values.RenameText(v.Text, renamed)}
+			case v.Formula != "":
+				v = contract.OwnValue{Formula: values.RenameFormula(v.Formula, renamed)}
+			case v.Item != "", v.DaysAgo != nil:
+			case contract.IsIndexKind(in.Type) || own(v.Always):
+				v = contract.OwnValue{Ask: asks.ask(in, v.Always, nil, def.Systems(), def.Title)}
+				out.Asked = append(out.Asked, in.Label)
+			}
+			if to == nil {
+				to = map[string]contract.OwnValue{}
+			}
+			to[in.Key] = v
+		}
+		return to
+	}
+	t.Tables = slices.Clone(t.Tables)
+	for i, tb := range t.Tables {
+		steps[tb.Key] = "t" + strconv.Itoa(i+1)
+		tb.Key, tb.Label, tb.Columns = steps[tb.Key], text(tb.Label, contract.MaxOwnLabel), slices.Clone(tb.Columns)
+		for j, c := range tb.Columns {
+			if own(c.Name) {
+				return out, &ProblemError{i18n.F("A column of %s names somebody, so the task cannot be saved to a file: change it first.", i18n.V(tb.Label))}
+			}
+			tb.Columns[j].Label = text(c.Label, contract.MaxOwnLabel)
+		}
+		switch {
+		case tb.From == nil:
+		case tb.From.Result != nil:
+			// The other task is not where this one goes.
+			tb.From = nil
+			out.Asked = append(out.Asked, tb.Label)
+		default:
+			from := *tb.From
+			if namesSomebody(contract.OwnStep{Input: from.Input}, own) {
+				return out, &ProblemError{i18n.F("A text or a formula of %s names somebody, so the task cannot be saved to a file: change it first.", i18n.V(tb.Label))}
+			}
+			from.System, from.Input = slots[from.System], details(d.Tables[i].Source.Def, from.Input)
+			tb.From = &from
+		}
+		t.Tables[i] = tb
+	}
+	// share is a step without what is somebody's own. n is its number, or that of the block it is in.
+	var share func(st contract.OwnStep, stage Stage, n string) (contract.OwnStep, error)
+	share = func(st contract.OwnStep, stage Stage, n string) (contract.OwnStep, error) {
+		def, s := stage.Def, st
+		if stage.Block != nil && len(st.Each.Steps) == 0 {
+			def = stage.Block[0].Def
+		}
 		s.Key, s.System, s.Systems = steps[st.Key], slots[st.System], nil
 		for _, k := range st.Systems {
 			s.Systems = append(s.Systems, slots[k])
@@ -531,17 +604,24 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 			// A condition is never left out: the task would change more than its owner chose.
 			for _, w := range st.Each.Where {
 				if own(w.Value) {
-					return out, &ProblemError{i18n.F("A condition in step %s names somebody, so the task cannot be saved to a file: change the condition first.",
-						i18n.V(strconv.Itoa(i+1)))}
+					return s, &ProblemError{i18n.F("A condition in step %s names somebody, so the task cannot be saved to a file: change the condition first.",
+						i18n.V(n))}
 				}
 			}
 			each := *st.Each
-			each.Step = steps[each.Step]
+			each.Step, each.Table = steps[each.Step], steps[each.Table]
+			each.Steps = slices.Clone(each.Steps)
+			for i, inner := range each.Steps {
+				var err error
+				if each.Steps[i], err = share(inner, stage.Block[i], n); err != nil {
+					return s, err
+				}
+			}
 			s.Each = &each
 		}
 		if namesSomebody(st, own) {
-			return out, &ProblemError{i18n.F("A condition, a text or a formula in step %s names somebody, so the task cannot be saved to a file: change it first.",
-				i18n.V(strconv.Itoa(i+1)))}
+			return s, &ProblemError{i18n.F("A condition, a text or a formula in step %s names somebody, so the task cannot be saved to a file: change it first.",
+				i18n.V(n))}
 		}
 		s.If = slices.Clone(st.If)
 		for j, c := range s.If {
@@ -555,9 +635,9 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 		}
 		if st.List != nil {
 			list := *st.List
-			if list.Step = steps[list.Step]; list.In != nil {
+			if list.Step, list.Table = steps[list.Step], steps[list.Table]; list.In != nil {
 				in := *list.In
-				in.Step, list.In = steps[in.Step], &in
+				in.Step, in.Table, list.In = steps[in.Step], steps[in.Table], &in
 			}
 			s.List = &list
 		}
@@ -569,33 +649,15 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 			}
 			s.Choices[slots[slot]+"/"+key] = on
 		}
-		for _, in := range def.Inputs {
-			v, ok := st.Input[in.Key]
-			if !ok {
-				continue
-			}
-			switch {
-			case v.Ask != "":
-				v = contract.OwnValue{Ask: inputs[v.Ask]}
-			case v.From != nil:
-				from := *v.From
-				from.Step = steps[from.Step]
-				v = contract.OwnValue{From: &from}
-			case v.Text != "":
-				v = contract.OwnValue{Text: values.RenameText(v.Text, renamed)}
-			case v.Formula != "":
-				v = contract.OwnValue{Formula: values.RenameFormula(v.Formula, renamed)}
-			case v.Item != "", v.DaysAgo != nil:
-			case contract.IsIndexKind(in.Type) || own(v.Always):
-				v = contract.OwnValue{Ask: asks.ask(in, v.Always, nil, def.Systems(), def.Title)}
-				out.Asked = append(out.Asked, in.Label)
-			}
-			if s.Input == nil {
-				s.Input = map[string]contract.OwnValue{}
-			}
-			s.Input[in.Key] = v
+		s.Input = details(def, st.Input)
+		return s, nil
+	}
+	t.Steps = slices.Clone(t.Steps)
+	for i, st := range t.Steps {
+		var err error
+		if t.Steps[i], err = share(st, d.Stages[i], strconv.Itoa(i+1)); err != nil {
+			return out, err
 		}
-		t.Steps[i] = s
 	}
 	t.Inputs = asks.inputs
 	out.Task = t

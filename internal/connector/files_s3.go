@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/url"
@@ -113,6 +114,22 @@ func (s *s3Store) List(ctx context.Context, dir string) ([]fileEntry, error) {
 // are given.
 func (s *s3Store) Walk(ctx context.Context, dir string, fn func(fileEntry) bool) error {
 	return s.list(ctx, dir, true, func(e fileEntry) bool { return e.Folder || fn(e) })
+}
+
+func (s *s3Store) Get(ctx context.Context, p string) (io.ReadCloser, error) {
+	o, err := s.c.GetObject(ctx, s.bucket, s.key(p, false), minio.GetObjectOptions{})
+	if err != nil {
+		return nil, s3Failure(err)
+	}
+	// The storage is asked only now, so that a file that is not there is known at once.
+	if _, err := o.Stat(); err != nil {
+		o.Close()
+		if minio.ToErrorResponse(err).Code == "NoSuchKey" {
+			return nil, fs.ErrNotExist
+		}
+		return nil, s3Failure(err)
+	}
+	return o, nil
 }
 
 func (s *s3Store) Put(ctx context.Context, p string, r io.Reader, size int64) error {

@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/InCentru/incentru/internal/fileutil"
@@ -85,19 +86,113 @@ func (s *Store) readBlock(id, file string, v any) error {
 
 // saveThing writes the run of a thing.
 func (s *Store) saveThing(r *Run, sure bool) error {
-	// The answers are with the whole run.
+	return s.writeBlock(r.Block, strconv.Itoa(r.Row), r.bare(), sure)
+}
+
+// bare is the run of a thing without the answers, which are with the whole run.
+func (r *Run) bare() *Run {
 	c, p := *r, *r.Plan
 	p.Inputs, c.Plan = nil, &p
-	return s.writeBlock(r.Block, strconv.Itoa(r.Row), &c, sure)
+	return &c
 }
 
 // loadThing reads the run of thing n of the block.
 func (s *Store) loadThing(id string, n int) (*Run, error) {
 	var r Run
-	if err := s.readBlock(id, strconv.Itoa(n), &r); err != nil {
+	err := s.readBlock(id, strconv.Itoa(n), &r)
+	if errors.Is(err, ErrNotFound) {
+		err = s.loadPacked(id, n, &r)
+	}
+	if err != nil {
 		return nil, err
 	}
 	return &r, nil
+}
+
+// packOf is how many things a pack is for.
+const packOf = 200
+
+func packFile(n int) string { return "pack-" + strconv.Itoa((n-1)/packOf) }
+
+// lastPack is the pack read last: things are mostly read in order.
+type lastPack struct {
+	mu   sync.Mutex
+	key  string
+	runs map[int]json.RawMessage
+}
+
+func (s *Store) loadPacked(id string, n int, r *Run) error {
+	p := &s.pack
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if key := id + "/" + packFile(n); p.key != key {
+		var b []byte
+		if err := s.readBlock(id, packFile(n), &b); err != nil {
+			return err
+		}
+		var runs map[int]json.RawMessage
+		if err := unzipped(b, &runs); err != nil {
+			return err
+		}
+		p.key, p.runs = key, runs
+	}
+	raw, ok := p.runs[n]
+	if !ok {
+		return fmt.Errorf("thing %d of block %q: %w", n, id, ErrNotFound)
+	}
+	return json.Unmarshal(raw, r)
+}
+
+// packs saves the things of a block as they are checked. One that has something to do gets a file of
+// its own, since it is written again when it runs. The others go together, packOf to a file: a list
+// of 50,000 where nothing changes is then a few hundred files.
+type packs struct {
+	s  *Store
+	id string
+	of int
+
+	mu   sync.Mutex
+	runs map[int]map[int]json.RawMessage
+	done map[int]int
+}
+
+func newPacks(s *Store, id string, of int) *packs {
+	return &packs{s: s, id: id, of: of, runs: map[int]map[int]json.RawMessage{}, done: map[int]int{}}
+}
+
+func (p *packs) save(r *Run, todo bool) error {
+	var raw json.RawMessage
+	var err error
+	if todo {
+		if err := p.s.saveThing(r, false); err != nil {
+			return err
+		}
+	} else if raw, err = json.Marshal(r.bare()); err != nil {
+		return err
+	}
+	k := (r.Row - 1) / packOf
+	p.mu.Lock()
+	if raw != nil {
+		if p.runs[k] == nil {
+			p.runs[k] = map[int]json.RawMessage{}
+		}
+		p.runs[k][r.Row] = raw
+	}
+	p.done[k]++
+	full := p.done[k] == min(packOf, p.of-k*packOf)
+	runs := p.runs[k]
+	if full {
+		delete(p.runs, k)
+	}
+	p.mu.Unlock()
+	if !full || len(runs) == 0 {
+		return nil
+	}
+	b, err := zipped(runs)
+	if err != nil {
+		return err
+	}
+	return p.s.writeBlock(p.id, packFile(r.Row), b, false)
 }
 
 func (s *Store) saveIndex(id string, all []Thing) error {

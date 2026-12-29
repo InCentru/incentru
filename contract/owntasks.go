@@ -34,7 +34,9 @@ type OwnTask struct {
 	// Systems are the systems the steps run on, by the short name the steps use.
 	Systems map[string]OwnSystem `json:"systems,omitempty"`
 	Inputs  []OwnInput           `json:"inputs,omitempty"`
-	Steps   []OwnStep            `json:"steps"`
+	// Tables are the tables the task reads before its first step. Version 2.
+	Tables []OwnTable `json:"tables,omitempty"`
+	Steps  []OwnStep  `json:"steps"`
 }
 
 // OwnSystem says which system a step runs on: one of the integration, found by its id, else by
@@ -230,6 +232,14 @@ func CheckOwnTask(t OwnTask) error {
 			used[k] = true
 		}
 	})
+	for _, tb := range t.Tables {
+		for _, k := range tb.Asks() {
+			asked[k] = true
+		}
+		if tb.From != nil {
+			used[tb.From.System] = true
+		}
+	}
 	for _, in := range t.Inputs {
 		if !asked[in.Key] {
 			return fmt.Errorf("no step uses the answer to %q", in.Label)
@@ -246,6 +256,9 @@ func CheckOwnTask(t OwnTask) error {
 func checkOwnSteps1(t OwnTask, inputs map[string]OwnInput) error {
 	if t.Version != 0 {
 		return fmt.Errorf("the version of a task is %d, or is left out", OwnTaskVersion)
+	}
+	if len(t.Tables) > 0 {
+		return fmt.Errorf("tables need \"version\": %d in the task", OwnTaskVersion)
 	}
 	if len(t.Steps) > MaxOwnSteps {
 		return fmt.Errorf("a task has at most %d steps", MaxOwnSteps)

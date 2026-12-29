@@ -261,7 +261,8 @@ func (a *Agent) run(ctx context.Context, t *task) *agentv2.Result {
 	t.started = time.Now()
 	a.mu.Unlock()
 
-	f := &filled{local: t.local}
+	f := &filled{local: t.local, parts: t.parts}
+	defer func() { t.streamed = f.streamed }()
 	if !t.local { // a RunLocal task saves a replaced credential in the local store instead
 		f.rotated = &t.rotated
 		ctx = a.reportRotated(ctx, &t.rotated)
@@ -549,11 +550,36 @@ func (a *Agent) runInvoke(ctx context.Context, idempotencyKey string, dryRun boo
 	if env := a.keyFor(f.local); env != nil {
 		call.Seal = env.Put
 	}
-	out, err := invoke(ctx, c, call)
+	out, err := a.streamed(ctx, c, action, call, f)
+	if !f.streamed {
+		out, err = invoke(ctx, c, call)
+	}
 	if err == nil && !dryRun {
 		a.classes.learn(ctx, inv.GetConnection().GetId(), inv.GetConnector(), connection)
 	}
 	return out, err
+}
+
+// streamed gives the list the call reads in parts, when whoever runs the task takes them and the
+// connector can. It sets f.streamed when it did.
+func (a *Agent) streamed(ctx context.Context, c connector.Connector, action connector.Action, call connector.Call, f *filled) (out map[string]any, err error) {
+	st, ok := c.(connector.Streamer)
+	if f.parts == nil || !ok || !connector.IsReadOnly(c, action, call.Input) {
+		return nil, nil
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			f.streamed, err = true, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "the connector failed: %v", r)
+		}
+	}()
+	f.streamed, err = st.Stream(ctx, call, func(part map[string]any) error {
+		raw, err := json.Marshal(f.scrubValue(part))
+		if err != nil {
+			return err
+		}
+		return f.parts(raw)
+	})
+	return map[string]any{}, err
 }
 
 // connection decodes a connection's config with its secrets resolved; nil when there is none.

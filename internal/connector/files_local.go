@@ -62,6 +62,8 @@ func (l localStore) List(_ context.Context, dir string) ([]fileEntry, error) {
 	return out, nil
 }
 
+func (l localStore) Get(_ context.Context, p string) (io.ReadCloser, error) { return l.root.Open(p) }
+
 func (l localStore) Put(_ context.Context, p string, r io.Reader, _ int64) error {
 	if dir := path.Dir(p); dir != "." {
 		if err := l.root.MkdirAll(dir, 0o755); err != nil {

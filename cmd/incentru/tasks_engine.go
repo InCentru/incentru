@@ -70,12 +70,17 @@ func (r *taskRunner) agent() (*agent.Agent, locks.Locks, error) {
 }
 
 func (r *taskRunner) run(ctx context.Context, t *agentv2.Task) (*agentv2.Result, string) {
+	result, detail, _ := r.runParts(ctx, t, nil)
+	return result, detail
+}
+
+func (r *taskRunner) runParts(ctx context.Context, t *agentv2.Task, each func(part []byte) error) (*agentv2.Result, string, bool) {
 	a, _, err := r.agent()
 	if err != nil {
 		return &agentv2.Result{Outcome: &agentv2.Result_Failed{Failed: &agentv2.Failed{NoSideEffects: true, Error: &agentv2.TaskError{
-			Code: agentv2.ErrorCode_ERROR_CODE_PERMANENT, Message: err.Error()}}}}, ""
+			Code: agentv2.ErrorCode_ERROR_CODE_PERMANENT, Message: err.Error()}}}}, "", false
 	}
-	return a.RunLocalDetail(ctx, t)
+	return a.RunLocalParts(ctx, t, each)
 }
 
 // newTaskEngine is the engine that runs tasks on this machine for the Client, `incentru up` and
@@ -89,8 +94,9 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 	}
 	runner := &taskRunner{directory: directory, locksFile: locksFile, getenv: getenv, log: log}
 	cfg := tasks.Config{
-		Conns: func() ([]tasks.Conn, error) { return taskConns(store, directory, locksFile, getenv) },
-		Run:   runner.run,
+		Conns:    func() ([]tasks.Conn, error) { return taskConns(store, directory, locksFile, getenv) },
+		Run:      runner.run,
+		RunParts: runner.runParts,
 		Activity: func(e activity.Entry) {
 			if err := (&activity.Recorder{Dir: directory}).Record(e); err != nil {
 				log.Warn("the activity log cannot be written", "error", err)

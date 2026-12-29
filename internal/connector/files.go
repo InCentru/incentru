@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/url"
 	"os"
@@ -82,6 +83,8 @@ func (e fileEntry) row() map[string]any {
 type fileStore interface {
 	// List gives the files and folders in dir.
 	List(ctx context.Context, dir string) ([]fileEntry, error)
+	// Get opens the file at p.
+	Get(ctx context.Context, p string) (io.ReadCloser, error)
 	// Put writes a file at p from r, of size bytes, replacing one that is there.
 	Put(ctx context.Context, p string, r io.Reader, size int64) error
 	Close() error
@@ -254,7 +257,7 @@ func (f Files) Invoke(ctx context.Context, call Call) (map[string]any, error) {
 		in = map[string]any{}
 	}
 	switch call.Action {
-	case "list", "usage", "old_files", "large_files", "latest_backup", "upload", "watch_backup_old", "watch_new_files":
+	case "list", "usage", "old_files", "large_files", "latest_backup", "read_table", "upload", "watch_backup_old", "watch_new_files":
 	default:
 		return nil, invalidf("unknown action %q", call.Action)
 	}
@@ -276,12 +279,80 @@ func (f Files) Invoke(ctx context.Context, call Call) (map[string]any, error) {
 		return f.largeFiles(ctx, s, in)
 	case "latest_backup":
 		return f.latestBackup(ctx, s, call.Connection, in)
+	case "read_table":
+		return f.readTable(ctx, s, in)
 	case "upload":
 		return f.upload(ctx, s, in)
 	case "watch_backup_old":
 		return f.watchBackupOld(ctx, s, call.Connection, in)
 	}
 	return f.watchNewFiles(ctx, s, a, call.Connection)
+}
+
+// tableFile opens the spreadsheet the input names.
+func tableFile(ctx context.Context, s fileStore, in map[string]any) (string, io.ReadCloser, error) {
+	p, err := cleanRel(str(in["path"]))
+	switch {
+	case err != nil:
+		return "", nil, err
+	case p == "":
+		return "", nil, invalidf("'path' is required: the file to read, such as exports/people.csv")
+	case tableKind(p) == "":
+		return "", nil, errOldSpreadsheet(p)
+	}
+	r, err := s.Get(ctx, p)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_NOT_FOUND, NoSideEffects: true, Message: fmt.Sprintf("there is no file at %s", p)}
+	}
+	if err != nil {
+		return "", nil, filesFailure("reading the file", err)
+	}
+	return p, r, nil
+}
+
+func (f Files) readTable(ctx context.Context, s fileStore, in map[string]any) (map[string]any, error) {
+	p, r, err := tableFile(ctx, s, in)
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+	b, err := io.ReadAll(io.LimitReader(r, tableMaxFile+1))
+	if err != nil {
+		return nil, filesFailure("reading the file", err)
+	}
+	ts, err := readTables(p, b)
+	if err != nil {
+		return nil, err
+	}
+	t, err := pickSheet(ts, str(in["sheet"]))
+	if err != nil {
+		return nil, err
+	}
+	out := tableRows(t, in)
+	out["path"] = p
+	out["says"] = []any{fmt.Sprintf("%s of %d match.", plural(out["total"].(int), "row", "rows"), len(t.Rows))}
+	return out, nil
+}
+
+// Stream gives the rows of a spreadsheet as they arrive.
+func (f Files) Stream(ctx context.Context, call Call, each func(map[string]any) error) (bool, error) {
+	if call.Action != "read_table" {
+		return false, nil
+	}
+	s, _, err := f.open(ctx, call.Connection)
+	if err != nil {
+		return true, err
+	}
+	defer s.Close()
+	p, r, err := tableFile(ctx, s, call.Input)
+	if err != nil {
+		return true, err
+	}
+	defer r.Close()
+	return true, StreamTable(ctx, p, r, call.Input, func(part map[string]any) error {
+		part["path"] = p
+		return each(part)
+	})
 }
 
 func (f Files) listAction(ctx context.Context, s fileStore, in map[string]any) (map[string]any, error) {

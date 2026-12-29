@@ -4,6 +4,7 @@
 package tasks
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 
@@ -31,9 +32,9 @@ func (b *ownBuild) blockStage(st Stage, s contract.OwnStep) (Stage, *i18n.Msg) {
 	each := *s.Each
 	each.Steps = s.Block()
 	st.Each, st.Block = &each, []Stage{}
-	item := st.ListThing(each.Step, each.List)
+	item := st.ListThing(each.Step, each.Table, each.List)
 	if item == nil {
-		return st, noListMsg(b, each.Step, each.List)
+		return st, noListMsg(b, cmp.Or(each.Step, each.Table), each.List)
 	}
 	fields := []string{}
 	for _, w := range each.Where {

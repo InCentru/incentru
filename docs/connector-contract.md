@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 to 21, and host API 1, and runs
+This version of incentru reads contract 1, declarative languages 1 to 22, and host API 1, and runs
 all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
 API.
 
@@ -301,6 +301,7 @@ show a change before it runs and how to undo it, and `says`, the change in one s
 | `expert` | the action asks for something only a specialist knows, such as a raw request, a query or a directory name. The app shows it apart, under "For experts". Needs language 10 |
 | `at_once` | how many of the action may run at the same time in a task that goes through a list, from 1 to 8. Without it they run one after another, which every system can take. Needs language 21 |
 | `makes` | the action makes something new. Give it only where the key does not say so: an action named `create` or `add`, or whose name starts with `create_`, counts as one. A task then says "will be made" and not "will change". Needs language 21 |
+| `parts` | how a list that is longer than one answer is read on, as `{"ask": "page", "first": "", "next": "next"}`: the input that asks for a part, what it holds for the first one, and the output that holds what to ask for next. Give it only where the names do not say so: an output `next_page` goes into an input `page` (and `next_cursor` into `cursor`, `next_offset` into `offset`), and `more` with an input `offset` skips what was read. A task that reads a [table](tasks.md#tables) reads every part. Needs language 22; only for `read_only` actions |
 
 A declarative action adds the keys of the declarative language (`defaults`, `require`, `checks`,
 `vars`, `requests`, `output`); see [The declarative language](connector-language.md).
