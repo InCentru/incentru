@@ -36,7 +36,7 @@
   function close() {
     const back = before;
     app.side = null;
-    tick().then(() => (back?.isConnected ? back : document.getElementById("title"))?.focus({ preventScroll: true }));
+    tick().then(() => (back?.isConnected && back !== document.body ? back : document.getElementById("title"))?.focus({ preventScroll: true }));
   }
   function keys(e: KeyboardEvent) {
     if (e.key !== "Escape" || e.defaultPrevented) return;
