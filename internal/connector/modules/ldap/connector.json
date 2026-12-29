@@ -186,17 +186,14 @@
   "privacy": {
     "preset": "hide-people",
     "classes": {
-      "attributes_in_use": "organisational",
       "comment": "text",
       "departmentnumber": "organisational",
       "description": "text",
       "employeetype": "organisational",
       "how_exact": "organisational",
       "info": "text",
-      "is_kept": "organisational",
       "o": "organisational",
       "ou": "organisational",
-      "read_from": "organisational",
       "why_not": "organisational"
     },
     "kinds": {"cn": "name", "uid": "name"}
@@ -365,7 +362,7 @@
           },
           "count": {"type": "integer"},
           "more": {"type": "boolean", "description": "more entries match than are given here"},
-          "not_kept": {"type": "array", "description": "the facts asked for that this directory keeps for nobody, or that the sign-in account may not read", "items": {"type": "string"}},
+          "not_kept": {"type": "object", "description": "the facts asked for that this directory keeps for nobody, or that the sign-in account may not read, each as {\"end_date\": true}"},
           "next": {"type": "string", "description": "the page to ask for next, when reading in pages"}
         }
       },

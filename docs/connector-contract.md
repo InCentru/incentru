@@ -914,7 +914,7 @@ each comes back under its own name:
   "people": {"type": "array", "items": {"type": "object", "properties": {
     "last_sign_in": {"title": "Last sign-in", "type": ["string", "null"], "format": "date-time", "x-fact": "facts"},
     "turned_off": {"title": "Turned off", "type": ["boolean", "null"], "x-fact": "facts"}}}},
-  "not_kept": {"type": "array", "items": {"type": "string"}}}}
+  "not_kept": {"type": "object"}}}
 ```
 
 `x-fact` (`"language": 24`) is the key of the input that asks. It tells incentru three things:
@@ -924,7 +924,8 @@ each comes back under its own name:
 - `null` means that the system doesn't say. A task's condition on a fact that is `null` doesn't hold, not
   even `is_not`, except for `empty`, and the task's check says how many things were left out for that.
   Never give a stand-in such as `0`, 1970 or `false`.
-- `not_kept` in the output names the facts that the system keeps for nobody, so that a task can say so.
+- `not_kept` in the output has `true` under the name of each fact that the system keeps for nobody, as in
+  `{"last_sign_in": true}`, so that a task can say so.
 
 ## Translations
 

@@ -945,16 +945,16 @@ Key `ldap`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 | `group_remove_member` (Remove a group member) | changes | Removes an entry from a group. Nothing changes when it is not a member. |
 | `modify` (Modify an entry) | changes | Replaces, adds or deletes attribute values on an entry. The answer shows the values before the change. |
 | `move` (Move an entry) | changes | Moves an entry into another container, keeping its name. |
-| `search` (Search entries) | reads | Searches the directory with a filter and returns the matching entries and their attributes. Password attributes are never returned. |
+| `search` (Search entries) | reads | Searches the directory with a filter and returns the matching entries and their attributes. For the last sign-in, turned off, locked, password age and end date of accounts, use facts: they are the same on every type of directory. Password attributes are never returned. |
 | `set_password` (Set a password) | changes | Sets the password of an account. The password is not returned. |
 | `unlock` (Unlock an account) | changes | Clears the lockout of an Active Directory account. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `attributes`, `before`, `rows`, `value`
+- personal: `attributes`, `before`, `end_date`, `last_sign_in`, `pw_changed`, `rows`, `value`
 - identifier: `attribute`, `dn`, `group_dn`, `login`, `member_dn`, `new_dn`
 - text: `comment`, `description`, `info`
-- organisational: `changed`, `created`, `deleted`, `departmentnumber`, `employeetype`, `modified`, `more_values`, `more`, `moved`, `must_change`, `next`, `o`, `ou`, `replayed_memberships`, `tries`
+- organisational: `changed`, `created_at`, `created`, `deleted`, `departmentnumber`, `employeetype`, `how_exact`, `locked_out`, `modified`, `more_values`, `more`, `moved`, `must_change`, `next`, `not_kept`, `o`, `ou`, `pw_must_change`, `replayed_memberships`, `tries`, `turned_off`, `why_not`
 - `cn` hides behind a `name` placeholder
 - `uid` hides behind a `name` placeholder
 - recommended preset for new connections: `hide-people`

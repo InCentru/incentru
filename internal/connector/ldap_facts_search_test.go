@@ -6,7 +6,7 @@ package connector_test
 import (
 	"context"
 	"encoding/json"
-	"slices"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -59,7 +59,7 @@ func TestSearchGivesFactsByName(t *testing.T) {
 	if got := entry["facts"].(map[string]any); len(got) != 3 || got["last_sign_in"] != "2026-01-01T08:00:00Z" || len(entry["attributes"].(map[string]any)) != 1 {
 		t.Errorf("entry: %v", entry)
 	}
-	if not := out["not_kept"].([]any); !slices.Equal(not, []any{"end_date"}) {
+	if not := out["not_kept"].(map[string]any); len(not) != 1 || not["end_date"] != true {
 		t.Errorf("not kept: %v", not)
 	}
 
@@ -73,7 +73,7 @@ func TestSearchGivesFactsByName(t *testing.T) {
 		t.Errorf("by name: %v", raw)
 	}
 	// Ben alone has none, and the directory still keeps the last sign-in.
-	if not := search(t, conn, map[string]any{"filter": "(uid=ben)", "facts": []any{"last_sign_in"}})["not_kept"].([]any); len(not) != 0 {
+	if not := search(t, conn, map[string]any{"filter": "(uid=ben)", "facts": []any{"last_sign_in"}})["not_kept"].(map[string]any); len(not) != 0 {
 		t.Errorf("not kept, for ben alone: %v", not)
 	}
 	// Without facts the answer is as it always was.
@@ -109,14 +109,14 @@ func TestADirectoryThatKeepsNoLastSignIn(t *testing.T) {
 		d.Add("uid=ann,"+base, "objectClass", "person", "uid", "ann", "pwdChangedTime", "20250101080000Z")
 	})
 	out := search(t, conn, map[string]any{"filter": "(uid=*)", "facts": []any{"last_sign_in", "turned_off"}})
-	if row(out, 0)["last_sign_in"] != nil || !slices.Equal(out["not_kept"].([]any), []any{"last_sign_in"}) {
+	if row(out, 0)["last_sign_in"] != nil || fmt.Sprint(out["not_kept"]) != "map[last_sign_in:true]" {
 		t.Errorf("got %v", out)
 	}
 	_, ipa := serve(t, func(d *demo.Directory) {
 		d.Add("uid=ann,"+base, "objectClass", "person", "uid", "ann", "krbPrincipalName", "ann@EXAMPLE.ORG", "krbLastSuccessfulAuth", "20200101080000Z", "lastLoginTime", "20200101080000Z")
 	})
 	out = search(t, ipa, map[string]any{"filter": "(uid=*)", "facts": []any{"last_sign_in", "turned_off"}})
-	if row(out, 0)["last_sign_in"] != nil || !slices.Equal(out["not_kept"].([]any), []any{"last_sign_in"}) {
+	if row(out, 0)["last_sign_in"] != nil || fmt.Sprint(out["not_kept"]) != "map[last_sign_in:true]" {
 		t.Errorf("FreeIPA: %v", out)
 	}
 	about, err := connector.NewLDAP().Discover(context.Background(), ipa)
@@ -136,13 +136,13 @@ func TestDiscoverSaysWhichFactsADirectoryKeeps(t *testing.T) {
 	}
 	facts := out["facts"].(map[string]any)
 	signIn, end := facts["last_sign_in"].(map[string]any), facts["end_date"].(map[string]any)
-	if len(facts) != 7 || signIn["is_kept"] != true || signIn["read_from"] != "authTimestamp" || signIn["how_exact"] == nil {
+	if len(facts) != 7 || signIn["is_kept"] != true || fmt.Sprint(signIn["read_from"]) != "map[authTimestamp:true]" || signIn["how_exact"] == nil {
 		t.Errorf("last sign-in: %v", signIn)
 	}
 	if end["is_kept"] != false || !strings.HasPrefix(end["why_not"].(string), "This directory does not keep an account's end date") {
 		t.Errorf("end date: %v", end)
 	}
-	if out["attributes_in_use"] != "authTimestamp, badgeNumber, cn, objectClass, pwdChangedTime, uid" {
+	if fmt.Sprint(out["attributes_in_use"]) != "map[authTimestamp:true badgeNumber:true cn:true objectClass:true pwdChangedTime:true uid:true]" {
 		t.Errorf("attributes: %v", out["attributes_in_use"])
 	}
 	raw, _ := json.Marshal(out)

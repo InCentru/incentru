@@ -51,10 +51,10 @@ const (
 // WordFact is a word of an output schema's property: the property is a fact that comes only when
 // the action is asked for it, and its value is the key of the input that asks, a list whose enum has
 // the property's name. A fact that is null is not known, which is neither yes nor no nor an old
-// date. An output's not_kept names the facts that the system keeps for nobody.
+// date. The keys of an output's not_kept are the facts that the system keeps for nobody.
 const WordFact = "x-fact"
 
-// FactsNotKept is the field of an action's output that names the facts the system doesn't keep.
+// FactsNotKept is the field of an action's output whose keys are the facts the system doesn't keep.
 const FactsNotKept = "not_kept"
 
 // FactsLanguage is the declarative language version a module needs for WordFact.

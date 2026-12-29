@@ -1132,13 +1132,20 @@ func (l LDAP) Discover(ctx context.Context, conn map[string]any) (map[string]any
 		return out, nil
 	}
 	out["facts"] = describeFacts(ctx, c, conn, base)
-	if len(attributes) == 0 {
-		if names := namesInUse(c, base); len(names) > 0 {
-			// One text: a long list would be cut short on its way to an AI tool.
-			out["attributes_in_use"] = strings.Join(names, ", ")
-		}
+	if names := namesInUse(c, base); len(names) > 0 {
+		out["attributes_in_use"] = asKeys(names)
 	}
 	return out, nil
+}
+
+// asKeys gives names as the keys of an object. An AI tool gets keys as they are, whatever is hidden
+// from it, and a long list would be cut short on its way there.
+func asKeys(names []string) map[string]any {
+	out := make(map[string]any, len(names))
+	for _, n := range names {
+		out[n] = true
+	}
+	return out
 }
 
 // describeFacts says, for each everyday fact, whether this directory keeps it, in which attributes
@@ -1159,9 +1166,8 @@ func describeFacts(ctx context.Context, c ldapReader, conn map[string]any, base 
 					exact = append(exact, s.attr+": "+s.exact)
 				}
 			}
-			about["read_from"] = strings.Join(names, ", ")
-			if len(names) == 0 {
-				about["read_from"] = strings.Join(f.shownBy, ", ")
+			if len(names) > 0 { // else nobody has the attribute now, which is a "no" in this directory
+				about["read_from"] = asKeys(names)
 			}
 			if len(exact) > 0 {
 				about["how_exact"] = strings.Join(exact, " ")
@@ -1179,8 +1185,8 @@ func describeFacts(ctx context.Context, c ldapReader, conn map[string]any, base 
 	return out
 }
 
-// namesInUse are the names of the attributes that a sample of people has, for a directory that
-// doesn't publish its schema. It reads names, never values.
+// namesInUse are the names of the attributes that a sample of people has. A directory that doesn't
+// publish its schema has them too. It reads names, never values.
 func namesInUse(c ldapReader, base string) []string {
 	res, err := c.Search(ldap.NewSearchRequest(base, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 50,
 		int(factLook/time.Second), true, "(|(objectClass=person)(objectClass=user)(objectClass=posixAccount))", []string{"*", "+"}, nil))

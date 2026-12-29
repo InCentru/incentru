@@ -255,9 +255,9 @@ func (l LDAP) search(ctx context.Context, conn, in map[string]any) (map[string]a
 	}
 	out := map[string]any{"entries": entries, "rows": rows, "count": len(entries), "more": s.left() || s.cut}
 	if len(facts) > 0 {
-		out["not_kept"] = []any{}
+		out["not_kept"] = map[string]any{}
 		if len(entries) > 0 && len(unknown) > 0 {
-			out["not_kept"] = l.notKept(ctx, conn, s.req.BaseDN, unknown, fromKerberos)
+			out["not_kept"] = asKeys(l.notKept(ctx, conn, s.req.BaseDN, unknown, fromKerberos))
 		}
 	}
 	if paged && s.left() {
@@ -298,8 +298,8 @@ func dropUnasked(e *ldap.Entry, attributes, facts []string) {
 
 // notKept are those of the facts this directory doesn't keep for anybody, out of those no entry of
 // an answer has. A fact is left out when the directory doesn't say.
-func (l LDAP) notKept(ctx context.Context, conn map[string]any, base string, facts []string, kerberos bool) []any {
-	out := []any{}
+func (l LDAP) notKept(ctx context.Context, conn map[string]any, base string, facts []string, kerberos bool) []string {
+	out := []string{}
 	ask := []string{}
 	for _, f := range facts {
 		if kerberos && ipaNotKept[f] != "" {

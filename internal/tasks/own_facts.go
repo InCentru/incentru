@@ -208,8 +208,8 @@ func (p *Plan) keepsNot(f Fact) bool {
 		}
 		out, state := s.output()
 		m, _ := out.(map[string]any)
-		names, _ := m[contract.FactsNotKept].([]any)
-		return state == StateDone && slices.Contains(names, any(f.Name))
+		names, _ := m[contract.FactsNotKept].(map[string]any)
+		return state == StateDone && names[f.Name] == true
 	})
 }
 
