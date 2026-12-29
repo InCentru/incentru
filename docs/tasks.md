@@ -378,6 +378,71 @@ one way, or one thing.
 When you open such a file, incentru shows each condition, text and formula in it. **Try it on the first one** reads what
 the task reads and shows what they make for the first thing. Nothing is changed.
 
+### Stop when too much would change
+
+A list that comes out empty or half as long can turn a good task into a bad one. `stop_if` says when to stop:
+
+```json
+"stop_if": [
+  {"more_than": 20, "of": "removed"},
+  {"more_than_percent": 10, "of": "turned_off"}
+]
+```
+
+- **`of`** is a kind of change: `made`, `changed`, `turned_off` or `removed`. Without it, every change counts.
+- **`more_than`** is a number of things. **`more_than_percent`** is a share of the list as it was read, before a step or a
+  condition chose some of it: 212 of 412 accounts are 52%.
+- The rules are looked at after the check and before anything changes. When one holds, the task stops and says why: "212
+  of 412 in Accounts would be removed. At most 20 are allowed. Last time it was 3."
+- **You can still say yes.** `incentru tasks run` asks "Do it anyway?", and `--yes` alone is not enough: add `--over-brake`.
+  A task a routine or an AI tool started waits in the app under **Waiting for you**. An AI tool can't let it go on.
+- Things you left out yourself, or didn't choose, don't count.
+- When incentru can't know before the run how much a step would take away, a rule about that kind stops the task too.
+- Empty lists have a rule of their own: when the rows to compare with come out empty, a task that changes something stops.
+
+What counts as what:
+
+- One call that changes many things at once, such as an SQL statement, counts as one change. A statement that isn't known to
+  only add or change counts for every rule.
+- Some actions can change a thing in several ways, such as editing any field of a directory entry. They count as `changed`,
+  also when the edit turns an account off. Use a rule without `of` when a task has such a step.
+
+A task on a schedule that can turn off or remove things needs such a rule: see
+[Routines](routines.md#a-task-that-can-take-things-away).
+
+### Only what is new or changed
+
+`"only": "changed"` in a block that goes through a table takes the rows that are new, or not as they were the last time:
+
+```json
+{"key": "each", "each": {"table": "staff", "only": "changed", "steps": [...]}}
+```
+
+- The table needs an `id`. A row counts as changed when a value in one of the table's columns changed.
+- A row that failed, wasn't reached or was left out by you comes again. So does one that left the table and came back.
+- When every row is as it was, there is nothing to do, and that is not a failure.
+- The answers you give the task count as well: with another answer, every row is new.
+- After you undo a change, its row doesn't come again until it changes. To do it at once, run the task without `only`.
+- A condition on something outside the table isn't looked at again while the row stays the same.
+- incentru keeps no values for this, only hashes ([What is kept](#what-is-kept)).
+
+### The result as a table
+
+`result` says which columns the table of what the task did has. **Save** on a run, `--save` and a
+[routine](routines.md#save-or-email-what-a-task-did) use it:
+
+```json
+"result": {"columns": [
+  {"name": "Login", "value": {"item": "login"}},
+  {"name": "Entry", "value": {"from": {"step": "make", "value": "dn"}}},
+  {"name": "Day", "value": {"text": "{today}"}}
+]}
+```
+
+After your columns come "What happened" and "Why". There is a row for each thing. A value that isn't there is an empty cell,
+and several stand next to each other with commas. `of` names the blocks to take, when the task has several. Without
+`result`, the columns are those of the table the block goes through, or the name of each thing.
+
 ## Someone is joining
 
 One form makes a new colleague's accounts. Fill in their first and last name, and incentru suggests a
@@ -493,8 +558,11 @@ did. This task makes the accounts in a staff file that are not in the directory 
 ```
 
 - **`columns`**: `key` is what the steps call the column, and `name` what it is called in the source, or its path with
-  dots; without `name` it is the key. `type` is `text`, `number`, `yes_no` or `date`. A row with nothing in a `required`
+  dots; without `name` it is the key. `type` is `text`, `number`, `yes_no`, `date` or `list`. A row with nothing in a `required`
   column can't be done.
+- **A `list` column** holds several values: `ana; ion, mei` in a cell, one on each line, or a list as a system gives it. A
+  detail that takes several values takes the whole column. To do steps for each value, put a block in the block:
+  `{"step": "groups", "list": "item.members"}`, where each value is `{item.value}`.
 - **`id`** is the column that names a row. When two rows have the same one, neither is done.
 - **`from`** is where the rows are read: a `system`, an `action` that only reads, its `input`, and the `list` the rows are
   in. Use `rows.values` for a spreadsheet and `rows` for an SQL query. Every page is read. In place of an action,
@@ -595,6 +663,10 @@ spreadsheet. The spreadsheet stays in memory for a day, so
 that the result can be saved, or until incentru stops. The [tables](#tables) of a task are kept encrypted until its run
 is over, or for a day when it doesn't run.
 
+To say what is usual, incentru keeps how many things the last 60 runs of a task changed. For
+[only what is new or changed](#only-what-is-new-or-changed), it keeps hashes of the rows that are done, no values. Both are
+encrypted, and deleted when the task hasn't run for 400 days.
+
 ## Locks and the activity record
 
 Each step goes through the same path as a call from an AI tool: your [locks](locks.md) apply (with
@@ -616,7 +688,8 @@ approval lists the change of every step. See [AI tools](ai-tools.md#tasks).
 
 An AI tool can also write a job as steps, in the same format as your own tasks, and have incentru run it in
 one call. That is for a job no task does, above all one that goes through a list or comes back every week. A job can
-have [tables](#tables), read from your systems. The rows of a file you give a task yourself only you can give.
+have [tables](#tables), read from your systems. The rows of a file you give a task yourself only you can give. An AI
+tool can try such a task with up to 20 rows it makes up, which only checks and never changes anything.
 
 - **A job that changes something always waits for you**, also when you turned approvals off. The approval
   shows the whole job in words, then every change it makes now. A job that only reads runs at once.
