@@ -10,6 +10,7 @@
   import { answers, app, ask, find, looking, openSide, setPaused, toast } from "../lib/store.svelte";
   import { flipTheme } from "../lib/theme.svelte";
   import type { FindGroup, FindResult, RoutineSummary } from "../lib/types";
+  import { plain } from "../places/actions";
   import Button from "./Button.svelte";
   import Slab from "./Slab.svelte";
 
@@ -102,7 +103,7 @@
         const name = names[at].text;
         let got: Named;
         try {
-          const r = await get<FindResult>(`/api/find?kinds=person&limit=3&q=${encodeURIComponent(name)}`);
+          const r = await get<FindResult>(`/api/find?kinds=person&limit=10&q=${encodeURIComponent(name)}`);
           got = who(name, (r.groups || []).filter((g) => g.kind === "person").flatMap((g) => g.items));
         } catch {
           got = { text: name, state: "failed", people: [] };
@@ -126,6 +127,12 @@
   const says = (n: Named) =>
     n.state === "one" ? "" : n.state === "looking" ? t("Looking…") : n.state === "none" ? t("Not found") : n.state === "failed" ? t("Could not be looked for")
       : tn(n.people.length, "{n} fits: choose", "{n} fit: choose who is meant");
+
+  /** about tells who was found for a name: by their own name too, when it is not the one pasted. */
+  function about(n: Named): string {
+    const p = n.state === "one" && n.people.find((x) => x.id === n.chosen);
+    return p ? [plain(p.title) !== plain(n.text) && p.title, p.detail, p.systems?.join(", ")].filter(Boolean).join(" · ") : "";
+  }
 
   function close() {
     box?.close();
@@ -191,7 +198,7 @@
             <div class="name" role="presentation">
               <span class="tiny"><Slab state={n.chosen ? "done" : n.state === "looking" ? "run" : n.state === "many" ? "wait" : "dim"} /></span>
               <span class="title">{n.text}</span>
-              <span class="detail">{n.state === "one" ? [n.people[0].detail, n.people[0].systems?.join(", ")].filter(Boolean).join(" · ") : ""}</span>
+              <span class="detail">{about(n)}</span>
               <span class="state">{says(n)}</span>
             </div>
             {#if n.state === "many"}

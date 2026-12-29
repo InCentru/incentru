@@ -9,7 +9,7 @@
   import { inClient, narrow } from "../lib/clients";
   import { t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
-  import { answers, app, ask, keep, learnRights, overview, refreshOverview, shownSystems, toast } from "../lib/store.svelte";
+  import { answers, app, ask, client, keep, learnRights, overview, refreshOverview, shownSystems, toast } from "../lib/store.svelte";
   import { manages, onServer, viewing } from "../lib/target.svelte";
   import type { Fix, Health, HealthItem, Overview } from "../lib/types";
   import ApprovalCard from "../parts/ApprovalCard.svelte";
@@ -61,18 +61,21 @@
     return () => document.removeEventListener("visibilitychange", back);
   });
   // The menu asks every few seconds how much waits: with another number, the lists are asked for at once.
-  let known: string | undefined;
+  let known: { changes: number; others?: number } | undefined;
   $effect(() => {
     const o = overview();
-    const now = o && `${o.approvals_pending}/${o.waiting}`;
-    if (known !== undefined && now !== undefined && now !== known) {
-      untrack(() => {
-        void loadChanges();
-        void load("findings", "/api/routine-findings");
-        void loadServers();
-      });
-    }
-    known = now ?? known;
+    if (!o) return;
+    const now = { changes: o.approvals_pending, others: o.waiting === undefined ? undefined : o.waiting - o.approvals_pending };
+    const was = known;
+    known = now;
+    if (!was || (was.changes === now.changes && was.others === now.others)) return;
+    untrack(() => {
+      void loadChanges();
+      void load("findings", "/api/routine-findings");
+      void loadServers();
+      // A change alone is no reason to look at the systems again.
+      if (was.others !== now.others && manages()) void load("health", "/api/health");
+    });
   });
 
   // The changes that wait on the servers this app is paired with, each decided on its own server.
@@ -193,7 +196,8 @@
 {/if}
 
 {#if loaded && !changes.length && !servers.length && !rest.length && !Object.keys(errors).length}
-  <p class="quiet">{t("Nothing waits for you. When an AI tool or a routine asks to change something, or something needs you, it shows here.")}</p>
+  {#if client()}<p class="quiet">{t("Nothing waits for you in the systems shown. The menu counts every client.")}</p>
+  {:else}<p class="quiet">{t("Nothing waits for you. When an AI tool or a routine asks to change something, or something needs you, it shows here.")}</p>{/if}
 {/if}
 
 <style>

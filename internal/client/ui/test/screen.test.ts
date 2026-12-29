@@ -139,6 +139,19 @@ test("a change asked for while the page is open shows by itself, and tests no sy
   expect(asked).not.toContain("GET /api/health");
 });
 
+test("a problem found while the page is open shows by itself", async () => {
+  const a = example();
+  const answers = { "/api/connections": a.connections, "/api/routine-findings": [], "/api/approvals": { changes: [] } };
+  client({ ...answers, "/api/overview": { ...a.overview, approvals_pending: 0, waiting: 0 }, "/api/health": { areas: [] } });
+  const page = await show(Waiting);
+  client({ ...answers, "/api/overview": { ...a.overview, approvals_pending: 0, waiting: 1 }, "/api/health": a.health });
+  await refreshOverview();
+  flushSync();
+  await new Promise((ok) => setTimeout(ok, 20));
+  flushSync();
+  expect(page.textContent).toContain("Helpdesk no longer accepts the sign-in.");
+});
+
 test("with no system, Tasks shows how to start", async () => {
   client({ "/api/overview": { ...example().overview, connections: 0, approvals_pending: 0 }, "/api/connections": [], "/api/health": { areas: [] }, "/api/index": { systems: [] }, "/api/activity": { today: { tools: [] } }, "/api/connectors": [], "/api/demo/start": {} });
   const page = await show();
