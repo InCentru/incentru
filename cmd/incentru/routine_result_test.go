@@ -115,3 +115,20 @@ func lastRunID(t *testing.T, env map[string]string) string {
 	}
 	return id
 }
+
+func TestApplyRefusesAScheduleWithoutARule(t *testing.T) {
+	env, directory := startIndexedDemo(t)
+	writeState(t, filepath.Join(directory, tasks.FilesDir), "empty.json", strings.Replace(emptyGroup, `"stop_if":[{"more_than":2,"of":"removed"}],`, "", 1))
+	routine := func(stop string) string {
+		return "routines:\n  - id: nightly-groups\n    name: Nightly groups\n    when: {schedule: {every: day, at: \"02:00\"}}\n    do: [{task: {id: \"own:empty\"" + stop + "}}]\n"
+	}
+	file := filepath.Join(directory, "routines.d", "nightly-groups.json")
+	code, out, errOut := runApplyTest(t, env, routine(""))
+	if _, err := os.Stat(file); code != 1 || !strings.Contains(errOut, "stop_if") || err == nil {
+		t.Fatalf("without a rule: %d %s%s", code, out, errOut)
+	}
+	code, out, errOut = runApplyTest(t, env, routine(", stop_if: [{more_than: 2, of: removed}]"))
+	if _, err := os.Stat(file); code != 0 || err != nil {
+		t.Fatalf("with a rule: %d %s%s", code, out, errOut)
+	}
+}

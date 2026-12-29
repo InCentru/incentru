@@ -34,7 +34,11 @@ type BrakeError struct{ Msg i18n.Msg }
 
 func (e *BrakeError) Error() string { return e.Msg.English() }
 
-// takesAway says a kind takes something away, which a change that can be of any kind may do.
+// hides says a change that can be of any kind may be one of this kind without being counted as one:
+// it counts as changed.
+func hides(kind string) bool { return kind != "" && kind != contract.KindChanged }
+
+// takesAway says a kind takes something away.
 func takesAway(kind string) bool {
 	return kind == contract.KindTurnedOff || kind == contract.KindRemoved
 }
@@ -70,7 +74,7 @@ func (p *Plan) overNumber(r contract.OwnStop, all Kinds) *Braked {
 		b.Unknown = true
 		return b
 	case n > most:
-	case takesAway(r.Of) && n+all.Unsure > most:
+	case hides(r.Of) && n+all.Unsure > most:
 		b.N, b.Unknown = n+all.Unsure, true
 		return b
 	default:
@@ -98,7 +102,7 @@ func (p *Plan) overShare(r contract.OwnStop) *Braked {
 		switch {
 		case over(n):
 			return b
-		case takesAway(r.Of) && over(n+t.Touched.Unsure):
+		case hides(r.Of) && over(n+t.Touched.Unsure):
 			b.N, b.Unknown = n+t.Touched.Unsure, true
 			return b
 		}

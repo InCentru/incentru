@@ -35,6 +35,8 @@ func TestTheKindOfChange(t *testing.T) {
 		{"execute", Action{InputSchema: sql}, in("statement", "DELETE FROM a"), KindRemoved, true},
 		{"execute", Action{InputSchema: sql}, in("statement", "update a set b=1"), KindChanged, true},
 		{"execute", Action{InputSchema: sql}, in("statement", "WITH x AS (SELECT 1) DELETE FROM a"), KindChanged, false},
+		{"execute", Action{InputSchema: sql}, in("statement", "DELETE FROM a;"), KindRemoved, true},
+		{"execute", Action{InputSchema: sql}, in("statement", "INSERT INTO a VALUES (1); DELETE FROM b"), KindChanged, false},
 		{"execute", Action{InputSchema: sql}, nil, KindChanged, false},
 	} {
 		if k, sure := c.a.Kind(c.key, c.input); k != c.want || sure != c.sure {

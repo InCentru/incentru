@@ -4763,7 +4763,7 @@
  },
  "What this task did the last time cannot be read, so the changed rows cannot be told.": "Nu se poate citi ce a făcut sarcina data trecută, așa că nu se pot afla rândurile schimbate.",
  "Nothing in %s is new or changed. %s": "Nimic din %s nu este nou sau modificat. %s",
- "%s gave nothing to look in, so everything would seem to be missing. Nothing was done.": "%s nu a dat nimic în care să se caute, așa că ar părea că lipsește totul. Nu s-a făcut nimic.",
+ "%s gave nothing to look in, so everything would seem to be missing.": "%s nu a dat nimic în care să se caute, așa că ar părea că lipsește totul.",
  "%s stopped before it changed anything. %s": "%s s-a oprit înainte să schimbe ceva. %s",
  "%s stopped before it changed anything: %s": "%s s-a oprit înainte să schimbe ceva: %s",
  "%s can take things away and nothing says when that is too much, so on a schedule it always asks. Add stop_if to the routine.": "%s poate elimina lucruri și nimic nu spune când e prea mult, așa că la rularea după program întreabă mereu. Adaugă stop_if în rutină.",

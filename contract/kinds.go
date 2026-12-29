@@ -61,7 +61,10 @@ func (a *Action) Kind(key string, input map[string]any) (kind string, sure bool)
 		return KindChanged, true
 	case a.takes("statement"):
 		s, _ := input["statement"].(string)
-		word := strings.TrimSpace(s)
+		word := strings.TrimRight(strings.TrimSpace(s), "; \t\r\n")
+		if strings.Contains(word, ";") {
+			return KindChanged, false // the first of several does not speak for the others
+		}
 		if i := strings.IndexFunc(word, func(r rune) bool { return (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') }); i >= 0 {
 			word = word[:i]
 		}

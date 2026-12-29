@@ -170,6 +170,16 @@ func TestANumberNobodyKnowsStops(t *testing.T) {
 	}
 }
 
+func TestAChangeOfAnyKindCountsForEveryRule(t *testing.T) {
+	zero := 0
+	p := &Plan{Systems: []*System{{Things: &Things{Read: 4, Kinds: Kinds{Changed: 1, Unsure: 1, Any: 1}, Touched: Kinds{Changed: 1, Unsure: 1, Any: 1}}}}}
+	for _, kind := range append([]string{""}, contract.ChangeKinds...) {
+		if p.brake([]contract.OwnStop{{MoreThan: &zero, Of: kind}}, nil) == nil {
+			t.Errorf("a rule about %q lets it go on", kind)
+		}
+	}
+}
+
 func mustModule(t *testing.T) *contract.Module {
 	t.Helper()
 	m, err := contract.Parse([]byte(strings.ReplaceAll(teamsModule, "PEOPLE", peopleOut)))

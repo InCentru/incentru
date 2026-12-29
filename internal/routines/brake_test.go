@@ -306,6 +306,18 @@ func TestAScheduleOfATaskThatTakesAwayNeedsARule(t *testing.T) {
 	if _, err := o.e.Save(ctx, nightly(id, false)); err != nil {
 		t.Errorf("the task's own rule is not enough: %v", err)
 	}
+	// An empty list in the routine leaves the task its own rules.
+	none := nightly(id, false)
+	none.ID, none.Do[0].Task.StopIf = "none", []contract.OwnStop{}
+	if err := o.e.Add(ctx, none, true); err != nil {
+		t.Fatal(err)
+	}
+	o.set1(10, 20)
+	o.tick()
+	o.night()
+	if r := o.last(); r.State != StateWaiting || o.on() != 20 || !strings.Contains(said(r), "At most 3 are allowed.") {
+		t.Fatalf("with an empty list: %s, %d accounts: %s", r.State, o.on(), said(r))
+	}
 }
 
 func TestALongCheckHoldsUpNoOtherRoutine(t *testing.T) {

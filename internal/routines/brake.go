@@ -31,8 +31,12 @@ func (e *Engine) unbraked(ctx context.Context, d contract.DoTask) []string {
 	if len(rules) == 0 && t.Own != nil {
 		rules = t.Own.StopIf
 	}
+	lists := t.HasBlock()
 	return slices.DeleteFunc(t.TakesAway(), func(kind string) bool {
-		return slices.ContainsFunc(rules, func(r contract.OwnStop) bool { return r.Of == "" || r.Of == kind })
+		return slices.ContainsFunc(rules, func(r contract.OwnStop) bool {
+			// A share is one of a list the task goes through with several steps: without one it never stops.
+			return (r.MoreThan != nil || lists) && (r.Of == "" || r.Of == kind)
+		})
 	})
 }
 

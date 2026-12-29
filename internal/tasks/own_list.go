@@ -361,7 +361,7 @@ func (s *System) lookUp(sc scope, items rowSet, put func(rowOf) error) error {
 		if src := sc.source(l.In.Step); src != nil {
 			title = i18n.M(src.StageTitle)
 		}
-		return whyNot(i18n.F("%s gave nothing to look in, so everything would seem to be missing. Nothing was done.", title))
+		return whyNot(i18n.F("%s gave nothing to look in, so everything would seem to be missing.", title))
 	}
 	found := map[string]int{}
 	if err := eachRow(in, func(i int, y rowOf) error {

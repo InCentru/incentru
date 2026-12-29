@@ -589,7 +589,10 @@ func (e *Engine) start(ctx context.Context, r contract.Routine, run *Run, p *tas
 // request is the task request a routine's task makes: its inputs worked out, and the systems
 // it runs on.
 func (e *Engine) request(ctx context.Context, r contract.Routine, d contract.DoTask, vars map[string]any) (tasks.Request, error) {
-	req := tasks.Request{Inputs: map[string]any{}, Steps: d.Steps, StopIf: d.StopIf}
+	req := tasks.Request{Inputs: map[string]any{}, Steps: d.Steps}
+	if len(d.StopIf) > 0 {
+		req.StopIf = d.StopIf // an empty list leaves the task its own rules
+	}
 	scope := withScope(vars)
 	for _, k := range sortedKeys(d.Input) {
 		v, err := connector.EvalTask(d.Input[k], scope)
