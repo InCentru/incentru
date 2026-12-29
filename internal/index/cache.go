@@ -13,27 +13,57 @@ import (
 	"sync"
 )
 
-// Cache keeps a Searcher for the snapshots as they are on disk, and builds it again only when
+// Cache keeps the Searchers for the snapshots as they are on disk, and builds one again only when
 // a snapshot or a decision changed.
 type Cache struct {
 	Store *Store
 
-	mu  sync.Mutex
+	mu sync.Mutex
+	// kept are the latest searchers, the last used one last: people who may see different things
+	// get different ones.
+	kept []keptSearcher
+}
+
+type keptSearcher struct {
 	key string
 	s   *Searcher
 }
 
+// maxKept is how many searchers a Cache keeps.
+const maxKept = 4
+
+// Kinds are the lists of a connection's index entries somebody may see, by KindKey; nil is all.
+type Kinds map[string]bool
+
+// KindKey names an index entry in Kinds, and MembersKey the list of a group's members.
+func KindKey(kind, label string) string { return kind + "\x00" + label }
+
+// MembersKey is the key in Kinds of the members of the groups of a connection.
+const MembersKey = "members"
+
 // Searcher returns the searcher over the snapshots of the connections only allows; nil only
 // allows every one.
 func (c *Cache) Searcher(only func(conn string) bool) (*Searcher, error) {
+	return c.SearcherOf(func(conn string) (Kinds, bool) { return nil, only == nil || only(conn) })
+}
+
+// SearcherOf returns the searcher over what sees allows: for a connection, whether it is there at
+// all and which kinds of its things.
+func (c *Cache) SearcherOf(sees func(conn string) (Kinds, bool)) (*Searcher, error) {
 	stamps := c.Store.Stamps()
 	ids := slices.Sorted(maps.Keys(stamps))
 	var b strings.Builder
 	var use []string
+	kinds := map[string]Kinds{}
 	for _, id := range ids {
-		if only == nil || only(id) {
+		if k, ok := sees(id); ok {
 			use = append(use, id)
-			fmt.Fprintf(&b, "%s@%d;", id, stamps[id].UnixNano())
+			kinds[id] = k
+			fmt.Fprintf(&b, "%s@%d", id, stamps[id].UnixNano())
+			if k != nil {
+				fmt.Fprintf(&b, "%q", slices.Sorted(maps.Keys(k)))
+			}
+			b.WriteByte(';')
 		}
 	}
 	if info, err := os.Stat(filepath.Join(c.Store.dir(), linksFile)); err == nil {
@@ -42,8 +72,10 @@ func (c *Cache) Searcher(only func(conn string) bool) (*Searcher, error) {
 	key := b.String()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.s != nil && c.key == key {
-		return c.s, nil
+	if i := slices.IndexFunc(c.kept, func(k keptSearcher) bool { return k.key == key }); i >= 0 {
+		k := c.kept[i]
+		c.kept = append(slices.Delete(c.kept, i, i+1), k)
+		return k.s, nil
 	}
 	var snaps []*Snapshot
 	for _, id := range use {
@@ -51,12 +83,43 @@ func (c *Cache) Searcher(only func(conn string) bool) (*Searcher, error) {
 		if err != nil || s == nil {
 			continue // sealed under another key, or gone since: left out
 		}
-		snaps = append(snaps, s)
+		snaps = append(snaps, s.only(kinds[id]))
 	}
 	decisions, err := c.Store.Decisions()
 	if err != nil {
 		decisions = nil
 	}
-	c.key, c.s = key, NewSearcher(snaps, decisions)
-	return c.s, nil
+	s := NewSearcher(snaps, decisions)
+	c.kept = append(c.kept, keptSearcher{key: key, s: s})
+	if len(c.kept) > maxKept {
+		c.kept = slices.Delete(c.kept, 0, 1)
+	}
+	return s, nil
+}
+
+// only is the snapshot with the kinds of things somebody may see; it changes s, which nobody else
+// has yet.
+func (s *Snapshot) only(kinds Kinds) *Snapshot {
+	if kinds == nil {
+		return s
+	}
+	sees := func(kind, entry string) bool { return kinds[KindKey(kind, s.EntryLabel(kind, entry))] }
+	people, groups := sees("person", ""), sees("group", "")
+	if !people {
+		s.Accounts = nil
+	}
+	if !groups {
+		s.Groups = nil
+		for i := range s.Accounts {
+			s.Accounts[i].Groups = nil
+		}
+	}
+	if !kinds[MembersKey] {
+		for i := range s.Groups {
+			s.Groups[i].Members = nil
+		}
+	}
+	s.Records = slices.DeleteFunc(s.Records, func(r Record) bool { return !sees(r.Kind, r.Entry) })
+	s.Entries = slices.DeleteFunc(s.Entries, func(e SnapshotEntry) bool { return !kinds[KindKey(e.Kind, e.Label)] })
+	return s
 }

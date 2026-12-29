@@ -52,10 +52,10 @@ type hand struct {
 	why  *i18n.Msg
 }
 
-func (e *Engine) handOf(r *Run) *hand {
+func (e *Engine) handOf(ctx context.Context, r *Run) *hand {
 	g := &hand{e: e, root: r, saved: e.cfg.Now(), conns: map[string]Conn{}}
 	if r.Plan.HasBlock() {
-		cs, _ := e.conns()
+		cs, _ := e.conns(ctx)
 		for _, c := range cs {
 			g.conns[c.Name] = c
 		}
@@ -153,6 +153,11 @@ func (e *Engine) runBlock(ctx context.Context, g *hand, r *Run, s *System) (paus
 			continue
 		}
 		sem <- struct{}{}
+		if why := e.ruledOut(ctx, g.root.Plan); why != nil { // the plan of one thing has no uses
+			g.mu.Lock()
+			g.halt, g.why = true, why
+			g.mu.Unlock()
+		}
 		if g.stopping() || !c.wait(ctx) {
 			<-sem
 			break
@@ -208,11 +213,11 @@ func (e *Engine) runBlock(ctx context.Context, g *hand, r *Run, s *System) (paus
 // changes is known before the run starts.
 func (e *Engine) planBlockNow(ctx context.Context, r *Run, s *System, sc scope) *i18n.Msg {
 	gone := note(i18n.F("The task changed since it was planned."))
-	cs, err := e.conns()
+	cs, err := e.conns(ctx)
 	if err != nil {
 		return note(i18n.V(err.Error()))
 	}
-	d, err := e.find(r.Plan.Task, cs)
+	d, err := e.find(ctx, r.Plan.Task, cs)
 	if err != nil {
 		return gone
 	}
@@ -224,7 +229,7 @@ func (e *Engine) planBlockNow(ctx context.Context, r *Run, s *System, sc scope) 
 	if st.Block == nil || st.changes() || !sameJSON(st.Each, &s.Each.OwnEach) || !slices.Equal(st.on(), s.Each.On) {
 		return gone
 	}
-	if err := e.planBlock(ctx, r.Plan, d, st, s, sc, e.searcher(), e.cfg.Now()); err != nil {
+	if err := e.planBlock(ctx, r.Plan, d, st, s, sc, e.searcher(ctx), e.cfg.Now()); err != nil {
 		return note(i18n.V(err.Error()))
 	}
 	if s.Later {
@@ -532,6 +537,8 @@ func (e *Engine) GoOn(ctx context.Context, id string) (*Run, error) {
 		err = ErrNotPaused
 	case e.cfg.Now().Sub(r.Started) > GoOnFor:
 		err = ErrGoOnOver
+	default:
+		err = e.mayStart(e.as(ctx, r), r.Plan, r.By.OK, r.By)
 	}
 	unhold := func() {}
 	if err == nil {
@@ -566,9 +573,9 @@ func (e *Engine) goOnIfGone(ctx context.Context, id string) bool {
 	switch {
 	case err != nil || r.State != RunRunning && r.State != RunUndoing:
 	case r.State == RunUndoing:
-		e.undoCut(r)
+		e.undoCut(ctx, r)
 	case r.midChange():
-		e.endBlocks(r)
+		e.endBlocks(ctx, r)
 		e.stopped(r)
 	case r.Plan.BySeen:
 		// Only the AI tool's session knows what it may see of the values.
@@ -590,8 +597,8 @@ func (e *Engine) goOnIfGone(ctx context.Context, id string) bool {
 }
 
 // endBlocks marks the things of the run that will not run any more.
-func (e *Engine) endBlocks(r *Run) {
-	g := e.handOf(r)
+func (e *Engine) endBlocks(ctx context.Context, r *Run) {
+	g := e.handOf(ctx, r)
 	for _, s := range r.Plan.Systems {
 		if s.isBlock() && s.Next == 0 {
 			e.leaveThings(g, s)
@@ -602,8 +609,8 @@ func (e *Engine) endBlocks(r *Run) {
 }
 
 // endPaused ends a paused run: what did not run yet will not.
-func (e *Engine) endPaused(r *Run) error {
-	e.endBlocks(r)
+func (e *Engine) endPaused(ctx context.Context, r *Run) error {
+	e.endBlocks(ctx, r)
 	for _, s := range r.Plan.Systems {
 		for _, st := range s.Steps[min(s.Next, len(s.Steps)):] {
 			e.skip(st)

@@ -176,7 +176,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		if len(positional) != 1 {
 			return complain(stderr, 2, "name the file: incentru tasks check <file>")
 		}
-		return tasksCheck(e, positional[0], stdout, stderr)
+		return tasksCheck(ctx, e, positional[0], stdout, stderr)
 	case "list":
 		if *actions {
 			return actionsList(ctx, e, systems.last(), *asJSON, stdout, stderr)
@@ -313,7 +313,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		if !ok {
 			return 2
 		}
-		r, err := e.Cancel(id)
+		r, err := e.Cancel(ctx, id)
 		if err != nil {
 			return complain(stderr, 1, "%v", err)
 		}
@@ -429,7 +429,7 @@ func tasksList(ctx context.Context, e *tasks.Engine, system string, asJSON bool,
 
 // tasksCheck says what is wrong with a task written as a file. Without any system here, only
 // the file itself is checked.
-func tasksCheck(e *tasks.Engine, path string, stdout, stderr io.Writer) int {
+func tasksCheck(ctx context.Context, e *tasks.Engine, path string, stdout, stderr io.Writer) int {
 	t, err := tasks.ReadOwnFile(path)
 	if err != nil {
 		return complain(stderr, 1, "%s: %v", path, err)
@@ -437,7 +437,7 @@ func tasksCheck(e *tasks.Engine, path string, stdout, stderr io.Writer) int {
 	if id := strings.TrimSuffix(filepath.Base(path), ".json"); !tasks.ValidOwnID(id) || filepath.Ext(path) != ".json" {
 		return complain(stderr, 1, "%s: name the file <id>.json, the id in lower-case letters, digits, - and _", path)
 	}
-	conns, err := e.Conns()
+	conns, err := e.Conns(ctx)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
@@ -445,7 +445,7 @@ func tasksCheck(e *tasks.Engine, path string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "%s: the file is right. No system is set up here, so what its steps run was not checked.\n", path)
 		return 0
 	}
-	d, err := e.OwnDef(t)
+	d, err := e.OwnDef(ctx, t)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}

@@ -36,7 +36,7 @@ func (e *Engine) StartUndo(ctx context.Context, id string, what UndoWhat) (*Run,
 	if !e.claim(id) {
 		return nil, ErrRunning
 	}
-	r, unhold, err := e.readyUndo(id, what)
+	r, unhold, err := e.readyUndo(ctx, id, what)
 	if err != nil {
 		e.release(id)
 		return nil, err
@@ -54,7 +54,7 @@ func (e *Engine) StartUndo(ctx context.Context, id string, what UndoWhat) (*Run,
 	return e.Get(id)
 }
 
-func (e *Engine) readyUndo(id string, what UndoWhat) (*Run, func(), error) {
+func (e *Engine) readyUndo(ctx context.Context, id string, what UndoWhat) (*Run, func(), error) {
 	r, done, err := e.pending(id)
 	if errors.Is(err, ErrBusy) {
 		err = ErrRunning
@@ -91,7 +91,7 @@ func (e *Engine) readyUndo(id string, what UndoWhat) (*Run, func(), error) {
 	}
 	switch r.State {
 	case RunPaused:
-		err = e.endPaused(r)
+		err = e.endPaused(ctx, r)
 	case RunWaiting:
 		e.cancelWaiting(r)
 		r.State, r.Finished = RunCancelled, e.cfg.Now()
@@ -109,7 +109,7 @@ func (e *Engine) readyUndo(id string, what UndoWhat) (*Run, func(), error) {
 }
 
 func (e *Engine) undoAll(ctx context.Context, r *Run, what UndoWhat) {
-	g := e.handOf(r)
+	g := e.handOf(ctx, r)
 	e.undoSystems(ctx, g, r, what)
 	left, undone := false, false
 	for _, s := range r.Plan.Systems {
@@ -241,8 +241,8 @@ func (e *Engine) undoThing(ctx context.Context, g *hand, s *System, line Thing) 
 
 // undoCut ends an undo whose process stopped. A thing whose undo had begun is for the person to
 // check: nobody can tell how far it got.
-func (e *Engine) undoCut(r *Run) {
-	g := e.handOf(r)
+func (e *Engine) undoCut(ctx context.Context, r *Run) {
+	g := e.handOf(ctx, r)
 	for _, s := range r.Plan.Blocks() {
 		all, err := e.cfg.Store.loadIndex(s.Things.ID)
 		if err != nil {

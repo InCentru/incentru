@@ -185,7 +185,7 @@ func TestAJobAnAIToolWroteIsSavedAndRunsWithoutIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	conns, err := e.Conns()
+	conns, err := e.Conns(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

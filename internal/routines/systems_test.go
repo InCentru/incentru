@@ -61,11 +61,11 @@ func TestARoutineLeavesOutTheSystemsTurnedOff(t *testing.T) {
 			if c.id == ready {
 				d.Input = map[string]string{"message": "'Hello'"}
 			}
-			r, err := w.e.Save(contract.Routine{Name: c.name, When: contract.When{Schedule: &contract.Schedule{Every: "day", At: "08:00"}}, Do: []contract.Do{{Task: &d}}})
+			r, err := w.e.Save(t.Context(), contract.Routine{Name: c.name, When: contract.When{Schedule: &contract.Schedule{Every: "day", At: "08:00"}}, Do: []contract.Do{{Task: &d}}})
 			if err != nil {
 				t.Fatal(err)
 			}
-			req, err := w.e.request(r, *r.Do[0].Task, map[string]any{})
+			req, err := w.e.request(t.Context(), r, *r.Do[0].Task, map[string]any{})
 			if err != nil {
 				t.Fatal(err)
 			}

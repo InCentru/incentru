@@ -23,6 +23,7 @@ import (
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/mcp"
 	"github.com/InCentru/incentru/internal/reveal"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -441,10 +442,13 @@ func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool, r
 		return client.ApprovalDetail{}, errNoChange
 	}
 	app, appKey := appBy(ctx)
-	c, err := st.DecideAs(id, approve, reason, approval.Decider{App: app, AppKey: appKey})
+	c, err := st.DecideAs(id, approve, reason, approval.Decider{App: app, AppKey: appKey,
+		Person: rules.From(ctx).Person, Rules: o.rulesInForce()})
 	switch {
 	case errors.Is(err, approval.ErrNotFound):
 		return client.ApprovalDetail{}, errNoChange
+	case errors.Is(err, approval.ErrNotYours):
+		return client.ApprovalDetail{}, client.Problemf(http.StatusForbidden, "Somebody else decides on this change.")
 	case errors.Is(err, approval.ErrDecided):
 		return client.ApprovalDetail{}, client.Problemf(http.StatusConflict, "This change was already decided.")
 	case errors.Is(err, approval.ErrExpired):
@@ -461,6 +465,11 @@ func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool, r
 		Change: true, OK: true, Approval: state, ApprovalID: c.ID, App: app, AppKey: appKey})
 	if c.Routine != "" {
 		o.kickRoutines()
+	}
+	if c.Run != "" {
+		if err := o.taskDecided(ctx, st, c); err != nil {
+			return client.ApprovalDetail{}, err
+		}
 	}
 	d := approvalDetail(o.previewIn(ctx, inForce)(c), inForce, i18n.From(ctx))
 	return d, nil

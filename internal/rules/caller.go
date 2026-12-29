@@ -11,10 +11,13 @@ import (
 // Caller is who asks for something. The zero Caller is nobody.
 type Caller struct {
 	// Person is the id of a person of the rules document, or "".
-	Person string
+	Person string `json:"person,omitempty"`
 	// Itself is incentru's own work, such as refreshing the index: it reads every system and
 	// changes none.
-	Itself bool
+	Itself bool `json:"itself,omitempty"`
+	// Machine is a command somebody typed on the machine. Whoever has its files has the machine,
+	// so the rules don't narrow it.
+	Machine bool `json:"machine,omitempty"`
 }
 
 type (
@@ -32,6 +35,14 @@ func As(ctx context.Context, person string) context.Context {
 // nobody without asking the rules again.
 func Itself(ctx context.Context) context.Context {
 	return context.WithValue(ctx, callerKey{}, Caller{Itself: true})
+}
+
+// OnMachine returns ctx for a command somebody typed on the machine.
+func OnMachine(ctx context.Context) context.Context { return For(ctx, Caller{Machine: true}) }
+
+// For returns ctx for work c asked for, such as a run that goes on later.
+func For(ctx context.Context, c Caller) context.Context {
+	return context.WithValue(ctx, callerKey{}, c)
 }
 
 // From returns who asks in ctx: nobody when ctx doesn't say.

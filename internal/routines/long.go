@@ -17,10 +17,10 @@ import (
 const longOver = 10
 
 // long says whether the routine's run looks over many systems or reports to many clients.
-func (e *Engine) long(r contract.Routine) bool {
+func (e *Engine) long(ctx context.Context, r contract.Routine) bool {
 	for _, d := range r.Do {
 		switch {
-		case d.CheckUp != nil && len(e.toCheckUp(*d.CheckUp)) > longOver:
+		case d.CheckUp != nil && len(e.toCheckUp(ctx, *d.CheckUp)) > longOver:
 			return true
 		case d.Reports != nil:
 			n := len(d.Reports.Clients)

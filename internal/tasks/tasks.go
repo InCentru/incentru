@@ -41,6 +41,7 @@ import (
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/rules"
 )
 
 // Conn is a connection a task can use, with its connector.
@@ -71,7 +72,10 @@ type Config struct {
 	// Activity, when set, is told of every call a task makes.
 	Activity func(activity.Entry)
 	// Index, when set, returns the index's searcher, which binds people and records.
-	Index func() (*index.Searcher, error)
+	Index func(context.Context) (*index.Searcher, error)
+	// Rules, when set, says who may do what: the engine shows and runs only what the rules in force
+	// allow to the caller in a context (package rules).
+	Rules *rules.Source
 	// Events, when set, returns the changes the index noticed from from on and before to,
 	// incentru's own included: a report's People section counts them.
 	Events func(from, to time.Time) []index.Event
@@ -213,13 +217,17 @@ func (d Def) Module() *contract.Module {
 	return d.Parts[0].Conn.Module()
 }
 
-func (e *Engine) conns() ([]Conn, error) {
+func (e *Engine) conns(ctx context.Context) ([]Conn, error) {
 	if e.cfg.Conns == nil {
 		return nil, nil
 	}
 	cs, err := e.cfg.Conns()
 	if err != nil {
 		return nil, err
+	}
+	if set := e.cfg.Rules.Current(); set != nil {
+		who, now := rules.From(ctx), e.cfg.Now()
+		cs = slices.DeleteFunc(cs, func(c Conn) bool { return !set.Sees(who, c.ID, now) })
 	}
 	sort.Slice(cs, func(i, j int) bool { return cs[i].Name < cs[j].Name })
 	return cs, nil
@@ -229,13 +237,13 @@ func (e *Engine) conns() ([]Conn, error) {
 // have a task for, then the other module tasks that run on several connections at once, then each
 // module task with steps on each connection, then the tasks people made.
 func (e *Engine) List(ctx context.Context) ([]Def, error) {
-	cs, err := e.conns()
+	cs, err := e.conns(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var out []Def
 	for _, r := range contract.Recipes() {
-		if d, ok := e.recipe(r, cs); ok {
+		if d, ok := e.recipe(ctx, r, cs); ok {
 			out = append(out, d)
 		}
 	}
@@ -258,15 +266,45 @@ func (e *Engine) List(ctx context.Context) ([]Def, error) {
 			}
 		}
 	}
+	open := out[:0]
+	for _, d := range out {
+		if e.onlyOpen(ctx, &d) {
+			open = append(open, d)
+		}
+	}
+	out = open
 	for _, f := range e.cfg.Own.List() {
-		out = append(out, e.ownFileDef(f, cs))
+		d := e.ownFileDef(ctx, f, cs)
+		if e.hides(ctx, d, cs) {
+			continue
+		}
+		if us := usesOf(d, Request{}); d.Problem == nil {
+			if _, refused, _ := e.allowed(ctx, us); refused != nil {
+				d.Problem = &refusal(refused).Msg
+			}
+		}
+		out = append(out, d)
 	}
 	return out, nil
 }
 
-// Def returns the task with the id.
+// Def returns the task with the id. A task the rules don't allow is not found, like one that
+// doesn't exist.
 func (e *Engine) Def(ctx context.Context, id string) (Def, error) {
-	cs, err := e.conns()
+	d, err := e.def(ctx, id)
+	if err == nil && (d.Own == nil && !e.onlyOpen(ctx, &d) || e.hides(ctx, d, e.visible(ctx))) {
+		return Def{}, fmt.Errorf("task %q: %w", id, ErrNotFound)
+	}
+	return d, err
+}
+
+func (e *Engine) visible(ctx context.Context) []Conn {
+	cs, _ := e.conns(ctx)
+	return cs
+}
+
+func (e *Engine) def(ctx context.Context, id string) (Def, error) {
+	cs, err := e.conns(ctx)
 	if err != nil {
 		return Def{}, err
 	}
@@ -275,26 +313,26 @@ func (e *Engine) Def(ctx context.Context, id string) (Def, error) {
 		if err != nil {
 			return Def{}, err
 		}
-		return e.ownFileDef(f, cs), nil
+		return e.ownFileDef(ctx, f, cs), nil
 	}
 	if w, ok := strings.CutPrefix(id, PrefixWritten); ok && e.cfg.Written != nil {
 		x, err := e.cfg.Written.Get(w)
 		if err != nil {
 			return Def{}, err
 		}
-		d, err := e.OwnDef(x.Task)
+		d, err := e.OwnDef(ctx, x.Task)
 		d.ID, d.Written = id, &x
 		return d, err
 	}
-	return e.find(id, cs)
+	return e.find(ctx, id, cs)
 }
 
 // find is the recipe, task or action with the id, on the connections cs.
-func (e *Engine) find(id string, cs []Conn) (Def, error) {
+func (e *Engine) find(ctx context.Context, id string, cs []Conn) (Def, error) {
 	switch {
 	case strings.HasPrefix(id, PrefixRecipe):
 		if r := contract.Recipe(strings.TrimPrefix(id, PrefixRecipe)); r != nil {
-			if d, ok := e.recipe(*r, cs); ok {
+			if d, ok := e.recipe(ctx, *r, cs); ok {
 				return d, nil
 			}
 		}
@@ -330,12 +368,12 @@ func (e *Engine) find(id string, cs []Conn) (Def, error) {
 }
 
 // recipe is the recipe on the connections cs, and whether it is of use here.
-func (e *Engine) recipe(r contract.Task, cs []Conn) (Def, bool) {
+func (e *Engine) recipe(ctx context.Context, r contract.Task, cs []Conn) (Def, bool) {
 	d := recipeDef(r, cs)
 	if isAdmins(d) {
-		d.Parts = e.adminParts(cs)
+		d.Parts = e.adminParts(ctx, cs)
 	}
-	return d, len(d.Parts) > 0 || e.peopleReport(r, nil)
+	return d, len(d.Parts) > 0 || e.peopleReport(ctx, r, nil)
 }
 
 func recipeDef(r contract.Task, cs []Conn) Def {
@@ -463,4 +501,11 @@ func withActionDefaults(inputs []contract.TaskInput, parts []Part) []contract.Ta
 		}
 	}
 	return out
+}
+
+// WithRules returns an engine like e, with nothing running, that keeps to the rules of in.
+func (e *Engine) WithRules(in *rules.Source) *Engine {
+	cfg := e.cfg
+	cfg.Rules = in
+	return New(cfg)
 }

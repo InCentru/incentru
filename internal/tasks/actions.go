@@ -58,7 +58,7 @@ type Pick struct {
 // Actions lists what a person can do on each connection, or on system when it is not "", in the
 // order of the connections and of the actions' titles.
 func (e *Engine) Actions(ctx context.Context, system string) ([]ActionInfo, error) {
-	cs, err := e.conns()
+	cs, err := e.conns(ctx)
 	if err != nil {
 		return nil, err
 	}

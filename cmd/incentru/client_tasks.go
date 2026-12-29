@@ -17,11 +17,13 @@ import (
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/aitools"
+	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/desktop"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -57,7 +59,7 @@ func (o *nodeOps) taskFinished(r *tasks.Run) {
 	if !o.inBackground {
 		return
 	}
-	ctx := context.Background()
+	ctx := rules.For(context.Background(), r.By.Who)
 	_ = desktop.Notify(o.taskTitle(ctx, r.Plan), finishedText(ctx, r), "")
 }
 
@@ -121,6 +123,10 @@ func taskProblem(ctx context.Context, err error) error {
 		return client.Problemf(http.StatusConflict, "This task has already run.")
 	case errors.Is(err, tasks.ErrRunning):
 		return client.Problemf(http.StatusConflict, "This task is still running. Wait until it is done.")
+	}
+	var ruled *tasks.RulesError
+	if errors.As(err, &ruled) {
+		return client.Problemf(http.StatusForbidden, "%s", ruled.Msg.In(i18n.From(ctx), nil))
 	}
 	var problem *tasks.ProblemError
 	if errors.As(err, &problem) {
@@ -779,7 +785,7 @@ func (o *nodeOps) welcome(ctx context.Context, e *tasks.Engine, r *tasks.Run) *c
 		parts = append(parts, i18n.Tc(ctx, "You get your first password in person or by phone. Choose your own when you first sign in."))
 	}
 	w := &client.TaskWelcome{Subject: i18n.Tc(ctx, "Welcome, %s", p.FirstName), Text: strings.Join(parts, "\n\n")}
-	if conns, err := e.Conns(); err == nil {
+	if conns, err := e.Conns(ctx); err == nil {
 		for _, c := range conns {
 			m := c.Module()
 			if m != nil && m.SendsMail(c.Config) {
@@ -842,11 +848,86 @@ func (o *nodeOps) RunTask(ctx context.Context, plan string, at time.Time) (clien
 	}
 	by := tasks.By{Tool: activity.ClientTool}
 	by.App, by.AppKey = appBy(ctx) // read before runCtx, which may not carry the request's values
-	r, err := e.Start(o.runCtx(ctx), plan, by, at)
+	who := rules.From(ctx)
+	rctx := rules.For(o.runCtx(ctx), who)
+	if who.Person != "" {
+		by.OK = []string{who.Person} // their click is the OK they may give themselves
+	}
+	r, err := e.Start(rctx, plan, by, at)
+	var needs *tasks.NeedsOKError
+	if errors.As(err, &needs) {
+		r, err = o.askForTask(ctx, rctx, e, plan, by, at, needs.Needs)
+	}
 	if err != nil {
 		return client.TaskRun{}, taskProblem(ctx, err)
 	}
 	return o.runView(ctx, r), nil
+}
+
+// taskSession is the session of the changes that tasks started in the app wait with. It has the shape
+// of an approval session id.
+const taskSession = "apptasks"
+
+// askForTask keeps the plan as a run that waits for the OKs in needs, and asks for them.
+func (o *nodeOps) askForTask(ctx, rctx context.Context, e *tasks.Engine, plan string, by tasks.By, at time.Time, needs []rules.Need) (*tasks.Run, error) {
+	st, _, err := o.approvals()
+	if err != nil {
+		return nil, err
+	}
+	if st == nil {
+		return nil, client.Problemf(http.StatusConflict, "This task needs somebody else's OK, and this computer can't keep it until then.")
+	}
+	r, err := e.Ask(rctx, plan, by, at, time.Now().Add(approval.OthersExpiry))
+	if err != nil {
+		return nil, err
+	}
+	title := i18n.M(r.Plan.Title)
+	summary := i18n.F("%s: %s", title, r.Plan.SummaryMsg())
+	c := approval.Change{Session: taskSession, Tool: activity.ClientTool, Task: r.Plan.Title, Run: r.ID,
+		Asker: rules.From(ctx).Person, Needs: approval.NeedsOf(needs), Preview: &approval.Preview{Summary: summary.English(), SummaryMsg: &summary}}
+	r.Plan.Describe(&c)
+	if _, err := st.Add(c); err != nil {
+		_ = e.Reject(rctx, r.ID)
+		return nil, err
+	}
+	return r, nil
+}
+
+// taskDecided goes on with the task that waited for the change c, or ends it.
+func (o *nodeOps) taskDecided(ctx context.Context, st *approval.Store, c approval.Change) error {
+	e, err := o.taskEngine()
+	if err != nil {
+		return err
+	}
+	switch c.State {
+	case approval.Rejected:
+		err = e.Reject(ctx, c.Run)
+	case approval.Approved:
+		if _, err := st.Use(c.Session, c.ID); err != nil {
+			return err
+		}
+		if err = e.Allow(c.Run, c.OKs()); err == nil {
+			err = e.Due(o.runCtx(ctx))
+		}
+	}
+	if errors.Is(err, tasks.ErrNotAsked) || errors.Is(err, tasks.ErrNotFound) {
+		return client.Problemf(http.StatusConflict, "This task no longer waits for an OK.")
+	}
+	return err
+}
+
+// dropAsked takes back the question for the run id, which somebody cancelled.
+func (o *nodeOps) dropAsked(ctx context.Context, id string) {
+	st, _, err := o.approvals()
+	if err != nil || st == nil {
+		return
+	}
+	cs, _ := st.List()
+	for _, c := range cs {
+		if c.Run == id && c.State == approval.Pending {
+			_, _ = st.DecideAs(c.ID, false, "", approval.Decider{Person: c.Asker, Rules: o.rulesInForce()})
+		}
+	}
 }
 
 func (o *nodeOps) TaskRuns(ctx context.Context) ([]client.TaskRun, error) {
@@ -920,9 +1001,10 @@ func (o *nodeOps) CancelTaskRun(ctx context.Context, id string) (client.TaskRun,
 	if err != nil {
 		return client.TaskRun{}, err
 	}
-	r, err := e.Cancel(id)
+	r, err := e.Cancel(ctx, id)
 	if err != nil {
 		return client.TaskRun{}, taskProblem(ctx, err)
 	}
+	o.dropAsked(ctx, id)
 	return o.runView(ctx, r), nil
 }

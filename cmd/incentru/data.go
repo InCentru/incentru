@@ -395,7 +395,7 @@ func applySetup(ctx context.Context, dir string, p setupPayload, preview, routin
 	}
 	// Last, when all they work with is here.
 	for _, r := range addRoutines {
-		if err := engine.Add(withClients(r.Routine, clientIDs), r.On && routinesOn); err != nil && !errors.Is(err, routines.ErrHere) {
+		if err := engine.Add(ctx, withClients(r.Routine, clientIDs), r.On && routinesOn); err != nil && !errors.Is(err, routines.ErrHere) {
 			return client.ImportResult{}, err
 		}
 	}

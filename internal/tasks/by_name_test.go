@@ -48,7 +48,7 @@ func tracker(t *testing.T) *Engine {
 	s := index.NewSearcher([]*index.Snapshot{snap}, nil)
 	conn := Conn{Connection: local.Connection{ID: "c1", Name: "tracker", Connector: "tracker"}, C: fakeConn{m}}
 	return New(Config{Conns: func() ([]Conn, error) { return []Conn{conn}, nil }, Run: (&fake{}).run,
-		Index: func() (*index.Searcher, error) { return s, nil }})
+		Index: func(context.Context) (*index.Searcher, error) { return s, nil }})
 }
 
 func TestAPickedThingIsSentByItsNameOrNumber(t *testing.T) {
@@ -97,7 +97,7 @@ func TestANumberInAFileIsNotAnID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, _ := e.cfg.Index()
+	s, _ := e.cfg.Index(t.Context())
 	for _, c := range []struct{ input, cell, want string }{
 		{"issue", "7", "12"},
 		{"issue", "slow page", "7"},

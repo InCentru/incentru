@@ -17,6 +17,7 @@ import (
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/fileutil"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/secrets"
 )
 
@@ -54,6 +55,9 @@ func ValidID(id string) bool { return idPattern.MatchString(id) }
 type state struct {
 	// Off says the person turned the routine off.
 	Off bool `json:"off,omitempty"`
+	// Owner is who saved the routine last or turned it on. Under rules about who may do what, it runs
+	// as this person.
+	Owner rules.Caller `json:"owner,omitzero"`
 	// Since is when the routine was turned on: changes before it do not start it.
 	Since time.Time `json:"since,omitzero"`
 	// Next is when a scheduled routine runs next, or a found routine checks next.

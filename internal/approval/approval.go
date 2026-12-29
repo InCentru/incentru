@@ -30,12 +30,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/rules"
 
 	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/secrets"
@@ -43,6 +45,9 @@ import (
 
 // Dir is the directory under the state directory that holds the changes.
 const Dir = "approvals"
+
+// OthersExpiry is how long a change waits that somebody else than its asker has to give an OK for.
+const OthersExpiry = 24 * time.Hour
 
 // Expiry is how long a change waits for a decision, and how long an approval waits to be used.
 const Expiry = 10 * time.Minute
@@ -64,6 +69,7 @@ const (
 // Errors a decision or a use can fail with.
 var (
 	ErrNotFound    = errors.New("approval: no such change")
+	ErrNotYours    = errors.New("approval: the rules don't let this person decide on the change")
 	ErrDecided     = errors.New("approval: the change was already decided")
 	ErrExpired     = errors.New("approval: the change has expired")
 	ErrNotApproved = errors.New("approval: the change is not approved")
@@ -131,6 +137,65 @@ type Change struct {
 	// Routine is set when a routine asks: the routine's name. RoutineRun is the routine run's id.
 	Routine    string `json:"routine,omitempty"`
 	RoutineRun string `json:"routine_run,omitempty"`
+	// Asker is the person whose change it is, by the id the rules about who may do what give them.
+	Asker string `json:"asker,omitempty"`
+	// Needs are the OKs those rules ask for. The change is approved once each is given. With none
+	// under rules, it waits for its asker's.
+	Needs []Need `json:"needs,omitempty"`
+	// Run is the id of the task's run that waits for the decision, when one does.
+	Run string `json:"run,omitempty"`
+}
+
+// Need is an OK a change waits for.
+type Need struct {
+	rules.Need
+	// OK is the id of the person who gave it, and At is when.
+	OK string    `json:"ok,omitempty"`
+	At time.Time `json:"at,omitzero"`
+}
+
+// NeedsOf are the needs of a change that nobody has given an OK for.
+func NeedsOf(needs []rules.Need) []Need {
+	var out []Need
+	for _, n := range needs {
+		out = append(out, Need{Need: n})
+	}
+	return out
+}
+
+// Others reports whether somebody else than the asker has to give an OK for c.
+func (c Change) Others() bool {
+	return slices.ContainsFunc(c.Needs, func(n Need) bool { return !n.Self })
+}
+
+// OKs are the people who gave c their OK.
+func (c Change) OKs() []string {
+	var out []string
+	for _, n := range c.Needs {
+		if n.OK != "" && !slices.Contains(out, n.OK) {
+			out = append(out, n.OK)
+		}
+	}
+	return out
+}
+
+// MayDecide reports whether person may approve or reject c under set.
+func (c Change) MayDecide(set *rules.Set, person string) bool {
+	if set == nil {
+		return true
+	}
+	return person != "" && person == c.Asker || len(c.may(set, person)) > 0
+}
+
+// may are the places in Needs of the OKs person may give.
+func (c Change) may(set *rules.Set, person string) []int {
+	var out []int
+	for i, n := range c.Needs {
+		if n.OK == "" && set.MayOK(person, c.Asker, n.Need) {
+			out = append(out, i)
+		}
+	}
+	return out
 }
 
 // Things is a list a task goes through: how many things it has and what will become of them. The
@@ -250,7 +315,12 @@ func (s *Store) path(session, id string) string {
 }
 
 // Add keeps c as a new pending change of c.Session and returns it with its id and times set.
-func (s *Store) Add(c Change) (Change, error) { return s.AddFor(c, Expiry) }
+func (s *Store) Add(c Change) (Change, error) {
+	if c.Others() {
+		return s.AddFor(c, OthersExpiry)
+	}
+	return s.AddFor(c, Expiry)
+}
 
 // AddFor keeps c as a pending change that waits wait for a decision, such as a change a routine
 // asks for while nobody is at the computer.
@@ -394,6 +464,10 @@ func (s *Store) Decide(id string, approve bool, reason string) (Change, error) {
 // fingerprint, or nobody named (the zero Decider) for the server itself.
 type Decider struct {
 	App, AppKey string
+	// Person is who decides, and Rules are the rules in force. Without rules anyone who opens the
+	// change decides on it.
+	Person string
+	Rules  *rules.Set
 }
 
 // DecideAs is Decide, recording who decided on the change.
@@ -414,13 +488,36 @@ func (s *Store) DecideAs(id string, approve bool, reason string, by Decider) (Ch
 	if c.Expired(now) {
 		return c, ErrExpired
 	}
+	if !c.MayDecide(by.Rules, by.Person) {
+		return c, ErrNotYours
+	}
+	if approve && by.Rules != nil {
+		if len(c.Needs) == 0 {
+			c.Needs = []Need{{Need: rules.Need{Self: true}}}
+		}
+		mine := c.may(by.Rules, by.Person)
+		if len(mine) == 0 {
+			return c, ErrNotYours
+		}
+		for _, i := range mine {
+			c.Needs[i].OK, c.Needs[i].At = by.Person, now
+		}
+		if slices.ContainsFunc(c.Needs, func(n Need) bool { return n.OK == "" }) {
+			return c, s.write(c) // it waits for the others
+		}
+	}
 	c.Decided, c.State = now, Rejected
 	c.DecidedBy, c.DecidedByKey = by.App, by.AppKey
 	if !approve {
 		c.Reason = cutReason(reason)
 	}
 	if approve {
-		c.State, c.Expires = Approved, now.Add(Expiry)
+		c.State = Approved
+		// Who asked may not be there when somebody else gives the OK, so that one stays good for as long
+		// as the change would have waited.
+		if until := now.Add(Expiry); !c.Others() || until.After(c.Expires) {
+			c.Expires = until
+		}
 	}
 	return c, s.write(c)
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/routines"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -88,6 +89,7 @@ func newRoutineEngine(directory, locksFile string, getenv func(string) string, l
 		State: directory,
 		Files: routineFiles(directory, locksFile),
 		Tasks: te,
+		Rules: rules.NewSource(directory),
 		AskAlways: func() bool {
 			inForce, _, err := nodeLocks(directory, locksFile, getenv)
 			return err != nil || inForce.ApproveChanges

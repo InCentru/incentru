@@ -4651,5 +4651,16 @@
  "Row %s: %s": "Rândul %s: %s",
  "None of those you chose is in %s.": "Niciunul dintre cei aleși de tine nu este în %s.",
  "Not chosen: %s": "Nealese: %s",
- "Several rows have the same %s, so it is not clear which one counts.": "Mai multe rânduri au același %s, așa că nu e clar care contează."
+ "Several rows have the same %s, so it is not clear which one counts.": "Mai multe rânduri au același %s, așa că nu e clar care contează.",
+  "%s waits for somebody else's OK.": "%s așteaptă aprobarea altcuiva.",
+  "You may no longer use everything this task needs, so incentru did not go on.": "Nu mai poți folosi tot ce îi trebuie acestei sarcini, așa că incentru nu a continuat.",
+  "Nobody gave the OK for it in time, so nothing was changed.": "Nimeni nu a aprobat-o la timp, așa că nu s-a modificat nimic.",
+  "This task needs somebody else's OK, and this computer can't keep it until then.": "Această sarcină are nevoie de aprobarea altcuiva, iar acest calculator nu o poate păstra până atunci.",
+  "Nobody gave the OK for it, so nothing was changed.": "Nimeni nu a aprobat-o, așa că nu s-a modificat nimic.",
+  "You may no longer use everything this task needs, so it does not run.": "Nu mai poți folosi tot ce îi trebuie acestei sarcini, așa că nu rulează.",
+  "This task needs an OK it was not given, so it did not start.": "Această sarcină are nevoie de o aprobare pe care nu a primit-o, așa că nu a pornit.",
+  "This task was prepared before there were rules about who may do what. Start it again.": "Această sarcină a fost pregătită înainte să existe reguli despre cine ce poate face. Pornește-o din nou.",
+  "This task no longer waits for an OK.": "Această sarcină nu mai așteaptă o aprobare.",
+  "Somebody else decides on this change.": "Altcineva decide asupra acestei modificări.",
+  "You may not use \"%s\" on %s, so this task does not run. Nothing was changed.": "Nu poți folosi „%s” pe %s, așa că această sarcină nu rulează. Nu s-a modificat nimic."
 }

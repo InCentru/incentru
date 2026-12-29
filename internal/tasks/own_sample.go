@@ -29,11 +29,11 @@ type SampleValue struct{ Label, Value string }
 // Sample works out what the texts, formulas and lists of the task t make now. It only reads: no
 // change is made, and none is checked in its system either.
 func (e *Engine) Sample(ctx context.Context, t contract.OwnTask, inputs map[string]any) ([]SampleStep, error) {
-	d, err := e.OwnDef(t)
+	d, err := e.OwnDef(ctx, t)
 	if err != nil {
 		return nil, err
 	}
-	p, err := e.plan(ctx, d, Request{Inputs: inputs, sample: true}, nil, planFrom{searcher: e.searcher(), conns: e.conns})
+	p, err := e.plan(ctx, d, Request{Inputs: inputs, sample: true}, nil, planFrom{searcher: e.searcher(ctx), conns: e.conns})
 	if err != nil {
 		return nil, err
 	}

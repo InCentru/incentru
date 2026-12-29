@@ -4,6 +4,7 @@
 package tasks
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -164,7 +165,7 @@ func freeKey(name, start string, taken func(string) bool) string {
 // runs what the run did. It guesses where each detail comes from: an earlier run's result, a
 // question for what is likely to differ next time, or else what it was. The task has the run's
 // name when there is one, and is not kept yet.
-func (e *Engine) OwnFromRuns(ids []string) (contract.OwnTask, error) {
+func (e *Engine) OwnFromRuns(ctx context.Context, ids []string) (contract.OwnTask, error) {
 	t := contract.OwnTask{Systems: map[string]contract.OwnSystem{}}
 	var runs []*Run
 	for _, id := range ids {
@@ -181,14 +182,14 @@ func (e *Engine) OwnFromRuns(ids []string) (contract.OwnTask, error) {
 		return t, &ProblemError{i18n.F("Choose between one and %s runs.", i18n.V(strconv.Itoa(contract.MaxOwnSteps)))}
 	}
 	slices.SortStableFunc(runs, func(a, b *Run) int { return a.Plan.Created.Compare(b.Plan.Created) })
-	cs, err := e.conns()
+	cs, err := e.conns(ctx)
 	if err != nil {
 		return t, err
 	}
 	var asks asker
 	var before []madeStep
 	for _, r := range runs {
-		s, err := e.stepFromRun(&t, r, cs, &asks, before)
+		s, err := e.stepFromRun(ctx, &t, r, cs, &asks, before)
 		if err != nil {
 			return t, err
 		}
@@ -208,13 +209,13 @@ type madeStep struct {
 	run  *Run
 }
 
-func (e *Engine) stepFromRun(t *contract.OwnTask, r *Run, cs []Conn, asks *asker, before []madeStep) (contract.OwnStep, error) {
+func (e *Engine) stepFromRun(ctx context.Context, t *contract.OwnTask, r *Run, cs []Conn, asks *asker, before []madeStep) (contract.OwnStep, error) {
 	p := r.Plan
 	title := i18n.V(p.Title)
 	if strings.HasPrefix(p.Task, PrefixOwn) {
 		return contract.OwnStep{}, &ProblemError{i18n.F("%s is a task you made: open it to change it.", title)}
 	}
-	d, err := e.find(p.Task, cs)
+	d, err := e.find(ctx, p.Task, cs)
 	if err != nil {
 		return contract.OwnStep{}, &ProblemError{i18n.F("%s can no longer run here.", title)}
 	}

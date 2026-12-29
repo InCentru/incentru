@@ -74,7 +74,7 @@ func TestRunStateAcrossProcesses(t *testing.T) {
 	}
 	cancelled := make(chan error, 1)
 	go func() {
-		_, err := e.Cancel(r.ID)
+		_, err := e.Cancel(t.Context(), r.ID)
 		cancelled <- err
 	}()
 	time.Sleep(200 * time.Millisecond)

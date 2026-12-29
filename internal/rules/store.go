@@ -98,6 +98,25 @@ type Source struct {
 	read bool
 	info fs.FileInfo // of the file set was read from; nil without one
 	set  *Set
+	// fixed says the Set was given and no file is read.
+	fixed bool
+}
+
+// Fixed returns a Source of the rules in doc on the machine with the id node, for tests. Set changes
+// them; a nil document is no rules.
+func Fixed(doc *contract.RulesDocument, node string) *Source {
+	s := &Source{fixed: true}
+	s.Set(doc, node)
+	return s
+}
+
+// Set replaces the rules of a Source made with Fixed.
+func (s *Source) Set(doc *contract.RulesDocument, node string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.set = nil; doc != nil {
+		s.set = newSet(doc, node)
+	}
 }
 
 // NewSource returns the rules in stateDir.
@@ -111,6 +130,9 @@ func (s *Source) Current() *Set {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.fixed {
+		return s.set
+	}
 	info, err := os.Stat(filepath.Join(s.dir, FileName))
 	if errors.Is(err, fs.ErrNotExist) {
 		s.read, s.info, s.set = true, nil, nil
@@ -152,7 +174,7 @@ func load(dir string) (*Set, error) {
 // rules that takes an administrator's device in the organisation; it gives no access to systems.
 func (s *Source) Manages(c Caller) bool {
 	set := s.Current()
-	if set == nil {
+	if set == nil || c.Machine {
 		return true
 	}
 	if set.broken != nil {
