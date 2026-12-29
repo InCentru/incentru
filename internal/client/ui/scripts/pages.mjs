@@ -9,6 +9,9 @@ import { execFileSync } from "node:child_process";
 const button = (page, name) => page.locator("main").getByRole("button", { name }).first();
 const person = (uid) => `uid=${uid},ou=people,dc=example,dc=org`;
 
+/** box opens "Find or do", which every page has. */
+const box = (page) => page.keyboard.press("Control+k");
+
 /** ask sends tool calls to `incentru mcp`, as an AI tool does. */
 function ask(incentru, ...calls) {
   const lines = [
@@ -124,7 +127,24 @@ export function pages(at) {
     await p.waitForTimeout(900);
   };
   const all = [
-    ["home", "home"],
+    ["waiting", "approvals"],
+    ["box", "tasks", async (p) => { await box(p); await p.waitForTimeout(300); }],
+    ["box-names", "tasks", async (p) => {
+      await box(p);
+      await p.evaluate(() => {
+        const names = new DataTransfer();
+        names.setData("text/plain", "Priya Nair\nMei Chen\nNobody Atall");
+        document.activeElement.dispatchEvent(new ClipboardEvent("paste", { clipboardData: names, bubbles: true, cancelable: true }));
+      });
+      await p.waitForTimeout(900);
+    }],
+    ["pane-person", "tasks", async (p) => {
+      await box(p);
+      await p.keyboard.type("Priya Nair");
+      await p.waitForTimeout(900);
+      await p.keyboard.press("Enter");
+      await p.waitForTimeout(900);
+    }],
     ["find", "find"],
     ["find-results", "find", async (p) => { await p.locator("main input").first().fill("Priya Nair"); await p.waitForTimeout(900); }],
     ["find-nothing", "find", async (p) => { await p.locator("main input").first().fill("Zzyzx"); await p.waitForTimeout(900); }],
@@ -167,7 +187,6 @@ export function pages(at) {
     ["routine-new", "routine/new"],
     ["routine", at.routine],
     ["activity", "activity"],
-    ["activity-waiting", "activity/waiting"],
     ["activity-sessions", "sessions"],
     ["approval", at.approval],
     ["approval-task", at["approval-task"]],

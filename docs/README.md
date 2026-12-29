@@ -12,7 +12,7 @@ They describe the code on this branch. For the version you download, read them a
 Install the app, open it and answer three questions.
 
 - [Install](install.md#the-app): download the app for Windows, macOS or Linux.
-- [The app](client.md): Home, Find, Tasks, Activity, Systems and Settings, and the first run.
+- [The app](client.md): Tasks, Waiting for you, Activity, Systems, Find or do and Settings, and the first run.
 - [Connections](connections.md): add a system and keep its sign-in on your computer.
 - [Guides](guides/README.md): step by step, from installing to the first useful result, for
   [a WordPress site](guides/wordpress-site.md), [a small shop](guides/woocommerce-shop.md),

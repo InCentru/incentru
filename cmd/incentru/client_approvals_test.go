@@ -149,7 +149,7 @@ func TestClientShowsNoValuesUnderNoReveal(t *testing.T) {
 	}
 }
 
-// Home lists a pending change with the real values it names, and showing them is a reveal.
+// The app lists a pending change with the real values it names, and showing them is a reveal.
 func TestClientNamesWhatAPendingChangeIsAbout(t *testing.T) {
 	ops, ctx := testOps(t, map[string]string{"INCENTRU_APPROVE_CHANGES": "true"}), context.Background()
 	c := heldChange(t, ops)

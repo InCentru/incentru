@@ -49,7 +49,7 @@ is not anonymous: someone who knows the people may still recognise them from wha
 The same stand-in always means the same person within one copy, so an answer can refer to
 `[name 1]` and you will know who is meant.
 
-- **A file comes back.** Open **Copy safely** (from Home), then **Open a copy you saved** and
+- **A file comes back.** Open **Copy safely** (in Tasks), then **Open a copy you saved** and
   choose the file. It also works with a spreadsheet or CSV file someone changed and sent back.
   incentru shows it with the names back, and **Save with names** saves that version on your
   computer.

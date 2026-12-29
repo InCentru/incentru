@@ -31,8 +31,12 @@ const [link, dir] = process.argv.slice(2);
     };
     const shot = (name, opts = {}) => page.screenshot({ path: `${dir}/${name}.png`, ...opts });
 
-    await open("home", "#systems");
-    await shot("app-home");
+    // Find or do, open over Tasks with a name typed.
+    await open("tasks");
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("Priya");
+    await page.waitForTimeout(1500);
+    await shot("app-find-or-do");
 
     // Find: type the name; the result list appears below the field.
     await open("find");

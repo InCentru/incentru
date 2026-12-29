@@ -61,11 +61,11 @@ test("somebody who doesn't manage incentru is not offered what only a manager ma
   expect(asked).not.toContain("/api/demo");
 });
 
-test("Home offers only what they may do", async () => {
-  await open("#home", hers);
+test("Tasks offers only what they may do", async () => {
+  await open("#tasks", hers);
   for (const href of ["#copy", "#connect", "#start"]) expect(document.querySelector(`a[href="${href}"]`), href).toBeNull();
   expect(document.querySelector('a[href^="#task/"]')).not.toBeNull();
-  await open("#home", { ...hers, here: true });
+  await open("#tasks", { ...hers, here: true });
   expect(document.querySelector('a[href="#copy"]')).not.toBeNull();
 });
 
@@ -76,7 +76,7 @@ test("a screen for managers says so to anybody else", async () => {
 });
 
 test("somebody the rules don't name gets one plain page, and the app's own settings", async () => {
-  await open("#home", { rules: true });
+  await open("#tasks", { rules: true });
   expect(document.getElementById("title")?.textContent).toContain("You don't have access here yet");
   expect(asked).not.toContain("/api/connections");
   location.hash = "#settings";

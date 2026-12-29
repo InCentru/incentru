@@ -6,21 +6,25 @@
   import { onMount } from "svelte";
   import { api, get, post } from "../lib/api";
   import { setMade } from "../lib/draft";
-  import { t, locale } from "../lib/i18n";
+  import { t, tn, locale } from "../lib/i18n";
   import { to } from "../lib/router";
-  import { answers, app, ask, refreshOverview, shownSystems } from "../lib/store.svelte";
+  import { answers, app, ask, refreshOverview, shownSystems, waitingNow } from "../lib/store.svelte";
   import type { OwnTask, RoutineSummary, TaskRun, WrittenTask } from "../lib/types";
   import { when } from "../lib/when";
   import { narrow } from "../lib/clients";
-  import { keeps, manages, onServer } from "../lib/target.svelte";
+  import { isTheirs, keeps, manages, onServer } from "../lib/target.svelte";
   import ClientPick from "../parts/ClientPick.svelte";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import Empty from "../parts/Empty.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Icon from "../parts/Icon.svelte";
+  import OfferCard from "../parts/OfferCard.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Section from "../parts/Section.svelte";
+  import StartHere from "../parts/StartHere.svelte";
+  import Strip from "../parts/Strip.svelte";
+  import { unfinished } from "./waiting";
   import { dot, groups, line, listLine, over, ownId, runHref, runState, runWords } from "./tasks";
 
   const LATELY = 5;
@@ -33,13 +37,18 @@
     get<RoutineSummary[] | null>("/api/routines").then((r) => (app.routinesOn = (r || []).filter((x) => x.on).length), () => {});
     get<TaskRun[] | null>("/api/runs").then((r) => (runs = r || []), () => {});
     if (keeps()) get<WrittenTask[] | null>("/api/written-tasks").then((w) => (written = w || []), () => {});
+    ask("connections", "/api/connections").catch(() => {});
+    if (isTheirs()) ask("offer", "/api/ai-job-offer").catch(() => {});
     try {
       await ask("tasks", "/api/tasks");
     } catch (e) {
       error = (e as Error).message;
     }
     loaded = true;
+    performance.mark("tasks");
   });
+  const waiting = $derived(waitingNow());
+  const offer = $derived(narrow(answers(), shownSystems()).offer);
 
   // The tasks an AI tool wrote, until the person saves them or says no.
   let written = $state.raw<WrittenTask[]>([]);
@@ -81,17 +90,23 @@
     r.state === "scheduled" && r.at ? t("Runs {when}", { when: new Date(r.at).toLocaleString(locale()) }) : [runWords(r), listLine(r), when(r.finished || r.started)].filter(Boolean).join(" · ");
 </script>
 
-<PageHeader title={t("Tasks")} line={t("Everyday jobs in a few clicks, no AI needed. Each one shows what will change and waits for your OK.")}>
+<PageHeader title={t("Tasks")}>
   {#if !system}
     <ClientPick />
     {#if keeps()}
-      {#if !onServer() && !none}<Button kind="primary" href="#script">{t("Start from a script")}</Button>{/if}
       <Button kind="quiet" href="#open-task">{t("Open a task from a file")}</Button>
       <Button href={to("own-task", "new")}>{t("Make a task")}</Button>
+      {#if !onServer() && !none}<Button kind="primary" href="#script">{t("Start from a script")}</Button>{/if}
     {/if}
   {/if}
 </PageHeader>
 
+{#if waiting && !system}
+  <Strip>
+    <strong>{tn(waiting, "{n} thing waits for you.", "{n} things wait for you.")}</strong>
+    {#snippet buttons()}<a class="look" href="#approvals">{t("Look")}</a>{/snippet}
+  </Strip>
+{/if}
 {#if error}<ErrorBox text={error} />{/if}
 
 {#if !system && keeps() && !none}
@@ -101,9 +116,17 @@
       <span class="line">{t("See what to fix on a website or in a system")}</span>
       <Icon name="chevron" />
     </a></li>
+    <li><a class="whole tile" href="#copy">
+      <span class="name">{t("Copy safely")}</span>
+      <span class="line">{t("Text for any AI chat, email or forum, without names")}</span>
+      <Icon name="chevron" />
+    </a></li>
   </ul>
 {/if}
-{#if none}
+{#if !system && unfinished(answers()) && manages() && !onServer()}<p class="quiet"><a href="#start">{t("Finish setup")}</a></p>{/if}
+{#if none && manages() && !system}
+  <StartHere />
+{:else if none}
   <Empty icon="task" title={t("Tasks will appear here")}>
     {t("Each system you add brings its own tasks, such as turning off an account or refunding an order. Each one shows what will change before it does anything.")}
     {#snippet buttons()}{#if keeps() && !onServer()}<Button kind="primary" href="#script">{t("Start from a script")}</Button>{/if}{#if manages()}<Button href="#connect">{t("Add a system")}</Button>{/if}{/snippet}
@@ -112,6 +135,7 @@
   {#if system}
     <p class="filter">{t("Tasks for {system}", { system })} · <a href="#tasks">{t("Show all")}</a></p>
   {/if}
+  {#if !system && offer}{#key offer.key}<OfferCard from={offer} />{/key}{/if}
   {#if !system && written.length}
     <section class="group" aria-labelledby="g-written">
       <h2 id="g-written">{t("Written by your AI tool")}</h2>
@@ -159,6 +183,7 @@
     {#if loaded && !error}<p class="quiet">{system ? t("{system} offers no tasks yet.", { system }) : t("Your systems offer no tasks yet.")}</p>{/if}
   {/each}
   {#if manages()}<p class="quiet">{t("Each system you add brings its own tasks.")} <a href="#connect">{t("Add a system")}</a></p>{/if}
+  <p class="quiet">{t("Everyday jobs in a few clicks, no AI needed. Each one shows what will change and waits for your OK.")}</p>
   {#if answers().overview?.ai_used}<p class="quiet">{t("Your AI tool can run these tasks too, under the same approvals.")}</p>{/if}
 {/if}
 
@@ -191,6 +216,8 @@
 {/if}
 
 <style>
+  .look{color:var(--acl);font-weight:500;text-decoration:none}
+  .look:hover{text-decoration:underline}
   .group{display:flex;flex-direction:column;gap:6px}
   .on{display:block;padding-block:8px 10px}
   .on ul{display:grid;gap:0 16px;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));max-height:300px;margin-top:4px;overflow-y:auto}

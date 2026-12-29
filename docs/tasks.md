@@ -642,7 +642,7 @@ have [tables](#tables), read from your systems. The rows of a file you give a ta
 ## Jobs your AI tool repeats
 
 When your AI tools did the same job at least three times in the last 30 days, on two different days
-or more, and a task does all of it, Home offers to do it without AI:
+or more, and a task does all of it, the Tasks page offers to do it without AI:
 
 - **Open the task** opens it as usual: you fill it in, see every change and approve it.
 - **Set up a routine** is offered instead when nothing is changed, nothing has to be filled in and the
@@ -650,7 +650,7 @@ or more, and a task does all of it, Home offers to do it without AI:
   until you turn it on.
 - **No thanks** removes the offer, and it does not come back.
 
-When no task does the job, and it had 2 to 12 different steps, Home offers to make one:
+When no task does the job, and it had 2 to 12 different steps, the Tasks page offers to make one:
 
 - **Make a task** opens the editor with those steps. incentru didn't keep what they were given, so you fill in
   the details.

@@ -107,7 +107,7 @@
     clearTimeout(timer);
     timer = setTimeout(() => q !== finding.text && search(q), 200);
   };
-  // The search changes from outside too: on Home, or with a link. Coming back from a page finds
+  // The search changes from outside too: in "Find or do", or with a link. Coming back from a page finds
   // its results still here, and asks for nothing.
   $effect(() => {
     const q = finding.text;

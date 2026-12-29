@@ -106,7 +106,7 @@
 
 {#if d}
   {@const c = d}
-  <PageHeader key back={{ href: approvalsOnly() ? "#approvals" : "#activity", label: approvalsOnly() ? t("Waiting for you") : t("Activity") }} title={sentence(c)} line={forWhom(c)} />
+  <PageHeader key back={{ href: "#approvals", label: t("Waiting for you") }} title={sentence(c)} line={forWhom(c)} />
 
   <dl class="facts">
     <div><dt>{t("Asked by")}</dt><dd>{who(c)}</dd></div>

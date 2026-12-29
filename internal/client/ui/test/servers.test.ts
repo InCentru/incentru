@@ -67,7 +67,7 @@ test("a server no longer paired is left for this computer", () => {
   const server = { id: "srv2", name: "Lab", address: "10.0.0.2:7438", fingerprint: "ABCD", paired: "", reachable: true };
   listed([server]);
   expect(viewing.server).toBeNull();
-  expect(location.hash).toBe("#home");
+  expect(location.hash).toBe("#tasks");
   choose({ id: "srv2", name: "Old name" });
   listed([server]);
   expect(viewing.server).toEqual({ id: "srv2", name: "Lab" });

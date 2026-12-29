@@ -30,7 +30,7 @@
   import { CHECK_UP, newCheckUp } from "./checkup";
   import { looksLikeAddress } from "./recognise";
   import { WEBSITE } from "./systems";
-  import { problems } from "./home";
+  import { problems } from "./waiting";
 
   // Where the person is, kept for this window so a reload comes back to the same question.
   const KEY = "incentru.firstrun";
@@ -180,7 +180,7 @@
     busy = "company";
     try {
       await tryCompany();
-      location.hash = "#home";
+      location.hash = "#tasks";
     } catch (e) {
       error = (e as Error).message;
     }
@@ -434,7 +434,7 @@
         {#if website && !checking}<SiteDown several={websites > 1} />{/if}
         <div class="end">
           {#if first}<Button kind="primary" href={newCheckUp(first)} onclick={done}>{t("See what to fix")}</Button>{/if}
-          <Button kind={first ? "secondary" : "primary"} href="#home" onclick={done}>{t("Open incentru")}</Button>
+          <Button kind={first ? "secondary" : "primary"} href="#tasks" onclick={done}>{t("Open incentru")}</Button>
           {#if cards.length && !checking}
             {#each todo as k (k.id)}<Button href={to("task", k.id)} onclick={done}>{k.title}</Button>{/each}
             <Button href="#connect" onclick={done}>{t("Add another system")}</Button>

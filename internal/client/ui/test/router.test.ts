@@ -3,7 +3,7 @@
 
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { onPage, parse, PARTS, SCREENS } from "../src/lib/router";
+import { MOVED, onPage, parse, PARTS, SCREENS } from "../src/lib/router";
 import { appLink, keepAfter, readLink, takeAfter } from "../src/lib/session";
 
 test("each address shows its screen", () => {
@@ -11,8 +11,8 @@ test("each address shows its screen", () => {
     const r = parse(hash);
     return [r.name, r.arg, r.hash];
   };
-  expect(shown("")).toEqual(["home", null, "#home"]);
-  expect(shown("#nonsense/x")).toEqual(["home", null, "#home"]);
+  expect(shown("")).toEqual(["tasks", null, "#tasks"]);
+  expect(shown("#nonsense/x")).toEqual(["tasks", null, "#tasks"]);
   expect(shown("#find/Priya%20Nair")).toEqual(["find", "Priya Nair", "#find"]);
   expect(shown("#person/0a1b2c3d4e5f6071")).toEqual(["person", "0a1b2c3d4e5f6071", "#person/0a1b2c3d4e5f6071"]);
   expect(shown("#connections")).toEqual(["systems", null, "#systems"]);
@@ -23,7 +23,8 @@ test("each address shows its screen", () => {
   expect(shown("#health")).toEqual(["health", null, "#health"]);
   expect(shown("#what-ai-sees/Staff")).toEqual(["privacy", "Staff", "#privacy/Staff"]);
   expect(shown("#machine/update")).toEqual(["settings", "update", "#settings/update"]);
-  expect(shown("#activity/waiting")).toEqual(["activity", "waiting", "#activity/waiting"]);
+  for (const old of ["#activity/waiting", "#waiting"]) expect(shown(old)).toEqual(["approvals", null, "#approvals"]);
+  expect(shown("#activity/routines")).toEqual(["activity", "routines", "#activity/routines"]);
   expect(shown("#approvals")).toEqual(["approvals", null, "#approvals"]);
   expect(shown("#approvals/abcd2345")).toEqual(["approvals", "abcd2345", "#approvals/abcd2345"]);
   expect(shown("#sessions/abcd2345/12")).toEqual(["sessions", "abcd2345/12", "#sessions/abcd2345/12"]);
@@ -41,7 +42,7 @@ test("a link to a page on a server names the server and the page", () => {
   expect(onPage(`${id}/task/written:abcd2345`)).toEqual({ server: id, page: "#task/written:abcd2345" });
   expect(onPage("here/approvals/k3m9p2xq")).toEqual({ server: "here", page: "#approvals/k3m9p2xq" });
   for (const bad of ["", "/x", `/${id}`, "/ABCDEFGH234567AB/home", "/abcd/home", `/${id}/nowhere`, `/${id}/on/${id}/home`]) {
-    expect(parse("#on" + bad).hash, bad).toBe("#home");
+    expect(parse("#on" + bad).hash, bad).toBe("#tasks");
   }
   expect(parse(`#on/${id}/settings`, true).hash).toBe("#approvals");
 });
@@ -67,7 +68,7 @@ test("every screen an incentru:// link may open is here", () => {
   const list = /var Screens = map\[string\]bool\{([^}]*)\}/.exec(go)![1];
   const names = [...list.matchAll(/"([a-z-]+)": true/g)].map((m) => m[1]);
   expect(names.length).toBeGreaterThan(10);
-  for (const name of names) expect(SCREENS, name).toHaveProperty(name);
+  for (const name of names) expect({ ...SCREENS, ...MOVED }, name).toHaveProperty(name);
 });
 
 test("every chip has a screen", () => {
@@ -81,4 +82,23 @@ test("links from the tray and the advice open their screens", () => {
   expect(parse("#what-ai-sees").name).toBe("privacy");
   for (const name of ["safety", "notifications", "privacy", "ai-tools", "data", "cloud", "health", "start"]) expect(parse("#" + name).name).toBe(name);
   expect(parse("#start/quick")).toMatchObject({ name: "start", arg: "quick" });
+});
+
+// Every screen version 0.4.4 had, which links in answers of AI tools and in notifications name.
+const LAST = ("home find people reviews review person thing copy tasks task run task-list list own-task open-task checkups checkup routines routine "
+  + "activity approvals sessions systems connections connect add-sites clients client health settings privacy ai-tools data server cloud safety notifications start").split(" ");
+const NOW: Record<string, string> = { home: "tasks" };
+
+test("every address of the last version still opens its screen, on a server too", () => {
+  for (const name of LAST) {
+    const to = NOW[name] || name;
+    const arg = name === "home" || name === "systems" ? "" : "/abcd2345";
+    expect(parse(`#${name}${arg}`).name, name).toBe(to);
+    for (const where of ["abcdefgh234567ab", "here"]) {
+      expect(onPage(`${where}/${name}${arg}`), name).toEqual({ server: where, page: `#${name}${arg}` });
+      expect(parse(`#on/${where}/${name}${arg}`).name, name).toBe("on");
+    }
+  }
+  expect(parse("#what-ai-sees").name).toBe("privacy");
+  expect(parse("#machine").name).toBe("settings");
 });

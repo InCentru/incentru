@@ -4,6 +4,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Four places and one box.** The app opens on **Tasks**. Next to it stand **Waiting for you**, with the number of things
+  that need you, **Activity** and **Systems**. Home is gone: what it showed is in these places, and links to it open Tasks.
+  - **Find or do** (Ctrl K) is on every page. One list has the people and things of all your systems, tasks, actions, pages
+    and settings. What you choose opens beside the page you are on. Paste several names to look for all of them at once.
+  - **Waiting for you** has the changes that wait for your OK, those on your servers, what routines found and the problems
+    you can fix. The menu and the tray show the same number.
+  - The menu says which AI tool is in use, what it sees now and whether it is paused.
+  - A button changes between dark and light, and the app keeps your choice on this computer.
 - **A directory's everyday facts, by name.** Search entries can give an account's last sign-in, whether it is turned off
   or locked, when its password was changed and whether it must be, its end date and when it was made. They are the same
   on Active Directory, OpenLDAP, 389 Directory Server and FreeIPA, as dates and yes or no.

@@ -13,7 +13,6 @@
     onsearch: (text: string) => void;
     oninput?: (text: string) => void;
   } = $props();
-  const keys = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
 </script>
 
 <form class="search" role="search" onsubmit={(e) => { e.preventDefault(); onsearch(value.trim()); }}>
@@ -21,9 +20,8 @@
     <span class="sr">{t("Find")}</span>
     <Icon name="find" />
     <input id="find-field" type="search" bind:value oninput={() => oninput?.(value.trim())}
-      placeholder={t("Find a person, a thing or something to do")} autocomplete="off" spellcheck="false" aria-keyshortcuts="Control+K Meta+K">
+      placeholder={t("Find a person, a thing or something to do")} autocomplete="off" spellcheck="false">
     {#if count !== undefined}<span class="count" role="status">{count}</span>{/if}
-    <kbd aria-hidden="true">{keys}</kbd>
   </label>
   <Button kind="primary" type="submit">{t("Find")}</Button>
 </form>
@@ -35,9 +33,7 @@
   input{flex:1;min-width:0;height:100%;padding:0;border:0;background:transparent;color:var(--t1);font-size:var(--f-in);text-overflow:ellipsis;outline:none}
   input::placeholder{color:var(--t3);opacity:1}
   .count{font-size:var(--f-2);white-space:nowrap}
-  kbd{color:var(--t3);font-family:var(--mono);font-size:11px;white-space:nowrap}
   @media (max-width:640px){
-    kbd{display:none}
     .field{flex-basis:200px}
   }
 </style>

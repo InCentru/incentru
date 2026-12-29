@@ -110,11 +110,11 @@ func TestAWebsiteDownIsToldOnceAndBackOnce(t *testing.T) {
 	s.want("down", s.after(quarter, "example.org"), "example.org is down")
 	s.want("still down", s.after(quarter, "example.org")+s.after(quarter, "example.org"), "")
 	if u, _ := s.e.Unseen(); len(u) != 1 || s.e.Headline(t.Context(), i18n.English, u[0]) != "example.org is down" {
-		t.Fatalf("Home shows %+v", u)
+		t.Fatalf("the app shows %+v", u)
 	}
 	s.want("back", s.after(quarter), "example.org is back. It was down for about 45 minutes.")
 	if u, _ := s.e.Unseen(); len(u) != 0 {
-		t.Fatalf("Home still shows %+v", u)
+		t.Fatalf("the app still shows %+v", u)
 	}
 	s.want("still up", s.after(quarter), "")
 	s.want("down again", s.after(quarter, "example.org"), "example.org is down")
@@ -145,7 +145,7 @@ func TestTwoWebsitesDownAreToldApart(t *testing.T) {
 	s.want("the other back", s.after(quarter, "example.org"), "example.com is back. It was down for about 15 minutes.")
 	u, _ := s.e.Unseen()
 	if len(u) != 1 || len(u[0].Found) != 1 || s.e.Says(t.Context(), i18n.English, u[0].Found[0]) != "example.org is down" {
-		t.Fatalf("Home shows %+v", u)
+		t.Fatalf("the app shows %+v", u)
 	}
 	s.want("back", s.after(quarter), "example.org is back. It was down for about 45 minutes.")
 	s.want("both", s.after(quarter, "example.org", "example.com"), "example.org is down\nexample.com is down")
@@ -166,7 +166,7 @@ func TestACheckThatCannotRunSaysNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	if u, _ := s.e.Unseen(); len(u) != 1 {
-		t.Fatal("Home forgot the website that is down")
+		t.Fatal("the app forgot the website that is down")
 	}
 	s.fails = false
 	s.want("back", s.after(quarter), "example.org is back. It was down for about 30 minutes.")
@@ -301,7 +301,7 @@ func TestTheRoutineSpeaksForTheWebsitesItWatches(t *testing.T) {
 	s.after(quarter, "example.org")
 	speaks("down", true, false)
 	if u, _ := s.e.Unseen(); len(u) != 1 {
-		t.Fatalf("Home shows %d cards", len(u))
+		t.Fatalf("the app shows %d cards", len(u))
 	}
 	s.after(quarter)
 	speaks("back", false, true)
@@ -314,7 +314,7 @@ func TestTheRoutineSpeaksForTheWebsitesItWatches(t *testing.T) {
 	}
 	speaks("off", false, false)
 	if u, _ := s.e.Unseen(); len(u) != 0 {
-		t.Fatal("the card of a routine that is off stays on Home")
+		t.Fatal("the card of a routine that is off stays")
 	}
 	if err := s.e.SetOn(t.Context(), "site-down", true); err != nil {
 		t.Fatal(err)
