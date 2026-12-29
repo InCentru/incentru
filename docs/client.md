@@ -130,12 +130,12 @@ another device, keeps nothing.
 The other pages:
 
 - **Activity**: one list, newest first, grouped by day (Today, Yesterday, then dates).
-  - **Waiting for you** are cards at the top of the list. The menu shows how many wait, and so does
+  - **Waiting for you** stands at the top of the list. The menu shows how many wait, and so does
     the page's title in the browser tab, "(2) Home". With the `approve_changes` lock on (it is,
-    until you turn it off), the changes AI tools asked for wait here. Each card says what changes
+    until you turn it off), the changes AI tools asked for wait here. Each one says what changes
     ("Unlock Priya Nair’s account in Example Directory — Account: locked → unlocked"), the value now
     and after, which AI tool asked and how long it has left, and why your AI tool asked, when it
-    said why. **Approve** and **Decline** are on the card. When several wait, **Approve all**
+    said why. **Approve** and **Decline** are right under it. When several wait, **Approve all**
     approves them at once. A change waits 10 minutes for a decision.
   - The rows below are the tasks you ran (with **Undo** when the system allows it), what your
     routines did, what your AI tools did, the changes people decided, the changes a safety rule
@@ -293,7 +293,8 @@ The other pages:
     add its own controls above the table, such as how ticket text reaches the AI: choosing one sets
     the rule on each of its fields, for that system. The Systems screen links each connection
     here with "Fields and privacy", and `#privacy/<name>` opens a system directly.
-  - **What your AI gets**: a live preview of a record, masked as if it came from the chosen system,
+  - **What your AI gets**, beside the choices (under them on a narrow screen; **Close** or Escape puts
+    it away, and a button at the top brings it back): a live preview of a record, masked as if it came from the chosen system,
     next to what the AI would get. "See it on a real record" reads up to 20 records from the system
     (kept in the page only); otherwise the record is invented. Under Free text, the record's note is shown
     four ways (Placeholder, Summary, Names hidden, As written), and choosing one sets it for that
@@ -602,9 +603,9 @@ and written to `reveal/<session id>/` in the state directory (files 0600, direct
   just before an LDAP modify, or the value an earlier call of the session read, marked "as read at"
   its time. Its status says whether it was only checked (a dry run, with what the check found), is
   waiting for your approval (with a link to it), was approved, rejected or expired, or is done.
-  Errors show the system's answer and its own message. Each value is followed by the placeholder
-  the AI tool saw in its place, such as `Jonas Berg [name 2]`; "Show what the AI saw" hides or shows
-  them. Each entry says how many values the AI saw as placeholders and how many free texts were held
+  Errors show the system's answer and its own message. "Show what the AI saw" puts the
+  placeholder the AI tool saw, such as `[name 2]`, in place of each value, and back again; the value
+  stays in its tooltip. Each entry says how many values the AI saw as placeholders and how many free texts were held
   back, and its Details show the request and the answer as they were sent, with placeholders and
   with the real values: nothing else on the screen is raw JSON. "Read a text from the AI tool" fills
   in any pasted text that holds placeholders with that session's values. Each session can be
@@ -680,7 +681,8 @@ your organisation's minimum decides, or a password or key:
 Fields that hold personal details, identifiers, passwords or keys are never suggested for sharing.
 "No thanks" declines sharing a field. "Not now" sets a suggestion to hide one aside until the page is reloaded.
 
-**Change.** Every field has a Change button with two choices, then where they apply:
+**Change.** Every field has a **Change it** button. Its menu has two choices, each for one system or for
+all of them:
 
 - **Always hide this** gives the field a stand-in.
 - **Fine to share** sends the field as it is, or, for free text, with the names of its record

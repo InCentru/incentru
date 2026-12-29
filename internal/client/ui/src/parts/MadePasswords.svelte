@@ -43,7 +43,7 @@
   {#if error}<ErrorBox text={error} />{/if}
   {#if made?.length}
     <p class="quiet">{t("Give them in person or by phone. You won't see them again once you leave this page.")}</p>
-    <ul>
+    <ul class="lines">
       {#each made as p (p.system)}
         <li>
           <div class="what">
@@ -67,13 +67,11 @@
 </section>
 
 <style>
-  .made{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--border-strong);border-radius:14px}
-  h3{font-size:17px;font-weight:600}
-  ul{display:flex;flex-direction:column}
-  li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:14px 0;border-top:1px solid var(--border)}
-  .what{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
-  .system{font-weight:600}
-  .login,.note{color:var(--text-2);font-size:14px}
-  code{font-family:var(--mono);font-size:20px;letter-spacing:.04em;user-select:all}
+  .made{display:flex;flex-direction:column;gap:6px}
+  li{justify-content:space-between}
+  .what{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:1px;overflow-wrap:anywhere}
+  .system{font-weight:500}
+  .login,.note{color:var(--t2);font-size:var(--f-2)}
+  code{letter-spacing:.04em;user-select:all}
   .only-read{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style>

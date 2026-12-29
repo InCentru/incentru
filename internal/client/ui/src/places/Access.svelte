@@ -164,7 +164,7 @@
 
   {#if view.rows.length}
     <div class="scroll">
-      <table>
+      <table class="t">
         <thead>
           <tr><th scope="col">{#if canTick}<label class="tick"><input type="checkbox" checked={allShown} onchange={tickShown} aria-label={t("Choose everyone shown")}>{t("Person")}</label>{:else}{t("Person")}{/if}</th>{#each columns as s (s.system)}<th scope="col">{s.system}</th>{/each}</tr>
         </thead>
@@ -239,7 +239,7 @@
 
   {#if filter === "left" && view.fine.length}
     <Section id="fine" title={t("Accounts you said are fine")}>
-      <ul class="fine">
+      <ul class="fine lines">
         {#each view.fine as f (f.account)}
           <li>
             <p><a href={to("person", f.person)}>{f.name}</a> · {f.system}<span class="quiet">{f.words}</span></p>
@@ -252,54 +252,47 @@
 {/if}
 
 <style>
-  .quiet,.note{color:var(--text-2);font-size:14px}
-  .note{font-size:15px}
-  .plain{margin:0;padding:0;list-style:none}
-  .main{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
-  .tools{display:flex;flex-direction:column;gap:14px}
-  .buttons{display:flex;flex-wrap:wrap;gap:10px}
-  .chips,.narrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-  .narrow{gap:12px}
+  .quiet,.note{color:var(--t2);font-size:var(--f-2)}
+  tbody tr:hover > *{background-image:linear-gradient(var(--hov),var(--hov))}
+  .fine p{flex:1 1 260px}
+  tbody th > a:hover,.tick > a:hover{text-decoration:underline}
+  .main{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+  .tools{display:flex;flex-direction:column;gap:8px}
+  .chips,.narrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .narrow{gap:8px}
   .narrow input[type=search]{flex:1 1 260px;max-width:420px}
   .narrow select{width:auto;max-width:100%}
-  .check{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}
-  .scroll{overflow-x:auto;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  table{width:100%;border-collapse:collapse;font-size:15px}
-  th,td{padding:14px 18px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
-  tbody tr:last-child > *{border-bottom:0}
-  thead th{color:var(--text-2);font-size:14px;font-weight:500;white-space:nowrap}
-  th:first-child{position:sticky;left:0;min-width:240px;background:var(--surface)}
-  tbody th{font-weight:400}
-  .tick{display:flex;align-items:center;gap:12px}
+  .check{display:flex;align-items:center;gap:6px;min-height:var(--ctl)}
+  .scroll{overflow-x:auto;margin:0 calc(-1 * var(--gut))}
+  th,td{vertical-align:top}
+  thead th{position:relative;vertical-align:middle;white-space:nowrap}
+  th:first-child{position:sticky;left:0;z-index:1;min-width:240px;padding-left:var(--gut);background:var(--bg)}
+  .tick{display:flex;align-items:center;gap:8px}
   .tick input{flex:none}
-  .bar{position:sticky;bottom:16px;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 18px;border:1px solid var(--border-strong);border-radius:16px;background:var(--surface-2)}
-  .offers{display:flex;flex-wrap:wrap;gap:8px 16px}
+  .bar{position:sticky;bottom:12px;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:9px 12px;border-radius:10px;background:var(--up);box-shadow:var(--sh);animation:ic-in var(--in) var(--ease) both}
+  .offers{display:flex;flex-wrap:wrap;gap:6px}
   .bar p:first-child{margin-right:auto;font-weight:600}
-  tbody th > a,.tick > a{display:block;font-weight:600;overflow-wrap:anywhere}
+  tbody th > a,.tick > a{display:block;font-weight:500;text-decoration:none;overflow-wrap:anywhere}
   tbody th > .quiet{display:block;overflow-wrap:anywhere}
-  a{color:var(--text);text-underline-offset:3px}
-  td{min-width:160px}
-  .why,.state{display:flex;align-items:center;gap:8px}
-  .why{margin-top:8px;font-size:14px}
-  .do{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  td{min-width:150px}
+  .why,.state{display:flex;align-items:center;gap:6px}
+  .why{margin-top:4px;font-size:var(--f-2)}
+  .do{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
   .cell{display:flex;flex-direction:column;gap:2px}
-  .cell + .cell{margin-top:12px}
-  .more{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
-  .fine{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
-  .fine li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;padding:12px 0;border-bottom:1px solid var(--border)}
+  .cell + .cell{margin-top:6px}
+  .more{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
   .fine .quiet{display:block}
   @media (max-width:640px){
-    .bar{bottom:88px}
-    .offers{order:1;flex:1 0 100%;flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
-    .chips{flex-wrap:nowrap;margin:0 -16px;padding:2px 16px;overflow-x:auto;scrollbar-width:none}
-    .scroll{overflow:visible;border:0;background:none}
+    .bar{bottom:68px}
+    .offers{order:1;flex:1 0 100%;flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+    .scroll{overflow:visible;margin:0}
     thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
     table,tbody,tr,th,td{display:block}
-    tr{margin-bottom:12px;padding:16px 18px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-    th,td{padding:0;border:0}
+    tr{padding:9px 0;border-bottom:1px solid var(--ln)}
+    th,td{height:auto;padding:0;border:0}
     th:first-child{position:static;min-width:0;background:none}
-    td{margin-top:12px}
+    td{margin-top:8px}
     td.none{display:none}
-    td::before{content:attr(data-system);display:block;color:var(--text-2);font-size:14px}
+    td::before{content:attr(data-system);display:block;color:var(--t2);font-size:var(--f-2)}
   }
 </style>

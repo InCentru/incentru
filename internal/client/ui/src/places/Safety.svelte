@@ -13,7 +13,6 @@
   import PageHeader from "../parts/PageHeader.svelte";
   import SafetyTrial, { type TrialResult } from "../parts/SafetyTrial.svelte";
   import Switch from "../parts/Switch.svelte";
-  import ToSettings from "../parts/ToSettings.svelte";
 
   interface Lock { name: string; title: string; effect: string; value: string; sources: string[]; fixed?: string; editable: boolean }
   interface Mine {
@@ -138,7 +137,6 @@
   ];
 </script>
 
-<ToSettings />
 <PageHeader title={t("Safety")} line={t("Rules that stop changes you didn't expect. They apply to AI tools and routines alike.")} />
 
 {#if error}
@@ -146,7 +144,7 @@
 {:else if !view}
   <p>{t("Loading…")}</p>
 {:else}
-  <ul class="locks">
+  <ul class="locks lines">
     {#each view.locks as l (l.name)}
       <li>
         <div class="about">
@@ -154,7 +152,7 @@
           <span>{l.effect}</span>
           {#if l.fixed}
             <span class="set">{t("Set by your organisation")}</span>
-            <details><summary>{t("Details")}</summary><p>{l.fixed}</p></details>
+            <details class="fold"><summary>{t("Details")}</summary><p>{l.fixed}</p></details>
           {/if}
         </div>
         <div class="state">
@@ -198,7 +196,7 @@
   <div class="panel">
     <p>{t("Your own rules only add to the ones above: a rule your organisation or this computer sets stays on whatever you choose here.")}</p>
     <div class="buttons">
-      <Button kind="primary" size="large" onclick={save} disabled={!!busy}>{t("Save my safety rules")}</Button>
+      <Button kind="primary" onclick={save} disabled={!!busy}>{t("Save my safety rules")}</Button>
       <Button onclick={tryFirst} disabled={!!busy}>{t("Try first")}</Button>
     </div>
     <p class="quiet">{t("Try first shows which recorded AI requests these safety rules would have refused, without saving them.")}</p>
@@ -230,24 +228,14 @@
 {/if}
 
 <style>
-  .locks{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .locks > li{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;padding:18px 24px}
-  .locks > li + li{border-top:1px solid var(--border)}
-  .about{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
-  strong{font-size:17px;font-weight:600}
-  .about > span{color:var(--text-2);font-size:15px}
-  .about .set{color:var(--text)}
-  details{color:var(--text-2);font-size:14px}
-  summary{cursor:pointer}
-  .state{display:flex;align-items:center;gap:8px}
-  .state :global(select){min-width:260px}
-  .value{font-size:15px}
-  .more{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:10px 20px}
-  .check{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-family:var(--mono);font-size:15px}
-  .check input{width:20px;height:20px}
-  .panel{display:flex;flex-direction:column;align-items:flex-start;gap:16px;max-width:760px;padding:20px 24px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .panel p{max-width:65ch;margin:0}
-  h2{font-size:20px;font-weight:600}
-  .quiet{color:var(--text-2);font-size:15px}
-  .buttons{display:flex;flex-wrap:wrap;gap:12px}
+  .about{flex:1 1 200px;min-width:0;display:flex;flex-direction:column;gap:1px;overflow-wrap:anywhere}
+  .about > span{color:var(--t2);font-size:var(--f-2)}
+  .about .set{color:var(--t1)}
+  details{color:var(--t2);font-size:var(--f-2)}
+  .state{display:flex;align-items:center;gap:7px}
+  .state :global(select){min-width:220px}
+  .more{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px 14px}
+  .check{display:inline-flex;align-items:center;gap:7px;min-height:var(--ctl-s);font-family:var(--mono);font-size:var(--f-2)}
+  .panel{align-items:flex-start;max-width:760px}
+  .panel p{max-width:75ch}
 </style>

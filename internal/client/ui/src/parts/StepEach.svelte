@@ -91,12 +91,12 @@
 {/if}
 
 <style>
-  .each{display:flex;flex-direction:column;gap:10px;align-items:flex-start;max-width:860px}
-  .each > label{font-size:16px;font-weight:500}
-  .each > select{max-width:480px}
-  .where{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px 12px;align-items:start;width:100%}
-  .where textarea{min-height:46px;field-sizing:content}
-  .words{display:flex;flex-direction:column;gap:8px}
-  .words label{display:flex;align-items:center;gap:10px;cursor:pointer}
+  .each{display:flex;flex-direction:column;gap:6px;align-items:flex-start;max-width:720px}
+  .each > label{font-weight:500}
+  .each > select{max-width:460px}
+  .where{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:6px 8px;align-items:start;width:100%}
+  .where textarea{min-height:var(--ctl);field-sizing:content}
+  .words{display:flex;flex-direction:column;gap:6px}
+  .words label{display:flex;align-items:center;gap:8px;cursor:pointer}
   @media (max-width:640px){.where{grid-template-columns:1fr}}
 </style>

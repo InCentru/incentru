@@ -80,42 +80,42 @@
     r.state === "scheduled" && r.at ? t("Runs {when}", { when: new Date(r.at).toLocaleString(locale()) }) : [runWords(r), listLine(r), when(r.finished || r.started)].filter(Boolean).join(" · ");
 </script>
 
-<PageHeader title={t("Tasks")} line={t("Everyday jobs in a few clicks, no AI needed. Each one shows what will change and waits for your OK.")}>{#if !system}<ClientPick />{/if}</PageHeader>
+<PageHeader title={t("Tasks")} line={t("Everyday jobs in a few clicks, no AI needed. Each one shows what will change and waits for your OK.")}>
+  {#if !system}
+    <ClientPick />
+    <Button kind="quiet" href="#open-task">{t("Open a task from a file")}</Button>
+    <Button href={to("own-task", "new")}>{t("Make a task")}</Button>
+  {/if}
+</PageHeader>
 
 {#if error}<ErrorBox text={error} />{/if}
 
 {#if !system}
-  <ul class="tiles">
-    <li><a class="tile" href="#checkups">
+  <ul class="lines one">
+    <li><a class="whole tile" href="#checkups">
       <span class="name">{t("Check-up")}</span>
       <span class="line">{t("See what to fix on a website or in a system")}</span>
-      <Icon name="start" size={18} />
+      <Icon name="chevron" />
     </a></li>
   </ul>
 {/if}
 {#if none}
   <Empty icon="task" title={t("Tasks will appear here")}>
     {t("Each system you add brings its own tasks, such as turning off an account or refunding an order. Each one shows what will change before it does anything.")}
-    {#snippet buttons()}<Button kind="primary" size="large" href="#connect">{t("Add a system")}</Button>{/snippet}
+    {#snippet buttons()}<Button kind="primary" href="#connect">{t("Add a system")}</Button>{/snippet}
   </Empty>
 {:else}
   {#if system}
     <p class="filter">{t("Tasks for {system}", { system })} · <a href="#tasks">{t("Show all")}</a></p>
   {/if}
-  {#if !system}
-    <div class="buttons">
-      <Button href={to("own-task", "new")}>{t("Make a task")}</Button>
-      <Button kind="quiet" href="#open-task">{t("Open a task from a file")}</Button>
-    </div>
-  {/if}
   {#if !system && written.length}
     <section class="group" aria-labelledby="g-written">
       <h2 id="g-written">{t("Written by your AI tool")}</h2>
       <p class="quiet">{t("Save one to run it again without an AI tool. The others go after 30 days.")}</p>
-      <ul class="runs">
+      <ul class="runs lines one">
         {#each written as w (w.id)}
           <li class="written">
-            <a href={to("task", w.id)}>
+            <a class="whole" href={to("task", w.id)}>
               <span class="name">{w.title}</span>
               <span class="line">{#if w.problem}<Dot state="bad" />{w.problem}{:else}{[w.ai_tool, when(w.time), line(w)].filter(Boolean).join(" · ")}{/if}</span>
             </a>
@@ -131,16 +131,16 @@
   {#each shown as group (group.key)}
     <section class="group" aria-labelledby={"g-" + group.key}>
       <h2 id={"g-" + group.key}>{group.title}</h2>
-      <ul class="tiles">
+      <ul class="lines one">
         {#each group.tasks as task (task.id)}
           <li>{#if task.on}
-            <button type="button" class="tile" aria-expanded={openRow === task.id} onclick={() => (openRow = openRow === task.id ? "" : task.id)}>
-              <span class="name">{task.title}</span><span class="line">{task.line}</span><Icon name="start" size={18} />
+            <button type="button" class="whole tile" aria-expanded={openRow === task.id} onclick={() => (openRow = openRow === task.id ? "" : task.id)}>
+              <span class="name">{task.title}</span><span class="line">{task.line}</span><Icon name="chevron" />
             </button>
-          {:else}<a class="tile" href={task.problem ? to("own-task", ownId(task.id)) : to("task", task.id)}>
+          {:else}<a class="whole tile" href={task.problem ? to("own-task", ownId(task.id)) : to("task", task.id)}>
             <span class="name">{task.title}</span>
             {#if task.line}<span class="line">{#if task.problem}<Dot state="bad" />{/if}{task.line}</span>{/if}
-            <Icon name="start" size={18} />
+            <Icon name="chevron" />
           </a>{/if}</li>
           {#if task.on && openRow === task.id}
             <li class="on">
@@ -161,14 +161,14 @@
 {#if runs.length}
   <Section id="lately" title={t("Done lately")}>
     {#if picking}<p class="quiet">{t("Tick what the task should do. It runs them in the order you did them.")}</p>{/if}
-    <ul class="runs">
+    <ul class="runs lines one">
       {#each listed as r (r.id)}
         <li>{#if picking}
-          <label class="tick">
+          <label class="whole tick">
             <input type="checkbox" value={r.id} bind:group={picked} />
             <span class="what"><span class="name">{r.title}</span><span class="line">{[r.summary, runLine(r)].filter(Boolean).join(" · ")}</span></span>
           </label>
-        {:else}<a href={runHref(r)}>
+        {:else}<a class="whole" href={runHref(r)}>
           <span class="name">{r.title}</span>
           <span class="line"><Dot state={dot(runState(r))} />{runLine(r)}</span>
         </a>{/if}</li>
@@ -187,28 +187,14 @@
 {/if}
 
 <style>
-  .filter{font-size:16px}
-  .group{display:flex;flex-direction:column;gap:12px}
-  h2{font-size:20px;font-weight:600}
-  .tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
-  .tile{position:relative;display:flex;flex-direction:column;justify-content:center;gap:4px;height:100%;min-height:76px;padding:14px 48px 14px 20px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);text-decoration:none}
-  button.tile{width:100%;font:inherit;text-align:left;cursor:pointer}
-  .on{grid-column:1/-1;padding:14px 20px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
-  .on ul{display:grid;gap:0 24px;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));max-height:360px;overflow-y:auto}
-  .on a{display:block;padding:10px 0;overflow-wrap:anywhere}
-  .tile:hover{border-color:var(--border-strong);background:var(--tile-over)}
-  .tile :global(svg){position:absolute;right:18px;top:50%;translate:0 -50%;color:var(--text-2)}
-  .name{font-size:17px;font-weight:500}
-  .line{display:flex;align-items:center;gap:8px;color:var(--text-2);font-size:15px}
-  .runs{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .runs li + li{border-top:1px solid var(--border)}
-  .runs a{display:flex;flex-direction:column;gap:2px;min-height:64px;justify-content:center;padding:12px 24px;color:var(--text);text-decoration:none}
-  .written{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding-right:20px}
+  .group{display:flex;flex-direction:column;gap:6px}
+  .on{display:block;padding-block:8px 10px}
+  .on ul{display:grid;gap:0 16px;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));max-height:300px;margin-top:4px;overflow-y:auto}
+  .on a{display:block;padding:5px 0;overflow-wrap:anywhere}
+  .tile :global(svg){width:14px;height:14px;margin-left:auto;color:var(--t3)}
+  .name{flex:0 1 340px;min-width:0;font-weight:500;overflow-wrap:anywhere}
+  .line{flex:1 1 240px;display:flex;align-items:center;gap:7px;min-width:0;color:var(--t2)}
   .written a{flex:1 1 280px}
-  .written .buttons{padding:0 0 12px 24px}
-  @media (min-width:640px){.written .buttons{padding:0}}
-  .tick{display:flex;align-items:center;gap:16px;min-height:64px;padding:12px 24px;cursor:pointer}
-  .tick:hover{background:var(--tile-over)}
-  .what{display:flex;flex-direction:column;gap:2px;min-width:0}
-  .runs a:hover{background:var(--tile-over)}
+  .written .buttons{padding:5px var(--gut)}
+  .what{display:contents}
 </style>

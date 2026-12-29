@@ -296,15 +296,14 @@
 {/if}
 
 <style>
-  .search{display:flex;flex-direction:column;gap:14px}
-  .chips{display:flex;flex-wrap:wrap;gap:8px}
-  .note,.foot{color:var(--text-2);font-size:15px}
-  .note a,.foot a{color:var(--text);text-underline-offset:3px}
-  .browse{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
-  .browse h2{font-size:20px;font-weight:600}
-  .foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;font-size:14px}
+  .search{display:flex;flex-direction:column;gap:10px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .note,.foot{color:var(--t2)}
+  .note a,.foot a{color:var(--t1)}
+  .browse{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
+  .foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:var(--f-2)}
   .foot p{flex:0 1 80ch}
   @media (max-width:640px){
-    .chips{flex-wrap:nowrap;margin:0 -16px;padding:2px 16px;overflow-x:auto;scrollbar-width:none}
+    .chips{flex-wrap:nowrap;margin:0 -12px;padding:2px 12px;overflow-x:auto;scrollbar-width:none}
   }
 </style>

@@ -18,15 +18,12 @@
 </article>
 
 <style>
-  .card{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;padding:20px 24px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .about{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:4px;color:var(--text-2);font-size:15px;line-height:1.55;overflow-wrap:anywhere}
-  h3{font-size:18px;font-weight:600;line-height:1.35;color:var(--text)}
-  .buttons{display:flex;flex-wrap:wrap;gap:10px}
+  .card{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-height:var(--row);padding:8px 0;border-bottom:1px solid var(--ln)}
+  .about{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:1px;color:var(--t2);overflow-wrap:anywhere}
+  h3{font-weight:500;color:var(--t1)}
   @media (max-width:640px){
-    .card{align-items:flex-start;padding:18px}
-    .card > :global(.dot){margin-top:7px}
-    .about{flex-basis:calc(100% - 36px)}
-    .buttons{width:100%}
-    .buttons :global(.button){flex:1 1 auto}
+    .card{align-items:flex-start}
+    .card > :global(.dot){margin-top:6px}
+    .about{flex-basis:calc(100% - 60px)}
   }
 </style>

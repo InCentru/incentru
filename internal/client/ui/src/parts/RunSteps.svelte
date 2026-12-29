@@ -10,6 +10,7 @@
   import Button from "./Button.svelte";
   import Dot from "./Dot.svelte";
   import Shown from "./Shown.svelte";
+  import Slab from "./Slab.svelte";
   import Things from "./Things.svelte";
 
   /** What each step of a run did, system by system, with an undo for each step that allows it. */
@@ -22,6 +23,13 @@
     approval?: string;
   } = $props();
 
+  /** slab is the look of a step in this state. One that only read has no word for it, and is done. */
+  function slab(state?: string) {
+    if (state === "running" || state === "undoing") return "run";
+    if (!state || state === "read") return "done";
+    return ({ ok: "done", warn: "wait", bad: "wait", none: "dim" } as const)[dot(state)];
+  }
+
   // With many systems, each is one line that opens to what was done there.
   const folded = (list: TaskSystemView[]) => list.length > A_FEW && !list.some((s) => s.stage);
   /** before says a step read what a list later in the run is made from. */
@@ -33,10 +41,10 @@
   {#each byPerson(shown) as who (who.n)}
   {#if who.name}<h2>{who.name}</h2>{/if}
   {#if folded(who.systems)}
-    <div class="panel lines">
+    <div class="folds">
       {#each failedFirst(who.systems) as sys (sys.system)}
         {@const state = systemState(sys)}
-        <details open={["failed", "stopped", "partly", "waiting"].includes(state)}>
+        <details class="fold" open={["failed", "stopped", "partly", "waiting"].includes(state)}>
           <summary><span class="sys">{sys.system}</span><span class="state"><Dot state={dot(state)} />{stateWords(state)}</span></summary>
           {@render steps(sys)}
         </details>
@@ -58,12 +66,13 @@
 </div>
 
 {#snippet steps(sys: TaskSystemView)}
-      <ul>
+      <ul class="steplist">
         {#each (sys.steps || []).filter((s) => s.on && !s.skipped) as step (step.id)}
           {@const items = step.items?.length ? step.items : [{ id: step.id, state: step.state, can_undo: false }]}
           {#each items as item (item.id)}
             {@const state = item.state || step.state}
-            <li>
+            <li class:go={state === "done"}>
+              <Slab state={slab(state)} />
               <div class="what">
                 {#if item.preview || step.title !== sys.stage_title || !item.shown}<span>{item.preview?.does || item.preview?.summary || step.title}</span>{/if}
                 {#if item.message}<span class="note">{item.message}</span>{/if}
@@ -74,10 +83,10 @@
                 {/if}
                 {#if item.shown && before(sys)}
                   <!-- What a list was made from can be long: the list itself comes first. -->
-                  <details><summary>{t("What it read")}</summary><Shown shown={item.shown} named={false} /></details>
+                  <details class="fold"><summary>{t("What it read")}</summary><Shown shown={item.shown} named={false} /></details>
                 {:else if item.shown}<Shown shown={item.shown} named={item.shown.label !== sys.stage_title} />{/if}
               </div>
-              {#if state && state !== "read"}<span class="state"><Dot state={dot(state)} />{stateWords(state)}</span>{/if}
+              {#if state && state !== "read"}<span class="state">{stateWords(state)}</span>{/if}
             </li>
           {/each}
           {#if onundo && step.can_undo}
@@ -88,17 +97,15 @@
 {/snippet}
 
 <style>
-  .systems{display:flex;flex-direction:column;gap:14px}
-  h2{margin-top:8px;font-size:18px;font-weight:600}
-  h3{font-size:17px;font-weight:600}
-  ul{display:flex;flex-direction:column}
-  li{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 20px;padding:12px 0;border-top:1px solid var(--border)}
-  li.undo{justify-content:flex-start;border-top:0;padding-top:0}
-  .what{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
-  .lines{padding-top:4px;padding-bottom:4px;gap:0}
-  details + details{border-top:1px solid var(--border)}
-  summary{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;cursor:pointer}
-  .sys{min-width:0;overflow-wrap:anywhere;font-weight:500}
-  .note{color:var(--text-2);font-size:14px}
-  .state{display:inline-flex;align-items:center;gap:8px;font-size:15px;white-space:nowrap}
+  .folds > details{border-bottom:1px solid var(--ln)}
+  .folds .state{margin-left:auto}
+  .what > span:first-child{font-weight:500}
+  .steplist{padding-top:2px}
+  .systems{display:flex;flex-direction:column;gap:16px}
+  h2{margin-top:6px;font-weight:600}
+  li.undo{padding-left:26px}
+  .what{min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+  .sys{min-width:0;overflow-wrap:anywhere}
+  .note{color:var(--t3);font-size:var(--f-2)}
+  .state{color:var(--t2);white-space:nowrap}
 </style>

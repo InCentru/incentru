@@ -67,11 +67,10 @@
 {/snippet}
 
 <style>
-  .result{display:flex;flex-direction:column;gap:10px}
-  p{margin:0}
-  .quiet{color:var(--text-2);font-size:15px}
-  .tags{display:flex;flex-wrap:wrap;gap:8px}
-  .tag{padding:2px 10px;border:1px solid var(--border-strong);border-radius:12px;font-size:14px}
-  .call{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;padding:10px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2)}
+  strong{font-weight:500}
+  .result{display:flex;flex-direction:column;gap:7px;animation:ic-in var(--in) var(--ease) both}
+  .tags{display:flex;flex-wrap:wrap;gap:4px 14px}
+  .tag{color:var(--t2);font-size:var(--f-2);font-weight:500}
+  .call{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:7px 0;border-bottom:1px solid var(--ln)}
   .what{flex:1 1 200px;overflow-wrap:anywhere}
 </style>

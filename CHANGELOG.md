@@ -4,6 +4,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **The app has a new look.** Smaller controls and lists from edge to edge show more of your systems on one screen, in a
+  dark and a light theme.
+  - The box at the top of the menu opens Find from everywhere, and the way back stands before each page's title.
+  - **What your AI gets** stays beside your choices in Privacy, so you see at once what a choice changes.
+  - In an AI session, **Show what the AI saw** changes each real value into its stand-in and back. A session opens with
+    the real values.
+  - Before something is deleted, the app asks in its own window. Escape says no.
+  - On a phone or a tablet, everything you press is large enough for a finger.
 - **New installations start with Hide everything.** Updates keep your choices. A new system
   follows your setting for every system, even when its connector recommends showing more.
   Privacy suggests up to two plain fields at a time. Show one from the next AI call or choose

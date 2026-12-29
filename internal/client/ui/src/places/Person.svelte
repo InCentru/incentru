@@ -11,7 +11,6 @@
   import { answers, app, ask, finding } from "../lib/store.svelte";
   import type { Account, FindItem, PersonView, TaskRun } from "../lib/types";
   import { names, when } from "../lib/when";
-  import Back from "../parts/Back.svelte";
   import Button from "../parts/Button.svelte";
   import Card from "../parts/Card.svelte";
   import Dot from "../parts/Dot.svelte";
@@ -140,7 +139,6 @@
   const about = (m: FindItem) => [m.detail, names(m.systems || [])].filter(Boolean).join(" · ");
 </script>
 
-<Back />
 {#if error}
   <Gone title={t("Person")} {error} />
 {:else}
@@ -209,14 +207,13 @@
 {/if}
 
 <style>
-  .accounts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr));gap:12px}
-  article{display:flex;flex-direction:column;gap:16px;min-width:0;padding:20px 22px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .top{display:flex;align-items:center;gap:12px}
+  .accounts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:0 32px}
+  article{display:flex;flex-direction:column;gap:9px;min-width:0;padding:12px 0;border-top:1px solid var(--ln)}
+  .top{display:flex;align-items:center;gap:8px}
   .fix{display:flex}
-  h3{flex:1;min-width:0;font-size:17px;font-weight:600;overflow-wrap:anywhere}
-  .state{display:flex;align-items:center;gap:8px;color:var(--text-2);font-size:14px}
-  .joined{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;padding:16px 22px;border:1px dashed var(--border-strong);border-radius:16px}
+  h3{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+  .state{display:flex;align-items:center;gap:6px;color:var(--t2);font-size:var(--f-2)}
+  .joined{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px}
   .joined p{flex:1 1 280px}
-  .joined p,.note{color:var(--text-2);font-size:15px}
-  a{text-underline-offset:3px}
+  .joined p,.note{color:var(--t2)}
 </style>

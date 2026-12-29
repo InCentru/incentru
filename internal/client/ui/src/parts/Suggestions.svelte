@@ -59,7 +59,7 @@
 
 {#each entries as e (e.connection + ":" + e.field)}
   <section class="suggestion">
-    <div>
+    <div class="about">
       <strong>{e.connection} · <code>{e.field}</code></strong>
       <p>{reason(e)}</p>
       {#if e.why}<blockquote>“{e.why}”</blockquote>{/if}
@@ -77,8 +77,9 @@
 {/each}
 
 <style>
-  .suggestion{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:16px;border:1px solid var(--border);border-radius:12px;overflow-wrap:anywhere}
-  .buttons{display:flex;gap:8px}
-  p,blockquote{margin:6px 0 0}
-  blockquote{border-left:3px solid var(--border-strong);padding-left:12px;color:var(--text-2)}
+  .about{flex:1 1 300px;min-width:0}
+  strong{font-weight:500}
+  .suggestion{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:12px 14px;border-radius:var(--r);background:var(--btn);overflow-wrap:anywhere;animation:ic-in var(--in) var(--ease) both}
+  p,blockquote{margin:2px 0 0;color:var(--t2)}
+  blockquote{padding-left:8px;border-left:2px solid var(--ln2)}
 </style>

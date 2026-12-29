@@ -188,12 +188,12 @@
 </div>
 
 <style>
-  .task{display:flex;flex-direction:column;gap:16px}
-  .field{display:flex;flex-direction:column;gap:8px;align-items:flex-start;max-width:640px}
+  .task{display:flex;flex-direction:column;gap:12px}
+  .field{display:flex;flex-direction:column;gap:4px;align-items:flex-start;max-width:460px}
   label,.label,legend{font-weight:500}
-  .mode{display:flex;flex-wrap:wrap;gap:10px 24px;margin:0;padding:0;border:0}
-  .mode legend{margin-bottom:8px}
-  .mode label{display:flex;align-items:center;gap:10px;font-weight:400}
-  code{font-family:var(--mono);font-size:14px;overflow-wrap:anywhere}
-  .bad{color:var(--bad)}
+  .mode{display:flex;flex-wrap:wrap;gap:8px 16px;margin:0;padding:0;border:0}
+  .mode legend{margin-bottom:6px}
+  .mode label{display:flex;align-items:center;gap:8px;font-weight:400}
+  code{overflow-wrap:anywhere}
+  .bad{color:var(--ba)}
 </style>

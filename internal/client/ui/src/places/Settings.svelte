@@ -179,7 +179,7 @@
         <h2>{t("A newer version is out: {version}", { version: update.check.latest })}</h2>
         {#if update.check.can_apply}
           <p>{t("It installs in a minute, and incentru starts again by itself.")}</p>
-          <Button kind="primary" size="large" onclick={install}>{t("Install the update")}</Button>
+          <Button kind="primary" onclick={install}>{t("Install the update")}</Button>
         {:else if update.check.how}
           <p>{update.check.how}</p>
         {/if}
@@ -210,12 +210,12 @@
           {#if row.href}
             <a class="row" href={row.href} onclick={row.key === "update" ? (e) => { e.preventDefault(); history.replaceState(null, "", "#settings/update"); void checkUpdate(); } : undefined}>
               <span class="words"><span class="name">{row.name}</span>{#if row.value}<span class="value">{row.value}</span>{/if}</span>
-              <Icon name="chevron" size={18} />
+              <Icon name="chevron" />
             </a>
           {:else if row.key === "language"}
             <label class="row">
               <span class="words"><span class="name">{row.name}</span><span class="value">{t("Names and text from your systems stay as they are.")}</span></span>
-              <select value={language} onchange={chooseLanguage}>
+              <select class="in" value={language} onchange={chooseLanguage}>
                 <option value="">{t("Same as this computer ({language})", { language: names[languages.system()] })}</option>
                 {#each Object.entries(names) as [code, name] (code)}<option value={code} lang={code}>{name}</option>{/each}
               </select>
@@ -226,7 +226,7 @@
                 <span class="name">{row.name}</span>
                 <span class="value" aria-live="polite">{changing === row.keys ? t("Hold two of the keys such as Ctrl, Alt and Shift, and press a letter or a digit.") : row.value}</span>
               </span>
-              <button class="keys" onkeydown={changeKeys} onblur={() => (changing = "")} onclick={(e) => { changing = changing === row.keys ? "" : row.keys!; e.currentTarget.focus(); }}>{changing === row.keys ? t("Press the keys…") : t("Change the keys")}</button>
+              <button class="keys pickfile" onkeydown={changeKeys} onblur={() => (changing = "")} onclick={(e) => { changing = changing === row.keys ? "" : row.keys!; e.currentTarget.focus(); }}>{changing === row.keys ? t("Press the keys…") : t("Change the keys")}</button>
             </div>
           {:else}
             <div class="row">
@@ -241,21 +241,19 @@
 </div>
 
 <style>
-  .groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(440px,100%),1fr));gap:26px 20px;align-items:start}
-  section{display:flex;flex-direction:column;gap:10px}
-  h2{margin:0;font-size:15px;font-weight:600;color:var(--text-2);text-transform:uppercase;letter-spacing:.06em}
-  .list{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;overflow:hidden}
-  .row{display:flex;align-items:center;gap:16px;min-height:76px;padding:14px 20px;box-sizing:border-box;border-bottom:1px solid var(--border);background:var(--surface);color:var(--text);text-decoration:none}
-  .row:last-child{border-bottom:0}
-  a.row:hover{background:var(--tile-over)}
-  a.row :global(svg){color:var(--text-2);flex:none}
-  .words{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-  .name{font-size:17px;font-weight:600}
-  .value{font-size:14px;color:var(--text-2);line-height:1.4}
-  .keys{flex:none;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);font:inherit;font-size:15px;cursor:pointer}
-  select{max-width:45%;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);font:inherit;font-size:15px}
-  .update{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:20px 24px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .update h2{color:var(--text);text-transform:none;letter-spacing:0;font-size:19px}
-  .update p{margin:0}
-  .dim{color:var(--text-2)}
+  .keys{flex:none;border:0;color:var(--t1)}
+  .groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(400px,100%),1fr));gap:24px 40px;align-items:start}
+  section{display:flex;flex-direction:column;gap:4px}
+  h2{color:var(--t3);font-size:var(--f-2);font-weight:400}
+  .list{border-top:1px solid var(--ln)}
+  .row{display:flex;align-items:center;gap:12px;min-height:var(--row);padding:6px 8px 6px 0;border-bottom:1px solid var(--ln);color:var(--t1);text-decoration:none;transition:background var(--fast)}
+  a.row:hover{background:var(--hov)}
+  a.row :global(svg){width:14px;height:14px;color:var(--t3)}
+  .words{flex:1;min-width:0;display:flex;flex-direction:column}
+  .name{font-weight:500}
+  .value{font-size:var(--f-2);color:var(--t2)}
+  select{width:auto;max-width:45%}
+  .update{display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:12px 14px;border-radius:var(--r);background:var(--btn);animation:ic-in var(--in) var(--ease) both}
+  .update h2{color:var(--t1);font-size:var(--f);font-weight:600}
+  .dim{color:var(--t2)}
 </style>

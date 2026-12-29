@@ -14,10 +14,10 @@
   import Flows from "../parts/PrivacyFlows.svelte";
   import HereOnly from "../parts/HereOnly.svelte";
   import Levels from "../parts/PrivacyLevels.svelte";
+  import Pane from "../parts/Pane.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Preview from "../parts/PrivacyPreview.svelte";
   import Systems from "../parts/PrivacySystems.svelte";
-  import ToSettings from "../parts/ToSettings.svelte";
   import { load, names, p, runPreview, save, stopPreview, type LocalModel, type Masking } from "./privacy.svelte";
 
   interface Advice { id: string; message: string; action: string; link: string; dismissed?: boolean; where?: string[] }
@@ -77,11 +77,14 @@
       toast((e as Error).message, true);
     }
   }
+
+  /** Whether the pane with what the AI gets is open. */
+  let seen = $state(true);
 </script>
 
-<ToSettings />
 <PageHeader title={t("What your AI may see")} line={t("Your AI tools see stand-ins such as [name 1] instead of people's details. Choose what stays hidden.")}>
   {#if !onServer() && loaded && !error}
+    {#if !seen}<Button controls="preview" expanded={false} onclick={() => (seen = true)}>{t("What your AI gets")}</Button>{/if}
     <div class="save">
       <span class="state" role="status">{p.dirty ? t("Not saved yet") : t("Saved")}</span>
       <Button kind="primary" disabled={!p.dirty || saving} onclick={saveNow}>{t("Save")}</Button>
@@ -113,17 +116,20 @@
       {/each}
     </section>
   {/if}
-  <Levels />
-  <Systems {arg} {field} />
-  <Preview />
-  <Flows />
+  <div class={{ split: seen }}>
+    <div class="choices">
+      <Levels />
+      <Systems {arg} {field} />
+      <Flows />
+    </div>
+    <Pane id="preview" title={t("What your AI gets")} bind:open={seen}><Preview /></Pane>
+  </div>
 {/if}
 
 <style>
-  .save{display:flex;align-items:center;gap:16px}
-  .state{color:var(--text-2);font-size:15px}
-  .quiet{color:var(--text-2)}
-  .advice{display:flex;flex-direction:column;gap:12px;padding:20px 24px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
-  .buttons{display:flex;gap:8px}
+  .choices{display:flex;flex-direction:column;gap:20px;min-width:0}
+  .save{display:flex;align-items:center;gap:10px}
+  .state{color:var(--t2)}
+  .advice{display:flex;flex-direction:column;gap:7px}
+  .item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--ln)}
 </style>

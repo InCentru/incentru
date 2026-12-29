@@ -21,10 +21,9 @@
 </span>
 
 <style>
-  .seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--border-strong);border-radius:12px;overflow:hidden}
-  button{min-height:44px;padding:6px 16px;border:0;background:transparent;font-size:15px;cursor:pointer}
-  button + button{border-left:1px solid var(--border-strong)}
-  button:hover:not(:disabled){background:var(--surface-2)}
-  button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary);font-weight:600}
+  .seg{display:inline-flex;flex-wrap:wrap;gap:2px;max-width:100%;padding:2px;border-radius:var(--r);background:var(--btn)}
+  button{min-height:var(--ctl-s);padding:2px 9px;border:0;border-radius:var(--r-s);background:none;color:var(--t2);font-size:12.5px;font-weight:500;cursor:pointer;transition:background var(--fast),color var(--fast)}
+  button:hover:not(:disabled){color:var(--t1)}
+  button[aria-pressed="true"]{background:var(--bg);color:var(--t1);box-shadow:0 0 0 1px var(--ln2)}
   button:disabled{opacity:.45;cursor:default}
 </style>

@@ -188,7 +188,7 @@
     <Section id="needs" title={t("Needs you")}>
       {#each view.needs as need (need.key)}
         <Card title={need.title}>
-          {#snippet dot()}<Dot state={need.dot} size={12} />{/snippet}
+          {#snippet dot()}<Dot state={need.dot} />{/snippet}
           {#if need.lines.length}
             <ul class="lines">{#each need.lines as line, i (i)}<li>{line}</li>{/each}</ul>
           {/if}
@@ -213,7 +213,7 @@
   {/if}
 {/snippet}
 
-<PageHeader above={date} title={view.title}>{#if !view.empty}<ClientPick />{/if}</PageHeader>
+<PageHeader key above={date} title={view.title}>{#if !view.empty}<ClientPick />{/if}</PageHeader>
 
 {#if view.empty}
   <section class="start" aria-labelledby="start">
@@ -293,14 +293,13 @@
 {/if}
 
 <style>
-  .lines{padding-left:20px;list-style:disc}
-  .jobs,.systems,.choices{display:grid;gap:12px}
+  .lines{padding-left:14px;list-style:disc}
+  .jobs,.systems,.choices{display:grid;gap:0 20px}
   .jobs{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
   .systems{grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr))}
-  .today{color:var(--text-2);font-size:15px}
-  .today a{color:var(--text);text-underline-offset:3px}
-  .start{display:flex;flex-direction:column;gap:14px;max-width:720px}
-  .start h2{font-size:20px;font-weight:600}
-  .start p{color:var(--text-2)}
-  .choices{margin-top:8px}
+  .today{color:var(--t2)}
+  .today a{color:var(--t1)}
+  .start{display:flex;flex-direction:column;gap:6px;max-width:620px}
+  .start p{color:var(--t2)}
+  .choices{margin-top:6px}
 </style>

@@ -87,7 +87,7 @@
         {#if preview.kept.length}<p class="line">{t("Kept as they are: {fields}", { fields: preview.kept.join(", ") })}</p>{/if}
         {#if preview.sample.columns.length && preview.sample.rows.length}
           <div class="sample">
-            <table>
+            <table class="t small">
               <thead><tr>{#each preview.sample.columns as c, i (i)}<th>{c}</th>{/each}</tr></thead>
               <tbody>
                 {#each preview.sample.rows as row, r (r)}
@@ -110,19 +110,13 @@
 </div>
 
 <style>
-  .copy{display:flex;flex-direction:column;gap:12px}
-  .panel{display:flex;flex-direction:column;gap:14px;padding:20px 22px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .as{display:flex;flex-wrap:wrap;gap:8px 24px}
-  .as label{display:flex;align-items:center;gap:10px;min-height:44px}
-  h3{font-size:17px;font-weight:600}
-  ul{display:flex;flex-direction:column;gap:4px;padding-left:20px}
-  .line{color:var(--text-2);font-size:15px;overflow-wrap:anywhere}
-  .warn{font-size:15px;font-weight:500}
-  .buttons{display:flex;flex-wrap:wrap;gap:10px}
-  .sample{overflow-x:auto;border:1px solid var(--border);border-radius:10px}
-  table{border-collapse:collapse;font-size:13px;min-width:100%}
-  th,td{padding:6px 10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--border);white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
-  th{font-weight:600}
-  tr:last-child td{border-bottom:0}
-  a{text-underline-offset:3px}
+  .copy{display:flex;flex-direction:column;gap:8px}
+  .panel{gap:9px}
+  .as{display:flex;flex-wrap:wrap;gap:6px 16px}
+  .as label{display:flex;align-items:center;gap:8px;min-height:var(--ctl-s)}
+  ul{padding-left:14px;list-style:disc}
+  .line{color:var(--t2);overflow-wrap:anywhere}
+  .warn{font-weight:500}
+  .sample{overflow-x:auto}
+  th,td{max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>

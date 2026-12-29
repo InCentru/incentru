@@ -58,9 +58,7 @@
 </div>
 
 <style>
-  .confirm{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2);flex-basis:100%}
-  ul{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
-  li{display:flex;align-items:center;gap:8px}
-  .quiet{color:var(--text-2)}
-  .buttons{display:flex;gap:12px;flex-wrap:wrap}
+  .confirm{flex-basis:100%}
+  ul{display:flex;flex-direction:column;gap:4px}
+  li{display:flex;align-items:baseline;gap:7px}
 </style>

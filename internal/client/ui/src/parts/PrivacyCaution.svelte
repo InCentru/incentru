@@ -9,5 +9,5 @@
 <p role="note">⚠ {t("Text people type can carry instructions for the AI. For text outsiders can write, such as tickets and comments, prefer a summary or keep it hidden.")}</p>
 
 <style>
-  p{padding:10px 14px;border:1px solid var(--warn);border-radius:10px;font-size:15px;color:var(--text)}
+  p{padding:8px 11px;border-radius:var(--r);background:var(--wa-w)}
 </style>

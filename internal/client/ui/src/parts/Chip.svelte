@@ -14,7 +14,11 @@
 {/if}
 
 <style>
-  .chip{display:inline-flex;align-items:center;height:44px;padding:0 18px;border:1px solid var(--border);border-radius:22px;background:transparent;color:var(--text-2);font-size:15px;font-weight:500;text-decoration:none;white-space:nowrap;cursor:pointer}
-  .chip:hover{background:var(--surface-2);color:var(--text)}
-  .on,.on:hover{border-color:var(--primary);background:var(--primary);color:var(--on-primary)}
+  .chip{display:inline-flex;align-items:center;white-space:nowrap;text-decoration:none;cursor:pointer;transition:background var(--fast),color var(--fast)}
+  button{min-height:var(--ctl-s);padding:3px 9px;border:0;border-radius:var(--r-s);background:var(--btn);color:var(--t1);font-size:12.5px;font-weight:500}
+  button:hover{background:var(--btnh)}
+  button.on{background:var(--sel);color:var(--acl)}
+  a{height:var(--head);padding:0 6px;border-bottom:1.5px solid transparent;color:var(--t3)}
+  a:hover{color:var(--t1)}
+  a.on{border-color:var(--t1);color:var(--t1)}
 </style>

@@ -11,7 +11,6 @@
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
-  import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import TaskLook from "../parts/TaskLook.svelte";
 
@@ -90,7 +89,6 @@
   }
 </script>
 
-<a class="back" href="#tasks"><Icon name="back" size={18} />{t("All tasks")}</a>
 <PageHeader title={t("Open a task from a file")} line={t("You see everything it does before you add it. Opening a file runs nothing.")} />
 
 <div class="panel">
@@ -127,22 +125,19 @@
   <div class="buttons">
     <Button href="#tasks">{t("Cancel")}</Button>
     {#if totry}
-      <Button kind="primary" size="large" disabled={busy} onclick={tryIt}>{t("Try it on the first one")}</Button>
+      <Button kind="primary" disabled={busy} onclick={tryIt}>{t("Try it on the first one")}</Button>
       <span class="quiet">{t("It only reads, and shows what each text and formula makes.")}</span>
     {:else}
-      <Button kind="primary" size="large" disabled={busy || !!look.problem} onclick={add}>{t("Add this task")}</Button>
+      <Button kind="primary" disabled={busy || !!look.problem} onclick={add}>{t("Add this task")}</Button>
     {/if}
     {#if look.problem}<span class="quiet">{look.problem}</span>{/if}
   </div>
 {/if}
 
 <style>
-  .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;color:var(--text-2);font-size:15px;text-decoration:none}
-  .back:hover{color:var(--text)}
-  h2{font-size:20px;font-weight:600}
   .name{font-weight:500}
-  .where{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+  .where{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
   .where label{min-width:160px;font-weight:500}
-  .where select{max-width:320px}
-  .none{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .where select{max-width:280px}
+  .none{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
 </style>

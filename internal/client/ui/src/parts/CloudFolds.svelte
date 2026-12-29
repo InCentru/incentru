@@ -154,13 +154,10 @@
 {/if}
 
 <style>
-  .fold{max-width:760px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  .fold > summary{cursor:pointer;padding:18px 24px;font-size:18px;font-weight:600}
-  .inner{display:flex;flex-direction:column;align-items:flex-start;gap:16px;padding:0 24px 22px}
-  .inner p{margin:0;max-width:65ch}
-  .quiet{color:var(--text-2);font-size:15px}
-  .bad{color:var(--bad)}
-  .field{display:flex;flex-direction:column;gap:8px;width:100%;max-width:480px;font-weight:500}
+  .fold{max-width:760px}
+  .inner{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:4px 0 8px}
+  .inner p{max-width:75ch}
+  .bad{color:var(--ba)}
+  .field{display:flex;flex-direction:column;gap:4px;width:100%;max-width:460px;font-weight:500}
   .field .quiet{font-weight:400}
-  .buttons{display:flex;flex-wrap:wrap;gap:12px}
 </style>

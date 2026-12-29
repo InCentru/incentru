@@ -3,8 +3,10 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
+  import { sure } from "../lib/sure.svelte";
   import { onMount, tick } from "svelte";
   import { api, get, post } from "../lib/api";
+  import { saw } from "../lib/saw.svelte";
   import { t, tn } from "../lib/i18n";
   import { markdown } from "../lib/markdown";
   import { Values, clock, dayLabel, only, rich, sawLine, toolName, type Call, type ChatMessage, type Lookup, type Piece, type RevealedText, type SessionChat, type SessionDetail } from "../lib/sessions";
@@ -13,10 +15,10 @@
   import Button from "../parts/Button.svelte";
   import CallLine from "../parts/CallLine.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
-  import Icon from "../parts/Icon.svelte";
   import Markdown from "../parts/Markdown.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import SessionFields from "../parts/SessionFields.svelte";
+  import Value from "../parts/Value.svelte";
   import Usage from "../parts/Usage.svelte";
   import { sessionWords } from "./usage";
 
@@ -32,7 +34,7 @@
   let chat = $state.raw<SessionChat>();
   let error = $state("");
   let busy = $state(false);
-  let placeholders = $state(read(PH_KEY) !== "off");
+  saw.ai = read(PH_KEY) === "on";
   let hidden = $state(read(DISMISS) === "1");
   let pasted = $state.raw<Pasted[]>([]);
   let paste = $state("");
@@ -174,7 +176,7 @@
   }
 
   async function remove() {
-    if (!confirm(t("Delete this AI session from this computer?"))) return;
+    if (!(await sure(t("Delete this AI session from this computer?"), t("Delete")))) return;
     busy = true;
     try {
       await api("DELETE", path);
@@ -206,13 +208,12 @@
     }
   };
   const toggle = (on: boolean) => {
-    placeholders = on;
+    saw.ai = on;
     keep(PH_KEY, on ? "on" : "off");
   };
   const moment = (iso: string) => clock(iso);
 </script>
 
-<a class="back" href="#sessions"><Icon name="back" size={18} />{t("All activity")}</a>
 
 {#if d}
   <PageHeader
@@ -220,7 +221,7 @@
     line={[t("Started {when} · {calls} · {values}", { when: when(d.started), calls: tn(d.calls, "{n} call", "{n} calls"), values: tn(d.values, "{n} real detail", "{n} real details") }), ...(d.connections || []).length ? [(d.connections || []).join(", ")] : []].join(" · ")}
   />
   <div class="tools">
-    <label class="toggle"><input type="checkbox" checked={placeholders} onchange={(e) => toggle(e.currentTarget.checked)} />{t("Show what the AI saw")}</label>
+    <label class="toggle"><input type="checkbox" checked={saw.ai} onchange={(e) => toggle(e.currentTarget.checked)} />{t("Show what the AI saw")}</label>
     <Button kind="quiet" disabled={busy} onclick={load}>{t("Refresh")}</Button>
     <Button kind="quiet" disabled={busy} onclick={remove}>{t("Delete")}</Button>
   </div>
@@ -229,7 +230,7 @@
   <SessionFields {id} />
   {#if d.text}<Usage words={sessionWords(d.text)} />{/if}
 
-  <div class={["stream", !placeholders && "no-ph"]}>
+  <div class="stream">
     {#each notes as n (n.text)}<p class="note">{n.text}</p>{/each}
     {#if asking && chat}
       <div class="banner">
@@ -251,21 +252,21 @@
       {:else if it.k === "you"}
         <div class="msg you">
           <span class="when">{moment(it.time)}</span>
-          <div class="bubble"><Markdown blocks={it.blocks} look={it.look} /></div>
+          <div class="bubble"><Markdown blocks={it.blocks} look={it.look} ai={saw.ai} /></div>
         </div>
       {:else if it.k === "ai"}
         <div class="msg">
           <span class="who"><strong>{who}</strong> <span class="when">{moment(it.time)}</span></span>
-          <div class="body"><Markdown blocks={it.blocks} look={it.look} /></div>
+          <div class="body"><Markdown blocks={it.blocks} look={it.look} ai={saw.ai} /></div>
         </div>
       {:else if it.k === "shown"}
         <div class={["msg", it.call.n === mark && "marked"]} id={"call-" + it.call.n}>
           <span class="who"><strong>{who}</strong> <span class="when">{moment(it.time)}</span></span>
           <div class="body">
             {#if it.title.length}
-              <p class="mtitle">{#each it.title as p, pi (pi)}{#if typeof p === "string"}{p}{:else if p.k === "real"}<span class="rv" title={p.title}>{p.text}</span><span class="ph">{p.ph}</span>{:else if "text" in p}{p.text}{/if}{/each}</p>
+              <p class="mtitle">{#each it.title as p, pi (pi)}{#if typeof p === "string"}{p}{:else if p.k === "real"}<Value real={p.text} standin={p.ph} ai={saw.ai} title={p.title} />{:else if "text" in p}{p.text}{/if}{/each}</p>
             {/if}
-            <Markdown blocks={it.blocks} look={s} />
+            <Markdown blocks={it.blocks} look={s} ai={saw.ai} />
             {#if sawLine(it.call)}<p class="note">{sawLine(it.call)}</p>{/if}
           </div>
         </div>
@@ -303,32 +304,20 @@
 {/if}
 
 <style>
-  .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;color:var(--text-2);font-size:15px;text-decoration:none}
-  .back:hover{color:var(--text)}
-  .tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
-  .toggle{display:inline-flex;align-items:center;gap:10px;margin-right:auto;font-size:15px}
-  .tools :global(.button){min-height:44px;padding:4px 16px;font-size:15px}
-  .stream{display:flex;flex-direction:column;gap:14px;min-width:0}
-  .note{color:var(--text-2);font-size:14px;text-align:center;overflow-wrap:anywhere}
-  .day{display:flex;justify-content:center;color:var(--text-2);font-size:13px}
-  .day span{padding:2px 12px;border:1px solid var(--border);border-radius:999px}
-  .msg{display:flex;flex-direction:column;gap:6px;min-width:0;max-width:760px}
-  .msg.marked{padding:8px 12px;margin:-8px -12px;border-radius:12px;background:var(--surface-2)}
-  .msg.you{align-self:flex-end;align-items:flex-end}
-  .who{display:flex;gap:10px;align-items:baseline;font-size:15px}
-  .when{color:var(--text-2);font-size:13px}
-  .bubble{padding:10px 14px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2)}
-  .paste{align-self:flex-end}
+  .tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .toggle{display:inline-flex;align-items:center;gap:8px;min-height:var(--ctl);margin-right:auto;cursor:pointer}
+  .stream{display:flex;flex-direction:column;gap:12px;min-width:0;max-width:860px}
+  .note{color:var(--t2);font-size:var(--f-2);overflow-wrap:anywhere}
+  .day{color:var(--t3);font-size:var(--f-2)}
+  .msg{display:flex;flex-direction:column;gap:4px;min-width:0;max-width:720px}
+  .msg.marked{margin:-6px -8px;padding:6px 8px;border-radius:var(--r);background:var(--sel)}
+  .msg.you,.paste{align-self:flex-end;align-items:flex-end}
+  .who{display:flex;gap:8px;align-items:baseline}
+  .when{color:var(--t3);font-size:var(--f-2)}
+  .bubble{padding:8px 11px;border-radius:var(--r);background:var(--btn)}
   .mtitle{font-weight:600}
-  .rv{font-weight:500}
-  .ph{margin-left:6px;color:var(--text-2);font-family:var(--mono);font-size:.82em}
-  .no-ph :global(.ph){display:none}
-  .banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface-2)}
-  .words{display:flex;flex-direction:column;gap:2px;flex:1 1 280px;font-size:15px}
-  .words span{color:var(--text-2)}
-  .buttons{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-  .banner :global(.button){min-height:44px;padding:4px 16px;font-size:15px}
-  .compose{display:flex;flex-direction:column;gap:10px}
-  .compose textarea{min-height:80px}
-  .quiet{color:var(--text-2);font-size:14px}
+  .banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:10px 12px;border-radius:var(--r);background:var(--btn)}
+  .words{display:flex;flex-direction:column;gap:2px;flex:1 1 280px}
+  .words span{color:var(--t2)}
+  .compose{display:flex;flex-direction:column;gap:8px;max-width:860px;padding-top:12px;border-top:1px solid var(--ln)}
 </style>

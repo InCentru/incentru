@@ -13,6 +13,7 @@
     "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@types/node": "24.10.1",
     "jsdom": "31.3.0",
+    "playwright-core": "1.65.2",
     "svelte": "5.61.1",
     "svelte-check": "4.8.1",
     "typescript": "6.0.3",

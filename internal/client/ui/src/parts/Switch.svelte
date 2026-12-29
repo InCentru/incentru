@@ -23,11 +23,11 @@
 </button>
 
 <style>
-  .switch{display:inline-flex;align-items:center;gap:12px;height:48px;padding:0 14px;border:1px solid var(--border-strong);border-radius:24px;background:transparent;font-size:15px;font-weight:500;cursor:pointer}
-  .switch:disabled{opacity:.55;cursor:default}
-  .track{width:46px;height:26px;padding:3px;border-radius:13px;background:var(--border);transition:background .12s}
-  .knob{display:block;width:20px;height:20px;border-radius:50%;background:var(--text-2);transition:transform .12s}
-  .on .track{background:var(--primary)}
-  .on .knob{background:var(--on-primary);transform:translateX(20px)}
-  .word{min-width:28px;text-align:left}
+  .switch{display:inline-flex;align-items:center;gap:8px;min-height:var(--ctl-s);padding:0;border:0;border-radius:var(--r-s);background:none;color:var(--t2);cursor:pointer}
+  .switch:disabled{opacity:.6;cursor:default}
+  .track{flex:none;width:28px;height:16px;padding:2px;border-radius:9px;background:var(--ln2);transition:background .18s}
+  .knob{display:block;width:12px;height:12px;border-radius:50%;background:var(--t1);transition:transform .2s cubic-bezier(.3,1.4,.5,1)}
+  .on .track{background:var(--ac)}
+  .on .knob{background:var(--knob);transform:translateX(12px)}
+  .word{min-width:22px;text-align:left}
 </style>

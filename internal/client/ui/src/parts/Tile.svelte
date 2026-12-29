@@ -31,12 +31,11 @@
 {/if}
 
 <style>
-  .tile{display:flex;align-items:center;gap:16px;width:100%;min-height:88px;padding:16px 20px;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text);text-align:left;text-decoration:none;cursor:pointer;transition:background .12s,border-color .12s}
-  .tile:hover{border-color:var(--border-strong);background:var(--tile-over)}
+  .tile{display:flex;align-items:center;gap:12px;width:100%;min-height:var(--row);padding:6px 8px;border:0;border-bottom:1px solid var(--ln);background:none;color:var(--t1);text-align:left;text-decoration:none;cursor:pointer;transition:background var(--fast)}
+  .tile:hover{background:var(--hov)}
+  .tile:focus-visible{outline-offset:-2px}
   .tile:disabled{opacity:.6;cursor:default}
-  .text{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
-  .title{font-size:18px;font-weight:600;line-height:1.3}
-  .line{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--text-2)}
-  .small{gap:12px;min-height:68px;padding:12px 16px;border-radius:14px;background:transparent}
-  .small .title{font-size:16px;font-weight:500}
+  .text{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+  .title{font-weight:500}
+  .line{display:flex;align-items:center;gap:6px;font-size:var(--f-2);color:var(--t3)}
 </style>

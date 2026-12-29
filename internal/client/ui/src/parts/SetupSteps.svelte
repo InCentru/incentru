@@ -38,10 +38,9 @@
 {/if}
 
 <style>
-  h3{margin:0 0 8px;font-size:16px;font-weight:600}
-  ol{margin:0;padding-left:22px;list-style:decimal;display:grid;gap:6px;font-size:15px;line-height:1.5}
+  h3{margin:0 0 6px}
+  ol{margin:0;padding-left:16px;list-style:decimal;display:grid;gap:8px}
   li{min-width:0;overflow-wrap:anywhere}
-  a{color:var(--text);text-underline-offset:3px}
-  .copy{display:grid;gap:8px;justify-items:start;margin:8px 0 4px}
-  code{box-sizing:border-box;width:100%;max-height:200px;overflow-y:auto;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);font-family:var(--mono);font-size:13.5px;overflow-wrap:anywhere}
+  .copy{display:grid;gap:6px;justify-items:start;margin:6px 0 4px}
+  code{width:100%;max-height:200px;overflow-y:auto;padding:7px 9px;border-radius:var(--r);background:var(--btn);overflow-wrap:anywhere}
 </style>
