@@ -32,6 +32,28 @@ func TestParseOwnTask(t *testing.T) {
 	}
 }
 
+// What is in the wrong place is named with where it stands and what belongs there, without Go's types.
+func TestOwnTaskSaysWhatBelongsThere(t *testing.T) {
+	step := func(s string) string { return `{"name":"x","steps":[` + s + `]}` }
+	for _, c := range []struct{ file, want string }{
+		{step(`{"key":"a","input":{"id":"7"}}`),
+			`step 1: input: id: this is a text and has to be an object: {"always": the value as it is}, or one with ask, from, item, days_ago, text, formula`},
+		{step(`{"key":"a","input":{"id":{"value":7}}}`),
+			`step 1: input: id: unknown field "value": it can have always, ask, from, item, days_ago, text, formula`},
+		{step(`{"key":"a","input":{"id":{"ask":{"key":"who"}}}}`), `step 1: input: id: ask: this is an object and has to be a text`},
+		{step(`{"key":"a","if":[{"item":"x","is":"empty","not":true}]}`), `step 1: condition 1: unknown field "not": it can have ask, from, item, is, value`},
+		{step(`{"key":"a"},{"key":"b","each":{"step":"a","steps":[{"key":"c","do":"filter"}]}}`), `step 2: each: step 1: unknown field "do": it can have key, `},
+		{`{"name":"x","inputs":{"who":{"type":"text"}},"steps":[]}`, `inputs: this is an object and has to be a list`},
+		{`{"name":"x","inputs":[{"key":"who","title":"Who"}],"steps":[]}`, `input 1: unknown field "title": it can have key, label, type, required, default`},
+		{`{"name":"x","inputs":[{"key":"file","label":"File","type":"csv"}],"steps":[]}`, `input 1: unknown type "csv": the types are text, long_text, number, `},
+		{`["steps"]`, `this is a list and has to be an object with version, name, `},
+	} {
+		if _, err := ParseOwnTask([]byte(c.file)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s\n got %v\nwant %s", c.file, err, c.want)
+		}
+	}
+}
+
 func TestParseOwnTaskRefuses(t *testing.T) {
 	for _, c := range []struct{ name, old, new, want string }{
 		{"an unknown field", `"optional":true`, `"title":"List orders"`, "unknown field"},

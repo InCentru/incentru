@@ -440,6 +440,32 @@ func TestAListKeepsNoPasswordAndNothingElseOfTheFile(t *testing.T) {
 	}
 }
 
+// A job an AI tool wrote takes a list before anyone saves it. The list is not called what the AI tool
+// called the job, which can say something other than what it does.
+func TestAWrittenJobRunsForAList(t *testing.T) {
+	store, dir, env := joiningStore(t)
+	e, room := stockEngine(t, 3, store)
+	e.cfg.Written = NewWrittenStore(dir, env)
+	job, err := contract.ParseOwnTask([]byte(`{"name":"Only look","systems":{"a":{"integration":"shop","id":"c1","name":"shop"}},
+	 "inputs":[{"key":"product","label":"Product","type":"product","required":true},{"key":"quantity","label":"Quantity","type":"number","required":true}],
+	 "steps":[{"key":"set","system":"a","action":"set_stock","input":{"product_id":{"ask":"product"},"quantity":{"ask":"quantity"}}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := e.cfg.Written.Save(Written{Task: job, AITool: "Example AI", Time: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := checked(t, e, PrefixWritten+w.ID, stockRows(3)+"Vase,5,\n", nil)
+	if l.State != ListChecked || l.Count(RowReady) != 3 || l.Count(RowWrong) != 1 || l.Title != WrittenTitle || len(room.changes()) != 0 {
+		t.Fatalf("checked %q: %s, %+v, sent %v", l.Title, l.State, l.Rows, room.changes())
+	}
+	l = started(t, e, l.ID)
+	if can, _ := l.CanUndo(); l.Count(StateDone) != 3 || can != 3 || room.stock["2"] != 102 {
+		t.Errorf("ran: %+v, stock %v", l.Rows, room.stock)
+	}
+}
+
 func TestAListThatCannotRunIsRefused(t *testing.T) {
 	ctx := context.Background()
 	e, _ := stockEngine(t, 3, nil)

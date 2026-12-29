@@ -20,6 +20,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -129,13 +130,16 @@ func TestRefreshTokenGrantKeepsARotatedToken(t *testing.T) {
 // grant n returns at<n> and rt<n>. Only the latest access token opens /api/x.
 type rotatingTarget struct {
 	srv    *httptest.Server
+	client string // its own: replaced tokens are kept by endpoint and client, and a port can come back
 	mu     sync.Mutex
 	grants []string
 	access atomic.Int64
 }
 
+var rotatingTargets atomic.Int64
+
 func newRotatingTarget(t *testing.T, delay time.Duration) *rotatingTarget {
-	rt := &rotatingTarget{}
+	rt := &rotatingTarget{client: "rotating" + strconv.FormatInt(rotatingTargets.Add(1), 10)}
 	rt.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/token" {
 			_ = r.ParseForm()
@@ -166,13 +170,13 @@ func (rt *rotatingTarget) sent() string {
 // run runs the action on a connection that gives refreshToken, with keep told of rotations.
 func (rt *rotatingTarget) run(t *testing.T, refreshToken string, keep RotationFunc) {
 	t.Helper()
-	d := lang2(t, rt.srv, `"auth":[{"type":"oauth2_refresh_token","token_url":"conn.base + '/token'","client_id":"'c'","refresh_token":"conn.refresh_token"}],`,
+	d := lang2(t, rt.srv, `"auth":[{"type":"oauth2_refresh_token","token_url":"conn.base + '/token'","client_id":"conn.client","refresh_token":"conn.refresh_token"}],`,
 		`{"name":"x","method":"GET","path":"'/x'"}`, "{'ok': r.x.body.ok}")
 	ctx := context.Background()
 	if keep != nil {
 		ctx = WithRotation(ctx, keep)
 	}
-	out, err := d.Invoke(ctx, Call{Action: "go", Connection: map[string]any{"base": rt.srv.URL, "refresh_token": refreshToken}})
+	out, err := d.Invoke(ctx, Call{Action: "go", Connection: map[string]any{"base": rt.srv.URL, "client": rt.client, "refresh_token": refreshToken}})
 	if err != nil || out["ok"] != true {
 		t.Fatalf("out %v, err %v", out, err)
 	}

@@ -242,7 +242,7 @@ func (j *listJob) change(f func(l *RowList)) {
 // does not wait days between its steps. A job runs for a list in one of its systems, as that
 // system's own task.
 func (d Def) ListOffered() bool {
-	if d.Job != nil || d.Problem != nil || d.Written != nil || !d.Changes() || len(d.Fillable()) == 0 {
+	if d.Job != nil || d.Problem != nil || !d.Changes() || len(d.Fillable()) == 0 {
 		return false
 	}
 	return !slices.ContainsFunc(d.Parts, func(p Part) bool {
@@ -445,8 +445,13 @@ func (e *Engine) CheckList(ctx context.Context, req ListRequest) (*RowList, erro
 			e.cfg.Log.Warn("the columns of a list could not be remembered", "err", err)
 		}
 	}
+	// As for a run, the name an AI tool gave its job is not what the list is called.
+	title := d.Title
+	if d.Written != nil {
+		title = WrittenTitle
+	}
 	j := &listJob{d: d, table: &dr.table, format: dr.format, plans: make([]*Plan, len(dr.table.Rows)),
-		list: RowList{ID: newID(), Task: d.ID, Title: d.Title, By: req.By, State: ListChecking, Created: now, Expires: now.Add(PlanTTL)}}
+		list: RowList{ID: newID(), Task: d.ID, Title: title, By: req.By, State: ListChecking, Created: now, Expires: now.Add(PlanTTL)}}
 	if len(d.Parts) > 0 {
 		j.list.Connector = d.Parts[0].Conn.Connector
 	}
