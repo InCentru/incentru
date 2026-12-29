@@ -9,7 +9,7 @@
   import { setSettings, holdScript, takeScript } from "../lib/draft";
   import { t } from "../lib/i18n";
   import { to } from "../lib/router";
-  import { correct, source, type Mark, type ScriptView, type Source, type System } from "../lib/script";
+  import { at, correct, source, type Mark, type ScriptView, type Source, type System } from "../lib/script";
   import { app, toast } from "../lib/store.svelte";
   import { sure } from "../lib/sure.svelte";
   import { manages } from "../lib/target.svelte";
@@ -184,7 +184,7 @@
         {#each view.Systems || [] as sys, i (i)}
           <div>
             <strong>{sys.Is}</strong>
-            <span class="quiet"> · {t("Lines {lines}", { lines: sys.Lines.join(", ") })}</span>
+            <span class="quiet"> · {at(sys.Lines)}</span>
             <p>{sys.State === "given" ? t("You supply this file.") : sys.Name ? t("Connected as {name}", { name: sys.Name }) : sys.State === "choose" ? t("Choose a connection") : t("Not connected yet")}</p>
             {#if !id && sys.State !== "given"}
               {#if sys.Suggest && !sys.Name}<p>{t("Could this be {name}?", { name: sys.Suggest })}</p>{/if}
@@ -207,10 +207,10 @@
               {@const system = view.Systems?.find((s, i) => s.Name && Object.values(view?.Settings?.[i] || {}).includes(m.Value || ""))}
               <div>
                 <Button size="small" onclick={() => choose(m)}>{m.Token}</Button>
-                <span class="quiet">{t("Lines {lines}", { lines: m.Lines.join(", ") })}</span>
+                <span class="quiet">{at(m.Lines)}</span>
                 {#if !m.Sure}<p>{t("Hidden to be safe")}</p>{/if}
-                {#if system}<p>{t("{name} already has it.", { name: system.Name })}</p>{/if}
-                <p>{m.SignIn ? m.Kind === "login" ? t("The connection signs in.") : t("Change this password or key. Anyone who could open the file could read it.") : t("Becomes a setting of the task.")}</p>
+                {#if system && !m.SignIn}<p>{t("{name} already has it.", { name: system.Name })}</p>
+                {:else if m.Sure || !m.SignIn}<p>{m.SignIn ? m.Kind === "login" ? t("The connection signs in.") : t("Change this password or key. Anyone who could open the file could read it.") : t("Becomes a setting of the task.")}</p>{/if}
               </div>
             {:else}<p>{t("No values found to hide.")}</p>{/each}
           </div>
@@ -218,7 +218,7 @@
         <section class="panel entry">
           <p>{t("Read the copy before you hand it over. Rules can miss secrets.")}</p>
           {#if view.Ask}<p>{t("Values cannot be kept here. Your task will ask for them.")}</p>
-          {:else}<label><input type="checkbox" bind:checked={keep} /> {t("Keep the original too, encrypted")}</label>{/if}
+          {:else}<label class="keep"><input type="checkbox" bind:checked={keep} />{t("Keep the original too, encrypted")}</label>{/if}
           <Button kind="primary" disabled={busy} onclick={() => src && read(src, true)}>{t("Hand it to your AI")}</Button>
         </section>
       {/if}
@@ -231,7 +231,9 @@
   .review{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(270px,1fr);align-items:start;gap:16px;margin-top:16px}
   .marks{display:grid;gap:12px;max-height:35vh;overflow:auto}
   textarea.in{width:100%;height:auto;font:13px/1.6 var(--mono);resize:vertical}
+  @media (pointer:coarse){textarea.in{font-size:var(--f-in)}}
   form input.in{flex:1;min-width:120px}
+  .keep{display:flex;align-items:center;gap:8px}
   .entry select{max-width:100%}
   @media(max-width:900px){.review{grid-template-columns:minmax(0,1fr)}}
 </style>

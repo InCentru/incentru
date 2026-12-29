@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/InCentru/incentru/internal/copies"
 	"github.com/InCentru/incentru/internal/local"
@@ -62,19 +64,27 @@ type hit struct {
 	span
 	kind         string
 	sure, signin bool
+	anywhere     bool
 }
 type search struct {
 	Reader
-	text   string
-	hits   []hit
-	lines  []int
-	vars   map[string][]span
-	public map[string]bool
+	text    string
+	lang    string
+	regions []span
+	hits    []hit
+	lines   []int
+	vars    map[string][]span
+	public  map[string]bool
+	// What was looked at already: names, the texts after a name, and the texts of a statement.
+	resolved map[string]bool
+	begun    map[int]bool
+	read     map[int]int
+	past     int
 }
 
 func (s *search) mark(a, b int, k string, sure, signin bool) {
 	if a < b && len(s.hits) <= MaxBytes*2 {
-		s.hits = append(s.hits, hit{span{a, b}, k, sure, signin || k == "password" || k == "key"})
+		s.hits = append(s.hits, hit{span: span{a, b}, kind: k, sure: sure, signin: signin || k == "password" || k == "key"})
 	}
 }
 
@@ -92,14 +102,14 @@ func (r Reader) Clean(src Source) (Preview, error) {
 	}
 	p := Preview{Script: Script{Name: name, Language: Language(name, text)}, Settings: map[string]map[string]string{}}
 	p.Ask = r.NoValues
-	s := search{Reader: r, text: text, vars: map[string][]span{}, public: map[string]bool{}}
+	s := search{Reader: r, text: text, vars: map[string][]span{}, public: map[string]bool{}, resolved: map[string]bool{}, begun: map[int]bool{}, read: map[int]int{}}
 	for i, c := range text {
 		if c == '\n' {
 			s.lines = append(s.lines, i)
 		}
 	}
-	regions, off := regions(text, p.Language)
-	p.Off = off
+	s.lang = p.Language
+	s.regions, p.Off = regions(text, p.Language)
 	for _, signs := range r.Signs {
 		for _, sign := range signs {
 			for _, address := range sign.Addresses {
@@ -109,7 +119,7 @@ func (r Reader) Clean(src Source) (Preview, error) {
 	}
 	s.assignments()
 	s.systems(&p, src.Choose)
-	s.find(regions)
+	s.find()
 	if err := s.replace(&p, src); err != nil {
 		return Preview{}, err
 	}
@@ -135,6 +145,7 @@ var kinds = regexp.MustCompile(`^(password|key|server|folder|file|login|person|m
 func (s *search) replace(p *Preview, src Source) error {
 	// A value used to sign in stays a sign-in wherever it occurs, even
 	// when it is also a person's address or part of a longer path.
+	// A login or a short word is only hidden as a whole word: "in" is not hidden in "print".
 	hidden := map[string]hit{}
 	for _, h := range s.hits {
 		v := s.text[h.start:h.end]
@@ -151,7 +162,7 @@ func (s *search) replace(p *Preview, src Source) error {
 		if !kinds.MatchString(k) {
 			k = "key"
 		}
-		hidden[v] = hit{kind: k, sure: true, signin: (hidden[v].signin && hidden[v].sure) || k == "key" || k == "password"}
+		hidden[v] = hit{kind: k, sure: true, signin: (hidden[v].signin && hidden[v].sure) || k == "key" || k == "password", anywhere: true}
 	}
 	show := map[string]bool{}
 	for _, v := range src.Show {
@@ -162,14 +173,8 @@ func (s *search) replace(p *Preview, src Source) error {
 		return bad("There are too many values to check. Try a shorter script.")
 	}
 	for v, h := range hidden {
-		for pos := 0; pos < len(s.text); {
-			n := strings.Index(s.text[pos:], v)
-			if n < 0 {
-				break
-			}
-			pos += n
+		for _, pos := range s.standing(v, h) {
 			s.mark(pos, pos+len(v), h.kind, h.sure, h.signin)
-			pos += len(v)
 		}
 	}
 	if len(s.hits) > MaxBytes*2 {
@@ -193,7 +198,9 @@ func (s *search) replace(p *Preview, src Source) error {
 		}
 		if n := len(spans); n > 0 && spans[n-1].end > h.start {
 			prev := &spans[n-1]
-			if h.signin && (!prev.signin || h.sure && !prev.sure) {
+			// A login that is a part of a path does not make the path a sign-in.
+			within := h.kind == "login" && h.end-h.start < prev.end-prev.start
+			if h.signin && !within && (!prev.signin || h.sure && !prev.sure) {
 				prev.kind, prev.sure, prev.signin = h.kind, h.sure, true
 			}
 			prev.end = max(prev.end, h.end)
@@ -213,7 +220,7 @@ func (s *search) replace(p *Preview, src Source) error {
 		v := s.text[h.start:h.end]
 		out.WriteString(s.text[last:h.start])
 		visible.WriteString(s.text[last:h.start])
-		visible.WriteByte(0)
+		visible.WriteString(strings.Repeat("\x00", h.end-h.start))
 		last = h.end
 		i, ok := ids[v]
 		if !ok {
@@ -246,12 +253,12 @@ func (s *search) replace(p *Preview, src Source) error {
 	p.Text = out.String()
 	// Check the final copy independently, including overlaps and repeated secrets.
 	visible.WriteString(s.text[last:])
-	plain := visible.String()
-	for v := range hidden {
+	left := search{text: visible.String()}
+	for v, h := range hidden {
 		if strings.Contains(p.Name, v) {
 			p.Name = "script"
 		}
-		if strings.Contains(plain, v) {
+		if len(left.standing(v, h)) > 0 {
 			return bad("A hidden value is still in the copy. Hide the whole line and try again.")
 		}
 	}
@@ -265,6 +272,46 @@ func (s *search) replace(p *Preview, src Source) error {
 		p.Name = "script"
 	}
 	return nil
+}
+
+// standing returns where a hidden value stands in the text. What the person chose to hide, and a
+// password of some length, is found inside a longer word too.
+func (s *search) standing(v string, h hit) []int {
+	whole := !h.anywhere && (h.kind == "login" || len(v) < 6 || !h.sure)
+	var out []int
+	for pos := 0; pos < len(s.text); pos += len(v) {
+		n := strings.Index(s.text[pos:], v)
+		if n < 0 {
+			break
+		}
+		pos += n
+		if whole && s.partOfName(pos, pos+len(v), h.kind == "login") {
+			continue
+		}
+		out = append(out, pos)
+	}
+	return out
+}
+
+// partOfName says that the text goes on as the same word around a value, as "$user" and "user_id"
+// do around the login "user".
+func (s *search) partOfName(a, b int, login bool) bool {
+	before, _ := utf8.DecodeLastRuneInString(s.text[:a])
+	after, _ := utf8.DecodeRuneInString(s.text[b:])
+	first, _ := utf8.DecodeRuneInString(s.text[a:b])
+	last, _ := utf8.DecodeLastRuneInString(s.text[a:b])
+	word := func(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) }
+	if word(first) && word(before) || word(last) && word(after) {
+		return true
+	}
+	if !login {
+		return false
+	}
+	if strings.ContainsAny(s.text[a:b], "0123456789-_.=@\\") {
+		return strings.ContainsRune("$.-", before) || after == '(' || strings.HasPrefix(strings.TrimLeft(s.text[b:], " \t"), "=")
+	}
+	// A login like "backup" is an ordinary word too.
+	return !(strings.ContainsRune("\"'", before) && before == after || before == '\\' || after == '@')
 }
 
 var mailInName = regexp.MustCompile(`[@\[\]]`)

@@ -1,6 +1,14 @@
 // Copyright 2026 The InCentru owners
 // SPDX-License-Identifier: Apache-2.0
 
+import { t } from "./i18n";
+
+/** at says on which lines of the script something stands: numbers, or a text like "9-12". */
+export function at(lines: number[] | string): string {
+  const text = typeof lines === "string" ? lines : lines.join(", ");
+  return /^\d+$/.test(text) ? t("Line {line}", { line: text }) : t("Lines {lines}", { lines: text });
+}
+
 export interface Source {
   Name: string;
   Raw: string;

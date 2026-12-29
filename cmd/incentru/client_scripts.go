@@ -5,7 +5,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"os"
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/i18n"
@@ -72,5 +74,10 @@ func (o *nodeOps) ForgetScript(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	return store.Delete(id)
+	if err := store.Delete(id); errors.Is(err, os.ErrNotExist) {
+		return client.Problemf(http.StatusNotFound, "This script is no longer here.")
+	} else if err != nil {
+		return err
+	}
+	return nil
 }

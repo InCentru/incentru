@@ -53,6 +53,7 @@
   .num{color:var(--t3);text-align:right;user-select:none}
   .off{color:var(--t2);background:var(--up)}
   code{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;font:inherit}
-  .mark{display:inline;padding:0 3px;border:0;border-radius:4px;color:inherit;background:var(--up);font:inherit;cursor:pointer;max-width:100%;vertical-align:bottom}
+  .mark{display:inline;padding:0 3px;text-align:left;border:0;border-radius:4px;color:inherit;background:var(--up);font:inherit;cursor:pointer;max-width:100%;vertical-align:bottom}
+  @media (pointer:coarse){.mark{display:inline-block;min-height:44px}}
   .mark:hover{text-decoration:underline}
 </style>

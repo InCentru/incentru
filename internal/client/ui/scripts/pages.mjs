@@ -92,8 +92,22 @@ export async function prepare(call, incentru) {
     }
     return all?.length ? "routine/" + encodeURIComponent(all[0].id) : undefined;
   });
+  await make("script", async () => "script/" + (await call("POST", "/api/scripts", { Name: "unused-accounts.ps1", Raw: Buffer.from(oldScript).toString("base64") })).ID);
   return at;
 }
+
+const oldScript = `# Turns off accounts nobody used for half a year
+Import-Module ActiveDirectory
+$password = ConvertTo-SecureString 'Winter2019!' -AsPlainText -Force
+$admin = New-Object System.Management.Automation.PSCredential('EXAMPLE\\svc-accounts', $password)
+$cutoff = (Get-Date).AddDays(-180)
+# $cutoff = (Get-Date).AddDays(-90)
+$unused = Get-ADUser -Server dc01.example.org -Credential $admin -SearchBase 'ou=people,dc=example,dc=org' -Filter 'Enabled -eq $true' -Properties LastLogonDate |
+    Where-Object { $_.LastLogonDate -and $_.LastLogonDate -lt $cutoff }
+$unused | Export-Csv 'C:\\Reports\\unused.csv'
+$unused | Disable-ADAccount -Server dc01.example.org -Credential $admin
+Invoke-RestMethod 'https://chat.example.org/api/messages' -Method Post -Headers @{ Authorization = 'Bearer EXAMPLE-DEMO-ONLY' }
+`;
 
 const task = (id) => "task/" + encodeURIComponent(id);
 
@@ -102,6 +116,12 @@ export function pages(at) {
   const unlock = async (p) => {
     await p.locator("main form input").first().fill("Priya Nair");
     await p.locator("main button", { hasText: "Priya Nair" }).first().click();
+  };
+  const checkScript = async (p) => {
+    await p.locator("main textarea").first().fill(oldScript);
+    await p.locator("main button.primary").first().click();
+    await p.locator("main button.mark").first().waitFor();
+    await p.waitForTimeout(900);
   };
   const all = [
     ["home", "home"],
@@ -137,6 +157,10 @@ export function pages(at) {
     ["run-report", at["run-report"]],
     ["own-task", "own-task/new"],
     ["open-task", "open-task"],
+    ["script", "script"],
+    ["script-copy", "script", checkScript],
+    ["script-stand-in", "script", async (p) => { await checkScript(p); await p.locator("main button.mark").first().click(); await p.waitForTimeout(400); }],
+    ["script-handed", at.script],
     ["checkups", "checkups"],
     ["checkup", at.checkup],
     ["routines", "routines"],
