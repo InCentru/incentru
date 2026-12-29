@@ -4,6 +4,9 @@ incentru is an app for looking after your systems: find anyone across them, do e
 a form, and get told when something needs you. AI tools are optional. These pages are grouped by
 what you want to do.
 
+They describe the code on this branch. For the version you download, read them at
+[incentru.com/docs](https://incentru.com/docs).
+
 ## Desktop app
 
 Install the app, open it and answer three questions.

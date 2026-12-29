@@ -163,9 +163,8 @@ or a message. Those become placeholders before anything leaves your computer, an
 the real values only on the way to the system they came from. The same person keeps the same
 placeholder in every system, so the AI can still count, compare and match records.
 
-New installations start with **Hide everything**. Your AI gets field names, counts and
-placeholders. In **Privacy** you can show just one field, such as `status` on your helpdesk.
-If the AI tries to count tickets by status, incentru can point you to that switch. Free text, such as a
+Placeholders hide values, not everything. The AI still gets field names, counts and plain fields
+such as `status` and `department`, because it needs them to do the work. Free text, such as a
 ticket's message, is held back as `[text 1]` unless you choose otherwise. Anything you type into
 the chat yourself goes to the AI as you typed it. [Masking](docs/masking.md) explains each setting,
 and the [security model](docs/security-model.md) lists what the model can still learn.
@@ -267,7 +266,8 @@ them, and every request, change and refusal goes into a record that shows if any
   [connector template](https://github.com/InCentru/connector-template). See
   [Write a connector](docs/write-a-connector.md), [the declarative language](docs/connector-language.md),
   [WebAssembly connectors](docs/wasm-connectors.md) and [Integrations](docs/integrations.md).
-- **All the docs** are listed in [docs/README.md](docs/README.md).
+- **All the docs** are listed in [docs/README.md](docs/README.md). They describe the code on this
+  branch; the ones for the version you download are at [incentru.com/docs](https://incentru.com/docs).
 - **Security.** What stays on your computer, what is signed and what incentru doesn't protect
   against: the [security model](docs/security-model.md). Report problems privately, as described
   in [SECURITY.md](SECURITY.md). See also [Privacy](docs/privacy.md) and the
