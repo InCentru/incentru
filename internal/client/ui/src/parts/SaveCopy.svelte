@@ -3,6 +3,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
+  import { keeps } from "../lib/target.svelte";
   import { post } from "../lib/api";
   import { saveFile } from "../lib/copies";
   import { t } from "../lib/i18n";
@@ -50,6 +51,8 @@
     }
   }
 </script>
+
+{#if keeps()}
 
 {#snippet formats()}
   <div class="buttons">
@@ -108,6 +111,7 @@
     </div>
   {/if}
 </div>
+{/if}
 
 <style>
   .copy{display:flex;flex-direction:column;gap:12px}

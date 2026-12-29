@@ -113,7 +113,7 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 		if *asJSON {
 			var out []any
 			for _, it := range items {
-				out = append(out, routineSummary(lang, e, it))
+				out = append(out, routineSummary(ctx, lang, e, it))
 			}
 			return printJSON(stdout, stderr, out)
 		}
@@ -131,7 +131,7 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 			case !it.On:
 				on = "off"
 			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", it.ID, on, routines.WhenWords(it.Routine).English(), e.LastWords(lang, it.Last))
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", it.ID, on, routines.WhenWords(it.Routine).English(), e.LastWords(ctx, lang, it.Last))
 		}
 		return flushed(tw, stderr)
 	case "show":
@@ -144,7 +144,7 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 			return complain(stderr, 1, "%v", err)
 		}
 		raw, _ := json.MarshalIndent(it.Routine, "", "  ")
-		fmt.Fprintf(stdout, "%s: %s. %s.\n", it.Name, routines.WhenWords(it.Routine).English(), e.LastWords(lang, it.Last))
+		fmt.Fprintf(stdout, "%s: %s. %s.\n", it.Name, routines.WhenWords(it.Routine).English(), e.LastWords(ctx, lang, it.Last))
 		if it.File != "" {
 			fmt.Fprintf(stdout, "Written in %s.\n", it.File)
 		}
@@ -156,11 +156,11 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 			if i == 10 {
 				break
 			}
-			fmt.Fprintf(stdout, "%s  %s  %s\n", r.ID, r.Started.Local().Format("2006-01-02 15:04"), e.Headline(lang, r))
+			fmt.Fprintf(stdout, "%s  %s  %s\n", r.ID, r.Started.Local().Format("2006-01-02 15:04"), e.Headline(ctx, lang, r))
 		}
 		return 0
 	case "ready":
-		out, err := readyRoutines(ctx, lang, e, te)
+		out, err := readyRoutines(ctx, lang, e, te, func(routines.Item) bool { return true })
 		if err != nil {
 			return complain(stderr, 1, "%v", err)
 		}
@@ -194,14 +194,14 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 				}
 				in[k] = v
 			}
-			r, err := e.FromReady(id, in)
+			r, err := e.FromReady(ctx, id, in)
 			if err != nil {
 				return complain(stderr, 1, "%v", err)
 			}
 			fmt.Fprintf(stdout, "%s is on, as %s: %s.\n", r.Name, r.ID, routines.WhenWords(r).English())
 			return 0
 		}
-		if err := e.SetOn(id, cmd == "on"); err != nil {
+		if err := e.SetOn(ctx, id, cmd == "on"); err != nil {
 			return complain(stderr, 1, "%v", err)
 		}
 		fmt.Fprintf(stdout, "%s is %s.\n", id, cmd)
@@ -226,14 +226,14 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 		if *asJSON {
 			var out []any
 			for _, r := range runs {
-				out = append(out, routineRun(lang, e, r))
+				out = append(out, routineRun(ctx, lang, e, r))
 			}
 			return printJSON(stdout, stderr, out)
 		}
 		tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
 		fmt.Fprintln(tw, "RUN\tROUTINE\tSTARTED\tWHAT CAME OF IT")
 		for _, r := range runs {
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", r.ID, r.Name, r.Started.Local().Format("2006-01-02 15:04"), e.Headline(lang, r))
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", r.ID, r.Name, r.Started.Local().Format("2006-01-02 15:04"), e.Headline(ctx, lang, r))
 		}
 		return flushed(tw, stderr)
 	case "approve", "decline":
@@ -304,7 +304,7 @@ func endRoutineRun(ctx context.Context, stdout, stderr io.Writer, lang string, e
 			made = append(made, tr)
 		}
 	}
-	code := printRoutineRun(stdout, stderr, lang, e, r, made, asJSON)
+	code := printRoutineRun(ctx, stdout, stderr, lang, e, r, made, asJSON)
 	if slices.Contains([]string{routines.StateFailed, routines.StateBlocked, routines.StateExpired}, r.State) {
 		code = 1
 	}
@@ -334,8 +334,8 @@ func endOthers(ctx context.Context, stderr io.Writer, e *routines.Engine, te *ta
 	<-done
 }
 
-func printRoutineRun(stdout, stderr io.Writer, lang string, e *routines.Engine, r *routines.Run, made []*tasks.Run, asJSON bool) int {
-	v := routineRun(lang, e, r)
+func printRoutineRun(ctx context.Context, stdout, stderr io.Writer, lang string, e *routines.Engine, r *routines.Run, made []*tasks.Run, asJSON bool) int {
+	v := routineRun(ctx, lang, e, r)
 	if asJSON {
 		return printJSON(stdout, stderr, struct {
 			client.RoutineRun

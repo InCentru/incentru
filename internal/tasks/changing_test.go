@@ -74,7 +74,7 @@ func changingEngine(t *testing.T, change func([]*index.Snapshot)) (*Engine, *fak
 	}
 	s := index.NewSearcher(snaps, nil)
 	e.cfg.Conns = func() ([]Conn, error) { return conns, nil }
-	e.cfg.Index = func() (*index.Searcher, error) { return s, nil }
+	e.cfg.Index = func(context.Context) (*index.Searcher, error) { return s, nil }
 	return e, f
 }
 

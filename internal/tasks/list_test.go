@@ -104,7 +104,7 @@ func stockEngine(t *testing.T, n int, store *Store) (*Engine, *stockroom) {
 	s := index.NewSearcher([]*index.Snapshot{snap}, nil)
 	conn := Conn{Connection: local.Connection{ID: "c1", Name: "shop", Connector: "shop"}, C: stockConn{fakeConn{m}}}
 	return New(Config{Conns: func() ([]Conn, error) { return []Conn{conn}, nil }, Run: room.run, Store: store,
-		Index: func() (*index.Searcher, error) { return s, nil }}), room
+		Index: func(context.Context) (*index.Searcher, error) { return s, nil }}), room
 }
 
 func stockRows(n int) string {

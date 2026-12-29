@@ -52,7 +52,9 @@ func several(t *testing.T, n int) (Config, *int) {
 	snap := &index.Snapshot{Conn: "c1", ConnName: "site-1", Accounts: []index.Account{
 		{ID: "1", Name: "Ann Example", Email: "ann@example.com", Login: "annexample", Admin: true}}}
 	cfg.Tasks = tasks.New(tasks.Config{Run: cfg.Run, Conns: func() ([]tasks.Conn, error) { return on, nil },
-		Index: func() (*index.Searcher, error) { return index.NewSearcher([]*index.Snapshot{snap}, nil), nil }})
+		Index: func(context.Context) (*index.Searcher, error) {
+			return index.NewSearcher([]*index.Snapshot{snap}, nil), nil
+		}})
 	return cfg, &ran
 }
 

@@ -51,7 +51,7 @@ func leavingEngine(t *testing.T, waits bool) (*Engine, *fake) {
 	}
 	s := index.NewSearcher(snaps, nil)
 	e.cfg.Conns = func() ([]Conn, error) { return conns, nil }
-	e.cfg.Index = func() (*index.Searcher, error) { return s, nil }
+	e.cfg.Index = func(context.Context) (*index.Searcher, error) { return s, nil }
 	return e, f
 }
 
@@ -94,11 +94,11 @@ func TestAnUnreadListOfPeopleBlocksItsSystem(t *testing.T) {
 			for _, c := range conns {
 				c.Module().Index = &contract.Index{Kinds: []contract.IndexKind{{Kind: index.KindPerson}}}
 			}
-			snaps := e.searcher().Snaps
+			snaps := e.searcher(t.Context()).Snaps
 			snaps[1].Accounts = nil
 			s := index.NewSearcher(snaps, nil)
 			c.change(s)
-			e.cfg.Index = func() (*index.Searcher, error) { return s, nil }
+			e.cfg.Index = func(context.Context) (*index.Searcher, error) { return s, nil }
 
 			for _, req := range []Request{{Inputs: map[string]any{"person": "ana.popescu@example.org"}},
 				{Each: []Each{{Person: "ana.popescu@example.org"}}}} {
@@ -129,7 +129,7 @@ func TestATaskThatNeedsOnlyTheLoginRunsWithoutTheList(t *testing.T) {
 	e, _ := leavingEngine(t, false)
 	conns, _ := e.cfg.Conns()
 	conns[0].Module().Index = &contract.Index{Kinds: []contract.IndexKind{{Kind: index.KindPerson}}}
-	e.cfg.Index = func() (*index.Searcher, error) { return index.NewSearcher(nil, nil), nil }
+	e.cfg.Index = func(context.Context) (*index.Searcher, error) { return index.NewSearcher(nil, nil), nil }
 	req := Request{Inputs: map[string]any{"person": "ana.popescu"}, Systems: map[string]bool{"chat": false}}
 	if b := planOf(t, e, "recipe:someone_leaving", req).Blocked(); len(b) != 0 {
 		t.Fatalf("with a login: %v", b)

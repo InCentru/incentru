@@ -27,6 +27,7 @@ import (
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/named"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -104,12 +105,14 @@ func (e *Engine) Tick(ctx context.Context) error {
 			oldest = s.Cursor
 		}
 	}
-	v := e.view(oldest)
+	v := e.view(rules.Itself(ctx), oldest)
 	for _, it := range items {
 		if !it.On || ctx.Err() != nil {
 			continue
 		}
 		s := *st.of(it.ID)
+		ctx, _ := e.owned(ctx, s.Owner)
+		v := e.narrow(ctx, v)
 		switch w := it.When; {
 		case w.Schedule != nil:
 			e.scheduled(ctx, it.Routine, s, now)
@@ -119,7 +122,8 @@ func (e *Engine) Tick(ctx context.Context) error {
 			e.checkFound(ctx, it.Routine, s, v, now)
 		}
 	}
-	e.summary(v, now)
+	ctx = rules.Itself(ctx)
+	e.summary(ctx, v, now)
 	e.askOutside(now)
 	e.flush(ctx)
 	return nil
@@ -159,7 +163,7 @@ func (e *Engine) scheduled(ctx context.Context, r contract.Routine, s state, now
 		run.Note = &note
 	}
 	e.setState(r.ID, func(x *state) { x.Next = Next(sched, now) })
-	if e.long(r) {
+	if e.long(ctx, r) {
 		e.apart(ctx, r, run)
 		return
 	}
@@ -170,7 +174,7 @@ func (e *Engine) changed(ctx context.Context, r contract.Routine, s state, v *in
 	c := r.When.Change
 	var ws []watch
 	if c.Watch != "" {
-		for _, w := range e.resolve([]string{c.Watch}) {
+		for _, w := range e.resolve(ctx, []string{c.Watch}) {
 			if w.w.Index != nil && len(w.w.Index.Changes) > 0 {
 				ws = append(ws, w)
 			}
@@ -181,7 +185,7 @@ func (e *Engine) changed(ctx context.Context, r contract.Routine, s state, v *in
 		for _, w := range ws {
 			ok[w.ref()] = true
 		}
-		e.looked(ok, now)
+		e.looked(ctx, ok, now)
 	}
 	var hits []index.Event
 	items := map[string]map[string]any{}
@@ -205,6 +209,9 @@ func (e *Engine) changed(ctx context.Context, r contract.Routine, s state, v *in
 			items[ev.ID] = item
 		}
 	}
+	if v.latest.After(cursor) {
+		cursor = v.latest // what the person may not see now doesn't start it later either
+	}
 	e.setState(r.ID, func(x *state) { x.Cursor = cursor })
 	for i, ev := range hits {
 		if i == maxChangeRuns {
@@ -224,10 +231,10 @@ func (e *Engine) checkFound(ctx context.Context, r contract.Routine, s state, v 
 	if !s.Next.IsZero() && now.Before(s.Next) {
 		return
 	}
-	ws := e.resolve(r.When.Found.Watches)
+	ws := e.resolve(ctx, r.When.Found.Watches)
 	t := e.turn(s, ws, gap, now)
 	e.setState(r.ID, func(x *state) { x.Next = now.Add(gap) })
-	wv := e.view(s.Cursor)
+	wv := e.view(ctx, s.Cursor)
 	run := e.newRun(r, TriggerFound, now)
 	fs, ok := e.checkAll(ctx, t.now, wv, run)
 	e.setState(r.ID, func(x *state) { t.done(x, ok, now) })
@@ -235,7 +242,7 @@ func (e *Engine) checkFound(ctx context.Context, r contract.Routine, s state, v 
 	if tellsBack(r) {
 		var lasting []found
 		lasting, fs = splitLasting(fs)
-		fresh, over = e.openAndOver(r, lasting, ok, t.rest, now)
+		fresh, over = e.openAndOver(ctx, r, lasting, ok, t.rest, now)
 	}
 	var keys []string
 	for _, f := range fs {
@@ -267,8 +274,9 @@ func (e *Engine) checkFound(ctx context.Context, r contract.Routine, s state, v 
 // RunSoon is RunNow for somebody who does not wait: a run over many systems or clients goes on by
 // itself, and is given while it runs.
 func (e *Engine) RunSoon(ctx context.Context, id string) (*Run, error) {
+	ctx = e.asOwner(ctx, id)
 	it, err := e.Get(id)
-	if err != nil || it.Problem != "" || e.cfg.Env == nil || !e.long(it.Routine) {
+	if err != nil || it.Problem != "" || e.cfg.Env == nil || !e.long(ctx, it.Routine) {
 		return e.RunNow(ctx, id)
 	}
 	run := e.newRun(it.Routine, TriggerByHand, e.cfg.Now())
@@ -280,6 +288,7 @@ func (e *Engine) RunSoon(ctx context.Context, id string) (*Run, error) {
 
 // RunNow runs a routine at once, by hand, whatever starts it otherwise.
 func (e *Engine) RunNow(ctx context.Context, id string) (*Run, error) {
+	ctx = e.asOwner(ctx, id)
 	it, err := e.Get(id)
 	if err != nil {
 		return nil, err
@@ -295,10 +304,10 @@ func (e *Engine) RunNow(ctx context.Context, id string) (*Run, error) {
 	var pre, over []found
 	if f := it.When.Found; f != nil {
 		var ok map[string]bool
-		pre, ok = e.check(ctx, f.Watches, e.view(now.Add(-24*time.Hour)), run)
+		pre, ok = e.check(ctx, f.Watches, e.view(ctx, now.Add(-24*time.Hour)), run)
 		if tellsBack(it.Routine) {
 			lasting, _ := splitLasting(pre)
-			_, over = e.openAndOver(it.Routine, lasting, ok, nil, now)
+			_, over = e.openAndOver(ctx, it.Routine, lasting, ok, nil, now)
 		}
 	}
 	e.execute(ctx, it.Routine, run, map[string]any{}, pre)
@@ -345,7 +354,7 @@ func foundList(fs []found) []any {
 
 // check runs the watches refs name. It also says, for each watch, whether it could run.
 func (e *Engine) check(ctx context.Context, refs []string, v *indexView, run *Run) ([]found, map[string]bool) {
-	return e.checkAll(ctx, e.resolve(refs), v, run)
+	return e.checkAll(ctx, e.resolve(ctx, refs), v, run)
 }
 
 // checkAll runs the watches, those that ask a system a few at a time.
@@ -383,8 +392,8 @@ func (e *Engine) checkAll(ctx context.Context, ws []watch, v *indexView, run *Ru
 		run.Worked = true
 		out = append(out, fs...)
 	}
-	e.settle(out, ok, e.cfg.Now())
-	e.looked(ok, e.cfg.Now())
+	e.settle(ctx, out, ok, e.cfg.Now())
+	e.looked(ctx, ok, e.cfg.Now())
 	return out, ok
 }
 
@@ -410,15 +419,15 @@ func (e *Engine) continueRun(ctx context.Context, r contract.Routine, run *Run, 
 		switch {
 		case d.Check != nil:
 			checked = true
-			more, _ := e.check(ctx, d.Check.Watches, e.view(run.Started.Add(-24*time.Hour)), run)
+			more, _ := e.check(ctx, d.Check.Watches, e.view(ctx, run.Started.Add(-24*time.Hour)), run)
 			fs = append(fs, more...)
 			vars["found"] = foundList(fs)
 		case d.Tell != nil:
 			e.tell(ctx, r, run, *d.Tell, fs)
 		case d.List != nil:
-			e.saveList(r, run, *d.List, fs)
+			e.saveList(ctx, r, run, *d.List, fs)
 		case d.Review != nil:
-			f, ok := e.review(run, *d.Review)
+			f, ok := e.review(ctx, run, *d.Review)
 			if !ok {
 				e.finishRun(run, fs)
 				return
@@ -486,7 +495,7 @@ func (e *Engine) finishRun(run *Run, fs []found) {
 // task plans the task and runs it, or asks for the person's OK. It says whether the routine
 // goes on with what comes after.
 func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contract.DoTask, vars map[string]any, at int, fs []found) bool {
-	req, err := e.request(r, d, vars)
+	req, err := e.request(ctx, r, d, vars)
 	if err != nil {
 		run.State = StateFailed
 		run.Did = append(run.Did, i18n.F("Could not prepare the task: %s", i18n.V(err.Error())))
@@ -526,10 +535,10 @@ func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contr
 		run.Did = append(run.Did, i18n.F("Did not run %s: %s", title, tasks.NothingMsg()))
 		return true
 	}
-	if changes > 0 && e.asks(r) {
-		return e.ask(r, run, d.ID, title, p, req, vars, at, fs)
+	if changes > 0 && (e.asks(r) || len(p.Needs) > 0) {
+		return e.ask(ctx, r, run, d.ID, title, p, req, vars, at, fs)
 	}
-	return e.start(ctx, r, run, p, title)
+	return e.start(ctx, r, run, p, title, nil)
 }
 
 // nameOf is a task's title: incentru's own words for a recipe, the person's for a task they
@@ -544,9 +553,11 @@ func nameOf(id, title string) i18n.Msg {
 	return i18n.M(title)
 }
 
-func (e *Engine) start(ctx context.Context, r contract.Routine, run *Run, p *tasks.Plan, title i18n.Msg) bool {
+func (e *Engine) start(ctx context.Context, r contract.Routine, run *Run, p *tasks.Plan, title i18n.Msg, ok []string) bool {
 	what := p.SummaryMsg() // read before the run starts, which fills in the plan's later steps
-	tr, err := e.cfg.Tasks.Start(ctx, p.ID, e.by(r, run), time.Time{})
+	by := e.by(r, run)
+	by.OK = ok
+	tr, err := e.cfg.Tasks.Start(ctx, p.ID, by, time.Time{})
 	if err != nil {
 		run.State = StateFailed
 		run.Did = append(run.Did, i18n.F("Could not start %s: %s", title, i18n.V(err.Error())))
@@ -559,7 +570,7 @@ func (e *Engine) start(ctx context.Context, r contract.Routine, run *Run, p *tas
 
 // request is the task request a routine's task makes: its inputs worked out, and the systems
 // it runs on.
-func (e *Engine) request(r contract.Routine, d contract.DoTask, vars map[string]any) (tasks.Request, error) {
+func (e *Engine) request(ctx context.Context, r contract.Routine, d contract.DoTask, vars map[string]any) (tasks.Request, error) {
 	req := tasks.Request{Inputs: map[string]any{}, Steps: d.Steps}
 	scope := withScope(vars)
 	for _, k := range sortedKeys(d.Input) {
@@ -571,14 +582,14 @@ func (e *Engine) request(r contract.Routine, d contract.DoTask, vars map[string]
 	}
 	if len(d.Systems) > 0 {
 		want := map[string]bool{}
-		conns := e.conns()
+		conns := e.conns(ctx)
 		// What each step of a task a person made is limited to.
 		own, steps, whole := strings.HasPrefix(d.ID, tasks.PrefixOwn), map[string]map[string]bool{}, false
 		// A job runs only where somebody said it should.
 		only := strings.HasPrefix(d.ID, tasks.PrefixJob)
 		for _, s := range d.Systems {
 			if isClient(s) {
-				ids, err := e.clientSystems(strings.TrimPrefix(s, contract.ClientPrefix))
+				ids, err := e.clientSystems(ctx, strings.TrimPrefix(s, contract.ClientPrefix))
 				if err != nil {
 					return req, err
 				}
@@ -643,13 +654,13 @@ func (e *Engine) client(which string) (local.Customer, bool) {
 }
 
 // clientSystems are the ids of the client's connections.
-func (e *Engine) clientSystems(which string) ([]string, error) {
+func (e *Engine) clientSystems(ctx context.Context, which string) ([]string, error) {
 	c, ok := e.client(which)
 	if !ok {
 		return nil, fmt.Errorf("the client %q is not here any more", which)
 	}
 	ids := []string{}
-	for _, x := range e.conns() {
+	for _, x := range e.conns(ctx) {
 		if x.Client == c.ID {
 			ids = append(ids, x.ID)
 		}
@@ -726,59 +737,18 @@ func reportLabels(lang string) copies.Labels {
 	}
 }
 
-func bindingOf(p *tasks.Plan) string {
-	raw, _ := json.Marshal(p.Binding())
-	return string(raw)
-}
-
 // ask keeps the plan's changes for the person's OK.
-func (e *Engine) ask(r contract.Routine, run *Run, id string, title i18n.Msg, p *tasks.Plan, req tasks.Request, vars map[string]any, at int, fs []found) bool {
+func (e *Engine) ask(ctx context.Context, r contract.Routine, run *Run, id string, title i18n.Msg, p *tasks.Plan, req tasks.Request, vars map[string]any, at int, fs []found) bool {
 	summary := i18n.F("%s: %s", title, p.SummaryMsg())
 	c := approval.Change{Session: Session, Tool: activity.RoutineTool, Task: title.English(), Routine: r.Name, RoutineRun: run.ID,
 		Preview: &approval.Preview{Summary: summary.English(), SummaryMsg: &summary}}
+	if e.cfg.Rules.Current() != nil {
+		c.Asker, c.Needs = rules.From(ctx).Person, approval.NeedsOf(p.Needs)
+	}
 	if !strings.HasPrefix(id, tasks.PrefixOwn) && !strings.HasPrefix(id, tasks.PrefixWritten) {
 		c.Title = title.English()
 	}
-	if m := p.AtMsg(); m != nil {
-		c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: m})
-	}
-	for _, m := range p.Cuts() {
-		c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: &m})
-	}
-	for _, sys := range p.Systems {
-		if sys.Off || sys.LeftOut != nil {
-			continue
-		}
-		if b := sys.Things; b != nil {
-			m := tasks.ThingsMsg(sys)
-			c.Things = append(c.Things, approval.Things{ID: b.ID, Title: sys.StageTitle, Of: b.Of, Counts: b.Counts, Undo: b.Undo, Digest: b.Digest})
-			c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: &m})
-			continue
-		}
-		for _, st := range sys.Steps {
-			if !st.Changes || !st.On || st.Skipped {
-				continue
-			}
-			if len(st.Items) == 0 {
-				for _, m := range tasks.LaterMsgs(sys, st) {
-					c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: &m})
-				}
-				for _, m := range p.Details(sys) {
-					c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: &m})
-				}
-			}
-			for _, it := range st.Items {
-				if it.Idle() {
-					continue
-				}
-				if it.Preview != nil {
-					c.Steps = append(c.Steps, *it.Preview)
-				} else {
-					c.Steps = append(c.Steps, approval.Preview{Summary: st.Title})
-				}
-			}
-		}
-	}
+	p.Describe(&c)
 	added, err := e.cfg.Approvals.AddFor(c, ApprovalWait)
 	if err != nil {
 		run.State = StateFailed
@@ -786,12 +756,16 @@ func (e *Engine) ask(r contract.Routine, run *Run, id string, title i18n.Msg, p 
 		return false
 	}
 	run.State, run.ApprovalID = StateWaiting, added.ID
-	run.Waiting = &waiting{Task: id, Title: p.Title, Request: req, Binding: bindingOf(p), Next: at + 1, Vars: vars}
+	run.Waiting = &waiting{Task: id, Title: p.Title, Request: req, Binding: p.Bound(), Next: at + 1, Vars: vars}
 	for _, f := range fs {
 		run.Waiting.Keys = append(run.Waiting.Keys, f.keys)
 		run.Waiting.Lasts = append(run.Waiting.Lasts, f.lasts)
 	}
-	run.Did = append(run.Did, i18n.F("%s waits for your OK.", title))
+	waits := i18n.F("%s waits for your OK.", title)
+	if c.Others() {
+		waits = i18n.F("%s waits for somebody else's OK.", title)
+	}
+	run.Did = append(run.Did, waits)
 	// The Client announces every change that starts waiting, the routines' among them.
 	_ = e.st.update(func(f *stateFile) error {
 		f.Summary.Runs = append(f.Summary.Runs, run.ID)
@@ -824,6 +798,7 @@ func (e *Engine) goOn(ctx context.Context) {
 		}
 		r := item.Routine
 		w := run.Waiting
+		ctx := e.asOwner(ctx, r.ID)
 		title := nameOf(w.Task, w.Title)
 		switch {
 		case c.State == approval.Rejected:
@@ -844,11 +819,11 @@ func (e *Engine) goOn(ctx context.Context) {
 				e.finishRun(run, foundOf(run))
 				continue
 			}
-			if bindingOf(p) != w.Binding {
-				run.Waiting.Binding = bindingOf(p)
+			if p.Bound() != w.Binding {
+				run.Waiting.Binding = p.Bound()
 				note := i18n.F("The changes are different now, so the routine asks again.")
 				run.Note = &note
-				e.ask(r, run, w.Task, title, p, req, w.Vars, w.Next-1, foundOf(run))
+				e.ask(ctx, r, run, w.Task, title, p, req, w.Vars, w.Next-1, foundOf(run))
 				e.finishRun(run, foundOf(run))
 				continue
 			}
@@ -860,7 +835,7 @@ func (e *Engine) goOn(ctx context.Context) {
 			}
 			fs := foundOf(run)
 			run.State, run.Waiting = "", nil
-			if e.start(ctx, r, run, p, title) {
+			if e.start(ctx, r, run, p, title, c.OKs()) {
 				vars := w.Vars
 				if vars == nil {
 					vars = e.vars(r, nil, now)
@@ -893,7 +868,7 @@ func (e *Engine) tell(ctx context.Context, r contract.Routine, run *Run, t contr
 	lang := e.cfg.Lang()
 	told := t.Here || len(t.Via) > 0
 	if told && len(fs) > 0 {
-		e.tellFound(r, run, t, fs)
+		e.tellFound(ctx, r, run, t, fs)
 		if t.Here || slices.Contains(t.Via, wayHere) {
 			run.Did = append(run.Did, i18n.F("Told you here."))
 		}
@@ -912,8 +887,8 @@ func (e *Engine) tell(ctx context.Context, r contract.Routine, run *Run, t contr
 	if t.Email {
 		way, _ := e.emailWay()
 		to := e.recipients(r, t.To, way.To)
-		run.attach = len(run.reportPDF) > 0 && e.canAttach(way)
-		body := e.runText(lang, run, fs)
+		run.attach = len(run.reportPDF) > 0 && e.canAttach(ctx, way)
+		body := e.runText(ctx, lang, run, fs)
 		var files []any
 		if run.attach {
 			files = append(files, reportFile(lang, run.Page, run.reportPDF))
@@ -970,8 +945,8 @@ func (e *Engine) emailWay() (local.ReachWay, bool) {
 }
 
 // canAttach says whether the way's email connection can attach files to a message.
-func (e *Engine) canAttach(w local.ReachWay) bool {
-	c, ok := e.conn(w.Connection)
+func (e *Engine) canAttach(ctx context.Context, w local.ReachWay) bool {
+	c, ok := e.conn(ctx, w.Connection)
 	if !ok {
 		return false
 	}
@@ -986,7 +961,7 @@ func (e *Engine) canAttach(w local.ReachWay) bool {
 // if the connection's send action takes attachments.
 func (e *Engine) email(ctx context.Context, run *Run, w local.ReachWay, to []string, subject, body string, files []any) error {
 	lang := e.cfg.Lang()
-	c, ok := e.conn(w.Connection)
+	c, ok := e.conn(ctx, w.Connection)
 	switch {
 	case w.Connection == "":
 		return errors.New(i18n.T(lang, "no email connection is chosen under How to reach you in Settings"))
@@ -995,15 +970,44 @@ func (e *Engine) email(ctx context.Context, run *Run, w local.ReachWay, to []str
 	case len(to) == 0:
 		return errors.New(i18n.T(lang, "no address to send it to"))
 	}
+	if err := e.mayWrite(ctx, c, to); err != nil {
+		return err
+	}
 	inputs := map[string]any{"to": strings.Join(to, ", "), "subject": subject, "body": body}
-	if len(files) > 0 && e.canAttach(w) {
+	if len(files) > 0 && e.canAttach(ctx, w) {
 		inputs["attachments"] = files
 	}
 	return e.act(ctx, run, c.Name, "send", inputs)
 }
 
+// mayWrite says why the person in ctx may not send an email to the addresses in to. Whoever looks after
+// this machine chose those in Settings and those of the clients; any other address takes the right
+// to send with the email connection c.
+func (e *Engine) mayWrite(ctx context.Context, c Conn, to []string) error {
+	set := e.cfg.Rules.Current()
+	if set == nil {
+		return nil
+	}
+	var chosen []string
+	for _, w := range e.reach().Ways {
+		chosen = append(chosen, w.To...)
+	}
+	if e.cfg.Clients != nil {
+		for _, x := range e.cfg.Clients() {
+			chosen = append(chosen, x.Emails...)
+		}
+	}
+	other := slices.ContainsFunc(to, func(a string) bool {
+		return !slices.ContainsFunc(chosen, func(x string) bool { return strings.EqualFold(x, a) })
+	})
+	if other && set.May(rules.From(ctx), c.ID, "send", false, e.cfg.Now()).Level != contract.LevelChange {
+		return errors.New(i18n.T(e.cfg.Lang(), "you may send email only to the addresses in Settings and those of the clients"))
+	}
+	return nil
+}
+
 // saveList writes a list, people's details replaced, to the lists folder.
-func (e *Engine) saveList(r contract.Routine, run *Run, l contract.DoList, fs []found) {
+func (e *Engine) saveList(ctx context.Context, r contract.Routine, run *Run, l contract.DoList, fs []found) {
 	var rows []map[string]any
 	switch l.From {
 	case "found":
@@ -1011,9 +1015,9 @@ func (e *Engine) saveList(r contract.Routine, run *Run, l contract.DoList, fs []
 			rows = append(rows, f.items...)
 		}
 	case "index":
-		v := e.view(run.Started)
+		v := e.view(ctx, run.Started)
 		if v.st != nil {
-			for _, c := range e.conns() {
+			for _, c := range e.conns(ctx) {
 				if len(l.Systems) > 0 && !slices.Contains(l.Systems, c.ID) && !slices.Contains(l.Systems, c.Name) {
 					continue
 				}
@@ -1148,10 +1152,11 @@ func (e *Engine) Decide(ctx context.Context, runID string, approve bool) (*Run, 
 	if err != nil {
 		return nil, err
 	}
+	by := approval.Decider{Rules: e.cfg.Rules.Current(), Person: rules.From(ctx).Person}
 	if run.State != StateWaiting || run.ApprovalID == "" || e.cfg.Approvals == nil {
 		return nil, errors.New("the run does not wait for an OK")
 	}
-	if _, err := e.cfg.Approvals.Decide(run.ApprovalID, approve, ""); err != nil {
+	if _, err := e.cfg.Approvals.DecideAs(run.ApprovalID, approve, "", by); err != nil {
 		return nil, err
 	}
 	if err := e.Tick(ctx); err != nil && !errors.Is(err, ErrBusy) {

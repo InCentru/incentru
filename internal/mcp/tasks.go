@@ -23,6 +23,7 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -60,7 +61,7 @@ func (s *server) taskTools() []tool {
 	if !s.cfg.Locks.ReadOnly {
 		tools = append(tools, tool{name: toolRunTask, title: "Run a task",
 			description: "Runs a task: search for it in `tasks` first, for its inputs. A task that changes " +
-				"something: " + askFirst(s.holds(), false) + " A person or a record is given as a placeholder, an " +
+				"something: " + askFirst(s.holds(), false, "") + " A person or a record is given as a placeholder, an " +
 				"email, a login or an id. A report task returns a page of figures.",
 			schema: map[string]any{"type": "object", "properties": map[string]any{
 				"task":    map[string]any{"type": "string", "description": "the task's id, from `tasks`"},
@@ -84,7 +85,7 @@ func (s *server) callTask(ctx context.Context, name string, args map[string]any)
 	switch name {
 	case toolTasks:
 		if list, ok := args["write"].([]any); ok && !s.cfg.Locks.ReadOnly {
-			return s.describeWriting(list)
+			return s.describeWriting(ctx, list)
 		}
 		search, _ := args["search"].(string)
 		return s.listTasks(ctx, search)
@@ -93,8 +94,11 @@ func (s *server) callTask(ctx context.Context, name string, args map[string]any)
 	}
 	id, _ := args["run"].(string)
 	r, err := s.cfg.Tasks.Get(id)
+	if set, who := s.rulesNow(); err == nil && set != nil && (who == (rules.Caller{}) || set.Asker(r.By.Who) != who) {
+		err = tasks.ErrNotFound // another person's run
+	}
 	if errors.Is(err, tasks.ErrNotFound) {
-		return nil, invalid("there is no run %q on this machine", id)
+		return nil, s.unknown("there is no run %q on this machine", id)
 	}
 	if err != nil {
 		return nil, err
@@ -389,7 +393,7 @@ func optionValues(in contract.TaskInput) []string {
 func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) {
 	writing := args["job"] != nil
 	if writing {
-		run, answer, err := s.writeJob(args)
+		run, answer, err := s.writeJob(ctx, args)
 		if err != nil {
 			return nil, err
 		}
@@ -399,11 +403,15 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		args = run
 	}
 	id, _ := args["task"].(string)
+	by := tasks.By{Tool: s.client, AITool: aiTool(s.client), Session: s.session}
 	d, err := s.cfg.Tasks.Def(ctx, id)
 	if err == nil && d.Written != nil && d.Written.Session != s.session {
 		err = tasks.ErrNotFound // a job is for the chat that wrote it
 	}
 	if errors.Is(err, tasks.ErrNotFound) {
+		if s.cfg.Rules.Current() != nil {
+			return nil, s.cfg.Tasks.Hidden(ctx, id, by)
+		}
 		return nil, invalid("there is no task %q: call `tasks` for the ids", id)
 	}
 	if err != nil {
@@ -632,7 +640,8 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	if d.Written != nil {
 		otherwise = writtenWaits
 	}
-	if changes > 0 && (s.mustHold() || alwaysApprove || d.Written != nil) {
+	otherwise = waitsWhy(len(plan.Needs) > 0, otherwise)
+	if changes > 0 && (s.mustHold() || alwaysApprove || d.Written != nil || len(plan.Needs) > 0) {
 		if d.Written != nil {
 			d.Title = plan.Title
 		} else if d.Own != nil {
@@ -689,21 +698,25 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			}
 		}
 		var answer map[string]any
-		if answer, approvalID = s.hold(toolRunTask, "", id, otherwise, args, raw, fill); answer != nil {
+		if answer, approvalID = s.hold(toolRunTask, "", id, otherwise, plan.Needs, args, raw, fill); answer != nil {
 			if d.Written != nil && answer[approvalKey] == activity.ApprovalRequested {
 				addNote(answer, fmt.Sprintf("The job is kept: once it is approved, call run_task with `task`: %q, and do not write it again.", id))
 			}
 			return answer, nil
 		}
-		if !s.useApproval(s.callHash(toolRunTask, "", id, raw), approvalID) {
+		var ok bool
+		if ctx, ok = s.useApproval(ctx, s.callHash(toolRunTask, "", id, raw), approvalID); !ok {
 			return refuse("Not run: the user's approval in the app was already used or expired; " +
 				"call again to ask anew. Nothing was changed."), nil
 		}
 	}
 	s.dropCheck(plan)
 	asks.Store(true)
-	by := tasks.By{Tool: s.client, AITool: aiTool(s.client), Session: s.session}
 	r, err := s.cfg.Tasks.Start(ctx, plan.ID, by, at)
+	var no *tasks.RulesError
+	if errors.As(err, &no) {
+		return nil, err
+	}
 	if err != nil {
 		return refuse("Not run: " + err.Error() + ". Nothing was changed."), nil
 	}

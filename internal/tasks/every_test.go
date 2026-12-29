@@ -219,7 +219,7 @@ func TestAReportOfSomeSystemsLeavesOutThePeopleOfTheOthers(t *testing.T) {
 		Events: func(from, to time.Time) []index.Event {
 			return slices.DeleteFunc(slices.Clone(events), func(ev index.Event) bool { return ev.Time.Before(from) || !ev.Time.Before(to) })
 		},
-		Index: func() (*index.Searcher, error) {
+		Index: func(context.Context) (*index.Searcher, error) {
 			return index.NewSearcher([]*index.Snapshot{{Conn: "c1", ConnName: "site-1", Accounts: person}, {Conn: "c3", ConnName: "site-3", Accounts: person}}, nil), nil
 		},
 	})
@@ -252,7 +252,7 @@ func TestAReportOfSomeSystemsLeavesOutThePeopleOfTheOthers(t *testing.T) {
 
 func TestWhoIsAnAdministrator(t *testing.T) {
 	yes, last := true, time.Date(2026, 2, 1, 12, 0, 0, 0, time.Local)
-	e, s := newSites(t, 3, Config{Index: func() (*index.Searcher, error) {
+	e, s := newSites(t, 3, Config{Index: func(context.Context) (*index.Searcher, error) {
 		return index.NewSearcher([]*index.Snapshot{
 			{Conn: "c1", ConnName: "site-1", Accounts: []index.Account{
 				{ID: "2", Name: "Mei Chen", Login: "mei", Roles: []string{"administrator"}},

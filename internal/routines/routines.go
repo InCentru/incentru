@@ -32,6 +32,7 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -173,6 +174,8 @@ type Config struct {
 	Index func() *index.Store
 	// Approvals keeps the changes that wait for the person's OK.
 	Approvals *approval.Store
+	// Rules are the rules about who may do what.
+	Rules *rules.Source
 	// AskAlways says the owner's locks ask for an OK on every change.
 	AskAlways func() bool
 	// Notify, when set, shows the person a notification on this computer.
@@ -236,7 +239,9 @@ func New(cfg Config) *Engine {
 // Item is a routine as lists show it.
 type Item struct {
 	contract.Routine
-	On bool `json:"on"`
+	// Owner is who turned it on.
+	Owner rules.Caller `json:"-"`
+	On    bool         `json:"on"`
 	// File is the file it is written in, when it is; Problem says why it cannot run.
 	File    string `json:"file,omitempty"`
 	Problem string `json:"problem,omitempty"`
@@ -248,6 +253,30 @@ type Item struct {
 	Unseen string `json:"unseen,omitempty"`
 	// Checked is when a routine that also tells what is over last looked and nothing was wrong.
 	Checked time.Time `json:"checked,omitzero"`
+}
+
+// noOwner is why a routine doesn't run that nobody the rules know turned on.
+const noOwner = "it isn't known whose routine this is, and here everything runs for somebody: turn it off and on again to make it yours"
+
+// owned returns ctx for the work of a routine of owner. ok is false when there are rules and it isn't
+// known who the owner is.
+func (e *Engine) owned(ctx context.Context, owner rules.Caller) (_ context.Context, ok bool) {
+	set := e.cfg.Rules.Current()
+	if set == nil {
+		return ctx, true
+	}
+	owner = set.Asker(owner)
+	return rules.For(ctx, owner), owner != (rules.Caller{})
+}
+
+// asOwner returns ctx for the work of the routine id.
+func (e *Engine) asOwner(ctx context.Context, id string) context.Context {
+	st, err := e.st.state()
+	if err != nil {
+		return rules.As(ctx, "") // nobody may do anything
+	}
+	ctx, _ = e.owned(ctx, st.of(id).Owner)
+	return ctx
 }
 
 // List is every routine: those made in the app, then those written as files.
@@ -263,7 +292,10 @@ func (e *Engine) List() ([]Item, error) {
 	var out []Item
 	add := func(r contract.Routine, file, problem string) {
 		s := st.of(r.ID)
-		it := Item{Routine: r, On: !s.Off && problem == "", File: file, Problem: problem, Ask: e.asks(r), Next: s.Next}
+		if _, ok := e.owned(context.Background(), s.Owner); !ok && problem == "" && !s.Off {
+			problem = noOwner
+		}
+		it := Item{Routine: r, Owner: s.Owner, On: !s.Off && problem == "", File: file, Problem: problem, Ask: e.asks(r), Next: s.Next}
 		if s.Last != "" {
 			it.Last, _ = e.st.run(s.Last)
 			if it.Last != nil {
@@ -336,6 +368,15 @@ func (e *Engine) Unseen() ([]*Run, error) {
 	return out, nil
 }
 
+// Owner is who turned the routine id on; nobody for one that is gone.
+func (e *Engine) Owner(id string) rules.Caller {
+	st, err := e.st.state()
+	if err != nil {
+		return rules.Caller{}
+	}
+	return st.of(id).Owner
+}
+
 // Seen marks the run's findings as seen. A run already seen, or replaced by a newer one,
 // is left as it is.
 func (e *Engine) Seen(runID string) error {
@@ -359,7 +400,7 @@ func (e *Engine) asks(r contract.Routine) bool {
 
 // Save keeps a routine made in the app, new or changed, and turns a new one on. A routine
 // without an id gets one from its name.
-func (e *Engine) Save(r contract.Routine) (contract.Routine, error) {
+func (e *Engine) Save(ctx context.Context, r contract.Routine) (contract.Routine, error) {
 	if r.ID == "" {
 		r.ID = idFrom(r.Name)
 	}
@@ -390,14 +431,14 @@ func (e *Engine) Save(r contract.Routine) (contract.Routine, error) {
 			*s = state{}
 			turnOn(s, now)
 		}
-		s.Next = time.Time{}
+		s.Next, s.Owner = time.Time{}, rules.From(ctx)
 		return nil
 	})
 }
 
 // Add keeps a routine brought from another computer, under its own id, on or off as given; on, it
 // starts from now. A routine with that id that is here already is ErrHere.
-func (e *Engine) Add(r contract.Routine, on bool) error {
+func (e *Engine) Add(ctx context.Context, r contract.Routine, on bool) error {
 	if err := Check(r); err != nil {
 		return err
 	}
@@ -422,7 +463,7 @@ func (e *Engine) Add(r contract.Routine, on bool) error {
 			return err
 		}
 		s := f.of(r.ID)
-		*s = state{}
+		*s = state{Owner: rules.From(ctx)}
 		turnOn(s, now)
 		s.Off = !on
 		return nil
@@ -430,7 +471,7 @@ func (e *Engine) Add(r contract.Routine, on bool) error {
 }
 
 // FromReady turns a ready-made routine on with the inputs: it becomes a routine of its own.
-func (e *Engine) FromReady(key string, inputs map[string]any) (contract.Routine, error) {
+func (e *Engine) FromReady(ctx context.Context, key string, inputs map[string]any) (contract.Routine, error) {
 	rr := contract.ReadyRoutineByKey(key)
 	if rr == nil {
 		return contract.Routine{}, fmt.Errorf("ready-made routine %q: %w", key, ErrNotFound)
@@ -455,7 +496,7 @@ func (e *Engine) FromReady(key string, inputs map[string]any) (contract.Routine,
 			r.AskFirst = it.AskFirst
 		}
 	}
-	return e.Save(r)
+	return e.Save(ctx, r)
 }
 
 // Delete removes a routine made in the app.
@@ -486,7 +527,7 @@ func (e *Engine) Delete(id string) error {
 
 // SetOn turns a routine on or off. One turned on starts from now: it does not make up for
 // the times it was off.
-func (e *Engine) SetOn(id string, on bool) error {
+func (e *Engine) SetOn(ctx context.Context, id string, on bool) error {
 	if _, err := e.Get(id); err != nil {
 		return err
 	}
@@ -495,6 +536,9 @@ func (e *Engine) SetOn(id string, on bool) error {
 		s := f.of(id)
 		if on && s.Off {
 			turnOn(s, now)
+		}
+		if on {
+			s.Owner = rules.From(ctx)
 		}
 		s.Off = !on
 		if !on && len(s.Open) > 0 {

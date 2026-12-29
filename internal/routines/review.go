@@ -4,6 +4,7 @@
 package routines
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -19,8 +20,8 @@ const ReviewReady = "access_review"
 
 // review makes an access review from the lists kept on this machine. ok is false when it could
 // not.
-func (e *Engine) review(run *Run, d contract.DoReview) (out []found, ok bool) {
-	r, err := e.makeReview(d)
+func (e *Engine) review(ctx context.Context, run *Run, d contract.DoReview) (out []found, ok bool) {
+	r, err := e.makeReview(ctx, d)
 	switch {
 	case errors.Is(err, access.ErrNobody):
 		run.Worked = true
@@ -38,15 +39,15 @@ func (e *Engine) review(run *Run, d contract.DoReview) (out []found, ok bool) {
 }
 
 // HasAccounts says a system's people are listed on this machine, so there is something to review.
-func (e *Engine) HasAccounts() bool {
-	return e.cfg.Index != nil && e.cfg.Index() != nil && len(e.peopleSystems(e.cfg.Index())) > 0
+func (e *Engine) HasAccounts(ctx context.Context) bool {
+	return e.cfg.Index != nil && e.cfg.Index() != nil && len(e.peopleSystems(ctx, e.cfg.Index())) > 0
 }
 
-func (e *Engine) makeReview(d contract.DoReview) (*access.Review, error) {
+func (e *Engine) makeReview(ctx context.Context, d contract.DoReview) (*access.Review, error) {
 	if e.cfg.Index == nil || e.cfg.Index() == nil || e.cfg.Env == nil {
 		return nil, access.ErrNobody
 	}
-	t, snaps, err := e.accessTable()
+	t, snaps, err := e.accessTable(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -68,9 +69,9 @@ func (e *Engine) makeReview(d contract.DoReview) (*access.Review, error) {
 }
 
 // accessTable is who has access to what, from the lists kept on this machine, and the lists.
-func (e *Engine) accessTable() (*access.Table, []*index.Snapshot, error) {
+func (e *Engine) accessTable(ctx context.Context) (*access.Table, []*index.Snapshot, error) {
 	st := e.cfg.Index()
-	systems := e.peopleSystems(st)
+	systems := e.peopleSystems(ctx, st)
 	kept, err := st.Access()
 	if err != nil {
 		return nil, nil, err
@@ -79,9 +80,10 @@ func (e *Engine) accessTable() (*access.Table, []*index.Snapshot, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	v := e.view(ctx, e.cfg.Now())
 	var snaps []*index.Snapshot
 	for _, s := range systems {
-		if snap, err := st.Load(s.ID); err == nil && snap != nil {
+		if snap := v.snap(s.ID); snap != nil {
 			snaps = append(snaps, snap)
 		}
 	}

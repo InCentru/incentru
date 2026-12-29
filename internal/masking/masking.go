@@ -227,6 +227,11 @@ type Settings struct {
 	// as written. A value whose rule would send it as it is, or summarised, gets its placeholder
 	// instead, and free text gets record; only an organisational field still goes as it is.
 	Copy bool
+	// Allowed, when set, gives the fields of a connection the rules about who may do what let an AI
+	// tool of this person see (rules.Set.Fields). Only they go as written, and only where no field
+	// exception is stricter; settings that show more than the level layout don't count. all says the
+	// rules leave the connection to the other settings.
+	Allowed func(conn string) (fields []string, all bool)
 	// LeftOut is what a field that is never sent reads; "" is Withheld.
 	LeftOut string
 
@@ -320,6 +325,11 @@ func (s Settings) Rule(field, conn string) string {
 		return Never
 	}
 	r := s.rule(field, conn, class)
+	if s.Allowed != nil {
+		if fields, all := s.Allowed(conn); !all {
+			r = s.allowed(field, conn, class, fields)
+		}
+	}
 	if s.Floor != "" {
 		r = stricter(r, ruleAt(s.Floor, class))
 	}
@@ -360,14 +370,31 @@ func (s Settings) withheld() string {
 	return Withheld
 }
 
-func (s Settings) rule(field, conn string, class Class) string {
-	name := strings.ToLower(field)
-	found := ""
+// allowed is rule where the rules about who may do what name the fields to show.
+func (s Settings) allowed(field, conn string, class Class, fields []string) string {
+	found := s.exception(field, conn)
+	if slices.ContainsFunc(fields, func(f string) bool { return strings.EqualFold(strings.TrimSpace(f), field) }) {
+		return stricter(found, Real)
+	}
+	if found == "" {
+		found, _ = s.classRule(class, conn)
+	}
+	return stricter(found, ruleAt(Layout, class))
+}
+
+// exception is the strictest exception that names the field, or "".
+func (s Settings) exception(field, conn string) string {
+	name, found := strings.ToLower(field), ""
 	for _, e := range s.Exceptions {
 		if e.Field == name && (e.Conn == "" || e.Conn == conn) {
 			found = stricter(found, e.Rule)
 		}
 	}
+	return found
+}
+
+func (s Settings) rule(field, conn string, class Class) string {
+	found := s.exception(field, conn)
 	if found != "" { // the strictest exception that names the field decides, over the level
 		return found
 	}
@@ -410,7 +437,7 @@ func stricter(a, b string) string {
 // Clear reports whether values go out as they are: the level is real, the floor allows it and no
 // exception or class rule hides a field.
 func (s Settings) Clear() bool {
-	if s.Level != Real || (s.Floor != "" && s.Floor != Real) {
+	if s.Allowed != nil || s.Level != Real || (s.Floor != "" && s.Floor != Real) {
 		return false
 	}
 	for _, e := range s.Exceptions {

@@ -274,6 +274,13 @@ last for one session. A change, a task or a dry run whose input holds a placehol
 InCentru Cloud last sent, and the least masking allowed holds either way. Run it as the user who owns the
 state directory, or pass `--state-dir`.
 
+### Rules about who may do what
+
+With an organisation's [rules](rules.md), an AI tool gets what the person of the computer may use, and nothing else. It isn't
+told of a system or an action they may not use, and calling one anyway answers as if it didn't exist. A change that needs
+somebody else's OK waits for that person for up to a day; the answer names the group that decides, never a person. An
+AI tool on a machine that isn't one person's own, such as a server, gets nothing there.
+
 ## The organisation's workflows
 
 With the node enrolled in InCentru Cloud and a person's API token set up, the server also offers `workflows` (the

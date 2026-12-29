@@ -34,6 +34,7 @@ import (
 	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/roster"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/update"
 	"github.com/InCentru/incentru/internal/values"
@@ -100,6 +101,9 @@ type Config struct {
 	FieldModel FieldModel
 	// History is the node's local copy of sealed run data; nil keeps none.
 	History *history.Store
+	// Rules, when set, says who may do what: RunLocal and its kin refuse a call that the rules in
+	// force don't allow to the caller in its context (package rules).
+	Rules *rules.Source
 	// Admins is the node's trust in the administrators' keys, as saved in StateDir: its pin and
 	// verified head. The zero value is unpinned.
 	Admins roster.File
@@ -194,6 +198,7 @@ type Agent struct {
 	// adminsMu guards admins and is taken before mu, never after it.
 	adminsMu sync.Mutex
 	admins   adminState
+	rules    rulesState
 
 	// imports throttles sending the owner's chosen imports; mu guards it.
 	imports importTracker
@@ -521,7 +526,8 @@ func (a *Agent) hello() *agentv2.Hello {
 	// ai-changes: `incentru mcp` on this node applies AgentConfig.ai_changes, the organisation's
 	// rule that changes AI tools make wait for an approver.
 	// field-classes: the node applies Masking.classes, so the control plane may send them.
-	capabilities := []string{"values", "admin-keys", "record-heads", "chat-reach", "text-summary", "masking-hints", "ai-changes", "field-classes"}
+	// rules: the node takes Rules, the organisation's signed rules about who may do what, and keeps to them.
+	capabilities := []string{"values", "admin-keys", "record-heads", "chat-reach", "text-summary", "masking-hints", "ai-changes", "field-classes", "rules"}
 	if a.cfg.Locks.OrgKey != locks.OrgKeyNever && !local {
 		// sealed-run-data: the node seals run data under the org key. The control
 		// plane sets Task.seal_run_data only for nodes that declare it. org-key-recovery: the node
@@ -569,6 +575,7 @@ func (a *Agent) hello() *agentv2.Hello {
 		Resources:    &agentv2.Resources{CpuCount: uint32(runtime.NumCPU())},
 		Locks:        a.cfg.Locks.Proto(),
 		AdminKeys:    a.AdminKeysStatus(),
+		Rules:        a.RulesStatus(),
 	}
 }
 
@@ -760,6 +767,8 @@ func (a *Agent) handle(m *agentv2.ControlMessage) error {
 		go a.onRetireOrgKey(k.RetireOrgKey)
 	case *agentv2.ControlMessage_AdminKeys:
 		a.onAdminKeys(k.AdminKeys)
+	case *agentv2.ControlMessage_Rules:
+		a.onRules(k.Rules)
 	case *agentv2.ControlMessage_ImportResult:
 		a.onImportResult(k.ImportResult)
 	case *agentv2.ControlMessage_UpdateOffer:

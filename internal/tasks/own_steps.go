@@ -5,6 +5,7 @@ package tasks
 
 import (
 	"cmp"
+	"context"
 	"maps"
 	"slices"
 	"strings"
@@ -93,7 +94,7 @@ func (st Stage) ListThing(step, table, list string) *Shape {
 }
 
 // stage2 is stage for a step of version 2.
-func (b *ownBuild) stage2(s contract.OwnStep, in sees) (Stage, *i18n.Msg) {
+func (b *ownBuild) stage2(ctx context.Context, s contract.OwnStep, in sees) (Stage, *i18n.Msg) {
 	st := Stage{Key: s.Key, Optional: s.Optional || s.Off, Off: s.Off, Each: s.Each, Input: s.Input, If: s.If, List: s.List,
 		sees: sees{steps: maps.Clone(in.steps), item: in.item}, Gives: &Shape{Open: true}}
 	if problem := b.conditions2(st); problem != nil {
@@ -103,9 +104,9 @@ func (b *ownBuild) stage2(s contract.OwnStep, in sees) (Stage, *i18n.Msg) {
 	case s.List != nil:
 		return b.listStage(st)
 	case s.Each != nil:
-		return b.blockStage(st, s)
+		return b.blockStage(ctx, st, s)
 	}
-	st, problem := b.target(st, s)
+	st, problem := b.target(ctx, st, s)
 	if problem != nil {
 		return st, problem
 	}

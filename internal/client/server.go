@@ -457,7 +457,8 @@ func (s *Server) deviceGuard(next http.Handler) http.Handler {
 			return
 		}
 		r = r.WithContext(context.WithValue(r.Context(), scopeKey{}, scope))
-		if !checkBody(w, r) {
+		var ok bool
+		if r, ok = s.ruled(w, r); !ok || !checkBody(w, r) {
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -574,7 +575,8 @@ func (s *Server) guard(next http.Handler) http.Handler {
 				}
 				r = r.WithContext(context.WithValue(r.Context(), scopeKey{}, scope))
 			}
-			if !checkBody(w, r) {
+			var ok bool
+			if r, ok = s.ruled(w, r); !ok || !checkBody(w, r) {
 				return
 			}
 		}

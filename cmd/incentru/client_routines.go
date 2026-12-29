@@ -141,9 +141,9 @@ func readyName(lang string, r contract.Routine) string {
 	return r.Name
 }
 
-func routineSummary(lang string, e *routines.Engine, it routines.Item) client.RoutineSummary {
+func routineSummary(ctx context.Context, lang string, e *routines.Engine, it routines.Item) client.RoutineSummary {
 	s := client.RoutineSummary{ID: it.ID, Name: readyName(lang, it.Routine), Ready: it.Ready, On: it.On, Ask: it.Ask,
-		When: routines.WhenWords(it.Routine).In(lang, nil), Last: e.LastWords(lang, it.Last), Next: it.Next,
+		When: routines.WhenWords(it.Routine).In(lang, nil), Last: e.LastWords(ctx, lang, it.Last), Next: it.Next,
 		File: it.File, Problem: it.Problem, Unseen: it.Unseen}
 	switch {
 	case it.When.Schedule != nil:
@@ -165,16 +165,16 @@ func routineSummary(lang string, e *routines.Engine, it routines.Item) client.Ro
 	return s
 }
 
-func routineRun(lang string, e *routines.Engine, r *routines.Run) client.RoutineRun {
+func routineRun(ctx context.Context, lang string, e *routines.Engine, r *routines.Run) client.RoutineRun {
 	out := client.RoutineRun{ID: r.ID, Routine: r.Routine, Name: r.Name, Trigger: r.Trigger, Started: r.Started,
-		Finished: r.Finished, Late: r.Late, Headline: e.Headline(lang, r), State: r.State,
+		Finished: r.Finished, Late: r.Late, Headline: e.Headline(ctx, lang, r), State: r.State,
 		StateWords: routines.StateWords(r.State).In(lang, nil), TaskRun: r.TaskRun, ApprovalID: r.ApprovalID, List: r.List, ListCopy: r.ListCopy,
 		Page: reportView(lang, r.Page, nil), ReportCopy: r.ReportCopy}
 	if r.Note != nil {
 		out.Note = r.Note.In(lang, nil)
 	}
 	for _, f := range r.Found {
-		out.Found = append(out.Found, client.RoutineFinding{System: f.System, Topic: f.Topic, Says: e.Says(lang, f), Count: f.Count,
+		out.Found = append(out.Found, client.RoutineFinding{System: f.System, Topic: f.Topic, Says: e.Says(ctx, lang, f), Count: f.Count,
 			Items: f.Items, Fix: f.Fix, Review: f.Review, CheckUp: f.CheckUp})
 	}
 	for _, c := range r.Reports {
@@ -204,7 +204,10 @@ func (o *nodeOps) Routines(ctx context.Context) ([]client.RoutineSummary, error)
 	}
 	out := []client.RoutineSummary{}
 	for _, it := range items {
-		out = append(out, routineSummary(i18n.From(ctx), e, it))
+		if !o.mine(ctx, it.Owner) {
+			continue
+		}
+		out = append(out, routineSummary(ctx, i18n.From(ctx), e, it))
 	}
 	return out, nil
 }
@@ -214,17 +217,17 @@ func (o *nodeOps) Routine(ctx context.Context, id string) (client.RoutineDetail,
 	if err != nil {
 		return client.RoutineDetail{}, err
 	}
-	it, err := e.Get(id)
+	it, err := o.myRoutine(ctx, e, id)
 	if err != nil {
 		return client.RoutineDetail{}, routineProblem(err)
 	}
 	lang := i18n.From(ctx)
-	d := client.RoutineDetail{RoutineSummary: routineSummary(lang, e, it), Routine: it.Routine, Runs: []client.RoutineRun{}}
+	d := client.RoutineDetail{RoutineSummary: routineSummary(ctx, lang, e, it), Routine: it.Routine, Runs: []client.RoutineRun{}}
 	for i, r := range e.Runs(id) {
 		if i == 20 {
 			break
 		}
-		d.Runs = append(d.Runs, routineRun(lang, e, r))
+		d.Runs = append(d.Runs, routineRun(ctx, lang, e, r))
 	}
 	return d, nil
 }
@@ -237,15 +240,18 @@ func (o *nodeOps) SaveRoutine(ctx context.Context, in client.RoutineSave) (clien
 	if err != nil {
 		return client.RoutineSummary{}, err
 	}
+	if err := o.notTheirs(ctx, e, in); err != nil {
+		return client.RoutineSummary{}, routineProblem(err)
+	}
 	var r contract.Routine
 	switch {
 	case in.Ready != "":
-		if r, err = e.FromReady(in.Ready, in.Inputs); err == nil && in.AskFirst != nil {
+		if r, err = e.FromReady(ctx, in.Ready, in.Inputs); err == nil && in.AskFirst != nil {
 			r.AskFirst = in.AskFirst
-			r, err = e.Save(r)
+			r, err = e.Save(ctx, r)
 		}
 	case in.Routine != nil:
-		r, err = e.Save(*in.Routine)
+		r, err = e.Save(ctx, *in.Routine)
 	default:
 		return client.RoutineSummary{}, client.Problemf(http.StatusBadRequest, "Choose a ready-made routine or describe one.")
 	}
@@ -256,7 +262,7 @@ func (o *nodeOps) SaveRoutine(ctx context.Context, in client.RoutineSave) (clien
 	if err != nil {
 		return client.RoutineSummary{}, routineProblem(err)
 	}
-	return routineSummary(i18n.From(ctx), e, it), nil
+	return routineSummary(ctx, i18n.From(ctx), e, it), nil
 }
 
 // siteDown is the ready-made routine that tells when a website is down.
@@ -264,12 +270,12 @@ const siteDown = "site_down"
 
 // tellDown turns on the routine that tells when a website is down, when the connection is a
 // website and the person does not have the routine yet. One they turned off stays off.
-func (o *nodeOps) tellDown(conn string) error {
+func (o *nodeOps) tellDown(ctx context.Context, conn string) error {
 	e, err := o.routineEngine()
 	if err != nil {
 		return err
 	}
-	if !slices.ContainsFunc(e.Watches(), func(w routines.WatchInfo) bool { return w.Conn == conn && w.Topic == siteDown }) {
+	if !slices.ContainsFunc(e.Watches(ctx), func(w routines.WatchInfo) bool { return w.Conn == conn && w.Topic == siteDown }) {
 		return nil
 	}
 	items, err := e.List()
@@ -282,7 +288,7 @@ func (o *nodeOps) tellDown(conn string) error {
 	if err := ensureLocalKey(o.directory); err != nil {
 		return err
 	}
-	_, err = e.FromReady(siteDown, nil)
+	_, err = e.FromReady(ctx, siteDown, nil)
 	return err
 }
 
@@ -296,14 +302,17 @@ func (o *nodeOps) SetRoutineOn(ctx context.Context, id string, on bool) (client.
 	if err != nil {
 		return client.RoutineSummary{}, err
 	}
-	if err := e.SetOn(id, on); err != nil {
+	if _, err := o.myRoutine(ctx, e, id); err != nil {
+		return client.RoutineSummary{}, routineProblem(err)
+	}
+	if err := e.SetOn(ctx, id, on); err != nil {
 		return client.RoutineSummary{}, routineProblem(err)
 	}
 	it, err := e.Get(id)
 	if err != nil {
 		return client.RoutineSummary{}, routineProblem(err)
 	}
-	return routineSummary(i18n.From(ctx), e, it), nil
+	return routineSummary(ctx, i18n.From(ctx), e, it), nil
 }
 
 func (o *nodeOps) RunRoutine(ctx context.Context, id string) (client.RoutineRun, error) {
@@ -314,17 +323,23 @@ func (o *nodeOps) RunRoutine(ctx context.Context, id string) (client.RoutineRun,
 	if err != nil {
 		return client.RoutineRun{}, err
 	}
+	if _, err := o.myRoutine(ctx, e, id); err != nil {
+		return client.RoutineRun{}, routineProblem(err)
+	}
 	r, err := e.RunSoon(o.runCtx(ctx), id)
 	if err != nil {
 		return client.RoutineRun{}, routineProblem(err)
 	}
-	return routineRun(i18n.From(ctx), e, r), nil
+	return routineRun(ctx, i18n.From(ctx), e, r), nil
 }
 
-func (o *nodeOps) DeleteRoutine(_ context.Context, id string) error {
+func (o *nodeOps) DeleteRoutine(ctx context.Context, id string) error {
 	e, err := o.routineEngine()
 	if err != nil {
 		return err
+	}
+	if _, err := o.myRoutine(ctx, e, id); err != nil {
+		return routineProblem(err)
 	}
 	return routineProblem(e.Delete(id))
 }
@@ -334,9 +349,17 @@ func (o *nodeOps) RoutineRuns(ctx context.Context, id string) ([]client.RoutineR
 	if err != nil {
 		return nil, err
 	}
+	if id != "" {
+		if _, err := o.myRoutine(ctx, e, id); err != nil {
+			return nil, routineProblem(err)
+		}
+	}
 	out := []client.RoutineRun{}
 	for _, r := range e.Runs(id) {
-		out = append(out, routineRun(i18n.From(ctx), e, r))
+		if !o.mine(ctx, e.Owner(r.Routine)) {
+			continue
+		}
+		out = append(out, routineRun(ctx, i18n.From(ctx), e, r))
 	}
 	return out, nil
 }
@@ -346,11 +369,11 @@ func (o *nodeOps) RoutineRun(ctx context.Context, id string) (client.RoutineRun,
 	if err != nil {
 		return client.RoutineRun{}, err
 	}
-	r, err := e.Run(id)
+	r, err := o.myRoutineRun(ctx, e, id)
 	if err != nil {
 		return client.RoutineRun{}, routineProblem(err)
 	}
-	return routineRun(i18n.From(ctx), e, r), nil
+	return routineRun(ctx, i18n.From(ctx), e, r), nil
 }
 
 func (o *nodeOps) SendRoutineReport(ctx context.Context, run, under string) (client.RoutineRun, error) {
@@ -358,11 +381,14 @@ func (o *nodeOps) SendRoutineReport(ctx context.Context, run, under string) (cli
 	if err != nil {
 		return client.RoutineRun{}, err
 	}
+	if _, err := o.myRoutineRun(ctx, e, run); err != nil {
+		return client.RoutineRun{}, routineProblem(err)
+	}
 	r, err := e.SendReport(o.runCtx(ctx), run, under)
 	if err != nil {
 		return client.RoutineRun{}, routineProblem(err)
 	}
-	return routineRun(i18n.From(ctx), e, r), nil
+	return routineRun(ctx, i18n.From(ctx), e, r), nil
 }
 
 func (o *nodeOps) UnseenRoutineRuns(ctx context.Context) ([]client.RoutineRun, error) {
@@ -376,7 +402,10 @@ func (o *nodeOps) UnseenRoutineRuns(ctx context.Context) ([]client.RoutineRun, e
 	}
 	out := []client.RoutineRun{}
 	for _, r := range runs {
-		out = append(out, routineRun(i18n.From(ctx), e, r))
+		if !o.mine(ctx, e.Owner(r.Routine)) {
+			continue
+		}
+		out = append(out, routineRun(ctx, i18n.From(ctx), e, r))
 	}
 	return out, nil
 }
@@ -385,6 +414,9 @@ func (o *nodeOps) SeeRoutineRun(ctx context.Context, id string) error {
 	e, err := o.routineEngine()
 	if err != nil {
 		return err
+	}
+	if _, err := o.myRoutineRun(ctx, e, id); err != nil {
+		return routineProblem(err)
 	}
 	return routineProblem(e.Seen(id))
 }
@@ -398,14 +430,14 @@ func (o *nodeOps) ReadyRoutines(ctx context.Context) ([]client.ReadyRoutine, err
 	if err != nil {
 		return nil, err
 	}
-	return readyRoutines(ctx, i18n.From(ctx), e, te)
+	return readyRoutines(ctx, i18n.From(ctx), e, te, func(it routines.Item) bool { return o.mine(ctx, it.Owner) })
 }
 
 // readyRoutines are the ready-made routines, each with whether the person's systems offer
-// what it needs and whether it is on.
-func readyRoutines(ctx context.Context, lang string, e *routines.Engine, te *tasks.Engine) ([]client.ReadyRoutine, error) {
-	have := map[string]bool{"accounts": e.HasAccounts(), "systems": e.HasSystems()}
-	for _, w := range e.Watches() {
+// what it needs and whether one that is theirs, by mine, is on.
+func readyRoutines(ctx context.Context, lang string, e *routines.Engine, te *tasks.Engine, mine func(routines.Item) bool) ([]client.ReadyRoutine, error) {
+	have := map[string]bool{"accounts": e.HasAccounts(ctx), "systems": e.HasSystems(ctx)}
+	for _, w := range e.Watches(ctx) {
 		have[w.Topic] = true
 	}
 	defs, err := te.List(ctx)
@@ -443,7 +475,7 @@ func readyRoutines(ctx context.Context, lang string, e *routines.Engine, te *tas
 			}
 		}
 		for _, it := range items {
-			if it.Ready == rr.Key {
+			if it.Ready == rr.Key && mine(it) {
 				r.On, r.ID = it.On, it.ID
 			}
 		}
@@ -458,8 +490,8 @@ func (o *nodeOps) Watches(ctx context.Context) ([]client.WatchInfo, error) {
 		return nil, err
 	}
 	out := []client.WatchInfo{}
-	for _, w := range e.Watches() {
-		out = append(out, client.WatchInfo{Ref: w.Ref, System: w.System, Title: e.WatchTitle(i18n.From(ctx), w), Topic: w.Topic, Change: w.Change, Lasts: w.Lasts})
+	for _, w := range e.Watches(ctx) {
+		out = append(out, client.WatchInfo{Ref: w.Ref, System: w.System, Title: e.WatchTitle(ctx, i18n.From(ctx), w), Topic: w.Topic, Change: w.Change, Lasts: w.Lasts})
 	}
 	return out, nil
 }
@@ -490,33 +522,34 @@ func (o *nodeOps) routineWords(ctx context.Context, v *client.ActivityView) {
 			}
 			v.Routines = map[string]string{}
 		}
-		if r, err := e.Run(en.RoutineRun); err == nil {
-			v.Routines[en.RoutineRun] = e.Headline(i18n.From(ctx), r)
+		if r, err := o.myRoutineRun(ctx, e, en.RoutineRun); err == nil {
+			v.Routines[en.RoutineRun] = e.Headline(ctx, i18n.From(ctx), r)
 		}
 	}
 }
 
 // SystemWatches are what incentru can watch for on the connection.
 func (o *nodeOps) SystemWatches(ctx context.Context, name string) ([]client.SystemWatch, error) {
-	_, data, err := o.open()
+	seen, err := o.seen(ctx)
 	if err != nil {
 		return nil, err
 	}
+	data := seen.data
 	i := data.Find(name)
 	if i < 0 {
-		return nil, client.Problemf(http.StatusNotFound, "There is no system called %q.", name)
+		return nil, noSystem(name)
 	}
 	e, err := o.routineEngine()
 	if err != nil {
 		return nil, err
 	}
-	list, err := e.SystemWatches(data.Connections[i].ID)
+	list, err := e.SystemWatches(ctx, data.Connections[i].ID)
 	if err != nil {
 		return nil, err
 	}
 	out := []client.SystemWatch{}
 	for _, w := range list {
-		title := e.WatchTitle(i18n.From(ctx), routines.WatchInfo{Conn: data.Connections[i].ID, Key: w.Key, Title: w.Title})
+		title := e.WatchTitle(ctx, i18n.From(ctx), routines.WatchInfo{Conn: data.Connections[i].ID, Key: w.Key, Title: w.Title})
 		out = append(out, client.SystemWatch{Key: w.Key, Title: title, On: w.On, Last: w.Last, Routine: w.Routine})
 	}
 	return out, nil
@@ -547,7 +580,7 @@ func (o *nodeOps) SetSystemWatch(ctx context.Context, name, key string, on bool)
 		return nil, client.Problemf(http.StatusNotFound, "There is no system called %q.", name)
 	}
 	id := data.Connections[i].ID
-	err = e.SetSystemWatch(id, key, i18n.Tc(ctx, "Watching %s", name), on, func(off bool) error {
+	err = e.SetSystemWatch(ctx, id, key, i18n.Tc(ctx, "Watching %s", name), on, func(off bool) error {
 		store, data, err := o.open()
 		if err != nil {
 			return err

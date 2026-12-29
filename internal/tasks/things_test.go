@@ -364,7 +364,7 @@ func TestABlockRefuses(t *testing.T) {
 			t.Errorf("%s: %v", want, err)
 			continue
 		}
-		if d, err := e.OwnDef(task); err != nil || d.Problem == nil || !strings.Contains(d.Problem.English(), want) {
+		if d, err := e.OwnDef(t.Context(), task); err != nil || d.Problem == nil || !strings.Contains(d.Problem.English(), want) {
 			t.Errorf("%s: %v, %v", want, d.Problem, err)
 		}
 	}

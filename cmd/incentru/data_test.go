@@ -220,7 +220,7 @@ func saveRoutine(t *testing.T, o *nodeOps, id, clientID string, on bool) {
 	r := contract.Routine{ID: id, Name: "Routine " + id,
 		When: contract.When{Schedule: &contract.Schedule{Every: "day", At: "08:00"}},
 		Do:   []contract.Do{{Reports: &contract.DoReports{Clients: []string{clientID}}}}}
-	if err := setupRoutines(o.directory).Add(r, on); err != nil {
+	if err := setupRoutines(o.directory).Add(t.Context(), r, on); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -278,7 +278,7 @@ func TestRoutinesMoveWithTheSetup(t *testing.T) {
 			t.Fatalf("weekly: %+v, %v", w, err)
 		}
 		// Again: what is here stays as it is.
-		if err := e.SetOn("morning", !on); err != nil {
+		if err := e.SetOn(t.Context(), "morning", !on); err != nil {
 			t.Fatal(err)
 		}
 		if res, err = b.ImportSetup(ctx, file.Text, testPassphrase, false, on); err != nil || len(res.RoutinesAdded) != 0 || len(res.RoutinesKept) != 2 {

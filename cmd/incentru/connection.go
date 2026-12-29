@@ -33,6 +33,7 @@ import (
 	"github.com/InCentru/incentru/internal/named"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/routines"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/secrets"
 )
 
@@ -638,7 +639,7 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 	fmt.Fprintf(stdout, "privacy: %s; change it with incentru settings masking --preset <preset>@%s\n", privacy, c.Name)
 	if interactive {
 		log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelError}))
-		if _, err := testConnection(context.Background(), directory, *l.locksFile, getenv, store, data, c, log); err != nil {
+		if _, err := testConnection(rules.OnMachine(context.Background()), directory, *l.locksFile, getenv, store, data, c, log); err != nil {
 			fmt.Fprintf(stdout, "the test says it %v\nchange it with: incentru connection set %s --set field=value\n", err, c.Name)
 		} else {
 			fmt.Fprintln(stdout, "tested: it works")
@@ -1347,7 +1348,7 @@ func keepTested(store *local.Store, m *contract.Module, id string, out []byte) e
 // when the connector cannot or the target does not answer.
 func discoverConnection(ctx context.Context, directory, locksFile string, getenv func(string) string,
 	store *local.Store, data local.Data, c local.Connection, log *slog.Logger) []byte {
-	r, err := runOnConnection(ctx, directory, locksFile, getenv, store, data, c, log, "local-discover-",
+	r, err := runOnConnection(rules.Itself(ctx), directory, locksFile, getenv, store, data, c, log, "local-discover-",
 		func(conn *agentv2.Connection) *agentv2.Task {
 			return &agentv2.Task{Kind: &agentv2.Task_Discover{
 				Discover: &agentv2.Discover{Connector: c.Connector, Connection: conn}}}
@@ -1381,7 +1382,7 @@ func runOnConnection(ctx context.Context, directory, locksFile string, getenv fu
 		Registry: registry, Log: log, Locks: inForce, Recorder: locks.NewRecorder(directory, quietLog()),
 		Secrets: agent.LocalSecrets(getenv, getenv("INCENTRU_SECRETS_DIR")),
 		Local:   env, LocalStore: store, Masking: data.Settings.Masking.Proto(), FieldClassesDir: directory,
-		Changed: noteIndexChange(directory, log),
+		Changed: noteIndexChange(directory, log), Rules: rules.NewSource(directory),
 	}
 	for _, opt := range opts {
 		opt(&cfg)

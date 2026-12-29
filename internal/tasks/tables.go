@@ -98,11 +98,11 @@ type TableDef struct {
 }
 
 // table works out where a table is read, and what its columns are.
-func (b *ownBuild) table(t contract.OwnTable) (TableDef, *i18n.Msg) {
+func (b *ownBuild) table(ctx context.Context, t contract.OwnTable) (TableDef, *i18n.Msg) {
 	d := TableDef{OwnTable: t, Row: &Shape{Label: i18n.V(t.Label), Fields: map[string]*Shape{}}}
 	var item *Shape
 	if t.From != nil && t.From.Result == nil {
-		st, problem := b.stage2(contract.OwnStep{Key: t.Key, System: t.From.System, Action: t.From.Action, Input: t.From.Input}, sees{steps: map[string]*Shape{}})
+		st, problem := b.stage2(ctx, contract.OwnStep{Key: t.Key, System: t.From.System, Action: t.From.Action, Input: t.From.Input}, sees{steps: map[string]*Shape{}})
 		if problem != nil {
 			return d, problem
 		}

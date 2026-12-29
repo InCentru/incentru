@@ -19,6 +19,7 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -319,7 +320,7 @@ func cutLines(lang, s string) string {
 // post posts a message with the system's own step for announcements, to the way's channel in
 // place of the connection's: what a website does is not for everyone who reads announcements.
 func (e *Engine) post(ctx context.Context, lang string, run *Run, w local.ReachWay, title, body, link string) error {
-	c, ok := e.conn(w.Connection)
+	c, ok := e.conn(ctx, w.Connection)
 	if !ok {
 		return errors.New(i18n.T(lang, "the connection is gone"))
 	}
@@ -371,8 +372,10 @@ func linkInput(a *contract.Action, s contract.Step, link string) string {
 	return ""
 }
 
-func (e *Engine) conn(ref string) (Conn, bool) {
-	for _, c := range e.conns() {
+// conn is the connection of a way to reach people. Whoever looks after this machine chose the ways, so
+// a message goes out on them whether or not its routine's owner may use the system otherwise.
+func (e *Engine) conn(ctx context.Context, ref string) (Conn, bool) {
+	for _, c := range e.conns(rules.OnMachine(ctx)) {
 		if c.ID == ref || c.Name == ref {
 			return c, true
 		}
@@ -380,9 +383,10 @@ func (e *Engine) conn(ref string) (Conn, bool) {
 	return Conn{}, false
 }
 
-// act runs one action of a system as a task the routine runs, and waits for it: the owner's
-// locks apply.
+// act sends a message through a way: it runs one action of the way's system as a task and waits for
+// it. The locks apply.
 func (e *Engine) act(ctx context.Context, run *Run, conn, action string, inputs map[string]any) error {
+	ctx = rules.OnMachine(ctx)
 	by := tasks.By{Tool: activity.RoutineTool, RoutineRun: run.ID, Routine: run.Name, Message: true}
 	p, err := e.cfg.Tasks.Plan(ctx, tasks.PrefixAction+conn+":"+action, tasks.Request{Inputs: inputs, By: by}, nil)
 	if err != nil {
@@ -410,15 +414,20 @@ func (e *Engine) act(ctx context.Context, run *Run, conn, action string, inputs 
 }
 
 // wayName is how a sentence names a way: "email", "phone", or the connection's name.
-func (e *Engine) wayName(w local.ReachWay) i18n.Msg {
+func (e *Engine) wayName(ctx context.Context, w local.ReachWay) i18n.Msg {
 	switch w.Kind {
 	case local.ReachEmail:
 		return i18n.F("email")
 	case local.ReachPhone:
 		return i18n.F("phone")
 	}
-	if c, ok := e.conn(w.Connection); ok {
-		return i18n.V(c.Name)
+	for _, c := range e.conns(ctx) {
+		if c.ID == w.Connection || c.Name == w.Connection {
+			return i18n.V(c.Name)
+		}
+	}
+	if e.cfg.Rules.Current() != nil {
+		return i18n.F("a chat") // a system this person may not know of
 	}
 	return i18n.V(w.Connection)
 }

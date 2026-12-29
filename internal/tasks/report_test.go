@@ -59,10 +59,12 @@ func reportEngine(t *testing.T, events []index.Event) *Engine {
 	}
 	snap := &index.Snapshot{Conn: "c3", ConnName: "Directory", Accounts: []index.Account{{ID: "u1"}}}
 	return New(Config{
-		Conns:  func() ([]Conn, error) { return conns, nil },
-		Run:    run,
-		Now:    func() time.Time { return time.Date(2026, 3, 4, 9, 0, 0, 0, time.Local) },
-		Index:  func() (*index.Searcher, error) { return &index.Searcher{Snaps: []*index.Snapshot{snap}}, nil },
+		Conns: func() ([]Conn, error) { return conns, nil },
+		Run:   run,
+		Now:   func() time.Time { return time.Date(2026, 3, 4, 9, 0, 0, 0, time.Local) },
+		Index: func(context.Context) (*index.Searcher, error) {
+			return &index.Searcher{Snaps: []*index.Snapshot{snap}}, nil
+		},
 		Events: func(from, to time.Time) []index.Event { return inRange(events, from, to) },
 	})
 }

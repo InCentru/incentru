@@ -96,7 +96,7 @@ func (o *nodeOps) StartReview(ctx context.Context, q client.PeopleAccessQuery) (
 	if err != nil {
 		return client.ReviewSummary{}, err
 	}
-	t, _, _, err := o.accessTable()
+	t, _, _, err := o.accessTable(ctx)
 	if err != nil {
 		return client.ReviewSummary{}, err
 	}
@@ -192,7 +192,7 @@ func (o *nodeOps) removals(ctx context.Context, r *access.Review, m *access.Mark
 	}
 	here := map[string]account{}
 	listed := map[string]bool{}
-	if t, _, _, err := o.accessTable(); err == nil && t != nil {
+	if t, _, _, err := o.accessTable(ctx); err == nil && t != nil {
 		for _, s := range t.Systems {
 			listed[s.ID] = true
 		}
@@ -434,7 +434,7 @@ func (o *nodeOps) accessSource(ctx context.Context, src client.CopySource) (*acc
 	if src.Review != "" {
 		return o.loadReview(ctx, src.Review)
 	}
-	t, _, _, err := o.accessTable()
+	t, _, _, err := o.accessTable(ctx)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -89,7 +89,7 @@ func (s *server) findTool(args map[string]any) (any, error) {
 		return per[conn]
 	}
 	for words, ids := range queries {
-		searcher, err := s.cfg.Index.Searcher(func(id string) bool { return slices.Contains(ids, id) })
+		searcher, err := s.cfg.Index.SearcherOf(s.kinds(conns, func(id string) bool { return slices.Contains(ids, id) }))
 		if err != nil {
 			return nil, err
 		}

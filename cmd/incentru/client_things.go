@@ -44,6 +44,8 @@ func (o *nodeOps) waitCheck(ctx context.Context, e *tasks.Engine, key string, wa
 	switch {
 	case err != nil:
 		return client.TaskPlan{}, taskProblem(ctx, err)
+	case p != nil && !o.mine(ctx, p.Who):
+		return client.TaskPlan{}, taskProblem(ctx, tasks.ErrNotFound)
 	case p == nil:
 		return client.TaskPlan{Systems: []client.TaskSystemView{}, Checking: &client.TaskChecking{Key: key, Checked: at.Checked, Of: at.Of}}, nil
 	}
@@ -86,7 +88,7 @@ func approvalLists(lang string, c approval.Change) []client.ApprovalList {
 
 // mayShow says the list, or the list it is inside, is one the waiting change is about. The names in
 // it were hidden from the AI tool, so nothing is shown when this computer keeps no values.
-func (o *nodeOps) mayShow(id, block string) error {
+func (o *nodeOps) mayShow(ctx context.Context, id, block string) error {
 	st, inForce, err := o.approvals()
 	if err != nil {
 		return err
@@ -101,6 +103,10 @@ func (o *nodeOps) mayShow(id, block string) error {
 	if err != nil {
 		return err
 	}
+	if !o.sharesChange(ctx, c) {
+		return errNoChange
+	}
+	inForce = o.valuesFor(ctx, c, inForce)
 	outer, _, _ := strings.Cut(block, "/")
 	if inForce.NoReveal || !slices.ContainsFunc(c.Things, func(t approval.Things) bool { return t.ID == outer }) {
 		return client.Problemf(http.StatusForbidden, "This list is not shown here.")
@@ -116,9 +122,11 @@ func (o *nodeOps) ListThings(ctx context.Context, approval, id string, q client.
 	}
 	block := blockFromID(id)
 	if approval != "" {
-		if err := o.mayShow(approval, block); err != nil {
+		if err := o.mayShow(ctx, approval, block); err != nil {
 			return v, err
 		}
+	} else if err := o.myBlock(ctx, e, block); err != nil {
+		return v, thingProblem(ctx, err)
 	}
 	some, found, err := e.Things(block, tasks.ThingQuery{State: q.State, Search: q.Search, From: q.Page * client.ThingsPage, Max: client.ThingsPage, Sorted: true})
 	if err != nil {
@@ -144,9 +152,11 @@ func (o *nodeOps) ListThing(ctx context.Context, approval, id string, n int) (cl
 	}
 	block := blockFromID(id)
 	if approval != "" {
-		if err := o.mayShow(approval, block); err != nil {
+		if err := o.mayShow(ctx, approval, block); err != nil {
 			return client.ThingDetail{}, err
 		}
+	} else if err := o.myBlock(ctx, e, block); err != nil {
+		return client.ThingDetail{}, thingProblem(ctx, err)
 	}
 	r, err := e.Thing(block, n)
 	if err != nil {
@@ -166,6 +176,9 @@ func (o *nodeOps) ThingsResult(ctx context.Context, id, format string) (client.C
 	if format != "csv" {
 		format = "xlsx"
 	}
+	if err := o.myBlock(ctx, e, blockFromID(id)); err != nil {
+		return client.CopyFile{}, thingProblem(ctx, err)
+	}
 	b, err := e.ThingsResult(blockFromID(id), format, func(m i18n.Msg) string { return m.In(i18n.From(ctx), nil) })
 	if err != nil {
 		return client.CopyFile{}, thingProblem(ctx, err)
@@ -174,7 +187,7 @@ func (o *nodeOps) ThingsResult(ctx context.Context, id, format string) (client.C
 }
 
 func (o *nodeOps) StopTaskRun(ctx context.Context, id string) (client.TaskRun, error) {
-	return o.runDo(ctx, func(e *tasks.Engine) (*tasks.Run, error) {
+	return o.runDo(ctx, id, func(e *tasks.Engine) (*tasks.Run, error) {
 		if err := e.Stop(id); err != nil {
 			return nil, err
 		}
@@ -183,7 +196,7 @@ func (o *nodeOps) StopTaskRun(ctx context.Context, id string) (client.TaskRun, e
 }
 
 func (o *nodeOps) GoOnTaskRun(ctx context.Context, id string) (client.TaskRun, error) {
-	return o.runDo(ctx, func(e *tasks.Engine) (*tasks.Run, error) { return e.GoOn(o.runCtx(ctx), id) })
+	return o.runDo(ctx, id, func(e *tasks.Engine) (*tasks.Run, error) { return e.GoOn(o.runCtx(ctx), id) })
 }
 
 func (o *nodeOps) UndoThings(ctx context.Context, id string, what client.UndoThings) (client.TaskRun, error) {
@@ -191,17 +204,20 @@ func (o *nodeOps) UndoThings(ctx context.Context, id string, what client.UndoThi
 	if what.Of == "all" {
 		w.Block = ""
 	}
-	return o.runDo(ctx, func(e *tasks.Engine) (*tasks.Run, error) {
+	return o.runDo(ctx, id, func(e *tasks.Engine) (*tasks.Run, error) {
 		app, key := appBy(ctx)
 		return e.StartUndo(tasks.UndoneBy(o.runCtx(ctx), app, key), id, w)
 	})
 }
 
-// runDo runs one call about a run and shows the run as it then stands.
-func (o *nodeOps) runDo(ctx context.Context, do func(e *tasks.Engine) (*tasks.Run, error)) (client.TaskRun, error) {
+// runDo runs one call about the run id and shows the run as it then stands.
+func (o *nodeOps) runDo(ctx context.Context, id string, do func(e *tasks.Engine) (*tasks.Run, error)) (client.TaskRun, error) {
 	e, err := o.taskEngine()
 	if err != nil {
 		return client.TaskRun{}, err
+	}
+	if err := o.myRun(ctx, e, id); err != nil {
+		return client.TaskRun{}, thingProblem(ctx, err)
 	}
 	r, err := do(e)
 	if err != nil {
