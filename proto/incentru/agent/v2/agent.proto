@@ -142,6 +142,7 @@ message AgentMessage {
     RecordHead record_head = 12;
     OrgKeyRetired org_key_retired = 13;
     RulesStatus rules_status = 14;
+    NodeSystems node_systems = 15;
   }
 }
 
@@ -188,7 +189,7 @@ message Hello {
   // Agents declaring the capability "ai-changes" apply AgentConfig.ai_changes.
   AdminKeysStatus admin_keys = 10;
   // Which rules this node applies; see Rules. Agents declaring the capability "rules" take Rules
-  // and apply them.
+  // and apply them, and send NodeSystems.
   RulesStatus rules = 11;
 }
 
@@ -1871,6 +1872,46 @@ message RulesStatus {
   string digest = 2;
   // Why the node refused the last document, or can't read the one it has, or "".
   string problem = 3;
+}
+
+// The systems this node holds itself, so that rules can name them. An agent declaring the
+// capability "rules" sends this after Welcome and again when something in it changes, at most
+// once a minute except when told turns false. Each message replaces the one before.
+//
+// Only names and what the integrations declare belong here. Never include a connection's
+// settings, addresses, secrets or description, or anything read from a system.
+message NodeSystems {
+  // False when this machine doesn't tell the organisation what it holds. The rest is then empty.
+  bool told = 1;
+  repeated NodeSystem systems = 2;
+  // The integrations those systems use, each once, as installed on the machine now.
+  repeated SystemIntegration integrations = 3;
+  // The apps paired with this server. Empty on a person's own computer.
+  repeated PairedApp apps = 4;
+}
+
+message NodeSystem {
+  string id = 1;           // the id a rules document names it by
+  string name = 2;
+  string integration = 3;  // SystemIntegration.key, without an entry when it can't be loaded
+}
+
+message SystemIntegration {
+  string key = 1;
+  string version = 2;
+  repeated SystemAction actions = 3;
+  repeated string fields = 4;  // names of the fields its actions return
+}
+
+message SystemAction {
+  string key = 1;
+  string title = 2;
+  string does = 3;  // "look", "change" or "both"
+}
+
+message PairedApp {
+  string fingerprint = 1;  // 52 letters and digits, without spaces
+  string name = 2;
 }
 
 // Answers ImportConnections. The agent records each outcome by local_id.

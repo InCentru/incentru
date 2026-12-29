@@ -21,10 +21,14 @@ import (
 // maxTokenLine bounds the API token read from standard input.
 const maxTokenLine = 4096
 
-const settingsUsage = `Usage: incentru settings [masking|suggestions|history|reveal|workflows|local-model [options]]
+const settingsUsage = `Usage: incentru settings [masking|suggestions|history|reveal|workflows|local-model|organisation-systems [options]]
 
-With no command, prints this node's own settings. Once the node is enrolled, InCentru Cloud's
-settings take their place while it runs; these stay as they are.
+With no command, prints this node's own settings.
+
+  settings organisation-systems [on|off]
+      Tell this organisation the names of local systems and what their integrations can do.
+      On by default for a server, off for a personal computer. A server includes the names
+      and key fingerprints of its paired apps. With no option, prints the current setting.
 
   settings masking [--preset P[@connection]] [--class-rule class=rule[@connection]]...
                    [--recommended connection] [--clear-class-rules]
@@ -96,6 +100,8 @@ func runSettings(args []string, stdin io.Reader, stdout, stderr io.Writer, geten
 			return settingsSuggestions(args[1:], stdout, stderr, getenv)
 		case "masking":
 			return settingsMasking(args[1:], stdout, stderr, getenv)
+		case "organisation-systems":
+			return settingsOrganisationSystems(args[1:], stdout, stderr, getenv)
 		case "history":
 			return settingsHistory(args[1:], stdout, stderr, getenv)
 		case "reveal":
@@ -125,11 +131,53 @@ func runSettings(args []string, stdin io.Reader, stdout, stderr io.Writer, geten
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
-	printSettings(stdout, data, inForce.MaskingFloor)
+	printSettings(stdout, data, inForce.MaskingFloor, directory, getenv)
 	return 0
 }
 
-func printSettings(w io.Writer, data local.Data, floor string) {
+func settingsOrganisationSystems(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	l := newLocalFlags("settings organisation-systems", stderr)
+	pos, code, ok := l.parse(args)
+	if !ok {
+		return code
+	}
+	if len(pos) > 1 || len(pos) == 1 && pos[0] != "on" && pos[0] != "off" {
+		return complain(stderr, 2, "give on or off")
+	}
+	_, data, dir, err := l.open(getenv)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	state, err := nodeIdentity(dir)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	on := state.Enrolled() && tellsSystems(data, state.OrgID, isServer(dir, getenv))
+	if len(pos) == 1 {
+		if !state.Enrolled() || state.OrgID == "" {
+			return complain(stderr, 1, "Join an organisation first.")
+		}
+		on = pos[0] == "on"
+		if err := saveTellSystems(dir, state.OrgID, on); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+	}
+	printOrganisationSystems(stdout, on)
+	return 0
+}
+
+func printOrganisationSystems(w io.Writer, on bool) {
+	value := "off"
+	if on {
+		value = "on"
+	}
+	fmt.Fprintln(w, "organisation-systems:", value)
+}
+
+func printSettings(w io.Writer, data local.Data, floor, dir string, getenv func(string) string) {
+	if state, err := nodeIdentity(dir); err == nil && state.Enrolled() {
+		printOrganisationSystems(w, tellsSystems(data, state.OrgID, isServer(dir, getenv)))
+	}
 	m := data.Settings.Masking
 	s := localSettings(m)
 	fmt.Fprintf(w, "privacy:        %s\n", privacySummary(s, ""))
@@ -387,7 +435,7 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 	for _, w := range textWarnings {
 		warnText(stderr, w[0], w[1], w[2])
 	}
-	printSettings(stdout, data, floor)
+	printSettings(stdout, data, floor, directory, getenv)
 	return 0
 }
 
@@ -569,7 +617,7 @@ func settingsHistory(args []string, stdout, stderr io.Writer, getenv func(string
 	if err := store.Save(data); err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
-	printSettings(stdout, data, inForce.MaskingFloor)
+	printSettings(stdout, data, inForce.MaskingFloor, directory, getenv)
 	return 0
 }
 

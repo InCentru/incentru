@@ -511,8 +511,9 @@ func (s *Server) routes() http.Handler {
 	})
 	mux.HandleFunc("POST /api/join", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
-			SetupKey string `json:"setup_key"`
-			Name     string `json:"name"`
+			TellSystems bool   `json:"tell_systems"`
+			SetupKey    string `json:"setup_key"`
+			Name        string `json:"name"`
 		}
 		if !decode(w, r, &in) {
 			return
@@ -521,7 +522,7 @@ func (s *Server) routes() http.Handler {
 		defer cancel()
 		s.write.Lock()
 		defer s.write.Unlock()
-		answer(w, s, call(func() (JoinResult, error) { return s.ops.Join(ctx, in.SetupKey, in.Name) }))
+		answer(w, s, call(func() (JoinResult, error) { return s.ops.Join(ctx, in.SetupKey, in.Name, in.TellSystems) }))
 	})
 	mux.HandleFunc("POST /api/recover", func(w http.ResponseWriter, r *http.Request) {
 		kit, ok := readKit(w, r)
@@ -1186,6 +1187,17 @@ func (s *Server) routes() http.Handler {
 		s.write.Lock()
 		defer s.write.Unlock()
 		answer(w, s, call(func() (NodeView, error) { return s.ops.SetNode(r.Context(), in.On) }))
+	})
+	mux.HandleFunc("PUT /api/node/systems", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			On bool `json:"on"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (NodeView, error) { return s.ops.SetNodeSystems(r.Context(), in.On) }))
 	})
 	mux.HandleFunc("POST /api/leave", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {

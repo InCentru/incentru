@@ -58,6 +58,7 @@ const (
 
 // Config is what an Agent runs with.
 type Config struct {
+	Systems  *SystemsConfig
 	Activity func(activity.Entry)
 	Store    *identity.Store
 	State    identity.State
@@ -154,6 +155,7 @@ type sentStatus struct {
 
 // Agent is a running agent.
 type Agent struct {
+	systems    systemsTracker // used only by the connected loop
 	files      fileRuns
 	cfg        Config
 	log        *slog.Logger
@@ -473,6 +475,7 @@ func (a *Agent) connected(parent context.Context, state identity.State, conn *gr
 	a.maybeRenew(false)
 	a.maybeSendImports(time.Now(), true)
 	a.maybeSendRecordHeads(time.Now(), true)
+	a.maybeSendSystems(time.Now(), true)
 
 	readErr := make(chan error, 1)
 	go func() {
@@ -517,6 +520,7 @@ func (a *Agent) connected(parent context.Context, state identity.State, conn *gr
 			a.maybeRenew(false)
 			a.maybeSendImports(now, false)
 			a.maybeSendRecordHeads(now, false)
+			a.maybeSendSystems(now, false)
 		}
 	}
 }
