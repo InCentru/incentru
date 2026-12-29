@@ -91,7 +91,7 @@ func hub(t *testing.T, st *Store, own map[string]string) (*Engine, *fake) {
 	s := index.NewSearcher([]*index.Snapshot{snap}, nil)
 	conn := Conn{Connection: local.Connection{ID: "c1", Name: "hub", Connector: "hub"}, C: fakeConn{m}}
 	e.cfg.Conns = func() ([]Conn, error) { return []Conn{conn}, nil }
-	e.cfg.Index = func() (*index.Searcher, error) { return s, nil }
+	e.cfg.Index = func(context.Context) (*index.Searcher, error) { return s, nil }
 	e.cfg.Own = NewOwnStore(t.TempDir(), nil)
 	for id, file := range own {
 		saveOwn(t, e, id, file)
@@ -250,7 +250,7 @@ func TestATaskOfOnesOwnKeepsAThingInItsPlace(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		d, err := e.OwnDef(task)
+		d, err := e.OwnDef(t.Context(), task)
 		if err != nil || d.Problem == nil || !strings.Contains(d.Problem.English(), "Issue and Repository have to come from the same thing in List issues: take both from there.") {
 			t.Errorf("%s: %v %v", name, d.Problem, err)
 		}
@@ -336,7 +336,7 @@ func TestAStepMadeOfARunKeepsAThingInItsPlace(t *testing.T) {
 		seconds++
 		e.cfg.Now = func() time.Time { return start.Add(time.Duration(seconds) * time.Second) }
 		said := runAction(t, e, "action:hub:comment", Request{Inputs: map[string]any{"issue": c.issue}})
-		made, err := e.OwnFromRuns([]string{created.ID, said.ID})
+		made, err := e.OwnFromRuns(t.Context(), []string{created.ID, said.ID})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -344,7 +344,7 @@ func TestAStepMadeOfARunKeepsAThingInItsPlace(t *testing.T) {
 			t.Errorf("the issue comes from the step before: %+v, want %v", v, c.from)
 		}
 		made.Name = "Again"
-		if d, err := e.OwnDef(made); err != nil || d.Problem != nil {
+		if d, err := e.OwnDef(t.Context(), made); err != nil || d.Problem != nil {
 			t.Errorf("the task cannot run: %v %v", err, d.Problem)
 		}
 	}
@@ -368,7 +368,7 @@ func TestAFormAsksWhereAThingIs(t *testing.T) {
 			t.Errorf("%s: %v %v, want %v", name, got, err, c.want)
 		}
 	}
-	s, _ := e.cfg.Index()
+	s, _ := e.cfg.Index(t.Context())
 	found := func(action, input, kind string, place any) string {
 		only, err := e.Inside(ctx, "action:hub:"+action, input, place)
 		if err != nil {

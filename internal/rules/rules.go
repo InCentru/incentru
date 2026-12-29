@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/index"
 )
 
 // Refusal is what somebody reads who asks for something the rules don't allow. It is the same
@@ -52,6 +53,7 @@ const (
 	WhyChanges = "this person may only look"
 	WhyItself  = "incentru changes nothing on its own"
 	WhyOK      = "nobody who may give the OK has given it"
+	WhySearch  = "no rule gives this person all actions of the system, which a search needs"
 )
 
 // Need is whose OK a change waits for: any one of them is enough.
@@ -95,7 +97,7 @@ func open(reads bool) Answer {
 // May answers whether c may run action on system at now. reads says that this call only reads,
 // as the installed integration has it.
 func (s *Set) May(c Caller, system, action string, reads bool, now time.Time) Answer {
-	if s == nil {
+	if s == nil || c.Machine {
 		return open(reads)
 	}
 	if s.broken != nil {
@@ -206,7 +208,7 @@ func (s *Set) own(c Caller, system string) bool {
 // Sees reports whether c may know of system. It also covers testing the connection and listing
 // what it offers.
 func (s *Set) Sees(c Caller, system string, now time.Time) bool {
-	if s == nil {
+	if s == nil || c.Machine {
 		return true
 	}
 	if s.broken != nil {
@@ -224,7 +226,7 @@ func (s *Set) Sees(c Caller, system string, now time.Time) bool {
 // Searches reports whether c may search everything in system: a search is no action, so only a
 // rule about all actions gives it.
 func (s *Set) Searches(c Caller, system string, now time.Time) bool {
-	if s == nil {
+	if s == nil || c.Machine {
 		return true
 	}
 	if s.broken != nil {
@@ -246,10 +248,35 @@ func (s *Set) SeesKind(c Caller, system, action string, now time.Time) bool {
 	return s.May(c, system, action, true, now).Allowed()
 }
 
+// Kinds returns which lists of the index entries in m, the installed integration of system, c may
+// see, and false when c may not know of the system. Nil is all of them.
+func (s *Set) Kinds(c Caller, system string, m *contract.Module, now time.Time) (index.Kinds, bool) {
+	if !s.Sees(c, system, now) {
+		return nil, false
+	}
+	if s == nil || c.Machine || c.Itself || s.own(c, system) {
+		return nil, true
+	}
+	out := index.Kinds{}
+	if m == nil || m.Index == nil {
+		return out, true
+	}
+	for _, k := range m.Index.Kinds {
+		if !s.SeesKind(c, system, k.Action, now) {
+			continue
+		}
+		out[index.KindKey(k.Kind, k.Label)] = true
+		if k.Kind == "group" && (k.Members == nil || s.SeesKind(c, system, k.Members.Action, now)) {
+			out[index.MembersKey] = true
+		}
+	}
+	return out, true
+}
+
 // Fields returns the fields of system whose values an AI tool of c may see. all is true where the
 // rules say nothing about it: the machine's own settings decide alone.
 func (s *Set) Fields(c Caller, system string, now time.Time) (fields []string, all bool) {
-	if s == nil {
+	if s == nil || c.Machine {
 		return nil, true
 	}
 	if s.broken != nil {
@@ -288,6 +315,15 @@ func (s *Set) MayOK(decider, asker string, need Need) bool {
 func (s *Set) HasOK(ctx context.Context, need Need) bool {
 	asker := From(ctx).Person
 	return slices.ContainsFunc(okFrom(ctx), func(p string) bool { return s.MayOK(p, asker, need) })
+}
+
+// Asker is the caller for work c asked for, now or earlier: c itself, or the person whose own
+// computer this is when it isn't known who asked.
+func (s *Set) Asker(c Caller) Caller {
+	if c == (Caller{}) {
+		c.Person = s.Here()
+	}
+	return c
 }
 
 // Here returns the person whose own computer this is, or "".

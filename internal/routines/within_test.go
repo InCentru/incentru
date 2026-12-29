@@ -4,6 +4,7 @@
 package routines
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -34,15 +35,15 @@ func TestARoutineDoesNotStartOnAnIssueOfAnotherRepository(t *testing.T) {
 	} {
 		now := time.Now().Truncate(time.Second)
 		w := newWorldWith(t, now, trackerModule)
-		conns, _ := w.tasks.Conns()
+		conns, _ := w.tasks.Conns(t.Context())
 		s := index.NewSearcher([]*index.Snapshot{{Conn: "c1", ConnName: "Example Shop", Connector: "shop", Records: []index.Record{
 			{Kind: "other", ID: "r1", Title: "example/website"}, {Kind: "other", ID: "r2", Title: "example/shop"},
 			{Kind: "issue", ID: "i1", Title: "Broken link", Ref: "12", Within: "example/website"}}}}, nil)
 		w.tasks = tasks.New(tasks.Config{Conns: func() ([]tasks.Conn, error) { return conns, nil }, Run: w.run, Now: w.clock,
-			Index: func() (*index.Searcher, error) { return s, nil }})
+			Index: func(context.Context) (*index.Searcher, error) { return s, nil }})
 		w.e.cfg.Tasks = w.tasks
 		no := false
-		r, err := w.e.Save(contract.Routine{Name: "Every day", AskFirst: &no, When: contract.When{Schedule: &contract.Schedule{Every: "day", At: "08:00"}},
+		r, err := w.e.Save(t.Context(), contract.Routine{Name: "Every day", AskFirst: &no, When: contract.When{Schedule: &contract.Schedule{Every: "day", At: "08:00"}},
 			Do: []contract.Do{{Task: &contract.DoTask{ID: "action:Example Shop:comment", Input: c.input}}}})
 		if err != nil {
 			t.Fatal(err)

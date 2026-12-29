@@ -4,6 +4,7 @@
 package routines
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -123,9 +124,9 @@ func StateWords(state string) i18n.Msg {
 }
 
 // Headline is a run's result in one sentence: the first thing it found, or how it ended.
-func (e *Engine) Headline(lang string, run *Run) string {
+func (e *Engine) Headline(ctx context.Context, lang string, run *Run) string {
 	if len(run.Found) > 0 {
-		s := e.says(lang, run.Found[0])
+		s := e.says(ctx, lang, run.Found[0])
 		if n := len(run.Found) - 1; n > 0 {
 			s += " " + i18n.N(lang, n, "(and %d more finding)", "(and %d more findings)", n)
 		}
@@ -136,11 +137,11 @@ func (e *Engine) Headline(lang string, run *Run) string {
 
 // LastWords says when a routine last ran and what came of it, such as "Last run today at
 // 08:00: 7 paid orders haven't shipped in 2 days".
-func (e *Engine) LastWords(lang string, run *Run) string {
+func (e *Engine) LastWords(ctx context.Context, lang string, run *Run) string {
 	if run == nil {
 		return i18n.T(lang, "Has not run yet")
 	}
-	return i18n.T(lang, "Last run %s: %s", When(lang, run.Started, e.cfg.Now()), e.Headline(lang, run))
+	return i18n.T(lang, "Last run %s: %s", When(lang, run.Started, e.cfg.Now()), e.Headline(ctx, lang, run))
 }
 
 // When says a time near now in words: "today at 08:00", "tomorrow at 08:00", or the date.
@@ -176,17 +177,19 @@ func CheckedWords(lang string, checked, now time.Time) string {
 }
 
 // Says is a finding's sentence in the language.
-func (e *Engine) Says(lang string, f Finding) string { return e.says(lang, f) }
+func (e *Engine) Says(ctx context.Context, lang string, f Finding) string {
+	return e.says(ctx, lang, f)
+}
 
 // WatchTitle is a watch's title in the language.
-func (e *Engine) WatchTitle(lang string, w WatchInfo) string {
+func (e *Engine) WatchTitle(ctx context.Context, lang string, w WatchInfo) string {
 	if w.Key == NewAdmins {
 		return newAdminsTitle.In(lang, nil)
 	}
 	if w.Key == LeftAccess {
 		return leftAccessTitle.In(lang, nil)
 	}
-	for _, c := range e.conns() {
+	for _, c := range e.conns(ctx) {
 		if m := c.Module(); m != nil && c.ID == w.Conn {
 			if tr := m.Translations[lang][w.Title]; tr != "" {
 				return tr
@@ -196,7 +199,7 @@ func (e *Engine) WatchTitle(lang string, w WatchInfo) string {
 	return w.Title
 }
 
-func (e *Engine) says(lang string, f Finding) string {
+func (e *Engine) says(ctx context.Context, lang string, f Finding) string {
 	// One website is named, rather than counted.
 	if f.Topic == "site_down" && len(f.Items) == 1 && f.Count == 1 {
 		if f.Over {
@@ -207,7 +210,7 @@ func (e *Engine) says(lang string, f Finding) string {
 	if f.Over {
 		was := f
 		was.Over = false
-		return i18n.F("Over after about %s: %s", lengthMsg(f.Minutes), i18n.V(e.says(lang, was))).In(lang, nil)
+		return i18n.F("Over after about %s: %s", lengthMsg(f.Minutes), i18n.V(e.says(ctx, lang, was))).In(lang, nil)
 	}
 	text := f.Template
 	switch {
@@ -222,7 +225,7 @@ func (e *Engine) says(lang string, f Finding) string {
 	case text == "":
 		return f.Says
 	default:
-		for _, c := range e.conns() {
+		for _, c := range e.conns(ctx) {
 			if m := c.Module(); m != nil && c.ID == f.Conn {
 				if tr := m.Translations[lang][text]; tr != "" {
 					text = tr
@@ -235,7 +238,7 @@ func (e *Engine) says(lang string, f Finding) string {
 
 // runText is a run as plain text, for an email: what it found, with a few of the items'
 // stand-ins, and what it did.
-func (e *Engine) runText(lang string, run *Run, fs []found) string {
+func (e *Engine) runText(ctx context.Context, lang string, run *Run, fs []found) string {
 	var b strings.Builder
 	if run.Note != nil {
 		b.WriteString(run.Note.In(lang, nil) + "\n")
@@ -244,7 +247,7 @@ func (e *Engine) runText(lang string, run *Run, fs []found) string {
 		b.WriteString(StateWords(run.State).In(lang, nil) + "\n")
 	}
 	for _, f := range fs {
-		b.WriteString("- " + e.says(lang, f.Finding))
+		b.WriteString("- " + e.says(ctx, lang, f.Finding))
 		if len(f.Items) > 0 {
 			b.WriteString(": " + strings.Join(f.Items, ", "))
 		}

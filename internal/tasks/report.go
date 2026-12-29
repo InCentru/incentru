@@ -152,19 +152,19 @@ func (e *Engine) periodInput(ctx context.Context, p *Plan) (string, Period) {
 
 // peopleReportOf says whether the task is a report with a People section the index can fill, from
 // the connections with the ids in only.
-func (e *Engine) peopleReportOf(d Def, only []string) bool {
+func (e *Engine) peopleReportOf(ctx context.Context, d Def, only []string) bool {
 	rc := contract.Recipe(strings.TrimPrefix(d.ID, PrefixRecipe))
-	return d.Recipe && rc != nil && e.peopleReport(*rc, only)
+	return d.Recipe && rc != nil && e.peopleReport(ctx, *rc, only)
 }
 
 // peopleReport says whether the recipe is a report with a People section the index can fill, from
 // the connections with the ids in only, or from any when it is nil.
-func (e *Engine) peopleReport(r contract.Task, only []string) bool {
+func (e *Engine) peopleReport(ctx context.Context, r contract.Task, only []string) bool {
 	if !contract.IsReport(r.Key) || (len(r.Sections) > 0 && !slices.Contains(r.Sections, "people")) ||
 		e.cfg.Events == nil || e.cfg.Index == nil {
 		return false
 	}
-	s, err := e.cfg.Index()
+	s, err := e.cfg.Index(ctx)
 	if err != nil || s == nil {
 		return false
 	}
@@ -208,7 +208,7 @@ func (e *Engine) Report(ctx context.Context, p *Plan) *Report {
 		}
 	}
 	if d, err := e.Def(ctx, p.Task); err == nil {
-		if e.peopleReportOf(d, p.req.Only) {
+		if e.peopleReportOf(ctx, d, p.req.Only) {
 			r.Sections = append(r.Sections, e.peopleSection(r.Period, r.Before, p.req.Only))
 		}
 	}

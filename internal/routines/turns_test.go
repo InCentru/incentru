@@ -170,7 +170,7 @@ func TestARunLeftByAStoppedProcessIsEnded(t *testing.T) {
 
 func TestALongRunLetsTheOtherRoutinesGoOn(t *testing.T) {
 	m := newManySites(t, longOver+2)
-	r, err := m.e.Save(contract.Routine{Name: "Look over", When: contract.When{Schedule: &contract.Schedule{Every: "day", At: "07:02"}},
+	r, err := m.e.Save(t.Context(), contract.Routine{Name: "Look over", When: contract.When{Schedule: &contract.Schedule{Every: "day", At: "07:02"}},
 		Do: []contract.Do{{CheckUp: &contract.DoCheckUp{}}}})
 	if err != nil {
 		t.Fatal(err)

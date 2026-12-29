@@ -119,7 +119,7 @@ func planTime(n int) time.Duration {
 func (e *Engine) planEach(ctx context.Context, p *Plan, d Def, key string, checked map[string]any, left []string, jobs *previews) {
 	ctx, cancel := context.WithTimeout(ctx, planTime(len(p.req.Each)))
 	defer cancel()
-	searcher := e.searcher()
+	searcher := e.searcher(ctx)
 	systems := make([][]*System, len(p.req.Each))
 	own := make([]previews, len(p.req.Each))
 	sem := make(chan struct{}, previewParallel)

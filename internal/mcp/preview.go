@@ -14,6 +14,7 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/preview"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -56,7 +57,7 @@ func (s *server) namesOf(t tool, input map[string]any) map[string]string {
 	if s.cfg.Index == nil || s.cfg.Index.Store == nil {
 		return nil
 	}
-	searcher, err := s.cfg.Index.Searcher(func(id string) bool { return id == t.conn.ID })
+	searcher, err := s.cfg.Index.SearcherOf(s.kinds([]local.Connection{*t.conn}, func(id string) bool { return id == t.conn.ID }))
 	if err != nil {
 		return nil
 	}
@@ -71,7 +72,7 @@ func (s *server) readBefore(ctx context.Context, t tool, action string, input ma
 		return nil, true
 	}
 	s.tasks++
-	out, failed := preview.ReadBefore(ctx, s.cfg.Run, t.c, t.conn, action, input, fmt.Sprintf("mcp-%d", s.tasks))
+	out, failed := preview.ReadBefore(rules.PreviewOf(ctx, t.action.Key), s.cfg.Run, t.c, t.conn, action, input, fmt.Sprintf("mcp-%d", s.tasks))
 	s.recordPreviewRead(t.conn, action, !failed)
 	return out, failed
 }

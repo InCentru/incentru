@@ -21,7 +21,7 @@ const toolAsk = "ask_to_see"
 type fieldRef struct{ conn, field string }
 
 func (s *server) eligible(f fieldRef) bool {
-	return s.cfg.ShowField != nil && s.cfg.NodeID == "" && !slices.Contains(s.dismissed, suggest.Key(f.conn, f.field)) && s.cfg.Masking.Suggestible(f.field, f.conn)
+	return s.cfg.ShowField != nil && s.cfg.NodeID == "" && s.cfg.Rules.Current() == nil && !slices.Contains(s.dismissed, suggest.Key(f.conn, f.field)) && s.cfg.Masking.Suggestible(f.field, f.conn)
 }
 
 func (s *server) canAsk(conns []local.Connection) bool {
@@ -303,6 +303,7 @@ func (s *server) refresh() {
 			s.cfg.Masking, s.noted = ms, nil
 		}
 	}
+	s.cfg.Masking = s.fields(s.cfg.Masking) // the rules may have changed, or a date in them passed
 }
 
 // hiddenNote says that a field the AI tool counted by, or asked for by name, is hidden. Of the fields

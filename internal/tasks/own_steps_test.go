@@ -236,7 +236,7 @@ func TestVersion2Refuses(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", want, err)
 		}
-		d, err := e.OwnDef(task)
+		d, err := e.OwnDef(t.Context(), task)
 		if err != nil || d.Problem == nil || !strings.Contains(d.Problem.English(), want) {
 			t.Errorf("%s: %v, %v", want, d.Problem, err)
 		}
@@ -272,7 +272,7 @@ func TestShareVersion2(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		d, err := e.OwnDef(task)
+		d, err := e.OwnDef(t.Context(), task)
 		if err != nil || d.Problem != nil {
 			t.Fatalf("%v %v", err, d.Problem)
 		}

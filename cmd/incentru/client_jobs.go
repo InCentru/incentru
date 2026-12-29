@@ -40,7 +40,7 @@ func repeatedJobs(ctx context.Context, directory string, te *tasks.Engine, watch
 	if watches != nil {
 		ws = watches()
 	}
-	conns, err := te.Conns()
+	conns, err := te.Conns(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +114,7 @@ func (o *nodeOps) JobOffer(ctx context.Context) (*client.JobOffer, error) {
 	if err != nil {
 		return nil, err
 	}
-	jobs, err := repeatedJobs(ctx, o.directory, te, re.Watches)
+	jobs, err := repeatedJobs(ctx, o.directory, te, func() []routines.WatchInfo { return re.Watches(ctx) })
 	if err != nil {
 		return nil, err
 	}
@@ -150,7 +150,7 @@ func (o *nodeOps) JobOffer(ctx context.Context) (*client.JobOffer, error) {
 			out.Systems = append(out.Systems, w.Task.Systems[k].Name)
 		}
 	} else if len(j.Steps) > 0 {
-		conns, err := te.Conns()
+		conns, err := te.Conns(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -159,7 +159,7 @@ func (o *nodeOps) JobOffer(ctx context.Context) (*client.JobOffer, error) {
 		out.Task, out.Systems = j.Task.ID, j.Task.Systems()
 		out.Title = texts{lang: lang, module: j.Task.Module()}.of(j.Task.Title)
 	} else {
-		out.Title = re.WatchTitle(lang, j.Watches[0])
+		out.Title = re.WatchTitle(ctx, lang, j.Watches[0])
 		for _, w := range j.Watches {
 			if !slices.Contains(out.Systems, w.System) {
 				out.Systems = append(out.Systems, w.System)

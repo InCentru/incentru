@@ -4,6 +4,7 @@
 package routines
 
 import (
+	"context"
 	"encoding/json"
 	"math"
 	"path/filepath"
@@ -19,6 +20,7 @@ import (
 	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -186,9 +188,9 @@ func urgent(t contract.DoTell, f found) bool {
 
 // waysOf picks the ways a tell step names: "computer", "email", "phone", the name or id of the
 // connection a way goes through, or a way's id. It also gives the names that are none.
-func (e *Engine) waysOf(r local.Reach, via []string) (here bool, out []local.ReachWay, unknown []string) {
+func (e *Engine) waysOf(ctx context.Context, r local.Reach, via []string) (here bool, out []local.ReachWay, unknown []string) {
 	names := map[string]string{}
-	for _, c := range e.conns() {
+	for _, c := range e.conns(rules.OnMachine(ctx)) {
 		names[c.ID] = c.Name
 	}
 	for _, v := range via {
@@ -214,13 +216,13 @@ func (e *Engine) waysOf(r local.Reach, via []string) (here bool, out []local.Rea
 }
 
 // tellFound queues what the run found for the ways it goes, and says so in the run.
-func (e *Engine) tellFound(r contract.Routine, run *Run, t contract.DoTell, fs []found) {
+func (e *Engine) tellFound(ctx context.Context, r contract.Routine, run *Run, t contract.DoTell, fs []found) {
 	reach, lang, now := e.reach(), e.cfg.Lang(), e.cfg.Now()
-	viaHere, viaWays, unknown := e.waysOf(reach, t.Via)
+	viaHere, viaWays, unknown := e.waysOf(ctx, reach, t.Via)
 	for _, v := range unknown {
 		run.Did = append(run.Did, i18n.F("%s is not one of the ways to reach you in Settings.", i18n.V(v)))
 	}
-	prints := e.settingsPrints()
+	prints := e.settingsPrints(ctx)
 	var sent []local.ReachWay
 	err := e.st.update(func(sf *stateFile) error {
 		q := &sf.Reach
@@ -236,14 +238,14 @@ func (e *Engine) tellFound(r contract.Routine, run *Run, t contract.DoTell, fs [
 			}
 			isUrgent := len(t.Via) > 0 || urgent(t, f)
 			if here {
-				q.add(queued{Way: wayHere, Run: run.ID, Title: r.Name, Line: e.says(lang, f.Finding), Route: "home",
+				q.add(queued{Way: wayHere, Run: run.ID, Title: r.Name, Line: e.says(ctx, lang, f.Finding), Route: "home",
 					Urgent: isUrgent, Over: f.Over, At: now})
 			}
 			if f.Over {
 				continue // settle told the ways that were told of it
 			}
 			for _, w := range ways {
-				if e.tellWay(q, w, r, run, f, isUrgent, prints, lang, now) &&
+				if e.tellWay(ctx, q, w, r, run, f, isUrgent, prints, lang, now) &&
 					!slices.ContainsFunc(sent, func(x local.ReachWay) bool { return x.ID == w.ID }) {
 					sent = append(sent, w)
 				}
@@ -256,12 +258,12 @@ func (e *Engine) tellFound(r contract.Routine, run *Run, t contract.DoTell, fs [
 		return
 	}
 	for _, w := range sent {
-		run.Did = append(run.Did, i18n.F("Sending it to you by %s.", e.wayName(w)))
+		run.Did = append(run.Did, i18n.F("Sending it to you by %s.", e.wayName(ctx, w)))
 	}
 }
 
 // tellWay queues what the way was not told of yet, and says whether there was any.
-func (e *Engine) tellWay(q *reachState, w local.ReachWay, r contract.Routine, run *Run, f found, isUrgent bool,
+func (e *Engine) tellWay(ctx context.Context, q *reachState, w local.ReachWay, r contract.Routine, run *Run, f found, isUrgent bool,
 	prints map[string]string, lang string, now time.Time) bool {
 	var fresh []int
 	for i, k := range f.keys {
@@ -280,7 +282,7 @@ func (e *Engine) tellWay(q *reachState, w local.ReachWay, r contract.Routine, ru
 	if len(fresh) == 1 {
 		key = f.keys[fresh[0]]
 	}
-	q.add(queued{Way: w.ID, Run: run.ID, Line: e.line(lang, part.Finding), Route: "home", Key: key, Urgent: isUrgent, At: now})
+	q.add(queued{Way: w.ID, Run: run.ID, Line: e.line(ctx, lang, part.Finding), Route: "home", Key: key, Urgent: isUrgent, At: now})
 	for _, i := range fresh {
 		k := f.keys[i]
 		t, known := q.Told[k]
@@ -298,8 +300,8 @@ func (e *Engine) tellWay(q *reachState, w local.ReachWay, r contract.Routine, ru
 }
 
 // line is a finding's sentence with a few of the items' stand-ins.
-func (e *Engine) line(lang string, f Finding) string {
-	s := e.says(lang, f)
+func (e *Engine) line(ctx context.Context, lang string, f Finding) string {
+	s := e.says(ctx, lang, f)
 	var more []string
 	for _, x := range f.Items {
 		if !strings.Contains(s, x) {
@@ -314,7 +316,7 @@ func (e *Engine) line(lang string, f Finding) string {
 
 // settle tells the ways that were told of something that it is over, once a check that ran no
 // longer finds it, whichever routine checks.
-func (e *Engine) settle(fs []found, ok map[string]bool, now time.Time) {
+func (e *Engine) settle(ctx context.Context, fs []found, ok map[string]bool, now time.Time) {
 	st, err := e.st.state()
 	if err != nil || len(st.Reach.Told) == 0 {
 		return
@@ -325,7 +327,7 @@ func (e *Engine) settle(fs []found, ok map[string]bool, now time.Time) {
 			still[k] = true
 		}
 	}
-	prints, lang := e.settingsPrints(), e.cfg.Lang()
+	prints, lang := e.settingsPrints(ctx), e.cfg.Lang()
 	err = e.st.update(func(sf *stateFile) error {
 		q := &sf.Reach
 		for _, k := range sortedKeys(q.Told) {
@@ -351,7 +353,7 @@ func (e *Engine) settle(fs []found, ok map[string]bool, now time.Time) {
 			for _, w := range t.Ways {
 				// What was not sent yet and is over already is one line.
 				q.Queue = slices.DeleteFunc(q.Queue, func(x queued) bool { return x.Way == w && x.Key == k && !x.Over })
-				q.add(queued{Way: w, Line: e.line(lang, f), Route: "home", Key: k, Urgent: true, Over: true, At: now})
+				q.add(queued{Way: w, Line: e.line(ctx, lang, f), Route: "home", Key: k, Urgent: true, Over: true, At: now})
 			}
 		}
 		return nil
@@ -362,9 +364,9 @@ func (e *Engine) settle(fs []found, ok map[string]bool, now time.Time) {
 }
 
 // settingsPrints are the fingerprints of the connections' settings, by connection id.
-func (e *Engine) settingsPrints() map[string]string {
+func (e *Engine) settingsPrints(ctx context.Context) map[string]string {
 	out := map[string]string{}
-	for _, c := range e.conns() {
+	for _, c := range e.conns(ctx) {
 		raw, _ := json.Marshal(tasks.Settings(c))
 		out[c.ID] = fingerprint(string(raw))
 	}

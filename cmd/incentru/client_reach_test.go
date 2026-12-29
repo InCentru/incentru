@@ -87,7 +87,7 @@ func TestReachSettingsAreChecked(t *testing.T) {
 		"no such system":      {Ways: []local.ReachWay{{Kind: local.ReachChat, Connection: "Elsewhere", Channel: "x"}}},
 		"not an email system": {Ways: []local.ReachWay{{Kind: local.ReachEmail, Connection: "alerts", To: []string{"a@example.org"}}}},
 	} {
-		if err := ops.saveReach(r); err == nil {
+		if err := ops.saveReach(t.Context(), r); err == nil {
 			t.Errorf("%s: saved", what)
 		}
 	}
@@ -104,14 +104,14 @@ func TestReachSettingsAreChecked(t *testing.T) {
 		t.Fatal(err)
 	}
 	way := local.ReachWay{ID: "computer", Kind: local.ReachEmail, Connection: mail.ID}
-	if err := ops.saveReach(local.Reach{Ways: []local.ReachWay{way}}); err != nil {
+	if err := ops.saveReach(t.Context(), local.Reach{Ways: []local.ReachWay{way}}); err != nil {
 		t.Errorf("an email way that tells nothing, without an address: %v", err)
 	}
 	if v, err := ops.Reach(ctx); err != nil || len(v.Ways) != 1 || v.Ways[0].ID == "computer" {
 		t.Errorf("a way took this computer's name: %+v %v", v.Ways, err)
 	}
 	way.Rest = true
-	if err := ops.saveReach(local.Reach{Ways: []local.ReachWay{way}}); err == nil {
+	if err := ops.saveReach(t.Context(), local.Reach{Ways: []local.ReachWay{way}}); err == nil {
 		t.Error("an email way for the rest was saved without an address")
 	}
 }

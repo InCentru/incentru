@@ -390,7 +390,7 @@ func (o *nodeOps) AddSites(ctx context.Context, req client.SitesRequest) (client
 		return client.SitesAdded{}, clientProblem(err)
 	}
 	// One routine covers every website, so asking for the first of them is enough.
-	if err := o.tellDown(first); err != nil {
+	if err := o.tellDown(ctx, first); err != nil {
 		o.log.Warn("the check that tells when a website is down could not be turned on", "error", err)
 	}
 	return res, nil

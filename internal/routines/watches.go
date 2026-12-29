@@ -60,9 +60,9 @@ var newAdmins = contract.Watch{Key: NewAdmins, Title: "New admins", Topic: "new_
 	Says:  "People who became admins on {system}: {count}"}
 
 // Watches are the watches the person's connections offer, and incentru's own.
-func (e *Engine) Watches() []WatchInfo {
+func (e *Engine) Watches(ctx context.Context) []WatchInfo {
 	var out []WatchInfo
-	for _, w := range e.allWatches() {
+	for _, w := range e.allWatches(ctx) {
 		out = append(out, WatchInfo{Ref: w.ref(), Conn: w.conn.ID, System: w.conn.Name, Key: w.w.Key, Title: w.w.Title,
 			Topic: w.w.Topic, Change: w.w.Index != nil && len(w.w.Index.Changes) > 0,
 			Lasts: w.lasts(), Fix: w.w.Fix})
@@ -70,19 +70,19 @@ func (e *Engine) Watches() []WatchInfo {
 	return out
 }
 
-func (e *Engine) conns() []Conn {
+func (e *Engine) conns(ctx context.Context) []Conn {
 	if e.cfg.Tasks == nil {
 		return nil
 	}
-	cs, _ := e.cfg.Tasks.Conns()
+	cs, _ := e.cfg.Tasks.Conns(ctx)
 	return cs
 }
 
-func (e *Engine) allWatches() []watch {
+func (e *Engine) allWatches(ctx context.Context) []watch {
 	var out []watch
 	var own []string
 	indexed := false
-	for _, c := range e.conns() {
+	for _, c := range e.conns(ctx) {
 		m := c.Module()
 		if m == nil {
 			continue
@@ -98,7 +98,7 @@ func (e *Engine) allWatches() []watch {
 	if indexed {
 		out = append(out, watch{w: newAdmins, except: own})
 	}
-	if e.knowsWhoLeft() {
+	if e.knowsWhoLeft(ctx) {
 		out = append(out, watch{w: leftAccess})
 	}
 	return out
@@ -108,12 +108,12 @@ func (e *Engine) allWatches() []watch {
 // one watch (the connection by id or name), and new_admins and left_access incentru's own.
 // "<connection>:new_admins" is incentru's own on that connection alone. A watch the person turned
 // off for a system is left out, however it is named.
-func (e *Engine) resolve(refs []string) []watch {
+func (e *Engine) resolve(ctx context.Context, refs []string) []watch {
 	var all []watch
-	for _, w := range e.allWatches() {
+	for _, w := range e.allWatches(ctx) {
 		if w.conn.ID == "" && w.w.Key == NewAdmins {
 			w.except = slices.Clone(w.except)
-			for _, c := range e.conns() {
+			for _, c := range e.conns(ctx) {
 				if slices.Contains(c.WatchOff, NewAdmins) {
 					w.except = append(w.except, c.ID)
 				}
@@ -132,7 +132,7 @@ func (e *Engine) resolve(refs []string) []watch {
 	for _, ref := range refs {
 		conn, key, scoped := strings.Cut(ref, ":")
 		if scoped && key == NewAdmins {
-			for _, c := range e.conns() {
+			for _, c := range e.conns(ctx) {
 				if (c.ID == conn || c.Name == conn) && ownNewAdmins(c) && !slices.Contains(c.WatchOff, NewAdmins) {
 					add(watch{conn: c, w: newAdmins})
 				}
@@ -270,7 +270,7 @@ func (e *Engine) runWatch(ctx context.Context, w watch, v *indexView, by tasks.B
 	now := e.cfg.Now().Format(time.RFC3339)
 	switch {
 	case w.ref() == LeftAccess:
-		return e.whoLeft(w, v)
+		return e.whoLeft(ctx, w, v)
 	case w.w.Read != nil:
 		f, err := e.readWatch(ctx, w, now, by)
 		if err != nil || f == nil {

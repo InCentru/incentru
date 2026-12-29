@@ -5,6 +5,7 @@ package tasks
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"maps"
 	"regexp"
@@ -43,8 +44,8 @@ func source(expr string) string {
 // namesFor are what a person calls the things the inputs of a step's item hold by an id, by
 // input. An input whose thing is not known for certain is left out. in is the item's input;
 // an input that is only known when the step runs may be missing from it.
-func (e *Engine) namesFor(p *Plan, s *System, cs contract.Step, item any, in map[string]any) map[string]string {
-	searcher := e.searcher()
+func (e *Engine) namesFor(ctx context.Context, p *Plan, s *System, cs contract.Step, item any, in map[string]any) map[string]string {
+	searcher := e.searcher(ctx)
 	snap := snapOf(searcher, s.conn)
 	action := s.action(cs.Action)
 	if action == nil {
@@ -246,13 +247,13 @@ func NamesOf(s *index.Searcher, c Conn, action string, in map[string]any) map[st
 
 // undoNames are the names of what the undo of item it sends: those its own inputs had, and of
 // what it made.
-func (e *Engine) undoNames(p *Plan, s *System, cs contract.Step, it *Item, in map[string]any) map[string]string {
+func (e *Engine) undoNames(ctx context.Context, p *Plan, s *System, cs contract.Step, it *Item, in map[string]any) map[string]string {
 	a := s.action(it.UndoAction)
 	if a == nil {
 		a = &contract.Action{}
 	}
 	made := cmp.Or(p.madeWho(cs), madeName(it))
-	out := NamesOf(e.searcher(), s.conn, it.UndoAction, in)
+	out := NamesOf(e.searcher(ctx), s.conn, it.UndoAction, in)
 	for k, v := range in {
 		id := preview.Text(v)
 		if id == "" {
@@ -312,14 +313,14 @@ func gave(out any, id string) bool {
 }
 
 // change is what a preview describes for a call of the step.
-func (e *Engine) change(p *Plan, s *System, cs contract.Step, title string, in map[string]any, names map[string]string) preview.Change {
+func (e *Engine) change(ctx context.Context, p *Plan, s *System, cs contract.Step, title string, in map[string]any, names map[string]string) preview.Change {
 	return preview.Change{Connector: s.conn.C, Connection: s.Conn, Action: cs.Action, Title: title, Input: in,
-		Names: names, Who: p.madeWho(cs), Name: namesIn(snapOf(e.searcher(), s.conn))}
+		Names: names, Who: p.madeWho(cs), Name: namesIn(snapOf(e.searcher(ctx), s.conn))}
 }
 
 // laterDoes says what a step that is worked out when it runs will do, one sentence for each item
 // it is known to go through, or one without them. names are those items' names.
-func (e *Engine) laterDoes(p *Plan, s *System, st *Step, cs contract.Step, results map[string]any) []i18n.Msg {
+func (e *Engine) laterDoes(ctx context.Context, p *Plan, s *System, st *Step, cs contract.Step, results map[string]any) []i18n.Msg {
 	values := p.passwordValues()
 	for i, name := range st.Names {
 		st.Names[i] = redactString(name, values)
@@ -345,7 +346,7 @@ func (e *Engine) laterDoes(p *Plan, s *System, st *Step, cs contract.Step, resul
 				in[k] = v
 			}
 		}
-		known := e.namesFor(p, s, cs, item, in)
+		known := e.namesFor(ctx, p, s, cs, item, in)
 		// Remove secrets before the preview shortens long values.
 		if len(values) > 0 {
 			in = redact(in, values).(map[string]any)
@@ -365,7 +366,7 @@ func (e *Engine) laterDoes(p *Plan, s *System, st *Step, cs contract.Step, resul
 		}
 		switch {
 		case enough:
-			out = append(out, preview.For(e.change(p, s, cs, st.Title, in, known)).Does())
+			out = append(out, preview.For(e.change(ctx, p, s, cs, st.Title, in, known)).Does())
 		case name != "":
 			out = append(out, i18n.F("%s: %s", i18n.M(st.Title), i18n.V(name)))
 		default:

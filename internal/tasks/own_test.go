@@ -57,7 +57,7 @@ func ownEngine(t *testing.T, st *Store, files map[string]string) (*Engine, *fake
 	}
 	s := index.NewSearcher(snaps, nil)
 	e.cfg.Conns = func() ([]Conn, error) { return conns, nil }
-	e.cfg.Index = func() (*index.Searcher, error) { return s, nil }
+	e.cfg.Index = func(context.Context) (*index.Searcher, error) { return s, nil }
 	f.outs = map[string]any{"list": map[string]any{"orders": []any{
 		map[string]any{"id": 12345678, "by": map[string]any{"id": 5, "email": "mei@example.org"}}, map[string]any{"id": 9}},
 		"title": `{"a":1}`, "none": []any{}},
@@ -262,7 +262,7 @@ func TestAScheduledOwnTaskBindsWhatIsFoundLater(t *testing.T) {
 	// system whose action is gone does.
 	r = schedule()
 	gone, f3 := ownEngine(t, st, nil)
-	conns, _ := gone.conns()
+	conns, _ := gone.conns(t.Context())
 	delete(conns[0].Module().Actions, "send")
 	conns[0].C = without{conns[0].C, "send"}
 	gone.cfg.Conns = func() ([]Conn, error) { return conns, nil }
@@ -331,14 +331,14 @@ func TestAnOwnTaskIsCheckedAgainstTheSystems(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
-		d, err := e.OwnDef(task)
+		d, err := e.OwnDef(t.Context(), task)
 		if err != nil || d.Problem == nil || !strings.Contains(d.Problem.English(), c.want) {
 			t.Errorf("%s: %v %+v", c.name, err, d.Problem)
 		}
 	}
 	task, _ := contract.ParseOwnTask([]byte(own("", listStep)))
 	task.Systems["shop"] = contract.OwnSystem{Integration: "shop", ID: "old", Name: "Old shop"}
-	if d, _ := e.OwnDef(task); d.Problem == nil {
+	if d, _ := e.OwnDef(t.Context(), task); d.Problem == nil {
 		t.Error("a task made for a system that is gone took another one")
 	}
 }
@@ -353,7 +353,7 @@ func TestChoicesInsideAStep(t *testing.T) {
 		t.Fatalf("the person could not turn it on again: %v", f.changes())
 	}
 	task, _ := contract.ParseOwnTask([]byte(own("", strings.Replace(step, "shop/tell", "shop/note", 1))))
-	if d, _ := e.OwnDef(task); d.Problem == nil || !strings.Contains(d.Problem.English(), "no step note to choose") {
+	if d, _ := e.OwnDef(t.Context(), task); d.Problem == nil || !strings.Contains(d.Problem.English(), "no step note to choose") {
 		t.Fatalf("a step that always runs was turned off: %+v", d.Problem)
 	}
 }

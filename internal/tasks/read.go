@@ -13,12 +13,12 @@ import (
 var ErrNotReadOnly = errors.New("the action changes something")
 
 // Conns are the connections tasks may use, by name.
-func (e *Engine) Conns() ([]Conn, error) { return e.conns() }
+func (e *Engine) Conns(ctx context.Context) ([]Conn, error) { return e.conns(ctx) }
 
 // Read runs one read-only action on the connection with the id, the way a task's step runs it,
 // and gives its output. The activity entry names by.
 func (e *Engine) Read(ctx context.Context, connID, action string, input map[string]any, by By) (any, error) {
-	cs, err := e.conns()
+	cs, err := e.conns(ctx)
 	if err != nil {
 		return nil, err
 	}

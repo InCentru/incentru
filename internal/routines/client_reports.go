@@ -60,7 +60,7 @@ func (e *Engine) clientReports(ctx context.Context, r contract.Routine, run *Run
 	otherwise := e.recipients(r, d.To, way.To)
 	sent := 0
 	for _, c := range list {
-		if ids, err := e.clientSystems(c.ID); err != nil || len(ids) == 0 {
+		if ids, err := e.clientSystems(ctx, c.ID); err != nil || len(ids) == 0 {
 			continue
 		}
 		rep := e.clientReport(ctx, run, d.Report, c, way, otherwise)
@@ -122,7 +122,7 @@ func (e *Engine) clientReport(ctx context.Context, run *Run, report string, c lo
 
 // reportOf is the report's page about the client's connections alone.
 func (e *Engine) reportOf(ctx context.Context, run *Run, report string, c local.Customer) (*tasks.Report, error) {
-	only, err := e.clientSystems(c.ID)
+	only, err := e.clientSystems(ctx, c.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -192,7 +192,7 @@ func (e *Engine) sendReport(ctx context.Context, run *Run, way local.ReachWay, r
 	lang := e.cfg.Lang()
 	body := rep.Page.Text(lang, nil)
 	var files []any
-	if len(pdf) > 0 && e.canAttach(way) {
+	if len(pdf) > 0 && e.canAttach(ctx, way) {
 		files = append(files, reportFile(lang, rep.Page, pdf))
 		body += "\n" + i18n.T(lang, "The report is attached as a PDF. Names and email addresses of people in it are replaced.") + "\n"
 	}
