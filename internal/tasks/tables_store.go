@@ -174,8 +174,6 @@ func (t *keptTable) At(i int) (rowOf, error) {
 	return p.rows[i%partRows], nil
 }
 
-const twiceThere = "Several rows have the same %s, so it is not clear which one counts."
-
 // row is a kept row with its values as the columns take them.
 func (h *tableHead) row(k keptRow) rowOf {
 	out := rowOf{both: k.Pair.both(), n: k.N, why: k.Why}
@@ -201,7 +199,7 @@ func (h *tableHead) row(k keptRow) rowOf {
 	}
 	out.both = both{real, seen}
 	if k := foldKey(real[h.ID]); h.ID != "" && h.Twice[k] && out.why == nil {
-		out.why = note(i18n.F(twiceThere, i18n.V(h.label(h.ID))))
+		out.why = note(i18n.F("Several rows have the same %s, so it is not clear which one counts.", i18n.V(h.label(h.ID))))
 	}
 	return out
 }

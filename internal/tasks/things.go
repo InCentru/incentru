@@ -190,7 +190,8 @@ func ThingsMsg(s *System) i18n.Msg {
 
 // plainWhys are the reasons that hold no value a system gave.
 var plainWhys = []string{"There is nothing for %s.", "There are several values of %s, and only one can be used here.",
-	"The same as number %s, so it is done once.", twiceThere, "Nothing came from %s.", "A value from %s may not be used in %s.",
+	"The same as number %s, so it is done once.",
+	"Several rows have the same %s, so it is not clear which one counts.", "Nothing came from %s.", "A value from %s may not be used in %s.",
 	"incentru stopped while this step ran: check it in %s.", "incentru stopped while this was undone: check it in %s."}
 
 // PlainWhy says a reason a thing was not done holds only names of systems, actions and details.

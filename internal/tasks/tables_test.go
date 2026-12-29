@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -370,6 +371,8 @@ func checkHeap(t *testing.T, rows int) uint64 {
 		}()
 		return r, nil
 	}
+	// Collected often, what is in use is what the check keeps, and not what it let go of already.
+	defer debug.SetGCPercent(debug.SetGCPercent(20))
 	runtime.GC()
 	var most atomic.Uint64
 	stop, stopped := make(chan struct{}), make(chan struct{})

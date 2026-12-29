@@ -4,6 +4,23 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A task can take its rows from a table.** A task with `"version": 2` in its file can name the
+  [tables](docs/tasks.md#tables) it works on, each up to 50,000 rows: a spreadsheet in your file storage, an SQL query,
+  any action that gives a list, or what another task did the last time. You say once which column is what.
+  - The whole table is read before anything changes. When a column is missing, the table is empty or it can't be read to
+    its end, the task stops and says why.
+  - A row with a value that can't be read shows under "Can't be done" with its number in the file. So do two rows for the
+    same person or thing.
+  - `incentru tasks run` takes a file for a table (`--rows staff=staff.csv`), tries the task with the first row
+    (`--first 1`), runs only what did not work the last time (`--only-failed`) and saves what happened to each row
+    (`--save`).
+- **A task no longer takes the first page of a list for all of it.** When a list comes in parts, a version 2 task that
+  goes through it reads every part. When the rest can't be read, a task that changes something stops before it does.
+- **Read a spreadsheet from your file storage.** The new action `read_table` gives the rows of an Excel or CSV file on a
+  file server, in WebDAV storage such as Nextcloud, in S3 storage or in a folder.
+- **A task with steps for each thing in a list can be saved to a file** to give to somebody else. It used to fail with
+  "there is no system".
+- An integration can say how a long list is read part by part (`parts`), with `"language": 22`.
 - **A guide to replacing an old script.** [Replace a script](docs/guides/replace-a-script.md) goes from a script to a
   task you check first, can undo and can run every morning. Nine [example scripts](examples/scripts/) show other everyday
   jobs, with the task for each one incentru can do.

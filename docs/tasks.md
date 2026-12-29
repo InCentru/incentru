@@ -318,8 +318,12 @@ This one reads a spreadsheet of groups, makes those that are missing and sets th
 - **`from` takes exactly one value**, unless it says `"take": "first"` or `"all"`. When a search finds two people, that
   thing can't be done, and neither of them is changed.
 
-A task has at most 40 steps with those inside its lists, a list has at most 10,000 things, one run goes through at most
-50,000, and a list can be inside one other list.
+A task has at most 40 steps with those inside its lists. A list a step gives has at most 10,000 things, a
+[table](#tables) 50,000 rows, and one run goes through at most 100,000 things. A list can be inside one other list.
+
+When a list comes in parts, incentru reads all of them before a step goes through it. If the system gives only the
+first part and no way to ask for the rest, a task that changes something stops, and nothing is changed. A step that asks
+for a part itself, such as with `limit`, gives that part.
 
 **The check** goes through the whole list before anything changes, and says how many will be made, will change, are
 already so, or can't be done and why. Open a thing to see its changes, search the list, or save it as a spreadsheet.
@@ -412,6 +416,72 @@ A task that asks for one person, such as **Someone is leaving**, can run for up 
 them in [Who has access](access.md#one-task-for-several-people). When something fails for one person, the
 task goes on in their other systems and for the others, and the run counts as failed.
 
+### Tables
+
+A task with `"version": 2` can name the tables it works on. A table is read before the first step, whole, and its
+columns get names of your choice. The rows come from a file, a query, any action that gives a list, or what another task
+did. This task makes the accounts in a staff file that are not in the directory yet:
+
+```json
+{
+  "version": 2,
+  "name": "Accounts for new staff",
+  "systems": {"files": {"integration": "files"}, "dir": {"integration": "ldap"}},
+  "tables": [
+    {"key": "staff", "label": "Staff", "id": "login",
+     "columns": [
+       {"key": "login", "label": "Login", "name": "User name", "required": true},
+       {"key": "name", "label": "Name", "name": "Full name", "required": true},
+       {"key": "starts", "label": "First day", "name": "Start", "type": "date"}],
+     "from": {"system": "files", "action": "read_table", "list": "rows.values", "input": {"path": {"always": "reports/staff.csv"}}}},
+    {"key": "accounts", "label": "Accounts", "id": "uid",
+     "columns": [{"key": "uid", "label": "Login"}, {"key": "dn", "label": "Entry"}],
+     "from": {"system": "dir", "action": "search", "list": "rows",
+              "input": {"filter": {"always": "(objectClass=inetOrgPerson)"}, "attributes": {"always": ["uid"]}}}}
+  ],
+  "steps": [
+    {"key": "both", "list": {"table": "staff", "do": "lookup", "by": "login", "in": {"table": "accounts", "by": "uid"}}},
+    {"key": "new", "list": {"step": "both", "list": "items", "do": "filter", "where": [{"field": "match", "is": "empty"}]}},
+    {"key": "each", "each": {"step": "new", "list": "items", "steps": [
+      {"key": "make", "system": "dir", "action": "add", "input": {
+        "dn": {"text": "uid={item.login},ou=people,dc=example,dc=org"},
+        "object_class": {"always": ["top", "inetOrgPerson"]},
+        "attributes": {"formula": "{'uid': item.login, 'cn': item.name, 'sn': item.name.split(' ')[size(item.name.split(' ')) - 1]}"}}}
+    ]}}
+  ]
+}
+```
+
+- **`columns`**: `key` is what the steps call the column, and `name` what it is called in the source, or its path with
+  dots; without `name` it is the key. `type` is `text`, `number`, `yes_no` or `date`. A row with nothing in a `required`
+  column can't be done.
+- **`id`** is the column that names a row. When two rows have the same one, neither is done.
+- **`from`** is where the rows are read: a `system`, an `action` that only reads, its `input`, and the `list` the rows are
+  in. Use `rows.values` for a spreadsheet and `rows` for an SQL query. Every page is read. In place of an action,
+  `"result": {"task": "own:other", "ended": ["failed"]}` takes the things another task went through the last time it
+  ran, by how they ended. Its columns are the fields of those things, and `ended`.
+- **Without `from`** you give the rows when you run the task: `incentru tasks run own:new-staff --rows staff.csv`.
+- **In the steps**, `table` stands where `step` and `list` would: in `each`, in `list` and in the `in` of a `lookup`.
+
+A task has at most 6 tables, each with at most 40 columns, 50,000 rows and 50 MB.
+
+**Nothing is done with half a table.** The task stops before anything changes when a column is missing, when the source
+gives no rows (`"may_be_empty": true` allows that), or when it can't be read to its end. A row with a value that can't be
+read, such as a word in a column of numbers, shows under "Can't be done" with its number in the file, and the others go
+on.
+
+On a server:
+
+```sh
+incentru tasks run own:new-staff --first 1
+incentru tasks run own:new-staff --save result.xlsx
+incentru tasks run own:new-staff --only-failed
+```
+
+`--first 1` tries the task with the first row. `--only-failed` takes the rows that did not work the last time. `--save`
+writes what happened to each row. `--rows staff=staff.csv` gives a table its rows from a file, also in place of the source
+in the task, and `--column "User=login"` says which column of the file is which column of the table.
+
 ## Do it for a list
 
 A task that changes something can run once for every row of a spreadsheet, such as new stock for 50 products
@@ -478,7 +548,8 @@ Runs are kept on this computer, encrypted with the same key that protects your s
 for 30 days. Passwords typed for a task, and the first passwords incentru makes, are never written down. Of a [list](#do-it-for-a-list)
 incentru keeps each row's number, name and what happened, and for each row that ran the same as for any other run, not the
 spreadsheet. The spreadsheet stays in memory for a day, so
-that the result can be saved, or until incentru stops.
+that the result can be saved, or until incentru stops. The [tables](#tables) of a task are kept encrypted until its run
+is over, or for a day when it doesn't run.
 
 ## Locks and the activity record
 
@@ -496,7 +567,8 @@ approval lists the change of every step. See [AI tools](ai-tools.md#tasks).
 ### Jobs an AI tool writes
 
 An AI tool can also write a job as steps, in the same format as your own tasks, and have incentru run it in
-one call. That is for a job no task does, above all one that goes through a list or comes back every week.
+one call. That is for a job no task does, above all one that goes through a list or comes back every week. A job can
+have [tables](#tables), read from your systems. The rows of a file you give a task yourself only you can give.
 
 - **A job that changes something always waits for you**, also when you turned approvals off. The approval
   shows the whole job in words, then every change it makes now. A job that only reads runs at once.

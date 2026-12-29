@@ -88,3 +88,28 @@ func TestATaskTakesTheRowsOfAFileFromTheCommandLine(t *testing.T) {
 		t.Errorf("those that failed: %d %s", code, out)
 	}
 }
+
+// The example in the documentation reads a spreadsheet of the demo's shared files and its directory.
+func TestTheExampleOfATaskWithTablesRuns(t *testing.T) {
+	raw, err := os.ReadFile("../../docs/tasks.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	example := ""
+	for _, block := range strings.Split(string(raw), "```") {
+		if doc, ok := strings.CutPrefix(block, "json\n"); ok && strings.Contains(doc, `"tables"`) {
+			example = doc
+		}
+	}
+	r := exampleOrg(t)
+	files := filepath.Join(r.env["INCENTRU_STATE_DIR"], tasks.FilesDir)
+	if err := os.MkdirAll(files, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(files, "new-staff.json"), []byte(example), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	want(t, "the first run", r.run("own:new-staff"), "Staff: 14 rows from Read a spreadsheet in shared-files", "Accounts: 12 rows from Search entries in staff-directory",
+		"2 changes in 1 system", "Made: 2")
+	want(t, "the second run", r.run("own:new-staff"), "Accounts: 14 rows", "No changes")
+}
