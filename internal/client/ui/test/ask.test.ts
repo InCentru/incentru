@@ -171,6 +171,18 @@ test("after the last one the page says so, stays, and tells what came of it", as
   expect(main().textContent).toContain("Done.");
 });
 
+test("an approval that nothing uses is looked at for two minutes, and no longer", async () => {
+  changes = [change("1", { state: "approved", decided: soon(0) })];
+  app.route = { name: "approvals", hash: "#approvals/1", arg: "1" } as typeof app.route;
+  await show(...changes);
+  expect(main().textContent).toContain("Your AI tool may go ahead once.");
+  for (let i = 0; i < 13; i++) await later(10_000);
+  expect(main().textContent).toContain("It has not gone ahead yet");
+  const looks = read.length;
+  await later(30_000);
+  expect(read.length).toBe(looks);
+});
+
 test("a new request never takes the place of the open one", async () => {
   await show(change("a", { requested: soon(-5) }));
   changes = [change("b"), ...changes];
@@ -262,6 +274,9 @@ test("a paired phone asks for the changes only, and lists what was answered in t
     expect(button("Approve")).toBeDefined();
     // It may not answer this one.
     expect(button("Show it to your AI")).toBeUndefined();
+    await press("Approve");
+    expect(sent.length).toBe(1);
+    expect(asked).not.toContain("/api/overview");
   } finally {
     delete window.incentruScope;
   }

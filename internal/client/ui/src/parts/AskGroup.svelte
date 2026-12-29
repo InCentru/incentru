@@ -9,7 +9,7 @@
    */
   import { tick, untrack } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
-  import { decide, forWhom, minutesLeft, sentence, who, type Approval } from "../lib/approvals";
+  import { decide, forWhom, minutesLeft, sentence, timeLeft, who, type Approval } from "../lib/approvals";
   import { t, tn } from "../lib/i18n";
   import { answer, hour, stateOf } from "../places/entries";
   import Ask from "./Ask.svelte";
@@ -109,7 +109,7 @@
       <Button disabled={busy || !chosen.length} onclick={() => choose("reject")}>{t("Refuse")}</Button>
       {#if unseen}<span class="quiet">{tn(unseen, "Look at {n} more first", "Look at {n} more first")}</span>{/if}
     </div>
-    <p class="sub">{tn(soonest, "{n} minute left", "{n} minutes left")}</p>
+    <p class="sub">{timeLeft(soonest)}</p>
   {/if}
 </article>
 

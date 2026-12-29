@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 import type { Approval } from "../src/lib/approvals";
-import { answer, changeKey, entries, has, next, NOTHING, turn } from "../src/places/entries";
+import { answer, changeKey, entries, has, hour, next, NOTHING, turn } from "../src/places/entries";
 
 const change = (id: string, minute: number, more: Partial<Approval> = {}): Approval => ({
   id, ai_tool: "example", ai_tool_name: "Example AI", tool: "staff_update", connection: "Staff", action: "update",
@@ -61,7 +61,7 @@ test("what was answered while the page is open stays, and what is gone has ended
   const page = turn(turn(NOTHING, [change("a", 1), change("b", 2)]), [change("a", 1, { state: "approved", decided: "2026-05-01T10:06:00Z" })]);
   const [b, a] = entries(page);
   expect([a.state, a.slab]).toEqual(["answered", "done"]);
-  expect(a.line).toMatch(/^you said yes at \d\d:06/);
+  expect(a.line).toMatch(/^you said yes at .*\d\d:06/);
   expect([b.state, b.line]).toEqual(["ended", "it ended before an answer"]);
   expect(next(entries(page), "change:a")).toBeUndefined();
 });
@@ -73,7 +73,7 @@ test("what was answered before is not listed, except the change the address name
 });
 
 test("an answer from a paired app names it", () => {
-  expect(answer(change("a", 1, { state: "approved", decided: "2026-05-01T10:06:00Z", decided_by: "Priya's phone" }))).toMatch(/^answered from Priya's phone at \d\d:06/);
+  expect(answer(change("a", 1, { state: "approved", decided: "2026-05-01T10:06:00Z", decided_by: "Priya's phone" }))).toMatch(/^answered from Priya's phone at .*\d\d:06/);
   expect(answer(change("a", 1, { state: "rejected" }))).toBe("you said no");
 });
 
@@ -81,4 +81,12 @@ test("the next one is the newest that waits", () => {
   const list = entries(turn(NOTHING, [change("a", 1), change("b", 2), change("c", 3, { not_yours: true })]));
   expect(next(list, "change:b")!.key).toBe("change:a");
   expect(next(list, "change:a")!.key).toBe("change:b");
+});
+
+test("a request from another day says the day", () => {
+  const now = new Date();
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 14, 6);
+  const day = yesterday.toLocaleDateString(undefined, { month: "short" });
+  expect(hour(now.toISOString())).not.toContain(now.toLocaleDateString(undefined, { month: "short" }));
+  expect(hour(yesterday.toISOString())).toContain(day);
 });

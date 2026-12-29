@@ -10,7 +10,7 @@
    */
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { ApiError, get } from "../lib/api";
-  import { decide, forWhom, minutesLeft, sentence, who, type Approval, type ApprovalDetail } from "../lib/approvals";
+  import { decide, forWhom, minutesLeft, sentence, timeLeft, who, type Approval, type ApprovalDetail } from "../lib/approvals";
   import { locale, t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
   import { approvalsOnly } from "../lib/target.svelte";
@@ -96,9 +96,11 @@
       if (had && !open) void Promise.all([load(), onanswer?.()]);
     }, 1000);
   });
-  // An approved change is looked at again for a while, to say what came of it.
+  // An approved change is looked at again for a while, to say what came of it. Each look brings a
+  // new d, which must not start the while again.
+  const approved = $derived(d?.state === "approved");
   $effect(() => {
-    if (bare || d?.state !== "approved") return;
+    if (bare || !approved) return;
     const until = Date.now() + POLL_FOR;
     poll = setInterval(() => {
       if (Date.now() > until) {
@@ -190,7 +192,7 @@
     return new Date(r.undo_until).toLocaleDateString(locale(), { day: "numeric", month: "long" });
   });
 
-  const leftWords = $derived(left > 90 ? tn(Math.round(left / 60), "{n} hour left", "{n} hours left") : tn(left, "{n} minute left", "{n} minutes left"));
+  const leftWords = $derived(timeLeft(left));
   const conversation = $derived(d?.session && !approvalsOnly() ? `#sessions/${d.session}/${d.n ?? 0}` : "");
 
   function indent(text: string): string {

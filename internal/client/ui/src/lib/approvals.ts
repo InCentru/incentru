@@ -170,6 +170,10 @@ export function forWhom(c: { tool?: string; names?: string[] }): string {
 export const minutesLeft = (expires: string, now = Date.now()): number =>
   Math.max(0, Math.ceil((new Date(expires).getTime() - now) / 60000));
 
+/** timeLeft says minutes in words, in hours when there are many. */
+export const timeLeft = (minutes: number): string =>
+  minutes > 90 ? tn(Math.round(minutes / 60), "{n} hour left", "{n} hours left") : tn(minutes, "{n} minute left", "{n} minutes left");
+
 /** AT_ONCE is how many changes one request may answer. */
 const AT_ONCE = 50;
 

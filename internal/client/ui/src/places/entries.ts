@@ -44,8 +44,13 @@ export const NOTHING: Page = { changes: [], groups: [] };
 export const changeKey = (id: string): string => `change:${id}`;
 
 const moment = (iso?: string): number => Date.parse(iso || "") || 0;
-export const hour = (iso?: string): string =>
-  moment(iso) ? new Date(iso!).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) : "";
+/** hour is the time of day of iso, with the day when that isn't today: a request can wait until tomorrow. */
+export function hour(iso?: string): string {
+  if (!moment(iso)) return "";
+  const at = new Date(iso!);
+  const day = at.toDateString() === new Date().toDateString() ? {} : { day: "numeric", month: "short" } as const;
+  return at.toLocaleString(locale(), { ...day, hour: "2-digit", minute: "2-digit" });
+}
 
 /** stateOf is a change's state for the list. */
 export function stateOf(c: Approval): EntryState {

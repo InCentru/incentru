@@ -196,7 +196,7 @@
   });
   async function decided() {
     await loadChanges();
-    refreshOverview().catch(() => {});
+    if (!approvalsOnly()) refreshOverview().catch(() => {});
   }
 
   /** takeAway opens "Someone is leaving" for the one person who left, or the list of them. */
