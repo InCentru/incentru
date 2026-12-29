@@ -261,7 +261,8 @@ The other pages:
   ![Signing in instead of pasting a token](images/connection-sign-in.png)
 - **Privacy** starts at **Hide everything** on a new installation. A line for each system
   shows what your AI gets. Choose the line to edit it. When you add a system or your AI needs
-  a hidden plain field, **Show** shares just that field on that system from the next call.
+  a hidden plain field, a suggestion says what it would get, such as "open, pending, closed".
+  **Show** shares just that field on that system from the next call.
   **No thanks** stops that suggestion.
   - **For every system**: a preset of what the AI may see (Hide everything, Hide people, Hide
     personal details only, Show everything; see [Masking](masking.md#what-your-ai-may-see)).

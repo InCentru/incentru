@@ -21,6 +21,13 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   - A row with nothing to compare by, or whose value is there twice, is set apart and never acted on.
   - A task that turns off or removes what it found needs a `stop_if`, and stops when a list is empty or was cut short.
 - **Run a task for only one of its list**: `incentru tasks run <task> --only <value>`.
+- **Suggestions by what a field holds.** Privacy suggests a field to show your AI when the integration names its values
+  or searches by it, when a few values repeat over many records, or when a task uses it in a condition. The field's name
+  no longer decides, so this works for a system in any language and for your own integrations.
+  - A suggestion says what your AI would get, with your system's own values: "open, pending, closed (5 in all)". The
+    values stay on this computer, and your AI does not see them before you choose **Show**.
+  - It uses the field's label, with its technical name after it. `incentru settings suggestions` says the same.
+  - Suggestions open together with the page, so nothing moves while you read.
 - **Update everything.** When integrations have a newer version, one button updates all of them. It is in **Add a system**,
   in **Settings**, **Updates**, in **Find or do**, and in **Systems** when a connected system uses one of them.
   - They are updated one after another while you go on working. One that fails doesn't stop the others, and says why.

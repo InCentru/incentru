@@ -34,6 +34,18 @@ type Entry struct {
 	Times      int       `json:"times,omitempty"`
 	Last       time.Time `json:"last,omitzero"`
 	Details
+	Shown
+}
+
+// Shown is what the person is told about the field when they are asked. The store does not keep it.
+type Shown struct {
+	// Label is what the integration calls the field.
+	Label string `json:"label,omitempty"`
+	// Values are the field's most frequent values, and Total how many different ones there are.
+	Values []string `json:"values,omitempty"`
+	Total  int      `json:"total,omitempty"`
+	// Check says nothing is known of the field but its values, which the person has to judge.
+	Check bool `json:"check,omitempty"`
 }
 
 func Key(conn, field string) string { return "show:" + conn + ":" + field }
@@ -112,7 +124,7 @@ func (s Store) Record(e Entry) error {
 		} else {
 			x.Sealed = ""
 		}
-		e.Details = Details{}
+		e.Details, e.Shown = Details{}, Shown{}
 		x.Entry = e
 		return nil
 	})

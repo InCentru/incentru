@@ -754,6 +754,8 @@ type besideAfter struct {
 // besideShared is a value that several things change, such as the members of one group.
 type besideShared struct {
 	things         int
+	planned        bool            // the task changes it for at least one of them
+	gets, loses    map[string]bool // what the task adds and removes, those it leaves out apart
 	last           besideValue
 	added, removed map[string]bool
 	list           bool
@@ -946,7 +948,7 @@ func (a *besideAfter) findShared() {
 		mine := map[string]bool{}
 		for _, c := range x.Changes {
 			c.eachField(c.Rows, func(r besideValueAt, key string) {
-				if !r.Planned {
+				if r.Unseen {
 					return
 				}
 				s := a.shared[key]
@@ -958,14 +960,18 @@ func (a *besideAfter) findShared() {
 					s.things++
 					mine[key] = true
 				}
-				s.last, s.list = r.Want, s.list || r.Start.List || r.Want.List
+				s.list = s.list || r.Start.List || r.Want.List
 				add, gone := besideDelta(r.Start, r.Want)
+				if r.Planned {
+					s.last, s.planned = r.Want, true
+					s.gets, s.loses = besideJoin(s.gets, add), besideJoin(s.loses, gone)
+				}
 				s.added, s.removed = besideJoin(s.added, add), besideJoin(s.removed, gone)
 			})
 		}
 		return nil
 	})
-	maps.DeleteFunc(a.shared, func(_ string, s *besideShared) bool { return s.things < 2 })
+	maps.DeleteFunc(a.shared, func(_ string, s *besideShared) bool { return s.things < 2 || !s.planned })
 }
 
 func besideJoin(into map[string]bool, more []string) map[string]bool {
@@ -1108,6 +1114,7 @@ func (a *besideAfter) see(ctx context.Context, x besideEntry) *besideSeen {
 		list    bool
 		removes bool
 		shared  *besideShared
+		aside   besideValue // what the task would make of it, when it leaves it alone
 	}
 	var order []string
 	all := map[string]*merged{}
@@ -1180,6 +1187,7 @@ func (a *besideAfter) see(ctx context.Context, x besideEntry) *besideSeen {
 				s.shared[key] = v.Start
 			}
 			if !r.Planned || x.Why != nil {
+				m.aside = r.Want
 				return
 			}
 			task = true
@@ -1220,11 +1228,24 @@ func (a *besideAfter) see(ctx context.Context, x besideEntry) *besideSeen {
 		if m.removes && c.Script.Text == "" && m.planned {
 			c.Task = c.Script
 		}
-		if m.shared != nil && m.planned {
-			if m.list {
-				c = besideOwnPart(c)
-			} else {
+		if m.shared != nil {
+			switch {
+			case m.list || m.shared.list:
+				own := c
+				if !m.planned {
+					own.Task = m.aside
+				}
+				own = besideOwnPart(own)
+				if !m.planned {
+					own.Start.Text = besideWithout(own.Start, m.shared.loses)
+					own.Script.Text = besideWithout(own.Script, m.shared.gets)
+					own.Task = own.Start // the task leaves it as it was
+				}
+				c = own
+			case m.planned:
 				c.Task = m.shared.last
+			default:
+				continue // it shows with the things that the task changes it for
 			}
 		}
 		s.covered[m.conn] = append(s.covered[m.conn], c)
@@ -1286,6 +1307,11 @@ func besideOwnPart(c besideCell) besideCell {
 	return c
 }
 
+// besideWithout is a list without the parts that another thing's change deals with.
+func besideWithout(v besideValue, others map[string]bool) string {
+	return strings.Join(slices.DeleteFunc(besideParts(v), func(x string) bool { return others[x] }), besideSeparator)
+}
+
 func besideChanged(v besideValue, add, gone []string) besideValue {
 	out := slices.DeleteFunc(besideParts(v), func(x string) bool { return slices.Contains(gone, x) })
 	for _, x := range add {
@@ -1301,7 +1327,7 @@ func (a *besideAfter) leftOver() []besideThing {
 	var out []besideThing
 	for _, key := range slices.Sorted(maps.Keys(a.shared)) {
 		s := a.shared[key]
-		if !s.list || !s.seen {
+		if !s.list && !s.now.List || !s.seen {
 			continue
 		}
 		add, gone := besideDelta(s.start, s.now)
@@ -1404,21 +1430,23 @@ func (a *besideAfter) takeExtras(s *besideSeen, x besideEntry, conn, on, title s
 	}
 }
 
+// besideCounters are the words in the names of fields that count: systems change these by themselves
+// when something else changes.
+var besideCounters = map[string]bool{"count": true, "counter": true, "version": true, "revision": true, "rev": true, "total": true, "sequence": true, "generation": true}
+
 // besideAlong says the change is of a kind that systems make by themselves when something else
-// changes: a count, a version, a date, a yes or no.
+// changes: a number in a field whose name says that it counts.
 func besideAlong(f besideExtra) bool {
-	for _, v := range []besideValue{f.Start, f.Now} {
-		text := strings.TrimSpace(v.Text)
-		if text == "" || text == "true" || text == "false" {
-			continue
-		}
-		if _, err := strconv.ParseFloat(text, 64); err == nil {
-			continue
-		}
-		if _, _, ok := momentOf(text, true); ok {
-			continue
-		}
+	words := strings.Fields(strings.ToLower(preview.Humanize(f.Name)))
+	if len(words) == 0 || !besideCounters[words[len(words)-1]] {
 		return false
+	}
+	for _, v := range []besideValue{f.Start, f.Now} {
+		if text := strings.TrimSpace(v.Text); text != "" {
+			if _, err := strconv.ParseFloat(text, 64); err != nil {
+				return false
+			}
+		}
 	}
 	return true
 }
@@ -1437,11 +1465,18 @@ func (s *besideSeen) covers(x besideEntry, conn string, f besideExtra) bool {
 		return slices.ContainsFunc(x.Changes, func(c *besideChange) bool { return c.Conn == conn && !c.Aside && c.Kind == want })
 	}
 	for _, c := range s.covered[conn] {
-		if FoldColumn(last) == FoldColumn(c.Field) || FoldColumn(f.Name) == FoldColumn(c.Field) {
+		if FoldColumn(f.Name) == FoldColumn(c.Field) {
 			return true
 		}
 		now := strings.TrimSpace(f.Now.Text)
-		if now == "" || c.Script.sameAs(c.Start) {
+		if c.Script.sameAs(c.Start) {
+			continue
+		}
+		// Another field may end in the same word, such as the name of somebody's manager.
+		if FoldColumn(last) == FoldColumn(c.Field) && (c.Start.sameAs(f.Start) || c.Script.sameAs(f.Now) || besideCoded(f)) {
+			return true
+		}
+		if now == "" {
 			continue
 		}
 		if c.Script.sameAs(f.Now) || !f.Now.List && len(now) > 2 && slices.Contains(besideParts(c.Script), now) {
@@ -1449,6 +1484,24 @@ func (s *besideSeen) covers(x besideEntry, conn string, f besideExtra) bool {
 		}
 	}
 	return false
+}
+
+// besideCoded says the value is one that a change may show in other words: a yes or no, a number or
+// a date.
+func besideCoded(f besideExtra) bool {
+	for _, v := range []besideValue{f.Start, f.Now} {
+		text := strings.TrimSpace(v.Text)
+		if text == "" || text == "true" || text == "false" {
+			continue
+		}
+		if _, err := strconv.ParseFloat(text, 64); err == nil {
+			continue
+		}
+		if _, _, ok := momentOf(text, true); !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // besideNoise are fields that count the changes to a thing.
@@ -1582,7 +1635,7 @@ func (a *besideAfter) relist(ctx context.Context, d Def) error {
 		delete(want, st.Key)
 		return true, a.relisted(ctx, l, rows)
 	}}
-	p, err := a.e.plan(ctx, d, Request{Inputs: g.Inputs, Tables: g.Tables, beside: ask}, nil, planFrom{searcher: a.e.searcher(ctx), conns: a.e.conns})
+	p, err := a.e.plan(ctx, d, Request{Inputs: besidePasswords(d, g.Inputs), Tables: g.Tables, beside: ask}, nil, planFrom{searcher: a.e.searcher(ctx), conns: a.e.conns})
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}

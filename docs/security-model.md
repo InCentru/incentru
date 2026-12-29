@@ -98,6 +98,10 @@ The state directory holds what is listed here. It is `/var/lib/incentru` for a s
   the task, each row's number, name and what happened, and what was sent and changed for each row that ran, so
   that it can be undone; and which column names were matched to which inputs. Both are encrypted with `local.key`. The spreadsheet itself is never written there: it is held in memory for up to
   a day. Passwords made for new accounts are only in the result the person saves.
+- `index/<connection>.values`: how often each field of the listed records has which value, for the
+  suggestions in Privacy. It holds at most 50 values of a field and none of a field with more, and is
+  encrypted with `local.key`. Under `no_reveal` it holds only the numbers. It goes when the connection
+  is removed.
 - `index/`: the list of the people, groups and other things in each connection's system, for
   Find, a person's page and noticed changes (see [Find people and things](find.md)). Each
   system's list, the changes noticed, the "same person" answers and the notes of changes made

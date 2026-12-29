@@ -5,9 +5,11 @@ package mcp
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/suggest"
 	"github.com/InCentru/incentru/internal/tasks"
@@ -18,6 +20,9 @@ func collectSuggestions(cfg *Config) *[]suggest.Entry {
 	cfg.Masking.Level = masking.Layout
 	cfg.ShowField = func(c, f string) string { return "privacy/" + c + ":" + f }
 	cfg.Suggest = func(e suggest.Entry) { entries = append(entries, e) }
+	cfg.Needed = func(_ local.Connection, fields []string) []string {
+		return slices.DeleteFunc(slices.Clone(fields), func(f string) bool { return f != "status" })
+	}
 	return &entries
 }
 

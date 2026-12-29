@@ -482,3 +482,142 @@ func TestBesideAPersonIsMade(t *testing.T) {
 		t.Fatalf("made: %s", raw)
 	}
 }
+
+// A number, a date or a yes or no that the script changed besides what the task changes is shown.
+func TestBesideTheScriptChangesMore(t *testing.T) {
+	r := newBesideRig(t)
+	r.task(strings.Replace(strings.Replace(besideStaff, `"telephoneNumber"`, `"employeeNumber", "employeeType"`, 1), `"value": "a"`, `"value": "mei"`, 1))
+	r.set("mei.chen", "employeeNumber", "41")
+	r.set("mei.chen", "employeeType", "true")
+	group := "cn=sales,ou=groups," + demo.BaseDN
+	member := func(add bool) {
+		t.Helper()
+		m := ldap.NewModifyRequest(group, nil)
+		if add {
+			m.Add("member", []string{"uid=mei.chen," + demo.PeopleDN})
+		} else {
+			m.Delete("member", []string{"uid=mei.chen," + demo.PeopleDN})
+		}
+		if err := r.ldap.Modify(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for attr, value := range map[string]string{"employeeNumber": "42", "employeeType": "false"} {
+		r.beside("before", "own:try")
+		member(true)
+		r.set("mei.chen", attr, value)
+		b := r.beside("after", "own:try")
+		if raw, _ := json.MarshalIndent(b, "", " "); b.Verdict != tasks.BesideDifferent || !strings.Contains(string(raw), value) {
+			t.Errorf("%s: %s", attr, raw)
+		}
+		member(false)
+	}
+}
+
+// Everyone's change is to the same list, which says nothing about those the conditions leave out.
+func TestBesideAListThatSeveralShare(t *testing.T) {
+	r := newBesideRig(t)
+	const spec = `{"version": 2, "name": "Fill sales", "systems": {"dir": {"integration": "ldap"}},
+  "tables": [{"key": "people", "label": "People", "id": "login", "columns": [{"key": "login", "label": "Login", "required": true}, {"key": "team", "label": "Team"}]}],
+  "steps": [{"key": "each", "each": {"table": "people", "where": [{"field": "team", "is": "not_empty"}], "steps": [
+    {"key": "set", "system": "dir", "action": "modify", "input": {"dn": {"always": "cn=night,ou=groups,dc=example,dc=org"},
+      "changes": {"formula": "{'member': {'op': 'add', 'values': ['uid=' + item.login + ',ou=people,dc=example,dc=org']}}"}}}]}}]}`
+	r.task(spec)
+	group := "cn=night,ou=groups," + demo.BaseDN
+	add := ldap.NewAddRequest(group, nil)
+	add.Attribute("objectClass", []string{"groupOfNames"})
+	add.Attribute("cn", []string{"night"})
+	add.Attribute("member", []string{"uid=daniel.mensah," + demo.PeopleDN})
+	if err := r.ldap.Add(add); err != nil {
+		t.Fatal(err)
+	}
+	set := func(logins ...string) {
+		t.Helper()
+		m := ldap.NewModifyRequest(group, nil)
+		var all []string
+		for _, l := range append([]string{"daniel.mensah"}, logins...) {
+			all = append(all, "uid="+l+","+demo.PeopleDN)
+		}
+		m.Replace("member", all)
+		if err := r.ldap.Modify(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, team := range map[string]string{"two": "Support", "one": ""} {
+		file := r.file(name+".csv", "login,team\nmei.chen,Research\nines.duarte,"+team+"\nhana.sato,\n")
+		done := []string{"mei.chen"}
+		if team != "" {
+			done = append(done, "ines.duarte")
+		}
+		set()
+		r.beside("before", "own:try", "--rows", file)
+		set(done...)
+		r.want(r.beside("after", "own:try"), tasks.BesideSame, tasks.BesideCounts{Of: 3, Same: len(done), Idle: 3 - len(done)})
+
+		set()
+		r.beside("before", "own:try", "--rows", file)
+		set(append(done, "hana.sato")...)
+		if b := r.beside("after", "own:try"); b.Verdict != tasks.BesideDifferent || b.OnlyScript != 1 {
+			raw, _ := json.MarshalIndent(b, "", " ")
+			t.Errorf("%s: somebody it leaves out: %s", name, raw)
+		}
+
+		set()
+		r.beside("before", "own:try", "--rows", file)
+		set(append(done, "lena.hartmann")...)
+		if b := r.beside("after", "own:try"); b.Verdict != tasks.BesideDifferent || b.OnlyScript != 1 {
+			raw, _ := json.MarshalIndent(b, "", " ")
+			t.Errorf("%s: somebody it doesn't know: %s", name, raw)
+		}
+
+		// Somebody who is in it already.
+		set("mei.chen")
+		r.beside("before", "own:try", "--rows", file)
+		set("mei.chen", "ines.duarte")
+		b := r.beside("after", "own:try")
+		if ok := b.Verdict == tasks.BesideSame; ok != (team != "") {
+			raw, _ := json.MarshalIndent(b, "", " ")
+			t.Errorf("%s: somebody in it already: %s", name, raw)
+		}
+	}
+}
+
+// A password isn't needed to compare, so nobody is asked for it.
+func TestBesideWithAPasswordQuestion(t *testing.T) {
+	r := newBesideRig(t)
+	question := `"inputs": [{"key": "word", "label": "New password", "type": "password", "required": true}],
+  "steps": [`
+	word := `]}},
+    {"key": "word", "system": "dir", "action": "set_password", "input": {"dn": {"always": "uid=mei.chen,ou=people,dc=example,dc=org"}, "password": {"ask": "word"}}}
+  ]`
+	with := func(spec string) string {
+		return strings.Replace(strings.Replace(spec, `"steps": [`, question, 1), "]}}\n  ]", word, 1)
+	}
+	r.task(with(besideStaff))
+	r.beside("before", "own:try")
+	if b := r.beside("after", "own:try"); len(b.Why) > 0 {
+		t.Errorf("before and after: %+v", b.Why)
+	}
+	r.task(with(strings.Replace(besideExport, "NAME", "item.sn", 1)))
+	file := r.file("export.csv", "user,name\nmei.chen,Chen\n")
+	if b := r.beside("own:try", "--file", file, "--by", "Login", "--column", "user=Login", "--column", "name=Family name"); b.Verdict != tasks.BesideDifferent || b.Same != 1 {
+		t.Errorf("a file: %s %+v %+v", b.Verdict, b.BesideCounts, b.Why)
+	}
+}
+
+// Rows with nothing compared but their name don't show that the task does what the script did, until
+// the person says that the other columns have no match.
+func TestBesideAFileWithNothingToCompare(t *testing.T) {
+	r := newBesideRig(t)
+	r.task(strings.Replace(strings.Replace(besideExport, "NAME", "item.sn", 1), "(objectClass=inetOrgPerson)", "(uid=mei.chen)", 1))
+	file := r.file("export.csv", "login,mark,note\nmei.chen,Nobody,Nothing\n")
+	b := r.beside("own:try", "--file", file, "--by", "Login")
+	if b.Verdict != tasks.BesideUnsure || len(b.Why) != 1 {
+		t.Errorf("%s %+v %+v", b.Verdict, b.BesideCounts, b.Why)
+	}
+	if l := r.list(); l.InARow != 0 {
+		t.Errorf("%d in a row", l.InARow)
+	}
+	r.want(r.beside("own:try", "--file", file, "--by", "Login", "--column", "mark=", "--column", "note="), tasks.BesideSame, tasks.BesideCounts{Of: 1, Same: 1})
+	r.want(r.beside("again", "own:try"), tasks.BesideSame, tasks.BesideCounts{Of: 1, Same: 1})
+}

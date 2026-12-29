@@ -273,7 +273,7 @@ func (e *Engine) compareFile(ctx context.Context, id, by string, columns map[str
 	}
 	for from, to := range columns {
 		for other, was := range chosen {
-			if was == to {
+			if was == to && to != "" {
 				delete(chosen, other)
 			}
 		}
@@ -298,10 +298,17 @@ func (e *Engine) compareTable(ctx context.Context, d Def, h *besideHead, g Besid
 	if err != nil {
 		return err
 	}
-	h.By, h.Columns, h.ScriptOnly, h.TaskOnly = h.TaskColumns[key[1]], match, nil, nil
+	h.By, h.Columns, h.ScriptOnly, h.TaskOnly = h.TaskColumns[key[1]], maps.Clone(match), nil, nil
+	unnamed := false
 	for _, c := range h.ScriptColumns {
-		if match[c] == "" {
-			h.ScriptOnly = append(h.ScriptOnly, c)
+		if match[c] != "" {
+			continue
+		}
+		h.ScriptOnly = append(h.ScriptOnly, c)
+		if _, none := chosen[c]; none {
+			h.Columns[c] = "" // the person said it has none
+		} else {
+			unnamed = true
 		}
 	}
 	for _, c := range h.TaskColumns {
@@ -315,7 +322,7 @@ func (e *Engine) compareTable(ctx context.Context, d Def, h *besideHead, g Besid
 	}); err != nil {
 		return err
 	}
-	return e.compareRows(ctx, h, key, n)
+	return e.compareRows(ctx, h, key, n, len(match) == 1 && unnamed && len(h.TaskOnly) > 0)
 }
 
 // besideKey is where the column that names a row stands in the script's file and in the task's
@@ -352,7 +359,7 @@ func (h *besideHead) besideKey(match map[string]string) (at [2]int, err error) {
 
 // besideTable checks the task and keeps the rows of the table it gives.
 func (e *Engine) besideTable(ctx context.Context, d Def, h *besideHead, g BesideGiven) (int, error) {
-	p, err := e.plan(ctx, d, Request{Inputs: g.Inputs, Tables: g.Tables, beside: &besideAsk{}}, nil, planFrom{searcher: e.searcher(ctx), conns: e.conns})
+	p, err := e.plan(ctx, d, Request{Inputs: besidePasswords(d, g.Inputs), Tables: g.Tables, beside: &besideAsk{}}, nil, planFrom{searcher: e.searcher(ctx), conns: e.conns})
 	if err != nil {
 		return 0, err
 	}
@@ -521,7 +528,10 @@ func (k besideKeys) add(key string, at int) {
 
 // compareRows pairs the rows of the two tables by their keys and compares them. The n rows of the
 // task come first, then those that only the script has.
-func (e *Engine) compareRows(ctx context.Context, h *besideHead, key [2]int, n int) error {
+//
+// bare says no column but the one that names a row is compared, though both have others: rows that are
+// all there then say nothing about their values.
+func (e *Engine) compareRows(ctx context.Context, h *besideHead, key [2]int, n int, bare bool) error {
 	files := besideFiles{e.cfg.Store}
 	var script []besideScriptRow
 	theirs, ours := besideKeys{}, besideKeys{}
@@ -632,6 +642,9 @@ func (e *Engine) compareRows(ctx context.Context, h *besideHead, key [2]int, n i
 	if t.counts.Apart > 0 {
 		h.Notes = append(h.Notes, i18n.P(t.counts.Apart, "%d row has nothing in the column that names a row, or the same as another row. It isn't compared.",
 			"%d rows have nothing in the column that names a row, or the same as another row. They aren't compared."))
+	}
+	if bare && t.counts.verdict() == BesideSame {
+		h.Why = append(h.Why, i18n.F("Only the column that names a row was compared. Say which of the script's columns goes with which of the task's."))
 	}
 	return e.finishBeside(h, t, rows.n)
 }

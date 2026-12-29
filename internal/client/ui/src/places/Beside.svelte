@@ -23,7 +23,7 @@
   import Seg from "../parts/Seg.svelte";
   import Slab from "../parts/Slab.svelte";
   import Steps from "../parts/Steps.svelte";
-  import { countWords, ENOUGH, forAITool, givenTables, kindWords, toFix, verdictDot, verdictWords, working } from "./beside";
+  import { chosenColumns, countWords, ENOUGH, forAITool, givenTables, kindWords, toFix, verdictDot, verdictWords, working } from "./beside";
   import { routineFrom } from "./tasks";
 
   const id = app.route.arg || "";
@@ -75,21 +75,24 @@
   /** show puts a comparison on the page, and follows it while it goes on. */
   function show(b: Beside | undefined) {
     clearTimeout(timer);
+    timer = undefined;
     if (gone) return;
     now = b;
     if (!b) return;
     fresh = false;
     if (b.kind === "file" && b.state === "waiting") pair(b);
     if (!working(b)) return;
-    timer = setTimeout(async () => {
+    const mine = setTimeout(async () => {
       try {
         const next = await get<Beside>(`/api/beside/${encodeURIComponent(b.id)}`);
+        if (timer !== mine) return; // stopped meanwhile
         show(next);
         if (!working(next)) all = await get<Besides>(path);
       } catch (e) {
-        error = (e as Error).message;
+        if (timer === mine) error = (e as Error).message;
       }
     }, 700);
+    timer = mine;
   }
   function pair(b: Beside) {
     by = b.by || "";
@@ -126,15 +129,22 @@
     await read({ name: file.name, data: await readFile(file) });
   }
   const compare = (b: Beside) => act(async () => {
-    // A column of the script that goes with none of the task's is said so, or it would be found by its name.
-    const columns: Record<string, string> = {};
-    if (b.task_columns?.length) for (const c of b.script_columns || []) columns[c] = Object.keys(pairs).find((x) => pairs[x] === c) || "";
+    const columns = b.task_columns?.length ? chosenColumns(b, pairs) : {};
     show(await post<Beside>(path + "/file", { id: b.id, by, columns, ...given }));
   });
   const before = () => act(async () => show(await post<Beside>(path + "/before", given || { inputs: {} })));
   const stop = (b: Beside) => act(async () => {
-    await on(b, "stop");
-    show(await get<Beside>(`/api/beside/${encodeURIComponent(b.id)}`));
+    clearTimeout(timer);
+    timer = undefined;
+    try {
+      await on(b, "stop");
+    } catch (e) {
+      show(b); // it goes on
+      throw e;
+    }
+    // What was read before the script ran is gone when that was stopped halfway.
+    all = await get<Besides>(path);
+    show(all.now);
   });
   const select = (b: Beside, group: number, choice: string) => act(async () => {
     now = await on(b, "choice", { group, choice });
@@ -262,6 +272,7 @@
       <section class="panel" aria-labelledby="columns">
         <h2 id="columns">{t("Which column says which row is which?")}</h2>
         {#if b.file}<p class="quiet">{b.file}</p>{/if}
+        {#if b.problem}<p class="problem"><Dot state="bad" />{b.problem}</p>{/if}
         {#if sheets.length > 1 && source}
           <div class="field">
             <label for="sheet">{t("Sheet")}</label>
@@ -382,6 +393,7 @@
 {/if}
 
 {#snippet remarks(b: Beside)}
+  {#if b.problem}<p class="problem"><Dot state="bad" />{b.problem}</p>{/if}
   {#each b.why || [] as w, i (i)}<p class="problem"><Dot state="warn" />{w}</p>{/each}
   {#each b.notes || [] as n, i (i)}<p class="quiet">{n}</p>{/each}
 {/snippet}

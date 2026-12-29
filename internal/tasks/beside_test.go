@@ -121,6 +121,23 @@ func TestBesideKeepsItsValuesSealedAndForAWeek(t *testing.T) {
 	if _, err := e.GetBeside(t.Context(), id); !errors.Is(err, ErrNotFound) {
 		t.Error(err)
 	}
+
+	id = startBefore(t, e)
+	if err := e.DeleteOwn(t.Context(), "x"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, Dir, besideDir, id)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the task is deleted and the values are still there: %v", err)
+	}
+}
+
+func TestBesideStoppedHasNoOldResult(t *testing.T) {
+	h := &besideHead{}
+	h.State, h.Verdict, h.BesideCounts, h.Rows = BesideChecking, BesideSame, BesideCounts{Of: 1, Same: 1}, 3
+	h.stopped(nil)
+	if h.State != BesideWaiting || h.Verdict != "" || h.Of != 0 || h.Rows != 0 {
+		t.Errorf("%+v", h)
+	}
 }
 
 func TestBesideWhatIsFine(t *testing.T) {
@@ -275,5 +292,34 @@ func TestBesideAListCutShortIsNotSure(t *testing.T) {
 		if b = waitBeside(t, e, b.ID); b.Verdict != BesideUnsure || len(b.Why) != 1 || b.Same != 2 {
 			t.Errorf("%s: %s %+v %v %v", action, b.Verdict, b.BesideCounts, b.Why, b.Error)
 		}
+	}
+}
+
+// A comparison that is stopped halfway can be started again from what was read before the script.
+func TestBesideStoppedHalfway(t *testing.T) {
+	w, e, _, _ := besideTeams(t)
+	id := startBefore(t, e)
+	w.script(map[string]string{"r": "Crimson", "g": "Olive"})
+	run, reached := e.cfg.Run, make(chan struct{}, 100)
+	e.cfg.Run = func(ctx context.Context, task *agentv2.Task) (*agentv2.Result, string) {
+		if task.GetInvoke().GetAction() == "get" {
+			reached <- struct{}{}
+			<-ctx.Done()
+		}
+		return run(ctx, task)
+	}
+	if err := e.StartAfter(t.Context(), id); err != nil {
+		t.Fatal(err)
+	}
+	<-reached
+	if err := e.StopBeside(t.Context(), id); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := e.GetBeside(t.Context(), id); err != nil || b.State != BesideWaiting || b.Verdict != "" {
+		t.Fatalf("%v %+v", err, b)
+	}
+	e.cfg.Run = run
+	if b := startAfter(t, e, id); b.Verdict != BesideSame || b.Same != 2 {
+		t.Errorf("%s %+v %v", b.Verdict, b.BesideCounts, b.Why)
 	}
 }

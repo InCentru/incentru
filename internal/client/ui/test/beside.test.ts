@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { BesideGroup } from "../src/lib/types";
-import { countWords, forAITool, groupTitle, groupWords, kindWords, toFix, verdictWords, working } from "../src/places/beside";
+import { chosenColumns, countWords, forAITool, groupTitle, groupWords, kindWords, toFix, verdictWords, working } from "../src/places/beside";
 
 const none = { of: 0, same: 0, different: 0, only_script: 0, only_task: 0, unseen: 0, apart: 0, idle: 0, fine: 0, unseen_values: 0 };
 const group = (g: Partial<BesideGroup>) => ({ n: 1, state: "different", count: 1, first: [], ...g }) as BesideGroup;
@@ -36,6 +36,13 @@ describe("a comparison of a task with its script", () => {
 
   it("follows a comparison only while it goes on", () => {
     expect([working({ state: "reading" }), working({ state: "waiting" }), working({ state: "checking" }), working({ state: "done" })]).toEqual([true, false, true, false]);
+  });
+
+  it("says which columns the person took away, and not which were never matched", () => {
+    const b = { script_columns: ["login", "note", "mark"], columns: { login: "Login", note: "Note" } };
+    expect(chosenColumns(b, { Login: "login", Note: "" })).toEqual({ login: "Login", note: "" });
+    expect(chosenColumns(b, { Login: "login", Note: "mark" })).toEqual({ login: "Login", note: "", mark: "Note" });
+    expect(chosenColumns({ script_columns: ["login", "mark"], columns: { login: "Login" } }, { Login: "login", Note: "" })).toEqual({ login: "Login" });
   });
 
   it("names the script to the AI tool", () => {

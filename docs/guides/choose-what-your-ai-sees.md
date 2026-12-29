@@ -12,7 +12,8 @@ You start with **Hide everything**. New systems follow your choice for every sys
 keep the choices you already have: if you installed version 0.4.4 or earlier, you started with
 **Hide people**.
 
-Open **Privacy**. When you add a system, you may see one or two suggestions. Suppose your AI
+Open **Privacy**. When you add a system, you may see one or two suggestions, with the values
+your AI would get. Suppose your AI
 counts tickets and reports four with `[value 1]` and two with `[value 2]`. It cannot tell which
 group is open. Click **Show** for `status` on the helpdesk and ask it to count again. It can now
 see “open” and “closed”. Names and messages stay hidden. **No thanks** stops that suggestion

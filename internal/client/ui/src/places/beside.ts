@@ -65,6 +65,21 @@ export function groupWords(g: Pick<BesideGroup, "state">, kind: Beside["kind"]):
 /** toFix says there is a difference nobody called fine. */
 export const toFix = (b: Pick<Beside, "groups">): boolean => b.groups.some((g) => g.state !== "unseen" && g.choice !== "fine");
 
+/**
+ * chosenColumns is the task's column for each of the script's, from the script's column for each of the
+ * task's. A proposal the person took away goes as "". A column that was never matched is left out, so
+ * that incentru can say when it had nothing to compare.
+ */
+export function chosenColumns(b: Pick<Beside, "columns" | "script_columns">, pairs: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const c of b.script_columns || []) {
+    const to = Object.keys(pairs).find((x) => pairs[x] === c);
+    if (to) out[c] = to;
+    else if (b.columns && c in b.columns) out[c] = "";
+  }
+  return out;
+}
+
 /** givenTables are those the person gives the task rows of a table each time. */
 export const givenTables = (form: Pick<TaskForm, "tables">) => (form.tables || []).filter((x) => x.given);
 
