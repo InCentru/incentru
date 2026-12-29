@@ -21,13 +21,14 @@ its WordPress is called `website-admin`. The pictures show it.
 ## 1. Install incentru and add your website
 
 1. [Download the app](../install.md#download) for your computer and open it.
-2. Choose **Quick start**, click **A website**, then **Next**.
-3. Type your website's address and click **Add the website**. There is nothing to sign in to:
-   incentru looks at the site the way a visitor does. Click **Next**.
-4. At **Do you use an AI tool?** leave **No, not now** and click **Finish**.
+2. Type your website's address in the field and click **See what is there**.
+3. Leave the website ticked and add it. There is nothing to sign in to: incentru looks at the site the way a visitor
+   does. Click **Go on**.
+4. Choose **Tell me when the website is down** and click **Start with this**.
+5. At **Do you use an AI tool?** choose **Not now** and click **Open incentru**.
 
-The last screen says whether your website answers, until when its certificate is valid and how long
-its domain is registered.
+Beside Tasks, incentru says whether your website answers. Its page in **Systems** says until when its certificate is valid
+and how long its domain is registered.
 
 ## 2. Connect WordPress
 
@@ -76,7 +77,7 @@ the list too, use **Username or email contains** on the first step to narrow it 
 ### A routine: hear when the website is down
 
 **Tell me when the website is down** looks every 15 minutes. It tells you once when the site stops
-answering, and once when it is back. After Quick start it is already on.
+answering, and once when it is back. Adding the website turned it on.
 
 To see it, open **Tasks**, then **Runs by itself**. Its switch is there. If it is not in the list, find
 it under **Ready-made routines**, click **Turn on**, then **Turn it on**.

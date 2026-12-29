@@ -485,6 +485,15 @@ func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
 	v.MaskingChosen = data.Settings.Masking != nil
 	preset, exact, _ := localSettings(data.Settings.Masking).PresetOn("")
 	v.HidesAll = exact && preset == masking.HideEverything
+	sees := masking.Default(inForce.MaskingFloor)
+	if data.Settings.Masking != nil {
+		sees = masking.From(data.Settings.Masking.Proto(), inForce.MaskingFloor)
+	}
+	conns := make([]string, len(data.Connections))
+	for i, c := range data.Connections {
+		conns[i] = c.ID
+	}
+	v.AISees = aiSees(sees, conns)
 	v.FirstRunClosed = data.Settings.FirstRun != local.FirstRunOpen
 	v.Paused = statedir.Paused(o.directory)
 	v.CloudPage, v.Waitlist = cloudPage, cloudWaitlist

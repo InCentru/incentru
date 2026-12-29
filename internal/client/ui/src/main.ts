@@ -8,8 +8,8 @@ import { get, onSignedOut } from "./lib/api";
 import { languages, t, lang, useLanguage } from "./lib/i18n";
 import { elsewhere, getSession, keepAfter, phone, readLink, setScope, setSession, takeAfter } from "./lib/session";
 import { app, clearCache, drawFromCache, go, learnRights, loadServers, toast, view } from "./lib/store.svelte";
-import { rights, viewing } from "./lib/target.svelte";
-import type { Me } from "./lib/types";
+import { manages, onServer, rights, viewing } from "./lib/target.svelte";
+import type { Me, Overview } from "./lib/types";
 
 /** gate shows the page that says how to open the Client, with what went wrong. */
 function gate(error = ""): void {
@@ -90,6 +90,11 @@ async function start(): Promise<void> {
     return;
   }
   drawFromCache();
+  // incentru with nothing set up starts with its questions, unless the address asks for a page.
+  if (!location.hash && manages() && !onServer()) {
+    const o = await get<Overview>("/api/overview").catch(() => null);
+    if (o && !o.first_run_closed && !o.connections) history.replaceState(null, "", location.pathname + "#start");
+  }
   app.phase = "in";
   go();
   // The menu offers the paired servers; a server shown that can't be listed is left.

@@ -4,10 +4,12 @@
 package main
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
@@ -135,4 +137,24 @@ func ruleWords(rule string) string {
 		return "shown"
 	}
 	return rule
+}
+
+// aiSees says in short what an AI tool gets to see on conns: nothing, only the fields the owner
+// made an exception for, or more than that.
+func aiSees(s masking.Settings, conns []string) client.AISees {
+	fields := map[string]bool{}
+	for _, conn := range append([]string{""}, conns...) {
+		if preset, exact, _ := s.PresetOn(conn); !exact || preset != masking.HideEverything {
+			return client.AISees{}
+		}
+		for _, e := range s.Exceptions {
+			if e.Conn != "" && e.Conn != conn {
+				continue
+			}
+			if r := s.Rule(e.Field, conn); r != masking.Never && r != masking.Standin {
+				fields[e.Field] = true
+			}
+		}
+	}
+	return client.AISees{None: len(fields) == 0, Fields: slices.Sorted(maps.Keys(fields))}
 }

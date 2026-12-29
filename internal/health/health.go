@@ -129,7 +129,7 @@ type Item struct {
 	Text    string `json:"text"`
 	Fix     *Fix   `json:"fix,omitempty"`
 	More    *Fix   `json:"more,omitempty"`
-	// Watched says a routine tells of this problem, so Home and the tray leave the item out.
+	// Watched says a routine tells of this problem, so the app and the tray leave the item out.
 	Watched bool `json:"watched,omitempty"`
 }
 

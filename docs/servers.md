@@ -57,7 +57,7 @@ In the app on your computer, open **Settings**, **Server and team**, **Connect t
 
 A server found on the network only fills in the address. The code still proves which server answers, so another machine that claims the server's name can't pair in its place. A server listening only on a loopback address is never listed.
 
-The app then has a switch at the top of the rail. Switch to the server to see its Home, Find, Tasks, Systems, Routines and Activity, including the changes waiting for approval. What you do there runs on the server. The real values appear only in the app, never on the server's terminal, and the AI never sees them. When a routine on the server waits for approval, the app tells you. The server itself can tell you by email, in a chat or on your phone: see [How to reach you](routines.md#how-to-reach-you).
+The app then has a switch at the top of the rail. Switch to the server to see its Tasks, Waiting for you, Activity and Systems. What you do there runs on the server. The real values appear only in the app, never on the server's terminal, and the AI never sees them. When a routine on the server waits for approval, the app tells you. The server itself can tell you by email, in a chat or on your phone: see [How to reach you](routines.md#how-to-reach-you).
 
 To see and remove paired apps:
 
@@ -106,7 +106,7 @@ An AI tool that runs `incentru mcp` on the server's own folder gives links to th
 server would open nothing on your computer:
 
 ```
-incentru://on/abcdefgh234567ab/approvals/k3m9p2xq (in the InCentru app: switch to the server office-server, then Activity, Waiting for you)
+incentru://on/abcdefgh234567ab/approvals/k3m9p2xq (in the InCentru app: switch to the server office-server, then Waiting for you)
 ```
 
 The link opens the app on your computer, which shows that server at that page. It names the server by the start of its

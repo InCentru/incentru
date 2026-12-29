@@ -16,7 +16,7 @@ export type Kind = "waiting" | "you" | "routine" | "ai" | "noticed";
 /** Chip is a filter above the list; "all" shows every row. */
 export type Chip = "all" | Kind;
 
-export const CHIPS: Chip[] = ["all", "waiting", "you", "routine", "ai", "noticed"];
+export const CHIPS: Chip[] = ["all", "you", "routine", "ai", "noticed"];
 
 /** Entry is one request in the activity log. It holds no values: only names, counts and states. */
 export interface Entry {
@@ -362,13 +362,6 @@ export function rows(input: Input): Row[] {
 
 /** pick keeps the rows a chip shows. "waiting" shows no rows: only the cards. */
 export const pick = (list: Row[], chip: Chip): Row[] => (chip === "all" ? list : list.filter((r) => r.kind === chip));
-
-/** counts is how many rows each chip shows, and how many changes wait. */
-export function counts(list: Row[], waiting: number): Record<Chip, number> {
-  const out = { all: list.length, waiting, you: 0, routine: 0, ai: 0, noticed: 0 } as Record<Chip, number>;
-  for (const r of list) out[r.kind]++;
-  return out;
-}
 
 export interface Day {
   label: string;

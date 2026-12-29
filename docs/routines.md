@@ -124,11 +124,11 @@ once.
 
 Every run lands in Activity: which routine, and what it found or did, in a sentence. The routine's own
 page starts with everything its last run found, the names of a few of them, and a link to each. What a
-routine that tells you found also waits on Home, under **Needs you**, and counts in the app's menu, until you
+routine that tells you found also waits in **Waiting for you**, and counts in the app's menu, until you
 press **Got it**. A later run that finds nothing takes it off by itself. A routine that also tells
 you when it's over takes each thing off once it is, and says nothing about a check that could not
 run, such as when this computer is offline. While **Tell me when the website is down** is on, its card is
-the only one on Home for a website that is down; without it, Home says that incentru can't reach the
+the only one there for a website that is down; without it, Waiting for you says that incentru can't reach the
 website.
 
 ### How to reach you
@@ -284,7 +284,7 @@ A task that changed nothing has no result, and the run says so. The columns are 
 
 | Key of `tell` | What it does |
 |---|---|
-| `here` | `true` tells you the way you chose in Settings, and shows it on Home. |
+| `here` | `true` tells you the way you chose in Settings, and shows it in **Waiting for you**. |
 | `level` | Optional, with `here`: `urgent` sends what was found at once, `rest` leaves it for the morning summary. Without it, a website down and a new administrator can't wait, and the rest can. |
 | `via` | Instead of `here`: a list of the only ways to use, at once. `computer`, `email`, `phone`, or the name of a connection you chose in Settings, such as `["team-chat"]`. |
 | `summary` | `true` puts the run in the next morning summary. |

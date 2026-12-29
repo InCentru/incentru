@@ -27,15 +27,18 @@
   import Points from "../parts/Points.svelte";
   import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
+  import SideHead from "../parts/SideHead.svelte";
   import TaskButtons from "../parts/TaskButtons.svelte";
   import { actionsFor, fitting, forAccount, runsAbout, states } from "./fits";
   import { single } from "./tasks";
+
+  /** pane: it stands beside another page, whose address stays. */
+  let { id, pane = false }: { id: string; pane?: boolean } = $props();
 
   let person = $state.raw<PersonView | null>(null);
   let error = $state("");
   let failed = $state("");
   let busy = $state(false);
-  const id = $derived(app.route.arg || "");
   const systems = $derived(new Set(person?.accounts.map((a) => a.system)).size);
 
   async function load(want: string, items = 0) {
@@ -91,6 +94,10 @@
       finding.asked = ""; // what was found names the people as they were
       if (id === from) {
         person = got;
+        if (pane) {
+          if (app.side?.id === from) app.side = { kind: "person", id: got.id, title: got.name };
+          return void (busy = false);
+        }
         const hash = to("person", got.id);
         history.replaceState(null, "", location.pathname + hash);
         app.route = { name: "person", arg: got.id, hash };
@@ -102,6 +109,7 @@
   }
 
   const same = (a = "", b = "") => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const under = $derived(person && !same(person.email, person.name) ? person.email : undefined);
   const FEW = 5;
   const some = (list: string[]) =>
     list.length > FEW
@@ -141,9 +149,13 @@
 </script>
 
 {#if error}
-  <Gone title={t("Person")} {error} />
+  <Gone title={t("Person")} {error} {pane} />
+{:else if pane}
+  <SideHead title={person?.name || t("Person")} line={under} href={to("person", id)}>
+    {#snippet picture()}{#if person}<Initials name={person.name} large />{/if}{/snippet}
+  </SideHead>
 {:else}
-  <PageHeader title={person?.name || t("Person")} line={person && !same(person.email, person.name) ? person.email : undefined}>
+  <PageHeader title={person?.name || t("Person")} line={under}>
     {#snippet picture()}{#if person}<Initials name={person.name} large />{/if}{/snippet}
   </PageHeader>
 {/if}

@@ -163,7 +163,13 @@ func (s *Server) routes() http.Handler {
 		s.stopOnce.Do(func() { close(s.stop) })
 	})
 	mux.HandleFunc("GET /api/overview", func(w http.ResponseWriter, r *http.Request) {
-		answer(w, s, call(func() (Overview, error) { return s.ops.Overview(r.Context()) }))
+		answer(w, s, call(func() (Overview, error) {
+			v, err := s.ops.Overview(r.Context())
+			if err == nil {
+				v.Waiting = s.waitingFor(r, v.ApprovalsPending)
+			}
+			return v, err
+		}))
 	})
 	mux.HandleFunc("GET /api/guides", func(w http.ResponseWriter, r *http.Request) {
 		reply(w, guides(r.Context()))
@@ -892,10 +898,10 @@ func (s *Server) routes() http.Handler {
 		reply(w, map[string]int{"signed_out": s.endSessions(scope)})
 	})
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
-		answer(w, s, call(func() (health.View, error) { return s.ops.Health(r.Context(), s.healthLocal(), false) }))
+		answer(w, s, call(func() (health.View, error) { return s.learnProblems(s.ops.Health(r.Context(), s.healthLocal(), false)) }))
 	})
 	mux.HandleFunc("POST /api/health/check", func(w http.ResponseWriter, r *http.Request) {
-		answer(w, s, call(func() (health.View, error) { return s.ops.Health(r.Context(), s.healthLocal(), true) }))
+		answer(w, s, call(func() (health.View, error) { return s.learnProblems(s.ops.Health(r.Context(), s.healthLocal(), true)) }))
 	})
 	// Turning AI access back on and listening on the other address again are the server's
 	// own; every other fix is the node's.
@@ -927,7 +933,7 @@ func (s *Server) routes() http.Handler {
 				if err := statedir.SetPaused(s.stateDir, false); err != nil {
 					return health.View{}, err
 				}
-				v, err := s.ops.Health(r.Context(), s.healthLocal(), false)
+				v, err := s.learnProblems(s.ops.Health(r.Context(), s.healthLocal(), false))
 				v.Message = i18n.Tc(r.Context(), "AI access is on again.")
 				return v, err
 			case health.ActionRetryPhone:
@@ -937,11 +943,11 @@ func (s *Server) routes() http.Handler {
 						return health.View{}, Problemf(http.StatusConflict, "Phone access is still off: another program on this computer is using the address it needs.")
 					}
 				}
-				v, err := s.ops.Health(r.Context(), s.healthLocal(), false)
+				v, err := s.learnProblems(s.ops.Health(r.Context(), s.healthLocal(), false))
 				v.Message = i18n.Tc(r.Context(), "Phone access is on again.")
 				return v, err
 			default:
-				return s.ops.FixHealth(r.Context(), s.healthLocal(), in.Action, in.Subject)
+				return s.learnProblems(s.ops.FixHealth(r.Context(), s.healthLocal(), in.Action, in.Subject))
 			}
 		}))
 	})

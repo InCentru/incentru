@@ -25,7 +25,7 @@ import (
 
 const clientsUsage = `Usage: incentru clients <command> [options]
 
-Who you look after systems for. Each system can be under one client, and Home, Systems, Tasks and
+Who you look after systems for. Each system can be under one client, and Tasks, Waiting for you, Systems and
 Activity in the app can show one client's. AI tools are not told who your clients are.
 
 Commands:

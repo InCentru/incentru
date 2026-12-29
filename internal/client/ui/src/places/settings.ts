@@ -87,6 +87,9 @@ function lockRow(a: SettingsAnswers, key: "approve_changes" | "read_only", name:
   };
 }
 
+/** APP are the rows about the app itself, which stay without managing incentru. */
+export const APP = ["server", "language", "theme", "shortcuts", "keys-safe", "keys-back"];
+
 /** settingsRows are the groups of Settings, with their values in words. */
 export function settingsRows(a: SettingsAnswers): SettingsGroup[] {
   const tools = (a.tools || []).filter((x) => x.configured).map((x) => x.name);
@@ -177,6 +180,7 @@ export function settingsRows(a: SettingsAnswers): SettingsGroup[] {
       name: t("Language"),
       value: a.language ? a.language : t("Same as this computer ({language})", { language: a.systemLanguage || "" }),
     },
+    { key: "theme", name: t("Colours"), value: t("Kept on this computer.") },
   ];
   if (m?.desktop) {
     here.push({

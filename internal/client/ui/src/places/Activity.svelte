@@ -4,16 +4,15 @@
 -->
 <script lang="ts">
   import { sure } from "../lib/sure.svelte";
-  // Activity: the changes that wait for you, then everything incentru did and noticed, newest
-  // first, with chips to show one kind. On a paired phone it shows only the changes that wait.
+  // Activity: everything incentru did and noticed, newest first, with chips to show one kind. On a paired phone it shows only the changes that wait.
   import { approvalsOnly, isTheirs, keeps } from "../lib/target.svelte";
   import { onDestroy, onMount, untrack } from "svelte";
   import { api, get, post, put } from "../lib/api";
   import { decide, type Approval, type ApprovalList } from "../lib/approvals";
   import { N_, t, tn, locale } from "../lib/i18n";
-  import { app, overview, shownSystems, toast } from "../lib/store.svelte";
+  import { answers, app, ask, overview, shownSystems, toast } from "../lib/store.svelte";
   import type { AIUsage, Noticed, RoutineRun, TaskRun } from "../lib/types";
-  import { inClient } from "../lib/clients";
+  import { inClient, narrow } from "../lib/clients";
   import Chip from "../parts/Chip.svelte";
   import Seg from "../parts/Seg.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
@@ -23,7 +22,8 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import UndoRun from "../parts/UndoRun.svelte";
   import Usage from "../parts/Usage.svelte";
-  import { CHIPS, counts, days, pick, requestWords, reason, rows, type ActivityLog, type Chip as Show, type Row, type SessionSummary } from "./activity";
+  import { CHIPS, days, pick, requestWords, reason, rows, type ActivityLog, type Chip as Show, type Row, type SessionSummary } from "./activity";
+  import { today } from "./waiting";
   import { usageText, usageWords } from "./usage";
 
   interface ChatSource {
@@ -81,6 +81,7 @@
   let opened = $state("");
   let batch = $state(false);
   let timer: ReturnType<typeof setInterval> | undefined;
+  const line = $derived(approvalsOnly() ? "" : today(narrow(answers(), shownSystems())));
 
   const waiting = $derived(approvals.filter((a) => a.state === "pending" && (approvalsOnly() || inClient(shownSystems(), [a.connection]))));
   const names = $derived.by(() => {
@@ -100,17 +101,9 @@
       names,
     }).filter((r) => approvalsOnly() || inClient(shownSystems(), r.systems)),
   );
-  const count = $derived(counts(all, waiting.length));
   const shown = $derived(chip === "waiting" ? [] : pick(all, chip));
-  const cards = $derived(
-    chip === "all" || chip === "waiting"
-      ? waiting
-      : chip === "ai"
-        ? waiting.filter((a) => !a.routine)
-        : chip === "routine"
-          ? waiting.filter((a) => a.routine)
-          : [],
-  );
+  // Beside the menu, what waits has a page of its own; an approver sees it here.
+  const cards = $derived(approvalsOnly() ? waiting : []);
 
   function sameDay(iso: string): boolean {
     return new Date(iso).toDateString() === new Date().toDateString();
@@ -152,6 +145,7 @@
   onMount(() => {
     app.title = t("Activity");
     load();
+    if (!approvalsOnly()) ask("activity", "/api/activity?days=1").catch(() => {});
     // Asked once, as it opens every kept run. Without an answer there is no line.
     if (!approvalsOnly() && keeps()) get<AIUsage | null>("/api/ai-usage").then((v) => (usage = v), () => {});
     timer = setInterval(() => {
@@ -269,11 +263,12 @@
 {#if !approvalsOnly()}
   <div class="chips" role="group" aria-label={t("Show")}>
     {#each CHIPS as c (c)}
-      <Chip on={chip === c} onclick={() => choose(c)} label={c === "waiting" && count.waiting ? `${t(LABELS[c])} · ${count.waiting}` : t(LABELS[c])} />
+      <Chip on={chip === c} onclick={() => choose(c)} label={t(LABELS[c])} />
     {/each}
   </div>
 {/if}
 
+{#if line && chip === "all"}<p class="today">{line}</p>{/if}
 {#if usage && chip === "all"}<Usage words={usageWords(usage)} copy={usageText(usage)} />{/if}
 
 {#each errors as e (e)}<ErrorBox text={e} />{/each}
@@ -421,7 +416,7 @@
   .requests{flex-basis:100%;display:flex;flex-direction:column;gap:5px;padding:4px 0 6px 70px}
   .requests li{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 9px;font-size:var(--f-2)}
   .tag{color:var(--t3)}
-  .empty{color:var(--t2)}
+  .empty,.today{color:var(--t2)}
   .sessions .body{display:flex;flex-direction:column;gap:10px;padding-top:4px}
   .chats{display:flex;flex-direction:column;gap:3px}
   .chats label{display:flex;align-items:center;gap:8px;min-height:var(--ctl-s)}

@@ -455,7 +455,7 @@ func readyRoutines(ctx context.Context, lang string, e *routines.Engine, te *tas
 	}
 	out := []client.ReadyRoutine{}
 	for _, rr := range contract.ReadyRoutines() {
-		r := client.ReadyRoutine{Key: rr.Key, Name: i18n.T(lang, rr.Name), Description: i18n.T(lang, rr.Description)}
+		r := client.ReadyRoutine{Key: rr.Key, Name: i18n.T(lang, rr.Name), Description: i18n.T(lang, rr.Description), When: routines.WhenWords(rr.Routine).In(lang, nil)}
 		for _, in := range rr.Inputs {
 			in.Label, in.Help = i18n.T(lang, in.Label), i18n.T(lang, in.Help)
 			r.Inputs = append(r.Inputs, in)

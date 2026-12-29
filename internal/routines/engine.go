@@ -947,7 +947,7 @@ func (e *Engine) tell(ctx context.Context, r contract.Routine, run *Run, t contr
 		}
 	}
 	if told && !overOnly(fs) {
-		// Home shows the findings until the person marks them as seen; a run that found
+		// The app shows the findings until the person marks them as seen; a run that found
 		// nothing means there is nothing left to show.
 		e.setState(run.Routine, func(x *state) {
 			if len(fs) > 0 {

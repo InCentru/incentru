@@ -9,6 +9,7 @@
   import { app, overview, refreshOverview, setPaused, toast } from "../lib/store.svelte";
   import { keysOf } from "../lib/shortcuts";
   import { keeps, manages, viewing } from "../lib/target.svelte";
+  import { setTheme, theme, type Theme } from "../lib/theme.svelte";
   import { ask, install, update as shared } from "../lib/update.svelte";
   import type { ShortcutsView } from "../lib/types";
   import Button from "../parts/Button.svelte";
@@ -16,7 +17,7 @@
   import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Switch from "../parts/Switch.svelte";
-  import { settingsRows, type SettingsAnswers, type SettingsRow } from "./settings";
+  import { APP, settingsRows, type SettingsAnswers, type SettingsRow } from "./settings";
 
   interface Machine {
     version: string;
@@ -74,8 +75,6 @@
   });
 
   const names = languages.names as Record<string, string>;
-  // Without managing incentru, only what is about the app itself.
-  const APP = ["server", "language", "shortcuts", "keys-safe", "keys-back"];
   const groups = $derived(
     settingsRows({
       overview: overview() as SettingsAnswers["overview"],
@@ -226,6 +225,15 @@
               <select class="in" value={language} onchange={chooseLanguage}>
                 <option value="">{t("Same as this computer ({language})", { language: names[languages.system()] })}</option>
                 {#each Object.entries(names) as [code, name] (code)}<option value={code} lang={code}>{name}</option>{/each}
+              </select>
+            </label>
+          {:else if row.key === "theme"}
+            <label class="row">
+              <span class="words"><span class="name">{row.name}</span><span class="value">{row.value}</span></span>
+              <select class="in" value={theme.chosen} onchange={(e) => setTheme(e.currentTarget.value as Theme | "")}>
+                <option value="">{t("Like this computer")}</option>
+                <option value="dark">{t("Dark")}</option>
+                <option value="light">{t("Light")}</option>
               </select>
             </label>
           {:else if row.keys}

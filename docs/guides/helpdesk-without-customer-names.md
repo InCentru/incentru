@@ -10,7 +10,7 @@ It works with any text and needs no setup and no AI tool. With your helpdesk
 ## Make the copy
 
 1. In your helpdesk, select the text of the ticket and copy it.
-2. In incentru, click **Copy safely** on **Home**. Paste the text under **Your text** and click **Make a
+2. In incentru, click **Copy safely** in **Tasks**. Paste the text under **Your text** and click **Make a
    safe copy**.
 3. **Read the copy.** A name that is in none of your systems stays in it, such as a relative the customer
    mentions. If you see one, add it under **Your own words**, click **Save** and make the copy again.

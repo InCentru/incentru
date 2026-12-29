@@ -6,6 +6,7 @@
   import { onMount, untrack } from "svelte";
   import { get } from "../lib/api";
   import { t, tn } from "../lib/i18n";
+  import { to } from "../lib/router";
   import { answers, app, ask } from "../lib/store.svelte";
   import { number } from "../lib/things";
   import type { FindItem, TaskRun, ThingView } from "../lib/types";
@@ -21,12 +22,16 @@
   import Rows from "../parts/Rows.svelte";
   import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
+  import SideHead from "../parts/SideHead.svelte";
   import TaskButtons from "../parts/TaskButtons.svelte";
   import { actionsFor, fitting, runsAbout } from "./fits";
 
+  /** pane: it stands beside another page. */
+  let { id, pane = false }: { id: string; pane?: boolean } = $props();
+
   let thing = $state.raw<ThingView | null>(null);
   let error = $state("");
-  const ref = $derived(app.route.arg || "");
+  const ref = $derived(id);
 
   async function load(want: string, items = 0) {
     if (!want) {
@@ -77,7 +82,10 @@
 </script>
 
 {#if error}
-  <Gone title={t("Details")} {error} />
+  <Gone title={t("Details")} {error} {pane} />
+{:else if pane}
+  <SideHead {above} title={thing?.title || t("Details")} line={thing?.detail} href={to("thing", id)} />
+  {#if thing}<OpenIn url={thing.url} system={thing.system} />{/if}
 {:else}
   <PageHeader {above} title={thing?.title || t("Details")} line={thing?.detail}>
     {#if thing}<OpenIn url={thing.url} system={thing.system} />{/if}

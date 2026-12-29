@@ -941,6 +941,11 @@ type Overview struct {
 	MaskingChosen bool `json:"masking_chosen"`
 	// ApprovalsPending counts the changes waiting for the user's decision in Approvals.
 	ApprovalsPending int `json:"approvals_pending"`
+	// Waiting counts everything that waits for the user, as the app's menu by the clock does: those
+	// changes, the ones on paired servers, what routines found, and the problems they can fix.
+	Waiting int `json:"waiting"`
+	// AISees says in short what an AI tool gets to see now.
+	AISees AISees `json:"ai_sees"`
 	// AIUsed says an AI tool has made a request through this machine: the activity log holds
 	// something.
 	AIUsed bool `json:"ai_used"`
@@ -956,6 +961,15 @@ type Overview struct {
 	// not joined an organisation links to.
 	CloudPage string `json:"cloud_page"`
 	Waitlist  string `json:"waitlist"`
+}
+
+// AISees is what an AI tool gets to see of the systems' values. With None false and no Fields, it
+// sees more than a few fields.
+type AISees struct {
+	// None says every value of every system goes as a placeholder.
+	None bool `json:"none"`
+	// Fields are the only fields whose values it sees.
+	Fields []string `json:"fields,omitempty"`
 }
 
 // Field is a connection field a connector reads, as its module describes it for the form.

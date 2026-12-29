@@ -556,7 +556,7 @@ func (e *Engine) SetOn(ctx context.Context, id string, on bool) error {
 		}
 		s.Off = !on
 		if !on && len(s.Open) > 0 {
-			// Nothing would take what is open off Home once it is over.
+			// Nothing would take what is open off Waiting for you once it is over.
 			s.Told = ""
 		}
 		return nil

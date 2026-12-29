@@ -33,6 +33,10 @@ export interface Overview {
   hides_all?: boolean;
   approve_changes: boolean;
   approvals_pending: number;
+  /** Everything that waits for the person. An older incentru does not say. */
+  waiting?: number;
+  /** What the AI gets to see: nothing, only these fields, or more when neither says so. */
+  ai_sees?: { none: boolean; fields?: string[] };
   ai_used: boolean;
   /** An AI tool uses incentru, or is set up to. */
   ai_connected?: boolean;
@@ -142,7 +146,7 @@ export interface HealthItem {
   text: string;
   fix?: Fix;
   more?: Fix;
-  /** A routine tells of this problem, so Home leaves it out. */
+  /** A routine tells of this problem, so Waiting for you leaves it out. */
   watched?: boolean;
 }
 
@@ -1217,6 +1221,8 @@ export interface ReadyRoutine {
   key: string;
   name: string;
   description: string;
+  /** When it starts, such as "every day at 08:00". */
+  when: string;
   inputs?: RoutineInput[];
   available: boolean;
   needs?: string;

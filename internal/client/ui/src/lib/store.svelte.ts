@@ -1,8 +1,8 @@
 // Copyright 2026 The InCentru owners
 // SPDX-License-Identifier: Apache-2.0
 
-// What every screen shares: where the person is, what the menu shows, and the answers Home
-// draws from.
+// What every screen shares: where the person is, what the menu shows, and the answers the screens
+// draw from.
 
 import { tick } from "svelte";
 import { get, post, put } from "./api";
@@ -14,11 +14,28 @@ import { phone } from "./session";
 import { approvalsOnly, choose, rights, viewing, whoseRights, type Chosen, type PairedServer } from "./target.svelte";
 import type { AccessRow, FindGroup, FindResult, Me, Overview } from "./types";
 
+/** Side is what the pane beside a page shows. title and line are what is known of it already. */
+export interface Side {
+  kind: "person" | "thing" | "system" | "task" | "routine";
+  id: string;
+  title: string;
+  line?: string;
+  /** The check that runs, or ran, while the pane shows it. It only looks. */
+  check?: Check;
+}
+
+/** Check is what a first look at a task or a routine found. */
+export interface Check {
+  busy: boolean;
+  bad?: boolean;
+  says: string[];
+}
+
 export const app = $state({
   /** "" while starting, "in" once signed in, "out" for the page that says how to open the Client. */
   phase: "" as "" | "in" | "out",
   gateError: "",
-  route: { name: "home", arg: null, hash: "#home" } as Route,
+  route: { name: "tasks", arg: null, hash: "#tasks" } as Route,
   /** Goes up each time a screen must be drawn anew, also when the address stays the same. */
   routeId: 0,
   /** The address of the screen before this one, or "" when the app opened here. In memory only. */
@@ -27,6 +44,10 @@ export const app = $state({
   title: "",
   /** How many routines are on, for the chip that leads to them, once known. */
   routinesOn: undefined as number | undefined,
+  /** "Find or do" is open. */
+  box: false,
+  /** What the pane beside the page shows, or null. It may name a person, so it stays in memory. */
+  side: null as Side | null,
   toast: null as { text: string; bad: boolean } | null,
 });
 
@@ -43,7 +64,7 @@ export const drawFromCache = () => {
   picked = pickedBefore();
 };
 
-// The client whose systems Home, Systems, Tasks and Activity show. Only its id is kept on the
+// The client whose systems Tasks, Waiting for you, Activity and Systems show. Only its id is kept on the
 // disk, and only for this computer: a server's clients are others.
 const CLIENT = "incentru.client.v1";
 let picked = $state("");
@@ -124,6 +145,7 @@ let cleared = 0;
 export function clearCache(): void {
   cleared++;
   held = {};
+  app.side = null;
   showClient(EVERY);
   finding.clear();
   looking.clear();
@@ -138,7 +160,7 @@ export async function learnRights(): Promise<void> {
 }
 
 /**
- * view shows a server's incentru, or this computer's when server is null, starting at Home or at
+ * view shows a server's incentru, or this computer's when server is null, starting at Tasks or at
  * page, an address. What the screens showed belongs to the other one, so it is dropped.
  */
 export function view(server: Chosen, page = ""): void {
@@ -149,12 +171,14 @@ export function view(server: Chosen, page = ""): void {
   held = cache.load();
   picked = pickedBefore();
   finding.clear();
+  looking.clear();
+  app.side = null;
   app.routinesOn = undefined;
   if (page) {
     replace(page);
     app.from = ""; // that screen was the other one's
-  } else if (location.hash === "#home") void go();
-  else location.hash = "#home";
+  } else if (location.hash === "#tasks") void go();
+  else location.hash = "#tasks";
 }
 
 /** replace shows page in place of the address there is, which Back then skips. */
@@ -199,6 +223,8 @@ export async function ask<K extends keyof cache.Answers>(part: K, path: string):
 }
 
 export const overview = (): Overview | undefined => held.overview;
+/** waitingNow is how many things wait for the person. An older incentru on a server counts only the changes. */
+export const waitingNow = (): number => held.overview?.waiting ?? held.overview?.approvals_pending ?? 0;
 export const refreshOverview = (): Promise<Overview> => ask("overview", "/api/overview");
 
 /** whileOpen does something again every ten seconds while someone looks at the app. */
@@ -222,16 +248,14 @@ export async function go(): Promise<void> {
   }
   if (before !== next.hash && !before.startsWith("#on/")) app.from = app.routeId ? before : "";
   app.route = next;
+  if (before !== next.hash) app.side = null;
   app.title = t(SCREENS[next.name].title);
   app.routeId++;
   // After moving to another screen, someone using a keyboard or a screen reader starts at its
   // title.
   if (app.routeId > 1 && before !== next.hash) {
     await tick();
-    const field = focusSearch ? searchField() : null;
-    focusSearch = false;
-    (field || document.getElementById("title"))?.focus({ preventScroll: true });
-    field?.select();
+    document.getElementById("title")?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
 }
@@ -247,18 +271,13 @@ export async function tryCompany(): Promise<void> {
   void refreshOverview().catch(() => {});
 }
 
-const searchField = () => document.getElementById("find-field") as HTMLInputElement | null;
-let focusSearch = false;
-/** search puts the cursor in the search field, on Find when this screen has none. */
+/** search opens "Find or do". */
 export function search(): void {
-  const field = searchField();
-  if (field) {
-    field.focus();
-    field.select();
-    return;
-  }
-  focusSearch = true;
-  location.hash = "#find";
+  if (!approvalsOnly()) app.box = true;
+}
+/** openSide shows a person, a thing or anything else beside the page. */
+export function openSide(what: Side): void {
+  app.side = what;
 }
 
 let timer: ReturnType<typeof setTimeout>;

@@ -1,7 +1,7 @@
 // Copyright 2026 The InCentru owners
 // SPDX-License-Identifier: Apache-2.0
 
-// What Home showed last, kept in this browser so it draws at once next time. The browser writes
+// What the screens showed last, kept in this browser so it draws at once next time. The browser writes
 // this to the disk as it is, so it holds only the names and state of systems, what the checks
 // said and counts: never a person, a change's summary or anything found in a system. It is built
 // field by field, so a new field in an answer never ends up here by itself.
@@ -11,7 +11,7 @@ import { elsewhere, phone } from "./session";
 import { onServer } from "./target.svelte";
 import type { ActionSummary, Activity, Approvals, Connection, Connector, Customer, Fix, Health, HealthItem, IndexView, JobOffer, Overview, RoutineRun, TaskSummary } from "./types";
 
-/** Answers are the parts of Home, each from its own request and each missing until it arrives. */
+/** Answers are what the screens draw from, each from its own request and each missing until it arrives. */
 export interface Answers {
   overview?: Overview;
   connections?: Connection[];
@@ -39,7 +39,7 @@ const item = (i: HealthItem): HealthItem => ({
   id: i.id, subject: i.subject, problem: i.problem, text: i.text, fix: fix(i.fix), more: fix(i.more),
 });
 
-/** keepable is the part of Home's answers that may be written to the disk. */
+/** keepable is the part of the answers that may be written to the disk. */
 export function keepable(a: Answers): Answers {
   const o = a.overview;
   const used = new Set((a.connections || []).map((c) => c.connector));
@@ -47,7 +47,8 @@ export function keepable(a: Answers): Answers {
   return {
     overview: o && {
       connections: o.connections, masking_chosen: o.masking_chosen, approve_changes: o.approve_changes,
-      approvals_pending: o.approvals_pending, ai_used: o.ai_used, ai_connected: o.ai_connected, first_run_closed: o.first_run_closed, paused: o.paused,
+      approvals_pending: o.approvals_pending, waiting: o.waiting, ai_sees: o.ai_sees && { none: o.ai_sees.none, fields: o.ai_sees.fields },
+      ai_used: o.ai_used, ai_connected: o.ai_connected, first_run_closed: o.first_run_closed, paused: o.paused,
     },
     connections: a.connections?.map((c) => ({ name: c.name, connector: c.connector, logo: c.logo, client: c.client })),
     health: a.health && { areas: (a.health.areas || []).map((r) => ({ id: r.id, items: (r.items || []).map(item) })) },
