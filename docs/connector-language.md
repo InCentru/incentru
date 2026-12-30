@@ -741,6 +741,9 @@ more than a module's own:
 
 - `output` is required, and `classes` says what each of its fields holds. A field without a class
   counts as personal. Where the integration has a class for the same field, the stricter one holds.
+- A field AI tools read as it is, such as `state` or `count`, takes its value from the system's field of that
+  name or of another such field, from an input, or from fixed text. The names of the output's fields are
+  fixed text too. Otherwise a person's name could be shown by calling it `state`.
 - With `"read_only": true` it sends only GET and HEAD.
 - `path` is fixed text in quotes, and each value in it is written `seg(...)`. It starts at the
   connection's address and can't leave it or name another server.

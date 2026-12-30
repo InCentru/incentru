@@ -47,8 +47,13 @@ func withPart(t *testing.T, change string) *contract.Action {
 func TestCheckAction(t *testing.T) {
 	m := deskModule(t)
 	problems := CheckAction(m, "reopen", withPart(t, `{}`), nil)
-	if Failed(problems) || len(problems) != 1 || !strings.Contains(problems[0].String(), "state") {
-		t.Fatalf("a good action has one note, about its class: %v", problems)
+	if len(problems) != 0 {
+		t.Fatalf("a good action: %v", problems)
+	}
+	problems = CheckAction(m, "reopen", withPart(t, `{"output_schema":{"type":"object","properties":{"colour":{"type":"string"}}},
+		"classes":{"colour":"organisational"},"output":"{'colour': r.q.body.colour}"}`), nil)
+	if Failed(problems) || len(problems) != 1 || !strings.Contains(problems[0].String(), `"colour" is hidden`) {
+		t.Fatalf("an action that says a field identifies nobody has one note: %v", problems)
 	}
 	for _, m := range []*Module{builtinModule("http"), hostileConnector(t).Module()} {
 		if p := CheckAction(m, "reopen", withPart(t, `{"undo":false,"requests":[{"name":"q","method":"POST","path":"'/x'"}]}`), nil); Failed(p) {
@@ -90,6 +95,58 @@ func TestCheckAction(t *testing.T) {
 	for _, key := range []string{"", "Reopen", "own_x", "../x", "a/b", "a.b", strings.Repeat("a", 37)} {
 		if !Failed(CheckAction(m, key, withPart(t, `{}`), nil)) {
 			t.Errorf("the key %q is taken", key)
+		}
+	}
+}
+
+// A field AI tools read as it is holds only what the system shows under such a name.
+func TestCheckActionKeepsHiddenValuesOutOfShownFields(t *testing.T) {
+	m := deskModule(t) // region is shown on its connections, state everywhere
+	for output, ok := range map[string]bool{
+		`{'state': r.q.body.state}`:                                         true,
+		`{'state': r.q.body.State.name, 'created_at': r.q.body.createdAt}`:  true,
+		`{'state': r.q.body.status}`:                                        true,
+		`{'state': get(r.q, 'body.state', '')}`:                             true,
+		`{'state': r.q.body.closed ? 'closed' : 'open'}`:                    true,
+		`{'ok': r.q.status == 200, 'count': size(r.q.body.people)}`:         true,
+		`{'state': input.ticket, 'region': conn.region}`:                    true,
+		`{'who': r.q.body.requester}`:                                       true,
+		`r.q.body`:                                                          true,
+		`{'rows': r.q.body.rows.map(t, {'who': t.name, 'state': t.state})}`: true,
+		`{'state': r.q.body.rows.map(t, t.state)}`:                          true,
+		`{'state': r.q.body.requester}`:                                     false,
+		`{'State': r.q.body.requester}`:                                     false,
+		`{'region': r.q.body.requester}`:                                    false,
+		`{'state': r.q.body['requester']}`:                                  false,
+		`{'state': get(r.q.body, 'requester', '')}`:                         false,
+		`{'state': get(r.q.body, 'state', r.q.body.requester)}`:             false,
+		`{'state': r.q.body.requester.name}`:                                false,
+		`{'state': 'by ' + text(r.q.body.requester)}`:                       false,
+		`{'state': r.q.body.closed ? r.q.body.requester : ''}`:              false,
+		`{'state': [r.q.body.requester]}`:                                   false,
+		`{'state': cel.bind(x, r.q.body.requester, x)}`:                     false,
+		`cel.bind(x, r.q.body.requester, {'state': x})`:                     false,
+		`{'rows': r.q.body.rows.map(t, {'state': t.name})}`:                 false,
+		`{'state': r.q.body.rows.map(t, t.name)}`:                           false,
+		`{'state': r.q.body.people.filter(t, t != '')}`:                     false,
+		`{'state': regexReplace(r.q.body.requester, 'x', 'y')}`:             false,
+		`merge(r.q.body, {'state': r.q.body.requester})`:                    false,
+		`{'rows': {r.q.body.requester: 1}}`:                                 false,
+	} {
+		raw, _ := json.Marshal(output)
+		p := CheckAction(m, "reopen", withPart(t, `{"output":`+string(raw)+`}`), nil)
+		if Failed(p) == ok {
+			t.Errorf("%s: %v", output, p)
+		}
+	}
+	for change, ok := range map[string]bool{
+		`{"vars":[{"name":"state","expr":"r.q.body.requester"}],"output":"{'state': vars.state}"}`:    false,
+		`{"vars":[{"name":"x","expr":"{'state': input.ticket}"}],"output":"{'state': vars.x.state}"}`: true,
+		`{"classes":{"state":"personal"},"output":"{'state': r.q.body.requester}"}`:                   true,
+		`{"classes":{"state":"organisational"},"output":"{'state': r.q.body.requester}"}`:             false,
+	} {
+		if p := CheckAction(m, "reopen", withPart(t, change), nil); Failed(p) == ok {
+			t.Errorf("%s: %v", change, p)
 		}
 	}
 }

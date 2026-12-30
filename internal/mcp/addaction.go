@@ -297,6 +297,7 @@ const guideFormat = `Write the action as a JSON object:
 - requests: a list of {name, method, path, query, json, form, headers}. path, json and each value in query, form and headers are CEL expressions over input. Write path as fixed text in quotes, and each value in it as seg(input.x). A value that may be missing: get(input, 'x', ''). A later request reads an earlier one's answer as r.<name>.body.
 - output: a CEL object made of the answers: r.<name>.body, r.<name>.status. output_schema: a JSON Schema object for it.
 - classes: what each output field holds: identifier (an id), personal (about a person) or text. Without one it counts as personal.
+- A field you read as it is, such as state, status, type or count, comes from the system's field of that name, or give it another name. The names of the fields are fixed text.
 - undo, for an action that changes something: {"action": "<key>", "input": {"<field>": "<expression over input>"}} with an action that takes it back, or false when nothing does. If the action that takes it back is missing too, add that one first, with undo false.
 - preview, if a reading action can show the record first: {"read": "<key>", "input": "<CEL object>", "rows": "<CEL list>"}.
 Refused: reading a secret or setting a header that signs in (incentru signs the requests in), another server, a path that climbs, a placeholder or a value of one record.

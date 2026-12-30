@@ -584,7 +584,7 @@ What still gets through:
 - **An action you added.** incentru checks its form: it can't read the connection's secrets, reach another
   server, call itself reading while it sends a method that changes data, or leave its results unmasked where
   the integration masks them. incentru can't tell whether the action does what its title says, or whether a field its author
-  classed as `text` holds a name. An AI tool may have written it, so read what it calls before you
+  classed as `text` or `identifier` holds a name. An AI tool may have written it, so read what it calls before you
   approve it. Adding one always waits for a person, whatever `approve_changes` says, and none is used on an
   enrolled computer. The files are in the state directory: whoever can write there can add an action
   without asking, as they can change every other setting.

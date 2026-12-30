@@ -41,8 +41,9 @@ var headerRE = regexp.MustCompile("^[A-Za-z0-9!#$%&'*+.^_`|~-]+$")
 // CheckAction checks action a, which a user wants beside module m under key (without
 // contract.OwnPrefix); others are the actions added before, by the key they go by. It holds a to
 // what a module's own action must meet, and refuses one that reads the connection's secrets, sets
-// a header that signs in, leaves the connection's address, or changes something while it says it
-// only reads. The run of an added action refuses the same (see ownRun).
+// a header that signs in, leaves the connection's address, changes something while it says it
+// only reads, or shows AI tools a value the integration hides. The run of an added action refuses
+// the same (see ownRun), except the last, which only its expressions tell.
 func CheckAction(m *Module, key string, a *contract.Action, others map[string]*contract.Action) []Problem {
 	c := &checker{}
 	m = m.Official()
@@ -55,6 +56,7 @@ func CheckAction(m *Module, key string, a *contract.Action, others map[string]*c
 	c.action("", m, a)
 	c.steps("", a)
 	c.ownTexts(a)
+	c.ownShown(m, a)
 	for _, expr := range expressions(&Module{Actions: map[string]*contract.Action{key: a}}) {
 		x, err := parsed(expr)
 		if err != nil {
@@ -77,7 +79,7 @@ func CheckAction(m *Module, key string, a *contract.Action, others map[string]*c
 		c.errorf("undo", "say what takes the change back: {\"action\": key, \"input\": {field: expression}} with an action of this integration, or false when nothing does")
 	}
 	for _, f := range slices.Sorted(maps.Keys(a.Classes)) {
-		if a.Classes[f] == contract.ClassOrganisational {
+		if a.Classes[f] == contract.ClassOrganisational && !(shownFields{m.FieldClasses()}).shown(f) {
 			c.warnf("classes", "%q is hidden from AI tools like a personal value, whatever its class here says: only the integration itself or the user can say a field identifies nobody", f)
 		}
 	}
