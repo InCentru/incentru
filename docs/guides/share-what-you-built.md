@@ -23,11 +23,11 @@ The page shows all of it. incentru has already taken out what it recognises:
 - web addresses, servers and folders of your own.
 
 Where something was taken out of a text, you see a mark such as `[name]`. **Write the text again** so that it makes sense to
-a stranger: "Close tickets for [name]" becomes "Close old tickets". The buttons work once every text is right.
+a stranger: "Close tickets for [name]" becomes "Close old tickets". Nothing can leave before every text is right.
 
 Then **read the rest yourself**. incentru can't recognise a name that is in none of your systems, such as a
 supplier's or a project's. Open **The other texts in it**, **The fixed values in it** and **The whole file**. If a fixed value
-says something about you, change the task or the action first.
+says something about you, change the task or the action first. When you have read it all, tick the box above the buttons.
 
 The test of an action is made from what a run looked like: which fields came back, and whether each was a number or a
 text. Its values are invented.

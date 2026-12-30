@@ -44,6 +44,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim().startsWith(name));
+const confirm = () => { document.querySelector<HTMLInputElement>("input[type=checkbox]")!.click(); flushSync(); };
 const link = () => document.querySelector<HTMLAnchorElement>("a[target=_blank]");
 
 test("nothing can leave while a text holds a detail, and what is to change comes first", async () => {
@@ -62,12 +63,17 @@ test("nothing can leave while a text holds a detail, and what is to change comes
   expect(asked[1]).toEqual(["/api/offers", { kind: "action", id: "Desk:own_hold", texts: { title: "Hold a ticket" } }]);
   // A text that is right now stays where the person changed it.
   expect(document.querySelector("textarea")!.id).toBe("offer-title");
+  // Nothing leaves before the person says they read it.
+  expect(link()).toBeNull();
+  expect(button("Save the file")!.disabled).toBe(true);
+  confirm();
   expect(link()!.getAttribute("href")).toBe(ready.address);
   expect(link()!.rel).toBe("noopener noreferrer");
 });
 
 test("the text is copied when GitHub opens, and nothing can be sent while a change is not checked", async () => {
   await show({ ...ready, paste: true });
+  confirm();
   link()!.addEventListener("click", (e) => e.preventDefault());
   link()!.click();
   await settle();

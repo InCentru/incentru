@@ -22,6 +22,8 @@
   let error = $state("");
   let asking = $state(false);
   let opened = $state(false);
+  /** The person says they read it all: incentru cannot know a name that is in none of the systems. */
+  let read = $state(false);
   let box = $state<HTMLElement>();
   /** The texts that had something to change or to look at: they stay in front once they are right. */
   let first = $state.raw<string[]>([]);
@@ -52,10 +54,12 @@
   const front = $derived((offer?.texts || []).filter((x) => first.includes(x.path)));
   const others = $derived((offer?.texts || []).filter((x) => !first.includes(x.path)));
   const wrong = $derived((offer?.problems.length || 0) + (offer?.texts || []).filter((x) => x.problems.length).length);
-  const ready = $derived(!!offer?.file && !asking && !error);
+  const right = $derived(!!offer?.file && !asking && !error);
+  const ready = $derived(right && read);
 
   function word(x: OfferText, value: string) {
     texts[x.path] = value;
+    read = false;
     look();
   }
   function open() {
@@ -75,7 +79,7 @@
   <div class="field">
     <label for={at}>{x.label}{#if x.of}<span class="tag">{" · "}{x.of}</span>{/if}</label>
     <textarea class="in" id={at} rows={x.value.length > 70 ? 3 : 1} value={x.value} aria-invalid={x.problems.length ? "true" : undefined}
-      aria-describedby={x.problems.length || x.look.length ? at + "-says" : undefined} oninput={() => (asking = true)} onchange={(e) => word(x, e.currentTarget.value)} onblur={(e) => { if (e.currentTarget.value === x.value) asking = false; }}></textarea>
+      aria-describedby={x.problems.length || x.look.length ? at + "-says" : undefined} oninput={() => { asking = true; read = false; }} onchange={(e) => word(x, e.currentTarget.value)} onblur={(e) => { if (e.currentTarget.value === x.value) asking = false; }}></textarea>
     {#if x.problems.length || x.look.length}
       <div id={at + "-says"}>
         {#each x.problems as p, i (i)}<p class="problem"><Dot state="bad" />{p}</p>{/each}
@@ -111,13 +115,13 @@
     {#if offer.untested.length}<p>{t("Without a test, which whoever checks it has to write: {names}.", { names: offer.untested.join(", ") })}</p>{/if}
 
     {#if others.length}
-      <details class="fold more">
+      <details class="fold more" open>
         <summary>{tn(others.length, "The other text in it", "The {n} other texts in it")}</summary>
         <div class="inner">{#each others as x (x.path)}{@render field(x)}{/each}</div>
       </details>
     {/if}
     {#if offer.values.length}
-      <details class="fold more" open={offer.values.some((v) => v.look)}>
+      <details class="fold more" open>
         <summary>{tn(offer.values.length, "The fixed value in it", "The {n} fixed values in it")}</summary>
         <div class="inner">
           <p class="quiet">{t("Only you can tell whether one of these says something about you or your systems.")}</p>
@@ -149,6 +153,7 @@
   {#if offer}
     <p class="quiet" role="status">{asking ? t("checking…") : wrong ? tn(wrong, "{n} thing to put right before it can leave.", "{n} things to put right before it can leave.") : offer.file ? t("GitHub gets this text as soon as its page opens. Without a GitHub account, save the file and give it to somebody who has one.") : ""}</p>
   {/if}
+  {#if right}<label class="read"><input type="checkbox" bind:checked={read} />{t("I read all of it, and nothing in it says who I am or where I work.")}</label>{/if}
   <div class="buttons">
     <Button onclick={onclose}>{opened ? t("Done") : t("Cancel")}</Button>
     {#if offer}
@@ -168,6 +173,7 @@
   dd{margin:0}
   code{overflow-wrap:anywhere}
   .inner{display:flex;flex-direction:column;gap:12px;padding-top:8px}
+  .read{display:flex;align-items:flex-start;gap:8px;cursor:pointer}
   .values{display:flex;flex-direction:column;gap:4px;max-height:260px;overflow-y:auto}
   pre{max-height:360px;margin:0;overflow:auto}
   .next ol{display:flex;flex-direction:column;gap:4px;margin:6px 0 0;padding-left:20px;list-style:decimal}
