@@ -510,6 +510,8 @@ With only the first step, the task tells you what differs and changes nothing.
 - **`by`** is the field that says two rows are about the same person or thing. Give it once when it has the same name in
   both lists, or on each side. Spaces around it and capitals don't count. In place of `by`, a side can have a `formula` over
   `item`, such as `"'uid=' + item.login + ',ou=people,dc=example,dc=org'"` to find people among the members of a group.
+  When an AI tool runs the task and the field is hidden from it, both sides can only add
+  [the same fixed text](security-model.md#jobs-that-work-with-a-hidden-value). You can run any formula yourself.
 - **`fields`** are what has to be the same, by name or as `{"first": ..., "second": ...}`. Capitals count here. Nothing is
   the same as nothing, a number is the same as its text, and several values can be in any order. Without `fields`, nothing
   is ever different.
