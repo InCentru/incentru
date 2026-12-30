@@ -129,15 +129,21 @@ func newWorld(t *testing.T, now time.Time) *world {
 
 func newWorldWith(t *testing.T, now time.Time, module string) *world {
 	t.Helper()
+	return newWorldIn(t, now, module, t.TempDir(), secrets.NewOrgKey())
+}
+
+// newWorldIn is a world with its state in dir, sealed with key.
+func newWorldIn(t *testing.T, now time.Time, module, dir, key string) *world {
+	t.Helper()
 	m, err := contract.Parse([]byte(module))
 	if err != nil {
 		t.Fatal(err)
 	}
-	env, err := secrets.NewEnvelope(secrets.NewOrgKey())
+	env, err := secrets.NewEnvelope(key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &world{t: t, now: now, dir: t.TempDir(), reach: local.Reach{Here: local.ReachWhen{Urgent: true, Rest: true}, SummaryAt: "08:30",
+	w := &world{t: t, now: now, dir: dir, reach: local.Reach{Here: local.ReachWhen{Urgent: true, Rest: true}, SummaryAt: "08:30",
 		Ways: []local.ReachWay{{ID: "email", Kind: local.ReachEmail, Connection: "c1", To: []string{"owner@example.org"}, ReachWhen: local.ReachWhen{Rest: true}}}}}
 	conn := tasks.Conn{Connection: local.Connection{ID: "c1", Name: "Example Shop", Connector: "shop"}, C: fakeConn{m}}
 	record := func(en activity.Entry) {
@@ -145,8 +151,15 @@ func newWorldWith(t *testing.T, now time.Time, module string) *world {
 		w.entries = append(w.entries, en)
 		w.mu.Unlock()
 	}
+	people := func(context.Context) (*index.Searcher, error) {
+		snap, err := w.idx.Load("c1")
+		if err != nil || snap == nil {
+			return nil, nil
+		}
+		return index.NewSearcher([]*index.Snapshot{snap}, nil), nil
+	}
 	w.tasks = tasks.New(tasks.Config{Conns: func() ([]tasks.Conn, error) { return []tasks.Conn{conn}, nil }, Run: w.run,
-		Activity: record, Store: tasks.NewStore(w.dir, env), Now: w.clock})
+		Activity: record, Store: tasks.NewStore(w.dir, env), Own: tasks.NewOwnStore(w.dir, nil), Index: people, Now: w.clock})
 	if w.ap, err = approval.New(w.dir, env, w.clock); err != nil {
 		t.Fatal(err)
 	}

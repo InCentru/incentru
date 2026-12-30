@@ -1,0 +1,84 @@
+[
+  {
+    "id": "big-orders",
+    "name": "Big orders to Slack",
+    "ready": "big_orders",
+    "inputs": {
+      "amount": 500,
+      "post_to": "c1"
+    },
+    "when": {
+      "change": {
+        "watch": "paid_order"
+      }
+    },
+    "if": "amount(fact(item, 'Total')) \u003e= double(input.amount)",
+    "do": [
+      {
+        "task": {
+          "id": "recipe:announcement",
+          "input": {
+            "message": "'Order ' + item.title + ', ' + fact(item, 'Total')",
+            "title": "'Big order'"
+          },
+          "systems": [
+            "input.post_to"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "monthly-report",
+    "name": "Monthly report",
+    "ready": "monthly_report",
+    "inputs": {
+      "to": "owner@example.org"
+    },
+    "when": {
+      "schedule": {
+        "every": "month",
+        "at": "09:00",
+        "day": 1
+      }
+    },
+    "do": [
+      {
+        "task": {
+          "id": "recipe:report",
+          "input": {
+            "period": "'last_month'"
+          }
+        }
+      },
+      {
+        "tell": {
+          "email": true,
+          "to": [
+            "input.to"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "someone-leaving",
+    "name": "When someone leaves",
+    "ready": "someone_leaving",
+    "when": {
+      "change": {
+        "watch": "person_leaving"
+      }
+    },
+    "do": [
+      {
+        "task": {
+          "id": "recipe:someone_leaving",
+          "input": {
+            "person": "item.email"
+          }
+        }
+      }
+    ]
+  }
+]
