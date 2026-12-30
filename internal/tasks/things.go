@@ -4,6 +4,7 @@
 package tasks
 
 import (
+	"crypto/sha256"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -56,6 +57,10 @@ type Things struct {
 
 	// inner are the steps of the first thing, for a sample.
 	inner []*System
+	// hides says something one of the things was given is hidden from the AI tool, and view stands for
+	// what it sees of all of them.
+	hides bool
+	view  [sha256.Size]byte
 }
 
 // Thing is the line of the index about one thing.
