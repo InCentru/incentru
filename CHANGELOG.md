@@ -58,6 +58,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   and `total` keep a hidden value apart from one the tool can read, and `sort` puts the hidden ones last and says so. A step that
   runs for each thing never says that a hidden one is the same as one the tool can read. When they could be the same, the one with
   the hidden value is left for you. When you run the task yourself, nothing changes.
+- **A step that runs for each thing no longer skips one whose text is put together later.** When a text or a formula used the
+  thing in hand and also the result of an earlier step that had not run yet, such as the id of a new account, two things could
+  be taken for the same and only the first was done. Now each of them is done, also when the values are used in a block or a
+  list step inside.
 - **An AI tool sees the warnings of a list step** in the answer to a job it wrote.
 - **A `lookup` no longer takes things for missing when a fact about them is not known.** A `filter` leaves out an account when, for
   example, the directory doesn't say if it is turned off. A `lookup` in that list could then miss it, and a later step could remove it.
