@@ -35,7 +35,10 @@
     // The thing each step of the block gets, which a new outcome of a comparison does not have yet.
     const item = where.outcome ? itemOfList(e, { step: where.outcome.of, list: where.outcome.list }) : where.block ? itemOf(e.task, e.draft, spot(e.task, where.block)?.step.each?.steps?.[0]?.key || where.block) || e.draft?.steps[where.block]?.item : where.after ? itemOf(e.task, e.draft, where.after) : undefined;
     let key = "";
-    e.change((task) => (key = addRun(task, form, e.forms, where, item)));
+    e.change((task) => {
+      key = addRun(task, form, e.forms, where, item);
+      e.suggest(task, form);
+    });
     const first = form.inputs.find((i) => i.required && !e.stepOf(key)?.input?.[i.key]) || form.inputs.find((i) => i.required);
     show(key, first ? "input." + first.key : "run");
   }

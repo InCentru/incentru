@@ -471,7 +471,8 @@ func (e *Engine) readTables(ctx context.Context, p *Plan, d Def, searcher *index
 		kept, err := e.readTable(ctx, p, d, t, searcher)
 		if l := p.req.look; l != nil && ctx.Err() == nil {
 			if err != nil {
-				l.went(why(err))
+				l.out.Unread[t.Key] = why(err)
+				l.went(l.out.Unread[t.Key])
 				continue
 			}
 			l.out.Counts[t.Key] = map[string]int{"": kept.Count}

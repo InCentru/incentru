@@ -235,6 +235,27 @@ func TestReportListsGiveCountsAsNumbers(t *testing.T) {
 	}
 }
 
+func TestReportsKeepSignUpSignsFromTheAITool(t *testing.T) {
+	for _, level := range []string{masking.Masked, masking.Real} {
+		s := &server{cfg: Config{Masking: masking.Settings{Level: level}, Rows: 20, Registry: connector.NewRegistry()}, table: masking.NewTable()}
+		var taint *readInfo
+		page := s.pageResult(&tasks.Report{Sections: []*tasks.Section{{Conn: "site",
+			Figures: []*tasks.Figure{{Label: "Signs", Value: masking.PromotionalWord, Signs: true}},
+			Lists: []*tasks.List{{Label: "Accounts", Columns: []string{"Name", "Signs"}, Fields: []string{"name", ""}, Signs: []bool{false, true},
+				Rows: [][]string{{"promo2207", masking.PromotionalWord}, {"lee", ""}}}}}}},
+			[]local.Connection{{ID: "c1", Name: "site"}}, &taint)
+		section := page["sections"].([]map[string]any)[0]
+		if text := compactJSON(section); strings.Contains(text, masking.PromotionalWord) {
+			t.Errorf("%s: the signs are sent: %s", level, text)
+		}
+		for _, row := range section["lists"].([]map[string]any)[0]["rows"].([]map[string]any) {
+			if row["signs"] != signsNotShown {
+				t.Errorf("%s: a row says whether it has signs: %v", level, row)
+			}
+		}
+	}
+}
+
 func TestReportListsHideEveryNameOfTheRowInItsText(t *testing.T) {
 	set := masking.Default("")
 	set.Exceptions = []masking.Exception{{Field: "subject", Rule: masking.Record}}

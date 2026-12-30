@@ -177,6 +177,14 @@ func TestSourceField(t *testing.T) {
 	}
 }
 
+func TestSignColumns(t *testing.T) {
+	spec := contract.Task{Steps: []contract.Step{{Key: "list", Show: &contract.StepShow{Rows: "out.items",
+		Columns: []contract.ShowColumn{{Label: "Login", Value: "row.login"}, {Label: "Signs", Value: "signs(row.login).join(', ')"}}}}}}
+	if got := signColumns(spec, "list"); !slices.Equal(got, []bool{false, true}) {
+		t.Errorf("sign columns: %v", got)
+	}
+}
+
 func TestSourceFieldsFollowTheColumns(t *testing.T) {
 	spec := contract.Task{Steps: []contract.Step{{Key: "plain"}, {Key: "top", Show: &contract.StepShow{Rows: "out.top",
 		Columns: []contract.ShowColumn{{Label: "Product", Value: "row.product"}, {Label: "Share", Value: "row.quantity / out.total"}, {Label: "Sold", Value: "row.quantity"}}}}}}

@@ -6,6 +6,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 - **A block inside a block can go through a list made from a table.** Each thing of the outer block failed its check with "The task
   changed since it was planned."
+- **A connector's task can show the signs of a spam sign-up in its table.** The new function
+  [`signs`](docs/connector-language.md#signs-of-a-spam-sign-up) (language 27) says when a login has a promotional word, and can
+  compare it with the display name. It never says which word it found, and your AI tool does not get the column.
 - **A slow local model no longer holds up a task.** It reads what a connection's fields hold in the background, after the
   task has answered, and has as long as for a summary (`--timeout`, 60 seconds by default) instead of 10 seconds.
 - **New look for starting from a script and for comparing with it.** The script stands with its line numbers beside what
@@ -39,6 +42,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   lists are there too. A value can be put together from pieces, with examples from your own list. Add, move and take out steps with
   the mouse or the keyboard, and undo. What can't run is said beside its part before you save. See
   [Making your own](docs/tasks.md#making-your-own).
+- **A new task starts quietly.** What you have not filled in yet is told once you leave that part, or press **Check now** or
+  **Save**; a value that can't be used is told at once. The task is named after its first step until you give it a name. The
+  search for a step puts what has your words in its name first. Lists have shorter names, and one that can't be read
+  says why.
 - **Say in words what a task should do differently.** Your AI tool gets the task without the people in it and sends it back changed.
   You see everything it changed before you keep it, and nothing runs until you do.
 - **A request for approval keeps its words whole.** A hidden value such as "top" no longer cuts into "laptop": only the values put
