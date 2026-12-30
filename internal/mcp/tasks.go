@@ -713,7 +713,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 					}
 					if len(st.Items) == 0 {
 						for _, m := range tasks.LaterMsgs(sys, st) {
-							c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
+							c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English()), System: sys.Conn})
 						}
 						for _, m := range plan.Details(sys) {
 							c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
@@ -723,11 +723,12 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 						if it.Idle() {
 							continue
 						}
+						step := approval.Preview{Summary: s.table.HideKnown(st.Title)}
 						if it.Preview != nil {
-							c.Steps = append(c.Steps, s.hidden(*it.Preview))
-						} else {
-							c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(st.Title)})
+							step = s.hidden(*it.Preview)
 						}
+						step.System = sys.Conn
+						c.Steps = append(c.Steps, step)
 					}
 				}
 			}

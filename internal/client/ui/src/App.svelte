@@ -101,6 +101,7 @@
   main.setup{padding-top:var(--gap)}
   .skip{position:absolute;left:12px;top:-80px;z-index:30;padding:8px 12px;border-radius:var(--r);background:var(--ac);color:var(--acx);font-weight:500;text-decoration:none}
   .skip:focus{top:12px}
-  @media (max-width:640px){main{padding-bottom:84px}}
-  :global(body.phone) main{padding-bottom:28px}
+  /* --under is how much of the window the menu at the bottom takes. */
+  @media (max-width:640px){main{--under:56px;padding-bottom:84px}}
+  :global(body.phone) main{--under:0px;padding-bottom:28px}
 </style>

@@ -68,6 +68,27 @@ const stopped = () => change("stopped", {
   })),
 });
 
+/** leaving is a task with n steps, one that cannot be taken back and one whose values now are not known. */
+const leaving = (n) => {
+  const kinds = [
+    ["Turn off ", "'s account", "staff-directory", "Account", "turned on", "turned off", "yes", "Turn the account on again."],
+    ["Remove ", " from Platform", "staff-directory", "Platform", "member", "not a member", "yes", "Add them to the group again."],
+    ["Sign out ", " everywhere", "device-management", "Sessions", "3 open", "none", "no", "They sign in again on each device."],
+    ["Give ", "'s laptop back to stock", "device-management", "Owner", undefined, "nobody", "yes", "Give the laptop to them again."],
+    ["Close ", "'s sales account", "sales", "Status", "active", "closed", "yes", "Open the account again."],
+    ["Remove ", " from the support rota", "support-desk", "Rota", "Monday to Friday", "none", "", ""],
+  ];
+  const steps = Array.from({ length: n }, (_, i) => kinds[i % kinds.length]);
+  return change("steps-" + n, {
+    tool: "run_task", action: "", connection: "", task: "Someone is leaving", title: "Someone is leaving", names: ["Felix Novak"], name_parts: [{ text: "Felix Novak", seen: "[name 2]" }],
+    summary: n === 1 ? "Someone is leaving: 1 change in 1 system" : `Someone is leaving: ${n} changes in 4 systems`, preview: undefined, preview_ai: undefined, field: undefined, story: undefined,
+    steps: steps.map(([a, b, system, field, before, after, undo, undo_how]) => ({ summary: `${a}Felix Novak${b} (${system})`, does: `${a}Felix Novak${b}`, target: "Felix Novak", system, undo, undo_how, read_failed: before === undefined,
+      rows: [{ field: "Person", after: "Felix Novak" }, { field, before, has_before: before !== undefined, after }] })),
+    steps_ai: steps.map((k) => ({ target: "[name 2]", rows: [{ after: "[name 2]" }, { before_hidden: k[4] !== undefined, after: k[5] }] })),
+    step_parts: steps.map(([a, b]) => [{ text: a }, { text: "Felix Novak", seen: "[name 2]" }, { text: b }]),
+  });
+};
+
 /** ran are the last runs of a task, the newest last, one a day. */
 const ran = (...counts) => counts.map((n, i) => ({ at: ago((counts.length - i) * 1440), n: Math.max(n, 0), ...(n < 0 ? { state: "stopped", n: 212 } : {})}));
 /** listed are tasks with one run, fourteen and five hundred, one that never ran, one that stopped, and one with a long name. */
@@ -379,6 +400,7 @@ export function pages(at) {
     ["activity-sessions", "sessions"],
     ["approval", at.approval],
     ["approval-task", at["approval-task"]],
+    ...[1, 6, 20].map((n) => [`approval-steps-${n}`, "approvals/steps-" + n, (page) => waits(page, [leaving(n)])]),
     ["waiting-group", "approvals", async (p) => { await p.locator("nav a", { hasText: /requests|cereri/ }).first().click(); await p.waitForTimeout(600); }],
     ["waiting-ai", "approvals/a", async (p) => { await waits(p, [change("a"), stopped()]); await p.locator(".views button").nth(1).click(); }],
     ["waiting-stopped", "approvals/stopped", (p) => waits(p, [change("a"), stopped()])],

@@ -8,8 +8,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/approval"
@@ -104,21 +107,24 @@ func seenByAI(c approval.Change, d *client.ApprovalDetail) {
 	}
 }
 
+// knownText is s as the AI tool knows it, or true when it doesn't know it. filled is s with the
+// values in it: a value the AI tool met before is a placeholder in s, also inside a text that it
+// wrote itself.
+func knownText(s, filled string, sent func(string) (string, bool)) (string, bool) {
+	if onlyPlaceholders(s) {
+		return masking.ShowInvisible(s), false
+	}
+	for _, one := range []string{s, filled} {
+		if t, ok := sent(one); ok {
+			return masking.ShowInvisible(t), false
+		}
+	}
+	return "", true
+}
+
 func seenPreview(p, shown *approval.Preview, sent func(string) (string, bool)) client.ApprovalSeen {
 	var v client.ApprovalSeen
-	// text is s as the AI tool knows it. filled is s with the values in it: a value the AI tool met
-	// before is a placeholder in s, also inside a text that it wrote itself.
-	text := func(s, filled string) (string, bool) {
-		if onlyPlaceholders(s) {
-			return masking.ShowInvisible(s), false
-		}
-		for _, one := range []string{s, filled} {
-			if t, ok := sent(one); ok {
-				return masking.ShowInvisible(t), false
-			}
-		}
-		return "", true
-	}
+	text := func(s, filled string) (string, bool) { return knownText(s, filled, sent) }
 	if p.Target != "" {
 		v.Target, v.TargetHidden = text(p.Target, "")
 	}
@@ -147,6 +153,172 @@ func seenPreview(p, shown *approval.Preview, sent func(string) (string, bool)) c
 		v.Rows = append(v.Rows, row)
 	}
 	return v
+}
+
+// inParts cuts the sentences of d into words and values, each value next to what the AI tool knows
+// of it: what the change does, what each step does, why the AI tool asked, and the names. Without
+// real values to show there is nothing to put next to each other.
+func inParts(c approval.Change, d *client.ApprovalDetail, lang string, module func(connection string) func(string) string) {
+	if !d.ValuesKept {
+		return
+	}
+	cut := cutter{values: shortNames(c.Values), sent: sentTexts(c.Input)}
+	if p := c.Preview; p != nil {
+		d.SummaryParts = cut.sentence(p.SummaryMsg, p.Summary, p.Target, c.Connection, lang, module(c.Connection))
+	}
+	stopped := stoppedStep(c)
+	for i, p := range c.Steps {
+		if i == stopped {
+			continue
+		}
+		system := stepSystem(c, p)
+		m, text := p.DoesMsg, p.Does
+		if text == "" { // the system stands next to the step, not in its sentence
+			m, text = p.SummaryMsg, p.Summary
+			if m != nil && m.Key == "%s (%s)" && !m.Module && len(m.Args) == 2 && m.Args[1].Value == p.System {
+				m = &m.Args[0]
+			}
+			if p.System != "" {
+				text = strings.TrimSuffix(text, " ("+p.System+")")
+			}
+		}
+		parts := cut.sentence(m, text, p.Target, system, lang, module(system), given(p, text)...)
+		if parts == nil {
+			parts = []client.ApprovalPart{{Text: masking.ShowInvisible(text)}}
+		}
+		d.StepParts = append(d.StepParts, parts)
+	}
+	d.WhyParts = cut.sentence(nil, c.Why, "", "", lang, nil)
+	for _, name := range d.Names {
+		part := client.ApprovalPart{Text: name, Hidden: true}
+		for _, tok := range masking.Tokens(c.Input + "\n" + stepTexts(c)) {
+			if v, ok := cut.values[tok]; ok && fmt.Sprint(v) == name {
+				part.Seen, part.Hidden = tok, false
+				break
+			}
+		}
+		if t, ok := cut.sent(name); ok && part.Hidden {
+			part.Seen, part.Hidden = t, false
+		}
+		d.NameParts = append(d.NameParts, part)
+	}
+}
+
+// given are the values p sends that text, what p does, also says, as whole words. Shorter ones, such
+// as yes and no, may be words of the sentence itself.
+func given(p approval.Preview, text string) []string {
+	const shortest = 4
+	word := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+	var out []string
+	for _, r := range p.Rows {
+		before, after, ok := strings.Cut(text, r.After)
+		if r.HasBefore || !ok || utf8.RuneCountInString(r.After) < shortest {
+			continue
+		}
+		last, _ := utf8.DecodeLastRuneInString(before)
+		if next, _ := utf8.DecodeRuneInString(after); !word(last) && !word(next) {
+			out = append(out, r.After)
+		}
+	}
+	return out
+}
+
+// stepSystem is the connection step p of change c works in.
+func stepSystem(c approval.Change, p approval.Preview) string {
+	if p.System != "" {
+		return p.System
+	}
+	return c.Connection
+}
+
+// stepTexts are the sentences and targets of c's steps, a line for each.
+func stepTexts(c approval.Change) string {
+	var b strings.Builder
+	for _, p := range c.Steps {
+		b.WriteString(p.Summary + "\n" + p.Target + "\n")
+	}
+	return b.String()
+}
+
+// cutter cuts sentences that hold placeholders. values are the real values of the placeholders,
+// and sent finds a text among those the AI tool sent.
+type cutter struct {
+	values map[string]any
+	sent   func(string) (string, bool)
+}
+
+// mark stands on both sides of a value's number while a sentence is put together. No text that is
+// shown holds it.
+const mark = "\x00"
+
+// sentence is text in parts, or nil when it holds no value. m, its other form, tells its values from
+// its words; without one the values are its placeholders, target, who or what it is about, and more.
+// system is a name the AI tool knows.
+func (k cutter) sentence(m *i18n.Msg, text, target, system, lang string, module func(string) string, more ...string) []client.ApprovalPart {
+	var values []string
+	keep := func(s string) string {
+		s = strings.ReplaceAll(s, mark, "\uFFFD")
+		if strings.TrimSpace(s) == "" || s == system {
+			return s
+		}
+		values = append(values, s)
+		return mark + strconv.Itoa(len(values)-1) + mark
+	}
+	if m != nil {
+		text = markValues(*m, keep).In(lang, module)
+	} else {
+		text = strings.ReplaceAll(text, mark, "\uFFFD")
+		var pairs []string
+		for _, one := range slices.Concat([]string{target}, more, masking.Tokens(text)) {
+			if one != "" && strings.Contains(text, one) {
+				pairs = append(pairs, one, keep(one))
+			}
+		}
+		text = strings.NewReplacer(pairs...).Replace(text)
+	}
+	if len(values) == 0 {
+		return nil
+	}
+	var out []client.ApprovalPart
+	for i, piece := range strings.Split(text, mark) {
+		if piece == "" {
+			continue
+		}
+		if i%2 == 0 {
+			out = append(out, client.ApprovalPart{Text: masking.ShowInvisible(piece)})
+			continue
+		}
+		n, err := strconv.Atoi(piece)
+		if err != nil || n >= len(values) {
+			return nil
+		}
+		filled, _, _ := reveal.Fill(values[n], k.values)
+		part := client.ApprovalPart{Text: masking.ShowInvisible(filled)}
+		part.Seen, part.Hidden = knownText(values[n], filled, k.sent)
+		if part.Seen == part.Text {
+			part.Seen = ""
+		}
+		out = append(out, part)
+	}
+	return out
+}
+
+// markValues is m with f applied to the values in it, and not to the words around them.
+func markValues(m i18n.Msg, f func(string) string) i18n.Msg {
+	switch {
+	case m.Plain():
+		return i18n.V(f(m.Value))
+	case m.Module && len(m.Holes) == 0:
+		return m
+	case m.Module:
+		return m.Map(f)
+	}
+	args := make([]i18n.Msg, len(m.Args))
+	for i, a := range m.Args {
+		args[i] = markValues(a, f)
+	}
+	m.Args = args
+	return m
 }
 
 // onlyWords reports whether m is made of incentru's own words alone. A module's text may be a
