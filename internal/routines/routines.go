@@ -32,6 +32,7 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/ready"
 	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/tasks"
@@ -505,9 +506,17 @@ func (e *Engine) Add(ctx context.Context, r contract.Routine, on bool) error {
 	})
 }
 
+// Ready is the set of ready-made tasks, with their routines: the one of the task engine.
+func (e *Engine) Ready() *ready.Set {
+	if e.cfg.Tasks == nil {
+		return ready.Bundled()
+	}
+	return e.cfg.Tasks.Ready()
+}
+
 // FromReady turns a ready-made routine on with the inputs: it becomes a routine of its own.
 func (e *Engine) FromReady(ctx context.Context, key string, inputs map[string]any) (contract.Routine, error) {
-	rr := contract.ReadyRoutineByKey(key)
+	rr := e.Ready().Routine(key)
 	if rr == nil {
 		return contract.Routine{}, fmt.Errorf("ready-made routine %q: %w", key, ErrNotFound)
 	}
@@ -743,7 +752,7 @@ func Check(r contract.Routine) error {
 			}
 		case d.Review != nil && d.Review.Filter != "" && !slices.Contains(access.Filters, d.Review.Filter):
 			return fmt.Errorf("%s: a review's filter is one of %s", where, strings.Join(access.Filters, ", "))
-		case d.Reports != nil && d.Reports.Report != "" && !contract.IsReport(strings.TrimPrefix(d.Reports.Report, tasks.PrefixRecipe)):
+		case d.Reports != nil && d.Reports.Report != "" && !isReport(d.Reports.Report):
 			return fmt.Errorf("%s: reports takes a ready-made report, such as recipe:report", where)
 		case d.List != nil && d.List.From != "found" && d.List.From != "index":
 			return fmt.Errorf("%s: a list is from found or from index", where)
@@ -752,6 +761,14 @@ func Check(r contract.Routine) error {
 		}
 	}
 	return nil
+}
+
+// isReport says the id can be that of a ready-made report. One that incentru does not ship is only
+// known when it runs.
+func isReport(id string) bool {
+	key, ok := strings.CutPrefix(id, tasks.PrefixRecipe)
+	set := ready.Bundled()
+	return ok && contract.IsWord(key) && !contract.BuiltIn(key) && (set.Task(key) == nil || set.IsReport(key))
 }
 
 func checkResult(before []contract.Do, d contract.DoResult) error {

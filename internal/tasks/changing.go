@@ -14,7 +14,7 @@ import (
 	"github.com/InCentru/incentru/internal/index"
 )
 
-// The groups someone who changes team leaves and joins, as the steps see them on input.person.
+// The groups someone who changes team leaves and joins, as the steps see them on the person's input.
 const (
 	oldGroups      = "old_groups"
 	oldAdminGroups = "old_admin_groups"
@@ -22,22 +22,26 @@ const (
 	newAdminGroups = "new_admin_groups"
 )
 
-// changing says the task moves someone to another team.
+// changing says the task moves someone to another team: it has an input for a person whose groups
+// theirs become like.
 func (d Def) changing() bool {
-	return d.ID == PrefixRecipe+contract.RecipeChanging || d.Joins == contract.RecipeChanging
+	_, _, ok := contract.Like(d.Inputs)
+	return ok
 }
 
-// checkTeams refuses a colleague nobody matches, and the person themselves as the colleague.
-func checkTeams(in map[string]any, s *index.Searcher) error {
-	if s == nil {
+// checkTeams refuses a colleague nobody matches, and the person themselves as the colleague, in a
+// task that moves someone to another team.
+func checkTeams(d Def, in map[string]any, s *index.Searcher) error {
+	who, like, ok := contract.Like(d.Inputs)
+	if !ok || s == nil {
 		return nil
 	}
-	colleague := personOf(in["colleague"], s)
+	colleague := personOf(in[like], s)
 	if colleague == nil {
-		return &InputError{"colleague", i18n.F("Nobody in your systems matches the colleague you gave.")}
+		return &InputError{like, i18n.F("Nobody in your systems matches the colleague you gave.")}
 	}
-	if colleague == personOf(in["person"], s) {
-		return &InputError{"colleague", i18n.F("Choose a colleague, not the person who changes team.")}
+	if colleague == personOf(in[who], s) {
+		return &InputError{like, i18n.F("Choose a colleague, not the person who changes team.")}
 	}
 	return nil
 }
@@ -45,9 +49,10 @@ func checkTeams(in map[string]any, s *index.Searcher) error {
 // compareTeams adds the groups the bound person leaves and joins to be in the same ones as the
 // bound colleague. left is why the system is left out already, or nil; compareTeams returns it, or
 // its own reason: a group is only left when it is certain that the colleague is not in it.
-func compareTeams(bound map[string]any, snap *index.Snapshot, conn string, left *i18n.Msg) *i18n.Msg {
-	person, _ := bound["person"].(map[string]any)
-	colleague, _ := bound["colleague"].(map[string]any)
+func compareTeams(inputs []contract.TaskInput, bound map[string]any, snap *index.Snapshot, conn string, left *i18n.Msg) *i18n.Msg {
+	who, like, _ := contract.Like(inputs)
+	person, _ := bound[who].(map[string]any)
+	colleague, _ := bound[like].(map[string]any)
 	if person == nil {
 		return left
 	}
@@ -104,19 +109,20 @@ func compareTeams(bound map[string]any, snap *index.Snapshot, conn string, left 
 	return nil
 }
 
-// teamSteps skips the steps with no group to change, and tells, on each group the person leaves,
+// teamSteps, in a task that moves someone to another team, skips the steps with no group to change, and tells, on each group the person leaves,
 // when nobody else is in it.
-func (s *System) teamSteps(snap *index.Snapshot) {
-	if s.LeftOut != nil || s.Off {
+func (s *System) teamSteps(d Def, snap *index.Snapshot) {
+	who, _, ok := contract.Like(d.Inputs)
+	if !ok || s.LeftOut != nil || s.Off {
 		return
 	}
-	person, _ := s.Bound["person"].(map[string]any)
+	person, _ := s.Bound[who].(map[string]any)
 	for _, st := range s.Steps {
 		cs, ok := specOf(s.Spec.Steps, st.Key)
 		if ok && cs.Each != "" && st.On && !st.Later && len(st.Items) == 0 {
 			st.Skipped = true
 		}
-		if !ok || !contract.ReadsInput(cs.Each, "person") ||
+		if !ok || !contract.ReadsInput(cs.Each, who) ||
 			!strings.Contains(cs.Each, oldGroups) && !strings.Contains(cs.Each, oldAdminGroups) {
 			continue
 		}

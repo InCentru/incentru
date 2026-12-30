@@ -24,7 +24,7 @@
     {#if look.task.description}<div><dt>{t("Description")}</dt><dd>{look.task.description}</dd></div>{/if}
     <div><dt>{t("Asks for")}</dt><dd>
       {#if look.questions.length}
-        <ul>{#each look.questions as q, i (i)}<li>{q.label}<span class="note">{#if q.lines}{" · "}{at(q.lines)}{/if}</span>{#if !q.required}<span class="note">{" · "}{t("optional")}</span>{/if}{#if q.preset}<span class="note">{" · "}{t("filled in beforehand with “{value}”", { value: q.preset })}</span>{/if}</li>{/each}</ul>
+        <ul>{#each look.questions as q, i (i)}<li>{q.label}{#if q.help}<span class="note">{" · "}{q.help}</span>{/if}<span class="note">{#if q.lines}{" · "}{at(q.lines)}{/if}</span>{#if !q.required}<span class="note">{" · "}{t("optional")}</span>{/if}{#if q.preset}<span class="note">{" · "}{t("filled in beforehand with “{value}”", { value: q.preset })}</span>{/if}</li>{/each}</ul>
       {:else}{t("Nothing")}{/if}
     </dd></div>
     {#if look.task.left_out?.length}
@@ -54,6 +54,22 @@
       {#if look.result?.length}<div><dt>{t("Its table")}</dt><dd>{look.result.join(", ")}</dd></div>{/if}
     </dl>
   {/if}
+  {#if look.whens?.length}
+    <section class="part">
+      <h3>{t("Routines it suggests")}</h3>
+      <p class="note">{t("None of them is on until you turn it on.")}</p>
+      {#each look.whens as w, i (i)}
+        <div class="table">
+          <div class="head"><strong>{w.name}</strong><span class="note">{w.when}</span></div>
+          {#if w.description}<p>{w.description}</p>{/if}
+          {#if w.if}<p>{t("Only if")}{" "}<code>{w.if}</code></p>{/if}
+          {#if w.systems?.length}<p>{t("Only on")}{" "}<code>{w.systems.join(", ")}</code></p>{/if}
+          {#if w.details.length}{@render details(w.details)}{/if}
+          {#if w.asks?.length}<p class="note">{t("Asks for: {things}", { things: w.asks.join(", ") })}</p>{/if}
+        </div>
+      {/each}
+    </section>
+  {/if}
 </div>
 
 {#snippet details(list: OwnTaskLookStep["details"])}
@@ -79,7 +95,7 @@
         <div class="head">
           <strong>{before}{n + 1}. {s.title}</strong>
           {#if s.lines}<span class="note">{at(s.lines)}</span>{/if}
-          <span class="note">{#if s.systems.length}{s.systems.join(", ")}{" · "}{/if}{s.changes ? t("Makes a change") : t("Only looks")}</span>
+          <span class="note">{#if s.every}{s.every}{" · "}{:else if s.systems.length}{s.systems.join(", ")}{" · "}{/if}{s.changes ? t("Makes a change") : t("Only looks")}</span>
         </div>
         {#if !s.known}<p class="note">{t("Its integration is not here, so this is the name the file gives.")}</p>{/if}
         {#if s.optional}<p class="note">{s.off ? t("Left out, unless you turn it on") : t("Can be left out")}</p>{/if}

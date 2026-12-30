@@ -10,45 +10,49 @@ import (
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/ready"
 )
 
 // PrefixJob starts the id of a job several systems have a task for, whatever their modules:
 // "job:<job>". A person chooses the systems it runs on.
 const PrefixJob = "job:"
 
-// jobDefs are the jobs at least two connections have a task for, each as one task on all of
-// them, in the order of contract.Jobs.
-func jobDefs(cs []Conn) []Def {
-	var out []Def
-	for _, job := range contract.Jobs() {
-		d := Def{ID: PrefixJob + job.Key, Title: job.Title, Description: job.Description, Family: job.Family, Every: true, Job: &job}
-		conns := map[string]bool{}
-		for _, c := range cs {
-			m := c.Module()
-			if m == nil {
-				continue
-			}
+// jobDefs are the words at least two connections have a task for, each as one task on all of them:
+// those incentru describes in their order, then the others. A word a ready-made task runs is not
+// there again.
+func jobDefs(set *ready.Set, cs []Conn) []Def {
+	var words, others []string
+	for _, w := range set.Words.Tasks {
+		words = append(words, w.Key)
+	}
+	for _, c := range cs {
+		if m := c.Module(); m != nil {
 			for _, t := range m.Tasks {
-				if len(t.Steps) == 0 || contract.JobOf(t) != job.Key || conns[c.Name] {
-					continue
-				}
-				if from, ok := contract.JobInputs(t, job); ok {
-					// A second task for the same job in a system stays a task of its own.
-					conns[c.Name] = true
-					part := Part{Conn: c, Task: t, From: from}
-					part.Inputs = withActionDefaults(t.Inputs, []Part{part})
-					d.Parts = append(d.Parts, part)
+				for _, w := range contract.WordsOf(t) {
+					if !slices.Contains(words, w) && !slices.Contains(others, w) && !contract.BuiltIn(w) {
+						others = append(others, w)
+					}
 				}
 			}
 		}
+	}
+	slices.Sort(others)
+	var out []Def
+	for _, w := range append(words, others...) {
+		if set.Covers(w) {
+			continue
+		}
+		d := wordDef(set.Words, w, nil, cs)
 		if len(d.Parts) < 2 {
 			continue
 		}
-		for _, in := range job.Inputs {
-			if in.Required || slices.ContainsFunc(d.Parts, func(p Part) bool { return p.takes(in.Key) }) {
-				d.Inputs = append(d.Inputs, in)
-			}
+		d.ID, d.Every, d.Job, d.Word = PrefixJob+w, true, d.Word, nil
+		if d.Job == nil {
+			d.Job = &contract.Word{Key: w, Title: d.Title, Description: d.Description, Family: d.Family, Inputs: d.Inputs}
 		}
+		d.Inputs = slices.DeleteFunc(d.Inputs, func(in contract.TaskInput) bool {
+			return !in.Required && !slices.ContainsFunc(d.Parts, func(p Part) bool { return p.From == nil || p.takes(in.Key) })
+		})
 		out = append(out, d)
 	}
 	return out
@@ -136,7 +140,7 @@ func PartOf(d Def, defs []Def) string {
 			job := contract.JobByKey(contract.JobOf(p.Task))
 			return !slices.ContainsFunc(r.Parts, func(q Part) bool {
 				return q.Conn.Name == p.Conn.Name &&
-					(q.Task.Key == p.Task.Key || job != nil && job.Recipe != "" && r.ID == PrefixRecipe+job.Recipe)
+					(q.Task.Key == p.Task.Key || job != nil && job.PartOf != "" && r.ID == PrefixRecipe+job.PartOf)
 			})
 		})
 		// The report on everything stands before those on one kind of system.

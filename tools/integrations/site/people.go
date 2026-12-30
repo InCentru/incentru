@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/ready"
 )
 
 // Job is something a person can get done: its name and a line about it.
@@ -132,11 +133,21 @@ func byArea(all []*Integration) []Area {
 func jobs(m *contract.Module) []Job {
 	var out []Job
 	for _, t := range m.Tasks {
-		if len(t.Steps) > 0 && t.Recipe == "" {
+		if len(t.Steps) > 0 && whole(t) == nil {
 			out = append(out, Job{t.Title, t.Description})
 		}
 	}
 	return out
+}
+
+// whole is the ready-made task for several systems the module's task is a part of, or nil.
+func whole(t contract.Task) *contract.Task {
+	for _, w := range contract.WordsOf(t) {
+		if r := contract.Recipe(w); r != nil {
+			return r
+		}
+	}
+	return nil
 }
 
 // shared are the tasks that work across several systems and have a part in this one: the name
@@ -144,10 +155,7 @@ func jobs(m *contract.Module) []Job {
 func shared(m *contract.Module) []Job {
 	var out []Job
 	for _, t := range m.Tasks {
-		if len(t.Steps) == 0 || contract.IsReport(t.Recipe) {
-			continue
-		}
-		if r := contract.Recipe(t.Recipe); r != nil {
+		if r := whole(t); len(t.Steps) > 0 && r != nil && r.Key != contract.RecipeReport {
 			out = append(out, Job{r.Title, t.Title})
 		}
 	}
@@ -158,7 +166,7 @@ func shared(m *contract.Module) []Job {
 func reports(m *contract.Module) []Report {
 	var out []Report
 	for _, t := range m.Tasks {
-		if len(t.Steps) == 0 || t.Recipe != contract.RecipeReport {
+		if len(t.Steps) == 0 || !slices.Contains(contract.WordsOf(t), contract.RecipeReport) {
 			continue
 		}
 		r := Report{Title: t.Title}
@@ -181,9 +189,10 @@ func reports(m *contract.Module) []Report {
 				show(c.Label)
 			}
 		}
-		for _, d := range contract.Recipes() {
-			if contract.IsReport(d.Key) && (len(d.Sections) == 0 || slices.Contains(d.Sections, contract.SectionFamily(t, m))) {
-				r.In = append(r.In, d.Title)
+		set := ready.Bundled()
+		for _, k := range set.Keys() {
+			if _, work, _ := set.Task(k).Word(); set.IsReport(k) && (len(work) == 0 || slices.Contains(work, contract.SectionFamily(t, m))) {
+				r.In = append(r.In, set.Title(k))
 			}
 		}
 		out = append(out, r)
@@ -201,7 +210,7 @@ func asks(m *contract.Module, name string) []Job {
 		case t.Request == "":
 		case len(t.Steps) == 0 && len(only) < 3:
 			only = append(only, Job{t.Title, request(t)})
-		case len(t.Steps) > 0 && t.Recipe == "" && len(also) < 2:
+		case len(t.Steps) > 0 && whole(t) == nil && len(also) < 2:
 			first, _, cut := strings.Cut(request(t), ". ")
 			if cut {
 				first += "."

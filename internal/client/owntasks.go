@@ -99,8 +99,22 @@ type OwnTaskLook struct {
 	Tables []OwnTaskTable `json:"tables,omitempty"`
 	Stops  []string       `json:"stops,omitempty"`
 	Result []string       `json:"result,omitempty"`
+	// Whens are the routines it suggests.
+	Whens []OwnTaskWhen `json:"whens,omitempty"`
 	// Problem says why it cannot be added as it is.
 	Problem string `json:"problem,omitempty"`
+}
+
+// OwnTaskWhen is a routine the task suggests. When says what starts it, and If, Systems and Details hold
+// the expressions of the file as they are.
+type OwnTaskWhen struct {
+	Name        string       `json:"name"`
+	Description string       `json:"description,omitempty"`
+	When        string       `json:"when"`
+	If          string       `json:"if,omitempty"`
+	Systems     []string     `json:"systems,omitempty"`
+	Details     []TaskDetail `json:"details"`
+	Asks        []string     `json:"asks,omitempty"`
 }
 
 // OwnTaskTable is a table the task reads. From says where, or is empty when the person gives its rows, and
@@ -127,6 +141,7 @@ type OwnTaskSystem struct {
 type OwnTaskQuestion struct {
 	Lines    string `json:"lines,omitempty"`
 	Label    string `json:"label"`
+	Help     string `json:"help,omitempty"`
 	Type     string `json:"type"`
 	Required bool   `json:"required,omitempty"`
 	// Preset is what the form is filled in with.
@@ -139,7 +154,9 @@ type OwnTaskStep struct {
 	Title string `json:"title"`
 	// Known says the title is the integration's own. Otherwise the integration is not here, and
 	// the title is the key the file gives.
-	Known    bool     `json:"known"`
+	Known bool `json:"known"`
+	// Every says, for a step that runs a word, that it runs on every system with a task for it.
+	Every    string   `json:"every,omitempty"`
 	Systems  []string `json:"systems"`
 	Changes  bool     `json:"changes"`
 	Optional bool     `json:"optional,omitempty"`

@@ -1,0 +1,60 @@
+{
+  "version": 2,
+  "name": "Monthly report",
+  "description": "Orders, tickets, the website and people for last month, compared with the month before.",
+  "inputs": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "period",
+      "default": "last_month"
+    }
+  ],
+  "steps": [
+    {
+      "key": "report",
+      "every": "report",
+      "input": {
+        "period": {
+          "ask": "period"
+        }
+      }
+    }
+  ],
+  "when": [
+    {
+      "key": "monthly_report",
+      "name": "Monthly report",
+      "description": "On the 1st of the month: last month's report by email, with a PDF attached, and people's details replaced.",
+      "on": {
+        "schedule": {
+          "every": "month",
+          "day": 1,
+          "at": "09:00"
+        }
+      },
+      "asks": [
+        {
+          "key": "to",
+          "label": "Send to",
+          "help": "Email addresses, separated by commas.",
+          "type": "emails",
+          "required": true
+        }
+      ],
+      "input": {
+        "period": "'last_month'"
+      },
+      "then": [
+        {
+          "tell": {
+            "email": true,
+            "to": [
+              "input.to"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

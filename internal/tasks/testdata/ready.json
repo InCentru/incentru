@@ -495,7 +495,7 @@
     "help": "A colleague from the new team. The person ends up in the same groups.",
     "type": "person",
     "required": true,
-    "admin_apart": true
+    "like": "person"
    }
   ],
   "parts": [

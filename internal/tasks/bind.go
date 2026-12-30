@@ -334,7 +334,7 @@ func bind(inputs []contract.TaskInput, checked map[string]any, c Conn, s *index.
 		var name string
 		if in.Type == index.KindPerson {
 			b, name = bindPerson(v, c, s, snap)
-			if in.AdminApart {
+			if in.Apart() {
 				apart(b)
 			}
 		} else {

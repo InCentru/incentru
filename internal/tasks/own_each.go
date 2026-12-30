@@ -419,6 +419,12 @@ func (e *Engine) fillAll(p *Plan, s *System, d Def, part Part, checked map[strin
 	if s.Each != nil {
 		return e.fillEach(p, s, d, part, checked, left, rows, searcher)
 	}
+	if err := checkTeams(d, checked, searcher); err != nil {
+		return err
+	}
+	if s.LeftOut == nil {
+		d.Inputs, checked, left, s.LeftOut = d.form(part, checked, left, e.cfg.Now())
+	}
 	s.fill(d, part, checked, left, searcher)
 	return nil
 }

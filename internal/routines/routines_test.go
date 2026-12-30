@@ -296,7 +296,7 @@ func TestABigOrderWaitsForAnOKThenPosts(t *testing.T) {
 		t.Fatalf("changed before the OK: %v", w.changes())
 	}
 	c, err := w.ap.Find(runs[0].ApprovalID)
-	if err != nil || c.Routine != "Big orders to Slack" || !c.Expires.After(now.Add(23*time.Hour)) {
+	if err != nil || c.Routine != "Post big orders to a channel" || !c.Expires.After(now.Add(23*time.Hour)) {
 		t.Fatalf("approval: %+v %v", c, err)
 	}
 	if p := c.Preview; p == nil || p.SummaryMsg == nil || p.SummaryMsg.In("ro", nil) == p.Summary ||
@@ -322,7 +322,7 @@ func TestABigOrderWaitsForAnOKThenPosts(t *testing.T) {
 	defer w.mu.Unlock()
 	marked := false
 	for _, en := range w.entries {
-		if en.Action == "post" && en.Routine == "Big orders to Slack" && en.RoutineRun == run.ID && en.Tool == activity.RoutineTool {
+		if en.Action == "post" && en.Routine == "Post big orders to a channel" && en.RoutineRun == run.ID && en.Tool == activity.RoutineTool {
 			marked = true
 		}
 	}

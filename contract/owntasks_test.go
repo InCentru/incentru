@@ -46,7 +46,7 @@ func TestOwnTaskSaysWhatBelongsThere(t *testing.T) {
 		{`{"name":"x","inputs":{"who":{"type":"text"}},"steps":[]}`, `inputs: this is an object and has to be a list`},
 		{step(`{"key":"a","where":[]}`), `. A step that works on a list is ` + listShape},
 		{step(`{"key":"a","list":"users"}`), `has to be an object. A step that works on a list is ` + listShape},
-		{`{"name":"x","inputs":[{"key":"who","title":"Who"}],"steps":[]}`, `input 1: unknown field "title": it can have key, label, type, required, default`},
+		{`{"name":"x","inputs":[{"key":"who","title":"Who"}],"steps":[]}`, `input 1: unknown field "title": it can have key, label, help, type, required, default`},
 		{`{"name":"x","inputs":[{"key":"file","label":"File","type":"csv"}],"steps":[]}`, `input 1: unknown type "csv": the types are text, long_text, number, `},
 		{`["steps"]`, `this is a list and has to be an object with version, name, `},
 	} {

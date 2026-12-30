@@ -133,16 +133,20 @@ func routineProblem(err error) error {
 	return client.Problemf(http.StatusBadRequest, "%s", err.Error())
 }
 
-// readyName is a routine's name in lang: a ready-made routine's own name is translated.
-func readyName(lang string, r contract.Routine) string {
-	if rr := contract.ReadyRoutineByKey(r.Ready); rr != nil && rr.Name == r.Name {
-		return i18n.T(lang, r.Name)
+// olderNames are names a ready-made routine may be saved under that are not the one it has.
+var olderNames = map[string]string{"big_orders": "Big orders to Slack"}
+
+// readyName is a routine's name in lang. One that has a ready-made routine's own name shows it as it
+// is now, translated.
+func readyName(lang string, e *routines.Engine, r contract.Routine) string {
+	if rr := e.Ready().Routine(r.Ready); rr != nil && (rr.Name == r.Name || olderNames[r.Ready] == r.Name) {
+		return i18n.T(lang, rr.Name)
 	}
 	return r.Name
 }
 
 func routineSummary(ctx context.Context, lang string, e *routines.Engine, it routines.Item) client.RoutineSummary {
-	s := client.RoutineSummary{ID: it.ID, Name: readyName(lang, it.Routine), Ready: it.Ready, On: it.On, Ask: it.Ask,
+	s := client.RoutineSummary{ID: it.ID, Name: readyName(lang, e, it.Routine), Ready: it.Ready, On: it.On, Ask: it.Ask,
 		When: routines.WhenWords(it.Routine).In(lang, nil), Last: e.LastWords(ctx, lang, it.Last), Next: it.Next,
 		File: it.File, Problem: it.Problem, Unseen: it.Unseen}
 	switch {
@@ -461,7 +465,7 @@ func readyRoutines(ctx context.Context, lang string, e *routines.Engine, te *tas
 		return nil, err
 	}
 	out := []client.ReadyRoutine{}
-	for _, rr := range contract.ReadyRoutines() {
+	for _, rr := range e.Ready().Routines() {
 		r := client.ReadyRoutine{Key: rr.Key, Name: i18n.T(lang, rr.Name), Description: i18n.T(lang, rr.Description), When: routines.Cadence(rr.Routine).In(lang, nil)}
 		if f := rr.Routine.When.Found; f != nil {
 			for _, topic := range f.Watches {

@@ -568,17 +568,8 @@
         },
         "family": {
           "type": "string",
-          "description": "The kind of work.",
-          "enum": [
-            "website",
-            "shop",
-            "people",
-            "files",
-            "helpdesk",
-            "messages",
-            "devices",
-            "reports"
-          ]
+          "description": "The kind of work: website, shop, people, files, helpdesk, messages, devices, reports, or a word of the integration's own (needs language 28).",
+          "pattern": "^[a-z][a-z0-9_]{1,40}$"
         },
         "recipe": {
           "type": "string",
@@ -631,11 +622,6 @@
           "description": "Only a recipe incentru ships has starts; a module's task leaves it out.",
           "maxLength": 0
         },
-        "sections": {
-          "type": "array",
-          "description": "Only the ready-made reports incentru ships have sections; a module's task leaves it out.",
-          "maxItems": 0
-        },
         "job": {
           "type": "string",
           "description": "The job the task does, which tasks of other modules do too: incentru shows them as one task and runs it on the systems the person chooses. The task declares the job's required inputs with the same key and type, and no other required input. Needs language 14.",
@@ -647,6 +633,17 @@
             "add_person",
             "change_groups"
           ]
+        },
+        "for": {
+          "type": "array",
+          "description": "Words that say what the task is for, such as announcement or book_room, for tasks that ask for every system with one. Any word is fine. The task declares its own inputs; those of a word incentru knows have to be among them. Not together with recipe or job. Needs language 28.",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,40}$"
+          },
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true
         },
         "fits": {
           "type": "array",
@@ -713,6 +710,10 @@
           "items": {
             "$ref": "#/$defs/Option"
           }
+        },
+        "like": {
+          "type": "string",
+          "description": "On a required input of type person: the key of another one. incentru compares the groups of the two people, and gives the steps old_groups, new_groups, old_admin_groups and new_admin_groups on the other one. Needs language 28."
         },
         "admin_apart": {
           "type": "boolean",
@@ -2207,36 +2208,8 @@
         },
         "topic": {
           "type": "string",
-          "enum": [
-            "site_down",
-            "site_expiring",
-            "dns_changed",
-            "broken_links",
-            "orders_not_shipped",
-            "paid_order",
-            "low_stock",
-            "new_admin",
-            "public_files",
-            "person_leaving",
-            "person_joining",
-            "left_with_access",
-            "backup_old",
-            "no_two_step",
-            "unused_accounts",
-            "sign_in_expiring",
-            "storage_full",
-            "tickets_waiting",
-            "unhappy_customers",
-            "runs_failing",
-            "security_alerts",
-            "stale_changes",
-            "warranty_ending",
-            "audit_due",
-            "unused_licences",
-            "incidents_open",
-            "alerts_firing"
-          ],
-          "description": "What the watch is about; ready-made routines pick watches by topic."
+          "pattern": "^[a-z][a-z0-9_]{1,40}$",
+          "description": "What the watch is about, such as site_down or paid_order, or a word of the integration's own (needs language 28). Ready-made routines pick watches by topic."
         },
         "read": {
           "$ref": "#/$defs/WatchRead"

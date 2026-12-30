@@ -839,7 +839,7 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 			if p.Task == tasks.PrefixRecipe+contract.RecipeAdmins {
 				m["left_out"] = "this system does not say who is an administrator"
 			}
-			if sys.Spec.Recipe == contract.RecipeChanging {
+			if _, _, like := contract.Like(sys.Spec.Inputs); like || sys.Spec.Recipe == contract.RecipeChanging {
 				m["left_out"] = "not run here: one of the two people has no working account in this system, or incentru cannot tell for certain which groups to change"
 			}
 		}
