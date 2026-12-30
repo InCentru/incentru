@@ -45,6 +45,9 @@ type Script struct {
 	Reads                    string
 	Original                 []byte `json:",omitempty"`
 	Ask                      bool
+	// Words are set for a task handed over to be changed, whose file Text is: what it should do
+	// otherwise. Own is the id of the person's own task it is, when it is saved.
+	Words, Own string `json:",omitempty"`
 }
 
 type Mark struct {

@@ -105,7 +105,7 @@ func checkOwnEach(s OwnStep, before map[string]OwnStep) error {
 	case s.Action == "":
 		return errors.New("only a step that runs a single action goes through a list")
 	case !ok:
-		return fmt.Errorf("each: %q is not an earlier step", s.Each.Step)
+		return fmt.Errorf("each: %w", NotEarlierError(s.Each.Step))
 	case src.Action == "":
 		return errors.New("each: only a step that runs a single action gives a list to later steps")
 	case src.Each != nil:

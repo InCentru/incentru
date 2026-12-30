@@ -71,8 +71,8 @@ jobs:
           unformatted="$(gofmt -l .)"
           if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
       - run: go vet ./...
-      - name: Test without cgo, as the agent is built
-        run: CGO_ENABLED=0 go test ./...
+      - name: Test without cgo and with -trimpath, as the agent is built
+        run: CGO_ENABLED=0 go test -trimpath ./...
       - name: Test the update keys of a release build
         run: go test -tags release ./internal/update/ ./tools/release/
       - name: Test what root does in the service's folder
