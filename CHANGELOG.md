@@ -4,6 +4,19 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A task can run on every system that can do the job.** In a task's file, a step with `every` and a word, such as `announcement`,
+  runs in each of your systems that has a task for it, also in one you connect later. The file can also explain a question
+  (`help`) and suggest routines (`when`), which stay off until you turn them on. See
+  [Every system that can](docs/tasks.md#every-system-that-can).
+- **See the file of a ready-made task.** `incentru tasks file recipe:announcement` prints it, to read or to start your own task from.
+  It prints the files of your own tasks too.
+- **Connectors can name what their tasks are for in words of their own** (language 28). Tasks of different systems with the same word
+  are shown as one, and a watch can have a topic of its own. See [Words](docs/connector-contract.md#words).
+- **"When someone leaves" prepares the task again.** The routine noticed the person but did not find their accounts, so nothing
+  waited for your OK.
+- **"Big orders to Slack" is now called "Post big orders to a channel"**, because it posts to any messaging connection. One you turned
+  on keeps its name.
+- **A step that runs "Someone changes team" refuses the person as their own colleague**, as the task itself does.
 - **See what each AI session did, step by step.** Activity, By AI tools, has one row for each session and day: what it was for, in the
   AI's own words, and what came of it. The session opens on its steps: what the AI tool looked up and how many it found, what was
   refused and why, what it asked to change, who said yes, what changed and what was taken back. The steps hold no real details

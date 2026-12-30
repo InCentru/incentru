@@ -38,6 +38,7 @@ contract](connector-contract.md) describes the rest of the file.
 | 25 | Language 24, plus `removes` and `turns_off` on [actions](connector-contract.md#actions): what kind of change an action makes. |
 | 26 | Language 25, plus `quiet` on [watches](connector-contract.md#watches): what a person reads when the watch finds nothing. |
 | 27 | Language 26, plus [`signs`](#signs-of-a-spam-sign-up) in a column of a task's table: possible signs of a spam sign-up. |
+| 28 | Language 27, plus [words](connector-contract.md#words): `for` on a task, `like` on a person input, and a `family` or a watch `topic` that incentru does not know. |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:
@@ -50,7 +51,7 @@ A module written in a newer language than the incentru that reads it is refused 
 it needs:
 
 ```text
-the module is written in declarative language 28, and this incentru reads declarative languages 1 to 27: update incentru to run it (this is incentru 0.5.0)
+the module is written in declarative language 29, and this incentru reads declarative languages 1 to 28: update incentru to run it (this is incentru 0.5.0)
 ```
 
 Write a module in the lowest language that has what it needs, so that older incentru releases can
