@@ -520,6 +520,12 @@ func (o *nodeOps) PreviewTask(ctx context.Context, id string, req client.TaskReq
 	if req.Pick != nil && (req.Pick.First > 0 || req.Pick.FailedLast || len(req.Pick.IDs) > 0) {
 		in.Pick = &tasks.Choice{First: req.Pick.First, FailedLast: req.Pick.FailedLast, IDs: req.Pick.IDs}
 	}
+	return o.checkTask(ctx, e, id, in)
+}
+
+// checkTask works out what the task would change. A task that goes through a list can take long, and is
+// asked about again until its check is done.
+func (o *nodeOps) checkTask(ctx context.Context, e *tasks.Engine, id string, in tasks.Request) (client.TaskPlan, error) {
 	if d, err := e.Def(ctx, id); err == nil && d.HasBlock() {
 		return o.startCheck(ctx, e, id, in)
 	}
@@ -587,6 +593,7 @@ func (o *nodeOps) planView(ctx context.Context, p *tasks.Plan) client.TaskPlan {
 	}
 	if p.Brake != nil {
 		v.Brake = p.Brake.Msg.In(lang, o.wordsOf(lang, p))
+		v.Over = &client.BrakeOver{OwnStop: p.Brake.Rule, N: p.Brake.N}
 	}
 	v.Cut, v.NotKnown = o.noteViews(ctx, p, p.Cuts()), o.noteViews(ctx, p, p.NotKnown())
 	v.Results = o.shownViews(ctx, p)

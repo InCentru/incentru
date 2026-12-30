@@ -50,10 +50,18 @@ type ApprovalWritten struct {
 	Saved string `json:"saved,omitempty"`
 }
 
+// OwnTaskOver is a task that a newer version can take the place of.
+type OwnTaskOver struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 // OwnTask is a task a person made.
 type OwnTask struct {
 	ID   string           `json:"id"`
 	Task contract.OwnTask `json:"task"`
+	// Over is the person's own task that a task an AI tool wrote is a newer version of.
+	Over *OwnTaskOver `json:"over,omitempty"`
 	// Forms are the ids of the forms of what each step runs, for GET /api/tasks/{id}, which
 	// is not found for a step that cannot run here.
 	Forms []string `json:"forms"`

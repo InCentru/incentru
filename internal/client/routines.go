@@ -111,10 +111,12 @@ type RoutineRun struct {
 	State      string           `json:"state"`
 	StateWords string           `json:"state_words"`
 	Found      []RoutineFinding `json:"found,omitempty"`
-	Did        []string         `json:"did,omitempty"`
-	TaskRun    string           `json:"task_run,omitempty"`
-	ApprovalID string           `json:"approval_id,omitempty"`
-	List       string           `json:"list,omitempty"`
+	// Quiet says what each check looked at without finding anything, when the headline doesn't.
+	Quiet      []string `json:"quiet,omitempty"`
+	Did        []string `json:"did,omitempty"`
+	TaskRun    string   `json:"task_run,omitempty"`
+	ApprovalID string   `json:"approval_id,omitempty"`
+	List       string   `json:"list,omitempty"`
 	// ListCopy is the copy of the list, which can save it in other formats and put the names back.
 	ListCopy string `json:"list_copy,omitempty"`
 	// Page is the report the run made, with people's details replaced; ReportCopy its copy, a
@@ -210,6 +212,7 @@ func (s *Server) routineRoutes(mux *http.ServeMux) {
 			return s.ops.SetSystemWatch(r.Context(), r.PathValue("name"), r.PathValue("key"), in.On)
 		}))
 	})
+	s.taskListRoutes(mux)
 	mux.HandleFunc("GET /api/routines", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() ([]RoutineSummary, error) { return s.ops.Routines(r.Context()) }))
 	})

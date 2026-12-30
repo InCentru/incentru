@@ -32,6 +32,8 @@ type Shape struct {
 	Fact *Fact
 	// Mine says incentru made the value: it says nothing a system holds.
 	Mine bool
+	// SumOf is what a sum adds up: the sum is whoever's those values are.
+	SumOf *Shape
 	// Given is what a column is called of a table whose rows a person gives, by its key and its label:
 	// nothing else says what it holds.
 	Given string
@@ -194,7 +196,9 @@ func listShape(l contract.OwnList, item, in *Shape) *Shape {
 		sums.Fields = map[string]*Shape{}
 	}
 	for _, f := range l.Add {
-		sum := *field(item, f)
+		of := field(item, f)
+		sum := *of
+		sum.SumOf = of
 		sum.Number, sum.Items, sum.Fields, sum.Open, sum.Fact = true, nil, nil, false, nil
 		sums.Fields[lastOf(f)] = &sum
 	}

@@ -28,6 +28,11 @@ func misplaced(b []byte) error {
 // one is what one thing of these lists is called.
 var one = map[string]string{"steps": "step", "inputs": "input", "if": "condition", "where": "condition", "stop_if": "rule", "columns": "column", "tables": "table"}
 
+// listShape is a step that works on a list, and listWords what is often put on the step instead.
+const listShape = `{"key":"some","list":{"step":"find","list":"users","do":"filter","where":[{"field":"title","is":"is","value":"Sales"}]}}`
+
+var listWords = []string{"do", "where", "filter", "by", "fields"}
+
 func misplacedIn(v any, t reflect.Type, where string) error {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
@@ -50,6 +55,9 @@ func misplacedIn(v any, t reflect.Type, where string) error {
 		}
 		m, ok := v.(map[string]any)
 		if !ok {
+			if t == reflect.TypeFor[OwnList]() {
+				return wrong("an object. A step that works on a list is " + listShape)
+			}
 			if t == reflect.TypeFor[OwnValue]() {
 				return wrong(`an object: {"always": the value as it is}, or one with ` + strings.Join(names[1:], ", "))
 			}
@@ -58,7 +66,11 @@ func misplacedIn(v any, t reflect.Type, where string) error {
 		for _, k := range ownKeys(m) {
 			i := slices.IndexFunc(fields, func(f field) bool { return strings.EqualFold(f.name, k) })
 			if i < 0 {
-				return fmt.Errorf("%sunknown field %q: it can have %s", where, k, strings.Join(names, ", "))
+				hint := ""
+				if t == reflect.TypeFor[OwnStep]() && slices.Contains(listWords, k) {
+					hint = ". A step that works on a list is " + listShape
+				}
+				return fmt.Errorf("%sunknown field %q: it can have %s%s", where, k, strings.Join(names, ", "), hint)
 			}
 			if err := misplacedIn(m[k], fields[i].is, within(where, k, m[k])); err != nil {
 				return err

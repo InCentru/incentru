@@ -59,23 +59,38 @@ work, make it stricter for a moment:
 1. Open **Turn off unused accounts** in **Tasks** and choose **Change this task**. In the second
    step, change **180** to **5** and choose **Save**.
 2. Choose **Next: check the changes**. At the top is each account it would turn off, such as Mei
-   Chen's. Below is the whole list it looked through. Nothing has changed yet.
+   Chen's, with a tick: untick one to leave it on. Below is the whole list it looked through. Nothing has changed yet.
 3. Choose **Make the change**.
 4. Choose **Undo the change**, read what will be put back, and choose **Undo them**. The accounts
    are on again.
 5. Change **5** back to **180** the same way.
 
+## Compare it with the script
+
+Let the script run a few more times and see whether the task would have done the same. In a terminal:
+
+1. Run `incentru tasks beside before own:<task>`, with the task's id from `incentru tasks list`. incentru reads what the task
+   would change, and changes nothing.
+2. Run the script as always.
+3. Run `incentru tasks beside after own:<task>`. It lists what only one of the two did and what they did differently.
+
+When they agree a few times in a row, the task can take over. See
+[Try it beside the script](../tasks.md#try-it-beside-the-script), also for a script that writes a file.
+
 ## Run it every morning
 
-1. Go to **Tasks → Runs by itself**, choose **New routine** and give it a name.
+1. Go to **Tasks**, choose **New task**, then **A routine that runs by itself**, and give it a name.
 2. Under **When**, keep **On a schedule** and **Every day**, and set a time, such as 08:00.
 3. Under **Do**, choose **Run a task**, then **Turn off unused accounts**.
-4. Leave **Ask me first** on and choose **Save and turn on**.
+4. Under **When it is too much**, keep the suggested number or write your own. Over it, the task changes nothing and asks you.
+5. Leave **Ask me first** on and choose **Save and turn on**.
 
 When the routine finds accounts to turn off, it changes nothing until you say so: open **Waiting for
 you**, read the list and approve it. See
 [Asking first, and locks](../routines.md#asking-first-and-locks) for what happens when the list has
 changed by then, or when nobody answers.
+
+Then turn off the script where it runs, such as in Task Scheduler or cron, so that the two don't both make the changes.
 
 ## More examples
 

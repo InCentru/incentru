@@ -12,6 +12,7 @@
   import { ApiError, get } from "../lib/api";
   import { decide, forWhom, minutesLeft, sentence, timeLeft, who, type Approval, type ApprovalDetail } from "../lib/approvals";
   import { locale, t, tn } from "../lib/i18n";
+  import { stoppedWords } from "../lib/brake";
   import { to } from "../lib/router";
   import { approvalsOnly } from "../lib/target.svelte";
   import { names, when } from "../lib/when";
@@ -84,6 +85,7 @@
   const mayRefuse = $derived(open && (!d?.not_yours || !!d?.may_refuse));
   const tool = $derived(d ? toolName(d.ai_tool_name || d.ai_tool) : "");
   const both = $derived(!!d && !d.routine && d.values_kept && !!(d.preview_ai || d.steps_ai?.length));
+  const overNow = $derived(d?.stopped ? d.runs?.[0]?.stopped : undefined);
   const count = $derived(d?.steps?.length || 1);
 
   let clock: ReturnType<typeof setInterval>;
@@ -209,11 +211,13 @@
   <article class="ask" class:bare aria-label={bare ? sentence(c) : undefined} aria-labelledby={bare ? undefined : `${field}-title`}>
     <header>
       <p class="sub">{line}</p>
-      {#if !bare}<h2 id={`${field}-title`} class="key" tabindex="-1">{c.stopped || sentence(c)}</h2>{/if}
+      {#if !bare}<h2 id={`${field}-title`} class="key" tabindex="-1">{overNow && c.runs!.length > 1 ? stoppedWords(overNow, c.runs!.slice(1)) : c.stopped || sentence(c)}</h2>{/if}
       {#if forWhom(c)}<p class="whom">{forWhom(c)}</p>{/if}
       {#if c.stopped && c.title}<p class="whom">{c.title}</p>{/if}
       {#if c.why}<p class="why"><span class="quiet">{c.routine ? t("Why the routine asked") : t("Why your AI tool asked")}:</span> {c.why}</p>{/if}
     </header>
+
+    {#if c.stopped && mayRefuse && !bare}<AskStopped of={c} {may} {busy} onanswer={choose} onread={() => void onanswer?.()} />{/if}
 
     {#if c.written}
       <section class="part">
@@ -272,7 +276,7 @@
         <p class="outcome" tabindex="-1" aria-live="polite" bind:this={sentenceNow}>{outcome}</p>
         {#if refused}<ErrorBox text={refused} />{/if}
         {#if mayRefuse}
-          {#if c.stopped}<AskStopped of={c} {may} {busy} onanswer={choose} onread={() => void onanswer?.()} />
+          {#if c.stopped}<!-- Its answers are above, beside the chart. -->
           {:else if telling}
             <div class="tell">
               <label for={`${field}-words`}>{t("Tell your AI tool something")}</label>

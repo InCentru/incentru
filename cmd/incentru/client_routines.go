@@ -187,6 +187,7 @@ func routineRun(ctx context.Context, lang string, e *routines.Engine, r *routine
 		}
 		out.Reports = append(out.Reports, v)
 	}
+	out.Quiet = e.QuietLines(ctx, lang, r)
 	for _, d := range r.Did {
 		out.Did = append(out.Did, d.In(lang, nil))
 	}
@@ -430,17 +431,22 @@ func (o *nodeOps) ReadyRoutines(ctx context.Context) ([]client.ReadyRoutine, err
 	if err != nil {
 		return nil, err
 	}
-	return readyRoutines(ctx, i18n.From(ctx), e, te, func(it routines.Item) bool { return o.mine(ctx, it.Owner) })
+	seen, err := o.seen(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return readyRoutines(ctx, i18n.From(ctx), e, te, demoNames(seen.data), func(it routines.Item) bool { return o.mine(ctx, it.Owner) })
 }
 
 // readyRoutines are the ready-made routines, each with whether the person's systems offer
-// what it needs and whether one that is theirs, by mine, is on.
-func readyRoutines(ctx context.Context, lang string, e *routines.Engine, te *tasks.Engine, mine func(routines.Item) bool) ([]client.ReadyRoutine, error) {
+// what it needs, which of its checks work with them, leaving out the systems called invented,
+// and whether one that is theirs, by mine, is on.
+func readyRoutines(ctx context.Context, lang string, e *routines.Engine, te *tasks.Engine, invented []string, mine func(routines.Item) bool) ([]client.ReadyRoutine, error) {
 	have := map[string]bool{"accounts": e.HasAccounts(ctx), "systems": e.HasSystems(ctx)}
-	checks := e.EnabledChecks(ctx, lang)
-	for topic := range checks {
-		have[topic] = true
+	for _, w := range e.Watches(ctx) {
+		have[w.Topic] = true
 	}
+	checks := e.EnabledChecks(ctx, lang, invented)
 	defs, err := te.List(ctx)
 	if err != nil {
 		return nil, err

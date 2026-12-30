@@ -58,6 +58,8 @@ type Given struct {
 	Conn  string `json:"conn,omitempty"`
 	// Query is the grammar of the detail (contract.WordQuery), when it has one of its own.
 	Query string `json:"query,omitempty"`
+	// Person says the detail takes a person.
+	Person bool `json:"person,omitempty"`
 }
 
 // Details says, for a stage that is worked out when it runs, where each of its details comes
@@ -168,6 +170,7 @@ func (e *Engine) ownDef(ctx context.Context, d Def, t contract.OwnTask, cs []Con
 		return d
 	}
 	b := ownBuild{e: e, t: t, cs: cs, asks: map[string]contract.TaskInput{}, askConns: map[string][]string{}, known: map[string]known{}}
+	b.t.Inputs = slices.Clone(t.Inputs) // ask gives a text the type of its detail, and the task stays as it was written
 	t.Walk(func(s contract.OwnStep, _ int) {
 		for _, v := range s.Input {
 			b.uses = append(b.uses, v.Ask)
@@ -450,8 +453,18 @@ func givenOnly(inputs []contract.TaskInput, given map[string]any) []contract.Tas
 func (b *ownBuild) ask(key string, in contract.TaskInput, conns []string) *i18n.Msg {
 	i := slices.IndexFunc(b.t.Inputs, func(x contract.OwnInput) bool { return x.Key == key })
 	own := b.t.Inputs[i]
+	if own.Type != in.Type && own.Type == "text" && contract.IsIndexKind(in.Type) && (b.asks[key].Key == "" || b.asks[key].Type == in.Type) {
+		b.t.Inputs[i].Type = in.Type
+		own = b.t.Inputs[i]
+	}
 	if own.Type != in.Type {
-		return note(i18n.F("%s does not ask for what %s takes.", i18n.V(own.Label), i18n.M(in.Label)))
+		if b.asks[key].Key != "" {
+			return note(i18n.F("%s already fills in something of another kind: ask for %s with an input of its own.", i18n.V(own.Label), i18n.M(in.Label)))
+		}
+		if contract.IsIndexKind(in.Type) {
+			return note(i18n.F("%s does not ask for what %s takes: give it the type text.", i18n.V(own.Label), i18n.M(in.Label)))
+		}
+		return note(i18n.F("%s does not ask for what %s takes: give it the type %s.", i18n.V(own.Label), i18n.M(in.Label), i18n.V(in.Type)))
 	}
 	if in.Field == "" && in.Type != index.KindPerson && contract.IsIndexKind(in.Type) {
 		in.Field = "id" // what a task of a system takes of a thing
@@ -460,8 +473,8 @@ func (b *ownBuild) ask(key string, in contract.TaskInput, conns []string) *i18n.
 	if !again {
 		first = in
 		first.Key, first.Label, first.Required, first.More, first.AdminApart = key, own.Label, own.Required, false, false
-		if own.Default != nil {
-			first.Default = own.Default
+		if own.Default != nil || own.Required {
+			first.Default = own.Default // a required answer is never the action's default: it could mean everything
 		}
 		b.askConns[key] = conns
 	} else if first.Many != in.Many || !slices.Equal(first.Kinds, in.Kinds) || !slices.Equal(optionValues(first.Options), optionValues(in.Options)) ||
@@ -637,21 +650,17 @@ func (e *Engine) planStages(ctx context.Context, p *Plan, d Def, stages []Stage,
 		}
 		var here []*System
 		for _, part := range st.Def.Parts {
-			s := &System{Conn: part.Conn.Name, ConnID: part.Conn.ID, Connector: part.Conn.Connector, Action: st.Def.Action, conn: part.Conn,
-				Stage: st.Key, StageOf: st.Def.ID, StageTitle: st.Def.Title, StageOptional: st.Optional, Off: off, after: changed[part.Conn.ID], Whole: st.Whole}
-			for _, k := range []string{s.Conn, s.name()} {
-				if on, ok := p.req.Systems[k]; ok && !on {
-					s.Off = true
-				}
-			}
-			s.Given, s.If, s.Facts = given(st, d, p.scopeOf(done).step), st.If, st.facts
-			if st.Each != nil {
-				src := done[st.Each.Step]
-				s.Each = &EachOf{OwnEach: *st.Each, Title: src.Spec.Title, Conn: src.Conn}
-			}
+			s := p.stageSystem(d, st, part, done, changed, off)
 			p.Systems = append(p.Systems, s)
 			if err := e.planStage(ctx, p, s, st.Def, part, done, searcher, jobs); err != nil {
 				return err
+			}
+			if p.req.beside.asides() && s.LeftOut != nil && s.unmet && st.Def.Changes() {
+				aside := p.stageSystem(d, st, part, done, changed, off)
+				aside.If = nil
+				if err := e.planStage(ctx, p, aside, st.Def, part, done, searcher, jobs); err == nil {
+					s.Aside = aside
+				}
 			}
 			here = append(here, s)
 		}
@@ -670,6 +679,24 @@ func (e *Engine) planStages(ctx context.Context, p *Plan, d Def, stages []Stage,
 	return nil
 }
 
+// stageSystem is the stage on one of its connections, before anything of it is worked out. changed are
+// the connections a stage before it changes something on, and off says the person turned it off.
+func (p *Plan) stageSystem(d Def, st Stage, part Part, done map[string]*System, changed map[string]bool, off bool) *System {
+	s := &System{Conn: part.Conn.Name, ConnID: part.Conn.ID, Connector: part.Conn.Connector, Action: st.Def.Action, conn: part.Conn,
+		Stage: st.Key, StageOf: st.Def.ID, StageTitle: st.Def.Title, StageOptional: st.Optional, Off: off, after: changed[part.Conn.ID], Whole: st.Whole}
+	for _, k := range []string{s.Conn, s.name()} {
+		if on, ok := p.req.Systems[k]; ok && !on {
+			s.Off = true
+		}
+	}
+	s.Given, s.If, s.Facts = given(st, d, p.scopeOf(done).step), st.If, st.facts
+	if st.Each != nil {
+		src := done[st.Each.Step]
+		s.Each = &EachOf{OwnEach: *st.Each, Title: src.Spec.Title, Conn: src.Conn, People: st.takesPeople()}
+	}
+	return s
+}
+
 // given says where each detail of the stage comes from, in the order of its form.
 func given(st Stage, d Def, step func(key string) *System) []Given {
 	var out []Given
@@ -678,7 +705,7 @@ func given(st Stage, d Def, step func(key string) *System) []Given {
 		if !ok {
 			continue
 		}
-		g := Given{Key: in.Key, Label: in.Label, OwnValue: v}
+		g := Given{Key: in.Key, Label: in.Label, OwnValue: v, Person: in.Type == index.KindPerson}
 		if d.Version2() {
 			g.Query = queryOf(st.Def, in.Key)
 			if path := single(v); path != nil {

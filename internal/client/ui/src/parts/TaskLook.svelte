@@ -35,8 +35,40 @@
       </ul></dd></div>
     {/if}
   </dl>
+  {#if look.tables?.length}
+    <section class="part">
+      <h3>{t("Reads")}</h3>
+      {#each look.tables as x, i (i)}
+        <div class="table">
+          <div class="head"><strong>{x.label}</strong><span class="note">{x.from || t("You give its rows")}</span></div>
+          {#if x.details?.length}{@render details(x.details)}{/if}
+          {#if x.columns.length}<p class="note">{t("Columns: {columns}", { columns: x.columns.join(", ") })}</p>{/if}
+        </div>
+      {/each}
+    </section>
+  {/if}
   {@render steps(look.steps, sample?.steps, "")}
+  {#if look.stops?.length || look.result?.length}
+    <dl class="top">
+      {#if look.stops?.length}<div><dt>{t("Stops when")}</dt><dd><ul>{#each look.stops as x, i (i)}<li>{x}</li>{/each}</ul></dd></div>{/if}
+      {#if look.result?.length}<div><dt>{t("Its table")}</dt><dd>{look.result.join(", ")}</dd></div>{/if}
+    </dl>
+  {/if}
 </div>
+
+{#snippet details(list: OwnTaskLookStep["details"])}
+  <dl>
+    {#each list as d, i (i)}
+      <div><dt>{d.label}</dt><dd>
+        {#if d.kind === "always"}<span class="value">{d.says}</span>
+        {:else if d.kind === "ask"}{t("Your answer to “{question}”", { question: d.says })}
+        {:else if d.kind === "text"}<span class="value">{d.says}</span>
+        {:else if d.kind === "formula"}<code>{d.says}</code>
+        {:else}{d.says}{/if}
+      </dd></div>
+    {/each}
+  </dl>
+{/snippet}
 
 {#snippet steps(list: OwnTaskLookStep[], came: OwnTaskSampleStep[] | undefined, before: string)}
   <ol class="steplist">
@@ -59,19 +91,7 @@
             {#each s.parts as p, i (i)}{#each p.steps as st (st.id)}<li>{#if s.parts.length > 1}{p.system} · {/if}{st.title}{#if !st.on}<span class="note"> · {t("left out, unless you turn it on")}</span>{/if}</li>{/each}{/each}
           </ul>
         {/if}
-        {#if s.details.length}
-          <dl>
-            {#each s.details as d, i (i)}
-              <div><dt>{d.label}</dt><dd>
-                {#if d.kind === "always"}<span class="value">{d.says}</span>
-                {:else if d.kind === "ask"}{t("Your answer to “{question}”", { question: d.says })}
-                {:else if d.kind === "text"}<span class="value">{d.says}</span>
-                {:else if d.kind === "formula"}<code>{d.says}</code>
-                {:else}{d.says}{/if}
-              </dd></div>
-            {/each}
-          </dl>
-        {/if}
+        {#if s.details.length}{@render details(s.details)}{/if}
         {#if came?.[n]}
           {@const c = came[n]}
           {#if c.note || c.values.length || c.shown}
@@ -94,6 +114,9 @@
   .step{grid-column:2/-1;min-width:0;display:flex;flex-direction:column;gap:5px}
   .step > .steplist{margin-top:8px}
   .look{display:flex;flex-direction:column;gap:16px}
+  .part,.table{display:flex;flex-direction:column;gap:5px}
+  .part{gap:12px}
+  .part h3{margin:0}
   .head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
   .head strong{font-weight:500}
   .note{color:var(--t2);font-size:var(--f-2)}

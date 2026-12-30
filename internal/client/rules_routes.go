@@ -87,6 +87,7 @@ var routeNeeds = map[string]string{
 	"GET /api/tasks": forPerson, "GET /api/actions": forPerson, "GET /api/tasks/{id}": forPerson,
 	"GET /api/connections/{name}/actions/{action}": forPerson, "POST /api/tasks/{id}/preview": forPerson,
 	"POST /api/tasks/{id}/suggest": forPerson, "POST /api/tasks/{id}/within": forPerson, "POST /api/tasks/run": forPerson,
+	"GET /api/task-list": forPerson, "POST /api/routines/{id}/check": forPerson,
 	"POST /api/tables/read": forPerson, "POST /api/tasks/leave-out": forPerson, "GET /api/tasks/{id}/brake": forPerson,
 	"GET /api/runs": forPerson, "GET /api/runs/{id}": forPerson, "POST /api/runs/{id}/undo": forPerson,
 	"DELETE /api/runs/{id}": forPerson, "POST /api/runs/{id}/stop": forPerson, "POST /api/runs/{id}/go-on": forPerson,
@@ -104,6 +105,13 @@ var routeNeeds = map[string]string{
 	"POST /api/own-tasks/from-runs": forOwner, "POST /api/own-tasks/{id}/share": forOwner,
 	"POST /api/own-tasks/sample": forOwner, "POST /api/own-tasks/open": forOwner,
 	"GET /api/written-tasks": forOwner, "GET /api/written-tasks/{id}": forOwner, "DELETE /api/written-tasks/{id}": forOwner,
+
+	// A task beside the script it replaces: its values are kept on the machine.
+	"GET /api/tasks/{id}/beside": forOwner, "POST /api/tasks/{id}/beside/read": forOwner,
+	"POST /api/tasks/{id}/beside/file": forOwner, "POST /api/tasks/{id}/beside/before": forOwner,
+	"GET /api/beside/{id}": forOwner, "POST /api/beside/{id}/after": forOwner, "POST /api/beside/{id}/again": forOwner,
+	"POST /api/beside/{id}/stop": forOwner, "GET /api/beside/{id}/rows": forOwner, "POST /api/beside/{id}/choice": forOwner,
+	"POST /api/beside/{id}/save": forOwner, "DELETE /api/beside/{id}": forOwner,
 
 	// Routines.
 	"GET /api/routines": forPerson, "GET /api/routines/ready": forPerson, "GET /api/routines/{id}": forPerson,
@@ -148,7 +156,7 @@ var routeNeeds = map[string]string{
 	"GET /api/local-model": forManager, "PUT /api/local-model": forManager, "GET /api/local-model/setup": forManager,
 	"POST /api/local-model/setup": forManager, "DELETE /api/local-model/setup": forManager,
 	"POST /api/join": forManager, "POST /api/leave": forManager, "POST /api/recover": forManager, "POST /api/trust": forManager,
-	"POST /api/preflight": forManager, "GET /api/node": forManager, "PUT /api/node": forManager,
+	"POST /api/preflight": forManager, "GET /api/node": forManager, "PUT /api/node": forManager, "PUT /api/node/systems": forManager,
 	"GET /api/demo": forManager, "POST /api/demo/start": forManager, "POST /api/demo/stop": forManager, "DELETE /api/demo": forManager,
 	"GET /api/machine": forManager, "POST /api/machine/check-update": forManager, "PUT /api/machine/update-check": forManager,
 	"POST /api/machine/update": forManager, "PUT /api/settings/history": forManager, "PUT /api/pause": forManager,

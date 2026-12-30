@@ -57,11 +57,77 @@ id is optional), `"lines": "9-12"` on each input and step, and
 `"left_out": [{"lines":"7","what":"Pause for a key","why":"Review happens before the run"}]`.
 Give up to 20 omissions, with up to 200 characters per text. Sharing a task drops these details.
 
+## Try it beside the script
+
+Before a task takes over from a script, compare the two on your own data. incentru only reads for this: the task changes
+nothing, and nothing is written to your systems. There are two ways, for a task you made.
+
+In the app, open the task and press **Try it beside the script**. The button is there when the task was made from a script.
+Choose what the script does:
+
+- **It changes something**: give the task what the script gets, press **Before**, run the script, then press **After**.
+- **It writes a file**: choose that file or paste its rows, and say which column says which row is which.
+
+Then say of each group of differences **That's fine** or **Should be like the script**. **Copy for your AI tool** gives you
+the text that asks your AI tool to correct the task, and **Save over** puts the task it writes in the place of the one you
+have. Once the two agree, **Let the task take over** turns on the routine that runs the task, or opens a new one. A task that
+needs rows each time has no routine: you run it yourself. Turn the script off where it runs, so that the two don't both make
+the changes.
+
+In a terminal:
+
+**The script writes a file**, such as a list of accounts. Give incentru that file, CSV or Excel with the names of the columns
+in the first row, and the column that says which row is which:
+
+```sh
+incentru tasks beside own:accounts --file accounts.csv --by login
+```
+
+incentru checks the task now and compares the file with the table the task gives. Columns with the same name go together, and
+`--column "Mail address=email"` says it for one with another name (`--column "Mail address="` when it has none). A task that ends by [comparing two lists](#compare-two-lists)
+gives several tables: add a `filter` step that keeps one of them, such as `only_first`.
+
+**The script changes something**, such as accounts. incentru reads what the task would change before the script runs and again
+after it:
+
+```sh
+incentru tasks beside before own:join --rows people.csv
+# run the script
+incentru tasks beside after own:join
+```
+
+Give `before` what you would give to run the task. It then compares what the script changed with what the task would have
+changed.
+
+Both ways end with how many are the same, different, only the script's and only the task's. Differences that look alike
+stand together, with both values, and with what they have in common when incentru finds it: "The script cuts at 20 letters."
+or "The script skips every row without Team." `--save differences.xlsx` writes every one of them to a file.
+
+- **Not sure** is an answer too. When a list was cut short, a system didn't answer, the task was changed or incentru itself
+  changed something meanwhile, the comparison says so, and doesn't call it the same or different. It isn't sure either when the
+  file and the table share no column but the one that says which row is which.
+- **Somebody else can change something meanwhile.** What only the script seems to have changed may be theirs. Run `after` right
+  after the script ends, and compare when nobody else works in the system.
+- **What incentru can't see** is counted apart: passwords, messages that were sent, and what a system has no way to read. Check
+  those yourself.
+- **What the task doesn't look at** isn't compared. A script that also changes something the task knows nothing about still
+  agrees with it. Another field of the same thing that changed shows as only the script's when incentru read it. In a directory it
+  reads only the attributes that the task uses.
+
+To correct the task, ask the AI tool that wrote it to call `tasks` with the script again. It gets the task as it is saved, the
+counts, what the differences have in common and up to three examples of each sort, with a placeholder for every value. Save
+its new job over the task with `incentru tasks save <written task> --over <task>`, then compare again. For a file,
+`incentru tasks beside again <task>` uses the same file.
+
+When the two agree several times in a row, let the task take over: run it yourself or [by a routine](routines.md), and turn the
+script off where it runs, such as in Task Scheduler or cron, so that the two don't both make the changes.
+
 ## Running a task
 
-In the app, open **Tasks**. "Do it now" lists the tasks your systems offer, grouped by the kind of
-work (website, shop, people and access, files, helpdesk, messages, devices, reports), and the
-tasks run lately. A system's own page lists the tasks that run there, and the page of a person or
+In the app, open **Tasks**. The table has your own tasks, your routines and the tasks that ran before, each with its last
+14 runs. **When you run them** also lists what your systems offer, grouped by the kind of work (website, shop, people and
+access, files, helpdesk, messages, devices, reports). Choose a task in the table to see its steps beside it: **Check now** shows
+what it would do, and the button that takes its place makes those changes. A system's own page lists the tasks that run there, and the page of a person or
 a thing offers the tasks that fit them, with them already filled in ([Find people and
 things](find.md)). Everything else a system can do is on its own page, under **Everything you can
 do here**, and in Find.
@@ -77,7 +143,7 @@ choose its steps, opens in up to four steps:
    under **More options**. Other inputs are text, numbers, dates, choices or a period. A password you
    type for a task is used for that run and never written down. The form of a single action shows
    the action's own defaults. An input you leave empty is not sent, so the action's default
-   applies; 0 and "No" are sent when you choose them.
+   applies; 0 and "No" are sent when you choose them. Some tasks also need [rows from you](#give-a-task-its-rows).
 2. **Choose the steps and systems.** Some steps are optional, and you can turn them on or off. If
    more than one of your systems can do a part, you choose which ones. When there is nothing to
    choose, this step is left out.
@@ -99,6 +165,23 @@ ready-made routine that runs this task, or opens a new routine that runs it ever
 same inputs, on the systems you left turned on, which you can change before saving. Every run has its own page, with each step's
 result, **Undo** for each step that can be undone, and, for a run planned for later, a button to
 cancel it.
+
+### Give a task its rows
+
+Some tasks you made or your AI tool wrote work through [a table](#tables) that you give them, such as this week's new people. Their
+form asks for it by name:
+
+- **Choose a file** takes a spreadsheet or a CSV file, and **Paste rows** takes what you copy from one. For a table with one
+  column, such as a list of addresses, write one on each line.
+- incentru matches the columns by their names. When the file calls one something else, choose which column it is, and check it
+  against the examples from your file. It is remembered for the next time.
+- **Which ones?** Do all of them, try it with one first, or take only those that didn't work the last time. After a try,
+  **Now check all of them** goes on with the rest.
+- A table that is read from a system says where. **Use a file this time** takes a file in its place, once.
+
+The check lists each thing the task goes through, with a tick. Untick one to leave it as it is, or use **Leave all out** and tick the
+few you want. What you leave out isn't touched, and it doesn't count towards
+[when it is too much](#stop-when-too-much-would-change).
 
 ## One task on several systems
 
@@ -160,9 +243,9 @@ later or as a routine, and your AI tool can run it under the same approvals.
 
 There are two ways to start:
 
-- **Make a task** on the Tasks page. Search what your systems can do and add up to 12 steps. A step is
+- **New task**, then **Choose its steps**, on the Tasks page. Search what your systems can do and add up to 12 steps. A step is
   a ready-made task or any single action.
-- **Save as a task**, after something you ran. Under **Done lately** on the Tasks page you can tick
+- **Save as a task**, after something you ran. With **New task**, then **From what you did lately**, you can tick
   several things you did, and they become the steps in the order you did them. incentru fills in where each
   detail comes from as well as it can, and you check it before you save.
 
@@ -234,7 +317,9 @@ and the file's name without `.json`.
 - `systems`: the systems the steps use, by a short name of your choice. `name` is the connection's
   name; without it, incentru takes the only connection of the integration.
 - `inputs`: what the task asks for. `type` is that of the detail it fills in, as `incentru tasks show`
-  prints it.
+  prints it. For a person or a thing, such as a channel, `text` will do. Whoever runs the task then gives a name, a
+  number or an id, and the task stops when nothing in the system has it, or when several things do. A number that is
+  not in incentru's list yet, such as a new order's, goes to the system as it is.
 - `steps`: each runs an `action` or a `task` on its `system`, or a `recipe` (one of the ready-made tasks
   for several systems) on its `systems`. `optional` lets you leave it out, `off` leaves it out unless you turn
   it on, and `choices` turns the optional parts of a task on or off, such as `{"shop/tell": false}`.
@@ -355,6 +440,9 @@ This one reads a spreadsheet of groups, makes those that are missing and sets th
 - **`list`** works on the list an earlier step gave: `filter` (`where`), `sort` (`by`, `down`), `keep` (`fields`),
   `unique` (`by`), `group` (`by`), `total` (`by`, `add`) and `lookup` (`by`, `in`, `as`), which finds each thing in another
   list. It gives `items` and `count`. `compare` puts two lists side by side: see [Compare two lists](#compare-two-lists).
+  The list a `lookup` looks in has to be whole, or the rest would seem to be missing: a task that changes something stops
+  when that list comes from an `each` step that goes through only some of its things in this run, such as with
+  `"only": "changed"`. An `each` step that only reads goes through everything for it, also with `--first` or `--only`.
 - **`from` takes exactly one value**, unless it says `"take": "first"` or `"all"`. When a search finds two people, that
   thing can't be done, and neither of them is changed.
 
@@ -449,6 +537,8 @@ A list that comes out empty or half as long can turn a good task into a bad one.
   of 412 in Accounts would be removed. At most 20 are allowed. Last time it was 3."
 - **You can still say yes.** `incentru tasks run` asks "Do it anyway?", and `--yes` alone is not enough: add `--over-brake`.
   A task a routine or an AI tool started waits in the app under **Waiting for you**. An AI tool can't let it go on.
+- **In the app**, the check on the task's page says which rule holds. Leave some out until it no longer does, or choose **Do it anyway**. The yes is for
+  what you see: a check made again asks again.
 - Things you left out yourself, or didn't choose, don't count.
 - When incentru can't know before the run how much a step would take away, a rule about that kind stops the task too.
 - Empty lists have a rule of their own: when the rows to compare with come out empty, a task that changes something stops.
@@ -491,6 +581,8 @@ A task on a schedule that can turn off or remove things needs such a rule: see
   {"name": "Day", "value": {"text": "{today}"}}
 ]}
 ```
+
+The app shows these columns under **Its table**, before you save a task and on its own page.
 
 After your columns come "What happened" and "Why". There is a row for each thing. A value that isn't there is an empty cell,
 and several stand next to each other with commas. `of` names the blocks to take, when the task has several. Without
@@ -622,7 +714,10 @@ did. This task makes the accounts in a staff file that are not in the directory 
   `"result": {"task": "own:other", "ended": ["failed"]}` takes the things another task went through the last time it
   ran, by how they ended. Its columns are the fields of those things, and `ended`.
 - **Without `from`** you give the rows when you run the task: `incentru tasks run own:new-staff --rows staff.csv`.
+  In the app, the task's form [asks for them](#give-a-task-its-rows).
   A column whose name says it holds email addresses, such as `email`, can name a person in every system.
+- **To read a table from a system** without writing JSON, open the task in the app, choose **Change this task**, and under **Where its
+  rows come from** choose the system, what to read and which column is which.
 - **In the steps**, `table` stands where `step` and `list` would: in `each`, in `list`, in the `in` of a `lookup` and in
   both sides of a `compare`.
 
@@ -664,7 +759,8 @@ before you save it.
 3. **Check every row.** Nothing changes yet. incentru looks up each row in the system and shows what is there now
    and what it becomes. Rows that can't run come first, each with its number in the spreadsheet and the reason:
    a product that isn't there, a name that fits two people, something that isn't a number, the same row twice, a
-   login already in use. Correct them and choose the file again, or go on without them: they never run. You can
+   login already in use. When a task looks a person or thing up first and finds nothing, the row says who or what is
+   missing. Correct them and choose the file again, or go on without them: they never run. You can
    also leave out rows that are ready.
 4. **Do it.** You say yes once, for all the rows. They run one after the other, and you can stop at any time: the
    row in hand is finished first. A row that fails doesn't stop the others, unless the first five all fail.
@@ -722,6 +818,10 @@ To say what is usual, incentru keeps how many things the last 60 runs of a task 
 [only what is new or changed](#only-what-is-new-or-changed), it keeps hashes of the rows that are done, no values. Both are
 encrypted, and deleted when the task hasn't run for 400 days.
 
+What a [comparison with a script](#try-it-beside-the-script) read is kept encrypted for 7 days, with the script's file and what
+you gave the task. `incentru tasks beside delete <task>` deletes it sooner, and so does deleting the task in the app. How the comparisons ended is kept: the times and
+the counts, no values.
+
 ## Locks and the activity record
 
 Each step goes through the same path as a call from an AI tool: your [locks](locks.md) apply (with
@@ -760,7 +860,8 @@ tool can try such a task with up to 20 rows it makes up, which only checks and n
   old script that goes through a file, it writes the job for one row, and you give the job the file, CSV or
   Excel, with [**Do it for a list**](#do-it-for-a-list): all rows are checked first, then it runs once for
   each. The AI tool can hand over such a job without trying it on real values.
-- **Some jobs only you can run**: those that pick things by a detail hidden from the AI tool, such as a name.
+- **Some jobs only you can run**: those that pick things by a detail hidden from the AI tool, such as a name,
+  or look a hidden detail up in a list the AI tool can read.
   What such a job finds would tell the AI tool what is behind the placeholder. It gets a link
   to give you, and nothing is read until you run the job. See
   [Jobs that pick by a hidden value](security-model.md#jobs-that-pick-by-a-hidden-value).

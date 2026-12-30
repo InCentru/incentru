@@ -33,6 +33,7 @@ type Ops interface {
 	PeopleAccessOps
 	ReviewOps
 	CheckUpOps
+	BesideOps
 	UpdateOps
 	TaskOps
 	ListOps
@@ -40,6 +41,7 @@ type Ops interface {
 	ClientOps
 	OwnTaskOps
 	RoutineOps
+	TaskListOps
 	ReachOps
 	EmailOps
 	JobOps
@@ -96,7 +98,7 @@ type Ops interface {
 	// CancelLocalModelSetup stops the setup that is running.
 	CancelLocalModelSetup(ctx context.Context) (LocalModelSetupView, error)
 	MCPConfig(ctx context.Context) (MCPConfig, error)
-	Join(ctx context.Context, setupKey, name string) (JoinResult, error)
+	Join(ctx context.Context, setupKey, name string, tellSystems bool) (JoinResult, error)
 	// Recover hands the recovery kit to the running node, which restores the org key from it,
 	// and returns the key id. The kit is never stored; the caller wipes it.
 	Recover(ctx context.Context, kit []byte) (string, error)
@@ -204,6 +206,8 @@ type Ops interface {
 	Node(ctx context.Context) (NodeView, error)
 	// SetNode runs `incentru up` in the background for this user, at every sign-in, or stops it.
 	SetNode(ctx context.Context, on bool) (NodeView, error)
+	// SetNodeSystems chooses whether to tell this organisation about local systems.
+	SetNodeSystems(ctx context.Context, on bool) (NodeView, error)
 	// Leave takes this machine out of its organisation: it stops the user's node and deletes
 	// what joining wrote, keeping the local connections and settings. confirm is the node's name.
 	Leave(ctx context.Context, confirm string) (Overview, error)
@@ -435,11 +439,12 @@ type PreflightReport struct {
 // NodeView is the node that runs in the background for this user. Problem says why it cannot be
 // switched from the Client, and Command what to run instead.
 type NodeView struct {
-	On      bool   `json:"on"`
-	Running bool   `json:"running"`
-	Status  string `json:"status"`
-	Problem string `json:"problem,omitempty"`
-	Command string `json:"command,omitempty"`
+	SystemsTold bool   `json:"systems_told"`
+	On          bool   `json:"on"`
+	Running     bool   `json:"running"`
+	Status      string `json:"status"`
+	Problem     string `json:"problem,omitempty"`
+	Command     string `json:"command,omitempty"`
 }
 
 // LocksView is every lock: what is in force and who set it. Mine are the user's own locks.
@@ -701,10 +706,11 @@ type ApprovalDetail struct {
 	Written *ApprovalWritten `json:"written,omitempty"`
 	// Reason is what the person wrote when they rejected the change.
 	Reason string `json:"reason,omitempty"`
-	// RoutineID is the routine that asks, and Runs how much the last runs of its task were to change,
-	// for a task that stopped.
-	RoutineID string     `json:"routine_id,omitempty"`
-	Runs      []BrakeRun `json:"runs,omitempty"`
+	// RoutineID is the routine that asks and StoppedTask the id of its task, for a task that stopped.
+	// Runs are how much this run and the ones before it were to change, the newest first.
+	RoutineID   string     `json:"routine_id,omitempty"`
+	StoppedTask string     `json:"stopped_task,omitempty"`
+	Runs        []BrakeRun `json:"runs,omitempty"`
 	// PreviewAI and StepsAI are Preview and Steps as far as the AI tool knows them, step by step and
 	// row by row in the same order.
 	PreviewAI *ApprovalSeen  `json:"preview_ai,omitempty"`

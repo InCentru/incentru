@@ -69,7 +69,7 @@ var deviceDenied = []string{
 	"POST /api/machine/update", "PUT /api/machine/address", "POST /api/machine/address/link",
 	"DELETE /api/machine/address/sessions", "PUT /api/machine/background",
 	"PUT /api/machine/shortcuts",
-	"PUT /api/node",
+	"PUT /api/node", "PUT /api/node/systems",
 	// AI tools and local models set up on the server's own disk.
 	"POST /api/mcp/setup", "POST /api/local-model/setup", "DELETE /api/local-model/setup",
 	// What a system's sign-in sends back lands on the app's computer, not here.

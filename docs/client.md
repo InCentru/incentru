@@ -138,9 +138,10 @@ The other pages:
   - Requests of the same kind stand together as one line, such as "Unlock an account: 18 requests". One button approves
     those you ticked, once you have looked at each one that does more than its line says. If one fails, its row says why
     and the others go on.
-  - A task that [stopped because too much would change](tasks.md#stop-when-too-much-would-change) shows what its last runs
-    were to change. **Read the list again** runs the routine again, **Leave it this time** changes nothing, and
-    **Do it anyway** asks once more first.
+  - A task that [stopped because too much would change](tasks.md#stop-when-too-much-would-change) shows how much it
+    would change beside its last 30 runs, and each thing it would change. **Read the list again** looks again and changes nothing;
+    when it is under the brake, **Run it now** runs the routine. **Leave it this time** changes nothing, **Change the brake** sets another number, and
+    the last button makes all the changes, once you say yes a second time.
   - When a hidden field kept your AI tool from its work, the change offers to show it that field.
   - **How it got here** lists what the AI tool read and changed before it asked.
   - What you answered stays in the list, with your answer, until you leave the page. Nothing opens by itself: a link
@@ -351,15 +352,29 @@ will see, correct the stand-ins and choose connections. **Hand it to your AI** c
 any AI tool. With a connected tool, the page waits for a task to review. [Walk through an
 example](guides/replace-a-script.md). This page is unavailable when viewing a paired server.
 
-**Tasks** has two parts. **Do it now** holds the jobs your systems offer, grouped by the kind of
-work, each a short flow: who or what, what happens when there is something to choose, a check of
-every change with its value now and after, and done, with undo. Something that only looks shows its
-results under its form. **Check-up**, first on the page, tells what to fix on a website or in a system
-(see [Check-up](check-up.md)). **Make a task** puts several steps together into a task of your own, which you
-can save to a file for somebody else ([Making your own](tasks.md#making-your-own)). **Written by your AI tool** is there when an
-AI tool wrote a job for incentru: save it to run it again without the AI tool
-([Jobs an AI tool writes](tasks.md#jobs-an-ai-tool-writes)). **Runs by itself** holds your routines, each with a switch, and the
-ready-made ones. None of this needs an AI tool.
+**Tasks** is one table: each task's name, the script it took over from, when it runs, its last 14 runs and how the last one
+ended. The more a run changed, the higher its bar. An amber bar is a run that stopped itself, and an outlined one a run that did not work. What waits for you is above the table.
+**By themselves** shows your routines, with the ready-made ones under them. **When you run them** shows the others, then
+everything your systems offer, grouped by the kind of work, and **Check-up**, which tells what to fix on a website or in a
+system (see [Check-up](check-up.md)).
+
+Choose a task to open it beside the table. The arrow keys go from one task to the next, Enter opens it and Escape closes it.
+
+- It shows the steps, when the task runs, its [brake](tasks.md#stop-when-too-much-would-change), the systems it works on and where
+  its result goes. A routine has its switch there.
+- **Check now** looks at what the task would do and changes nothing. **Do these changes** then makes exactly the changes it
+  showed, step by step, and **Take back** undoes them where that is possible.
+- A task that needs something from you first, such as a person, opens on its own page with **Fill in and check**. There you can
+  leave some of the changes out, and a task that works through a table takes
+  [a file or pasted rows](tasks.md#give-a-task-its-rows).
+- **Change** opens the task or the routine to edit it.
+
+The page of a run says what changed, by kind, with what didn't work first. Open a thing to see its values before and after.
+
+**New task** makes a task from steps you choose or from what you did lately, makes a routine, or opens a task from a file
+([Making your own](tasks.md#making-your-own)). **Written by your AI tool** is there when an AI tool wrote a job for incentru:
+save it to run it again without the AI tool ([Jobs an AI tool writes](tasks.md#jobs-an-ai-tool-writes)). None of this needs an
+AI tool.
 See [Tasks](tasks.md) and [Routines](routines.md).
 
 ## Guides

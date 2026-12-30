@@ -334,6 +334,8 @@ type TaskPlan struct {
 	// Brake says the plan changes more than the task's rules allow, and how much: it then runs only
 	// with over_brake.
 	Brake string `json:"brake,omitempty"`
+	// Over is the rule in Brake with its numbers.
+	Over *BrakeOver `json:"over,omitempty"`
 	// Cut says which steps go through only the first items of a longer list.
 	Cut []string `json:"cut,omitempty"`
 	// NotKnown says how many things were left out because a fact about them is not known.

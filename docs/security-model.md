@@ -91,10 +91,15 @@ The state directory holds what is listed here. It is `/var/lib/incentru` for a s
 - `tasks/counts/` and `tasks/seen/`: how many things the last 60 runs of a task changed, by kind, and hashes of the rows a
   task is done with, which [only what is new or changed](tasks.md#only-what-is-new-or-changed) needs. Both are encrypted, hold
   no value from your systems and are deleted when the task has not run for 400 days;
+- `tasks/beside/` and `tasks/beside-notes/`: what a [comparison of a task with a script](tasks.md#try-it-beside-the-script) read,
+  the script's file and what you gave the task, for 7 days, and the times and counts of the comparisons, without values. Both
+  are encrypted.
 - `tasks/lists/` and `tasks/list-columns`: for each [list](tasks.md#do-it-for-a-list) that ran in the last 30 days,
   the task, each row's number, name and what happened, and what was sent and changed for each row that ran, so
   that it can be undone; and which column names were matched to which inputs. Both are encrypted with `local.key`. The spreadsheet itself is never written there: it is held in memory for up to
   a day. Passwords made for new accounts are only in the result the person saves.
+- The file or the rows you give a [task's table](tasks.md#give-a-task-its-rows) are never written there: they are held in memory for
+  30 minutes. `tasks/list-columns` keeps which column of the file is which column of the table.
 - `index/<connection>.values`: how often each field of the listed records has which value, for the
   suggestions in Privacy. It holds at most 50 values of a field and none of a field with more, and is
   encrypted with `local.key`. Under `no_reveal` it holds only the numbers. It goes when the connection
@@ -277,6 +282,20 @@ count, the error code and the durations, and in an error message sent in clear t
 replaced by placeholders. Showing encrypted data to a member needs a device approval that verifies
 against the administrators' keys the machine's owner pinned with `incentru trust`.
 
+An enrolled server (a container or the installed system service in its own state folder) tells the
+organisation which systems it holds so administrators can write [rules](rules.md#systems-this-machine-holds).
+On a personal computer this is **off until you turn it on**. The choice is for one organisation.
+Change it in the app under InCentru Cloud or with `incentru settings organisation-systems on` or
+`incentru settings organisation-systems off`.
+
+After connecting and when the list changes, the machine sends each local connection's id and name,
+its integration's key and version, and the actions, titles and field names the integration declares.
+A server includes paired apps' names and key fingerprints. **These names leave the machine** and
+can identify a person or customer. Choose names you are willing to share. The list contains no
+connection settings, addresses, sign-ins, descriptions, fields learned from the system or records.
+When sharing is off, the machine sends only that fact, including when it reconnects. Importing
+connections is a separate choice.
+
 For encrypted assistant chats, InCentru Cloud writes the system text, the tool list and the prompt,
 so it can steer the model, for example into copying the transcript into a tool call. The model's tool
 calls come back to it in clear, because it runs them. In a chat, `incentru` fills a call's
@@ -362,6 +381,13 @@ text, system choices and non-secret stand-in values under the local key in `scri
 original is encrypted and kept only on request. With `no_reveal` new copies omit both original
 and values. A saved task keeps its source. Other copies expire after 30 days or when more than
 50 accumulate. Deleting the computer's data removes the copies. Setup exports omit that folder.
+
+Once a task that replaces the script is saved, the AI tool that reads the script again also gets that task and its last
+[comparison](tasks.md#try-it-beside-the-script). Every value of a comparison is a placeholder, whatever your masking level, since
+nothing says what a column of the script's file holds. The tool gets the counts, the names of the fields and a sentence such as
+"The script cuts at 20 letters.", which tells it the length of the values cut there. In the task, a value in a field that is hidden from
+the tool is a placeholder, and so are addresses, paths and long numbers in a text. When a formula holds one, or a value may never be given, the tool doesn't get the
+task. It can't start, read again or delete a comparison. With `no_reveal` it gets neither examples nor the task.
 
 Rules look for credentials, people, servers and paths. Even an uncertain match is hidden.
 **Read the copy before sending it.** Rules can miss secrets, especially in unfamiliar syntax.
@@ -471,8 +497,8 @@ file, what was given for it and your privacy settings, before it reads anything:
 | What the job does with a hidden value | When an AI tool starts it |
 |---|---|
 | Passes it on whole: as a detail, in a text, or in a formula that only joins values and changes capitals, accents and spaces | It runs. What comes out is hidden too |
-| Finds equal ones: `unique`, `group` and `lookup` | It runs. Equal values have the same placeholder already |
-| Compares two lists by it, or as one of the `fields` of `compare` | It runs when the value is hidden in both lists. When the AI tool can read one of them, only you can run it |
+| Finds equal ones in one list: `unique` and `group` | It runs. Equal values have the same placeholder already |
+| Looks it up in another list with `lookup`, compares two lists by it, or has it in the `fields` of `compare` | It runs when the value is hidden in both lists. When the AI tool can read one of them, or made up its rows, only you can run it |
 | Compares, measures, cuts, sorts or adds it up, or has a condition on it | Only you can run it. The AI tool gets one fixed answer |
 | Puts it into an LDAP filter that looks for more than equal values (`*`, `>=`, `|`, `!`) | Only you can run it |
 
@@ -645,6 +671,10 @@ level that hides the field, and fails if a marker reaches an MCP answer, the ser
 `activity.log` or `reveal/` in clear, or if a credential reaches the AI. The masking rules themselves are
 tested in [`internal/masking/`](../internal/masking/).
 
+[`TestNodeSystemsKeepsSettingsPrivate`](../internal/agent/systems_test.go) checks the encoded list for
+marked settings, a secret and its reference, and fields learned from a system.
+[`TestOnlyTheServersOwnFolderSharesSystemsByDefault`](../cmd/incentru/tell_systems_test.go) checks the default.
+
 The approval claims are checked by [`cmd/incentru/approval_e2e_test.go`](../cmd/incentru/approval_e2e_test.go)
 and [`approval_e2e_cases_test.go`](../cmd/incentru/approval_e2e_cases_test.go). They run `incentru mcp` as
 a process of its own, driven over stdio by a plain JSON-RPC client against the sample directory and
@@ -654,6 +684,8 @@ Each claim and the test that checks it:
 - A job an AI tool writes gives the same answer whatever a hidden field holds, moves no value where no flow
   allows it, and always waits when it changes something:
   [`internal/mcp/written_test.go`](../internal/mcp/written_test.go).
+- A comparison with a script and the saved task reach an AI tool without a hidden value:
+  [`internal/mcp/beside_test.go`](../internal/mcp/beside_test.go).
 - A change is held, answered without values or placeholders, and reaches no system:
   `TestApprovalHoldsAChangeAndNothingReachesTheTarget`.
 - Once approved, the same call in the same session runs once: `TestApprovalRunsOnceAfterTheClientApproves`;

@@ -188,6 +188,9 @@ func checkWhereValue(is string, v any, several bool) error {
 			return fmt.Errorf("%s has an empty value: use %s or %s", is, WhereEmpty, WhereNotEmpty)
 		}
 		return nil
+	case map[string]any:
+		return errors.New("the value is fixed: a text, a number, true or false, or a list of them. " +
+			"To pick by an answer, give the answer to the search of the step that finds the list")
 	}
 	return errors.New("the value is a text, a number, true or false, or a list of them")
 }

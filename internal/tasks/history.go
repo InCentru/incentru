@@ -22,10 +22,14 @@ import (
 // Counts are how much a run of a task was to change.
 type Counts struct {
 	At time.Time `json:"at"`
-	// Tool or Routine is what started it.
-	Tool    string `json:"tool,omitempty"`
-	Routine string `json:"routine,omitempty"`
-	Kinds   Kinds  `json:"kinds,omitzero"`
+	// Run is the id of the run; one that stopped or had nothing to change has none.
+	Run string `json:"run,omitempty"`
+	// Tool or Routine is what started it, RoutineID the routine's id and RoutineRun its run's.
+	Tool       string `json:"tool,omitempty"`
+	Routine    string `json:"routine,omitempty"`
+	RoutineID  string `json:"routine_id,omitempty"`
+	RoutineRun string `json:"routine_run,omitempty"`
+	Kinds      Kinds  `json:"kinds,omitzero"`
 	// Read is how many things the longest of its lists had, and Share the largest part of a list
 	// that had each kind of change, in percent.
 	Read  int   `json:"read,omitempty"`
@@ -34,6 +38,17 @@ type Counts struct {
 	// that a person chose some of the things.
 	Released bool `json:"released,omitempty"`
 	Picked   bool `json:"picked,omitempty"`
+	// Stopped says the run stopped before it changed anything, and why.
+	Stopped *Stop `json:"stopped,omitempty"`
+	// Report says the run only read.
+	Report bool `json:"report,omitempty"`
+}
+
+// Stop is the rule a run stopped at: N things of a kind, where MoreThan or MoreThanPercent of its
+// list was the most. Of is empty for a rule about every kind.
+type Stop struct {
+	contract.OwnStop
+	N int `json:"n"`
 }
 
 const (
@@ -100,7 +115,7 @@ func (s *Store) editNote(dir, name string, v any, edit func()) error {
 
 // dropOldNotes removes the notes about tasks that have not run for long.
 func (s *Store) dropOldNotes(now time.Time) {
-	for _, dir := range []string{countsDir, seenDir} {
+	for _, dir := range []string{countsDir, seenDir, besideNotes} {
 		entries, _ := os.ReadDir(filepath.Join(s.State, Dir, dir))
 		for _, e := range entries {
 			if i, err := e.Info(); err == nil && now.Sub(i.ModTime()) > notesFor {
@@ -132,7 +147,7 @@ func (e *Engine) History(task string) []Counts {
 func (e *Engine) lastCounts(task string) *Counts {
 	all := e.counts(task)
 	for i := len(all) - 1; i >= 0; i-- {
-		if !all[i].Picked {
+		if !all[i].Picked && all[i].Stopped == nil {
 			return &all[i]
 		}
 	}
@@ -141,7 +156,7 @@ func (e *Engine) lastCounts(task string) *Counts {
 
 // countsOf are the plan's.
 func (p *Plan) countsOf() Counts {
-	c := Counts{Kinds: p.AllKinds(), Picked: p.req.Pick != nil || p.kept}
+	c := Counts{Kinds: p.AllKinds(), Report: p.Report, Picked: p.req.Pick != nil || p.kept}
 	for _, s := range p.Blocks() {
 		if s.Off || s.LeftOut != nil {
 			continue
@@ -160,16 +175,36 @@ func (p *Plan) countsOf() Counts {
 }
 
 // Settled keeps the counts of a plan that was started, or that had nothing to change: Start calls
-// it, and whoever ends at a plan with nothing to change does.
-func (e *Engine) Settled(p *Plan, by By) {
+// it with the id of the run, and whoever ends at a plan with nothing to change, or at a report, does
+// without one.
+func (e *Engine) Settled(p *Plan, by By, run string) {
 	e.keepSeen(p)
-	if e.cfg.Store == nil || p.Report || strings.HasPrefix(p.Task, PrefixWritten) {
+	c := p.countsOf()
+	c.Run, c.Released = run, p.Brake != nil && by.Released
+	e.keepCounts(p, by, c)
+}
+
+// Stopped keeps the counts of a plan that stopped because it would change too much. When a person lets
+// the same run of a routine go on, Settled replaces them.
+func (e *Engine) Stopped(p *Plan, by By) {
+	if p.Brake == nil {
 		return
 	}
 	c := p.countsOf()
-	c.At, c.Tool, c.Routine, c.Released = e.cfg.Now(), by.tool(), by.Routine, p.Brake != nil && by.Released
+	c.Stopped = &Stop{OwnStop: p.Brake.Rule, N: p.Brake.N}
+	e.keepCounts(p, by, c)
+}
+
+func (e *Engine) keepCounts(p *Plan, by By, c Counts) {
+	if e.cfg.Store == nil || by.Message || strings.HasPrefix(p.Task, PrefixWritten) {
+		return
+	}
+	c.At, c.Tool, c.Routine, c.RoutineID, c.RoutineRun = e.cfg.Now(), by.tool(), by.Routine, by.RoutineID, by.RoutineRun
 	var all []Counts
 	if err := e.cfg.Store.editNote(countsDir, noteName(p.Task), &all, func() {
+		if c.RoutineRun != "" {
+			all = slices.DeleteFunc(all, func(x Counts) bool { return x.Stopped != nil && x.RoutineRun == c.RoutineRun })
+		}
 		all = append(all, c)
 		all = all[max(0, len(all)-keptCounts):]
 	}); err != nil {
@@ -192,13 +227,10 @@ func (e *Engine) SuggestStop(ctx context.Context, id string, p *Plan) ([]contrac
 	if err != nil {
 		return nil, err
 	}
-	all := e.counts(id)
-	var runs []Counts
-	for _, c := range all[max(0, len(all)-suggestFrom):] {
-		if !c.Released && !c.Picked {
-			runs = append(runs, c)
-		}
-	}
+	runs := slices.DeleteFunc(slices.Clone(e.counts(id)), func(c Counts) bool {
+		return c.Released || c.Picked || c.Stopped != nil
+	})
+	runs = runs[max(0, len(runs)-suggestFrom):]
 	if len(runs) == 0 && p != nil {
 		runs = []Counts{p.countsOf()}
 	}

@@ -38,6 +38,8 @@ type ResultRow struct {
 	// WhyHidden says the same of Why.
 	WhyHidden bool
 	Problem   bool
+	// State is what became of the thing: ThingDone and the others.
+	State string
 }
 
 // Clear says AI tools get every value of the shape as it is. visible says that of the values at a path
@@ -46,10 +48,13 @@ func (s *Shape) Clear(visible func(conn, path string, number bool) bool) bool {
 	return !slices.ContainsFunc(s.Leaves(), func(x *Shape) bool { return !x.LeafClear(visible) })
 }
 
+// own says incentru or whoever asks made the value, or all that it adds up.
+func (s *Shape) own() bool { return s.Mine || s.SumOf != nil && s.SumOf.own() }
+
 // LeafClear is Clear for one of its Leaves.
 func (s *Shape) LeafClear(visible func(conn, path string, number bool) bool) bool {
 	switch {
-	case s.Mine:
+	case s.own():
 		return true
 	case s.Conn.ID == "" || s.Path == "":
 		return false
@@ -222,7 +227,7 @@ func (e *Engine) visitResult(ctx context.Context, r *Run, block string, say func
 				return nil, err
 			}
 			t.Plan.adopt(&p, sc, b.Stage, t.Thing.both())
-			row := ResultRow{What: say(ThingStateMsg(line.State)), Why: line.WhyText(say), Problem: problemRank(line.State) < problemRank(ThingRunning)}
+			row := ResultRow{State: line.State, What: say(ThingStateMsg(line.State)), Why: line.WhyText(say), Problem: problemRank(line.State) < problemRank(ThingRunning)}
 			row.WhyHidden = line.Text != "" || line.Why != nil && !PlainWhy(*line.Why)
 			inner := t.scope()
 			for i, c := range cols {

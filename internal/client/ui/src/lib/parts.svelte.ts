@@ -13,7 +13,7 @@ import type { Component } from "svelte";
 import type { Route } from "./router";
 import { unsaved } from "./unsaved";
 
-type Page = { default: Component };
+type Page = { default: Component<any> };
 const PARTS = {
   run: (): Promise<Page> => import("../pages/Run.svelte"),
   activity: (): Promise<Page> => import("../pages/Activity.svelte"),
@@ -25,16 +25,19 @@ const PARTS = {
   checkups: (): Promise<Page> => import("../pages/CheckUps.svelte"),
   script: (): Promise<Page> => import("../pages/FromScript.svelte"),
   first: (): Promise<Page> => import("../pages/First.svelte"),
+  // What the list of tasks shows only once it is asked for.
+  pane: (): Promise<Page> => import("../parts/TaskPane.svelte"),
+  ready: (): Promise<Page> => import("../parts/ReadyRoutines.svelte"),
 };
 export type Part = keyof typeof PARTS;
 
 /** OF says which part has a screen. The screens that are not here are in the first script. */
 const OF: Record<string, Part> = {
-  task: "run", "task-list": "run", list: "run", run: "run", "open-task": "run", copy: "run",
+  task: "run", beside: "run", "task-list": "run", list: "run", run: "run", "open-task": "run", copy: "run",
   activity: "activity", approvals: "activity", sessions: "activity",
   systems: "systems", connections: "systems", connect: "systems", "add-sites": "systems", clients: "systems", client: "systems",
   find: "people", people: "people", reviews: "people", review: "people",
-  routines: "editors", routine: "editors", "own-task": "editors",
+  routine: "editors", "own-task": "editors",
   settings: "settings", safety: "settings", notifications: "settings", privacy: "settings", "ai-tools": "settings",
   data: "settings", server: "settings", cloud: "settings", health: "settings",
   checkups: "checkups", checkup: "checkups", script: "script", start: "first",
@@ -51,9 +54,9 @@ export const partOf = (route: Pick<Route, "name" | "arg">): Part | undefined =>
 export type Trouble = "away" | "broken" | "unsaved";
 
 export const parts = $state({ trouble: {} as Partial<Record<Part, Trouble>> });
-let loaded = $state.raw<Partial<Record<Part, Component>>>({});
+let loaded = $state.raw<Partial<Record<Part, Component<any>>>>({});
 /** pageOf is a part's component, once it is loaded. */
-export const pageOf = (part: Part): Component | undefined => loaded[part];
+export const pageOf = (part: Part): Component<any> | undefined => loaded[part];
 
 const coming = new Map<Part, Promise<void>>();
 
@@ -148,4 +151,4 @@ export function loadAhead(which: Part[]): () => void {
 
 /** partsFor are the parts that have a page open(name) allows, those most likely opened next first. */
 export const partsFor = (open: (name: string) => boolean): Part[] =>
-  (Object.keys(PARTS) as Part[]).filter((part) => Object.keys(OF).some((name) => (OF[name] === part || (part === "session" && name === "sessions")) && open(name)));
+  (Object.keys(PARTS) as Part[]).filter((part) => part === "pane" || part === "ready" ? open("tasks") : Object.keys(OF).some((name) => (OF[name] === part || (part === "session" && name === "sessions")) && open(name)));

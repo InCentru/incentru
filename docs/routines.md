@@ -19,9 +19,14 @@ A routine has four parts:
 
 ## In the app
 
-**Tasks → Runs by itself** lists your routines, each with a switch, when it runs and what it did
-last, and the ready-made routines with a button to turn each on. **New routine** opens the editor
-in the four parts above:
+**Tasks → By themselves** lists your routines, each with when it runs, its last 14 runs and what it did
+last, and the ready-made routines with a button to turn each on. Choose a routine to open it beside the list, with its switch.
+
+**Check now** there looks at what the routine's task would do now and changes nothing. The button that follows makes exactly those
+changes. That is a run of the task, not of the routine, so the routine's email and file are not sent or saved. To run
+the whole routine, choose **Change**, then **Run it now**.
+
+**New task → A routine that runs by itself** opens the editor in the four parts above:
 
 - **When**: pick a schedule, a change (one a system watches for, such as a person marked as
   leaving, or "something new", "something turned off" and the like in a system and kind you pick),
@@ -31,7 +36,10 @@ in the four parts above:
   least 500". A condition written in a routine file is kept as written.
 - **Do**: add, remove and reorder the steps. A task step takes fixed values, or, for a change,
   the thing that changed. For [a task you made](tasks.md#making-your-own), you also choose which of its
-  optional steps run.
+  optional steps run. When the task can turn off or remove things, **When it is too much** says when it stops
+  ([below](#a-task-that-can-take-things-away)), and **Save or email the result** keeps
+  [a table of what it did](#save-or-email-what-a-task-did). A task whose rows you give each time can't run by itself: say in the
+  task where they are read.
 - **Ask me first**: on unless you turn it off.
 
 A routine's page also runs it now, shows its recent runs and deletes it. A routine written in a
@@ -105,9 +113,11 @@ write, with a number from the task's last runs:
 {"task": {"id": "own:leavers", "stop_if": [{"more_than": 5, "of": "turned_off"}]}}
 ```
 
+- In the app, the routine's editor suggests a number for a task that has no rule. You can change it, add rules and remove them.
 - When a rule stops the task, nothing has changed. The run waits for your yes or no, also with `ask_first` set to `false`,
   and the message says how many things it is about. When the routine runs again before you answer, the newer run takes its
-  place. An older one doesn't run any more.
+  place. An older one doesn't run any more. In the app, **Waiting for you** shows the run beside the last 30 and lets you
+  read the list again, leave it this time, change the brake or make all the changes.
 - When a table comes out empty or can't be read, the run fails and nothing changes.
 - A routine you had before without such a rule keeps running, and asks every time.
 
@@ -276,6 +286,8 @@ turned a system off in a step, and the routine's page shows them as ticks.
 also for a person incentru has never seen, and so is what a system said about a failure. When incentru can't tell where a
 value comes from, such as one in a file you gave, it is a stand-in too. You can put the values back on the computer that made
 the table, with **Copy safely**. Your [privacy settings](masking.md) say what AI tools get.
+
+In the app, choose **Save or email the result** under the task.
 
 A task that changed nothing has no result, and the run says so. The columns are those of
 [the task's `result`](tasks.md#the-result-as-a-table).

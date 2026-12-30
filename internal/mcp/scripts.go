@@ -4,6 +4,7 @@
 package mcp
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -54,7 +55,7 @@ func (s *server) scriptPrompt(method string, params json.RawMessage) (any, error
 	return map[string]any{"messages": []any{map[string]any{"role": "user", "content": map[string]string{"type": "text", "text": text}}}}, nil
 }
 
-func (s *server) readScript(key string) map[string]any {
+func (s *server) readScript(ctx context.Context, key string) map[string]any {
 	list := s.scriptStore().Find(key)
 	out := map[string]any{"guide": scripts.Guide}
 	if len(list) != 1 {
@@ -145,6 +146,9 @@ func (s *server) readScript(key string) map[string]any {
 	}
 	out["script"] = x.Numbered()
 	out["stand_ins"] = meanings
+	if saved := s.besideScript(ctx, x.ID); saved != nil {
+		out["saved"] = saved
+	}
 	return out
 }
 

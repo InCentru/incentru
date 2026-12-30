@@ -45,8 +45,6 @@ export const app = $state({
   from: "",
   /** The title the screen shows, for the window's title. */
   title: "",
-  /** How many routines are on, for the chip that leads to them, once known. */
-  routinesOn: undefined as number | undefined,
   /** "Find or do" is open. */
   box: false,
   /** What the pane beside the page shows, or null. It may name a person, so it stays in memory. */
@@ -179,7 +177,6 @@ export function view(server: Chosen, page = ""): void {
   finding.clear();
   looking.clear();
   app.side = null;
-  app.routinesOn = undefined;
   if (page) {
     replace(page);
     app.from = ""; // that screen was the other one's

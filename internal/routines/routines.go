@@ -93,13 +93,22 @@ type Finding struct {
 	Minutes int  `json:"minutes,omitempty"`
 }
 
-// Checked records a successful check with no findings, so its answer can be read in any language.
-type Checked struct {
-	Conn  string `json:"conn,omitempty"`
-	Key   string `json:"key"`
-	Topic string `json:"topic,omitempty"`
-	Title string `json:"title"`
+// Quiet is one system a check looked at without finding anything, so that the run can say so in
+// any language.
+type Quiet struct {
+	Watch  string `json:"watch"`
+	Title  string `json:"title"`
+	Conn   string `json:"conn,omitempty"`
+	System string `json:"system,omitempty"`
+	// Label is what the counted things are called, such as "People", and Count how many it looked
+	// at, or -1 when the check cannot tell.
+	Label string `json:"label,omitempty"`
 	Count int    `json:"count"`
+	// Unread says the check had nothing to look at, because the system has not been read yet.
+	Unread bool `json:"unread,omitempty"`
+	// One and Many are the check's own words for this, if it has any.
+	One  string `json:"one,omitempty"`
+	Many string `json:"many,omitempty"`
 }
 
 // Run is one run of a routine. It holds sentences, counts and stand-ins: never values read
@@ -112,12 +121,12 @@ type Run struct {
 	Started  time.Time `json:"started"`
 	Finished time.Time `json:"finished,omitzero"`
 	// Due is when a scheduled run was meant to start; Late says it started well after.
-	Due     time.Time  `json:"due,omitzero"`
-	Late    bool       `json:"late,omitempty"`
-	Note    *i18n.Msg  `json:"note,omitempty"`
-	Checked []Checked  `json:"checked,omitempty"`
-	Found   []Finding  `json:"found,omitempty"`
-	Did     []i18n.Msg `json:"did,omitempty"`
+	Due   time.Time  `json:"due,omitzero"`
+	Late  bool       `json:"late,omitempty"`
+	Note  *i18n.Msg  `json:"note,omitempty"`
+	Quiet []Quiet    `json:"quiet,omitempty"`
+	Found []Finding  `json:"found,omitempty"`
+	Did   []i18n.Msg `json:"did,omitempty"`
 	// TaskRun is the task run it started; ApprovalID the change waiting for the person's OK.
 	TaskRun    string `json:"task_run,omitempty"`
 	ApprovalID string `json:"approval_id,omitempty"`
@@ -270,6 +279,8 @@ type Item struct {
 	Ask  bool      `json:"ask"`
 	Next time.Time `json:"next,omitzero"`
 	Last *Run      `json:"last,omitempty"`
+	// Lately are its last runs, the oldest first.
+	Lately []Ran `json:"-"`
 	// Unseen is the run whose findings the person was told of here and hasn't marked as seen.
 	Unseen string `json:"unseen,omitempty"`
 	// Checked is when a routine that also tells what is over last looked and nothing was wrong.
@@ -316,7 +327,7 @@ func (e *Engine) List() ([]Item, error) {
 		if _, ok := e.owned(context.Background(), s.Owner); !ok && problem == "" && !s.Off {
 			problem = noOwner
 		}
-		it := Item{Routine: r, Owner: s.Owner, On: !s.Off && problem == "", File: file, Problem: problem, Ask: e.asks(r), Next: s.Next}
+		it := Item{Routine: r, Owner: s.Owner, On: !s.Off && problem == "", File: file, Problem: problem, Ask: e.asks(r), Next: s.Next, Lately: s.Lately}
 		if s.Last != "" {
 			it.Last, _ = e.st.run(s.Last)
 			if it.Last != nil {

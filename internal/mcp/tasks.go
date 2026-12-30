@@ -91,7 +91,7 @@ func (s *server) callTask(ctx context.Context, name string, args map[string]any)
 	switch name {
 	case toolTasks:
 		if id, ok := args["script"].(string); ok && !s.cfg.Locks.ReadOnly {
-			return textResult(compactJSON(s.readScript(id)), false), nil
+			return textResult(compactJSON(s.readScript(ctx, id)), false), nil
 		}
 		if list, ok := args["write"].([]any); ok && !s.cfg.Locks.ReadOnly {
 			return s.describeWriting(ctx, list)
@@ -654,7 +654,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		return notRun(out, "Not run: "+m.English()+" Nothing was changed. This is what the check found:"), nil
 	}
 	if changes == 0 {
-		s.cfg.Tasks.Settled(plan, by)
+		s.cfg.Tasks.Settled(plan, by, "")
 	}
 	if d.Written == nil && plan.Nothing() {
 		return textResult("Not run: everything is already the way this task would leave it, so there is nothing to change.", false), nil

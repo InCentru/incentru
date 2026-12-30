@@ -456,7 +456,11 @@ func (o *nodeOps) open() (*local.Store, local.Data, error) {
 }
 
 func (o *nodeOps) identity() (identity.State, error) {
-	store, err := identity.Open(o.directory)
+	return nodeIdentity(o.directory)
+}
+
+func nodeIdentity(dir string) (identity.State, error) {
+	store, err := identity.Open(dir)
 	if err != nil {
 		return identity.State{}, err
 	}
@@ -1906,7 +1910,7 @@ func (o *nodeOps) Recover(ctx context.Context, kit []byte) (string, error) {
 	return keyID, nil
 }
 
-func (o *nodeOps) Join(ctx context.Context, setupKey, name string) (client.JoinResult, error) {
+func (o *nodeOps) Join(ctx context.Context, setupKey, name string, tellSystems bool) (client.JoinResult, error) {
 	setupKey = strings.TrimSpace(setupKey)
 	if setupKey == "" {
 		return client.JoinResult{}, client.Problemf(http.StatusBadRequest, "Give the setup key.")
@@ -1935,6 +1939,9 @@ func (o *nodeOps) Join(ctx context.Context, setupKey, name string) (client.JoinR
 	}
 	r := client.JoinResult{AgentID: state.AgentID, OrgID: state.OrgID, ControlPlane: state.URL,
 		Next: i18n.Tc(ctx, "Keep this computer connected: switch on Stay connected below, or run `incentru up`.")}
+	if err := saveTellSystems(o.directory, state.OrgID, tellSystems); err != nil {
+		r.Next = i18n.Tc(ctx, "This computer joined, but could not save your choice about sharing system names. Check the setting below.")
+	}
 	if f, err := roster.Load(o.directory); err == nil && f.Pin != "" {
 		r.AdminsCode = roster.Code(f.Pin)
 	}

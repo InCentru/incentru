@@ -79,6 +79,30 @@ type state struct {
 	Last string `json:"last,omitempty"`
 	// Told is the run whose findings the person was told of here and hasn't marked as seen.
 	Told string `json:"told,omitempty"`
+	// Lately are the last runs, the oldest first.
+	Lately []Ran `json:"lately,omitempty"`
+}
+
+// Ran is one of a routine's last runs. A check that found nothing new has no Run, because such runs
+// are not kept. N is how much it found.
+type Ran struct {
+	Run   string    `json:"run,omitempty"`
+	At    time.Time `json:"at"`
+	State string    `json:"state"`
+	N     int       `json:"n,omitempty"`
+}
+
+// keptLately is how many of a routine's last runs its state holds.
+const keptLately = 30
+
+// note keeps how a run went, in the place of what was noted about the same run before.
+func (s *state) note(l Ran) {
+	if i := slices.IndexFunc(s.Lately, func(x Ran) bool { return l.Run != "" && x.Run == l.Run }); i >= 0 {
+		s.Lately[i] = l
+		return
+	}
+	s.Lately = append(s.Lately, l)
+	s.Lately = s.Lately[max(0, len(s.Lately)-keptLately):]
 }
 
 // summaryState is what incentru remembers of the morning summary.

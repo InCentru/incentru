@@ -11,13 +11,15 @@
   import { addStep, askFacts, blank, missing, MOST_STEPS, move, remove, toModel, toTask, type Lost, type Model } from "../lib/owntask";
   import { to } from "../lib/router";
   import { app, toast } from "../lib/store.svelte";
-  import type { OwnTask, OwnTaskShared, TaskForm } from "../lib/types";
+  import { readFrom, type Place } from "../lib/source";
+  import type { OwnTask, OwnTaskFile, OwnTaskLook, OwnTaskShared, TaskForm } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Slab from "../parts/Slab.svelte";
   import PickStep from "../parts/PickStep.svelte";
+  import SourcePick from "../parts/SourcePick.svelte";
   import StepDetail from "../parts/StepDetail.svelte";
   import StepEach from "../parts/StepEach.svelte";
   import TaskLook from "../parts/TaskLook.svelte";
@@ -31,6 +33,10 @@
   let model = $state<Model>();
   /** A task of version 2: it is shown in words and kept as it is, with the name and description a person gives it. */
   let whole = $state.raw<OwnTask>();
+  /** The same task and its words, once a table of it is read from somewhere else. */
+  let moved = $state.raw<{ task: OwnTaskFile; look: OwnTaskLook }>();
+  /** The task of the person that a written one is a newer version of. */
+  let over = $state.raw<OwnTask["over"]>();
   let name = $state("");
   let description = $state("");
   let error = $state("");
@@ -56,6 +62,7 @@
         picking = !made.steps.length;
         return;
       }
+      over = start.over;
       if (start.look) {
         name = start.task.name;
         description = start.task.description || "";
@@ -75,7 +82,7 @@
   });
 
   const readOnly = $derived(!!own?.file);
-  const changed = $derived(whole ? !!written || name !== whole.task.name || description !== (whole.task.description || "") : !!model && JSON.stringify(toTask(model)) !== saved);
+  const changed = $derived(whole ? !!written || !!moved || name !== whole.task.name || description !== (whole.task.description || "") : !!model && JSON.stringify(toTask(model)) !== saved);
   const problem = $derived.by(() => {
     if (whole) return name.trim() ? "" : t("Give the task a name.");
     const m = model && missing(model);
@@ -110,19 +117,39 @@
       busy = false;
     }
   }
-  async function save() {
+  /** save keeps the task as one of the person's own; place is the id of the one whose place it takes. */
+  async function save(place = "") {
     if (!model && !whole || problem) return;
     busy = true;
     error = "";
     try {
-      const k = await post<OwnTask>("/api/own-tasks", { id, written, task: whole ? { ...whole.task, name, description } : toTask($state.snapshot(model) as Model) });
+      const k = await post<OwnTask>("/api/own-tasks", { id: place || id, written, task: whole ? { ...(moved || whole).task, name, description } : toTask($state.snapshot(model) as Model) });
       toast(t("Saved."));
-      location.hash = to("task", "own:" + k.id);
+      location.hash = to(place ? "beside" : "task", "own:" + k.id);
     } catch (e) {
       error = (e as Error).message;
     } finally {
       busy = false;
     }
+  }
+  /** source has a table read from another place; the page says so before it is saved. */
+  function source(key: string, place: Place, names: Record<string, string>, title: string) {
+    const now = moved || { task: whole!.task, look: whole!.look! };
+    const task = readFrom(now.task, key, place, names);
+    const at = now.task.tables!.findIndex((x) => x.key === key);
+    const kept = (now.task.inputs || []).map((i) => !!task.inputs?.some((x) => x.key === i.key));
+    moved = {
+      task,
+      look: {
+        ...now.look,
+        questions: now.look.questions.filter((_, i) => kept[i] !== false),
+        tables: now.look.tables?.map((x, i) => (i === at ? { label: x.label, columns: x.columns, from: t("{action} in {system}", { action: title, system: place.name }) } : x)),
+      },
+    };
+  }
+  /** The name of the system that a table is read from, as it is here. */
+  function systemOf(key = ""): string {
+    return (moved || whole)?.task.systems?.[key]?.name || whole?.look?.systems.find((x) => x.key === key)?.chosen || "";
   }
   async function share() {
     busy = true;
@@ -158,6 +185,15 @@
     }
   }
 </script>
+
+{#snippet saves(same: boolean)}
+  {#if over}
+    <Button kind="primary" disabled={busy || !!problem} onclick={() => save(over?.id)}>{t("Save over {name}", { name: over.name })}</Button>
+    <Button disabled={busy || !!problem} onclick={() => save()}>{t("Save as another task")}</Button>
+  {:else}
+    <Button kind="primary" disabled={busy || !!problem || same} onclick={() => save()}>{t("Save")}</Button>
+  {/if}
+{/snippet}
 
 
 {#if model || whole}
@@ -201,12 +237,20 @@
       </div>
       <section class="panel" aria-labelledby="what">
         <h2 id="what">{t("What it does")}</h2>
-        <TaskLook look={whole.look} />
+        <TaskLook look={moved?.look || whole.look} />
         <p class="quiet">{t("Its steps work things out, so they cannot be changed here. Save the task to a file to change them.")}</p>
       </section>
+      {#if !readOnly && whole.task.tables?.length}
+        <section class="panel" aria-labelledby="reads">
+          <h2 id="reads">{t("Where its rows come from")}</h2>
+          {#each (moved || whole).task.tables || [] as table, i (table.key)}
+            <SourcePick {table} words={(moved?.look || whole.look).tables?.[i]?.from} system={systemOf(table.from?.system)} onuse={(place, names, title) => source(table.key, place, names, title)} />
+          {/each}
+        </section>
+      {/if}
       {#if !readOnly}
         <div class="buttons">
-          <Button kind="primary" disabled={busy || !!problem || !changed} onclick={save}>{t("Save")}</Button>
+          {@render saves(!changed)}
           {#if problem}<span class="quiet">{problem}</span>{/if}
         </div>
       {/if}
@@ -285,7 +329,7 @@
         <div class="buttons"><Button onclick={() => (picking = true)}>{t("Add a step")}</Button></div>
       {/if}
       <div class="buttons">
-        <Button kind="primary" disabled={busy || !!problem || (!!id && !changed)} onclick={save}>{t("Save")}</Button>
+        {@render saves(!!id && !changed)}
         {#if problem}<span class="quiet">{problem}</span>{/if}
       </div>
     {/if}

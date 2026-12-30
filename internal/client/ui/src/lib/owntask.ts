@@ -98,14 +98,14 @@ function toItem(v: unknown): unknown {
 }
 
 /** toField turns a kept value into what the detail's field shows. */
-function toField(i: TaskInput, v: unknown): unknown {
+export function toField(i: TaskInput, v: unknown): unknown {
   if (i.pick) return toItem(v);
   if (i.type === "list" && !i.options?.length && Array.isArray(v)) return v.join("\n");
   return v;
 }
 
 /** toValue turns what a detail's field holds into the value kept. */
-function toValue(i: TaskInput, v: unknown): unknown {
+export function toValue(i: TaskInput, v: unknown): unknown {
   if (!filled(v)) return undefined;
   if (i.pick) return typeof v === "object" ? sent(i, v) : v;
   if (i.type === "number") return Number(String(v).replace(",", "."));

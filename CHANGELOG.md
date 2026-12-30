@@ -4,9 +4,63 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
-- **Finish setup** picks up with the systems you connected. Choose a check that works with them and
-  see its answer beside Tasks, including what was checked when everything is fine.
-
+- **The first start ends with an answer.** What you choose looks right away and shows what it found beside Tasks. When nothing
+  needs you, it says what it looked at and how much. **Finish setup** goes on with the systems you connected, and the first
+  tasks offered are those that work with them.
+- **An integration's check can say in its own words that all is well.** `quiet` on a watch gives the words and how many things
+  it looked at. It needs language 26.
+- **A `lookup` no longer takes things for missing when only a part was read.** When you ran a task for the first few, for some you
+  chose or for what changed, a `lookup` could miss the others in what an earlier step gave, and a later step could remove them.
+  The list it looks in is now read whole, or the task stops before it changes anything.
+- **Tasks are one table.** Each task shows the script it took over from, when it runs, its last 14 runs as small bars and how the
+  last one ended. What waits for you is on top. Choose a task to see its steps, its brake and where it runs beside the table. The arrow keys,
+  Enter and Escape work too.
+- **Check a task and do it from the list.** **Check now** shows what would change, also for a routine. The next button makes exactly
+  those changes, step by step, and **Take back** undoes them where that is possible.
+- **A run that stopped itself says how much it was.** It compares the run with the last 30 and lists each thing it would change. Read the
+  list again without changing anything, leave it, change the brake there, or make all the changes.
+- **The page of a run** says what changed by kind, with problems first. Each thing opens to its values before and after.
+- **Give a task its rows in the app.** A task that works through a table asks for it: choose a file or paste rows, and say which column
+  is which when the names differ. Try it with one row, then do the rest, or take only what didn't work last time. See
+  [Give a task its rows](docs/tasks.md#give-a-task-its-rows).
+- **Choose what a task takes.** The check in the app has a tick for each thing, to leave some out. When a task would change more than
+  it may, leave some out until it fits, or choose **Do it anyway**.
+- **Say in a routine when it is too much, and keep the result.** For a task that can turn off or remove things, the routine
+  editor suggests when it should stop and ask you. A routine can also save or email a table of what a task did.
+- **Choose where a task's table is read** on the page where you change the task: the system, what to read and which column is which.
+- **A job finds a thing by its name.** A job your AI tool wrote can ask for a channel, a device or another thing, and you give its
+  name, number or id, as in the ready-made tasks. It stops when nothing has that name, or when several things do.
+  A number that is not in the list yet, such as a new order's, goes to the system as you gave it.
+- **A list says who was not found.** When you do a job for a list, a row whose person or thing is not in the system says so,
+  instead of "already so". A row that no condition fits says that.
+- **A job that does several steps for each thing** can run for a list too.
+- **A job can pass on an id that is a number** and hidden from your AI tool. It was refused with "may not be used", also in the
+  system the id came from.
+- **A required question of a job is always asked.** When the action had a default of its own, a run without an answer used
+  that default. For a search it could mean everything, and the next step then changed everything it found.
+- **Some jobs your AI tool could run are now for you only.** A `lookup` that finds a value hidden from the AI tool in a list it
+  can read, or the other way around, told it whether a guess was right. The AI tool now gets one fixed answer and nothing is
+  read, also when it tries a task with rows it made up. A `lookup` where both sides are hidden, or neither, runs as before.
+- **Your AI tool can try a job over a file you give** with made-up rows when the job picks, compares or looks up by a column of
+  that file. It was told that only you can run it, even where nothing hidden was involved.
+- **A job your AI tool sends with a bracket missing** is refused with the place where it breaks.
+- **See where a task is.** While a task runs, or is undone, its page shows each change in order: what is done, what is running and
+  what comes next.
+- **Enrolled servers start sending local system names to their organisation on update.** To stop, run
+  `sudo incentru settings organisation-systems off` on the server (in a container, without `sudo`). The list includes integration
+  versions, actions and field names, and paired app names and key fingerprints, so administrators can write
+  [rules](docs/rules.md#systems-this-machine-holds). On a personal computer sharing is off until you turn it on.
+- **Try a task beside the script it replaces.** `incentru tasks beside` shows whether the two do the same, before the task takes
+  over. It only reads. In the app it is **Try it beside the script**, on the page of a task that was made from a script.
+  - Give it the file the script wrote, or let it look before and after the script runs.
+  - It lists what is the same, different, only the script's and only the task's, and says what the differences have in
+    common, such as "The script cuts at 20 letters."
+  - Your AI tool can read the differences, with a placeholder for every value, and correct the task.
+    `incentru tasks save <written task> --over <task>` puts the corrected one in its place, and so does **Save over** in the app.
+  - Say which differences are fine, and see how many times in a row the two agreed. **Let the task take over** then turns on
+    a routine for the task.
+  - What it read is kept encrypted for 7 days, or until you delete it. See
+    [Try it beside the script](docs/tasks.md#try-it-beside-the-script).
 - **Answers for your AI tool.** The app's API can answer a change with words instead of a yes: the change doesn't run, and the
   AI tool reads your answer and may ask again with a change that follows it.
 - **More about each change that waits.** The app's API says what the AI tool knows of a change next to what you see, what its

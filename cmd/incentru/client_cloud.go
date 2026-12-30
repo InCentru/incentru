@@ -86,7 +86,18 @@ func nodeAnswers(dir string) bool {
 func (o *nodeOps) Node(ctx context.Context) (client.NodeView, error) {
 	sys := userService(io.Discard)
 	v := client.NodeView{On: background.Node.Installed(sys)}
-	v.Status, v.Running = nodeContact(i18n.From(ctx), o.directory, enrolled(o.directory))
+	state, err := o.identity()
+	if err != nil {
+		return v, err
+	}
+	if state.Enrolled() {
+		_, data, err := o.open()
+		if err != nil {
+			return v, err
+		}
+		v.SystemsTold = tellsSystems(data, state.OrgID, isServer(o.directory, o.getenv))
+	}
+	v.Status, v.Running = nodeContact(i18n.From(ctx), o.directory, state.Enrolled())
 	switch {
 	case o.systemDir():
 		v.Problem = i18n.Tc(ctx, "A system service keeps incentru running here. An administrator starts and stops it.")
@@ -97,10 +108,24 @@ func (o *nodeOps) Node(ctx context.Context) (client.NodeView, error) {
 	case forRoot():
 		v.Problem = i18n.Tc(ctx, "This Client runs as the administrator. Install the system service instead.")
 		v.Command = "sudo incentru server install"
-	case !enrolled(o.directory):
+	case !state.Enrolled():
 		v.Problem = i18n.Tc(ctx, "Join an organisation first.")
 	}
 	return v, nil
+}
+
+func (o *nodeOps) SetNodeSystems(ctx context.Context, on bool) (client.NodeView, error) {
+	state, err := o.identity()
+	if err != nil {
+		return client.NodeView{}, err
+	}
+	if !state.Enrolled() || state.OrgID == "" {
+		return client.NodeView{}, client.Problemf(http.StatusConflict, "Join an organisation first.")
+	}
+	if err := saveTellSystems(o.directory, state.OrgID, on); err != nil {
+		return client.NodeView{}, err
+	}
+	return o.Node(ctx)
 }
 
 func (o *nodeOps) SetNode(ctx context.Context, on bool) (client.NodeView, error) {
@@ -177,11 +202,13 @@ func (o *nodeOps) Leave(ctx context.Context, confirm string) (client.Overview, e
 	}
 	// A person's API token for the organisation does not outlast the membership: it goes first,
 	// so a leave that fails later can be tried again with the token already gone.
-	data, err := local.Open(o.directory)
+	localStore, data, err := o.open()
 	if err != nil {
 		return client.Overview{}, err
 	}
-	if err := removeWorkflows(data); err != nil {
+	data.Settings.Workflows = nil
+	data.Settings.TellSystems = nil
+	if err := localStore.Save(data); err != nil {
 		return client.Overview{}, err
 	}
 	store, err := identity.Open(o.directory)

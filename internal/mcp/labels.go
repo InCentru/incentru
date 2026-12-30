@@ -112,8 +112,9 @@ func (s *server) whereTells(thing *tasks.Shape, where []contract.OwnWhere) bool 
 	return slices.ContainsFunc(where, func(w contract.OwnWhere) bool { return !s.judges(thing.At(w.Field), w.Is) })
 }
 
-// listTells says a list step sorts, picks or adds up by a hidden field. Finding equal ones is
-// allowed: equal values have the same placeholder already.
+// listTells says a list step sorts, picks or adds up by a hidden field, or finds the same value in
+// two lists when the AI tool can read only one of them. Finding equal ones in one list is allowed:
+// equal values have the same placeholder already.
 func (s *server) listTells(st tasks.Stage) bool {
 	l := st.List
 	thing := st.ListThing(l.Step, l.Table, l.List)
@@ -124,15 +125,15 @@ func (s *server) listTells(st tasks.Stage) bool {
 		return !s.clear(thing.At(l.By))
 	case contract.ListTotal:
 		return slices.ContainsFunc(l.Add, func(f string) bool { return !s.clear(thing.At(f)) })
-	case contract.ListCompare:
+	case contract.ListLookup, contract.ListCompare:
 		return s.compareTells(st)
 	}
 	return false
 }
 
-// compareTells says a comparison tells the AI tool something of a hidden value. Whether two hidden
-// values are the same shows in their placeholders already. Beside a value it can read, the answer
-// would say what the hidden one is.
+// compareTells says a comparison or a lookup tells the AI tool something of a hidden value. Whether
+// two hidden values are the same shows in their placeholders already. Beside a value it can read,
+// the answer would say what the hidden one is.
 func (s *server) compareTells(st tasks.Stage) bool {
 	l := st.List
 	var match [2]bool // hidden, on each side

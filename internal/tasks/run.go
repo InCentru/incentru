@@ -30,9 +30,10 @@ type By struct {
 	Tool    string `json:"tool,omitempty"`
 	AITool  string `json:"ai_tool,omitempty"`
 	Session string `json:"session,omitempty"`
-	// Routine and RoutineRun are the name of the routine that started the run and the routine
-	// run's id, when a routine did.
+	// Routine, RoutineID and RoutineRun are the name and the id of the routine that started the run,
+	// and the routine run's id, when a routine did.
 	Routine    string `json:"routine,omitempty"`
+	RoutineID  string `json:"routine_id,omitempty"`
 	RoutineRun string `json:"routine_run,omitempty"`
 	// Message says the run only sends the person a message from a routine: it is not one of their
 	// tasks, and a failure shows with the routine or the way the message went.
@@ -314,7 +315,7 @@ func (e *Engine) start(ctx context.Context, planID string, by By, at, until time
 	now := e.cfg.Now()
 	e.mu.Lock()
 	p := e.plans[planID]
-	if p == nil || now.After(p.Expires) {
+	if p == nil || now.After(p.Expires) || p.req.beside != nil {
 		e.mu.Unlock()
 		return nil, fmt.Errorf("plan %q: %w", planID, ErrNotFound)
 	}
@@ -406,7 +407,7 @@ func (e *Engine) start(ctx context.Context, planID string, by By, at, until time
 		e.execute(context.WithoutCancel(ctx), r, false, unhold)
 		return e.Get(r.ID)
 	}
-	e.Settled(p, by)
+	e.Settled(p, by, r.ID)
 	if later {
 		var c Run
 		return &c, json.Unmarshal(b, &c)
@@ -1318,6 +1319,7 @@ func (e *Engine) Due(ctx context.Context) error {
 	e.cfg.Store.dropOldChecks(used, now)
 	e.cfg.Store.dropOldTables(tables, now)
 	e.cfg.Store.dropOldNotes(now)
+	e.cfg.Store.dropOldBeside(now)
 	return e.dueLists(now)
 }
 

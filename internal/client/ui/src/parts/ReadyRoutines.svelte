@@ -4,20 +4,19 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { get, post, put } from "../lib/api";
+  import { get, post } from "../lib/api";
   import { t } from "../lib/i18n";
   import { to } from "../lib/router";
-  import { answers, app, ask, toast } from "../lib/store.svelte";
-  import type { ReadyRoutine, RoutineInput, RoutineSummary } from "../lib/types";
-  import Button from "../parts/Button.svelte";
-  import Dot from "../parts/Dot.svelte";
-  import ErrorBox from "../parts/ErrorBox.svelte";
-  import PageHeader from "../parts/PageHeader.svelte";
-  import Section from "../parts/Section.svelte";
-  import Switch from "../parts/Switch.svelte";
-  import { dot } from "./tasks";
+  import { answers, ask, toast } from "../lib/store.svelte";
+  import type { ReadyRoutine, RoutineInput } from "../lib/types";
+  import Button from "./Button.svelte";
+  import ErrorBox from "./ErrorBox.svelte";
+  import Section from "./Section.svelte";
+  import Switch from "./Switch.svelte";
 
-  let routines = $state.raw<RoutineSummary[]>([]);
+  /** The routines that are ready to turn on, each with the few answers it needs. */
+  let { onchange }: { onchange?: () => void } = $props();
+
   let ready = $state.raw<ReadyRoutine[]>([]);
   let error = $state("");
   let opened = $state("");
@@ -27,10 +26,7 @@
 
   async function load() {
     try {
-      const [r, rr] = await Promise.all([get<RoutineSummary[] | null>("/api/routines"), get<ReadyRoutine[] | null>("/api/routines/ready")]);
-      routines = r || [];
-      ready = rr || [];
-      app.routinesOn = routines.filter((x) => x.on).length;
+      ready = (await get<ReadyRoutine[] | null>("/api/routines/ready")) || [];
       error = "";
     } catch (e) {
       error = (e as Error).message;
@@ -40,17 +36,6 @@
     load();
     ask("connections", "/api/connections").catch(() => {});
   });
-
-  async function flip(r: RoutineSummary, on: boolean) {
-    try {
-      const got = await put<RoutineSummary>(`/api/routines/${encodeURIComponent(r.id)}/on`, { on });
-      routines = routines.map((x) => (x.id === r.id ? got : x));
-      app.routinesOn = routines.filter((x) => x.on).length;
-    } catch (e) {
-      toast((e as Error).message, true);
-      routines = [...routines];
-    }
-  }
 
   function open(r: ReadyRoutine) {
     opened = opened === r.key ? "" : r.key;
@@ -73,42 +58,16 @@
       toast(t("{name} is on.", { name: r.name }));
       opened = "";
       await load();
+      onchange?.();
     } catch (e) {
       toast((e as Error).message, true);
     } finally {
       busy = false;
     }
   }
-  function toReady() {
-    document.getElementById("ready")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
 </script>
 
-<PageHeader title={t("Routines")} line={t("Routines run by themselves: on a schedule, or when something changes in a system. A routine that changes something asks you first, unless you tell it not to.")}>
-  <Button onclick={toReady}>{t("Ready-made routines")}</Button>
-  <Button kind="primary" href={to("routine", "new")}>{t("New routine")}</Button>
-</PageHeader>
-
 {#if error}<ErrorBox text={error} />{/if}
-
-{#if routines.length}
-  <ul class="lines" aria-label={t("Your routines")}>
-    {#each routines as r (r.id)}
-      <li>
-        <a class="about" href={to("routine", r.id)}>
-          <strong>{r.name}</strong>
-          <span>{r.when}</span>
-          <span class="last">{#if r.last_state}<Dot state={dot(r.last_state)} />{/if}{r.last}</span>
-          {#if r.problem}<span class="problem"><Dot state="bad" />{r.problem}</span>{/if}
-        </a>
-        <Switch label={r.name} on={r.on} onchange={(on) => flip(r, on)} />
-      </li>
-    {/each}
-  </ul>
-{:else if !error}
-  <p class="quiet">{t("No routines yet. Start from a ready-made one, or make your own.")}</p>
-{/if}
-
 <Section id="ready" title={t("Ready-made routines")}>
   <ul class="lines">
     {#each ready as r (r.key)}
@@ -154,9 +113,8 @@
   .off .about span{color:var(--t3)}
   .off .about{color:var(--t3)}
   .about{flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:1px;padding:3px 0;color:var(--t1);text-decoration:none;overflow-wrap:anywhere}
-  a.about:hover strong{text-decoration:underline}
   .about span{color:var(--t2);font-size:var(--f-2)}
-  .last,.problem{display:flex;align-items:center;gap:7px}
+  .last{display:flex;align-items:center;gap:7px}
   .switch{display:flex;align-items:center;gap:8px;min-height:var(--ctl)}
   .turn-on{flex:1 1 100%;display:flex;flex-direction:column;gap:10px;max-width:480px;padding:6px 0 10px;animation:ic-in var(--in) var(--ease) both}
   .field{display:flex;flex-direction:column;gap:4px}

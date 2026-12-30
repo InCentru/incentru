@@ -5,7 +5,7 @@
 // changes anything: a routine asks before each change, and a task is only previewed.
 
 import { get, post } from "../../lib/api";
-import { t } from "../../lib/i18n";
+import { t, tn } from "../../lib/i18n";
 import { app, openSide, toast, type Check, type Side } from "../../lib/store.svelte";
 import type { RoutineRun, RoutineSummary, TaskPlan, TaskShown } from "../../lib/types";
 import type { Job } from "../firstrun";
@@ -17,8 +17,12 @@ const shows = (side: Side) => app.side?.kind === side.kind && app.side.id === si
 async function routine(id: string): Promise<Check> {
   const run = await post<RoutineRun>(`/api/routines/${encodeURIComponent(id)}/run`);
   const bad = run.state === "failed" || run.state === "blocked";
-  const says = [...(run.found || []).map((f) => f.says), ...(run.did || [])].slice(0, LINES);
-  if (!says.length) says.push(run.headline || run.state_words);
+  const lines = [...(run.found || []).map((f) => f.says), ...(run.did || [])];
+  if (!lines.length) lines.push(run.headline || run.state_words);
+  lines.push(...(run.quiet || []));
+  const says = lines.slice(0, LINES);
+  const more = lines.length - says.length;
+  if (more) says.push(tn(more, "And {n} more.", "And {n} more."));
   return { busy: false, bad, says };
 }
 
@@ -64,7 +68,6 @@ export async function begin(job: Job): Promise<void> {
       side = { kind: "routine", id: job.has || "", title: job.title, line: job.line };
       if (!job.has) {
         side.id = (await post<RoutineSummary>("/api/routines", { ready: job.id, inputs: {}, ask_first: true })).id;
-        app.routinesOn = (app.routinesOn || 0) + 1;
       }
     }
     openSide(side);

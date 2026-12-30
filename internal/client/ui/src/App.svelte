@@ -80,7 +80,7 @@
     <main id="main" tabindex="-1" bind:this={main}>
       {#if serverApprovesOnly()}<ServerBar />{/if}
       {#if !open}<NotForYou title={t(screen.title)} />
-      {:else if app.route.name === "tasks"}<Tasks />
+      {:else if ["tasks", "routines", "by-hand"].includes(app.route.name)}<Tasks />
       {:else if app.route.name === "person"}<Person id={app.route.arg || ""} />
       {:else if app.route.name === "thing"}<Thing id={app.route.arg || ""} />
       {:else if app.route.name === "on"}{#key app.route.arg}<OnServer />{/key}

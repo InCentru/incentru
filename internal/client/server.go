@@ -607,7 +607,8 @@ func checkBody(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	limit := int64(maxBody)
-	switch innerPath(r.URL.Path) {
+	path := innerPath(r.URL.Path)
+	switch path {
 	case "/api/openapi/summary":
 		limit = maxOpenAPIBody // an API's whole description
 	case "/api/data/import":
@@ -624,6 +625,10 @@ func checkBody(w http.ResponseWriter, r *http.Request) bool {
 		limit = maxWordsBody
 	case "/api/copies/text", "/api/copies/names-back", "/api/app/copy-safe", "/api/app/names-back":
 		limit = maxCopyTextBody // a pasted text
+	default:
+		if strings.HasPrefix(path, "/api/tasks/") && strings.HasSuffix(path, "/beside/read") {
+			limit = maxListBody // the file a script wrote
+		}
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	return true

@@ -132,6 +132,16 @@ test("a routine that adding the system turned on is only run", async () => {
   expect(writes()).not.toContain("POST /api/routines");
 });
 
+test("a routine with several quiet checks says what each looked at", async () => {
+  const quiet = [1, 2, 3, 4, 5].map((n) => `Check ${n}: nothing found on Example Shop.`);
+  answers["POST /api/routines/site-down/run"] = { id: "r1", state: "nothing", headline: "5 checks found nothing that needs you.", state_words: "Nothing found", quiet };
+  await start();
+  await addWebsite();
+  for (const words of ["Go on", "Tell me when the website is down", "Start with this", "Not now", "Open incentru"]) await press(words);
+  await settle(1000);
+  expect(app.side?.check?.says).toEqual(["5 checks found nothing that needs you.", ...quiet.slice(0, 4), "And 1 more."]);
+});
+
 test("a first look that waits for an OK says so", async () => {
   answers["POST /api/routines/site-down/run"] = { id: "r1", state: "waiting", headline: "2 changes wait for your OK.", state_words: "Waits" };
   await start();

@@ -8,7 +8,7 @@
   import { saveFile } from "../lib/copies";
   import { t, tn, locale } from "../lib/i18n";
   import { toast } from "../lib/store.svelte";
-  import type { CopyFile, Thing, ThingDetail, ThingsSum, ThingsView, UndoThings } from "../lib/types";
+  import type { CopyFile, Thing, ThingDetail, ThingsSum, ThingsView, TaskPlan, UndoThings } from "../lib/types";
   import { changes, thingDot } from "../places/tasks";
   import Button from "./Button.svelte";
   import ChangeLines from "./ChangeLines.svelte";
@@ -18,7 +18,7 @@
   import RunSteps from "./RunSteps.svelte";
 
   /** The things of a list a task goes through: how many are in each state, then the things, those to look at first. */
-  let { sum, label, approval, of, onundo }: {
+  let { sum, label, approval, of, onundo, plan, onplan, busy = false, leaving = $bindable(false) }: {
     sum: ThingsSum;
     label: string;
     /** The change that waits, when the list is read for its approval. */
@@ -26,6 +26,14 @@
     /** The key of the step with the list, to undo a part of it. */
     of?: string;
     onundo?: (what: UndoThings) => void;
+    /** The plan the list is of, while the person can still leave things out of it. */
+    plan?: string;
+    /** The plan as it is without what was left out. */
+    onplan?: (plan: TaskPlan) => void;
+    /** The plan is being run or checked again, so nothing can be left out now. */
+    busy?: boolean;
+    /** Something is being left out or taken back now, so the plan is about to change. */
+    leaving?: boolean;
   } = $props();
 
   const A_LOT = 10;
@@ -42,7 +50,7 @@
 
   const base = $derived(approval ? `/api/approvals/${encodeURIComponent(approval)}/things/${encodeURIComponent(sum.id)}` : `/api/run-things/${encodeURIComponent(sum.id)}`);
   // While a run goes on, the counts change and the things are read again.
-  const counts = $derived(JSON.stringify(sum.counts));
+  const counts = $derived(JSON.stringify([sum.counts, sum.left_out]));
   const n = (x: number) => x.toLocaleString(locale());
 
   async function read() {
@@ -51,6 +59,8 @@
     try {
       const got = await get<ThingsView>(`${base}?${q}`);
       if (mine !== asked) return;
+      // What is no longer like the filter can leave the last page empty.
+      if (!got.things.length && page > 0 && got.found) return from(Math.max(0, Math.ceil(got.found / got.size) - 1));
       view = got;
       error = "";
       if (open) await look(open);
@@ -105,8 +115,27 @@
       saving = false;
     }
   }
+  /** leave leaves things out of the plan or takes them back, all of them without numbers. It says whether it did. */
+  async function leave(out: boolean, things: number[] = []): Promise<boolean> {
+    if (!plan || busy || leaving) return false;
+    leaving = true;
+    error = "";
+    try {
+      onplan?.(await post<TaskPlan>("/api/tasks/leave-out", { plan, list: sum.id, things, out }));
+      return true;
+    } catch (e) {
+      error = (e as Error).message;
+      return false;
+    } finally {
+      leaving = false;
+    }
+  }
+  async function tick(x: Thing, box: HTMLInputElement) {
+    if (!(await leave(!box.checked, [x.n]))) box.checked = !x.out;
+  }
   const before = (state: string) => state === "will_make" || state === "will_change";
   const some = $derived(sum.counts.find((c) => c.state === picked));
+  const todo = $derived(sum.counts.some((c) => before(c.state) && c.n > 0));
   const last = $derived(view ? Math.max(0, Math.ceil(view.found / view.size) - 1) : 0);
 </script>
 
@@ -119,11 +148,24 @@
     <input class="in" type="search" bind:value={search} oninput={soon} placeholder={t("Search this list")} aria-label={t("Search this list")} autocomplete="off" spellcheck="false" />
   {/if}
   {#if error}<ErrorBox text={error} />{/if}
+  {#if plan && (todo || sum.left_out)}
+    <div class="buttons">
+      <!-- They are about the whole list, so they are not there while only a part of it is shown. -->
+      {#if !picked && !search.trim()}
+        {#if todo}<Button disabled={busy || leaving} onclick={() => leave(true)}>{t("Leave all out")}</Button>{/if}
+        {#if sum.left_out}<Button disabled={busy || leaving} onclick={() => leave(false)}>{t("Take all")}</Button>{/if}
+      {/if}
+      <span class="note" role="status">{sum.left_out ? tn(sum.left_out, "You left {n} out", "You left {n} out") : t("Untick what should stay as it is.")}</span>
+    </div>
+  {/if}
   {#if view}
     <ul class="rows lines one" aria-label={label}>
       {#each view.things as x (x.n)}
         <li>
           <div class="row">
+            {#if plan && (before(x.state) || x.out)}
+              <label class="tick"><input type="checkbox" checked={!x.out} disabled={busy || leaving} aria-label={t("Change {name}", { name: x.name || t("Number {n}", { n: x.n }) })} onchange={(e) => tick(x, e.currentTarget)} /></label>
+            {/if}
             <button type="button" class="name" aria-expanded={open === x.n} onclick={() => toggle(x)}>
               <span>{x.name || t("Number {n}", { n: x.n })}</span>
               {#if x.problem}<span class="note">{x.problem}</span>{/if}
@@ -169,7 +211,9 @@
   .rows{max-height:560px;overflow-y:auto}
   .row{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:var(--row-1)}
   .name{display:flex;flex:1 1 220px;flex-direction:column;min-width:0;padding:4px 0;border:0;background:none;text-align:left;overflow-wrap:anywhere;justify-content:center;cursor:pointer}
+  .tick{display:flex;align-items:center;cursor:pointer}
   .name:hover > span:first-child{text-decoration:underline}
   .note{color:var(--t2);font-size:var(--f-2)}
   .inside{flex:1 0 100%;display:flex;flex-direction:column;gap:8px;padding:0 0 10px 12px;animation:ic-in var(--in) var(--ease) both}
+  @media (pointer:coarse){.tick{min-width:32px;min-height:44px}.name{min-height:44px}}
 </style>

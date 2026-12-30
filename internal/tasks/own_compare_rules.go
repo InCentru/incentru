@@ -102,16 +102,27 @@ func (from madeFrom) behind(step, path string) []string {
 	return out
 }
 
-// gathers are the blocks that change nothing and whose things a comparison works on. They go through
-// everything, also when a person chose some: with a part the comparison would find the rest missing.
+// searched are the lists the step finds things missing from: both of a comparison, and the one a
+// lookup looks in.
+func searched(l *contract.OwnList) []contract.OwnSide {
+	switch {
+	case l == nil:
+	case l.Do == contract.ListCompare:
+		return l.Lists()
+	case l.Do == contract.ListLookup && l.In != nil:
+		return l.Lists()[1:]
+	}
+	return nil
+}
+
+// gathers are the blocks that change nothing and whose things a comparison works on or a lookup
+// looks in. They go through everything, also when a person chose some: with a part the rest would
+// seem to be missing.
 func (d Def) gathers() map[string]bool {
 	all := allStages(d.Stages)
 	from, out := madeFromStages(all), map[string]bool{}
 	for _, st := range all {
-		if st.List == nil || st.List.Do != contract.ListCompare {
-			continue
-		}
-		for _, x := range st.List.Lists() {
+		for _, x := range searched(st.List) {
 			for _, key := range from.behind(x.Step, x.List) {
 				i := slices.IndexFunc(all, func(b Stage) bool { return b.Key == key })
 				if i >= 0 && all[i].Block != nil && len(all[i].changesOf()) == 0 {
@@ -308,16 +319,13 @@ func (sc scope) unsure(all []Stage, st Stage) *i18n.Msg {
 }
 
 // picksIn are the comparisons that keep only the things a person chose, by the key of the block the
-// choice is for, or "" for a choice that names none. A comparison that another one works on keeps
-// everything: with a part of a list the other would find the rest missing.
+// choice is for, or "" for a choice that names none. A comparison that another one works on, or that a
+// lookup looks in, keeps everything: with a part of a list the rest would seem to be missing.
 func (d Def) picksIn() map[string][]string {
-	from := madeFromStages(allStages(d.Stages))
-	works := map[string]bool{}
-	for _, st := range d.Stages {
-		if st.List == nil || st.List.Do != contract.ListCompare {
-			continue
-		}
-		for _, x := range st.List.Lists() {
+	all := allStages(d.Stages)
+	from, works := madeFromStages(all), map[string]bool{}
+	for _, st := range all {
+		for _, x := range searched(st.List) {
 			for _, c := range from.comparisons(x.Step, x.List) {
 				works[c.step] = true
 			}

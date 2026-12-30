@@ -317,7 +317,7 @@
               <label class="check"><input type="checkbox" bind:checked={routinesOn} />{t("Turn its routines on here")}</label>
               <p class="quiet">{t("Leave this off if they still run on the other computer, so they don't run twice.")}</p>
             {:else if !routinesOn}
-              <p>{t("Its routines are turned off here.")} <a href="#routines">{t("Open Routines")}</a></p>
+              <p>{t("Its routines are turned off here.")} <a href="#routines">{t("Open Tasks")}</a></p>
             {/if}
           {/if}
           {#if imported}

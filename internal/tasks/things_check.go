@@ -54,15 +54,24 @@ func (e *Engine) planBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 		return nil
 	}
 	all := rows.Len()
-	k := s.picker(st.Each.Where, now)
+	if b := p.req.beside; b != nil && p.in == nil {
+		if done, err := b.list(st, e.idOf(p, st), rows); err != nil || done {
+			s.LeftOut = note(besideLeftOut())
+			return err
+		}
+	}
+	whole, k := rows, s.picker(st.Each.Where, now)
 	if rows, err = chosen(rows, k); err != nil {
 		s.Blocked = msgOf(err)
 		return nil
 	}
 	s.NotKnown = k.out
+	if p.req.beside.asides() {
+		s.aside, rows = besideAside(whole, rows), whole
+	}
 	meet, picked, same := rows.Len(), 0, 0
 	var fresh someRows
-	if st.Each.Only == contract.OnlyChanged && !p.req.sample {
+	if st.Each.Only == contract.OnlyChanged && !p.req.sample && p.req.beside == nil {
 		if fresh, s.seen, err = e.unseen(p, d, st, rows); err != nil {
 			s.Blocked = msgOf(err)
 			return nil
@@ -144,7 +153,7 @@ func (e *Engine) planBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 func blockSystem(p *Plan, st Stage, off bool, done map[string]*System) *System {
 	title := st.Def.Title
 	s := &System{Stage: st.Key, StageTitle: title, StageOptional: st.Optional, Off: off, Action: true, If: st.If, Facts: st.facts, now: p.Created,
-		Each: &EachOf{OwnEach: *st.Each, On: st.on()}, Spec: contract.Task{Title: title, Steps: []contract.Step{{Key: "run", Title: title}}}}
+		Each: &EachOf{OwnEach: *st.Each, On: st.on(), People: st.takesPeople()}, Spec: contract.Task{Title: title, Steps: []contract.Step{{Key: "run", Title: title}}}}
 	if i := slices.IndexFunc(p.Tables, func(t *PlanTable) bool { return t.Key == st.Each.Table }); i >= 0 {
 		s.Each.Title, s.Each.Conn = p.Tables[i].Label, p.Tables[i].Conn
 	} else if src := p.scopeOf(done).step(st.Each.Step); src != nil {
@@ -203,12 +212,19 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 			defer func() { <-sem }()
 			var t *Plan
 			var err error
-			if row.why != nil {
+			aside := s.asideAt(i)
+			switch {
+			case row.why != nil:
 				err = &InputError{Msg: *row.why}
-			} else {
+			case aside != besideTooMany:
 				t, err = e.planThing(ctx, clk, p, d, st, s, sc, row.both, searcher)
 			}
-			line := judgeThing(t, err)
+			var line Thing
+			if aside == 0 {
+				line = judgeThing(t, err)
+			} else {
+				line = Thing{State: ThingLeftOut, Why: note(besideLeftOut()), Unmet: true}
+			}
 			line.N, line.Name = i+1, thingName(row.real)
 			if row.n != line.N {
 				line.Row = row.n

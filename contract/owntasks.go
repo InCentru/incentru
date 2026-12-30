@@ -362,7 +362,7 @@ func checkOwnInputs(list []OwnInput) (map[string]OwnInput, error) {
 		}
 		switch {
 		case in.Type == NewPassword || !slices.Contains(InputTypes, in.Type) && !IsIndexKind(in.Type):
-			return nil, fmt.Errorf("%s: unknown type %q: the types are %s, %s", where, in.Type,
+			return nil, fmt.Errorf("%s: unknown type %q: the types are %s, %s. For a person or a thing, such as a channel, use text: the input then takes the type of the detail it fills in", where, in.Type,
 				strings.Join(slices.DeleteFunc(slices.Clone(InputTypes), func(t string) bool { return t == NewPassword }), ", "),
 				strings.Join(IndexKinds, ", "))
 		case in.Type == "password" && in.Default != nil:
@@ -388,6 +388,9 @@ func checkOwnTarget(t OwnTask, s OwnStep) error {
 		}
 		n++
 		if !ownTarget.MatchString(target) {
+			if system, key, ok := strings.Cut(strings.TrimPrefix(target, "task:"), ":"); ok {
+				return fmt.Errorf("%q is not the key of a task or an action: write them apart, \"system\":%q and the key %q", target, system, key)
+			}
 			return fmt.Errorf("%q is not the key of a task or an action", target)
 		}
 	}
