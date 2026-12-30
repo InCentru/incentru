@@ -41,6 +41,9 @@ type comparison struct {
 	sides [2]*comparedSide
 	// want are the match values a person chose, or nil for all.
 	want map[string]bool
+	// alike says both sides match by one value with the same fixed text around it. Only then does
+	// a match say no more of a hidden value than that two values are equal.
+	alike bool
 	// big says the lists it makes are kept tables.
 	big   bool
 	lists map[string]*comparedList
@@ -119,6 +122,7 @@ func (s *System) compare(e *Engine, sc scope) (both, error) {
 		c.sides[i] = side
 	}
 	first, second := c.sides[0], c.sides[1]
+	c.alike = values.SameMatch(first.f, second.f)
 	if first.rows.Len() == 0 && second.rows.Len() > 0 && sc.p.changing {
 		// An empty answer is more often a broken one, and here it would make everything look too much.
 		return both{}, whyNot(i18n.F("%s gave nothing to compare with, so everything in %s would seem to be too much.", first.name, second.name))
@@ -233,7 +237,7 @@ func (c *comparison) matchOf(e *Engine, side *comparedSide, x both) (keys []stri
 			continue
 		}
 		found := bothAt(x, r.Path[1:])
-		if slices.ContainsFunc(found, both.hides) && !side.f.Whole {
+		if slices.ContainsFunc(found, both.hides) && !c.alike {
 			return nil, nil, whyNot(apartMsg())
 		}
 		if !slices.ContainsFunc(found, func(v both) bool { return !empty(v.real) }) {
@@ -243,9 +247,12 @@ func (c *comparison) matchOf(e *Engine, side *comparedSide, x both) (keys []stri
 	}
 	in := c.sc
 	in.item = &x
-	out, _, err := in.work(context.Background(), e, side.f, c.s)
+	out, read, err := in.work(context.Background(), e, side.f, c.s)
 	if err != nil {
 		return nil, msgOf(err), nil
+	}
+	if slices.ContainsFunc(read, both.hides) && !c.alike {
+		return nil, nil, whyNot(apartMsg())
 	}
 	if list, ok := out.([]any); ok {
 		for _, v := range list {
