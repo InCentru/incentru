@@ -4,7 +4,7 @@
   "language": 20,
   "key": "snipe_it",
   "name": "Snipe-IT",
-  "version": "1.20.0",
+  "version": "1.21.1",
   "publisher": "incentru",
   "category": "assets",
   "description": "Find assets in Snipe-IT, check them out to people and back in, and manage people.",
@@ -84,19 +84,25 @@
   "actions": {
     "find_asset": {
       "title": "Find an asset",
-      "description": "Finds an asset by its tag and returns its model, status and who has it.",
+      "description": "Finds an asset by its tag or id and returns its model, status and who has it.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
+          "asset_id": {
+            "type": "string",
+            "title": "Device",
+            "description": "the asset id, as list_assets gives it; or give asset_tag",
+            "x-help": "Pick the device, or give its asset tag instead.",
+            "x-kind": "device"
+          },
           "asset_tag": {
             "type": "string",
             "title": "Asset tag",
-            "description": "the asset tag, such as A-1001",
-            "x-help": "The tag on the device, such as A-1001."
+            "description": "the asset tag, such as A-1001; or give asset_id",
+            "x-help": "The tag on the device, such as A-1001, if you did not pick it."
           }
-        },
-        "required": ["asset_tag"]
+        }
       },
       "output_schema": {
         "type": "object",
@@ -124,16 +130,32 @@
         "assigned_to": "personal",
         "assigned_type": "organisational"
       },
-      "require": ["asset_tag"],
+      "defaults": {
+        "asset_id": null,
+        "asset_tag": null
+      },
+      "checks": [
+        {
+          "if": "!present(input.asset_id) && !present(input.asset_tag)",
+          "error": "'give the device, or its asset tag'"
+        }
+      ],
       "requests": [
         {
           "name": "get",
           "method": "GET",
-          "path": "'/hardware/bytag/' + seg(input.asset_tag)",
-          "ok_status": [404]
+          "path": "present(input.asset_id) ? '/hardware/' + seg(input.asset_id) : '/hardware/bytag/' + seg(input.asset_tag)",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "present(input.asset_id) && (get(r.get.body, 'status') == 'error' || r.get.status == 404.0 || present(get(r.get.body, 'deleted_at')))",
+              "error": "'there is no asset with the id ' + input.asset_id",
+              "code": "not_found"
+            }
+          ]
         }
       ],
-      "output": "cel.bind(a, get(r.get.body, 'status') == 'error' || r.get.status == 404.0 ? {} : obj(r.get.body), {'found': size(a) > 0, 'asset_id': text(get(a, 'id', '')), 'asset_tag': get(a, 'asset_tag'), 'name': get(a, 'name'), 'serial': get(a, 'serial'), 'model': get(a, 'model.name'), 'status': get(a, 'status_label.name'), 'assigned_to_id': text(get(a, 'assigned_to.id', '')), 'assigned_to': get(a, 'assigned_to.name'), 'assigned_type': get(a, 'assigned_to.type')})"
+      "output": "cel.bind(a, get(r.get.body, 'status') == 'error' || r.get.status == 404.0 ? {} : obj(r.get.body), cel.bind(s, ['asset_tag', 'name', 'serial', 'model.name', 'status_label.name', 'assigned_to.name'].map(k, cel.bind(t, get(a, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'found': size(a) > 0, 'asset_id': text(get(a, 'id', '')), 'asset_tag': s[0], 'name': s[1], 'serial': s[2], 'model': s[3], 'status': s[4], 'assigned_to_id': text(get(a, 'assigned_to.id', '')), 'assigned_to': s[5], 'assigned_type': get(a, 'assigned_to.type')}))"
     },
     "list_assets": {
       "title": "List assets",
@@ -210,10 +232,10 @@
           "name": "list",
           "method": "GET",
           "path": "'/hardware'",
-          "query": {"search": "input.query", "limit": "int(input.limit)", "offset": "int(input.offset)"}
+          "query": {"search": "input.query", "limit": "int(input.limit)", "offset": "int(input.offset)", "sort": "'id'", "order": "'desc'"}
         }
       ],
-      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'assets': xs.map(a, {'asset_id': text(get(a, 'id', '')), 'asset_tag': get(a, 'asset_tag'), 'name': get(a, 'name'), 'serial': get(a, 'serial'), 'model': get(a, 'model.name'), 'status': get(a, 'status_label.name'), 'assigned_to': get(a, 'assigned_to.name'), 'assigned_type': get(a, 'assigned_to.type'), 'assigned_username': get(a, 'assigned_to.username'), 'warranty_expires': get(a, 'warranty_expires.date'), 'created_at': get(a, 'created_at.datetime'), 'updated_at': get(a, 'updated_at.datetime')}), 'total': get(r.list.body, 'total', size(xs)), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
+      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'assets': xs.map(a, cel.bind(s, ['asset_tag', 'name', 'serial', 'model.name', 'status_label.name', 'assigned_to.name', 'assigned_to.username'].map(k, cel.bind(t, get(a, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'asset_id': text(get(a, 'id', '')), 'asset_tag': s[0], 'name': s[1], 'serial': s[2], 'model': s[3], 'status': s[4], 'assigned_to': s[5], 'assigned_type': get(a, 'assigned_to.type'), 'assigned_username': s[6], 'warranty_expires': get(a, 'warranty_expires.date'), 'created_at': get(a, 'created_at.datetime'), 'updated_at': get(a, 'updated_at.datetime')})), 'total': get(r.list.body, 'total', size(xs)), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
     },
     "find_user": {
       "title": "Find a person",
@@ -263,7 +285,7 @@
           "query": {"search": "input.username_or_email", "limit": "50"}
         }
       ],
-      "output": "cel.bind(q, input.username_or_email.lowerAscii(), cel.bind(m, objects(get(r.search.body, 'rows')).filter(u, text(get(u, 'username')).lowerAscii() == q || text(get(u, 'email')).lowerAscii() == q), cel.bind(u, size(m) > 0 ? m[0] : {}, {'found': size(u) > 0, 'user_id': text(get(u, 'id', '')), 'username': get(u, 'username'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'can_sign_in': get(u, 'activated', false), 'assets_count': get(u, 'assets_count', 0)})))"
+      "output": "cel.bind(q, input.username_or_email.lowerAscii(), cel.bind(m, objects(get(r.search.body, 'rows')).map(u, {'u': u, 's': ['username', 'email', 'name'].map(k, cel.bind(t, get(u, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t))}).filter(x, text(x.s[0]).lowerAscii() == q || text(x.s[1]).lowerAscii() == q), cel.bind(x, size(m) > 0 ? m[0] : {'u': {}, 's': [null, null, null]}, {'found': size(m) > 0, 'user_id': text(get(x.u, 'id', '')), 'username': x.s[0], 'email': x.s[1], 'name': x.s[2], 'can_sign_in': get(x.u, 'activated', false), 'assets_count': get(x.u, 'assets_count', 0)})))"
     },
     "create_user": {
       "title": "Create a person",
@@ -348,7 +370,7 @@
           ]
         }
       ],
-      "output": "{'user_id': text(get(r.create.body, 'payload.id', '')), 'username': get(r.create.body, 'payload.username'), 'can_sign_in': input.can_sign_in == true, 'created': true}"
+      "output": "{'user_id': text(get(r.create.body, 'payload.id', '')), 'username': regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(text(get(r.create.body, 'payload.username')), '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&'), 'can_sign_in': input.can_sign_in == true, 'created': true}"
     },
     "delete_user": {
       "title": "Delete a person",
@@ -584,7 +606,7 @@
           ]
         }
       ],
-      "output": "{'asset_id': text(r.asset.body.id), 'asset_tag': text(first([get(r.asset.body, 'asset_tag'), input.asset_tag])), 'user_id': v.to_type == 'user' ? dyn(v.to_id) : null, 'location_id': v.to_type == 'location' ? dyn(v.to_id) : null, 'to_asset_id': v.to_type == 'asset' ? dyn(v.to_id) : null, 'checked_out': true, 'changed': 'checkout' in r}",
+      "output": "{'asset_id': text(r.asset.body.id), 'asset_tag': present(get(r.asset.body, 'asset_tag')) ? regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(text(r.asset.body.asset_tag), '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&') : text(input.asset_tag), 'user_id': v.to_type == 'user' ? dyn(v.to_id) : null, 'location_id': v.to_type == 'location' ? dyn(v.to_id) : null, 'to_asset_id': v.to_type == 'asset' ? dyn(v.to_id) : null, 'checked_out': true, 'changed': 'checkout' in r}",
       "undo": {"action": "check_in_asset", "input": {"asset_id": "out.asset_id"}}
     },
     "check_in_asset": {
@@ -677,7 +699,7 @@
           ]
         }
       ],
-      "output": "{'asset_id': text(r.asset.body.id), 'asset_tag': text(first([get(r.asset.body, 'asset_tag'), input.asset_tag])), 'checked_in': true, 'was_checked_out': 'checkin' in r, 'changed': 'checkin' in r, 'previous_holder_type': cel.bind(h, obj(get(r.asset.body, 'assigned_to')), text(get(h, 'type')) in ['user', 'location', 'asset'] ? dyn(text(get(h, 'type'))) : null), 'previous_holder_id': cel.bind(h, obj(get(r.asset.body, 'assigned_to')), present(get(h, 'id')) ? dyn(text(get(h, 'id'))) : null), 'expected_checkin': cel.bind(d, obj(get(r.asset.body, 'expected_checkin')), cel.bind(t, text(first([get(d, 'datetime'), get(d, 'date')])), size(t) >= 10 ? dyn(t.substring(0, 10)) : null))}",
+      "output": "{'asset_id': text(r.asset.body.id), 'asset_tag': present(get(r.asset.body, 'asset_tag')) ? regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(text(r.asset.body.asset_tag), '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&') : text(input.asset_tag), 'checked_in': true, 'was_checked_out': 'checkin' in r, 'changed': 'checkin' in r, 'previous_holder_type': cel.bind(h, obj(get(r.asset.body, 'assigned_to')), text(get(h, 'type')) in ['user', 'location', 'asset'] ? dyn(text(get(h, 'type'))) : null), 'previous_holder_id': cel.bind(h, obj(get(r.asset.body, 'assigned_to')), present(get(h, 'id')) ? dyn(text(get(h, 'id'))) : null), 'expected_checkin': cel.bind(d, obj(get(r.asset.body, 'expected_checkin')), cel.bind(t, text(first([get(d, 'datetime'), get(d, 'date')])), size(t) >= 10 ? dyn(t.substring(0, 10)) : null))}",
       "undo": {
         "action": "check_out_asset",
         "input": {
@@ -765,10 +787,10 @@
           "name": "list",
           "method": "GET",
           "path": "'/users'",
-          "query": {"limit": "int(input.limit)", "offset": "int(input.offset)"}
+          "query": {"limit": "int(input.limit)", "offset": "int(input.offset)", "sort": "'id'", "order": "'desc'"}
         }
       ],
-      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'users': xs.map(u, {'user_id': text(get(u, 'id', '')), 'username': get(u, 'username'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'can_sign_in': get(u, 'activated'), 'created_at': get(u, 'created_at.datetime'), 'two_step': get(u, 'two_factor_enrolled'), 'admin': cel.bind(p, get(u, 'permissions'), text(get(obj(p), 'superuser')) in ['1', 'true'] ? dyn(true) : p == null || size(objects(get(u, 'groups.rows'))) > 0 ? null : dyn(false)), 'last_login': text(get(u, 'last_login.datetime'))}), 'total': get(r.list.body, 'total', size(xs)), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
+      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'users': xs.map(u, cel.bind(s, ['username', 'email', 'name'].map(k, cel.bind(t, get(u, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'user_id': text(get(u, 'id', '')), 'username': s[0], 'email': s[1], 'name': s[2], 'can_sign_in': get(u, 'activated'), 'created_at': get(u, 'created_at.datetime'), 'two_step': get(u, 'two_factor_enrolled'), 'admin': cel.bind(p, get(u, 'permissions'), text(get(obj(p), 'superuser')) in ['1', 'true'] ? dyn(true) : p == null || size(objects(get(u, 'groups.rows'))) > 0 ? null : dyn(false)), 'last_login': text(get(u, 'last_login.datetime'))})), 'total': get(r.list.body, 'total', size(xs)), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
     },
     "list_user_assets": {
       "title": "List the assets of a person",
@@ -818,7 +840,7 @@
       },
       "require": ["user_id"],
       "requests": [{"name": "list", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/assets'"}],
-      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'user_id': input.user_id, 'assets': xs.map(a, {'asset_id': text(get(a, 'id', '')), 'asset_tag': get(a, 'asset_tag'), 'name': get(a, 'name'), 'serial': get(a, 'serial'), 'model': get(a, 'model.name')}), 'count': size(xs)})"
+      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'user_id': input.user_id, 'assets': xs.map(a, cel.bind(s, ['asset_tag', 'name', 'serial', 'model.name'].map(k, cel.bind(t, get(a, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'asset_id': text(get(a, 'id', '')), 'asset_tag': s[0], 'name': s[1], 'serial': s[2], 'model': s[3]})), 'count': size(xs)})"
     },
     "warranties_ending": {
       "title": "Find warranties that end soon",
@@ -894,11 +916,11 @@
           "name": "list",
           "method": "GET",
           "path": "'/hardware'",
-          "query": {"limit": "page.size", "offset": "page.offset"},
-          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows'))", "size": "500", "limit": "10000"}
+          "query": {"limit": "page.size", "offset": "page.offset", "sort": "'id'", "order": "'desc'"},
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows')).map(a, cel.bind(d, text(get(a, 'warranty_expires.date', '')), d == '' || d > input.before || (present(input.after) && d < text(input.after)) ? {'d': '~', 'a': {}} : cel.bind(s, ['asset_tag', 'name', 'model.name', 'assigned_to.name'].map(k, cel.bind(t, get(a, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'d': d, 'a': {'asset_id': text(get(a, 'id', '')), 'asset_tag': s[0], 'name': s[1], 'model': s[2], 'assigned_to': s[3], 'warranty_expires': d, 'purchase_date': get(a, 'purchase_date.date')}}))).sortBy(x, x.d)", "size": "500", "limit": "10000"}
         }
       ],
-      "output": "cel.bind(xs, r.list.items.filter(a, text(get(a, 'warranty_expires.date', '')) != '' && text(get(a, 'warranty_expires.date')) <= input.before && (!present(input.after) || text(get(a, 'warranty_expires.date')) >= text(input.after))).sortBy(a, text(get(a, 'warranty_expires.date'))), cel.bind(top, xs.size() > 500 ? xs.slice(0, 500) : xs, {'assets': top.map(a, {'asset_id': text(get(a, 'id', '')), 'asset_tag': get(a, 'asset_tag'), 'name': get(a, 'name'), 'model': get(a, 'model.name'), 'assigned_to': get(a, 'assigned_to.name'), 'warranty_expires': get(a, 'warranty_expires.date'), 'purchase_date': get(a, 'purchase_date.date')}), 'more': xs.size() > 500 || r.list.more, 'count': size(top)}))"
+      "output": "cel.bind(all, r.list.items, cel.bind(marks, lists.range(size(all) / 50).map(i, all[i * 50 + 49].d).filter(d, d != '~').sort(), cel.bind(last, size(marks) < 10 ? '~' : marks[9], cel.bind(rows, all.filter(x, x.d < last), cel.bind(p, ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].map(k, rows.filter(x, x.d.endsWith(k))).flatten(), cel.bind(q, ['0', '1', '2', '3'].map(k, p.filter(x, x.d.charAt(8) == k)).flatten(), cel.bind(m, ['-01-', '-02-', '-03-', '-04-', '-05-', '-06-', '-07-', '-08-', '-09-', '-10-', '-11-', '-12-'].map(k, q.filter(x, x.d.contains(k))).flatten(), cel.bind(s, uniqueBy(m.map(x, {'y': x.d.substring(0, 5)}), 'y').map(y, y.y).sort().map(k, m.filter(x, x.d.startsWith(k))).flatten(), cel.bind(xs, s + (last == '~' ? [] : all.filter(x, x.d == last)), cel.bind(top, size(xs) > 500 ? xs.slice(0, 500) : xs, {'assets': top.map(x, x.a), 'more': size(xs) > 500 || all.exists(x, x.d > last && x.d != '~') || r.list.more, 'count': size(top)}))))))))))"
     },
     "audits_due": {
       "title": "Find assets due for an audit",
@@ -963,20 +985,20 @@
           "name": "overdue",
           "method": "GET",
           "path": "'/hardware/audit/overdue'",
-          "query": {"limit": "page.size", "offset": "page.offset"},
-          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows'))", "size": "500", "limit": "1000"},
+          "query": {"limit": "page.size", "offset": "page.offset", "sort": "'id'", "order": "'desc'"},
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows')).map(a, cel.bind(s, ['asset_tag', 'name', 'model.name', 'assigned_to.name', 'location.name'].map(k, cel.bind(t, get(a, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'d': text(get(a, 'next_audit_date.date', '')), 'a': {'asset_id': text(get(a, 'id', '')), 'asset_tag': s[0], 'name': s[1], 'model': s[2], 'assigned_to': s[3], 'audit': 'overdue', 'next_audit_date': get(a, 'next_audit_date.date'), 'last_audit_date': get(a, 'last_audit_date.datetime'), 'location': s[4]}}))", "size": "500", "limit": "1000"},
           "when": "input.which != 'due'"
         },
         {
           "name": "due",
           "method": "GET",
           "path": "'/hardware/audit/due'",
-          "query": {"limit": "page.size", "offset": "page.offset"},
-          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows'))", "size": "500", "limit": "1000"},
+          "query": {"limit": "page.size", "offset": "page.offset", "sort": "'id'", "order": "'desc'"},
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows')).map(a, cel.bind(s, ['asset_tag', 'name', 'model.name', 'assigned_to.name', 'location.name'].map(k, cel.bind(t, get(a, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'d': text(get(a, 'next_audit_date.date', '')), 'a': {'asset_id': text(get(a, 'id', '')), 'asset_tag': s[0], 'name': s[1], 'model': s[2], 'assigned_to': s[3], 'audit': 'due', 'next_audit_date': get(a, 'next_audit_date.date'), 'last_audit_date': get(a, 'last_audit_date.datetime'), 'location': s[4]}}))", "size": "500", "limit": "1000"},
           "when": "input.which != 'overdue'"
         }
       ],
-      "output": "cel.bind(row, [('overdue' in r ? r.overdue.items.map(a, {'a': a, 'k': 'overdue'}) : []), ('due' in r ? r.due.items.map(a, {'a': a, 'k': 'due'}) : [])], cel.bind(xs, (row[0] + row[1]).map(x, cel.bind(a, x.a, {'asset_id': text(get(a, 'id', '')), 'asset_tag': get(a, 'asset_tag'), 'name': get(a, 'name'), 'model': get(a, 'model.name'), 'assigned_to': get(a, 'assigned_to.name'), 'audit': x.k, 'next_audit_date': get(a, 'next_audit_date.date'), 'last_audit_date': get(a, 'last_audit_date.datetime'), 'location': get(a, 'location.name')})).sortBy(a, text(a.next_audit_date)), {'assets': xs, 'more': ('overdue' in r && r.overdue.more) || ('due' in r && r.due.more), 'count': size(xs)}))"
+      "output": "cel.bind(rows, ('overdue' in r ? r.overdue.items : []) + ('due' in r ? r.due.items : []), cel.bind(p, ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].map(k, rows.filter(x, x.d.endsWith(k))).flatten(), cel.bind(q, ['0', '1', '2', '3'].map(k, p.filter(x, x.d.charAt(8) == k)).flatten(), cel.bind(m, ['-01-', '-02-', '-03-', '-04-', '-05-', '-06-', '-07-', '-08-', '-09-', '-10-', '-11-', '-12-'].map(k, q.filter(x, x.d.contains(k))).flatten(), cel.bind(s, uniqueBy(m.map(x, {'y': x.d.substring(0, 5)}), 'y').map(y, y.y).sort().map(k, m.filter(x, x.d.startsWith(k))).flatten(), {'assets': (rows.filter(x, x.d == '') + s).map(x, x.a), 'more': ('overdue' in r && r.overdue.more) || ('due' in r && r.due.more), 'count': size(rows)})))))"
     },
     "list_licences": {
       "title": "List software licences",
@@ -1059,16 +1081,16 @@
           "name": "list",
           "method": "GET",
           "path": "'/licenses'",
-          "query": {"limit": "page.size", "offset": "int(input.offset) + page.offset", "search": "input.query"},
+          "query": {"limit": "page.size", "offset": "int(input.offset) + page.offset", "sort": "'id'", "order": "'desc'", "search": "input.query"},
           "paginate": {
             "type": "offset",
-            "items": "objects(get(resp.body, 'rows'))",
+            "items": "objects(get(resp.body, 'rows')).map(l, cel.bind(s, ['name', 'category.name', 'manufacturer.name', 'supplier.name'].map(k, cel.bind(t, get(l, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'d': text(get(l, 'expiration_date.date', '')), 'a': {'licence_id': text(get(l, 'id', '')), 'licence': s[0], 'category': s[1], 'seats': get(l, 'seats'), 'free': get(l, 'free_seats_count'), 'expires': get(l, 'expiration_date.date'), 'terminates': get(l, 'termination_date.date'), 'manufacturer': s[2], 'supplier': s[3], 'minimum': get(l, 'min_amt')}}))",
             "size": "500",
             "limit": "present(input.expires_before) ? 2000 : 100"
           }
         }
       ],
-      "output": "cel.bind(xs, r.list.items.filter(l, !present(input.expires_before) || (text(get(l, 'expiration_date.date', '')) != '' && text(get(l, 'expiration_date.date')) <= text(input.expires_before))), cel.bind(ys, present(input.expires_before) ? xs.sortBy(l, text(get(l, 'expiration_date.date'))) : xs, {'licences': ys.map(l, {'licence_id': text(get(l, 'id', '')), 'licence': get(l, 'name'), 'category': get(l, 'category.name'), 'seats': get(l, 'seats'), 'free': get(l, 'free_seats_count'), 'expires': get(l, 'expiration_date.date'), 'terminates': get(l, 'termination_date.date'), 'manufacturer': get(l, 'manufacturer.name'), 'supplier': get(l, 'supplier.name'), 'minimum': get(l, 'min_amt')}), 'next_offset': !present(input.expires_before) && r.list.more ? dyn(int(input.offset) + size(r.list.items)) : null, 'more': r.list.more, 'count': size(ys)}))"
+      "output": "!present(input.expires_before) ? {'licences': r.list.items.map(x, x.a), 'next_offset': r.list.more ? dyn(int(input.offset) + size(r.list.items)) : null, 'more': r.list.more, 'count': size(r.list.items)} : cel.bind(rows, r.list.items.filter(x, x.d != '' && x.d <= text(input.expires_before)), cel.bind(p, ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].map(k, rows.filter(x, x.d.endsWith(k))).flatten(), cel.bind(q, ['0', '1', '2', '3'].map(k, p.filter(x, x.d.charAt(8) == k)).flatten(), cel.bind(m, ['-01-', '-02-', '-03-', '-04-', '-05-', '-06-', '-07-', '-08-', '-09-', '-10-', '-11-', '-12-'].map(k, q.filter(x, x.d.contains(k))).flatten(), cel.bind(s, uniqueBy(m.map(x, {'y': x.d.substring(0, 5)}), 'y').map(y, y.y).sort().map(k, m.filter(x, x.d.startsWith(k))).flatten(), {'licences': s.map(x, x.a), 'next_offset': null, 'more': r.list.more, 'count': size(s)})))))"
     },
     "low_consumables": {
       "title": "Find consumables that are running low",
@@ -1115,11 +1137,11 @@
           "name": "list",
           "method": "GET",
           "path": "'/consumables'",
-          "query": {"limit": "page.size", "offset": "page.offset"},
-          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows'))", "size": "500", "limit": "5000"}
+          "query": {"limit": "page.size", "offset": "page.offset", "sort": "'id'", "order": "'desc'"},
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows')).map(c, cel.bind(low, int(first([get(c, 'min_amt'), 0])), low <= 0 ? {'k': 'none', 'a': {}} : int(first([get(c, 'remaining'), 0])) > low ? {'k': 'enough', 'a': {}} : cel.bind(s, ['name', 'category.name', 'location.name'].map(k, cel.bind(t, get(c, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'k': 'low', 'a': {'consumable_id': text(get(c, 'id', '')), 'consumable': s[0], 'category': s[1], 'location': s[2], 'remaining': get(c, 'remaining'), 'minimum': get(c, 'min_amt'), 'total': get(c, 'qty')}})))", "size": "500", "limit": "5000"}
         }
       ],
-      "output": "cel.bind(xs, r.list.items.filter(c, int(first([get(c, 'min_amt'), 0])) > 0 && int(first([get(c, 'remaining'), 0])) <= int(get(c, 'min_amt'))), {'consumables': xs.map(c, {'consumable_id': text(get(c, 'id', '')), 'consumable': get(c, 'name'), 'category': get(c, 'category.name'), 'location': get(c, 'location.name'), 'remaining': get(c, 'remaining'), 'minimum': get(c, 'min_amt'), 'total': get(c, 'qty')}), 'not_judged': size(r.list.items.filter(c, int(first([get(c, 'min_amt'), 0])) <= 0)), 'more': r.list.more, 'count': size(xs)})"
+      "output": "cel.bind(xs, r.list.items.filter(x, x.k == 'low'), {'consumables': xs.map(x, x.a), 'not_judged': size(r.list.items.filter(x, x.k == 'none')), 'more': r.list.more, 'count': size(xs)})"
     },
     "list_models": {
       "title": "List asset models",
@@ -1179,10 +1201,10 @@
           "name": "list",
           "method": "GET",
           "path": "'/models'",
-          "query": {"search": "input.query", "limit": "100", "offset": "int(input.offset)"}
+          "query": {"search": "input.query", "limit": "100", "offset": "int(input.offset)", "sort": "'id'", "order": "'desc'"}
         }
       ],
-      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'models': xs.map(x, {'model_id': text(get(x, 'id', '')), 'model': get(x, 'name'), 'model_number': get(x, 'model_number'), 'category': get(x, 'category.name'), 'manufacturer': get(x, 'manufacturer.name'), 'assets': get(x, 'assets_count')}), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
+      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'models': xs.map(x, cel.bind(s, ['name', 'model_number', 'category.name', 'manufacturer.name'].map(k, cel.bind(t, get(x, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'model_id': text(get(x, 'id', '')), 'model': s[0], 'model_number': s[1], 'category': s[2], 'manufacturer': s[3], 'assets': get(x, 'assets_count')})), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
     },
     "list_status_labels": {
       "title": "List status labels",
@@ -1209,7 +1231,7 @@
         "count": "organisational"
       },
       "requests": [{"name": "list", "method": "GET", "path": "'/statuslabels'", "query": {"limit": "500"}}],
-      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'labels': xs.map(x, {'status_id': text(get(x, 'id', '')), 'label': get(x, 'name'), 'type': get(x, 'type')}), 'count': size(xs)})"
+      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'labels': xs.map(x, cel.bind(s, ['name'].map(k, cel.bind(t, get(x, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'status_id': text(get(x, 'id', '')), 'label': s[0], 'type': get(x, 'type')})), 'count': size(xs)})"
     },
     "create_assets": {
       "title": "Create assets",
@@ -1461,7 +1483,7 @@
           }
         }
       ],
-      "output": "cel.bind(lo, text(input.from), cel.bind(hi, text(input.to) + ' 23:59:59', cel.bind(outs, objects(get(r.checkouts.body, 'rows', [])), cel.bind(ins, objects(get(r.checkins.body, 'rows', [])), cel.bind(o, outs.filter(x, text(get(x, 'created_at.datetime', '')) >= lo && text(get(x, 'created_at.datetime', '')) <= hi), cel.bind(i, ins.filter(x, text(get(x, 'created_at.datetime', '')) >= lo && text(get(x, 'created_at.datetime', '')) <= hi), {'handed_out': o.map(x, {'asset_id': text(get(x, 'item.id', '')), 'device': get(x, 'item.name'), 'to': get(x, 'target.name'), 'date': get(x, 'created_at.datetime')}), 'returned': i.map(x, {'asset_id': text(get(x, 'item.id', '')), 'device': get(x, 'item.name'), 'from': get(x, 'target.name'), 'date': get(x, 'created_at.datetime')}), 'handed_out_count': size(o), 'returned_count': size(i), 'more': (size(outs) >= int(input.max) && text(get(outs[size(outs) - 1], 'created_at.datetime', '')) >= lo) || (size(ins) >= int(input.max) && text(get(ins[size(ins) - 1], 'created_at.datetime', '')) >= lo)}))))))"
+      "output": "cel.bind(lo, text(input.from), cel.bind(hi, text(input.to) + ' 23:59:59', cel.bind(outs, objects(get(r.checkouts.body, 'rows', [])), cel.bind(ins, objects(get(r.checkins.body, 'rows', [])), cel.bind(o, outs.filter(x, text(get(x, 'created_at.datetime', '')) >= lo && text(get(x, 'created_at.datetime', '')) <= hi), cel.bind(i, ins.filter(x, text(get(x, 'created_at.datetime', '')) >= lo && text(get(x, 'created_at.datetime', '')) <= hi), {'handed_out': o.map(x, cel.bind(s, ['item.name', 'target.name'].map(k, cel.bind(t, get(x, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'asset_id': text(get(x, 'item.id', '')), 'device': s[0], 'to': s[1], 'date': get(x, 'created_at.datetime')})), 'returned': i.map(x, cel.bind(s, ['item.name', 'target.name'].map(k, cel.bind(t, get(x, k), type(t) == string ? dyn(regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(t, '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&')) : t)), {'asset_id': text(get(x, 'item.id', '')), 'device': s[0], 'from': s[1], 'date': get(x, 'created_at.datetime')})), 'handed_out_count': size(o), 'returned_count': size(i), 'more': (size(outs) >= int(input.max) && text(get(outs[size(outs) - 1], 'created_at.datetime', '')) >= lo) || (size(ins) >= int(input.max) && text(get(ins[size(ins) - 1], 'created_at.datetime', '')) >= lo)}))))))"
     }
   },
   "checks": [
@@ -1480,7 +1502,7 @@
   "error_message": "cel.bind(m, get(body, 'messages', get(body, 'message')), type(m) == string ? m : (m == null ? '' : toJSON(m)))",
   "test": {
     "requests": [{"name": "me", "method": "GET", "path": "'/users/me'"}],
-    "output": "cel.bind(p, obj(get(r.me.body, 'permissions')), cel.bind(top, ['superuser', 'admin'].exists(x, x in p && text(p[x]) == '1'), cel.bind(may, ['assets.view', 'users.view', 'assets.checkout', 'assets.checkin', 'assets.create', 'users.create', 'users.edit', 'users.delete', 'licenses.view', 'consumables.view', 'models.view', 'statuslabels.view'].filter(x, top || (x in p && text(p[x]) == '1')), {'ok': true, 'username': get(r.me.body, 'username'), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Snipe-IT', 'detail': host(text(conn.base_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in', 'detail': text(get(r.me.body, 'username'))}] + (size(p) > 0 && (top || get(r.me.body, 'groups') == null) ? [cel.bind(lacks, ['assets.view', 'users.view'].filter(x, !(x in may)), merge(probe('allow.view', size(lacks) == 0, 'Can see assets and people', \"Can't see assets and people: permissions are missing\", 'As a Snipe-IT administrator, open Admin → People, edit the user and grant the missing permissions under Permissions.', ['find_asset', 'list_assets', 'find_user', 'list_users', 'list_user_assets']), size(lacks) == 0 ? {} : {'detail': lacks.join(', ')})), cel.bind(lacks, ['assets.checkout', 'assets.checkin'].filter(x, !(x in may)), merge(probe('allow.devices', size(lacks) == 0, 'Can check assets out and in', \"Can't check assets out and in: permissions are missing\", 'As a Snipe-IT administrator, open Admin → People, edit the user and grant the missing permissions under Permissions.', ['check_out_asset', 'check_in_asset']), size(lacks) == 0 ? {} : {'detail': lacks.join(', ')})), cel.bind(lacks, ['assets.create', 'models.view', 'statuslabels.view'].filter(x, !(x in may)), merge(probe('allow.create', size(lacks) == 0, 'Can create assets', \"Can't create assets: permissions are missing\", 'As a Snipe-IT administrator, open Admin → People, edit the user and grant the missing permissions under Permissions.', ['create_assets', 'list_models', 'list_status_labels']), size(lacks) == 0 ? {} : {'detail': lacks.join(', ')})), cel.bind(lacks, ['users.create', 'users.edit', 'users.delete'].filter(x, !(x in may)), merge(probe('allow.accounts', size(lacks) == 0, 'Can manage people', \"Can't fully manage people: permissions are missing\", 'As a Snipe-IT administrator, open Admin → People, edit the user and grant the missing permissions under Permissions.', ['create_user', 'set_sign_in', 'delete_user']), size(lacks) == 0 ? {} : {'detail': lacks.join(', ')})), cel.bind(lacks, ['licenses.view', 'consumables.view'].filter(x, !(x in may)), merge(probe('allow.stock', size(lacks) == 0, 'Can see licences and consumables', \"Can't see licences and consumables: permissions are missing\", 'As a Snipe-IT administrator, open Admin → People, edit the user and grant the missing permissions under Permissions.', ['list_licences', 'low_consumables']), size(lacks) == 0 ? {} : {'detail': lacks.join(', ')}))] : [])})))"
+    "output": "cel.bind(login, regexReplace(regexReplace(regexReplace(regexReplace(regexReplace(text(get(r.me.body, 'username')), '&#039;', \"'\"), '&quot;', '\"'), '&lt;', '<'), '&gt;', '>'), '&amp;', '&'), cel.bind(p, obj(get(r.me.body, 'permissions')), cel.bind(top, ['superuser', 'admin'].exists(x, x in p && text(p[x]) == '1'), cel.bind(may, ['assets.view', 'users.view', 'assets.checkout', 'assets.checkin', 'assets.create', 'users.create', 'users.edit', 'users.delete', 'licenses.view', 'consumables.view', 'models.view', 'statuslabels.view'].filter(x, top || (x in p && text(p[x]) == '1')), {'ok': true, 'username': login, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Snipe-IT', 'detail': host(text(conn.base_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in', 'detail': login}] + (size(p) > 0 && (top || get(r.me.body, 'groups') == null) ? [cel.bind(lacks, ['assets.view', 'users.view'].filter(x, !(x in may)), merge(probe('allow.view', size(lacks) == 0, 'Can see assets and people', \"Can't see assets and people: permissions are missing\", 'As a Snipe-IT administrator, open Admin → People, edit the user and grant the missing permissions under Permissions.', ['find_asset', 'list_assets', 'find_user', 'list_users', 'list_user_assets']), size(lacks) == 0 ? {} : {'detail': lacks.join(', ')})), cel.bind(lacks, ['assets.checkout', 'assets.checkin'].filter(x, !(x in may)), merge(probe('allow.devices', size(lacks) == 0, 'Can check assets out and in', \"Can't check assets out and in: permissions are missing\", 'As a Snipe-IT administrator, open Admin → People, edit the user and grant the missing permissions under Permissions.', ['check_out_asset', 'check_in_asset']), size(lacks) == 0 ? {} : {'detail': lacks.join(', ')})), cel.bind(lacks, ['assets.create', 'models.view', 'statuslabels.view'].filter(x, !(x in may)), merge(probe('allow.create', size(lacks) == 0, 'Can create assets', \"Can't create assets: permissions are missing\", 'As a Snipe-IT administrator, open Admin → People, edit the user and grant the missing permissions under Permissions.', ['create_assets', 'list_models', 'list_status_labels']), size(lacks) == 0 ? {} : {'detail': lacks.join(', ')})), cel.bind(lacks, ['users.create', 'users.edit', 'users.delete'].filter(x, !(x in may)), merge(probe('allow.accounts', size(lacks) == 0, 'Can manage people', \"Can't fully manage people: permissions are missing\", 'As a Snipe-IT administrator, open Admin → People, edit the user and grant the missing permissions under Permissions.', ['create_user', 'set_sign_in', 'delete_user']), size(lacks) == 0 ? {} : {'detail': lacks.join(', ')})), cel.bind(lacks, ['licenses.view', 'consumables.view'].filter(x, !(x in may)), merge(probe('allow.stock', size(lacks) == 0, 'Can see licences and consumables', \"Can't see licences and consumables: permissions are missing\", 'As a Snipe-IT administrator, open Admin → People, edit the user and grant the missing permissions under Permissions.', ['list_licences', 'low_consumables']), size(lacks) == 0 ? {} : {'detail': lacks.join(', ')}))] : [])}))))"
   },
   "index": {
     "kinds": [
@@ -1720,14 +1742,11 @@
         {
           "key": "find",
           "title": "Find the device",
-          "action": "list_assets",
-          "input": {
-            "query": "input.device.title",
-            "limit": "500"
-          },
+          "action": "find_asset",
+          "input": {"asset_id": "input.device.id"},
           "show": {
             "label": "Device",
-            "rows": "out.assets.filter(a, a.asset_id == input.device.id)",
+            "rows": "out.found ? [out] : []",
             "columns": [
               {
                 "label": "Asset tag",
@@ -1756,17 +1775,11 @@
           "key": "check_out",
           "title": "Check it out to them",
           "action": "check_out_asset",
-          "when": "steps.find.ok && size(steps.find.out.assets.filter(a, a.asset_id == input.device.id)) > 0",
-          "input": {
-            "asset_tag": "steps.find.out.assets.filter(a, a.asset_id == input.device.id)[0].asset_tag",
-            "user_id": "input.person.id",
-            "expected_checkin": "input.due"
-          },
+          "when": "steps.find.ok",
+          "input": {"asset_id": "input.device.id", "user_id": "input.person.id", "expected_checkin": "input.due"},
           "undo": {
             "action": "check_in_asset",
-            "input": {
-              "asset_tag": "input.asset_tag"
-            }
+            "input": {"asset_id": "input.asset_id"}
           }
         }
       ]
@@ -1917,14 +1930,11 @@
         {
           "key": "find",
           "title": "Find the device",
-          "action": "list_assets",
-          "input": {
-            "query": "input.device.title",
-            "limit": "500"
-          },
+          "action": "find_asset",
+          "input": {"asset_id": "input.device.id"},
           "show": {
             "label": "Device",
-            "rows": "out.assets.filter(a, a.asset_id == input.device.id)",
+            "rows": "out.found ? [out] : []",
             "columns": [
               {
                 "label": "Asset tag",
@@ -1953,10 +1963,8 @@
           "key": "check_in",
           "title": "Take it back",
           "action": "check_in_asset",
-          "when": "steps.find.ok && size(steps.find.out.assets.filter(a, a.asset_id == input.device.id)) > 0",
-          "input": {
-            "asset_tag": "steps.find.out.assets.filter(a, a.asset_id == input.device.id)[0].asset_tag"
-          }
+          "when": "steps.find.ok",
+          "input": {"asset_id": "input.device.id"}
         }
       ]
     },
@@ -2271,7 +2279,6 @@
       "Software licences in {system} that expire within 30 days: {count}": "Licențe software din {system} care expiră în următoarele 30 de zile: {count}",
       "Warranties ending within 30 days": "Garanții care se termină în 30 de zile",
       "Assets in {system} with a warranty that ends within 30 days: {count}": "Echipamente din {system} cu o garanție care se termină în următoarele 30 de zile: {count}",
-      "The tag on the device, such as A-1001.": "Eticheta de pe dispozitiv, de exemplu A-1001.",
       "Person": "Persoana",
       "Pick who gets it, or give a place or another device under More options.": "Alege cine îl primește sau dă un loc ori alt dispozitiv la „Mai multe opțiuni”.",
       "Pick the person, or type their number in Snipe-IT.": "Alege persoana sau scrie numărul ei din Snipe-IT.",
@@ -2324,7 +2331,7 @@
       "The first day of the period.": "Prima zi a perioadei.",
       "The last day of the period, included.": "Ultima zi a perioadei, inclusă.",
       "Up to 500; 500 when left empty.": "Cel mult 500; 500 dacă nu completezi.",
-      "Finds an asset by its tag and returns its model, status and who has it.": "Găsește un activ după etichetă și arată modelul, starea și cine îl are.",
+      "Finds an asset by its tag or id and returns its model, status and who has it.": "Găsește un activ după etichetă sau id și arată modelul, starea și cine îl are.",
       "Lists assets, optionally those matching a search text, a page at a time.": "Listează activele, câte o pagină, opțional cele care se potrivesc cu o căutare.",
       "Finds the person whose username or email is the one given.": "Găsește persoana cu numele de utilizator sau e-mailul dat.",
       "Creates a person in Snipe-IT who can have assets checked out to them, and optionally sign in.": "Creează în Snipe-IT o persoană căreia îi poți preda active și care, opțional, se poate autentifica.",

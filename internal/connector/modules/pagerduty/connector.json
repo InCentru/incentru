@@ -4,7 +4,7 @@
   "language": 15,
   "key": "pagerduty",
   "name": "PagerDuty",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "publisher": "incentru",
   "category": "alerts",
   "description": "Raise PagerDuty alerts, then acknowledge or resolve them, see incidents and who is on call, and put services into maintenance.",
@@ -909,7 +909,7 @@
         "read": "list_services",
         "input": "{}",
         "target": "cel.bind(ss, before == null ? [] : objects(get(before, 'services', [])).filter(s, input.service_ids.exists(i, text(i) == text(get(s, 'service_id')))), size(ss) == size(input.service_ids) && size(ss) > 0 ? ss.map(s, text(get(s, 'service'))).join(', ') : (size(input.service_ids) == 1 ? '1 service' : string(size(input.service_ids)) + ' services'))",
-        "rows": "[{'field': 'Services', 'before': '', 'after': input.service_ids}, present(input.hours) ? {'field': 'Hours', 'before': '', 'after': string(int(input.hours))} : {'field': 'Until', 'before': '', 'after': text(input.until)}]"
+        "rows": "[{'field': 'Services', 'before': '', 'after': input.service_ids.map(i, first((before == null ? [] : objects(get(before, 'services', []))).filter(s, text(get(s, 'service_id')) == text(i)).map(s, text(get(s, 'service'))) + [text(i)]))}, present(input.hours) ? {'field': 'Hours', 'before': '', 'after': string(int(input.hours))} : {'field': 'Until', 'before': '', 'after': text(input.until)}]"
       },
       "undo": {"action": "end_maintenance_window", "input": {"window_id": "out.window_id"}}
     },

@@ -22,6 +22,7 @@ one list.
   and placeholders. incentru suggests the plain fields that help it do its work, and you choose.
 - **Something missing?** Add an action an integration lacks, by yourself or with your AI tool.
 - **Update everything** brings all your integrations up to date with one button.
+- **Entra ID and Google Workspace do much more**, from bringing back deleted people to setting exactly who is in a group.
 
 Updating from 0.4.4 keeps everything you set up. Four things work differently:
 
@@ -272,6 +273,13 @@ Updating from 0.4.4 keeps everything you set up. Four things work differently:
 
 #### Systems and integrations
 
+- **The integrations that come with incentru are their newest releases.**
+  - **Entra ID** lists sign-ins and each person's last one, signs a person out everywhere, brings back deleted people within
+    30 days, invites guests, and manages groups, administrator roles and office details.
+  - **Google Workspace** makes, changes and deletes groups, sets exactly who is in one, brings back people deleted in the last
+    20 days, and manages organisational units and other addresses.
+  - Freshdesk, PagerDuty and WordPress name people and services in an approval, instead of showing their numbers.
+  - BambooHR, Discord, GitLab, Mattermost, ServiceNow and Snipe-IT no longer fail on long lists.
 - **The newer integration wins.** When incentru brings a newer version of an integration than the one you installed, it uses
   the newer one. Before, the installed one was always used. A version you asked for by its number
   (`incentru integrations install <key>@<version>`) stays until you choose another; if you did that with an earlier version
