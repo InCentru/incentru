@@ -545,7 +545,7 @@
     "enable": {
       "undo": "disable",
       "title": "Enable an account",
-      "description": "Enables an Active Directory account.",
+      "description": "Enables a directory account.",
       "input_schema": {
         "properties": {
           "dn": {
@@ -567,7 +567,7 @@
     "disable": {
       "undo": "enable",
       "title": "Disable an account",
-      "description": "Disables an Active Directory account.",
+      "description": "Disables a directory account.",
       "input_schema": {
         "properties": {
           "dn": {
@@ -1007,8 +1007,8 @@
       "The password they will sign in with.": "Parola cu care se va autentifica.",
       "Sets the password of an account. The password is not returned.": "Setează parola unui cont. Parola nu este arătată.",
       "Clears the lockout of an Active Directory account.": "Ridică blocarea unui cont din Active Directory.",
-      "Enables an Active Directory account.": "Activează un cont din Active Directory.",
-      "Disables an Active Directory account.": "Dezactivează un cont din Active Directory.",
+      "Enables a directory account.": "Activează un cont din director.",
+      "Disables a directory account.": "Dezactivează un cont din director.",
       "Group": "Grup",
       "Search by the group's name.": "Caută după numele grupului.",
       "Adds an entry to a group. Nothing changes when it is already a member.": "Adaugă o intrare într-un grup. Nu se schimbă nimic dacă este deja membră.",

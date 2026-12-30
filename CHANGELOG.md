@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **LDAP can turn accounts off and back on in 389 Directory Server and FreeIPA.**
+
 - **A `lookup` no longer takes things for missing when only a part was read.** When you ran a task for the first few, for some you
   chose or for what changed, a `lookup` could miss the others in what an earlier step gave, and a later step could remove them.
   The list it looks in is now read whole, or the task stops before it changes anything.

@@ -914,6 +914,7 @@ Key `ldap`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 3. To search only, give the account read access to the entries it should see.
 4. To change entries, give it write rights only on the folder you enter under Where to search; changes outside it are refused.
 5. To reset passwords or enable, disable and unlock accounts, give it the matching rights (reset password, or write to userAccountControl or lockoutTime).
+   On 389 Directory Server and FreeIPA, enable and disable need read access to `nsUniqueId` and write access to `nsAccountLock`.
 
 **Connection fields**
 
@@ -938,8 +939,8 @@ Key `ldap`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 | `clone` (Clone an entry) | changes | Creates a new entry from a copy of an existing one's attributes, with changes, and optionally adds it to the same groups. |
 | `create_person` (Make an account for a person) | changes | Creates a person's account with a first password. With a colleague, it goes in the same place and gets the same department, company, manager and address, never their groups. The person chooses a new password at the first sign-in where the directory asks for one (must_change). |
 | `delete` (Delete an entry) | changes | Deletes one entry. |
-| `disable` (Disable an account) | changes | Disables an Active Directory account. |
-| `enable` (Enable an account) | changes | Enables an Active Directory account. |
+| `disable` (Disable an account) | changes | Disables a directory account. |
+| `enable` (Enable an account) | changes | Enables a directory account. |
 | `find_available` (Find an available value) | reads | Finds the first value of an attribute no entry has yet: the candidate, then the candidate with 2, 3 and so on added. |
 | `group_add_member` (Add a group member) | changes | Adds an entry to a group. Nothing changes when it is already a member. |
 | `group_remove_member` (Remove a group member) | changes | Removes an entry from a group. Nothing changes when it is not a member. |

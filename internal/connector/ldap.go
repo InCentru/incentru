@@ -729,33 +729,44 @@ func (l LDAP) setEnabled(ctx context.Context, conn, in map[string]any, enabled b
 		return nil, err
 	}
 	defer c.Close()
+	ad := isAD(conn)
+	marker := dsMark
+	if ad {
+		marker = "userAccountControl"
+	}
+	res, err := c.Search(ldap.NewSearchRequest(dn, ldap.ScopeBaseObject, ldap.NeverDerefAliases,
+		1, 0, false, "(objectClass=*)", []string{marker}, nil))
+	if err != nil {
+		return nil, ldapError("read "+marker, err)
+	}
+	if len(res.Entries) == 0 {
+		return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_NOT_FOUND, "no such entry: %s", dn)
+	}
+
 	req := ldap.NewModifyRequest(dn, nil)
-	switch {
-	case isAD(conn):
-		res, err := c.Search(ldap.NewSearchRequest(dn, ldap.ScopeBaseObject, ldap.NeverDerefAliases,
-			1, 0, false, "(objectClass=*)", []string{"userAccountControl"}, nil))
-		if err != nil {
-			return nil, ldapError("read userAccountControl", err)
-		}
-		if len(res.Entries) == 0 {
-			return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_NOT_FOUND, "no such entry: %s", dn)
-		}
+	lockAttr, lockValue := "pwdAccountLockedTime", ppolicyLocked
+	if ad {
 		current, _ := strconv.Atoi(res.Entries[0].GetAttributeValue("userAccountControl"))
 		next := current | uacAccountDisable
 		if enabled {
 			next = current &^ uacAccountDisable
 		}
 		req.Replace("userAccountControl", []string{strconv.Itoa(next)})
-	case enabled:
-		req.Delete("pwdAccountLockedTime", nil)
-	default:
-		req.Replace("pwdAccountLockedTime", []string{ppolicyLocked})
+	} else {
+		if res.Entries[0].GetEqualFoldAttributeValue(dsMark) != "" {
+			lockAttr, lockValue = "nsAccountLock", "true"
+		}
+		if enabled {
+			req.Delete(lockAttr, nil)
+		} else {
+			req.Replace(lockAttr, []string{lockValue})
+		}
 	}
 	if err := c.Modify(req); err != nil {
-		if enabled && !isAD(conn) && ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchAttribute) {
+		if enabled && !ad && ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchAttribute) {
 			return map[string]any{"dn": dn, "enabled": true}, nil // not locked
 		}
-		if !isAD(conn) && ldap.IsErrorWithCode(err, ldap.LDAPResultUndefinedAttributeType) {
+		if !ad && lockAttr == "pwdAccountLockedTime" && ldap.IsErrorWithCode(err, ldap.LDAPResultUndefinedAttributeType) {
 			return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "this directory does not "+
 				"support the standard account-lock attribute 'pwdAccountLockedTime': load slapd's "+
 				"ppolicy overlay, or disable accounts another way")
