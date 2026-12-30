@@ -73,7 +73,7 @@ func TestWhatIsNobodysStays(t *testing.T) {
 		}
 	}
 	// What the integration itself uses, or what can also be a field, only a person can tell.
-	for _, text := range []string{"Send it to support", "user.name", "notes.md", "1000 (100 a page)", "INV/2026/00012"} {
+	for _, text := range []string{"Send it to support", "user.name", "notes.md", "1000 (100 a page)", "INV/2026/00012", "+40 700 000 001"} {
 		if got := f.find(text, asWords); len(got) != 1 || !got[0].Look {
 			t.Errorf("%q: %+v", text, got)
 		}

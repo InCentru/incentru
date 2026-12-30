@@ -192,6 +192,8 @@ func (f *Finder) find(s string, how as) []Detail {
 					return len(digitRE.FindAllString(part, -1)) >= 9
 				})
 				add(KindNumber, start, end, !long)
+			case strings.Contains(strings.Join(digitRE.FindAllString(text, -1), ""), "00000"):
+				add(KindNumber, start, end, true) // most likely an example, such as +40 700 000 001
 			case strings.IndexFunc(text, func(r rune) bool { return r < '0' || r > '9' }) >= 0:
 				add(KindNumber, start, end, false)
 			default:
