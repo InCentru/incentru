@@ -6,13 +6,14 @@ A server is a machine that stays on: a small Linux box, a Mac that never sleeps,
 
 ## Install the service
 
-Run this as an administrator:
+Run these as an administrator:
 
 ```sh
+curl -fsSL https://get.incentru.com | sudo sh
 sudo incentru server install
 ```
 
-It installs incentru as a service, starts it and starts it again after a restart. On Windows, run it from a terminal opened as administrator, without `sudo`.
+The first line installs incentru for the whole machine. Leave it out when a package installed it. The second one installs incentru as a service, starts it and starts it again after a restart. On Windows, install InCentru with its setup, then run the second one from a terminal opened as administrator, without `sudo`.
 
 | | Linux | macOS | Windows |
 |---|---|---|---|
