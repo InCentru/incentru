@@ -140,10 +140,10 @@ func TestCheckActionKeepsHiddenValuesOutOfShownFields(t *testing.T) {
 		}
 	}
 	for change, ok := range map[string]bool{
-		`{"vars":[{"name":"state","expr":"r.q.body.requester"}],"output":"{'state': vars.state}"}`:    false,
-		`{"vars":[{"name":"x","expr":"{'state': input.ticket}"}],"output":"{'state': vars.x.state}"}`: true,
-		`{"classes":{"state":"personal"},"output":"{'state': r.q.body.requester}"}`:                   true,
-		`{"classes":{"state":"organisational"},"output":"{'state': r.q.body.requester}"}`:             false,
+		`{"vars":[{"name":"state","expr":"r.q.body.requester"}],"output":"{'state': v.state}"}`:    false,
+		`{"vars":[{"name":"x","expr":"{'state': input.ticket}"}],"output":"{'state': v.x.state}"}`: true,
+		`{"classes":{"state":"personal"},"output":"{'state': r.q.body.requester}"}`:                true,
+		`{"classes":{"state":"organisational"},"output":"{'state': r.q.body.requester}"}`:          false,
 	} {
 		if p := CheckAction(m, "reopen", withPart(t, change), nil); Failed(p) == ok {
 			t.Errorf("%s: %v", change, p)
