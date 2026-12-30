@@ -348,7 +348,7 @@
   .kept{display:flex;flex-direction:column}
   .rw{display:grid;grid-template-columns:128px minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px solid var(--ln);animation:ic-in var(--in) var(--ease) var(--d,0ms) both}
   .tokens{display:flex;flex-direction:column;align-items:flex-start}
-  .token{padding:0;border:0;background:none;color:var(--acl);font:.92em var(--mono);text-align:left;cursor:pointer}
+  .token{min-height:16px;padding:0;border:0;background:none;color:var(--acl);font:.92em var(--mono);text-align:left;cursor:pointer}
   .token:hover{text-decoration:underline}
   @media (pointer:coarse){.token{min-height:44px}}
   .edit{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-radius:var(--r);background:var(--btn)}
