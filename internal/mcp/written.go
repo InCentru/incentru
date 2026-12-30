@@ -68,7 +68,7 @@ With "version":2 a job can decide and work things out:
 ` + writeExample + `
 - if: the step runs only when all conditions hold. Each has from, item or ask, with is and value as in where.
 - {"text":"Hello {item.name}"}, a text with values: {item.field}, {steps.key.field}, {ask.key}, {today}. In an LDAP filter or dn they are escaped.
-- {"formula":"plain(lower(item.first + '.' + item.last))"} is CEL over item, steps, ask and today, with lower, upper, capital, plain (no accent), trim, first(text, 3), part(text, from, to), split, join, replace, number, size, day(date, 7) and date(date, '%d.%m.%Y').
+- {"formula":"plain(lower(item.first + '.' + ask.last))"} is CEL over item, steps, ask and today, with lower, upper, capital, plain (no accent), trim, first(text, 3), part(text, from, to), split, join, replace, number, size, day(date, 7) and date(date, '%d.%m.%Y').
 - each.steps: several steps for each thing in a list, at most 10,000. It gives {"item", "ended", "steps"} for each; ended is made, changed, already, read, left_out, failed or check. One that fails does not stop the others. A step in it can go through a list of the thing: {"step":"groups","list":"item.members"}.
 - A step can work on a list, with no action: {"key":"sales","list":{"step":"find","list":"users","do":"filter","where":[{"field":"title","is":"is","value":"Sales"}]}}. do: filter (where, fixed values), sort (by, down), keep (fields), unique (by), group (by), total (by, add), lookup (by, "in": {"step","list","by"}, as). It gives {"items","count"}.
 - {"do":"compare","first":{"table":"staff","by":"login"},"second":{"step":"list","list":"users","by":"uid"},"fields":["title"]}: compare (by or formula, fields) gives only_first, only_second, different, same (each {first, second}) and counts. To act on only_second, set stop_if.
@@ -762,6 +762,9 @@ func (s *server) carry(to string, real, seen any) bool {
 	}
 	if text, ok := real.(string); ok {
 		got, _ := full.(string)
+		if n, ok := full.(json.Number); ok {
+			got = n.String() // a number a step takes as text, such as an id
+		}
 		clean, _ := masking.CleanText(text)
 		return got == text || got == clean
 	}

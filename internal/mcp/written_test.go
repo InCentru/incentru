@@ -637,3 +637,21 @@ func TestAnActionNamesWhatAJobCanAskForByName(t *testing.T) {
 		t.Errorf("an unknown action: %v", got)
 	}
 }
+
+// An id the system gives as a number goes back to the same system, though the AI tool sees neither.
+func TestAJobPassesAHiddenNumberOn(t *testing.T) {
+	for _, step := range []string{
+		`"input":{"user_id":{"from":{"step":"list","value":"users.user_id","take":"first"}}}`,
+		`"each":{"step":"list","list":"users"},"input":{"user_id":{"item":"user_id"}}`,
+	} {
+		for _, version := range []string{"", `"version":2,`} {
+			cfg, _, _, _ := jobConfig(t)
+			delete(cfg.Masking.Schemas.(shopClasses), "user_id")
+			got := stepSession(t, cfg, initialize, call(2, "run_task", `{"dry_run":true,"job":{`+version+`"steps":[`+listUsers+`,
+			 {"key":"gone","system":"site","action":"remove_user",`+step+`}]}}`))
+			if text, isErr := resultText(t, got[2]); isErr || !strings.Contains(text, "would run") {
+				t.Errorf("%s %s: %s", version, step, text)
+			}
+		}
+	}
+}
