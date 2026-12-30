@@ -76,10 +76,119 @@ type match struct {
 	fields    map[string]string
 }
 
+// A path can follow an interpolated name or be appended as a string.
+var variablePath = regexp.MustCompile(`(\$?\{\w+\}|\$\w+|%\w+%)(/[^\s'"]*)`)
+var joinedPath = regexp.MustCompile(`\b(\w+)[ \t]*\+[ \t]*["'](/[^\s'"]*)`)
+
+// A client takes the server as its first argument. A command may have
+// subcommands before a server switch, as in "config credentials --server".
+var serverArgument = regexp.MustCompile(`(?i)^(?:\.\w+)*` +
+	`(?:[ \t]*\(\s*(?:(?:url|server|base_url|address)\s*=\s*)?|` +
+	`(?:[ \t]+[\w-]+){0,6}[ \t]+--?(?:url|server|host|address|base-url)(?:[ \t]+|=)|[ \t]+)` +
+	`["']?([\w$%{}]+)`)
+
+type addressMatch struct {
+	owner              *match
+	rank, length, line int
+}
+
+const (
+	byScheme = iota + 1
+	bySuffix
+	byHost
+	byCommand
+	byPath
+)
+
+func (a *addressMatch) prefer(m *match, rank, length, line int) {
+	if rank > a.rank || rank == a.rank && length > a.length {
+		*a = addressMatch{m, rank, length, line}
+	}
+}
+
+func (a *addressMatch) path(signs []*match, path string, line int) {
+	path = strings.ToLower(path)
+	for _, m := range signs {
+		for _, v := range m.sign.Paths {
+			if strings.Contains(path, strings.ToLower(v)) {
+				a.prefer(m, byPath, len(v), line)
+			}
+		}
+	}
+}
+
+// Link uses of a base address to its definition. A name with several
+// definitions does not identify a single server.
+func (s *search) addressUses(signs []*match, addresses, paths [][]int) (map[int]addressMatch, bool) {
+	uses := map[int]addressMatch{}
+	for _, a := range addresses {
+		uses[a[0]] = addressMatch{}
+	}
+	matchedPath := false
+	definition := func(name string) int {
+		defs := s.vars[strings.ToLower(strings.Trim(name, "$%{}"))]
+		if len(defs) != 1 {
+			return -1
+		}
+		start := defs[0].start
+		if _, ok := uses[start]; !ok {
+			return -1
+		}
+		return start
+	}
+	for _, v := range paths {
+		start := definition(s.text[v[2]:v[3]])
+		a := uses[start]
+		a.path(signs, s.text[v[4]:v[5]], s.line(v[0]))
+		if start >= 0 {
+			uses[start] = a
+		} else if a.owner != nil {
+			// Even when the server is supplied at run time, the path can identify the system.
+			a.owner.lines = append(a.owner.lines, a.line)
+			matchedPath = true
+		}
+	}
+	for _, m := range signs {
+		if m.sign.Given {
+			continue
+		}
+		for _, pos := range m.commands {
+			end := pos + len(commandRE.FindString(s.text[pos:]))
+			arg := serverArgument.FindStringSubmatchIndex(s.text[end:])
+			if arg == nil {
+				continue
+			}
+			start, stop := end+arg[2], end+arg[3]
+			if !strings.HasPrefix(s.text[stop:], "://") {
+				start = definition(s.text[start:stop])
+				if start < 0 {
+					continue
+				}
+			}
+			a := uses[start]
+			a.prefer(m, byCommand, 0, s.line(pos))
+			uses[start] = a
+		}
+	}
+	return uses, matchedPath
+}
+
 func (s *search) systems(p *Preview, choose map[string]string) {
 	var signs []*match
 	var rest *match
+	addresses := addressRE.FindAllStringSubmatchIndex(s.text, -1)
+	paths := append(variablePath.FindAllStringSubmatchIndex(s.text, -1), joinedPath.FindAllStringSubmatchIndex(s.text, -1)...)
+	// A word in a URL is not a command or module name.
+	inURL := make([]bool, len(s.text))
+	for _, spans := range [][][]int{addresses, paths} {
+		for _, v := range spans {
+			for i := v[0]; i < v[1]; i++ {
+				inURL[i] = true
+			}
+		}
+	}
 	words := commandRE.FindAllStringIndex(s.text, -1)
+	words = slices.DeleteFunc(words, func(w []int) bool { return inURL[w[0]] })
 	for _, key := range slices.Sorted(maps.Keys(s.Signs)) {
 		for _, sign := range s.Signs[key] {
 			m := &match{key: key, sign: sign, fields: map[string]string{}}
@@ -98,27 +207,30 @@ func (s *search) systems(p *Preview, choose map[string]string) {
 			signs = append(signs, m)
 		}
 	}
+	uses, matchedPath := s.addressUses(signs, addresses, paths)
 	var extra []*match
-	for _, a := range addressRE.FindAllStringSubmatchIndex(s.text, -1) {
+	for _, a := range addresses {
 		scheme, host := strings.ToLower(s.text[a[2]:a[3]]), strings.ToLower(s.text[a[4]:a[5]])
-		path := strings.ToLower(s.text[a[5]:a[1]])
-		var found *match
+		best := uses[a[0]]
 		for _, m := range signs {
 			for _, v := range m.sign.Addresses {
 				v = strings.ToLower(v)
-				if v == host {
-					s.public[host] = true
-					found = m
-				}
-				if v == scheme || strings.HasPrefix(v, "*.") && strings.HasSuffix(host, v[1:]) {
-					found = m
-				}
-			}
-			for _, v := range m.sign.Paths {
-				if strings.Contains(path, strings.ToLower(v)) {
-					found = m
+				switch {
+				case v == host:
+					best.prefer(m, byHost, len(v), 0)
+				case strings.HasPrefix(v, "*.") && strings.HasSuffix(host, v[1:]):
+					best.prefer(m, bySuffix, len(v), 0)
+				case v == scheme:
+					best.prefer(m, byScheme, len(v), 0)
 				}
 			}
+		}
+		if a[6] >= 0 {
+			best.path(signs, s.text[a[6]:a[7]], 0)
+		}
+		found := best.owner
+		if best.line != 0 {
+			found.lines = append(found.lines, best.line)
 		}
 		s.markHost(span{a[4], a[5]})
 		if found == nil {
@@ -150,7 +262,7 @@ func (s *search) systems(p *Preview, choose map[string]string) {
 		found.host = host
 		found.lines = append(found.lines, s.line(a[0]))
 	}
-	if rest != nil && len(addressRE.FindAllStringIndex(s.text, 1)) == 0 && len(rest.lines) > 0 {
+	if rest != nil && len(addresses) == 0 && len(rest.lines) > 0 && !matchedPath {
 		signs = append(signs, rest)
 	}
 	s.connectionFields(signs)

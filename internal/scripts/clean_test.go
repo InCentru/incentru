@@ -261,3 +261,88 @@ func TestSavedTasksKeepTheirSources(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestScriptAddressOwnership(t *testing.T) {
+	r := reader(t)
+	add := func(key string, sign contract.ScriptSign) {
+		sign.Is = key
+		r.Signs[key] = []marketplace.IndexScriptSign{{ScriptSign: sign}}
+	}
+	add("mattermost", contract.ScriptSign{Paths: []string{"/api/v4/posts"}})
+	add("wordpress", contract.ScriptSign{Paths: []string{"/wp-json/wp/v2/"}})
+	add("confluence", contract.ScriptSign{Paths: []string{"/wiki/rest/api/"}})
+	add("jira", contract.ScriptSign{Addresses: []string{"*.atlassian.net"}, Words: []string{"Set-JiraConfigServer"}})
+	add("wiki", contract.ScriptSign{Words: []string{"wiki"}, Paths: []string{"/rest/api/"}})
+	add("gitlab", contract.ScriptSign{Words: []string{"gitlab"}})
+	add("keycloak", contract.ScriptSign{Words: []string{"kcadm"}})
+	add("redmine", contract.ScriptSign{Words: []string{"Redmine"}})
+	add("snipe", contract.ScriptSign{Words: []string{"Connect-SnipeitPS"}})
+	for _, tc := range []struct{ file, key, script string }{
+		{"posts.py", "mattermost", "base = \"https://chat.example.org\"\nrequests.get(f\"{base}/api/v4/posts\")"},
+		{"posts.py", "mattermost", "base = 'https://chat.example.org'\nrequests.get(base + '/api/v4/posts')"},
+		{"users.sh", "wordpress", `curl "$SITE/wp-json/wp/v2/users"`},
+		{"users.sh", "wordpress", "SITE=https://site.example.org\ncurl \"$SITE/wp-json/wp/v2/users\""},
+		{"users.js", "wordpress", "const site = 'https://site.example.org'\nfetch(`${site}/wp-json/wp/v2/users`)"},
+		{"projects.py", "gitlab", `gitlab.Gitlab("https://git.example.org")`},
+		{"projects.py", "gitlab", "base = 'https://git.example.org'\ngitlab.Gitlab(base)"},
+		{"issues.ps1", "jira", "$site = 'https://issues.example.org'\nSet-JiraConfigServer -Server $site"},
+		{"issues.ps1", "jira", `Set-JiraConfigServer -Server "https://jira.example.org"`},
+		{"roles.sh", "keycloak", `kcadm.sh config credentials --server https://sso.example.org`},
+		{"issues.py", "redmine", `Redmine("https://issues.example.org")`},
+		{"assets.ps1", "snipe", `Connect-SnipeitPS -URL https://assets.example.org`},
+		{"pages.sh", "confluence", `curl https://example.atlassian.net/wiki/rest/api/content`},
+		{"pages.sh", "confluence", "base=https://example.atlassian.net\ncurl \"${base}/wiki/rest/api/content\""},
+	} {
+		p, err := r.Clean(Source{Name: tc.file, Raw: []byte(tc.script)})
+		if err != nil || len(p.Systems) != 1 || p.Systems[0].Key != tc.key || !slices.Contains(p.Systems[0].Lines, strings.Count(tc.script, "\n")+1) {
+			t.Errorf("%s: got %v, %v", tc.script, p.Systems, err)
+		}
+	}
+}
+
+func TestScriptAddressSelectsOnlyItsOwnConnection(t *testing.T) {
+	r := reader(t)
+	r.Signs["chat"] = []marketplace.IndexScriptSign{{ScriptSign: contract.ScriptSign{
+		Is: "Chat", Words: []string{"ChatClient"}, Paths: []string{"/chat/v1/"},
+	}}}
+	r.Connections = []local.Connection{
+		{ID: "one", Connector: "chat", Config: map[string]any{"host": "one.example.org"}},
+		{ID: "two", Connector: "chat", Config: map[string]any{"host": "two.example.org"}},
+	}
+	for _, script := range []string{
+		"base = 'https://two.example.org'\nrequests.get(base + '/chat/v1/posts')",
+		"ChatClient('https://two.example.org')",
+	} {
+		script += "; requests.get('https://other.example.org')"
+		p, err := r.Clean(Source{Name: "chat.py", Raw: []byte(script)})
+		if err != nil || len(p.Systems) != 2 || p.Systems[0].Connection != "two" || p.Systems[1].Key != "http" || strings.Contains(p.Text, "example.org") {
+			t.Errorf("%s: got %v, %v, %s", script, p.Systems, err, p.Text)
+		}
+	}
+	script := "base = 'https://one.example.org'\nbase = 'https://two.example.org'\nrequests.get(base + '/chat/v1/posts')"
+	p, err := r.Clean(Source{Name: "chat.py", Raw: []byte(script)})
+	if err != nil || len(p.Systems) == 0 || p.Systems[0].Key != "chat" || p.Systems[0].State != "choose" {
+		t.Errorf("ambiguous address: got %v, %v", p.Systems, err)
+	}
+}
+
+func TestScriptAddressSpecificity(t *testing.T) {
+	r := reader(t)
+	for key, address := range map[string]string{
+		"exact": "one.team.example.org", "team": "*.team.example.org",
+		"wildcard": "*.example.org", "web": "https://",
+	} {
+		r.Signs[key] = []marketplace.IndexScriptSign{{ScriptSign: contract.ScriptSign{
+			Is: key, Addresses: []string{address},
+		}}}
+	}
+	for host, key := range map[string]string{
+		"one.team.example.org": "exact", "two.team.example.org": "team",
+		"three.example.org": "wildcard", "example.net": "web",
+	} {
+		p, err := r.Clean(Source{Raw: []byte("curl https://" + host)})
+		if err != nil || len(p.Systems) != 1 || p.Systems[0].Key != key {
+			t.Errorf("%s: got %v, %v", host, p.Systems, err)
+		}
+	}
+}

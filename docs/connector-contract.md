@@ -240,7 +240,16 @@ a system locally. Translate `is` in the module's catalog.
 Give at least one of `words`, `addresses` or `paths`. Words match whole commands or module
 names in any case, with at least three letters and an optional `*` at one end. Addresses
 match a scheme ending in `://`, a host or a host suffix starting with `*.`. Paths match part
-of a web address. Options map the argument after a switch to a connection field. A secret
+of a web address, including a path after a variable such as `"$SITE/directory/v1/users"`
+or `base + "/directory/v1/users"`. If the variable has a single assignment to a literal
+address, the same system gets that address.
+
+For each address, the longest matching path wins. Next comes an address passed directly
+to a recognised client or command, then an exact host, the longest matching host suffix
+and finally the scheme. For example, `/wiki/rest/api/` wins over both `/rest/api/` and
+`*.example.org`. An address claimed this way does not also appear under `rest`.
+
+Options map the argument after a switch to a connection field. A secret
 field marks that value as a sign-in. Fixed settings in `set` must name non-secret fields.
 Use `given` for a file the person supplies, and `rest` for addresses no other sign claims.
 These lists contain no expressions and cannot run code.
