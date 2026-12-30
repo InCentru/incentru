@@ -206,6 +206,8 @@ func serverInstall(args []string, stdout, stderr io.Writer, getenv func(string) 
 	case res.Mode == service.Cloud:
 		fmt.Fprintln(stdout, "incentru runs as a service on this machine, as a node of InCentru Cloud.")
 		fmt.Fprintln(stdout, "  "+asAdmin("incentru server status"))
+		fmt.Fprintln(stdout, "By default the service sends system names, integration details and paired app names and key fingerprints to the organisation.")
+		fmt.Fprintln(stdout, "  "+asAdmin("incentru settings organisation-systems off"))
 	default:
 		fmt.Fprint(stdout, serverStarted)
 	}

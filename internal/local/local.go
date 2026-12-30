@@ -248,12 +248,19 @@ func (d *Data) DropFlowsTo(id string) {
 	}
 }
 
+// TellSystems records whether to send this organisation the names of local systems.
+type TellSystems struct {
+	Org string `json:"org"`
+	On  bool   `json:"on"`
+}
+
 // Settings are the node's own settings. The control plane's, once enrolled, take their place in
 // memory; the stored ones stay as they are.
 type Settings struct {
-	Masking *Masking `json:"masking,omitempty"`
-	History *History `json:"history,omitempty"`
-	Reveal  *Reveal  `json:"reveal,omitempty"`
+	TellSystems *TellSystems `json:"tell_systems,omitempty"`
+	Masking     *Masking     `json:"masking,omitempty"`
+	History     *History     `json:"history,omitempty"`
+	Reveal      *Reveal      `json:"reveal,omitempty"`
 	// Workflows is how the MCP server reaches the organisation's workflows; nil when not set.
 	Workflows *Workflows `json:"workflows,omitempty"`
 	// LocalModel is the model on this machine or the local network that summarises free text;

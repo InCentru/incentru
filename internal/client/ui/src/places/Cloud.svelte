@@ -21,7 +21,7 @@
     enrolled: boolean; org_id?: string; agent_id?: string; agent_name?: string; control_plane?: string;
     import_default: boolean; imports_undecided: number; import_blocked?: string; cloud_page: string; waitlist: string;
   }
-  interface Node { on: boolean; status: string; problem?: string; command?: string }
+  interface Node { on: boolean; systems_told: boolean; status: string; problem?: string; command?: string }
   interface Joined { admins_code?: string; next?: string }
 
   let o = $state<Cloud | null>(null);
@@ -32,6 +32,9 @@
   let busy = $state("");
   let setupKey = $state("");
   let computerName = $state("");
+  let tellSystems = $state(false);
+  const systemsLabel = $derived(t("Tell your organisation which systems are on this computer"));
+  const systemsHelp = $derived(t("Your administrators can then make rules for them. This sends the names you gave them, their integrations, actions and field names. It never sends sign-ins, addresses or records."));
   let checked = $state("");
 
   async function load() {
@@ -71,12 +74,17 @@
 
   const join = () => run("join", async () => {
     try {
-      joined = await post<Joined>("/api/join", { setup_key: setupKey.trim(), name: computerName.trim() });
+      joined = await post<Joined>("/api/join", { setup_key: setupKey.trim(), name: computerName.trim(), tell_systems: tellSystems });
       toast(t("Joined."));
       await load();
     } finally {
       setupKey = "";
+      tellSystems = false;
     }
+  });
+
+  const share = (on: boolean) => run("systems", async () => {
+    node = await api<Node>("PUT", "/api/node/systems", { on });
   });
 
   const stay = (on: boolean) => run("stay", async () => {
@@ -136,6 +144,15 @@
         {#if node.problem}<p class="quiet">{node.problem}</p>{/if}
         {#if node.command}<details class="fold"><summary>{t("Details")}</summary><pre>{node.command}</pre></details>{/if}
       </section>
+      <section class="panel" aria-labelledby="share-systems">
+        <div class="top">
+          <div class="about">
+            <h2 id="share-systems">{systemsLabel}</h2>
+            <p class="quiet">{systemsHelp}</p>
+          </div>
+          <Seg label={systemsLabel} value={node.systems_told ? "on" : "off"} options={[["on", t("On")], ["off", t("Off")]].map(([value, label]) => ({ value: value!, label: label!, disabled: !!busy }))} onpick={(v) => share(v === "on")} />
+        </div>
+      </section>
     {/if}
   {:else}
     <section class="panel" aria-labelledby="join">
@@ -146,6 +163,8 @@
         <span class="quiet">{t("The key works once and comes from an administrator you trust.")}</span></label>
       <label class="field"><span>{t("Name for this computer")}</span>
         <input class="in" bind:value={computerName} autocomplete="off" placeholder={"my-computer"} /></label>
+      <label class="choice"><input type="checkbox" bind:checked={tellSystems} disabled={!!busy} aria-describedby="systems-help" />{systemsLabel}</label>
+      <p class="quiet" id="systems-help">{systemsHelp}</p>
       <p class="quiet">{t("What the AI can't see then follows the organisation’s settings, never looser than this computer’s minimum.")}</p>
       <div class="buttons">
         <Button kind="primary" onclick={join} disabled={!setupKey.trim() || !!busy}>{busy === "join" ? t("Joining…") : t("Join")}</Button>
@@ -180,6 +199,7 @@
   ul{padding-left:14px;list-style:disc;display:flex;flex-direction:column;gap:3px}
   .field{display:flex;flex-direction:column;gap:4px;width:100%;max-width:460px;font-weight:500}
   .field .quiet{font-weight:400}
+  .choice{display:flex;align-items:flex-start;gap:8px;cursor:pointer}
   .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;width:100%}
   .about{flex:1 1 320px;display:flex;flex-direction:column;gap:2px}
   pre{font-size:var(--f-2);white-space:pre-wrap;overflow-wrap:anywhere}

@@ -58,6 +58,8 @@ const (
 
 // Config is what an Agent runs with.
 type Config struct {
+	// Systems tells the organisation which systems this node holds itself; nil sends nothing.
+	Systems  *SystemsConfig
 	Activity func(activity.Entry)
 	Store    *identity.Store
 	State    identity.State
@@ -154,6 +156,7 @@ type sentStatus struct {
 
 // Agent is a running agent.
 type Agent struct {
+	systems    systemsTracker // used only by the connected loop
 	files      fileRuns
 	cfg        Config
 	log        *slog.Logger
@@ -400,7 +403,9 @@ func (a *Agent) connected(parent context.Context, state identity.State, conn *gr
 	if err != nil {
 		return false, err
 	}
-	if err := stream.SendMsg(&agentv2.AgentMessage{Kind: &agentv2.AgentMessage_Hello{Hello: a.hello()}}); err != nil {
+	hello := a.hello()
+	reportSystems := slices.Contains(hello.Capabilities, "rules")
+	if err := stream.SendMsg(&agentv2.AgentMessage{Kind: &agentv2.AgentMessage_Hello{Hello: hello}}); err != nil {
 		return false, err
 	}
 
@@ -473,6 +478,9 @@ func (a *Agent) connected(parent context.Context, state identity.State, conn *gr
 	a.maybeRenew(false)
 	a.maybeSendImports(time.Now(), true)
 	a.maybeSendRecordHeads(time.Now(), true)
+	if reportSystems {
+		a.maybeSendSystems(time.Now(), true)
+	}
 
 	readErr := make(chan error, 1)
 	go func() {
@@ -517,6 +525,9 @@ func (a *Agent) connected(parent context.Context, state identity.State, conn *gr
 			a.maybeRenew(false)
 			a.maybeSendImports(now, false)
 			a.maybeSendRecordHeads(now, false)
+			if reportSystems {
+				a.maybeSendSystems(now, false)
+			}
 		}
 	}
 }

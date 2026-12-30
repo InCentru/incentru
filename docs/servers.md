@@ -235,4 +235,10 @@ Without a setup key the server runs on its own. With one, it is a node of InCent
 sudo incentru server install --setup-key inc_...
 ```
 
+An enrolled server sends local system names, integration versions, actions and field names
+to the organisation by default. It includes the names and key fingerprints of any paired apps.
+Names can identify people or customers. To stop sharing, run
+`sudo incentru settings organisation-systems off` on the server. In a container, run the
+command there without `sudo`. See [Sharing local system names](cloud.md#sharing-local-system-names).
+
 See [InCentru Cloud](cloud.md) for the key and what the Cloud adds.
