@@ -861,6 +861,9 @@ func (o *nodeOps) RemoveConnection(ctx context.Context, name string) error {
 	if err := routines.ForgetSystem(o.directory, gone.ID); err != nil {
 		o.log.Warn("the system's routine could not be removed", "error", err)
 	}
+	if err := forgetMissing(o.directory, gone.ID); err != nil {
+		o.log.Warn("the actions AI tools missed on the system could not be forgotten", "error", err)
+	}
 	return nil
 }
 

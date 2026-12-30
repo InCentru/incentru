@@ -354,6 +354,11 @@ type ImportResult struct {
 	// and are added again from the marketplace by hand.
 	IntegrationsAdded   []string `json:"integrations_added"`
 	IntegrationsMissing []string `json:"integrations_missing"`
+	// ActionsAdded are the titles of the actions added to integrations that were brought in;
+	// ActionsKept those already here, left as they are; ActionsLeft those that can't be used here.
+	ActionsAdded []string `json:"actions_added"`
+	ActionsKept  []string `json:"actions_kept"`
+	ActionsLeft  []string `json:"actions_left"`
 	// TasksAdded are the names of the tasks the person made that were brought in; TasksKept
 	// those already here, left as they are.
 	TasksAdded []string `json:"tasks_added"`

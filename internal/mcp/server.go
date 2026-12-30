@@ -56,7 +56,8 @@ type Config struct {
 	// target's own text about a failure.
 	Run     func(context.Context, *agentv2.Task) (*agentv2.Result, string)
 	Masking masking.Settings
-	// Refresh reads changed privacy settings before each call.
+	// Refresh reads changed privacy settings, and changed actions the user added to
+	// integrations, before each call.
 	Refresh func() (masking.Settings, bool)
 	// Suggest records a need locally. ShowField gives the user a link or command.
 	Suggest   func(suggest.Entry)

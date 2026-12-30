@@ -1427,6 +1427,8 @@ export interface MySetup {
 export interface CopiedSetup {
   systems_added: string[] | null;
   systems_kept: string[] | null;
+  actions_added?: string[] | null;
+  actions_left?: string[] | null;
   tasks_added: string[] | null;
   routines_added: ImportedRoutine[] | null;
   routines_kept: string[] | null;
