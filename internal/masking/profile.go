@@ -76,6 +76,9 @@ func Detect(s string) string {
 	return ""
 }
 
+// HasEmail says there is an email address anywhere in s.
+func HasEmail(s string) bool { return emailRE.MatchString(s) }
+
 // validIBAN checks an IBAN's shape and its ISO 7064 mod 97 check number. Spaces are allowed.
 func validIBAN(s string) bool {
 	s = strings.ToUpper(strings.ReplaceAll(s, " ", ""))

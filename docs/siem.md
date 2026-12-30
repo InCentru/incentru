@@ -85,6 +85,7 @@ copy. The fields:
 | `time` | When the call was made (RFC 3339). |
 | `tool` | The AI tool's name, as it reported it. `incentru Client` for actions taken in the app. |
 | `connection`, `action` | The connection and action called. |
+| `file` | The name of the file you gave that the call read. |
 | `change` | Set when the action changes something. |
 | `dry_run` | Set when a change was only checked, not sent. |
 | `ok` | Whether the call succeeded. |

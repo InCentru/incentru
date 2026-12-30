@@ -14,6 +14,13 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   would leave your computer, with names, addresses and other details already taken out. Then it opens GitHub with the change
   filled in, or saves a file. incentru sends nothing itself. An action comes with a test made from what a run looked like, with
   invented values. See [Share what you built](docs/guides/share-what-you-built.md).
+- **Let your AI tool work with a list without reading all of it.** Drop a spreadsheet or another list on the app, or use
+  `incentru files add`. Your AI tool can then look rows up in it, count them, compare a column with one of your systems and save the
+  rows it picked as a new file. It gets short answers with placeholders for people's details, and incentru removes the copy after
+  24 hours. See [Files you give your AI tool](docs/files.md).
+- **Have your AI tool run a task over a file you gave it.** It names the file, the rows and the columns, and incentru fills in the
+  values on your computer. Hidden values go only to systems you allowed with `incentru files allow`, and changes wait for your
+  approval as always. See [Run a task over a file](docs/files.md#run-a-task-over-a-file).
 - **A task with a table as its result can be saved to a file.** Saving it failed before.
 - **A result with tables under it no longer says "Nothing found."** above them, such as the people a directory search found.
 - **The local model reads every field of a connection with more than 200.** It was asked about the first 200 only, and the others

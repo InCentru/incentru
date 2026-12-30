@@ -61,6 +61,9 @@ const ScopeDeviceApprovals = "device-approvals"
 // scopeRoutes; any path under /api/server and /api/servers is refused too, so a server is never
 // a hop to another one.
 var deviceDenied = []string{
+	// The files AI tools on this computer can work with.
+	"GET /api/files", "POST /api/files", "DELETE /api/files/{id}",
+	"POST /api/files/{id}/column", "POST /api/files/{id}/flow", "POST /api/files/{id}/save",
 	"POST /api/scripts/read", "POST /api/scripts", "GET /api/scripts/{id}", "DELETE /api/scripts/{id}",
 	// Launch-key routes, for incentru processes on the server.
 	"POST /api/session", "POST /api/link", "POST /api/stop", "GET /api/app", "POST /api/app/approve",

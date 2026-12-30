@@ -20,6 +20,7 @@ import (
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/extras"
+	"github.com/InCentru/incentru/internal/files"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
@@ -52,6 +53,7 @@ func (o *nodeOps) approvals() (*approval.Store, locks.Locks, error) {
 	if err != nil {
 		return nil, inForce, err
 	}
+	files.New(o.directory, env).Sweep()
 	gone, err := st.Sweep()
 	if err != nil {
 		o.log.Warn("expired approvals could not be cleared", "error", err)
