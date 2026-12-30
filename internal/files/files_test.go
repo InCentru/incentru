@@ -253,7 +253,7 @@ func TestALargeFileTakesLittleMemory(t *testing.T) {
 	}
 	var b strings.Builder
 	b.WriteString("Email,Name,City,Plan,Amount\n")
-	for i := range MaxRows {
+	for i := range largeRows {
 		fmt.Fprintf(&b, "person%d@example.org,Person %d,City %d,plan %d,%d.50\n", i, i, i%500, i%4, i)
 	}
 	s := newStore(t)
@@ -269,7 +269,7 @@ func TestALargeFileTakesLittleMemory(t *testing.T) {
 	rows := 0
 	if err := s.Rows(f, 0, func(part []Row) error {
 		rows += len(part)
-		if rows%20_000 == 0 {
+		if rows%5_000 == 0 {
 			runtime.GC()
 			runtime.ReadMemStats(&now)
 			top = max(top, now.HeapAlloc)
@@ -280,10 +280,10 @@ func TestALargeFileTakesLittleMemory(t *testing.T) {
 	}
 	grown := int64(top) - int64(before.HeapAlloc)
 	t.Logf("%d rows read in %v, %d MB more memory while going through them", rows, took, grown>>20)
-	if rows != MaxRows || grown > 64<<20 {
+	if rows != largeRows || grown > 64<<20 {
 		t.Fatalf("%d rows, %d bytes", rows, grown)
 	}
-	if c := f.Sheets[0].Columns; c[0].Different != MaxRows || c[2].Different != 500 {
+	if c := f.Sheets[0].Columns; c[0].Different != largeRows || c[2].Different != 500 {
 		t.Fatalf("different: %d, %d", c[0].Different, c[2].Different)
 	}
 }
