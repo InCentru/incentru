@@ -209,7 +209,8 @@ Add a few `tasks`: the jobs people most often want done in the system, such as "
 account". A task can be a request, written in the words they would type into their AI tool, and the
 app offers it on Tasks, ready to copy. It can also have inputs and steps, which incentru runs
 itself after showing every change and getting the person's OK, and can undo. Some tasks join a
-ready-made task such as "Someone is leaving". See [Tasks](connector-contract.md#tasks).
+ready-made task such as "Someone is leaving". A task can also say in a word what it is for, and then works together with
+those of other systems that use the same [word](connector-contract.md#words). See [Tasks](connector-contract.md#tasks).
 
 ## 7. Check it
 

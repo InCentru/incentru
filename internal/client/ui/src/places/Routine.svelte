@@ -248,6 +248,7 @@
     <div class="panel">
       <label class="name" for="name">{t("Name")}</label>
       <input class="in" id="name" bind:value={model.name} placeholder={t("Such as Morning check")} />
+      {#each detail?.answers || [] as a (a.label)}<p class="quiet">{a.label}: {a.value}</p>{/each}
     </div>
 
     <section class="panel" aria-labelledby="when">

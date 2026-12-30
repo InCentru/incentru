@@ -84,7 +84,15 @@ func nextRoutine(rs []RoutineSummary) *RoutineSummary {
 type RoutineDetail struct {
 	RoutineSummary
 	Routine contract.Routine `json:"routine"`
-	Runs    []RoutineRun     `json:"runs"`
+	// Answers are what the person filled in when they turned a ready-made routine on.
+	Answers []RoutineAnswer `json:"answers,omitempty"`
+	Runs    []RoutineRun    `json:"runs"`
+}
+
+// RoutineAnswer is a question of a ready-made routine and the person's answer to it.
+type RoutineAnswer struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
 }
 
 // RoutineSave is a routine to keep, or Ready with Inputs: a ready-made routine to turn on.

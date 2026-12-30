@@ -1,0 +1,27 @@
+{
+  "version": 2,
+  "name": "Website report",
+  "description": "How often the website was up and how fast it answered, compared with the period before.",
+  "inputs": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "period",
+      "default": "last_30_days"
+    }
+  ],
+  "steps": [
+    {
+      "key": "report",
+      "every": "report",
+      "work": [
+        "website"
+      ],
+      "input": {
+        "period": {
+          "ask": "period"
+        }
+      }
+    }
+  ]
+}

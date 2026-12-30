@@ -195,7 +195,7 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 		if !ok {
 			return 2
 		}
-		if _, err := e.Get(id); err != nil && cmd == "on" && contract.ReadyRoutineByKey(id) != nil {
+		if _, err := e.Get(id); err != nil && cmd == "on" && e.Ready().Routine(id) != nil {
 			in := map[string]any{}
 			for _, kv := range inputs {
 				k, v, found := strings.Cut(kv, "=")

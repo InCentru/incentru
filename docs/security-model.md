@@ -606,6 +606,17 @@ What still gets through:
 - **A field sent as it is can hold a value hidden elsewhere**, such as a name in a title. A ready-made task's
   filter on that field still finds it.
 
+### Tasks that run on every system that can
+
+A [step with `every`](tasks.md#every-system-that-can) finds its systems when it runs, so an integration you add later can join it:
+
+- **You see each system and each change before it runs**, as in any task. A routine asks for your OK again when what it would
+  change is no longer what you said OK to.
+- **A password goes only to systems the step names.** A file with a password in such a step and no `systems` is refused.
+- **Administrator rights are apart.** Making someone's groups like a colleague's never adds the colleague's administrator groups
+  unless you tick them, and leaves out a system whose groups incentru could not read in full.
+- **A system you may not see is not named**, neither in the task nor in what it says when something is missing.
+
 ## What incentru does not protect against
 
 - **A compromised machine or account.** Whoever controls the account that runs `incentru`, root, or

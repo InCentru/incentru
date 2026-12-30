@@ -10,6 +10,19 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   and stay on your computer for a year. "Keep the real details of AI sessions for" now sets only how long the details are kept;
   **In detail** shows them. The activity log and its export name the session of each entry. See
   [Session records](docs/client.md#session-records).
+- **A task can run on every system that can do the job.** In a task's file, a step with `every` and a word, such as `announcement`,
+  runs in each of your systems that has a task for it, also in one you connect later. The file can also explain a question
+  (`help`) and suggest routines (`when`), which the app shows when you open the file. None of them runs by itself. See
+  [Every system that can](docs/tasks.md#every-system-that-can).
+- **See the file of a ready-made task.** `incentru tasks file recipe:announcement` prints it, to read or to start your own task from.
+  It prints the files of your own tasks too.
+- **Connectors can name what their tasks are for in words of their own** (language 28). Tasks of different systems with the same word
+  are shown as one, and a watch can have a topic of its own. See [Words](docs/connector-contract.md#words).
+- **"When someone leaves" prepares the task again.** The routine noticed the person but did not find their accounts, so nothing
+  waited for your OK.
+- **"Big orders to Slack" is now called "Post big orders to a channel"**, because it posts to any messaging connection. The app
+  shows one you turned on by its new name too, unless you had renamed it, and shows what you filled in on its page.
+- **A step that runs "Someone changes team" refuses the person as their own colleague**, as the task itself does.
 - **Offer an action or a task to everybody.** "Offer it to everybody", on an action you added or a task you made, shows all that
   would leave your computer, with names, addresses and other details already taken out. Then it opens GitHub with the change
   filled in, or saves a file. incentru sends nothing itself. An action comes with a test made from what a run looked like, with

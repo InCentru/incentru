@@ -1,0 +1,65 @@
+{
+  "version": 2,
+  "name": "Weekly helpdesk report",
+  "description": "Tickets opened and solved last week, compared with the week before.",
+  "inputs": [
+    {
+      "key": "period",
+      "label": "Period",
+      "type": "period",
+      "default": "last_week"
+    }
+  ],
+  "steps": [
+    {
+      "key": "report",
+      "every": "report",
+      "work": [
+        "helpdesk"
+      ],
+      "input": {
+        "period": {
+          "ask": "period"
+        }
+      }
+    }
+  ],
+  "when": [
+    {
+      "key": "weekly_helpdesk_report",
+      "name": "Weekly helpdesk report",
+      "description": "On Monday morning: last week's tickets by email, compared with the week before, with people's details replaced.",
+      "on": {
+        "schedule": {
+          "every": "week",
+          "days": [
+            "mon"
+          ],
+          "at": "09:00"
+        }
+      },
+      "asks": [
+        {
+          "key": "to",
+          "label": "Send to",
+          "help": "Email addresses, separated by commas.",
+          "type": "emails",
+          "required": true
+        }
+      ],
+      "input": {
+        "period": "'last_week'"
+      },
+      "then": [
+        {
+          "tell": {
+            "email": true,
+            "to": [
+              "input.to"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

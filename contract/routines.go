@@ -6,8 +6,11 @@ package contract
 import (
 	_ "embed"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Routine is something incentru does by itself: when something happens (When), and only if a
@@ -55,6 +58,38 @@ type Schedule struct {
 	Day int `json:"day,omitempty"`
 	// Hours is the gap of an "hours" schedule, 1 to 24.
 	Hours int `json:"hours,omitempty"`
+}
+
+// Check says what is wrong with the schedule, if anything.
+func (s Schedule) Check() error {
+	if !slices.Contains(ScheduleEvery, s.Every) {
+		return fmt.Errorf("every is one of day, weekdays, week, month, quarter and hours, not %q", s.Every)
+	}
+	if s.At != "" {
+		if _, err := time.Parse("15:04", s.At); err != nil {
+			return fmt.Errorf("%q is not a time of day such as 08:00", s.At)
+		}
+	}
+	switch s.Every {
+	case "week":
+		if len(s.Days) == 0 {
+			return errors.New("a weekly schedule names its days")
+		}
+		for _, d := range s.Days {
+			if !slices.Contains(WeekDays, d) {
+				return fmt.Errorf("%q is not a day: mon, tue, wed, thu, fri, sat or sun", d)
+			}
+		}
+	case "month", "quarter":
+		if s.Day < 1 || s.Day > 31 {
+			return errors.New("the day of a month is 1 to 31")
+		}
+	case "hours":
+		if s.Hours < 1 || s.Hours > 24 {
+			return errors.New("an hourly schedule's hours are 1 to 24")
+		}
+	}
+	return nil
 }
 
 // WhenChange starts a routine for each change the index notices that matches: on the systems

@@ -408,6 +408,9 @@ type NamedAction struct {
 // LanguageNeeded is the oldest language version the module's keys are in, and the first key
 // that needs it ("" when language 1 is enough).
 func (m *Module) LanguageNeeded() (int, string) {
+	if k := m.wordsKey(); k != "" {
+		return WordsLanguage, k
+	}
 	for _, t := range m.Tasks {
 		for _, s := range t.Steps {
 			for _, e := range s.Exprs() {

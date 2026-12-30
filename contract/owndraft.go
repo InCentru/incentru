@@ -16,8 +16,8 @@ type OwnProblem struct {
 	// Step is the key of the step or the table it is in, or "" for the task itself.
 	Step string
 	// Part is what in it is wrong: "run", "each", "each.where.<n>", "list", "if.<n>" or "input.<key>".
-	// Of the task itself: "name", "description", "steps", "ask.<key>", "stop_if", "result" or
-	// "result.<n>". The numbers count from 0. It is "" for the step as a whole.
+	// Of the task itself: "name", "description", "steps", "ask.<key>", "stop_if", "when", "result"
+	// or "result.<n>". The numbers count from 0. It is "" for the step as a whole.
 	Part string
 	// Why is one of the DraftWhy words when what is wrong is only that something is not there yet.
 	Why string
@@ -151,6 +151,9 @@ func (d *draft) without(t OwnTask) OwnTask {
 	}
 	if bad[[2]string{"", "stop_if"}] {
 		out.StopIf = nil
+	}
+	if bad[[2]string{"", "when"}] {
+		out.When = nil
 	}
 	return out
 }
