@@ -596,7 +596,8 @@ What still gets through:
   the integration masks them. incentru can't tell whether the action does what its title says, or whether a field its author
   classed as `text` or `identifier` holds a name. An AI tool may have written it, so read what it calls before you
   approve it. Adding one always waits for a person, whatever `approve_changes` says, and none is used on an
-  enrolled computer. The files are in the state directory: whoever can write there can add an action
+  enrolled computer. A person can try one in the app before it is kept. It then runs with the connection's rights,
+  under the same checks, locks and activity log as a kept one, and only when the person chooses the button. An AI tool can't start a try. The files are in the state directory: whoever can write there can add an action
   without asking, as they can change every other setting.
 - **What you allowed.** Level `real`, a `real` exception, a plain field, a flow and a write you
   approved all do what they say.

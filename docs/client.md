@@ -253,6 +253,9 @@ The other pages:
     change shows what it will do and waits for your OK. What asks for something only a specialist
     knows, such as a query, is folded under **For experts**. While the read-only lock is on, the
     changes are greyed out.
+    **Something missing? Add it** adds an action of your own, by form or with your AI tool, and lets you try it
+    before you keep it. Your added actions are listed there too, with those your AI tool wrote that wait for you. See
+    [Add an action it lacks](integrations.md#add-an-action-it-lacks).
 
     ![Everything you can do in a shop](images/app-system-actions.png)
   - **What's here**: how many of each kind of thing it holds (people, groups, tickets, pages…);

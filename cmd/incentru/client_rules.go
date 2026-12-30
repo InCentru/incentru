@@ -94,7 +94,7 @@ func (o *nodeOps) allConns() ([]tasks.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	return taskConns(store, o.directory, o.locksFile, o.getenv)
+	return taskConns(store, o.directory, o.locksFile, o.getenv, nil)
 }
 
 // mine reports whether something who asked for is for the person in ctx. What was kept before it was

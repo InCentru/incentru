@@ -98,7 +98,7 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 			return complain(stderr, 1, "%v", err)
 		}
 	}
-	te, err := newTaskEngine(directory, *l.locksFile, getenv, log, nil, nil, nil)
+	te, err := newTaskEngine(directory, *l.locksFile, getenv, log, nil, nil, nil, nil)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
@@ -269,7 +269,7 @@ func runRoutinesCmd(ctx context.Context, args []string, stdout, stderr io.Writer
 // It is not checked when the task is not on this machine.
 func checkBrake(ctx context.Context, directory, locksFile string, getenv func(string) string, r contract.Routine) (checked bool, _ error) {
 	log := slog.New(slog.DiscardHandler)
-	te, err := newTaskEngine(directory, locksFile, getenv, log, nil, nil, nil)
+	te, err := newTaskEngine(directory, locksFile, getenv, log, nil, nil, nil, nil)
 	if err != nil {
 		return false, err
 	}

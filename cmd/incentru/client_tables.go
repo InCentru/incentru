@@ -99,7 +99,7 @@ func (o *nodeOps) LeaveOut(ctx context.Context, what client.TaskLeaveOut) (clien
 	if err != nil {
 		return client.TaskPlan{}, taskProblem(ctx, err)
 	}
-	return o.planView(ctx, p), nil
+	return o.planView(ctx, e, p), nil
 }
 
 func (o *nodeOps) TaskBrake(ctx context.Context, id string) (client.TaskBrake, error) {
