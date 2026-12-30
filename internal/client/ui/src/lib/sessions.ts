@@ -262,7 +262,7 @@ export function sawLine(l: Call): string {
  * directory entries it read, and the records it read, for the values before a change. */
 export class Values {
   values: Record<string, unknown> = {};
-  names: Record<string, string> = {};
+  private names = new Map<string, string>();
   reads: { n: number; time: string; conn?: string; key: string; rec: Record<string, Any> }[] = [];
 
   constructor(lines: Call[] = []) {
@@ -285,15 +285,19 @@ export class Values {
   /** name is how a directory entry reads: its name when the session read one, else its first part. */
   name(dn: string): string {
     const d = String(dn);
-    const known = this.names[d.toLowerCase()];
-    if (known) return known;
+    const known = this.names.get(d.toLowerCase());
+    if (known) return this.fill(known);
     const m = /^[^=]+=([^,]+)/.exec(d);
     return m ? m[1]! : d;
   }
 
-  plainName(masked: string): string {
-    const v = this.fill(masked);
-    return looksDN(v) ? this.name(v) : v;
+  /** Keep the name as the directory returned it, including any stand-in. */
+  headingName(dn: string): string {
+    // A name supplied in the request can also occur masked in a search result.
+    const supplied = looksDN(dn) ? /^cn=([^,]+)/i.exec(dn)?.[1] : undefined;
+    if (supplied) return supplied;
+    const known = this.names.get(this.fill(dn).toLowerCase());
+    return known || (looksDN(dn) ? this.name(dn) : dn);
   }
 
   private index(l: Call) {
@@ -301,12 +305,13 @@ export class Values {
     const out = parse(l.output_ai);
     if (!isObj(out)) return;
     const rec = (key: string, r: Record<string, Any>) => this.reads.push({ n: l.n, time: l.time, conn: l.connection, key: String(key), rec: r });
-    if (Array.isArray(out.rows)) {
-      for (const r of out.rows) {
+    const rows = directoryRows(out);
+    if (rows) {
+      for (const r of rows) {
         if (!isObj(r) || !r.dn) continue;
         const dn = this.fill(r.dn);
         const cn = r.cn || r.displayName;
-        if (typeof cn === "string") this.names[dn.toLowerCase()] = this.fill(cn);
+        if (typeof cn === "string") this.names.set(dn.toLowerCase(), cn);
         rec(dn.toLowerCase(), r);
       }
     }
@@ -542,12 +547,11 @@ function singular(word: string): string {
 }
 
 /** resource reads an HTTP path: the kind of record, and the record's id when the path ends in one. */
-function resource(s: Values, path: unknown): { noun: string; nouns: string; id?: string } {
-  const segs = s.fill(String(path || "").split("?")[0]).split("/").filter(Boolean);
+function resource(path: unknown): { noun: string; nouns: string; id?: string } {
+  const segs = String(path || "").split("?")[0]!.split("/").filter(Boolean);
   if (!segs.length) return { noun: t("record"), nouns: t("records") };
   const last = segs[segs.length - 1]!;
-  const raw = String(path).split("?")[0]!.split("/").filter(Boolean).pop() || "";
-  const isId = /^\d[\w.-]*$|^[0-9a-f-]{8,}$/i.test(last) || /^\[(?:id|value|name|email) \d+\]$/.test(raw);
+  const isId = /^\d[\w.-]*$|^[0-9a-f-]{8,}$/i.test(last) || tokens(last).length > 0;
   if (isId && segs.length > 1) {
     const base = segs[segs.length - 2]!.replace(/[_-]+/g, " ");
     return { noun: singular(base), nouns: base, id: last };
@@ -556,9 +560,9 @@ function resource(s: Values, path: unknown): { noun: string; nouns: string; id?:
   return { noun: singular(base), nouns: base };
 }
 
-function queryWords(s: Values, q: unknown): string {
+function queryWords(q: unknown): string {
   if (!isObj(q)) return "";
-  const parts = Object.keys(q).map((k) => t("{field} is {value}", { field: lower(k), value: s.fill(Array.isArray(q[k]) ? joinOr(q[k]) : q[k]) }));
+  const parts = Object.keys(q).map((k) => t("{field} is {value}", { field: lower(k), value: Array.isArray(q[k]) ? joinOr(q[k]) : String(q[k] ?? "") }));
   return parts.length ? joinAnd(parts) : "";
 }
 
@@ -582,8 +586,13 @@ const flatAttrs = (a: Record<string, Any> | undefined) => {
   return o;
 };
 
-function directoryRead(s: Values, l: Call, input: Any, out: Any): Made {
-  const rows: Record<string, Any>[] = Array.isArray(out.rows) ? out.rows : (out.entries || []).map((e: Any) => ({ dn: e.dn, ...flatAttrs(e.attributes) }));
+function directoryRows(out: Any): Record<string, Any>[] | undefined {
+  if (Array.isArray(out.rows)) return out.rows;
+  if (Array.isArray(out.entries) && out.entries.every((e: Any) => isObj(e) && e.dn !== undefined))
+    return out.entries.map((e: Any) => ({ dn: e.dn, ...flatAttrs(e.attributes) }));
+}
+
+function directoryRead(s: Values, l: Call, input: Any, out: Any, rows: Record<string, Any>[]): Made {
   const kind = filterKind(input && input.filter);
   const n = typeof out.count === "number" ? out.count : rows.length;
   const system = l.connection || "";
@@ -595,7 +604,7 @@ function directoryRead(s: Values, l: Call, input: Any, out: Any): Made {
 }
 
 function httpRead(s: Values, input: Any, out: Any): Made {
-  const res = resource(s, input.path);
+  const res = resource(input.path);
   const json = out.json;
   if (json !== undefined) {
     const ml = mainList(json, res.nouns);
@@ -603,14 +612,14 @@ function httpRead(s: Values, input: Any, out: Any): Made {
       const n = ml.list.length;
       const nouns = ml.nouns || res.nouns;
       const word = n === 1 ? singular(nouns) : nouns;
-      const where = queryWords(s, input.query);
+      const where = queryWords(input.query);
       const head = where ? t("Read {n} {things} where {conditions}", { n, things: word, conditions: where }) : t("Read {n} {things}", { n, things: word });
       const rest = { ...(ml.rest || {}) };
       if (ml.key) delete rest[ml.key];
       return { head, body: [block(s, ml.list), Object.keys(rest).length ? block(s, rest) : null] };
     }
     if (isObj(json)) {
-      const id = json.id !== undefined ? s.fill(json.id) : res.id;
+      const id = json.id !== undefined ? json.id : res.id;
       return { head: t("Read {thing}", { thing: res.noun + (id !== undefined ? " " + id : "") }), body: [block(s, json)] };
     }
     return { head: t("Read {thing}", { thing: res.nouns }), body: [block(s, json)] };
@@ -630,7 +639,7 @@ interface Change {
 /** A change: what it targets, and one row per field with the value before and after. */
 function ldapChange(s: Values, l: Call, input: Any, out: Any): Change {
   const dn = input.dn || input.group_dn;
-  const target = dn ? s.plainName(dn) : l.connection || "";
+  const target = dn ? s.headingName(dn) : l.connection || "";
   const action = l.action || "";
   const rows: ChangeRow[] = [];
   if (input.changes && isObj(input.changes)) {
@@ -660,13 +669,13 @@ function ldapChange(s: Values, l: Call, input: Any, out: Any): Change {
 
 function httpChange(s: Values, l: Call, input: Any): Change {
   const method = String(input.method || "POST").toUpperCase();
-  const res = resource(s, input.path);
+  const res = resource(input.path);
   const target = res.noun + (res.id !== undefined ? " " + res.id : "");
   const rows: ChangeRow[] = [];
   const body = input.json !== undefined ? input.json : input.body;
   if (isObj(body)) {
     for (const [k, v] of Object.entries(body)) {
-      const before = res.id !== undefined ? s.before(l.connection, res.id, k, l.n) : null;
+      const before = res.id !== undefined ? s.before(l.connection, s.fill(res.id), k, l.n) : null;
       rows.push({ field: label(k), before, after: v });
     }
   } else if (body !== undefined && body !== "") {
@@ -820,14 +829,14 @@ function change(s: Values, l: Call, input: Any, out: Any): Change {
 }
 
 export interface CallView {
-  head: string;
+  head: Piece[];
   body: Block[];
 }
 
 /** callView is a call in words: a line saying what it did, and the records, the change or the error. */
 export function callView(s: Values, l: Call): CallView {
   const made = callParts(s, l);
-  return { head: made.head, body: made.body.filter((b): b is Block => b !== null) };
+  return { head: rich(s, made.head), body: made.body.filter((b): b is Block => b !== null) };
 }
 
 function callParts(s: Values, l: Call): Made {
@@ -847,15 +856,14 @@ function callParts(s: Values, l: Call): Made {
   if (failed) {
     let head = headFor(l, "failed");
     if (isObj(input) && input.path !== undefined) {
-      const r = resource(s, input.path);
+      const r = resource(input.path);
       head = t("Could not read {thing}", { thing: r.id !== undefined ? r.noun + " " + r.id : r.nouns });
     }
     return { head, body: [errorBody(s, l, out)] };
   }
   if (l.tool === "connections") return { head: headFor(l), body: [connectionsBody(out) || block(s, out)] };
-  if (isObj(out) && (Array.isArray(out.rows) || (Array.isArray(out.entries) && out.entries.every((e: Any) => isObj(e) && e.dn !== undefined)))) {
-    return directoryRead(s, l, input, out);
-  }
+  const rows = isObj(out) ? directoryRows(out) : undefined;
+  if (rows) return directoryRead(s, l, input, out, rows);
   if (isObj(out) && typeof out.status === "number" && (out.json !== undefined || out.body !== undefined)) {
     return httpRead(s, isObj(input) ? input : {}, out);
   }
