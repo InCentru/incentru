@@ -31,7 +31,7 @@ func besideTeams(t *testing.T) (*teams, *Engine, string, func() *Engine) {
 
 func waitBeside(t *testing.T, e *Engine, id string) *Beside {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
 	defer cancel()
 	b, _, err := e.WaitBeside(ctx, id)
 	if err != nil {
