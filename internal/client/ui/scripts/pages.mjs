@@ -30,6 +30,42 @@ function ask(incentru, ...calls) {
   execFileSync(incentru, ["mcp"], { input: lines.map((l) => JSON.stringify(l)).join("\n") + "\n", stdio: ["pipe", "pipe", "ignore"] });
 }
 
+/**
+ * waits puts changes in the app's place for those that wait, answers them in this window only, and
+ * opens the page again. It shows what is slow to make with a demo, such as a task that stopped.
+ */
+async function waits(page, changes) {
+  const answer = (route, body) => route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
+  await page.route(/\/api\/approvals(\/|\?|$)/, (route) => {
+    const id = new URL(route.request().url()).pathname.split("/")[3];
+    if (id !== "decide") return answer(route, id ? changes.find((c) => c.id === id) : { on: true, changes });
+    const { ids, decision } = route.request().postDataJSON();
+    for (const c of changes) if (ids.includes(c.id)) Object.assign(c, { state: decision === "approve" ? "approved" : "rejected", decided: new Date().toISOString() });
+    return answer(route, { results: ids.map((id) => ({ id })) });
+  });
+  await page.reload();
+  await page.waitForSelector("h1");
+  await page.waitForTimeout(900);
+}
+const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+const change = (id, more) => ({
+  id, ai_tool: "your AI tool", tool: "modify", connection: "staff-directory", action: "modify", title: "Change a person", state: "pending", names: [], routine: "",
+  requested: ago(2), expires: ago(-8), summary: "Change Mei Chen in staff-directory", input: "{}", input_ai: "{}", filled: 1, values_kept: true,
+  preview: { target: "Mei Chen", undo: "yes", undo_how: "Set the old title again.", rows: [
+    { field: "Title", before: "Support engineer", has_before: true, after: "Senior support engineer", change: true },
+    { field: "Department", before: "Helpdesk", has_before: true, after: "Platform", change: true }] },
+  preview_ai: { target: "[name 1]", rows: [{ before: "Support engineer", after: "Senior support engineer" }, { before_hidden: true, after: "Platform" }] },
+  story: { started: ago(9), reads: 2, changes: 0, steps: [
+    { at: ago(8), kind: "read", title: "Search people", connection: "staff-directory", times: 2, found: 1 }] },
+  field: { connection: "staff-directory", field: "department", moment: "pick", examples: ["Helpdesk"] },
+  ...more,
+});
+const stopped = () => change("stopped", {
+  stopped: "It would turn off 41 people, and it stops above 10.", title: "Turn off people who left", routine: "Nightly leavers", routine_id: "r1", requested: ago(400), expires: ago(-1000),
+  summary: "", preview: undefined, preview_ai: undefined, story: undefined, field: undefined, input: '{"task":"own:leavers"}',
+  runs: [1, 2, 3, 4].map((day) => ({ at: ago(day * 1440 + 400), made: 0, changed: day, turned_off: day % 3, removed: 0, read: 214 + day })),
+});
+
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 /**
@@ -58,6 +94,7 @@ export async function prepare(call, incentru) {
         ask(incentru, ["staff-directory__search", { input: { filter: "(uid=mei.chen)" } }],
           ["staff-directory__unlock", { input: { dn: person("priya.nair") } }],
           ["staff-directory__modify", { input: { dn: person("mei.chen"), changes: { title: { op: "replace", values: ["Senior support engineer"] } } } }]);
+        ask(incentru, ...["felix.novak", "mei.chen"].map((who) => ["staff-directory__unlock", { input: { dn: person(who) } }]));
         ask(incentru, ["run_task", { task: "recipe:someone_leaving", inputs: { person: "felix.novak@example.org" } }]);
       }
       const { changes } = await call("GET", "/api/approvals");
@@ -198,6 +235,15 @@ export function pages(at) {
     ["activity-sessions", "sessions"],
     ["approval", at.approval],
     ["approval-task", at["approval-task"]],
+    ["waiting-group", "approvals", async (p) => { await p.locator("nav a", { hasText: /requests|cereri/ }).first().click(); await p.waitForTimeout(600); }],
+    ["waiting-ai", "approvals/a", async (p) => { await waits(p, [change("a"), stopped()]); await p.locator(".views button").nth(1).click(); }],
+    ["waiting-stopped", "approvals/stopped", (p) => waits(p, [change("a"), stopped()])],
+    ["waiting-after", "approvals/a", async (p) => { await waits(p, [change("a")]); await p.locator(".answer button.primary").click(); await p.waitForTimeout(600); }],
+    ["waiting-phone", "approvals", async (p) => {
+      await p.addInitScript(() => Object.defineProperty(window, "incentruScope", { get: () => "approvals", set() {} }));
+      await waits(p, [change("a"), change("b", { state: "used", decided: ago(60), requested: ago(65), summary: "Unlock Priya Nair’s account" })]);
+    }],
+    ["waiting-empty", "approvals", (p) => waits(p, [])],
     ["session", at.session],
     ["systems", "systems"],
     ["system", "connections/staff-directory"],

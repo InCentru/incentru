@@ -27,7 +27,7 @@
   const SHOWN = 3;
 
   onMount(() => {
-    if (!compact) load();
+    if (!compact && !change.stopped) load();
   });
   async function load() {
     try {
@@ -74,10 +74,12 @@
       {left ? tn(left, "it waits {n} more minute", "it waits {n} more minutes") : t("time is up")}
     </span>
   </div>
-  <h2 id={"ap-" + change.id}>{sentence(shown)}</h2>
+  <h2 id={"ap-" + change.id}>{change.stopped || sentence(shown)}</h2>
   {#if forWhom(change)}<p class="whom">{forWhom(change)}</p>{/if}
 
-  {#if compact && !open}
+  {#if change.stopped}
+    <div class="buttons"><Button href={"#approvals/" + encodeURIComponent(change.id)}>{t("Review")}</Button></div>
+  {:else if compact && !open}
     <div class="buttons"><Button onclick={() => ((open = true), load())}>{t("Review")}</Button></div>
   {:else}
     {#if read.length || why || detail?.steps?.length}

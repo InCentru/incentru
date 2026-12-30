@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   /** The slab of the logo as the sign of a step. Words always stand next to it. */
-  let { state: look = "done" }: { state?: "dim" | "run" | "done" | "wait" } = $props();
+  let { state: look = "done" }: { state?: "dim" | "run" | "done" | "wait" | "ask" } = $props();
   // One that ran while someone looked settles into its place.
   let ran = $state(false);
   $effect(() => {
@@ -19,6 +19,7 @@
   .slab::before{content:"";position:absolute;inset:0;background:var(--top);clip-path:polygon(50% 0,100% 39.3%,50% 78.6%,0 39.3%);transition:background .25s}
   .dim{opacity:.32}
   .run{--top:var(--run-t);--left:var(--run-l);--right:var(--run-r);animation:ic-lift .5s cubic-bezier(.4,0,.4,1) infinite alternate}
+  .ask{--top:var(--run-t);--left:var(--run-l);--right:var(--run-r)}
   .wait{--top:var(--wait-t);--left:var(--wait-l);--right:var(--wait-r)}
   .settle{animation:ic-set .36s cubic-bezier(.3,1.5,.5,1) both}
 </style>
