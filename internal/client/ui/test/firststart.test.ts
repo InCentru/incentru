@@ -6,6 +6,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { app, go } from "../src/lib/store.svelte";
 import Brief from "../src/parts/Brief.svelte";
 import Gate from "../src/parts/Gate.svelte";
+import SystemForm from "../src/parts/SystemForm.svelte";
+import AddSystem from "../src/places/AddSystem.svelte";
 import FirstRun from "../src/places/FirstRun.svelte";
 import { forget } from "../src/places/first/state.svelte";
 
@@ -85,6 +87,83 @@ afterEach(() => {
   forget();
   app.side = null;
   vi.unstubAllGlobals();
+});
+
+test.each(["first start", "Add a system"])("%s offers to retry the marketplace only for a search with no matches", async (place) => {
+  const path = "GET /api/integrations";
+  const first = place === "first start";
+  answers[path] = first ? new Error("offline") : { problem: "offline", entries: [] };
+  if (first) await start();
+  else {
+    answers["GET /api/integrations/updates"] = { offers: [], stays: [], run: { done: [], failed: [], broken: [] } };
+    screen = mount(AddSystem, { target: document.body });
+    await settle();
+  }
+  const input = first ? "input[type=text]" : "input[type=search]";
+  const message = "The marketplace couldn't be read just now, so only what comes with incentru is listed.";
+  expect(page().textContent).not.toContain(message);
+  type(input, "website");
+  expect(page().textContent).toContain("Any website");
+  expect(button("Try again")).toBeFalsy();
+  vi.useFakeTimers();
+  try {
+    type(input, "helpdesk");
+    vi.advanceTimersByTime(1000);
+    flushSync();
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(page().textContent).toContain(message);
+  answers[path] = { entries: [{ key: "helpdesk", name: "Helpdesk Pro", latest: "1" }] };
+  await press("Try again");
+  expect(page().textContent).toContain("Helpdesk Pro");
+  expect(page().textContent).not.toContain(message);
+  expect(sent.filter((r) => r.asked === path)).toHaveLength(2);
+});
+
+const wordpress = {
+  key: "wordpress", name: "WordPress", verified: true, version: "1", capabilities: [], actions: [],
+  sign_in: "Sign in with WordPress", sign_in_type: "wordpress", sign_in_fields: ["username", "app_password"],
+  sign_in_note: "Approve as an administrator.",
+  fields: [field("base_url"), field("username"), field("app_password", true)].map((f) => ({ ...f, type: "string", group: "", placeholder: f.name })),
+};
+
+test.each(["button", "password"])("WordPress has one primary action when adding by %s", async (method) => {
+  answers["GET /api/connectors"] = [wordpress];
+  answers["POST /api/sign-in/start"] = { ask: true, state: "site", url: "https://example.org" };
+  answers["POST /api/sign-in/finish"] = { handle: "approved" };
+  vi.stubGlobal("open", () => ({ location: {} }));
+  await start();
+  type("input[type=text]", "wordpress");
+  await press("WordPress");
+  const primary = () => [...page().querySelectorAll(".panel button.primary")].map((b) => b.textContent?.trim());
+  expect(primary()).toEqual([wordpress.sign_in]);
+  expect(page().textContent).toContain(wordpress.sign_in_note);
+  type(".panel input[type=text]", "https://example.org");
+  if (method === "password") {
+    await press("or make the password yourself");
+    expect(primary()).toEqual(["Add WordPress"]);
+    type(".panel input[placeholder=username]", "admin");
+    type(".panel input[type=password]", PASSWORD);
+    await press("Add WordPress");
+  } else {
+    vi.useFakeTimers();
+    try {
+      button(wordpress.sign_in).click();
+      await vi.advanceTimersByTimeAsync(2100);
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+  const saved = sent.find((r) => r.asked === "POST /api/connections");
+  expect(JSON.parse(saved!.body)).toMatchObject(method === "password" ? { secrets: { app_password: PASSWORD } } : { sign_in: "approved" });
+});
+
+test("editing WordPress keeps the form's sign-in button", async () => {
+  screen = mount(SystemForm, { target: document.body, props: { connector: wordpress, mode: "edit" } });
+  flushSync();
+  expect(page().querySelectorAll("button.primary")).toHaveLength(1);
+  expect(button(wordpress.sign_in)).toBeTruthy();
 });
 
 async function addWebsite() {

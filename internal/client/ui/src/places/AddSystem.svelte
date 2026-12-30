@@ -11,7 +11,7 @@
   import { to } from "../lib/router";
   import { canSignIn, openWindow, signIn } from "../lib/signin";
   import { app, refreshOverview, toast } from "../lib/store.svelte";
-  import type { ConnectorInfo, Integrations } from "../lib/systemtypes";
+  import type { ConnectorInfo } from "../lib/systemtypes";
   import type { Connection } from "../lib/types";
   import { lookForUpdates, updatedNow, updates, updating } from "../lib/updateall.svelte";
   import Button from "../parts/Button.svelte";
@@ -26,11 +26,13 @@
   import { looksLikeEmail } from "./email";
   import { looksLikeAddress } from "./recognise";
   import { looksLikeAddresses } from "./sites";
+  import MarketplaceProblem from "./MarketplaceProblem.svelte";
+  import { Marketplace } from "./marketplace.svelte";
   import { families, pickable, picks, type Pick } from "./picker";
   import { freeName, WEBSITE } from "./systems";
 
   let connectors = $state<ConnectorInfo[]>([]);
-  let market = $state<Integrations | null>(null);
+  const market = new Marketplace();
   let have = $state<Connection[]>([]);
   let loaded = $state(false);
   let error = $state("");
@@ -39,13 +41,12 @@
     error = "";
     try {
       // The marketplace is optional: what is on this computer works without it.
-      const [c, m, h] = await Promise.all([
+      const [c, h] = await Promise.all([
         get<ConnectorInfo[] | null>("/api/connectors"),
-        get<Integrations>("/api/integrations").catch((e: Error) => ({ problem: e.message, entries: [] }) as Integrations),
         get<Connection[] | null>("/api/connections").catch(() => []),
+        market.load(),
       ]);
       connectors = c || [];
-      market = m;
       have = h || [];
     } catch (e) {
       error = (e as Error).message;
@@ -64,7 +65,7 @@
   });
 
   const oneButton = (c: ConnectorInfo) => !!c.sign_in && canSignIn(c);
-  const all = $derived(picks(connectors, market?.entries || [], have, oneButton));
+  const all = $derived(picks(connectors, market.entries, have, oneButton));
   let query = $state("");
   let family = $state("");
   // The address being looked at: only once the person asks, never while they type.
@@ -143,7 +144,6 @@
 </PageHeader>
 
 {#if error}<ErrorBox text={error} />{/if}
-{#if market?.problem}<p class="note">{t("The list of systems to add can't be reached right now. What is on this computer is shown.")}</p>{/if}
 
 <div class="filters">
   <form class="ask" onsubmit={(e) => { e.preventDefault(); if (many(query)) return; if (isAddress) looked = query.trim(); }}>
@@ -200,7 +200,13 @@
         </div>
       </li>
     {:else}
-      <li class="none">{t("No system matches. Try another word.")}</li>
+      <li class="none">
+        {#if market.problem && query.trim()}
+          <MarketplaceProblem {market} />
+        {:else}
+          {t("No system matches. Try another word.")}
+        {/if}
+      </li>
     {/each}
   </ul>
 {/if}

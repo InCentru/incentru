@@ -1210,7 +1210,7 @@
  "The latest release can't be read: %v": "Cea mai nouă versiune nu poate fi citită: %v",
  "The latest release can't be trusted: %v": "Cea mai nouă versiune nu este de încredere: %v",
  "The level must be %s, %s or %s.": "Nivelul trebuie să fie %s, %s sau %s.",
- "The list of systems to add can't be reached right now. What is on this computer is shown.": "Lista sistemelor de adăugat nu poate fi accesată acum. Se arată ce este pe acest computer.",
+ "The marketplace couldn't be read just now, so only what comes with incentru is listed.": "Magazinul de integrări nu a putut fi citit acum, așa că lista cuprinde doar ce vine cu incentru.",
  "The marketplace can't be reached. Check this computer's internet connection and try again.": "Magazinul de integrări nu poate fi accesat. Verifică conexiunea la internet a acestui computer și încearcă din nou.",
  "The model was downloaded but did not write a usable summary. Try again, or choose the smaller model.": "Modelul a fost descărcat, dar nu a scris un rezumat utilizabil. Încearcă din nou sau alege modelul mai mic.",
  "The old password can’t be set back.": "Parola veche nu mai poate fi pusă la loc.",

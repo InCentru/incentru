@@ -411,12 +411,11 @@
         <p class="kept" role="status">{t("Signed in · stored encrypted on this computer")}</p>
         <div><Button kind="quiet" disabled={busy} onclick={() => signInNow(openWindow())}>{t("Sign in again")}</Button></div>
       {:else}
-        <div class="actions">
+        {#if edit}
           <Button kind="primary" disabled={busy} onclick={() => signInNow(openWindow())}>{connector.sign_in}</Button>
-          {#if !showKey && !waiting}
-            <Button kind="quiet" disabled={busy} onclick={instead}>{password ? t("or make the password yourself") : t("or paste an access key instead")}</Button>
-          {/if}
-        </div>
+        {:else if !showKey && !waiting}
+          <Button kind="quiet" disabled={busy} onclick={instead}>{password ? t("or make the password yourself") : t("or paste an access key instead")}</Button>
+        {/if}
         {#if connector.sign_in_note}<p class="note">{connector.sign_in_note}</p>{/if}
         {#if waiting}
           <SignInWait system={connector} onstop={() => { instead(); waiting?.abort(); }}
@@ -552,7 +551,6 @@
   .switch{display:flex;align-items:center;gap:9px}
   .kept{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
   .signin{display:grid;gap:8px;justify-items:start}
-  .actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
   details{font-size:var(--f-2)}
   .where{margin-top:4px;font-size:var(--f-2)}
   .link{font-size:var(--f-2);color:var(--acl);text-decoration:none}
