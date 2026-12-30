@@ -82,6 +82,7 @@ test("a task's page has its table read from a system, and saves only that", asyn
   const action = (key: string, more = {}) => ({ id: "action:Staff:" + key, key, title: key, system: "Staff", connector: "staff", changes: false, ...more });
   const gives: Record<string, unknown> = {
     "/api/own-tasks/t1": { id: "t1", task: own, forms: [], look },
+    "/api/own-tasks/draft": { problems: [], steps: {}, tables: {} },
     "/api/own-tasks": { id: "t1", task: own, forms: [] },
     "/api/actions": [action("people"), action("remove", { changes: true }), action("secret", { blocked: true })],
     "/api/tasks/action:Staff:people": { id: "action:Staff:people", title: "people", inputs: [{ key: "office", label: "Office", type: "text", required: false }], steps_by_system: [] },
@@ -95,6 +96,8 @@ test("a task's page has its table read from a system, and saves only that", asyn
   page = mount(OwnTask, { target: document.body });
   await settle();
   expect(button("Save")!.disabled).toBe(true);
+  document.querySelector<HTMLElement>('[data-step="people"] .hole')!.click();
+  await settle();
   button("Choose where it is read")!.click();
   await settle();
   const offered = [...document.querySelectorAll("#source-people-action option")].map((o) => o.textContent);
@@ -112,9 +115,10 @@ test("a task's page has its table read from a system, and saves only that", asyn
   button("Use this list")!.click();
   await settle();
   expect(document.body.textContent).toContain("people in Staff");
+  await vi.waitFor(() => expect(button("Save")!.disabled).toBe(false));
   button("Save")!.click();
   await settle();
-  const sent = asked.at(-1)!.body!.task as OwnTaskFile;
+  const sent = asked.filter((a) => a.path === "/api/own-tasks").at(-1)!.body!.task as OwnTaskFile;
   expect(sent.tables![0].from).toEqual({ system: "s1", action: "people", list: "people" });
   expect(sent.tables![0].columns[0]).toEqual({ key: "login", label: "Login", required: true, name: "user" });
   expect(sent.steps).toEqual(own.steps);

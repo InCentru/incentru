@@ -226,6 +226,7 @@ export async function prepare(call, incentru) {
   const own = async (task) => "own:" + (await call("POST", "/api/own-tasks", { id: "", written: "", task })).id;
   await make("task-table", async () => task(await own({ ...setTeams, name: "Give people a team" })));
   await make("task-stopped", async () => task(await own({ ...setTeams, name: "Give two people a team", stop_if: [{ more_than: 2 }] })));
+  await make("own-task-steps", async () => "own-task/" + encodeURIComponent((await own(compareTeams)).slice(4)));
   await make("own-task-source", async () => {
     const id = await own({ ...readTeams, name: "Set every team" });
     const { id: routine } = await call("POST", "/api/routines", { routine: {
@@ -253,6 +254,17 @@ const readTeams = {
   tables: [{ key: "people", label: "People", id: "login",
     columns: [{ key: "login", label: "Login", name: "uid", required: true }, { key: "team", label: "Team", name: "departmentNumber" }],
     from: { system: "dir", action: "search", list: "rows", input: { filter: { always: "(objectClass=inetOrgPerson)" }, attributes: { always: ["uid", "departmentNumber"] } } } }],
+};
+const compareTeams = {
+  ...readTeams,
+  name: "Bring the teams up to date",
+  steps: [
+    { key: "accounts", system: "dir", action: "search", input: { filter: { always: "(objectClass=inetOrgPerson)" }, attributes: { always: ["uid", "departmentNumber"] } } },
+    { key: "differ", list: { do: "compare", first: { table: "people", by: "login" }, second: { step: "accounts", list: "rows", by: "uid" }, fields: [{ first: "team", second: "departmentNumber" }] } },
+    { key: "change", each: { step: "differ", list: "different", steps: [
+      { key: "told", system: "dir", action: "modify", if: [{ item: "first.team", is: "not_empty" }], input: { dn: { item: "second.dn" }, changes: { formula: "{'departmentNumber': {'op': 'replace', 'values': [upper(item.first.team)]}}" } } }] } },
+  ],
+  stop_if: [{ more_than_percent: 20 }],
 };
 const exportPeople = {
   version: 2,
@@ -373,7 +385,13 @@ export function pages(at) {
     ["run", at.run],
     ["run-report", at["run-report"]],
     ["own-task", "own-task/new"],
+    ["own-task-steps", at["own-task-steps"], async (p) => {
+      await p.locator('main [data-step="told"] [data-part="run"]').click();
+      await p.locator("dd .hole").last().click();
+      await p.waitForTimeout(1500);
+    }],
     ["own-task-source", at["own-task-source"], async (p) => {
+      await p.locator('main .es button').filter({ hasText: /People/ }).first().click();
       await p.locator("main button", { hasText: /Choose where it is read|Alege de unde se citește/ }).first().click();
       await p.waitForTimeout(900);
     }],

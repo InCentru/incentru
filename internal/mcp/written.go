@@ -34,6 +34,9 @@ const writtenWaits = "a job an AI tool writes always waits until the user approv
 // userSees is what the AI tool reads of a failure whose words could hold a value it is not given.
 const userSees = "the user can see what happened in the incentru app"
 
+// handedBack is the answer for a task the user handed over and the AI tool sent back changed.
+const handedBack = "The user now sees in incentru what this changes, and keeps it or not. Nothing was read or run. To change it once more, send the whole job again."
+
 // noValuesKept is the answer for a job with a placeholder where the owner's no_reveal lock keeps no
 // value behind one: the job would be kept with it.
 const noValuesKept = `Not run: this machine keeps no value behind a placeholder, so a job cannot hold one. Nothing was read or changed. ` +
@@ -371,8 +374,17 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 	if refusal := s.checkTaskIDs(d, nil, args); refusal != nil {
 		return nil, refusal, nil
 	}
-	if answer, err = s.mayUse(d); answer != nil || err != nil {
-		return nil, answer, err
+	if t.Script != nil && t.Script.ID != "" {
+		if of := s.scriptStore().Find(t.Script.ID); len(of) == 1 && of[0].Words != "" {
+			w.For = t.Script.ID
+		}
+	}
+	// What the user handed over only goes back to them, to keep or not: it is not run here, so what
+	// it takes from one system to another is theirs to decide, as in every task they make.
+	if w.For == "" {
+		if answer, err = s.mayUse(d); answer != nil || err != nil {
+			return nil, answer, err
+		}
 	}
 	tokens := masking.Tokens(compactJSON(job))
 	if answer := s.refuseUnknown(tokens); answer != nil {
@@ -406,15 +418,21 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 	}
 	if w.ID == "" && t.Script != nil && t.Script.ID != "" {
 		for _, prior := range store.List() {
-			if prior.Session == w.Session && prior.Runs == 0 && prior.SavedAs == "" && !prior.Dismissed && prior.Task.Script != nil && prior.Task.Script.ID == t.Script.ID {
+			if prior.Session == w.Session && prior.Runs == 0 && prior.SavedAs == "" && !prior.Dismissed && (prior.For == t.Script.ID || prior.Task.Script != nil && prior.Task.Script.ID == t.Script.ID) {
 				w.ID = prior.ID
 				break
 			}
 		}
 	}
+	if w.For != "" {
+		t.Script = nil
+	}
 	w.Task = t
 	if w, err = store.Save(w); err != nil {
 		return nil, nil, err
+	}
+	if w.For != "" {
+		return nil, textResult(handedBack, false), nil
 	}
 	run = map[string]any{"task": tasks.PrefixWritten + w.ID}
 	for _, k := range []string{"inputs", "steps", "dry_run", "at", "rows"} {

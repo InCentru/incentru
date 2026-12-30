@@ -106,6 +106,9 @@ type TableDef struct {
 
 // table works out where a table is read, and what its columns are.
 func (b *ownBuild) table(ctx context.Context, t contract.OwnTable) (TableDef, *i18n.Msg) {
+	if b.broken(t.Key) {
+		return TableDef{OwnTable: t, Row: &Shape{Open: true, Label: i18n.V(t.Label)}}, nil
+	}
 	d := TableDef{OwnTable: t, Row: &Shape{Label: i18n.V(t.Label), Fields: map[string]*Shape{}}}
 	var item *Shape
 	if t.From != nil && t.From.Result == nil {
@@ -135,14 +138,14 @@ func (b *ownBuild) table(ctx context.Context, t contract.OwnTable) (TableDef, *i
 		if t.From == nil {
 			y.Given = c.Key + " " + c.Label
 		}
-		y.Label, y.Number = i18n.V(c.Label), c.Kind() == "number"
+		y.Label, y.Number, y.YesNo = i18n.V(c.Label), c.Kind() == "number", c.Kind() == "yes_no"
 		if c.Kind() == contract.ColumnList {
 			// Each value of the column comes from the same place.
 			of := y
 			for of.Items != nil {
 				of = *of.Items
 			}
-			of.Label, of.Number, of.Fact, of.Fields = y.Label, false, nil, nil
+			of.Label, of.Number, of.YesNo, of.Fact, of.Fields = y.Label, false, false, nil, nil
 			y = Shape{Conn: of.Conn, Path: of.Path, Label: y.Label, Items: &of}
 		}
 		if x.Fact != nil {
@@ -466,6 +469,13 @@ func (e *Engine) readTables(ctx context.Context, p *Plan, d Def, searcher *index
 	}
 	for _, t := range d.Tables {
 		kept, err := e.readTable(ctx, p, d, t, searcher)
+		if l := p.req.look; l != nil && ctx.Err() == nil {
+			if err != nil {
+				l.went(why(err))
+				continue
+			}
+			l.out.Counts[t.Key] = map[string]int{"": kept.Count}
+		}
 		if err != nil {
 			p.dropTables()
 			if ctx.Err() != nil {

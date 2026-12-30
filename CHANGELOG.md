@@ -4,6 +4,18 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A task that waits for your yes reads as one list.** Each step has one line with what it does, its system, what changes and
+  whether it can be taken back; choose that to read how. Approve and Refuse stay at the bottom edge while the list is longer
+  than the window, on a phone too.
+- **"What your AI tool sees" also changes the title, the steps and the reason.** The choice is left out when your AI tool sees
+  the same as you. A request you answered keeps the name of its person or record in the list on the left.
+- **Change a task by choosing its parts.** Its steps read as sentences, and each underlined part opens beside them: a system, an
+  action, a field, a list, a value. Conditions, steps for each thing in a list, and what to do with each outcome of comparing two
+  lists are there too. A value can be put together from pieces, with examples from your own list. Add, move and take out steps with
+  the mouse or the keyboard, and undo. What can't run is said beside its part before you save. See
+  [Making your own](docs/tasks.md#making-your-own).
+- **Say in words what a task should do differently.** Your AI tool gets the task without the people in it and sends it back changed.
+  You see everything it changed before you keep it, and nothing runs until you do.
 - **Ready-made tasks stay in sight.** On **All**, the tasks that your systems bring are listed under the table while it has up to
   five rows. With more rows, a link opens them.
 - **"Last time" counts every change.** It names the two kinds that matter most and says how many more there were, such as

@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/InCentru/incentru/internal/control/controltest"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/rundata"
 )
@@ -76,6 +77,7 @@ func TestRecoverReachesTheNode(t *testing.T) {
 	if info, err := os.Stat(path); err != nil || info.Mode().Perm()&0o077 != 0 {
 		t.Fatalf("socket %v %v", info, err)
 	}
+	controltest.Wait(t, path)
 
 	keyID, err := Recover(path, []byte("AAAA-BBBB"))
 	if err != nil || keyID != "k1" || f.got != "AAAA-BBBB" {
@@ -143,12 +145,7 @@ func TestSealReachesTheNode(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go Serve(ctx, path, node, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	for range 100 {
-		if _, err := os.Stat(path); err == nil {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	controltest.Wait(t, path)
 	if _, err := Seal(path, map[string][]byte{"a": []byte("x")}); !errors.Is(err, ErrNoOrgKey) {
 		t.Fatalf("sealed with no key: %v", err)
 	}
@@ -174,12 +171,7 @@ func TestOpenReachesTheNode(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go Serve(ctx, path, &fakeRestorer{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	for range 100 {
-		if _, err := os.Stat(path); err == nil {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	controltest.Wait(t, path)
 	big := bytes.Repeat([]byte("x"), 100<<10)
 	got, err := Open(path, map[string]*agentv2.SealedData{
 		"a": {KeyId: "k1", Salt: []byte("s"), Ciphertext: big},
@@ -211,12 +203,7 @@ func TestOnlyOpenReadsPastTheCap(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go Serve(ctx, path, &fakeRestorer{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	for range 100 {
-		if _, err := os.Stat(path); err == nil {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	controltest.Wait(t, path)
 	for _, op := range []string{opRecover, opTrust, opAdmit} {
 		c, err := net.Dial("unix", path)
 		if err != nil {

@@ -33,6 +33,7 @@
   .h{clip-path:inset(-3px 100% -3px 0)}
   .ai > .r{clip-path:inset(-3px -3px -3px 100%)}
   .ai > .h{clip-path:inset(-3px -3px -3px 0)}
+  .tight{vertical-align:baseline}
   @media (min-width:641px){
     .tight{position:relative}
     .tight > [aria-hidden]{position:absolute;left:0;top:0;max-width:none;white-space:nowrap}
