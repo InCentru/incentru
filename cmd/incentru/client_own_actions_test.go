@@ -400,7 +400,7 @@ func TestOwnActionsAreAManagers(t *testing.T) {
 	r.must("POST", "/api/own-actions/try/"+trial.ID+"/preview", map[string]any{"inputs": map[string]any{"ticket": 8}}, &plan)
 
 	ask := appFor(t, &asSomebody{nodeOps: &nodeOps{directory: r.dir, explicitDir: true, getenv: getenv, log: quietLog()}, person: "priya"})
-	for _, x := range []struct{ method, path string }{{"GET", "/api/own-actions?system=" + demoAPIName}, {"POST", "/api/own-actions/check"}, {"POST", "/api/own-actions"},
+	for _, x := range []struct{ method, path string }{{"GET", "/api/own-actions?system=" + demoAPIName}, {"POST", "/api/own-actions/check"}, {"POST", "/api/own-actions/save"}, {"POST", "/api/own-actions"},
 		{"POST", "/api/own-actions/try"}, {"POST", "/api/own-actions/try/x/preview"}, {"POST", "/api/own-actions/try/x/run"},
 		{"DELETE", "/api/own-actions/http/x"}, {"DELETE", "/api/own-actions/missing/x"}} {
 		if status, out := ask(x.method, x.path, body); status != http.StatusForbidden {

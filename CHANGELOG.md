@@ -13,7 +13,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   `add_action`, or you can write it yourself. You see what it calls, what it asks for and how it is undone, and nothing is added
   until you say yes. It then works at once, also in tasks and routines, and is marked "Yours, not checked by incentru". It never sees
   the connection's password. The page of a system has **Something missing? Add it**: fill in a form or copy a request for your AI
-  tool, and try the action before you keep it. See [Add an action it lacks](docs/integrations.md#add-an-action-it-lacks).
+  tool, and try the action before you keep it. The actions you added to an HTTP API connection can be saved as an integration of their
+  own, there or with `incentru integrations save`. See [Add an action it lacks](docs/integrations.md#add-an-action-it-lacks).
 - **Tasks name the rows of a table by its id column** when a row has no name, login or email address, so each one can be told from the
   others in the preview, in approvals and in the list of a run. Rows with the same name show the id beside it.
 - **Turn accounts off and on in 389 Directory Server and FreeIPA.** `disable` and `enable` of the LDAP connector set the lock these

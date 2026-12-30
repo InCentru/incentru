@@ -23,6 +23,9 @@ type OwnActionOps interface {
 	// KeepOwnAction adds the form's action. missing is the id of the note it answers, or "".
 	KeepOwnAction(ctx context.Context, system string, f extras.Form, missing string) (OwnActionKept, error)
 	RemoveOwnAction(ctx context.Context, integration, key string) error
+	// SaveOwnActions makes an integration called name of the system's added actions with the keys
+	// chosen, as a .zip to save. It holds no value of the system except the API key header's name.
+	SaveOwnActions(ctx context.Context, system, name string, chosen []string) (CopyFile, error)
 	// ForgetMissing drops a note of what an AI tool was missing.
 	ForgetMissing(ctx context.Context, id string) error
 	// TryOwnAction gets an action ready to run without keeping it: the form's, or the one the change
@@ -36,7 +39,11 @@ type OwnActionOps interface {
 // OwnActions is what the page of a system shows of the actions added to its integration.
 type OwnActions struct {
 	// Can says the person can add an action to this system.
-	Can         bool   `json:"can"`
+	Can bool `json:"can"`
+	// CanSave says the added actions can be saved as an integration of their own, which then holds
+	// the name of the header the system's API key goes in when it has one (KeyHeader).
+	CanSave     bool   `json:"can_save,omitempty"`
+	KeyHeader   bool   `json:"key_header,omitempty"`
 	Integration string `json:"integration"`
 	// Base is the address the requests start from.
 	Base string `json:"base,omitempty"`
@@ -138,6 +145,16 @@ func (s *Server) ownActionRoutes(mux *http.ServeMux) {
 		}
 		if decode(w, r, &in) {
 			answer(w, s, call(func() (OwnActionKept, error) { return s.ops.KeepOwnAction(r.Context(), in.System, in.Form, in.Missing) }))
+		}
+	})
+	mux.HandleFunc("POST /api/own-actions/save", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			System  string   `json:"system"`
+			Name    string   `json:"name"`
+			Actions []string `json:"actions"`
+		}
+		if decode(w, r, &in) {
+			answer(w, s, call(func() (CopyFile, error) { return s.ops.SaveOwnActions(r.Context(), in.System, in.Name, in.Actions) }))
 		}
 	})
 	mux.HandleFunc("DELETE /api/own-actions/{integration}/{key}", func(w http.ResponseWriter, r *http.Request) {

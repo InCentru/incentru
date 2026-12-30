@@ -5747,5 +5747,22 @@
 	"What becomes of the script": "Ce se întâmplă cu scriptul",
 	"{same} of {of}": "{same} din {of}",
 	"incentru can't see it": "incentru nu poate vedea",
-	"Beside {script}": "Alături de {script}"
+	"Beside {script}": "Alături de {script}",
+ "Name of the integration": "Numele integrării",
+ "Choose at least one action to save.": "Alege cel puțin o acțiune de salvat.",
+ "You get a .zip with an integration for this system, to use on another computer or to share. It asks for the address and the sign-in, so nothing of {system} is in it.": "Primești un .zip cu o integrare pentru acest sistem, de folosit pe alt computer sau de dat altcuiva. Ea cere adresa și datele de autentificare, așa că nu conține nimic din {system}.",
+ "Only the name of its API key header is.": "Conține doar numele antetului pentru cheia API.",
+ "“%s” has a value of the connection written in it, which would be saved with it. Take it out of the action first.": "„%s” are scrisă în ea o valoare a conexiunii, care s-ar salva odată cu ea. Scoate-o întâi din acțiune.",
+ "An integration with the key %s comes with incentru already. Choose another name.": "incentru are deja o integrare cu cheia %s. Alege alt nume.",
+ "Save as an integration": "Salvează ca integrare",
+ "%s can't be the key of an integration: use lower-case letters, digits and _, starting with a letter, 2 to 41 characters.": "%s nu poate fi cheia unei integrări: folosește litere mici, cifre și _, începând cu o literă, între 2 și 41 de caractere.",
+ "{name} is in your downloads. Unpack it, then install the folder with:": "{name} este în descărcările tale. Dezarhivează-l, apoi instalează dosarul cu:",
+ "The name of the connection's API key header is not one a system can have.": "Numele antetului pentru cheia API din conexiune nu este unul pe care îl poate avea un sistem.",
+ "The connection has a secret where the name of its API key header belongs. Put that right first.": "Conexiunea are un secret în locul numelui antetului pentru cheia API. Corectează întâi asta.",
+ "This system has an integration already.": "Acest sistem are deja o integrare.",
+ "“%s” needs “%s”, which is not among the actions to save.": "„%s” are nevoie de „%s”, care nu este printre acțiunile de salvat.",
+ "Save the .zip": "Salvează fișierul .zip",
+ "Actions to save": "Acțiuni de salvat",
+ "The integration would not work: %s": "Integrarea nu ar funcționa: %s",
+ "There is no added action %s.": "Nu există nicio acțiune adăugată %s."
 }

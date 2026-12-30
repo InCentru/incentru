@@ -185,6 +185,21 @@ incentru integrations list                              # the added actions are 
 incentru integrations remove-action example_helpdesk reopen_ticket
 ```
 
+**Save them as an integration.** The actions you added to an HTTP API connection can become an integration of their own, for
+another computer or for other people. On the page of the system, choose **Save as an integration**, tick the actions and give it
+a name: you get a `.zip` with its folder. Or name the connection and a new folder:
+
+```sh
+incentru integrations save example-desk ./example_desk --name "Example Desk" --actions close_ticket,reopen_ticket
+incentru integrations install --dev ./example_desk
+```
+
+Without `--actions` it has every action added to HTTP API connections. An action that another one needs, to undo it or for its
+preview, has to be saved with it. The integration asks for the address and the sign-in like an HTTP API connection. No value of
+your connection is in it, except the name of the header its API key goes in, and an action that has the address or a
+secret written in it is refused. It does not have the generic action **request**. The actions you added stay as they are.
+[Write a connector](write-a-connector.md) explains what is in the folder and how to publish it.
+
 - Added actions work with integrations that talk to their system in web requests, and with a plain
   HTTP connection. Others, such as LDAP and SQL, can't have any.
 - They call the integration's usual address and sign in the usual way. When an integration chooses

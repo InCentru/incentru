@@ -21,6 +21,9 @@ export interface Plain {
 
 export interface OwnActions {
   can: boolean;
+  /** The added actions can be saved as an integration of their own. With key_header it then holds the name of the API key header. */
+  can_save?: boolean;
+  key_header?: boolean;
   integration: string;
   base?: string;
   /** Other systems of the same integration, which get the actions too. */

@@ -152,3 +152,28 @@ test("removing an action names what uses it, and asks first", async () => {
   expect(sent[0]).toMatchObject({ method: "DELETE", path: "/api/own-actions/http/close" });
   expect(changed).toHaveBeenCalledOnce();
 });
+
+test("the actions chosen are saved as an integration, and what goes with them is said", async () => {
+  const link = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => {} }));
+  answers["POST /api/own-actions/save"] = { name: "our_desk.zip", type: "application/zip", data: "AA==" };
+  open({ can_save: true, key_header: true, actions: [{ key: "close", plain }, { key: "reopen", plain: { ...plain, title: "Reopen a ticket" } }] });
+  await press("Save as an integration");
+  expect(document.body.textContent).toContain("API key header");
+  const name = document.querySelector<HTMLInputElement>("input.in")!;
+  expect(name.value).toBe("desk");
+  name.value = "Our Desk";
+  name.dispatchEvent(new Event("input", { bubbles: true }));
+  document.querySelectorAll<HTMLInputElement>("input[type=checkbox]")[1].click();
+  flushSync();
+  await press("Save the .zip");
+  expect(sent.at(-1)).toEqual({ method: "POST", path: "/api/own-actions/save", body: { system: "desk", name: "Our Desk", actions: ["close"] } });
+  expect(link).toHaveBeenCalledOnce();
+  expect(document.querySelector("[role=status]")!.textContent).toContain("incentru integrations install --dev our_desk");
+  link.mockRestore();
+});
+
+test("a system that has an integration of its own doesn't offer to save one", () => {
+  open({ actions: [{ key: "close", plain }] });
+  expect(buttons()).not.toContain("Save as an integration");
+});

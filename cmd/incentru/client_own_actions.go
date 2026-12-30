@@ -102,6 +102,9 @@ func (o *nodeOps) OwnActions(ctx context.Context, system string) (client.OwnActi
 	if p.m == nil {
 		return out, nil
 	}
+	if out.CanSave = out.Can && p.conn.Connector == savable; out.CanSave {
+		out.KeyHeader = namesHeader(p.conn)
+	}
 	if u := connector.OwnBase(p.c, p.conn.Config); u != nil {
 		out.Base = u.String()
 	}
