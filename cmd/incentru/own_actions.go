@@ -100,9 +100,9 @@ func importActions(directory string, list []setupAction, needed map[string]bool,
 			continue
 		}
 		name := a.Title + " (" + x.Integration + ")"
-		if _, err := store.Get(x.Integration, x.Key); !errors.Is(err, extras.ErrNone) {
+		if _, err := store.Get(x.Integration, x.Key); err == nil {
 			kept = append(kept, name)
-		} else if enrolled(directory) || !preview && store.Save(x.Integration, x.Key, x.Action) != nil {
+		} else if !errors.Is(err, extras.ErrNone) || enrolled(directory) || !preview && store.Save(x.Integration, x.Key, x.Action) != nil {
 			left = append(left, name)
 		} else {
 			added = append(added, name)
