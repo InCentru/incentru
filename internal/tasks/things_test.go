@@ -455,6 +455,24 @@ func TestAPausedRunIsGoneAfterADay(t *testing.T) {
 	}
 }
 
+func TestARowIsNamedByItsNameOrItsID(t *testing.T) {
+	for want, c := range map[string]struct {
+		row map[string]any
+		id  string
+	}{
+		"Ana Pop":         {map[string]any{"uid": "ana", "title": "Manager", "display_name": "Ana Pop"}, "uid"},
+		"ana@example.org": {map[string]any{"uid": 1001.0, "dept": "Sales", "email": "ana@example.org"}, "uid"},
+		"1001":            {map[string]any{"uid": 1001.0, "dept": "Sales", "title": "Manager"}, "uid"},
+		"Manager":         {map[string]any{"uid": "", "dept": "Sales", "title": "Manager"}, "uid"},
+		"Sales":           {map[string]any{"uid": "ana", "dept": "Sales"}, ""},
+		"bo":              {map[string]any{"first": map[string]any{"uid": "bo", "dept": "Sales"}, "second": map[string]any{"login": "bo2"}}, "first.uid"},
+	} {
+		if got := rowName(c.row, c.id); got != want {
+			t.Errorf("%v: %q, want %q", c.row, got, want)
+		}
+	}
+}
+
 func TestAThingHasTheNameAPersonWouldUse(t *testing.T) {
 	for want, thing := range map[string]any{
 		"ana":             "ana",

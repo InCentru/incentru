@@ -216,3 +216,29 @@ func TestObjectsThatHideOtherFieldsAreNotTheSame(t *testing.T) {
 		}
 	}
 }
+
+func TestTheIDBesideANameConfirmsNoGuess(t *testing.T) {
+	table := strings.NewReplacer(`"id":"login"`, `"id":"city"`, `{"key":"name","label":"Name"},`, "").Replace(fromPeople("by_cursor", ""))
+	for _, c := range []struct{ guess, person string }{{"ana", "ana (one), ana (two), bo"}, {"cy", "ana, cy, bo"}} {
+		w := newTeams()
+		w.people = []any{staffer("ana", "hidden", "one"), staffer(c.guess, "seen", "two"), staffer("bo", "seen", "three")}
+		e, _ := w.tables(t, tableTask(table, eachLogin))
+		names := func(req Request) string {
+			seen, _, err := e.SeenThings(planOwnTask(t, e, "x", req).Blocks()[0].Things.ID, ThingQuery{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out []string
+			for _, x := range seen {
+				out = append(out, x.Name)
+			}
+			return strings.Join(out, ", ")
+		}
+		if got := names(Request{Seen: seesPeople}); got != "[login ana], "+c.guess+", bo" {
+			t.Errorf("the AI tool sees %s", got)
+		}
+		if got := names(Request{}); got != c.person {
+			t.Errorf("a person sees %s, want %s", got, c.person)
+		}
+	}
+}

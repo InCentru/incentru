@@ -763,7 +763,10 @@ func (e *Engine) SeenThings(block string, q ThingQuery) ([]ThingSeen, int, error
 			return nil, 0, err
 		}
 		x := ThingSeen{Thing: line, Item: withoutHidden(t.Thing.both().seen)}
-		x.Name = thingName(x.Item)
+		x.Name = rowName(x.Item, t.ThingIDPath)
+		if line.Shared {
+			x.Name = withRowID(x.Name, idIn(x.Item, t.ThingIDPath))
+		}
 		for _, s := range t.Plan.Systems {
 			if s.List != nil || s.isBlock() {
 				x.Outs = append(x.Outs, ThingOut{Step: s.Stage, List: true})
