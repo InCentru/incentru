@@ -147,6 +147,66 @@ func TestAComparisonSaysWhatDiffers(t *testing.T) {
 	}
 }
 
+func TestComparisonAndExamplesNameRowsByTableID(t *testing.T) {
+	const staff = `{"key":"staff","label":"Staff","id":"uid","columns":[
+	  {"key":"uid","label":"Login","name":"login"},{"key":"dept","label":"Department","name":"home.city"}],
+	  "from":{"system":"dir","action":"by_cursor","list":"people"}}`
+	accounts := strings.NewReplacer(`"staff"`, `"accounts"`, `"Staff"`, `"Accounts"`, `"name":"login"`, `"name":"name"`).Replace(staff)
+	doc := tableTask(staff+","+accounts, `
+	  {"key":"sorted","list":{"do":"sort","table":"staff","by":"uid"}},
+	  {"key":"diff","list":{"do":"compare","first":{"step":"sorted","list":"items","by":"dept"},
+	    "second":{"table":"accounts","by":"dept"},"fields":["uid"]}},
+	  {"key":"repeat","each":{"step":"diff","list":"same","steps":[
+	    {"key":"inside","list":{"do":"compare","first":{"step":"sorted","list":"items","by":"uid"},
+	      "second":{"step":"sorted","list":"items","by":"uid"}}},
+	    {"key":"say","system":"dir","action":"say","input":{"text":{"text":"{item.first.uid}"}}}]}}`)
+	w := newTeams()
+	w.people = []any{
+		staffer("ana", "ana2", "Support"),
+		staffer("bo", "bo", "Engineering"),
+		staffer("cy", "cy2", "Sales"),
+		staffer("di", "di2", "Sales"),
+	}
+	e, _ := w.tables(t, doc)
+	p := planOwnTask(t, e, "x", Request{})
+	s := p.source("diff")
+	if s.Blocked != nil || len(s.Steps[0].Items) == 0 {
+		t.Fatalf("comparison: %v", p.Blocked())
+	}
+	var shown []string
+	for _, part := range s.Steps[0].Items[0].Shown.Parts {
+		shown = append(shown, fmt.Sprintf("%s %v", part.Label, part.Rows))
+	}
+	want := []string{
+		"Different [[ana Uid ana ana2]]",
+		"Set apart: more than one row with the same value [[cy Sort a list] [di Sort a list] [cy2 Accounts] [di2 Accounts]]",
+		"The same [[bo]]",
+	}
+	if !slices.Equal(shown, want) {
+		t.Errorf("shown: %q, want %q", shown, want)
+	}
+
+	task := unfinished(t, doc)
+	side := &contract.OwnSide{Step: "sorted", List: "items"}
+	for _, c := range []struct {
+		of   ExampleOf
+		want []string
+	}{
+		{ExampleOf{Step: "diff", Side: side, Value: contract.OwnValue{Formula: "upper(item.dept)"}}, []string{"ana", "bo", "cy", "di"}},
+		{ExampleOf{Step: "inside", Side: side, Value: contract.OwnValue{Formula: "upper(item.uid)"}}, []string{"ana", "bo", "cy", "di"}},
+		{ExampleOf{Step: "say", Value: contract.OwnValue{Formula: "upper(item.first.uid)"}}, []string{"bo"}},
+	} {
+		x, err := e.Examples(context.Background(), task, c.of)
+		var names []string
+		for _, row := range x.Rows {
+			names = append(names, row.Name)
+		}
+		if err != nil || x.Note != nil || !slices.Equal(names, c.want) {
+			t.Errorf("%s examples: %+v, %v, want names %v", c.of.Step, x, err, c.want)
+		}
+	}
+}
+
 func TestAComparisonIsActedOn(t *testing.T) {
 	w := newTeams()
 	w.groups["a1"], w.groups["a2"] = &team{name: "bo"}, &team{name: "di"}
