@@ -8,7 +8,7 @@ What you get, in about fifteen minutes:
 
 You don't need an AI tool, an account with us or a terminal.
 
-**Want to look first?** Choose **Try it on a made-up company first** when incentru opens, or **Start
+**Want to look first?** Choose **Look around first** when incentru opens, or **Start
 Example Org** on **Systems**. Everything below works there too: its shop is called `shop`. The
 pictures show it.
 
@@ -20,32 +20,40 @@ pictures show it.
 This guide is written for WooCommerce. incentru can connect Shopify too: choose it in step 2, and
 follow the steps its form shows. Its tasks may differ from the ones here.
 
-## 1. Make a key in WooCommerce
+## 1. Check one setting of your shop
 
-A key lets incentru use your shop without your password. You can take it back at any time.
-
-1. Sign in to your shop's admin area (usually `www.your-shop.org/wp-admin`).
-2. Open **Settings**, then **Permalinks**. If **Plain** is chosen, choose any other setting and click
-   **Save Changes**. Otherwise leave it as it is.
-3. Open **WooCommerce**, **Settings**, **Advanced**, **REST API** and click **Add key**.
-4. Type `incentru` as the description, choose your own account as the user, and set **Permissions**
-   to **Read/Write**. With **Read**, incentru can look but not refund.
-5. Click **Generate API key**. Keep the page open: the **Consumer secret** is shown only once.
+Sign in to your shop's admin area (usually `www.your-shop.org/wp-admin`) and open **Settings**, then
+**Permalinks**. If **Plain** is chosen, choose any other setting and click **Save Changes**. Otherwise
+leave it as it is.
 
 ## 2. Install incentru and connect the shop
 
 1. [Download the app](../install.md#download) for your computer and open it.
 2. Under the field, click **a shop**, then **WooCommerce**.
-3. Fill in **Shop address**, **Consumer key** (starts with `ck_`) and **Consumer secret** (starts with
-   `cs_`).
-4. Click **Check it**. When it passes, click **Add WooCommerce**, then **Go on**.
-5. Choose **Morning check** and click **Start with this**. At **Do you use an AI tool?** choose **Not now** and click
+3. Type your **Shop address** and click **Sign in with WooCommerce**. Your shop opens in the browser.
+4. Sign in there as an administrator or a shop manager and approve incentru. There is nothing to copy.
+5. Close that page and come back to incentru. If the form is still open, click **Add WooCommerce**.
+   Then click **Go on**.
+6. Choose **Morning check** and click **Start with this**. At **Do you use an AI tool?** choose **Not now** and click
    **Open incentru**.
 
 ![The form to connect a WooCommerce shop in the first start](../images/guide-shop-connect.png)
 
-The key and the secret are kept encrypted on your computer and are never shown again. Beside Tasks,
-incentru says what it found in the shop.
+WordPress makes a password for incentru alone. It is kept encrypted on your computer, and you can take
+it back at any time: in WordPress, open **Users**, then **Profile**, and look under **Application
+Passwords**. Beside Tasks, incentru says what it found in the shop.
+
+### If your WordPress is older than 7.0
+
+There you make a key instead. In the form, click **or make the password yourself**, then:
+
+1. In your shop's admin area, open **WooCommerce**, **Settings**, **Advanced**, **REST API** and click
+   **Add key**.
+2. Type `incentru` as the description, choose your own account as the user, and set **Permissions**
+   to **Read/Write**. With **Read**, incentru can look but not refund.
+3. Click **Generate API key**. Keep the page open: the **Consumer secret** is shown only once.
+4. Back in incentru, fill in **Consumer key** (starts with `ck_`) and **Consumer secret** (starts with
+   `cs_`), and click **Check it**. When it passes, click **Add WooCommerce**.
 
 ## In the first week
 

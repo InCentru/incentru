@@ -100,6 +100,26 @@ func TestAddActionWaitsForTheUserWhateverTheLocksSay(t *testing.T) {
 	}
 }
 
+func TestTheRecordTellsOfAnActionThatWasAskedFor(t *testing.T) {
+	r := addConfig(t, locks.Locks{ReadOnly: true})
+	_, open := recorded(t, &r.cfg)
+	if err := r.store.Save("http", "kept_already", json.RawMessage(countTickets)); err != nil {
+		t.Fatal(err)
+	}
+	stepSession(t, r.cfg, initialize,
+		call(2, ToolAddAction, `{"connection":"api","need":"count the tickets"}`),
+		ask(3, "count_tickets", countTickets),
+		ask(4, "reopen_ticket", reopenTicket),
+		ask(5, "kept_already", countTickets))
+	s := open()
+	if got, want := told(s), "prep api\nasked api\nrefused api lock\nchanged api"; got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+	if a := s.Steps[1]; a.Approval == "" || a.Title != "Add an action" || s.Steps[3].Found == nil || *s.Steps[3].Found != 0 {
+		t.Fatalf("%+v", s.Steps)
+	}
+}
+
 func TestAddActionReadsAnActionThatIsKept(t *testing.T) {
 	r := addConfig(t, locks.Locks{})
 	if err := r.store.Save("http", "count_tickets", json.RawMessage(countTickets)); err != nil {

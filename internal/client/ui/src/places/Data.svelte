@@ -6,6 +6,7 @@
   import { onMount, tick } from "svelte";
   import { api, apiText, get, post, put } from "../lib/api";
   import { N_, t, tn, locale } from "../lib/i18n";
+  import { clearedWords, type Cleared } from "../lib/sessions";
   import { app, clearCache, refreshOverview, toast } from "../lib/store.svelte";
   import { onServer } from "../lib/target.svelte";
   import type { ImportedRoutine } from "../lib/types";
@@ -121,12 +122,12 @@
   const setKeep = (hours: number) => run("keep", async () => {
     await put("/api/reveal", { keep_hours: hours });
     const label = KEEP.find(([h]) => h === hours)?.[1];
-    toast(hours ? t("AI sessions are kept for {time}", { time: (label ? t(label) : tn(hours, "{n} hour", "{n} hours")).toLowerCase() }) : t("AI sessions are no longer kept"));
+    toast(hours ? t("The real details of AI sessions are kept for {time}", { time: (label ? t(label) : tn(hours, "{n} hour", "{n} hours")).toLowerCase() }) : t("The real details of AI sessions are no longer kept"));
     await load();
   });
   const deleteSessions = () => run("sessions", async () => {
-    await api("DELETE", "/api/sessions");
-    toast(t("AI sessions deleted"));
+    const done = await api<Cleared>("DELETE", "/api/sessions");
+    toast(clearedWords(done, t("AI sessions deleted")));
     await load();
   });
   const saveHistory = () => run("history", async () => {
@@ -220,7 +221,7 @@
 
     <div class="part">
       <div class="what"><strong>{t("AI sessions")}</strong>
-        <span class="quiet">{t("What your AI tool saw, so you can read its answers with the names and values filled in.")} {v.sessions.count ? tn(v.sessions.count, "{n} session kept now.", "{n} sessions kept now.") : t("None kept now.")}</span>
+        <span class="quiet">{t("The steps of each session, for a year, and for the time chosen here what your AI tool saw, so you can read its answers with the names and values filled in.")} {v.sessions.count ? tn(v.sessions.count, "{n} session kept now.", "{n} sessions kept now.") : t("None kept now.")}</span>
         <div class="buttons">
           <label>{t("Keep for")}
             <select class="in" disabled={!!busy} value={String(v.sessions.keep_hours)} onchange={(e) => setKeep(Number(e.currentTarget.value))}>

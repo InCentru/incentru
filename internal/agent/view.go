@@ -48,6 +48,9 @@ func (a *Agent) runView(taskID string, v *agentv2.View) (map[string]any, error) 
 	if c != nil && v.GetQuery() != nil {
 		return nil, invalid("a View shows a chat's blobs or queries one blob, not both")
 	}
+	if len(v.GetSessions()) > 0 && (c != nil || v.GetQuery() != nil) {
+		return nil, invalid("a View shows session records, a chat's blobs or a query, one of them")
+	}
 	if v.GetQuery() != nil {
 		return a.runViewQuery(taskID, v)
 	}
@@ -80,12 +83,19 @@ func (a *Agent) runView(taskID string, v *agentv2.View) (map[string]any, error) 
 		}
 	}
 
+	records := v.GetSessions()
+	if len(records) > 0 {
+		if err := a.checkViewedSessions(v); err != nil {
+			return nil, err
+		}
+	}
+
 	device, approvedBy, err := a.viewDevice(v.GetUser(), v.GetDevice(), v.GetApproval())
 	if err != nil {
 		return nil, permanent("%s", err)
 	}
 	var orgID string
-	if c != nil {
+	if c != nil || len(records) > 0 {
 		a.mu.Lock()
 		orgID = a.state.OrgID
 		a.mu.Unlock()
@@ -116,6 +126,13 @@ func (a *Agent) runView(taskID string, v *agentv2.View) (map[string]any, error) 
 			if err != nil {
 				return nil, permanent("the blob %s does not open as that chat's %s", id, kind)
 			}
+		} else if len(records) > 0 {
+			plain, err = keys.openAs(func(keyID string) string {
+				return sessionContext(keyID, orgID, records[id].GetPerson(), records[id].GetSessionId())
+			}, sealed[id])
+			if err != nil {
+				return nil, permanent("the blob %s does not open as that session's record", id)
+			}
 		} else if plain, err = keys.open(sealed[id]); err != nil {
 			return nil, permanent("the blob %s does not open under the org key", id)
 		}
@@ -136,6 +153,11 @@ func (a *Agent) runView(taskID string, v *agentv2.View) (map[string]any, error) 
 		}
 		a.log.Info("showed chat data to a device", "task_id", taskID, "user", device.User, "device", device.ID,
 			"approved_by", approvedBy, "chat_id", c.GetChatId(), "messages", len(ids)-turns, "turns", turns)
+		return map[string]any{"device": device.ID, "sealed": out}, nil
+	}
+	if len(records) > 0 {
+		a.log.Info("showed session records to a device", "task_id", taskID, "user", device.User, "device", device.ID,
+			"approved_by", approvedBy, "records", len(ids))
 		return map[string]any{"device": device.ID, "sealed": out}, nil
 	}
 	a.log.Info("showed the run's data to a device", "task_id", taskID, "user", device.User, "device", device.ID,

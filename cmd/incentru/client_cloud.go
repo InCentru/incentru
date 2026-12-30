@@ -22,9 +22,11 @@ import (
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
+	"github.com/InCentru/incentru/internal/oversight"
 	"github.com/InCentru/incentru/internal/preflight"
 	"github.com/InCentru/incentru/internal/roster"
 	"github.com/InCentru/incentru/internal/rules"
+	"github.com/InCentru/incentru/internal/sessions"
 	"github.com/InCentru/incentru/internal/setupkey"
 	"github.com/InCentru/incentru/internal/update"
 )
@@ -157,12 +159,13 @@ func (o *nodeOps) SetNode(ctx context.Context, on bool) (client.NodeView, error)
 
 // joinedFiles are what joining an organisation writes in the state directory, and what leaving
 // it deletes: the identity (whose key opens the node's copy of the org key), the administrators'
-// keys, its rules, the locks the setup key added and the ones in force, the organisation's masking and its
-// rule for AI changes, the choices of connections to import, staged releases, the heartbeat and the run history, which is
-// sealed with the org key.
+// keys, its rules, what it collects of AI sessions and which records it has, the locks the setup key
+// added and the ones in force, the organisation's masking and its rule for AI changes, the choices of
+// connections to import, staged releases, the heartbeat and the run history, which is sealed with the
+// org key.
 var joinedFiles = []string{
 	roster.FileName, locks.AddedFile, locks.InForceFile, agent.MaskingInForceFile, agent.AIChangesInForceFile,
-	local.ImportsFile, rules.FileName,
+	local.ImportsFile, rules.FileName, oversight.FileName, oversight.ShownFile, sessions.SentDir,
 	update.Dir, "history", agent.OrgTasksDir, agent.HealthFile,
 }
 

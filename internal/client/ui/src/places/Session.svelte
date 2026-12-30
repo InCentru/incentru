@@ -9,7 +9,7 @@
   import { saw } from "../lib/saw.svelte";
   import { t, tn } from "../lib/i18n";
   import { markdown } from "../lib/markdown";
-  import { Values, clock, dayLabel, only, rich, sawLine, toolName, type Call, type ChatMessage, type Lookup, type Piece, type RevealedText, type SessionChat, type SessionDetail } from "../lib/sessions";
+  import { Values, clearedWords, clock, dayLabel, only, rich, sawLine, toolName, type Call, type ChatMessage, type Cleared, type Lookup, type Piece, type RevealedText, type SessionChat, type SessionDetail } from "../lib/sessions";
   import { app, toast } from "../lib/store.svelte";
   import { when } from "../lib/when";
   import Button from "../parts/Button.svelte";
@@ -17,13 +17,19 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Markdown from "../parts/Markdown.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import Seg from "../parts/Seg.svelte";
   import SessionFields from "../parts/SessionFields.svelte";
+  import SessionOrg from "../parts/SessionOrg.svelte";
+  import SessionSteps from "../parts/SessionSteps.svelte";
   import Value from "../parts/Value.svelte";
   import Usage from "../parts/Usage.svelte";
+  import { hour } from "./entries";
+  import { stepRows } from "./sessionSteps";
   import { sessionWords } from "./usage";
 
   const [id = "", at = ""] = (app.route.arg || "").split("/");
-  const mark = Number(at) || 0;
+  let mark = $state(Number(at) || 0);
+  let view = $state<"steps" | "detail">(Number(at) ? "detail" : "steps");
   const path = `/api/sessions/${encodeURIComponent(id)}`;
   const DISMISS = "incentru.chats.dismissed.";
   const PH_KEY = "incentru.timeline.placeholders";
@@ -78,23 +84,50 @@
       error = (e as Error).message;
       return;
     }
-    try {
-      chat = await get<SessionChat>(path + "/chat");
-    } catch {
-      chat = undefined; // the calls are enough
+    if (!d.recorded) view = "detail";
+    else if (!d.values) view = "steps";
+    chat = undefined;
+    if (d.values) {
+      try {
+        chat = await get<SessionChat>(path + "/chat");
+      } catch {
+        /* the calls are enough */
+      }
     }
     if (first) {
       first = false;
-      await tick();
-      const target = mark ? document.getElementById("call-" + mark) : null;
-      (target || end)?.scrollIntoView({ block: target ? "center" : "end" });
+      if (view === "detail") await goto();
     }
+  }
+  async function goto() {
+    await tick();
+    const target = mark ? document.getElementById("call-" + mark) : null;
+    (target || end)?.scrollIntoView({ block: target ? "center" : "end" });
+  }
+  function openCall(n: number) {
+    mark = n;
+    view = "detail";
+    goto();
   }
   onMount(load);
 
   const s = $derived(new Values(d?.lines || []));
   const matched = $derived(chat?.status === "matched");
   const who = $derived(chat?.source?.name || toolName(d?.ai_tool));
+
+  const purpose = $derived((d?.purposes || []).at(-1)?.text || "");
+  const steps = $derived(stepRows(d?.steps || [], d?.purposes || []));
+  const line = $derived.by(() => {
+    if (!d) return "";
+    const systems = (d.connections || []).join(", ");
+    if (!d.recorded) return [t("Started {when} · {calls} · {values}", { when: when(d.started), calls: tn(d.calls, "{n} call", "{n} calls"), values: tn(d.shown, "{n} real detail", "{n} real details") }), systems].filter(Boolean).join(" · ");
+    return [
+      purpose ? who : "",
+      t("began {time}", { time: hour(d.started) }),
+      d.ended ? t("ended {time}", { time: hour(d.ended) }) : t("last step {time}", { time: hour(d.last) }),
+      systems,
+    ].filter(Boolean).join(" · ");
+  });
 
   /** The entries in order, each with its day. */
   const items = $derived.by((): Item[] => {
@@ -179,8 +212,8 @@
     if (!(await sure(t("Delete this AI session from this computer?"), t("Delete")))) return;
     busy = true;
     try {
-      await api("DELETE", path);
-      toast(t("The session is deleted."));
+      const done = await api<Cleared>("DELETE", path);
+      toast(clearedWords(done, t("The session is deleted.")));
       location.hash = "#sessions";
     } catch (e) {
       toast((e as Error).message, true);
@@ -216,17 +249,28 @@
 
 
 {#if d}
-  <PageHeader
-    title={who}
-    line={[t("Started {when} · {calls} · {values}", { when: when(d.started), calls: tn(d.calls, "{n} call", "{n} calls"), values: tn(d.values, "{n} real detail", "{n} real details") }), ...(d.connections || []).length ? [(d.connections || []).join(", ")] : []].join(" · ")}
-  />
+  {#snippet words()}<span class="quiet">{t("in the AI's words")}</span>{/snippet}
+  <PageHeader title={purpose || who} after={purpose ? words : undefined} {line} />
   <div class="tools">
-    <label class="toggle"><input type="checkbox" checked={saw.ai} onchange={(e) => toggle(e.currentTarget.checked)} />{t("Show what the AI saw")}</label>
+    {#if d.recorded && d.values}
+      <Seg label={t("Show")} value={view} options={[{ value: "steps", label: t("Steps") }, { value: "detail", label: t("In detail") }]} onpick={(v) => (view = v as typeof view)} />
+    {/if}
+    {#if d.values}
+      <label class="toggle"><input type="checkbox" checked={saw.ai} onchange={(e) => toggle(e.currentTarget.checked)} />{t("Show what the AI saw")}</label>
+    {:else}<span class="toggle"></span>{/if}
     <Button kind="quiet" disabled={busy} onclick={load}>{t("Refresh")}</Button>
     <Button kind="quiet" disabled={busy} onclick={remove}>{t("Delete")}</Button>
   </div>
   {#if error}<ErrorBox text={error} />{/if}
 
+  {#if view === "steps"}
+    <p class="note">
+      {t("What you and {tool} wrote to each other is not in this record, and incentru never sends it anywhere.", { tool: who })}
+      {#if !d.values}{t("The real details of this session are not kept, so its steps show stand-ins.")}{/if}
+    </p>
+    <SessionSteps rows={steps} more={d.more} ai={saw.ai || !d.values} oncall={d.values ? openCall : undefined} />
+    {#if d.org}<SessionOrg o={d.org} />{/if}
+  {:else}
   <SessionFields {id} />
   {#if d.text}<Usage words={sessionWords(d.text)} />{/if}
 
@@ -296,6 +340,7 @@
       <span class="quiet">{t("The AI tool writes with placeholders. Ctrl+Enter fills them in, here only.")}</span>
     </div>
   </div>
+  {/if}
 {:else if error}
   <PageHeader title={t("This session is not here")} />
   <ErrorBox text={error} />
@@ -304,7 +349,7 @@
 {/if}
 
 <style>
-  .tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
   .toggle{display:inline-flex;align-items:center;gap:8px;min-height:var(--ctl);margin-right:auto;cursor:pointer}
   .stream{display:flex;flex-direction:column;gap:12px;min-width:0;max-width:860px}
   .note{color:var(--t2);font-size:var(--f-2);overflow-wrap:anywhere}

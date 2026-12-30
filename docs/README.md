@@ -54,6 +54,7 @@ For routines that run day and night, and for teams.
 - [InCentru Cloud](cloud.md): one place for many machines.
 - [Install with a terminal](install.md#with-a-terminal) and the [command reference](commands.md).
 - [Rules about who may do what](rules.md): which person may use which system, and with whose OK.
+- [When an organisation collects AI session records](oversight.md): what is sent, who can look, and what you see of it.
 - [Secrets and org keys](secrets.md) and [Sending records to a SIEM](siem.md).
 
 ## Integrations and connectors

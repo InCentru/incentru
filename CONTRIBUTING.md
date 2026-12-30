@@ -36,7 +36,9 @@ lists.
    CGO_ENABLED=0 go build ./cmd/incentru
    ```
 
-4. Describe what the change does and how you tested it.
+4. If users would notice the change, add it to `CHANGELOG.md` under "Unreleased", beside the entries about the
+   same part of incentru. Two changes that both add to the top of the list conflict with each other.
+5. Describe what the change does and how you tested it.
 
 ## Code rules
 

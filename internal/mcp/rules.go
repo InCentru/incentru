@@ -19,6 +19,7 @@ import (
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/preview"
 	"github.com/InCentru/incentru/internal/rules"
+	"github.com/InCentru/incentru/internal/sessions"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -57,9 +58,9 @@ func (s *server) ruled(e *activity.Entry, err error) (answer map[string]any, ok 
 	var no *tasks.RulesError
 	switch {
 	case errors.Is(err, errRuled), s.cfg.Rules.Current() != nil && errors.Is(err, tasks.ErrNotFound):
-		answer = refuse(rules.Refusal)
+		answer = refuse(sessions.WhyRules, rules.Refusal)
 	case errors.As(err, &no):
-		answer = refuse("Not run: " + preview.MapValues(no.Msg, s.table.HideKnown).English())
+		answer = refuse(sessions.WhyRules, "Not run: "+preview.MapValues(no.Msg, s.table.HideKnown).English())
 	default:
 		return nil, false
 	}
@@ -162,6 +163,7 @@ func offers(tools []tool, args map[string]any) bool {
 // not offered. The activity log has the connection and the action when there is one like that.
 func (s *server) refuseRuled(name string, args map[string]any) map[string]any {
 	e := activity.Entry{Tool: s.client, Action: "tools/call", RefusedBy: activity.RefusedByRules}
+	integration, title := "", ""
 	general := name == toolReadAction || name == toolRunAction
 	conn, _ := args["connection"].(string)
 	action, _ := args["action"].(string)
@@ -175,12 +177,16 @@ func (s *server) refuseRuled(name string, args map[string]any) map[string]any {
 				if general && a.Key == action || !general &&
 					(name == toolName(c.Name, a.Key, nil) || name == toolName(readPrefix+c.Name, a.Key, nil)) {
 					e.Connection, e.Action, e.Change = c.Name, a.Key, !a.ReadOnly
+					integration, title = c.Connector, titleOf(in, a.Key)
 				}
 			}
 		}
 	}
-	answer := refuse(rules.Refusal)
+	answer := refuse(sessions.WhyRules, rules.Refusal)
 	s.record(e, answer, nil)
+	s.addStep(sessions.Step{What: sessions.Refused, Why: sessions.WhyRules, System: e.Connection, Integration: integration,
+		Action: e.Action, Title: title})
 	delete(answer, refusedKey)
+	delete(answer, whyKey)
 	return answer
 }

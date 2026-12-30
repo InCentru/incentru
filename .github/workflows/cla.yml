@@ -17,15 +17,16 @@ permissions:
   pull-requests: write  # post the signing instructions
   statuses: write       # report the `cla` status on the head commit
 
-concurrency:
-  group: cla-signatures
-  cancel-in-progress: false
-
 jobs:
   check:
     if: >-
       github.event_name == 'pull_request_target' ||
       (github.event.issue.pull_request && contains(github.event.comment.body, 'I have read the InCentru CLA'))
+    # GitHub cancels the run that waits in a group when another one comes, so each pull request has a
+    # group of its own, and so has each comment that signs.
+    concurrency:
+      group: cla-${{ github.event.comment.id || github.event.pull_request.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
@@ -61,35 +62,43 @@ jobs:
               }
             }
 
-            // Signatures on record.
-            let sha;
-            let signatures = [];
-            try {
-              const { data } = await github.rest.repos.getContent({ owner, repo, path: FILE, ref: BRANCH });
-              sha = data.sha;
-              signatures = JSON.parse(Buffer.from(data.content, 'base64').toString('utf8'));
-            } catch (e) {
-              if (e.status !== 404) throw e;
-            }
+            // Signatures on record, and the version of the file that holds them.
+            const recorded = async () => {
+              try {
+                const { data } = await github.rest.repos.getContent({ owner, repo, path: FILE, ref: BRANCH });
+                return [JSON.parse(Buffer.from(data.content, 'base64').toString('utf8')), data.sha];
+              } catch (e) {
+                if (e.status !== 404) throw e;
+                return [[], undefined];
+              }
+            };
+            let [signatures, sha] = await recorded();
             const signed = (id) => signatures.some((s) => s.id === id && s.version === VERSION);
 
             // A comment with the agreement text from a commit author signs for that author.
             const comment = context.payload.comment;
-            if (comment && comment.body.trim() === AGREEMENT &&
-                authors.has(comment.user.id) && !signed(comment.user.id)) {
-              signatures.push({
+            const signs = comment && comment.body.trim() === AGREEMENT && authors.has(comment.user.id);
+            for (let attempt = 1; signs && !signed(comment.user.id); attempt++) {
+              const all = [...signatures, {
                 login: comment.user.login,
                 id: comment.user.id,
                 version: VERSION,
                 signed_at: comment.created_at,
                 pull_request: number,
                 comment: comment.html_url,
-              });
-              await github.rest.repos.createOrUpdateFileContents({
-                owner, repo, path: FILE, branch: BRANCH, sha,
-                message: `Record the CLA signature of @${comment.user.login}`,
-                content: Buffer.from(JSON.stringify(signatures, null, 2) + '\n').toString('base64'),
-              });
+              }];
+              try {
+                await github.rest.repos.createOrUpdateFileContents({
+                  owner, repo, path: FILE, branch: BRANCH, sha,
+                  message: `Record the CLA signature of @${comment.user.login}`,
+                  content: Buffer.from(JSON.stringify(all, null, 2) + '\n').toString('base64'),
+                });
+                signatures = all;
+              } catch (e) {
+                // GitHub refuses the write when someone else's signature was recorded since the file was read.
+                if (![409, 422].includes(e.status) || attempt === 5) throw e;
+                [signatures, sha] = await recorded();
+              }
             }
 
             const missing = [...authors].filter(([id]) => !signed(id)).map(([, login]) => login);
