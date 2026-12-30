@@ -5361,5 +5361,22 @@
  "Nothing here yet.": "Nimic aici încă.",
  "Nothing runs by itself yet. Turn on a ready-made routine, or make your own.": "Încă nu rulează nimic singur. Pornește o rutină gata făcută sau fă-ți una proprie.",
  "Nothing was done lately.": "Nu s-a făcut nimic recent.",
- "was {script}": "înainte {script}"
+ "was {script}": "înainte {script}",
+ "website websites site sites": "site site-uri web",
+ "shop shops store stores": "magazin magazine",
+ "directory directories people accounts users": "director directoare anuar persoane oameni conturi utilizatori",
+ "helpdesk ticket tickets support": "asistență tichet tichete suport",
+ "chat messaging messages": "chat mesagerie mesaje",
+ "documents files storage": "documente fișiere stocare",
+ "mail email calendars": "poștă email calendare",
+ "assets devices inventory": "active dispozitive echipamente inventar",
+ "crm customers sales": "crm clienți vânzări",
+ "payments": "plăți",
+ "accounting": "contabilitate",
+ "code repository repositories": "cod repository repository-uri depozite",
+ "issues projects": "probleme proiecte",
+ "database databases spreadsheets": "bază date baze foi calcul",
+ "hr employees": "angajați personal",
+ "monitoring": "monitorizare",
+ "alerts": "alerte"
 }

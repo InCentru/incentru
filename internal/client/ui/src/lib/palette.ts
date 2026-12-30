@@ -6,7 +6,7 @@
 // computer's own list a moment later.
 
 import { matching, plain, says } from "../places/actions";
-import { homeRows } from "../places/systems";
+import { homeRows, matchingSystems } from "../places/systems";
 import { settingsRows, APP } from "../places/settings";
 import { once, where } from "../places/tasks";
 import type { Answers } from "./cache";
@@ -124,11 +124,15 @@ export function local(a: Sources, q: string): HitGroup[] {
     };
   }).filter(fits);
   const run = q ? found.filter((m) => own.has(m.id)).map(task) : tasks.map((k) => task({ ...k, systems: k.systems || [] }));
-  const kinds = new Map((a.connectors || []).map((c) => [c.key, c.name]));
-  const systems = homeRows(a).map((s): Hit => ({
-    id: "system:" + s.name, title: s.name, detail: kinds.get(s.connector), state: a.health && s.words, slab: s.dot === "bad" ? "wait" : "dim",
+  const kinds = new Map((a.connectors || []).map((c) => [c.key, c]));
+  const rows = homeRows(a).map((s) => {
+    const c = kinds.get(s.connector);
+    return { ...s, key: s.connector, product: c?.name, category: c?.category || "", line: c?.description || "" };
+  });
+  const systems = matchingSystems(rows, q).map((s): Hit => ({
+    id: "system:" + s.name, title: s.name, detail: s.product, state: a.health && s.words, slab: s.dot === "bad" ? "wait" : "dim",
     href: "#connections/" + encodeURIComponent(s.name), side: { kind: "system", id: s.name, title: s.name, line: s.words },
-  })).filter(fits);
+  }));
   return [
     { key: "do", title: t("Do"), hits: doing },
     { key: "tasks", title: t("Tasks"), hits: [...routines, ...run].slice(0, q ? EACH : FIRST) },

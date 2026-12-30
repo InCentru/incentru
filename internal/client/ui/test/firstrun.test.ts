@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 import type { ReadyRoutine, TaskSummary } from "../src/lib/types";
 import { aiOptions, fitting, guideFor, holds, jobs, names, nextTasks, NO_AI, setupTool, WORDS } from "../src/places/firstrun";
 import { settingsRows } from "../src/places/settings";
-import { picks } from "../src/places/systems";
+import { picks } from "../src/places/picker";
 
 const connector = (key: string, name: string, category: string) => ({ key, name, category });
 const all = picks([connector("website", "Website", "website"), connector("ldap", "LDAP", "directory"), connector("sso", "Sign-in", "identity"), connector("desk", "Desk", "helpdesk")],

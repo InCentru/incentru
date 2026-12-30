@@ -1,0 +1,110 @@
+[
+  {
+    "key": "airtable",
+    "name": "Airtable",
+    "category": "documents",
+    "description": "Import rows from a spreadsheet, find, add and change records, comment on them, and see who can open your Airtable bases."
+  },
+  {
+    "key": "cloudflare",
+    "name": "Cloudflare",
+    "category": "website",
+    "description": "See Cloudflare domains, DNS records and certificates, change DNS records, clear the cache and read firewall events."
+  },
+  {
+    "key": "dropbox",
+    "name": "Dropbox",
+    "category": "documents",
+    "description": "See and manage a Dropbox Business team: its members, their storage and shared links, suspend or remove people, and remove shared links."
+  },
+  {
+    "key": "glpi",
+    "name": "GLPI",
+    "category": "helpdesk",
+    "description": "Look after your GLPI tickets, devices and licences, hand out and take back equipment, and manage people and groups."
+  },
+  {
+    "key": "hubspot",
+    "name": "HubSpot",
+    "category": "crm",
+    "description": "Look after your HubSpot contacts, companies and deals, move deals along, add notes and read form submissions."
+  },
+  {
+    "key": "mailchimp",
+    "name": "Mailchimp",
+    "category": "mail",
+    "description": "Read audiences, people and campaign results, make draft newsletters, send tests, and send or schedule a campaign once a person approves it."
+  },
+  {
+    "key": "microsoft_365",
+    "name": "Microsoft 365",
+    "category": "directory",
+    "description": "See mail rules, trace messages, find files shared outside, and manage teams, out-of-office replies and more in Microsoft 365."
+  },
+  {
+    "key": "moodle",
+    "name": "Moodle",
+    "category": "website",
+    "description": "Look after a Moodle site: people, cohorts, courses, enrolments, deadlines, grades, messages and announcements."
+  },
+  {
+    "key": "notion",
+    "name": "Notion",
+    "category": "documents",
+    "description": "Find and read pages, add rows to databases, change values, write notes and comments, and see what changed in Notion."
+  },
+  {
+    "key": "odoo",
+    "name": "Odoo",
+    "category": "crm",
+    "description": "Work with contacts, quotations and orders, invoices and payments, opportunities, employees and users in Odoo."
+  },
+  {
+    "key": "plausible",
+    "name": "Plausible",
+    "category": "website",
+    "description": "See visitors, top pages, where visitors come from, countries and visits over time in Plausible Analytics. Read only."
+  },
+  {
+    "key": "prestashop",
+    "name": "PrestaShop",
+    "category": "shop",
+    "description": "Look after your PrestaShop shop: orders, tracking numbers, stock, prices, sales, vouchers, customers and employees."
+  },
+  {
+    "key": "shopify",
+    "name": "Shopify",
+    "category": "shop",
+    "description": "Look after your Shopify store's orders, shipping, refunds, products, prices, stock and customers."
+  },
+  {
+    "key": "stripe",
+    "name": "Stripe",
+    "category": "payments",
+    "description": "Look after your Stripe payments, refunds, disputes, payouts, balance, customers and subscriptions."
+  },
+  {
+    "key": "telegram",
+    "name": "Telegram",
+    "category": "chat",
+    "description": "Send messages, files and polls from a bot of your own to your phone, a group or a channel, and read what people write to it."
+  },
+  {
+    "key": "trello",
+    "name": "Trello",
+    "category": "issues",
+    "description": "Find overdue and forgotten cards, add, move, assign and archive them, and manage who is on your Trello boards."
+  },
+  {
+    "key": "xero",
+    "name": "Xero",
+    "category": "accounting",
+    "description": "Keep on top of your Xero invoices and bills: what is due and overdue, reminders, notes, and your contacts."
+  },
+  {
+    "key": "zammad",
+    "name": "Zammad",
+    "category": "helpdesk",
+    "description": "Work on your Zammad tickets: find who waits, answer, assign, hand over and close them, and manage customers and agents."
+  }
+]

@@ -1,9 +1,10 @@
 // Copyright 2026 The InCentru owners
 // SPDX-License-Identifier: Apache-2.0
 
-// What Systems, "Find or do" and the picker show of each system, worked out from the Client's answers.
+// What Systems and "Find or do" show of each system, worked out from the Client's answers.
 // Nothing here draws or asks for anything.
 
+import { plain } from "./actions";
 import type { Answers } from "../lib/cache";
 import { N_, t, tn } from "../lib/i18n";
 import { to } from "../lib/router";
@@ -123,61 +124,36 @@ export const FAMILIES: Family[] = [
   { key: "data", label: N_("Databases and spreadsheets"), categories: ["database"] },
 ];
 
+// The words people use for each category. A word also fits from its first letters. Each translation lists
+// the words of its own language, in any number, and the English ones work in every language.
+const directoryWords = N_("directory directories people accounts users");
+const categoryWords = new Map([
+  ["website", N_("website websites site sites")],
+  ["shop", N_("shop shops store stores")],
+  ["directory", directoryWords],
+  ["identity", directoryWords],
+  ["helpdesk", N_("helpdesk ticket tickets support")],
+  ["chat", N_("chat messaging messages")],
+  ["documents", N_("documents files storage")],
+  ["mail", N_("mail email calendars")],
+  ["assets", N_("assets devices inventory")],
+  ["crm", N_("crm customers sales")],
+  ["payments", N_("payments")],
+  ["accounting", N_("accounting")],
+  ["code", N_("code repository repositories")],
+  ["issues", N_("issues projects")],
+  ["database", N_("database databases spreadsheets")],
+  ["hr", N_("hr employees")],
+  ["monitoring", N_("monitoring")],
+  ["alerts", N_("alerts")],
+]);
+
 /** WEBSITE is the connector that checks a website from its address alone. */
 export const WEBSITE = "website";
-const UTILITY = "utility";
 
 /** COMMON are the systems most people have, which the picker shows after any website. */
 const COMMON = ["wordpress", "woocommerce", "google_workspace", "microsoft_365"];
-const rank = (key: string) => (COMMON.includes(key) ? COMMON.indexOf(key) : COMMON.length);
-
-/** ADDRESS is the connector that reaches any web address. */
-export const ADDRESS = "http";
-
-/** Offer is a system offered in the marketplace, as the picker needs it. */
-export interface Offer {
-  key: string;
-  name?: string;
-  logo?: string;
-  description?: string;
-  category?: string;
-  latest?: string;
-  latest_note?: string;
-  needs_newer?: boolean;
-  update?: string;
-  withdrawn?: string;
-  /** Its version was chosen by its number, and why says so in a sentence. */
-  chosen?: boolean;
-  why?: string;
-  problem?: string;
-}
-
-/** Pick is one row of the picker. */
-export interface Pick {
-  key: string;
-  name: string;
-  logo?: string;
-  line: string;
-  category: string;
-  /** On this computer, ready to set up. */
-  here: boolean;
-  /** How many systems of this kind there are already. */
-  count: number;
-  /** The words on its sign-in button, when it signs in with one button. */
-  signIn?: string;
-  /** In the marketplace, not on this computer yet. */
-  offer?: Offer;
-  /** The version on offer for one on this computer. */
-  update?: string;
-  /** Why its version stays, when it was chosen by its number. */
-  stays?: string;
-  /** A plain line about something wrong or waiting. */
-  note?: string;
-  /** Set when it can't be added. */
-  blocked?: boolean;
-  /** Set when it can't be added because this incentru is too old for it. */
-  needsNewer?: boolean;
-}
+export const rank = (key: string) => (COMMON.includes(key) ? COMMON.indexOf(key) : COMMON.length);
 
 /** Fold is a closed part of Systems: a client's systems, or those under none. */
 export interface Fold {
@@ -220,78 +196,46 @@ export function folds(list: SystemCard[], clients: Customer[], of: (name: string
 
 const familyOf = (category: string) => FAMILIES.find((f) => f.categories.includes(category));
 
+interface SearchSystem {
+  key: string;
+  name: string;
+  product?: string;
+  category: string;
+  line: string;
+}
+
 /**
- * picks merges what is on this computer and what the marketplace offers into the picker's rows,
- * Any website first, then what most people have, then the rest by name. canSignIn tells whether a connector signs in with one button here.
+ * matchingSystems are the systems that every word typed fits, best first: by name, by category, by
+ * description, then by family alone. A system counts as its weakest word does. Those that fit only by
+ * family are left out when at least five fit better.
  */
-export function picks<C extends Omit<Connector, "name"> & { name?: string }>(connectors: C[], offers: Offer[],
-  have: { connector: string }[], canSignIn: (c: C) => boolean): Pick[] {
-  const offered = new Map(offers.filter((o) => !o.problem).map((o) => [o.key, o]));
-  const count = (key: string) => have.filter((h) => h.connector === key).length;
-  const out: Pick[] = [];
-  for (const c of connectors) {
-    // Utilities only stand in for a system while a flow is tried out.
-    if (c.key === ADDRESS || c.key === WEBSITE || c.category === UTILITY) continue;
-    const o = offered.get(c.key);
-    const note = o?.withdrawn ? t("Its maker withdrew it: {reason}", { reason: o.withdrawn }) : undefined;
-    out.push({
-      key: c.key, name: c.name || c.key, logo: c.logo || o?.logo, line: c.description || o?.description || "",
-      category: c.category || o?.category || "", here: true, count: count(c.key),
-      signIn: canSignIn(c) ? c.sign_in : undefined, note, update: o?.update || undefined, stays: o?.chosen ? o.why : undefined,
-    });
-  }
-  const known = new Set(connectors.map((c) => c.key));
-  for (const o of offers) {
-    if (known.has(o.key) || o.category === UTILITY) continue;
-    known.add(o.key);
-    const row: Pick = {
-      key: o.key, name: o.name || o.key, logo: o.logo, line: o.description || "", category: o.category || "",
-      here: false, count: 0, offer: o,
-    };
-    if (o.problem) Object.assign(row, { note: t("It can't be used: it didn't pass incentru's checks."), blocked: true });
-    else if (o.needs_newer) Object.assign(row, { needsNewer: true, blocked: true });
-    else if (!o.latest) Object.assign(row, { note: t("It can't be added right now."), blocked: true });
-    out.push(row);
-  }
-  out.sort((a, b) => rank(a.key) - rank(b.key) || a.name.localeCompare(b.name));
-  const website = connectors.find((c) => c.key === WEBSITE);
-  if (website) {
-    out.unshift({
-      key: WEBSITE, name: t("Any website"), logo: website.logo,
-      line: t("Whether it is up, its certificate, its domain and broken links. No sign-in needed."),
-      category: "website", here: true, count: 0,
-    });
-  }
-  return out;
-}
-
-/** Target is where a system is that a link asks to set up. */
-export interface Target {
-  at: "here" | "offered" | "blocked" | "unknown";
-  pick?: Pick;
-}
-
-/** target finds the system with the key on this computer, else in the marketplace. */
-export function target(key: string, connectors: (Omit<Connector, "name"> & { name?: string })[], offers: Offer[]): Target {
-  if (connectors.some((c) => c.key === key)) return { at: "here" };
-  const pick = picks([], offers.filter((o) => o.key === key), [], () => false)[0];
-  if (!pick) return { at: "unknown" };
-  return { at: pick.blocked ? "blocked" : "offered", pick };
-}
-
-/** families are the chips that have something to show. */
-export const families = (all: Pick[]): Family[] => FAMILIES.filter((f) => all.some((p) => f.categories.includes(p.category)));
-
-/** pickable is what the picker shows for the words typed and the chip chosen ("" for all). */
-export function pickable(all: Pick[], query: string, family: string): Pick[] {
-  const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  const f = FAMILIES.find((x) => x.key === family);
-  return all.filter((p) => {
-    if (f && !f.categories.includes(p.category)) return false;
-    const fam = familyOf(p.category);
-    const text = [p.name, p.key, p.line, fam ? t(fam.label) : ""].join(" ").toLocaleLowerCase();
-    return words.every((w) => text.includes(w));
+export function matchingSystems<S extends SearchSystem>(all: S[], query: string): S[] {
+  const q = plain(query.trim());
+  if (!q) return all;
+  const words = q.split(/\s+/);
+  const familyOnly = 4;
+  const matches = all.flatMap((system) => {
+    const { name, product, key, category, line } = system;
+    const names = [plain(name), plain(product || "")];
+    const aliases = categoryWords.get(category) || "";
+    const terms = plain([category, aliases, t(aliases)].join(" ")).split(/\s+/);
+    const description = plain(line);
+    const family = familyOf(category);
+    const label = family ? plain(t(family.label)) : "";
+    let score = names.some((n) => n.startsWith(q)) ? 0 : 1;
+    for (const word of words) {
+      if (names.some((n) => n.includes(word)) || plain(key).includes(word)) continue;
+      if (terms.some((term) => term.startsWith(word))) score = Math.max(score, 2);
+      else if (description.includes(word)) score = Math.max(score, 3);
+      else if (label.includes(word)) score = familyOnly;
+      else return [];
+    }
+    return [{ system, score }];
   });
+  const hideFamily = matches.filter((m) => m.score < familyOnly).length >= 5;
+  return matches.filter((m) => !hideFamily || m.score < familyOnly)
+    .sort((a, b) => a.score - b.score || rank(a.system.key) - rank(b.system.key) || a.system.name.localeCompare(b.system.name))
+    .map((m) => m.system);
 }
 
 /** NAME is what a system's name may be. */
