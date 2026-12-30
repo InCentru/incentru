@@ -65,7 +65,7 @@ func ownAction(t *testing.T, raw string) *contract.Action {
 func addOwn(t *testing.T, c Connector, raw string) Connector {
 	t.Helper()
 	reg, errs := registryOf(c).WithActions(
-		map[string]map[string]*contract.Action{c.Manifest().Key: {"own_x": ownAction(t, raw)}})
+		map[string]map[string]*contract.Action{c.Manifest().Key: {"own_x": ownAction(t, raw)}}, nil)
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
@@ -189,7 +189,7 @@ func TestOwnActionRefusals(t *testing.T) {
 				t.Error("the check lets it through")
 			}
 			reg, errs := registryOf(base).WithActions(
-				map[string]map[string]*contract.Action{"desk": {"own_x": a}})
+				map[string]map[string]*contract.Action{"desk": {"own_x": a}}, nil)
 			if len(errs) > 0 {
 				return // it can't even be loaded
 			}
@@ -331,7 +331,7 @@ func TestRegistryReplace(t *testing.T) {
 	with, errs := plain.WithActions(map[string]map[string]*contract.Action{"desk": {
 		"own_x":   ownAction(t, `{"title":"T","description":"D.","read_only":true,"requests":[{"name":"q","path":"'/echo'"}]}`),
 		"own_bad": ownAction(t, `{"title":"T","description":"D.","read_only":true,"requests":[{"name":"q","path":"'/echo' +"}]}`),
-	}, "missing": {"own_y": ownAction(t, `{"title":"T"}`)}})
+	}, "missing": {"own_y": ownAction(t, `{"title":"T"}`)}}, nil)
 	if len(errs) == 0 {
 		t.Error("nothing said about the action that does not compile")
 	}

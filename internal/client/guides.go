@@ -89,5 +89,11 @@ func guides(ctx context.Context) []Guide {
 			Summary: i18n.Tc(ctx, "Pick how much your AI sees for each system, check it before it reaches the AI, and fix it from any session."),
 			URL:     guideBase + "choose-what-your-ai-sees.md",
 		},
+		{
+			Key:     "share-what-you-built",
+			Title:   i18n.Tc(ctx, "Share what you built"),
+			Summary: i18n.Tc(ctx, "Offer a task you made or an action you added to everybody, with your details taken out."),
+			URL:     guideBase + "share-what-you-built.md",
+		},
 	}
 }

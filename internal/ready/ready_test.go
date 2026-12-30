@@ -40,7 +40,7 @@ func TestTheFilesIncentruShips(t *testing.T) {
 	if !s.IsReport("helpdesk_report") || !s.IsReport("report") || s.IsReport("announcement") || s.IsReport("administrators") {
 		t.Error("the reports are those whose files run the word report")
 	}
-	if !s.Covers("announcement") || s.Covers("unlock") {
+	if !s.Covers("announcement", []string{"messages"}) || s.Covers("unlock", nil) {
 		t.Error("covers")
 	}
 	keys := []string{}
@@ -75,6 +75,12 @@ func TestLoadSaysWhichFileIsWrong(t *testing.T) {
 	}
 	if s.Task("announcement") != nil || s.Words.Task("announcement") == nil {
 		t.Fatal("a folder brings its own tasks, and the words are always there")
+	}
+	if s, err := Load(folder("close-old-tickets", file, about)); err != nil || s.Task("close-old-tickets") == nil {
+		t.Fatalf("a folder with hyphens: %v", err)
+	}
+	if s, err := Load(folder("rooms_only", strings.Replace(file, `"book_room"`, `"book_room","work":["rooms"]`, 1), about)); err != nil || !s.Covers("book_room", []string{"rooms"}) || s.Covers("book_room", []string{"rooms", "shop"}) {
+		t.Fatalf("a task for one kind of work covers just that one: %v", err)
 	}
 	for want, fsys := range map[string]fstest.MapFS{
 		`the task "book_room": the file cannot`: folder("book_room", `{"version":2,"name":"Book","rooms":1}`, about),

@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"sync"
 
@@ -27,6 +28,9 @@ var bundled embed.FS
 // them, by its key. The two that are no files are contract recipes.
 var order = []string{"update_website", "refund_order", "someone_leaving", contract.RecipeJoining, contract.RecipeChanging,
 	contract.RecipeAdmins, "announcement", contract.RecipeReport, "helpdesk_report", "website_report"}
+
+// folder is what the folder of a task can be called, which is the task's key.
+var folder = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,59}$`)
 
 // Task is a ready-made task.
 type Task struct {
@@ -102,8 +106,8 @@ func place(order []string, key string) int {
 }
 
 func read(fsys fs.FS, key string) (*Task, error) {
-	if !contract.IsWord(key) {
-		return nil, errors.New("a folder's name is lower-case letters, digits and _, starting with a letter")
+	if !folder.MatchString(key) {
+		return nil, errors.New("a folder's name is at most 60 lower-case letters, digits, - and _, starting with a letter or a digit")
 	}
 	if contract.BuiltIn(key) {
 		return nil, errors.New("incentru has a task of its own with this name")
@@ -201,10 +205,11 @@ func (s *Set) IsReport(key string) bool {
 	return ok && w == contract.RecipeReport
 }
 
-// Covers says a ready-made task runs just the word, on every system that has it.
-func (s *Set) Covers(word string) bool {
+// Covers says one ready-made task runs just the word, for all the kinds of work in kinds.
+func (s *Set) Covers(word string, kinds []string) bool {
 	for _, t := range s.tasks {
-		if w, _, ok := t.Word(); ok && w == word {
+		if w, work, ok := t.Word(); ok && w == word &&
+			(len(work) == 0 || !slices.ContainsFunc(kinds, func(k string) bool { return !slices.Contains(work, k) })) {
 			return true
 		}
 	}

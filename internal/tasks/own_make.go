@@ -675,6 +675,33 @@ func (d Def) Share(scan func(string) string) (Shared, error) {
 			return out, err
 		}
 	}
+	if t.Result != nil {
+		r := *t.Result
+		r.Of, r.Columns = slices.Clone(r.Of), slices.Clone(r.Columns)
+		for i, k := range r.Of {
+			r.Of[i] = steps[k]
+		}
+		for i, c := range r.Columns {
+			c.Name = text(c.Name, contract.MaxOwnLabel)
+			if own(c.Value.Always) || namesSomebody(contract.OwnStep{Input: map[string]contract.OwnValue{"": c.Value}}, own) {
+				return out, &ProblemError{i18n.F("The column %s of the result names somebody, so the task cannot be saved to a file: change it first.", i18n.V(c.Name))}
+			}
+			switch v := &c.Value; {
+			case v.Ask != "":
+				v.Ask = inputs[v.Ask]
+			case v.From != nil:
+				x := *v.From
+				x.Step = steps[x.Step]
+				v.From = &x
+			case v.Text != "":
+				v.Text = values.RenameText(v.Text, renamed)
+			case v.Formula != "":
+				v.Formula = values.RenameFormula(v.Formula, renamed)
+			}
+			r.Columns[i] = c
+		}
+		t.Result = &r
+	}
 	t.Inputs = asks.inputs
 	t.When = sharedWhens(t.When, text)
 	out.Task = t

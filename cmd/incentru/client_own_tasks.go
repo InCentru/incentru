@@ -301,9 +301,24 @@ func (o *nodeOps) ShareOwnTask(ctx context.Context, id string) (client.OwnTaskFi
 	if name == "" {
 		name = "task"
 	}
-	look, err := o.lookAt(ctx, e, shared.Task, nil)
+	look, err := o.lookShared(ctx, e, shared.Task)
 	if err != nil {
 		return client.OwnTaskFile{}, err
+	}
+	v := client.OwnTaskFile{Name: name + ".json", Text: string(raw) + "\n", Look: look, Asked: []string{}, Reworded: shared.Reworded}
+	for _, label := range shared.Asked {
+		if l := o.anyModule(d)(i18n.From(ctx), label); !slices.Contains(v.Asked, l) {
+			v.Asked = append(v.Asked, l)
+		}
+	}
+	return v, nil
+}
+
+// lookShared says what t, a task as somebody else gets it, does.
+func (o *nodeOps) lookShared(ctx context.Context, e *tasks.Engine, t contract.OwnTask) (client.OwnTaskLook, error) {
+	look, err := o.lookAt(ctx, e, t, nil)
+	if err != nil {
+		return look, err
 	}
 	// The file names integrations, not the systems here, and so does what is shown of it.
 	names := map[string]string{}
@@ -313,7 +328,7 @@ func (o *nodeOps) ShareOwnTask(ctx context.Context, id string) (client.OwnTaskFi
 		}
 	}
 	for i, st := range look.Steps {
-		if (shared.Task.Steps[i].Recipe != "" || shared.Task.Steps[i].Every != "") && len(shared.Task.Steps[i].Systems) == 0 {
+		if (t.Steps[i].Recipe != "" || t.Steps[i].Every != "") && len(t.Steps[i].Systems) == 0 {
 			look.Steps[i].Systems, look.Steps[i].Parts = []string{}, nil // every system that can
 			continue
 		}
@@ -324,13 +339,7 @@ func (o *nodeOps) ShareOwnTask(ctx context.Context, id string) (client.OwnTaskFi
 			st.Parts[j].System = names[st.Parts[j].System]
 		}
 	}
-	v := client.OwnTaskFile{Name: name + ".json", Text: string(raw) + "\n", Look: look, Asked: []string{}, Reworded: shared.Reworded}
-	for _, label := range shared.Asked {
-		if l := o.anyModule(d)(i18n.From(ctx), label); !slices.Contains(v.Asked, l) {
-			v.Asked = append(v.Asked, l)
-		}
-	}
-	return v, nil
+	return look, nil
 }
 
 // anyModule translates a text of any of the task's modules.

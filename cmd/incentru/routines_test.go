@@ -47,6 +47,9 @@ func TestClientTurnsOnAReadyRoutine(t *testing.T) {
 	if d, err := ops.Routine(ctx, report.ID); err != nil || len(d.Answers) != 1 || d.Answers[0].Value != "owner@example.org" {
 		t.Fatalf("its answers: %v %+v", err, d.Answers)
 	}
+	if got := answerWords(float64(1000000)); got != "1000000" {
+		t.Fatalf("a large number: %s", got)
+	}
 	if err := ops.DeleteRoutine(ctx, report.ID); err != nil {
 		t.Fatal(err)
 	}

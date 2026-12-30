@@ -161,8 +161,8 @@ func (e *Engine) peopleReportOf(ctx context.Context, d Def, only []string) bool 
 	return d.Recipe && e.peopleReport(ctx, strings.TrimPrefix(d.ID, PrefixRecipe), only)
 }
 
-// peopleReport says whether the ready-made task with the key is a report with a People section the index can fill, from
-// the connections with the ids in only, or from any when it is nil.
+// peopleReport says whether the ready-made task with the key is a report with a People section the index
+// can fill, from the connections with the ids in only, or from any when it is nil.
 func (e *Engine) peopleReport(ctx context.Context, key string, only []string) bool {
 	work, ok := e.reportWork(key)
 	if !ok || (len(work) > 0 && !slices.Contains(work, "people")) || e.cfg.Events == nil || e.cfg.Index == nil {

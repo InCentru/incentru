@@ -216,10 +216,10 @@ func (b *Things) Words() []i18n.Msg {
 // ThingsMsg says in one line what a block does to its things.
 func ThingsMsg(s *System) i18n.Msg {
 	words := s.Things.Words()
-	m := i18n.F("%s: nothing", i18n.M(s.StageTitle))
+	m := i18n.F("%s: nothing", blockTitle)
 	for i, w := range words {
 		if i == 0 {
-			m = i18n.F("%s. %s", i18n.M(s.StageTitle), w)
+			m = i18n.F("%s. %s", blockTitle, w)
 		} else {
 			m = i18n.F("%s, %s", m, w)
 		}

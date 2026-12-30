@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -245,24 +246,31 @@ func routineAnswers(lang string, e *routines.Engine, it routines.Item) (out []cl
 		return nil
 	}
 	for _, in := range ready.Inputs {
-		text := ""
-		switch v := it.Inputs[in.Key].(type) {
-		case nil:
-		case []any:
-			for i, x := range v {
-				if i > 0 {
-					text += ", "
-				}
-				text += fmt.Sprint(x)
-			}
-		default:
-			text = fmt.Sprint(v)
+		all, many := it.Inputs[in.Key].([]any)
+		if !many {
+			all = []any{it.Inputs[in.Key]}
 		}
-		if text != "" {
-			out = append(out, client.RoutineAnswer{Label: i18n.T(lang, in.Label), Value: text})
+		var says []string
+		for _, v := range all {
+			if s := answerWords(v); s != "" {
+				says = append(says, s)
+			}
+		}
+		if len(says) > 0 {
+			out = append(out, client.RoutineAnswer{Label: i18n.T(lang, in.Label), Value: strings.Join(says, ", ")})
 		}
 	}
 	return out
+}
+
+func answerWords(v any) string {
+	switch x := v.(type) {
+	case nil:
+		return ""
+	case float64:
+		return strconv.FormatFloat(x, 'f', -1, 64)
+	}
+	return fmt.Sprint(v)
 }
 
 func (o *nodeOps) SaveRoutine(ctx context.Context, in client.RoutineSave) (client.RoutineSummary, error) {

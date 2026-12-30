@@ -5,10 +5,12 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   /** One primary button per card or step. With href it is a link that looks like a button. */
-  let { kind = "secondary", size = "medium", href, disabled = false, type = "button", label, haspopup = false, expanded, controls, onclick, children }: {
+  let { kind = "secondary", size = "medium", href, away = false, disabled = false, type = "button", label, haspopup = false, expanded, controls, onclick, children }: {
     kind?: "primary" | "secondary" | "quiet";
     size?: "medium" | "small";
     href?: string;
+    /** The link leaves the app: it opens in a tab of its own that learns nothing about this one. */
+    away?: boolean;
     disabled?: boolean;
     type?: "button" | "submit";
     /** What it does in full, when its words alone don't say, such as in a list. */
@@ -23,7 +25,7 @@
 </script>
 
 {#if href}
-  <a class={["button", kind, size]} {href} aria-label={label} {onclick}>{@render children()}</a>
+  <a class={["button", kind, size]} {href} target={away ? "_blank" : undefined} rel={away ? "noopener noreferrer" : undefined} aria-label={label} {onclick}>{@render children()}</a>
 {:else}
   <button class={["button", kind, size]} {type} {disabled} aria-label={label} aria-haspopup={haspopup || undefined} aria-expanded={expanded} aria-controls={controls} {onclick}>{@render children()}</button>
 {/if}

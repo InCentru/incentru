@@ -63,6 +63,17 @@ test("a day and time without a time zone shows as it is", () => {
   expect(document.querySelector("input")!.value).toBe("2026-12-20T09:00");
 });
 
+test("a result with tables says that nothing was found only for an empty one", () => {
+  drawn = mount(Shown, { target: document.body, props: { shown: { label: "Search entries", columns: ["", ""], parts: [
+    { label: "Rows", columns: ["Name"], rows: [["Mei Chen"]] },
+    { label: "Groups", columns: ["Name"], rows: [] },
+  ] } } });
+  expect(document.querySelector("td")!.textContent).toBe("Mei Chen");
+  const empty = document.querySelectorAll(".quiet");
+  expect(empty).toHaveLength(1);
+  expect(empty[0].parentElement!.textContent).toContain("Groups");
+});
+
 test("a list cut at its limit says so", () => {
   drawn = mount(Shown, { target: document.body, props: { shown: { label: "People", columns: ["Name"], rows: [["Mei Chen"], ["Jonas Berg"]], cut: true } } });
   expect(document.body.textContent).toContain("Showing the first 2.");

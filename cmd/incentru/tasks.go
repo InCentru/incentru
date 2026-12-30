@@ -23,6 +23,7 @@ import (
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/named"
 	"github.com/InCentru/incentru/internal/preview"
@@ -91,6 +92,10 @@ Commands:
   file <task>                print the file of a ready-made task, or of one of your own as it is kept
                              here: change it and put it in tasks.d, or save one from it in the app
   check <file>               say whether a task you wrote as a file is right, for the systems here
+  offer <own:id>             show the file that offers your task to everybody, without your details,
+                             and the page to send it from. incentru sends nothing itself
+      --text <text>=<words>  your wording of a text of it (repeatable)
+      --out <file>           write the file here
 
 Your own tasks, made in the Client or written as files in tasks.d, are listed as own:<id>.
 
@@ -190,6 +195,11 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	l.flags.Var(&steps, "step", "a step, as id=on or id=off (undo: a step id)")
 	var hide, show repeated
 	var hand, keep bool
+	out := ""
+	if cmd == "offer" {
+		l.flags.Var(&hide, "text", "your wording of a text, as text=words (repeatable)")
+		l.flags.StringVar(&out, "out", "", "write the file here")
+	}
 	if cmd == "script" {
 		l.flags.Var(&hide, "hide", "hide every occurrence")
 		l.flags.Var(&show, "show", "show a false match")
@@ -207,6 +217,15 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		}
 		o := &nodeOps{directory: directory, locksFile: *l.locksFile, getenv: getenv, log: quietLog()}
 		return o.tasksScript(ctx, positional[0], hide, show, hand, keep, stdout, stderr)
+	}
+	if cmd == "offer" {
+		if len(positional) != 1 {
+			return complain(stderr, 2, "name the task: incentru tasks offer <own:id>")
+		}
+		o := &nodeOps{directory: directory, locksFile: *l.locksFile, getenv: getenv, log: quietLog()}
+		return o.printOffer(stdout, stderr, hide, out, func(texts map[string]string) (client.Offer, error) {
+			return o.offerTask(ctx, strings.TrimPrefix(positional[0], tasks.PrefixOwn), texts)
+		})
 	}
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	// The first passwords a task makes are shown on a terminal only, never into a pipe or a file:
@@ -263,7 +282,7 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 		if !ok {
 			return 2
 		}
-		return tasksFile(e, id, stdout, stderr)
+		return tasksFile(ctx, e, id, stdout, stderr)
 	case "run":
 		id, ok := need("task")
 		if !ok {
@@ -1101,8 +1120,11 @@ func printJSON(stdout, stderr io.Writer, v any) int {
 }
 
 // tasksFile prints the file of a ready-made task or of a person's own.
-func tasksFile(e *tasks.Engine, id string, stdout, stderr io.Writer) int {
+func tasksFile(ctx context.Context, e *tasks.Engine, id string, stdout, stderr io.Writer) int {
 	if own, ok := strings.CutPrefix(id, tasks.PrefixOwn); ok {
+		if _, err := e.Def(ctx, id); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
 		f, err := e.Own().Get(own)
 		if err != nil {
 			return complain(stderr, 1, "%v", err)
@@ -1111,11 +1133,12 @@ func tasksFile(e *tasks.Engine, id string, stdout, stderr io.Writer) int {
 			return complain(stderr, 1, "%s: %s", id, f.Problem)
 		}
 		f.Task.ID = ""
-		raw, err := json.MarshalIndent(f.Task, "", "  ")
-		if err != nil {
+		enc := json.NewEncoder(stdout)
+		enc.SetEscapeHTML(false)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(f.Task); err != nil {
 			return complain(stderr, 1, "%v", err)
 		}
-		fmt.Fprintln(stdout, string(raw))
 		return 0
 	}
 	key := strings.TrimPrefix(id, tasks.PrefixRecipe)

@@ -126,6 +126,22 @@ func TestAStepForEverySystemNamesNoHiddenOne(t *testing.T) {
 	}
 }
 
+func TestAReportHasEverySectionOfASystem(t *testing.T) {
+	e := reportEngine(t, nil)
+	all, _ := e.cfg.Conns()
+	m := *all[0].Module()
+	second := m.Tasks[slices.IndexFunc(m.Tasks, func(t contract.Task) bool { return t.Recipe == contract.RecipeReport })]
+	second.Key, second.Title, second.Family = "site_section", "The site", "website"
+	m.Tasks = append(slices.Clone(m.Tasks), second)
+	all[0].C = fakeConn{&m}
+	e.cfg.Conns = func() ([]Conn, error) { return all, nil }
+	for id, want := range map[string]int{"recipe:report": 3, "recipe:helpdesk_report": 1, "recipe:website_report": 1} {
+		if d, err := e.Def(t.Context(), id); err != nil || len(d.Parts) != want {
+			t.Errorf("%s: %d sections, %v", id, len(d.Parts), err)
+		}
+	}
+}
+
 func TestAReadyMadeFileWithTwoSteps(t *testing.T) {
 	env, err := secrets.NewEnvelope(secrets.NewOrgKey())
 	if err != nil {

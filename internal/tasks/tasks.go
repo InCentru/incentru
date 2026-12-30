@@ -173,7 +173,8 @@ type Def struct {
 	Title       string
 	Description string
 	Family      string
-	// Recipe is set on a ready-made task that runs one word on every system with it; Joins on a module task that joins one.
+	// Recipe is set on a ready-made task that runs one word on every system with it; Joins on a module
+	// task that joins one.
 	Recipe bool
 	Joins  string
 	Inputs []contract.TaskInput
@@ -280,8 +281,8 @@ func (e *Engine) Kinds(ctx context.Context) func(conn string) (index.Kinds, bool
 	}
 }
 
-// List returns each ready-made task that at least one connection has a part of, then the jobs several connections
-// have a task for, then the other module tasks that run on several connections at once, then each
+// List returns each ready-made task that at least one connection has a part of, then the jobs several
+// connections have a task for, then the other module tasks that run on several connections at once, then each
 // module task with steps on each connection, then the tasks people made.
 func (e *Engine) List(ctx context.Context) ([]Def, error) {
 	cs, err := e.conns(ctx)

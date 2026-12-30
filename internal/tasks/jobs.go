@@ -39,11 +39,12 @@ func jobDefs(set *ready.Set, cs []Conn) []Def {
 	slices.Sort(others)
 	var out []Def
 	for _, w := range append(words, others...) {
-		if set.Covers(w) {
-			continue
-		}
 		d := wordDef(set.Words, w, nil, cs)
-		if len(d.Parts) < 2 {
+		kinds := make([]string, len(d.Parts))
+		for i, p := range d.Parts {
+			kinds[i] = contract.SectionFamily(p.Task, p.Conn.Module())
+		}
+		if len(d.Parts) < 2 || set.Covers(w, kinds) {
 			continue
 		}
 		d.ID, d.Every, d.Job, d.Word = PrefixJob+w, true, d.Word, nil

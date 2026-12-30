@@ -315,6 +315,13 @@ by the name its integration gives it, whether it changes something, every value 
 everything it asks for. You choose which of your systems it runs on. Opening a file runs nothing and
 installs nothing. If you don't have a system it needs, it says which one.
 
+**Offer it to everybody**, beside it, makes the same kind of file for the
+[public repository of integrations](https://github.com/InCentru/integrations). It shows all that would leave this
+computer, looks harder for details, and lets you word each text again. Then it opens GitHub with the file filled in, or saves it.
+incentru sends nothing itself. A task that uses an [action you added](integrations.md#add-an-action-it-lacks) can't be
+offered before that action. [Share what you built](guides/share-what-you-built.md) goes through it, and
+`incentru tasks offer <own:id>` does it in a terminal.
+
 ### Tasks in files
 
 The app keeps your tasks in the `tasks` folder of the state directory, one `.json` file each. On a server you
@@ -415,7 +422,8 @@ this word in each of your systems:
 - `help` of an input: a line under the question, at most 200 characters.
 - `when`: up to 4 routines the task suggests. Each has a `key`, a `name`, an optional `description`, what starts it (`on`, and `if`, as in
   [a routine's file](routines.md#routines-in-files)), what it asks when it is turned on (`asks`), what it gives the task (`input`, each an
-  expression), and what it does after it (`then`: `tell`, `list` or `result`). None of them runs until you turn it on.
+  expression), and what it does after it (`then`: `tell`, `list` or `result`). None of them runs by itself: those of the ready-made tasks
+  are the [ready-made routines](routines.md), which you turn on, and the app shows those of any other file when you open it.
 
 "Someone is joining", "Who is an administrator?" and "A report for each client" do what a file cannot say, so they cannot be a step
 with `every`.

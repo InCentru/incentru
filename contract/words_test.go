@@ -48,6 +48,25 @@ func TestATaskSaysWhatItIsForWithAnyWord(t *testing.T) {
 	}
 }
 
+func TestASystemHasOneTaskForAWord(t *testing.T) {
+	const step = `"steps":[{"key":"s","title":"S","action":"find"}]`
+	const named = `{"key":"a","title":"t","for":["report"],"inputs":[{"key":"period","label":"P","type":"period"}],` + step + `}`
+	const joins = `{"key":"b","title":"t","recipe":"report",` + step + `}`
+	for tasks, ok := range map[string]bool{
+		named + "," + joins: false,
+		joins + "," + named: false,
+		joins + "," + strings.Replace(joins, `"key":"b"`, `"key":"c"`, 1): true,
+	} {
+		_, err := Parse([]byte(`{"key":"x","language":28,` + taskActions + `,"tasks":[` + tasks + `]}`))
+		if ok && err != nil || !ok && (err == nil || !strings.Contains(err.Error(), "one task for a word")) {
+			t.Errorf("%s: %v", tasks, err)
+		}
+	}
+	if got := JobOf(Task{Key: "off", For: []string{"book_room", JobTurnOff}}); got != JobTurnOff {
+		t.Errorf("the job of a task that names it with for: %q", got)
+	}
+}
+
 func TestAnOpenFamilyTopicOrLikeNeedsLanguage28(t *testing.T) {
 	const step = `"steps":[{"key":"s","title":"S","action":"enable"}]`
 	for what, parts := range map[string]string{

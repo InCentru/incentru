@@ -22,8 +22,8 @@ func TestGuidesRouteListsGuidesThatExist(t *testing.T) {
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &got) != nil {
 		t.Fatalf("guides: %d %s", w.Code, w.Body.String())
 	}
-	if len(got) != 8 {
-		t.Fatalf("got %d guides, want 8", len(got))
+	if len(got) != 9 {
+		t.Fatalf("got %d guides, want 9", len(got))
 	}
 	for _, g := range got {
 		if g.Key == "" || g.Title == "" || g.Summary == "" || !strings.HasPrefix(g.URL, guideBase) {

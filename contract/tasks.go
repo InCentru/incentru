@@ -382,17 +382,15 @@ func checkTasks(m Module) error {
 	if len(m.Tasks) > MaxTasks {
 		return fmt.Errorf("the module has %d tasks, and at most %d are allowed", len(m.Tasks), MaxTasks)
 	}
-	seen, does := map[string]bool{}, map[string]string{}
+	// does is the task for each word, and only the words that a task has in its for.
+	seen, does, only := map[string]bool{}, map[string]string{}, map[string]bool{}
 	for i, t := range m.Tasks {
-		for _, w := range t.For {
-			if by, ok := does[w]; ok {
+		for _, w := range WordsOf(t) {
+			named := slices.Contains(t.For, w)
+			if by, ok := does[w]; ok && by != t.Key && (named || only[w]) {
 				return fmt.Errorf("tasks %q and %q are both for %q: a system has one task for a word", by, t.Key, w)
 			}
-		}
-		for _, w := range WordsOf(t) {
-			if does[w] == "" || slices.Contains(t.For, w) {
-				does[w] = t.Key
-			}
+			does[w], only[w] = t.Key, named
 		}
 		switch {
 		case t.Key == "":

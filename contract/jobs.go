@@ -70,6 +70,9 @@ func JobOf(t Task) string {
 	if t.Job != "" {
 		return t.Job
 	}
+	if i := slices.IndexFunc(t.For, isJob); i >= 0 {
+		return t.For[i]
+	}
 	job := knownJobs[t.Key]
 	if job == "" || len(t.Steps) == 0 || t.Recipe != "" {
 		return ""

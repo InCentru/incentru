@@ -72,7 +72,7 @@ func textKeys(t *testing.T) map[string]string {
 			keys[unquote(t, m[2])] = name
 		}
 	}
-	for _, dir := range []string{"../../cmd/incentru", ".", "../health", "../advice", "../masking", "../aitools", "../agent", "../preview", "../connector", "../tasks", "../routines", "../extras", "../mcp", "../checkup", "../when", "../signin", "../recognise", "../mailfind", "../scripts"} {
+	for _, dir := range []string{"../../cmd/incentru", ".", "../health", "../advice", "../masking", "../aitools", "../agent", "../preview", "../connector", "../tasks", "../offers", "../routines", "../extras", "../mcp", "../checkup", "../when", "../signin", "../recognise", "../mailfind", "../scripts"} {
 		files, _ := filepath.Glob(filepath.Join(dir, "*.go"))
 		for _, f := range files {
 			if strings.HasSuffix(f, "_test.go") {

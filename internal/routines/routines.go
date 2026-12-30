@@ -768,7 +768,7 @@ func Check(r contract.Routine) error {
 func isReport(id string) bool {
 	key, ok := strings.CutPrefix(id, tasks.PrefixRecipe)
 	set := ready.Bundled()
-	return ok && contract.IsWord(key) && !contract.BuiltIn(key) && (set.Task(key) == nil || set.IsReport(key))
+	return ok && key != "" && !contract.BuiltIn(key) && (set.Task(key) == nil || set.IsReport(key))
 }
 
 func checkResult(before []contract.Do, d contract.DoResult) error {

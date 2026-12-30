@@ -12,7 +12,7 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   [Session records](docs/client.md#session-records).
 - **A task can run on every system that can do the job.** In a task's file, a step with `every` and a word, such as `announcement`,
   runs in each of your systems that has a task for it, also in one you connect later. The file can also explain a question
-  (`help`) and suggest routines (`when`), which stay off until you turn them on. See
+  (`help`) and suggest routines (`when`), which the app shows when you open the file. None of them runs by itself. See
   [Every system that can](docs/tasks.md#every-system-that-can).
 - **See the file of a ready-made task.** `incentru tasks file recipe:announcement` prints it, to read or to start your own task from.
   It prints the files of your own tasks too.
@@ -20,11 +20,19 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   are shown as one, and a watch can have a topic of its own. See [Words](docs/connector-contract.md#words).
 - **"When someone leaves" prepares the task again.** The routine noticed the person but did not find their accounts, so nothing
   waited for your OK.
-- **"Big orders to Slack" is now called "Post big orders to a channel"**, because it posts to any messaging connection. One you turned
-  on keeps its name.
+- **"Big orders to Slack" is now called "Post big orders to a channel"**, because it posts to any messaging connection. The app
+  shows one you turned on by its new name too, unless you had renamed it, and shows what you filled in on its page.
 - **A step that runs "Someone changes team" refuses the person as their own colleague**, as the task itself does.
+- **Offer an action or a task to everybody.** "Offer it to everybody", on an action you added or a task you made, shows all that
+  would leave your computer, with names, addresses and other details already taken out. Then it opens GitHub with the change
+  filled in, or saves a file. incentru sends nothing itself. An action comes with a test made from what a run looked like, with
+  invented values. See [Share what you built](docs/guides/share-what-you-built.md).
+- **A task with a table as its result can be saved to a file.** Saving it failed before.
+- **A result with tables under it no longer says "Nothing found."** above them, such as the people a directory search found.
 - **A block inside a block can go through a list made from a table.** Each thing of the outer block failed its check with "The task
   changed since it was planned."
+- **In Romanian, a step that goes through a list is no longer named in English** in the line that says how much it changes, such as on
+  **Waiting for you** and in the email with a routine's result.
 - **An organisation can collect the records of AI sessions, and the people it covers always see it.** It is off until an administrator
   signs a setting for some groups that says why, who can look and for how long. The app then says so on every page, and the AI tool is
   asked to say it before anything else. The records leave encrypted for the organisation, with placeholders instead of names, and

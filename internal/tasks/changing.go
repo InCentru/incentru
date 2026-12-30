@@ -109,8 +109,8 @@ func compareTeams(inputs []contract.TaskInput, bound map[string]any, snap *index
 	return nil
 }
 
-// teamSteps, in a task that moves someone to another team, skips the steps with no group to change, and tells, on each group the person leaves,
-// when nobody else is in it.
+// teamSteps, in a task that moves someone to another team, skips the steps with no group to change, and
+// tells, on each group the person leaves, when nobody else is in it.
 func (s *System) teamSteps(d Def, snap *index.Snapshot) {
 	who, _, ok := contract.Like(d.Inputs)
 	if !ok || s.LeftOut != nil || s.Off {

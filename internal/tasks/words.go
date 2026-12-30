@@ -34,25 +34,32 @@ func (e *Engine) ready() *ready.Set {
 // Ready is the set of ready-made tasks the engine runs.
 func (e *Engine) Ready() *ready.Set { return e.ready() }
 
-// taskOf is the module's task for the word, or nil. A second task that does the same job in a system
-// stays a task of its own.
-func taskOf(m *contract.Module, word string, w *contract.Word) (t *contract.Task, from map[string]string) {
+// partsOf are the parts of the word that c has: each task that joins the recipe with that key, or else
+// the first task for the word. A second task that does the same job in a system stays a task of its own.
+func partsOf(c Conn, word string, w *contract.Word) []Part {
+	m := c.Module()
 	if m == nil {
-		return nil, nil
+		return nil
 	}
-	for i := range m.Tasks {
-		t := &m.Tasks[i]
-		if len(t.Steps) == 0 || !slices.Contains(contract.WordsOf(*t), word) {
+	var out []Part
+	for _, t := range m.Tasks {
+		if len(t.Steps) == 0 || !slices.Contains(contract.WordsOf(t), word) || len(out) > 0 && t.Recipe != word {
 			continue
 		}
-		if w == nil {
-			return t, nil
+		part := Part{Conn: c, Task: t}
+		if w != nil {
+			from, ok := w.From(t)
+			if !ok {
+				continue
+			}
+			part.From = from
 		}
-		if from, ok := w.From(*t); ok {
-			return t, from
+		if t.Recipe != word {
+			part.Inputs = withActionDefaults(t.Inputs, []Part{part})
 		}
+		out = append(out, part)
 	}
-	return nil, nil
+	return out
 }
 
 // wordDef is the word on the connections cs, as one task: a part for each that has a task for it. work,
@@ -62,16 +69,11 @@ func wordDef(words contract.Words, word string, work []string, cs []Conn) Def {
 	w := words.Task(word)
 	d := Def{ID: WordID(word, work), Title: word}
 	for _, c := range cs {
-		m := c.Module()
-		t, from := taskOf(m, word, w)
-		if t == nil || len(work) > 0 && !slices.Contains(work, contract.SectionFamily(*t, m)) {
-			continue
+		for _, p := range partsOf(c, word, w) {
+			if len(work) == 0 || slices.Contains(work, contract.SectionFamily(p.Task, c.Module())) {
+				d.Parts = append(d.Parts, p)
+			}
 		}
-		part := Part{Conn: c, Task: *t, From: from}
-		if t.Recipe != word {
-			part.Inputs = withActionDefaults(t.Inputs, []Part{part})
-		}
-		d.Parts = append(d.Parts, part)
 	}
 	if w == nil {
 		return d.undescribed()
