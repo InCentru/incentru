@@ -66,6 +66,11 @@ func (sc scope) gave(key string) (both, error) {
 	if src == nil {
 		return both{}, whyNot(i18n.F("The task changed since it was planned."))
 	}
+	return sc.gaveOf(src)
+}
+
+// gaveOf is gave for a step's own system. In a block of one action the step has the block's key.
+func (sc scope) gaveOf(src *System) (both, error) {
 	if src.Each != nil {
 		return sc.blockGave(src)
 	}
@@ -868,7 +873,7 @@ func (s *System) judge(e *Engine, sc scope, now time.Time) (later bool) {
 			return false
 		}
 		if f, ok := s.Facts[conditionKey(i)]; ok && unknownAt(c.Where(), x.real, rest) {
-			s.LeftOut, s.unmet = note(i18n.F("%s is not known.", f.Label)), true
+			s.LeftOut, s.unmet, s.Unsure = note(i18n.F("%s is not known.", f.Label)), true, true
 			return false
 		}
 		list := bothAt(x, rest)

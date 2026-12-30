@@ -445,7 +445,10 @@ This one reads a spreadsheet of groups, makes those that are missing and sets th
   `"only": "changed"`. An `each` step that only reads goes through everything for it, also with `--first` or `--only`.
   Such a task also stops when a `filter` or the `where` of an `each` left something out of that list because a
   [fact](#everyday-facts-of-an-account) is not known, or when a comparison set rows apart. To go on without those, leave
-  them out with a condition on another field.
+  them out with a condition on another field. The same holds for a list from inside an `each` step, as in
+  `{"step": "groups", "list": "steps.active.items"}`: the task stops when that happened for any of the things, and also
+  when the step that gives the list failed, did not run or was left out for an unknown fact for one of them. A step that
+  a known fact leaves out stops nothing.
 - **`from` takes exactly one value**, unless it says `"take": "first"` or `"all"`. When a search finds two people, that
   thing can't be done, and neither of them is changed.
 
@@ -517,7 +520,9 @@ list twice, one that can't be read, and the row of the other list that goes with
   second is not. An empty second list only gives a warning. It also stops when a list comes from an `each` step that
   goes through only some of its things in this run, such as with `"only": "changed"`.
 - When rows of one list have nothing to compare by, nothing that seems to be missing from that list is turned off or removed:
-  it could be one of them. Correct them, or leave them out with a `filter` before the comparison.
+  it could be one of them. Correct them, or leave them out with a `filter` before the comparison. The same holds when an
+  earlier step was not sure of a row, also inside an `each` step, or when the step that gives the list did not work for one
+  of the things.
 - A task that turns off or removes what a comparison found needs a [`stop_if`](#stop-when-too-much-would-change) for that, also
   when it runs only once. So does one that changes what is in one list only. For a list inside a list, use `more_than`.
 

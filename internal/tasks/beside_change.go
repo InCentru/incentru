@@ -502,7 +502,7 @@ func (k *besideKeeper) blocks(p *Plan, of besideEntry) error {
 				return err
 			}
 			item := t.Thing.both()
-			t.Plan.adopt(&q, sc, s.Stage, item)
+			t.Plan.adopt(&q, sc, s, item)
 			x := besideEntry{Name: line.Name, Stage: s.Stage}
 			if x.Name == "" {
 				x.Name = strconv.Itoa(line.N)

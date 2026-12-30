@@ -368,8 +368,14 @@ func (s *System) lookUp(sc scope, items rowSet, put func(rowOf) error) error {
 	if err != nil {
 		return err
 	}
-	if n := sc.missingFrom(l.In.Step, l.In.List); n > 0 && sc.p.changing {
-		return whyNot(i18n.F("%s did not give everything: a step was not sure of %s. What it left out would seem to be missing here. Fix it, or leave it out with a filter before that step.", sc.listName(l.In.Step, l.In.Table), i18n.P(n, "%d row", "%d rows")))
+	if sc.p.changing {
+		gone, err := sc.wholeFor(l.In.Step, l.In.Table, l.In.List)
+		if err != nil {
+			return err
+		}
+		if why := gone.lookMsg(sc.listName(l.In.Step, l.In.Table)); why != nil {
+			return whyNot(*why)
+		}
 	}
 	if in.Len() == 0 && items.Len() > 0 && sc.p.changing && sc.p.in == nil {
 		// An empty answer is more often a broken one, and here it would make everything look gone.
@@ -428,6 +434,19 @@ func (s *System) lookUp(sc scope, items rowSet, put func(rowOf) error) error {
 				return err
 			}
 		}
+	}
+	return nil
+}
+
+// lookMsg says why nothing can be looked up in the list with the name, or nil.
+func (l lost) lookMsg(name i18n.Msg) *i18n.Msg {
+	switch rows, things := l.count(); {
+	case rows > 0:
+		return note(i18n.F("%s did not give everything: a step was not sure of %s. What it left out would seem to be missing here. Fix it, or leave it out with a filter before that step.", name, i18n.P(rows, "%d row", "%d rows")))
+	case things > 0:
+		return note(i18n.F("%s did not give everything: %s in it could not be worked out. What is in them would seem to be missing here.", name, i18n.P(things, "%d thing", "%d things")))
+	case l.left != nil:
+		return note(i18n.F("%s did not give everything, because %s was left out: %s What it gives would seem to be missing here.", name, i18n.M(l.left.title), l.left.why))
 	}
 	return nil
 }

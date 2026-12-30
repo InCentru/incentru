@@ -13,6 +13,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **A `lookup` no longer takes things for missing when a fact about them is not known.** A `filter` leaves out an account when, for
   example, the directory doesn't say if it is turned off. A `lookup` in that list could then miss it, and a later step could remove it.
   A task that changes something now stops there and says how many were left out.
+- **A `lookup` or a comparison also sees what is missing inside an `each` step.** In a list such as `steps.active.items` they took
+  a thing for missing when a fact about it was not known, or when a step failed for one of the things, and a later step could
+  remove it. Now nothing is removed, and the task says why.
+- **A list read inside an `each` step is read to its end** when a later step goes through it, looks something up in it or compares it.
+  Only its first page was read.
+- **What an `each` step with one action gave can be used by later steps**, as in `steps.find.found`. That list was always empty.
 - **The first start ends with an answer.** What you choose looks right away and shows what it found beside Tasks. When nothing
   needs you, it says what it looked at and how much. **Finish setup** goes on with the systems you connected, and the first
   tasks offered are those that work with them.

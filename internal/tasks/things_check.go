@@ -230,7 +230,7 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 				line.Row = row.n
 			}
 			if t == nil {
-				t = p.inner(sc, st.Key, row.both)
+				t = p.inner(sc, s, row.both)
 			}
 			sums[i] = sumOf(line.State, t.Binding())
 			saveErr := packs.save(&Run{ID: newID(), Plan: t, State: RunPlanned, Block: s.Things.ID, Row: i + 1, Thing: keepPair(row.both)}, line.todo())
@@ -354,7 +354,7 @@ func (e *Engine) planThing(ctx context.Context, c *clock, p *Plan, d Def, st Sta
 			return nil, errStopped
 		}
 		pc := &pace{clock: c, plans: true, before: try - 1}
-		t := p.inner(sc, st.Key, row)
+		t := p.inner(sc, s, row)
 		if s.Things != nil {
 			t.in.folder = s.Things.ID
 		}
