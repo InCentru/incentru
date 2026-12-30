@@ -99,6 +99,9 @@ Updating from 0.4.4 keeps everything you set up. Four things work differently:
 - **Try a task beside the script it replaces.** `incentru tasks beside` shows whether the two do the same, before the task takes
   over. It only reads. In the app it is **Try it beside the script**, on the page of a task that was made from a script.
   - Give it the file the script wrote, or let it look before and after the script runs.
+  - **Compare every night** reads before and after a scheduled script while the computer and incentru are on. Set the
+    start time and duration in the app or with `incentru tasks beside nightly <task> --at 01:00 --minutes 20`.
+    Missed nights and uncertain results leave the count of agreements in a row alone.
   - It lists what is the same, different, only the script's and only the task's, and says what the differences have in
     common, such as "The script cuts at 20 letters."
   - Your AI tool can read the differences, with a placeholder for every value, and correct the task.

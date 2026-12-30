@@ -256,7 +256,14 @@ func (o *nodeOps) DeleteOwnTask(ctx context.Context, id string) error {
 			}
 		}
 	}
-	return ownTaskProblem(ctx, e.DeleteOwn(ctx, id))
+	if err := e.DeleteOwn(ctx, id); err != nil {
+		return ownTaskProblem(ctx, err)
+	}
+	// One that somebody else set goes when it is next due, as its task is gone.
+	if err := re.SetBesideNight(ctx, tasks.PrefixOwn+id, nil); err != nil && !errors.Is(err, routines.ErrNotFound) {
+		return err
+	}
+	return nil
 }
 
 func (o *nodeOps) OwnTaskFromRuns(ctx context.Context, runs []string) (client.OwnTask, error) {
