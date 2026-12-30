@@ -410,6 +410,11 @@ export function pages(at) {
       await p.locator("dd .hole").last().click();
       await p.waitForTimeout(1500);
     }],
+    ["own-task-offer", at["own-task-steps"], async (p) => {
+      await p.locator("main button", { hasText: /Offer it to everybody|Oferă tuturor/ }).click();
+      await p.locator("#offer").waitFor();
+      await p.waitForTimeout(900);
+    }],
     ["own-task-source", at["own-task-source"], async (p) => {
       await p.locator('main .es button').filter({ hasText: /People/ }).first().click();
       await p.locator("main button", { hasText: /Choose where it is read|Alege de unde se citește/ }).first().click();

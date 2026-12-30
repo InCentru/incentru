@@ -10,6 +10,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   and stay on your computer for a year. "Keep the real details of AI sessions for" now sets only how long the details are kept;
   **In detail** shows them. The activity log and its export name the session of each entry. See
   [Session records](docs/client.md#session-records).
+- **Offer an action or a task to everybody.** "Offer it to everybody", on an action you added or a task you made, shows all that
+  would leave your computer, with names, addresses and other details already taken out. Then it opens GitHub with the change
+  filled in, or saves a file. incentru sends nothing itself. An action comes with a test made from what a run looked like, with
+  invented values. See [Share what you built](docs/guides/share-what-you-built.md).
+- **A task with a table as its result can be saved to a file.** Saving it failed before.
 - **A result with tables under it no longer says "Nothing found."** above them, such as the people a directory search found.
 - **A block inside a block can go through a list made from a table.** Each thing of the outer block failed its check with "The task
   changed since it was planned."
@@ -17,6 +22,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   as a whole, for one outcome or for one row: undo deletes the entries it made and puts the old values back on the others. When
   an entry has changed since, incentru leaves it alone and names the fields that differ. Passwords can't be put back. See
   [Conditions, formulas and several steps for each thing](docs/tasks.md#conditions-formulas-and-several-steps-for-each-thing).
+- **In Romanian, a step that goes through a list is no longer named in English** in the line that says how much it changes, such as on
+  **Waiting for you** and in the email with a routine's result.
 - **An organisation can collect the records of AI sessions, and the people it covers always see it.** It is off until an administrator
   signs a setting for some groups that says why, who can look and for how long. The app then says so on every page, and the AI tool is
   asked to say it before anything else. The records leave encrypted for the organisation, with placeholders instead of names, and

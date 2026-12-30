@@ -307,7 +307,7 @@ func FuzzFromForm(f *testing.F) {
 }
 
 func TestDraftApplyKeepsTheOthers(t *testing.T) {
-	reg, _ := connector.Builtin().WithActions(map[string]map[string]*contract.Action{"http": reopen(t)})
+	reg, _ := connector.Builtin().WithActions(map[string]map[string]*contract.Action{"http": reopen(t)}, nil)
 	c, _ := reg.Get("http")
 	key, raw, problems := FromForm(connector.ModuleOf(c), Others(connector.ModuleOf(c)), nil, changeForm())
 	if len(problems) > 0 {
