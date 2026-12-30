@@ -20,6 +20,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   counted as read. It now gets them all, up to 200 at a time, also on a connection you already have.
 - **A block inside a block can go through a list made from a table.** Each thing of the outer block failed its check with "The task
   changed since it was planned."
+- **In Romanian, a step that goes through a list is no longer named in English** in the line that says how much it changes, such as on
+  **Waiting for you** and in the email with a routine's result.
 - **An organisation can collect the records of AI sessions, and the people it covers always see it.** It is off until an administrator
   signs a setting for some groups that says why, who can look and for how long. The app then says so on every page, and the AI tool is
   asked to say it before anything else. The records leave encrypted for the organisation, with placeholders instead of names, and
