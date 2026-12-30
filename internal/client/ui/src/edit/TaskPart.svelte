@@ -3,7 +3,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
-  import { amount, isShare, OF, rule, type Kind } from "../lib/brake";
+  import { amount, isShare, MOST, OF, rule, ruleWords, type Kind } from "../lib/brake";
   import { isBlock, sources, spot, walk } from "../lib/edit";
   import type { Editing } from "../lib/editing.svelte";
   import { t } from "../lib/i18n";
@@ -17,6 +17,9 @@
 
   const stops = $derived(e.task.stop_if || []);
   const setStops = (all: StopRule[], what?: string) => e.change((task) => (task.stop_if = all), what);
+  // A limit applies to the whole task, even when several outcomes need it.
+  const problems = $derived(e.problems.filter((p) => p.part === "stop" || p.part?.startsWith("stop_if")));
+  const suggested = $derived([...new Map(problems.flatMap((p) => p.stops || []).map((r) => [r.of, r])).values()]);
   const number = (v: string) => (v.trim() === "" ? undefined : Number(v));
 
   const columns = $derived(e.task.result?.columns || []);
@@ -59,11 +62,14 @@
       <Button kind="quiet" size="small" label={t("Remove this rule")} onclick={() => setStops(stops.filter((_, k) => k !== i))}>{t("Remove")}</Button>
     </div>
   {/each}
-  {#each e.problems.filter((p) => !p.step && (p.part === "stop" || p.part?.startsWith("stop_if"))) as p, i (i)}
-    <p class="problem"><Dot state="warn" />{p.says}</p>
-    {#if p.stops?.length}<div><Button size="small" onclick={() => setStops([...stops, ...p.stops!])}>{t("Use the suggested limit")}</Button></div>{/if}
+  {#each new Set(problems.map((p) => p.says)) as text (text)}
+    <p class="problem"><Dot state="warn" />{text}</p>
   {/each}
-  {#if stops.length < 8}<div><Button size="small" onclick={() => setStops([...stops, rule(undefined, false)])}>{t("Add a rule")}</Button></div>{/if}
+  {#if suggested.length}
+    <p>{suggested.map(ruleWords).join(", ")}</p>
+    <div><Button size="small" disabled={!e.checked || stops.length + suggested.length > MOST} onclick={() => setStops([...stops, ...suggested])}>{t("Use the suggested limit")}</Button></div>
+  {/if}
+  {#if stops.length < MOST}<div><Button size="small" onclick={() => setStops([...stops, rule(undefined, false)])}>{t("Add a rule")}</Button></div>{/if}
 {:else if part === "result"}
   <p class="quiet">{t("Once the task ran, a table shows one row for each thing it went through, with these columns.")}</p>
   {#each columns as c, n (n)}
