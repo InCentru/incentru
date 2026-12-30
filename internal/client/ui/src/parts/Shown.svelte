@@ -26,6 +26,7 @@
 
 <div class="shown">
   {#if named && !(compact && shown.columns?.[0] === shown.label)}<h3>{shown.label}</h3>{/if}
+  {#each shown.says || [] as line, i (i)}<p class="value">{line}</p>{/each}
   {#if shown.columns?.length}
     {#if compact && !fields && shown.rows?.length === 1 && !shown.more && !shown.cut}
       {@const row = shown.rows[0]}
@@ -54,7 +55,7 @@
     {/if}
     {#if shown.cut && shown.rows?.length}<p class="quiet">{tn(shown.rows.length, "Showing the first {n}.", "Showing the first {n}.")}</p>
     {:else if shown.more}<p class="quiet">{tn(shown.more, "And {n} more.", "And {n} more.")}</p>{/if}
-  {:else if shown.value || !shown.parts?.length}
+  {:else if shown.value || (!shown.parts?.length && !shown.says?.length)}
     <p class="value">{shown.value ? local(shown.value) : t("Nothing found.")}</p>
   {/if}
   {#each shown.parts || [] as part, i (i)}<Shown shown={part} {compact} />{/each}

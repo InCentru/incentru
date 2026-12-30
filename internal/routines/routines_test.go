@@ -654,3 +654,19 @@ func TestARoutineRunsATaskAPersonMadeAfterAsking(t *testing.T) {
 		t.Fatalf("changes: %v", got)
 	}
 }
+
+func TestReportSentencesAreMaskedWithTheTable(t *testing.T) {
+	e := Engine{cfg: Config{Mask: func(v any) any {
+		data, _ := json.Marshal(v)
+		var masked any
+		if err := json.Unmarshal([]byte(strings.ReplaceAll(string(data), "Mei Chen", "[name 1]")), &masked); err != nil {
+			t.Fatal(err)
+		}
+		return masked
+	}}}
+	sh := &tasks.Shown{Says: []string{"Mei Chen replied."}, Rows: [][]string{{"Mei Chen"}}}
+	got := e.maskReport([]*tasks.Shown{sh})[0]
+	if !slices.Equal(got.Says, []string{"[name 1] replied."}) || len(got.Rows) != 1 || got.Rows[0][0] != "[name 1]" {
+		t.Fatalf("masked report: %+v", got)
+	}
+}

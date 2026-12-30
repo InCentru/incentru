@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A look can answer in plain sentences.** When an integration supplies them, they appear above the results.
+  First start waits a second before offering a hint about an unfinished address. A used link shows the command
+  to get another one without the backquotes.
 - **Find systems by what they do.** At first start, in Add a system and in Find or do, search for “tickets” to find
   helpdesks or “people” to find directories. Product names come first, followed by systems of the kind you asked for.
 - **A `lookup` no longer takes things for missing when a fact about them is not known.** A `filter` leaves out an account when, for

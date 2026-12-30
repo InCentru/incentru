@@ -337,6 +337,7 @@ type Item struct {
 
 // Shown is what a step that reads shows: one value, or a table.
 type Shown struct {
+	Says    []string   `json:"says,omitempty"`
 	Label   string     `json:"label"`
 	Value   string     `json:"value,omitempty"`
 	Columns []string   `json:"columns,omitempty"`
@@ -1402,6 +1403,10 @@ func shown(ctx context.Context, cs contract.Step, s *System, results map[string]
 				order = a.OutputOrder
 			}
 			sh := autoShow(s.Spec.Title, it.Out, order)
+			sh.Says = sentences(a, it.Out)
+			if out, ok := it.Out.(map[string]any); ok && len(out) == 1 && out["says"] != nil && len(sh.Says) > 0 {
+				sh.Columns, sh.Rows = nil, nil
+			}
 			tables := sh.Parts
 			if len(tables) == 0 {
 				tables = []*Shown{sh}
@@ -1415,7 +1420,8 @@ func shown(ctx context.Context, cs contract.Step, s *System, results map[string]
 		return nil
 	}
 	vars := s.vars(results, map[string]any{"out": it.Out, "item": it.Item})
-	sh := &Shown{Label: cs.Show.Label}
+	a := s.action(cs.Action)
+	sh := &Shown{Label: cs.Show.Label, Says: sentences(a, it.Out)}
 	if cs.Show.Value != "" {
 		v, err := connector.EvalTask(cs.Show.Value, vars)
 		if err != nil {
@@ -1445,7 +1451,7 @@ func shown(ctx context.Context, cs contract.Step, s *System, results map[string]
 		}
 		sh.Rows = append(sh.Rows, row)
 	}
-	sh.Cut = len(list) > 0 && cutList(s.action(cs.Action), it.Input, it.Out, len(list))
+	sh.Cut = len(list) > 0 && cutList(a, it.Input, it.Out, len(list))
 	return sh
 }
 
