@@ -127,7 +127,12 @@ var (
 	idRE     = regexp.MustCompile(`(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|\b[0-9]{5,}\b`)
 	markRE   = regexp.MustCompile(`\[(?:email|phone|name|group|id|value|text|address|secret|folder)(?: \d+)?(?: part \d+)?\]`)
 	dayRE    = regexp.MustCompile(`^\([0-9]{4}-[0-9]{2}-[0-9]{2}$`)
-	wordRE   = regexp.MustCompile(`[\p{L}\p{M}0-9]+`)
+	// fieldRE is a field as forms and queries name it, with a character before and after it:
+	// users[0][name], or [value]= where the name before it is worked out.
+	fieldRE = regexp.MustCompile(`^(?:[\]\w]\[[a-z]+\]|.?\[[a-z]+\][=&\[])`)
+	yearRE  = regexp.MustCompile(`^(?:19|20)[0-9]{2}/[0-9]{1,6}$`)
+	digitRE = regexp.MustCompile(`[0-9]`)
+	wordRE  = regexp.MustCompile(`[\p{L}\p{M}0-9]+`)
 )
 
 // privateEndings end the names servers have inside a network.
@@ -155,7 +160,11 @@ func (f *Finder) find(s string, how as) []Detail {
 		out = append(out, Detail{Kind: kind, Text: s[start:end], Look: look, start: start, end: end})
 	}
 	for _, d := range markRE.FindAllStringIndex(s, -1) {
-		add(KindStandIn, d[0], d[1], false)
+		if how != asWords && fieldRE.MatchString(s[max(d[0]-1, 0):d[1]]+s[d[1]:min(d[1]+1, len(s))]) {
+			continue
+		}
+		// Alone in a value, [id] can also be what the system wants: a list of fields with one in it.
+		add(KindStandIn, d[0], d[1], how != asWords && strings.Trim(s, "'\"") == s[d[0]:d[1]])
 	}
 	if i := strings.Index(s, copies.LeftOut); i >= 0 {
 		add(KindStandIn, i, i+len(copies.LeftOut), false)
@@ -167,7 +176,7 @@ func (f *Finder) find(s string, how as) []Detail {
 		text := s[start:end]
 		switch kind {
 		case "mail":
-			if at := strings.LastIndex(text, "@"); !exampleHost(text[at+1:]) {
+			if at := strings.LastIndex(text, "@"); !exampleHost(text[at+1:]) && !strings.EqualFold(text[at+1:], "odata.bind") {
 				add(KindMail, start, end, false)
 			}
 		case "number":
@@ -177,6 +186,12 @@ func (f *Finder) find(s string, how as) []Detail {
 				if masking.ValidCNP(text) {
 					add(KindNumber, start, end, false)
 				}
+			case strings.Count(text, "(") != strings.Count(text, ")") || yearRE.MatchString(text):
+				// Two numbers with a bracket between them, or the number of a document.
+				long := !yearRE.MatchString(text) && slices.ContainsFunc(strings.FieldsFunc(text, func(r rune) bool { return r == '(' || r == ')' }), func(part string) bool {
+					return len(digitRE.FindAllString(part, -1)) >= 9
+				})
+				add(KindNumber, start, end, !long)
 			case strings.IndexFunc(text, func(r rune) bool { return r < '0' || r > '9' }) >= 0:
 				add(KindNumber, start, end, false)
 			default:
@@ -195,7 +210,11 @@ func (f *Finder) find(s string, how as) []Detail {
 		}
 	}
 	for _, d := range schemeRE.FindAllStringIndex(s, -1) {
-		if u, err := url.Parse(strings.TrimRight(s[d[0]:d[1]], ".,;:")); err != nil || u.User != nil || !f.allowed(u.Hostname()) {
+		at := strings.TrimRight(s[d[0]:d[1]], ".,;:")
+		if strings.HasSuffix(at, "//") || strings.HasSuffix(at, ":/") {
+			continue // only how an address starts, as in "it starts with https://."
+		}
+		if u, err := url.Parse(at); err != nil || u.User != nil || !f.allowed(u.Hostname()) && !f.names(u) {
 			add(KindAddress, d[0], d[1], false)
 		}
 	}
@@ -218,6 +237,16 @@ func (f *Finder) find(s string, how as) []Detail {
 	return joined(s, out)
 }
 
+// networkSchemes start the addresses of servers.
+var networkSchemes = []string{"http", "https", "ws", "wss", "ftp", "ftps", "sftp", "ssh", "smb", "ldap", "ldaps", "file", "smtp", "imap", "rdp"}
+
+// names says u is no server's address but the name of a thing of the integration, such as
+// gid://shop/Order/1.
+func (f *Finder) names(u *url.URL) bool {
+	host := strings.ToLower(u.Host)
+	return !slices.Contains(networkSchemes, strings.ToLower(u.Scheme)) && f.words[strings.ToLower(u.Scheme)] && !strings.ContainsAny(host, ".:") && f.words[host]
+}
+
 // networks marks the network addresses and the addresses of network cards in s.
 func (f *Finder) networks(s string, mark func(start, end int)) {
 	alone := func(d []int, more string) bool {
@@ -229,7 +258,7 @@ func (f *Finder) networks(s string, mark func(start, end int)) {
 		}
 	}
 	for _, d := range ip6RE.FindAllStringIndex(s, -1) {
-		if ip, err := netip.ParseAddr(s[d[0]:d[1]]); err == nil && alone(d, "0123456789abcdefABCDEF:") && !exampleIP(ip) {
+		if ip, err := netip.ParseAddr(s[d[0]:d[1]]); err == nil && alone(d, "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_:") && !exampleIP(ip) {
 			mark(d[0], d[1])
 		}
 	}

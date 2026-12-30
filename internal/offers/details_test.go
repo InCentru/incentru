@@ -45,6 +45,9 @@ func TestDetailsAreFound(t *testing.T) {
 		`It is in C:\Users\Ion`:                       KindFolder,
 		`It is in \\files\share`:                      KindFolder,
 		"Close for [name 1]":                          KindStandIn,
+		"Order postgres://db1/orders":                 KindAddress,
+		"Ask ion@odata.firma.ro":                      KindMail,
+		"Call (0722 123 456":                          KindNumber,
 		"Close for [address]":                         KindStandIn,
 		"The key is ghp_" + strings.Repeat("aB3", 12): KindSecret,
 	} {
@@ -63,18 +66,19 @@ func TestDetailsAreFound(t *testing.T) {
 func TestWhatIsNobodysStays(t *testing.T) {
 	f := deskFinder()
 	for _, text := range []string{"Close a ticket", "ada@example.org", "https://example.com/a", "See https://api.desk.dev/v2", "192.0.2.7",
-		"2026-01-15", "Version 2.4.1", "e.g. a note", "at 10:20:30", "3 of 10"} {
+		"2026-01-15", "Version 2.4.1", "e.g. a note", "at 10:20:30", "3 of 10",
+		"it starts with https://.", "KnowledgeBase::Answer", "owners@odata.bind"} {
 		if got := f.find(text, asWords); len(got) > 0 {
 			t.Errorf("%q: %+v", text, got)
 		}
 	}
 	// What the integration itself uses, or what can also be a field, only a person can tell.
-	for _, text := range []string{"Send it to support", "user.name", "notes.md"} {
+	for _, text := range []string{"Send it to support", "user.name", "notes.md", "1000 (100 a page)", "INV/2026/00012"} {
 		if got := f.find(text, asWords); len(got) != 1 || !got[0].Look {
 			t.Errorf("%q: %+v", text, got)
 		}
 	}
-	for _, expr := range []string{"r.t.body.id", "get(r.t.body, 'comment.internal', '')", "{'team.home': r.t.body.user.name}", "r.t.body.support"} {
+	for _, expr := range []string{"'users[0][name]'", "'criteria[' + input.n + '][value]'", "input.k + '[value]=' + input.v", "'[id]'", "r.t.body.id", "get(r.t.body, 'comment.internal', '')", "{'team.home': r.t.body.user.name}", "r.t.body.support"} {
 		f.code(expr, false, func(s string, how as) {
 			for _, d := range f.find(s, how) {
 				if !d.Look {
