@@ -49,7 +49,7 @@ func TestPageFilesFitTheContentSecurityPolicy(t *testing.T) {
 const (
 	// maxFirstScript is the most app.js may weigh. It is read whole before the first screen shows,
 	// so what only some pages need belongs in a part of its own: see ui/src/lib/parts.svelte.ts.
-	maxFirstScript = 216_000
+	maxFirstScript = 217_000
 	// maxPart is the most any other script may weigh. It is read when one of its pages is opened
 	// before the idle window has loaded it, on a phone over a slow line too, so a part that
 	// outgrows this is split in two.

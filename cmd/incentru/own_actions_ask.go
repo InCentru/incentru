@@ -33,6 +33,11 @@ func addActions(directory string, store *local.Store, inForce locks.Locks, log *
 				log.Warn("what an AI tool was missing could not be saved", "error", err)
 			}
 		},
+		Met: func(conn, need string) {
+			if err := missing.Met(conn, need); err != nil {
+				log.Warn("what an AI tool was missing could not be dropped", "error", err)
+			}
+		},
 		Refused: func(lock, what string) {
 			locks.NewRecorder(directory, log).Record(locks.Refusal{Lock: lock, What: what})
 		},
@@ -45,15 +50,35 @@ func (o *nodeOps) draftFor(ctx context.Context, c approval.Change, inForce locks
 	if c.Tool != mcp.ToolAddAction || c.State != approval.Pending {
 		return nil, nil
 	}
-	if enrolled(o.directory) {
-		return nil, client.Problemf(http.StatusForbidden, "Your organisation manages this computer, so actions can't be added here.")
-	}
-	if !o.manages(ctx) {
-		return nil, client.Problemf(http.StatusForbidden, "Only somebody who manages this computer can add an action.")
+	if err := o.mayAdd(ctx); err != nil {
+		return nil, err
 	}
 	var d extras.Draft
 	if err := json.Unmarshal([]byte(c.Input), &d); err != nil {
 		return nil, client.Problemf(http.StatusConflict, "This action can't be read. Decline it and ask your AI tool to send it again.")
+	}
+	if _, err := o.allowDraft(ctx, d, inForce); err != nil {
+		return nil, err
+	}
+	return &d, nil
+}
+
+// mayAdd says why the person in ctx can't add an action to this computer.
+func (o *nodeOps) mayAdd(ctx context.Context) error {
+	if enrolled(o.directory) {
+		return client.Problemf(http.StatusForbidden, "Your organisation manages this computer, so actions can't be added here.")
+	}
+	if !o.manages(ctx) {
+		return client.Problemf(http.StatusForbidden, "Only somebody who manages this computer can add an action.")
+	}
+	return nil
+}
+
+// allowDraft checks an action that is to be kept or tried against what this computer has and
+// allows now.
+func (o *nodeOps) allowDraft(ctx context.Context, d extras.Draft, inForce locks.Locks) (*contract.Action, error) {
+	if err := o.mayAdd(ctx); err != nil {
+		return nil, err
 	}
 	what := "adding the action " + contract.OwnPrefix + d.Key + " to " + d.Integration
 	refused := func(lock string) {
@@ -75,7 +100,7 @@ func (o *nodeOps) draftFor(ctx context.Context, c approval.Change, inForce locks
 		refused(locks.ReadOnly)
 		return nil, client.Problemf(http.StatusForbidden, "The owner of this computer allows only reads, and this action changes something.")
 	}
-	return &d, nil
+	return a, nil
 }
 
 // keepDraft keeps the action the person said yes to. The approval is then used up, so the AI tool
@@ -84,6 +109,14 @@ func (o *nodeOps) keepDraft(st *approval.Store, c approval.Change, d *extras.Dra
 	if err := (extras.Store{Dir: o.directory}).Save(d.Integration, d.Key, d.Action); err != nil {
 		o.log.Warn("an approved action could not be kept", "error", err)
 		return c, client.Problemf(http.StatusInternalServerError, "The action could not be saved on this computer: %s", err.Error())
+	}
+	if store, data, err := o.open(); err == nil && store.HasKey() {
+		if i := data.Find(d.Connection); i >= 0 {
+			key, _ := store.Key()
+			if err := (extras.MissingStore{Dir: o.directory, Key: key}).Met(data.Connections[i].ID, c.Why); err != nil {
+				o.log.Warn("what an AI tool was missing could not be dropped", "error", err)
+			}
+		}
 	}
 	used, err := st.Use(c.Session, c.ID)
 	if err != nil {

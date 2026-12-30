@@ -16,7 +16,9 @@
   import type { CheckUpSummary, Health, IndexView, TaskSummary } from "../lib/types";
   import { when } from "../lib/when";
   import { updatedNow, updating } from "../lib/updateall.svelte";
+  import type { OwnActions } from "../lib/ownactions";
   import ActionGroups from "../parts/ActionGroups.svelte";
+  import AddAction from "../parts/AddAction.svelte";
   import { type Offer, offers } from "../parts/suggestions";
   import Suggestions from "../parts/Suggestions.svelte";
   import Button from "../parts/Button.svelte";
@@ -46,6 +48,18 @@
   let checkedUp = $state.raw<CheckUpSummary>();
   // The system's integration in the marketplace, which says when a newer version is on offer.
   let market = $state.raw<IntegrationEntry>();
+  // The actions added to its integration, and what a new one starts from.
+  let own = $state.raw<OwnActions>();
+
+  const readOwn = (who: string) =>
+    get<OwnActions>(`/api/own-actions?system=${encodeURIComponent(who)}`).then((o) => { if (who === name) own = o; }, () => {});
+  /** The tasks and actions change with the added ones. */
+  function ownChanged() {
+    const who = name;
+    readOwn(who);
+    ask("actions", "/api/actions").catch(() => {});
+    get<TaskSummary[] | null>(`/api/tasks?system=${encodeURIComponent(who)}`).then((k) => { if (who === name) tasks = todo(k || []); }, () => {});
+  }
 
   async function load(who: string) {
     error = "";
@@ -72,6 +86,7 @@
     get<TaskSummary[] | null>(`/api/tasks?system=${encodeURIComponent(who)}`).then((k) => (tasks = todo(k || [])), () => (tasks = []));
     get<SystemWatch[] | null>(`/api/connections/${encodeURIComponent(who)}/watches`).then((l) => { if (who === name) watches = l || []; }, () => {});
     if (keeps()) get<CheckUpSummary[] | null>("/api/check-ups").then((l) => (checkedUp = (l || []).find((c) => c.system === who)), () => {});
+    if (manages()) readOwn(who);
     if (!manages()) advice = [];
     else get<{ items: Advice[] | null }>("/api/recommendations")
       // Advice that only leads back to this page says nothing the page doesn't already show.
@@ -84,6 +99,7 @@
     offered = [];
     checkedUp = undefined;
     market = undefined;
+    own = undefined;
     watches = [];
     untrack(() => load(who));
   });
@@ -297,7 +313,7 @@
     </Section>
   {/if}
 
-  {#if tasks.length || actions.length}
+  {#if tasks.length || actions.length || own?.can}
     <Section id="todo" title={t("What you can do")} more={tasks.length ? { label: t("All tasks"), href: to("tasks", name) } : undefined}>
       {#if tasks.length}
         <ul class="tasks lines one">
@@ -313,6 +329,7 @@
           <div class="inner">{#key name}<ActionGroups {name} {actions} kinds={list?.kinds} />{/key}</div>
         </details>
       {/if}
+      {#if own?.can}{#key name}<AddAction system={name} {own} changed={ownChanged} />{/key}{/if}
     </Section>
   {/if}
 

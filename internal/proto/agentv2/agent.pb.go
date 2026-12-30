@@ -549,7 +549,7 @@ func (x UpdateReport_Outcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UpdateReport_Outcome.Descriptor instead.
 func (UpdateReport_Outcome) EnumDescriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{88, 0}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{90, 0}
 }
 
 // Body of `POST {control plane URL}/agent/v2/enroll`, encoded as proto3 JSON. The agent ignores
@@ -841,6 +841,8 @@ type AgentMessage struct {
 	//	*AgentMessage_OrgKeyRetired
 	//	*AgentMessage_RulesStatus
 	//	*AgentMessage_NodeSystems
+	//	*AgentMessage_OversightStatus
+	//	*AgentMessage_SessionRecord
 	Kind          isAgentMessage_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1018,6 +1020,24 @@ func (x *AgentMessage) GetNodeSystems() *NodeSystems {
 	return nil
 }
 
+func (x *AgentMessage) GetOversightStatus() *OversightStatus {
+	if x != nil {
+		if x, ok := x.Kind.(*AgentMessage_OversightStatus); ok {
+			return x.OversightStatus
+		}
+	}
+	return nil
+}
+
+func (x *AgentMessage) GetSessionRecord() *SessionRecord {
+	if x != nil {
+		if x, ok := x.Kind.(*AgentMessage_SessionRecord); ok {
+			return x.SessionRecord
+		}
+	}
+	return nil
+}
+
 type isAgentMessage_Kind interface {
 	isAgentMessage_Kind()
 }
@@ -1082,6 +1102,14 @@ type AgentMessage_NodeSystems struct {
 	NodeSystems *NodeSystems `protobuf:"bytes,15,opt,name=node_systems,json=nodeSystems,proto3,oneof"`
 }
 
+type AgentMessage_OversightStatus struct {
+	OversightStatus *OversightStatus `protobuf:"bytes,16,opt,name=oversight_status,json=oversightStatus,proto3,oneof"`
+}
+
+type AgentMessage_SessionRecord struct {
+	SessionRecord *SessionRecord `protobuf:"bytes,17,opt,name=session_record,json=sessionRecord,proto3,oneof"`
+}
+
 func (*AgentMessage_Hello) isAgentMessage_Kind() {}
 
 func (*AgentMessage_Status) isAgentMessage_Kind() {}
@@ -1111,6 +1139,10 @@ func (*AgentMessage_OrgKeyRetired) isAgentMessage_Kind() {}
 func (*AgentMessage_RulesStatus) isAgentMessage_Kind() {}
 
 func (*AgentMessage_NodeSystems) isAgentMessage_Kind() {}
+
+func (*AgentMessage_OversightStatus) isAgentMessage_Kind() {}
+
+func (*AgentMessage_SessionRecord) isAgentMessage_Kind() {}
 
 // First message on every stream.
 type Hello struct {
@@ -1157,7 +1189,11 @@ type Hello struct {
 	AdminKeys *AdminKeysStatus `protobuf:"bytes,10,opt,name=admin_keys,json=adminKeys,proto3" json:"admin_keys,omitempty"`
 	// Which rules this node applies; see Rules. Agents declaring the capability "rules" take Rules
 	// and apply them, and send NodeSystems.
-	Rules         *RulesStatus `protobuf:"bytes,11,opt,name=rules,proto3" json:"rules,omitempty"`
+	Rules *RulesStatus `protobuf:"bytes,11,opt,name=rules,proto3" json:"rules,omitempty"`
+	// Where this node stands with the collecting of session records; see Oversight. Agents declaring
+	// the capability "session-records" take Oversight, send SessionRecord, and run View.sessions and
+	// OpenSession.
+	Oversight     *OversightStatus `protobuf:"bytes,12,opt,name=oversight,proto3" json:"oversight,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1265,6 +1301,13 @@ func (x *Hello) GetAdminKeys() *AdminKeysStatus {
 func (x *Hello) GetRules() *RulesStatus {
 	if x != nil {
 		return x.Rules
+	}
+	return nil
+}
+
+func (x *Hello) GetOversight() *OversightStatus {
+	if x != nil {
+		return x.Oversight
 	}
 	return nil
 }
@@ -3141,6 +3184,8 @@ type ControlMessage struct {
 	//	*ControlMessage_RotateOrgKey
 	//	*ControlMessage_RetireOrgKey
 	//	*ControlMessage_Rules
+	//	*ControlMessage_Oversight
+	//	*ControlMessage_SessionRecordAck
 	Kind          isControlMessage_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3372,6 +3417,24 @@ func (x *ControlMessage) GetRules() *Rules {
 	return nil
 }
 
+func (x *ControlMessage) GetOversight() *Oversight {
+	if x != nil {
+		if x, ok := x.Kind.(*ControlMessage_Oversight); ok {
+			return x.Oversight
+		}
+	}
+	return nil
+}
+
+func (x *ControlMessage) GetSessionRecordAck() *SessionRecordAck {
+	if x != nil {
+		if x, ok := x.Kind.(*ControlMessage_SessionRecordAck); ok {
+			return x.SessionRecordAck
+		}
+	}
+	return nil
+}
+
 type isControlMessage_Kind interface {
 	isControlMessage_Kind()
 }
@@ -3460,6 +3523,14 @@ type ControlMessage_Rules struct {
 	Rules *Rules `protobuf:"bytes,21,opt,name=rules,proto3,oneof"`
 }
 
+type ControlMessage_Oversight struct {
+	Oversight *Oversight `protobuf:"bytes,22,opt,name=oversight,proto3,oneof"`
+}
+
+type ControlMessage_SessionRecordAck struct {
+	SessionRecordAck *SessionRecordAck `protobuf:"bytes,23,opt,name=session_record_ack,json=sessionRecordAck,proto3,oneof"`
+}
+
 func (*ControlMessage_Welcome) isControlMessage_Kind() {}
 
 func (*ControlMessage_Assign) isControlMessage_Kind() {}
@@ -3501,6 +3572,10 @@ func (*ControlMessage_RotateOrgKey) isControlMessage_Kind() {}
 func (*ControlMessage_RetireOrgKey) isControlMessage_Kind() {}
 
 func (*ControlMessage_Rules) isControlMessage_Kind() {}
+
+func (*ControlMessage_Oversight) isControlMessage_Kind() {}
+
+func (*ControlMessage_SessionRecordAck) isControlMessage_Kind() {}
 
 // Answers Hello. The agent applies `config`.
 type Welcome struct {
@@ -4283,6 +4358,7 @@ type Task struct {
 	//	*Task_Intake
 	//	*Task_Reseal
 	//	*Task_TaskFile
+	//	*Task_OpenSession
 	Kind          isTask_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4555,6 +4631,15 @@ func (x *Task) GetTaskFile() *TaskFile {
 	return nil
 }
 
+func (x *Task) GetOpenSession() *OpenSession {
+	if x != nil {
+		if x, ok := x.Kind.(*Task_OpenSession); ok {
+			return x.OpenSession
+		}
+	}
+	return nil
+}
+
 type isTask_Kind interface {
 	isTask_Kind()
 }
@@ -4627,6 +4712,10 @@ type Task_TaskFile struct {
 	TaskFile *TaskFile `protobuf:"bytes,32,opt,name=task_file,json=taskFile,proto3,oneof"`
 }
 
+type Task_OpenSession struct {
+	OpenSession *OpenSession `protobuf:"bytes,33,opt,name=open_session,json=openSession,proto3,oneof"`
+}
+
 func (*Task_Invoke) isTask_Kind() {}
 
 func (*Task_ForEach) isTask_Kind() {}
@@ -4660,6 +4749,8 @@ func (*Task_Intake) isTask_Kind() {}
 func (*Task_Reseal) isTask_Kind() {}
 
 func (*Task_TaskFile) isTask_Kind() {}
+
+func (*Task_OpenSession) isTask_Kind() {}
 
 // Work on a whole task file (contract.OwnTask) with the agent's own task engine. Sent only to
 // agents that declare "task-file". May carry seal_run_data and a Scope, as a run step does.
@@ -6666,6 +6757,7 @@ type ResealItem struct {
 	//	*ResealItem_PollEvent
 	//	*ResealItem_Chat
 	//	*ResealItem_SecretRef
+	//	*ResealItem_Session
 	Kind isResealItem_Kind `protobuf_oneof:"kind"`
 	// run_data only: also make the run-search fingerprints of the opened value under the current
 	// key, as Compute.search_fields makes them, for these members of the value (a value that is not
@@ -6758,6 +6850,15 @@ func (x *ResealItem) GetSecretRef() string {
 	return ""
 }
 
+func (x *ResealItem) GetSession() *ResealSession {
+	if x != nil {
+		if x, ok := x.Kind.(*ResealItem_Session); ok {
+			return x.Session
+		}
+	}
+	return nil
+}
+
 func (x *ResealItem) GetSearchFields() []string {
 	if x != nil {
 		return x.SearchFields
@@ -6796,6 +6897,11 @@ type ResealItem_SecretRef struct {
 	SecretRef string `protobuf:"bytes,5,opt,name=secret_ref,json=secretRef,proto3,oneof"`
 }
 
+type ResealItem_Session struct {
+	// A session record (see SessionRecord). Sent only to agents that declare "session-records".
+	Session *ResealSession `protobuf:"bytes,8,opt,name=session,proto3,oneof"`
+}
+
 func (*ResealItem_RunData) isResealItem_Kind() {}
 
 func (*ResealItem_PollEvent) isResealItem_Kind() {}
@@ -6803,6 +6909,69 @@ func (*ResealItem_PollEvent) isResealItem_Kind() {}
 func (*ResealItem_Chat) isResealItem_Kind() {}
 
 func (*ResealItem_SecretRef) isResealItem_Kind() {}
+
+func (*ResealItem_Session) isResealItem_Kind() {}
+
+// A session record's blob, with the context SessionRecord.sealed describes.
+type ResealSession struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Person        string                 `protobuf:"bytes,2,opt,name=person,proto3" json:"person,omitempty"`
+	Blob          *SealedData            `protobuf:"bytes,3,opt,name=blob,proto3" json:"blob,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResealSession) Reset() {
+	*x = ResealSession{}
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResealSession) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResealSession) ProtoMessage() {}
+
+func (x *ResealSession) ProtoReflect() protoreflect.Message {
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResealSession.ProtoReflect.Descriptor instead.
+func (*ResealSession) Descriptor() ([]byte, []int) {
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *ResealSession) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *ResealSession) GetPerson() string {
+	if x != nil {
+		return x.Person
+	}
+	return ""
+}
+
+func (x *ResealSession) GetBlob() *SealedData {
+	if x != nil {
+		return x.Blob
+	}
+	return nil
+}
 
 // A sealed chat's blob, with the context `incentru-chat:v1:<kind>:<key id>:<org id>:<chat id>:
 // <user id>`, the org id being the agent's own.
@@ -6819,7 +6988,7 @@ type ResealChat struct {
 
 func (x *ResealChat) Reset() {
 	*x = ResealChat{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[66]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6831,7 +7000,7 @@ func (x *ResealChat) String() string {
 func (*ResealChat) ProtoMessage() {}
 
 func (x *ResealChat) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[66]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6844,7 +7013,7 @@ func (x *ResealChat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResealChat.ProtoReflect.Descriptor instead.
 func (*ResealChat) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{66}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *ResealChat) GetKind() string {
@@ -6923,14 +7092,20 @@ type View struct {
 	// `chat.chat_id` and person `user`, so a node shows a chat's blobs only to a device of the
 	// person whose chat it is. Never together with `query`. Sent only to agents that declare
 	// "view-chat".
-	Chat          *ViewChat `protobuf:"bytes,6,opt,name=chat,proto3" json:"chat,omitempty"`
+	Chat *ViewChat `protobuf:"bytes,6,opt,name=chat,proto3" json:"chat,omitempty"`
+	// Set when `sealed` holds session records, by blob id: exactly one entry for every blob. Each
+	// blob opens with the context of SessionRecord.sealed for the person and session named here. The
+	// agent shows it only when `user` is that person, or the oversight document in force says that
+	// `user` may look. Never together with `query` or `chat`. Sent only to agents that declare
+	// "session-records".
+	Sessions      map[string]*ViewSession `protobuf:"bytes,7,rep,name=sessions,proto3" json:"sessions,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *View) Reset() {
 	*x = View{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[67]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6942,7 +7117,7 @@ func (x *View) String() string {
 func (*View) ProtoMessage() {}
 
 func (x *View) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[67]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6955,7 +7130,7 @@ func (x *View) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use View.ProtoReflect.Descriptor instead.
 func (*View) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{67}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *View) GetUser() string {
@@ -7000,6 +7175,66 @@ func (x *View) GetChat() *ViewChat {
 	return nil
 }
 
+func (x *View) GetSessions() map[string]*ViewSession {
+	if x != nil {
+		return x.Sessions
+	}
+	return nil
+}
+
+// The session a record in View.sealed is of.
+type ViewSession struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Person        string                 `protobuf:"bytes,2,opt,name=person,proto3" json:"person,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ViewSession) Reset() {
+	*x = ViewSession{}
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ViewSession) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ViewSession) ProtoMessage() {}
+
+func (x *ViewSession) ProtoReflect() protoreflect.Message {
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ViewSession.ProtoReflect.Descriptor instead.
+func (*ViewSession) Descriptor() ([]byte, []int) {
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{69}
+}
+
+func (x *ViewSession) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *ViewSession) GetPerson() string {
+	if x != nil {
+		return x.Person
+	}
+	return ""
+}
+
 // The sealed assistant chat whose blobs a View shows.
 type ViewChat struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -7014,7 +7249,7 @@ type ViewChat struct {
 
 func (x *ViewChat) Reset() {
 	*x = ViewChat{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[68]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7026,7 +7261,7 @@ func (x *ViewChat) String() string {
 func (*ViewChat) ProtoMessage() {}
 
 func (x *ViewChat) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[68]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7039,7 +7274,7 @@ func (x *ViewChat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ViewChat.ProtoReflect.Descriptor instead.
 func (*ViewChat) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{68}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *ViewChat) GetChatId() string {
@@ -7086,7 +7321,7 @@ type ViewQuery struct {
 
 func (x *ViewQuery) Reset() {
 	*x = ViewQuery{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[69]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7098,7 +7333,7 @@ func (x *ViewQuery) String() string {
 func (*ViewQuery) ProtoMessage() {}
 
 func (x *ViewQuery) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[69]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7111,7 +7346,7 @@ func (x *ViewQuery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ViewQuery.ProtoReflect.Descriptor instead.
 func (*ViewQuery) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{69}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *ViewQuery) GetNonce() string {
@@ -7202,7 +7437,7 @@ type Poll struct {
 
 func (x *Poll) Reset() {
 	*x = Poll{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[70]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7214,7 +7449,7 @@ func (x *Poll) String() string {
 func (*Poll) ProtoMessage() {}
 
 func (x *Poll) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[70]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7227,7 +7462,7 @@ func (x *Poll) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Poll.ProtoReflect.Descriptor instead.
 func (*Poll) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{70}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *Poll) GetConnector() string {
@@ -7375,7 +7610,7 @@ type Chat struct {
 
 func (x *Chat) Reset() {
 	*x = Chat{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[71]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7387,7 +7622,7 @@ func (x *Chat) String() string {
 func (*Chat) ProtoMessage() {}
 
 func (x *Chat) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[71]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7400,7 +7635,7 @@ func (x *Chat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Chat.ProtoReflect.Descriptor instead.
 func (*Chat) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{71}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *Chat) GetModel() *Invoke {
@@ -7487,7 +7722,7 @@ type Cancel struct {
 
 func (x *Cancel) Reset() {
 	*x = Cancel{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[72]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7499,7 +7734,7 @@ func (x *Cancel) String() string {
 func (*Cancel) ProtoMessage() {}
 
 func (x *Cancel) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[72]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7512,7 +7747,7 @@ func (x *Cancel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Cancel.ProtoReflect.Descriptor instead.
 func (*Cancel) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{72}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *Cancel) GetTaskId() string {
@@ -7542,7 +7777,7 @@ type Drain struct {
 
 func (x *Drain) Reset() {
 	*x = Drain{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[73]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7554,7 +7789,7 @@ func (x *Drain) String() string {
 func (*Drain) ProtoMessage() {}
 
 func (x *Drain) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[73]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7567,7 +7802,7 @@ func (x *Drain) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Drain.ProtoReflect.Descriptor instead.
 func (*Drain) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{73}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *Drain) GetDeadlineMs() uint64 {
@@ -7586,7 +7821,7 @@ type Resume struct {
 
 func (x *Resume) Reset() {
 	*x = Resume{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[74]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7598,7 +7833,7 @@ func (x *Resume) String() string {
 func (*Resume) ProtoMessage() {}
 
 func (x *Resume) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[74]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7611,7 +7846,7 @@ func (x *Resume) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Resume.ProtoReflect.Descriptor instead.
 func (*Resume) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{74}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{76}
 }
 
 // This agent's copy of an org key. The control plane sends it after Welcome when it has one:
@@ -7650,7 +7885,7 @@ type OrgKey struct {
 
 func (x *OrgKey) Reset() {
 	*x = OrgKey{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[75]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7662,7 +7897,7 @@ func (x *OrgKey) String() string {
 func (*OrgKey) ProtoMessage() {}
 
 func (x *OrgKey) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[75]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7675,7 +7910,7 @@ func (x *OrgKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrgKey.ProtoReflect.Descriptor instead.
 func (*OrgKey) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{75}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *OrgKey) GetAgentId() string {
@@ -7740,7 +7975,7 @@ type OrgKeySigner struct {
 
 func (x *OrgKeySigner) Reset() {
 	*x = OrgKeySigner{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[76]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7752,7 +7987,7 @@ func (x *OrgKeySigner) String() string {
 func (*OrgKeySigner) ProtoMessage() {}
 
 func (x *OrgKeySigner) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[76]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7765,7 +8000,7 @@ func (x *OrgKeySigner) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrgKeySigner.ProtoReflect.Descriptor instead.
 func (*OrgKeySigner) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{76}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *OrgKeySigner) GetAgentId() string {
@@ -7806,7 +8041,7 @@ type CreateOrgKey struct {
 
 func (x *CreateOrgKey) Reset() {
 	*x = CreateOrgKey{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[77]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7818,7 +8053,7 @@ func (x *CreateOrgKey) String() string {
 func (*CreateOrgKey) ProtoMessage() {}
 
 func (x *CreateOrgKey) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[77]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7831,7 +8066,7 @@ func (x *CreateOrgKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateOrgKey.ProtoReflect.Descriptor instead.
 func (*CreateOrgKey) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{77}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{79}
 }
 
 // Wrap an org key to another agent of the org. The agent answers OrgKeyWrapped, or sends
@@ -7858,7 +8093,7 @@ type ShareOrgKey struct {
 
 func (x *ShareOrgKey) Reset() {
 	*x = ShareOrgKey{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[78]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7870,7 +8105,7 @@ func (x *ShareOrgKey) String() string {
 func (*ShareOrgKey) ProtoMessage() {}
 
 func (x *ShareOrgKey) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[78]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7883,7 +8118,7 @@ func (x *ShareOrgKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShareOrgKey.ProtoReflect.Descriptor instead.
 func (*ShareOrgKey) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{78}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *ShareOrgKey) GetAgentId() string {
@@ -7936,7 +8171,7 @@ type RotateOrgKey struct {
 
 func (x *RotateOrgKey) Reset() {
 	*x = RotateOrgKey{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[79]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7948,7 +8183,7 @@ func (x *RotateOrgKey) String() string {
 func (*RotateOrgKey) ProtoMessage() {}
 
 func (x *RotateOrgKey) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[79]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7961,7 +8196,7 @@ func (x *RotateOrgKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RotateOrgKey.ProtoReflect.Descriptor instead.
 func (*RotateOrgKey) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{79}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *RotateOrgKey) GetKeyId() string {
@@ -8005,7 +8240,7 @@ type RetireOrgKey struct {
 
 func (x *RetireOrgKey) Reset() {
 	*x = RetireOrgKey{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[80]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8017,7 +8252,7 @@ func (x *RetireOrgKey) String() string {
 func (*RetireOrgKey) ProtoMessage() {}
 
 func (x *RetireOrgKey) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[80]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8030,7 +8265,7 @@ func (x *RetireOrgKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetireOrgKey.ProtoReflect.Descriptor instead.
 func (*RetireOrgKey) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{80}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *RetireOrgKey) GetKeyId() string {
@@ -8052,7 +8287,7 @@ type OrgKeyRetired struct {
 
 func (x *OrgKeyRetired) Reset() {
 	*x = OrgKeyRetired{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[81]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8064,7 +8299,7 @@ func (x *OrgKeyRetired) String() string {
 func (*OrgKeyRetired) ProtoMessage() {}
 
 func (x *OrgKeyRetired) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[81]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8077,7 +8312,7 @@ func (x *OrgKeyRetired) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrgKeyRetired.ProtoReflect.Descriptor instead.
 func (*OrgKeyRetired) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{81}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *OrgKeyRetired) GetKeyId() string {
@@ -8117,7 +8352,7 @@ type AdmitNode struct {
 
 func (x *AdmitNode) Reset() {
 	*x = AdmitNode{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[82]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8129,7 +8364,7 @@ func (x *AdmitNode) String() string {
 func (*AdmitNode) ProtoMessage() {}
 
 func (x *AdmitNode) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[82]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8142,7 +8377,7 @@ func (x *AdmitNode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdmitNode.ProtoReflect.Descriptor instead.
 func (*AdmitNode) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{82}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *AdmitNode) GetKeyId() string {
@@ -8186,7 +8421,7 @@ type AdmitResult struct {
 
 func (x *AdmitResult) Reset() {
 	*x = AdmitResult{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[83]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8198,7 +8433,7 @@ func (x *AdmitResult) String() string {
 func (*AdmitResult) ProtoMessage() {}
 
 func (x *AdmitResult) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[83]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8211,7 +8446,7 @@ func (x *AdmitResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdmitResult.ProtoReflect.Descriptor instead.
 func (*AdmitResult) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{83}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *AdmitResult) GetError() string {
@@ -8251,7 +8486,7 @@ type NodeAdmission struct {
 
 func (x *NodeAdmission) Reset() {
 	*x = NodeAdmission{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[84]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8263,7 +8498,7 @@ func (x *NodeAdmission) String() string {
 func (*NodeAdmission) ProtoMessage() {}
 
 func (x *NodeAdmission) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[84]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8276,7 +8511,7 @@ func (x *NodeAdmission) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeAdmission.ProtoReflect.Descriptor instead.
 func (*NodeAdmission) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{84}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *NodeAdmission) GetSetupKey() *SignedStatement {
@@ -8334,7 +8569,7 @@ type UpdateOffer struct {
 
 func (x *UpdateOffer) Reset() {
 	*x = UpdateOffer{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[85]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8346,7 +8581,7 @@ func (x *UpdateOffer) String() string {
 func (*UpdateOffer) ProtoMessage() {}
 
 func (x *UpdateOffer) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[85]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8359,7 +8594,7 @@ func (x *UpdateOffer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateOffer.ProtoReflect.Descriptor instead.
 func (*UpdateOffer) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{85}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *UpdateOffer) GetVersion() string {
@@ -8394,7 +8629,7 @@ type FetchReleaseRequest struct {
 
 func (x *FetchReleaseRequest) Reset() {
 	*x = FetchReleaseRequest{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[86]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8406,7 +8641,7 @@ func (x *FetchReleaseRequest) String() string {
 func (*FetchReleaseRequest) ProtoMessage() {}
 
 func (x *FetchReleaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[86]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8419,7 +8654,7 @@ func (x *FetchReleaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FetchReleaseRequest.ProtoReflect.Descriptor instead.
 func (*FetchReleaseRequest) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{86}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *FetchReleaseRequest) GetVersion() string {
@@ -8452,7 +8687,7 @@ type ReleaseChunk struct {
 
 func (x *ReleaseChunk) Reset() {
 	*x = ReleaseChunk{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[87]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8464,7 +8699,7 @@ func (x *ReleaseChunk) String() string {
 func (*ReleaseChunk) ProtoMessage() {}
 
 func (x *ReleaseChunk) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[87]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8477,7 +8712,7 @@ func (x *ReleaseChunk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseChunk.ProtoReflect.Descriptor instead.
 func (*ReleaseChunk) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{87}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *ReleaseChunk) GetData() []byte {
@@ -8503,7 +8738,7 @@ type UpdateReport struct {
 
 func (x *UpdateReport) Reset() {
 	*x = UpdateReport{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[88]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8515,7 +8750,7 @@ func (x *UpdateReport) String() string {
 func (*UpdateReport) ProtoMessage() {}
 
 func (x *UpdateReport) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[88]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8528,7 +8763,7 @@ func (x *UpdateReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateReport.ProtoReflect.Descriptor instead.
 func (*UpdateReport) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{88}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *UpdateReport) GetFromVersion() string {
@@ -8585,7 +8820,7 @@ type AdminKeys struct {
 
 func (x *AdminKeys) Reset() {
 	*x = AdminKeys{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[89]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8597,7 +8832,7 @@ func (x *AdminKeys) String() string {
 func (*AdminKeys) ProtoMessage() {}
 
 func (x *AdminKeys) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[89]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8610,7 +8845,7 @@ func (x *AdminKeys) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminKeys.ProtoReflect.Descriptor instead.
 func (*AdminKeys) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{89}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *AdminKeys) GetVersions() []*SignedStatement {
@@ -8644,7 +8879,7 @@ type Rules struct {
 
 func (x *Rules) Reset() {
 	*x = Rules{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[90]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8656,7 +8891,7 @@ func (x *Rules) String() string {
 func (*Rules) ProtoMessage() {}
 
 func (x *Rules) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[90]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8669,7 +8904,7 @@ func (x *Rules) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Rules.ProtoReflect.Descriptor instead.
 func (*Rules) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{90}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *Rules) GetDocument() *SignedStatement {
@@ -8695,7 +8930,7 @@ type RulesStatus struct {
 
 func (x *RulesStatus) Reset() {
 	*x = RulesStatus{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[91]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8707,7 +8942,7 @@ func (x *RulesStatus) String() string {
 func (*RulesStatus) ProtoMessage() {}
 
 func (x *RulesStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[91]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8720,7 +8955,7 @@ func (x *RulesStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RulesStatus.ProtoReflect.Descriptor instead.
 func (*RulesStatus) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{91}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *RulesStatus) GetNumber() uint64 {
@@ -8740,6 +8975,420 @@ func (x *RulesStatus) GetDigest() string {
 func (x *RulesStatus) GetProblem() string {
 	if x != nil {
 		return x.Problem
+	}
+	return ""
+}
+
+// Whether the organisation collects records of the AI sessions of some of its people, why, for how
+// long and who may look at them: `document` is a statement in the format contract/oversight.schema.json,
+// signed with the context "incentru-oversight:v1". The agent takes and keeps it exactly as it does
+// Rules.document: one signature of an administrator device of the head it verified, its own org, a
+// higher number than the document in force.
+//
+// The agent collects nothing without a document in force that says `on` and covers the person whose
+// session it is. It uses its own clock for when a document's terms arrived, never `created_at`.
+type Oversight struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Document      *SignedStatement       `protobuf:"bytes,1,opt,name=document,proto3" json:"document,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Oversight) Reset() {
+	*x = Oversight{}
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[94]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Oversight) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Oversight) ProtoMessage() {}
+
+func (x *Oversight) ProtoReflect() protoreflect.Message {
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[94]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Oversight.ProtoReflect.Descriptor instead.
+func (*Oversight) Descriptor() ([]byte, []int) {
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{94}
+}
+
+func (x *Oversight) GetDocument() *SignedStatement {
+	if x != nil {
+		return x.Document
+	}
+	return nil
+}
+
+// Where this node stands with Oversight. The agent sends it in Hello, after it processes each
+// Oversight, and when shown_unix_ms changes.
+type OversightStatus struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The number of the document in force, or 0 when the node has none.
+	Number uint64 `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
+	// The lowercase hex SHA-256 of that document's statement, or "" for none.
+	Digest string `protobuf:"bytes,2,opt,name=digest,proto3" json:"digest,omitempty"`
+	// Why the node refused the last document, or can't read the one it has, or "".
+	Problem string `protobuf:"bytes,3,opt,name=problem,proto3" json:"problem,omitempty"`
+	// The person whose own computer this node is, when the document covers them, or "". The two
+	// times below are 0 without one.
+	Person string `protobuf:"bytes,4,opt,name=person,proto3" json:"person,omitempty"`
+	// When the terms in force for that person arrived here.
+	SinceUnixMs uint64 `protobuf:"varint,5,opt,name=since_unix_ms,json=sinceUnixMs,proto3" json:"since_unix_ms,omitempty"`
+	// When the app on this machine first showed them the terms.
+	ShownUnixMs   uint64 `protobuf:"varint,6,opt,name=shown_unix_ms,json=shownUnixMs,proto3" json:"shown_unix_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OversightStatus) Reset() {
+	*x = OversightStatus{}
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[95]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OversightStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OversightStatus) ProtoMessage() {}
+
+func (x *OversightStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[95]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OversightStatus.ProtoReflect.Descriptor instead.
+func (*OversightStatus) Descriptor() ([]byte, []int) {
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{95}
+}
+
+func (x *OversightStatus) GetNumber() uint64 {
+	if x != nil {
+		return x.Number
+	}
+	return 0
+}
+
+func (x *OversightStatus) GetDigest() string {
+	if x != nil {
+		return x.Digest
+	}
+	return ""
+}
+
+func (x *OversightStatus) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+func (x *OversightStatus) GetPerson() string {
+	if x != nil {
+		return x.Person
+	}
+	return ""
+}
+
+func (x *OversightStatus) GetSinceUnixMs() uint64 {
+	if x != nil {
+		return x.SinceUnixMs
+	}
+	return 0
+}
+
+func (x *OversightStatus) GetShownUnixMs() uint64 {
+	if x != nil {
+		return x.ShownUnixMs
+	}
+	return 0
+}
+
+// The record of one AI session: what the AI tool was, what it said the session was for, and its
+// steps as names, counts and placeholders. The agent sends it only when all of this holds:
+//   - the oversight document in force covers the person,
+//   - the session began after the document's terms for the person arrived,
+//   - the AI tool was given the notice of those same terms when the session began,
+//   - the node holds the org key.
+//
+// It never puts a value in it, nor the name of a system the organisation wasn't told about. Only
+// the fields below are in clear.
+//
+// The agent sends a record again, whole and with a higher revision, when the session went on, and
+// keeps sending the last revision after each Welcome until SessionRecordAck names it.
+type SessionRecord struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 1 to 64 characters of [A-Za-z0-9_-].
+	SessionId string `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// The person's id in the oversight document.
+	Person string `protobuf:"bytes,2,opt,name=person,proto3" json:"person,omitempty"`
+	// The number of the oversight document in force.
+	SettingNumber uint64 `protobuf:"varint,3,opt,name=setting_number,json=settingNumber,proto3" json:"setting_number,omitempty"`
+	Revision      uint64 `protobuf:"varint,4,opt,name=revision,proto3" json:"revision,omitempty"`
+	StartedUnixMs uint64 `protobuf:"varint,5,opt,name=started_unix_ms,json=startedUnixMs,proto3" json:"started_unix_ms,omitempty"`
+	LastUnixMs    uint64 `protobuf:"varint,6,opt,name=last_unix_ms,json=lastUnixMs,proto3" json:"last_unix_ms,omitempty"`
+	Ended         bool   `protobuf:"varint,7,opt,name=ended,proto3" json:"ended,omitempty"`
+	// A JSON object, sealed with the context `incentru-session:v1:<key id>:<org id>:<person>:<session id>`.
+	Sealed        *SealedData `protobuf:"bytes,8,opt,name=sealed,proto3" json:"sealed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionRecord) Reset() {
+	*x = SessionRecord{}
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[96]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionRecord) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionRecord) ProtoMessage() {}
+
+func (x *SessionRecord) ProtoReflect() protoreflect.Message {
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[96]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionRecord.ProtoReflect.Descriptor instead.
+func (*SessionRecord) Descriptor() ([]byte, []int) {
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{96}
+}
+
+func (x *SessionRecord) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *SessionRecord) GetPerson() string {
+	if x != nil {
+		return x.Person
+	}
+	return ""
+}
+
+func (x *SessionRecord) GetSettingNumber() uint64 {
+	if x != nil {
+		return x.SettingNumber
+	}
+	return 0
+}
+
+func (x *SessionRecord) GetRevision() uint64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *SessionRecord) GetStartedUnixMs() uint64 {
+	if x != nil {
+		return x.StartedUnixMs
+	}
+	return 0
+}
+
+func (x *SessionRecord) GetLastUnixMs() uint64 {
+	if x != nil {
+		return x.LastUnixMs
+	}
+	return 0
+}
+
+func (x *SessionRecord) GetEnded() bool {
+	if x != nil {
+		return x.Ended
+	}
+	return false
+}
+
+func (x *SessionRecord) GetSealed() *SealedData {
+	if x != nil {
+		return x.Sealed
+	}
+	return nil
+}
+
+// The control plane has stored this revision of a session's record.
+type SessionRecordAck struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Revision      uint64                 `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionRecordAck) Reset() {
+	*x = SessionRecordAck{}
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[97]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionRecordAck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionRecordAck) ProtoMessage() {}
+
+func (x *SessionRecordAck) ProtoReflect() protoreflect.Message {
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[97]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionRecordAck.ProtoReflect.Descriptor instead.
+func (*SessionRecordAck) Descriptor() ([]byte, []int) {
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{97}
+}
+
+func (x *SessionRecordAck) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *SessionRecordAck) GetRevision() uint64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+// Give one member's device the values behind the placeholders of a session's record. The agent
+// checks the device as for a View, and that `user` is the person or may look by the oversight
+// document in force. It opens only a session whose record it has sent and still has.
+//
+// Before it answers, the agent writes who asked, when and why into the session's record on this
+// machine, where the person sees it, and into its activity record. It fails the task when it can't.
+// It fails it with ERROR_CODE_INVALID_INPUT for a reason that is not 3 to 500 characters.
+//
+// Output: `{"device": "device-…", "kept": true, "sealed": "incentru-seal:v1:..."}`: a JSON object
+// of placeholder to value, for the placeholders in the record that was sent and no other, sealed to
+// the device's encryption key with info `incentru-session-values:v1:<device>:<session id>`. When the
+// machine no longer keeps the values, or its owner locked them: `{"device": "device-…", "kept": false}`.
+// Never sent with seal_run_data or a Scope.
+type OpenSession struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	SessionId string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// The person whose session it is.
+	Person string `protobuf:"bytes,2,opt,name=person,proto3" json:"person,omitempty"`
+	// Who asks, with their device, as in View.
+	User     string           `protobuf:"bytes,3,opt,name=user,proto3" json:"user,omitempty"`
+	Device   string           `protobuf:"bytes,4,opt,name=device,proto3" json:"device,omitempty"`
+	Approval *SignedStatement `protobuf:"bytes,5,opt,name=approval,proto3" json:"approval,omitempty"`
+	// Why, in the words of who asks. The person reads it.
+	Reason        string `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenSession) Reset() {
+	*x = OpenSession{}
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[98]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenSession) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenSession) ProtoMessage() {}
+
+func (x *OpenSession) ProtoReflect() protoreflect.Message {
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[98]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenSession.ProtoReflect.Descriptor instead.
+func (*OpenSession) Descriptor() ([]byte, []int) {
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{98}
+}
+
+func (x *OpenSession) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *OpenSession) GetPerson() string {
+	if x != nil {
+		return x.Person
+	}
+	return ""
+}
+
+func (x *OpenSession) GetUser() string {
+	if x != nil {
+		return x.User
+	}
+	return ""
+}
+
+func (x *OpenSession) GetDevice() string {
+	if x != nil {
+		return x.Device
+	}
+	return ""
+}
+
+func (x *OpenSession) GetApproval() *SignedStatement {
+	if x != nil {
+		return x.Approval
+	}
+	return nil
+}
+
+func (x *OpenSession) GetReason() string {
+	if x != nil {
+		return x.Reason
 	}
 	return ""
 }
@@ -8765,7 +9414,7 @@ type NodeSystems struct {
 
 func (x *NodeSystems) Reset() {
 	*x = NodeSystems{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[92]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8777,7 +9426,7 @@ func (x *NodeSystems) String() string {
 func (*NodeSystems) ProtoMessage() {}
 
 func (x *NodeSystems) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[92]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8790,7 +9439,7 @@ func (x *NodeSystems) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeSystems.ProtoReflect.Descriptor instead.
 func (*NodeSystems) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{92}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *NodeSystems) GetTold() bool {
@@ -8832,7 +9481,7 @@ type NodeSystem struct {
 
 func (x *NodeSystem) Reset() {
 	*x = NodeSystem{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[93]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8844,7 +9493,7 @@ func (x *NodeSystem) String() string {
 func (*NodeSystem) ProtoMessage() {}
 
 func (x *NodeSystem) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[93]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8857,7 +9506,7 @@ func (x *NodeSystem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeSystem.ProtoReflect.Descriptor instead.
 func (*NodeSystem) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{93}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *NodeSystem) GetId() string {
@@ -8893,7 +9542,7 @@ type SystemIntegration struct {
 
 func (x *SystemIntegration) Reset() {
 	*x = SystemIntegration{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[94]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8905,7 +9554,7 @@ func (x *SystemIntegration) String() string {
 func (*SystemIntegration) ProtoMessage() {}
 
 func (x *SystemIntegration) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[94]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8918,7 +9567,7 @@ func (x *SystemIntegration) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SystemIntegration.ProtoReflect.Descriptor instead.
 func (*SystemIntegration) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{94}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *SystemIntegration) GetKey() string {
@@ -8960,7 +9609,7 @@ type SystemAction struct {
 
 func (x *SystemAction) Reset() {
 	*x = SystemAction{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[95]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8972,7 +9621,7 @@ func (x *SystemAction) String() string {
 func (*SystemAction) ProtoMessage() {}
 
 func (x *SystemAction) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[95]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8985,7 +9634,7 @@ func (x *SystemAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SystemAction.ProtoReflect.Descriptor instead.
 func (*SystemAction) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{95}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *SystemAction) GetKey() string {
@@ -9019,7 +9668,7 @@ type PairedApp struct {
 
 func (x *PairedApp) Reset() {
 	*x = PairedApp{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[96]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9031,7 +9680,7 @@ func (x *PairedApp) String() string {
 func (*PairedApp) ProtoMessage() {}
 
 func (x *PairedApp) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[96]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9044,7 +9693,7 @@ func (x *PairedApp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PairedApp.ProtoReflect.Descriptor instead.
 func (*PairedApp) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{96}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *PairedApp) GetFingerprint() string {
@@ -9071,7 +9720,7 @@ type ImportResult struct {
 
 func (x *ImportResult) Reset() {
 	*x = ImportResult{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[97]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9083,7 +9732,7 @@ func (x *ImportResult) String() string {
 func (*ImportResult) ProtoMessage() {}
 
 func (x *ImportResult) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[97]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9096,7 +9745,7 @@ func (x *ImportResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportResult.ProtoReflect.Descriptor instead.
 func (*ImportResult) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{97}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *ImportResult) GetOutcomes() []*ImportOutcome {
@@ -9121,7 +9770,7 @@ type ImportOutcome struct {
 
 func (x *ImportOutcome) Reset() {
 	*x = ImportOutcome{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[98]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9133,7 +9782,7 @@ func (x *ImportOutcome) String() string {
 func (*ImportOutcome) ProtoMessage() {}
 
 func (x *ImportOutcome) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[98]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9146,7 +9795,7 @@ func (x *ImportOutcome) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportOutcome.ProtoReflect.Descriptor instead.
 func (*ImportOutcome) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{98}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *ImportOutcome) GetLocalId() string {
@@ -9189,7 +9838,7 @@ type SignedStatement struct {
 
 func (x *SignedStatement) Reset() {
 	*x = SignedStatement{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[99]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9201,7 +9850,7 @@ func (x *SignedStatement) String() string {
 func (*SignedStatement) ProtoMessage() {}
 
 func (x *SignedStatement) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[99]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9214,7 +9863,7 @@ func (x *SignedStatement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignedStatement.ProtoReflect.Descriptor instead.
 func (*SignedStatement) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{99}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *SignedStatement) GetStatement() []byte {
@@ -9243,7 +9892,7 @@ type StatementSignature struct {
 
 func (x *StatementSignature) Reset() {
 	*x = StatementSignature{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[100]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9255,7 +9904,7 @@ func (x *StatementSignature) String() string {
 func (*StatementSignature) ProtoMessage() {}
 
 func (x *StatementSignature) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[100]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9268,7 +9917,7 @@ func (x *StatementSignature) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatementSignature.ProtoReflect.Descriptor instead.
 func (*StatementSignature) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{100}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *StatementSignature) GetSigner() string {
@@ -9303,7 +9952,7 @@ type Certificate struct {
 
 func (x *Certificate) Reset() {
 	*x = Certificate{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[101]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9315,7 +9964,7 @@ func (x *Certificate) String() string {
 func (*Certificate) ProtoMessage() {}
 
 func (x *Certificate) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[101]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9328,7 +9977,7 @@ func (x *Certificate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Certificate.ProtoReflect.Descriptor instead.
 func (*Certificate) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{101}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *Certificate) GetCertificateChain() [][]byte {
@@ -9354,7 +10003,7 @@ type RenewCertificate struct {
 
 func (x *RenewCertificate) Reset() {
 	*x = RenewCertificate{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[102]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9366,7 +10015,7 @@ func (x *RenewCertificate) String() string {
 func (*RenewCertificate) ProtoMessage() {}
 
 func (x *RenewCertificate) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[102]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9379,7 +10028,7 @@ func (x *RenewCertificate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewCertificate.ProtoReflect.Descriptor instead.
 func (*RenewCertificate) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{102}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{109}
 }
 
 // Acknowledges the Status with this `seq`; see Assign.lease_ttl_ms.
@@ -9395,7 +10044,7 @@ type StatusAck struct {
 
 func (x *StatusAck) Reset() {
 	*x = StatusAck{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[103]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9407,7 +10056,7 @@ func (x *StatusAck) String() string {
 func (*StatusAck) ProtoMessage() {}
 
 func (x *StatusAck) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[103]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9420,7 +10069,7 @@ func (x *StatusAck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusAck.ProtoReflect.Descriptor instead.
 func (*StatusAck) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{103}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{110}
 }
 
 func (x *StatusAck) GetSeq() uint64 {
@@ -9451,7 +10100,7 @@ type ResultAck struct {
 
 func (x *ResultAck) Reset() {
 	*x = ResultAck{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[104]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9463,7 +10112,7 @@ func (x *ResultAck) String() string {
 func (*ResultAck) ProtoMessage() {}
 
 func (x *ResultAck) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[104]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9476,7 +10125,7 @@ func (x *ResultAck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResultAck.ProtoReflect.Descriptor instead.
 func (*ResultAck) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{104}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{111}
 }
 
 func (x *ResultAck) GetTaskId() string {
@@ -9514,7 +10163,7 @@ type Close struct {
 
 func (x *Close) Reset() {
 	*x = Close{}
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[105]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9526,7 +10175,7 @@ func (x *Close) String() string {
 func (*Close) ProtoMessage() {}
 
 func (x *Close) ProtoReflect() protoreflect.Message {
-	mi := &file_incentru_agent_v2_agent_proto_msgTypes[105]
+	mi := &file_incentru_agent_v2_agent_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9539,7 +10188,7 @@ func (x *Close) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Close.ProtoReflect.Descriptor instead.
 func (*Close) Descriptor() ([]byte, []int) {
-	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{105}
+	return file_incentru_agent_v2_agent_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *Close) GetReason() CloseReason {
@@ -9585,7 +10234,7 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"\x05locks\x18\a \x03(\tR\x05locks\x12%\n" +
 	"\x0eimport_default\x18\b \x01(\bR\rimportDefault\"'\n" +
 	"\vEnrollError\x12\x18\n" +
-	"\amessage\x18\x01 \x01(\tR\amessage\"\xa6\b\n" +
+	"\amessage\x18\x01 \x01(\tR\amessage\"\xc2\t\n" +
 	"\fAgentMessage\x120\n" +
 	"\x05hello\x18\x01 \x01(\v2\x18.incentru.agent.v2.HelloH\x00R\x05hello\x123\n" +
 	"\x06status\x18\x02 \x01(\v2\x19.incentru.agent.v2.StatusH\x00R\x06status\x123\n" +
@@ -9606,8 +10255,10 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"recordHead\x12J\n" +
 	"\x0forg_key_retired\x18\r \x01(\v2 .incentru.agent.v2.OrgKeyRetiredH\x00R\rorgKeyRetired\x12C\n" +
 	"\frules_status\x18\x0e \x01(\v2\x1e.incentru.agent.v2.RulesStatusH\x00R\vrulesStatus\x12C\n" +
-	"\fnode_systems\x18\x0f \x01(\v2\x1e.incentru.agent.v2.NodeSystemsH\x00R\vnodeSystemsB\x06\n" +
-	"\x04kind\"\x93\x04\n" +
+	"\fnode_systems\x18\x0f \x01(\v2\x1e.incentru.agent.v2.NodeSystemsH\x00R\vnodeSystems\x12O\n" +
+	"\x10oversight_status\x18\x10 \x01(\v2\".incentru.agent.v2.OversightStatusH\x00R\x0foversightStatus\x12I\n" +
+	"\x0esession_record\x18\x11 \x01(\v2 .incentru.agent.v2.SessionRecordH\x00R\rsessionRecordB\x06\n" +
+	"\x04kind\"\xd5\x04\n" +
 	"\x05Hello\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\rR\brevision\x122\n" +
 	"\x05agent\x18\x02 \x01(\v2\x1c.incentru.agent.v2.AgentInfoR\x05agent\x12\x1f\n" +
@@ -9626,7 +10277,8 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"\n" +
 	"admin_keys\x18\n" +
 	" \x01(\v2\".incentru.agent.v2.AdminKeysStatusR\tadminKeys\x124\n" +
-	"\x05rules\x18\v \x01(\v2\x1e.incentru.agent.v2.RulesStatusR\x05rules\"\xd8\x03\n" +
+	"\x05rules\x18\v \x01(\v2\x1e.incentru.agent.v2.RulesStatusR\x05rules\x12@\n" +
+	"\toversight\x18\f \x01(\v2\".incentru.agent.v2.OversightStatusR\toversight\"\xd8\x03\n" +
 	"\tNodeLocks\x12#\n" +
 	"\rmasking_floor\x18\x01 \x01(\tR\fmaskingFloor\x12,\n" +
 	"\x12public_egress_only\x18\x02 \x01(\bR\x10publicEgressOnly\x12!\n" +
@@ -9774,8 +10426,7 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"\awrapped\x18\x03 \x01(\fR\awrapped\x12\x1c\n" +
 	"\tsignature\x18\x04 \x01(\fR\tsignature\"\f\n" +
 	"\n" +
-	"Unregister\"\xbd\n" +
-	"\n" +
+	"Unregister\"\xd0\v\n" +
 	"\x0eControlMessage\x126\n" +
 	"\awelcome\x18\x01 \x01(\v2\x1a.incentru.agent.v2.WelcomeH\x00R\awelcome\x123\n" +
 	"\x06assign\x18\x02 \x01(\v2\x19.incentru.agent.v2.AssignH\x00R\x06assign\x123\n" +
@@ -9801,7 +10452,9 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"\fadmit_result\x18\x12 \x01(\v2\x1e.incentru.agent.v2.AdmitResultH\x00R\vadmitResult\x12G\n" +
 	"\x0erotate_org_key\x18\x13 \x01(\v2\x1f.incentru.agent.v2.RotateOrgKeyH\x00R\frotateOrgKey\x12G\n" +
 	"\x0eretire_org_key\x18\x14 \x01(\v2\x1f.incentru.agent.v2.RetireOrgKeyH\x00R\fretireOrgKey\x120\n" +
-	"\x05rules\x18\x15 \x01(\v2\x18.incentru.agent.v2.RulesH\x00R\x05rulesB\x06\n" +
+	"\x05rules\x18\x15 \x01(\v2\x18.incentru.agent.v2.RulesH\x00R\x05rules\x12<\n" +
+	"\toversight\x18\x16 \x01(\v2\x1c.incentru.agent.v2.OversightH\x00R\toversight\x12S\n" +
+	"\x12session_record_ack\x18\x17 \x01(\v2#.incentru.agent.v2.SessionRecordAckH\x00R\x10sessionRecordAckB\x06\n" +
 	"\x04kind\"\xe9\x01\n" +
 	"\aWelcome\x126\n" +
 	"\x06config\x18\x01 \x01(\v2\x1e.incentru.agent.v2.AgentConfigR\x06config\x12'\n" +
@@ -9855,8 +10508,7 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12'\n" +
 	"\x0fmax_concurrency\x18\x02 \x01(\rR\x0emaxConcurrency\x12&\n" +
 	"\x0frate_per_second\x18\x03 \x01(\x01R\rratePerSecond\x12\x14\n" +
-	"\x05burst\x18\x04 \x01(\rR\x05burst\"\xcf\n" +
-	"\n" +
+	"\x05burst\x18\x04 \x01(\rR\x05burst\"\x94\v\n" +
 	"\x04Task\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x1d\n" +
 	"\n" +
@@ -9888,7 +10540,8 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"\x04view\x18\x1d \x01(\v2\x17.incentru.agent.v2.ViewH\x00R\x04view\x123\n" +
 	"\x06intake\x18\x1e \x01(\v2\x19.incentru.agent.v2.IntakeH\x00R\x06intake\x123\n" +
 	"\x06reseal\x18\x1f \x01(\v2\x19.incentru.agent.v2.ResealH\x00R\x06reseal\x12:\n" +
-	"\ttask_file\x18  \x01(\v2\x1b.incentru.agent.v2.TaskFileH\x00R\btaskFileB\x06\n" +
+	"\ttask_file\x18  \x01(\v2\x1b.incentru.agent.v2.TaskFileH\x00R\btaskFile\x12C\n" +
+	"\fopen_session\x18! \x01(\v2\x1e.incentru.agent.v2.OpenSessionH\x00R\vopenSessionB\x06\n" +
 	"\x04kindJ\x04\b\x06\x10\aJ\x04\b\v\x10\fJ\x04\b\f\x10\rJ\x04\b\x12\x10\x13\"\xca\x03\n" +
 	"\bTaskFile\x12.\n" +
 	"\x02op\x18\x01 \x01(\x0e2\x1e.incentru.agent.v2.TaskFile.OpR\x02op\x12\x12\n" +
@@ -10060,7 +10713,7 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x123\n" +
 	"\x05value\x18\x02 \x01(\v2\x1d.incentru.agent.v2.SealedDataR\x05value:\x028\x01\"=\n" +
 	"\x06Reseal\x123\n" +
-	"\x05items\x18\x01 \x03(\v2\x1d.incentru.agent.v2.ResealItemR\x05items\"\xb8\x02\n" +
+	"\x05items\x18\x01 \x03(\v2\x1d.incentru.agent.v2.ResealItemR\x05items\"\xf6\x02\n" +
 	"\n" +
 	"ResealItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12:\n" +
@@ -10069,26 +10722,40 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"poll_event\x18\x03 \x01(\v2\x1d.incentru.agent.v2.SealedDataH\x00R\tpollEvent\x123\n" +
 	"\x04chat\x18\x04 \x01(\v2\x1d.incentru.agent.v2.ResealChatH\x00R\x04chat\x12\x1f\n" +
 	"\n" +
-	"secret_ref\x18\x05 \x01(\tH\x00R\tsecretRef\x12#\n" +
+	"secret_ref\x18\x05 \x01(\tH\x00R\tsecretRef\x12<\n" +
+	"\asession\x18\b \x01(\v2 .incentru.agent.v2.ResealSessionH\x00R\asession\x12#\n" +
 	"\rsearch_fields\x18\x06 \x03(\tR\fsearchFields\x12\x1b\n" +
 	"\tsearch_as\x18\a \x01(\tR\bsearchAsB\x06\n" +
-	"\x04kind\"\x85\x01\n" +
+	"\x04kind\"y\n" +
+	"\rResealSession\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x16\n" +
+	"\x06person\x18\x02 \x01(\tR\x06person\x121\n" +
+	"\x04blob\x18\x03 \x01(\v2\x1d.incentru.agent.v2.SealedDataR\x04blob\"\x85\x01\n" +
 	"\n" +
 	"ResealChat\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x17\n" +
 	"\achat_id\x18\x02 \x01(\tR\x06chatId\x12\x17\n" +
 	"\auser_id\x18\x03 \x01(\tR\x06userId\x121\n" +
-	"\x04blob\x18\x04 \x01(\v2\x1d.incentru.agent.v2.SealedDataR\x04blob\"\xee\x02\n" +
+	"\x04blob\x18\x04 \x01(\v2\x1d.incentru.agent.v2.SealedDataR\x04blob\"\x8e\x04\n" +
 	"\x04View\x12\x12\n" +
 	"\x04user\x18\x01 \x01(\tR\x04user\x12\x16\n" +
 	"\x06device\x18\x02 \x01(\tR\x06device\x12>\n" +
 	"\bapproval\x18\x03 \x01(\v2\".incentru.agent.v2.SignedStatementR\bapproval\x12;\n" +
 	"\x06sealed\x18\x04 \x03(\v2#.incentru.agent.v2.View.SealedEntryR\x06sealed\x122\n" +
 	"\x05query\x18\x05 \x01(\v2\x1c.incentru.agent.v2.ViewQueryR\x05query\x12/\n" +
-	"\x04chat\x18\x06 \x01(\v2\x1b.incentru.agent.v2.ViewChatR\x04chat\x1aX\n" +
+	"\x04chat\x18\x06 \x01(\v2\x1b.incentru.agent.v2.ViewChatR\x04chat\x12A\n" +
+	"\bsessions\x18\a \x03(\v2%.incentru.agent.v2.View.SessionsEntryR\bsessions\x1aX\n" +
 	"\vSealedEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x123\n" +
-	"\x05value\x18\x02 \x01(\v2\x1d.incentru.agent.v2.SealedDataR\x05value:\x028\x01\"\x9b\x01\n" +
+	"\x05value\x18\x02 \x01(\v2\x1d.incentru.agent.v2.SealedDataR\x05value:\x028\x01\x1a[\n" +
+	"\rSessionsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x124\n" +
+	"\x05value\x18\x02 \x01(\v2\x1e.incentru.agent.v2.ViewSessionR\x05value:\x028\x01\"D\n" +
+	"\vViewSession\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x16\n" +
+	"\x06person\x18\x02 \x01(\tR\x06person\"\x9b\x01\n" +
 	"\bViewChat\x12\x17\n" +
 	"\achat_id\x18\x01 \x01(\tR\x06chatId\x12<\n" +
 	"\x05kinds\x18\x02 \x03(\v2&.incentru.agent.v2.ViewChat.KindsEntryR\x05kinds\x1a8\n" +
@@ -10210,7 +10877,39 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"\vRulesStatus\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x04R\x06number\x12\x16\n" +
 	"\x06digest\x18\x02 \x01(\tR\x06digest\x12\x18\n" +
-	"\aproblem\x18\x03 \x01(\tR\aproblem\"\xd6\x01\n" +
+	"\aproblem\x18\x03 \x01(\tR\aproblem\"K\n" +
+	"\tOversight\x12>\n" +
+	"\bdocument\x18\x01 \x01(\v2\".incentru.agent.v2.SignedStatementR\bdocument\"\xbb\x01\n" +
+	"\x0fOversightStatus\x12\x16\n" +
+	"\x06number\x18\x01 \x01(\x04R\x06number\x12\x16\n" +
+	"\x06digest\x18\x02 \x01(\tR\x06digest\x12\x18\n" +
+	"\aproblem\x18\x03 \x01(\tR\aproblem\x12\x16\n" +
+	"\x06person\x18\x04 \x01(\tR\x06person\x12\"\n" +
+	"\rsince_unix_ms\x18\x05 \x01(\x04R\vsinceUnixMs\x12\"\n" +
+	"\rshown_unix_ms\x18\x06 \x01(\x04R\vshownUnixMs\"\xa0\x02\n" +
+	"\rSessionRecord\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x16\n" +
+	"\x06person\x18\x02 \x01(\tR\x06person\x12%\n" +
+	"\x0esetting_number\x18\x03 \x01(\x04R\rsettingNumber\x12\x1a\n" +
+	"\brevision\x18\x04 \x01(\x04R\brevision\x12&\n" +
+	"\x0fstarted_unix_ms\x18\x05 \x01(\x04R\rstartedUnixMs\x12 \n" +
+	"\flast_unix_ms\x18\x06 \x01(\x04R\n" +
+	"lastUnixMs\x12\x14\n" +
+	"\x05ended\x18\a \x01(\bR\x05ended\x125\n" +
+	"\x06sealed\x18\b \x01(\v2\x1d.incentru.agent.v2.SealedDataR\x06sealed\"M\n" +
+	"\x10SessionRecordAck\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\x04R\brevision\"\xc8\x01\n" +
+	"\vOpenSession\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x16\n" +
+	"\x06person\x18\x02 \x01(\tR\x06person\x12\x12\n" +
+	"\x04user\x18\x03 \x01(\tR\x04user\x12\x16\n" +
+	"\x06device\x18\x04 \x01(\tR\x06device\x12>\n" +
+	"\bapproval\x18\x05 \x01(\v2\".incentru.agent.v2.SignedStatementR\bapproval\x12\x16\n" +
+	"\x06reason\x18\x06 \x01(\tR\x06reason\"\xd6\x01\n" +
 	"\vNodeSystems\x12\x12\n" +
 	"\x04told\x18\x01 \x01(\bR\x04told\x127\n" +
 	"\asystems\x18\x02 \x03(\v2\x1d.incentru.agent.v2.NodeSystemR\asystems\x12H\n" +
@@ -10326,7 +11025,7 @@ func file_incentru_agent_v2_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_incentru_agent_v2_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_incentru_agent_v2_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 117)
+var file_incentru_agent_v2_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 125)
 var file_incentru_agent_v2_agent_proto_goTypes = []any{
 	(AgentState)(0),             // 0: incentru.agent.v2.AgentState
 	(TaskState)(0),              // 1: incentru.agent.v2.TaskState
@@ -10402,57 +11101,65 @@ var file_incentru_agent_v2_agent_proto_goTypes = []any{
 	(*RunOutputs)(nil),          // 71: incentru.agent.v2.RunOutputs
 	(*Reseal)(nil),              // 72: incentru.agent.v2.Reseal
 	(*ResealItem)(nil),          // 73: incentru.agent.v2.ResealItem
-	(*ResealChat)(nil),          // 74: incentru.agent.v2.ResealChat
-	(*View)(nil),                // 75: incentru.agent.v2.View
-	(*ViewChat)(nil),            // 76: incentru.agent.v2.ViewChat
-	(*ViewQuery)(nil),           // 77: incentru.agent.v2.ViewQuery
-	(*Poll)(nil),                // 78: incentru.agent.v2.Poll
-	(*Chat)(nil),                // 79: incentru.agent.v2.Chat
-	(*Cancel)(nil),              // 80: incentru.agent.v2.Cancel
-	(*Drain)(nil),               // 81: incentru.agent.v2.Drain
-	(*Resume)(nil),              // 82: incentru.agent.v2.Resume
-	(*OrgKey)(nil),              // 83: incentru.agent.v2.OrgKey
-	(*OrgKeySigner)(nil),        // 84: incentru.agent.v2.OrgKeySigner
-	(*CreateOrgKey)(nil),        // 85: incentru.agent.v2.CreateOrgKey
-	(*ShareOrgKey)(nil),         // 86: incentru.agent.v2.ShareOrgKey
-	(*RotateOrgKey)(nil),        // 87: incentru.agent.v2.RotateOrgKey
-	(*RetireOrgKey)(nil),        // 88: incentru.agent.v2.RetireOrgKey
-	(*OrgKeyRetired)(nil),       // 89: incentru.agent.v2.OrgKeyRetired
-	(*AdmitNode)(nil),           // 90: incentru.agent.v2.AdmitNode
-	(*AdmitResult)(nil),         // 91: incentru.agent.v2.AdmitResult
-	(*NodeAdmission)(nil),       // 92: incentru.agent.v2.NodeAdmission
-	(*UpdateOffer)(nil),         // 93: incentru.agent.v2.UpdateOffer
-	(*FetchReleaseRequest)(nil), // 94: incentru.agent.v2.FetchReleaseRequest
-	(*ReleaseChunk)(nil),        // 95: incentru.agent.v2.ReleaseChunk
-	(*UpdateReport)(nil),        // 96: incentru.agent.v2.UpdateReport
-	(*AdminKeys)(nil),           // 97: incentru.agent.v2.AdminKeys
-	(*Rules)(nil),               // 98: incentru.agent.v2.Rules
-	(*RulesStatus)(nil),         // 99: incentru.agent.v2.RulesStatus
-	(*NodeSystems)(nil),         // 100: incentru.agent.v2.NodeSystems
-	(*NodeSystem)(nil),          // 101: incentru.agent.v2.NodeSystem
-	(*SystemIntegration)(nil),   // 102: incentru.agent.v2.SystemIntegration
-	(*SystemAction)(nil),        // 103: incentru.agent.v2.SystemAction
-	(*PairedApp)(nil),           // 104: incentru.agent.v2.PairedApp
-	(*ImportResult)(nil),        // 105: incentru.agent.v2.ImportResult
-	(*ImportOutcome)(nil),       // 106: incentru.agent.v2.ImportOutcome
-	(*SignedStatement)(nil),     // 107: incentru.agent.v2.SignedStatement
-	(*StatementSignature)(nil),  // 108: incentru.agent.v2.StatementSignature
-	(*Certificate)(nil),         // 109: incentru.agent.v2.Certificate
-	(*RenewCertificate)(nil),    // 110: incentru.agent.v2.RenewCertificate
-	(*StatusAck)(nil),           // 111: incentru.agent.v2.StatusAck
-	(*ResultAck)(nil),           // 112: incentru.agent.v2.ResultAck
-	(*Close)(nil),               // 113: incentru.agent.v2.Close
-	nil,                         // 114: incentru.agent.v2.Succeeded.SealedEntry
-	nil,                         // 115: incentru.agent.v2.Failed.SealedEntry
-	nil,                         // 116: incentru.agent.v2.Cancelled.SealedEntry
-	nil,                         // 117: incentru.agent.v2.AgentConfig.ConnectorConcurrencyEntry
-	nil,                         // 118: incentru.agent.v2.Scope.VarsJsonEntry
-	nil,                         // 119: incentru.agent.v2.Scope.StepsJsonEntry
-	nil,                         // 120: incentru.agent.v2.Scope.SealedEntry
-	nil,                         // 121: incentru.agent.v2.RunOutputs.OutputsEntry
-	nil,                         // 122: incentru.agent.v2.View.SealedEntry
-	nil,                         // 123: incentru.agent.v2.ViewChat.KindsEntry
-	nil,                         // 124: incentru.agent.v2.Chat.BlobsEntry
+	(*ResealSession)(nil),       // 74: incentru.agent.v2.ResealSession
+	(*ResealChat)(nil),          // 75: incentru.agent.v2.ResealChat
+	(*View)(nil),                // 76: incentru.agent.v2.View
+	(*ViewSession)(nil),         // 77: incentru.agent.v2.ViewSession
+	(*ViewChat)(nil),            // 78: incentru.agent.v2.ViewChat
+	(*ViewQuery)(nil),           // 79: incentru.agent.v2.ViewQuery
+	(*Poll)(nil),                // 80: incentru.agent.v2.Poll
+	(*Chat)(nil),                // 81: incentru.agent.v2.Chat
+	(*Cancel)(nil),              // 82: incentru.agent.v2.Cancel
+	(*Drain)(nil),               // 83: incentru.agent.v2.Drain
+	(*Resume)(nil),              // 84: incentru.agent.v2.Resume
+	(*OrgKey)(nil),              // 85: incentru.agent.v2.OrgKey
+	(*OrgKeySigner)(nil),        // 86: incentru.agent.v2.OrgKeySigner
+	(*CreateOrgKey)(nil),        // 87: incentru.agent.v2.CreateOrgKey
+	(*ShareOrgKey)(nil),         // 88: incentru.agent.v2.ShareOrgKey
+	(*RotateOrgKey)(nil),        // 89: incentru.agent.v2.RotateOrgKey
+	(*RetireOrgKey)(nil),        // 90: incentru.agent.v2.RetireOrgKey
+	(*OrgKeyRetired)(nil),       // 91: incentru.agent.v2.OrgKeyRetired
+	(*AdmitNode)(nil),           // 92: incentru.agent.v2.AdmitNode
+	(*AdmitResult)(nil),         // 93: incentru.agent.v2.AdmitResult
+	(*NodeAdmission)(nil),       // 94: incentru.agent.v2.NodeAdmission
+	(*UpdateOffer)(nil),         // 95: incentru.agent.v2.UpdateOffer
+	(*FetchReleaseRequest)(nil), // 96: incentru.agent.v2.FetchReleaseRequest
+	(*ReleaseChunk)(nil),        // 97: incentru.agent.v2.ReleaseChunk
+	(*UpdateReport)(nil),        // 98: incentru.agent.v2.UpdateReport
+	(*AdminKeys)(nil),           // 99: incentru.agent.v2.AdminKeys
+	(*Rules)(nil),               // 100: incentru.agent.v2.Rules
+	(*RulesStatus)(nil),         // 101: incentru.agent.v2.RulesStatus
+	(*Oversight)(nil),           // 102: incentru.agent.v2.Oversight
+	(*OversightStatus)(nil),     // 103: incentru.agent.v2.OversightStatus
+	(*SessionRecord)(nil),       // 104: incentru.agent.v2.SessionRecord
+	(*SessionRecordAck)(nil),    // 105: incentru.agent.v2.SessionRecordAck
+	(*OpenSession)(nil),         // 106: incentru.agent.v2.OpenSession
+	(*NodeSystems)(nil),         // 107: incentru.agent.v2.NodeSystems
+	(*NodeSystem)(nil),          // 108: incentru.agent.v2.NodeSystem
+	(*SystemIntegration)(nil),   // 109: incentru.agent.v2.SystemIntegration
+	(*SystemAction)(nil),        // 110: incentru.agent.v2.SystemAction
+	(*PairedApp)(nil),           // 111: incentru.agent.v2.PairedApp
+	(*ImportResult)(nil),        // 112: incentru.agent.v2.ImportResult
+	(*ImportOutcome)(nil),       // 113: incentru.agent.v2.ImportOutcome
+	(*SignedStatement)(nil),     // 114: incentru.agent.v2.SignedStatement
+	(*StatementSignature)(nil),  // 115: incentru.agent.v2.StatementSignature
+	(*Certificate)(nil),         // 116: incentru.agent.v2.Certificate
+	(*RenewCertificate)(nil),    // 117: incentru.agent.v2.RenewCertificate
+	(*StatusAck)(nil),           // 118: incentru.agent.v2.StatusAck
+	(*ResultAck)(nil),           // 119: incentru.agent.v2.ResultAck
+	(*Close)(nil),               // 120: incentru.agent.v2.Close
+	nil,                         // 121: incentru.agent.v2.Succeeded.SealedEntry
+	nil,                         // 122: incentru.agent.v2.Failed.SealedEntry
+	nil,                         // 123: incentru.agent.v2.Cancelled.SealedEntry
+	nil,                         // 124: incentru.agent.v2.AgentConfig.ConnectorConcurrencyEntry
+	nil,                         // 125: incentru.agent.v2.Scope.VarsJsonEntry
+	nil,                         // 126: incentru.agent.v2.Scope.StepsJsonEntry
+	nil,                         // 127: incentru.agent.v2.Scope.SealedEntry
+	nil,                         // 128: incentru.agent.v2.RunOutputs.OutputsEntry
+	nil,                         // 129: incentru.agent.v2.View.SealedEntry
+	nil,                         // 130: incentru.agent.v2.View.SessionsEntry
+	nil,                         // 131: incentru.agent.v2.ViewChat.KindsEntry
+	nil,                         // 132: incentru.agent.v2.Chat.BlobsEntry
 }
 var file_incentru_agent_v2_agent_proto_depIdxs = []int32{
 	17,  // 0: incentru.agent.v2.EnrollRequest.agent:type_name -> incentru.agent.v2.AgentInfo
@@ -10465,157 +11172,170 @@ var file_incentru_agent_v2_agent_proto_depIdxs = []int32{
 	15,  // 7: incentru.agent.v2.AgentMessage.lock_refused:type_name -> incentru.agent.v2.LockRefused
 	33,  // 8: incentru.agent.v2.AgentMessage.admin_keys_status:type_name -> incentru.agent.v2.AdminKeysStatus
 	34,  // 9: incentru.agent.v2.AgentMessage.import_connections:type_name -> incentru.agent.v2.ImportConnections
-	96,  // 10: incentru.agent.v2.AgentMessage.update_report:type_name -> incentru.agent.v2.UpdateReport
-	90,  // 11: incentru.agent.v2.AgentMessage.admit_node:type_name -> incentru.agent.v2.AdmitNode
+	98,  // 10: incentru.agent.v2.AgentMessage.update_report:type_name -> incentru.agent.v2.UpdateReport
+	92,  // 11: incentru.agent.v2.AgentMessage.admit_node:type_name -> incentru.agent.v2.AdmitNode
 	16,  // 12: incentru.agent.v2.AgentMessage.record_head:type_name -> incentru.agent.v2.RecordHead
-	89,  // 13: incentru.agent.v2.AgentMessage.org_key_retired:type_name -> incentru.agent.v2.OrgKeyRetired
-	99,  // 14: incentru.agent.v2.AgentMessage.rules_status:type_name -> incentru.agent.v2.RulesStatus
-	100, // 15: incentru.agent.v2.AgentMessage.node_systems:type_name -> incentru.agent.v2.NodeSystems
-	17,  // 16: incentru.agent.v2.Hello.agent:type_name -> incentru.agent.v2.AgentInfo
-	18,  // 17: incentru.agent.v2.Hello.connectors:type_name -> incentru.agent.v2.Connector
-	19,  // 18: incentru.agent.v2.Hello.slots:type_name -> incentru.agent.v2.Slots
-	20,  // 19: incentru.agent.v2.Hello.resources:type_name -> incentru.agent.v2.Resources
-	13,  // 20: incentru.agent.v2.Hello.locks:type_name -> incentru.agent.v2.NodeLocks
-	33,  // 21: incentru.agent.v2.Hello.admin_keys:type_name -> incentru.agent.v2.AdminKeysStatus
-	99,  // 22: incentru.agent.v2.Hello.rules:type_name -> incentru.agent.v2.RulesStatus
-	14,  // 23: incentru.agent.v2.NodeLocks.connectors:type_name -> incentru.agent.v2.ConnectorLock
-	0,   // 24: incentru.agent.v2.Status.state:type_name -> incentru.agent.v2.AgentState
-	19,  // 25: incentru.agent.v2.Status.free_slots:type_name -> incentru.agent.v2.Slots
-	22,  // 26: incentru.agent.v2.Status.tasks:type_name -> incentru.agent.v2.HeldTask
-	23,  // 27: incentru.agent.v2.Status.load:type_name -> incentru.agent.v2.Load
-	1,   // 28: incentru.agent.v2.HeldTask.state:type_name -> incentru.agent.v2.TaskState
-	25,  // 29: incentru.agent.v2.Result.succeeded:type_name -> incentru.agent.v2.Succeeded
-	26,  // 30: incentru.agent.v2.Result.failed:type_name -> incentru.agent.v2.Failed
-	27,  // 31: incentru.agent.v2.Result.released:type_name -> incentru.agent.v2.Released
-	28,  // 32: incentru.agent.v2.Result.cancelled:type_name -> incentru.agent.v2.Cancelled
-	29,  // 33: incentru.agent.v2.Result.rotated_secrets:type_name -> incentru.agent.v2.RotatedSecret
-	114, // 34: incentru.agent.v2.Succeeded.sealed:type_name -> incentru.agent.v2.Succeeded.SealedEntry
-	30,  // 35: incentru.agent.v2.Failed.error:type_name -> incentru.agent.v2.TaskError
-	115, // 36: incentru.agent.v2.Failed.sealed:type_name -> incentru.agent.v2.Failed.SealedEntry
-	2,   // 37: incentru.agent.v2.Released.reason:type_name -> incentru.agent.v2.ReleaseReason
-	116, // 38: incentru.agent.v2.Cancelled.sealed:type_name -> incentru.agent.v2.Cancelled.SealedEntry
-	3,   // 39: incentru.agent.v2.TaskError.code:type_name -> incentru.agent.v2.ErrorCode
-	31,  // 40: incentru.agent.v2.TaskError.message_sealed:type_name -> incentru.agent.v2.SealedData
-	35,  // 41: incentru.agent.v2.ImportConnections.connections:type_name -> incentru.agent.v2.ImportedConnection
-	39,  // 42: incentru.agent.v2.ControlMessage.welcome:type_name -> incentru.agent.v2.Welcome
-	46,  // 43: incentru.agent.v2.ControlMessage.assign:type_name -> incentru.agent.v2.Assign
-	80,  // 44: incentru.agent.v2.ControlMessage.cancel:type_name -> incentru.agent.v2.Cancel
-	40,  // 45: incentru.agent.v2.ControlMessage.config:type_name -> incentru.agent.v2.AgentConfig
-	81,  // 46: incentru.agent.v2.ControlMessage.drain:type_name -> incentru.agent.v2.Drain
-	82,  // 47: incentru.agent.v2.ControlMessage.resume:type_name -> incentru.agent.v2.Resume
-	109, // 48: incentru.agent.v2.ControlMessage.certificate:type_name -> incentru.agent.v2.Certificate
-	110, // 49: incentru.agent.v2.ControlMessage.renew_certificate:type_name -> incentru.agent.v2.RenewCertificate
-	111, // 50: incentru.agent.v2.ControlMessage.status_ack:type_name -> incentru.agent.v2.StatusAck
-	112, // 51: incentru.agent.v2.ControlMessage.result_ack:type_name -> incentru.agent.v2.ResultAck
-	113, // 52: incentru.agent.v2.ControlMessage.close:type_name -> incentru.agent.v2.Close
-	83,  // 53: incentru.agent.v2.ControlMessage.org_key:type_name -> incentru.agent.v2.OrgKey
-	85,  // 54: incentru.agent.v2.ControlMessage.create_org_key:type_name -> incentru.agent.v2.CreateOrgKey
-	86,  // 55: incentru.agent.v2.ControlMessage.share_org_key:type_name -> incentru.agent.v2.ShareOrgKey
-	97,  // 56: incentru.agent.v2.ControlMessage.admin_keys:type_name -> incentru.agent.v2.AdminKeys
-	105, // 57: incentru.agent.v2.ControlMessage.import_result:type_name -> incentru.agent.v2.ImportResult
-	93,  // 58: incentru.agent.v2.ControlMessage.update_offer:type_name -> incentru.agent.v2.UpdateOffer
-	91,  // 59: incentru.agent.v2.ControlMessage.admit_result:type_name -> incentru.agent.v2.AdmitResult
-	87,  // 60: incentru.agent.v2.ControlMessage.rotate_org_key:type_name -> incentru.agent.v2.RotateOrgKey
-	88,  // 61: incentru.agent.v2.ControlMessage.retire_org_key:type_name -> incentru.agent.v2.RetireOrgKey
-	98,  // 62: incentru.agent.v2.ControlMessage.rules:type_name -> incentru.agent.v2.Rules
-	40,  // 63: incentru.agent.v2.Welcome.config:type_name -> incentru.agent.v2.AgentConfig
-	16,  // 64: incentru.agent.v2.Welcome.record_heads:type_name -> incentru.agent.v2.RecordHead
-	19,  // 65: incentru.agent.v2.AgentConfig.slots:type_name -> incentru.agent.v2.Slots
-	117, // 66: incentru.agent.v2.AgentConfig.connector_concurrency:type_name -> incentru.agent.v2.AgentConfig.ConnectorConcurrencyEntry
-	4,   // 67: incentru.agent.v2.AgentConfig.log_level:type_name -> incentru.agent.v2.LogLevel
-	42,  // 68: incentru.agent.v2.AgentConfig.masking:type_name -> incentru.agent.v2.Masking
-	41,  // 69: incentru.agent.v2.AgentConfig.ai_changes:type_name -> incentru.agent.v2.AiChanges
-	45,  // 70: incentru.agent.v2.Masking.exceptions:type_name -> incentru.agent.v2.MaskingException
-	44,  // 71: incentru.agent.v2.Masking.classes:type_name -> incentru.agent.v2.MaskingClass
-	43,  // 72: incentru.agent.v2.Masking.class_rules:type_name -> incentru.agent.v2.MaskingClassRule
-	48,  // 73: incentru.agent.v2.Assign.task:type_name -> incentru.agent.v2.Task
-	47,  // 74: incentru.agent.v2.Assign.limits:type_name -> incentru.agent.v2.Limits
-	55,  // 75: incentru.agent.v2.Task.egress:type_name -> incentru.agent.v2.Egress
-	52,  // 76: incentru.agent.v2.Task.scope:type_name -> incentru.agent.v2.Scope
-	57,  // 77: incentru.agent.v2.Task.invoke:type_name -> incentru.agent.v2.Invoke
-	58,  // 78: incentru.agent.v2.Task.for_each:type_name -> incentru.agent.v2.ForEach
-	59,  // 79: incentru.agent.v2.Task.surface:type_name -> incentru.agent.v2.Surface
-	64,  // 80: incentru.agent.v2.Task.discover:type_name -> incentru.agent.v2.Discover
-	65,  // 81: incentru.agent.v2.Task.test_connection:type_name -> incentru.agent.v2.TestConnection
-	66,  // 82: incentru.agent.v2.Task.search:type_name -> incentru.agent.v2.Search
-	67,  // 83: incentru.agent.v2.Task.seal:type_name -> incentru.agent.v2.Seal
-	78,  // 84: incentru.agent.v2.Task.poll:type_name -> incentru.agent.v2.Poll
-	79,  // 85: incentru.agent.v2.Task.chat:type_name -> incentru.agent.v2.Chat
-	60,  // 86: incentru.agent.v2.Task.branch:type_name -> incentru.agent.v2.Branch
-	61,  // 87: incentru.agent.v2.Task.compute:type_name -> incentru.agent.v2.Compute
-	63,  // 88: incentru.agent.v2.Task.preview:type_name -> incentru.agent.v2.Preview
-	69,  // 89: incentru.agent.v2.Task.fingerprint:type_name -> incentru.agent.v2.Fingerprint
-	75,  // 90: incentru.agent.v2.Task.view:type_name -> incentru.agent.v2.View
-	70,  // 91: incentru.agent.v2.Task.intake:type_name -> incentru.agent.v2.Intake
-	72,  // 92: incentru.agent.v2.Task.reseal:type_name -> incentru.agent.v2.Reseal
-	49,  // 93: incentru.agent.v2.Task.task_file:type_name -> incentru.agent.v2.TaskFile
-	6,   // 94: incentru.agent.v2.TaskFile.op:type_name -> incentru.agent.v2.TaskFile.Op
-	50,  // 95: incentru.agent.v2.TaskFile.systems:type_name -> incentru.agent.v2.TaskSystem
-	51,  // 96: incentru.agent.v2.TaskFile.undo:type_name -> incentru.agent.v2.TaskUndo
-	56,  // 97: incentru.agent.v2.TaskSystem.connection:type_name -> incentru.agent.v2.Connection
-	47,  // 98: incentru.agent.v2.TaskSystem.limits:type_name -> incentru.agent.v2.Limits
-	118, // 99: incentru.agent.v2.Scope.vars_json:type_name -> incentru.agent.v2.Scope.VarsJsonEntry
-	119, // 100: incentru.agent.v2.Scope.steps_json:type_name -> incentru.agent.v2.Scope.StepsJsonEntry
-	120, // 101: incentru.agent.v2.Scope.sealed:type_name -> incentru.agent.v2.Scope.SealedEntry
-	54,  // 102: incentru.agent.v2.SecretSlot.parts:type_name -> incentru.agent.v2.SecretPart
-	56,  // 103: incentru.agent.v2.Invoke.connection:type_name -> incentru.agent.v2.Connection
-	53,  // 104: incentru.agent.v2.Invoke.secrets:type_name -> incentru.agent.v2.SecretSlot
-	57,  // 105: incentru.agent.v2.ForEach.items:type_name -> incentru.agent.v2.Invoke
-	57,  // 106: incentru.agent.v2.ForEach.invoke:type_name -> incentru.agent.v2.Invoke
-	53,  // 107: incentru.agent.v2.Surface.secrets:type_name -> incentru.agent.v2.SecretSlot
-	62,  // 108: incentru.agent.v2.Compute.data_op:type_name -> incentru.agent.v2.DataOp
-	56,  // 109: incentru.agent.v2.Discover.connection:type_name -> incentru.agent.v2.Connection
-	56,  // 110: incentru.agent.v2.TestConnection.connection:type_name -> incentru.agent.v2.Connection
-	56,  // 111: incentru.agent.v2.Search.connection:type_name -> incentru.agent.v2.Connection
-	68,  // 112: incentru.agent.v2.Seal.fields:type_name -> incentru.agent.v2.SealedField
-	31,  // 113: incentru.agent.v2.Intake.sealed:type_name -> incentru.agent.v2.SealedData
-	71,  // 114: incentru.agent.v2.Intake.run_outputs:type_name -> incentru.agent.v2.RunOutputs
-	121, // 115: incentru.agent.v2.RunOutputs.outputs:type_name -> incentru.agent.v2.RunOutputs.OutputsEntry
-	73,  // 116: incentru.agent.v2.Reseal.items:type_name -> incentru.agent.v2.ResealItem
-	31,  // 117: incentru.agent.v2.ResealItem.run_data:type_name -> incentru.agent.v2.SealedData
-	31,  // 118: incentru.agent.v2.ResealItem.poll_event:type_name -> incentru.agent.v2.SealedData
-	74,  // 119: incentru.agent.v2.ResealItem.chat:type_name -> incentru.agent.v2.ResealChat
-	31,  // 120: incentru.agent.v2.ResealChat.blob:type_name -> incentru.agent.v2.SealedData
-	107, // 121: incentru.agent.v2.View.approval:type_name -> incentru.agent.v2.SignedStatement
-	122, // 122: incentru.agent.v2.View.sealed:type_name -> incentru.agent.v2.View.SealedEntry
-	77,  // 123: incentru.agent.v2.View.query:type_name -> incentru.agent.v2.ViewQuery
-	76,  // 124: incentru.agent.v2.View.chat:type_name -> incentru.agent.v2.ViewChat
-	123, // 125: incentru.agent.v2.ViewChat.kinds:type_name -> incentru.agent.v2.ViewChat.KindsEntry
-	56,  // 126: incentru.agent.v2.Poll.connection:type_name -> incentru.agent.v2.Connection
-	57,  // 127: incentru.agent.v2.Chat.model:type_name -> incentru.agent.v2.Invoke
-	31,  // 128: incentru.agent.v2.Chat.state:type_name -> incentru.agent.v2.SealedData
-	124, // 129: incentru.agent.v2.Chat.blobs:type_name -> incentru.agent.v2.Chat.BlobsEntry
-	84,  // 130: incentru.agent.v2.OrgKey.signer:type_name -> incentru.agent.v2.OrgKeySigner
-	92,  // 131: incentru.agent.v2.OrgKeySigner.admission:type_name -> incentru.agent.v2.NodeAdmission
-	92,  // 132: incentru.agent.v2.ShareOrgKey.admission:type_name -> incentru.agent.v2.NodeAdmission
-	107, // 133: incentru.agent.v2.NodeAdmission.setup_key:type_name -> incentru.agent.v2.SignedStatement
-	7,   // 134: incentru.agent.v2.UpdateReport.outcome:type_name -> incentru.agent.v2.UpdateReport.Outcome
-	107, // 135: incentru.agent.v2.AdminKeys.versions:type_name -> incentru.agent.v2.SignedStatement
-	107, // 136: incentru.agent.v2.Rules.document:type_name -> incentru.agent.v2.SignedStatement
-	101, // 137: incentru.agent.v2.NodeSystems.systems:type_name -> incentru.agent.v2.NodeSystem
-	102, // 138: incentru.agent.v2.NodeSystems.integrations:type_name -> incentru.agent.v2.SystemIntegration
-	104, // 139: incentru.agent.v2.NodeSystems.apps:type_name -> incentru.agent.v2.PairedApp
-	103, // 140: incentru.agent.v2.SystemIntegration.actions:type_name -> incentru.agent.v2.SystemAction
-	106, // 141: incentru.agent.v2.ImportResult.outcomes:type_name -> incentru.agent.v2.ImportOutcome
-	108, // 142: incentru.agent.v2.SignedStatement.signatures:type_name -> incentru.agent.v2.StatementSignature
-	22,  // 143: incentru.agent.v2.StatusAck.not_held:type_name -> incentru.agent.v2.HeldTask
-	5,   // 144: incentru.agent.v2.Close.reason:type_name -> incentru.agent.v2.CloseReason
-	31,  // 145: incentru.agent.v2.Succeeded.SealedEntry.value:type_name -> incentru.agent.v2.SealedData
-	31,  // 146: incentru.agent.v2.Failed.SealedEntry.value:type_name -> incentru.agent.v2.SealedData
-	31,  // 147: incentru.agent.v2.Cancelled.SealedEntry.value:type_name -> incentru.agent.v2.SealedData
-	31,  // 148: incentru.agent.v2.Scope.SealedEntry.value:type_name -> incentru.agent.v2.SealedData
-	31,  // 149: incentru.agent.v2.RunOutputs.OutputsEntry.value:type_name -> incentru.agent.v2.SealedData
-	31,  // 150: incentru.agent.v2.View.SealedEntry.value:type_name -> incentru.agent.v2.SealedData
-	31,  // 151: incentru.agent.v2.Chat.BlobsEntry.value:type_name -> incentru.agent.v2.SealedData
-	11,  // 152: incentru.agent.v2.AgentService.Connect:input_type -> incentru.agent.v2.AgentMessage
-	94,  // 153: incentru.agent.v2.AgentService.FetchRelease:input_type -> incentru.agent.v2.FetchReleaseRequest
-	38,  // 154: incentru.agent.v2.AgentService.Connect:output_type -> incentru.agent.v2.ControlMessage
-	95,  // 155: incentru.agent.v2.AgentService.FetchRelease:output_type -> incentru.agent.v2.ReleaseChunk
-	154, // [154:156] is the sub-list for method output_type
-	152, // [152:154] is the sub-list for method input_type
-	152, // [152:152] is the sub-list for extension type_name
-	152, // [152:152] is the sub-list for extension extendee
-	0,   // [0:152] is the sub-list for field type_name
+	91,  // 13: incentru.agent.v2.AgentMessage.org_key_retired:type_name -> incentru.agent.v2.OrgKeyRetired
+	101, // 14: incentru.agent.v2.AgentMessage.rules_status:type_name -> incentru.agent.v2.RulesStatus
+	107, // 15: incentru.agent.v2.AgentMessage.node_systems:type_name -> incentru.agent.v2.NodeSystems
+	103, // 16: incentru.agent.v2.AgentMessage.oversight_status:type_name -> incentru.agent.v2.OversightStatus
+	104, // 17: incentru.agent.v2.AgentMessage.session_record:type_name -> incentru.agent.v2.SessionRecord
+	17,  // 18: incentru.agent.v2.Hello.agent:type_name -> incentru.agent.v2.AgentInfo
+	18,  // 19: incentru.agent.v2.Hello.connectors:type_name -> incentru.agent.v2.Connector
+	19,  // 20: incentru.agent.v2.Hello.slots:type_name -> incentru.agent.v2.Slots
+	20,  // 21: incentru.agent.v2.Hello.resources:type_name -> incentru.agent.v2.Resources
+	13,  // 22: incentru.agent.v2.Hello.locks:type_name -> incentru.agent.v2.NodeLocks
+	33,  // 23: incentru.agent.v2.Hello.admin_keys:type_name -> incentru.agent.v2.AdminKeysStatus
+	101, // 24: incentru.agent.v2.Hello.rules:type_name -> incentru.agent.v2.RulesStatus
+	103, // 25: incentru.agent.v2.Hello.oversight:type_name -> incentru.agent.v2.OversightStatus
+	14,  // 26: incentru.agent.v2.NodeLocks.connectors:type_name -> incentru.agent.v2.ConnectorLock
+	0,   // 27: incentru.agent.v2.Status.state:type_name -> incentru.agent.v2.AgentState
+	19,  // 28: incentru.agent.v2.Status.free_slots:type_name -> incentru.agent.v2.Slots
+	22,  // 29: incentru.agent.v2.Status.tasks:type_name -> incentru.agent.v2.HeldTask
+	23,  // 30: incentru.agent.v2.Status.load:type_name -> incentru.agent.v2.Load
+	1,   // 31: incentru.agent.v2.HeldTask.state:type_name -> incentru.agent.v2.TaskState
+	25,  // 32: incentru.agent.v2.Result.succeeded:type_name -> incentru.agent.v2.Succeeded
+	26,  // 33: incentru.agent.v2.Result.failed:type_name -> incentru.agent.v2.Failed
+	27,  // 34: incentru.agent.v2.Result.released:type_name -> incentru.agent.v2.Released
+	28,  // 35: incentru.agent.v2.Result.cancelled:type_name -> incentru.agent.v2.Cancelled
+	29,  // 36: incentru.agent.v2.Result.rotated_secrets:type_name -> incentru.agent.v2.RotatedSecret
+	121, // 37: incentru.agent.v2.Succeeded.sealed:type_name -> incentru.agent.v2.Succeeded.SealedEntry
+	30,  // 38: incentru.agent.v2.Failed.error:type_name -> incentru.agent.v2.TaskError
+	122, // 39: incentru.agent.v2.Failed.sealed:type_name -> incentru.agent.v2.Failed.SealedEntry
+	2,   // 40: incentru.agent.v2.Released.reason:type_name -> incentru.agent.v2.ReleaseReason
+	123, // 41: incentru.agent.v2.Cancelled.sealed:type_name -> incentru.agent.v2.Cancelled.SealedEntry
+	3,   // 42: incentru.agent.v2.TaskError.code:type_name -> incentru.agent.v2.ErrorCode
+	31,  // 43: incentru.agent.v2.TaskError.message_sealed:type_name -> incentru.agent.v2.SealedData
+	35,  // 44: incentru.agent.v2.ImportConnections.connections:type_name -> incentru.agent.v2.ImportedConnection
+	39,  // 45: incentru.agent.v2.ControlMessage.welcome:type_name -> incentru.agent.v2.Welcome
+	46,  // 46: incentru.agent.v2.ControlMessage.assign:type_name -> incentru.agent.v2.Assign
+	82,  // 47: incentru.agent.v2.ControlMessage.cancel:type_name -> incentru.agent.v2.Cancel
+	40,  // 48: incentru.agent.v2.ControlMessage.config:type_name -> incentru.agent.v2.AgentConfig
+	83,  // 49: incentru.agent.v2.ControlMessage.drain:type_name -> incentru.agent.v2.Drain
+	84,  // 50: incentru.agent.v2.ControlMessage.resume:type_name -> incentru.agent.v2.Resume
+	116, // 51: incentru.agent.v2.ControlMessage.certificate:type_name -> incentru.agent.v2.Certificate
+	117, // 52: incentru.agent.v2.ControlMessage.renew_certificate:type_name -> incentru.agent.v2.RenewCertificate
+	118, // 53: incentru.agent.v2.ControlMessage.status_ack:type_name -> incentru.agent.v2.StatusAck
+	119, // 54: incentru.agent.v2.ControlMessage.result_ack:type_name -> incentru.agent.v2.ResultAck
+	120, // 55: incentru.agent.v2.ControlMessage.close:type_name -> incentru.agent.v2.Close
+	85,  // 56: incentru.agent.v2.ControlMessage.org_key:type_name -> incentru.agent.v2.OrgKey
+	87,  // 57: incentru.agent.v2.ControlMessage.create_org_key:type_name -> incentru.agent.v2.CreateOrgKey
+	88,  // 58: incentru.agent.v2.ControlMessage.share_org_key:type_name -> incentru.agent.v2.ShareOrgKey
+	99,  // 59: incentru.agent.v2.ControlMessage.admin_keys:type_name -> incentru.agent.v2.AdminKeys
+	112, // 60: incentru.agent.v2.ControlMessage.import_result:type_name -> incentru.agent.v2.ImportResult
+	95,  // 61: incentru.agent.v2.ControlMessage.update_offer:type_name -> incentru.agent.v2.UpdateOffer
+	93,  // 62: incentru.agent.v2.ControlMessage.admit_result:type_name -> incentru.agent.v2.AdmitResult
+	89,  // 63: incentru.agent.v2.ControlMessage.rotate_org_key:type_name -> incentru.agent.v2.RotateOrgKey
+	90,  // 64: incentru.agent.v2.ControlMessage.retire_org_key:type_name -> incentru.agent.v2.RetireOrgKey
+	100, // 65: incentru.agent.v2.ControlMessage.rules:type_name -> incentru.agent.v2.Rules
+	102, // 66: incentru.agent.v2.ControlMessage.oversight:type_name -> incentru.agent.v2.Oversight
+	105, // 67: incentru.agent.v2.ControlMessage.session_record_ack:type_name -> incentru.agent.v2.SessionRecordAck
+	40,  // 68: incentru.agent.v2.Welcome.config:type_name -> incentru.agent.v2.AgentConfig
+	16,  // 69: incentru.agent.v2.Welcome.record_heads:type_name -> incentru.agent.v2.RecordHead
+	19,  // 70: incentru.agent.v2.AgentConfig.slots:type_name -> incentru.agent.v2.Slots
+	124, // 71: incentru.agent.v2.AgentConfig.connector_concurrency:type_name -> incentru.agent.v2.AgentConfig.ConnectorConcurrencyEntry
+	4,   // 72: incentru.agent.v2.AgentConfig.log_level:type_name -> incentru.agent.v2.LogLevel
+	42,  // 73: incentru.agent.v2.AgentConfig.masking:type_name -> incentru.agent.v2.Masking
+	41,  // 74: incentru.agent.v2.AgentConfig.ai_changes:type_name -> incentru.agent.v2.AiChanges
+	45,  // 75: incentru.agent.v2.Masking.exceptions:type_name -> incentru.agent.v2.MaskingException
+	44,  // 76: incentru.agent.v2.Masking.classes:type_name -> incentru.agent.v2.MaskingClass
+	43,  // 77: incentru.agent.v2.Masking.class_rules:type_name -> incentru.agent.v2.MaskingClassRule
+	48,  // 78: incentru.agent.v2.Assign.task:type_name -> incentru.agent.v2.Task
+	47,  // 79: incentru.agent.v2.Assign.limits:type_name -> incentru.agent.v2.Limits
+	55,  // 80: incentru.agent.v2.Task.egress:type_name -> incentru.agent.v2.Egress
+	52,  // 81: incentru.agent.v2.Task.scope:type_name -> incentru.agent.v2.Scope
+	57,  // 82: incentru.agent.v2.Task.invoke:type_name -> incentru.agent.v2.Invoke
+	58,  // 83: incentru.agent.v2.Task.for_each:type_name -> incentru.agent.v2.ForEach
+	59,  // 84: incentru.agent.v2.Task.surface:type_name -> incentru.agent.v2.Surface
+	64,  // 85: incentru.agent.v2.Task.discover:type_name -> incentru.agent.v2.Discover
+	65,  // 86: incentru.agent.v2.Task.test_connection:type_name -> incentru.agent.v2.TestConnection
+	66,  // 87: incentru.agent.v2.Task.search:type_name -> incentru.agent.v2.Search
+	67,  // 88: incentru.agent.v2.Task.seal:type_name -> incentru.agent.v2.Seal
+	80,  // 89: incentru.agent.v2.Task.poll:type_name -> incentru.agent.v2.Poll
+	81,  // 90: incentru.agent.v2.Task.chat:type_name -> incentru.agent.v2.Chat
+	60,  // 91: incentru.agent.v2.Task.branch:type_name -> incentru.agent.v2.Branch
+	61,  // 92: incentru.agent.v2.Task.compute:type_name -> incentru.agent.v2.Compute
+	63,  // 93: incentru.agent.v2.Task.preview:type_name -> incentru.agent.v2.Preview
+	69,  // 94: incentru.agent.v2.Task.fingerprint:type_name -> incentru.agent.v2.Fingerprint
+	76,  // 95: incentru.agent.v2.Task.view:type_name -> incentru.agent.v2.View
+	70,  // 96: incentru.agent.v2.Task.intake:type_name -> incentru.agent.v2.Intake
+	72,  // 97: incentru.agent.v2.Task.reseal:type_name -> incentru.agent.v2.Reseal
+	49,  // 98: incentru.agent.v2.Task.task_file:type_name -> incentru.agent.v2.TaskFile
+	106, // 99: incentru.agent.v2.Task.open_session:type_name -> incentru.agent.v2.OpenSession
+	6,   // 100: incentru.agent.v2.TaskFile.op:type_name -> incentru.agent.v2.TaskFile.Op
+	50,  // 101: incentru.agent.v2.TaskFile.systems:type_name -> incentru.agent.v2.TaskSystem
+	51,  // 102: incentru.agent.v2.TaskFile.undo:type_name -> incentru.agent.v2.TaskUndo
+	56,  // 103: incentru.agent.v2.TaskSystem.connection:type_name -> incentru.agent.v2.Connection
+	47,  // 104: incentru.agent.v2.TaskSystem.limits:type_name -> incentru.agent.v2.Limits
+	125, // 105: incentru.agent.v2.Scope.vars_json:type_name -> incentru.agent.v2.Scope.VarsJsonEntry
+	126, // 106: incentru.agent.v2.Scope.steps_json:type_name -> incentru.agent.v2.Scope.StepsJsonEntry
+	127, // 107: incentru.agent.v2.Scope.sealed:type_name -> incentru.agent.v2.Scope.SealedEntry
+	54,  // 108: incentru.agent.v2.SecretSlot.parts:type_name -> incentru.agent.v2.SecretPart
+	56,  // 109: incentru.agent.v2.Invoke.connection:type_name -> incentru.agent.v2.Connection
+	53,  // 110: incentru.agent.v2.Invoke.secrets:type_name -> incentru.agent.v2.SecretSlot
+	57,  // 111: incentru.agent.v2.ForEach.items:type_name -> incentru.agent.v2.Invoke
+	57,  // 112: incentru.agent.v2.ForEach.invoke:type_name -> incentru.agent.v2.Invoke
+	53,  // 113: incentru.agent.v2.Surface.secrets:type_name -> incentru.agent.v2.SecretSlot
+	62,  // 114: incentru.agent.v2.Compute.data_op:type_name -> incentru.agent.v2.DataOp
+	56,  // 115: incentru.agent.v2.Discover.connection:type_name -> incentru.agent.v2.Connection
+	56,  // 116: incentru.agent.v2.TestConnection.connection:type_name -> incentru.agent.v2.Connection
+	56,  // 117: incentru.agent.v2.Search.connection:type_name -> incentru.agent.v2.Connection
+	68,  // 118: incentru.agent.v2.Seal.fields:type_name -> incentru.agent.v2.SealedField
+	31,  // 119: incentru.agent.v2.Intake.sealed:type_name -> incentru.agent.v2.SealedData
+	71,  // 120: incentru.agent.v2.Intake.run_outputs:type_name -> incentru.agent.v2.RunOutputs
+	128, // 121: incentru.agent.v2.RunOutputs.outputs:type_name -> incentru.agent.v2.RunOutputs.OutputsEntry
+	73,  // 122: incentru.agent.v2.Reseal.items:type_name -> incentru.agent.v2.ResealItem
+	31,  // 123: incentru.agent.v2.ResealItem.run_data:type_name -> incentru.agent.v2.SealedData
+	31,  // 124: incentru.agent.v2.ResealItem.poll_event:type_name -> incentru.agent.v2.SealedData
+	75,  // 125: incentru.agent.v2.ResealItem.chat:type_name -> incentru.agent.v2.ResealChat
+	74,  // 126: incentru.agent.v2.ResealItem.session:type_name -> incentru.agent.v2.ResealSession
+	31,  // 127: incentru.agent.v2.ResealSession.blob:type_name -> incentru.agent.v2.SealedData
+	31,  // 128: incentru.agent.v2.ResealChat.blob:type_name -> incentru.agent.v2.SealedData
+	114, // 129: incentru.agent.v2.View.approval:type_name -> incentru.agent.v2.SignedStatement
+	129, // 130: incentru.agent.v2.View.sealed:type_name -> incentru.agent.v2.View.SealedEntry
+	79,  // 131: incentru.agent.v2.View.query:type_name -> incentru.agent.v2.ViewQuery
+	78,  // 132: incentru.agent.v2.View.chat:type_name -> incentru.agent.v2.ViewChat
+	130, // 133: incentru.agent.v2.View.sessions:type_name -> incentru.agent.v2.View.SessionsEntry
+	131, // 134: incentru.agent.v2.ViewChat.kinds:type_name -> incentru.agent.v2.ViewChat.KindsEntry
+	56,  // 135: incentru.agent.v2.Poll.connection:type_name -> incentru.agent.v2.Connection
+	57,  // 136: incentru.agent.v2.Chat.model:type_name -> incentru.agent.v2.Invoke
+	31,  // 137: incentru.agent.v2.Chat.state:type_name -> incentru.agent.v2.SealedData
+	132, // 138: incentru.agent.v2.Chat.blobs:type_name -> incentru.agent.v2.Chat.BlobsEntry
+	86,  // 139: incentru.agent.v2.OrgKey.signer:type_name -> incentru.agent.v2.OrgKeySigner
+	94,  // 140: incentru.agent.v2.OrgKeySigner.admission:type_name -> incentru.agent.v2.NodeAdmission
+	94,  // 141: incentru.agent.v2.ShareOrgKey.admission:type_name -> incentru.agent.v2.NodeAdmission
+	114, // 142: incentru.agent.v2.NodeAdmission.setup_key:type_name -> incentru.agent.v2.SignedStatement
+	7,   // 143: incentru.agent.v2.UpdateReport.outcome:type_name -> incentru.agent.v2.UpdateReport.Outcome
+	114, // 144: incentru.agent.v2.AdminKeys.versions:type_name -> incentru.agent.v2.SignedStatement
+	114, // 145: incentru.agent.v2.Rules.document:type_name -> incentru.agent.v2.SignedStatement
+	114, // 146: incentru.agent.v2.Oversight.document:type_name -> incentru.agent.v2.SignedStatement
+	31,  // 147: incentru.agent.v2.SessionRecord.sealed:type_name -> incentru.agent.v2.SealedData
+	114, // 148: incentru.agent.v2.OpenSession.approval:type_name -> incentru.agent.v2.SignedStatement
+	108, // 149: incentru.agent.v2.NodeSystems.systems:type_name -> incentru.agent.v2.NodeSystem
+	109, // 150: incentru.agent.v2.NodeSystems.integrations:type_name -> incentru.agent.v2.SystemIntegration
+	111, // 151: incentru.agent.v2.NodeSystems.apps:type_name -> incentru.agent.v2.PairedApp
+	110, // 152: incentru.agent.v2.SystemIntegration.actions:type_name -> incentru.agent.v2.SystemAction
+	113, // 153: incentru.agent.v2.ImportResult.outcomes:type_name -> incentru.agent.v2.ImportOutcome
+	115, // 154: incentru.agent.v2.SignedStatement.signatures:type_name -> incentru.agent.v2.StatementSignature
+	22,  // 155: incentru.agent.v2.StatusAck.not_held:type_name -> incentru.agent.v2.HeldTask
+	5,   // 156: incentru.agent.v2.Close.reason:type_name -> incentru.agent.v2.CloseReason
+	31,  // 157: incentru.agent.v2.Succeeded.SealedEntry.value:type_name -> incentru.agent.v2.SealedData
+	31,  // 158: incentru.agent.v2.Failed.SealedEntry.value:type_name -> incentru.agent.v2.SealedData
+	31,  // 159: incentru.agent.v2.Cancelled.SealedEntry.value:type_name -> incentru.agent.v2.SealedData
+	31,  // 160: incentru.agent.v2.Scope.SealedEntry.value:type_name -> incentru.agent.v2.SealedData
+	31,  // 161: incentru.agent.v2.RunOutputs.OutputsEntry.value:type_name -> incentru.agent.v2.SealedData
+	31,  // 162: incentru.agent.v2.View.SealedEntry.value:type_name -> incentru.agent.v2.SealedData
+	77,  // 163: incentru.agent.v2.View.SessionsEntry.value:type_name -> incentru.agent.v2.ViewSession
+	31,  // 164: incentru.agent.v2.Chat.BlobsEntry.value:type_name -> incentru.agent.v2.SealedData
+	11,  // 165: incentru.agent.v2.AgentService.Connect:input_type -> incentru.agent.v2.AgentMessage
+	96,  // 166: incentru.agent.v2.AgentService.FetchRelease:input_type -> incentru.agent.v2.FetchReleaseRequest
+	38,  // 167: incentru.agent.v2.AgentService.Connect:output_type -> incentru.agent.v2.ControlMessage
+	97,  // 168: incentru.agent.v2.AgentService.FetchRelease:output_type -> incentru.agent.v2.ReleaseChunk
+	167, // [167:169] is the sub-list for method output_type
+	165, // [165:167] is the sub-list for method input_type
+	165, // [165:165] is the sub-list for extension type_name
+	165, // [165:165] is the sub-list for extension extendee
+	0,   // [0:165] is the sub-list for field type_name
 }
 
 func init() { file_incentru_agent_v2_agent_proto_init() }
@@ -10639,6 +11359,8 @@ func file_incentru_agent_v2_agent_proto_init() {
 		(*AgentMessage_OrgKeyRetired)(nil),
 		(*AgentMessage_RulesStatus)(nil),
 		(*AgentMessage_NodeSystems)(nil),
+		(*AgentMessage_OversightStatus)(nil),
+		(*AgentMessage_SessionRecord)(nil),
 	}
 	file_incentru_agent_v2_agent_proto_msgTypes[16].OneofWrappers = []any{
 		(*Result_Succeeded)(nil),
@@ -10668,6 +11390,8 @@ func file_incentru_agent_v2_agent_proto_init() {
 		(*ControlMessage_RotateOrgKey)(nil),
 		(*ControlMessage_RetireOrgKey)(nil),
 		(*ControlMessage_Rules)(nil),
+		(*ControlMessage_Oversight)(nil),
+		(*ControlMessage_SessionRecordAck)(nil),
 	}
 	file_incentru_agent_v2_agent_proto_msgTypes[40].OneofWrappers = []any{
 		(*Task_Invoke)(nil),
@@ -10687,6 +11411,7 @@ func file_incentru_agent_v2_agent_proto_init() {
 		(*Task_Intake)(nil),
 		(*Task_Reseal)(nil),
 		(*Task_TaskFile)(nil),
+		(*Task_OpenSession)(nil),
 	}
 	file_incentru_agent_v2_agent_proto_msgTypes[46].OneofWrappers = []any{
 		(*SecretPart_Text)(nil),
@@ -10709,6 +11434,7 @@ func file_incentru_agent_v2_agent_proto_init() {
 		(*ResealItem_PollEvent)(nil),
 		(*ResealItem_Chat)(nil),
 		(*ResealItem_SecretRef)(nil),
+		(*ResealItem_Session)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -10716,7 +11442,7 @@ func file_incentru_agent_v2_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_incentru_agent_v2_agent_proto_rawDesc), len(file_incentru_agent_v2_agent_proto_rawDesc)),
 			NumEnums:      8,
-			NumMessages:   117,
+			NumMessages:   125,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

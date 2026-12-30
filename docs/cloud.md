@@ -61,6 +61,12 @@ Use `incentru settings organisation-systems off` to stop sharing. A connected ma
 for changes every ten seconds. Updates go out at most once a minute, except that switching off
 takes effect at the next check. A disconnected machine reports its choice when it reconnects.
 
+## Records of AI sessions
+
+An organisation can collect the records of its people's AI sessions, without the values in them. That takes a
+setting an administrator signs, and the app shows the people it covers that it is on. [When an organisation
+collects AI session records](oversight.md) says what is sent and who can look.
+
 ## Updates
 
 On Linux a node updates itself to the release InCentru Cloud offers. The installed binary is never

@@ -15,6 +15,7 @@ import (
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/rules"
+	"github.com/InCentru/incentru/internal/sessions"
 )
 
 // approvalKey holds, for record, what the approve_changes gate did with a call: one of the
@@ -103,7 +104,7 @@ func (s *server) hold(tool, conn, action, otherwise string, needs []rules.Need, 
 	if st == nil {
 		r := textResult("Not run: "+why+", but this machine cannot keep changes for approval here, so "+
 			"nothing was changed. Tell the user; the log of `incentru mcp` says why.", true)
-		r[refusedKey] = true
+		r[refusedKey], r[whyKey] = true, sessions.WhyApproval
 		return r, ""
 	}
 	key := s.callHash(tool, conn, action, filled)
@@ -164,7 +165,7 @@ func (s *server) hold(tool, conn, action, otherwise string, needs []rules.Need, 
 		s.cfg.Log.Warn("a change could not be kept for approval", "err", err)
 		r := textResult("Not run: "+why+", and this change could not be kept for approval, so nothing "+
 			"was changed.", true)
-		r[refusedKey] = true
+		r[refusedKey], r[whyKey] = true, sessions.WhyApproval
 		return r, ""
 	}
 	s.heldCalls[key] = c.ID
@@ -176,6 +177,7 @@ func (s *server) hold(tool, conn, action, otherwise string, needs []rules.Need, 
 		"Not run yet: %s must approve it in the app within %s%s.%s Give %s the link. Once approved, "+
 			"make the same call again in this session; it runs once.",
 		whose, waitsFor(needs), s.where(c.ID), reason, themOrUser(needs)))
+	r[stepKey] = sessions.Step{Until: c.Expires}
 	if len(c.Read) > 0 {
 		r[outsideKey] = readLines(c.Read)
 	}

@@ -44,7 +44,7 @@ stay on your computer.
 What incentru connects to, and what it keeps: [Privacy](docs/privacy.md). Which files are signed, and by
 whom: [Code signing policy](docs/code-signing.md).
 
-Not ready to connect your own systems? Choose **Try it on a made-up company first**. Example Org has a
+Not ready to connect your own systems? Choose **Look around first**. Example Org has a
 staff directory, a helpdesk, laptops and licences, a chat, shared files, a website and an online shop,
 all invented and all on your computer.
 
@@ -67,6 +67,17 @@ all invented and all on your computer.
 | [**Copy safely**](docs/share-without-names.md#copy-safely-text-for-any-chat) | Swap the names out of a text before you paste it into a chat or a forum. |
 | [**Access**](docs/access.md) | See who can get into what, and who left but still can. |
 
+**Replace a script without a leap of faith.** Give your AI tool the script and it writes a task from it. Then try the
+two side by side: give incentru the file the script wrote, or press **Before**, run the script as always and press
+**After**. You see what is the same, what differs and what the differences have in common. incentru only reads for
+this. When the two agree several times in a row, let the task take over.
+[Try it beside the script](docs/tasks.md#try-it-beside-the-script).
+
+**Make your own task.** Choose its steps from what your systems can do, or say in words what it should do and let your AI
+tool write it. A task can also compare two lists, such as the staff in a spreadsheet and the accounts in a directory. It
+says who is only in one of them and whose details differ, and it can stop before it changes too much.
+See [Making your own](docs/tasks.md#making-your-own) and [Compare two lists](docs/tasks.md#compare-two-lists).
+
 ## With or without an AI
 
 <p align="center">
@@ -81,7 +92,7 @@ all invented and all on your computer.
 These are pictures of the real app, on Example Org.
 
 <p align="center">
-  <img src="docs/images/app-home.png" width="880" alt="Home in the incentru app: a search field, everyday jobs such as Refund an order and Someone is leaving, and the eight systems it looks after, each one working.">
+  <img src="docs/images/app-find-or-do.png" width="880" alt="Find or do, open over Tasks in the incentru app: the name Priya is typed, and Priya Nair is found with the systems that have an account for them.">
 </p>
 
 <p align="center">
@@ -93,15 +104,16 @@ These are pictures of the real app, on Example Org.
 
 None of these needs an AI tool:
 
-1. **Find** a person. Type "Priya Nair": her page shows her account in each system.
+1. **Find** a person. Press Ctrl K anywhere and type "Priya Nair". Enter opens their accounts in each system beside
+   the page you are on.
 2. **Do a job.** On her page choose **Unlock an account**. The last step lists what will change and
    waits for your OK.
-3. **Somebody leaves.** In Tasks, open **Someone is leaving**, choose Mei Chen, and Hana Sato to take
-   over. One run turns off the accounts, hands over the tickets and takes back the laptop. Some of it
-   can be undone from Activity for 30 days.
-4. **Do anything else a system can do.** Press Ctrl K and type "broken links" or "refund", or open a
-   system: its page lists everything you can do there.
-5. **Switch on a routine**, such as a monthly report, from Tasks, **Runs by itself**.
+3. **Somebody leaves.** In Tasks, under **When you run them**, open **Someone is leaving**, choose Mei Chen, and Hana
+   Sato to take over. One run turns off the accounts, hands over the tickets and takes back the laptop. Some of it can be
+   undone from Activity for 30 days.
+4. **Do anything else a system can do.** Press Ctrl K and type "broken links" or "refund". To look for several people,
+   paste their names, one on each line.
+5. **Switch on a routine**, such as a monthly report, from Tasks, **By themselves**.
 6. **Save a copy without names** of her page, to send to someone.
 
 <p align="center">
@@ -163,8 +175,9 @@ or a message. Those become placeholders before anything leaves your computer, an
 the real values only on the way to the system they came from. The same person keeps the same
 placeholder in every system, so the AI can still count, compare and match records.
 
-Placeholders hide values, not everything. The AI still gets field names, counts and plain fields
-such as `status` and `department`, because it needs them to do the work. Free text, such as a
+New installations start with **Hide everything**. Your AI gets field names, counts and
+placeholders. In **Privacy** you can show just one field, such as `status` on your helpdesk.
+If the AI tries to count tickets by status, incentru can point you to that switch. Free text, such as a
 ticket's message, is held back as `[text 1]` unless you choose otherwise. Anything you type into
 the chat yourself goes to the AI as you typed it. [Masking](docs/masking.md) explains each setting,
 and the [security model](docs/security-model.md) lists what the model can still learn.
@@ -182,6 +195,10 @@ Every change the AI asks for waits in the app, written out with the real names, 
 tool is set to. The AI can't approve it for you. This starts on; you can switch it off in the
 app, under Settings, **Ask me before every change**. See [Approving changes](docs/ai-tools.md#approving-changes)
 and [Locks](docs/locks.md).
+
+In **Waiting for you** you see each change with its values now and after, and can look at it as your AI tool sees
+it. Requests of the same kind stand together, so you can answer them at once. You can also say no with a reason,
+which your AI tool reads.
 
 ## Works with the AI tool you already use
 
@@ -226,9 +243,9 @@ encrypts its secrets on your computer and tests it. See [Connectors](docs/connec
 them all at [marketplace.incentru.com](https://marketplace.incentru.com).
 
 <p align="center">
-  <img src="docs/images/client.png" width="880" alt="The incentru app's Activity screen, showing an AI session on Example Org's demo helpdesk and directory: the notes the AI added to two tickets, with the real names Omar Haddad, Jonas Berg, Priya Nair and Daniel Mensah next to the placeholders such as [name 4] the AI saw.">
+  <img src="docs/images/client.png" width="880" alt="The incentru app's Activity screen, showing an AI session on Example Org's demo helpdesk and directory: the plan the AI made, the managers it set for Jonas Berg and Daniel Mensah, and the note it added to each one's ticket, all with the real names.">
   <br>
-  <sub>The incentru app on the demo: each call the AI made, with the real values next to the placeholders it saw.</sub>
+  <sub>The incentru app on the demo: each change the AI made, with the real names. The AI saw placeholders in their place.</sub>
 </p>
 
 ## How it works

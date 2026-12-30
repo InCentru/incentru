@@ -5,6 +5,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -46,6 +47,39 @@ func ownRig(t *testing.T) (*approvalRig, *demoSystems) {
 	t.Helper()
 	env, systems, demoLog := leakSession(t)
 	return approvalRigFor(t, env, demoLog), systems
+}
+
+// ticketStatus is the state of a ticket in the demo's system.
+func (s *demoSystems) ticketStatus(t *testing.T, id int) string {
+	t.Helper()
+	return s.ticket(t, "GET", id, "")
+}
+
+func (s *demoSystems) setTicket(t *testing.T, id int, status string) {
+	t.Helper()
+	s.ticket(t, "PATCH", id, `{"status":"`+status+`"}`)
+}
+
+func (s *demoSystems) ticket(t *testing.T, method string, id int, body string) string {
+	t.Helper()
+	req, err := http.NewRequest(method, fmt.Sprintf("http://%s/tickets/%d", s.apiAddress, id), strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-API-Key", s.api.Key)
+	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var ticket struct {
+		Status string `json:"status"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&ticket); err != nil {
+		t.Fatal(err)
+	}
+	return ticket.Status
 }
 
 func draft(key, action string) map[string]any {
@@ -153,20 +187,7 @@ func TestAddedActionEndToEnd(t *testing.T) {
 		t.Fatalf("run: %+v", a)
 	}
 	r.wantWrites(1)
-	state := func() string {
-		req, _ := http.NewRequest("GET", "http://"+systems.apiAddress+"/tickets/8", nil)
-		req.Header.Set("X-API-Key", systems.api.Key)
-		res, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer res.Body.Close()
-		var ticket struct {
-			Status string `json:"status"`
-		}
-		_ = json.NewDecoder(res.Body).Decode(&ticket)
-		return ticket.Status
-	}
+	state := func() string { return systems.ticketStatus(t, 8) }
 	if s := state(); s != "closed" {
 		t.Fatalf("after the job: %s", s)
 	}
