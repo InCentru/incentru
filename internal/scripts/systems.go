@@ -70,16 +70,61 @@ type match struct {
 	key       string
 	sign      marketplace.IndexScriptSign
 	lines     []int
-	host      string
+	hosts     []string
 	commands  []int
 	ambiguous map[string]bool
 	fields    map[string]string
 }
 
+func (m *match) at(host string) {
+	if host != "" && !slices.Contains(m.hosts, host) {
+		m.hosts = append(m.hosts, host)
+	}
+}
+
+// unclaimed is the system of an address that fits no sign: the one with a connection there, or any web API.
+func (s *search) unclaimed(a *address, signs []*match, rest *match, extra *[]*match) *match {
+	for _, x := range *extra {
+		if slices.Contains(x.hosts, a.host) {
+			return x
+		}
+	}
+	found := &match{}
+	for _, c := range s.Connections {
+		if at(c, a.host) {
+			for _, m := range signs {
+				if m.key == c.Connector && len(m.lines) > 0 && !m.sign.Given {
+					return m
+				}
+			}
+			found.key = c.Connector
+			found.sign.Is = c.Name
+			break
+		}
+	}
+	if found.key == "" && rest != nil && (a.scheme == "http://" || a.scheme == "https://") {
+		found.key = rest.key
+		found.sign = rest.sign
+	}
+	if found.sign.Is == "" {
+		found.sign.Is = "Unknown system"
+	}
+	*extra = append(*extra, found)
+	return found
+}
+
 func (s *search) systems(p *Preview, choose map[string]string) {
 	var signs []*match
 	var rest *match
-	words := commandRE.FindAllStringIndex(s.text, -1)
+	literal, joined, names := s.addresses()
+	// A word in a web address is not a command or module name.
+	inURL := make([]bool, len(s.text))
+	for _, a := range slices.Concat(literal, joined) {
+		for i := a.start; i < a.end; i++ {
+			inURL[i] = true
+		}
+	}
+	words := slices.DeleteFunc(commandRE.FindAllStringIndex(s.text, -1), func(w []int) bool { return inURL[w[0]] })
 	for _, key := range slices.Sorted(maps.Keys(s.Signs)) {
 		for _, sign := range s.Signs[key] {
 			m := &match{key: key, sign: sign, fields: map[string]string{}}
@@ -98,59 +143,29 @@ func (s *search) systems(p *Preview, choose map[string]string) {
 			signs = append(signs, m)
 		}
 	}
-	var extra []*match
-	for _, a := range addressRE.FindAllStringSubmatchIndex(s.text, -1) {
-		scheme, host := strings.ToLower(s.text[a[2]:a[3]]), strings.ToLower(s.text[a[4]:a[5]])
-		path := strings.ToLower(s.text[a[5]:a[1]])
-		var found *match
-		for _, m := range signs {
-			for _, v := range m.sign.Addresses {
-				v = strings.ToLower(v)
-				if v == host {
-					s.public[host] = true
-					found = m
-				}
-				if v == scheme || strings.HasPrefix(v, "*.") && strings.HasSuffix(host, v[1:]) {
-					found = m
-				}
-			}
-			for _, v := range m.sign.Paths {
-				if strings.Contains(path, strings.ToLower(v)) {
-					found = m
-				}
+	s.claimed(signs, literal, joined, names)
+	matchedPath := false
+	for _, a := range joined {
+		if a.owner != nil {
+			matchedPath = true
+			a.owner.lines = append(a.owner.lines, s.line(a.start))
+			if len(a.bases) == 0 {
+				a.owner.at(a.host)
 			}
 		}
-		s.markHost(span{a[4], a[5]})
-		if found == nil {
-			for _, x := range extra {
-				if x.host == host {
-					found = x
-					break
-				}
-			}
-			if found == nil {
-				found = &match{host: host}
-				for _, c := range s.Connections {
-					if at(c, host) {
-						found.key = c.Connector
-						found.sign.Is = c.Name
-						break
-					}
-				}
-				if found.key == "" && rest != nil && (scheme == "http://" || scheme == "https://") {
-					found.key = rest.key
-					found.sign = rest.sign
-				}
-				if found.sign.Is == "" {
-					found.sign.Is = "Unknown system"
-				}
-				extra = append(extra, found)
-			}
-		}
-		found.host = host
-		found.lines = append(found.lines, s.line(a[0]))
 	}
-	if rest != nil && len(addressRE.FindAllStringIndex(s.text, 1)) == 0 && len(rest.lines) > 0 {
+	var extra []*match
+	for _, a := range literal {
+		s.markHost(a.written)
+		if len(a.owners) == 0 {
+			a.owners = []*match{s.unclaimed(a, signs, rest, &extra)}
+		}
+		for _, m := range a.owners {
+			m.at(a.host)
+			m.lines = append(m.lines, s.line(a.start))
+		}
+	}
+	if rest != nil && len(literal) == 0 && len(rest.lines) > 0 && !matchedPath {
 		signs = append(signs, rest)
 	}
 	s.connectionFields(signs)
@@ -165,13 +180,12 @@ func (s *search) systems(p *Preview, choose map[string]string) {
 			sys.State = "given"
 		} else {
 			var exact []Choice
-			label, _, _ := strings.Cut(m.host, ".")
 			for _, c := range s.Connections {
 				choice := Choice{c.ID, c.Name}
-				if strings.EqualFold(c.Name, label) {
+				if slices.ContainsFunc(m.hosts, func(h string) bool { label, _, _ := strings.Cut(h, "."); return strings.EqualFold(c.Name, label) }) {
 					sys.Suggest = c.Name
 				}
-				if c.Connector == m.key && at(c, m.host) {
+				if c.Connector == m.key && slices.ContainsFunc(m.hosts, func(h string) bool { return at(c, h) }) {
 					exact = append(exact, choice)
 				}
 				if c.Connector == m.key || m.sign.Rest || m.key == "" {
@@ -281,7 +295,7 @@ func (s *search) connectionFields(signs []*match) {
 				switch field {
 				case "host", "uri", "address", "base_url":
 					s.markHost(d)
-					owner.host = hostOf(x)
+					owner.at(hostOf(x))
 				case "user", "username", "bind_dn":
 					s.mark(d.start, d.end, "login", true, true)
 				case "base_dn":
