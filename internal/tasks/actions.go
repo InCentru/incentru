@@ -33,6 +33,8 @@ type ActionInfo struct {
 	Expert bool
 	// AlwaysApprove says each of its changes waits for the person's approval.
 	AlwaysApprove bool
+	// Own says the user added it; incentru has not checked it.
+	Own bool
 	// Blocked says the owner's locks let nothing change on this machine.
 	Blocked bool
 	// Picks are the inputs that take a person or a thing, in the form's order.
@@ -77,7 +79,7 @@ func (e *Engine) Actions(ctx context.Context, system string) ([]ActionInfo, erro
 			}
 			info := ActionInfo{ID: PrefixAction + c.Name + ":" + x.Key, Key: x.Key, Conn: c, Title: actionTitle(a, x.Key),
 				Description: a.Description, About: aboutOf(m, x.Key), Changes: !a.ReadOnly, Expert: a.Expert,
-				AlwaysApprove: a.AlwaysApprove, Blocked: readOnly && !a.ReadOnly}
+				AlwaysApprove: a.AlwaysApprove, Blocked: readOnly && !a.ReadOnly, Own: a.Own}
 			for _, in := range actionInputs(a) {
 				if contract.IsIndexKind(in.Type) {
 					info.Picks = append(info.Picks, Pick{Key: in.Key, Kinds: in.Kinds, List: in.List})

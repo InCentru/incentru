@@ -8,9 +8,10 @@
    * each value now and after. With ai the values are what the AI tool sees of them.
    */
   import type { ApprovalDetail, Seen } from "../lib/approvals";
+  import { yours } from "../lib/own";
   import { t } from "../lib/i18n";
   import type { Preview, PreviewRow } from "../lib/types";
-  import { split } from "../places/tasks";
+  import { split } from "../places/changes";
   import Value from "./Value.svelte";
 
   let { of, ai = false, ticks = false }: { of: ApprovalDetail; ai?: boolean; ticks?: boolean } = $props();
@@ -63,7 +64,7 @@
       <tbody>
         {#each steps as s, i (i)}
           <tr>
-            <td data-label={t("Who or what")}><span class="target">{@render value(s.p.target || "", s.seen?.target ?? (s.seen ? "" : undefined), s.seen?.target_hidden, i)}{@render tick(i)}</span></td>
+            <td data-label={t("Who or what")}><span class="target">{@render value(s.p.target || "", s.seen?.target ?? (s.seen ? "" : undefined), s.seen?.target_hidden, i)}{@render tick(i)}</span>{#if s.p.own}<span class="quiet">{yours()}</span>{/if}</td>
             {#each s.rows as r, k (k)}<td data-label={r.field}>{@render both(r.cell, i)}</td>{/each}
           </tr>
         {/each}
@@ -76,6 +77,7 @@
       <li>
         {#if steps.length > 1 || of.task}
           <p class="does">{@render value(s.p.summary || s.p.target || t("Step {n}", { n: i + 1 }), s.seen?.target || (s.seen?.target_hidden ? "" : undefined), s.seen?.target_hidden, i)}{@render tick(i)}</p>
+          {#if s.p.own}<p class="quiet">{yours()}</p>{/if}
         {/if}
         {#if s.rows.length}
           {@const reads = s.rows.some((r) => r.cell.before !== undefined)}

@@ -6,6 +6,7 @@
 
 import { post } from "./api";
 import { t, tn } from "./i18n";
+import { kept } from "./own";
 import { toast } from "./store.svelte";
 import type { Suggestion } from "./suggest";
 import type { OwnTaskLook, Preview, StopRule, ThingsSum } from "./types";
@@ -35,6 +36,8 @@ export interface Approval {
   why?: string;
   /** The task's or action's name. */
   title?: string;
+  /** An action the user added does it, or it asks to add one. */
+  own?: boolean;
   /** Why the task stopped before it changed anything: it would change more than it may. */
   stopped?: string;
   /** Whose change it is, whose OK is missing and who gave theirs, under the rules about who may do what. */
@@ -215,7 +218,7 @@ export async function decide(ids: string[], choice: "approve" | "reject", reason
     toast(
       choice === "approve"
         ? done === 1
-          ? t("Approved: your AI tool can go ahead once.")
+          ? results.some((r) => r.state === "used") ? kept() : t("Approved: your AI tool can go ahead once.")
           : tn(done, "{n} change approved: your AI tool can go ahead once with each.", "{n} changes approved: your AI tool can go ahead once with each.")
         : done === 1
           ? t("Declined: nothing was changed.")
