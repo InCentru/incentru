@@ -10,6 +10,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   and stay on your computer for a year. "Keep the real details of AI sessions for" now sets only how long the details are kept;
   **In detail** shows them. The activity log and its export name the session of each entry. See
   [Session records](docs/client.md#session-records).
+- **A block inside a block can go through a list made from a table.** Each thing of the outer block failed its check with "The task
+  changed since it was planned."
 - **An organisation can collect the records of AI sessions, and the people it covers always see it.** It is off until an administrator
   signs a setting for some groups that says why, who can look and for how long. The app then says so on every page, and the AI tool is
   asked to say it before anything else. The records leave encrypted for the organisation, with placeholders instead of names, and

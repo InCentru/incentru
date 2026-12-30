@@ -242,3 +242,24 @@ func TestTheIDBesideANameConfirmsNoGuess(t *testing.T) {
 		}
 	}
 }
+
+// A list of one system shows the same value in the same way everywhere, also to a block in a block.
+func TestABlockInABlockKeepsHiddenThingsOfOneListApart(t *testing.T) {
+	for _, table := range []bool{false, true} {
+		w := newTeams()
+		w.people = peopleOf("ana* cy bo")
+		e, _ := w.tables(t, oneList(table, `{"key":"sorted","list":{FROM,"do":"sort","by":"login"}},
+		  {"key":"one","list":{FROM,"do":"filter","where":[{"field":"login","is":"is","value":"bo"}]}},
+		  {"key":"outer","each":{"step":"one","list":"items","steps":[
+		    {"key":"use","system":"dir","action":"search","input":{"name":{"item":"login"}}},
+		    {"key":"inner","each":{"step":"sorted","list":"items","steps":[{"key":"make","system":"dir","action":"create","input":{"name":{"item":"login"}}}]}}]}}`, ""))
+		p := planOwnTask(t, e, "x", Request{Seen: seesPeople})
+		thing, err := e.Thing(p.source("outer").Things.ID, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := counts(t, thing.Plan.source("inner")); got != "will_make 3" {
+			t.Errorf("table %v: %s", table, got)
+		}
+	}
+}
