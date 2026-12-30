@@ -15,6 +15,7 @@
   import type { Beside, BesideGiven, Besides, CopyFile, RoutineSummary, TaskForm } from "../lib/types";
   import { when } from "../lib/when";
   import BesideGroup from "../parts/BesideGroup.svelte";
+  import BesideMarks from "../parts/BesideMarks.svelte";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
@@ -23,7 +24,7 @@
   import Seg from "../parts/Seg.svelte";
   import Slab from "../parts/Slab.svelte";
   import Steps from "../parts/Steps.svelte";
-  import { chosenColumns, countWords, ENOUGH, forAITool, givenTables, kindWords, toFix, verdictDot, verdictWords, working } from "./beside";
+  import { chosenColumns, countWords, ENOUGH, forAITool, givenTables, kindWords, toFix, verdictWords, working } from "./beside";
   import { routineFrom } from "./tasks";
 
   const id = app.route.arg || "";
@@ -177,6 +178,12 @@
 
   /** byHandOnly says the task needs rows each time, which a routine has nowhere to get from. */
   const byHandOnly = $derived(!!form && givenTables(form).length > 0);
+  /** say is the one sentence of the page: how the comparison ended. */
+  function say(b: Beside): string {
+    if (all!.in_a_row > 1 && b.verdict === "same") return tn(all!.in_a_row, "Both gave the same result {n} time in a row.", "Both gave the same result {n} times in a row.");
+    if (b.verdict === "different" && b.of > 0) return t("{same} of {of} came out the same.", { same: b.same.toLocaleString(locale()), of: b.of.toLocaleString(locale()) });
+    return verdictWords(b.verdict);
+  }
   const runsIt = $derived(all?.routines.find((r) => r.on));
   /** takeOver turns on the routine that runs the task, or opens a new one that is filled in. */
   const takeOver = () => act(async () => {
@@ -204,7 +211,11 @@
   <ErrorBox text={error} />
   <div class="buttons"><Button href="#tasks">{t("All tasks")}</Button></div>
 {:else if all && form}
-  <PageHeader back={{ href: to("task", id), label: all.title }} title={t("Beside the script")} line={t("See whether the task does the same as {script}. incentru only reads here: the task changes nothing.", { script })} />
+  <PageHeader back={{ href: "#tasks", label: t("Tasks") }} title={t("Beside {script}", { script })}>
+    <Button kind="quiet" href={to("task", id)}>{t("Open the task")}</Button>
+  </PageHeader>
+  <article class="page">
+  <p class="intro">{t("See whether the task does the same as {script}. incentru only reads here: the task changes nothing.", { script })}</p>
 
   {#if all.rewritten}
     <section class="confirm" aria-label={t("A new version of the task")}>
@@ -327,10 +338,10 @@
         <div class="buttons"><Button kind="primary" onclick={() => again(b.kind)}>{t("Start again")}</Button></div>
       </section>
     {:else}
-      <section class="panel" aria-labelledby="result">
-        <h2 id="result" class="says"><Slab state={b.verdict === "same" ? "done" : b.verdict === "nothing" ? "dim" : "wait"} />{verdictWords(b.verdict)}</h2>
-        <p>{countWords(b, b.kind).join(" · ")}</p>
-        {#if all.in_a_row > 1 && b.verdict === "same"}<p class="row">{tn(all.in_a_row, "The same {n} time in a row", "The same {n} times in a row")}</p>{/if}
+      <section class="result" aria-labelledby="result">
+        <h2 id="result" class="key">{say(b)}</h2>
+        {#if b.marks}<BesideMarks marks={b.marks} of={b.of} same={b.same} />{/if}
+        <p class="quiet">{countWords(b, b.kind).join(" · ")}</p>
         {#if !b.current}<p class="problem"><Dot state="warn" />{t("The task was changed after this comparison. Compare again.")}</p>{/if}
         {#if b.unseen_values}<p class="problem"><Dot state="warn" />{tn(b.unseen_values, "incentru can't see {n} of the changes, such as a password or a message. Check it yourself.", "incentru can't see {n} of the changes, such as a password or a message. Check those yourself.")}</p>{/if}
         {@render remarks(b)}
@@ -342,27 +353,31 @@
         {/if}
         {#if b.script_only?.length}<p class="quiet">{t("Only the script's file has: {columns}.", { columns: b.script_only.join(", ") })}</p>{/if}
         {#if b.task_only?.length}<p class="quiet">{t("Only the task has: {columns}.", { columns: b.task_only.join(", ") })}</p>{/if}
+        {#if b.groups.length}
+          <table class="t differs">
+            <thead><tr><th scope="col" style="width:30%">{t("What differs")}</th><th scope="col" style="width:22%">{t("The script")}</th><th scope="col" style="width:22%">{t("The task")}</th><th scope="col"><span class="sr">{t("What to do about these differences")}</span></th></tr></thead>
+            {#each b.groups as g (`${b.id} ${b.finished} ${g.n}`)}<BesideGroup of={b} group={g} {busy} onchoose={(c) => select(b, g.n, c)} />{/each}
+          </table>
+        {/if}
         <div class="buttons">
-          {#if b.verdict !== "nothing" && toFix(b)}<Button kind="primary" onclick={copy}>{t("Copy for your AI tool")}</Button>{/if}
           {#if b.kind === "file"}
             <Button disabled={busy} onclick={() => act(async () => show(await on(b, "again")))}>{t("Compare the same file again")}</Button>
             <Button onclick={() => again("file")}>{t("Compare another file")}</Button>
           {:else}
             <Button onclick={() => again("change")}>{t("Compare again")}</Button>
           {/if}
-          {#if b.groups.length}<Button disabled={busy} onclick={() => save(b)}>{t("Save as a spreadsheet")}</Button>{/if}
+          {#if b.verdict !== "nothing" && toFix(b)}<Button kind="primary" onclick={copy}>{t("Copy for your AI tool")}</Button>{/if}
+          {#if b.groups.length}<Button kind="quiet" disabled={busy} onclick={() => save(b)}>{t("Save as a spreadsheet")}</Button>{/if}
         </div>
         {#if b.verdict !== "nothing" && toFix(b)}<p class="quiet">{t("Your AI tool gets the task, the counts and a few examples, with a placeholder for every value.")}</p>{/if}
         {#if byHand}<div class="field wide"><label for="by-hand">{t("Copy this text")}</label><textarea class="in" id="by-hand" rows="4" readonly value={byHand}></textarea></div>{/if}
-        {#each b.groups as g (`${b.id} ${b.finished} ${g.n}`)}<BesideGroup of={b} group={g} {busy} onchoose={(c) => select(b, g.n, c)} />{/each}
-        <p class="quiet kept">{t("What was read is kept encrypted until {date}.", { date: day(b.kept) })} <Button kind="quiet" size="small" disabled={busy} onclick={() => drop(b)}>{t("Delete what was read")}</Button></p>
       </section>
     {/if}
   {/if}
 
   {#if all.in_a_row > 0}
-    <section class="panel" aria-labelledby="over">
-      <h2 id="over">{t("Let the task take over")}</h2>
+    <section class="over" aria-labelledby="over">
+      <h2 id="over" class="sr">{t("Let the task take over")}</h2>
       {#if runsIt && !byHandOnly}
         <p class="problem"><Dot state="ok" />{t("The routine {name} runs the task.", { name: runsIt.name })}</p>
         <p>{@render turnOff()}</p>
@@ -381,15 +396,25 @@
   {/if}
 
   {#if all.past.length}
-    <section class="panel" aria-labelledby="past">
-      <h2 id="past">{t("Past comparisons")}</h2>
-      <ul class="lines one">
+    <table class="t past" aria-label={t("Past comparisons")}>
+      <thead><tr><th scope="col">{t("Compared")}</th><th scope="col">{t("How")}</th><th scope="col">{t("Result")}</th><th scope="col">{t("The same")}</th></tr></thead>
+      <tbody>
         {#each all.past as p (p.id + p.at)}
-          <li><Dot state={verdictDot(p.verdict)} /><span class="name">{verdictWords(p.verdict)}</span><span class="quiet">{[when(p.at), p.kind === "file" ? t("the script's file") : t("before and after"), ...countWords(p, p.kind)].join(" · ")}</span></li>
+          <tr>
+            <td><span class="when"><Slab state={p.verdict === "same" ? "done" : p.verdict === "nothing" ? "dim" : "wait"} /><strong>{when(p.at)}</strong></span></td>
+            <td class="quiet">{p.kind === "file" ? t("the script's file") : t("before and after")}</td>
+            <td class="quiet">{countWords(p, p.kind).join(" · ") || verdictWords(p.verdict)}</td>
+            <td class={{ off: p.verdict !== "same" }}>{p.of ? t("{same} of {of}", { same: p.same.toLocaleString(locale()), of: p.of.toLocaleString(locale()) }) : ""}</td>
+          </tr>
         {/each}
-      </ul>
-    </section>
+      </tbody>
+    </table>
   {/if}
+  {#if now?.state === "done" && !starting}
+    {@const b = now}
+    <p class="quiet kept">{t("What was read is kept encrypted until {date}.", { date: day(b.kept) })} <Button kind="quiet" size="small" disabled={busy} onclick={() => drop(b)}>{t("Delete what was read")}</Button></p>
+  {/if}
+  </article>
 {/if}
 
 {#snippet remarks(b: Beside)}
@@ -403,7 +428,16 @@
   .field > label{font-weight:500}
   .wide{max-width:none;align-items:stretch;margin-top:8px}
   .says{display:flex;align-items:center;gap:10px}
-  .row{font-weight:500}
+  .page{display:flex;flex-direction:column;gap:24px;max-width:940px;padding:10px 12px 0;animation:ic-in var(--in) var(--ease) both}
+  .intro{color:var(--t3)}
+  .result{display:flex;flex-direction:column;gap:14px}
+  .key{margin-top:-18px;font-size:var(--f-k);font-weight:500;line-height:1.35;text-wrap:balance}
+  .over{display:flex;flex-direction:column;gap:8px}
+  .when{display:flex;align-items:center;gap:12px}
+  .when strong{font-weight:500}
+  .off{color:var(--wa)}
+  .differs,.past{table-layout:auto}
+  @media (max-width:640px){.differs{display:block}.differs thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.past th:nth-child(2),.past td:nth-child(2){display:none}.page{padding-inline:0}}
   .sides{display:flex;flex-direction:column;gap:4px;margin:0}
   .sides > div{display:flex;flex-wrap:wrap;gap:0 10px}
   .sides dt{min-width:130px;color:var(--t2)}

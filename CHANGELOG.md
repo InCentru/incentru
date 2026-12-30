@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **New look for starting from a script and for comparing with it.** The script stands with its line numbers beside what
+  becomes of it, and the steps of the task name their lines. The comparison shows everything in one row of marks, with what
+  differs in a table. A script file dropped anywhere in the window starts from it.
 - **Turn accounts off and on in 389 Directory Server and FreeIPA.** `disable` and `enable` of the LDAP connector set the lock these
   directories use, `nsAccountLock`. `enable` says so when a role still keeps the account off.
 - **"Show what the AI saw" also changes the headings of a session**, and what a search looked for. A name the AI tool wrote itself

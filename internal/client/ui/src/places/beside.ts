@@ -88,3 +88,25 @@ export const forAITool = (script: string): string =>
   script
     ? t("Call incentru's tasks tool again with my script {script}. It shows the task as it is saved and how it differs from the script. Correct the task so that the two agree, and give me the new one to save.", { script })
     : t("Call incentru's tasks tool again with my script. It shows the task as it is saved and how it differs from the script. Correct the task so that the two agree, and give me the new one to save.");
+
+/**
+ * differing are the stretches of a comparison's marks where the two differ, as percentages of the
+ * row. A mark is one letter for one thing, with a number after it when several in a row have the
+ * same one. Stretches too close to tell apart are one, so a long row stays cheap to draw.
+ */
+export function differing(marks: string): { left: number; width: number }[] {
+  const runs = [...marks.matchAll(/([a-zA-Z])(\d*)/g)].map((m) => ({ letter: m[1], n: Number(m[2] || 1) }));
+  const all = runs.reduce((sum, r) => sum + r.n, 0);
+  const out: { left: number; width: number }[] = [];
+  let at = 0;
+  for (const { letter, n } of runs) {
+    const left = (100 * at) / all;
+    const width = (100 * n) / all;
+    at += n;
+    if (!"dSTu".includes(letter)) continue;
+    const last = out[out.length - 1];
+    if (last && left - (last.left + last.width) < 0.2) last.width = left + width - last.left;
+    else out.push({ left, width });
+  }
+  return out;
+}
