@@ -334,7 +334,7 @@ func besideCounts(c tasks.BesideCounts) string {
 }
 
 func printNight(w io.Writer, n *routines.Night) {
-	fmt.Fprintf(w, "Comparing each night around %s local time. Allowing %d minutes for the script. Keep this computer and incentru on.\n", n.At, n.Minutes)
+	fmt.Fprintf(w, "Comparing each night around %s local time. Allowing %d min for the script. Keep this computer and incentru on.\n", n.At, n.Minutes)
 }
 
 func printBesides(w io.Writer, l *tasks.BesideList) {
