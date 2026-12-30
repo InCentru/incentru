@@ -122,6 +122,10 @@ type Manifest struct {
 	// Kinds name the placeholder a hidden field's value gets, by lower-case name, where the
 	// connector knows better than the field's name.
 	Kinds map[string]string `json:"kinds,omitempty"`
+	// Structure are the lower-case names of output fields that say what kind of thing an entry is,
+	// such as a directory entry's object classes. They are part of the target's layout, like the
+	// fields' names, and are shown wherever those are.
+	Structure []string `json:"structure,omitempty"`
 }
 
 // FieldClassNames are the classes a manifest or a schema may give a field.

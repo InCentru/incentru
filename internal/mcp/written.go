@@ -410,9 +410,10 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 	if d, err = s.cfg.Tasks.OwnDef(ctx, t); err != nil {
 		return nil, nil, err
 	}
-	if problems := wordsOf(d); len(problems) > 0 {
-		for i, p := range problems {
-			problems[i] = s.table.HideKnown(p)
+	if found := wordsOf(d); len(found) > 0 {
+		problems := make([]string, len(found))
+		for i, p := range found {
+			problems[i] = p.Map(s.table.HideKnown).English()
 		}
 		return nil, nil, invalid("the job cannot run as it is. %s", strings.Join(problems, " "))
 	}
@@ -443,15 +444,12 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 	return run, nil, nil
 }
 
-func wordsOf(d tasks.Def) []string {
-	var out []string
-	for _, p := range d.Problems {
-		out = append(out, p.English())
+// wordsOf says why d cannot run.
+func wordsOf(d tasks.Def) []i18n.Msg {
+	if len(d.Problems) == 0 && d.Problem != nil {
+		return []i18n.Msg{*d.Problem}
 	}
-	if len(out) == 0 && d.Problem != nil {
-		out = append(out, d.Problem.English())
-	}
-	return out
+	return d.Problems
 }
 
 // resultsOf reads which fields of which steps the AI tool wants back.

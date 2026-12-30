@@ -4,9 +4,11 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -123,11 +125,14 @@ func filledPreview(p *approval.Preview, values map[string]any) (*approval.Previe
 	}
 	out.Summary, out.Target = fill(p.Summary, short), fill(p.Target, short)
 	filled := total
-	out.Does = fill(p.Does, short)
+	out.Does, out.UndoHow = fill(p.Does, short), fill(p.UndoHow, short)
 	total = filled // Does repeats what the summary says
 	out.Rows = make([]approval.PreviewRow, len(p.Rows))
 	for i, r := range p.Rows {
 		r.Before, r.After = fill(r.Before, values), fill(r.After, values)
+		filled = total
+		r.Field = fill(r.Field, short)
+		total = filled // the summary names it too
 		out.Rows[i] = r
 	}
 	return &out, total
@@ -229,12 +234,12 @@ func translatePreview(p *approval.Preview, lang string, module func(string) stri
 }
 
 // approvalDetail is c with its values filled in, unless the owner keeps no values. Its preview is
-// in language lang already (see previewIn).
-func approvalDetail(c approval.Change, inForce locks.Locks, lang string) client.ApprovalDetail {
+// in language lang already (see previewIn); kept is the change as it was kept.
+func approvalDetail(kept, c approval.Change, inForce locks.Locks, lang string) client.ApprovalDetail {
 	d := client.ApprovalDetail{ApprovalSummary: approvalSummary(c, lang), Input: c.Input, InputAI: c.Input,
 		ValuesKept: !inForce.NoReveal}
 	if d.ValuesKept {
-		d.Values, d.Names = c.Values, changeNames(c)
+		d.Values, d.Names = c.Values, changeNames(kept)
 		d.Input, d.Filled, _ = reveal.Fill(c.Input, c.Values)
 		d.Why, _, _ = reveal.Fill(c.Why, c.Values)
 	} else {
@@ -324,11 +329,12 @@ func (o *nodeOps) ApprovalsNamed(ctx context.Context) (client.ApprovalsView, err
 			continue
 		}
 		inForce := o.valuesFor(ctx, c, inForce)
+		kept := c
 		c = in(c)
 		s := approvalSummary(c, lang)
 		o.whoseOK(ctx, c, &s)
 		if c.State == approval.Pending && !inForce.NoReveal {
-			s.Names = changeNames(c)
+			s.Names = changeNames(kept)
 			s.Why, _, _ = reveal.Fill(c.Why, c.Values)
 			shown := len(s.Names)
 			if p, n := filledPreview(c.Preview, c.Values); p != nil {
@@ -364,34 +370,77 @@ func (o *nodeOps) firstListed(id string) bool {
 	return true
 }
 
-// changeNames are the first distinct real values change c names, in the order its input names
-// them. A directory name (uid=ada,ou=people,…) is shortened to its first value. For a task they
-// come from its steps, since the call can name people the steps never touch.
+// changeNames are the first people and things change c is about, by their real names: the values
+// its input names, in that order. A directory name (uid=ada,ou=people,…) is shortened to its first
+// value. For a task they are what its steps touch, since the call can name people the steps never
+// touch: a step's target, or else the hidden values its sentence was made with. c is as it was
+// kept, because its sentences in another language no longer hold their values apart.
 func changeNames(c approval.Change) []string {
 	var out []string
-	text := c.Input
-	if c.Tool == "run_task" {
-		var steps strings.Builder
-		for _, step := range c.Steps {
-			steps.WriteString(step.Summary)
-			steps.WriteByte('\n')
-		}
-		text = steps.String()
-	}
-	for _, tok := range masking.Tokens(text) {
-		v, ok := c.Values[tok]
-		if !ok {
-			continue
-		}
-		name := shortName(fmt.Sprint(v))
+	add := func(name string) {
+		name = shortName(name)
 		// A bare number (a count, an id) says nothing on its own, so it is left out.
-		if strings.Trim(name, "0123456789.-") == "" || slices.Contains(out, name) {
-			continue
+		if len(out) == maxNames || strings.Trim(name, "0123456789.-") == "" ||
+			slices.ContainsFunc(out, func(o string) bool { return strings.EqualFold(o, name) }) {
+			return
 		}
 		out = append(out, name)
-		if len(out) == maxNames {
-			break
+	}
+	named := func(text string) {
+		for _, tok := range masking.Tokens(text) {
+			if k := masking.KindOf(tok); k == "value" || k == "text" {
+				continue // a state or a whole text, not who or what the change is about
+			}
+			if v, ok := c.Values[tok]; ok {
+				add(fmt.Sprint(v))
+			}
 		}
+	}
+	if c.Tool != "run_task" {
+		named(c.Input)
+		return out
+	}
+	for i := range c.Steps {
+		step := &c.Steps[i]
+		whole := func(text string) {
+			toks := masking.Tokens(text)
+			if len(toks) == 1 && toks[0] == text {
+				named(text)
+			} else if f, _, _ := reveal.Fill(text, c.Values); len(masking.Tokens(f)) == 0 {
+				add(masking.ShowInvisible(f))
+			}
+		}
+		switch {
+		case step.Target != "":
+			whole(step.Target)
+		case step.SummaryMsg != nil:
+			for _, v := range hiddenValues(*step.SummaryMsg) {
+				whole(v)
+			}
+		default:
+			named(step.Summary)
+		}
+	}
+	return out
+}
+
+// hiddenValues are the values m was made with that hold a placeholder, in the order m says them.
+func hiddenValues(m i18n.Msg) []string {
+	if m.Key == "" {
+		if len(masking.Tokens(m.Value)) == 0 {
+			return nil
+		}
+		return []string{m.Value}
+	}
+	var out []string
+	for _, a := range m.Args {
+		out = append(out, hiddenValues(a)...)
+	}
+	holes := slices.SortedFunc(maps.Keys(m.Holes), func(a, b string) int {
+		return cmp.Or(cmp.Compare(strings.Index(m.Key, "{"+a+"}"), strings.Index(m.Key, "{"+b+"}")), cmp.Compare(a, b))
+	})
+	for _, k := range holes {
+		out = append(out, hiddenValues(m.Holes[k])...)
 	}
 	return out
 }
@@ -417,7 +466,7 @@ func (o *nodeOps) Approval(ctx context.Context, id string) (client.ApprovalDetai
 		return client.ApprovalDetail{}, errNoChange
 	}
 	inForce = o.valuesFor(ctx, c, inForce)
-	d := approvalDetail(o.previewIn(ctx, inForce)(c), inForce, i18n.From(ctx))
+	d := approvalDetail(c, o.previewIn(ctx, inForce)(c), inForce, i18n.From(ctx))
 	o.whoseOK(ctx, c, &d.ApprovalSummary)
 	seenByAI(c, &d)
 	d.Result = o.approvalResult(ctx, c)
@@ -513,7 +562,7 @@ func (o *nodeOps) decideApproval(ctx context.Context, id string, approve bool, r
 		}
 	}
 	inForce = o.valuesFor(ctx, c, inForce)
-	d := approvalDetail(o.previewIn(ctx, inForce)(c), inForce, i18n.From(ctx))
+	d := approvalDetail(c, o.previewIn(ctx, inForce)(c), inForce, i18n.From(ctx))
 	o.whoseOK(ctx, c, &d.ApprovalSummary)
 	return d, nil
 }

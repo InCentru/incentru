@@ -187,8 +187,15 @@ func kindOf(field string) string {
 			return k.kind
 		}
 	}
-	return "value"
+	return anyKind
 }
+
+// anyKind is the kind of a value whose field says nothing about what it is.
+const anyKind = "value"
+
+// someoneRE matches fields whose value names a person though its placeholder doesn't say so, such
+// as the surname in a directory's sn.
+var someoneRE = regexp.MustCompile(`(?i)^sn$|family|given|nick|initials|person|people|member|employee|manager|supervisor|owner|author|creator|assign|request|contact|customer|client|(^|[a-z_])by$`)
 
 // Exception decides for one field instead of the level. Conn "" applies it on every connection.
 type Exception struct {
@@ -318,19 +325,24 @@ func From(m *agentv2.Masking, floor string) Settings {
 // record or real. A credential is never sent, whatever an exception, a class rule, the level or the floor
 // say. Otherwise the strictest exception that names the field decides; without one, the class rule
 // for the field's class on conn, then the one on every connection, then the level. The floor then
-// makes the result stricter where it has to.
+// makes the result stricter where it has to. A field that is part of the system's layout is sent at
+// every level (see structure), unless the rules in Allowed leave it out.
 func (s Settings) Rule(field, conn string) string {
 	class := s.Class(field, conn).Class
 	if class == Credential {
 		return Never
 	}
 	r := s.rule(field, conn, class)
+	structure := s.structure(field, conn, class)
+	if structure {
+		r = Real
+	}
 	if s.Allowed != nil {
 		if fields, all := s.Allowed(conn); !all {
 			r = s.allowed(field, conn, class, fields)
 		}
 	}
-	if s.Floor != "" {
+	if s.Floor != "" && !structure {
 		r = stricter(r, ruleAt(s.Floor, class))
 	}
 	return s.forCopy(r, class)
@@ -511,6 +523,10 @@ type Table struct {
 	soft map[string]bool
 	// people holds the values that stand for a person (names, emails, phone numbers, ids), sorted.
 	people []string
+	// named marks "[value 1]" placeholders whose value was also met as something else, such as a
+	// login, or in a field that names a person, and those of a table read from JSON, which does not
+	// say. See wholeWord.
+	named map[string]bool
 }
 
 // addPerson keeps v in people when tok stands for a person. A part stands for a word of one
@@ -529,7 +545,7 @@ func (t *Table) addPerson(tok string, v any) {
 
 // NewTable returns an empty table.
 func NewTable() *Table {
-	return &Table{soft: map[string]bool{}, m: map[string]any{}, byVal: map[string]string{}, counts: map[string]int{},
+	return &Table{soft: map[string]bool{}, named: map[string]bool{}, m: map[string]any{}, byVal: map[string]string{}, counts: map[string]int{},
 		from: map[string][]string{}, parts: map[string]string{}, partCount: map[string]int{}}
 }
 
@@ -547,6 +563,7 @@ func ParseTable(raw []byte) (*Table, error) {
 	}
 	for tok, v := range m {
 		t.m[tok] = v
+		t.named[tok] = true
 		t.addPerson(tok, v)
 		if whole, n, ok := partOf(tok); ok {
 			if s, isText := v.(string); isText {
@@ -619,7 +636,11 @@ func (t *Table) From(token string) []string { return slices.Clone(t.from[token])
 
 // token is Token that also records conn, when it is not "", as a connection the value came from.
 func (t *Table) token(value any, field, conn string) string {
-	return t.tokenOf(value, kindOf(field), conn)
+	tok := t.tokenOf(value, kindOf(field), conn)
+	if someoneRE.MatchString(field) {
+		t.named[tok] = true
+	}
+	return tok
 }
 
 // tokenOf is token with the kind given.
@@ -630,6 +651,9 @@ func (t *Table) tokenOf(value any, kind, conn string) string {
 func (t *Table) placeholder(value any, kind, conn string, soft bool) string {
 	size := len(t.m)
 	tok := t.newToken(value, kind)
+	if kind != anyKind {
+		t.named[tok] = true
+	}
 	if soft && len(t.m) > size {
 		t.soft[tok] = true
 	} else if !soft && t.soft[tok] {
@@ -980,26 +1004,55 @@ func Covers(key, ptr string) bool {
 }
 
 // HideKnown returns text with every value the table already hides replaced by its placeholder:
-// what a person types about somebody the model knows only as a placeholder stays one. Values of
-// fewer than 3 characters are left alone; longer values win over shorter ones, case is ignored,
-// and the text is read once, so a placeholder already put in is never rewritten.
+// what a person types or a system answers about somebody the model knows only as a placeholder
+// stays one. Names, logins, addresses, numbers and ids are also found inside words, as in
+// "ada.example-old"; a word that names nobody by itself, such as a state, only as a whole word (see
+// wholeWord). Values of fewer than 3 characters are left alone; longer values win over shorter
+// ones, case is ignored, and the text is read once, so a placeholder already put in is never
+// rewritten.
+//
+// It is for texts whose words are not known to be fixed. In a sentence of incentru, hide each value
+// put into it instead (i18n.Msg.Map).
 func (t *Table) HideKnown(text string) string {
 	var hidden []string
+	whole, inside := map[string]bool{}, map[string]bool{}
 	for tok, v := range t.m {
 		if _, _, part := partOf(tok); part {
 			continue
 		}
 		if s, ok := v.(string); ok {
 			hidden = append(hidden, s)
+			if t.wholeWord(tok, s) {
+				whole[fold(s)] = true
+			} else {
+				inside[fold(s)] = true
+			}
 		}
 	}
-	return replaceKnown(text, hidden, nil, func(value, _ string) string { return t.byVal[valueKey(value)] })
+	for v := range inside { // of two values that read the same, the one found in more places decides
+		delete(whole, v)
+	}
+	return replaceKnown(text, hidden, whole, func(value, _ string) string { return t.byVal[valueKey(value)] })
 }
+
+// wholeWord says HideKnown looks for the value behind tok as a whole word only: it is made of
+// words, was met only in fields that don't say it names a person or a thing, and its script puts spaces
+// between words. A digit or a sign such as "@" or "." makes it look like an id or an address,
+// which are found anywhere.
+func (t *Table) wholeWord(tok, value string) bool {
+	return KindOf(tok) == anyKind && !t.named[tok] && !strings.ContainsFunc(value, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsMark(r) && r != ' ' || unicode.In(r, unspaced...)
+	})
+}
+
+// unspaced are the scripts written without spaces between words.
+var unspaced = []*unicode.RangeTable{unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Thai,
+	unicode.Lao, unicode.Khmer, unicode.Myanmar}
 
 // HideValues returns text with each of values in it replaced by a placeholder: "[value 1]" for
 // the first value it names, "[value 2]" for the next, the same value always the same placeholder.
-// Matching is HideKnown's: values of fewer than 3 characters are left alone, case is ignored and
-// the longest value wins. It keeps the values of a run out of the text that is sent about it,
+// Nothing says what the values are, so each is also found inside words. Values of fewer than 3
+// characters are left alone, case is ignored and the longest value wins. It keeps the values of a run out of the text that is sent about it,
 // such as an error message, while the text still says what went wrong.
 func HideValues(text string, values []string) string {
 	toks := map[string]string{}
@@ -1361,6 +1414,9 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int, nearby bool
 	switch rule {
 	case Real:
 		ft.countShown(v)
+		if s.structure(field, conn, s.Class(field, conn).Class) {
+			return v // a hidden value that reads the same is not what the class stands for
+		}
 		if _, isText := v.(string); isText && s.isText(field, conn) {
 			return s.written(plain{v, conn})
 		}
@@ -1389,6 +1445,9 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int, nearby bool
 	soft := class == Organisational && !personKinds[kind] && !personKinds[kindOf(field)] &&
 		!SecretShaped(field) && !s.hasException(field, conn)
 	tok := t.placeholder(v, kind, conn, soft)
+	if someoneRE.MatchString(field) {
+		t.named[tok] = true
+	}
 	if text, ok := v.(string); ok && rule == Hints && strings.TrimSpace(text) != "" {
 		return hinted(text, tok, s.signs)
 	}

@@ -11,6 +11,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   [Making your own](docs/tasks.md#making-your-own).
 - **Say in words what a task should do differently.** Your AI tool gets the task without the people in it and sends it back changed.
   You see everything it changed before you keep it, and nothing runs until you do.
+- **A request for approval keeps its words whole.** A hidden value such as "top" no longer cuts into "laptop": only the values put
+  into a sentence are hidden, and a system's own messages hide such a value only as a whole word. Names, logins, addresses and
+  ids are still hidden inside longer words. You see the real values in every text of a request, also in how to undo it, and
+  the line under its title names the people and things it changes.
+- **AI tools see what kind of entry a directory entry is.** Its object classes, such as `inetOrgPerson`, are shown at every level, like
+  field names. To hide them, set a rule for `objectClass` on the Privacy page.
 - **Ready-made tasks stay in sight.** On **All**, the tasks that your systems bring are listed under the table while it has up to
   five rows. With more rows, a link opens them.
 - **"Last time" counts every change.** It names the two kinds that matter most and says how many more there were, such as

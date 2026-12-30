@@ -1450,6 +1450,7 @@
  "shown to you": "arătat ție",
  "test run": "rulare de probă",
  "the connector says so": "așa spune integrarea",
+ "it says what kind of entry it is, like a field name": "spune ce fel de intrare este, la fel ca numele unui câmp",
  "the environment": "mediul",
  "the installed build %s runs": "rulează versiunea instalată %s",
  "the local model reads its name and description": "modelul local i-a citit numele și descrierea",

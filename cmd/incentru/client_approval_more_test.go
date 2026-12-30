@@ -63,7 +63,7 @@ func TestTheStepsTheAIToolKnowsPairUp(t *testing.T) {
 		return approval.Preview{Summary: target, Target: target, Rows: []approval.PreviewRow{{Field: "Name", After: target}}}
 	}
 	c := approval.Change{Task: "Example", Input: `{"x":"one","y":"three"}`, Steps: []approval.Preview{step("one"), step("two"), step("three")}}
-	d := approvalDetail(c, locks.Locks{}, i18n.English)
+	d := approvalDetail(c, c, locks.Locks{}, i18n.English)
 	seenByAI(c, &d)
 	if len(d.StepsAI) != 3 || d.StepsAI[0].Target != "one" || !d.StepsAI[1].TargetHidden || d.StepsAI[2].Target != "three" {
 		t.Fatalf("%+v", d.StepsAI)
@@ -71,7 +71,7 @@ func TestTheStepsTheAIToolKnowsPairUp(t *testing.T) {
 	stop := i18n.F("two")
 	c.Stopped = &stop
 	c.Steps[1].SummaryMsg = &stop
-	d = approvalDetail(c, locks.Locks{}, i18n.English)
+	d = approvalDetail(c, c, locks.Locks{}, i18n.English)
 	seenByAI(c, &d)
 	if len(d.StepsAI) != len(d.Steps) {
 		t.Fatalf("%d steps, %d the AI tool knows", len(d.Steps), len(d.StepsAI))
