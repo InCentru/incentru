@@ -108,10 +108,15 @@ func (e *Engine) pick(p *Plan, st Stage, rows rowSet) (rowSet, error) {
 
 // idOf is the field that names a thing of the block, when its list is a table or was made from one.
 func (e *Engine) idOf(p *Plan, st Stage) string {
-	key, step, path, inside := st.Each.Table, st.Each.Step, st.Each.List, ""
+	return p.rowID(st.Each.Step, st.Each.Table, st.Each.List, p.source)
+}
+
+// rowID is the path to the id column of a table or a list made from one.
+func (p *Plan) rowID(step, key, path string, source func(string) *System) string {
+	inside := ""
 	for key == "" {
-		s := p.source(step)
-		if s.List == nil {
+		s := source(step)
+		if s == nil || s.List == nil {
 			return ""
 		}
 		from, ok := s.List.From(path)
