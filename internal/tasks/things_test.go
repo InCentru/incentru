@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/local"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
@@ -276,6 +277,27 @@ func lines(t *testing.T, e *Engine, s *System, state string) []Thing {
 		t.Fatal(err)
 	}
 	return all
+}
+
+func TestListApprovalSummaryInRomanian(t *testing.T) {
+	w := newTeams(row("Sales", "Sells"), row("Support", "Helps"), row("Finance", "Counts"))
+	w.groups["a1"] = &team{name: "Sales"}
+	w.groups["a2"] = &team{name: "Support"}
+	w.groups["a3"] = &team{name: "Finance"}
+	e, _, _ := w.with(t, rowsStep+","+forEach("groups", "rows", "rows", findTeam+","+editTeam))
+	p := planOwnTask(t, e, "x", Request{})
+	var change approval.Change
+	p.Describe(&change)
+	if len(change.Steps) != 1 || change.Steps[0].SummaryMsg == nil {
+		t.Fatalf("expected one approval summary, got %+v", change.Steps)
+	}
+	step := change.Steps[0]
+	if got, want := step.SummaryMsg.In("ro", nil), "Pentru fiecare dintr-o listă. Se va schimba: 3"; got != want {
+		t.Errorf("Romanian summary = %q, want %q", got, want)
+	}
+	if got, want := step.Summary, "For each one in a list. Will change: 3"; got != want {
+		t.Errorf("English summary = %q, want %q", got, want)
+	}
 }
 
 func TestABlockMakesOrChangesEachThing(t *testing.T) {
