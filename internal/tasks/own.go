@@ -640,11 +640,24 @@ func (e *Engine) planOwn(ctx context.Context, p *Plan, d Def, searcher *index.Se
 func (e *Engine) planStages(ctx context.Context, p *Plan, d Def, stages []Stage, searcher *index.Searcher, jobs *previews) error {
 	done := map[string]*System{}
 	changed := map[string]bool{}
+	look := p.req.look
 	for _, st := range stages {
 		off := st.leftOut(p.req.Steps)
+		if look != nil {
+			if st.Key == look.Step {
+				return look.work(ctx, e, p.scopeOf(done))
+			}
+			if look.broken[st.Key] && !look.around[st.Key] {
+				look.went(note(i18n.F("Finish the steps before this one to see what it comes to.")))
+				continue
+			}
+		}
 		if st.List != nil {
 			s := e.planList(p, st, off, p.scopeOf(done))
 			p.Systems, done[st.Key] = append(p.Systems, s), s
+			if look != nil {
+				look.saw(s)
+			}
 			continue
 		}
 		if st.Block != nil {
@@ -653,6 +666,12 @@ func (e *Engine) planStages(ctx context.Context, p *Plan, d Def, stages []Stage,
 			if !off {
 				if err := e.planBlock(ctx, p, d, st, s, p.scopeOf(done), searcher, p.Created); err != nil {
 					return err
+				}
+			}
+			if look != nil {
+				look.saw(s)
+				if look.around[st.Key] {
+					return nil // the step is in it
 				}
 			}
 			if s.Things != nil {
@@ -669,7 +688,13 @@ func (e *Engine) planStages(ctx context.Context, p *Plan, d Def, stages []Stage,
 			s := p.stageSystem(d, st, part, done, changed, off)
 			p.Systems = append(p.Systems, s)
 			if err := e.planStage(ctx, p, s, st.Def, part, done, searcher, jobs); err != nil {
-				return err
+				if look == nil || ctx.Err() != nil {
+					return err
+				}
+				s.Blocked = why(err)
+			}
+			if look != nil {
+				look.saw(s)
 			}
 			if p.req.beside.asides() && s.LeftOut != nil && s.unmet && st.Def.Changes() {
 				aside := p.stageSystem(d, st, part, done, changed, off)

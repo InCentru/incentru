@@ -110,6 +110,9 @@ func (e *Engine) planBlock(ctx context.Context, p *Plan, d Def, st Stage, s *Sys
 		s.Blocked, s.Things = msgOf(err), nil
 		return nil
 	}
+	if p.req.look != nil {
+		return e.lookBlock(ctx, p, d, st, s, sc, rows)
+	}
 	if p.req.sample {
 		first, err := rows.At(0)
 		if err != nil {

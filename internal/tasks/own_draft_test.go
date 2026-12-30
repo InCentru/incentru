@@ -1,0 +1,107 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package tasks
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/InCentru/incentru/contract"
+)
+
+// unfinished reads a task's file without checking it.
+func unfinished(t *testing.T, file string) contract.OwnTask {
+	t.Helper()
+	var task contract.OwnTask
+	if err := json.Unmarshal([]byte(file), &task); err != nil {
+		t.Fatal(err)
+	}
+	return task
+}
+
+func draftOf(t *testing.T, e *Engine, file string) Draft {
+	t.Helper()
+	task := unfinished(t, file)
+	d, err := e.Draft(context.Background(), task)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func placesOf(d Draft) []string {
+	var out []string
+	for _, p := range d.Problems {
+		out = append(out, strings.TrimSuffix(p.Step+":"+p.Part, ":"))
+	}
+	return out
+}
+
+func TestADraftSaysWhereEachProblemIs(t *testing.T) {
+	e, _ := ownEngine(t, nil, nil)
+	for file, want := range map[string][]string{
+		own2("", plainList+`,{"key":"note","system":"shop","action":"note","input":{"id":{"text":"{steps.find.orders.id}"}}}`): nil,
+		own2("", ``): {":steps"},
+		own2("", plainList+`,
+		 {"key":"note","system":"shop","action":"note","input":{"id":{"formula":"lower("}}},
+		 {"key":"gone","system":"shop","action":"nothing"},
+		 {"key":"loop","each":{"step":"find","list":"orders","steps":[]}},
+		 {"key":"last","list":{"step":"find","list":"orders","do":"sort"}}`): {"note:input.id", "gone:run", "loop:each", "last:list"},
+		own2("", plainList+`,{"key":"loop","if":[{"step":"find","field":"nowhere","is":"empty"}],"each":{"step":"find","list":"orders","steps":[
+		 {"key":"note","system":"shop","action":"note","input":{"id":{"formula":"item.nowhere"}}}]}}`): {"loop:if.0", "note:input.id"},
+	} {
+		d := draftOf(t, e, file)
+		got := placesOf(d)
+		for _, w := range want {
+			if !slices.Contains(got, w) {
+				t.Errorf("%s:\n got %v\nwant %v", file, got, want)
+				break
+			}
+		}
+		if len(want) == 0 && len(got) > 0 {
+			t.Errorf("%s: %v %s", file, got, d.Problems[0].Msg.English())
+		}
+	}
+}
+
+func TestExamplesOfAFormula(t *testing.T) {
+	e, f := ownEngine(t, nil, nil)
+	var rows []map[string]any
+	for i := range 6 {
+		rows = append(rows, person(i+1, fmt.Sprintf("Ștefan%d", i+1), "", "1"))
+	}
+	f.outs["list"] = peopleRows(rows...)
+	// The block's step is not finished: the text it needs is missing.
+	file := own2("", plainList+`,{"key":"loop","each":{"step":"find","list":"orders","steps":[{"key":"note","system":"shop","action":"note"}]}}`)
+	task := unfinished(t, file)
+	for _, formula := range []string{"plain(lower(item.login))", "upper(item.login)"} {
+		got, err := e.Examples(context.Background(), task, ExampleOf{Step: "note", Value: contract.OwnValue{Formula: formula}})
+		if err != nil || got.Note != nil || len(got.Rows) != MaxExamples || got.Of != 6 {
+			t.Fatalf("%v %+v", err, got)
+		}
+		x := got.Rows[1]
+		if want := map[bool]string{true: "stefan2", false: "ȘTEFAN2"}[formula[0] == 'p']; x.Name != "Ștefan2" || x.Value != want || x.Read[0] != "Ștefan2" || got.Reads[0] != "item.login" {
+			t.Errorf("%+v", x)
+		}
+		if got.Counts["find"]["orders"] != 6 || got.Counts["loop"][""] != 6 {
+			t.Errorf("counts: %v", got.Counts)
+		}
+	}
+	if len(f.calls) != 1 {
+		t.Errorf("it read %d times", len(f.calls))
+	}
+	got, err := e.Examples(context.Background(), task, ExampleOf{Step: "note", Value: contract.OwnValue{Formula: "number(item.login)"}})
+	if err != nil || len(got.Rows) == 0 || got.Rows[0].Why == nil {
+		t.Errorf("a formula that fails: %v %+v", err, got)
+	}
+	side := &contract.OwnSide{Step: "find", List: "orders"}
+	got, err = e.Examples(context.Background(), task, ExampleOf{Step: "loop", Value: contract.OwnValue{Formula: "lower(item.login)"}, Side: side})
+	if err != nil || len(got.Rows) != MaxExamples || got.Rows[0].Value != "ștefan1" {
+		t.Errorf("a side: %v %+v", err, got)
+	}
+}

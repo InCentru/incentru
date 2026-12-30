@@ -469,6 +469,13 @@ func (e *Engine) readTables(ctx context.Context, p *Plan, d Def, searcher *index
 	}
 	for _, t := range d.Tables {
 		kept, err := e.readTable(ctx, p, d, t, searcher)
+		if l := p.req.look; l != nil && ctx.Err() == nil {
+			if err != nil {
+				l.went(why(err))
+				continue
+			}
+			l.out.Counts[t.Key] = map[string]int{"": kept.Count}
+		}
 		if err != nil {
 			p.dropTables()
 			if ctx.Err() != nil {
