@@ -372,6 +372,8 @@
     "add": {
       "title": "Add an entry",
       "description": "Creates a new entry with the given object classes and attributes.",
+      "undo": {"action": "delete", "input": {"dn": "out.dn", "if_unchanged": "out.after"}},
+      "undo_note": "Undoing deletes the new entry if it has not changed.",
       "expert": true,
       "input_schema": {
         "properties": {
@@ -398,12 +400,21 @@
         "required": ["dn", "object_class"],
         "type": "object"
       },
-      "output_schema": {"type": "object", "properties": {"dn": {"type": "string"}, "created": {"type": "boolean"}}},
-      "classes": {"dn": "identifier"}
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "dn": {"type": "string"},
+          "created": {"type": "boolean"},
+          "after": {"type": "string", "description": "fingerprint of the entry, to check before an undo that nothing changed it"}
+        }
+      },
+      "classes": {"dn": "identifier", "created": "organisational", "after": "personal"}
     },
     "modify": {
       "title": "Modify an entry",
       "description": "Replaces, adds or deletes attribute values on an entry. The answer shows the values before the change.",
+      "undo": {"action": "restore", "input": {"dn": "out.dn", "before": "out.before", "if_unchanged": "out.after"}},
+      "undo_note": "Undoing puts the old values back if the entry has not changed. Passwords cannot be restored.",
       "expert": true,
       "input_schema": {
         "properties": {
@@ -440,13 +451,34 @@
         "properties": {
           "dn": {"type": "string"},
           "modified": {"type": "boolean"},
+          "after": {"type": "string", "description": "fingerprint of the entry, to check before an undo that nothing changed it"},
           "before": {
             "type": "object",
             "description": "attribute name to its values before the change; password attributes are left out"
           }
         }
       },
-      "classes": {"dn": "identifier", "modified": "organisational", "before": "personal"}
+      "classes": {"dn": "identifier", "modified": "organisational", "before": "personal", "after": "personal"}
+    },
+    "restore": {
+      "title": "Restore entry attributes",
+      "description": "Puts back the values from Modify an entry if the entry has not changed. An empty list removes the attribute. Passwords cannot be restored.",
+      "expert": true,
+      "undo": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "dn": {"type": "string", "title": "Full name (DN)", "x-query": "dn", "description": "the entry to restore"},
+          "before": {
+            "type": "object", "title": "Previous values", "description": "before from Modify an entry",
+            "minProperties": 1, "additionalProperties": {"type": "array", "items": {"type": "string"}}
+          },
+          "if_unchanged": {"type": "string", "title": "Expected entry", "description": "after from Modify an entry", "minLength": 1}
+        },
+        "required": ["dn", "before", "if_unchanged"]
+      },
+      "output_schema": {"type": "object", "properties": {"dn": {"type": "string"}, "restored": {"type": "boolean"}}},
+      "classes": {"dn": "identifier", "restored": "organisational"}
     },
     "delete": {
       "title": "Delete an entry",
@@ -454,6 +486,7 @@
       "expert": true,
       "input_schema": {
         "properties": {
+          "if_unchanged": {"type": "string", "title": "Expected entry", "description": "after from Add an entry to delete it only if unchanged", "minLength": 1},
           "dn": {
             "x-query": "dn",
             "title": "Full name (DN)",
@@ -883,6 +916,16 @@
       "Add them to the same groups": "Adaugă-l în aceleași grupuri",
       "Give them administrator rights": "Dă-i drepturi de administrator",
       "Make an account for a person": "Fă un cont pentru o persoană",
+      "Undoing deletes the new entry if it has not changed.": "Anularea șterge intrarea nouă dacă nu a fost modificată.",
+      "Undoing puts the old values back if the entry has not changed. Passwords cannot be restored.": "Anularea pune la loc valorile vechi dacă intrarea nu a fost modificată. Parolele nu pot fi restabilite.",
+      "Restore entry attributes": "Restabilește atributele intrării",
+      "Puts back the values from Modify an entry if the entry has not changed. An empty list removes the attribute. Passwords cannot be restored.": "Pune la loc valorile de la Modifică o intrare dacă intrarea nu a fost modificată între timp. O listă goală șterge atributul. Parolele nu pot fi restabilite.",
+      "Previous values": "Valorile anterioare",
+      "Expected entry": "Intrarea așteptată",
+      "after from Add an entry to delete it only if unchanged": "after de la Adaugă o intrare, pentru a o șterge doar dacă nu a fost modificată",
+      "after from Modify an entry": "after de la Modifică o intrare",
+      "before from Modify an entry": "before de la Modifică o intrare",
+      "the entry to restore": "intrarea de restabilit",
       "Undoing deletes the new account.": "Anularea șterge contul nou.",
       "The name they sign in with, such as ann.example.": "Numele cu care se conectează, de exemplu ann.example.",
       "Their work address.": "Adresa de serviciu.",

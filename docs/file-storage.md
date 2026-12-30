@@ -34,7 +34,7 @@ works
 ### A file server (SFTP)
 
 Use the address of the server and the folder to look at. Sign in with a password, or paste a
-private key under **More settings**. If the key has a passphrase, put it in the password field.
+private key under **Advanced settings**. If the key has a passphrase, put it in the password field.
 
 The first time incentru connects, it remembers the server's key, and it refuses the server if that
 key changes later: someone may be in the way. To be sure from the start, give the key's fingerprint
@@ -59,7 +59,7 @@ give the provider's address in **Storage address**, such as `https://storage.exa
 
 ## Backups
 
-Under **More settings**, give the **Backup folder** (inside the address above), which files in it
+Under **Advanced settings**, give the **Backup folder** (inside the address above), which files in it
 are backups (such as `*.tar.gz`), and how many hours may pass before the newest one is old (26
 when empty, so a daily backup that runs a little late is not reported). incentru then checks:
 

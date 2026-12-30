@@ -43,7 +43,7 @@ listed but not read: open them and save them as `.xlsx` or `.csv`. In a folder, 
 the folder itself are read, not those in folders inside it. Lock files that Excel and LibreOffice
 leave next to an open file are skipped.
 
-Two more settings, under **More settings**:
+Two more settings, under **Advanced settings**:
 
 - **Where to save lists and reports**: the folder new files go to. When empty, they are saved next
   to your spreadsheets.

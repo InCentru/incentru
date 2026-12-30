@@ -21,6 +21,7 @@ import (
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/rundata"
 	"github.com/InCentru/incentru/internal/secrets"
+	"github.com/InCentru/incentru/internal/sessions"
 	valuespkg "github.com/InCentru/incentru/internal/values"
 )
 
@@ -214,13 +215,14 @@ func (s *server) runWorkflow(ctx context.Context, c *orgapi.Client, args map[str
 			return answer, nil
 		}
 		if _, ok := s.useApproval(ctx, s.callHash(toolRunWorkflow, "", w.Name, bound), approvalID); !ok {
-			return refuse("Not run: the user's approval in the app was already used or expired; " +
+			return refuse(sessions.WhyApproval, "Not run: the user's approval in the app was already used or expired; "+
 				"call again to ask anew. Nothing was started."), nil
 		}
 	}
 	res, err := s.startRun(ctx, c, id, dryRun, wait, revealed, raw)
 	if m, ok := res.(map[string]any); ok {
 		approved(m, approvalID)
+		m[stepKey] = sessions.Step{Title: w.Name}
 	}
 	return res, err
 }
@@ -242,7 +244,7 @@ func (s *server) startRun(ctx context.Context, c *orgapi.Client, id int64, dryRu
 				note, refusal := s.intakeTrust(key)
 				if refusal != "" {
 					r := textResult(refusal, true)
-					r[refusedKey] = true
+					r[refusedKey], r[whyKey] = true, sessions.WhyOrganisation
 					return r, nil
 				}
 				inputsNote = note
@@ -348,7 +350,7 @@ func (s *server) refusedWorkflow(stopped []masking.Stopped) map[string]any {
 		"organisation's workflows: a workflow input must be a value the user gives. Ask the user for " +
 		"it, or leave the input out.")
 	r := textResult(b.String(), true)
-	r[refusedKey] = true
+	r[refusedKey], r[whyKey] = true, sessions.WhyFlow
 	return r
 }
 

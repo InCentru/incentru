@@ -585,6 +585,7 @@ func (o *nodeOps) decideApproval(ctx context.Context, id string, approve bool, r
 	}
 	o.recordActivity(activity.Entry{Time: time.Now(), Tool: activity.ClientTool, Connection: c.Connection, Action: c.Action,
 		Change: true, OK: true, Approval: state, ApprovalID: c.ID, App: app, AppKey: appKey})
+	o.recordDecision(c, app, rules.From(ctx).Person)
 	// Under rules a yes may still need somebody else's: the change then goes on waiting.
 	if draft != nil && c.State == approval.Approved {
 		if c, err = o.keepDraft(st, c, draft); err != nil {

@@ -28,7 +28,8 @@ func (w UndoWhat) all() bool {
 	return w.Picks == nil && w.Items == nil && w.Block == "" && w.State == "" && len(w.Numbers) == 0
 }
 
-func (w UndoWhat) picks(s *System, t Thing) bool {
+// PicksThing says whether the undo includes this row of the block.
+func (w UndoWhat) PicksThing(s *System, t Thing) bool {
 	return t.canUndo() && (w.Picks == nil || w.Picks[s.Things.ID][t.N]) && (w.Block == "" || w.Block == s.Stage) && (w.State == "" || w.State == t.State) &&
 		(len(w.Numbers) == 0 || slices.Contains(w.Numbers, t.N))
 }
@@ -84,7 +85,7 @@ func (e *Engine) readyUndo(ctx context.Context, id string, what UndoWhat) (*Run,
 		}
 		found = slices.ContainsFunc(all, func(t Thing) bool {
 			// A thing in hand when the run paused gets its state when the run ends.
-			return what.picks(s, t) || t.State == ThingRunning
+			return what.PicksThing(s, t) || t.State == ThingRunning
 		})
 	}
 	if !found {
@@ -138,6 +139,7 @@ func (e *Engine) undoAll(ctx context.Context, r *Run, what UndoWhat) {
 	if err := e.save(r); err != nil {
 		e.cfg.Log.Warn("a task run could not be saved", "run", r.ID, "err", err)
 	}
+	e.tellEnded(ctx, r, true)
 }
 
 // undoSystems takes back what the run changed, its last step first, and says why a part of it could
@@ -195,7 +197,7 @@ func (e *Engine) undoThings(ctx context.Context, g *hand, s *System, what UndoWh
 	paced := withPace(ctx, &pace{clock: c})
 	saved := e.cfg.Now()
 	for i := range slices.Backward(all) {
-		if !what.picks(s, all[i]) {
+		if !what.PicksThing(s, all[i]) {
 			continue
 		}
 		if g.stopping() || !c.wait(ctx) {

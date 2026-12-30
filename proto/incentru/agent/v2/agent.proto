@@ -143,6 +143,8 @@ message AgentMessage {
     OrgKeyRetired org_key_retired = 13;
     RulesStatus rules_status = 14;
     NodeSystems node_systems = 15;
+    OversightStatus oversight_status = 16;
+    SessionRecord session_record = 17;
   }
 }
 
@@ -191,6 +193,10 @@ message Hello {
   // Which rules this node applies; see Rules. Agents declaring the capability "rules" take Rules
   // and apply them, and send NodeSystems.
   RulesStatus rules = 11;
+  // Where this node stands with the collecting of session records; see Oversight. Agents declaring
+  // the capability "session-records" take Oversight, send SessionRecord, and run View.sessions and
+  // OpenSession.
+  OversightStatus oversight = 12;
 }
 
 // Settings a node's owner fixes on the machine, in a local file or with install flags. Setup
@@ -602,6 +608,8 @@ message ControlMessage {
     RotateOrgKey rotate_org_key = 19;
     RetireOrgKey retire_org_key = 20;
     Rules rules = 21;
+    Oversight oversight = 22;
+    SessionRecordAck session_record_ack = 23;
   }
 }
 
@@ -844,6 +852,7 @@ message Task {
     Intake intake = 30;
     Reseal reseal = 31;
     TaskFile task_file = 32;
+    OpenSession open_session = 33;
   }
   reserved 11, 12, 18;
 }
@@ -1326,6 +1335,8 @@ message ResealItem {
     ResealChat chat = 4;
     // A secret reference (`incentru-env:v1`). The new reference keeps the same name.
     string secret_ref = 5;
+    // A session record (see SessionRecord). Sent only to agents that declare "session-records".
+    ResealSession session = 8;
   }
   // run_data only: also make the run-search fingerprints of the opened value under the current
   // key, as Compute.search_fields makes them, for these members of the value (a value that is not
@@ -1334,6 +1345,13 @@ message ResealItem {
   // run_data only, instead of search_fields: the opened value is the whole value of this one
   // field, as a run output is (Compute run_outputs_json seals one blob per output).
   string search_as = 7;
+}
+
+// A session record's blob, with the context SessionRecord.sealed describes.
+message ResealSession {
+  string session_id = 1;
+  string person = 2;
+  SealedData blob = 3;
 }
 
 // A sealed chat's blob, with the context `incentru-chat:v1:<kind>:<key id>:<org id>:<chat id>:
@@ -1393,6 +1411,18 @@ message View {
   // person whose chat it is. Never together with `query`. Sent only to agents that declare
   // "view-chat".
   ViewChat chat = 6;
+  // Set when `sealed` holds session records, by blob id: exactly one entry for every blob. Each
+  // blob opens with the context of SessionRecord.sealed for the person and session named here. The
+  // agent shows it only when `user` is that person, or the oversight document in force says that
+  // `user` may look. Never together with `query` or `chat`. Sent only to agents that declare
+  // "session-records".
+  map<string, ViewSession> sessions = 7;
+}
+
+// The session a record in View.sealed is of.
+message ViewSession {
+  string session_id = 1;
+  string person = 2;
 }
 
 // The sealed assistant chat whose blobs a View shows.
@@ -1872,6 +1902,93 @@ message RulesStatus {
   string digest = 2;
   // Why the node refused the last document, or can't read the one it has, or "".
   string problem = 3;
+}
+
+// Whether the organisation collects records of the AI sessions of some of its people, why, for how
+// long and who may look at them: `document` is a statement in the format contract/oversight.schema.json,
+// signed with the context "incentru-oversight:v1". The agent takes and keeps it exactly as it does
+// Rules.document: one signature of an administrator device of the head it verified, its own org, a
+// higher number than the document in force.
+//
+// The agent collects nothing without a document in force that says `on` and covers the person whose
+// session it is. It uses its own clock for when a document's terms arrived, never `created_at`.
+message Oversight {
+  SignedStatement document = 1;
+}
+
+// Where this node stands with Oversight. The agent sends it in Hello, after it processes each
+// Oversight, and when shown_unix_ms changes.
+message OversightStatus {
+  // The number of the document in force, or 0 when the node has none.
+  uint64 number = 1;
+  // The lowercase hex SHA-256 of that document's statement, or "" for none.
+  string digest = 2;
+  // Why the node refused the last document, or can't read the one it has, or "".
+  string problem = 3;
+  // The person whose own computer this node is, when the document covers them, or "". The two
+  // times below are 0 without one.
+  string person = 4;
+  // When the terms in force for that person arrived here.
+  uint64 since_unix_ms = 5;
+  // When the app on this machine first showed them the terms.
+  uint64 shown_unix_ms = 6;
+}
+
+// The record of one AI session: what the AI tool was, what it said the session was for, and its
+// steps as names, counts and placeholders. The agent sends it only when all of this holds:
+//   - the oversight document in force covers the person,
+//   - the session began after the document's terms for the person arrived,
+//   - the AI tool was given the notice of those same terms when the session began,
+//   - the node holds the org key.
+// It never puts a value in it, nor the name of a system the organisation wasn't told about. Only
+// the fields below are in clear.
+//
+// The agent sends a record again, whole and with a higher revision, when the session went on, and
+// keeps sending the last revision after each Welcome until SessionRecordAck names it.
+message SessionRecord {
+  // 1 to 64 characters of [A-Za-z0-9_-].
+  string session_id = 1;
+  // The person's id in the oversight document.
+  string person = 2;
+  // The number of the oversight document in force.
+  uint64 setting_number = 3;
+  uint64 revision = 4;
+  uint64 started_unix_ms = 5;
+  uint64 last_unix_ms = 6;
+  bool ended = 7;
+  // A JSON object, sealed with the context `incentru-session:v1:<key id>:<org id>:<person>:<session id>`.
+  SealedData sealed = 8;
+}
+
+// The control plane has stored this revision of a session's record.
+message SessionRecordAck {
+  string session_id = 1;
+  uint64 revision = 2;
+}
+
+// Give one member's device the values behind the placeholders of a session's record. The agent
+// checks the device as for a View, and that `user` is the person or may look by the oversight
+// document in force. It opens only a session whose record it has sent and still has.
+//
+// Before it answers, the agent writes who asked, when and why into the session's record on this
+// machine, where the person sees it, and into its activity record. It fails the task when it can't.
+// It fails it with ERROR_CODE_INVALID_INPUT for a reason that is not 3 to 500 characters.
+//
+// Output: `{"device": "device-…", "kept": true, "sealed": "incentru-seal:v1:..."}`: a JSON object
+// of placeholder to value, for the placeholders in the record that was sent and no other, sealed to
+// the device's encryption key with info `incentru-session-values:v1:<device>:<session id>`. When the
+// machine no longer keeps the values, or its owner locked them: `{"device": "device-…", "kept": false}`.
+// Never sent with seal_run_data or a Scope.
+message OpenSession {
+  string session_id = 1;
+  // The person whose session it is.
+  string person = 2;
+  // Who asks, with their device, as in View.
+  string user = 3;
+  string device = 4;
+  SignedStatement approval = 5;
+  // Why, in the words of who asks. The person reads it.
+  string reason = 6;
 }
 
 // The systems this node holds itself, so that rules can name them. An agent declaring the

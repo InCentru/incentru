@@ -168,6 +168,7 @@ func (f Format) Entry(line []byte, host string) Event {
 	// The app paired with the server that asked for the entry's call or decision.
 	ext.add("suser", e.App)
 	ext.add("suid", e.AppKey)
+	ext.add("requestContext", e.Session)
 	var from []string
 	seen := map[string]bool{}
 	for _, c := range e.Carried {

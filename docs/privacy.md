@@ -79,13 +79,18 @@ fingerprints of its paired apps. On your own computer this is off until you turn
 `incentru settings organisation-systems off` turns it off anywhere.
 [Sharing local system names](cloud.md#sharing-local-system-names) says more.
 
+An organisation can also collect [the records of your AI sessions](oversight.md), only with a setting its administrators
+sign. The app then says so on every page, and shows on each session what was sent and who opened its names. The records are
+encrypted with your organisation's key and hold placeholders instead of names. What you and your AI tool write to each
+other is not in them.
+
 Some things InCentru Cloud can read, such as the tool calls of its assistant chats. [The security
 model](security-model.md#incentru-cloud-when-enrolled) lists them.
 
 ## What stays on your computer
 
-Your connections, settings, activity record and the list of people and things for Find are kept in one
-folder: `%APPDATA%\incentru` on Windows, `~/Library/Application Support/incentru` on macOS,
+Your connections, settings, activity record, [the record of each AI session](client.md#session-records)
+and the list of people and things for Find are kept in one folder: `%APPDATA%\incentru` on Windows, `~/Library/Application Support/incentru` on macOS,
 `~/.config/incentru` on Linux. A server keeps them in `/var/lib/incentru`, on macOS in
 `/Library/Application Support/incentru`. Passwords and what was read from your systems are encrypted
 with a key kept in the same folder, so protect the folder as you would the passwords. The [security

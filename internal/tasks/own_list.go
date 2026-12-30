@@ -137,7 +137,7 @@ func (s *System) runList(e *Engine, sc scope, now time.Time) (later bool) {
 	} else {
 		it.Out, s.listSeen = out.real, out.seen
 		if it.Shown, it.Warnings = autoShow(s.Spec.Title, out.real, nil), s.warn; s.List.Do == contract.ListCompare {
-			it.Shown = s.shownCompared(out.real)
+			it.Shown = s.shownCompared(out.real, sc)
 		}
 		if m, _ := out.real.(map[string]any); s.Table != "" {
 			first := lengthOf(m, listItems)
@@ -208,6 +208,15 @@ func (sc scope) things(step, table, path string) (rowSet, error) {
 		return nil, whyNot(tooManyMsg(len(all)))
 	}
 	return memRows(all), nil
+}
+
+// rowID resolves the list in this scope and looks for its table in the enclosing task.
+func (sc scope) rowID(step, table, path string) string {
+	p := sc.p
+	for p.in != nil {
+		p = p.in.outer.p
+	}
+	return p.rowID(step, table, path, sc.source)
 }
 
 // source is the system of an earlier step, or nil for a block the step is in.

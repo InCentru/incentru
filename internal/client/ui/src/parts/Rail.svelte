@@ -5,6 +5,7 @@
 <script lang="ts">
   import { aiLine } from "../lib/aisees";
   import { t, tn } from "../lib/i18n";
+  import { oversight } from "../lib/oversight.svelte";
   import { SCREENS, type Place } from "../lib/router";
   import { app, overview, search, view, waitingNow } from "../lib/store.svelte";
   import { manages, onServer, viewing } from "../lib/target.svelte";
@@ -77,6 +78,7 @@
   {/if}
   {#each PLACES as p (p.place)}{@render item(p.place, p.href, p.name)}{/each}
   <div class="space"></div>
+  {#if oversight.now}<a class="ai kept" href="#sessions">{t("{org} keeps a record of your AI sessions", { org: oversight.now.org })}</a>{/if}
   {#if ai && manages()}
     <a class="ai" href={ai.href} title={[ai.name, ai.words].filter(Boolean).join(", ")}>{@render aiWords()}</a>
   {:else if ai}
@@ -109,6 +111,7 @@
   select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font:inherit;cursor:pointer}
   .space{flex:1}
   .ai{align-items:baseline;gap:7px;margin-bottom:6px;padding-block:3px;font-size:var(--f-2)}
+  .kept{line-height:1.3;overflow-wrap:anywhere}
   .tool,.sees{display:block}
   .tool{color:var(--t1)}
   .sees{margin-left:-14px;color:var(--t3);font-weight:400}
@@ -117,6 +120,7 @@
     .item,.logo{padding:0 9.5px}
     .logo{padding:0 7px}
     .ai{align-items:center;padding-left:14px}
+    .kept{display:none}
     .badge{position:absolute;right:2px;top:0;font-size:11px}
     .where{padding:4px 3px}
     .where::after{display:none}

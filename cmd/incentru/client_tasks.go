@@ -788,7 +788,7 @@ func (o *nodeOps) runView(ctx context.Context, r *tasks.Run) client.TaskRun {
 	}
 	switch {
 	case r.By.AITool != "":
-		v.By, v.ByKind = aitools.DisplayName(r.By.AITool), "ai"
+		v.By, v.ByKind, v.Session = aitools.DisplayName(r.By.AITool), "ai", r.By.Session
 	case r.By.Tool == activity.RoutineTool:
 		v.By, v.ByKind = r.By.Tool, "routine"
 	case r.By.Tool != "" && r.By.Tool != activity.ClientTool:

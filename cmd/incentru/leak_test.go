@@ -22,6 +22,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/InCentru/incentru/internal/scripts"
 
@@ -29,6 +30,7 @@ import (
 	"github.com/InCentru/incentru/internal/demo"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/reveal"
+	"github.com/InCentru/incentru/internal/sessions"
 )
 
 // The sample systems get records whose every value carries a random marker, and a model drives
@@ -157,7 +159,42 @@ func TestNothingMarkedReachesTheAI(t *testing.T) {
 			if kept == 0 {
 				t.Error("nothing was kept for the Client")
 			}
+			checkRecordHoldsNothing(t, env["INCENTRU_STATE_DIR"], m, forbidden)
 		})
+	}
+}
+
+// checkRecordHoldsNothing opens the session's record: whatever the masking level, no value may be in
+// it, sealed or opened.
+func checkRecordHoldsNothing(t *testing.T, directory string, m *markedData, forbidden map[string]string) {
+	t.Helper()
+	store, err := local.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, err := store.Key()
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := sessions.List(directory, env, time.Time{}, 10)
+	if err != nil || len(list) != 1 || len(list[0].Steps) < 10 {
+		t.Fatalf("%d records, %v", len(list), err)
+	}
+	opened, err := json.Marshal(list[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(directory, sessions.Dir, list[0].ID+".log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{string(opened), string(raw)} {
+		if what, value := findForbidden(text, forbidden); what != "" {
+			t.Errorf("the session's record holds %s (%q)", what, value)
+		}
+		if what, value := findForbidden(text, m.markers); what != "" {
+			t.Errorf("the session's record holds %s (%q)", what, value)
+		}
 	}
 }
 
@@ -709,6 +746,7 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 	}
 
 	// Directory changes.
+	ai.change(ldap("restore"), restoreGroupInput(t))
 	person := func(uid string) string { return "uid=" + uid + "," + demo.PeopleDN }
 	ai.change(ldap("modify"), map[string]any{"dn": aDN, "changes": map[string]any{
 		"description":     map[string]any{"op": "replace", "values": []string{"Reviewed with " + bCN}},

@@ -19,6 +19,7 @@ import (
 	"github.com/InCentru/incentru/internal/files"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/sessions"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -260,7 +261,7 @@ func (s *server) fileGave(token string) bool {
 // rowsOf are the rows for the tables of a task whose rows a person gives.
 func (s *server) rowsOf(d tasks.Def, v any) (map[string]tasks.TableGiven, map[string]any, error) {
 	if len(masking.Tokens(compactJSON(v))) > 0 {
-		return nil, refuse("Not run: a placeholder can't stand in rows, because it is another value for each system. " +
+		return nil, refuse(sessions.WhyPlaceholder, "Not run: a placeholder can't stand in rows, because it is another value for each system. "+
 			"Write made-up values, or ask the user to run the task with their file. Nothing was read or changed."), nil
 	}
 	open, by := openTables(d, v)

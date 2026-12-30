@@ -93,7 +93,7 @@ copy. The fields:
 | `refused_by` | `rules` when the rules about who may do what refused the call. |
 | `hidden` | How many values were hidden behind placeholders. |
 | `texts`, `summaries` | How many of those were free texts held back whole, and how many of those went with a summary a local model wrote. |
-| `reveal` | Set when a person was shown values: `session`, `chat`, `text` or `approval`. |
+| `reveal` | Set when a person was shown values: `session`, `chat`, `text` or `approval`. `organisation` when somebody of the organisation opened the names of an AI session: `tool` is then their name. |
 | `revealed` | How many distinct values were shown. |
 | `reach` | Set when the entry records `hosts` and `carried`. |
 | `hosts` | The hosts the connection reaches. |
@@ -104,6 +104,7 @@ copy. The fields:
 | `approval_by` | `organisation` for an approval in InCentru Cloud; empty for the person in the app. |
 | `person` | The id of the person whose call it was, as the rules about who may do what name them. Left out without such rules. |
 | `app` | The name of the app paired with the server that asked for the call or made the decision; empty for what was done on the server itself. |
+| `session` | The id of the AI session the call was made in, or that asked for the change decided on. |
 | `app_key` | That app's key fingerprint, which tells apart two apps paired under the same name. |
 
 Fields that are empty or zero are left out. An alert has instead `alert` (`"chain"`), `time`,
@@ -163,6 +164,7 @@ An entry gets the first signature in the table that fits it. The extension's key
 | `externalId` | The held change's id. |
 | `suser` | The name of the app paired with the server that asked for the call or made the decision. |
 | `suid` | That app's key fingerprint. |
+| `requestContext` | The id of the AI session (`session`). |
 | `flexString1` (`carried_from`) | The connections that values filled in on the call came from, comma-separated. |
 | `flexString2` (`reveal`) | What values were shown for. |
 | `msg` | On an alert: the problem, in words. |

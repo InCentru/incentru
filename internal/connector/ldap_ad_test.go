@@ -50,6 +50,10 @@ func TestLDAPPrecheckRefusesWhatARunRefuses(t *testing.T) {
 		{"modify", map[string]any{"dn": dn, "changes": map[string]any{"title": map[string]any{"op": "set", "values": []any{"x"}}}}, "use replace, add or delete"},
 		{"add", map[string]any{"dn": dn, "object_class": []any{"person"}, "attributes": []any{"cn"}}, "'attributes' must be an object"},
 		{"add", map[string]any{"dn": dn}, "'object_class' is required"},
+		{"restore", map[string]any{"dn": dn, "before": map[string]any{"userPassword;binary": []any{"value"}}}, "password attributes"},
+		{"restore", map[string]any{"dn": dn, "before": map[string]any{"title": []any{}}}, "state after"},
+		{"restore", map[string]any{"dn": "CN=Ann,DC=other,DC=org"}, "outside this connection's write boundary"},
+		{"delete", map[string]any{"dn": dn, "if_unchanged": nil}, "state after"},
 		{"delete", map[string]any{"dn": "CN=Ann,DC=other,DC=org"}, "outside this connection's write boundary"},
 		{"clone", map[string]any{"dn": dn, "new_dn": "CN=Ben Example,OU=People,DC=example,DC=org", "overrides": map[string]any{"sn": map[string]any{}}}, `the override for "sn"`},
 	} {

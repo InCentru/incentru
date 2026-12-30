@@ -22,6 +22,7 @@ import (
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/rundata"
 	"github.com/InCentru/incentru/internal/secrets"
+	"github.com/InCentru/incentru/internal/sessions"
 	valuespkg "github.com/InCentru/incentru/internal/values"
 )
 
@@ -131,7 +132,7 @@ func (s *server) orgGate() func(conn *local.Connection) (held bool, blocked stri
 func (s *server) orgHold(ctx context.Context, t tool, input any, filled map[string]any, raw []byte) (map[string]any, string) {
 	c, err := s.org()
 	if err != nil || c == nil {
-		return refuse(orgNoAsk), ""
+		return refuse(sessions.WhyOrganisation, orgNoAsk), ""
 	}
 	key := s.callHash(t.name, t.conn.Name, t.action.Key, raw)
 	s.orgMu.Lock()
@@ -156,16 +157,18 @@ func (s *server) orgHold(ctx context.Context, t tool, input any, filled map[stri
 			cancel()
 			if errors.Is(err, orgapi.ErrNotClaimed) {
 				s.forgetOrg(key)
-				return refuse(fmt.Sprintf("Not run: this approval is %s in InCentru Cloud. Nothing was changed.",
+				return refuse(sessions.WhyOrganisation, fmt.Sprintf("Not run: this approval is %s in InCentru Cloud. Nothing was changed.",
 					word(state))), ""
 			}
 			if err != nil {
 				return s.orgUnreachable(err), ""
 			}
 			s.forgetOrg(key)
+			s.decided(known.id, sessions.Approved)
 			return nil, known.id
 		case st.Status == orgRejected:
 			s.forgetOrg(key)
+			s.decided(known.id, sessions.Rejected)
 			text := "Not run: an approver rejected this change in InCentru Cloud"
 			if comment := strings.TrimRight(strings.TrimSpace(st.Comment), ". "); comment != "" {
 				text += ": " + cut(s.table.HideKnown(comment), maxComment, "…")
@@ -174,13 +177,16 @@ func (s *server) orgHold(ctx context.Context, t tool, input any, filled map[stri
 				text+". Do not try it again unless the user asks."), ""
 		case st.Status == orgExpired || st.Status == orgUsed:
 			s.forgetOrg(key)
+			if st.Status == orgExpired {
+				s.decided(known.id, sessions.Expired)
+			}
 			if st.Status == orgExpired && s.cfg.Activity != nil {
 				s.cfg.Activity(activity.Entry{Time: time.Now(), Tool: aiTool(s.client), Connection: t.conn.Name,
 					Action: t.action.Key, Change: true, Approval: activity.ApprovalExpired, ApprovalID: known.id,
 					ApprovalBy: activity.ApprovalByOrg})
 			}
 		default:
-			return refuse(fmt.Sprintf("Not run: InCentru Cloud gave this change a state this version does not "+
+			return refuse(sessions.WhyOrganisation, fmt.Sprintf("Not run: InCentru Cloud gave this change a state this version does not "+
 				"know (%s). Nothing was changed.", word(st.Status))), ""
 		}
 	}
@@ -239,7 +245,7 @@ func (s *server) orgUnreachable(err error) map[string]any {
 	if orgapi.Status(err) == http.StatusTooManyRequests {
 		why = "too many changes already wait for an approver in InCentru Cloud"
 	}
-	return refuse(fmt.Sprintf("Not run: this change needs an approver in InCentru Cloud, which could not be "+
+	return refuse(sessions.WhyOrganisation, fmt.Sprintf("Not run: this change needs an approver in InCentru Cloud, which could not be "+
 		"asked (%s). Nothing was changed. Try again later.", why))
 }
 
@@ -271,9 +277,11 @@ func word(s string) string {
 	return cut(s, 32, "")
 }
 
-func refuse(text string) map[string]any {
+// refuse answers a call that does not run, why being the reason the session's record gives
+// (sessions.Why).
+func refuse(why, text string) map[string]any {
 	r := textResult(text, true)
-	r[refusedKey] = true
+	r[refusedKey], r[whyKey] = true, why
 	return r
 }
 
@@ -291,7 +299,7 @@ func (s *server) sealChange(ctx context.Context, t tool, req *orgapi.AIChangeReq
 	if s.cfg.Seal != nil && !s.cfg.Locks.NoReveal {
 		v, err := valuespkg.Decode(raw)
 		if err != nil {
-			return refuse(orgNoSeal)
+			return refuse(sessions.WhyOrganisation, orgNoSeal)
 		}
 		plain, pplain := map[string][]byte{}, map[string][]byte{}
 		defer func() {
@@ -303,7 +311,7 @@ func (s *server) sealChange(ctx context.Context, t tool, req *orgapi.AIChangeReq
 		}()
 		marked := markLeaves(v, plain)
 		if len(plain) > maxBlobs || size(marked) > maxChange {
-			return refuse(orgTooLarge)
+			return refuse(sessions.WhyOrganisation, orgTooLarge)
 		}
 		preview := orgPreview(s.preview(ctx, t, filled, true, nil), func(text string) any {
 			if text == "" {
@@ -332,17 +340,17 @@ func (s *server) sealChange(ctx context.Context, t tool, req *orgapi.AIChangeReq
 			s.cfg.Log.Info("a change goes to InCentru Cloud with placeholders: the running node cannot seal its values", "reason", err)
 		case err != nil:
 			s.cfg.Log.Warn("the values of a change could not be sealed", "error", err)
-			return refuse(orgNoSeal)
+			return refuse(sessions.WhyOrganisation, orgNoSeal)
 		default:
 			for id := range plain {
 				b := blobs[id]
 				if b == nil || len(b.GetCiphertext()) == 0 {
-					return refuse(orgNoSeal)
+					return refuse(sessions.WhyOrganisation, orgNoSeal)
 				}
 				req.Sealed[id] = orgapi.SealedBlob{KeyID: b.GetKeyId(), Salt: b.GetSalt(), Ciphertext: b.GetCiphertext()}
 			}
 			if size(req.Sealed) > maxSealed {
-				return refuse(orgTooLarge)
+				return refuse(sessions.WhyOrganisation, orgTooLarge)
 			}
 			req.Change, req.ValuesSealed = marked, true
 			if preview != nil {
@@ -358,7 +366,7 @@ func (s *server) sealChange(ctx context.Context, t tool, req *orgapi.AIChangeReq
 		input = map[string]any{}
 	}
 	if size(input) > maxChange {
-		return refuse(orgTooLarge)
+		return refuse(sessions.WhyOrganisation, orgTooLarge)
 	}
 	req.Change = input
 	in, _ := input.(map[string]any)

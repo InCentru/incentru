@@ -13,6 +13,7 @@ import (
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/sessions"
 	"github.com/InCentru/incentru/internal/tasks"
 	vals "github.com/InCentru/incentru/internal/values"
 )
@@ -218,7 +219,7 @@ func (s *server) mayUse2(d tasks.Def, data local.Data, onlyFiles bool) map[strin
 						continue
 					}
 					if x.Path != "" && s.never(x.Conn.ID, x.Path) || x.Column != "" && s.cfg.Masking.Rule(x.Column, x.Conn.ID) == masking.Never {
-						return refuse("Not run: " + strings.Join(r.Path, ".") + ", which the step \"" + st.Key +
+						return refuse(sessions.WhyPlaceholder, "Not run: "+strings.Join(r.Path, ".")+", which the step \""+st.Key+
 							"\" uses, is never given to an AI tool, so a job cannot use it. Nothing was changed.")
 					}
 					if s.leafClear(x) {

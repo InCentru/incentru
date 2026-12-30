@@ -194,7 +194,12 @@ export class Editing {
     if (!tables?.length && !of.length) return;
     const now = JSON.stringify([tables, systems, inputs, of]);
     // A block without steps, or a list nothing uses yet, keeps no other list from being read.
-    if (now === this.counted || this.draft?.problems?.some((p) => p.step && p.missing !== "step")) return;
+    if (now === this.counted) return;
+    this.counts = {};
+    this.unread = {};
+    this.countError = "";
+    this.counted = "";
+    if (this.draft?.problems?.some((p) => p.step && p.part !== "stop" && p.missing !== "step")) return;
     clearTimeout(this.counting);
     const task = this.task;
     const round = this.round;

@@ -188,23 +188,25 @@ The other pages:
 - **Activity**:
   - The rows are the tasks you ran (with **Undo** when the system allows it), what your
     routines did, what your AI tools did, the changes people decided, the changes a safety rule
-    stopped, and changes **noticed in systems** that were not made through incentru. A row for AI
-    tools is one per kept AI session: **Read it** opens the conversation, each call in plain words,
+    stopped, and changes **noticed in systems** that were not made through incentru. **By AI tools**
+    shows one row for each AI session and day: the tool, what it was for in the AI's own words, and
+    what came of it. **Read it** opens the session's steps (see [Session records](#session-records)).
+    **In detail** there shows the conversation, each call in plain words,
     with the real values behind the placeholders the AI tool received, shown only to the person at
     this machine (see Reveals below). The AI's replies are shown with their formatting: headings,
     lists, tables, code and links. A free text that went with a summary is shown as the original
     text next to the summary the AI got. For Claude Code, Codex CLI, Gemini CLI, VS Code and
     Cursor, a session can also be shown as the whole chat: your messages and the AI's replies with
-    the real values (see Chats below). Requests with no kept session are grouped, and **See the
+    the real values (see Chats below). Requests of a session without a record are grouped, and **See the
     requests** lists them (tool, connection, action, whether it changed something, how many values
     were hidden; never the values).
-  - At the bottom, a collapsed **AI sessions on this computer** section sets how long sessions are
-    kept, whether your own messages show too, and deletes them all. A line says the activity record
+  - At the bottom, a collapsed **AI sessions on this computer** section sets how long the real
+    details of sessions are kept, whether your own messages show too, and deletes them all. A line says the activity record
     is intact, or what was changed in it.
   - A phone paired with this computer shows only the changes waiting and those answered in the last day.
   - The addresses `#activity`, `#activity/waiting` (also `you`, `routines`, `ai` and `noticed`),
-    `#approvals`, `#approvals/<id>` (one change), `#sessions` and `#sessions/<id>` (one AI
-    session) open the matching part.
+    `#approvals`, `#approvals/<id>` (one change), `#sessions`, `#sessions/<id>` (the steps of one AI
+    session) and `#sessions/<id>/<n>` (one of its calls in detail) open the matching part.
 - **Systems** lists every system incentru looks after, each with its state in words (Working,
   Stopped or Not checked yet) and a line about it, such as "214 people and 3 groups. Listed 2 minutes
   ago." A stopped system says why in a sentence and has the button that fixes it, such as **Sign in
@@ -454,8 +456,9 @@ and how long it stays. Everything is in the state directory the page names.
 
 - **Your systems and settings**: the connections, with their passwords encrypted under the
   computer's local key, the privacy choices and your own safety rules. Kept until you remove them.
-- **AI sessions**: what the AI tool saw, so its answers can be read with the names and values filled in. Choose how
-  long they are kept (not at all, an hour, a day, a week or 30 days) or delete them now.
+- **AI sessions**: the steps of each session, for a year, and what the AI tool saw, so its answers can be read with the
+  names and values filled in. Choose how long what it saw is kept (not at all, an hour, a day, a week or 30 days), or
+  delete all of it now.
 - **Changes to approve**: each waits 10 minutes; decided ones are kept for a day.
 - **Activity record** and **Refused by your safety rules**: they keep the latest 2 MB each (the current
   file and one older file of 1 MB). Their entries are chained, so they can't be shortened or edited
@@ -608,12 +611,38 @@ A connector module can add its own, about one of its connection settings
 machine remembers it in its settings. The
 checks look only at this machine's settings, locks and files: they connect to nothing.
 
+### Session records
+
+Each `incentru mcp` process is one AI session, and incentru keeps a plain record of it: which AI tool it
+was, when it began and ended, what it was for, and its steps in order. A step says what the AI tool looked
+up or read and how many it found, what it tried, what was refused and why, what it asked to change, who
+said yes or no, what changed, and what was taken back. Many equal steps in a row are one step with a
+count.
+
+- **No values.** The words come from the integrations' names for their actions. What a step was about is
+  kept as placeholders. The session page fills in the real values while they are kept (see Reveals), and
+  shows the placeholders after that.
+- **What it was for** is one line from the AI tool, marked as the AI's own words. The server's
+  instructions ask it to write the line without anybody's name. incentru keeps the line as it was written,
+  for you, and a second copy in which it hides the values the session knows and what looks like personal
+  data or a secret. A name that incentru does not know can stay in that copy. With the `no_reveal`
+  lock, or when no real details are kept, only the second copy is kept.
+- **Not in it**: what you and the AI tool wrote to each other.
+- **Where**: `ai-sessions/<session id>.log` in the state directory, encrypted with the machine's
+  local key. Records are kept for 365 days and 64 MiB at most, and the oldest go first. They are kept also when
+  no real details are. **Delete** on a session deletes its record and its details, and so does Delete all.
+- **An organisation can collect it**, without the values, only with a setting its administrators sign. The app then says so
+  on every page. See [When an organisation collects AI session records](oversight.md).
+- **A record, not a proof.** It tells what went through incentru, for the person it is about. Someone who
+  can write to the state directory can delete it. The [activity log](#checking-the-records) is the
+  one whose entries are chained.
+
 ### Reveals
 
 The AI model gets placeholders and never a value. The person at the machine can still see what the
 AI tool found or proposes, with the real values, in the app.
 
-Each `incentru mcp` process is one AI session. Every call in it is kept on this machine, including
+Every call of an AI session is kept on this machine for as long as you choose, including
 calls that held no placeholder, calls that were refused, held for approval or failed: the call as the
 AI tool sent it, the answer it got (with placeholders), the target system's own message about a
 failure (which the AI tool does not get), and the real values behind exactly those placeholders.
@@ -632,9 +661,8 @@ and written to `reveal/<session id>/` in the state directory (files 0600, direct
   person with the real names. When the text holds something shaped like a placeholder that the
   session never gave, such as `[order_number 1]`, the page is kept, and the answer names it and says
   that the person sees it as it is written.
-- **Activity** lists kept sessions as rows, newest first (AI tool, when it started, the
-  connections it used, last call, calls); **AI sessions on this computer**, at the bottom, has a
-  keep-for control (Off, 1 hour, 1 day, 1 week) and Delete all. A session reads like the conversation, oldest first: the texts shown with `show_user`
+- **AI sessions on this computer**, at the bottom of Activity, has a keep-for control for the real
+  details (Off, 1 hour, 1 day, 1 week) and Delete all. **In detail**, a session reads like the conversation, oldest first: the texts shown with `show_user`
   are the narrative, and each call is one entry in plain words with the real values, such as
   "Read 4 tickets where status is open" with a table of the tickets, "Found 3 people in
   staff-directory" with the people found and what was looked for, or "Changed Jonas Berg's manager".

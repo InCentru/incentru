@@ -21,6 +21,7 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/sessions"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -297,8 +298,8 @@ func (s *server) onlyUser(d tasks.Def) map[string]any {
 			where = " here: " + link + s.place("task")
 		}
 	}
-	return refuse("Not run: this " + what + " picks by a value that is hidden from you, so only the user can run it. " +
-		"Nothing was read or changed. They find it" + where)
+	return refuse(sessions.WhyInput, "Not run: this "+what+" picks by a value that is hidden from you, so only the user can run it. "+
+		"Nothing was read or changed. They find it"+where)
 }
 
 func (s *server) taskLink(id string) string {
@@ -313,7 +314,7 @@ func (s *server) taskLink(id string) string {
 func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer map[string]any, err error) {
 	store := s.cfg.Tasks.Written()
 	if store == nil {
-		return nil, refuse("Not run: this machine cannot keep a job. Call the tools of its actions one by one instead."), nil
+		return nil, refuse(sessions.WhyInput, "Not run: this machine cannot keep a job. Call the tools of its actions one by one instead."), nil
 	}
 	if args["task"] != nil {
 		return nil, nil, invalid("give `task` or `job`, not both")
@@ -392,7 +393,7 @@ func (s *server) writeJob(ctx context.Context, args map[string]any) (run, answer
 	}
 	w.Filled = len(tokens)
 	if w.Filled > 0 && s.cfg.Locks.NoReveal {
-		return nil, refuse(noValuesKept), nil
+		return nil, refuse(sessions.WhyLock, noValuesKept), nil
 	}
 	tells := d.Version2() && s.tellsHidden(d, nil)
 	if t, w.OnlyUser, answer, err = s.fillJob(t, d); answer != nil || err != nil {
@@ -552,7 +553,7 @@ func (s *server) mayUse(d tasks.Def) (map[string]any, error) {
 			}
 			conn := src.Def.Parts[0].Conn
 			if s.never(conn.ID, path) {
-				return refuse(fmt.Sprintf("Not run: %s of the step %q is never given to an AI tool, so a job cannot use it. Nothing was changed.", path, from)), nil
+				return refuse(sessions.WhyInput, fmt.Sprintf("Not run: %s of the step %q is never given to an AI tool, so a job cannot use it. Nothing was changed.", path, from)), nil
 			}
 			if s.visible(conn.ID, path, isNumber(src.Def.ActionOf(), path)) {
 				continue
@@ -593,7 +594,7 @@ func (s *server) fillJob(t contract.OwnTask, d tasks.Def) (out contract.OwnTask,
 		for _, p := range st.Def.Parts {
 			i := slices.IndexFunc(conns, func(c local.Connection) bool { return c.ID == p.Conn.ID })
 			if i < 0 {
-				return nil, refuse("Not run: " + p.Conn.Name + " cannot be used here. Nothing was changed."), nil
+				return nil, refuse(sessions.WhyInput, "Not run: "+p.Conn.Name+" cannot be used here. Nothing was changed."), nil
 			}
 			filled, refusal, _, err := s.reveal(&conns[i], v)
 			if err != nil || refusal != nil {
@@ -1002,7 +1003,7 @@ func jobBlocked(sys *tasks.System) map[string]any {
 	if !tasks.SaysValue(*sys.Blocked) {
 		why = i18n.F("%s", *sys.Blocked).English()
 	}
-	return refuse("Not run: " + why + " Nothing was changed.")
+	return refuse(sessions.WhyInput, "Not run: "+why+" Nothing was changed.")
 }
 
 // noteRun counts a run of the job, for the offer to save one that is run again and again.

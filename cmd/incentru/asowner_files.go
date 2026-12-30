@@ -73,6 +73,7 @@ func namedFiles(args []string, getenv func(string) string, steered func(string) 
 		allow(named.Read, flag("rows")...)
 		allow(named.Read, flag("file")...)
 		allow(named.New, flag("save")...)
+		allow(named.Write, flag("out")...)
 		if sub == "check" {
 			allow(named.Read, plainArgs(rest)...)
 		}
@@ -99,6 +100,7 @@ func namedFiles(args []string, getenv func(string) string, steered func(string) 
 			allow(named.Read, flag(name)...)
 		}
 	case "integrations":
+		allow(named.Write, flag("out")...)
 		if sub != "install" {
 			break
 		}

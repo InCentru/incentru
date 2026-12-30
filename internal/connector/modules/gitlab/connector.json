@@ -4,7 +4,7 @@
   "language": 19,
   "key": "gitlab",
   "name": "GitLab",
-  "version": "1.18.0",
+  "version": "1.18.1",
   "publisher": "incentru",
   "category": "code",
   "description": "Manage GitLab users, group members, projects, protected branches and releases, and follow issues, merge requests and pipelines.",
@@ -504,20 +504,21 @@
           "path": "'/personal_access_tokens'",
           "query": {
             "state": "'active'",
+            "sort": "'created_asc'",
             "expires_before": "present(input.expires_before) ? dyn(input.expires_before) : null",
             "per_page": "page.size",
             "page": "page.number"
           },
           "paginate": {
             "type": "page",
-            "items": "objects(resp.body)",
+            "items": "objects(resp.body).map(x, {'id': text(get(x, 'id', '')), 'name': get(x, 'name'), 'user_id': text(get(x, 'user_id', '')), 'scopes': get(x, 'scopes', []), 'created': get(x, 'created_at'), 'expires': get(x, 'expires_at'), 'last_used': get(x, 'last_used_at')})",
             "size": "100",
             "limit": "10000",
             "max_pages": 100
           }
         }
       ],
-      "output": "cel.bind(ts, r.list.items.sortBy(x, text(get(x, 'expires_at')) == '' ? '9999' : text(get(x, 'expires_at'))), {'tokens': ts.map(x, {'id': text(get(x, 'id', '')), 'name': get(x, 'name'), 'user_id': text(get(x, 'user_id', '')), 'scopes': get(x, 'scopes', []), 'created': get(x, 'created_at'), 'expires': get(x, 'expires_at'), 'last_used': get(x, 'last_used_at')}), 'count': size(ts)})"
+      "output": "cel.bind(ts, r.list.items.sortBy(x, text(first([x.expires, '9999']))), {'tokens': ts, 'count': size(ts)})"
     },
     "list_groups": {
       "title": "List groups",

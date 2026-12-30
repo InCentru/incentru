@@ -22,6 +22,7 @@ import (
 	"github.com/InCentru/incentru/internal/files"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/sessions"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -450,7 +451,7 @@ func (s *server) fileWhere(r *readsFile, v any) ([]fileCond, any, error) {
 		}
 		if c.hidden && is != contract.WhereEmpty && is != contract.WhereNotEmpty && !(c.looks && rule == masking.Hints) {
 			if c.values = s.placeholders(r, w); c.values == nil {
-				return nil, refuse(fmt.Sprintf("Not run: you see the values of %s only as placeholders, so you can only ask whether they are empty, "+
+				return nil, refuse(sessions.WhyPlaceholder, fmt.Sprintf("Not run: you see the values of %s only as placeholders, so you can only ask whether they are empty, "+
 					"or are one of the placeholders you got from this file. %s", r.name(col), showColumn(r, r.name(col)))), nil
 			}
 		}
@@ -855,7 +856,7 @@ func (s *server) saveFile(r *readsFile, where []fileCond, args map[string]any) (
 // checkFileName refuses a placeholder in the name of a file: names are not hidden.
 func (s *server) checkFileName(name string) map[string]any {
 	if len(masking.Tokens(name)) > 0 {
-		return refuse("Not run: the name of a file can't hold a placeholder.")
+		return refuse(sessions.WhyPlaceholder, "Not run: the name of a file can't hold a placeholder.")
 	}
 	return nil
 }
@@ -968,7 +969,7 @@ func (s *server) matchFile(ctx context.Context, tools []tool, e *activity.Entry,
 		if !hidden {
 			which, other = other, which
 		}
-		return nil, refuse(fmt.Sprintf("Not compared: you see %s only as placeholders and can read %s, so the answer would tell you hidden values. %s",
+		return nil, refuse(sessions.WhyPlaceholder, fmt.Sprintf("Not compared: you see %s only as placeholders and can read %s, so the answer would tell you hidden values. %s",
 			which, other, showColumn(r, r.name(col)))), nil
 	}
 	res.name = r.freeName("in " + t.conn.Name)

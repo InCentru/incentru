@@ -127,6 +127,26 @@ func TestAHiddenValueInAReadableColumnStaysHidden(t *testing.T) {
 	}
 }
 
+// The record of a session says that a list was read, and with which system it was compared, but not
+// what the list is called.
+func TestARecordOfAFileHasNoNameOfIt(t *testing.T) {
+	cfg, _, _, st := fileRig(t)
+	_, open := recorded(t, &cfg)
+	give(t, st, "leavers.csv", "Login,Plan\nJaneDoe,full\nnobody,full\n", "Plan")
+	askFiles(t, cfg, `{}`, `{"file":"leavers.csv","where":[{"field":"Plan","is":"is","value":"full"}]}`,
+		`{"file":"leavers.csv",`+fmt.Sprintf(matchUsers, "Login", "username")+`}`)
+	s := open()
+	if got := told(s); got != "prep\nread\nread site" {
+		t.Fatalf("%s", got)
+	}
+	if f := s.Steps[1].Found; f == nil || *f != 2 {
+		t.Errorf("found %v", f)
+	}
+	if text := compactJSON(s.Steps); strings.Contains(text, "leavers") || !strings.Contains(text, filesTitle) {
+		t.Errorf("%s", text)
+	}
+}
+
 func TestAListWithoutColumnNamesShowsNoValueAsAName(t *testing.T) {
 	cfg, _, _, st := fileRig(t)
 	give(t, st, "list.csv", "ann@example.org,Ann Lee\nbob@example.org,Bob Ray\n")
