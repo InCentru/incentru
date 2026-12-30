@@ -7,6 +7,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **New look for starting from a script and for comparing with it.** The script stands with its line numbers beside what
   becomes of it, and the steps of the task name their lines. The comparison shows everything in one row of marks, with what
   differs in a table. A script file dropped anywhere in the window starts from it.
+- **Add an action an integration lacks.** When no action does what you need, your AI tool can write one with the new tool
+  `add_action`, or you can write it yourself. You see what it calls, what it asks for and how it is undone, and nothing is added
+  until you say yes. It then works at once, also in tasks and routines, and is marked "Yours, not checked by incentru". It never sees
+  the connection's password. See [Add an action it lacks](docs/integrations.md#add-an-action-it-lacks).
 - **Tasks name the rows of a table by its id column** when a row has no name, login or email address, so each one can be told from the
   others in the preview, in approvals and in the list of a run. Rows with the same name show the id beside it.
 - **Turn accounts off and on in 389 Directory Server and FreeIPA.** `disable` and `enable` of the LDAP connector set the lock these

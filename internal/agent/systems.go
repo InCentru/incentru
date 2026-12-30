@@ -56,12 +56,11 @@ func nodeSystems(data local.Data, reg *connector.Registry, apps []pairing.App) *
 		}
 		man, mod := c.Manifest(), reg.Module(key)
 		in := &agentv2.SystemIntegration{Key: key, Version: man.Version, Fields: slices.Sorted(maps.Keys(connector.ModuleFields(mod)))}
-		_, readsOnlyCall := c.(connector.ReadsOnlyCall)
 		for _, act := range man.Actions {
 			does := contract.DoesChange
 			if act.ReadOnly {
 				does = contract.DoesLook
-			} else if readsOnlyCall {
+			} else if connector.EitherWay(c, act) {
 				does = contract.DoesBoth
 			}
 			var title string

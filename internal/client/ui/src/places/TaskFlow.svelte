@@ -5,6 +5,7 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from "svelte";
   import { get, post } from "../lib/api";
+  import { yours } from "../lib/own";
   import type { BrakeRun } from "../lib/approvals";
   import { saveFile } from "../lib/copies";
   import { setDraft, setMade } from "../lib/draft";
@@ -40,7 +41,8 @@
   import UndoPlan from "../parts/UndoPlan.svelte";
   import Welcome from "../parts/Welcome.svelte";
   import { givenRows, type Rows } from "./tables";
-  import { A_FEW, already, byPerson, changes, choosing, clientOf, chosen, count, csv, fillIn, foundAfter, lacking, leftOut, lists, made, needed, over, overPeriod, ownId, permanent, perSystem, PICK, reportClient, routineFrom, routineSystems, runState, stages, systemKey, undoable, undoing } from "./tasks";
+  import { already, changes, csv, perSystem } from "./changes";
+  import { A_FEW, byPerson, choosing, clientOf, chosen, count, fillIn, foundAfter, lacking, leftOut, lists, made, needed, over, overPeriod, ownId, permanent, PICK, reportClient, routineFrom, routineSystems, runState, stages, systemKey, undoable, undoing } from "./tasks";
 
   type Stage = ReturnType<typeof stages>[number];
   type ChangeRow = ReturnType<typeof changes>[number];
@@ -648,6 +650,7 @@
               <input type="checkbox" bind:checked={stepsOn[st.id]} disabled={!st.optional || offIn(g, sys)} />
               <span class="what">
                 <span>{st.title}</span>
+                {#if st.own}<span class="note">{yours()}</span>{/if}
                 {#if st.wait_days}<span class="note">{tn(st.wait_days, "After {n} day", "After {n} days")}</span>{/if}
                 {#if st.changes && st.undo === "no"}<span class="note">{t("Can't be undone")}</span>{/if}
               </span>

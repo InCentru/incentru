@@ -8,7 +8,8 @@ import { toModel, toRoutine } from "../src/lib/routine";
 import { go } from "../src/lib/store.svelte";
 import type { ReviewView } from "../src/lib/types";
 import { LEAVING } from "../src/places/access";
-import { byPerson, changes } from "../src/places/tasks";
+import { changes } from "../src/places/changes";
+import { byPerson } from "../src/places/tasks";
 import Review from "../src/places/Review.svelte";
 
 const cell = (system: string, account: string) => ({ system, account, on: true, admin: false, two_step: null });

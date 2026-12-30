@@ -41,6 +41,8 @@ export interface ConnectorAction {
   title?: string;
   read_only: boolean;
   always_approve?: boolean;
+  /** The user added it. */
+  own?: boolean;
 }
 
 /** SystemTask is a ready request an integration offers to paste into an AI tool. */
@@ -140,6 +142,8 @@ export interface ActionView {
   kind: string;
   locked?: boolean;
   always_approve?: boolean;
+  /** The user added it. */
+  own?: boolean;
 }
 
 /** ConnectionDetail is one system in full, GET /api/connections/{name}. */

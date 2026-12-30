@@ -8,7 +8,8 @@ import { setFilled, takeFilled } from "../src/lib/picked";
 import type { TaskStepView, TaskSystemView } from "../src/lib/types";
 import MadePasswords from "../src/parts/MadePasswords.svelte";
 import Welcome from "../src/parts/Welcome.svelte";
-import { changes, fillIn, leftOut } from "../src/places/tasks";
+import { changes } from "../src/places/changes";
+import { fillIn, leftOut } from "../src/places/tasks";
 
 let drawn: Record<string, unknown> | undefined;
 afterEach(() => {

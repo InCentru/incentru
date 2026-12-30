@@ -4,7 +4,8 @@
 import { expect, test } from "vitest";
 import type { Customer, TaskPlan, TaskShown, TaskSummary, TaskSystemView } from "../src/lib/types";
 import { local } from "../src/lib/when";
-import { already, changes, choosing, clientOf, count, csv, failedFirst, foundAfter, groups, lacking, made, nowFirst, once, permanent, perSystem, reportClient, routineFrom, routineSystems, runState, runWords, split, stepSystems, systemOn, systemState, undoable } from "../src/places/tasks";
+import { already, changes, csv, perSystem, split } from "../src/places/changes";
+import { choosing, clientOf, count, failedFirst, foundAfter, groups, lacking, made, nowFirst, once, permanent, reportClient, routineFrom, routineSystems, runState, runWords, stepSystems, systemOn, systemState, undoable } from "../src/places/tasks";
 
 const task = (id: string, family: string, systems: string[], changes = false): TaskSummary =>
   ({ id, title: id, family, systems, changes, report: !changes, steps: 1 });

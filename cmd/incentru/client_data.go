@@ -18,6 +18,7 @@ import (
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/chain"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/extras"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
@@ -30,7 +31,7 @@ import (
 
 // The parts of the state directory the "Your data" page names, by top-level entry.
 var (
-	systemFiles   = []string{local.DataFile, local.KeyFile, locks.UserFile, "integrations", local.ImportsFile}
+	systemFiles   = []string{local.DataFile, local.KeyFile, locks.UserFile, "integrations", local.ImportsFile, extras.Dir, extras.LockFile, extras.MissingFile}
 	activityFiles = []string{activity.File, activity.File + ".1", repeats.RecordFile, repeats.OffersFile, repeats.LockFile, suggest.File, suggest.LockFile}
 	downloadFiles = []string{update.Dir, "marketplace"}
 )

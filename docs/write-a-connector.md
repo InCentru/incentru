@@ -1,5 +1,8 @@
 # Write a connector
 
+When an integration exists and only one action is missing, [add that action](integrations.md#add-an-action-it-lacks)
+instead.
+
 This guide writes a connector for an invented system, Example Helpdesk at
 `https://helpdesk.example.org`, as a declarative module: one `connector.json` and a logo, no code.
 incentru runs it from the file. The finished module is in
