@@ -4447,6 +4447,8 @@
  "The first %s did not work, so incentru did not go on.": "Primele %s nu au mers, așa că incentru nu a continuat.",
  "What it changed for each thing, %s changes in all.": "Ce a schimbat pentru fiecare element, %s modificări în total.",
  "incentru stopped while this was undone: check it in %s.": "incentru s-a oprit în timp ce anula asta: verifică în %s.",
+ "It could be the same as another one in the list, but a value is hidden from the AI tool in only one of them. Run the task yourself to do them all.": "Ar putea fi la fel ca altul din listă, dar o valoare este ascunsă de instrumentul AI doar în unul dintre ele. Rulează tu sarcina ca să le faci pe toate.",
+ "Some values of %s are hidden from the AI tool, so those things come last, in the order they came. Run the task yourself to sort all of them.": "Unele valori din %s sunt ascunse de instrumentul AI, așa că acele lucruri vin la sfârșit, în ordinea în care au venit. Rulează tu sarcina ca să le sortezi pe toate.",
  "The same as number %s, so it is done once.": "La fel ca numărul %s, așa că se face o singură dată.",
  "The task would go through more than %s things in one run: ask for fewer.": "Sarcina ar trece prin mai mult de %s elemente într-o rulare: cere mai puține.",
  "The check found a problem in %s.": "Verificarea a găsit o problemă în %s.",

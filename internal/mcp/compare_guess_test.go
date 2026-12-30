@@ -32,9 +32,15 @@ func matchedBy(side, by string) string { return strings.Replace(side, "BY", by, 
 // and gives the answer, which has to be the same for both.
 func sameForGuesses(t *testing.T, job, text string) string {
 	t.Helper()
+	return sameBeside(t, job, "one", text)
+}
+
+// sameBeside is sameForGuesses with what the first user says about themselves.
+func sameBeside(t *testing.T, job, first, text string) string {
+	t.Helper()
 	run := func(guess string) string {
 		cfg, _, j, _ := jobConfig(t)
-		for i, about := range []string{"one", strings.ReplaceAll(strings.TrimPrefix(text, `\u0000`), "GUESS", "janedoe"), "three"} {
+		for i, about := range []string{first, strings.ReplaceAll(strings.TrimPrefix(text, `\u0000`), "GUESS", "janedoe"), "three"} {
 			j.users[i].(map[string]any)["about"] = about
 		}
 		got := stepSession(t, cfg, initialize, call(2, "read_site__list_users", `{"input":{}}`), call(3, "run_task", strings.ReplaceAll(job, "GUESS", strings.ReplaceAll(text, "GUESS", guess))))
@@ -45,6 +51,9 @@ func sameForGuesses(t *testing.T, job, text string) string {
 			t.Errorf("it changed something: %q", j.changes())
 		}
 		// The answer has the rows the AI tool gave, and so the guess itself.
+		if got[3]["error"] != nil {
+			t.Fatalf("the job was refused: %s", compactJSON(got[3]["error"]))
+		}
 		return strings.ReplaceAll(sameAnswer(t, got[3]), guess, "GUESS")
 	}
 	right, wrong := run("janedoe"), run("nobody")

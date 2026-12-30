@@ -238,6 +238,9 @@ type System struct {
 	copyLock sync.Mutex
 	// lost is what is lost in the things of a block, once a step had to know.
 	lost lostCache
+	// handed are the details taken from earlier steps or from the thing in hand, as they were worked
+	// out for this plan. They tell the repeated things of a block apart.
+	handed []handedValue
 	// sampled are the details as they were worked out for a sample.
 	sampled map[string]any
 	// warn is what a person should know of what a list step gave, and differs how many values of the
@@ -459,6 +462,25 @@ func (p *Plan) Cuts() []i18n.Msg {
 		for _, m := range s.cuts() {
 			if !slices.ContainsFunc(out, func(o i18n.Msg) bool { return o.English() == m.English() }) {
 				out = append(out, m)
+			}
+		}
+	}
+	return out
+}
+
+// HiddenLast says which lists are not sorted as a person would see them, because the AI tool cannot
+// see some of the values, once per message.
+func (p *Plan) HiddenLast() []i18n.Msg {
+	var out []i18n.Msg
+	for _, s := range p.Systems {
+		if s.Off || s.LeftOut != nil || s.List == nil || s.List.Do != contract.ListSort {
+			continue
+		}
+		for _, it := range s.Steps[0].Items {
+			for _, m := range it.Warnings {
+				if !slices.ContainsFunc(out, func(o i18n.Msg) bool { return o.English() == m.English() }) {
+					out = append(out, m)
+				}
 			}
 		}
 	}
