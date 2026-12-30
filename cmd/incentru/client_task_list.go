@@ -279,7 +279,7 @@ func (o *nodeOps) lastOf(ctx context.Context, e *tasks.Engine, c tasks.Counts, r
 	return l
 }
 
-// countWords names the first two kinds of change and totals the rest.
+// countWords say how much changed: the two kinds that matter most by name, and how many more there were.
 func countWords(ctx context.Context, c tasks.Counts) string {
 	k := c.Kinds
 	var out []string

@@ -288,7 +288,7 @@
                 <td data-label={t("Last time")}>
                   <span class="what">
                     {#if r.problem}<span class="cut problem" title={r.problem}><Dot state="bad" />{r.problem}</span>
-                    {:else if r.last}<span class={["last", r.last.state === "stopped" && "amber"]} title={r.last.words}>{#if r.last.state === "failed"}<Dot state="bad" />{/if}{r.last.words}</span>{/if}
+                    {:else if r.last}<span class={["last", r.last.state === "stopped" && "amber"]} title={r.last.words}>{#if r.last.state === "failed"}<Dot state="bad" />{/if}{#each r.last.words.split(", ") as part, i (i)}{i ? " " : ""}<span class="part">{part}{i < r.last.words.split(", ").length - 1 ? "," : ""}</span>{/each}</span>{/if}
                     {#if r.last}<span class="under">{when(r.last.at)}</span>{/if}
                   </span>
                 </td>
@@ -300,7 +300,7 @@
     {:else if loaded && !error && !withGroups}
       <p class="quiet">{tab === "routines" ? t("Nothing runs by itself yet. Turn on a ready-made routine, or make your own.") : t("Nothing here yet.")}</p>
     {/if}
-    {#if tab === "tasks" && !withGroups && more}
+    {#if tab === "tasks" && loaded && !withGroups && more}
       <p class="quiet"><a href="#by-hand">{tn(more, "{n} more task that your systems bring", "{n} more tasks that your systems bring")}</a></p>
     {/if}
 
@@ -393,6 +393,8 @@
   .title,.cut,.under{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .title{font-weight:500}
   .last{overflow-wrap:anywhere}
+  /* A count stays on one line with its word. */
+  .part{display:inline-block;max-width:100%}
   .cut :global(.dot),.last :global(.dot){display:inline-block;margin-right:7px}
   .soft{color:var(--t2)}
   .amber{color:var(--wa)}
@@ -401,7 +403,8 @@
   li.on{display:block;padding-block:8px 10px}
   .on ul{display:grid;gap:0 16px;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));max-height:300px;margin-top:4px;overflow-y:auto}
   .on a{display:block;padding:5px 0;overflow-wrap:anywhere}
-  .tile :global(svg){width:14px;height:14px;margin-left:auto;color:var(--t3)}
+  .tile{position:relative;padding-right:calc(var(--gut) + 26px)}
+  .tile :global(svg){position:absolute;top:calc(50% - 7px);right:var(--gut);width:14px;height:14px;color:var(--t3)}
   .name{flex:0 1 340px;min-width:0;font-weight:500;overflow-wrap:anywhere}
   .line{flex:1 1 240px;display:flex;align-items:center;gap:7px;min-width:0;color:var(--t2)}
   .written a{flex:1 1 280px}

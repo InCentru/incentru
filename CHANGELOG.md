@@ -4,8 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
-- **Ready-made tasks stay in sight.** On All, they appear under a table of up to five rows. With more rows, a link opens the list.
-  The last run summary names up to two kinds of change and counts any others.
+- **Ready-made tasks stay in sight.** On **All**, the tasks that your systems bring are listed under the table while it has up to
+  five rows. With more rows, a link opens them.
+- **"Last time" counts every change.** It names the two kinds that matter most and says how many more there were, such as
+  "1 removed, 3 turned off, 2 more".
 - **A `lookup` no longer takes things for missing when only a part was read.** When you ran a task for the first few, for some you
   chose or for what changed, a `lookup` could miss the others in what an earlier step gave, and a later step could remove them.
   The list it looks in is now read whole, or the task stops before it changes anything.

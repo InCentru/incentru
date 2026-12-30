@@ -96,6 +96,11 @@ test("six rows leave a focusable link to the ready-made tasks", async () => {
   expect(leaving()).not.toBeNull();
 });
 
+test("the last run's counts read as one sentence", async () => {
+  await open("tasks", [row("Someone is leaving", { last: { at: new Date().toISOString(), words: "1 removed, 3 turned off, 2 more" } })]);
+  expect(document.querySelector("#task-rows .last")!.textContent).toBe("1 removed, 3 turned off, 2 more");
+});
+
 test("choosing a system shows its ready-made tasks", async () => {
   await open("tasks", Array.from({ length: 6 }, (_, i) => row("Task " + i)), {}, "Staff");
   expect(names()).toEqual([]);
