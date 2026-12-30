@@ -340,6 +340,26 @@ func TestAListStepInABlockKeepsNoTable(t *testing.T) {
 	}
 }
 
+func TestANestedBlockRunsThroughAListFromATable(t *testing.T) {
+	w := newTeams()
+	e, _ := w.tables(t, tableTask(logins, `
+	  {"key":"sorted","list":{"table":"staff","do":"sort","by":"login"}},
+	  {"key":"groups","each":{"step":"sorted","list":"items","steps":[
+	    {"key":"group","system":"dir","action":"create","input":{"name":{"item":"login"}}},
+	    {"key":"some","list":{"step":"sorted","list":"items","do":"filter","where":[{"field":"login","is":"is","value":"bo"}]}},
+	    {"key":"members","each":{"step":"some","list":"items","steps":[
+	      {"key":"make","system":"dir","action":"create","input":{"name":{"text":"{steps.groups.item.login}-{item.login}"}}}
+	    ]}}
+	  ]}}`))
+	p := planOwnTask(t, e, "x", Request{Tables: map[string]TableGiven{"staff": {Text: "bo\nana"}}})
+	if got := counts(t, p.Systems[1]); got != "will_make 2" || len(p.Blocked()) != 0 || w.names() != "" {
+		t.Fatalf("check: %s, %v, made %s", got, p.Blocked(), w.names())
+	}
+	if r := startPlan(t, e, p); r.State != RunDone || w.names() != "ana-bo=, ana=, bo-bo=, bo=" {
+		t.Fatalf("run: %s, made %s", r.State, w.names())
+	}
+}
+
 func TestALongListIsReadToItsEndOrNothingChanges(t *testing.T) {
 	each := `,{"key":"groups","each":{"step":"list","list":"people","steps":[{"key":"make","system":"dir","action":"create","input":{"name":{"text":"{item.login}"}}}]}}`
 	list := func(action, input string) string {

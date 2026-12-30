@@ -53,6 +53,12 @@ func ViewInfo(deviceID, blobID string) string {
 	return "incentru-view:v1:" + deviceID + ":" + blobID
 }
 
+// SessionValuesInfo is the HKDF info and associated data of the values of an AI session, sealed for
+// the device of somebody who opened them.
+func SessionValuesInfo(deviceID, sessionID string) string {
+	return "incentru-session-values:v1:" + deviceID + ":" + sessionID
+}
+
 // ViewQueryInfo is the HKDF info and associated data of a View query's page sealed for a
 // member's device: it binds the page to that device and to the browser's nonce.
 func ViewQueryInfo(deviceID, nonce string) string {

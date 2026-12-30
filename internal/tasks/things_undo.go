@@ -138,6 +138,7 @@ func (e *Engine) undoAll(ctx context.Context, r *Run, what UndoWhat) {
 	if err := e.save(r); err != nil {
 		e.cfg.Log.Warn("a task run could not be saved", "run", r.ID, "err", err)
 	}
+	e.tellEnded(ctx, r, true)
 }
 
 // undoSystems takes back what the run changed, its last step first, and says why a part of it could

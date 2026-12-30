@@ -89,7 +89,8 @@ action that only reads (`read_only` in its manifest) is `read_<connection>__<act
 MCP's read-only hint; every other action is `<connection>__<action>` and is marked destructive, so a
 client that respects that asks before it writes (incentru carries out the call it receives, unless
 the `approve_changes` lock is on: see [Approving changes](#approving-changes));
-`dry_run` checks a write without sending it. An HTTP connection's `request` comes as two tools:
+`connections` takes an optional `purpose`, one line on what the session is for, which the person sees in
+its [record](client.md#session-records). `dry_run` checks a write without sending it. An HTTP connection's `request` comes as two tools:
 `read_<connection>__request` takes GET and HEAD, `<connection>__request` takes POST, PUT, PATCH and
 DELETE. To let reads run without asking, allow `connections`, `test_connection`, `discover`,
 `search`, `find`, `ask_to_see`, `show_user`, `tasks`, `task_result`, `workflows`, `run_result` and every tool whose name starts with `read_`;

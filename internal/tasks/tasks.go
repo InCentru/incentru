@@ -100,6 +100,9 @@ type Config struct {
 	// Finished, when set, is told of a scheduled or waiting run that finished, and of a run
 	// that failed.
 	Finished func(*Run)
+	// Ended, when set, is told of every run that is over, and again when some of it was taken back,
+	// with the name of the paired app that asked for that, if one did.
+	Ended func(r *Run, undone bool, app string)
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 	Log *slog.Logger

@@ -849,17 +849,29 @@ func (e *Engine) lastRun(task, block string) (*Run, *Things, error) {
 	return last, things, nil
 }
 
+// planTable is the task's table with the key, or nil. The plan of the whole task has the tables, and the
+// plan of one thing of a block finds them there.
+func (p *Plan) planTable(key string) *PlanTable {
+	for p.in != nil {
+		p = p.in.outer.p
+	}
+	if i := slices.IndexFunc(p.Tables, func(t *PlanTable) bool { return t.Key == key }); i >= 0 {
+		return p.Tables[i]
+	}
+	return nil
+}
+
 // tableOf is the kept table with the task's key.
 func (p *Plan) tableOf(key string) (*keptTable, *PlanTable, error) {
-	i := slices.IndexFunc(p.Tables, func(t *PlanTable) bool { return t.Key == key })
-	if i < 0 || p.open == nil {
+	x := p.planTable(key)
+	if x == nil || p.open == nil {
 		return nil, nil, whyNot(i18n.F("The task changed since it was planned."))
 	}
-	t, err := p.open.table(p.Tables[i].ID)
+	t, err := p.open.table(x.ID)
 	if err != nil {
-		return nil, nil, whyNot(i18n.F("%s is no longer kept on this computer: run the task again.", i18n.V(p.Tables[i].Label)))
+		return nil, nil, whyNot(i18n.F("%s is no longer kept on this computer: run the task again.", i18n.V(x.Label)))
 	}
-	return t, p.Tables[i], nil
+	return t, x, nil
 }
 
 // Words say where the table comes from.

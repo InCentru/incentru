@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/sessions"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -121,6 +123,50 @@ func TestClientRunsSomeoneIsLeavingOnTheDemoDirectory(t *testing.T) {
 	}
 	if lockedTime(t, ops) {
 		t.Fatal("undo left the account off")
+	}
+
+	// Started by an AI session, the run and what was taken back of it are in the session's record.
+	id := approval.NewID()
+	w, _ := recordFor(t, ops, id)
+	again, err := ops.PreviewTask(ctx, "recipe:someone_leaving", client.TaskRequest{Inputs: map[string]any{
+		"person": map[string]any{"person": jonas}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := ops.taskEngine()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := e.Start(ctx, again.ID, tasks.By{Tool: "example-ai", AITool: "example-ai", Session: id}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	step(t, w, sessions.Step{What: sessions.Task, Run: r.ID, Title: "Someone is leaving"})
+	if v := waitRun(t, ops, r.ID); v.Session != id {
+		t.Fatalf("the run names no session: %+v", v)
+	}
+	ended := func(over func(*sessions.RunEnd) bool) *sessions.RunEnd {
+		t.Helper()
+		for until := time.Now().Add(10 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+			d, err := ops.Session(ctx, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if end := d.Steps[0].Ended; end != nil && over(end) {
+				return end
+			} else if time.Now().After(until) {
+				t.Fatalf("the record says %+v", end)
+			}
+		}
+	}
+	if end := ended(func(e *sessions.RunEnd) bool { return true }); end.State != tasks.RunDone || end.Changes == 0 || end.By != nil {
+		t.Fatalf("the run ended: %+v", end)
+	}
+	if _, err := ops.UndoTaskRun(ctx, r.ID, []string{"staff-directory/off"}, false); err != nil {
+		t.Fatal(err)
+	}
+	if end := ended(func(e *sessions.RunEnd) bool { return e.Undone > 0 }); end.Undone != 1 || end.By == nil || end.By.Kind != sessions.ByYou {
+		t.Fatalf("taken back: %+v", end)
 	}
 }
 

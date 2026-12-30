@@ -4,7 +4,7 @@
   "language": 15,
   "key": "servicenow",
   "name": "ServiceNow",
-  "version": "1.17.0",
+  "version": "1.17.1",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.",
@@ -605,11 +605,11 @@
         },
         {
           "name": "above",
-          "when": "size(objects(get(r.members.body, 'result', []))) > 0 && size(objects(get(r.holding.body, 'result', [])).map(x, text(get(x, 'role'))).filter(x, x != '').distinct()) > 0",
+          "when": "size(objects(get(r.members.body, 'result', []))) > 0 && size(uniqueBy(objects(get(r.holding.body, 'result', [])), 'role').map(x, text(x.role))) > 0",
           "method": "GET",
           "path": "'/table/sys_user_role_contains'",
           "query": {
-            "sysparm_query": "'containsIN' + objects(get(r.holding.body, 'result', [])).map(x, text(get(x, 'role'))).filter(x, x != '').distinct().join(',') + '^role.nameNOT LIKEadmin'",
+            "sysparm_query": "'containsIN' + uniqueBy(objects(get(r.holding.body, 'result', [])), 'role').map(x, text(x.role)).join(',') + '^role.nameNOT LIKEadmin'",
             "sysparm_fields": "'role'",
             "sysparm_limit": "'1000'",
             "sysparm_exclude_reference_link": "'true'"
@@ -621,7 +621,7 @@
           "method": "GET",
           "path": "'/table/sys_group_has_role'",
           "query": {
-            "sysparm_query": "'groupIN' + objects(get(r.members.body, 'result', [])).map(g, [text(get(g, 'group')), text(g[?'group.parent'].orValue('')), text(g[?'group.parent.parent'].orValue('')), text(g[?'group.parent.parent.parent'].orValue(''))]).flatten().filter(x, x != '').distinct().join(',') + '^role.nameLIKEadmin' + cel.bind(ids, (objects(get(r.holding.body, 'result', [])).filter(x, !text(x[?'role.name'].orValue('')).contains('admin')).map(x, text(get(x, 'role'))).filter(x, x != '').distinct() + ('above' in r ? objects(get(r.above.body, 'result', [])).map(x, text(get(x, 'role'))).filter(x, x != '').distinct() : [])).distinct(), size(ids) > 0 ? '^ORroleIN' + ids.join(',') : '')",
+            "sysparm_query": "'groupIN' + uniqueBy(objects(get(r.members.body, 'result', [])).map(g, [text(get(g, 'group')), text(g[?'group.parent'].orValue('')), text(g[?'group.parent.parent'].orValue('')), text(g[?'group.parent.parent.parent'].orValue(''))]).flatten().map(x, {'id': x}), 'id').map(x, text(x.id)).join(',') + '^role.nameLIKEadmin' + cel.bind(ids, (uniqueBy(objects(get(r.holding.body, 'result', [])).filter(x, !text(x[?'role.name'].orValue('')).contains('admin')), 'role').map(x, text(x.role)) + ('above' in r ? uniqueBy(objects(get(r.above.body, 'result', [])), 'role').map(x, text(x.role)) : [])), size(ids) > 0 ? '^ORroleIN' + ids.join(',') : '')",
             "sysparm_fields": "'group,role.name'",
             "sysparm_limit": "'1000'",
             "sysparm_exclude_reference_link": "'true'"
@@ -768,11 +768,11 @@
         },
         {
           "name": "above",
-          "when": "input.with_members == true && size(objects(get(r.list.body, 'result', []))) > 0 && size(objects(get(r.holding.body, 'result', [])).map(x, text(get(x, 'role'))).filter(x, x != '').distinct()) > 0",
+          "when": "input.with_members == true && size(objects(get(r.list.body, 'result', []))) > 0 && size(uniqueBy(objects(get(r.holding.body, 'result', [])), 'role').map(x, text(x.role))) > 0",
           "method": "GET",
           "path": "'/table/sys_user_role_contains'",
           "query": {
-            "sysparm_query": "'containsIN' + objects(get(r.holding.body, 'result', [])).map(x, text(get(x, 'role'))).filter(x, x != '').distinct().join(',') + '^role.nameNOT LIKEadmin'",
+            "sysparm_query": "'containsIN' + uniqueBy(objects(get(r.holding.body, 'result', [])), 'role').map(x, text(x.role)).join(',') + '^role.nameNOT LIKEadmin'",
             "sysparm_fields": "'role'",
             "sysparm_limit": "'1000'",
             "sysparm_exclude_reference_link": "'true'"
@@ -787,7 +787,7 @@
           "method": "GET",
           "path": "'/table/sys_group_has_role'",
           "query": {
-            "sysparm_query": "'groupIN' + objects(get(r.list.body, 'result', [])).slice(int(item), math.least(int(item) + 25, size(objects(get(r.list.body, 'result', []))))).map(g, [text(get(g, 'sys_id')), text(g[?'parent'].orValue('')), text(g[?'parent.parent'].orValue('')), text(g[?'parent.parent.parent'].orValue(''))]).flatten().filter(x, x != '').distinct().join(',') + '^role.nameLIKEadmin' + cel.bind(ids, (objects(get(r.holding.body, 'result', [])).filter(x, !text(x[?'role.name'].orValue('')).contains('admin')).map(x, text(get(x, 'role'))).filter(x, x != '').distinct() + ('above' in r ? objects(get(r.above.body, 'result', [])).map(x, text(get(x, 'role'))).filter(x, x != '').distinct() : [])).distinct(), size(ids) > 0 ? '^ORroleIN' + ids.join(',') : '')",
+            "sysparm_query": "'groupIN' + uniqueBy(objects(get(r.list.body, 'result', [])).slice(int(item), math.least(int(item) + 25, size(objects(get(r.list.body, 'result', []))))).map(g, [text(get(g, 'sys_id')), text(g[?'parent'].orValue('')), text(g[?'parent.parent'].orValue('')), text(g[?'parent.parent.parent'].orValue(''))]).flatten().map(x, {'id': x}), 'id').map(x, text(x.id)).join(',') + '^role.nameLIKEadmin' + cel.bind(ids, (uniqueBy(objects(get(r.holding.body, 'result', [])).filter(x, !text(x[?'role.name'].orValue('')).contains('admin')), 'role').map(x, text(x.role)) + ('above' in r ? uniqueBy(objects(get(r.above.body, 'result', [])), 'role').map(x, text(x.role)) : [])), size(ids) > 0 ? '^ORroleIN' + ids.join(',') : '')",
             "sysparm_fields": "'group'",
             "sysparm_limit": "'1000'",
             "sysparm_exclude_reference_link": "'true'"
