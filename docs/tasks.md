@@ -553,6 +553,9 @@ of the other list that goes with it. You see these rows and why.
   other.
 - A task that turns off or removes what a comparison found needs a [`stop_if`](#stop-when-too-much-would-change) for that, also
   when it runs only once. So does one that changes what is in one list only. For a list inside a list, use `more_than`.
+- All of this also holds for a comparison inside an `each` step, when a later step goes through what it found, as in
+  `steps.diff.only_second`. When it is not sure for one of the things, nothing it found is turned off or removed for any of
+  them.
 
 **Only for one.** `incentru tasks run own:accounts --only ana.pop` compares both lists whole, then shows and changes only
 that one. Repeat `--only` for more.
