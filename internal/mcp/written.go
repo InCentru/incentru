@@ -881,6 +881,20 @@ func (s *server) jobResult(p *tasks.Plan, r *tasks.Run, results map[string][]str
 			if problem != "" {
 				m["message"] = problem
 			}
+			if sys.List != nil {
+				// Without them, what a list step is not sure of would look like a plain answer.
+				var warnings []string
+				for _, it := range st.Items {
+					for _, w := range it.Warnings {
+						if !tasks.SaysValue(w) {
+							warnings = append(warnings, w.English())
+						}
+					}
+				}
+				if len(warnings) > 0 {
+					m["warnings"] = warnings
+				}
+			}
 			if wanted && i >= 0 && len(outs) > 0 {
 				var out any = outs
 				if sys.Each == nil && len(outs) == 1 {

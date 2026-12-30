@@ -498,7 +498,7 @@ file, what was given for it and your privacy settings, before it reads anything:
 |---|---|
 | Passes it on whole: as a detail, in a text, or in a formula that only joins values and changes capitals, accents and spaces | It runs. What comes out is hidden too |
 | Finds equal ones in one list: `unique` and `group` | It runs. Equal values have the same placeholder already |
-| Matches rows by it with `lookup` or `compare`, or includes it in the `fields` of `compare` | It runs when the value is hidden in both lists, and any formula it is matched by follows the rule below. When the AI tool can read one of them, or made up its rows, only you can run it |
+| Matches rows by it with `lookup` or `compare`, or includes it in the `fields` of `compare` | It runs when the field is hidden in both lists, and any formula it is matched by follows the rule below. When the AI tool can read the field in one of them, or made up its rows, only you can run it |
 | Compares, measures, cuts, sorts or adds it up, or has a condition on it | Only you can run it. The AI tool gets one fixed answer |
 | Puts it into an LDAP filter that looks for more than equal values (`*`, `>=`, `|`, `!`) | Only you can run it |
 
@@ -507,6 +507,12 @@ file, what was given for it and your privacy settings, before it reads anything:
   Only you can run the comparison if a formula changes capitals, accents or spaces, or joins the field to another
   value, even a hidden one. Otherwise the number of matches could tell whether a guess was right.
   A comparison with such a formula also stops when a field the AI tool can read holds a hidden value.
+- **A field the AI tool can read may still hold a hidden value in some rows**, such as a name in a description. `lookup`
+  and `compare` match such a value only with one that is hidden in the other list too, never with one the AI tool can read
+  or made up. So a right guess gives the same answer as a wrong one. Rows that could belong together are set apart, and
+  nothing that seems to be missing from that list is turned off or removed. A `lookup` that could miss a match for this
+  reason stops a task that changes something and gives a warning in one that only reads. Run the task yourself to match
+  everything: nothing is hidden from you.
 - **It goes through every step.** A value keeps its rule in a list, in a group, in what a block gives and in a list inside
   a list. What incentru can't trace counts as hidden.
 - **The answer is the same whatever the value is**, and no system is called, so neither the words nor the time tell anything.
@@ -691,6 +697,8 @@ Each claim and the test that checks it:
 - A job an AI tool writes gives the same answer whatever a hidden field holds, moves no value where no flow
   allows it, and always waits when it changes something:
   [`internal/mcp/written_test.go`](../internal/mcp/written_test.go).
+- A comparison or a lookup gives the same answer for a right and a wrong guess at a hidden value in a field the AI tool can
+  read, and removes nothing because of it: [`internal/mcp/compare_guess_test.go`](../internal/mcp/compare_guess_test.go).
 - A comparison with a script and the saved task reach an AI tool without a hidden value:
   [`internal/mcp/beside_test.go`](../internal/mcp/beside_test.go).
 - A change is held, answered without values or placeholders, and reaches no system:
