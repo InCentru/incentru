@@ -111,10 +111,10 @@ func TestADraftSaysPlainlyWhatIsNotFilledIn(t *testing.T) {
 	for steps, want := range map[string]string{
 		// A step that uses one after it, or one that is gone.
 		`{"key":"note","system":"shop","action":"note","input":{"id":{"from":{"step":"find","value":"orders.id","take":"first"}}}},` + plainList: "It uses a step that is gone or comes later. Choose again.",
-		plainList + `,{"key":"note","if":[{"is":"is"}],"system":"shop","action":"note","input":{"id":{"always":"1"}}}`:                          "",
-		plainList + `,{"key":"loop","each":{"step":"find","list":"orders","where":[{"field":"","is":"is"}],"steps":[]}}`:                        "",
-		plainList + `,{"key":"some","list":{"do":"filter","step":"find","list":"orders","where":[{"field":"login","is":"is"}]}}`:                "",
-		plainList + `,{"key":"two","list":{"do":"compare","first":{},"second":{}}}`:                                                             "",
+		plainList + `,{"key":"note","if":[{"is":"is"}],"system":"shop","action":"note","input":{"id":{"always":"1"}}}`:                           "",
+		plainList + `,{"key":"loop","each":{"step":"find","list":"orders","where":[{"field":"","is":"is"}],"steps":[]}}`:                         "",
+		plainList + `,{"key":"some","list":{"do":"filter","step":"find","list":"orders","where":[{"field":"login","is":"is"}]}}`:                 "",
+		plainList + `,{"key":"two","list":{"do":"compare","first":{},"second":{}}}`:                                                              "",
 	} {
 		d := draftOf(t, e, own2("", steps))
 		if len(d.Problems) == 0 {
