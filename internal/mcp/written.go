@@ -533,7 +533,7 @@ func (s *server) mayUse(d tasks.Def) (map[string]any, error) {
 		return nil, err
 	}
 	if d.Version2() {
-		return s.mayUse2(d, data), nil
+		return s.mayUse2(d, data, false), nil
 	}
 	for _, st := range d.Stages {
 		for _, k := range slices.Sorted(maps.Keys(st.Input)) {
@@ -740,6 +740,7 @@ func (s *server) seen(conn string, out any) any {
 		for _, c := range data.Connections {
 			if c.Name == conn {
 				id = c.ID
+				break // a file with the same name comes after the connections
 			}
 		}
 	}

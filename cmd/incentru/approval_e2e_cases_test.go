@@ -485,6 +485,7 @@ func TestApprovalGatesEveryChange(t *testing.T) {
 	// The changes come after the reads and name ticket 1 by its number, so no read may show a ticket.
 	reads := map[string]map[string]any{
 		"tasks":                         {},
+		"files":                         {},
 		"task_result":                   {"run": "0000000000000000"},
 		"connections":                   nil,
 		"read_more":                     {"list": "l1"},

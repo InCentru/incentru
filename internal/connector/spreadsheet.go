@@ -203,6 +203,47 @@ func (pl sheetPlace) open(f sheetFile) (io.ReadCloser, error) {
 	return h, nil
 }
 
+// PlacedFile is a spreadsheet in the folder of a connection.
+type PlacedFile struct {
+	Name     string
+	Size     int64
+	Modified time.Time
+}
+
+// Find is the spreadsheet that path names in the folder of the connection with the settings conn:
+// a file name, or a full path that leads straight into that folder. ok is false when it names none.
+func (s Spreadsheet) Find(conn map[string]any, path string) (f PlacedFile, ok bool) {
+	pl, err := s.place(conn)
+	if err != nil {
+		return f, false
+	}
+	path = strings.TrimSpace(path)
+	if strings.ContainsAny(path, `/\`) {
+		full, err := localPath(path, "the file")
+		if err != nil || filepath.Dir(full) != pl.Folder {
+			return f, false
+		}
+		path = filepath.Base(full)
+	}
+	if path == "" {
+		return f, false
+	}
+	found, err := pl.pick(map[string]any{"file": path})
+	if err != nil {
+		return f, false
+	}
+	return PlacedFile(found), true
+}
+
+// Open opens a file Find gave.
+func (s Spreadsheet) Open(conn map[string]any, f PlacedFile) (io.ReadCloser, error) {
+	pl, err := s.place(conn)
+	if err != nil {
+		return nil, err
+	}
+	return pl.open(sheetFile(f))
+}
+
 // read reads a spreadsheet of the place as sheets.
 func (pl sheetPlace) read(f sheetFile) ([]Table, error) {
 	h, err := pl.open(f)
