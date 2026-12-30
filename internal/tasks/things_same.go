@@ -7,9 +7,11 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/json"
+	"slices"
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/values"
 )
 
 // handedValue is a detail one thing of a block was given, to tell whether two things are the same
@@ -21,7 +23,7 @@ type handedValue struct {
 	// what the value was made from: where something is hidden, and what stands beside that.
 	hides bool
 	view  [sha256.Size]byte
-	// plain says it is a value as it stands at one place, and rest is what is left of a block inside
+	// plain says only one value in it can be another one for another thing, and rest is what is left of a block inside
 	// this one when its details do not count.
 	plain bool
 	rest  int
@@ -30,7 +32,13 @@ type handedValue struct {
 // handedOf is the detail g of the system s, which came to v.
 func (sc scope) handedOf(e *Engine, g Given, v both, s *System) handedValue {
 	reads := g.Reads()
-	h := handedValue{key: g.Key, sum: jsonSum(v.real), hides: v.hides(), plain: len(reads) == 1}
+	vary := 0 // the answers and the day are the same for every thing
+	for _, r := range reads {
+		if r.Path[0] != values.NameAsk && r.Path[0] != values.NameToday {
+			vary++
+		}
+	}
+	h := handedValue{key: g.Key, sum: jsonSum(v.real), hides: v.hides(), plain: vary == 1}
 	if !h.hides {
 		return h
 	}
@@ -202,7 +210,7 @@ func (s *System) setAside(sc scope, st Stage, all []Thing, handed [][]handedValu
 // of theirs shows the same value in the same way everywhere.
 func (sc scope) oneOrigin(step, table string) bool {
 	if table != "" {
-		return false
+		return slices.ContainsFunc(sc.p.Tables, func(t *PlanTable) bool { return t.Key == table && t.Conn != "" })
 	}
 	src := sc.source(step)
 	switch {

@@ -17,11 +17,11 @@ func peopleOf(logins string) []any { return hiddenPeople(logins, "") }
 // oneList is a task on the list of one read, or on the same people as rows of a table.
 func oneList(table bool, step, more string) string {
 	const say = `,{"key":"say","system":"dir","action":"search","input":{"name":{"always":"x"}}}`
-	from, def, read := `"step":"people","list":"people"`, "", `{"key":"people","system":"dir","action":"by_cursor"},`
+	from, city, def, read := `"step":"people","list":"people"`, "home.city", "", `{"key":"people","system":"dir","action":"by_cursor"},`
 	if table {
-		from, def = `"table":"staff"`, strings.Replace(fromPeople("by_cursor", ""), `"id":"login",`, "", 1)
+		from, city, def = `"table":"staff"`, "city", strings.Replace(fromPeople("by_cursor", ""), `"id":"login",`, "", 1)
 	}
-	return tableTask(def, read+strings.ReplaceAll(step, "FROM", from)+more+say)
+	return tableTask(def, read+strings.NewReplacer("FROM", from, "CITY", city).Replace(step)+more+say)
 }
 
 func TestAStepOnOneListKeepsHiddenAndReadableValuesApart(t *testing.T) {
@@ -63,43 +63,46 @@ func TestAStepOnOneListKeepsHiddenAndReadableValuesApart(t *testing.T) {
 }
 
 func TestAHiddenAndAReadableThingAreNeverSaidToBeTheSame(t *testing.T) {
-	const add = `{"key":"add","each":{FROM,"steps":[{"key":"make","system":"dir","action":"create","input":{"name":{"item":"login"}}}]}}`
-	for _, c := range []struct {
-		people       string
-		table        bool
-		seen, person string
-	}{
-		{"ana* ana* bo", false, "make already make", "make already make"},
-		{"ana* ana* bo", true, "wrong wrong make", "make already make"},
-		{"ana* ana* bo*", true, "make already make", "make already make"},
-		{"ana ana bo", true, "make already make", "make already make"},
-		{"ana* ana bo", false, "make make make", "make already make"},
-		{"ana* ana bo", true, "wrong make make", "make already make"},
-		{"ana* cy bo", true, "wrong make make", "make make make"},
+	const add = `{"key":"add","each":{FROM,"steps":[{"key":"make","system":"dir","action":"create","input":{"name":NAME}}]}}`
+	const alone, dated, joined = `{"item":"login"}`, `{"text":"{item.login} {today}"}`, `{"text":"{item.login} {item.CITY}"}`
+	for _, c := range []struct{ people, name, seen, person string }{
+		// A list of one system shows the same value in the same way everywhere.
+		{"ana* ana* bo", alone, "make already make", "make already make"},
+		{"ana* ana bo", alone, "make make make", "make already make"},
+		{"ana* cy bo", alone, "make make make", "make make make"},
+		{"ana* ana bo", dated, "make make make", "make already make"},
+		// A text of several values can be the same another way.
+		{"ana* ana* bo", joined, "wrong wrong make", "make already make"},
+		{"ana* ana* bo*", joined, "make already make", "make already make"},
+		{"ana ana bo", joined, "make already make", "make already make"},
+		{"ana* ana bo", joined, "wrong make make", "make already make"},
+		{"ana* cy bo", joined, "wrong make make", "make make make"},
 	} {
 		w := newTeams()
 		w.people = peopleOf(c.people)
-		e, _ := w.tables(t, oneList(c.table, add, ""))
-		plan := func(req Request) (string, *Plan) {
-			p := planOwnTask(t, e, "x", req)
-			var out []string
-			for _, x := range lines(t, e, p.source("add"), "") {
-				out = append(out, strings.TrimPrefix(x.State, "will_"))
-				if x.State == ThingWrong && (x.Changes != 0 || x.Same != 0 || !strings.Contains(x.Why.English(), "could be the same as another one")) {
-					t.Errorf("%s: %+v", c.people, x)
+		for _, table := range []bool{false, true} {
+			e, _ := w.tables(t, oneList(table, strings.Replace(add, "NAME", c.name, 1), ""))
+			plan := func(req Request) (string, *Plan) {
+				p := planOwnTask(t, e, "x", req)
+				var out []string
+				for _, x := range lines(t, e, p.source("add"), "") {
+					out = append(out, strings.TrimPrefix(x.State, "will_"))
+					if x.State == ThingWrong && (x.Changes != 0 || x.Same != 0 || !strings.Contains(x.Why.English(), "could be the same as another one")) {
+						t.Errorf("%s: %+v", c.people, x)
+					}
 				}
+				return strings.Join(out, " "), p
 			}
-			return strings.Join(out, " "), p
-		}
-		got, p := plan(Request{Seen: seesPeople})
-		if got != c.seen {
-			t.Errorf("%s, table %v: %s", c.people, c.table, got)
-		}
-		if _, again := plan(Request{Seen: seesPeople}); again.Bound() != p.Bound() {
-			t.Errorf("%s: the same plan is bound to something else", c.people)
-		}
-		if got, _ := plan(Request{}); got != c.person {
-			t.Errorf("%s, table %v, run by a person: %s", c.people, c.table, got)
+			got, p := plan(Request{Seen: seesPeople})
+			if got != c.seen {
+				t.Errorf("%s, table %v, %s: %s", c.people, table, c.name, got)
+			}
+			if _, again := plan(Request{Seen: seesPeople}); again.Bound() != p.Bound() {
+				t.Errorf("%s: the same plan is bound to something else", c.people)
+			}
+			if got, _ := plan(Request{}); got != c.person {
+				t.Errorf("%s, table %v, %s, run by a person: %s", c.people, table, c.name, got)
+			}
 		}
 	}
 }
@@ -107,7 +110,7 @@ func TestAHiddenAndAReadableThingAreNeverSaidToBeTheSame(t *testing.T) {
 func TestWhatWasSetAsideNeverRuns(t *testing.T) {
 	w := newTeams()
 	w.people = peopleOf("ana* cy bo")
-	e, _ := w.tables(t, oneList(true, `{"key":"add","each":{FROM,"steps":[{"key":"make","system":"dir","action":"create","input":{"name":{"item":"login"}}}]}}`, ""))
+	e, _ := w.tables(t, oneList(true, `{"key":"add","each":{FROM,"steps":[{"key":"make","system":"dir","action":"create","input":{"name":{"text":"{item.login} {item.CITY}"}}}]}}`, ""))
 	r := startPlan(t, e, planOwnTask(t, e, "x", Request{Seen: seesPeople}))
 	if w.calls["create"] != 2 || r.State != RunDone {
 		t.Errorf("%s, it made %d groups", r.State, w.calls["create"])
@@ -186,6 +189,30 @@ func TestADetailTakesAHiddenAndAReadableValueAsTwo(t *testing.T) {
 		}
 		if _, err := one(c.item, []string{"x"}, []string{"x"}); (err != nil) != (len(got) != 1) {
 			t.Errorf("one of %v: %v", c.item.seen, err)
+		}
+	}
+}
+
+// Two objects with the same values are the same only when they hide the same ones.
+func TestObjectsThatHideOtherFieldsAreNotTheSame(t *testing.T) {
+	object := func(first, second any) both {
+		return both{map[string]any{"a": "ana", "b": "ana"}, map[string]any{"a": first, "b": second}}
+	}
+	for _, c := range []struct {
+		x, y both
+		same bool
+	}{
+		{object("[login 1]", "ana"), object("ana", "[login 1]"), false},
+		{object("[login 1]", "ana"), object("ana", "ana"), false},
+		{object("[login 1]", "ana"), object("[login 1]", "ana"), true},
+		{object("ana", "ana"), object("ana", "ana"), true},
+	} {
+		if (keyOf(c.x) == keyOf(c.y)) != c.same {
+			t.Errorf("the keys of %v and %v", c.x.seen, c.y.seen)
+		}
+		list := both{map[string]any{"x": []any{c.x.real, c.y.real}}, map[string]any{"x": []any{c.x.seen, c.y.seen}}}
+		if _, err := one(list, []string{"x"}, []string{"x"}); (err == nil) != c.same {
+			t.Errorf("one of %v and %v: %v", c.x.seen, c.y.seen, err)
 		}
 	}
 }

@@ -523,7 +523,9 @@ file, what was given for it and your privacy settings, before it reads anything:
   - Steps that run for each thing do two equal things once, but never say that a thing with a hidden value is the same as
     one with a readable value. When the two could be the same, because everything else about them is, the one with the
     hidden value can't be done and the others run. That is so whether they are the same or not, and only when the
-    list was put together from several lists or comes from a table. Run the task yourself to do them all.
+    list was put together from several lists, has rows that were given for the run, or a detail is made from several
+    values. A list or a table read from one system shows a value in the same way everywhere. Run the task yourself to do
+    them all.
 - **It goes through every step.** A value keeps its rule in a list, in a group, in what a block gives and in a list inside
   a list. What incentru can't trace counts as hidden.
 - **The answer is the same whatever the value is**, and no system is called, so neither the words nor the time tell anything.

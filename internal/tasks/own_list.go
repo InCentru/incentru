@@ -695,7 +695,15 @@ type matchKey struct {
 	hidden bool
 }
 
-func keyOf(v both) matchKey { return matchKey{foldKey(v.real), v.hides()} }
+func keyOf(v both) matchKey {
+	k := matchKey{foldKey(v.real), v.hides()}
+	if k.hidden && !scalar(v.real) {
+		// Two objects are the same only when they hide the same places.
+		view, _ := json.Marshal(v.view())
+		k.text += "\x00" + string(view)
+	}
+	return k
+}
 
 // grouped makes a thing of each group of things with the same value of the field, in the order the
 // first of each comes.

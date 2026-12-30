@@ -309,7 +309,7 @@ func one(x both, path, name []string) (both, error) {
 		if empty(v.real) {
 			continue
 		}
-		if found != nil && (found.hides() != v.hides() || !reflect.DeepEqual(found.real, v.real)) {
+		if found != nil && !(reflect.DeepEqual(found.real, v.real) && reflect.DeepEqual(found.view(), v.view())) {
 			return both{}, whyNot(severalMsg(name))
 		}
 		if found == nil {
