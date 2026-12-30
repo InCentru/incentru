@@ -762,10 +762,9 @@ func (e *Engine) SeenThings(block string, q ThingQuery) ([]ThingSeen, int, error
 		if err != nil {
 			return nil, 0, err
 		}
-		item := t.Thing.both()
-		x := ThingSeen{Thing: line, Item: withoutHidden(item.seen)}
+		x := ThingSeen{Thing: line, Item: withoutHidden(t.Thing.both().seen)}
 		x.Name = rowName(x.Item, t.ThingIDPath)
-		if line.Name != rowName(item.real, t.ThingIDPath) { // the check put the id beside it
+		if line.Shared {
 			x.Name = withRowID(x.Name, idIn(x.Item, t.ThingIDPath))
 		}
 		for _, s := range t.Plan.Systems {

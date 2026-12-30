@@ -701,7 +701,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			if m := plan.AtMsg(); m != nil {
 				c.Steps = append(c.Steps, s.step(*m, own))
 			}
-			for _, m := range append(plan.Cuts(), plan.NotKnown()...) {
+			for _, m := range slices.Concat(plan.Cuts(), plan.NotKnown(), plan.HiddenLast()) {
 				c.Steps = append(c.Steps, s.step(m, own))
 			}
 			things, lines := blockThings(plan)

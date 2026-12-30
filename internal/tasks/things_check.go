@@ -170,7 +170,8 @@ func blockSystem(p *Plan, st Stage, off bool, done map[string]*System) *System {
 func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *System, sc scope, rows rowSet, searcher *index.Searcher) error {
 	id := e.idOf(p, st)
 	n := rows.Len()
-	all, sums, refs := make([]Thing, n), make([][sha256.Size]byte, n), make([]string, n)
+	all, sums, handed := make([]Thing, n), make([][sha256.Size]byte, n), make([][]handedValue, n)
+	refs, seenNames := make([]string, n), make([]string, n)
 	packs := newPacks(e.cfg.Store, s.Things.ID, n)
 	checked := 0
 	progress := progressOf(ctx)
@@ -230,14 +231,14 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 				line = Thing{State: ThingLeftOut, Why: note(besideLeftOut()), Unmet: true}
 			}
 			line.N, line.Name = i+1, rowName(row.real, id)
-			refs[i] = idIn(row.real, id)
+			refs[i], seenNames[i] = idIn(row.real, id), rowName(withoutHidden(row.seen), id)
 			if row.n != line.N {
 				line.Row = row.n
 			}
 			if t == nil {
 				t = p.inner(sc, s, row.both)
 			}
-			sums[i] = sumOf(line.State, t.Binding())
+			sums[i], handed[i] = sumOf(line.State, t.Binding()), t.handed()
 			saveErr := packs.save(&Run{ID: newID(), Plan: t, State: RunPlanned, Block: s.Things.ID, Row: i + 1, Thing: keepPair(row.both), ThingIDPath: id}, line.todo())
 			mu.Lock()
 			defer mu.Unlock()
@@ -277,25 +278,30 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 		s.Blocked = note(i18n.F("%s could not be read, so the things in the list cannot be checked. Try again when it works.", i18n.V(early[0])))
 		return nil
 	}
-	named := map[string]int{}
-	for _, line := range all {
+	named, seenNamed := map[string]int{}, map[string]int{}
+	for i, line := range all {
 		named[line.Name]++
+		seenNamed[seenNames[i]]++
 	}
 	for i := range all {
-		if line := &all[i]; named[line.Name] > 1 {
+		line := &all[i]
+		line.Shared = seenNamed[seenNames[i]] > 1
+		if named[line.Name] > 1 {
 			line.Name = withRowID(line.Name, refs[i])
 		}
 	}
-	first := map[[sha256.Size]byte]int{}
+	s.setAside(sc, st, all, handed)
+	first := map[string]int{}
 	digest := sha256.New()
 	for i := range all {
 		line := &all[i]
 		if line.State == ThingWillMake || line.State == ThingWillChange {
-			if n, twice := first[sums[i]]; twice {
+			key := string(sums[i][:]) + hiddenView(handed[i])
+			if n, twice := first[key]; twice {
 				line.State, line.Why, line.Changes, line.Same = ThingAlready, note(i18n.F("The same as number %s, so it is done once.", i18n.V(strconv.Itoa(n)))), 0, n
 				line.Kinds = Kinds{}
 			} else {
-				first[sums[i]] = line.N
+				first[key] = line.N
 			}
 		}
 		digest.Write([]byte(line.State))
@@ -303,6 +309,7 @@ func (e *Engine) checkThings(ctx context.Context, p *Plan, d Def, st Stage, s *S
 	}
 	b := s.Things
 	b.Digest = hex.EncodeToString(digest.Sum(nil))
+	b.look(handed)
 	for c := range conns {
 		b.Conns = append(b.Conns, c)
 	}

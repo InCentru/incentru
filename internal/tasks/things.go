@@ -5,6 +5,7 @@ package tasks
 
 import (
 	"cmp"
+	"crypto/sha256"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -57,12 +58,19 @@ type Things struct {
 
 	// inner are the steps of the first thing, for a sample.
 	inner []*System
+	// hides says something one of the things was given is hidden from the AI tool, and view stands for
+	// what it sees of all of them.
+	hides bool
+	view  [sha256.Size]byte
 }
 
 // Thing is the line of the index about one thing.
 type Thing struct {
 	N    int    `json:"n"`
 	Name string `json:"name"`
+	// Shared says several things have its name in the copy of whoever asked for the plan. It goes by
+	// that copy alone, because the id beside a name would otherwise confirm a guess at a hidden one.
+	Shared bool `json:"shared,omitempty"`
 	// Row is the number of its row in the table it comes from, when that is another one.
 	Row   int    `json:"row,omitempty"`
 	State string `json:"state"`
