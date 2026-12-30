@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/i18n"
@@ -326,6 +327,92 @@ func TestARowSetApartIsNotMissingFromALookup(t *testing.T) {
 	p := planOwnTask(t, e, "x", Request{Tables: both2("ana,,\nbo,,\nbo,,", "bo,,\ncy,,")})
 	if b := p.source("with").Blocked; b == nil || !strings.Contains(b.English(), "A comparison set 3 rows apart") {
 		t.Errorf("blocked: %v", b)
+	}
+}
+
+// The things a run leaves out of a block are not missing for a lookup that looks in what the block gives.
+func TestALookupInWhatABlockGives(t *testing.T) {
+	const (
+		looks = `{"key":"look","system":"dir","action":"search","input":{"name":{"item":"login"}}}`
+		gone  = `{"key":"gone","list":{"step":"with","list":"items","do":"filter","where":[{"field":"match","is":"empty"}]}},`
+	)
+	doc := func(each, steps, more string) string {
+		return tableTask(strings.Replace(staffTable, `"label":"Staff",`, `"label":"Staff","id":"login",`, 1)+","+usersTable,
+			`{"key":"each","each":{`+each+`"table":"staff","steps":[`+steps+`]}},`+more+
+				`{"key":"with","list":{"table":"users","do":"lookup","by":"uid","in":{"step":"each","by":"item.login"}}},`+gone+
+				strings.Replace(dropOld, `"step":"diff","list":"only_second"`, `"step":"gone","list":"items"`, 1))
+	}
+	start := func() *teams {
+		w := newTeams()
+		w.groups["a1"], w.groups["a2"], w.groups["a3"], w.groups["a4"] = &team{name: "ana"}, &team{name: "bo"}, &team{name: "cy"}, &team{name: "di"}
+		return w
+	}
+	const three, four = "ana,,\nbo,,\ncy,,", "ana,,\nbo,,\ncy,,\ndi,,"
+	partly := func(t *testing.T, e *Engine, p *Plan, w *teams, want string) {
+		t.Helper()
+		if b := p.source("with").Blocked; b == nil || !strings.Contains(b.English(), "has only a part of its things in this run") {
+			t.Errorf("a part of a block: %v", b)
+		}
+		if _, err := e.Start(context.Background(), p.ID, By{}, time.Time{}); err == nil {
+			t.Error("it starts")
+		}
+		if w.names() != want {
+			t.Errorf("it leaves %s", w.names())
+		}
+	}
+
+	for name, c := range map[string]*Choice{"the first": {First: 1}, "one by name": {IDs: []string{"di"}}, "all": nil} {
+		t.Run("a block that only reads, "+name, func(t *testing.T) {
+			w := start()
+			e, _ := w.tables(t, doc("", looks, ""))
+			p := planOwnTask(t, e, "x", Request{Tables: both2(three, four), Pick: c})
+			if startPlan(t, e, p); w.names() != "ana=, bo=, cy=" {
+				t.Errorf("it leaves %s", w.names())
+			}
+		})
+	}
+	t.Run("a block chosen by its key", func(t *testing.T) {
+		w := start()
+		e, _ := w.tables(t, doc("", looks, ""))
+		partly(t, e, planOwnTask(t, e, "x", Request{Tables: both2(three, four), Pick: &Choice{Block: "each", First: 1}}), w, w.names())
+	})
+	t.Run("what changed", func(t *testing.T) {
+		w := start()
+		e, _ := w.tables(t, doc(`"only":"changed",`, looks, ""))
+		if startPlan(t, e, planOwnTask(t, e, "x", Request{Tables: both2(three, four)})); w.names() != "ana=, bo=, cy=" {
+			t.Errorf("the first run leaves %s", w.names())
+		}
+		partly(t, e, planOwnTask(t, e, "x", Request{Tables: both2("ana,,\nbo,Bo,\ncy,,", three)}), w, "ana=, bo=, cy=")
+		partly(t, e, planOwnTask(t, e, "x", Request{Tables: both2(three, three)}), w, "ana=, bo=, cy=")
+	})
+	t.Run("through a list step", func(t *testing.T) {
+		w := start()
+		more := `{"key":"some","list":{"step":"each","do":"filter","where":[{"field":"item.login","is":"not_empty"}]}},`
+		e, _ := w.tables(t, strings.Replace(doc("", looks, more), `"in":{"step":"each"`, `"in":{"step":"some","list":"items"`, 1))
+		partly(t, e, planOwnTask(t, e, "x", Request{Tables: both2(three, four), Pick: &Choice{Block: "each", First: 1}}), w, w.names())
+	})
+}
+
+// A lookup in what a comparison found needs all of it, also when a person chose some by name.
+func TestALookupInAComparisonOfThoseChosen(t *testing.T) {
+	steps := `{"key":"with","list":{"table":"users","do":"lookup","by":"uid","in":{"step":"diff","list":"same","by":"first.login"}}},
+	  {"key":"gone","list":{"step":"with","list":"items","do":"filter","where":[{"field":"match","is":"empty"}]}},` +
+		strings.Replace(dropOld, `"step":"diff","list":"only_second"`, `"step":"gone","list":"items"`, 1)
+	for _, id := range []string{"ana", "di"} {
+		w := newTeams()
+		w.groups["a1"], w.groups["a2"], w.groups["a3"] = &team{name: "ana"}, &team{name: "bo"}, &team{name: "di"}
+		e, _ := w.tables(t, compareTask("", stopRemoved, steps))
+		p := planOwnTask(t, e, "x", Request{Tables: both2("ana,,\nbo,,", "ana,,\nbo,,\ndi,,"), Pick: &Choice{IDs: []string{id}}})
+		if got := numbersOf(t, p, "diff"); got != "2 3 0 1 0 2 0" {
+			t.Errorf("%s: found %s", id, got)
+		}
+		want := map[string]string{"ana": "ana=, bo=, di=", "di": "ana=, bo="}[id]
+		if len(p.Blocked()) == 0 {
+			startPlan(t, e, p)
+		}
+		if w.names() != want {
+			t.Errorf("%s: it leaves %s", id, w.names())
+		}
 	}
 }
 
