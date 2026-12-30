@@ -5,13 +5,15 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, get, post, put } from "../lib/api";
+  import { brakeProblem } from "../lib/brake";
   import { takeDraft } from "../lib/draft";
   import { N_, t } from "../lib/i18n";
-  import { blank, foundIn, toModel, toRoutine, type Model } from "../lib/routine";
+  import { blank, foundIn, resultProblem, taskBefore, toModel, toRoutine, type Model } from "../lib/routine";
   import { ACCESS, to } from "../lib/router";
   import { answers, app, ask, refreshOverview, toast } from "../lib/store.svelte";
-  import type { Do, ReachView, ReachWay, RoutineDetail, RoutineRun, RoutineSummary, TaskSummary, WatchInfo } from "../lib/types";
+  import type { Do, ReachView, ReachWay, RoutineDetail, RoutineRun, RoutineSummary, TaskBrake, TaskForm, TaskSummary, WatchInfo } from "../lib/types";
   import { when as ago } from "../lib/when";
+  import Brake from "../parts/Brake.svelte";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import DoTask from "../parts/DoTask.svelte";
@@ -19,6 +21,7 @@
   import PageHeader from "../parts/PageHeader.svelte";
   import ReportPage from "../parts/ReportPage.svelte";
   import ClientReports from "../parts/ClientReports.svelte";
+  import ResultStep from "../parts/ResultStep.svelte";
   import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
   import Switch from "../parts/Switch.svelte";
@@ -87,7 +90,7 @@
     ["domain", N_("Domains")], ["dns_record", N_("DNS records")], ["message", N_("Messages")], ["event", N_("Events")], ["other", N_("Other things")],
   ];
   const OPS: [string, string][] = [["over", N_("is at least")], ["under", N_("is at most")], ["is", N_("is")], ["contains", N_("contains")]];
-  const KIND_OF_DO: Record<string, string> = { check: N_("Check"), tell: N_("Tell me"), task: N_("Run a task"), list: N_("Save a list"), review: N_("Make an access review"), check_up: N_("Make a check-up"), reports: N_("Send each client a report") };
+  const KIND_OF_DO: Record<string, string> = { check: N_("Check"), tell: N_("Tell me"), task: N_("Run a task"), result: N_("Save or email the result"), list: N_("Save a list"), review: N_("Make an access review"), check_up: N_("Make a check-up"), reports: N_("Send each client a report") };
 
   // What a tell step says about how: as chosen in Settings, at once, with the rest, or by some ways only.
   let ways = $state.raw<ReachWay[]>([]);
@@ -107,12 +110,12 @@
     for (const v of chosen) if (!out.some((x) => x.key === v)) out.push({ key: v, name: v });
     return out;
   };
-  const kindOf = (d: Do) => (d.check ? "check" : d.tell ? "tell" : d.task ? "task" : d.review ? "review" : d.check_up ? "check_up" : d.reports ? "reports" : "list");
+  const kindOf = (d: Do) => (d.check ? "check" : d.tell ? "tell" : d.task ? "task" : d.result ? "result" : d.review ? "review" : d.check_up ? "check_up" : d.reports ? "reports" : "list");
   const toggle = (list: string[], v: string, on: boolean) => (on ? [...new Set([...list, v])] : list.filter((x) => x !== v));
 
   function add(kind: string) {
     if (!model) return;
-    const d: Do = kind === "check" ? { check: { watches: [] } } : kind === "tell" ? { tell: { here: true } } : kind === "task" ? { task: { id: "" } } : kind === "review" ? { review: {} } : kind === "check_up" ? { check_up: {} } : kind === "reports" ? { reports: {} } : { list: { name: "", from: hasItem ? "found" : "index" } };
+    const d: Do = kind === "check" ? { check: { watches: [] } } : kind === "tell" ? { tell: { here: true } } : kind === "task" ? { task: { id: "" } } : kind === "result" ? { result: {} } : kind === "review" ? { review: {} } : kind === "check_up" ? { check_up: {} } : kind === "reports" ? { reports: {} } : { list: { name: "", from: hasItem ? "found" : "index" } };
     model.do.push(d);
   }
   function move(i: number, by: number) {
@@ -121,6 +124,21 @@
     if (j < 0 || j >= model.do.length) return;
     [model.do[i], model.do[j]] = [model.do[j], model.do[i]];
   }
+
+  // What each task here needs and takes away, asked for once.
+  let facts = $state.raw<Record<string, { form: TaskForm; brake: TaskBrake }>>({});
+  const askedFor = new Set<string>();
+  $effect(() => {
+    for (const d of model?.do || []) {
+      const task = d.task?.id;
+      if (!task || askedFor.has(task)) continue;
+      askedFor.add(task);
+      const at = `/api/tasks/${encodeURIComponent(task)}`;
+      Promise.all([get<TaskForm>(at), get<TaskBrake>(at + "/brake")]).then(([form, brake]) => (facts = { ...facts, [task]: { form, brake } }), () => {});
+    }
+  });
+  // The tasks the routine had when it was opened: their numbers are only changed by the person.
+  const kept = $derived(new Set((detail?.routine.do || []).map((d) => d.task?.id)));
 
   const problem = $derived.by(() => {
     if (!model) return "";
@@ -131,7 +149,15 @@
     if (model.do.some((d) => d.task && !d.task.id)) return t("Choose the task to run.");
     if (model.do.some((d) => d.task?.id.startsWith("job:") && !d.task.systems?.length)) return t("Choose the systems the task runs on.");
     if (model.do.some((d) => d.list && !d.list.name.trim())) return t("Give the list a name.");
-    return "";
+    for (const { task } of model.do) {
+      const f = task && facts[task.id];
+      if (!f) continue;
+      const table = f.form.tables?.find((x) => x.given);
+      if (table) return t("Say in the task where “{table}” is read: a routine can't ask for its rows.", { table: table.label });
+      const wrong = brakeProblem(f.brake, task.stop_if, !!f.form.through, model.when === "schedule");
+      if (wrong) return wrong;
+    }
+    return resultProblem(model.do);
   });
 
   async function save() {
@@ -383,6 +409,11 @@
               </div>
             {:else if d.task}
               <DoTask bind:task={d.task} {tasks} {hasItem} n={i} />
+              {@const f = facts[d.task.id]}
+              {#if f}<Brake bind:task={d.task} brake={f.brake} through={!!f.form.through} scheduled={model.when === "schedule"} fresh={!kept.has(d.task.id)} n={i} />{/if}
+            {:else if d.result}
+              {@const of = taskBefore(model.do, i)}
+              <ResultStep bind:result={d.result} n={i} none={!!of && !!facts[of.id] && !facts[of.id].form.through} />
             {:else if d.review}
               <div class="row">
                 <select class="in" aria-label={t("Whose access")} value={d.review.filter || ""} onchange={(e) => (d.review!.filter = e.currentTarget.value || undefined)}>
@@ -437,7 +468,7 @@
       </ol>
       <div class="buttons">
         <span class="quiet">{t("Add:")}</span>
-        {#each Object.entries(KIND_OF_DO) as [k, l] (k)}<Button onclick={() => add(k)}>{t(l)}</Button>{/each}
+        {#each Object.entries(KIND_OF_DO).filter(([k]) => k !== "result" || model!.do.some((d) => d.task)) as [k, l] (k)}<Button onclick={() => add(k)}>{t(l)}</Button>{/each}
       </div>
     </section>
 

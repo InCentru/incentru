@@ -5,7 +5,7 @@
 // Nothing the editor can't show is lost: a condition written by hand is kept as it is.
 
 import { quote, unquote } from "./cel";
-import { tn } from "./i18n";
+import { t, tn } from "./i18n";
 import { to } from "./router";
 import type { Do, Routine, RoutineRun } from "./types";
 
@@ -159,3 +159,19 @@ export const foundIn = (run: Pick<RoutineRun, "found">): Found[] =>
           : f.topic === "left_with_access" ? to("people", "left") : to("connections", f.system),
     };
   });
+
+const NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+
+/** taskBefore is the task whose result a step saves or emails: the last one before it. */
+export const taskBefore = (list: Do[], i: number): Do["task"] => list.slice(0, i).reverse().find((d) => d.task)?.task;
+
+/** resultProblem is what is still to say about the steps that save or email a result. */
+export function resultProblem(list: Do[]): string {
+  for (const [i, { result }] of list.entries()) {
+    if (!result) continue;
+    if (!taskBefore(list, i)) return t("Put the task before the step that saves or emails its result.");
+    if (!result.save && !result.email) return t("Give the result a name to save it by, or email it.");
+    if (result.save && !NAME.test(result.save)) return t("Write the result's name with lower-case letters, digits, - and _.");
+  }
+  return "";
+}
