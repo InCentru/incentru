@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-ldap/ldap/v3"
 )
@@ -171,6 +172,15 @@ func TestLDAPAccountLockAgainst389(t *testing.T) {
 	give.Add("nsRoleDN", []string{role})
 	if err := admin.Modify(give); err != nil {
 		t.Fatal(err)
+	}
+	// The server works out what roles give in the background.
+	for range 100 {
+		if e, err := readOne(admin, ben, "nsAccountLock"); err != nil {
+			t.Fatal(err)
+		} else if e.GetEqualFoldAttributeValue("nsAccountLock") != "" {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 	check("role", ben, true)
 	if err := invoke(reader, "enable", ben); err == nil || !strings.Contains(err.Error(), "still turned off") {

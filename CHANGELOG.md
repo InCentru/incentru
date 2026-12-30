@@ -4,8 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
-- **Unlock accounts on 389 Directory Server.** The LDAP connector clears the sign-in lock and the failed
-  sign-in count. For FreeIPA and other Kerberos accounts, the preview and action explain that LDAP cannot unlock them.
+- **Unlock accounts on 389 Directory Server and FreeIPA.** Unlocking an account there with the LDAP connector said it worked,
+  but the account stayed locked. It now unlocks it, and the request shows whether an account on 389 Directory Server is locked.
 
 - **Add an action an integration lacks.** When no action does what you need, your AI tool can write one with the new tool
   `add_action`, or you can write it yourself. You see what it calls, what it asks for and how it is undone, and nothing is added

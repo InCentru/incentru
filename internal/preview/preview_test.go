@@ -127,9 +127,9 @@ func TestLDAPUnlockDirectoryLocks(t *testing.T) {
 		{"accountUnlockTime", "29990101000000Z", "locked", "unlocked"},
 		{"accountUnlockTime", "19700101000000Z", "locked", "unlocked"},
 		{"accountUnlockTime", "20000101000000Z", "not locked", "not locked"},
-		{"passwordRetryCount", "2", "", "Reset failed sign-in count"},
-		{"krbLoginFailedCount", "3", "", "LDAP cannot unlock FreeIPA or other Kerberos accounts"},
-		{"objectClass", "ipaObject", "", "LDAP cannot unlock FreeIPA or other Kerberos accounts"},
+		{"passwordRetryCount", "2", "", "failed sign-ins set back to 0"},
+		{"krbLoginFailedCount", "0", "", "unlocked"},
+		{"objectClass", "ipaObject", "", "unlocked"},
 	} {
 		if !slices.Contains(p.ReadInput["attributes"].([]any), any(tt.attr)) {
 			t.Errorf("missing %s in %v", tt.attr, p.ReadInput)

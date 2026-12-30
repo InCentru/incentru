@@ -196,42 +196,41 @@ func TestLDAPAccountLockUsesTheDirectoryAttribute(t *testing.T) {
 
 func TestLDAPUnlockByDirectory(t *testing.T) {
 	for _, tt := range []struct {
-		name        string
-		attrs       []string
-		unsupported bool
+		name     string
+		attrs    []string
+		kerberos bool
 	}{
-		{"389", []string{"nsUniqueId", "a-b", "accountUnlockTime", "19700101000000Z", "passwordRetryCount", "5", "nsAccountLock", "true"}, false},
+		{"389", []string{"nsUniqueId", "a-b", "accountUnlockTime", "19700101000000Z", "passwordRetryCount", "5"}, false},
 		{"389 retry count only", []string{"nsUniqueId", "a-b", "passwordRetryCount", "1"}, false},
 		{"OpenLDAP", []string{"pwdAccountLockedTime", "20261229110000Z"}, false},
-		{"FreeIPA", []string{"nsUniqueId", "a-b", "ipaUniqueID", "abc", "accountUnlockTime", "19700101000000Z"}, true},
-		{"Kerberos", []string{"krbLoginFailedCount", "5"}, true},
+		{"FreeIPA", []string{"nsUniqueId", "a-b", "ipaUniqueID", "abc", "krbLoginFailedCount", "6"}, true},
+		{"FreeIPA with the lock of 389", []string{"nsUniqueId", "a-b", "objectClass", "krbPrincipalAux", "accountUnlockTime", "19700101000000Z"}, true},
+		{"Kerberos on OpenLDAP", []string{"krbLoginFailedCount", "5", "pwdAccountLockedTime", "20261229110000Z"}, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			dn := "uid=ann," + base
 			_, conn := serve(t, func(d *demo.Directory) {
-				d.Add(dn, append([]string{"uid", "ann", "objectClass", "person"}, tt.attrs...)...)
+				d.Add(dn, append([]string{"uid", "ann", "objectClass", "person", "nsAccountLock", "true"}, tt.attrs...)...)
 			})
 			for range 2 {
 				out, err := connector.NewLDAP().Invoke(t.Context(), connector.Call{
 					Action: "unlock", Connection: conn, Input: map[string]any{"dn": dn},
 				})
-				if tt.unsupported {
-					if err == nil || !strings.Contains(err.Error(), "cannot unlock FreeIPA") {
-						t.Fatalf("unlock: %v, %v", out, err)
-					}
-				} else if err != nil || out["ok"] != true {
+				if err != nil || out["ok"] != true {
 					t.Fatalf("unlock: %v, %v", out, err)
 				}
 			}
 			got := row(search(t, conn, map[string]any{"filter": "(uid=ann)", "attributes": []any{
-				"uid", "accountUnlockTime", "passwordRetryCount", "nsAccountLock", "pwdAccountLockedTime", "krbLoginFailedCount",
+				"accountUnlockTime", "passwordRetryCount", "pwdAccountLockedTime", "nsAccountLock", "krbLoginFailedCount", "krbLastAdminUnlock",
 			}}), 0)
-			if tt.unsupported {
-				if got["accountUnlockTime"] == nil && got["krbLoginFailedCount"] == nil {
-					t.Fatalf("changed Kerberos lock: %v", got)
-				}
-			} else if got["accountUnlockTime"] != nil || got["passwordRetryCount"] != nil || got["pwdAccountLockedTime"] != nil || tt.name == "389" && got["nsAccountLock"] != "true" {
-				t.Fatalf("after unlock: %v", got)
+			if got["accountUnlockTime"] != nil || got["passwordRetryCount"] != nil || got["pwdAccountLockedTime"] != nil {
+				t.Errorf("still locked: %v", got)
+			}
+			if got["nsAccountLock"] != "true" {
+				t.Errorf("unlocking turned the account on: %v", got)
+			}
+			if tt.kerberos != (got["krbLoginFailedCount"] == "0") || tt.kerberos != (got["krbLastAdminUnlock"] != nil) {
+				t.Errorf("Kerberos attributes: %v", got)
 			}
 		})
 	}

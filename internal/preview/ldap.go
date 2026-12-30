@@ -139,7 +139,8 @@ func accountRow(before map[string]any, now func(map[string][]string) (i18n.Msg, 
 	return []connector.PreviewRow{row}
 }
 
-func isLocked(attrs map[string][]string) (bool, bool) {
+// isLocked says whether an account is locked, and whether the directory tells.
+func isLocked(attrs map[string][]string) (locked, known bool) {
 	if v := attrs["lockouttime"]; len(v) > 0 {
 		return v[0] != "0", true
 	}
@@ -150,18 +151,17 @@ func isLocked(attrs map[string][]string) (bool, bool) {
 }
 
 func unlockRows(attrs map[string][]string, _ map[string]any) []connector.PreviewRow {
-	if connector.LDAPKerberosAccount(ldap.NewEntry("", attrs)) {
-		return []connector.PreviewRow{connector.Row(i18n.F("Account"), i18n.F("LDAP cannot unlock FreeIPA or other Kerberos accounts"))}
-	}
 	row := connector.Row(i18n.F("Account"), i18n.F("unlocked"))
-	if locked, known := isLocked(attrs); known {
-		if locked {
-			row = row.WithBefore(i18n.F("locked"))
-		} else if v := attrs["passwordretrycount"]; len(v) > 0 && v[0] != "0" {
-			row = connector.Row(i18n.F("Account"), i18n.F("Reset failed sign-in count"))
-		} else {
-			row = connector.Row(i18n.F("Account"), i18n.F("not locked")).WithBefore(i18n.F("not locked"))
-		}
+	locked, known := isLocked(attrs)
+	switch count := attrs["passwordretrycount"]; {
+	case known && locked:
+		row = row.WithBefore(i18n.F("locked"))
+	case connector.LDAPKerberosAccount(ldap.NewEntry("", attrs)):
+		// Every FreeIPA server counts failed sign-ins for itself, so another one may have locked it.
+	case known && len(count) > 0 && count[0] != "0":
+		row = connector.Row(i18n.F("Account"), i18n.F("failed sign-ins set back to 0"))
+	case known:
+		row = connector.Row(i18n.F("Account"), i18n.F("not locked")).WithBefore(i18n.F("not locked"))
 	}
 	row.Reads = i18n.F("not locked").English()
 	return []connector.PreviewRow{row}

@@ -702,8 +702,8 @@ func setEntryPassword(c *ldap.Conn, conn map[string]any, dn, pw string) error {
 	return nil
 }
 
-// LDAPUnlockAttributes includes the directory markers needed to distinguish
-// Kerberos accounts from accounts managed by 389 Directory Server alone.
+// LDAPUnlockAttributes are the attributes that show how a directory locks an account, and whether
+// it is locked.
 func LDAPUnlockAttributes() []string {
 	return append(slices.Clone(ipaMarks), dsMark, "krbLoginFailedCount", "accountUnlockTime",
 		"passwordRetryCount", "lockoutTime", "pwdAccountLockedTime")
@@ -720,7 +720,6 @@ func (l LDAP) unlock(ctx context.Context, conn, in map[string]any) (map[string]a
 	}
 	defer c.Close()
 	req := ldap.NewModifyRequest(dn, nil)
-	ignoreMissing := false
 	if isAD(conn) {
 		req.Replace("lockoutTime", []string{"0"})
 	} else {
@@ -728,22 +727,25 @@ func (l LDAP) unlock(ctx context.Context, conn, in map[string]any) (map[string]a
 		if err != nil {
 			return nil, err
 		}
+		has := func(attr string) bool { return e.GetEqualFoldAttributeValue(attr) != "" }
+		kerberos := LDAPKerberosAccount(e)
+		if kerberos {
+			// Every server counts failed sign-ins for itself. The time of the unlock is copied to the
+			// others, and they then ignore the failures from before it.
+			req.Replace("krbLastAdminUnlock", []string{time.Now().UTC().Format("20060102150405Z")})
+			req.Replace("krbLoginFailedCount", []string{"0"})
+		}
 		switch {
-		case LDAPKerberosAccount(e):
-			return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_PERMANENT,
-				"LDAP cannot unlock FreeIPA or other Kerberos accounts. Use the directory's own unlock command")
-		case e.GetEqualFoldAttributeValue(dsMark) != "" || e.GetEqualFoldAttributeValue("accountUnlockTime") != "" ||
-			e.GetEqualFoldAttributeValue("passwordRetryCount") != "" || saysIs389(c):
-			// A replace without values removes the attribute even if the other
-			// one is absent. A failed delete would cancel the whole modification.
+		case has("accountUnlockTime") || has("passwordRetryCount") || !kerberos && (has(dsMark) || saysIs389(c)):
+			// A replace without values also succeeds when the attribute isn't there. A delete would
+			// fail, and the other one would then stay too.
 			req.Replace("accountUnlockTime", nil)
 			req.Replace("passwordRetryCount", nil)
-		default:
+		case has("pwdAccountLockedTime") || !kerberos:
 			req.Delete("pwdAccountLockedTime", nil)
-			ignoreMissing = true
 		}
 	}
-	if err := c.Modify(req); err != nil && !(ignoreMissing && ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchAttribute)) {
+	if err := c.Modify(req); err != nil && !ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchAttribute) {
 		return nil, ldapError("unlock", err)
 	}
 	return map[string]any{"dn": dn, "ok": true}, nil
