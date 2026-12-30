@@ -68,6 +68,19 @@ Choose what the script does:
 - **It changes something**: give the task what the script gets, press **Before**, run the script, then press **After**.
 - **It writes a file**: choose that file or paste its rows, and say which column says which row is which.
 
+**Compare every night** is for a script that makes changes on a schedule. Give the start time on the computer running
+incentru and the usual duration in minutes. For example, for a script that starts at 01:00 and takes about 20 minutes,
+incentru starts **Before** at 00:55 and **After** at 01:22. Leave this computer awake with the app running, even in the
+background, or run `incentru up` on a server. Keep the script on its own schedule. incentru only reads.
+
+Open the same page in the morning. Agreements count towards three in a row. A missed read, a Before that didn't finish
+before the script started, or an After more than five minutes late counts neither way. After a long absence the page lists
+missed nights for the last week. If values are still moving or expected changes haven't appeared, the answer is **Not sure**.
+incentru can't see when the script actually finishes. Allow more minutes if it sometimes takes longer.
+
+The task uses its default inputs and lists it can read itself. If you have to supply rows or other required inputs each time,
+use **Before** and **After** by hand. To change the time or stop comparing, open the nightly settings on the same page.
+
 Then say of each group of differences **That's fine** or **Like the script**. **Copy for your AI tool** gives you
 the text that asks your AI tool to correct the task, and **Save over** puts the task it writes in the place of the one you
 have. Once the two agree, **Let the task take over** turns on the routine that runs the task, or opens a new one. A task that
@@ -98,6 +111,14 @@ incentru tasks beside after own:join
 
 Give `before` what you would give to run the task. It then compares what the script changed with what the task would have
 changed.
+
+For a task that gets its own list, set the nightly comparison, look at its results or turn it off with these commands.
+
+```sh
+incentru tasks beside nightly own:accounts --at 01:00 --minutes 20
+incentru tasks beside own:accounts
+incentru tasks beside off own:accounts
+```
 
 Both ways end with how many are the same, different, only the script's and only the task's. Differences that look alike
 stand together, with both values, and with what they have in common when incentru finds it: "The script cuts at 20 letters."

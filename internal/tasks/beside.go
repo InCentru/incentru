@@ -158,11 +158,10 @@ func (e *Engine) besideNow(h *besideHead, sum string) *Beside {
 	return &h.Beside
 }
 
-// stopped puts a comparison back to where a person can go on with it: what was read before the
-// script ran is still good when the work after it was stopped.
+// stopped lets a person retry a manual After. A stopped nightly read has missed its window.
 func (h *besideHead) stopped(why *i18n.Msg) {
 	h.Error = why
-	if h.State == BesideReading {
+	if h.State == BesideReading || !h.ScriptAt.IsZero() {
 		h.State = BesideFailed
 	} else {
 		h.State = BesideWaiting
@@ -319,7 +318,7 @@ func (e *Engine) DeleteOwn(ctx context.Context, id string) error {
 // that the new one takes the place of.
 func (e *Engine) dropWaiting(ctx context.Context, h *besideHead) {
 	for _, old := range e.cfg.Store.besidesOf(h.Task) {
-		if old.ID != h.ID && old.Kind == h.Kind && old.Finished.IsZero() && old.Who == h.Who {
+		if old.ID != h.ID && old.Kind == h.Kind && old.ScriptAt.IsZero() && old.Finished.IsZero() && old.Who == h.Who {
 			_ = e.DropBeside(ctx, old.ID)
 		}
 	}
@@ -369,10 +368,26 @@ func (e *Engine) settleBeside(h *besideHead) error {
 	if len(h.Why) > 0 {
 		h.Verdict = BesideUnsure
 	}
-	past := BesidePast{ID: h.ID, Kind: h.Kind, At: h.Finished, Verdict: h.Verdict, BesideCounts: h.BesideCounts, Sum: h.Sum}
-	return e.cfg.Store.editBesideNote(h.Task, func(n *besideNote) {
+	past := BesidePast{ID: h.ID, Kind: h.Kind, At: h.Finished, ScriptAt: h.ScriptAt, Verdict: h.Verdict, BesideCounts: h.BesideCounts, Sum: h.Sum}
+	return e.rememberBeside(h.Task, past)
+}
+
+// MissBeside remembers a night without any of the values a comparison would keep.
+func (e *Engine) MissBeside(task string, at time.Time, why i18n.Msg) error {
+	if e.cfg.Store == nil {
+		return ErrNotFound
+	}
+	id, err := newBesideID()
+	if err != nil {
+		return err
+	}
+	return e.rememberBeside(task, BesidePast{ID: id, Kind: BesideChange, At: at, ScriptAt: at, Verdict: BesideUnsure, Missed: &why})
+}
+
+func (e *Engine) rememberBeside(task string, past BesidePast) error {
+	return e.cfg.Store.editBesideNote(task, func(n *besideNote) {
 		// Comparing the same values with the same task again says nothing new.
-		if i := slices.IndexFunc(n.Past, func(p BesidePast) bool { return p.ID == h.ID && p.Sum == h.Sum }); i >= 0 {
+		if i := slices.IndexFunc(n.Past, func(p BesidePast) bool { return p.ID == past.ID && p.Sum == past.Sum }); i >= 0 {
 			if n.Past[i].At.Equal(past.At) {
 				n.Past[i] = past
 				return

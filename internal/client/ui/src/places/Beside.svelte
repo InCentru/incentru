@@ -35,6 +35,8 @@
   let missing = $state(false);
   let error = $state("");
   let busy = $state(false);
+  let at = $state("");
+  let minutes = $state<number>();
   /** The way that is chosen, when there is no comparison to show or the person starts another. */
   let way = $state<Beside["kind"]>("file");
   let fresh = $state(false);
@@ -64,6 +66,8 @@
       const [a, f] = await Promise.all([get<Besides>(path), get<TaskForm>(`/api/tasks/${encodeURIComponent(id)}`)]);
       all = a;
       form = f;
+      at = a.night?.at || "";
+      minutes = a.night?.minutes;
       way = a.changes ? "change" : "file";
       app.title = t("Beside the script");
       show(a.now);
@@ -71,6 +75,25 @@
       missing = true;
       error = (e as Error).message;
     }
+  });
+
+  // A page left open overnight follows the next comparison without interrupting a manual one.
+  $effect(() => {
+    if (!all?.night || fresh || (now && (working(now) || (!now.script_at && now.state === "waiting")))) return;
+    const refresh = setInterval(async () => {
+      if (busy || document.hidden) return;
+      const previous = all;
+      try {
+        const next = await get<Besides>(path);
+        if (!gone && !busy && all === previous && !fresh && now?.id === previous?.now?.id) {
+          all = next;
+          show(next.now);
+        }
+      } catch (e) {
+        error = (e as Error).message;
+      }
+    }, 60000);
+    return () => clearInterval(refresh);
   });
 
   /** show puts a comparison on the page, and follows it while it goes on. */
@@ -133,6 +156,10 @@
     const columns = b.task_columns?.length ? chosenColumns(b, pairs) : {};
     show(await post<Beside>(path + "/file", { id: b.id, by, columns, ...given }));
   });
+  const nightly = (on: boolean) => act(async () => {
+    all = on ? await put<Besides>(path + "/night", { at, minutes }) : await api<Besides>("DELETE", path + "/night");
+    if (now?.script_at && !fresh) show(all.now);
+  });
   const before = () => act(async () => show(await post<Beside>(path + "/before", given || { inputs: {} })));
   const stop = (b: Beside) => act(async () => {
     clearTimeout(timer);
@@ -182,7 +209,7 @@
   function say(b: Beside): string {
     if (all!.in_a_row > 1 && b.verdict === "same") return tn(all!.in_a_row, "Both gave the same result {n} time in a row.", "Both gave the same result {n} times in a row.");
     if (b.verdict === "different" && b.of > 0) return t("{same} of {of} came out the same.", { same: b.same.toLocaleString(locale()), of: b.of.toLocaleString(locale()) });
-    return verdictWords(b.verdict);
+    return b.verdict === "unsure" ? t("Not sure") : verdictWords(b.verdict);
   }
   const runsIt = $derived(all?.routines.find((r) => r.on));
   /** takeOver turns on the routine that runs the task, or opens a new one that is filled in. */
@@ -224,6 +251,29 @@
     </section>
   {/if}
   {#if error}<ErrorBox text={error} />{/if}
+
+  {#if all.changes || all.night}
+    {#if all.night_problem}
+      <p class="quiet">{all.night_problem}</p>
+    {/if}
+    {#if !all.night_problem || all.night}
+      <details class="fold">
+        <summary>{all.night ? t("Comparing every night at {time} for a script that runs about {minutes} min", { time: all.night.at, minutes: all.night.minutes }) : t("Compare every night")}</summary>
+        <p class="quiet">{t("Keep this computer and incentru on. Before starts 5 minutes early. After starts 2 minutes after the expected end. The task uses its own lists and default inputs.")}</p>
+        <div class="buttons">
+          {#if !all.night_problem}
+            <label class="field">{t("Script starts (local time)")}<input class="in" type="time" bind:value={at} /></label>
+            <label class="field">{t("Minutes it usually takes")}<input class="in" type="number" min="1" max="1320" bind:value={minutes} /></label>
+            <Button disabled={busy || !at || !minutes || !Number.isInteger(minutes) || minutes < 1 || minutes > 1320 || (all.night?.at === at && all.night.minutes === minutes)} onclick={() => nightly(true)}>{all.night ? t("Save") : t("Compare every night")}</Button>
+          {/if}
+          {#if all.night}<Button disabled={busy} onclick={() => nightly(false)}>{t("Stop comparing every night")}</Button>{/if}
+        </div>
+      </details>
+    {/if}
+  {/if}
+  {#if all.past[0]?.missed}
+    <p class="problem"><Dot state="warn" />{when(all.past[0].at)} · {all.past[0].missed}</p>
+  {/if}
 
   {#if starting}
     <section class="panel" aria-labelledby="way">
@@ -267,6 +317,11 @@
         <progress max={b.count || 1} value={b.count ? b.checked : undefined} aria-label={t("Progress")}></progress>
         {#if b.state === "reading"}<p class="quiet">{t("Don't run the script yet.")}</p>{/if}
         <div class="buttons"><Button disabled={busy} onclick={() => stop(b)}>{t("Stop")}</Button></div>
+      </section>
+    {:else if b.state === "waiting" && b.script_at}
+      <section class="panel">
+        <h2 class="says"><Slab state="wait" />{t("Before is done. After will run automatically.")}</h2>
+        <div class="buttons"><Button disabled={busy} onclick={() => drop(b)}>{t("Delete what was read")}</Button></div>
       </section>
     {:else if b.state === "waiting" && b.kind === "change"}
       <section class="panel">
@@ -339,6 +394,7 @@
       </section>
     {:else}
       <section class="result" aria-labelledby="result">
+        {#if b.script_at}<p class="quiet">{t("Nightly comparison")} · {when(b.script_at)}</p>{/if}
         <h2 id="result" class="key">{say(b)}</h2>
         {#if b.marks}<BesideMarks marks={b.marks} of={b.of} same={b.same} />{/if}
         <p class="quiet">{countWords(b, b.kind).join(" · ")}</p>
@@ -402,8 +458,8 @@
         {#each all.past as p (p.id + p.at)}
           <tr>
             <td><span class="when"><Slab state={p.verdict === "same" ? "done" : p.verdict === "nothing" ? "dim" : "wait"} /><strong>{when(p.at)}</strong></span></td>
-            <td class="quiet">{p.kind === "file" ? t("the script's file") : t("before and after")}</td>
-            <td class="quiet">{countWords(p, p.kind).join(" · ") || verdictWords(p.verdict)}</td>
+            <td class="quiet">{p.script_at ? t("Nightly comparison") : p.kind === "file" ? t("the script's file") : t("before and after")}</td>
+            <td class="quiet">{p.missed || (p.verdict === "unsure" ? t("Not sure") : countWords(p, p.kind).join(" · ") || verdictWords(p.verdict))}</td>
             <td class={{ off: p.verdict !== "same" }}>{p.of ? t("{same} of {of}", { same: p.same.toLocaleString(locale()), of: p.of.toLocaleString(locale()) }) : ""}</td>
           </tr>
         {/each}
@@ -446,5 +502,6 @@
   .sides dd{margin:0}
   .kept{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;padding-top:10px;border-top:1px solid var(--ln)}
   progress{width:100%;height:6px}
-  details > .buttons{margin-top:8px}
+  details > .buttons{margin-top:8px;align-items:end}
+  details input{max-width:12em}
 </style>

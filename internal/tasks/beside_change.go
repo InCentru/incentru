@@ -118,9 +118,45 @@ const (
 // StartBefore works out what the task would do now, before the script runs, and gives the
 // comparison's id. It changes nothing.
 func (e *Engine) StartBefore(ctx context.Context, task string, given BesideGiven) (string, error) {
+	return e.startBefore(ctx, task, given, time.Time{})
+}
+
+// NightProblem says why Before cannot run without somebody there to supply the inputs.
+func (d Def) NightProblem() *i18n.Msg {
+	if d.Own == nil || !strings.HasPrefix(d.ID, PrefixOwn) || !d.Changes() {
+		return note(i18n.F("Only a task of your own that changes something can be compared at night."))
+	}
+	if len(d.Problems) > 0 {
+		return &d.Problems[0]
+	}
+	if d.Problem != nil {
+		return d.Problem
+	}
+	if len(d.GivenTables()) > 0 {
+		return note(i18n.F("This task needs rows from you each time, so it can't be compared at night."))
+	}
+	for _, in := range d.Inputs {
+		if in.Required && in.Type != "password" && in.Type != contract.NewPassword && empty(in.Default) {
+			return note(i18n.F("This task needs you to give it %s, so it can't be compared at night.", i18n.V(in.Label)))
+		}
+	}
+	return nil
+}
+
+// NightBefore starts a separate comparison for the scheduled start of the script.
+func (e *Engine) NightBefore(ctx context.Context, task string, at time.Time) (string, error) {
+	return e.startBefore(ctx, task, BesideGiven{}, at)
+}
+
+func (e *Engine) startBefore(ctx context.Context, task string, given BesideGiven, at time.Time) (string, error) {
 	d, err := e.besideDef(ctx, task)
 	if err != nil {
 		return "", err
+	}
+	if !at.IsZero() {
+		if why := d.NightProblem(); why != nil {
+			return "", &InputError{Msg: *why}
+		}
 	}
 	if !d.Changes() {
 		return "", &InputError{Msg: i18n.F("This task changes nothing. Compare the file the script writes with the table the task gives.")}
@@ -130,7 +166,7 @@ func (e *Engine) StartBefore(ctx context.Context, task string, given BesideGiven
 		return "", err
 	}
 	h := &besideHead{Sum: fileSum(d.Own), Who: rules.From(ctx), Change: &besideChangeHead{},
-		Beside: Beside{ID: id, Task: d.ID, Kind: BesideChange, Started: e.cfg.Now()}}
+		Beside: Beside{ID: id, Task: d.ID, Kind: BesideChange, ScriptAt: at, Started: e.cfg.Now()}}
 	if err := e.keepGiven(id, d, BesideGiven{Inputs: given.Inputs, Tables: given.Tables}); err != nil {
 		besideFiles{e.cfg.Store}.drop(id)
 		return "", err
@@ -139,17 +175,28 @@ func (e *Engine) StartBefore(ctx context.Context, task string, given BesideGiven
 		besideFiles{e.cfg.Store}.drop(id)
 		return "", err
 	}
-	e.dropWaiting(ctx, h)
+	if at.IsZero() {
+		e.dropWaiting(ctx, h)
+	}
 	return id, nil
 }
 
 // StartAfter reads everything again after the script ran, and compares.
 func (e *Engine) StartAfter(ctx context.Context, id string) error {
+	return e.startAfter(ctx, id, time.Time{})
+}
+
+// NightAfter pairs After only with the Before taken for this occurrence.
+func (e *Engine) NightAfter(ctx context.Context, id string, at time.Time) error {
+	return e.startAfter(ctx, id, at)
+}
+
+func (e *Engine) startAfter(ctx context.Context, id string, at time.Time) error {
 	h, d, err := e.besideHead(ctx, id)
 	if err != nil {
 		return err
 	}
-	if h.Kind != BesideChange || h.State != BesideWaiting || h.Change == nil {
+	if !h.ScriptAt.Equal(at) || h.Kind != BesideChange || h.State != BesideWaiting || h.Change == nil {
 		return &InputError{Msg: i18n.F("Press Before first, then run the script.")}
 	}
 	return e.startBeside(ctx, h, BesideChecking, func(ctx context.Context) error { return e.compareAfter(ctx, d, h) })
@@ -157,6 +204,9 @@ func (e *Engine) StartAfter(ctx context.Context, id string) error {
 
 // readBefore keeps what the task would do.
 func (e *Engine) readBefore(ctx context.Context, d Def, h *besideHead, g BesideGiven) error {
+	if !h.ScriptAt.IsZero() && !e.cfg.Now().Before(h.ScriptAt) {
+		return &InputError{Msg: i18n.F("Before started too late. The script may already have started.")}
+	}
 	conns, err := e.besideConns(ctx)
 	if err != nil {
 		return err
@@ -200,7 +250,11 @@ func (e *Engine) readBefore(ctx context.Context, d Def, h *besideHead, g BesideG
 		h.Notes = append(h.Notes, i18n.P(k.skipped, "%d thing that the task's conditions leave out wasn't looked at.", "%d things that the task's conditions leave out weren't looked at."))
 	}
 	h.Change.Entries, h.Change.Conns = k.out.n, slices.Sorted(maps.Keys(k.on))
-	h.State, h.BeforeDone = BesideWaiting, e.cfg.Now()
+	h.BeforeDone = e.cfg.Now()
+	if !h.ScriptAt.IsZero() && !h.BeforeDone.Before(h.ScriptAt) {
+		return &InputError{Msg: i18n.F("Before finished too late. The script may already have started.")}
+	}
+	h.State = BesideWaiting
 	return nil
 }
 
@@ -884,7 +938,10 @@ func (a *besideAfter) compare(ctx context.Context, d Def) error {
 	for _, c := range slices.Sorted(maps.Keys(a.failed)) {
 		h.Why = append(h.Why, i18n.F("%s could not be read.", i18n.V(c)))
 	}
-	if a.moving {
+	// Even one pending field of a partly changed row may be the script's next step.
+	if !h.ScriptAt.IsZero() && (a.moving || slices.ContainsFunc(t.groups, func(g *besideGroup) bool { return g.State == BesideOnlyTask })) {
+		h.Why = append(h.Why, i18n.F("The script may still be running. Allow more time before After."))
+	} else if a.moving {
 		h.Why = append(h.Why, i18n.F("Some values were still changing: read again right after, they were different."))
 	}
 	for _, c := range slices.Sorted(maps.Keys(a.along)) {
@@ -1016,8 +1073,8 @@ func besideDelta(from, to besideValue) (added, removed []string) {
 	return added, removed
 }
 
-// thing compares one thing. What differs is read a second time, because a value that is still
-// changing says nothing about the script.
+// thing reads differences twice. At night even values that agree are checked again,
+// since nobody saw the script finish.
 func (a *besideAfter) thing(ctx context.Context, at int, x besideEntry) besideThing {
 	out := besideThing{Key: x.Name, Look: besideLooks(x.Row)}
 	if x.Skipped {
@@ -1025,7 +1082,7 @@ func (a *besideAfter) thing(ctx context.Context, at int, x besideEntry) besideTh
 		return out
 	}
 	s := a.see(ctx, x)
-	if slices.ContainsFunc(s.cells, func(c besideCell) bool { return c.State != BesideSame && c.State != BesideUnseen }) {
+	if !a.h.ScriptAt.IsZero() || slices.ContainsFunc(s.cells, func(c besideCell) bool { return c.State != BesideSame && c.State != BesideUnseen }) {
 		again := a.see(ctx, x)
 		if !besideAlike(s.cells, again.cells) {
 			a.mu.Lock()

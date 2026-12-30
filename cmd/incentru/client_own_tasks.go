@@ -252,6 +252,9 @@ func (o *nodeOps) DeleteOwnTask(ctx context.Context, id string) error {
 			}
 		}
 	}
+	if err := re.SetBesideNight(ctx, tasks.PrefixOwn+id, nil); err != nil {
+		return err
+	}
 	return ownTaskProblem(ctx, e.DeleteOwn(ctx, id))
 }
 

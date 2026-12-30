@@ -19,23 +19,32 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/named"
+	"github.com/InCentru/incentru/internal/routines"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
 type besideFlags struct {
+	at                    string
+	minutes               int
 	file, by, sheet, save string
 	columns, inputs, rows []string
 	json                  bool
 }
 
 // tasksBeside tries a task beside the script it replaces.
-func tasksBeside(ctx context.Context, e *tasks.Engine, args []string, f besideFlags, stdout, stderr io.Writer) int {
+func tasksBeside(ctx context.Context, e *tasks.Engine, re *routines.Engine, args []string, f besideFlags, stdout, stderr io.Writer) int {
 	sub := ""
-	if len(args) > 1 && slices.Contains([]string{"before", "after", "again", "delete"}, args[0]) {
+	if len(args) > 1 && slices.Contains([]string{"before", "after", "again", "delete", "nightly", "off"}, args[0]) {
 		sub, args = args[0], args[1:]
 	}
 	if len(args) != 1 {
-		return complain(stderr, 2, "name the task: incentru tasks beside [before|after|again|delete] <task>")
+		return complain(stderr, 2, "name the task: incentru tasks beside [before|after|again|delete|nightly|off] <task>")
+	}
+	if sub != "nightly" && (f.at != "" || f.minutes != 0) {
+		return complain(stderr, 2, "--at and --minutes go with incentru tasks beside nightly <task>")
+	}
+	if sub == "nightly" && (len(f.inputs)+len(f.columns)+len(f.rows) > 0 || f.save != "") {
+		return complain(stderr, 2, "a nightly comparison uses the task's own inputs and lists")
 	}
 	if f.file != "" && sub != "" {
 		return complain(stderr, 2, "--file goes with incentru tasks beside <task>")
@@ -56,6 +65,23 @@ func tasksBeside(ctx context.Context, e *tasks.Engine, args []string, f besideFl
 	}
 	id := ""
 	switch {
+	case sub == "nightly" || sub == "off":
+		var night *routines.Night
+		if sub == "nightly" {
+			night = &routines.Night{At: f.at, Minutes: f.minutes}
+		}
+		if err := re.SetBesideNight(ctx, d.ID, night); err != nil {
+			return fail(err)
+		}
+		if f.json {
+			return printJSON(stdout, stderr, night)
+		}
+		if night == nil {
+			fmt.Fprintln(stdout, "Nightly comparisons are off.")
+		} else {
+			printNight(stdout, night)
+		}
+		return 0
 	case f.file != "":
 		if id, err = besideScriptFile(ctx, e, d, f); err != nil {
 			return fail(err)
@@ -69,7 +95,9 @@ func tasksBeside(ctx context.Context, e *tasks.Engine, args []string, f besideFl
 			return fail(err)
 		}
 	case sub == "after":
-		if id = besideKept(list, func(b *tasks.Beside) bool { return b.Kind == tasks.BesideChange && b.State == tasks.BesideWaiting }); id == "" {
+		if id = besideKept(list, func(b *tasks.Beside) bool {
+			return b.Kind == tasks.BesideChange && b.ScriptAt.IsZero() && b.State == tasks.BesideWaiting
+		}); id == "" {
 			return complain(stderr, 1, "nothing was read before the script ran: start with incentru tasks beside before %s", d.ID)
 		}
 		if err := e.StartAfter(ctx, id); err != nil {
@@ -101,8 +129,18 @@ func tasksBeside(ctx context.Context, e *tasks.Engine, args []string, f besideFl
 			fmt.Fprintf(stdout, "Saved the differences to %s\n", f.save)
 			return 0
 		}
+		night, err := re.BesideNight(ctx, d.ID)
+		if err != nil {
+			return fail(err)
+		}
 		if f.json {
-			return printJSON(stdout, stderr, list)
+			return printJSON(stdout, stderr, struct {
+				*tasks.BesideList
+				Night *routines.Night `json:"night,omitempty"`
+			}{list, night})
+		}
+		if night != nil {
+			printNight(stdout, night)
 		}
 		printBesides(stdout, list)
 		return 0
@@ -295,6 +333,10 @@ func besideCounts(c tasks.BesideCounts) string {
 	return strings.Join(out, ", ")
 }
 
+func printNight(w io.Writer, n *routines.Night) {
+	fmt.Fprintf(w, "Comparing each night around %s local time. Allowing %d minutes for the script. Keep this computer and incentru on.\n", n.At, n.Minutes)
+}
+
 func printBesides(w io.Writer, l *tasks.BesideList) {
 	if len(l.Past) == 0 {
 		fmt.Fprintf(w, "%s hasn't been compared with a script yet.\n", l.Title)
@@ -306,12 +348,25 @@ func printBesides(w io.Writer, l *tasks.BesideList) {
 			if p.Kind == tasks.BesideChange {
 				what = "before and after"
 			}
-			fmt.Fprintf(t, "%s\t%s\t%s\t%s\n", p.At.Local().Format("2006-01-02 15:04"), what, besideVerdict(p.Verdict), besideCounts(p.BesideCounts))
+			counts := besideCounts(p.BesideCounts)
+			if !p.ScriptAt.IsZero() {
+				what = "nightly"
+			}
+			if p.Missed != nil {
+				counts = p.Missed.English()
+			}
+			fmt.Fprintf(t, "%s\t%s\t%s\t%s\n", p.At.Local().Format("2006-01-02 15:04"), what, besideVerdict(p.Verdict), counts)
 		}
 		_ = t.Flush()
 	}
 	for _, b := range l.Kept {
-		if b.Kind == tasks.BesideChange && b.State == tasks.BesideWaiting {
+		if !b.ScriptAt.IsZero() && b.State == tasks.BesideWaiting {
+			fmt.Fprintln(w, "Waiting to compare after the script runs.")
+		}
+		if !b.ScriptAt.IsZero() && b.Error != nil {
+			fmt.Fprintln(w, b.Error.English())
+		}
+		if b.Kind == tasks.BesideChange && b.ScriptAt.IsZero() && b.State == tasks.BesideWaiting {
 			fmt.Fprintf(w, "Waiting for the script to run. After that: incentru tasks beside after %s\n", l.Task)
 		}
 	}

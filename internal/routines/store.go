@@ -118,9 +118,10 @@ type summaryState struct {
 }
 
 type stateFile struct {
-	Routines map[string]*state `json:"routines"`
-	Summary  summaryState      `json:"summary"`
-	Reach    reachState        `json:"reach,omitzero"`
+	Nights   map[string]nightState `json:"nights,omitempty"`
+	Routines map[string]*state     `json:"routines"`
+	Summary  summaryState          `json:"summary"`
+	Reach    reachState            `json:"reach,omitzero"`
 	// Looked is when each watch last ran, by its ref, in whichever routine.
 	Looked map[string]time.Time `json:"looked,omitempty"`
 	// Parked are the runs that go on once the task they started is done.

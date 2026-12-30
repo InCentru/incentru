@@ -100,6 +100,7 @@ func (e *Engine) Tick(ctx context.Context) error {
 		return err
 	}
 	now := e.cfg.Now()
+	e.nights(ctx, st)
 	oldest := now
 	for _, it := range items {
 		if s := st.of(it.ID); it.On && it.When.Change != nil && s.Cursor.Before(oldest) {
