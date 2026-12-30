@@ -376,6 +376,10 @@ func TestQuietChecksCountWhatTheIndexHolds(t *testing.T) {
 	want("both", head, "1 check found nothing that needs you.")
 	want("lines", strings.Join(lines, "|"), "New admins: nothing found. Looked at People on Example Shop: 14.|"+
 		"New admins: incentru has not read Example Directory yet. Check again in a few minutes.")
+	site := Quiet{Watch: "c3/down", Title: "Website down", Conn: "c3", System: "Example Site", Count: 1, One: "It answers.", Many: "All {count} answer."}
+	if _, lines = says(site, people); lines[0] != "Example Site: It answers." {
+		t.Fatalf("a line names its system: %v", lines)
+	}
 	head, _ = says(unread, unread)
 	want("none read", head, "incentru has not read your systems yet. Check again in a few minutes.")
 

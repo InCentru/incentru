@@ -188,7 +188,11 @@ func (e *Engine) QuietLines(ctx context.Context, lang string, run *Run) []string
 	}
 	var out []string
 	for _, q := range run.Quiet {
-		out = append(out, e.quietSays(ctx, lang, q))
+		says := e.quietSays(ctx, lang, q)
+		if q.ownWords() && !strings.Contains(says, q.System) {
+			says = q.System + ": " + says
+		}
+		out = append(out, says)
 	}
 	return out
 }
