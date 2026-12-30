@@ -16,6 +16,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   invented values. See [Share what you built](docs/guides/share-what-you-built.md).
 - **A task with a table as its result can be saved to a file.** Saving it failed before.
 - **A result with tables under it no longer says "Nothing found."** above them, such as the people a directory search found.
+- **The local model reads every field of a connection with more than 200.** It was asked about the first 200 only, and the others
+  counted as read. It now gets them all, up to 200 at a time, also on a connection you already have.
 - **The preview of a comparison names the rows of a table by its id column** when a row has no name, login or email address. Several
   rows could all be called "Sales". The examples beside a formula do the same for a row where the fields it uses are empty.
 - **A block inside a block can go through a list made from a table.** Each thing of the outer block failed its check with "The task
