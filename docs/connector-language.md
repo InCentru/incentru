@@ -706,6 +706,49 @@ go with any auth rule. `ca_cert` (a PEM to trust) and `verify_tls` are top-level
 "client_cert": "text(conn.client_cert)", "client_key": "text(conn.client_key)"
 ```
 
+## Actions of your own
+
+You can [add an action](integrations.md#add-an-action-it-lacks) to an installed integration without
+changing the integration. It is one action object, as in `actions` of a module, in a file of
+its own: `extras/<integration>/<key>.json` in the state directory. The key has lower-case letters,
+digits and `_`, at most 36, and the action goes by `own_<key>`.
+
+```json
+{
+  "title": "Reopen a ticket",
+  "description": "Opens a closed ticket again.",
+  "input_schema": {
+    "type": "object",
+    "properties": {"id": {"type": "integer", "description": "The ticket's number."}},
+    "required": ["id"]
+  },
+  "require": ["id"],
+  "requests": [
+    {"name": "t", "method": "PATCH", "path": "'/tickets/' + seg(input.id)", "json": "{'state': 'open'}"}
+  ],
+  "output": "{'id': r.t.body.id, 'state': r.t.body.state}",
+  "output_schema": {
+    "type": "object",
+    "properties": {"id": {"type": "integer"}, "state": {"type": "string"}}
+  },
+  "classes": {"id": "identifier", "state": "text"},
+  "undo": false
+}
+```
+
+The integration signs the requests in, repeats them and reads the system's errors. An added action is held to
+more than a module's own:
+
+- `output` is required, and `classes` says what each of its fields holds. A field without a class
+  counts as personal. Where the integration has a class for the same field, the stricter one holds.
+- With `"read_only": true` it sends only GET and HEAD.
+- `path` is fixed text in quotes, and each value in it is written `seg(...)`. It starts at the
+  connection's address and can't leave it or name another server.
+- It can't read a secret of the connection or set a header that signs in. The secrets aren't
+  there when it runs either, and any that a system sends back are taken out of the answer.
+- `undo` and the `read` of a `preview` name an action of the integration by its key and an added one
+  as `own_<key>`.
+
 ## Limits
 
 - At most 5000 HTTP requests per action run, pages, items and retries included.

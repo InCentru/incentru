@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Add an action an integration lacks.** When no action does what you need, your AI tool can write one with the new tool
+  `add_action`, or you can write it yourself. You see what it calls, what it asks for and how it is undone, and nothing is added
+  until you say yes. It then works at once, also in tasks and routines, and is marked "Yours, not checked by incentru". It never sees
+  the connection's password. See [Add an action it lacks](docs/integrations.md#add-an-action-it-lacks).
 - **A look can answer in plain sentences.** When an integration supplies them, they appear above the results.
   First start waits a second before offering a hint about an unfinished address. A used link shows the command
   to get another one without the backquotes.

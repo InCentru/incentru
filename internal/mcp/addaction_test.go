@@ -8,12 +8,14 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/extras"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/rules"
@@ -240,5 +242,23 @@ func TestAnAddedChangeHasNoReadingHalf(t *testing.T) {
 	list := r.waiting(t)
 	if len(list) != 1 || !list[0].Own || len(r.hits) != 0 {
 		t.Errorf("waiting %+v, calls %v, answers %v %v", list, r.hits, got[3], got[4])
+	}
+}
+
+// The examples people and AI tools copy are actions that can be added.
+func TestTheExamplesOfAddedActionsCanBeAdded(t *testing.T) {
+	doc, err := os.ReadFile("../../docs/connector-language.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, part, _ := strings.Cut(string(doc), "## Actions of your own")
+	_, part, _ = strings.Cut(part, "```json\n")
+	written, _, _ := strings.Cut(part, "```")
+	reg := connector.NewRegistry(connector.NewHTTP())
+	for name, example := range map[string]string{"the guide": guideExample, "the docs": written} {
+		d := extras.Draft{Connection: "api", Integration: "http", Key: "reopen_ticket", Action: json.RawMessage(example)}
+		if a, err := d.Check(reg); err != nil || a.ReadOnly {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }
