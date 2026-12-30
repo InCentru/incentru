@@ -131,7 +131,7 @@ func brakeRuns(e *tasks.Engine, id string) []client.BrakeRun {
 	out := []client.BrakeRun{}
 	for _, c := range e.History(id) {
 		out = append(out, client.BrakeRun{At: c.At, Made: c.Kinds.Made, Changed: c.Kinds.Changed, TurnedOff: c.Kinds.TurnedOff,
-			Removed: c.Kinds.Removed, Read: c.Read, Released: c.Released})
+			Removed: c.Kinds.Removed, Read: c.Read, Released: c.Released, Stopped: c.Stopped != nil, Run: c.Run})
 	}
 	return out
 }

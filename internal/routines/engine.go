@@ -269,7 +269,9 @@ func (e *Engine) checkFound(ctx context.Context, r contract.Routine, s state, v 
 	if len(fresh) > 0 {
 		e.execute(ctx, r, run, map[string]any{}, fresh)
 	}
-	e.tellOver(ctx, r, TriggerFound, over)
+	if e.tellOver(ctx, r, TriggerFound, over) == nil && run.State == "" && len(ok) > 0 {
+		e.setState(r.ID, func(x *state) { x.note(Ran{At: now, State: StateNothing}) })
+	}
 }
 
 // RunSoon is RunNow for somebody who does not wait: a run over many systems or clients goes on by
@@ -324,7 +326,7 @@ func (e *Engine) newRun(r contract.Routine, trigger string, now time.Time) *Run 
 }
 
 func (e *Engine) by(r contract.Routine, run *Run) tasks.By {
-	return tasks.By{Tool: activity.RoutineTool, Routine: r.Name, RoutineRun: run.ID}
+	return tasks.By{Tool: activity.RoutineTool, Routine: r.Name, RoutineID: r.ID, RoutineRun: run.ID}
 }
 
 // vars are what the routine's expressions see.
@@ -482,7 +484,16 @@ func (e *Engine) finishRun(run *Run, fs []found) {
 		e.cfg.Log.Warn("the routine run cannot be kept", "error", err)
 		return
 	}
-	e.setState(run.Routine, func(x *state) { x.Last = run.ID })
+	n := 0
+	for _, f := range run.Found {
+		if !f.Over {
+			n += f.Count
+		}
+	}
+	e.setState(run.Routine, func(x *state) {
+		x.Last = run.ID
+		x.note(Ran{Run: run.ID, At: run.Started, State: run.State, N: n})
+	})
 	if run.Summary {
 		_ = e.st.update(func(f *stateFile) error {
 			if !slices.Contains(f.Summary.Runs, run.ID) {
@@ -534,6 +545,7 @@ func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contr
 	if p.Report {
 		run.Did = append(run.Did, i18n.F("Made %s.", title))
 		run.Summary, run.Worked, run.checked = true, true, &tasks.Run{Plan: p}
+		e.cfg.Tasks.Settled(p, req.By, "")
 		vars["report"] = reportOf(p)
 		if page := e.cfg.Tasks.Report(ctx, p); page != nil {
 			e.reportPage(run, page)
@@ -543,7 +555,7 @@ func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contr
 		return true
 	}
 	if p.Nothing() {
-		e.cfg.Tasks.Settled(p, req.By)
+		e.cfg.Tasks.Settled(p, req.By, "")
 		run.Did = append(run.Did, i18n.F("Did not run %s: %s", title, tasks.NothingMsg()))
 		return true
 	}
@@ -783,6 +795,7 @@ func (e *Engine) ask(ctx context.Context, r contract.Routine, run *Run, id strin
 		run.Did = append(run.Did, i18n.F("Could not ask for your OK: %s", i18n.V(err.Error())))
 		return false
 	}
+	e.cfg.Tasks.Stopped(p, req.By)
 	run.State, run.ApprovalID = StateWaiting, added.ID
 	run.Waiting = &waiting{Task: id, Title: p.Title, Request: req, Binding: p.Bound(), Next: at + 1, Vars: vars, Stopped: p.Brake != nil}
 	for _, f := range fs {

@@ -215,6 +215,19 @@ func TestANightlyTaskWithHalfItsSourceChangesNothing(t *testing.T) {
 	o.set1(9, 18)
 	o.night()
 	first := o.last()
+	kept := func(run string) []tasks.Counts {
+		t.Helper()
+		return slices.DeleteFunc(o.tasks.History(id), func(c tasks.Counts) bool { return c.RoutineRun != run })
+	}
+	if c := kept(first.ID); len(c) != 1 || c[0].Stopped == nil || c[0].Stopped.N != 9 || *c[0].Stopped.MoreThan != 3 || c[0].Run != "" || c[0].RoutineID != saved.ID {
+		t.Errorf("the note on the stopped run: %+v", c)
+	}
+	if stops, err := o.tasks.SuggestStop(t.Context(), id, nil); err != nil || len(stops) != 1 || *stops[0].MoreThan >= 9 {
+		t.Errorf("a stopped run counts for what is normal: %+v %v", stops, err)
+	}
+	if task, req, err := o.e.CheckRequest(t.Context(), saved.ID); err != nil || task != id || len(req.StopIf) != 1 || *req.StopIf[0].MoreThan != 3 {
+		t.Errorf("a check does not stop where the routine does: %s %+v %v", task, req.StopIf, err)
+	}
 	if first.State != StateWaiting || o.on() != 18 ||
 		!strings.Contains(said(first), "stopped before it changed anything. 9 would be turned off. At most 3 are allowed. Last time it was 2.") {
 		t.Fatalf("half a list: %s, %d accounts: %s", first.State, o.on(), said(first))
@@ -259,6 +272,12 @@ func TestANightlyTaskWithHalfItsSourceChangesNothing(t *testing.T) {
 	}
 	if tr, err := o.tasks.Get(r.TaskRun); err != nil || !tr.By.Released {
 		t.Errorf("the run does not say it was let go: %v", err)
+	}
+	if c := kept(r.ID); len(c) != 1 || c[0].Stopped != nil || !c[0].Released || c[0].Run != r.TaskRun {
+		t.Errorf("the note after the yes: %+v", c)
+	}
+	if it, err := o.e.Get(saved.ID); err != nil || len(slices.DeleteFunc(slices.Clone(it.Lately), func(x Ran) bool { return x.Run != r.ID })) != 1 {
+		t.Errorf("a run is noted more than once: %+v %v", it.Lately, err)
 	}
 	// Nothing to do is not a failure.
 	o.night()

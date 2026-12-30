@@ -114,6 +114,9 @@ type BrakeRun struct {
 	Removed   int       `json:"removed"`
 	Read      int       `json:"read"`
 	Released  bool      `json:"released,omitempty"`
+	// Stopped says it stopped before it changed anything, and Run is the id of a run that did not.
+	Stopped bool   `json:"stopped,omitempty"`
+	Run     string `json:"run,omitempty"`
 }
 
 func (s *Server) tableRoutes(mux *http.ServeMux) {

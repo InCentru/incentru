@@ -6,12 +6,14 @@ package routines
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/tasks"
 )
 
 // kindWords say in an error what a kind of change does.
@@ -96,4 +98,27 @@ func (e *Engine) replaceStopped(run *Run, task string) {
 		old.Did = append(old.Did, i18n.F("A newer run took its place."))
 		e.finishRun(old, foundOf(old))
 	}
+}
+
+// ErrNothingToCheck says a routine has no task that could be worked out now: it starts none, or what
+// its task is about is only known when something changed or was found.
+var ErrNothingToCheck = errors.New("there is nothing to check before this routine runs")
+
+// CheckRequest is the first task of the routine and what a run now would ask of it, to work out what
+// would change without a run.
+func (e *Engine) CheckRequest(ctx context.Context, id string) (task string, req tasks.Request, err error) {
+	it, err := e.Get(id)
+	if err != nil {
+		return "", req, err
+	}
+	if it.Problem != "" {
+		return "", req, errors.New(it.Problem)
+	}
+	i := slices.IndexFunc(it.Do, func(d contract.Do) bool { return d.Task != nil })
+	if i < 0 || it.When.Change != nil || it.When.Found != nil {
+		return "", req, ErrNothingToCheck
+	}
+	d := *it.Do[i].Task
+	req, err = e.request(ctx, it.Routine, d, e.vars(it.Routine, nil, e.cfg.Now()))
+	return d.ID, req, err
 }
