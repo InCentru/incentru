@@ -6,6 +6,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 - **Turn accounts off and on in 389 Directory Server and FreeIPA.** `disable` and `enable` of the LDAP connector set the lock these
   directories use, `nsAccountLock`. `enable` says so when a role still keeps the account off.
+- **"Show what the AI saw" also changes the headings of a session**, and what a search looked for. A name the AI tool wrote itself
+  stays. The tables of a session have no gaps between values, start each row on one line, and name their fields on a phone.
+- **"By AI tools" no longer says that nothing was asked while a change waits for you.** It links to what waits.
 - **A task that waits for your yes reads as one list.** Each step has one line with what it does, its system, what changes and
   whether it can be taken back; choose that to read how. Approve and Refuse stay at the bottom edge while the list is longer
   than the window, on a phone too.
