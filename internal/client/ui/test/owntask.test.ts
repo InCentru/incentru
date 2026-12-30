@@ -516,6 +516,8 @@ test("choose two lists, preview their differences and limit what gets turned off
   type(rows[0], "who,cn\na,Ana");
   flushSync();
   expect(document.querySelector(".shown")).toBeNull();
+  button("Compare two lists")!.click();
+  await settle();
 
   for (const list of ["Only in People", "Different", "The same in both", "Only in Accounts"]) {
     expect(document.querySelector(`[aria-label="${list}"] button.add`)).not.toBeNull();
@@ -525,6 +527,8 @@ test("choose two lists, preview their differences and limit what gets turned off
   draft.problems = [{ step: "s2", part: "stop", says: "Say when to stop.", stops: [{ of: "turned_off", more_than: 10 }] }];
   pane()!.querySelector<HTMLButtonElement>(".picker li button")!.click();
   await checked();
+  // A step after the comparison leaves its rows shown.
+  expect(document.querySelector(".shown")!.textContent).toContain("Anna");
   expect(button("Save")!.disabled).toBe(true);
   expect(document.querySelector('[aria-label="Only in Accounts"]')!.textContent).toContain("Say when to stop.");
   button("Set a limit")!.click();

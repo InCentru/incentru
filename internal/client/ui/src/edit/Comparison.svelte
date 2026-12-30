@@ -4,10 +4,10 @@
 -->
 <script lang="ts">
   import { post } from "../lib/api";
-  import { tidy } from "../lib/edit";
+  import { blank, tidy } from "../lib/edit";
   import type { Editing } from "../lib/editing.svelte";
   import { t } from "../lib/i18n";
-  import type { OwnTaskExamples, OwnTaskFile } from "../lib/types";
+  import type { OwnTaskExamples } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import Shown from "../parts/Shown.svelte";
 
@@ -15,17 +15,21 @@
   let { e, step }: { e: Editing; step: string } = $props();
 
   const given = $derived((e.task.tables || []).filter((x) => !x.from));
+  // What the comparison reads. A step after it, or a limit, leaves the rows shown here as they are.
+  const reads = $derived.by(() => {
+    const { tables, systems, inputs, steps } = e.task;
+    return JSON.stringify(tidy({ ...blank(), tables, systems, inputs, steps: steps.slice(0, steps.findIndex((s) => s.key === step) + 1) }));
+  });
   let rows = $state<Record<string, string>>({});
-  let request = $state.raw<{ task: OwnTaskFile; result?: OwnTaskExamples; error?: string }>();
+  let request = $state.raw<{ reads: string; result?: OwnTaskExamples; error?: string }>();
 
   async function compare() {
-    const task = e.task;
     const tables = Object.fromEntries(given.map((x) => [x.key, rows[x.key]]));
-    const mine = (request = { task });
+    const mine = (request = { reads });
     // Only the last one asked for shows.
-    const show = (got: { result?: OwnTaskExamples; error?: string }) => request === mine && (request = { task, ...got });
+    const show = (got: { result?: OwnTaskExamples; error?: string }) => request === mine && (request = { ...mine, ...got });
     try {
-      show({ result: await post<OwnTaskExamples>("/api/own-tasks/examples", { task: tidy(task), compare: step, tables }) });
+      show({ result: await post<OwnTaskExamples>("/api/own-tasks/examples", { task: tidy(e.task), compare: step, tables }) });
     } catch (error) {
       show({ error: (error as Error).message });
     }
@@ -46,8 +50,8 @@
         </label>
       {/each}
     {/if}
-    <div><Button size="small" onclick={compare}>{request?.task === e.task ? t("Compare again") : t("Compare two lists")}</Button></div>
-    {#if request?.task === e.task}
+    <div><Button size="small" onclick={compare}>{request?.reads === reads ? t("Compare again") : t("Compare two lists")}</Button></div>
+    {#if request?.reads === reads}
       {@const result = request.result}
       {#if request.error}
         <p class="problem" role="status">{request.error}</p>
