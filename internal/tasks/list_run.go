@@ -202,9 +202,17 @@ func unread(p *Plan, err error) string {
 	if err != nil || p == nil {
 		return ""
 	}
+	return p.unread(func(*Step) bool { return true })
+}
+
+// unread names the systems that the steps asked for could not read, or is "".
+func (p *Plan) unread(asked func(st *Step) bool) string {
 	var out []string
 	for _, s := range p.Systems {
 		for _, st := range s.Steps {
+			if !asked(st) {
+				continue
+			}
 			for _, it := range st.Items {
 				failed := it.Preview != nil && it.Preview.ReadFailed || !st.Changes && it.State == StateFailed && it.Message != ""
 				if failed && !slices.Contains(out, s.Conn) {

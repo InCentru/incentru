@@ -69,6 +69,9 @@ type Request struct {
 	Worked Worked `json:"-"`
 	// sample asks for what the texts and formulas come to, and only reads. See Engine.Sample.
 	sample bool
+	// beside, when set, asks for what the task would do beside the script it replaces. Nothing can
+	// start from such a plan. See Engine.StartBefore.
+	beside *besideAsk
 	// By is who the reads made while planning are recorded for; empty for the Client.
 	By By `json:"-"`
 }
@@ -162,6 +165,9 @@ type System struct {
 	Connector string `json:"connector"`
 	// LeftOut says why the task does not run here, when it does not.
 	LeftOut *i18n.Msg `json:"left_out,omitempty"`
+	// Aside is the system as it would be if the condition that leaves it out held. Only a
+	// comparison with a script works it out, to see whether the script went by the condition.
+	Aside *System `json:"aside,omitempty"`
 	// Off says the person turned the system off.
 	Off bool `json:"off,omitempty"`
 	// Blocked says why the task cannot run here, when the new person's login or address is taken.
@@ -235,7 +241,9 @@ type System struct {
 	// unmet says a condition left the step out, and gives what a block gave, once it was needed.
 	unmet bool
 	// seen are the rows of a block that takes only the changed ones.
-	seen   *blockSeen
+	seen *blockSeen
+	// aside says of each row of a block whether the conditions leave it out, for a comparison.
+	aside  []byte
 	gives  *both
 	copied *both
 

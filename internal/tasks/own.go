@@ -637,21 +637,17 @@ func (e *Engine) planStages(ctx context.Context, p *Plan, d Def, stages []Stage,
 		}
 		var here []*System
 		for _, part := range st.Def.Parts {
-			s := &System{Conn: part.Conn.Name, ConnID: part.Conn.ID, Connector: part.Conn.Connector, Action: st.Def.Action, conn: part.Conn,
-				Stage: st.Key, StageOf: st.Def.ID, StageTitle: st.Def.Title, StageOptional: st.Optional, Off: off, after: changed[part.Conn.ID], Whole: st.Whole}
-			for _, k := range []string{s.Conn, s.name()} {
-				if on, ok := p.req.Systems[k]; ok && !on {
-					s.Off = true
-				}
-			}
-			s.Given, s.If, s.Facts = given(st, d, p.scopeOf(done).step), st.If, st.facts
-			if st.Each != nil {
-				src := done[st.Each.Step]
-				s.Each = &EachOf{OwnEach: *st.Each, Title: src.Spec.Title, Conn: src.Conn}
-			}
+			s := p.stageSystem(d, st, part, done, changed, off)
 			p.Systems = append(p.Systems, s)
 			if err := e.planStage(ctx, p, s, st.Def, part, done, searcher, jobs); err != nil {
 				return err
+			}
+			if p.req.beside.asides() && s.LeftOut != nil && s.unmet && st.Def.Changes() {
+				aside := p.stageSystem(d, st, part, done, changed, off)
+				aside.If = nil
+				if err := e.planStage(ctx, p, aside, st.Def, part, done, searcher, jobs); err == nil {
+					s.Aside = aside
+				}
 			}
 			here = append(here, s)
 		}
@@ -668,6 +664,24 @@ func (e *Engine) planStages(ctx context.Context, p *Plan, d Def, stages []Stage,
 		}
 	}
 	return nil
+}
+
+// stageSystem is the stage on one of its connections, before anything of it is worked out. changed are
+// the connections a stage before it changes something on, and off says the person turned it off.
+func (p *Plan) stageSystem(d Def, st Stage, part Part, done map[string]*System, changed map[string]bool, off bool) *System {
+	s := &System{Conn: part.Conn.Name, ConnID: part.Conn.ID, Connector: part.Conn.Connector, Action: st.Def.Action, conn: part.Conn,
+		Stage: st.Key, StageOf: st.Def.ID, StageTitle: st.Def.Title, StageOptional: st.Optional, Off: off, after: changed[part.Conn.ID], Whole: st.Whole}
+	for _, k := range []string{s.Conn, s.name()} {
+		if on, ok := p.req.Systems[k]; ok && !on {
+			s.Off = true
+		}
+	}
+	s.Given, s.If, s.Facts = given(st, d, p.scopeOf(done).step), st.If, st.facts
+	if st.Each != nil {
+		src := done[st.Each.Step]
+		s.Each = &EachOf{OwnEach: *st.Each, Title: src.Spec.Title, Conn: src.Conn}
+	}
+	return s
 }
 
 // given says where each detail of the stage comes from, in the order of its form.
