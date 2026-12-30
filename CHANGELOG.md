@@ -6,6 +6,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 - **A slow local model no longer holds up a task.** It reads what a connection's fields hold in the background, after the
   task has answered, and has as long as for a summary (`--timeout`, 60 seconds by default) instead of 10 seconds.
+- **New look for starting from a script and for comparing with it.** The script stands with its line numbers beside what
+  becomes of it, and the steps of the task name their lines. The comparison shows everything in one row of marks, with what
+  differs in a table. A script file dropped anywhere in the window starts from it.
 - **Add an action an integration lacks.** When no action does what you need, your AI tool can write one with the new tool
   `add_action`, or you can write it yourself. You see what it calls, what it asks for and how it is undone, and nothing is added
   until you say yes. It then works at once, also in tasks and routines, and is marked "Yours, not checked by incentru". It never sees
