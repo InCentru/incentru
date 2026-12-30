@@ -324,7 +324,7 @@ func (c *checker) titles(m *Module) {
 // about mapped inputs its schema does not describe.
 func (c *checker) stepInput(where, action string, a *contract.Action, input map[string]string) {
 	props, described := a.InputSchema["properties"].(map[string]any)
-	for _, k := range needs(a) {
+	for _, k := range Needs(a) {
 		if _, ok := input[k]; !ok {
 			c.errorf(where, "the step gives the action %q no %q, which it needs", action, k)
 		}
@@ -339,8 +339,8 @@ func (c *checker) stepInput(where, action string, a *contract.Action, input map[
 	}
 }
 
-// needs are the inputs an action cannot run without: those it requires and has no default for.
-func needs(a *contract.Action) []string {
+// Needs are the inputs an action cannot run without: those it requires and has no default for.
+func Needs(a *contract.Action) []string {
 	required := slices.Clone(a.Require)
 	if r, ok := a.InputSchema["required"].([]any); ok {
 		for _, k := range r {
@@ -361,7 +361,7 @@ func needs(a *contract.Action) []string {
 // not part of the input that was sent.
 func (c *checker) actionUndo(where, action string, a *contract.Action, undo string, target *contract.Action) {
 	props, _ := a.InputSchema["properties"].(map[string]any)
-	required, always := needs(target), needs(a)
+	required, always := Needs(target), Needs(a)
 	var missing, optional []string
 	for _, k := range required {
 		if slices.Contains(always, k) {
@@ -389,7 +389,7 @@ func (c *checker) actionUndo(where, action string, a *contract.Action, undo stri
 
 // stepUndo checks a step's undo that has no input of its own, which gets the input the step sends.
 func (c *checker) stepUndo(where string, s contract.Step, target *contract.Action) {
-	required := needs(target)
+	required := Needs(target)
 	sends := func(k string) bool { _, ok := s.Input[k]; return ok }
 	missing := slices.DeleteFunc(slices.Clone(required), sends)
 	if len(missing) == 0 {
