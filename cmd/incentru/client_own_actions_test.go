@@ -6,6 +6,7 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -17,6 +18,7 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/extras"
+	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 )
@@ -339,5 +341,91 @@ func TestOwnActionBrokenAndSame(t *testing.T) {
 	f.Title = "Torn"
 	if kept := r.keep(f, ""); kept.Key != "own_torn_2" {
 		t.Errorf("kept as %s", kept.Key)
+	}
+}
+
+// TestOwnActionTriedWithoutAKey: a computer whose systems have no sign-in has no local key. What is
+// tried there is still followed and undone.
+func TestOwnActionTriedWithoutAKey(t *testing.T) {
+	status := "closed"
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPatch {
+			var in map[string]string
+			_ = json.NewDecoder(r.Body).Decode(&in)
+			status = in["status"]
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer api.Close()
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	r := approvalRigFor(t, map[string]string{"INCENTRU_STATE_DIR": dir}, func() string { return "" })
+	r.must("POST", "/api/connections", map[string]any{"name": demoAPIName, "connector": "http",
+		"set": map[string]any{"base_url": api.URL, "auth_type": "none"}, "secrets": map[string]string{}}, nil)
+	if hasLocalKey(r.dir) {
+		t.Fatal("the computer has a key already")
+	}
+	r.must("POST", "/api/own-actions", map[string]any{"system": demoAPIName, "form": ticketForm("Close a ticket", "closed", "")}, nil)
+	var trial client.OwnActionTrial
+	r.must("POST", "/api/own-actions/try", map[string]any{"system": demoAPIName, "form": ticketForm("Open a ticket", "open", "own_close_a_ticket")}, &trial)
+	var plan client.TaskPlan
+	r.must("POST", "/api/own-actions/try/"+trial.ID+"/preview", map[string]any{"inputs": map[string]any{"ticket": 8}}, &plan)
+	var run client.TaskRun
+	r.must("POST", "/api/own-actions/try/"+trial.ID+"/run", map[string]any{"plan": plan.ID}, &run)
+	if run = r.over(run.ID); run.Failed || !run.CanUndo || status != "open" {
+		t.Fatalf("the try: %+v, %s", run, status)
+	}
+	r.must("POST", "/api/runs/"+run.ID+"/undo", map[string]any{}, nil)
+	if status != "closed" {
+		t.Errorf("after the undo: %s", status)
+	}
+}
+
+// TestOwnActionsAreAManagers: somebody who does not manage the computer can't read, try or add
+// actions, and nobody can on a computer its organisation manages.
+func TestOwnActionsAreAManagers(t *testing.T) {
+	r, systems := ownRig(t)
+	getenv := func(name string) string { return r.env[name] }
+	body := map[string]any{"system": demoAPIName, "form": ticketForm("Close a ticket", "closed", "")}
+	var trial client.OwnActionTrial
+	r.must("POST", "/api/own-actions/try", body, &trial)
+	var plan client.TaskPlan
+	r.must("POST", "/api/own-actions/try/"+trial.ID+"/preview", map[string]any{"inputs": map[string]any{"ticket": 8}}, &plan)
+
+	ask := appFor(t, &asSomebody{nodeOps: &nodeOps{directory: r.dir, explicitDir: true, getenv: getenv, log: quietLog()}, person: "priya"})
+	for _, x := range []struct{ method, path string }{{"GET", "/api/own-actions?system=" + demoAPIName}, {"POST", "/api/own-actions/check"}, {"POST", "/api/own-actions"},
+		{"POST", "/api/own-actions/try"}, {"POST", "/api/own-actions/try/x/preview"}, {"POST", "/api/own-actions/try/x/run"},
+		{"DELETE", "/api/own-actions/http/x"}, {"DELETE", "/api/own-actions/missing/x"}} {
+		if status, out := ask(x.method, x.path, body); status != http.StatusForbidden {
+			t.Errorf("%s %s without the right: %d %s", x.method, x.path, status, out)
+		}
+	}
+
+	store, err := identity.Open(r.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := identity.New("https://cp.test", "agt_1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.AgentID, state.Current.Chain = "agt_1", [][]byte{{1}}
+	if err := store.Save(state); err != nil {
+		t.Fatal(err)
+	}
+	if own := r.own(); own.Can {
+		t.Error("an enrolled computer offers to add an action")
+	}
+	before := systems.ticketStatus(t, 8)
+	for path, in := range map[string]any{"/api/own-actions": body, "/api/own-actions/try": body, "/api/own-actions/try/" + trial.ID + "/run": map[string]any{"plan": plan.ID}} {
+		if status, out := r.ask("POST", path, in, nil); status != http.StatusForbidden {
+			t.Errorf("%s on an enrolled computer: %d %s", path, status, out)
+		}
+	}
+	if s := systems.ticketStatus(t, 8); s != before || len(r.kept()) != 0 {
+		t.Errorf("the ticket is %s, kept %v", s, r.kept())
 	}
 }

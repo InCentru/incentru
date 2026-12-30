@@ -318,6 +318,11 @@ func (o *nodeOps) TryOwnAction(ctx context.Context, system string, f *extras.For
 	if err != nil {
 		return client.OwnActionTrial{}, err
 	}
+	// The run is followed and undone through the engine of the kept actions, which finds it in the
+	// store, and without a key there is no store.
+	if err := ensureLocalKey(o.directory); err != nil {
+		return client.OwnActionTrial{}, err
+	}
 	if _, err := o.taskEngine(); err != nil { // makes what both engines share
 		return client.OwnActionTrial{}, err
 	}
