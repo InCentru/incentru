@@ -49,7 +49,7 @@ the incentru app in the browser, and starts it in the background when it is not 
 | `locks try` | Show which recorded AI calls a lock or a flow would have refused, or keep trying locks from now on (`--from-now`). See [Trying a lock first](locks.md#trying-a-lock-first). |
 | `locks --approve-changes` | Turn on the `approve_changes` lock, beside `--read-only`: every change an AI tool asks for waits for your approval in the app. See [Locks](locks.md). |
 | `locks trial` | Show what the locks being tried would have refused so far; `--turn-on` or `--stop` ends the trial. |
-| `update [--check]` | Install the latest signed release for your user, in the state directory; `--check` only says whether one is out. See [Updates](cloud.md#updates). |
+| `update [--check]` | Install the latest signed release for your user, in the state directory, and bring the [incentru app](#the-incentru-app) beside it to the same version, unless a package installed it; an open app starts again. `--check` only says whether one is out. See [Updates](cloud.md#updates). |
 | `trust` | Pin this node to the administrators' keys, by the fingerprint the console shows. See [Secrets and org keys](secrets.md). |
 | `admit` | Admit an enrolled node to the org key, with a setup key an administrator made. See [Secrets and org keys](secrets.md). |
 | `recover` | Restore the org key from the organisation's recovery kit, typed without echo. See [Secrets and org keys](secrets.md). |
@@ -65,7 +65,9 @@ the incentru app in the browser, and starts it in the background when it is not 
 
 `incentru-tray` is the incentru app: its window, the icon near the clock and the notifications. It
 runs the app itself. With no options it opens the window, starting what is needed first; a
-second start hands what it was asked to the app that runs already.
+second start hands what it was asked to the app that runs already. When `incentru` does not start,
+the window says why, with **Try again** and **Show the log**. The log is `tray.log` in the state
+directory.
 
 | Option | What it does |
 |---|---|
@@ -75,6 +77,9 @@ second start hands what it was asked to the app that runs already.
 | `--copy safe\|back` | Make the text you copied safe, or put the names back in it. See [Share without names](share-without-names.md#from-any-app-the-menu-or-a-shortcut). |
 | `--quit` | Stop the app and quit the app. |
 | `--check` | Exit with 0 when this computer can show the window. |
+| `--version` | Print the version, as `incentru version` does. |
+| `--installed` | Say in a notification that InCentru was just installed; the AppImage uses it. |
+| `--renew` | Ask the running app to make way for this build; `incentru update` uses it. |
 
 To build it with its window, cgo and the `desktop` build tag are needed:
 `CGO_ENABLED=1 go build -tags desktop ./cmd/incentru-tray`, with GTK 3 and WebKitGTK 4.1's

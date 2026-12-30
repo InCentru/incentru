@@ -541,7 +541,8 @@ paths or data from your systems.
 
 In Settings, **Updates** checks the latest release's signed manifest. On Linux, macOS and Windows
 (when incentru runs from its app) **Install the update** downloads the new version, checks that
-it is genuine and restarts InCentru. On a machine that joined an organisation, updates come from
+it is genuine and restarts InCentru. When only the app's window is older than the rest, it brings the
+window along. On a machine that joined an organisation, updates come from
 the organisation instead.
 
 While the app runs, it also looks for a newer version by itself, at most every ten minutes, and compares

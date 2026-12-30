@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"fyne.io/systray"
@@ -28,6 +29,7 @@ import (
 	"github.com/InCentru/incentru/internal/applink"
 	"github.com/InCentru/incentru/internal/background"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/update"
 	"github.com/InCentru/incentru/internal/version"
@@ -55,13 +57,21 @@ type app struct {
 	incentru string // the incentru program beside the app
 	self     string
 	stateDir string
+	log      *os.File // the app's log, nil when it cannot be written
 	nonces   *nonces
+	// installed is set when an AppImage just put InCentru on this computer: the app says so.
+	installed bool
 
 	mu       sync.Mutex
 	child    *exec.Cmd
 	quitting bool
+	halting  bool // the app is stopping the Client itself
 	stopped  bool // the Client failed too often; the app waits for the owner
 	sup      supervisor
+	fault    *fault   // why the Client did not start; nil once it answers
+	troubled *trouble // what the window shows in the Client's place; nil when it does not
+	told     bool     // the owner knows that the Client did not start
+	visible  bool     // the window is open
 	st       *client.AppState
 	winPort  int    // the port of the Client the window shows; 0 when it needs a new link
 	route    string // the page last asked for, opened again when the window signs in again
@@ -74,21 +84,48 @@ type app struct {
 	binder  binder // nil where the system has no shortcuts
 	keys    shortcuts
 
-	win    window
-	openMu sync.Mutex // one opening of the window at a time
-	serve  func()     // starts listening to other starts of the app
+	win      window
+	onClosed func()       // called when the owner closes the window; may be nil
+	openMu   sync.Mutex   // one opening of the window at a time
+	opening  atomic.Int32 // the openings that wait or run
+	pages    *messages    // what the window shows when the Client does not start
+	serve    func()       // starts listening to other starts of the app
 
 	drawMu sync.Mutex // guards slots and icon
 	slots  [slotCount]*systray.MenuItem
 	icon   []byte
 }
 
+// trouble is what the owner wanted to open when the Client did not start.
+type trouble struct{ route string }
+
 func newApp(self, stateDir string) *app {
+	a := &app{self: self, incentru: besideApp(self), stateDir: stateDir, nonces: newNonces()}
+	a.pages = &messages{logPath: logPath(stateDir), owner: func() string { return ownerLang(stateDir) }}
+	return a
+}
+
+// besideApp is where the incentru program of the app at tray is.
+func besideApp(tray string) string {
 	name := "incentru"
 	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
-	return &app{self: self, incentru: filepath.Join(filepath.Dir(self), name), stateDir: stateDir, nonces: newNonces()}
+	return filepath.Join(filepath.Dir(tray), name)
+}
+
+// lang is the owner's language, also while the Client has not answered.
+func (a *app) lang() string {
+	a.mu.Lock()
+	st := a.st
+	a.mu.Unlock()
+	if st != nil && i18n.IsSupported(st.Lang) {
+		return st.Lang
+	}
+	if lang := ownerLang(a.stateDir); lang != "" {
+		return lang
+	}
+	return i18n.System()
 }
 
 // handle carries out what another start of the app asked.
@@ -119,6 +156,8 @@ func (a *app) handle(r request) {
 	case "copy":
 		a.start()
 		go a.copyNow(r.What)
+	case "renew":
+		go a.renew()
 	case "quit":
 		go a.quit()
 	}
@@ -170,12 +209,18 @@ func (a *app) ready(first request) {
 	update.RemoveOld(a.self)
 	a.syncSignIn()
 	a.registerDesktop()
+	if a.installed {
+		a.notify(client.Notice{ID: "installed", Title: "InCentru",
+			Body: i18n.T(a.lang(), "InCentru is installed. You find it among your apps, and you can delete the file you downloaded.")})
+	}
 	a.start()
 	a.handle(first)
 	a.serve()
 	go func() {
 		for {
-			_ = a.refresh()
+			if a.refresh() == nil {
+				a.recovered()
+			}
 			time.Sleep(pollEvery)
 		}
 	}()
@@ -217,6 +262,7 @@ func (a *app) refresh() error {
 		a.st = nil
 	} else {
 		a.st = &st
+		a.fault, a.told = nil, false
 	}
 	a.mu.Unlock()
 	a.draw()
@@ -305,22 +351,27 @@ func (a *app) setIcon(icon []byte) {
 	systray.SetIcon(icon)
 }
 
-// open shows the window at the Client page route, "" for where it is.
+// open shows the window at the Client page route, "" for where it is, or says there why the
+// Client does not start.
 func (a *app) open(route string) {
+	a.opening.Add(1)
+	defer a.opening.Add(-1)
 	a.openMu.Lock()
 	defer a.openMu.Unlock()
 	port, err := a.waitClient(clientWait)
 	if err != nil {
 		log.Printf("the Client did not answer: %v", err)
+		a.sayTrouble(route)
 		return
 	}
 	a.mu.Lock()
 	same := a.winPort == port
+	a.troubled = nil
 	if route != "" {
 		a.route = route
 	}
 	a.mu.Unlock()
-	if same && a.win.show("", "") {
+	if same && a.showWindow("", "") {
 		if route != "" {
 			js, _ := json.Marshal("#" + pageFor(route))
 			a.win.eval("location.hash = " + string(js))
@@ -330,12 +381,13 @@ func (a *app) open(route string) {
 	link, err := a.link(true)
 	if err != nil {
 		log.Printf("the Client gave no link: %v", err)
+		a.sayTrouble(route)
 		return
 	}
 	if route != "" {
 		link += "&page=" + pageFor(route) // checked by applink: nothing that needs escaping
 	}
-	if a.win.show(link, fmt.Sprintf("http://127.0.0.1:%d", port)) {
+	if a.showWindow(link, fmt.Sprintf("http://127.0.0.1:%d", port)) {
 		a.mu.Lock()
 		a.winPort = port
 		a.mu.Unlock()
@@ -350,7 +402,123 @@ func (a *app) open(route string) {
 	}
 	if err != nil {
 		log.Printf("incentru could not be opened: %v", err)
+		text := i18n.T(a.lang(), "InCentru runs, but this computer has no window or browser to show it in.")
+		fmt.Fprintln(os.Stderr, text)
+		a.notify(client.Notice{ID: "no-browser", Title: "InCentru", Body: text, Route: route})
 	}
+}
+
+// showWindow shows the window, as window.show does.
+func (a *app) showWindow(link, origin string) bool {
+	// Set first: the owner may close the window as soon as it is there.
+	a.mu.Lock()
+	was := a.visible
+	a.visible = true
+	a.mu.Unlock()
+	if a.win.show(link, origin) {
+		return true
+	}
+	a.mu.Lock()
+	a.visible = was
+	a.mu.Unlock()
+	return false
+}
+
+// windowClosed is called when the owner closes the window.
+func (a *app) windowClosed() {
+	a.mu.Lock()
+	a.visible, a.troubled = false, nil
+	a.mu.Unlock()
+	if a.onClosed != nil {
+		a.onClosed()
+	}
+}
+
+// why is the reason the Client is not there. The caller holds mu.
+func (a *app) why() fault {
+	if a.fault != nil {
+		return *a.fault
+	}
+	return fault{kind: faultSilent, path: a.incentru}
+}
+
+// sayTrouble says why the Client cannot be opened at route: in the window, or as a notification
+// where this computer shows none. The caller holds openMu.
+func (a *app) sayTrouble(route string) {
+	a.mu.Lock()
+	f := a.why()
+	a.told = true
+	a.mu.Unlock()
+	link, origin, err := a.pages.put(f.message())
+	if err != nil {
+		log.Printf("the window has nothing to show: %v", err)
+	} else if a.showWindow(link, origin) {
+		a.mu.Lock()
+		a.troubled, a.winPort = &trouble{route: route}, 0
+		a.mu.Unlock()
+		return
+	}
+	a.notifyTrouble(f, route)
+}
+
+func (a *app) notifyTrouble(f fault, route string) {
+	lang := a.lang()
+	title := i18n.T(lang, "InCentru did not start")
+	fmt.Fprintf(os.Stderr, "%s. %s\n%s\n%s\n", title, f.say(lang), f.detail, logPath(a.stateDir))
+	a.notify(client.Notice{ID: "trouble", Title: title, Body: f.say(lang), Route: route})
+}
+
+// fellOver says that the Client did not start when nobody is opening the window, which says it
+// itself: in the window when it is open, or else as a notification, once.
+func (a *app) fellOver() {
+	time.Sleep(time.Second) // the opening that started the Client comes right after
+	if a.opening.Load() > 0 {
+		return
+	}
+	a.openMu.Lock()
+	defer a.openMu.Unlock()
+	a.mu.Lock()
+	f, visible, told, route := a.why(), a.visible, a.told, a.route
+	a.told = true
+	a.mu.Unlock()
+	switch {
+	case told:
+	case visible:
+		a.sayTrouble(route)
+	default:
+		a.notifyTrouble(f, route)
+	}
+}
+
+// recovered opens what the owner wanted once the Client answers after all, when the window still
+// says that it did not start.
+func (a *app) recovered() {
+	a.mu.Lock()
+	t := a.troubled
+	a.troubled = nil
+	a.mu.Unlock()
+	if t != nil {
+		go a.open(t.route)
+	}
+}
+
+// tryAgain starts the Client once more, as the owner asked from the page that says it did not
+// start. One that runs and does not answer is stopped first.
+func (a *app) tryAgain() {
+	a.mu.Lock()
+	t := a.troubled
+	a.troubled = nil
+	a.mu.Unlock()
+	if t == nil {
+		return
+	}
+	a.opening.Add(1)
+	defer a.opening.Add(-1)
+	if a.refresh() != nil {
+		a.stopChild()
+	}
+	a.start()
+	a.open(t.route)
 }
 
 // pageFor is the address in the app's window that opens route. The window may show a paired
@@ -429,7 +597,11 @@ func (a *app) link(app bool) (string, error) {
 	return out.URL, nil
 }
 
-// waitClient waits for the Client to answer and returns its port.
+// failuresShown is how many failures in a row the owner is told of, while the app goes on trying.
+const failuresShown = 3
+
+// waitClient waits for the Client to answer and returns its port. It stops waiting for one that
+// keeps failing.
 func (a *app) waitClient(limit time.Duration) (int, error) {
 	deadline := time.Now().Add(limit)
 	for {
@@ -438,7 +610,10 @@ func (a *app) waitClient(limit time.Duration) (int, error) {
 			port, _, _ := client.ReadClient(a.stateDir)
 			return port, nil
 		}
-		if time.Now().After(deadline) {
+		a.mu.Lock()
+		failing := a.stopped || len(a.sup.failures) >= failuresShown
+		a.mu.Unlock()
+		if failing || time.Now().After(deadline) {
 			return 0, err
 		}
 		time.Sleep(250 * time.Millisecond)
@@ -516,17 +691,27 @@ func (a *app) start() {
 	a.stopped = false
 	cmd := a.command("client", "--background")
 	cmd.Env = append(os.Environ(), trayEnv)
+	var from int64
+	if a.log != nil {
+		cmd.Stdout, cmd.Stderr = a.log, a.log
+		if st, err := a.log.Stat(); err == nil {
+			from = st.Size()
+		}
+	}
 	if err := cmd.Start(); err != nil {
 		log.Printf("the Client cannot start: %v", err)
-		a.stopped = true
+		f := startFault(a.incentru, err)
+		a.stopped, a.fault = true, &f
+		go a.fellOver()
 		return
 	}
 	a.child = cmd
-	go a.wait(cmd)
+	go a.wait(cmd, from)
 }
 
-// wait waits for the Client to exit and starts it again as the supervisor says.
-func (a *app) wait(cmd *exec.Cmd) {
+// wait waits for the Client to exit and starts it again as the supervisor says. What the Client
+// said is in the log after from.
+func (a *app) wait(cmd *exec.Cmd, from int64) {
 	err := cmd.Wait()
 	code := 0
 	if cmd.ProcessState != nil {
@@ -537,9 +722,15 @@ func (a *app) wait(cmd *exec.Cmd) {
 	a.mu.Lock()
 	a.child = nil
 	quitting := a.quitting
+	if a.halting {
+		code = 0 // stopped by the app, which starts it again itself
+	}
 	n := a.sup.exited(code, time.Now())
 	if n.gaveUp {
 		a.stopped = true
+	}
+	if code != 0 && code != restartCode && code != appUpdatedCode {
+		a.fault = &fault{kind: faultStops, path: a.incentru, detail: lastWords(tail(logPath(a.stateDir), from, 64<<10))}
 	}
 	a.mu.Unlock()
 	if quitting {
@@ -549,8 +740,11 @@ func (a *app) wait(cmd *exec.Cmd) {
 		log.Printf("the Client exited with code %d", code)
 	}
 	if n.replace {
-		a.handOver()
+		a.handOver("settings/update")
 		return
+	}
+	if n.gaveUp {
+		go a.fellOver()
 	}
 	if n.again {
 		time.Sleep(n.wait)
@@ -559,17 +753,20 @@ func (a *app) wait(cmd *exec.Cmd) {
 	a.draw()
 }
 
-// handOver starts the new build of the app the Client put in place of this one, and quits. The
-// new build waits for this process to exit, then runs the Client; it opens the window on the
-// update page when this one had it open.
-func (a *app) handOver() {
+// handOver starts the new build of the app that is in place of this one, and quits. The new
+// build waits for this process to exit, then runs the Client; it opens the window at page when
+// this one has it open.
+func (a *app) handOver(page string) {
 	a.mu.Lock()
-	opened := a.winPort != 0
+	opened := a.visible
 	a.quitting = true
 	a.mu.Unlock()
-	args := []string{"--after", strconv.Itoa(os.Getpid()), "--background"}
-	if opened {
-		args = []string{"--after", strconv.Itoa(os.Getpid()), "--page", "settings/update"}
+	args := []string{"--after", strconv.Itoa(os.Getpid())}
+	switch {
+	case !opened:
+		args = append(args, "--background")
+	case page != "":
+		args = append(args, "--page", page)
 	}
 	cmd := detach(hidden(exec.Command(a.self, args...)))
 	if err := cmd.Start(); err != nil {
@@ -586,6 +783,54 @@ func (a *app) handOver() {
 	systray.Quit()
 }
 
+// renew makes way for the new build of the app that 'incentru update' put in place of this one.
+func (a *app) renew() {
+	a.mu.Lock()
+	if a.quitting {
+		a.mu.Unlock()
+		return
+	}
+	a.quitting = true
+	page := a.route
+	a.mu.Unlock()
+	a.stopChild()
+	a.handOver(page)
+}
+
+// stopChild stops the Client this app runs, by force when it does not stop by itself.
+func (a *app) stopChild() {
+	a.mu.Lock()
+	child := a.child
+	a.halting = child != nil
+	a.mu.Unlock()
+	if child == nil {
+		return
+	}
+	gone := func(limit time.Duration) bool {
+		for deadline := time.Now().Add(limit); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+			a.mu.Lock()
+			done := a.child != child
+			a.mu.Unlock()
+			if done {
+				return true
+			}
+		}
+		return false
+	}
+	if stop := a.command("client", "--stop"); stop.Start() == nil {
+		late := time.AfterFunc(10*time.Second, func() { _ = stop.Process.Kill() })
+		_ = stop.Wait()
+		late.Stop()
+	}
+	if !gone(5 * time.Second) {
+		_ = child.Process.Kill()
+		gone(2 * time.Second)
+	}
+	a.mu.Lock()
+	a.halting = false
+	a.mu.Unlock()
+}
+
 // quit stops the Client and then the app.
 func (a *app) quit() {
 	a.mu.Lock()
@@ -594,26 +839,8 @@ func (a *app) quit() {
 		return
 	}
 	a.quitting = true
-	child := a.child
 	a.mu.Unlock()
-	if child != nil {
-		_ = a.command("client", "--stop").Run()
-		deadline := time.Now().Add(5 * time.Second)
-		for time.Now().Before(deadline) {
-			a.mu.Lock()
-			gone := a.child == nil
-			a.mu.Unlock()
-			if gone {
-				break
-			}
-			time.Sleep(100 * time.Millisecond)
-		}
-		a.mu.Lock()
-		if a.child != nil {
-			_ = a.child.Process.Kill()
-		}
-		a.mu.Unlock()
-	}
+	a.stopChild()
 	a.win.quit()
 	systray.Quit()
 }

@@ -168,7 +168,19 @@ func (o *nodeOps) CheckUpdate(ctx context.Context) (client.UpdateCheck, error) {
 	m := rel.m
 	current := cmp.Or(stagedVersion(o.locksFile, o.directory, o.getenv), version.Version)
 	c := client.UpdateCheck{Current: current, Latest: m.Version, Newer: update.Newer(m.Version, current)}
+	window, keeper, behind := o.trayBehind(current)
 	switch {
+	case !c.Newer && behind && m.Version == current && applyRefusal(o.directory, o.locksFile, o.getenv, current) == "":
+		// The Client is the latest and the app that shows it is not.
+		c.Current, c.Newer, c.CanApply = window, true, keeper == keeperSelf
+		switch keeper {
+		case keeperSelf:
+			c.How = i18n.Tc(ctx, "InCentru's window is still version %s. Update brings it to the version of the rest and restarts InCentru.", window)
+		case keeperPackage:
+			c.How = i18n.Tc(ctx, "InCentru's window is still version %s. It came with a package: get the new package from %s.", window, downloadPage)
+		default:
+			c.How = i18n.Tc(ctx, "InCentru's window is still version %s. Get the new version from %s.", window, downloadPage)
+		}
 	case !c.Newer:
 		c.How = i18n.Tc(ctx, "This is the latest version.")
 	case enrolled(o.directory):
@@ -213,7 +225,7 @@ func (o *nodeOps) ApplyUpdate(reqCtx context.Context) (client.UpdateResult, erro
 		return client.UpdateResult{}, err
 	}
 	if v == "" {
-		return client.UpdateResult{Version: version.Version}, nil
+		return o.applyToTray(ctx, rel)
 	}
 	if runtime.GOOS == "windows" {
 		if err := swapInstalled(o.directory, v, o.getenv); err != nil {
@@ -234,6 +246,30 @@ func (o *nodeOps) ApplyUpdate(reqCtx context.Context) (client.UpdateResult, erro
 		r.Restarting = true
 	} else {
 		r.Note = i18n.Tc(reqCtx, "InCentru uses the new version the next time it starts.") + " " + r.Note
+	}
+	return r, nil
+}
+
+// applyToTray brings the app that runs this Client to the Client's version, when that is the latest
+// release and the app is older.
+func (o *nodeOps) applyToTray(ctx context.Context, rel *latest) (client.UpdateResult, error) {
+	current := cmp.Or(stagedVersion(o.locksFile, o.directory, o.getenv), version.Version)
+	r := client.UpdateResult{Version: current}
+	if _, _, behind := o.trayBehind(current); !behind || rel.m.Version != current ||
+		applyRefusal(o.directory, o.locksFile, o.getenv, current) != "" {
+		return r, nil
+	}
+	done, err := updateTray(ctx, rel, current, o.directory, o.getenv, o.log)
+	if err != nil {
+		return client.UpdateResult{}, client.Problemf(http.StatusBadGateway, "InCentru's window keeps its version: %v", err)
+	}
+	if !done {
+		return client.UpdateResult{}, client.Problemf(http.StatusConflict, "This release has no window for this computer.")
+	}
+	if o.trayUpdated != nil && o.restart != nil {
+		o.trayUpdated.Store(true)
+		time.AfterFunc(500*time.Millisecond, o.restart)
+		r.Restarting = true
 	}
 	return r, nil
 }

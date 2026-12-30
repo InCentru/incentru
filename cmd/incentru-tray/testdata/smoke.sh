@@ -4,7 +4,7 @@
 #
 # smoke.sh starts the incentru app from <dir> (incentru and incentru-tray side by side) with a
 # fresh state folder, opens pages from a second start and a link, saves a screenshot of each
-# in <out>, and quits the app. It fails when a step does not work.
+# in <out>, and quits the app. Then it starts the app's program alone. It fails when a step does not work.
 #   smoke.sh <dir> <out> <screenshot command>
 set -eu
 dir=$1 out=$2 shot=$3
@@ -36,3 +36,16 @@ if kill -0 "$app" 2>/dev/null; then
   exit 1
 fi
 cat "$INCENTRU_STATE_DIR/tray.log" 2>/dev/null || true
+
+# Without incentru beside it, and none installed, the app says so and records nothing.
+lone=$(mktemp -d)
+mkdir "$lone/home"
+cp "$dir/incentru-tray" "$lone/incentru-tray"
+HOME=$lone/home INCENTRU_STATE_DIR=$lone/state "$lone/incentru-tray" &
+app=$!
+sleep 6
+$shot "$out/alone.png" || echo "no screenshot of alone.png"
+kill -0 "$app"
+test ! -e "$lone/state"
+test ! -e "$lone/home/.local/share/applications"
+kill "$app"

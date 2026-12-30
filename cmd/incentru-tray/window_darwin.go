@@ -43,6 +43,13 @@ func (a *app) main(first request) {
 	}, nil)
 }
 
+// runAlone runs show, which shows a window or ends the process, with nothing in the menu bar.
+func (a *app) runAlone(show func()) {
+	the = a
+	a.win = cocoaWindow{a: a}
+	systray.Run(func() { go show() }, nil)
+}
+
 // events holds what macOS asks of the app before it is ready, such as the link it was opened
 // with, which comes as an Apple event rather than as an argument.
 var events = &early{}

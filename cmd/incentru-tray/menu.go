@@ -5,7 +5,10 @@
 
 package main
 
-import "github.com/InCentru/incentru/internal/client"
+import (
+	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/i18n"
+)
 
 // The menu has fixed places, filled from what the Client says: a menu cannot be rebuilt
 // cleanly on every system, but each place can be shown, hidden and given new text.
@@ -38,7 +41,7 @@ type item struct {
 	approve string // the change a click approves
 }
 
-// english are the menu's texts until the Client answers in the owner's language.
+// english are the menu's texts in English, for label to translate until the Client answers.
 var english = map[string]string{
 	"open": "Open incentru", "pause": "Pause AI access", "quit": "Quit incentru", "approve": "Approve",
 	"details": "See details", "nothing": "Nothing needs you right now.", "starting": "incentru is starting…",
@@ -59,14 +62,14 @@ var english = map[string]string{
 	"paste": "Paste", "select_all": "Select all", "window": "Window", "close": "Close window",
 }
 
-// label is the text key in st, or its English while the Client has not answered.
+// label is the text key in st, or in the computer's language while the Client has not answered.
 func label(st *client.AppState, key string) string {
 	if st != nil {
 		if v := st.Labels[key]; v != "" {
 			return v
 		}
 	}
-	return english[key]
+	return i18n.T(i18n.System(), english[key])
 }
 
 // menuItems is the menu for the Client's last answer st; nil while it has not answered.

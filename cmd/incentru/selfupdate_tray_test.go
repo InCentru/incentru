@@ -16,9 +16,13 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
+	"sync/atomic"
 	"testing"
 
+	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/update"
+	"github.com/InCentru/incentru/internal/version"
 )
 
 // trayRelease serves the app builds of a release of version v for this platform, signed with a
@@ -205,6 +209,177 @@ func TestUpdateTrayInABundle(t *testing.T) {
 		getenv, _ := installedApp(t, filepath.Join(t.TempDir(), "InCentru.app", "Contents", "MacOS"))
 		if done, err := updateTray(ctx, rel, "999.0.0", t.TempDir(), getenv, quietLog()); err != nil || done {
 			t.Fatalf("updated %v, %v", done, err)
+		}
+	})
+}
+
+// fakeTray makes the app beside incentru answer v as its version, and counts how often the app
+// that runs is asked to make way.
+func fakeTray(t *testing.T, v string) *int {
+	t.Helper()
+	oldVersion, oldRenew := trayVersion, renewTray
+	t.Cleanup(func() { trayVersion, renewTray = oldVersion, oldRenew })
+	renewed := 0
+	trayVersion = func(context.Context, string) string { return v }
+	renewTray = func(string) error { renewed++; return nil }
+	return &renewed
+}
+
+func TestUpdateCommandBringsTheApp(t *testing.T) {
+	if runtime.GOOS != "linux" || forRoot() {
+		t.Skip("a person's own incentru on Linux")
+	}
+	ctx := context.Background()
+	build := []byte("the new app")
+	for name, c := range map[string]struct {
+		have     string // the version the installed app says
+		release  string // the version of the release's app builds
+		body     []byte
+		packaged bool
+		replaced bool
+		says     string
+		fails    bool
+	}{
+		"older":             {have: "1.0.0", release: "999.0.0", body: build, replaced: true, says: "now version 999.0.0 too"},
+		"says no version":   {release: "999.0.0", body: build, replaced: true, says: "now version 999.0.0 too"},
+		"the same":          {have: "999.0.0", release: "999.0.0", body: build},
+		"from a package":    {have: "1.0.0", release: "999.0.0", body: build, packaged: true, says: "update the package"},
+		"damaged download":  {have: "1.0.0", release: "999.0.0", body: []byte("something else"), fails: true},
+		"no build for this": {have: "1.0.0", release: "999.0.1", body: build},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rel := trayRelease(t, c.release, build, c.body)
+			rel.m = &update.Manifest{Version: "999.0.0"}
+			getenv, tray := installedApp(t, "")
+			plain := func(k string) string {
+				if k == trayEnv {
+					return "" // typed in a terminal
+				}
+				return getenv(k)
+			}
+			if c.packaged {
+				old := packageBin
+				t.Cleanup(func() { packageBin = old })
+				packageBin = filepath.Dir(tray)
+			}
+			renewed := fakeTray(t, c.have)
+			var out strings.Builder
+			err := bringTray(ctx, rel, "999.0.0", t.TempDir(), plain, &out)
+			if (err != nil) != c.fails {
+				t.Fatalf("error %v", err)
+			}
+			b, _ := os.ReadFile(tray)
+			if replaced := string(b) == string(build); replaced != c.replaced || (*renewed == 1) != c.replaced {
+				t.Fatalf("the app is %q, asked to make way %d times", b, *renewed)
+			}
+			if !strings.Contains(out.String(), c.says) || (c.says == "") != (out.String() == "") {
+				t.Fatalf("it said %q", out.String())
+			}
+		})
+	}
+}
+
+func TestAskTrayVersion(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a shell script stands in for the app")
+	}
+	tray := filepath.Join(t.TempDir(), "incentru-tray")
+	for text, want := range map[string]string{
+		"echo 'incentru 1.2.3 linux/amd64'":                "1.2.3",
+		"echo 'flag provided but not defined' >&2; exit 2": "",
+		"echo 'something else'":                            "",
+	} {
+		if err := os.WriteFile(tray, []byte("#!/bin/sh\n"+text+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if got := askTrayVersion(context.Background(), tray); got != want {
+			t.Errorf("%s: %q", text, got)
+		}
+	}
+}
+
+func TestAnOlderAppIsOfferedTheUpdate(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("incentru runs its staged release on Linux")
+	}
+	ctx := context.Background()
+	oldVersion := version.Version
+	t.Cleanup(func() { version.Version = oldVersion })
+	version.Version = "999.0.0" // the Client is the latest release
+	build := []byte("the new app")
+	setUp := func(t *testing.T, app string) (*nodeOps, string) {
+		main := releaseServer(t, []byte("x"), []byte("x"))
+		mainKeys := updateKeys()
+		rel := trayRelease(t, "999.0.0", build, build)
+		trayKeys := updateKeys()
+		updateKeys = func() map[string]ed25519.PublicKey {
+			both := map[string]ed25519.PublicKey{}
+			for _, keys := range []map[string]ed25519.PublicKey{mainKeys, trayKeys} {
+				for id, k := range keys {
+					both[id] = k
+				}
+			}
+			return both
+		}
+		// One address serves both manifests, as a release does.
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			for _, base := range []string{main, rel.base} {
+				if b, err := fetchSmall(ctx, base+r.URL.Path); err == nil {
+					w.Write(b)
+					return
+				}
+			}
+			http.NotFound(w, r)
+		}))
+		t.Cleanup(srv.Close)
+		getenv, tray := installedApp(t, "")
+		ops := testOps(t, map[string]string{"INCENTRU_DOWNLOAD_URL": srv.URL, trayEnv: "1", update.BaseEnv: getenv(update.BaseEnv)})
+		if err := os.MkdirAll(ops.directory, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := client.WriteDesktop(ops.directory, client.Desktop{Tray: tray, Version: app}); err != nil {
+			t.Fatal(err)
+		}
+		return ops, tray
+	}
+
+	t.Run("older", func(t *testing.T) {
+		ops, tray := setUp(t, "1.0.0")
+		c, err := ops.CheckUpdate(ctx)
+		if err != nil || !c.Newer || !c.CanApply || c.Current != "1.0.0" || !strings.Contains(c.How, "still version 1.0.0") {
+			t.Fatalf("check: %+v %v", c, err)
+		}
+		var updated atomic.Bool
+		restarted := make(chan struct{})
+		ops.trayUpdated, ops.restart = &updated, func() { close(restarted) }
+		r, err := ops.ApplyUpdate(ctx)
+		if err != nil || !r.Restarting || r.Version != "999.0.0" || !updated.Load() {
+			t.Fatalf("apply: %+v %v", r, err)
+		}
+		<-restarted
+		if b, _ := os.ReadFile(tray); string(b) != string(build) {
+			t.Fatalf("the app is %q", b)
+		}
+	})
+	t.Run("the same", func(t *testing.T) {
+		ops, tray := setUp(t, "999.0.0")
+		if c, err := ops.CheckUpdate(ctx); err != nil || c.Newer {
+			t.Fatalf("check: %+v %v", c, err)
+		}
+		if r, err := ops.ApplyUpdate(ctx); err != nil || r.Restarting {
+			t.Fatalf("apply: %+v %v", r, err)
+		}
+		if b, _ := os.ReadFile(tray); string(b) != "old" {
+			t.Fatalf("the app is %q", b)
+		}
+	})
+	t.Run("from a package", func(t *testing.T) {
+		ops, tray := setUp(t, "1.0.0")
+		old := packageBin
+		t.Cleanup(func() { packageBin = old })
+		packageBin = filepath.Dir(tray)
+		if c, err := ops.CheckUpdate(ctx); err != nil || !c.Newer || c.CanApply || !strings.Contains(c.How, "package") {
+			t.Fatalf("check: %+v %v", c, err)
 		}
 	})
 }
