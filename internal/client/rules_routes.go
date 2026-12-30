@@ -155,7 +155,7 @@ var routeNeeds = map[string]string{
 	"GET /api/local-model": forManager, "PUT /api/local-model": forManager, "GET /api/local-model/setup": forManager,
 	"POST /api/local-model/setup": forManager, "DELETE /api/local-model/setup": forManager,
 	"POST /api/join": forManager, "POST /api/leave": forManager, "POST /api/recover": forManager, "POST /api/trust": forManager,
-	"POST /api/preflight": forManager, "GET /api/node": forManager, "PUT /api/node": forManager,
+	"POST /api/preflight": forManager, "GET /api/node": forManager, "PUT /api/node": forManager, "PUT /api/node/systems": forManager,
 	"GET /api/demo": forManager, "POST /api/demo/start": forManager, "POST /api/demo/stop": forManager, "DELETE /api/demo": forManager,
 	"GET /api/machine": forManager, "POST /api/machine/check-update": forManager, "PUT /api/machine/update-check": forManager,
 	"POST /api/machine/update": forManager, "PUT /api/settings/history": forManager, "PUT /api/pause": forManager,

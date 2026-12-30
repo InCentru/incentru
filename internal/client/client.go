@@ -97,7 +97,7 @@ type Ops interface {
 	// CancelLocalModelSetup stops the setup that is running.
 	CancelLocalModelSetup(ctx context.Context) (LocalModelSetupView, error)
 	MCPConfig(ctx context.Context) (MCPConfig, error)
-	Join(ctx context.Context, setupKey, name string) (JoinResult, error)
+	Join(ctx context.Context, setupKey, name string, tellSystems bool) (JoinResult, error)
 	// Recover hands the recovery kit to the running node, which restores the org key from it,
 	// and returns the key id. The kit is never stored; the caller wipes it.
 	Recover(ctx context.Context, kit []byte) (string, error)
@@ -205,6 +205,8 @@ type Ops interface {
 	Node(ctx context.Context) (NodeView, error)
 	// SetNode runs `incentru up` in the background for this user, at every sign-in, or stops it.
 	SetNode(ctx context.Context, on bool) (NodeView, error)
+	// SetNodeSystems chooses whether to tell this organisation about local systems.
+	SetNodeSystems(ctx context.Context, on bool) (NodeView, error)
 	// Leave takes this machine out of its organisation: it stops the user's node and deletes
 	// what joining wrote, keeping the local connections and settings. confirm is the node's name.
 	Leave(ctx context.Context, confirm string) (Overview, error)
@@ -436,11 +438,12 @@ type PreflightReport struct {
 // NodeView is the node that runs in the background for this user. Problem says why it cannot be
 // switched from the Client, and Command what to run instead.
 type NodeView struct {
-	On      bool   `json:"on"`
-	Running bool   `json:"running"`
-	Status  string `json:"status"`
-	Problem string `json:"problem,omitempty"`
-	Command string `json:"command,omitempty"`
+	SystemsTold bool   `json:"systems_told"`
+	On          bool   `json:"on"`
+	Running     bool   `json:"running"`
+	Status      string `json:"status"`
+	Problem     string `json:"problem,omitempty"`
+	Command     string `json:"command,omitempty"`
 }
 
 // LocksView is every lock: what is in force and who set it. Mine are the user's own locks.

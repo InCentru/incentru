@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Enrolled servers start sending local system names to their organisation on update.** To stop, run
+  `sudo incentru settings organisation-systems off` on the server (in a container, without `sudo`). The list includes integration
+  versions, actions and field names, and paired app names and key fingerprints, so administrators can write
+  [rules](docs/rules.md#systems-this-machine-holds). On a personal computer sharing is off until you turn it on.
 - **Try a task beside the script it replaces.** `incentru tasks beside` shows whether the two do the same, before the task takes
   over. It only reads. In the app it is **Try it beside the script**, on the page of a task that was made from a script.
   - Give it the file the script wrote, or let it look before and after the script runs.

@@ -163,7 +163,7 @@ func TestClientJoinRefusesAnEnrolledNode(t *testing.T) {
 	if err := store.Save(state); err != nil {
 		t.Fatal(err)
 	}
-	_, err = ops.Join(context.Background(), "a-setup-key", "")
+	_, err = ops.Join(context.Background(), "a-setup-key", "", false)
 	wantProblem(t, err, http.StatusConflict)
 	if v, err := ops.Overview(context.Background()); err != nil || !v.Enrolled {
 		t.Fatalf("overview: %+v %v", v, err)
