@@ -9,9 +9,8 @@
   import { groupTitle, groupWords } from "../places/beside";
   import Button from "./Button.svelte";
   import ErrorBox from "./ErrorBox.svelte";
-  import Seg from "./Seg.svelte";
 
-  /** Differences that look alike: what they have in common, both values of each, and what the person makes of them. */
+  /** Differences that look alike, as one line of the table of differences, with all of them a press away. */
   let { of, group, busy = false, onchoose }: {
     of: Pick<Beside, "id" | "kind">;
     group: BesideGroup;
@@ -22,12 +21,15 @@
   let more = $state.raw<BesideRow[]>([]);
   let error = $state("");
   let asking = $state(false);
+  let open = $state(false);
   const rows = $derived([...group.first, ...more]);
   const left = $derived(group.count - rows.length);
   const change = $derived(of.kind === "change");
   const title = $derived(groupTitle(group));
+  const example = $derived(group.first[0]);
   /** A row that only one of the two files has is named, without values. */
   const named = $derived(!change && group.state !== "different" && group.state !== "unseen" && rows.every((r) => !r.script && !r.task));
+  const pick = (v: "fine" | "fix") => onchoose(v === group.choice ? "" : v);
 
   async function next() {
     asking = true;
@@ -43,23 +45,29 @@
   }
 </script>
 
-{#snippet value(v: string | undefined)}{#if v}<span class="value">{v}</span>{:else}<span class="quiet">{t("nothing")}</span>{/if}{/snippet}
+{#snippet value(v: string | undefined)}{#if v}<span class="value mono">{v}</span>{:else}<span class="quiet">{t("nothing")}</span>{/if}{/snippet}
 
-<section class={["group", { fine: group.choice === "fine" }]} aria-label={title || groupWords(group, of.kind)}>
-  <div class="head">
-    <div>
-      {#if title}<h3>{title}</h3>{/if}
-      <p class={title ? "quiet" : "lone"}>{groupWords(group, of.kind)} · {group.count}</p>
-    </div>
-    {#if group.state !== "unseen"}
-      <Seg label={t("What to do about these differences")} value={group.choice || ""}
-        options={[{ value: "fine", label: t("That's fine"), disabled: busy }, { value: "fix", label: t("Should be like the script"), disabled: busy }]}
-        onpick={(v) => onchoose(v === group.choice ? "" : v)} />
-    {/if}
-  </div>
-  {#if group.say}<p class="say">{group.say}</p>{/if}
-  {#if rows.length}
-    <div class="scroll">
+<tbody class={{ fine: group.choice === "fine" }}>
+  <tr class="main">
+    <td data-label={t("What differs")}>
+      <strong>{title || groupWords(group, of.kind)}</strong>
+      <span class="sub">{title ? groupWords(group, of.kind) + " · " : ""}{group.count}</span>
+      {#if group.say}<span class="quiet">{group.say}</span>{/if}
+      <button class="all" aria-expanded={open} onclick={() => (open = !open)}>{open ? t("Hide the list") : t("Show which ones")}</button>
+    </td>
+    <td data-label={t("The script")}>{#if group.state === "unseen"}<span class="quiet">{t("incentru can't see it")}</span>{:else if named}<span class="value">{example?.key}</span>{:else}{@render value(example?.script)}{/if}</td>
+    <td data-label={t("The task")}>{#if named}<span class="quiet">{t("nothing")}</span>{:else}{@render value(group.state === "unseen" ? example?.task || example?.what : example?.task)}{/if}</td>
+    <td class="pick">
+      {#if group.state !== "unseen"}
+        <span class="buttons" role="group" aria-label={t("What to do about these differences")}>
+          <button class={{ on: group.choice === "fix" }} aria-pressed={group.choice === "fix"} disabled={busy} onclick={() => pick("fix")}>{t("Like the script")}</button>
+          <button class={{ on: group.choice === "fine" }} aria-pressed={group.choice === "fine"} disabled={busy} onclick={() => pick("fine")}>{t("That's fine")}</button>
+        </span>
+      {/if}
+    </td>
+  </tr>
+  {#if open}
+    <tr class="open"><td colspan="4" class="rows">
       <table class="t small stack">
         <thead><tr>
           <th scope="col">{t("Name")}</th>
@@ -83,16 +91,32 @@
           {/each}
         </tbody>
       </table>
-    </div>
+      {#if error}<ErrorBox text={error} />{/if}
+      {#if left > 0}<Button kind="quiet" disabled={asking} onclick={next}>{tn(left, "Show {n} more", "Show {n} more")}</Button>{/if}
+    </td></tr>
   {/if}
-  {#if error}<ErrorBox text={error} />{/if}
-  {#if left > 0}<div class="buttons"><Button kind="quiet" disabled={asking} onclick={next}>{tn(left, "Show {n} more", "Show {n} more")}</Button></div>{/if}
-</section>
+</tbody>
 
 <style>
-  .group{display:flex;flex-direction:column;gap:8px;padding-top:14px;border-top:1px solid var(--ln)}
-  .head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 16px}
-  .lone{font-weight:500}
+  .main td:first-child{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border-bottom:1px solid var(--ln);height:auto;padding-block:11px}
+  strong{font-weight:500}
   .value{overflow-wrap:anywhere;white-space:pre-wrap}
-  .fine table{color:var(--t2)}
+  .all{padding:0;border:0;background:none;color:var(--t2);font:inherit;font-size:var(--f-2);cursor:pointer}
+  .all:hover{color:var(--t1);text-decoration:underline}
+  .pick{text-align:right}
+  .pick .buttons{justify-content:flex-end}
+  .pick button{height:var(--ctl-s);padding:0 9px;border:0;border-radius:var(--r-s);background:var(--btn);color:inherit;font:inherit;font-weight:500;cursor:pointer;white-space:nowrap}
+  .pick button:hover{background:var(--btnh)}
+  .pick button.on{background:var(--sel);color:var(--acl)}
+  .rows{padding:4px 0 10px}
+  .fine .value{color:var(--t2)}
+  @media (pointer:coarse){.all{min-height:44px}}
+  @media (max-width:640px){
+    tbody,.open,.open > .rows{display:block;height:auto}
+    .main,.main td:first-child{display:flex;flex-direction:column}
+    .main td{display:block;border:0;height:auto;padding:3px 0}
+    .main td[data-label]:not(:first-child)::before{content:attr(data-label) ": ";color:var(--t3)}
+    .pick{text-align:left}
+    .pick .buttons{justify-content:flex-start}
+  }
 </style>
