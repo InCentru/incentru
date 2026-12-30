@@ -17,6 +17,7 @@ const PATHS = {
   back: "M15 5l-7 7 7 7",
   chevron: "M9 5l7 7-7 7",
   start: "M5 12h14M13 6l6 6-6 6",
+  plus: "M12 5v14M5 12h14",
   company: "M4 20V6l8-3v17M12 9h8v11M3 20h18M8 8v0M8 12v0M8 16v0M16 13v0M16 17v0",
   copy: "M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1",
   file: "M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h4",

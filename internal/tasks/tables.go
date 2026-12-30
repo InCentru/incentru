@@ -138,14 +138,14 @@ func (b *ownBuild) table(ctx context.Context, t contract.OwnTable) (TableDef, *i
 		if t.From == nil {
 			y.Given = c.Key + " " + c.Label
 		}
-		y.Label, y.Number = i18n.V(c.Label), c.Kind() == "number"
+		y.Label, y.Number, y.YesNo = i18n.V(c.Label), c.Kind() == "number", c.Kind() == "yes_no"
 		if c.Kind() == contract.ColumnList {
 			// Each value of the column comes from the same place.
 			of := y
 			for of.Items != nil {
 				of = *of.Items
 			}
-			of.Label, of.Number, of.Fact, of.Fields = y.Label, false, nil, nil
+			of.Label, of.Number, of.YesNo, of.Fact, of.Fields = y.Label, false, false, nil, nil
 			y = Shape{Conn: of.Conn, Path: of.Path, Label: y.Label, Items: &of}
 		}
 		if x.Fact != nil {

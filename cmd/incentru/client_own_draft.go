@@ -207,7 +207,7 @@ func (v draftView) shape(s *tasks.Shape, deep int) *client.OwnTaskShape {
 				walk(s.Fields[k], strings.TrimPrefix(path+"."+k, "."), in, deep+1)
 			}
 		case path != "":
-			out.Fields = append(out.Fields, client.OwnTaskField{Path: path, Label: v.label(s.Label), In: in, Number: s.Number, Hidden: !s.Clear(v.visible)})
+			out.Fields = append(out.Fields, client.OwnTaskField{Path: path, Label: v.label(s.Label), In: in, Number: s.Number, YesNo: s.YesNo, Hidden: !s.Clear(v.visible)})
 		}
 	}
 	if s.Items != nil {

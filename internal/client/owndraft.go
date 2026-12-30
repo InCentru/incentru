@@ -72,6 +72,7 @@ type OwnTaskField struct {
 	Label  string `json:"label"`
 	In     string `json:"in,omitempty"`
 	Number bool   `json:"number,omitempty"`
+	YesNo  bool   `json:"yes_no,omitempty"`
 	// Hidden says AI tools do not get it as it is.
 	Hidden bool `json:"hidden,omitempty"`
 }

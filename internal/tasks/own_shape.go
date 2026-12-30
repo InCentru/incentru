@@ -28,6 +28,7 @@ type Shape struct {
 	Items  *Shape
 	Open   bool
 	Number bool
+	YesNo  bool
 	// Fact is set when the value is a fact, which can be not known.
 	Fact *Fact
 	// Mine says incentru made the value: it says nothing a system holds.
@@ -65,6 +66,7 @@ func shapeOf(c Conn, p map[string]any, path string) *Shape {
 	more, said := p["additionalProperties"]
 	s.Open = len(props) == 0 && (hasType(p, "object") || p["type"] == nil) || said && more != false
 	s.Number = hasType(p, "integer") || hasType(p, "number")
+	s.YesNo = hasType(p, "boolean")
 	for k, v := range props {
 		child, _ := v.(map[string]any)
 		if s.Fields == nil {
