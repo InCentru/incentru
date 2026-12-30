@@ -84,7 +84,10 @@ func Detect(s string) string {
 // HasEmail says there is an email address anywhere in s.
 func HasEmail(s string) bool { return emailRE.MatchString(s) }
 
-const periodRE = `(?:(?:\d{1,2}[-./]){0,2}(?:19|20)\d{2}|(?:19|20)\d{2}(?:[-./]\d{1,2}){1,2}|\d{1,2}/\d{2})`
+// periodRE is a year, a month or a day. A day and its month may stand without the year when a dot is
+// between them, as in 01.01-07.01.2024.
+const periodRE = `(?:(?:\d{1,2}[-./]){0,2}(?:19|20)\d{2}|(?:19|20)\d{2}(?:[-./]\d{1,2}){1,2}|\d{1,2}/\d{2}|` +
+	`(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])(?:\.\d{2})?)`
 
 // IsValue reports whether name, which stands where a name of a field should, is itself a value: a
 // secret, a bank account or national identity number, a text with an email address in it, or a
