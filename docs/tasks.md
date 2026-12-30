@@ -472,7 +472,8 @@ This one reads a spreadsheet of groups, makes those that are missing and sets th
   a known fact leaves out stops nothing.
   In a task an AI tool runs, a value it sees only as a placeholder never matches one it can read. When that could be why a
   thing was not found, a task that changes something stops, and one that only reads gives a warning. Run it yourself to
-  match everything.
+  match everything. `unique`, `group` and `total` keep such values apart too, and `sort` puts the hidden ones last, in the
+  order they came, with a warning.
 - **`from` takes exactly one value**, unless it says `"take": "first"` or `"all"`. When a search finds two people, that
   thing can't be done, and neither of them is changed.
 
@@ -485,7 +486,9 @@ for a part itself, such as with `limit`, gives that part.
 
 **The check** goes through the whole list before anything changes, and says how many will be made, will change, are
 already so, or can't be done and why. Open a thing to see its changes, search the list, or save it as a spreadsheet.
-What can't be done is left out, and the others run. What you saw is what runs: a list that depends on a change made
+What can't be done is left out, and the others run. Two things that need exactly the same changes are done once. In a task
+an AI tool runs, a thing can't be done when it could be the same as another one but the AI tool sees a value in only one
+of them: run the task yourself to do them all. What you saw is what runs: a list that depends on a change made
 earlier in the same task is refused when the task is opened.
 
 **The run** goes thing by thing, and one that fails does not stop the others. When the first five fail, it pauses. You

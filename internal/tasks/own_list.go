@@ -325,12 +325,21 @@ func (s *System) workRows(sc scope, items rowSet, now time.Time, put func(rowOf)
 		s.NotKnown = k.out
 		return err
 	case contract.ListSort:
-		keys := make([]any, 0, items.Len())
+		// Where a hidden value falls would tell the AI tool what it is, so it counts as none.
+		s.warn = nil
+		keys, hides := make([]any, 0, items.Len()), false
 		if err := eachRow(items, func(_ int, x rowOf) error {
-			keys = append(keys, firstAt(x.real, l.By))
+			v := firstBoth(x.both, l.By)
+			if v.hides() {
+				v.real, hides = nil, true
+			}
+			keys = append(keys, v.real)
 			return nil
 		}); err != nil {
 			return err
+		}
+		if hides {
+			s.warn = append(s.warn, i18n.F("Some values of %s are hidden from the AI tool, so those things come last, in the order they came. Run the task yourself to sort all of them.", i18n.V(preview.Humanize(l.By))))
 		}
 		order, err := orderBy(keys, l.Down)
 		if err != nil {
@@ -345,7 +354,7 @@ func (s *System) workRows(sc scope, items rowSet, now time.Time, put func(rowOf)
 	case contract.ListUnique:
 		seen := map[[sha256.Size]byte]bool{}
 		return eachRow(items, func(_ int, x rowOf) error {
-			if k := sameKey(x.real, l.By); k != "" { // one without a value is the same as no other
+			if k := sameKey(x.both, l.By); k != "" { // one without a value is the same as no other
 				sum := sha256.Sum256([]byte(k))
 				if seen[sum] {
 					return nil
@@ -606,6 +615,16 @@ func firstAt(v any, path string) any {
 	return nil
 }
 
+// firstBoth is firstAt with the copy of the value that may be seen.
+func firstBoth(x both, path string) both {
+	for _, v := range bothAt(x, splitPath(path)) {
+		if !empty(v.real) {
+			return v
+		}
+	}
+	return both{}
+}
+
 // keepAt copies what stands at the path in from to the same place in to.
 func keepAt(to map[string]any, from any, path []string) {
 	m, ok := from.(map[string]any)
@@ -643,12 +662,21 @@ func keepAt(to map[string]any, from any, path []string) {
 }
 
 // sameKey is the same for two things with the same value of the field, or for two that are the
-// same when there is no field.
-func sameKey(v any, by string) string {
+// same when there is no field. A value the AI tool sees only as a placeholder is never the same as
+// one it can read. It is empty for a thing without a value.
+func sameKey(x both, by string) string {
 	if by != "" {
-		return foldKey(firstAt(v, by))
+		k := keyOf(firstBoth(x, by))
+		if k.text != "" && k.hidden {
+			return "hidden\x00" + k.text
+		}
+		return k.text
 	}
-	raw, _ := json.Marshal(v)
+	raw, _ := json.Marshal(x.real)
+	if x.hides() {
+		seen, _ := json.Marshal(x.seen)
+		return string(raw) + "\x00" + string(seen)
+	}
 	return string(raw)
 }
 
@@ -660,21 +688,29 @@ func foldKey(v any) string {
 	return strings.ToLower(strings.TrimSpace(plainText(v)))
 }
 
-// matchKey is a value as it is compared with those of another list. A value the AI tool sees only as
+// matchKey is a value as it is compared with others. A value the AI tool sees only as
 // a placeholder is never the same as one it can read: a match would tell it that a guess is right.
 type matchKey struct {
 	text   string // "" for no value
 	hidden bool
 }
 
-func keyOf(v both) matchKey { return matchKey{foldKey(v.real), v.hides()} }
+func keyOf(v both) matchKey {
+	k := matchKey{foldKey(v.real), v.hides()}
+	if k.hidden && !scalar(v.real) {
+		// Two objects are the same only when they hide the same places.
+		view, _ := json.Marshal(v.view())
+		k.text += "\x00" + string(view)
+	}
+	return k
+}
 
 // grouped makes a thing of each group of things with the same value of the field, in the order the
 // first of each comes.
 func grouped(items []both, l contract.OwnList) ([]both, error) {
-	at, members := map[string]int{}, [][]both{}
+	at, members := map[matchKey]int{}, [][]both{}
 	for _, x := range items {
-		k := foldKey(firstAt(x.real, l.By))
+		k := keyOf(firstBoth(x, l.By))
 		i, ok := at[k]
 		if !ok {
 			i = len(members)
@@ -685,13 +721,7 @@ func grouped(items []both, l contract.OwnList) ([]both, error) {
 	}
 	out := make([]both, len(members))
 	for i, list := range members {
-		var key both
-		for _, v := range bothAt(list[0], splitPath(l.By)) {
-			if !empty(v.real) {
-				key = v
-				break
-			}
-		}
+		key := firstBoth(list[0], l.By)
 		real, seen := map[string]any{}, map[string]any{}
 		if l.Do == contract.ListTotal {
 			var err error

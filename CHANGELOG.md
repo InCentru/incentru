@@ -45,6 +45,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   guess was right. A hidden value now matches only another hidden one. Rows that could belong together are set apart and nothing
   is removed because of them. A `lookup` that could miss something stops a task that makes changes, and otherwise gives a warning.
   When you run the task yourself, everything is matched as before.
+- **Lists and repeated steps no longer confirm a guess at a hidden name either.** In a task an AI tool runs, `unique`, `group`
+  and `total` keep a hidden value apart from one the tool can read, and `sort` puts the hidden ones last and says so. A step that
+  runs for each thing never says that a hidden one is the same as one the tool can read. When they could be the same, the one with
+  the hidden value is left for you. When you run the task yourself, nothing changes.
 - **An AI tool sees the warnings of a list step** in the answer to a job it wrote.
 - **A `lookup` no longer takes things for missing when a fact about them is not known.** A `filter` leaves out an account when, for
   example, the directory doesn't say if it is turned off. A `lookup` in that list could then miss it, and a later step could remove it.
