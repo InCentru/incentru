@@ -10,6 +10,7 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   and stay on your computer for a year. "Keep the real details of AI sessions for" now sets only how long the details are kept;
   **In detail** shows them. The activity log and its export name the session of each entry. See
   [Session records](docs/client.md#session-records).
+- **A result with tables under it no longer says "Nothing found."** above them, such as the people a directory search found.
 - **A block inside a block can go through a list made from a table.** Each thing of the outer block failed its check with "The task
   changed since it was planned."
 - **An organisation can collect the records of AI sessions, and the people it covers always see it.** It is off until an administrator
