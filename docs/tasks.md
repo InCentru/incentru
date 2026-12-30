@@ -68,7 +68,7 @@ Choose what the script does:
 - **It changes something**: give the task what the script gets, press **Before**, run the script, then press **After**.
 - **It writes a file**: choose that file or paste its rows, and say which column says which row is which.
 
-Then say of each group of differences **That's fine** or **Should be like the script**. **Copy for your AI tool** gives you
+Then say of each group of differences **That's fine** or **Like the script**. **Copy for your AI tool** gives you
 the text that asks your AI tool to correct the task, and **Save over** puts the task it writes in the place of the one you
 have. Once the two agree, **Let the task take over** turns on the routine that runs the task, or opens a new one. A task that
 needs rows each time has no routine: you run it yourself. Turn the script off where it runs, so that the two don't both make
