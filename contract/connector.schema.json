@@ -51,7 +51,9 @@
         21,
         22,
         23,
-        24
+        24,
+        25,
+        26
       ]
     },
     "host": {
@@ -2250,12 +2252,42 @@
         "fix": {
           "type": "string",
           "description": "A task of the module, or a recipe, that deals with what was found."
+        },
+        "quiet": {
+          "$ref": "#/$defs/WatchQuiet"
         }
       },
       "required": [
         "key",
         "title",
         "says"
+      ],
+      "additionalProperties": false
+    },
+    "WatchQuiet": {
+      "type": "object",
+      "description": "What a person reads when they run the watch and it finds nothing. Language 26.",
+      "properties": {
+        "count": {
+          "type": "string",
+          "description": "A CEL whole number over out: how many things the watch looked at. Needed with read, and not allowed with index, where the records of its kind are counted."
+        },
+        "one": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "The sentence when it looked at one thing."
+        },
+        "many": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "The sentence when it looked at several; {count} and {system} are filled in."
+        }
+      },
+      "required": [
+        "one",
+        "many"
       ],
       "additionalProperties": false
     },

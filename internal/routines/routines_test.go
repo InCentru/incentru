@@ -570,6 +570,14 @@ func TestANewAdminIsCountedOnceWhenTheSystemHasItsOwnWatch(t *testing.T) {
 	people := `{"kind":"person","label":"People","action":"list_orders","rows":"out.people","fields":{"id":"row.id","title":"row.name"}},`
 	module := strings.Replace(shopModule, `"index":{"kinds":[`, `"index":{"kinds":[`+people, 1)
 	w := newWorldWith(t, time.Now(), strings.Replace(module, `"watches":[`, `"watches":[`+own, 1))
+	// The other system lists people and relies on the built-in watch.
+	other := newWorldWith(t, time.Now(), module)
+	conns, _ := w.tasks.Conns(t.Context())
+	second, _ := other.tasks.Conns(t.Context())
+	second[0].ID, second[0].Name = "c2", "Second shop"
+	w.e.cfg.Tasks = tasks.New(tasks.Config{Conns: func() ([]tasks.Conn, error) {
+		return append(conns, second...), nil
+	}})
 	ws := w.e.resolve(t.Context(), []string{"new_admin"})
 	for conn, want := range map[string]string{"c1": "c1:new_admin", "c2": NewAdmins} {
 		ev := index.Event{Conn: conn, Kind: index.AdminGiven, Item: index.EventItem{Kind: index.KindPerson, ID: "7"}}

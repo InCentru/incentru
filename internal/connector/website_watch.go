@@ -186,7 +186,9 @@ func (w Website) watchDown(ctx context.Context, ss []site) (map[string]any, erro
 			says = append(says, sts[i].Says[0])
 		}
 	}
-	return watchResult(items, says, "Every website answers"), nil
+	out := watchResult(items, says, "Every website answers")
+	out["checked"] = len(ss)
+	return out, nil
 }
 
 // reached says the answer, or the way there was none, shows that the network works: the site
@@ -234,7 +236,9 @@ func (w Website) watchExpiring(ctx context.Context, in map[string]any, ss []site
 			says = append(says, d.Says...)
 		}
 	}
-	return watchResult(items, says, fmt.Sprintf("No certificate or domain runs out in the next %d days", days))
+	out := watchResult(items, says, fmt.Sprintf("No certificate or domain runs out in the next %d days", days))
+	out["checked"] = len(ss)
+	return out
 }
 
 func (w Website) watchDNSChanged(ctx context.Context, ss []site) (map[string]any, error) {

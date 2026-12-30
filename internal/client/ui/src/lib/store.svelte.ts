@@ -13,7 +13,7 @@ import { need, partOf } from "./parts.svelte";
 import { parse, SCREENS, type Route } from "./router";
 import { phone } from "./session";
 import { approvalsOnly, choose, mayOpen, rights, viewing, whoseRights, type Chosen, type PairedServer } from "./target.svelte";
-import type { AccessRow, FindGroup, FindResult, Me, Overview } from "./types";
+import type { AccessRow, FindGroup, FindResult, Me, Overview, TaskShown } from "./types";
 import { holds } from "./unsaved";
 
 /** Side is what the pane beside a page shows. title and line are what is known of it already. */
@@ -31,6 +31,7 @@ export interface Check {
   busy: boolean;
   bad?: boolean;
   says: string[];
+  results?: TaskShown[];
 }
 
 export const app = $state({
