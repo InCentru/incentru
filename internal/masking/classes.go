@@ -262,6 +262,16 @@ func (s Settings) structure(field, conn string, class Class) bool {
 	return e == "" || e == Real
 }
 
+// saidPersonal reports whether the owner, the connector or the system's schema says field holds a
+// person's detail. A field that nothing classes counts as personal too, but may hold anything.
+func (s Settings) saidPersonal(field, conn string) bool {
+	switch c := s.Class(field, conn); c.Source {
+	case SourceYou, SourceConnector, SourceSchema:
+		return c.Class == Personal
+	}
+	return false
+}
+
 // NewFieldWhy is the reason given for a field first seen after the connection's first inventory
 // that nothing else classes.
 var NewFieldWhy = i18n.T(i18n.English, "new since the first inventory: hidden until you review it")

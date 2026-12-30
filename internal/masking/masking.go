@@ -194,8 +194,17 @@ func kindOf(field string) string {
 const anyKind = "value"
 
 // someoneRE matches fields whose value names a person though its placeholder doesn't say so, such
-// as the surname in a directory's sn.
-var someoneRE = regexp.MustCompile(`(?i)^sn$|family|given|nick|initials|person|people|member|employee|manager|supervisor|owner|author|creator|assign|request|contact|customer|client|(^|[a-z_])by$`)
+// as the surname in a directory's sn. aboutRE matches those that say something about the person
+// instead, such as employeeType.
+var (
+	someoneRE = regexp.MustCompile(`(?i)^(sn|cn|gecos|from|to|cc|bcc)$|family|given|nick|initials|person|people|member|employee|manager|supervisor|boss|reports_?to|owner|author|creator|assign|request|contact|customer|client|recipient|sender|approver|reviewer|attendee|participant|(^|[a-z_])by$`)
+	aboutRE   = regexp.MustCompile(`(?i)(type|state|status|kind|role|level|tier|class)$`)
+)
+
+// namesSomeone says a value of field names a person.
+func namesSomeone(field string) bool {
+	return someoneRE.MatchString(field) && !aboutRE.MatchString(field)
+}
 
 // Exception decides for one field instead of the level. Conn "" applies it on every connection.
 type Exception struct {
@@ -524,8 +533,8 @@ type Table struct {
 	// people holds the values that stand for a person (names, emails, phone numbers, ids), sorted.
 	people []string
 	// named marks "[value 1]" placeholders whose value was also met as something else, such as a
-	// login, or in a field that names a person, and those of a table read from JSON, which does not
-	// say. See wholeWord.
+	// login, in a field that names a person or as a likely name in a text, and those of a table
+	// read from JSON, which does not say. See wholeWord.
 	named map[string]bool
 }
 
@@ -637,7 +646,7 @@ func (t *Table) From(token string) []string { return slices.Clone(t.from[token])
 // token is Token that also records conn, when it is not "", as a connection the value came from.
 func (t *Table) token(value any, field, conn string) string {
 	tok := t.tokenOf(value, kindOf(field), conn)
-	if someoneRE.MatchString(field) {
+	if namesSomeone(field) {
 		t.named[tok] = true
 	}
 	return tok
@@ -1052,8 +1061,9 @@ var unspaced = []*unicode.RangeTable{unicode.Han, unicode.Hiragana, unicode.Kata
 // HideValues returns text with each of values in it replaced by a placeholder: "[value 1]" for
 // the first value it names, "[value 2]" for the next, the same value always the same placeholder.
 // Nothing says what the values are, so each is also found inside words. Values of fewer than 3
-// characters are left alone, case is ignored and the longest value wins. It keeps the values of a run out of the text that is sent about it,
-// such as an error message, while the text still says what went wrong.
+// characters are left alone, case is ignored and the longest value wins. It keeps the values of a
+// run out of the text that is sent about it, such as an error message, while the text still says
+// what went wrong.
 func HideValues(text string, values []string) string {
 	toks := map[string]string{}
 	return replaceKnown(text, values, nil, func(value, _ string) string {
@@ -1445,7 +1455,7 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int, nearby bool
 	soft := class == Organisational && !personKinds[kind] && !personKinds[kindOf(field)] &&
 		!SecretShaped(field) && !s.hasException(field, conn)
 	tok := t.placeholder(v, kind, conn, soft)
-	if someoneRE.MatchString(field) {
+	if namesSomeone(field) || class == Personal && s.saidPersonal(field, conn) {
 		t.named[tok] = true
 	}
 	if text, ok := v.(string); ok && rule == Hints && strings.TrimSpace(text) != "" {

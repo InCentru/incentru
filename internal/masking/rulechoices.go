@@ -22,6 +22,8 @@ const (
 	ByClass = "class"
 	// ByLevel: the level, for the field's class.
 	ByLevel = "level"
+	// ByStructure: the field says what kind of thing an entry is, which is shown at every level.
+	ByStructure = "structure"
 )
 
 // RuleChoices tells what happens to field on conn (Rule), what decides it (one of the By
@@ -37,6 +39,9 @@ func (s Settings) RuleChoices(field, conn string) (inForce, by string, allowed [
 		by = ByCredential
 	case inForce != s.rule(name, conn, class):
 		by = ByFloor
+		if inForce == Real && s.structure(name, conn, class) {
+			by = ByStructure
+		}
 	default:
 		by = ByLevel
 		if r, _ := s.classRule(class, conn); r == inForce {

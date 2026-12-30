@@ -5,13 +5,18 @@ package mcp
 
 import (
 	"encoding/json"
+	"log/slog"
 	"strings"
 	"testing"
 
+	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/preview"
+	"github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/tasks"
 )
 
 // hiddenPeople are a name, a login, an address and an id that the AI tool knows by placeholders,
@@ -50,6 +55,30 @@ func TestNoTextOfAKeptStepHoldsAHiddenValue(t *testing.T) {
 		}
 		if strings.Contains(string(b), "lap[") || !strings.HasPrefix(kept[0].Summary, "Take back the laptop: [") {
 			t.Errorf("the words around %s changed: %s", secret, b)
+		}
+	}
+}
+
+// Every answer made of incentru's words and values, and every text of a system, comes to the AI tool
+// without the hidden values.
+func TestNoAnswerHoldsAHiddenValue(t *testing.T) {
+	tb, secrets := hiddenPeople()
+	s := &server{table: tb, cfg: Config{Log: slog.New(slog.DiscardHandler)}}
+	for _, secret := range secrets {
+		refused, ok := s.ruled(&activity.Entry{}, &tasks.RulesError{Msg: i18n.F("You may not use \"%s\" on %s.", i18n.M("Take back the laptop"), i18n.V(secret))})
+		if !ok {
+			t.Fatal("not refused")
+		}
+		b, err := json.Marshal(refused)
+		if err != nil {
+			t.Fatal(err)
+		}
+		failed, _, _ := s.failure(&local.Connection{Name: "devices"}, "take", &agentv2.Result{Outcome: &agentv2.Result_Failed{Failed: &agentv2.Failed{
+			Error: &agentv2.TaskError{Message: "The laptop of " + secret + " and x" + secret + "-old is taken"}}}}, "")
+		for _, answer := range []string{string(b), failed} {
+			if strings.Contains(strings.ToLower(answer), strings.ToLower(secret)) || !strings.Contains(answer, "laptop") {
+				t.Errorf("%s: %s", secret, answer)
+			}
 		}
 	}
 }

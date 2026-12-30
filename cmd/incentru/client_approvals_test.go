@@ -314,7 +314,7 @@ func TestTaskApprovalNamesComeFromTheSteps(t *testing.T) {
 
 func TestTaskApprovalNamesWhatItsStepsTouch(t *testing.T) {
 	badge := i18n.F("%s (%s)", i18n.F("Take back %s", i18n.V("[value 2] badge 7")), i18n.V("devices"))
-	c := approval.Change{Tool: "run_task", Values: map[string]any{"[name 1]": "Sam Reed", "[value 1]": "top", "[value 2]": "Sales",
+	c := approval.Change{Tool: "run_task", Values: map[string]any{"[name 1]": "Sam Reed", "[value 1]": "top", "[value 2]": "Sales", "[value 3]": "Projector",
 		"[text 1]": "Asked for it.", "[id 1]": "uid=sam,dc=example,dc=org"}, Steps: []approval.Preview{
 		{Summary: "Sam Reed: 4 changes"},
 		{Summary: "Stop [name 1] from signing in", Target: "[name 1]"},
@@ -326,6 +326,10 @@ func TestTaskApprovalNamesWhatItsStepsTouch(t *testing.T) {
 	}}
 	if got := strings.Join(changeNames(c), "|"); got != "Sam Reed|Sales laptop 3|Sales badge 7" {
 		t.Errorf("names %q", got)
+	}
+	c.Steps = []approval.Preview{{Summary: "Take back [value 3]", Target: "[value 3]"}}
+	if got := strings.Join(changeNames(c), "|"); got != "Projector" {
+		t.Errorf("names %q, want the thing the step changes", got)
 	}
 }
 

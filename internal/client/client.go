@@ -1539,8 +1539,8 @@ type FieldClass struct {
 	Suggest    string `json:"suggest,omitempty"`
 	SuggestWhy string `json:"suggest_why,omitempty"`
 	// Rule is what the model gets of the field on the connection: never, standin, summary,
-	// record or real. RuleBy says what decides it: level, connection, every-system, floor or
-	// credential. Rules are the rules a choice for this connection alone can give it.
+	// record or real. RuleBy says what decides it: level, class, connection, every-system, floor,
+	// credential or structure (the field says what kind of thing an entry is). Rules are the rules a choice for this connection alone can give it.
 	Rule   string   `json:"rule,omitempty"`
 	RuleBy string   `json:"rule_by,omitempty"`
 	Rules  []string `json:"rules,omitempty"`

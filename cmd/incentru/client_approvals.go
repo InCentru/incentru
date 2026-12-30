@@ -402,20 +402,21 @@ func changeNames(c approval.Change) []string {
 	}
 	for i := range c.Steps {
 		step := &c.Steps[i]
-		whole := func(text string) {
-			toks := masking.Tokens(text)
-			if len(toks) == 1 && toks[0] == text {
-				named(text)
-			} else if f, _, _ := reveal.Fill(text, c.Values); len(masking.Tokens(f)) == 0 {
+		filled := func(text string) {
+			if f, _, _ := reveal.Fill(text, c.Values); len(masking.Tokens(f)) == 0 {
 				add(masking.ShowInvisible(f))
 			}
 		}
 		switch {
 		case step.Target != "":
-			whole(step.Target)
+			filled(step.Target)
 		case step.SummaryMsg != nil:
 			for _, v := range hiddenValues(*step.SummaryMsg) {
-				whole(v)
+				if toks := masking.Tokens(v); len(toks) == 1 && toks[0] == v {
+					named(v)
+				} else {
+					filled(v)
+				}
 			}
 		default:
 			named(step.Summary)
