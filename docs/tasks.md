@@ -142,7 +142,7 @@ choose its steps, opens in up to four steps:
    under **More options**. Other inputs are text, numbers, dates, choices or a period. A password you
    type for a task is used for that run and never written down. The form of a single action shows
    the action's own defaults. An input you leave empty is not sent, so the action's default
-   applies; 0 and "No" are sent when you choose them.
+   applies; 0 and "No" are sent when you choose them. Some tasks also need [rows from you](#give-a-task-its-rows).
 2. **Choose the steps and systems.** Some steps are optional, and you can turn them on or off. If
    more than one of your systems can do a part, you choose which ones. When there is nothing to
    choose, this step is left out.
@@ -164,6 +164,23 @@ ready-made routine that runs this task, or opens a new routine that runs it ever
 same inputs, on the systems you left turned on, which you can change before saving. Every run has its own page, with each step's
 result, **Undo** for each step that can be undone, and, for a run planned for later, a button to
 cancel it.
+
+### Give a task its rows
+
+Some tasks you made or your AI tool wrote work through [a table](#tables) that you give them, such as this week's new people. Their
+form asks for it by name:
+
+- **Choose a file** takes a spreadsheet or a CSV file, and **Paste rows** takes what you copy from one. For a table with one
+  column, such as a list of addresses, write one on each line.
+- incentru matches the columns by their names. When the file calls one something else, choose which column it is, and check it
+  against the examples from your file. It is remembered for the next time.
+- **Which ones?** Do all of them, try it with one first, or take only those that didn't work the last time. After a try,
+  **Now check all of them** goes on with the rest.
+- A table that is read from a system says where. **Use a file this time** takes a file in its place, once.
+
+The check lists each thing the task goes through, with a tick. Untick one to leave it as it is, or use **Leave all out** and tick the
+few you want. What you leave out isn't touched, and it doesn't count towards
+[when it is too much](#stop-when-too-much-would-change).
 
 ## One task on several systems
 
@@ -516,6 +533,8 @@ A list that comes out empty or half as long can turn a good task into a bad one.
   of 412 in Accounts would be removed. At most 20 are allowed. Last time it was 3."
 - **You can still say yes.** `incentru tasks run` asks "Do it anyway?", and `--yes` alone is not enough: add `--over-brake`.
   A task a routine or an AI tool started waits in the app under **Waiting for you**. An AI tool can't let it go on.
+- **In the app**, the check says which rule holds. Leave some out until it no longer does, or choose **Do it anyway**. The yes is for
+  what you see: a check made again asks again.
 - Things you left out yourself, or didn't choose, don't count.
 - When incentru can't know before the run how much a step would take away, a rule about that kind stops the task too.
 - Empty lists have a rule of their own: when the rows to compare with come out empty, a task that changes something stops.
@@ -558,6 +577,8 @@ A task on a schedule that can turn off or remove things needs such a rule: see
   {"name": "Day", "value": {"text": "{today}"}}
 ]}
 ```
+
+The app shows these columns under **Its table**, before you save a task and on its own page.
 
 After your columns come "What happened" and "Why". There is a row for each thing. A value that isn't there is an empty cell,
 and several stand next to each other with commas. `of` names the blocks to take, when the task has several. Without
@@ -689,7 +710,10 @@ did. This task makes the accounts in a staff file that are not in the directory 
   `"result": {"task": "own:other", "ended": ["failed"]}` takes the things another task went through the last time it
   ran, by how they ended. Its columns are the fields of those things, and `ended`.
 - **Without `from`** you give the rows when you run the task: `incentru tasks run own:new-staff --rows staff.csv`.
+  In the app, the task's form [asks for them](#give-a-task-its-rows).
   A column whose name says it holds email addresses, such as `email`, can name a person in every system.
+- **To read a table from a system** without writing JSON, open the task in the app, choose **Change this task**, and under **Where its
+  rows come from** choose the system, what to read and which column is which.
 - **In the steps**, `table` stands where `step` and `list` would: in `each`, in `list`, in the `in` of a `lookup` and in
   both sides of a `compare`.
 

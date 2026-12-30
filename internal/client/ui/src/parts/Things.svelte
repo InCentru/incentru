@@ -164,7 +164,7 @@
         <li>
           <div class="row">
             {#if plan && (before(x.state) || x.out)}
-              <input type="checkbox" checked={!x.out} disabled={busy || leaving} aria-label={t("Change {name}", { name: x.name || t("Number {n}", { n: x.n }) })} onchange={(e) => tick(x, e.currentTarget)} />
+              <label class="tick"><input type="checkbox" checked={!x.out} disabled={busy || leaving} aria-label={t("Change {name}", { name: x.name || t("Number {n}", { n: x.n }) })} onchange={(e) => tick(x, e.currentTarget)} /></label>
             {/if}
             <button type="button" class="name" aria-expanded={open === x.n} onclick={() => toggle(x)}>
               <span>{x.name || t("Number {n}", { n: x.n })}</span>
@@ -211,7 +211,9 @@
   .rows{max-height:560px;overflow-y:auto}
   .row{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:var(--row-1)}
   .name{display:flex;flex:1 1 220px;flex-direction:column;min-width:0;padding:4px 0;border:0;background:none;text-align:left;overflow-wrap:anywhere;justify-content:center;cursor:pointer}
+  .tick{display:flex;align-items:center;cursor:pointer}
   .name:hover > span:first-child{text-decoration:underline}
   .note{color:var(--t2);font-size:var(--f-2)}
   .inside{flex:1 0 100%;display:flex;flex-direction:column;gap:8px;padding:0 0 10px 12px;animation:ic-in var(--in) var(--ease) both}
+  @media (pointer:coarse){.tick{min-width:32px;min-height:44px}.name{min-height:44px}}
 </style>

@@ -12,6 +12,8 @@ import { column, give } from "../src/places/lists";
 import { givenRows, rowsOf, textOf } from "../src/places/tables";
 
 const people: OwnTable = { key: "people", label: "People", columns: [{ key: "login", label: "Login", required: true }, { key: "team", label: "Team" }] };
+/** The same table as a task's form has it. */
+const asForm = { columns: people.columns.map((c) => ({ ...c, type: "text" })) };
 const draft = (more: Partial<TableDraft>) => ({ draft: "d1", columns: ["User", "Group"], first: [["ana", "Sales"]], count: 1, match: {}, ...more }) as TableDraft;
 
 let page: object | undefined;
@@ -33,11 +35,11 @@ function choose(id: string, value: string) {
 
 test("rows are ready once each column that is needed has one", () => {
   let rows = rowsOf("staff.csv", { text: "x" }, draft({ match: { Group: "team" } }));
-  expect(givenRows(people, undefined)).toBeUndefined();
-  expect(givenRows(people, rows)).toBeUndefined();
+  expect(givenRows(asForm, undefined)).toBeUndefined();
+  expect(givenRows(asForm, rows)).toBeUndefined();
   rows = { ...rows, fills: give(rows.fills, "login", column("User")) };
-  expect(givenRows(people, rows)).toEqual({ draft: "d1", match: { User: "login", Group: "team" } });
-  expect(givenRows(people, rowsOf("Pasted rows", { text: "ana" }, draft({ alone: "login", columns: ["login"] })))).toEqual({ draft: "d1", match: {} });
+  expect(givenRows(asForm, rows)).toEqual({ draft: "d1", match: { User: "login", Group: "team" } });
+  expect(givenRows(asForm, rowsOf("Pasted rows", { text: "ana" }, draft({ alone: "login", columns: ["login"] })))).toEqual({ draft: "d1", match: {} });
 });
 
 test("a text file is read as it was saved", () => {

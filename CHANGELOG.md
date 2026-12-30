@@ -4,6 +4,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Give a task its rows in the app.** A task that works through a table asks for it: choose a file or paste rows, and say which column
+  is which when the names differ. Try it with one row, then do the rest, or take only what didn't work last time. See
+  [Give a task its rows](docs/tasks.md#give-a-task-its-rows).
+- **Choose what a task takes.** The check in the app has a tick for each thing, to leave some out. When a task would change more than
+  it may, leave some out until it fits, or choose **Do it anyway**.
+- **Say in a routine when it is too much, and keep the result.** For a task that can turn off or remove things, the routine
+  editor suggests when it should stop and ask you. A routine can also save or email a table of what a task did.
+- **Choose where a task's table is read** on the page where you change the task: the system, what to read and which column is which.
 - **A job finds a thing by its name.** A job your AI tool wrote can ask for a channel, a device or another thing, and you give its
   name, number or id, as in the ready-made tasks. It stops when nothing has that name, or when several things do.
   A number that is not in the list yet, such as a new order's, goes to the system as you gave it.

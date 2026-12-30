@@ -354,7 +354,8 @@ example](guides/replace-a-script.md). This page is unavailable when viewing a pa
 **Tasks** has two parts. **Do it now** holds the jobs your systems offer, grouped by the kind of
 work, each a short flow: who or what, what happens when there is something to choose, a check of
 every change with its value now and after, and done, with undo. Something that only looks shows its
-results under its form. **Check-up**, first on the page, tells what to fix on a website or in a system
+results under its form. A task that works through a table takes [a file or pasted rows](tasks.md#give-a-task-its-rows), and its check
+has a tick for each thing, to leave some out. **Check-up**, first on the page, tells what to fix on a website or in a system
 (see [Check-up](check-up.md)). **Make a task** puts several steps together into a task of your own, which you
 can save to a file for somebody else ([Making your own](tasks.md#making-your-own)). **Written by your AI tool** is there when an
 AI tool wrote a job for incentru: save it to run it again without the AI tool

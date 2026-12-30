@@ -62,7 +62,7 @@
             {#if through || isShare(r)}
               <select class="in" aria-label={t("A number or a part of the list")} value={isShare(r) ? "share" : "number"} onchange={(e) => set(i, rule(amount(r), e.currentTarget.value === "share", r.of))}>
                 <option value="number">{t("in all")}</option>
-                <option value="share">{t("% of the list")}</option>
+                <option value="share">{t("percent of the list")}</option>
               </select>
             {/if}
             <select class="in of" aria-label={t("Which changes count")} value={r.of || ""} onchange={(e) => set(i, rule(amount(r), isShare(r), e.currentTarget.value as Kind | ""))}>

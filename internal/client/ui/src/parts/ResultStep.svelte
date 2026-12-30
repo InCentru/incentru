@@ -30,8 +30,8 @@
   <div class="field">
     <label for={"format-" + n}>{t("Format")}</label>
     <select class="in" id={"format-" + n} value={result.format || "csv"} onchange={(e) => (result.format = e.currentTarget.value === "xlsx" ? "xlsx" : undefined)}>
-      <option value="csv">CSV</option>
-      <option value="xlsx">Excel</option>
+      <option value="csv">{t("CSV")}</option>
+      <option value="xlsx">{t("Excel")}</option>
     </select>
   </div>
   <label class="choice"><input type="checkbox" checked={!!result.as_they_are} onchange={(e) => (result.as_they_are = e.currentTarget.checked || undefined)} />{t("With the values as they are")}</label>

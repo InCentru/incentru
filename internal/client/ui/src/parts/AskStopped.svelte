@@ -8,7 +8,8 @@
    * runs did, reading the list again, leaving it, or doing it anyway.
    */
   import type { ApprovalDetail } from "../lib/approvals";
-  import { post } from "../lib/api";
+  import { onDestroy } from "svelte";
+  import { get, post } from "../lib/api";
   import { t, tn } from "../lib/i18n";
   import { sure } from "../lib/sure.svelte";
   import { approvalsOnly } from "../lib/target.svelte";
@@ -33,11 +34,19 @@
   let reading = $state(false);
   let error = $state("");
   let read = $state("");
+  let gone = false;
+  onDestroy(() => (gone = true));
   async function again() {
     reading = true;
     error = "";
     try {
-      const run = await post<RoutineRun>(`/api/routines/${encodeURIComponent(of.routine_id || "")}/run`);
+      let run = await post<RoutineRun>(`/api/routines/${encodeURIComponent(of.routine_id || "")}/run`);
+      // It reads in the background, and what it asks is there only once it is done.
+      for (const until = Date.now() + 120_000; run?.state === "running" && !gone && Date.now() < until; ) {
+        await new Promise((next) => setTimeout(next, 500));
+        run = await get<RoutineRun>(`/api/routine-runs/${encodeURIComponent(run.id)}`);
+      }
+      if (gone) return;
       read = run?.headline || t("The list was read again.");
       onread();
     } catch (e) {
