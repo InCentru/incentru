@@ -136,7 +136,7 @@ type Ops interface {
 	// Approvals lists the changes AI tools asked for that wait for the user's approval, and those
 	// decided in the last day, without their values.
 	Approvals(ctx context.Context) (ApprovalsView, error)
-	// ApprovalsNamed is Approvals with the real values each pending change names, unless the
+	// ApprovalsNamed is Approvals with the real values each change names, unless the
 	// owner keeps no values. Showing them is recorded in the activity log as a reveal.
 	ApprovalsNamed(ctx context.Context) (ApprovalsView, error)
 	// Approval is one change with the real values filled in. Opening it is recorded in the
@@ -646,11 +646,11 @@ type ApprovalSummary struct {
 	// when it was decided on the server.
 	DecidedBy string `json:"decided_by,omitempty"`
 	// Names are up to three of the real values the change names, in the order it names them,
-	// for a pending change listed by ApprovalsNamed or a change shown in detail.
+	// for a change listed by ApprovalsNamed or shown in detail.
 	Names []string `json:"names,omitempty"`
 	// Summary says what the change does in one sentence, and First is its first field now and
-	// after ("Account: locked → unlocked"), both with the real values for a pending change listed
-	// by ApprovalsNamed, and with placeholders otherwise.
+	// after ("Account: locked → unlocked"), both with the real values for a change listed by
+	// ApprovalsNamed, and with placeholders otherwise.
 	Summary string `json:"summary,omitempty"`
 	First   string `json:"first,omitempty"`
 	// Undo is "yes", "no" or "" (unknown).
@@ -723,12 +723,27 @@ type ApprovalDetail struct {
 	// row by row in the same order.
 	PreviewAI *ApprovalSeen  `json:"preview_ai,omitempty"`
 	StepsAI   []ApprovalSeen `json:"steps_ai,omitempty"`
+	// SummaryParts, StepParts and WhyParts are Summary, what each step does (without its system) and
+	// Why, cut into words and values, and NameParts are Names. SummaryParts and WhyParts are empty
+	// for a sentence without a value, and all of them when no values are kept.
+	SummaryParts []ApprovalPart   `json:"summary_parts,omitempty"`
+	StepParts    [][]ApprovalPart `json:"step_parts,omitempty"`
+	WhyParts     []ApprovalPart   `json:"why_parts,omitempty"`
+	NameParts    []ApprovalPart   `json:"name_parts,omitempty"`
 	// Story is what the AI session did before it asked, when the session is kept.
 	Story *ApprovalStory `json:"story,omitempty"`
 	// Result is what came of the change once it was used.
 	Result *ApprovalResult `json:"result,omitempty"`
 	// Field is the hidden field the AI session needed most lately on the change's system.
 	Field *suggest.Entry `json:"field,omitempty"`
+}
+
+// ApprovalPart is a piece of a sentence as the person reads it. Seen is what the AI tool has in its
+// place, when that differs, and Hidden marks a value it does not know.
+type ApprovalPart struct {
+	Text   string `json:"text"`
+	Seen   string `json:"seen,omitempty"`
+	Hidden bool   `json:"hidden,omitempty"`
 }
 
 // ApprovalSeen is what the AI tool knows of one change: Target and Rows hold placeholders and
@@ -1550,8 +1565,8 @@ type FieldClass struct {
 	Suggest    string `json:"suggest,omitempty"`
 	SuggestWhy string `json:"suggest_why,omitempty"`
 	// Rule is what the model gets of the field on the connection: never, standin, summary,
-	// record or real. RuleBy says what decides it: level, connection, every-system, floor or
-	// credential. Rules are the rules a choice for this connection alone can give it.
+	// record or real. RuleBy says what decides it: level, class, connection, every-system, floor,
+	// credential or structure (the field says what kind of thing an entry is). Rules are the rules a choice for this connection alone can give it.
 	Rule   string   `json:"rule,omitempty"`
 	RuleBy string   `json:"rule_by,omitempty"`
 	Rules  []string `json:"rules,omitempty"`

@@ -11,12 +11,13 @@
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { ApiError, get } from "../lib/api";
   import { kept, yours } from "../lib/own";
-  import { decide, forWhom, minutesLeft, sentence, timeLeft, who, type Approval, type ApprovalDetail } from "../lib/approvals";
+  import { decide, forWhom, minutesLeft, sentence, timeLeft, who, type Approval, type ApprovalDetail, type Part } from "../lib/approvals";
   import { locale, t, tn } from "../lib/i18n";
   import { stoppedWords } from "../lib/brake";
   import { to } from "../lib/router";
   import { approvalsOnly } from "../lib/target.svelte";
   import { names, when } from "../lib/when";
+  import { changesOf, differs, isStep } from "../places/askSteps";
   import { hour } from "../places/entries";
   import { toolName } from "../places/waiting";
   import AskChanges from "./AskChanges.svelte";
@@ -25,6 +26,7 @@
   import AskStory from "./AskStory.svelte";
   import Button from "./Button.svelte";
   import ErrorBox from "./ErrorBox.svelte";
+  import Parts from "./Parts.svelte";
   import Seg from "./Seg.svelte";
   import TaskLook from "./TaskLook.svelte";
   import Things from "./Things.svelte";
@@ -85,9 +87,16 @@
   const may = $derived(open && !d?.not_yours);
   const mayRefuse = $derived(open && (!d?.not_yours || !!d?.may_refuse));
   const tool = $derived(d ? toolName(d.ai_tool_name || d.ai_tool) : "");
-  const both = $derived(!!d && !d.routine && d.values_kept && !!(d.preview_ai || d.steps_ai?.length));
+  // Without a difference there is nothing to switch between.
+  const both = $derived(!!d && !d.routine && d.values_kept && differs(d));
   const overNow = $derived(d?.stopped ? d.runs?.[0]?.stopped : undefined);
-  const count = $derived(d?.steps?.length || 1);
+  const count = $derived(d?.steps?.length ? changesOf(d).filter(isStep).length : 1);
+  // The names in "For Mei Chen, Sales", each to be swapped in its place.
+  const whom = $derived.by<Part[]>(() => {
+    if (!d || !both || !d.name_parts?.length) return [];
+    const [before, after] = t("For {names}", { names: "\n" }).split("\n");
+    return [{ text: before }, ...d.name_parts.flatMap((p, i) => (i ? [{ text: ", " }, p] : [p])), { text: after || "" }];
+  });
 
   let clock: ReturnType<typeof setInterval>;
   let poll: ReturnType<typeof setInterval> | undefined;
@@ -138,6 +147,16 @@
     await tick();
     if (!mayRefuse) sentenceNow?.focus({ preventScroll: true });
   }
+
+  // The answer stands over the rest while its own place is still below the window.
+  let end = $state<HTMLElement>();
+  let stuck = $state(false);
+  $effect(() => {
+    if (!end || !window.IntersectionObserver) return;
+    const seen = new IntersectionObserver(([e]) => (stuck = !e.isIntersecting && e.boundingClientRect.top > 0), { rootMargin: `0px 0px -${parseInt(getComputedStyle(end).getPropertyValue("--under")) || 0}px` });
+    seen.observe(end);
+    return () => seen.disconnect();
+  });
 
   const outcome = $derived.by(() => {
     const c = d;
@@ -213,11 +232,11 @@
   <article class="ask" class:bare aria-label={bare ? sentence(c) : undefined} aria-labelledby={bare ? undefined : `${field}-title`}>
     <header>
       <p class="sub">{line}</p>
-      {#if !bare}<h2 id={`${field}-title`} class="key" tabindex="-1">{overNow && c.runs!.length > 1 ? stoppedWords(overNow, c.runs!.slice(1)) : c.stopped || sentence(c)}</h2>{/if}
-      {#if forWhom(c)}<p class="whom">{forWhom(c)}</p>{/if}
+      {#if !bare}<h2 id={`${field}-title`} class="key" tabindex="-1">{overNow && c.runs!.length > 1 ? stoppedWords(overNow, c.runs!.slice(1)) : c.stopped || (!c.summary_parts || !both ? sentence(c) : "")}{#if both && !c.stopped && c.summary_parts}<Parts parts={c.summary_parts} {ai} />{/if}</h2>{/if}
+      {#if forWhom(c)}<p class="whom">{#if whom.length}<Parts parts={whom} {ai} />{:else}{forWhom(c)}{/if}</p>{/if}
       {#if c.own}<p class="quiet">{yours()}</p>{/if}
       {#if c.stopped && c.title}<p class="whom">{c.title}</p>{/if}
-      {#if c.why}<p class="why"><span class="quiet">{c.routine ? t("Why the routine asked") : t("Why your AI tool asked")}:</span> {c.why}</p>{/if}
+      {#if c.why}<p class="why"><span class="quiet">{c.routine ? t("Why the routine asked") : t("Why your AI tool asked")}:</span> {#if both && c.why_parts}<Parts parts={c.why_parts} {ai} />{:else}{c.why}{/if}</p>{/if}
     </header>
 
     {#if c.stopped && mayRefuse && !bare}<AskStopped of={c} {may} {busy} onanswer={choose} onread={() => void onanswer?.()} />{/if}
@@ -275,7 +294,7 @@
     {/if}
 
     {#if !bare}
-      <div class="answer">
+      <div class="answer" class:sticks={mayRefuse && !c.stopped} class:stuck>
         <p class="outcome" tabindex="-1" aria-live="polite" bind:this={sentenceNow}>{outcome}</p>
         {#if refused}<ErrorBox text={refused} />{/if}
         {#if mayRefuse}
@@ -304,6 +323,7 @@
         {/if}
         {#if error}<ErrorBox text={error} />{/if}
       </div>
+      <div class="end" bind:this={end}></div>
       {#if c.story?.steps?.length}<AskStory story={c.story} asked={c.requested} link={conversation} />{/if}
     {/if}
 
@@ -353,6 +373,14 @@
   .outside h3{color:var(--t1)}
   .outside li{display:flex;justify-content:space-between;gap:8px}
   .answer{display:flex;flex-direction:column;gap:10px}
+  /* While something is left to answer, the answers stay in sight at the bottom edge. */
+  @media (min-height:420px){
+    .sticks{position:sticky;bottom:var(--under,0px);z-index:5;padding:10px 0 12px;margin:-10px 0 -12px;background:var(--bg)}
+    .sticks::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:var(--ln2);opacity:0;transition:opacity var(--fast)}
+    .stuck.sticks::before{opacity:1}
+    .ask:has(.sticks) :global(:is(a,button,summary,input,textarea)){scroll-margin-bottom:120px}
+  }
+  .end{height:0;margin-top:-20px}
   .outcome{font-weight:500}
   .outcome:empty{display:none}
   .tell{display:flex;flex-direction:column;gap:8px;max-width:560px}

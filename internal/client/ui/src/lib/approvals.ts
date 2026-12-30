@@ -77,6 +77,13 @@ export interface Seen {
   rows?: { before?: string; before_hidden?: boolean; after?: string; after_hidden?: boolean }[];
 }
 
+/** Part is a piece of a sentence. seen is what the AI tool has in its place, and hidden a value it does not know. */
+export interface Part {
+  text: string;
+  seen?: string;
+  hidden?: boolean;
+}
+
 export interface StoryStep {
   at: string;
   kind: "read" | "change" | "failed" | "refused" | "asked";
@@ -134,6 +141,11 @@ export interface ApprovalDetail extends Approval {
   lists?: (ThingsSum & { title: string })[];
   preview_ai?: Seen;
   steps_ai?: Seen[];
+  /** summary, what each step does, why and names, cut into words and values. */
+  summary_parts?: Part[];
+  step_parts?: Part[][];
+  why_parts?: Part[];
+  name_parts?: Part[];
   story?: Story;
   /** What came of it once it was used. ok is missing while that isn't known. */
   result?: { ok?: boolean; run?: string; undo_until?: string };

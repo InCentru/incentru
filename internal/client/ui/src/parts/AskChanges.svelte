@@ -5,36 +5,20 @@
 <script lang="ts">
   /**
    * What a change does: a row for each thing it touches, or, for one thing, a row for each field,
-   * each value now and after. With ai the values are what the AI tool sees of them.
+   * each value now and after. The steps of a task that differ from each other are a list. With ai the values are what the AI tool sees of them.
    */
-  import type { ApprovalDetail, Seen } from "../lib/approvals";
-  import { yours } from "../lib/own";
+  import type { ApprovalDetail } from "../lib/approvals";
   import { t } from "../lib/i18n";
-  import type { Preview, PreviewRow } from "../lib/types";
-  import { split } from "../places/changes";
+  import { yours } from "../lib/own";
+  import { changesOf, otherwise, type Cell } from "../places/askSteps";
+  import AskSteps from "./AskSteps.svelte";
   import Value from "./Value.svelte";
 
   let { of, ai = false, ticks = false }: { of: ApprovalDetail; ai?: boolean; ticks?: boolean } = $props();
 
-  interface Cell { before?: string; after: string; seen?: NonNullable<Seen["rows"]>[number] }
-  interface Step { p: Preview; seen?: Seen; rows: { field: string; cell: Cell }[] }
   const MOST_COLUMNS = 3;
 
-  const steps = $derived.by<Step[]>(() => {
-    const many = !!of.steps?.length;
-    const all: Preview[] = many ? of.steps! : of.preview ? [of.preview] : [];
-    return all.map((p, i) => {
-      const seen = many ? of.steps_ai?.[i] : of.preview_ai;
-      const { read, sent } = split(p.rows);
-      const shows = new Set<PreviewRow>([...read, ...sent]);
-      return {
-        p, seen,
-        rows: (p.rows || []).flatMap((r, at) => (shows.has(r)
-          ? [{ field: r.field, cell: { before: r.has_before ? r.before || t("nothing") : undefined, after: r.after || t("nothing"), seen: seen?.rows?.[at] } }]
-          : [])),
-      };
-    });
-  });
+  const steps = $derived(changesOf(of));
   // Things that change in the same few fields read best under each other.
   const columns = $derived.by(() => {
     const fields = steps[0]?.rows.map((r) => r.field) || [];
@@ -42,16 +26,17 @@
       && steps.every((s) => s.p.target && s.rows.length === fields.length && s.rows.every((r, i) => r.field === fields[i]));
     return same ? fields : null;
   });
+  const listed = $derived(!columns && (!!of.steps?.length || !!of.task));
   const failed = $derived(steps.some((s) => s.p.read_failed));
   const undo = $derived([...new Map(steps.map((s) => [`${s.p.undo}/${s.p.undo_how}`, s.p])).values()]);
 </script>
 
-{#snippet value(real: string, standin: string | undefined, hidden: boolean | undefined, at: number)}
-  {#if !of.values_kept || (standin === undefined && !hidden) || (!hidden && (standin || t("nothing")) === real)}{real}
-  {:else}<Value {real} standin={hidden ? t("hidden") : standin || t("nothing")} {ai} {at} />{/if}
+{#snippet value(real: string, standin: string | undefined, hidden: boolean | undefined, at: number, tight = false)}
+  {#if !of.values_kept || !otherwise(real, standin, hidden)}{real}
+  {:else}<Value {real} standin={hidden ? t("hidden") : standin || t("nothing")} {ai} {at} {tight} />{/if}
 {/snippet}
-{#snippet both(c: Cell, at: number)}
-  <span>{#if c.before !== undefined}<span class="was">{@render value(c.before, c.seen ? c.seen.before || "" : undefined, c.seen?.before_hidden, at)}</span> <span class="to" aria-hidden="true">→</span><span class="sr">{t("After")}</span> {/if}{@render value(c.after, c.seen ? c.seen.after || "" : undefined, c.seen?.after_hidden, at)}</span>
+{#snippet both(c: Cell, at: number, tight = false)}
+  <span>{#if c.before !== undefined}<span class="was">{@render value(c.before, c.seen ? c.seen.before || "" : undefined, c.seen?.before_hidden, at, tight)}</span> <span class="to" aria-hidden="true">→</span><span class="sr">{t("After")}</span>{" "}{/if}{@render value(c.after, c.seen ? c.seen.after || "" : undefined, c.seen?.after_hidden, at, tight)}</span>
 {/snippet}
 {#snippet tick(at: number)}
   {#if ticks}<svg class="tick" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" style:--d={`${Math.min(at * 60, 600)}ms`}><path d="M3 8.5 6.5 12 13 4.5" /></svg>{/if}
@@ -71,38 +56,31 @@
       </tbody>
     </table>
   </div>
+{:else if listed}
+  <AskSteps {steps} {ai} plain={!of.values_kept} look={ticks ? "done" : of.state === "pending" ? "ask" : "dim"} {both} {tick} />
 {:else}
-  <ol class="steps">
-    {#each steps as s, i (i)}
-      <li>
-        {#if steps.length > 1 || of.task}
-          <p class="does">{@render value(s.p.summary || s.p.target || t("Step {n}", { n: i + 1 }), s.seen?.target || (s.seen?.target_hidden ? "" : undefined), s.seen?.target_hidden, i)}{@render tick(i)}</p>
-          {#if s.p.own}<p class="quiet">{yours()}</p>{/if}
-        {/if}
-        {#if s.rows.length}
-          {@const reads = s.rows.some((r) => r.cell.before !== undefined)}
-          <div class="scroll">
-            <table class="t stack">
-              <thead><tr><th>{t("Field")}</th>{#if reads}<th>{t("Now")}</th>{/if}<th>{t("After")}</th></tr></thead>
-              <tbody>
-                {#each s.rows as r, k (k)}
-                  {@const at = i + k}
-                  <tr>
-                    <td data-label={t("Field")}><span class="target">{r.field}{#if steps.length === 1 && !of.task}{@render tick(k)}{/if}</span></td>
-                    {#if reads}<td data-label={t("Now")}><span class="was">{#if r.cell.before !== undefined}{@render value(r.cell.before, r.cell.seen ? r.cell.seen.before || "" : undefined, r.cell.seen?.before_hidden, at)}{/if}</span></td>{/if}
-                    <td data-label={t("After")}><span>{@render value(r.cell.after, r.cell.seen ? r.cell.seen.after || "" : undefined, r.cell.seen?.after_hidden, at)}</span></td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
-          </div>
-        {:else if steps.length === 1 && !of.task}<p class="quiet">{t("This change sets nothing that can be listed.")}</p>{/if}
-      </li>
-    {/each}
-  </ol>
+  {#each steps as s, i (i)}
+    {#if s.rows.length}
+      {@const reads = s.rows.some((r) => r.cell.before !== undefined)}
+      <div class="scroll">
+        <table class="t stack">
+          <thead><tr><th>{t("Field")}</th>{#if reads}<th>{t("Now")}</th>{/if}<th>{t("After")}</th></tr></thead>
+          <tbody>
+            {#each s.rows as r, k (k)}
+              <tr>
+                <td data-label={t("Field")}><span class="target">{r.field}{@render tick(k)}</span></td>
+                {#if reads}<td data-label={t("Now")}><span class="was">{#if r.cell.before !== undefined}{@render value(r.cell.before, r.cell.seen ? r.cell.seen.before || "" : undefined, r.cell.seen?.before_hidden, k)}{/if}</span></td>{/if}
+                <td data-label={t("After")}><span>{@render value(r.cell.after, r.cell.seen ? r.cell.seen.after || "" : undefined, r.cell.seen?.after_hidden, k)}</span></td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {:else}<p class="quiet">{t("This change sets nothing that can be listed.")}</p>{/if}
+  {/each}
 {/if}
 
-{#if steps.length}
+{#if steps.length && !listed}
   <div class="notes">
     {#if failed}<p class="quiet">{t("incentru couldn’t read the current values, so only the new ones are shown.")}</p>{/if}
     {#each undo as p, i (i)}
@@ -116,8 +94,6 @@
 <style>
   .t{width:100%;border-collapse:collapse;border-top:1px solid var(--ln)}
   @media (min-width:641px){.t{table-layout:fixed}}
-  .steps{display:flex;flex-direction:column;gap:18px}
-  .does{display:flex;align-items:center;gap:7px;padding-bottom:6px;font-weight:500}
   .target{display:inline-flex;align-items:center;gap:7px;font-weight:500}
   .was,.to{color:var(--t2)}
   .notes{display:flex;flex-direction:column;gap:3px}

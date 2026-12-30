@@ -8,6 +8,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   `add_action`, or you can write it yourself. You see what it calls, what it asks for and how it is undone, and nothing is added
   until you say yes. It then works at once, also in tasks and routines, and is marked "Yours, not checked by incentru". It never sees
   the connection's password. See [Add an action it lacks](docs/integrations.md#add-an-action-it-lacks).
+- **"Show what the AI saw" also changes the headings of a session**, and what a search looked for. A name the AI tool wrote itself
+  stays. The tables of a session have no gaps between values, start each row on one line, and name their fields on a phone.
+- **"By AI tools" no longer says that nothing was asked while a change waits for you.** It links to what waits.
+- **A task that waits for your yes reads as one list.** Each step has one line with what it does, its system, what changes and
+  whether it can be taken back; choose that to read how. Approve and Refuse stay at the bottom edge while the list is longer
+  than the window, on a phone too.
+- **"What your AI tool sees" also changes the title, the steps and the reason.** The choice is left out when your AI tool sees
+  the same as you. A request you answered keeps the name of its person or record in the list on the left.
 - **A look can answer in plain sentences.** When an integration supplies them, they appear above the results.
   First start waits a second before offering a hint about an unfinished address. A used link shows the command
   to get another one without the backquotes.
@@ -22,6 +30,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   [Making your own](docs/tasks.md#making-your-own).
 - **Say in words what a task should do differently.** Your AI tool gets the task without the people in it and sends it back changed.
   You see everything it changed before you keep it, and nothing runs until you do.
+- **A request for approval keeps its words whole.** A hidden value such as "top" no longer cuts into "laptop": only the values put
+  into a sentence are hidden, and a system's own messages hide such a value only as a whole word. Names, logins, addresses and
+  ids are still hidden inside longer words. You see the real values in every text of a request, also in how to undo it, and
+  the line under its title names the people and things it changes.
+- **AI tools see what kind of entry a directory entry is.** Its object classes, such as `inetOrgPerson`, are shown at every level, like
+  field names. To hide them, set a rule for `objectClass` on the Privacy page.
 - **Ready-made tasks stay in sight.** On **All**, the tasks that your systems bring are listed under the table while it has up to
   five rows. With more rows, a link opens them.
 - **"Last time" counts every change.** It names the two kinds that matter most and says how many more there were, such as
@@ -37,6 +51,17 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **A `lookup` no longer takes things for missing when a fact about them is not known.** A `filter` leaves out an account when, for
   example, the directory doesn't say if it is turned off. A `lookup` in that list could then miss it, and a later step could remove it.
   A task that changes something now stops there and says how many were left out.
+- **A `lookup` or a comparison also sees what is missing inside an `each` step.** In a list such as `steps.active.items` they took
+  a thing for missing when a fact about it was not known, or when a step failed for one of the things, and a later step could
+  remove it. Now nothing is removed, and the task says why.
+- **A comparison inside an `each` step holds back changes like any other.** When a later step went through what it found, as in
+  `steps.diff.only_second`, nothing asked for a `stop_if`, and things could be removed although the comparison was not sure
+  of them. Now nothing is removed then, and the task says why. **A saved task that turns off or removes what such a comparison
+  found, or changes what only one list has, does not run until it has a `stop_if`**: the task says which one to add. One that
+  takes all of it away in a single action has to go through the list with `each`.
+- **A list read inside an `each` step is read to its end** when a later step goes through it, looks something up in it or compares it.
+  Only its first page was read.
+- **What an `each` step with one action gave can be used by later steps**, as in `steps.find.found`. That list was always empty.
 - **The first start ends with an answer.** What you choose looks right away and shows what it found beside Tasks. When nothing
   needs you, it says what it looked at and how much. **Finish setup** goes on with the systems you connected, and the first
   tasks offered are those that work with them.

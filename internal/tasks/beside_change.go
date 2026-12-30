@@ -173,8 +173,9 @@ func (e *Engine) readBefore(ctx context.Context, d Def, h *besideHead, g BesideG
 			name, err := besideIDIn(rows, id)
 			if err == nil && !e.besideGiven(p, st) {
 				l := besideListed{Stage: st.Key, Title: st.Def.Title, ID: name}
-				if c := madeFromStages(d.AllStages()).comparisons(st.Each.Step, st.Each.List); len(c) > 0 {
-					l.Compared = c[0].step
+				from := madeFromStages(d.AllStages()).comparisons(st.Each.Step, st.Each.List)
+				if i := slices.IndexFunc(from, func(c compared) bool { return c.near }); i >= 0 {
+					l.Compared = from[i].step
 				}
 				h.Change.Lists = append(h.Change.Lists, l)
 			}
@@ -502,7 +503,7 @@ func (k *besideKeeper) blocks(p *Plan, of besideEntry) error {
 				return err
 			}
 			item := t.Thing.both()
-			t.Plan.adopt(&q, sc, s.Stage, item)
+			t.Plan.adopt(&q, sc, s, item)
 			x := besideEntry{Name: line.Name, Stage: s.Stage}
 			if x.Name == "" {
 				x.Name = strconv.Itoa(line.N)

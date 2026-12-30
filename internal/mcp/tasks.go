@@ -23,6 +23,7 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/preview"
 	"github.com/InCentru/incentru/internal/rules"
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -605,7 +606,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	case d.Written != nil && errors.As(err, &inErr) && lacksInput(d, req.Inputs):
 		return s.jobAsks(d), nil
 	case d.Own != nil && errors.As(err, &inErr):
-		return nil, invalid("%s", s.ownWords()(inErr.Error()))
+		return nil, invalid("%s", inErr.Msg.Map(s.ownWords()).English())
 	case errors.As(err, &problem):
 		return refuse("Not run: this task cannot run on this machine as it is. The user can see why in the incentru app. " +
 			"Nothing was changed."), nil
@@ -685,7 +686,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			if d.Own == nil || d.Written != nil {
 				c.Title = d.Title // the title of a person's own task can hold a name
 			}
-			c.Preview = &approval.Preview{Summary: s.table.HideKnown(d.Title + ": " + plan.Summary())}
+			own := d.Own != nil
+			sum := s.step(i18n.F("%s: %s", i18n.M(d.Title), plan.SummaryMsg()), own)
+			c.Preview = &sum
 			if d.Written != nil {
 				m := i18n.F("%s: %s", tasks.WrittenMsg(), plan.SummaryMsg())
 				c.Preview.SummaryMsg = &m // it holds no values
@@ -696,10 +699,10 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 				c.Steps = append(c.Steps, approval.Preview{Summary: m.English(), SummaryMsg: &m}) // it holds no values
 			}
 			if m := plan.AtMsg(); m != nil {
-				c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
+				c.Steps = append(c.Steps, s.step(*m, own))
 			}
 			for _, m := range append(plan.Cuts(), plan.NotKnown()...) {
-				c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
+				c.Steps = append(c.Steps, s.step(m, own))
 			}
 			things, lines := blockThings(plan)
 			c.Things = things
@@ -716,21 +719,24 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 					}
 					if len(st.Items) == 0 {
 						for _, m := range tasks.LaterMsgs(sys, st) {
-							c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
+							step := s.step(m, own)
+							step.System = sys.Conn
+							c.Steps = append(c.Steps, step)
 						}
 						for _, m := range plan.Details(sys) {
-							c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(m.English())})
+							c.Steps = append(c.Steps, s.step(m, own))
 						}
 					}
 					for _, it := range st.Items {
 						if it.Idle() {
 							continue
 						}
+						step := s.step(i18n.M(st.Title), own)
 						if it.Preview != nil {
-							c.Steps = append(c.Steps, s.hidden(*it.Preview))
-						} else {
-							c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(st.Title)})
+							step = preview.Hidden(*it.Preview, s.table.HideKnown)
 						}
+						step.System = sys.Conn
+						c.Steps = append(c.Steps, step)
 					}
 				}
 			}
@@ -790,16 +796,17 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	return approved(res, approvalID), nil
 }
 
-// hidden is a step's preview as the approval keeps it: values the AI tool knows by a placeholder
-// become that placeholder, and the forms for other languages, which hold values, are left out.
-func (s *server) hidden(p approval.Preview) approval.Preview {
-	h := s.table.HideKnown
-	out := approval.Preview{Summary: h(p.Summary), Does: h(p.Does), Target: h(p.Target), ReadAt: p.ReadAt, ReadFailed: p.ReadFailed,
-		Undo: p.Undo, UndoHow: h(p.UndoHow), Own: p.Own}
-	for _, r := range p.Rows {
-		out.Rows = append(out.Rows, approval.PreviewRow{Field: r.Field, Before: h(r.Before), After: h(r.After), HasBefore: r.HasBefore})
+// step is a sentence about a plan as the approval keeps it: a value in it that the AI tool knows by
+// a placeholder becomes that placeholder, and the words around the values stay. own says the task
+// is one a person made: its titles and labels are that person's words, which can name anyone, so
+// they are searched too.
+func (s *server) step(m i18n.Msg, own bool) approval.Preview {
+	if own {
+		m = m.Map(s.table.HideKnown)
+	} else {
+		m = preview.MapValues(m, s.table.HideKnown)
 	}
-	return out
+	return approval.Preview{Summary: m.English(), SummaryMsg: &m}
 }
 
 // planResult is a plan as a tool result for the AI tool: each step's state and the input it sends, with

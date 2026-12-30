@@ -898,7 +898,7 @@ func (e *Engine) prepared(p *Plan, s *System, in map[string]any, asked map[strin
 	}
 	filled, err := p.prepare(s.Conn, answers)
 	if err != nil {
-		s.LeftOut = note(i18n.F("%s", i18n.V(err.Error())))
+		s.LeftOut, s.Unsure = note(i18n.F("%s", i18n.V(err.Error()))), true
 		return nil
 	}
 	out := make(map[string]any, len(in))

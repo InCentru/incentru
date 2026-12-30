@@ -466,7 +466,10 @@ This one reads a spreadsheet of groups, makes those that are missing and sets th
   `"only": "changed"`. An `each` step that only reads goes through everything for it, also with `--first` or `--only`.
   Such a task also stops when a `filter` or the `where` of an `each` left something out of that list because a
   [fact](#everyday-facts-of-an-account) is not known, or when a comparison set rows apart. To go on without those, leave
-  them out with a condition on another field.
+  them out with a condition on another field. The same holds for a list from inside an `each` step, as in
+  `{"step": "groups", "list": "steps.active.items"}`: the task stops when that happened for any of the things, and also
+  when the step that gives the list failed, did not run or was left out for an unknown fact for one of them. A step that
+  a known fact leaves out stops nothing.
   In a task an AI tool runs, a value it sees only as a placeholder never matches one it can read. When that could be why a
   thing was not found, a task that changes something stops, and one that only reads gives a warning. Run it yourself to
   match everything.
@@ -542,12 +545,17 @@ of the other list that goes with it. You see these rows and why.
   second is not. An empty second list only gives a warning. It also stops when a list comes from an `each` step that
   goes through only some of its things in this run, such as with `"only": "changed"`.
 - When rows of one list have nothing to compare by, nothing that seems to be missing from that list is turned off or removed:
-  it could be one of them. Correct them, or leave them out with a `filter` before the comparison.
+  it could be one of them. Correct them, or leave them out with a `filter` before the comparison. The same holds when an
+  earlier step was not sure of a row, also inside an `each` step, or when the step that gives the list did not work for one
+  of the things.
 - The same goes for a task an AI tool runs, when rows of one list are matched by a value it sees only as a placeholder and
   the other list has rows without a partner that it can read. Run the task yourself, and those rows are compared like any
   other.
 - A task that turns off or removes what a comparison found needs a [`stop_if`](#stop-when-too-much-would-change) for that, also
   when it runs only once. So does one that changes what is in one list only. For a list inside a list, use `more_than`.
+- All of this also holds for a comparison inside an `each` step, when a later step goes through what it found, as in
+  `steps.diff.only_second`. When it is not sure for one of the things, nothing it found is turned off or removed for any of
+  them.
 
 **Only for one.** `incentru tasks run own:accounts --only ana.pop` compares both lists whole, then shows and changes only
 that one. Repeat `--only` for more.

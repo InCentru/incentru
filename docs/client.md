@@ -134,7 +134,9 @@ The other pages:
     changes, each value now and after, how long it has left, and why your AI tool asked, when it
     said why. A change waits 10 minutes for a decision, or a day when somebody else has to say yes.
   - **What you see** and **What your AI tool sees** show the same change twice: with the actual values, and with
-    what the AI tool has of them. A value it doesn't have says "hidden".
+    what the AI tool has of them. A value it doesn't have says "hidden". When both are alike, there is no such choice.
+  - The steps of a task are one list. Each says what it does, in which system, each value now and after, and whether it
+    can be taken back; choose that to read how. While the list is longer than the window, the answers stay at the bottom edge.
   - **Approve** lets the AI tool go ahead once, and the page says when it did and whether it worked. **Refuse** ends the
     request. **Tell it something** also ends it, and the AI tool reads your words and may ask again.
     After a task that can be undone, **Take it back** undoes it.
@@ -158,7 +160,7 @@ The other pages:
   goes to the AI. When it can't read the values, it says so and shows only the new ones. An
   integration describes its own changes with `preview` (see
   [the declarative language](connector-language.md#showing-a-change-before-it-runs)); for others,
-  such as a web request, the screen lists what the change sends. Below the table: whether it can be undone ("Can be undone. Set the old values back.", "Can’t be
+  such as a web request, the screen lists what the change sends. Below the table of a single change: whether it can be undone ("Can be undone. Set the old values back.", "Can’t be
   undone. A deleted entry can’t be brought back.", or that incentru can’t tell). Names and details are
   shown as they are, unless the owner keeps none (`no_reveal`), and opening a change is recorded
   as a reveal (how many values, never which). "See the conversation" opens the AI session that

@@ -239,7 +239,9 @@ type Preview struct {
 	// Does is the summary without the system: "Unlock Priya Nair's account".
 	Does string `json:"does,omitempty"`
 	// Target names what the change touches, such as a person's name; empty when unknown.
-	Target string       `json:"target,omitempty"`
+	Target string `json:"target,omitempty"`
+	// System is the connection a step of a task works in.
+	System string       `json:"system,omitempty"`
 	Rows   []PreviewRow `json:"rows,omitempty"`
 	// ReadAt is when the values now were read, and ReadFailed says they could not be read.
 	ReadAt     time.Time `json:"read_at,omitzero"`

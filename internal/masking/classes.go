@@ -68,6 +68,9 @@ type Classed struct {
 	// "text"), where the connector knows better than the field's name. It is no class: an entry
 	// may carry a Kind and no Class.
 	Kind string
+	// Structure says the field's values are part of the system's layout, like the names of its
+	// fields: they say what kind of thing an entry is. See Settings.structure.
+	Structure bool
 }
 
 // Schemas gives the classes the connectors and the systems' schemas set on one connection,
@@ -162,7 +165,7 @@ func (s Settings) Class(field, conn string) Classed {
 	if c.Class == "" {
 		return Classed{Class: Personal}
 	}
-	c.Kind = ""
+	c.Kind, c.Structure = "", false
 	return c
 }
 
@@ -171,7 +174,7 @@ func (s Settings) Class(field, conn string) Classed {
 func (s Settings) Explain(field, conn string) []Classed {
 	var out []Classed
 	for _, sig := range s.signals(field, conn) {
-		sig.Kind = ""
+		sig.Kind, sig.Structure = "", false
 		out = append(out, sig)
 	}
 	return out
@@ -231,7 +234,7 @@ func (s Settings) signals(field, conn string) []Classed {
 		tail = append(tail, Classed{Class: Personal, Source: SourceBuiltIn, Why: NewFieldWhy})
 	}
 	out := head
-	if !chosen {
+	if !chosen && !s.schemaClasses(conn)[name].Structure {
 		base := Classed{Class: Personal}
 		if len(head)+len(tail) > 0 {
 			base = Classed{}
@@ -246,6 +249,27 @@ func (s Settings) signals(field, conn string) []Classed {
 		}
 	}
 	return append(out, tail...)
+}
+
+// structure says field, of class on conn, is part of the system's layout: its values are shown at
+// every level, like the names of the fields. The owner's stricter class or exception for the field
+// comes first.
+func (s Settings) structure(field, conn string, class Class) bool {
+	if class != Organisational || !s.schemaClasses(conn)[strings.ToLower(field)].Structure {
+		return false
+	}
+	e := s.exception(field, conn)
+	return e == "" || e == Real
+}
+
+// saidPersonal reports whether the owner, the connector or the system's schema says field holds a
+// person's detail. A field that nothing classes counts as personal too, but may hold anything.
+func (s Settings) saidPersonal(field, conn string) bool {
+	switch c := s.Class(field, conn); c.Source {
+	case SourceYou, SourceConnector, SourceSchema:
+		return c.Class == Personal
+	}
+	return false
 }
 
 // NewFieldWhy is the reason given for a field first seen after the connection's first inventory

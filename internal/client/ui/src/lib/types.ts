@@ -714,6 +714,8 @@ export interface Preview {
   /** The summary without the system. */
   does?: string;
   target?: string;
+  /** The connection a step of a task works in. */
+  system?: string;
   rows?: PreviewRow[];
   read_failed?: boolean;
   undo?: string;
