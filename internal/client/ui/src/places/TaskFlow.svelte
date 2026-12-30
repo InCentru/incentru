@@ -23,6 +23,7 @@
   import LeftOut from "../parts/LeftOut.svelte";
   import MadePasswords from "../parts/MadePasswords.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import { follow } from "./follow.svelte";
   import RunSteps from "../parts/RunSteps.svelte";
   import RunThings from "../parts/RunThings.svelte";
   import Things from "../parts/Things.svelte";
@@ -64,7 +65,8 @@
   let checking = $state.raw<TaskPlan["checking"]>();
   let undoThings = $state.raw<UndoThings>();
   let checkedAgain = $state(false);
-  let run = $state.raw<TaskRun>();
+  const progress = follow();
+  const run = $derived(progress.run);
   let undo = $state.raw<TaskUndo>();
   let undone = $state.raw<TaskUndo>();
   let ready = $state.raw<ReadyRoutine>();
@@ -108,11 +110,9 @@
     get<ReadyRoutine[] | null>("/api/routines/ready").then((r) => (ready = (r || []).find((x) => x.task === id && x.available)), () => {});
   });
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
   let gone = false;
   onDestroy(() => {
     gone = true;
-    clearTimeout(timer);
     clearTimeout(asking);
   });
 
@@ -320,28 +320,13 @@
         busy = true;
         if (rows.length || through.length || plan.blocked?.length) return;
       }
-      run = await post<TaskRun>("/api/tasks/run", { plan: plan.id, at: later && at ? new Date(at).toISOString() : undefined });
+      progress.start(await post<TaskRun>("/api/tasks/run", { plan: plan.id, at: later && at ? new Date(at).toISOString() : undefined }));
       show(3);
-      follow();
     } catch (e) {
       error = (e as Error).message;
     } finally {
       busy = false;
     }
-  }
-
-  // While steps run, the run is read again until it is over; a run waiting for a later step is read less often.
-  function follow() {
-    clearTimeout(timer);
-    if (!run || over(run) || run.state === "scheduled") return;
-    timer = setTimeout(async () => {
-      try {
-        run = await get<TaskRun>(`/api/runs/${encodeURIComponent(run!.id)}`);
-      } catch {
-        /* tried again next time */
-      }
-      follow();
-    }, run.state === "waiting" || run.state === "paused" ? 5000 : 1500);
   }
 
   const goesThrough = $derived(!!run && lists(run.systems).length > 0);
@@ -358,11 +343,11 @@
     }
   }
   async function doUndo(steps: string[] = []) {
-    if (!run) return;
+    if (!run || !undo) return;
+    const path = `/api/runs/${encodeURIComponent(run.id)}/undo`;
     busy = true;
     try {
-      undone = await post<TaskUndo>(`/api/runs/${encodeURIComponent(run.id)}/undo`, { steps });
-      run = undone.run;
+      undone = await progress.undo(undo, () => post<TaskUndo>(path, { steps }));
       undo = undefined;
     } catch (e) {
       error = (e as Error).message;
@@ -694,11 +679,12 @@
       {#if run.waits_for}<p class="quiet">{t("It starts after an OK from: {who}.", { who: run.waits_for })}</p>{/if}
       {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
       <LeftOut of={run} />
-      {#if goesThrough}<RunThings {run} bind:undo={undoThings} onrun={(r) => { run = r; follow(); }} />{/if}
-      <RunSteps systems={run.systems} onundothings={over(run) || run.state === "paused" ? (what) => (undoThings = what) : undefined} />
+      {#if goesThrough}<RunThings {run} bind:undo={undoThings} onrun={progress.start} />{/if}
+      <span class="sr" role="status">{progress.speech}</span>
+      <RunSteps live={progress.live} systems={run.systems} onundothings={over(run) || run.state === "paused" ? (what) => (undoThings = what) : undefined} />
       {#if run.welcome}<Welcome welcome={run.welcome} id={run.id} />{/if}
       {#each form.own ? [] : foundAfter(run) as r, i (i)}<Shown shown={r} />{/each}
-      {#if undo}
+      {#if undo && run.state !== "undoing"}
         <div class="confirm" role="group" aria-label={t("Undo")}>
           <UndoPlan {undo} />
           <div class="buttons">
@@ -712,20 +698,22 @@
       {#if repeats && over(run) && run.state !== "undone" && !undone}
         <p class="quiet">{ready && !ready.on ? t("Next time, should incentru prepare this by itself? It will still ask you first.") : t("Should incentru do this by itself next time? It will still ask you first.")}</p>
       {/if}
-      <div class="buttons">
-        {#if repeats && over(run) && run.state !== "undone" && !undone}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
-        {#if form.written && keeps()}<Button href={to("own-task", id)}>{t("Save it as your task")}</Button>{/if}
-        {#if !form.own && !group.length && !form.alone && keeps() && over(run) && run.state !== "undone"}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
-        {#if run.can_undo && !undo && !goesThrough}
-          {@const some = undoable(run)}
-          {@const all = made(run)}
-          <Button disabled={busy} onclick={askUndo}>{some < all
-            ? tn(all, "Undo the change", "Undo {some} of the {n} changes", { some })
-            : tn(some, "Undo the change", "Undo the {n} changes")}</Button>
-        {/if}
-        {#if run.state === "scheduled" || run.state === "asked"}<Button href={to("run", run.id)}>{t("See or cancel it")}</Button>{/if}
-        <Button kind="primary" href="#tasks">{t("Back to Tasks")}</Button>
-      </div>
+      {#if !progress.working}
+        <div class="buttons">
+          {#if repeats && over(run) && run.state !== "undone" && !undone}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
+          {#if form.written && keeps()}<Button href={to("own-task", id)}>{t("Save it as your task")}</Button>{/if}
+          {#if !form.own && !group.length && !form.alone && keeps() && over(run) && run.state !== "undone"}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
+          {#if run.can_undo && !undo && !goesThrough}
+            {@const some = undoable(run)}
+            {@const all = made(run)}
+            <Button disabled={busy} onclick={askUndo}>{some < all
+              ? tn(all, "Undo the change", "Undo {some} of the {n} changes", { some })
+              : tn(some, "Undo the change", "Undo the {n} changes")}</Button>
+          {/if}
+          {#if run.state === "scheduled" || run.state === "asked"}<Button href={to("run", run.id)}>{t("See or cancel it")}</Button>{/if}
+          <Button kind="primary" href="#tasks">{t("Back to Tasks")}</Button>
+        </div>
+      {/if}
     </section>
   {/if}
 {/if}
