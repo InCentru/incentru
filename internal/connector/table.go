@@ -9,13 +9,17 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/xuri/excelize/v2"
 	"golang.org/x/text/encoding/charmap"
+
+	"github.com/InCentru/incentru/internal/masking"
 )
 
 // Limits on what one spreadsheet read takes in.
@@ -26,13 +30,16 @@ const (
 )
 
 // Table is one sheet of a spreadsheet: its column names, from the first row that is not empty, and
-// the rows after it. Numbers holds each row's own number in the spreadsheet, since empty rows are
-// left out.
+// the rows after it. When the first row holds data, that row is one of Rows and the columns are
+// called by their letters. Numbers holds each row's own number in the spreadsheet, since empty rows
+// are left out.
 type Table struct {
 	Name    string
 	Columns []string
 	Rows    [][]string
 	Numbers []int
+	// NoHeader is true when the first row holds data.
+	NoHeader bool
 	// Cut is true when the sheet had more rows than are read.
 	Cut bool
 	// Raw, from ReadTables on an Excel workbook, are the rows' numbers as they are stored rather
@@ -83,11 +90,52 @@ func ReadTables(name string, b []byte) ([]Table, error) {
 }
 
 // readTables reads a spreadsheet's bytes as sheets, long cells cut. name gives the format by its
-// extension.
-func readTables(name string, b []byte) ([]Table, error) { return tablesOf(name, b, tableRead{}) }
+// extension, and data says which first rows hold data.
+func readTables(name string, b []byte, data firstRow) ([]Table, error) {
+	return tablesOf(name, b, tableRead{data: data})
+}
 
-// tableRead says how a spreadsheet is read: full is as ReadTables does.
-type tableRead struct{ full bool }
+// tableRead says how a spreadsheet is read: full is as ReadTables does. Without data, every first
+// row gives the names of the columns.
+type tableRead struct {
+	full bool
+	data firstRow
+}
+
+// firstRow says whether the first row of a sheet that is not empty holds data instead of the names
+// of the columns. The names of columns are never masked, so such a row must not become them.
+type firstRow func(sheet string, cells []string) bool
+
+// headless is the rule for the first rows of file, read through the connection conn. A row holds
+// data when one of its cells is a value no column is named by, such as an email address, or when
+// the connection's no_headings names the file or the sheet.
+func headless(conn map[string]any, file string) firstRow {
+	fold := func(s string) string {
+		s = strings.ReplaceAll(strings.ToLower(strings.TrimSpace(s)), `\`, "/")
+		return strings.TrimPrefix(strings.TrimPrefix(s, "./"), "/")
+	}
+	// A file's name may have a comma in it, so a line counts as a whole too.
+	named := columnList(conn["no_headings"])
+	if s, ok := conn["no_headings"].(string); ok {
+		named = append(named, strings.Split(s, "\n")...)
+	}
+	file = fold(file)
+	base := path.Base(file)
+	return func(sheet string, cells []string) bool {
+		sheet = fold(sheet)
+		for _, n := range named {
+			if n = fold(n); n == "" {
+				continue
+			}
+			for _, is := range []string{file, base, sheet, file + "/" + sheet, base + "/" + sheet} {
+				if ok, _ := path.Match(n, is); ok || n == is {
+					return true
+				}
+			}
+		}
+		return slices.ContainsFunc(cells, masking.IsValue)
+	}
+}
 
 func tablesOf(name string, b []byte, how tableRead) ([]Table, error) {
 	if len(b) > tableMaxFile {
@@ -95,11 +143,10 @@ func tablesOf(name string, b []byte, how tableRead) ([]Table, error) {
 	}
 	switch tableKind(name) {
 	case "csv":
-		t, err := readCSVTable(b, how)
+		t, err := readCSVTable(strings.TrimSuffix(filepath.Base(name), filepath.Ext(name)), b, how)
 		if err != nil {
 			return nil, invalidf("%s can't be read as CSV: %v", filepath.Base(name), err)
 		}
-		t.Name = strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
 		return []Table{t}, nil
 	case "xlsx":
 		ts, err := readXLSXTables(b, how)
@@ -111,9 +158,10 @@ func tablesOf(name string, b []byte, how tableRead) ([]Table, error) {
 	return nil, errOldSpreadsheet(name)
 }
 
-// readCSVTable reads CSV text: a UTF-8 byte order mark is dropped, text that is not UTF-8 is read
-// as Windows-1252, and the separator (comma, semicolon or tab) is the one the first lines use most.
-func readCSVTable(b []byte, how tableRead) (Table, error) {
+// readCSVTable reads CSV text as the sheet called name: a UTF-8 byte order mark is dropped, text that
+// is not UTF-8 is read as Windows-1252, and the separator (comma, semicolon or tab) is the one the
+// first lines use most.
+func readCSVTable(name string, b []byte, how tableRead) (Table, error) {
 	b = bytes.TrimPrefix(b, []byte("\ufeff"))
 	if !utf8.Valid(b) {
 		d, err := charmap.Windows1252.NewDecoder().Bytes(b)
@@ -126,7 +174,7 @@ func readCSVTable(b []byte, how tableRead) (Table, error) {
 	r.Comma = sniffSeparator(b)
 	r.FieldsPerRecord = -1
 	r.LazyQuotes = true
-	var t Table
+	t := Table{Name: name}
 	for {
 		rec, err := r.Read()
 		if errors.Is(err, io.EOF) {
@@ -251,8 +299,8 @@ func (t *Table) readRaw(f *excelize.File) error {
 	return nil
 }
 
-// add takes in one row with its number. The first row that is not empty gives the columns; an
-// empty row is skipped. It returns false once the sheet holds as many rows as are read.
+// add takes in one row with its number. The first row that is not empty gives the columns, unless it
+// holds data; an empty row is skipped. It returns false once the sheet holds as many rows as are read.
 func (t *Table) add(rec []string, number int, how tableRead) bool {
 	empty := true
 	for i, c := range rec {
@@ -267,8 +315,11 @@ func (t *Table) add(rec []string, number int, how tableRead) bool {
 		return true
 	}
 	if t.Columns == nil {
-		t.Columns = columnNames(rec)
-		return true
+		if how.data == nil || !how.data(t.Name, rec) {
+			t.Columns = columnNames(rec)
+			return true
+		}
+		t.Columns, t.NoHeader = columnNames(make([]string, len(rec))), true
 	}
 	if len(t.Rows) >= tableMaxRows {
 		t.Cut = true

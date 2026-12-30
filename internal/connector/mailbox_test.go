@@ -10,6 +10,7 @@ import (
 	"crypto/x509"
 	"net"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -136,6 +137,11 @@ func TestMailboxReads(t *testing.T) {
 	rows := run("attachment_rows", map[string]any{"id": id, "search": "chair"})
 	if rows["total"] != 1 || rows["rows"].([]any)[0].(map[string]any)["values"].(map[string]any)["Price"] != "89.00" {
 		t.Errorf("attachment rows: %v", rows)
+	}
+	conn["no_headings"] = "prices.csv"
+	rows = run("attachment_rows", map[string]any{"id": id})
+	if rows["total"] != 3 || !reflect.DeepEqual(rows["columns"], []any{"Column A", "Column B"}) {
+		t.Errorf("attachment rows without headings: %v", rows)
 	}
 }
 

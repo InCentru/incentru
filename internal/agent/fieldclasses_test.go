@@ -381,3 +381,23 @@ func TestSchemaEveryCountsTheReadsOfOtherAgents(t *testing.T) {
 		}
 	}
 }
+
+// The names kept of a spreadsheet's columns leave out those that are somebody's address.
+func TestLoadFieldClassesLeavesOutValues(t *testing.T) {
+	dir := t.TempDir()
+	const one = `"schema":{"ann@example.org":{},"price":{}},"fields":{"ann@example.org":{},"price":{}},` +
+		`"model":{"ann@example.org":{},"price":{}},"model_for":{"ann@example.org":"x","price":"x"}`
+	if err := os.WriteFile(filepath.Join(dir, FieldClassesFile), []byte(`{"connections":{"lists":{"connector":"spreadsheet",`+one+
+		`},"other":{"connector":"vault",`+one+`}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := LoadFieldClasses(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]int{"lists": 1, "other": 2} {
+		if c := got[id]; len(c.Schema) != want || len(c.Fields) != want || len(c.Model) != want || len(c.ModelFor) != want {
+			t.Errorf("%s: %+v", id, c)
+		}
+	}
+}

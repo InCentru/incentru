@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/InCentru/incentru/internal/i18n"
@@ -46,7 +47,11 @@ var (
 	dateRE       = regexp.MustCompile(`^(?:\d{4}[-./]\d{1,2}[-./]\d{1,2}|\d{1,2}[-./]\d{1,2}[-./]\d{2,4})(?:[T ].*)?$`)
 	ipv4RE       = regexp.MustCompile(`^\d{1,3}(?:\.\d{1,3}){3}$`)
 	decimalRE    = regexp.MustCompile(`^-?\d+[.,]\d+$`)
-	numberRE2    = regexp.MustCompile(`^[-+]?\d+(?:[.,]\d+)?(?:[eE][-+]?\d+)?$`)
+	// scientificRE is a long number as a spreadsheet shortens it, such as 4.0721E+11.
+	scientificRE = regexp.MustCompile(`^\d(?:[.,]\d+)?[eE]\+\d+$`)
+	// periodsRE is years, months or days alone or one after the other: 2023-2024, 01/2024 - 12/2024.
+	periodsRE = regexp.MustCompile(`^` + periodRE + `(?: *[-/ ] *` + periodRE + `)*$`)
+	numberRE2 = regexp.MustCompile(`^[-+]?\d+(?:[.,]\d+)?(?:[eE][-+]?\d+)?$`)
 )
 
 // Detect names what value s holds, judged on the whole value: DetectSecret for a password, key or
@@ -78,6 +83,54 @@ func Detect(s string) string {
 
 // HasEmail says there is an email address anywhere in s.
 func HasEmail(s string) bool { return emailRE.MatchString(s) }
+
+// periodRE is a year, a month or a day. A day and its month may stand without the year when a dot is
+// between them, as in 01.01-07.01.2024.
+const periodRE = `(?:(?:\d{1,2}[-./]){0,2}(?:19|20)\d{2}|(?:19|20)\d{2}(?:[-./]\d{1,2}){1,2}|\d{1,2}/\d{2}|` +
+	`(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])(?:\.\d{2})?)`
+
+// IsValue reports whether name, which stands where a name of a field should, is itself a value: a
+// secret, a bank account or national identity number, a text with an email address in it, or a
+// number as long as a phone or account number, alone or after a word and a colon. Years, dates and
+// ranges of them are names. A person's name can't be told from the name of a field.
+func IsValue(name string) bool {
+	name = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return ' '
+		}
+		return r
+	}, name))
+	if d := Detect(name); d != "" && d != DetectPhone || HasEmail(name) || longNumber(name) {
+		return true
+	}
+	word, rest, ok := strings.Cut(name, ":")
+	return ok && strings.ContainsFunc(word, unicode.IsLetter) && longNumber(strings.TrimSpace(rest))
+}
+
+// longNumber reports whether s is written like a phone or account number: seven digits or more
+// with nothing but separators between them, and not a date, a decimal number or an IP address.
+func longNumber(s string) bool {
+	if scientificRE.MatchString(s) {
+		return true
+	}
+	digits := 0
+	for _, r := range s {
+		switch {
+		case r >= '0' && r <= '9':
+			digits++
+		case !strings.ContainsRune(" ().+/-", r):
+			return false
+		}
+	}
+	if digits < 7 || dateRE.MatchString(s) || ipv4RE.MatchString(s) || decimalRE.MatchString(s) || periodsRE.MatchString(s) {
+		return false
+	}
+	if len(s) == 8 && digits == 8 && (strings.HasPrefix(s, "19") || strings.HasPrefix(s, "20")) {
+		_, err := time.Parse("20060102", s)
+		return err != nil
+	}
+	return true
+}
 
 // validIBAN checks an IBAN's shape and its ISO 7064 mod 97 check number. Spaces are allowed.
 func validIBAN(s string) bool {

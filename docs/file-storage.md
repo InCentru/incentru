@@ -80,6 +80,10 @@ when empty, so a daily backup that runs a little late is not reported). incentru
 | Look at the newest backup (`latest_backup`) | How old the newest backup is and whether its size looks right. |
 | Upload a file (`upload`) | Uploads text as a new file, such as a report. A file that is already there is replaced only when you ask. |
 
+Your AI tool reads the names of a spreadsheet's columns. A first row with an email address, a phone number or an account
+number is taken for data, and the columns are called by their letters. List a spreadsheet that starts with other data, such as
+people's names, under **Spreadsheets without column headings**. See [Column names](spreadsheets.md#column-names).
+
 Ready-made tasks: **Is the newest backup there?**, **What takes the most space?**, **Old files to
 clear out**, and **Upload a report**, which you give to your AI tool.
 

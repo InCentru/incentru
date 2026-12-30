@@ -104,9 +104,21 @@ func LoadFieldClasses(dir string) (map[string]LearnedClasses, error) {
 		return nil, err
 	}
 	for id, c := range file.Connections {
+		if c.Connector == "spreadsheet" {
+			c.dropValues()
+		}
 		out[id] = c
 	}
 	return out, nil
+}
+
+// dropValues leaves out the fields whose name is itself a value, such as the email address in the
+// first row of a sheet that has no headings.
+func (c *LearnedClasses) dropValues() {
+	maps.DeleteFunc(c.Schema, func(k string, _ connector.FieldClass) bool { return masking.IsValue(k) })
+	maps.DeleteFunc(c.Fields, func(k string, _ CatalogueField) bool { return masking.IsValue(k) })
+	maps.DeleteFunc(c.Model, func(k string, _ connector.FieldClass) bool { return masking.IsValue(k) })
+	maps.DeleteFunc(c.ModelFor, func(k, _ string) bool { return masking.IsValue(k) })
 }
 
 // fieldClasses knows, per connection, the classes its connector and its system's schema give its
