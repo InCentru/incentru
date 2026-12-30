@@ -41,6 +41,8 @@
     old = false;
     first.saved.job = j;
   }
+  // The times stand under each other, so they all start alike.
+  const capital = (s = "") => s.charAt(0).toUpperCase() + s.slice(1);
 </script>
 
 <div class="words">
@@ -50,7 +52,7 @@
 <input hidden type="file" bind:this={picker} onchange={(e) => { void take(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
 <div role="radiogroup" aria-label={t("What should it do first?")} aria-busy={loading}>
   {#each all as j (j.kind + j.id)}
-    <Row title={j.title} line={j.line} end={j.when} on={is(j)} role="radio" onclick={() => choose(j)}>
+    <Row title={j.title} line={j.line} end={capital(j.when)} on={is(j)} role="radio" onclick={() => choose(j)}>
       {#snippet picture()}<Slab />{/snippet}
     </Row>
   {/each}

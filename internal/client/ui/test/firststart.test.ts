@@ -99,7 +99,7 @@ test("a website, a routine and no AI tool: the app opens with what the first loo
   expect(page().textContent).toContain("example.org is connected.");
   await press("Go on");
   expect(document.activeElement?.textContent).toBe("What should it do first?");
-  expect(page().textContent).toContain("every 5 minutes");
+  expect(page().textContent).toContain("Every 5 minutes");
   await press("Tell me when the website is down");
 
   // A reload comes back to the same question with the same answers.
