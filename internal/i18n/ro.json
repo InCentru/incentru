@@ -5280,6 +5280,7 @@
  "Taken back": "Anulată",
  "What this would do is known only when it runs.": "Ce ar face se știe doar când rulează.",
  "When you run it": "Când o rulezi tu",
+ "%d more": {"one": "încă %d", "few": "încă %d", "other": "încă %d"},
  "%d removed": {"one": "%d șters", "few": "%d șterse", "other": "%d șterse"},
  "%d turned off": {"one": "%d dezactivat", "few": "%d dezactivate", "other": "%d dezactivate"},
  "%d made": {"one": "%d creat", "few": "%d create", "other": "%d create"},
