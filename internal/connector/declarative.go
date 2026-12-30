@@ -72,6 +72,8 @@ type Declarative struct {
 	client func(t clientTLS, timeout time.Duration) (*http.Client, error)
 	// sleep waits before a request is tried again.
 	sleep func(ctx context.Context, d time.Duration) error
+	// seen is told what the runs of the actions the user added were made of, or is nil.
+	seen Seen
 }
 
 // clientTLS is how a connection's TLS is set up: whether to verify the target's certificate, the

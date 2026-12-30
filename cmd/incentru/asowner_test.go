@@ -623,6 +623,8 @@ func TestNamedFiles(t *testing.T) {
 		{"integrations install /x-1.tar.gz", "read:/x-1.tar.gz read:/x-1.release.json read:/x-1.release.json.sig"},
 		{"integrations install --dev /x", "tree:/x"},
 		{"integrations install x", ""},
+		{"integrations offer x y --out /o", "write:/o"},
+		{"tasks offer own:x --out=/o", "write:/o"},
 		{"server status", "read:/etc/incentru/incentru.env"},
 	} {
 		args := strings.Fields(strings.ReplaceAll(c.args, "DIR", dir))

@@ -29,7 +29,7 @@ import (
 
 // extendable is a connector the user can add actions to.
 type extendable interface {
-	withActions(extra map[string]*contract.Action) (Connector, error)
+	withActions(extra map[string]*contract.Action, seen Seen) (Connector, error)
 }
 
 // Extendable says whether actions can be added to c: it talks to its system in web requests, which
@@ -73,8 +73,9 @@ func (d *Declarative) base(conn map[string]any) string {
 
 // WithActions returns a registry where each connector has the actions extra gives for its key, by
 // the key they go by (contract.OwnPrefix and a name). An action that cannot run is left out and
-// reported; the connector and the other actions work without it.
-func (r *Registry) WithActions(extra map[string]map[string]*contract.Action) (*Registry, []error) {
+// reported; the connector and the other actions work without it. seen, which may be nil, is told by
+// connector key what each run of one that worked was made of; the HTTP connector tells nothing.
+func (r *Registry) WithActions(extra map[string]map[string]*contract.Action, seen func(connector, action string, run RunForm)) (*Registry, []error) {
 	out := r.clone()
 	var errs []error
 	for _, key := range slices.Sorted(maps.Keys(extra)) {
@@ -103,7 +104,11 @@ func (r *Registry) WithActions(extra map[string]map[string]*contract.Action) (*R
 		if len(good) == 0 {
 			continue
 		}
-		with, err := x.withActions(good)
+		var tell Seen
+		if seen != nil {
+			tell = func(action string, run RunForm) { seen(key, action, run) }
+		}
+		with, err := x.withActions(good, tell)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", key, err))
 			continue
@@ -122,21 +127,21 @@ func compileActions(actions map[string]*contract.Action) error {
 	return nil
 }
 
-func (d *Declarative) withActions(extra map[string]*contract.Action) (Connector, error) {
-	return d.extended(extra), nil
+func (d *Declarative) withActions(extra map[string]*contract.Action, seen Seen) (Connector, error) {
+	return d.extended(extra, seen), nil
 }
 
-func (d *Declarative) extended(extra map[string]*contract.Action) *Declarative {
-	return &Declarative{m: d.m.Official().WithActions(extra), client: d.client, sleep: d.sleep}
+func (d *Declarative) extended(extra map[string]*contract.Action, seen Seen) *Declarative {
+	return &Declarative{m: d.m.Official().WithActions(extra), client: d.client, sleep: d.sleep, seen: seen}
 }
 
-func (w *Wasm) withActions(extra map[string]*contract.Action) (Connector, error) {
-	engine := w.engine.extended(extra)
+func (w *Wasm) withActions(extra map[string]*contract.Action, seen Seen) (Connector, error) {
+	engine := w.engine.extended(extra, seen)
 	return &Wasm{m: engine.m, engine: engine, code: w.code}, nil
 }
 
-func (p wasmPoller) withActions(extra map[string]*contract.Action) (Connector, error) {
-	c, err := p.Wasm.withActions(extra)
+func (p wasmPoller) withActions(extra map[string]*contract.Action, seen Seen) (Connector, error) {
+	c, err := p.Wasm.withActions(extra, seen)
 	if err != nil {
 		return nil, err
 	}
@@ -161,7 +166,7 @@ type httpOwn struct {
 	engines map[string]*Declarative
 }
 
-func (h HTTP) withActions(extra map[string]*contract.Action) (Connector, error) {
+func (h HTTP) withActions(extra map[string]*contract.Action, _ Seen) (Connector, error) {
 	h.own = &httpOwn{m: builtinModule("http").WithActions(extra), extra: extra, engines: map[string]*Declarative{}}
 	return h, nil
 }
@@ -229,6 +234,8 @@ type ownRun struct {
 	base *declRun
 	// refused are the headers the action may not set, lower case.
 	refused map[string]bool
+	// forms notes what the answers were made of, or is nil.
+	forms *ownForms
 
 	mu sync.Mutex
 	scrubber
@@ -266,11 +273,19 @@ func (d *Declarative) invokeOwn(ctx context.Context, op *contract.Action, call C
 		return nil, err
 	}
 	own.buildScrubber()
+	if d.seen != nil {
+		own.forms = newOwnForms(op, call.Input)
+	}
 	r := &declRun{d: d, conn: ownConnection(official, base.conn), input: input, vars: map[string]any{},
 		resps: map[string]any{}, call: base.call, requests: base.requests, own: own}
 	out, err := r.perform(ctx, op)
 	if err != nil {
 		return nil, own.scrubError(err)
+	}
+	if own.forms != nil {
+		if run, ok := own.forms.done(); ok {
+			d.seen(call.Action, run)
+		}
 	}
 	return own.hide(out), nil
 }

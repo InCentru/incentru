@@ -10,6 +10,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   and stay on your computer for a year. "Keep the real details of AI sessions for" now sets only how long the details are kept;
   **In detail** shows them. The activity log and its export name the session of each entry. See
   [Session records](docs/client.md#session-records).
+- **Offer an action or a task to everybody.** "Offer it to everybody", on an action you added or a task you made, shows all that
+  would leave your computer, with names, addresses and other details already taken out. Then it opens GitHub with the change
+  filled in, or saves a file. incentru sends nothing itself. An action comes with a test made from what a run looked like, with
+  invented values. See [Share what you built](docs/guides/share-what-you-built.md).
+- **A task with a table as its result can be saved to a file.** Saving it failed before.
 - **A result with tables under it no longer says "Nothing found."** above them, such as the people a directory search found.
 - **A block inside a block can go through a list made from a table.** Each thing of the outer block failed its check with "The task
   changed since it was planned."
