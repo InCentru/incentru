@@ -138,6 +138,44 @@ incentru integrations remove keycloak
 `remove` refuses while a connection uses an integration that has no bundled copy to fall back
 on: remove those connections first.
 
+## Add an action it lacks
+
+When an integration has no action for what you need, you can add one beside its own. It uses the
+connection you have already: the same address, the same sign-in, the same masking.
+
+**With your AI tool.** Ask for what you need. The tool sees that no action does it, says so with
+`add_action`, and writes the action from the system's documentation. It then waits for you in the app,
+which shows what the action calls, what it asks for, what it gives, whether it changes something
+and how that is undone. Approve it and it can be used at once; decline it and nothing is kept.
+Adding an action waits for your approval even when changes run without asking.
+
+**By hand.** Write the action as one JSON object in
+`extras/<integration>/<key>.json` in the state directory (**Your data** in the app names it), with mode `0600`.
+[Actions of your own](connector-language.md#actions-of-your-own) has the format and an example. A running
+`incentru` reads it again by itself.
+
+An added action goes by `own_<key>` and works wherever an integration's own action does: for the AI
+tool, in tasks and in routines. The app, the approvals and `incentru integrations list` mark it as
+yours, not checked by incentru, and an AI tool reads the same.
+
+```sh
+incentru integrations list                              # the added actions are listed last
+incentru integrations remove-action example_helpdesk reopen_ticket
+```
+
+- Added actions work with integrations that talk to their system in web requests, and with a plain
+  HTTP connection. Others, such as LDAP and SQL, can't have any.
+- They call the integration's usual address and sign in the usual way. When an integration chooses
+  among several addresses or sign-ins for its own actions, an added action always gets the default one.
+- Each is checked when it is added and again whenever it is loaded. One that an update of the
+  integration no longer allows is left out, and `incentru integrations list` says why. The other
+  actions keep working.
+- An integration has at most 100, each of at most 64 KiB.
+- A computer that belongs to an organisation doesn't use them, and none can be added there. Where rules
+  about people are in force, AI tools can't ask for one, and only somebody who manages the
+  computer can approve one.
+- A [setup file](client.md#move-to-another-computer) carries them to another computer.
+
 ## Without the network
 
 - Installed and bundled integrations work offline.

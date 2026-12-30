@@ -394,3 +394,11 @@ test("how it got here ends with this request, and names an earlier one by its ti
   expect(steps[1]).toContain("it asked for this too");
   expect(steps[2]).toContain("It asked for this change");
 });
+
+test("an action the user added says so, and adding one ends with it kept", async () => {
+  await show(change("a", { own: true }), change("b"));
+  expect(main().textContent).toContain("Yours, not checked by incentru");
+  set("a", { tool: "add_action", state: "used", decided: soon(0) });
+  await again();
+  expect(main().textContent).toContain("Approved. The action is kept.");
+});

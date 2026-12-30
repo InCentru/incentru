@@ -83,7 +83,7 @@ that support tool calling.
 
 The tools are `connections`, `test_connection`, `discover`, `search`, `find`, `show_user` (see
 [Reveals](client.md#reveals) in the app page), `read_more` (see
-[Long lists](#long-lists-chosen-fields-and-counts)), `tasks`, `run_task`, `task_result` (see [Tasks](#tasks)), one per action and, once set up, the
+[Long lists](#long-lists-chosen-fields-and-counts)), `add_action` (see [A missing action](#a-missing-action)), `tasks`, `run_task`, `task_result` (see [Tasks](#tasks)), one per action and, once set up, the
 organisation's workflow tools (see [The organisation's workflows](#the-organisations-workflows)). An
 action that only reads (`read_only` in its manifest) is `read_<connection>__<action>` and carries
 MCP's read-only hint; every other action is `<connection>__<action>` and is marked destructive, so a
@@ -105,6 +105,26 @@ The read-only tool `ask_to_see` takes `connection`, `field` and `why` when a hid
 can be suggested. It asks for your choice and never changes a setting. A session can suggest
 at most two fields. **Show** applies from the next call. **No thanks** also stops future
 sessions asking for that field on that system.
+
+### A missing action
+
+When no action of a connection does what you need, the AI tool can ask to add one with `add_action`. It takes
+`connection` and `need`, one sentence that says what is missing. The answer lists what the integration
+can do and shows how to write an action. The tool then sends the same call with `key`
+and `action`. incentru checks the action and puts it before you: nothing is added until you say yes in the app,
+whatever `approve_changes` says. Once you do, the action is kept and the tool can use it in the same session, as
+`own_<key>`, without sending it again.
+
+- A session can put at most five new actions before you.
+- An action with a placeholder in it is refused: an action works for any record and asks for
+  the value.
+- What the AI tool says is missing is kept encrypted on this computer. The answer never
+  depends on those words.
+- `add_action` isn't offered on a computer that belongs to an organisation, or where rules about
+  people are in force. With the `read_only` lock on, only an action that reads can be added.
+
+The tool reads that an added action was "Made by the user, not checked by incentru." See
+[Add an action it lacks](integrations.md#add-an-action-it-lacks).
 
 ### The short tool list
 

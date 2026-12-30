@@ -10,6 +10,7 @@
    */
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { ApiError, get } from "../lib/api";
+  import { kept, yours } from "../lib/own";
   import { decide, forWhom, minutesLeft, sentence, timeLeft, who, type Approval, type ApprovalDetail, type Part } from "../lib/approvals";
   import { locale, t, tn } from "../lib/i18n";
   import { stoppedWords } from "../lib/brake";
@@ -182,6 +183,7 @@
       case "used":
         if (c.result?.ok) return t("Done.");
         if (c.result?.ok === false) return t("It did not work. Your AI tool knows why.");
+        if (c.tool === "add_action") return kept();
         return c.routine ? t("Approved, and the routine went ahead.") : t("Approved, and your AI tool went ahead.");
       default:
         return "";
@@ -232,6 +234,7 @@
       <p class="sub">{line}</p>
       {#if !bare}<h2 id={`${field}-title`} class="key" tabindex="-1">{overNow && c.runs!.length > 1 ? stoppedWords(overNow, c.runs!.slice(1)) : c.stopped || (!c.summary_parts || !both ? sentence(c) : "")}{#if both && !c.stopped && c.summary_parts}<Parts parts={c.summary_parts} {ai} />{/if}</h2>{/if}
       {#if forWhom(c)}<p class="whom">{#if whom.length}<Parts parts={whom} {ai} />{:else}{forWhom(c)}{/if}</p>{/if}
+      {#if c.own}<p class="quiet">{yours()}</p>{/if}
       {#if c.stopped && c.title}<p class="whom">{c.title}</p>{/if}
       {#if c.why}<p class="why"><span class="quiet">{c.routine ? t("Why the routine asked") : t("Why your AI tool asked")}:</span> {#if both && c.why_parts}<Parts parts={c.why_parts} {ai} />{:else}{c.why}{/if}</p>{/if}
     </header>

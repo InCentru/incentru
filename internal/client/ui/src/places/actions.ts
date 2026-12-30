@@ -64,10 +64,12 @@ export interface Match {
   changes: boolean;
   expert: boolean;
   blocked: boolean;
+  /** The user added it. */
+  own?: boolean;
 }
 
 const task = (k: TaskSummary): Match => ({ id: k.id, title: k.title, systems: k.systems || [], changes: k.changes, expert: false, blocked: false });
-export const action = (a: ActionSummary): Match => ({ id: a.id, title: a.title, systems: [a.system], changes: a.changes, expert: !!a.expert, blocked: !!a.blocked });
+export const action = (a: ActionSummary): Match => ({ id: a.id, title: a.title, systems: [a.system], changes: a.changes, expert: !!a.expert, blocked: !!a.blocked, own: a.own });
 
 /**
  * matching are the tasks and actions a search finds. Every word of it must start a word of the

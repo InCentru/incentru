@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { t } from "../lib/i18n";
-  import type { ChangeRow } from "../places/tasks";
+  import type { ChangeRow } from "../places/changes";
   import ChangeFields from "./ChangeFields.svelte";
   import Dot from "./Dot.svelte";
 
