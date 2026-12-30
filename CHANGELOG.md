@@ -37,6 +37,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   lists are there too. A value can be put together from pieces, with examples from your own list. Add, move and take out steps with
   the mouse or the keyboard, and undo. What can't run is said beside its part before you save. See
   [Making your own](docs/tasks.md#making-your-own).
+- **A new task starts quietly.** What you have not filled in yet is told once you leave that part, or press **Check now** or
+  **Save**; a value that can't be used is told at once. The task is named after its first step until you give it a name. The
+  search for a step puts what has your words in its name first. Lists have shorter names, and one that can't be read
+  says why.
 - **Say in words what a task should do differently.** Your AI tool gets the task without the people in it and sends it back changed.
   You see everything it changed before you keep it, and nothing runs until you do.
 - **A request for approval keeps its words whole.** A hidden value such as "top" no longer cuts into "laptop": only the values put

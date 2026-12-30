@@ -44,6 +44,8 @@ type Examples struct {
 	// Counts are how many things each step gives, by the step's key and the path of the list. The
 	// things a block goes through are at "", as are the rows of a table.
 	Counts map[string]map[string]int
+	// Unread says why the lists of a step or table could not be read.
+	Unread map[string]*i18n.Msg
 }
 
 // Example is what the value comes to for one thing.
@@ -71,7 +73,7 @@ type looking struct {
 // Examples works out what the value comes to now. The task can be unfinished, as long as what the
 // value needs is there. It only reads.
 func (e *Engine) Examples(ctx context.Context, t contract.OwnTask, of ExampleOf) (Examples, error) {
-	out := Examples{Counts: map[string]map[string]int{}}
+	out := Examples{Counts: map[string]map[string]int{}, Unread: map[string]*i18n.Msg{}}
 	draft, err := e.Draft(ctx, t)
 	if err != nil {
 		return out, err
@@ -90,7 +92,7 @@ func (e *Engine) Examples(ctx context.Context, t contract.OwnTask, of ExampleOf)
 	}
 	blocksOver(d.Stages, of.Step, l.around)
 	d.Tables = slices.DeleteFunc(slices.Clone(d.Tables), func(t TableDef) bool { return l.broken[t.Key] })
-	if len(d.Stages) == 0 {
+	if len(d.Stages) == 0 && len(d.Tables) == 0 {
 		return out, nil
 	}
 	ctx = context.WithValue(ctx, readsKey{}, &e.looks)
@@ -131,13 +133,37 @@ func (l *looking) went(wrong *i18n.Msg) {
 
 // saw keeps what is known of a step that was worked out.
 func (l *looking) saw(s *System) {
-	if s.Blocked != nil {
-		l.went(s.Blocked)
-	} else if s.failedRead() {
-		l.went(note(i18n.F("%s could not be read in %s.", i18n.M(s.StageTitle), i18n.V(s.Conn))))
+	problem := s.Blocked
+	if problem == nil && s.failedRead() {
+		problem = note(i18n.F("%s could not be read in %s.", i18n.M(s.StageTitle), i18n.V(s.Conn)))
+		for _, step := range s.Steps {
+			if step.Changes {
+				continue
+			}
+			for _, item := range step.Items {
+				if item.State == StateFailed && item.Message != "" {
+					problem = note(i18n.F("%s could not be read in %s: %s", i18n.M(s.StageTitle), i18n.V(s.Conn), i18n.V(item.Message)))
+					break
+				}
+			}
+		}
+	}
+	if problem != nil {
+		l.went(problem)
 	}
 	if len(l.names) > 0 {
-		return // the counts of one thing say little of the task
+		return // what happens to one thing says little of the task
+	}
+	switch {
+	case problem != nil:
+		l.out.Unread[s.Stage] = problem
+		return
+	case s.LeftOut != nil:
+		l.out.Unread[s.Stage] = s.LeftOut
+		return
+	case s.Later:
+		l.out.Unread[s.Stage] = note(i18n.F("It uses what a change before it gives, so it is worked out when the task runs."))
+		return
 	}
 	counts := map[string]int{}
 	if s.Things != nil {

@@ -3,6 +3,7 @@
 
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
+import { setSteps } from "../src/lib/draft";
 import { PANE } from "../src/lib/editing.svelte";
 import type { OwnTask, OwnTaskDraft, OwnTaskFile, OwnTaskLook, TaskForm, TaskInput } from "../src/lib/types";
 import { app } from "../src/lib/store.svelte";
@@ -174,6 +175,154 @@ const seen: OwnTaskDraft = { problems: [], tables: { people: { gives: { fields: 
   steps: { a: { item: { fields: [{ path: "login", label: "Login", hidden: true }], lists: [] }, hidden: ["input.id"] } } };
 const editable = (more: Record<string, unknown> = {}) => client({ "/api/own-tasks/t1": formulas(), "/api/own-tasks/draft": seen, "/api/tasks/action:Shop:note": FORMS["action:Shop:note"],
   "/api/own-tasks/examples": { reads: ["item.login"], rows: [{ name: "ANA", read: ["ANA"], value: "ana" }], of: 1 }, "/api/own-tasks": formulas(), ...more });
+
+const shop = { id: "action:Shop:note", key: "note", system: "Shop", connector: "shop", changes: true, about: { key: "", kind: "", label: "" } };
+const EMPTY: OwnTaskDraft = { ...NOTHING, problems: [{ part: "name", says: "Give the task a name.", missing: "value" }, { part: "steps", says: "Add a step.", missing: "step" }] };
+
+test("a new task says nothing is wrong until it is checked", async () => {
+  client({ "/api/own-tasks/draft": EMPTY });
+  await edits("new");
+  expect(document.querySelector(".standing")!.textContent).toBe("");
+  expect(document.querySelector(".problem, .wrong")).toBeNull();
+  expect(part("", "name").textContent).toBe("give it a name");
+  expect(pane()!.querySelector('[placeholder="What should it do?"]')).not.toBeNull();
+  button("Check now")!.click();
+  await settle();
+  expect(document.querySelector(".standing")!.textContent).toBe("2 things to put right");
+  expect(document.querySelector(".steps .problem")!.textContent).toContain("Add a step.");
+});
+
+test("a missing value is told once its part is left, and a wrong one at once", async () => {
+  const wrong = { step: "b", part: "input.count", says: "This has to be a number." };
+  client({ "/api/own-tasks/draft": { ...EMPTY, problems: [EMPTY.problems![0], { step: "b", part: "input.id", says: "Fill in id.", missing: "value" }, wrong] },
+    "/api/tasks/action:Shop:note": FORMS["action:Shop:note"] });
+  setSteps(["action:Shop:note"]);
+  await edits("new");
+  const says = () => document.querySelector(".standing")!.textContent;
+  expect(says()).toBe("1 thing to put right");
+  part("", "name").click(); // the part that is open already is not left
+  await settle();
+  expect(says()).toBe("1 thing to put right");
+  button("Add a step")!.click();
+  await settle();
+  expect(says()).toBe("2 things to put right");
+  expect(document.querySelector('.es[data-step=""] > .wrong')!.textContent).toBe("Give the task a name.");
+});
+
+test("saving a task with something missing says what", async () => {
+  client({ "/api/own-tasks/draft": { ...EMPTY, problems: [{ step: "s1", part: "input.id", says: "Fill in id.", missing: "value" }] }, "/api/tasks/action:Shop:note": FORMS["action:Shop:note"] });
+  setSteps(["action:Shop:note"]);
+  await edits("new");
+  expect(document.querySelector(".standing")!.textContent).toBe("not saved");
+  button("Save")!.click();
+  await settle();
+  expect(document.querySelector(".standing")!.textContent).toBe("1 thing to put right");
+  expect(asked.some((x) => x.path === "POST /api/own-tasks")).toBe(false);
+});
+
+test("a new task takes the name of its first step until it has one of its own", async () => {
+  const off = { ...shop, id: "action:Shop:off", key: "off", title: "Turn off" };
+  client({ "/api/own-tasks/draft": NOTHING, "/api/tasks": [], "/api/actions": [off, { ...shop, title: "Add a note" }],
+    "/api/tasks/action:Shop:off": FORMS["action:Shop:off"], "/api/tasks/action:Shop:note": FORMS["action:Shop:note"] });
+  await edits("new");
+  const choose = async (title: string) => {
+    [...pane()!.querySelectorAll<HTMLButtonElement>(".picker li button")].find((b) => b.textContent!.startsWith(title))!.click();
+    await settle();
+  };
+  await choose("Turn off");
+  expect(part("", "name").textContent).toBe("Turn off");
+  expect(document.querySelector('.es[data-step=""] + .es')!.textContent).toContain("Ask for: ");
+  button("Take out")!.click();
+  await settle();
+  button("Add a step")!.click();
+  await settle();
+  await choose("Add a note");
+  expect(part("", "name").textContent).toBe("Add a note");
+  part("", "name").click();
+  await settle();
+  type(pane()!.querySelector<HTMLInputElement>("#name")!, "Friday");
+  button("Add a step")!.click();
+  await settle();
+  await choose("Turn off");
+  expect(part("", "name").textContent).toBe("Friday");
+});
+
+test("the search for a step puts what has the word in its name first", async () => {
+  client({ "/api/own-tasks/draft": NOTHING, "/api/tasks": [{ id: "task:Mail:stop", title: "Stop a spam sender", description: "Suspends the account", systems: ["Mail"], changes: true }],
+    "/api/actions": [{ ...shop, id: "action:Shop:users", key: "users", title: "List all users", description: "Also the suspended ones" }, { ...shop, id: "action:Shop:suspend", key: "suspend", title: "Suspend a user" }] });
+  await edits("new");
+  type(pane()!.querySelector<HTMLInputElement>("#pick-step")!, "suspend");
+  await settle();
+  expect([...pane()!.querySelectorAll(".picker li button > span:first-child")].map((x) => x.textContent)).toEqual(["Suspend a user", "Stop a spam sender", "List all users"]);
+  type(pane()!.querySelector<HTMLInputElement>("#pick-step")!, "nothing like it");
+  await settle();
+  expect(pane()!.querySelector(".picker")!.textContent).toContain("Nothing found.");
+});
+
+test("a directory filter offers text and a relative date is available for plain text", async () => {
+  const task = formulas();
+  task.task.steps[1].input = { filter: { always: "(objectClass=person)" }, id: { always: "1" } };
+  editable({
+    "/api/own-tasks/t1": task,
+    "/api/tasks/action:Shop:note": { ...FORMS["action:Shop:note"], inputs: [input("filter", { query: "ldap" }), input("id")] },
+  });
+  await edits("t1");
+  part("b", "run").click();
+  await settle();
+  const choices = async (field: string) => {
+    [...pane()!.querySelectorAll<HTMLButtonElement>("dd .hole")].find((b) => b.closest("dd")?.previousElementSibling?.textContent === field)!.click();
+    await settle();
+    return [...pane()!.querySelector<HTMLSelectElement>(".kind")!.options].map((x) => x.value);
+  };
+  expect(await choices("filter")).toContain("made");
+  expect(await choices("filter")).not.toContain("date");
+  expect(await choices("id")).toContain("date");
+});
+
+test("the list picker distinguishes search results and names derived lists after where they started", async () => {
+  const task = formulas();
+  task.task.steps = [
+    { key: "search", system: "s", action: "search" },
+    { key: "filter", list: { do: "filter", step: "search", list: "rows", where: [{ field: "login", is: "contains", value: "example" }] } },
+    { key: "sort", list: { do: "sort", step: "filter", list: "items", by: "login" } },
+    { key: "each", each: { step: "sort", list: "items", steps: [] } },
+  ];
+  const item = { fields: [{ path: "login", label: "Login" }], lists: [] };
+  const gives = (paths: [string, string][]) => ({ fields: [], lists: paths.map(([path, label]) => ({ path, label, item })) });
+  editable({
+    "/api/own-tasks/t1": task,
+    "/api/own-tasks/draft": { ...NOTHING, steps: {
+      search: { title: "Search entries", gives: gives([["entries", "Entries"], ["rows", "Entries as a table"]]) },
+      filter: { gives: gives([["items", "Items"]]) }, sort: { gives: gives([["items", "Items"]]) },
+    } },
+  });
+  await edits("t1");
+  expect(part("each", "each").textContent).toBe("Entries as a table, sorted");
+  part("each", "each").click();
+  await settle();
+  const select = pane()!.querySelector<HTMLSelectElement>('select[data-focus="each"]')!;
+  expect([...select.options].map((x) => x.text)).toEqual([
+    "People", "Entries · Search entries", "Entries as a table · Search entries", "Entries as a table, filtered", "Entries as a table, sorted",
+  ]);
+  select.value = "step search entries";
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+  await settle();
+  expect(part("each", "each").textContent).toBe("Entries");
+});
+
+test("an unread list says why and an empty list shows zero", async () => {
+  const task = formulas();
+  task.task.tables!.push({ key: "empty", label: "Empty", columns: [] });
+  editable({
+    "/api/own-tasks/t1": task,
+    "/api/own-tasks/examples": { counts: { empty: { "": 0 } }, unread: { people: "The directory did not respond." } },
+  });
+  await edits("t1");
+  await vi.waitFor(() => {
+    expect(document.querySelector('[data-step="people"] .unread')!.textContent).toBe("The directory did not respond.");
+    expect(document.querySelector('[data-step="empty"] .count')!.textContent).toBe("0 rows");
+  }, { timeout: 2000 });
+});
 
 test("a changed task is saved as it is shown, and only when nothing is wrong with it", async () => {
   const problems = [{ step: "b", part: "input.id", says: "Say which order." }];

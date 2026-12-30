@@ -62,7 +62,7 @@ func (o *nodeOps) DraftOwnTask(ctx context.Context, t contract.OwnTask) (client.
 	lang, words := i18n.From(ctx), o.anyModule(draft.Def)
 	v := draftView{lang: lang, words: func(s string) string { return words(lang, s) }, visible: func(conn, path string, number bool) bool { return settings.PathVisible(path, conn, number) }}
 	for _, p := range draft.Problems {
-		out.Problems = append(out.Problems, client.OwnTaskProblem{Step: p.Step, Part: p.Part, Says: v.label(p.Msg), Stops: p.Stops})
+		out.Problems = append(out.Problems, client.OwnTaskProblem{Step: p.Step, Part: p.Part, Says: v.label(p.Msg), Missing: p.Missing, Stops: p.Stops})
 	}
 	for _, st := range draft.Def.AllStages() {
 		p := v.step(st)
@@ -242,6 +242,12 @@ func (o *nodeOps) OwnTaskExamples(ctx context.Context, t contract.OwnTask, of cl
 	}
 	if x.Counts != nil {
 		out.Counts = x.Counts
+	}
+	if len(x.Unread) > 0 {
+		out.Unread = make(map[string]string, len(x.Unread))
+		for key, problem := range x.Unread {
+			out.Unread[key] = problem.In(lang, nil)
+		}
 	}
 	for _, r := range x.Rows {
 		row := client.OwnTaskExample{Name: r.Name, Read: r.Read, Value: r.Value}

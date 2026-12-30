@@ -366,12 +366,16 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 		f.Lists = append(f.Lists, client.TaskList{ID: l[0], System: l[1]})
 	}
 	password := false
+	action := d.ActionOf()
 	for _, in := range d.Inputs {
 		if in.Type == contract.NewPassword {
 			continue // incentru makes it: nobody fills it in
 		}
 		v := client.TaskInput{Key: in.Key, Label: t.of(in.Label), Help: upperFirst(t.of(in.Help)), Type: in.Type, Required: in.Required, Default: in.Default,
 			Kinds: in.Kinds, List: t.of(in.List), Many: in.Many, Within: in.Within, More: in.More, Stages: d.AskedBy(in.Key)}
+		if action != nil {
+			v.Query, _ = action.InputProperty(in.Key)[contract.WordQuery].(string)
+		}
 		if contract.IsIndexKind(in.Type) {
 			v.Pick, v.System = in.Type, d.PicksFrom(in.Key)
 		}
