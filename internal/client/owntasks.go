@@ -187,6 +187,7 @@ type OwnTaskSampleValue struct {
 }
 
 func (s *Server) ownTaskRoutes(mux *http.ServeMux) {
+	s.ownDraftRoutes(mux)
 	mux.HandleFunc("GET /api/own-tasks/{id}", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (OwnTask, error) { return s.ops.OwnTask(r.Context(), r.PathValue("id")) }))
 	})

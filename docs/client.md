@@ -77,7 +77,7 @@ back to **Like this computer**.
 ## First start
 
 The first time you open the app, it asks three questions (`#start`). **Skip** is on each of them and opens the app;
-**Finish setup** stays in Tasks until it is done or skipped. Beside the questions, the parts of the logo stand for your
+**Finish setup** stays in Tasks until it is done or skipped, and goes on with the systems that are already connected. Beside the questions, the parts of the logo stand for your
 answers.
 
 1. **What should incentru look after first?** One field takes an address, the name of a system or an old script.
@@ -102,15 +102,18 @@ answers.
 
    ![What should it do first?](images/first-start-task.png)
 
+   A routine is offered when at least one of its checks works with a system you connected. Its line names those checks.
+
 3. **Do you use an AI tool?** The AI tools found on this computer (Claude Desktop, Claude Code, Cursor, VS Code, Codex, Gemini
-   CLI, LM Studio), **Another one**, or **Not now**: everything in the app works without AI. **What you see** and **What your
+   CLI, LM Studio), **Another one** (**An AI tool** when none is found), or **Not now**: everything in the app works without AI. **What you see** and **What your
    AI sees** show the same invented record both ways.
 
    ![Do you use an AI tool?](images/first-start-ai.png)
 
 **Open incentru** adds incentru to the tool you picked, as `incentru setup <id> --write` does, and opens Tasks. The task you
-chose stands beside it, and incentru looks once by itself: a routine is turned on and asks before each change (adding a website already turned on **Tell me when the website is down**), a task is
-only previewed. Nothing is changed. A script opens as the start of a task.
+chose stands beside it, and incentru looks once by itself: a routine is turned on and asks before each change (adding a website already turned on **Tell me when the website is down**), a task that
+only looks shows its answer, and any other task is only previewed. Nothing is changed. When a routine finds nothing, it says
+what it looked at. A script opens as the start of a task.
 
 Settings, **Run the first questions again**, opens the questions once more; it only adds, and
 changes nothing that is already set up. A routine you turned off stays off. While the demo runs or its connections are kept, Settings has
@@ -131,7 +134,9 @@ The other pages:
     changes, each value now and after, how long it has left, and why your AI tool asked, when it
     said why. A change waits 10 minutes for a decision, or a day when somebody else has to say yes.
   - **What you see** and **What your AI tool sees** show the same change twice: with the actual values, and with
-    what the AI tool has of them. A value it doesn't have says "hidden".
+    what the AI tool has of them. A value it doesn't have says "hidden". When both are alike, there is no such choice.
+  - The steps of a task are one list. Each says what it does, in which system, each value now and after, and whether it
+    can be taken back; choose that to read how. While the list is longer than the window, the answers stay at the bottom edge.
   - **Approve** lets the AI tool go ahead once, and the page says when it did and whether it worked. **Refuse** ends the
     request. **Tell it something** also ends it, and the AI tool reads your words and may ask again.
     After a task that can be undone, **Take it back** undoes it.
@@ -155,7 +160,7 @@ The other pages:
   goes to the AI. When it can't read the values, it says so and shows only the new ones. An
   integration describes its own changes with `preview` (see
   [the declarative language](connector-language.md#showing-a-change-before-it-runs)); for others,
-  such as a web request, the screen lists what the change sends. Below the table: whether it can be undone ("Can be undone. Set the old values back.", "Can’t be
+  such as a web request, the screen lists what the change sends. Below the table of a single change: whether it can be undone ("Can be undone. Set the old values back.", "Can’t be
   undone. A deleted entry can’t be brought back.", or that incentru can’t tell). Names and details are
   shown as they are, unless the owner keeps none (`no_reveal`), and opening a change is recorded
   as a reveal (how many values, never which). "See the conversation" opens the AI session that

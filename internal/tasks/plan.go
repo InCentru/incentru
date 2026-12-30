@@ -69,6 +69,8 @@ type Request struct {
 	Worked Worked `json:"-"`
 	// sample asks for what the texts and formulas come to, and only reads. See Engine.Sample.
 	sample bool
+	// look, set besides sample, asks only for examples of one value. See Engine.Examples.
+	look *looking
 	// beside, when set, asks for what the task would do beside the script it replaces. Nothing can
 	// start from such a plan. See Engine.StartBefore.
 	beside *besideAsk
@@ -165,6 +167,9 @@ type System struct {
 	Connector string `json:"connector"`
 	// LeftOut says why the task does not run here, when it does not.
 	LeftOut *i18n.Msg `json:"left_out,omitempty"`
+	// Unsure says it was left out without knowing that it should be: a fact a condition reads is not
+	// known, or its answers could not be filled in.
+	Unsure bool `json:"unsure,omitempty"`
 	// Aside is the system as it would be if the condition that leaves it out held. Only a
 	// comparison with a script works it out, to see whether the script went by the condition.
 	Aside *System `json:"aside,omitempty"`
@@ -231,6 +236,8 @@ type System struct {
 	// copied that of any other step, once something needed it.
 	listSeen any
 	copyLock sync.Mutex
+	// lost is what is lost in the things of a block, once a step had to know.
+	lost lostCache
 	// sampled are the details as they were worked out for a sample.
 	sampled map[string]any
 	// warn is what a person should know of what a list step gave, and differs how many values of the
@@ -337,6 +344,7 @@ type Item struct {
 
 // Shown is what a step that reads shows: one value, or a table.
 type Shown struct {
+	Says    []string   `json:"says,omitempty"`
 	Label   string     `json:"label"`
 	Value   string     `json:"value,omitempty"`
 	Columns []string   `json:"columns,omitempty"`
@@ -1333,11 +1341,19 @@ func (e *Engine) callTask(ctx context.Context, s *System, input map[string]any, 
 	var r *agentv2.Result
 	var detail string
 	streamed := false
-	if each != nil && e.cfg.RunParts != nil {
+	recent, _ := ctx.Value(readsKey{}).(*recentReads)
+	recentKey := ""
+	if recent != nil {
+		recentKey = strings.Join([]string{s.ConnID, s.Connector, action, string(raw)}, "\x00")
+		r = recent.find(recentKey, e.cfg.Now())
+	} else if each != nil && e.cfg.RunParts != nil {
 		r, detail, streamed = e.cfg.RunParts(ctx, t, each)
 	}
 	if r == nil || !streamed && r.GetFailed().GetError().GetCode() == agentv2.ErrorCode_ERROR_CODE_RATE_LIMITED {
 		r, detail = e.run(ctx, t, sentOnce(s.action(action)))
+		if recent != nil && s.readOnly(action) && r.GetSucceeded() != nil {
+			recent.keep(recentKey, r, e.cfg.Now())
+		}
 	}
 	var out any
 	if ok := r.GetSucceeded(); ok != nil {
@@ -1402,6 +1418,10 @@ func shown(ctx context.Context, cs contract.Step, s *System, results map[string]
 				order = a.OutputOrder
 			}
 			sh := autoShow(s.Spec.Title, it.Out, order)
+			sh.Says = sentences(a, it.Out)
+			if out, ok := it.Out.(map[string]any); ok && len(out) == 1 && out["says"] != nil && len(sh.Says) > 0 {
+				sh.Columns, sh.Rows = nil, nil
+			}
 			tables := sh.Parts
 			if len(tables) == 0 {
 				tables = []*Shown{sh}
@@ -1415,7 +1435,8 @@ func shown(ctx context.Context, cs contract.Step, s *System, results map[string]
 		return nil
 	}
 	vars := s.vars(results, map[string]any{"out": it.Out, "item": it.Item})
-	sh := &Shown{Label: cs.Show.Label}
+	a := s.action(cs.Action)
+	sh := &Shown{Label: cs.Show.Label, Says: sentences(a, it.Out)}
 	if cs.Show.Value != "" {
 		v, err := connector.EvalTask(cs.Show.Value, vars)
 		if err != nil {
@@ -1445,7 +1466,7 @@ func shown(ctx context.Context, cs contract.Step, s *System, results map[string]
 		}
 		sh.Rows = append(sh.Rows, row)
 	}
-	sh.Cut = len(list) > 0 && cutList(s.action(cs.Action), it.Input, it.Out, len(list))
+	sh.Cut = len(list) > 0 && cutList(a, it.Input, it.Out, len(list))
 	return sh
 }
 

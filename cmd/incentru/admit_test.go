@@ -12,9 +12,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/InCentru/incentru/internal/control"
+	"github.com/InCentru/incentru/internal/control/controltest"
 	"github.com/InCentru/incentru/internal/identity"
 )
 
@@ -49,13 +49,7 @@ func serveStub(t *testing.T, dir string, s *stubRestorer) {
 	t.Cleanup(cancel)
 	path := filepath.Join(dir, control.SocketFile)
 	go control.Serve(ctx, path, s, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	for range 100 {
-		if _, err := os.Stat(path); err == nil {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatal("the control socket did not appear")
+	controltest.Wait(t, path)
 }
 
 func TestAdmitHandsTheSetupKeyToTheRunningNode(t *testing.T) {

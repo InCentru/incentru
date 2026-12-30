@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, test } from "vitest";
-import { cards, families, freeName, siteName, pickable, picks, target, WEBSITE } from "../src/places/systems";
+import { families, pickable, picks, target } from "../src/places/picker";
+import { cards, freeName, siteName, WEBSITE } from "../src/places/systems";
 import { example } from "./example";
 
 const now = new Date(2026, 0, 5, 9);

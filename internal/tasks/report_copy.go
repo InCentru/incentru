@@ -86,6 +86,9 @@ func (r *Report) Sheet(lang string) *copies.Sheet {
 		if s.Problem != nil {
 			figs.Rows = append(figs.Rows, fill([]string{s.Problem.In(lang, nil)}, len(cols)))
 		}
+		for _, line := range s.Says {
+			figs.Rows = append(figs.Rows, fill([]string{line}, len(cols)))
+		}
 		for _, f := range s.Figures {
 			label := tr(f.Label)
 			if f.Group != "" {

@@ -6,6 +6,62 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 - **Turn accounts off and on in 389 Directory Server and FreeIPA.** `disable` and `enable` of the LDAP connector set the lock these
   directories use, `nsAccountLock`. `enable` says so when a role still keeps the account off.
+- **A task that waits for your yes reads as one list.** Each step has one line with what it does, its system, what changes and
+  whether it can be taken back; choose that to read how. Approve and Refuse stay at the bottom edge while the list is longer
+  than the window, on a phone too.
+- **"What your AI tool sees" also changes the title, the steps and the reason.** The choice is left out when your AI tool sees
+  the same as you. A request you answered keeps the name of its person or record in the list on the left.
+- **A look can answer in plain sentences.** When an integration supplies them, they appear above the results.
+  First start waits a second before offering a hint about an unfinished address. A used link shows the command
+  to get another one without the backquotes.
+- **"Find broken links" says when a website could not be read.** It no longer says that such a website has no broken
+  links.
+- **Enter in Find or do works before the results are there.** Type a name and press Enter at once: the first result
+  opens as soon as it comes, unless you type on.
+- **Change a task by choosing its parts.** Its steps read as sentences, and each underlined part opens beside them: a system, an
+  action, a field, a list, a value. Conditions, steps for each thing in a list, and what to do with each outcome of comparing two
+  lists are there too. A value can be put together from pieces, with examples from your own list. Add, move and take out steps with
+  the mouse or the keyboard, and undo. What can't run is said beside its part before you save. See
+  [Making your own](docs/tasks.md#making-your-own).
+- **Say in words what a task should do differently.** Your AI tool gets the task without the people in it and sends it back changed.
+  You see everything it changed before you keep it, and nothing runs until you do.
+- **A request for approval keeps its words whole.** A hidden value such as "top" no longer cuts into "laptop": only the values put
+  into a sentence are hidden, and a system's own messages hide such a value only as a whole word. Names, logins, addresses and
+  ids are still hidden inside longer words. You see the real values in every text of a request, also in how to undo it, and
+  the line under its title names the people and things it changes.
+- **AI tools see what kind of entry a directory entry is.** Its object classes, such as `inetOrgPerson`, are shown at every level, like
+  field names. To hide them, set a rule for `objectClass` on the Privacy page.
+- **Ready-made tasks stay in sight.** On **All**, the tasks that your systems bring are listed under the table while it has up to
+  five rows. With more rows, a link opens them.
+- **"Last time" counts every change.** It names the two kinds that matter most and says how many more there were, such as
+  "1 removed, 3 turned off, 2 more".
+- **Find systems by what they do.** At first start, in Add a system and in Find or do, search for “tickets” to find
+  helpdesks or “people” to find directories. Product names come first, followed by systems of the kind you asked for.
+- **Matching two lists no longer confirms a guess at a hidden name.** A field an AI tool can read may hold a hidden name in some
+  rows, such as in a description. `compare` and `lookup` matched it with rows the tool made up, so the result told whether its
+  guess was right. A hidden value now matches only another hidden one. Rows that could belong together are set apart and nothing
+  is removed because of them. A `lookup` that could miss something stops a task that makes changes, and otherwise gives a warning.
+  When you run the task yourself, everything is matched as before.
+- **An AI tool sees the warnings of a list step** in the answer to a job it wrote.
+- **A `lookup` no longer takes things for missing when a fact about them is not known.** A `filter` leaves out an account when, for
+  example, the directory doesn't say if it is turned off. A `lookup` in that list could then miss it, and a later step could remove it.
+  A task that changes something now stops there and says how many were left out.
+- **A `lookup` or a comparison also sees what is missing inside an `each` step.** In a list such as `steps.active.items` they took
+  a thing for missing when a fact about it was not known, or when a step failed for one of the things, and a later step could
+  remove it. Now nothing is removed, and the task says why.
+- **A comparison inside an `each` step holds back changes like any other.** When a later step went through what it found, as in
+  `steps.diff.only_second`, nothing asked for a `stop_if`, and things could be removed although the comparison was not sure
+  of them. Now nothing is removed then, and the task says why. **A saved task that turns off or removes what such a comparison
+  found, or changes what only one list has, does not run until it has a `stop_if`**: the task says which one to add. One that
+  takes all of it away in a single action has to go through the list with `each`.
+- **A list read inside an `each` step is read to its end** when a later step goes through it, looks something up in it or compares it.
+  Only its first page was read.
+- **What an `each` step with one action gave can be used by later steps**, as in `steps.find.found`. That list was always empty.
+- **The first start ends with an answer.** What you choose looks right away and shows what it found beside Tasks. When nothing
+  needs you, it says what it looked at and how much. **Finish setup** goes on with the systems you connected, and the first
+  tasks offered are those that work with them.
+- **An integration's check can say in its own words that all is well.** `quiet` on a watch gives the words and how many things
+  it looked at. It needs language 26.
 - **A `lookup` no longer takes things for missing when only a part was read.** When you ran a task for the first few, for some you
   chose or for what changed, a `lookup` could miss the others in what an earlier step gave, and a later step could remove them.
   The list it looks in is now read whole, or the task stops before it changes anything.
@@ -67,6 +123,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **A task can compare two lists**, such as the staff in a spreadsheet and the accounts in a directory. One step says who is only
   in the first, who is only in the second, and whose details differ. The task can only tell you, or act on each of these
   lists. See [Compare two lists](docs/tasks.md#compare-two-lists).
+  - When your AI tool compares rows by a hidden field, a formula can add only the same fixed text in the same place
+    on both sides. This keeps the number of matches from confirming a guess.
   - A row with nothing to compare by, or whose value is there twice, is set apart and never acted on.
   - A task that turns off or removes what it found needs a `stop_if`, and stops when a list is empty or was cut short.
 - **Run a task for only one of its list**: `incentru tasks run <task> --only <value>`.

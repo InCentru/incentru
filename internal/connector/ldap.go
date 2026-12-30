@@ -50,7 +50,12 @@ func NewLDAP() LDAP {
 	return LDAP{Dial: GuardedDial}
 }
 
-func (LDAP) Manifest() Manifest { return ManifestOf(builtinModule("ldap")) }
+func (LDAP) Manifest() Manifest {
+	m := ManifestOf(builtinModule("ldap"))
+	// The attribute, and the input of add that sets it.
+	m.Structure = []string{"objectclass", "object_class"}
+	return m
+}
 
 // Module is the ldap module.
 func (LDAP) Module() *Module { return builtinModule("ldap") }

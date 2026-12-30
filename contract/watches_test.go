@@ -53,3 +53,28 @@ func TestParseRefusesBadWatches(t *testing.T) {
 		}
 	}
 }
+
+func TestQuietWords(t *testing.T) {
+	module := func(quiet string) []byte {
+		return []byte(`{"contract":1,"key":"site","name":"Example site","kind":"builtin","version":"1","language":26,
+"actions":{"look":{"read_only":true}},
+"watches":[{"key":"down","title":"Website down","topic":"site_down","read":{"action":"look","when":"out.found"},
+  "says":"Not answering on {system}: {count}","quiet":` + quiet + `}]}`)
+	}
+	m, err := Parse(module(`{"count":"out.checked","one":"It answers.","many":"All {count} answer."}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, what := m.LanguageNeeded(); n != QuietLanguage {
+		t.Fatalf("needs language %d for %s", n, what)
+	}
+	for name, quiet := range map[string]string{
+		"no count":          `{"one":"It answers.","many":"All {count} answer."}`,
+		"no words for many": `{"count":"out.checked","one":"It answers."}`,
+		"unknown hole":      `{"count":"out.checked","one":"It answers.","many":"All {number} answer."}`,
+	} {
+		if _, err := Parse(module(quiet)); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}

@@ -124,10 +124,12 @@ func (t OwnTable) Asks() []string {
 
 func (o ownSight) checkTables() error {
 	if len(o.t.Tables) > MaxOwnTables {
-		return fmt.Errorf("a task has at most %d tables", MaxOwnTables)
+		if err := o.wrong("", "tables", fmt.Errorf("a task has at most %d tables", MaxOwnTables)); err != nil {
+			return err
+		}
 	}
 	for i, tb := range o.t.Tables {
-		if err := o.table(tb); err != nil {
+		if err := o.wrong(tb.Key, "", o.table(tb)); err != nil {
 			return fmt.Errorf("table %d: %w", i+1, err)
 		}
 		o.all[tb.Key], o.tables[tb.Key] = true, tb
@@ -174,13 +176,13 @@ func (o ownSight) table(tb OwnTable) error {
 	if tb.From == nil {
 		return nil
 	}
-	if err := o.source(*tb.From); err != nil {
+	if err := o.source(tb.Key, *tb.From); err != nil {
 		return fmt.Errorf("from: %w", err)
 	}
 	return nil
 }
 
-func (o ownSight) source(f OwnSource) error {
+func (o ownSight) source(table string, f OwnSource) error {
 	if r := f.Result; r != nil {
 		switch {
 		case f.System != "" || f.Action != "" || len(f.Input) > 0 || f.List != "":
@@ -220,7 +222,7 @@ func (o ownSight) source(f OwnSource) error {
 		if err == nil && v.Ask != "" && o.inputs[v.Ask].Type == "password" {
 			err = errors.New("a table cannot use a password the task asks for")
 		}
-		if err != nil {
+		if err := o.wrong(table, "input."+k, err); err != nil {
 			return fmt.Errorf("%s: %w", k, err)
 		}
 	}
@@ -228,7 +230,8 @@ func (o ownSight) source(f OwnSource) error {
 }
 
 // checkTablesUsed refuses a table no step works on.
-func (t OwnTask) checkTablesUsed() error {
+func (o ownSight) checkTablesUsed() error {
+	t := o.t
 	used := map[string]bool{}
 	t.Walk(func(s OwnStep, _ int) {
 		if s.Each != nil {
@@ -242,7 +245,9 @@ func (t OwnTask) checkTablesUsed() error {
 	})
 	for _, tb := range t.Tables {
 		if !used[tb.Key] {
-			return fmt.Errorf("no step uses the table %q", tb.Label)
+			if err := o.lacks(tb.Key, "used", DraftNotUsed, fmt.Errorf("no step uses the table %q", tb.Label)); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

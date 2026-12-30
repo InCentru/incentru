@@ -50,33 +50,34 @@ func (b *ownBuild) wholeLists() {
 		}
 		return nil
 	}
-	var need func(step, list string, all bool)
-	need = func(step, list string, all bool) {
-		st := find(b.stages, step)
+	var need func(st *Stage, path []string, all bool)
+	need = func(st *Stage, path []string, all bool) {
 		switch {
 		case st == nil:
 		case st.Block != nil:
-			if all {
-				need(st.Each.Step, st.Each.List, true)
+			if key, rest, ok := inStep(path); ok {
+				need(find(st.Block, key), rest, all)
+			}
+			if in := inItem(path); all || len(in) > 0 {
+				need(find(b.stages, st.Each.Step), slices.Concat(splitPath(st.Each.List), in), all)
 			}
 		case st.List != nil:
-			if st.List.Do == contract.ListCompare {
-				return // both its lists are read to their end anyway
+			for _, v := range through(st.List, path) {
+				need(find(b.stages, v.side.Step), v.path, all)
 			}
-			need(st.List.Step, st.List.List, all)
-		case list != "" && (all || !st.wantsPart()):
+		case len(path) > 0 && (all || !st.wantsPart()):
 			if a := st.Def.ActionOf(); a != nil && a.ReadOnly {
-				st.Whole = cmp.Or(st.Whole, splitPath(list)[0])
+				st.Whole = cmp.Or(st.Whole, path[0])
 			}
 		}
 	}
 	for _, st := range allStages(b.stages) {
 		if st.Each != nil {
-			need(st.Each.Step, st.Each.List, false)
+			need(find(b.stages, st.Each.Step), splitPath(st.Each.List), false)
 		}
 		if st.List != nil {
 			for i, x := range st.List.Lists() {
-				need(x.Step, x.List, i > 0 || st.List.Do == contract.ListCompare)
+				need(find(b.stages, x.Step), splitPath(x.List), i > 0 || st.List.Do == contract.ListCompare)
 			}
 		}
 	}

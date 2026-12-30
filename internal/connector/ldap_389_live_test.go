@@ -14,7 +14,7 @@ import (
 // Against a real 389 Directory Server: INCENTRU_TEST_389 is its address, such as
 // ldap://localhost:13389, for an empty server started with
 //
-//	docker run -d --name ds389 -e DS_DM_PASSWORD=Test-Admin-Pass1 -p 127.0.0.1:13389:3389 389ds/dirsrv
+//	docker run -d --name ds389 -e DS_DM_PASSWORD=Test-Admin-Pass1 -p 127.0.0.1:13389:3389 389ds/dirsrv:3.1
 //	docker exec ds389 dsconf localhost backend create --suffix dc=example,dc=org --be-name userroot --create-suffix
 func TestLDAPAccountLockAgainst389(t *testing.T) {
 	uri := os.Getenv("INCENTRU_TEST_389")

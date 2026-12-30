@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/index"
 )
 
 // lookedEvery is how old the time a watch last ran gets before a newer one is written down.
@@ -34,10 +35,15 @@ type SystemWatch struct {
 // ownNewAdmins says incentru's own watch for new admins looks at the connection: it lists people
 // there, and the module has no watch of its own about them.
 func ownNewAdmins(c Conn) bool {
+	return listsPeople(c) &&
+		!slices.ContainsFunc(c.Module().Watches, func(w contract.Watch) bool { return w.Topic == newAdmins.Topic })
+}
+
+// listsPeople says the connection's module lists the people of its system.
+func listsPeople(c Conn) bool {
 	m := c.Module()
 	return m != nil && m.Index != nil &&
-		slices.ContainsFunc(m.Index.Kinds, func(k contract.IndexKind) bool { return k.Kind == newAdmins.Index.Kind }) &&
-		!slices.ContainsFunc(m.Watches, func(w contract.Watch) bool { return w.Topic == newAdmins.Topic })
+		slices.ContainsFunc(m.Index.Kinds, func(k contract.IndexKind) bool { return k.Kind == index.KindPerson })
 }
 
 // looked writes down that the watches that are true in ok ran.
